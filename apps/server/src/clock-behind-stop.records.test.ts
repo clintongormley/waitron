@@ -1,7 +1,7 @@
 import { TORTE } from "./testing/venue-dessert.js";
 import {
   cancelBillOnTill,
-  cancelBillRequest,
+  closeRequestOnTill,
   closeWithoutPayingPath,
   leaveUnpaidOnTill,
 } from "./testing/cancel-bill.js";
@@ -493,8 +493,8 @@ describe("a cancel's credit", () => {
     const id = await placed(nowMs(), true);
     const records = allRecords();
     const path = closeWithoutPayingPath(id);
-    const { shown } = (await send(venue.app, venue.cookie, "GET", path)).json;
-    const request = await cancelBillRequest(venue.db, id, shown, override());
+    const request = await closeRequestOnTill(venue, id, { override: override() });
+    expect(request.shown).not.toBe("");
     const clock = clockAt(Date.parse("2001-06-01T12:00:00Z"));
     // Only the seat reads 2001: on the app's clock too, its own check would refuse before the seat's.
     const backend = new VerifactuBackend({

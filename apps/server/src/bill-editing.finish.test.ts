@@ -92,7 +92,6 @@ async function ask(p: Fixture, mode: Mode, expectedEdits: unknown, actor = venue
     method: "POST",
     headers: { "content-type": "application/json", cookie: adminCookie },
     body: JSON.stringify({
-      billId: p.billId,
       expectedPartyRevision: p.revision,
       expectedEdits,
       operatorId: actor,

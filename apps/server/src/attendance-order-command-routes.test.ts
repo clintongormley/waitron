@@ -1,6 +1,6 @@
 import { offerProducts } from "./testing/zone-offers.js";
 import {
-  cancelBillRequest,
+  closeRequestOnTill,
   closeWithoutPayingPath,
   leaveUnpaidOnTill,
 } from "./testing/cancel-bill.js";
@@ -112,12 +112,10 @@ async function command(app: Hono, id: string, action: Action) {
   };
   if (action === "cancel") {
     const route = closeWithoutPayingPath(id);
-    const { shown } = (await send(app, v.cookie, "GET", route)).json;
-    const request = await cancelBillRequest(suite.db, id, shown, {
-      personId: v.adminId,
-      pin: "1234",
-    });
-    return send(app, v.cookie, "POST", route, { ...request, ...extra });
+    const override = { personId: v.adminId, pin: "1234" };
+    const till = { app, cookie: v.cookie, db: suite.db };
+    const request = await closeRequestOnTill(till, id, { override, ...extra });
+    return send(app, v.cookie, "POST", route, request);
   }
   const body =
     action === "invoice-choice"

@@ -56,7 +56,7 @@ import {
 } from "./testing/bill-venue.js";
 import { readInvoiceNumbers } from "./stored-order-lines.js";
 import {
-  cancelBillRequest,
+  closeRequestOnTill,
   closeWithoutPayingPath,
   leaveUnpaidOnTill,
 } from "./testing/cancel-bill.js";
@@ -164,9 +164,7 @@ function depart(
 /** {@link depart}'s request as the till holds it after its read, not sent yet. */
 async function readyToDepart(billId: string) {
   markServedAtTable(venue, billId);
-  const path = closeWithoutPayingPath(billId);
-  const { shown = "" } = (await send(venue.app, supervisorCookie, "GET", path)).json;
-  return { ...(await cancelBillRequest(venue.db, billId, shown)), ending: "unpaid" };
+  return closeRequestOnTill({ ...venue, cookie: supervisorCookie }, billId, { ending: "unpaid" });
 }
 
 function sendDeparture(billId: string, request: object) {
@@ -955,7 +953,7 @@ describe("a bill that owes nothing", () => {
   });
 });
 
-describe("what the departure dialog lists for each bill (GET /api/parties/:id/bills)", () => {
+describe("what each bill of a party reads as owing (GET /api/parties/:id/bills)", () => {
   async function billsOf(partyId: string): Promise<Record<string, unknown>[]> {
     const listed = await send(venue.app, venue.cookie, "GET", `/api/parties/${partyId}/bills`);
     expect(listed.status).toBe(200);
@@ -1276,8 +1274,7 @@ describe("a departure sent together with a payment or Finish table on the same p
 
       expect(finished).toMatchObject({ status: 200, json: { state: "closed" } });
       expect(departed.status).toBe(409);
-      // The departure refuses a party owing nothing when it runs first, and the closed party after.
-      expect(["bill.nothing_outstanding", "party.not_open"]).toContain(departed.json.code);
+      expect(departed.json.code).toBe("bill.nothing_outstanding");
       expect(await departuresOfParty(party.partyId)).toEqual([]);
       expect(fiscalRecordCount(venue, party.tabId)).toBe(0);
       expect(await statusOf(venue, party.tabId)).toBe("abandoned");
@@ -1342,7 +1339,7 @@ async function payPartAndGiveItBack(
   expect(givenBack.status, JSON.stringify(givenBack)).toBe(200);
 }
 
-describe("what is refused", () => {
+describe("a part payment given back in full before the table left", () => {
   it("records the whole bill as unpaid after its part payment was given back in full, tendering nothing", async () => {
     const party = await seatedWith(venue, "Red wine bottle");
     await payPartAndGiveItBack(party);

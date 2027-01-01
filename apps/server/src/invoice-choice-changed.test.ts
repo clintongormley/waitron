@@ -245,7 +245,8 @@ describe("a request naming the invoice the till showed", () => {
     },
   );
 
-  it.each([PATHS[6]!])("refuses $name before it writes to the party", async (path) => {
+  it("refuses Print the bill before it writes to the party", async () => {
+    const path = PATHS[6]!;
     const bill = await path.bill();
     await choose(bill.billId, CUSTOMER);
     venue.db.run(

@@ -67,7 +67,7 @@ export async function issueOwing(
   bill: Pick<FamilyBill, "workingOrderId" | "status">,
   reading: TrustedReading,
   operatorId: string,
-  mealEndedAt?: string,
+  mealEndedAt: string | undefined,
 ): Promise<{ saleId: SaleId; amountDue: Decimal }> {
   const invoice = await priceForIssuance(
     tx,

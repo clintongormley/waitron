@@ -58,7 +58,8 @@ export async function splitPartyBill(
 }
 
 /** Marks served, straight in the rows, every dish sent from the table's bill `billId`, or from every
- * one, where no receipt is issued and no money taken: the day close charges only those. */
+ * one, where no receipt is issued and no money taken: the day close and Close without paying charge
+ * only those. */
 export function serveSent({ db }: { db: Database }, billId?: string): void {
   db.run(sql`update working_order_lines set served_quantity = quantity where sent_at is not null
     and working_order_id in (select id from working_orders w where party_id is not null
@@ -69,8 +70,8 @@ export function serveSent({ db }: { db: Database }, billId?: string): void {
     and not exists (select 1 from order_groups g where g.id = group_id and g.state = 'held')`);
 }
 
-/** Marks a Counter order's dishes served, as those of a table's bill moved to the Counter can be: with
- * no money held, the day close charges only those. */
+/** Marks every dish of the bill `id` served, straight in the rows: held ones too, and whatever was
+ * printed or paid, which {@link serveSent} leaves alone. */
 export function markServedAtTable({ db }: { db: Database }, id: string): void {
   db.run(
     sql`update working_order_lines set served_quantity = quantity where working_order_id = ${id}`,

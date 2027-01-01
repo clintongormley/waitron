@@ -716,7 +716,7 @@ signed-in operator; cancelling a bill (**Close without paying**) needs `sale.voi
 receipt or the cancel files a cancellation of the receipt (no payment, no
 customer named, no corrective or replacement; CANCEL-UNSERVED, 2026-11-26) and `sale.rectify` (C126) when it files
 a corrective, neither of which staff hold, from the operator or from someone
-holding it who enters their PIN, as unpaid departures and bill refunds accept (B33);
+holding it who enters their PIN, as a bill refund accepts (B33);
 collecting, like every route that takes
 a payment, and Reopen bill need `payment.take` (C128; Reopen bill, A1887, owner 2026-12-06), which
 every built-in role holds by default. Closing a bill with nothing left to pay takes no

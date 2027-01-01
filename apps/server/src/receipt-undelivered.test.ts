@@ -58,7 +58,7 @@ import {
   torteByReaderBody,
   type Answer,
 } from "./testing/bill-venue.js";
-import { cancelBillRequest, closeWithoutPayingPath } from "./testing/cancel-bill.js";
+import { closeRequestOnTill, closeWithoutPayingPath } from "./testing/cancel-bill.js";
 import { cancelItemHttp, seedGivenAwayLine } from "./testing/cancel-line.js";
 import { decodeTicket } from "./testing/decode-ticket.js";
 import { clockAt, deferredCloseKit } from "./testing/deferred-close-fixture.js";
@@ -1719,10 +1719,8 @@ describe("a table gone without paying", () => {
     serveSent(venue, party.tabId);
     await between(party.tabId);
     const path = closeWithoutPayingPath(party.tabId);
-    const { shown } = ok(await send(venue.app, venue.cookie, "GET", path)).json;
     const override = { personId: venue.adminId, pin: "1234" };
-    const request = await cancelBillRequest(venue.db, party.tabId, shown, override);
-    const body = { ...request, ending: "unpaid" };
+    const body = await closeRequestOnTill(venue, party.tabId, { ending: "unpaid", override });
     const answer = ok(await post(path, body));
     return { sale: (await saleOf(party.tabId))!, path, body, answer };
   }

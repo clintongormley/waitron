@@ -158,7 +158,7 @@ describe("till attendance recorder admission", () => {
           `${cookie}; ${sessionCookie}`,
           "POST",
           `/api/parties/${partyId}/finish`,
-          { billId: tabId, expectedPartyRevision: 0, expectedEdits, ...untrusted },
+          { expectedPartyRevision: 0, expectedEdits, ...untrusted },
         );
       }
       expect(answer).toMatchObject({ status: 200, json: { state: "closed" } });
