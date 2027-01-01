@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "28f9793e-dfae-4fa5-afa3-eeec99f75968",
+  "id": "8b39e959-e419-4f28-98d5-4ffb8350ca6b",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -8660,21 +8660,6 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
-        },
-        "authorized_by": {
-          "name": "authorized_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "via_override": {
-          "name": "via_override",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": false
         }
       },
       "indexes": {},
@@ -8750,19 +8735,6 @@
           "tableTo": "persons",
           "columnsFrom": [
             "person_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "drawer_opens_authorized_by_fk": {
-          "name": "drawer_opens_authorized_by_fk",
-          "tableFrom": "drawer_opens",
-          "tableTo": "persons",
-          "columnsFrom": [
-            "authorized_by"
           ],
           "columnsTo": [
             "id"

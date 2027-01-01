@@ -399,7 +399,6 @@ async function seed() {
   await suite.db.insert(drawerOpens).values({
     deviceId: barTill,
     personId: OPERATOR,
-    authorizedBy: OPERATOR,
     reason: "manual",
   });
   const [party] = await suite.db

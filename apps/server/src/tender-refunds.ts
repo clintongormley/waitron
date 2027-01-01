@@ -178,17 +178,7 @@ export async function beginSettledTenderRefund(
         manualPaymentRef: async (reserved) => (await captureFor(tx, reserved))!.paymentRef,
         beforeCompletion: (reserved) => refuseUnlessProviderRefunds(tx, deps, reserved),
         openDrawer: (reserved, printers) =>
-          enqueueRefundDrawer(
-            tx,
-            cfg,
-            reserved.id,
-            operator.personId,
-            {
-              authorizedBy: reserved.authorizedBy!,
-              viaOverride: reserved.authorizedBy !== operator.personId,
-            },
-            printers,
-          ),
+          enqueueRefundDrawer(tx, cfg, reserved.id, operator.personId, printers),
       });
       if (refund.state === "pending") claimConnected?.(refund.id);
       return toTenderRefundView(refund);

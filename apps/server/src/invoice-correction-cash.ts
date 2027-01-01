@@ -363,7 +363,6 @@ export async function giveCorrectionCash(
                 cfg,
                 done.id,
                 actor.personId,
-                authorization!,
                 printers,
                 ask.drawer === undefined &&
                   planned.some(({ payment }) => payment.method !== "cash"),

@@ -946,7 +946,6 @@ describe("the Box status read and free-space deletion on a real full disk", () =
           reason: "cash_sale",
           sale: "FD/317",
           at: "2026-10-20T08:00:05.000Z",
-          viaOverride: false,
           yourPart: ["opened"],
         },
       ],

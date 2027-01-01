@@ -69,7 +69,7 @@ Copy and adapt the next paragraph:
 _your privacy email address_. We use your data to manage your contract, your access to Waitron and
 the daily working-time record, which the law requires us to keep for four years. Waitron records
 which member of staff rang up a sale, changed an order, authorised a void, asked for or authorised a
-refund, and opened the cash drawer or authorised its opening. It also records the device used to
+refund, and opened the cash drawer. It also records the device used to
 clock in. You can exercise your rights of access,
 rectification, erasure, restriction, objection and portability by writing to _your privacy email
 address_, and you can complain to the AEPD. More information: _the address of your privacy page_.
@@ -324,12 +324,12 @@ working hours the law requires.
   Spanish workforce module is enabled.
 
 **Who did what at the till.** Waitron records who rang up sales, who changed orders, who authorised
-voids, who asked for or authorised refunds, and who opened the cash drawer or authorised it.
+voids, who asked for or authorised refunds, and who opened the cash drawer.
 
 - Purpose: know who made each sale, order change, void, refund and cash-drawer opening.
 - Whose data: staff.
 - What data: who rang up a sale, who changed an order, who authorised a void, who asked for, authorised or recorded the
-  outcome of a refund, who opened the cash drawer or authorised it, and when; and who confirmed or
+  outcome of a refund, who opened the cash drawer, and when; and who confirmed or
   set the box's clock from a till, and who recorded that a product's takeaway VAT rate was wrong,
   each kept in a table whose rows cannot be changed or deleted.
 - Who receives it: _anyone you share it with_. **Download for accountant (XLSX)** in **Sales &
@@ -532,7 +532,7 @@ what the dashboard can show you.
   PDF. If you have permission to email invoices, you can see the address for each email attempt.
 - No screen shows who opened the cash drawer. Recent openings are among the jobs in **Print queue**,
   on **Printers**, but no column says which jobs they are, and none names a person. Who opened the
-  drawer, or authorised it, is in the `actions.json` file of that person's copy of their data.
+  drawer is in the `actions.json` file of that person's copy of their data.
 - **Diagnostics** shows the box's recent log lines. Where Waitron writes a person's name, email or
   tax number as a detail it marks as personal, the line shows only a few of its characters.
   **Alerts** lists the alerts the box has raised. Masked log lines are still personal data: the

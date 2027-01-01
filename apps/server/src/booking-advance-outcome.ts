@@ -133,17 +133,7 @@ export async function creditBookingAdvances(
         ...(credited.length === 0
           ? {
               openDrawer: (done, printers) =>
-                enqueueRefundDrawer(
-                  tx,
-                  cfg,
-                  done.id,
-                  req.personId,
-                  {
-                    authorizedBy: req.personId,
-                    viaOverride: false,
-                  },
-                  printers,
-                ),
+                enqueueRefundDrawer(tx, cfg, done.id, req.personId, printers),
             }
           : {}),
       });

@@ -34,7 +34,6 @@ describe("drawer_opens schema (cash-drawer audit — columns, defaults, CHECK, F
       invoiceLocales: ["es"],
     });
     await seedPerson(db, { id: PERSON });
-    await seedPerson(db, { id: AUTHORIZER, displayName: "Authorizer" });
     await db.insert(printers).values({
       id: PRINTER_A,
       name: "Impresora A",
@@ -59,7 +58,7 @@ describe("drawer_opens schema (cash-drawer audit — columns, defaults, CHECK, F
     );
   }
 
-  it("writes and reads back a manual open (the column list, and the authorized_by/via_override defaults)", async () => {
+  it("records the opener and time without approval fields", async () => {
     // The positive control for the CHECK and FK rejections below.
     await seedOpen("manual");
     const [row] = await inTx((tx) =>
@@ -73,40 +72,17 @@ describe("drawer_opens schema (cash-drawer audit — columns, defaults, CHECK, F
     expect(row!.reason).toBe("manual");
     expect(row!.saleId).toBeNull();
     expect(row!.openedAt).toBeInstanceOf(Date);
-    expect(row!.authorizedBy).toBeNull();
-    expect(row!.viaOverride).toBe(false);
+    expect(row).not.toHaveProperty("authorizedBy");
+    expect(row).not.toHaveProperty("viaOverride");
   });
 
-  it("records authorized_by and via_override on an authorized open (new audit columns present + writable)", async () => {
-    await inTx((tx) =>
-      tx.insert(drawerOpens).values({
-        deviceId: deviceA,
-        personId: PERSON,
-        reason: "manual",
-        authorizedBy: AUTHORIZER,
-        viaOverride: true,
-      }),
-    );
-    const [row] = await inTx((tx) =>
-      tx
-        .select()
-        .from(drawerOpens)
-        .where(and(eq(drawerOpens.personId, PERSON), eq(drawerOpens.authorizedBy, AUTHORIZER))),
-    );
-    expect(row!.authorizedBy).toBe(AUTHORIZER);
-    expect(row!.viaOverride).toBe(true);
-  });
-
-  it.each(["personId", "authorizedBy"] as const)("refuses an unknown %s", async (field) => {
+  it("refuses an unknown opener", async () => {
     const error = await captureError(() =>
       inTx((tx) =>
         tx.insert(drawerOpens).values({
           deviceId: deviceA,
           reason: "manual",
-          personId: PERSON,
-          authorizedBy: AUTHORIZER,
-          viaOverride: true,
-          [field]: randomUUID(),
+          personId: randomUUID(),
         }),
       ),
     );
@@ -153,7 +129,6 @@ describe("drawer_opens schema (cash-drawer audit — columns, defaults, CHECK, F
         .values({
           printerId: PRINTER_A,
           personId: PERSON,
-          authorizedBy: AUTHORIZER,
           reason: "calibration",
         })
         .returning(),
@@ -163,9 +138,7 @@ describe("drawer_opens schema (cash-drawer audit — columns, defaults, CHECK, F
       deviceId: null,
       saleId: null,
       personId: PERSON,
-      authorizedBy: AUTHORIZER,
       reason: "calibration",
-      viaOverride: false,
     });
   });
 

@@ -4886,8 +4886,6 @@ describe("a bill refund (design §6)", () => {
       {
         deviceId: venue.deviceId,
         personId: venue.staffId,
-        authorizedBy: venue.adminId,
-        viaOverride: true,
         saleId: null,
       },
     ]);

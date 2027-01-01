@@ -252,12 +252,10 @@ async function seedDrawerOpen(
     id: string;
     reason: "cash_sale" | "manual" | "calibration" | "bill_payment" | "card_slip" | "tender_refund";
     personId: string;
-    authorizedBy?: string;
     openedAt: string;
     saleId?: string;
     billPaymentId?: string;
     tenderRefundId?: string;
-    viaOverride?: boolean;
   },
 ): Promise<void> {
   await db.insert(drawerOpens).values({
@@ -567,15 +565,12 @@ async function seedActions(db: Database, at: Place): Promise<void> {
     id: "00000000-0000-4000-8000-00000000d001",
     reason: "calibration",
     personId: MARTHA,
-    authorizedBy: MARTHA,
     openedAt: "2026-10-20T12:20:00.000Z",
   });
   await seedDrawerOpen(db, at, {
     id: "00000000-0000-4000-8000-00000000d002",
     reason: "manual",
     personId: LEWIS,
-    authorizedBy: MARTHA,
-    viaOverride: true,
     openedAt: "2026-10-20T12:10:00.000Z",
   });
   await seedDrawerOpen(db, at, {
@@ -589,7 +584,6 @@ async function seedActions(db: Database, at: Place): Promise<void> {
     id: "00000000-0000-4000-8000-00000000d004",
     reason: "tender_refund",
     personId: MARTHA,
-    authorizedBy: LEWIS,
     saleId: marthaCash.saleId,
     tenderRefundId: "00000000-0000-4000-8000-00000000a002",
     openedAt: "2026-10-20T10:31:00.000Z",
@@ -675,7 +669,7 @@ describe("actionsPersonalData", () => {
       counts: {
         voids: 2,
         refunds: 6,
-        drawerOpenings: 6,
+        drawerOpenings: 5,
         drawerEntries: 0,
         billPayments: 3,
         receiptReprints: 0,
@@ -751,43 +745,31 @@ describe("actionsPersonalData", () => {
           reason: "cash_sale",
           sale: formatInvoiceNumber("TB", 31),
           at: "2026-10-20T08:30:00.000Z",
-          viaOverride: false,
           yourPart: ["opened"],
         },
         {
           reason: "bill_payment",
           sale: formatInvoiceNumber("TA", 44),
           at: "2026-10-20T08:40:00.000Z",
-          viaOverride: false,
           yourPart: ["opened"],
         },
         {
           reason: "card_slip",
           sale: formatInvoiceNumber("TB", 41),
           at: "2026-10-20T09:40:00.000Z",
-          viaOverride: false,
           yourPart: ["opened"],
         },
         {
           reason: "tender_refund",
           sale: formatInvoiceNumber("TB", 31),
           at: "2026-10-20T10:31:00.000Z",
-          viaOverride: false,
           yourPart: ["opened"],
-        },
-        {
-          reason: "manual",
-          sale: null,
-          at: "2026-10-20T12:10:00.000Z",
-          viaOverride: true,
-          yourPart: ["authorized"],
         },
         {
           reason: "calibration",
           sale: null,
           at: "2026-10-20T12:20:00.000Z",
-          viaOverride: false,
-          yourPart: ["opened", "authorized"],
+          yourPart: ["opened"],
         },
       ],
       drawerEntries: [],
@@ -890,7 +872,7 @@ describe("actionsPersonalData", () => {
       JSON.stringify({
         voids: 2,
         refunds: 6,
-        drawerOpenings: 6,
+        drawerOpenings: 5,
         drawerEntries: 0,
         billPayments: 3,
         receiptReprints: 0,
@@ -924,7 +906,6 @@ describe("actionsPersonalData", () => {
         reason: "cash_sale",
         sale: formatInvoiceNumber("TB", 31),
         at: "2026-10-20T08:30:00.000Z",
-        viaOverride: false,
         yourPart: ["opened"],
       }),
     );

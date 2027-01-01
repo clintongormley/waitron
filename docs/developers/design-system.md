@@ -4222,8 +4222,7 @@ approves**, a row with one dot for each digit typed (empty before the first), th
 `error` (the box's refusal of the last PIN sent, for the approver it names), `reason` (a line above
 **Who approves**) and `busy` (while the host checks a PIN: **Authorise** shows it and nothing more is
 sent). It sends `override-confirm` with `{ personId, pin }`, and `override-cancel` from **Cancel**;
-both bubble and compose, so the host stops `override-confirm` where it handles it, or the till
-app's own `override-confirm` listener, the cash drawer's approval, hears it too.
+both bubble and compose.
 `requestLeave(reason, proceed)` asks through the nearest `LeaveController` whether to drop typed
 digits before calling `proceed`; with none typed it does not ask.
 Drawn plain, with neither `step` nor `sheet`, the same parts stand in a `wt-dialog` headed

@@ -1867,8 +1867,6 @@ it("records only drawer facts when staff open without approval", async () => {
       "saleId",
       "personId",
       "reason",
-      "authorizedBy",
-      "viaOverride",
       "openedAt",
     ].sort(),
   );

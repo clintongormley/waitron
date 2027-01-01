@@ -1,6 +1,6 @@
 import { check, foreignKey } from "drizzle-orm/sqlite-core";
 import { sql } from "drizzle-orm";
-import { enumCheck, enumText, flag, id, newId, now, table, ts } from "./columns.js";
+import { enumCheck, enumText, id, newId, now, table, ts } from "./columns.js";
 import { billPayments } from "./bill-payments.js";
 import { persons } from "./identity/persons.js";
 import { devices } from "./devices.js";
@@ -39,20 +39,12 @@ export const drawerOpens = table(
     // the invoice included, because the row is written before the invoice exists.
     billPaymentId: id("bill_payment_id").references(() => billPayments.id),
     tenderRefundId: id("tender_refund_id").references(() => refunds.id),
-    authorizedBy: id("authorized_by"),
-    // A person holding cash.drawer authorized the open on behalf of an operator who does not.
-    viaOverride: flag("via_override").notNull().default(false),
   },
   (t) => [
     foreignKey({
       columns: [t.personId],
       foreignColumns: [persons.id],
       name: "drawer_opens_person_id_fk",
-    }).onDelete("restrict"),
-    foreignKey({
-      columns: [t.authorizedBy],
-      foreignColumns: [persons.id],
-      name: "drawer_opens_authorized_by_fk",
     }).onDelete("restrict"),
     check("drawer_opens_reason_ck", enumCheck(t.reason)),
     check(

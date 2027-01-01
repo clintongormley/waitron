@@ -412,7 +412,6 @@ async function seedVenueWithPrinters() {
   await suite.db.insert(drawerOpens).values({
     printerId: P,
     personId: "manager-one",
-    authorizedBy: "manager-one",
     reason: "calibration",
   });
   const order = await seedWorkingOrder(suite.db, { source: "dashboard", orderNumber: 1 });

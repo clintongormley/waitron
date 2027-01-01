@@ -212,7 +212,7 @@ files. If the venue plans staff or records working time in Waitron, the download
 your employment details, rota, absences, staff roles and attendance questions as `.json` files,
 and your working-time record as a PDF and an Excel spreadsheet (`.xlsx`). There can be an `actions.json` too:
 the whole sales already recorded whose void you authorised, the refunds you asked for, authorised
-or recorded the outcome of, and the cash-drawer openings you made or authorised. It also includes
+or recorded the outcome of, and the cash-drawer openings you made. It also includes
 the cash you added, took out or counted, the drawer closes you finished, bill payments you requested
 or confirmed, and receipt reprints you requested. The `adjustments.json` file lists the
 item cancellations and discounts you made or approved for someone else. If you

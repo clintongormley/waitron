@@ -389,7 +389,6 @@ async function seedDrawerOpen(
     id: string;
     reason: "cash_sale" | "tender_refund";
     personId: string;
-    authorizedBy?: string;
     openedAt: string;
     saleId: string;
     tenderRefundId?: string;
@@ -431,7 +430,6 @@ async function tellMoney(s: Story): Promise<void> {
       id: "00000000-0000-4000-8000-00000000d931",
       reason: "tender_refund",
       personId: s.martha,
-      authorizedBy: s.lewis,
       saleId: refunded.saleId,
       tenderRefundId: refundId,
       openedAt: "2026-10-20T10:31:00.000Z",
@@ -566,21 +564,18 @@ describe("the worked example's whole download: the refund, the drawer, and the o
           reason: "cash_sale",
           sale: "A/9032",
           at: "2026-10-20T08:30:00.000Z",
-          viaOverride: false,
           yourPart: ["opened"],
         },
         {
           reason: "cash_sale",
           sale: "A/9033",
           at: "2026-10-20T09:30:00.000Z",
-          viaOverride: false,
           yourPart: ["opened"],
         },
         {
           reason: "tender_refund",
           sale: "A/9031",
           at: "2026-10-20T10:31:00.000Z",
-          viaOverride: false,
           yourPart: ["opened"],
         },
       ],

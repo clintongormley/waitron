@@ -439,8 +439,7 @@ const DRAWER_OPENS_TYPES = {
   reason: "text",
   sale_id: "text",
   bill_payment_id: "text",
-  authorized_by: "text",
-  via_override: "integer",
+  tender_refund_id: "text",
 } as const;
 
 describe("the generated migration and the converted table agree", () => {
@@ -455,6 +454,7 @@ describe("the generated migration and the converted table agree", () => {
     // Positive control: a renamed or deleted table would otherwise make every assertion below
     // vacuously true, with nothing left to check.
     expect(body).toBeDefined();
+    expect(body).not.toMatch(/authorized_by|via_override/);
   });
 
   for (const [column, sqlType] of Object.entries(DRAWER_OPENS_TYPES)) {

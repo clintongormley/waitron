@@ -317,7 +317,7 @@ export function mountAdjustmentsApi(
     }),
   );
 
-  // Session-gated only, like the drawer's authorizers: any operator may see who could approve.
+  // Any signed-in operator may see who could approve.
   app.get("/api/adjustment-approvers", (c) =>
     run(c, log, async () => {
       await requireSession(deps, c);
