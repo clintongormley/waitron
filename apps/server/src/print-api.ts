@@ -274,7 +274,6 @@ export function mountPrintApi(app: Hono, deps: PrintApiDeps, log: Logger): void 
             if (!retryingPrinters.has(job.printerId)) remaining = Math.min(remaining, 2_000);
             continue;
           }
-          if (job.status === "queued") remaining = Math.min(remaining, 2_000);
           const at =
             job.status === "queued"
               ? Date.parse(job.createdAt) + 30_000
@@ -347,7 +346,6 @@ export function mountPrintApi(app: Hono, deps: PrintApiDeps, log: Logger): void 
     rememberAgentBluetooth,
     AGENT_BLUETOOTH_TTL_MS,
     waitForJobs,
-    wakePulls,
     printerProbes,
     bluetoothCommands,
     discoveryLeftMs,

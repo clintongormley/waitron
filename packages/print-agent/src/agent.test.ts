@@ -1662,6 +1662,7 @@ describe("createAgent — push and report", () => {
       await loop;
     }
     expect(c.report).toHaveBeenCalledExactlyOnceWith(A, "a1.s", "ticket", { status: "done" });
+    expect(agent.status.lastJobAt).toBeUndefined();
     held.pull.mockResolvedValueOnce(batch());
     await agent.runOnce();
     expect(c.pullJobs).toHaveBeenLastCalledWith("http://b.test", "a2.s", expect.anything());
@@ -1709,7 +1710,7 @@ describe("createAgent — push and report", () => {
     }
   });
 
-  it("keeps a late failed report out of the first retry on a new primary", async () => {
+  it("retries a late failed report on the new primary with the same token", async () => {
     const B = "http://b.test";
     const write = deferred();
     const host = fakeHost({
@@ -1764,7 +1765,8 @@ describe("createAgent — push and report", () => {
       write.resolve();
       await loop;
     }
-    expect(c.report).toHaveBeenCalledTimes(1);
+    expect(c.report).toHaveBeenCalledTimes(2);
+    expect(c.report).toHaveBeenLastCalledWith(B, "a1.s", "ticket", { status: "done" });
   });
 
   it("does not send kept ticket reports to a newly configured box", async () => {
@@ -3847,6 +3849,45 @@ describe("createAgent — Bluetooth commands", () => {
     // c2 is still remembered; c1 was forgotten when c9 arrived, so it runs a second time.
     expect(forgetFn).toHaveBeenCalledTimes(10);
     expect(outcomesOn(c, 4)).toStrictEqual([{ id: "c1", ok: true }]);
+  });
+
+  it("waits locally after an empty busy pull and runs a repeated Forget once after reporting", async () => {
+    const write = deferred();
+    const sleep = deferred();
+    const forgetFn = vi.fn(async () => ({ ok: true }));
+    const host = fakeHost({
+      config: CONFIG,
+      token: "a1.s",
+      forgetBluetooth: forgetFn,
+      transport: { send: () => write.promise },
+      sleep: vi.fn(() => sleep.promise),
+    });
+    const held = heldPulls();
+    const bluetoothCommands = [forget("c1")];
+    const c = client({
+      pullJobs: held.pull
+        .mockResolvedValueOnce(reply({ jobs: [job("bar")], bluetoothCommands }))
+        .mockResolvedValueOnce(reply({ bluetoothCommands })),
+    });
+    const agent = createAgent({ host, client: c });
+    const loop = agent.start();
+    try {
+      await settle();
+      expect(forgetFn).not.toHaveBeenCalled();
+      expect(host.sleep).toHaveBeenCalledWith(2000);
+      expect(held.pull).toHaveBeenCalledTimes(2);
+      write.resolve();
+      await vi.waitFor(() => expect(held.waits.length).toBeGreaterThan(0));
+      expect(forgetFn).toHaveBeenCalledOnce();
+      expect(c.report).toHaveBeenCalledBefore(forgetFn);
+      expect(sentOn(c, 2).busyPrinterIds).toBeUndefined();
+    } finally {
+      agent.stop();
+      write.resolve();
+      sleep.resolve();
+      held.finish();
+      await loop;
+    }
   });
 
   it("ends a held pull to send an outcome as soon as its command finishes", async () => {

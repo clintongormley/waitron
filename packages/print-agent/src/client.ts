@@ -623,7 +623,7 @@ export function createClient(opts: {
     pullJobs(url, token, inventory, signal) {
       return foldFetch(
         opts.fetch,
-        `${url}/print-api/agent/jobs?wait=25`,
+        `${url}/print-api/agent/jobs${inventory.busyPrinterIds?.length ? "" : "?wait=25"}`,
         30_000,
         {
           method: "POST",

@@ -740,9 +740,10 @@ describe("remote agents with an aged print queue", () => {
       host: fakeHost({
         token,
         config: { serverUrl: "http://box.test", name: "Both printers" },
+        sleep: () => new Promise<void>(() => {}),
         visibleDevices: async () => [{ transport: "usb", localKey: "SN-1", name: "Kitchen" }],
         fetch: async (url, init) => {
-          if (String(url).includes("/agent/jobs?") && ++pulls === 2) {
+          if (new URL(String(url)).pathname.endsWith("/agent/jobs") && ++pulls === 2) {
             await withTransaction(suite.db, (tx) =>
               tx
                 .update(printJobs)
@@ -767,6 +768,7 @@ describe("remote agents with an aged print queue", () => {
       await vi.waitFor(async () => expect((await jobRow(ticket)).status).toBe("done"), {
         timeout: 3000,
       });
+      expect(pulls).toBeGreaterThanOrEqual(2);
       expect(sink.written.map((entry) => [...entry.bytes])).toEqual([[1], [2]]);
       expect((await jobRow(drawer.jobId)).status).toBe("queued");
       release();

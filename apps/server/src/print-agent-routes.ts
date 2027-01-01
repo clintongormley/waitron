@@ -72,7 +72,6 @@ export function mountPrintAgentRoutes(
     wait: number,
     signal: AbortSignal,
   ) => ReturnType<typeof claimInvoicePrintJobs>,
-  wakePulls: (agentId: string) => void,
   printerProbes: ReturnType<typeof createPrinterProbes>,
   bluetoothCommands: ReturnType<typeof createPrinterBluetoothCommands>,
   discoveryLeftMs: () => number,
@@ -337,7 +336,6 @@ export function mountPrintAgentRoutes(
       const updated = await withTransaction(deps.db, (tx) =>
         reportInvoicePrintJob(tx, { agentId, jobId, outcome, invoiceClaim }, deps.now?.()),
       );
-      if (updated) wakePulls(agentId);
       if (updated && diagnostic !== "") {
         log("warn", "print_job.delivery_failed", {
           agentId,
