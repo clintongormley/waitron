@@ -1,4 +1,4 @@
-import { editSecondName } from "./form-translations.test-fixture.js";
+import { editSecondName, nameTargets } from "./form-translations.test-fixture.js";
 import { useLocale } from "../testing/locale-setup.js";
 import { page, userEvent } from "vitest/browser";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
@@ -3370,3 +3370,25 @@ it.each(["en", "es"] as const)(
     }
   },
 );
+
+it("sends the reviewed translation with an inactive extras list", async () => {
+  const { el, host } = await mount({
+    value: { ...addons, active: false },
+    api: {
+      getContentTranslationTargets: nameTargets([addons], false),
+    } as unknown as ExtraListForm["api"],
+  });
+  const submitted = record(host);
+  disclosure(el).open = true;
+  await disclosure(el).updateComplete;
+  await editSecondName(el, "Pick a topping");
+  await click(el, "save");
+  expect(submitted).toMatchObject([
+    {
+      customerName: { es: "Pick a topping" },
+      reviewedNames: {
+        edits: [{ kind: "extra_list", id: addons.id, language: "es", text: "Pick a topping" }],
+      },
+    },
+  ]);
+});

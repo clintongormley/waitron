@@ -520,3 +520,20 @@ it("leaves focus where it was when a follow button is pressed without taking foc
   expect(uploadOf(el)!.image).toBe("own-photo");
   expect(el.shadowRoot!.activeElement).toBe(name);
 });
+
+it("keeps a staged folder review in step with a later main name edit", async () => {
+  const edit = {
+    kind: "included_menu",
+    id: "folder",
+    field: "name",
+    language: "en",
+    expected: "saved",
+    text: "Bar",
+  } as const;
+  const el = await includeForm({ placementId: edit.id, reviewedNames: { edits: [edit] } });
+  await type(el, "names-en", "Counter");
+  expect(submitted(el)).toMatchObject({
+    overrides: { names: { en: "Counter" } },
+    reviewedNames: { edits: [{ ...edit, text: "Counter" }] },
+  });
+});

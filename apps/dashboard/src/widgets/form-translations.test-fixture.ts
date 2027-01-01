@@ -1,3 +1,4 @@
+import { type Mock, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { t } from "../i18n/t.js";
 import { closeReportsDelivered } from "./test-helpers.js";
@@ -34,4 +35,34 @@ export async function editName(
     .getByRole("button", { name: t("action.done"), exact: true })
     .click();
   await closeReportsDelivered();
+}
+
+export function nameTargets(
+  items: { id: string; name: string; customerName?: Record<string, string> | null }[],
+  active: boolean,
+): Mock {
+  const languages = { defaultLanguage: "en", languages: ["en", "es"] };
+  return vi.fn().mockImplementation(async ({ targets: [target] }) => {
+    const item = items.find(({ id }) => id === target.id)!;
+    return {
+      config: languages,
+      offers: [],
+      rows: [
+        {
+          ...target,
+          name: item.name,
+          cells: languages.languages.map((language) => ({
+            ...target,
+            language,
+            field: "name",
+            eligible: active,
+            unavailableReason: active ? null : "inactive",
+            expected: "saved",
+            text: item.customerName![language],
+            inheritedText: null,
+          })),
+        },
+      ],
+    };
+  });
 }

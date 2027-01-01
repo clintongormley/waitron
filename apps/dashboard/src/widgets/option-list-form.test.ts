@@ -1,4 +1,4 @@
-import { editSecondName } from "./form-translations.test-fixture.js";
+import { editSecondName, nameTargets } from "./form-translations.test-fixture.js";
 import { commands, page, userEvent } from "vitest/browser";
 import { afterEach, expect, it, vi } from "vitest";
 import { EMPTY_REQUIRED, registerIcons } from "@waitron/ui";
@@ -2139,29 +2139,7 @@ it("keeps its native dialog open through repeated Escape while busy without a co
 });
 
 it.each([true, false])("reviews list and options together (active %s)", async (active) => {
-  const getContentTranslationTargets = vi.fn().mockImplementation(async ({ targets: [target] }) => {
-    const item = target.id === cooked.id ? cooked : cooked.labels[0]!;
-    return {
-      config: languages,
-      offers: [],
-      rows: [
-        {
-          ...target,
-          name: item.name,
-          cells: languages.languages.map((language) => ({
-            ...target,
-            language,
-            field: "name",
-            eligible: active,
-            unavailableReason: active ? null : "inactive",
-            expected: "saved",
-            text: item.customerName![language],
-            inheritedText: null,
-          })),
-        },
-      ],
-    };
-  });
+  const getContentTranslationTargets = nameTargets([cooked, ...cooked.labels], active);
   const { el, host } = await mount({
     value: { ...cooked, active },
     api: { getContentTranslationTargets },
