@@ -42,7 +42,7 @@ describe.each(["light", "dark"] as const)("unit-form a11y (%s theme)", (theme) =
       theme,
     );
     await el.shadowRoot!.querySelector("wt-modal")!.updateComplete;
-    el.shadowRoot!.querySelector("[data-test=name-en]")!.dispatchEvent(
+    el.shadowRoot!.querySelector("[name=name-es]")!.dispatchEvent(
       new CustomEvent("wt-change", { detail: { value: "kilo" } }),
     );
     await el.updateComplete;

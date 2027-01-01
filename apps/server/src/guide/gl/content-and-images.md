@@ -75,6 +75,9 @@ Un nome cunha suxestión pendente conta como **Por revisar**, non como **Sen tra
 Waitron ponlles nome ás súas unidades
 integradas, como os quilogramos, e por iso non aparecen na páxina **Traducións**.
 
+No formulario da unidade, escolle **Edita as traducións** para cambiar o nome e a abreviatura
+noutros idiomas. Preme **Feito** para volver ao formulario e **Garda** para conservar os cambios.
+
 Usa **Amosa**, **Tipo** e **Busca** para atopar o que queres traducir. Escolle
 **Menú pechado** para os textos dun menú pechado, **Quenda de pratos** para o nome dunha quenda,
 **Imaxe** para a biblioteca de imaxes ou **Motivo** para as anulacións e os descontos. Para editar

@@ -77,6 +77,9 @@ Un nombre con una sugerencia pendiente cuenta como **Por revisar**, no como **Si
 Waitron pone el nombre a sus unidades integradas, como los kilogramos, así que no aparecen en la
 página **Traducciones**.
 
+En el formulario de la unidad, elige **Editar traducciones** para cambiar el nombre y la abreviatura
+en otros idiomas. Pulsa **Listo** para volver al formulario y **Guardar** para conservar los cambios.
+
 Usa **Mostrar**, **Tipo** y **Buscar** para encontrar los nombres que quieres editar.
 Elige **Menú** para el nombre de un menú, **Orden de plato** para el nombre de un plato en el
 orden del servicio, **Imagen** para la biblioteca de imágenes o **Motivo** para Cancelaciones y

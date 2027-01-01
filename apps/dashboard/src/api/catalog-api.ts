@@ -80,6 +80,7 @@ export interface Unit {
 export type UnitWithProductCount = Unit & { productCount: number };
 
 export interface UnitInput {
+  reviewedNames?: import("@waitron/menu").TranslationBatch;
   staffName: string;
   staffAbbreviation: string;
   name: Record<string, string>;

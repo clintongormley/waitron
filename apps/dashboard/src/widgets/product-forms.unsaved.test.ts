@@ -146,11 +146,11 @@ it("Unit measure switch retains its toggle through Keep and reports Discard once
 });
 it("Unit change/revert uses trimmed translations and updates unload protection immediately", async () => {
   const { app, form } = await mount();
-  await edit(form, "abbreviation-es", "kilo");
+  await edit(form, "abbreviation-en", "kilo");
   const dirty = new Event("beforeunload", { cancelable: true });
   window.dispatchEvent(dirty);
   expect(dirty.defaultPrevented).toBe(true);
-  await edit(form, "abbreviation-es", " kg ");
+  await edit(form, "abbreviation-en", " kg ");
   expect(app.leave.coordinator.isDirty()).toBe(false);
   const clean = new Event("beforeunload", { cancelable: true });
   window.dispatchEvent(clean);

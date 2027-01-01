@@ -59,7 +59,7 @@ function submissions(el: UnitForm) {
 }
 async function type(el: UnitForm, testId: string, value: string) {
   const field = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
-    `wt-input[data-test="${testId}"]`,
+    `wt-input[name="${testId}"]`,
   )!;
   await field.updateComplete;
   await userEvent.fill(page.elementLocator(field.shadowRoot!.querySelector("input")!), value);
@@ -70,7 +70,7 @@ async function choosePrecision(el: UnitForm, value: string) {
   await el.updateComplete;
 }
 const errorOf = (el: UnitForm, testId: string): string | null =>
-  el.shadowRoot!.querySelector(`[data-test=${testId}]`)!.getAttribute("error");
+  el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(`[name=${testId}]`)!.error;
 
 it("a stored unit with every field filled opens with Save quiet and disabled, and an untouched press saves nothing", async () => {
   const el = await mount(KILOGRAM);
@@ -97,9 +97,9 @@ it("a new unit holding only spaces is still unchanged", async () => {
 
 it("one edit makes Save primary and enabled, and typing the original back makes it quiet again", async () => {
   const el = await mount(KILOGRAM);
-  await type(el, "abbreviation-en", "kgs");
+  await type(el, "abbreviation-es", "kgs");
   expect(await saveState(el)).toEqual(ready);
-  await type(el, "abbreviation-en", "kg");
+  await type(el, "abbreviation-es", "kg");
   expect(await saveState(el)).toEqual(quiet);
 });
 
@@ -137,14 +137,14 @@ it("a press that reaches Save's handler on an untouched unit saves nothing and s
 it("a changed unit's press sends what the form holds", async () => {
   const el = await mount(KILOGRAM);
   const submit = submissions(el);
-  await type(el, "name-en", "kilo");
+  await type(el, "name-es", "kilo");
   await press(el);
   expect(submit).toHaveBeenCalledOnce();
   expect((submit.mock.calls[0]![0] as CustomEvent).detail).toEqual({
     value: {
       staffName: "Staff unit",
       staffAbbreviation: "su",
-      name: { es: "kilogramo", en: "kilo", ca: "quilogram" },
+      name: { es: "kilo", en: "kilogram", ca: "quilogram" },
       abbreviation: { es: "kg", en: "kg" },
       precision: 3,
       measure: false,

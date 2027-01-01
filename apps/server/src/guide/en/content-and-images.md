@@ -71,6 +71,9 @@ when either field is blank in that language, counting it once when both are blan
 A name with a suggestion waiting counts as **To review**, not **Missing**. Waitron names its
 built-in units, such as kilograms, so they do not appear on the Translations page.
 
+In the unit form, choose **Edit translations** to change the name and abbreviation in other languages.
+Choose **Done** to return to the form, then **Save** to keep your changes.
+
 Use **Show**, **Kind** and **Search** to find the names you want. Choose **Set menu** for
 the wording on a set menu, **Course** for a course name, **Image** for the Image library or **Reason**
 for Cancellations and discounts. To edit courses, you need **Change venue settings**. To edit
