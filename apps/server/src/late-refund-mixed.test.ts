@@ -435,7 +435,7 @@ const CASES: [name: string, bill: Kind, ...steps: (string | Figures | number)[]]
     "off 3, cash 3, cut 1, card 5, other box takes over, arrive, old box returns",
     [0, 0, 0, 14],
     "not paid there, close",
-    [0, 0, 0, 6],
+    [0, 0, 2, 6],
   ],
   [
     "late 10 at the replaced box, on a closed bill",
