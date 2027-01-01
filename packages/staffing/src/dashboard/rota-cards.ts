@@ -110,26 +110,36 @@ export function dailyBreaches(breaches: RosterBreach[], personId: string, busine
 // An empty result allows extra hours. A missing result says nothing about the limit.
 export const UNCHECKED: readonly RosterBreach[] = Object.freeze([]);
 
+export function weeklyExtra(
+  breaches: readonly RosterBreach[],
+  {
+    personId,
+    plannedMinutes,
+    contractedMinutes,
+  }: Pick<RotaWeek["people"][number], "personId" | "plannedMinutes" | "contractedMinutes">,
+) {
+  if (breaches === UNCHECKED) return;
+  for (const breach of breaches) {
+    if (breach.personId === personId && breach.kind === "exceeds_weekly_max")
+      return { over: true, time: formatDayLength(breach.plannedMinutes - breach.maxMinutes) };
+  }
+  if (contractedMinutes && plannedMinutes > contractedMinutes)
+    return { over: false, time: formatDayLength(plannedMinutes - contractedMinutes) };
+}
+
 export function weekHours(
   label: string | TemplateResult,
   week: RotaWeek,
   breaches: RosterBreach[],
   person: RotaWeek["people"][number],
 ) {
-  const { personId, plannedMinutes, contractedMinutes } = person;
+  const { personId } = person;
   const weekly = breaches
     .filter((b) => b.personId === personId && "weekStart" in b)
     .sort((a, b) => Number(a.kind === "days_off") - Number(b.kind === "days_off"));
+  const result = weeklyExtra(breaches, person);
   const extra =
-    breaches !== UNCHECKED &&
-    contractedMinutes !== null &&
-    contractedMinutes > 0 &&
-    plannedMinutes > contractedMinutes &&
-    !weekly.some((b) => b.kind === "exceeds_weekly_max")
-      ? tf("staffing.rota.extra_hours", {
-          extra: formatDayLength(plannedMinutes - contractedMinutes),
-        })
-      : "";
+    result && !result.over ? tf("staffing.rota.extra_hours", { extra: result.time }) : "";
   return html`<small class="hours"
     >${label}${extra ? ` · ${extra}` : ""}${weekly.map((b) => html` · <span class="danger" style="display: inline-block">${cardWarning(week, b)}</span>`)}</small
   >`;

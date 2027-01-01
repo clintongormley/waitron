@@ -4,6 +4,7 @@ import { beforeEach, afterEach, expect, it, onTestFinished } from "vitest";
 import { setLocale } from "@waitron/dashboard-kit";
 import type { Cost } from "@waitron/workforce";
 import "./rota-cost.js";
+import { UNCHECKED } from "./rota-cards.js";
 import { RotaByPerson } from "./rota-by-person.js";
 import { RotaFigure } from "./rota-figure.js";
 import { rotaWeek } from "../testing/rota-fixture.js";
@@ -40,8 +41,8 @@ it.each([null, 0])(
     await panel.updateComplete;
     const lists = panel.shadowRoot!.querySelectorAll("wt-sum-lines");
     expect(lists).toHaveLength(1);
-    expect(lists[0]!.label).toBe("Hours");
-    expect(lists[0]!.lines).toEqual([{ label: "Hours", value: "6 h 15 min" }]);
+    expect(lists[0]!.label).toBe("This week");
+    expect(lists[0]!.lines).toEqual([{ label: "Planned", value: "6 h 15 min" }]);
     expect(lists[0]!.total).toBe("");
   },
 );
@@ -49,12 +50,21 @@ it.each([null, 0])(
 it("shows Ana's contracted hours and all six amounts from her weekly cost", async () => {
   setLocale("en");
   panel.person = { plannedMinutes: 2040, contractedMinutes: 1800 };
+  panel.extra = { over: false, time: "4 h" };
   panel.cost = ana;
   document.body.append(panel);
   await panel.updateComplete;
   const hours = panel.shadowRoot!.querySelector("wt-sum-lines")!;
-  expect(hours.label).toBe("Hours");
-  expect(hours.lines).toEqual([{ label: "Planned / contract", value: "34 / 30 h" }]);
+  expect(hours.label).toBe("This week");
+  expect(hours.lines).toEqual([
+    { label: "Planned", value: "34 h" },
+    { label: "Contract", value: "30 h" },
+    { label: "Extra", value: "4 h" },
+  ]);
+  expect(Array.from(panel.shadowRoot!.querySelectorAll("h3"), (h) => h.textContent)).toEqual([
+    "This week",
+    "Cost this week",
+  ]);
   const sum = panel.shadowRoot!.querySelectorAll("wt-sum-lines")[1]!;
   await sum.updateComplete;
   expect(sum.shadowRoot!.querySelector("dl")!.getAttribute("aria-label")).toBe("Staff cost");
@@ -152,6 +162,21 @@ it.each([true, false])(
     grid.canManage = true;
     grid.canSeePay = pay;
     grid.peopleCosts = { ana };
+    Object.assign(
+      grid.week.people.find((p) => p.personId === "ana")!,
+      { plannedMinutes: 2400, contractedMinutes: 1800 },
+    );
+    grid.breaches = [
+      {
+        kind: "exceeds_weekly_max",
+        personId: "ana",
+        weekStart: grid.week.week,
+        plannedMinutes: 2400,
+        maxMinutes: 2160,
+        extraMinutes: 360,
+        source: { kind: "contract" },
+      },
+    ];
     grid.timeOff = new Map([
       [
         "ana",
@@ -185,6 +210,11 @@ it.each([true, false])(
     expect(content.shadowRoot!.querySelectorAll("wt-sum-lines")[1]?.total).toBe(
       pay ? "€711.85" : undefined,
     );
+    expect(content.shadowRoot!.querySelector("wt-sum-lines")!.lines.at(-1)).toEqual({
+      label: "Extra, over the limit",
+      value: "4 h",
+      tone: "danger",
+    });
     const body = content.shadowRoot!.textContent!.replace(/\s+/g, " ");
     expect(body).toContain("Time off owed 9 h");
     expect(body).toContain("To be taken by 28 Dec 4 h");
@@ -192,7 +222,13 @@ it.each([true, false])(
     const deadlines = [...content.shadowRoot!.querySelectorAll(".hours")].slice(-2);
     expect(getComputedStyle(deadlines[0]!).color).not.toBe(getComputedStyle(deadlines[1]!).color);
     grid.canSeePay = false;
+    grid.breaches = UNCHECKED as typeof grid.breaches;
     await grid.updateComplete;
+    await content.updateComplete;
+    expect(content.shadowRoot!.querySelector("wt-sum-lines")!.lines).toEqual([
+      { label: "Planned", value: "40 h" },
+      { label: "Contract", value: "30 h" },
+    ]);
 
     expect(content.shadowRoot!.querySelectorAll("wt-sum-lines")).toHaveLength(1);
     await userEvent.keyboard("{Escape}");
@@ -385,6 +421,6 @@ it("shows hours to make up without an invented deadline or cost", async () => {
   expect(panel.shadowRoot!.textContent).not.toContain("To be taken by");
   const lists = panel.shadowRoot!.querySelectorAll("wt-sum-lines");
   expect(lists).toHaveLength(1);
-  expect(lists[0]!.label).toBe("Hours");
+  expect(lists[0]!.label).toBe("This week");
   expect(panel.shadowRoot!.querySelector("wt-sum-lines[total]")).toBeNull();
 });

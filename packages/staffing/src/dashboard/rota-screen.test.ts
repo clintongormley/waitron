@@ -1167,8 +1167,8 @@ it("keeps shifts and reports a failed cost read without showing zero", async () 
         popup.querySelector("rota-cost")!.getBoundingClientRect().bottom,
     )
     .toBeCloseTo(12, 0);
-  expect(popup.textContent?.replace(/\s+/g, " ")).toContain(
-    "Staff cost, whole week · 30 Nov – 6 Dec 2026",
+  expect(popup.querySelector(".cost-context")?.textContent?.trim().replace(/\s+/g, " ")).toBe(
+    "30 Nov – 6 Dec 2026",
   );
   screen.permissions = managers;
   await expect.poll(() => popup.textContent).not.toContain("Staff cost");

@@ -14,6 +14,7 @@ import "./rota-popup.js";
 import { leftToBrowser } from "@waitron/ui";
 import { rotaPath } from "./rota-path.js";
 import { bookingDates, hoursText } from "@waitron/workforce/hours-strings";
+import { weeklyExtra } from "./rota-cards.js";
 import { money } from "./rota-cost.js";
 import { css, html, nothing } from "lit";
 import "@waitron/ui/src/components/wt-row-actions.js";
@@ -44,13 +45,12 @@ export function personPopup(grid: Grid) {
     ${
       person
         ? html`<strong>${person.name}</strong>
-            <div class="cost-context">
-              ${grid.canSeePay ? t("staffing.cost.week") + " · " : nothing}${rotaWeekTitle(grid.week.week)}
-            </div>
+            <div class="cost-context">${rotaWeekTitle(grid.week.week)}</div>
             <rota-cost
               .people=${grid.week.people}
               .monday=${grid.week.week}
               .timeOff=${grid.timeOff?.get(person.personId)}
+              .extra=${weeklyExtra(grid.breaches, person)}
               .person=${person}
               .cost=${grid.canSeePay ? grid.peopleCosts?.[person.personId] : undefined}
             ></rota-cost>
