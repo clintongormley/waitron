@@ -43,6 +43,10 @@ export interface OfferedBookingTime extends BookingAsk {
   date: string;
   time: string;
   businessDay: string;
+  /** The areas with a table for the party. */
+  zoneIds: readonly string[];
+  /** The booking being changed can keep its own tables. */
+  stays: boolean;
   /** `HH:MM`; null for the rest of the service. */
   until: string | null;
   /** When the table is free again, also when `until` is null. */

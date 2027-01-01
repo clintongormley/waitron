@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import {
   departments,
   diningTables,
+  floorZones,
   outgoingMail,
   subscribeToChanges,
   withTransaction,
@@ -9,12 +10,13 @@ import {
 } from "@waitron/db";
 import { seedNode, seedVenue, seedZone } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import type { CheckOffer, GuestTimeAsk, OfferedBookingTime } from "@waitron/module";
+import type { BookingRoom, CheckOffer, GuestTimeAsk, OfferedBookingTime } from "@waitron/module";
 import { decimal } from "@waitron/shared";
 import { asc, eq } from "drizzle-orm";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { getBooking, recordBookingAdvance } from "../bookings.js";
 import { bookings, bookingTables } from "../schema/bookings.js";
+import { paintDay, seedBooking } from "../testing/booking-slot.js";
 import { fakeCore } from "../testing/fake-core.js";
 import { BOOKINGS_TEST_MIGRATIONS } from "../testing/migrations.js";
 import { at, businessDay, oneTable } from "../testing/one-table.js";
@@ -36,10 +38,14 @@ const guest = {
 
 const offers =
   (over: Partial<OfferedBookingTime> = {}): CheckOffer =>
-  async (_tx, _room, { date, time }) => ({
+  async (tx, _room, { date, time, zoneId, changing }) => ({
     date,
     time,
     businessDay: date,
+    zoneIds: zoneId
+      ? [zoneId]
+      : (await tx.select({ id: floorZones.id }).from(floorZones)).map(({ id }) => id),
+    stays: changing !== undefined,
     until: "20:30",
     untilAt: at("20:30"),
     asks: null,
@@ -77,8 +83,12 @@ async function venue(tx: Transaction) {
   const addTable = async (label: string, seats: number, zoneId = fixture.zoneId) => {
     const [table] = await tx.insert(diningTables).values({ zoneId, label }).returning();
     fixture.units.push({ tableIds: [table!.id], zoneId, seats, order: fixture.units.length });
+    return table!.id;
   };
-  return { ...fixture, save, set, status, change, addTable };
+  const tablesOf = async (id: string) => (await getBooking(tx, id))?.tables.map((t) => t.name);
+  const sitAt = (bookingId: string, tableId: string) =>
+    tx.insert(bookingTables).values({ bookingId, tableId, position: 0 });
+  return { ...fixture, save, set, status, change, addTable, tablesOf, sitAt };
 }
 
 const inVenue = (run: (v: Awaited<ReturnType<typeof venue>>, tx: Transaction) => Promise<void>) =>
@@ -178,6 +188,99 @@ describe("book", () => {
     expect(await suite.db.select({ id: bookings.id }).from(bookings)).toEqual([{ id: first }]);
     expect(await suite.db.select().from(bookingTables)).toHaveLength(1);
   });
+
+  it.each(["free", "taken"])(
+    "keeps to the area offered, its table %s, and not to the one kept for walk-ins",
+    (terraceTable) =>
+      inVenue(async ({ save, set, book, addTable, tablesOf, sitAt, zoneId, ask }, tx) => {
+        const { id: terrace } = await seedZone(tx, {
+          name: "Terrace",
+          departmentId: ask.departmentId,
+        });
+        const outside = await addTable("14", 6, terrace);
+        await paintDay(tx, ask.departmentId, businessDay, {
+          "13:00-23:30": {
+            zones: [
+              { zoneId, sizes: [], walkInTables: 1 },
+              { zoneId: terrace, sizes: [], walkInTables: 0 },
+            ],
+          },
+        });
+        const offer = offers({ zoneIds: [terrace] });
+        if (terraceTable === "free") {
+          const id = idOf(await save(offer, { zoneId: null }));
+          expect((await getBooking(tx, id))?.wantedZoneId).toBeNull();
+          expect(await tablesOf(id)).toEqual(["14"]);
+          return;
+        }
+        const other = await book("19:00");
+        await set(other, { source: "online" });
+        await sitAt(other, outside);
+        expect(await save(offer, { zoneId: null })).toBe("full");
+        expect(await tx.select({ id: bookings.id }).from(bookings)).toEqual([{ id: other }]);
+        expect(await tablesOf(other)).toEqual(["14"]);
+      }),
+  );
+
+  it("finds the table in one area that a search through all of them misses", () =>
+    inVenue(async ({ save, tablesOf, sitAt, room, zoneId: terrace, ask, createdBy }, tx) => {
+      const { departmentId } = ask;
+      const { id: garden } = await seedZone(tx, { name: "Garden", departmentId });
+      const figures = [
+        ["T1", 4, ["T2"]],
+        ["G1", 4, []],
+        ["T2", 4, ["T1", "T3"]],
+        ["T3", 8, ["T2", "T4"]],
+        ["G2", 6, ["G3"]],
+        ["T4", 4, ["T3"]],
+        ["G3", 6, ["G2"]],
+      ] as const;
+      const ids = new Map<string, string>();
+      for (const [label] of figures) {
+        const zoneId = label.startsWith("T") ? terrace : garden;
+        const [table] = await tx.insert(diningTables).values({ zoneId, label }).returning();
+        ids.set(label, table!.id);
+      }
+      const tables = figures.map(([label, seats, across], order) => ({
+        id: ids.get(label)!,
+        zoneId: label.startsWith("T") ? terrace : garden,
+        seats,
+        lostPerSide: 1,
+        moveable: true,
+        order,
+        beside: { across: across.map((other) => ids.get(other)!), down: [] },
+      }));
+      const read: BookingRoom["read"] = async (_, { arrivals }) => ({
+        layoutOf: new Map([...arrivals.keys()].map((key) => [key, "front"])),
+        layouts: new Map([["front", { units: [], tables }]]),
+        inUse: [],
+      });
+      vi.spyOn(room, "read").mockImplementation(read);
+      for (const [id, partySize, time, until, label] of [
+        ["two", 2, "17:45", "19:45", "T4"],
+        ["eight", 8, "18:15", "20:15", "T3"],
+        ["four", 4, "18:45", "20:45", "T2"],
+        ["three", 3, "18:45", "20:45", "G1"],
+      ] as const) {
+        await seedBooking(tx, {
+          id,
+          departmentId,
+          createdBy,
+          partySize,
+          contactName: "Taylor",
+          chosenBy: "waitron",
+          businessDay,
+          bookingDate: businessDay,
+          bookingTime: time,
+          arrivesAt: at(time).toISOString(),
+          untilAt: at(until).toISOString(),
+        });
+        await sitAt(id, ids.get(label)!);
+      }
+      const offer = offers({ zoneIds: [terrace, garden], untilAt: at("21:00") });
+      const id = idOf(await save(offer, { party: 12, zoneId: null }));
+      expect((await tablesOf(id))!.every((name) => name.startsWith("G"))).toBe(true);
+    }));
 
   it("passes on a failure that is not a missing table", () =>
     inVenue(async ({ save }) => {
@@ -346,6 +449,53 @@ describe("change", () => {
       expect(await getBooking(tx, other)).toEqual(before[1]);
     }));
 
+  it.each([
+    ["waitron", false],
+    ["person", false],
+    ["waitron", true],
+    ["person", true],
+  ] as const)(
+    "moves half an hour at its own table, chosen by %s, a smaller one free and the area's number of couples reached: %s",
+    (chosenBy, reached) =>
+      inVenue(async ({ save, set, change, book, addTable, tablesOf, sitAt, ...rest }, tx) => {
+        const { zoneId, ask } = rest;
+        const couple = { party: 2, zoneId: null };
+        const id = idOf(await save(offers({ untilAt: at("23:00") }), { ...couple, time: "21:00" }));
+        await set(id, { chosenBy });
+        await addTable("14", 2);
+        if (reached) {
+          const other = await book("21:00");
+          await set(other, { source: "online" });
+          await sitAt(other, await addTable("15", 2));
+          const zones = [{ zoneId, sizes: [null, 1], walkInTables: 0 }];
+          await paintDay(tx, ask.departmentId, businessDay, { "13:00-23:30": { zones } });
+        }
+        const offer = offers({ untilAt: at("23:30") });
+        expect(await change(id, { ...couple, time: "21:30" }, { offer })).toEqual({
+          changed: true,
+        });
+        expect(await getBooking(tx, id)).toMatchObject({ bookingTime: "21:30:00", chosenBy });
+        expect(await tablesOf(id)).toEqual(["12"]);
+      }),
+  );
+
+  it.each(["waitron", "person"] as const)(
+    "takes another table on a day its own, chosen by %s, is taken, and gives its own away",
+    (chosenBy) =>
+      inVenue(async ({ save, set, change, book, addTable, tablesOf }) => {
+        const id = idOf(await save());
+        await set(id, { chosenBy });
+        const waiting = await book("19:30");
+        const untilAt = new Date(nextDay + "T20:30Z");
+        idOf(await save(offers({ untilAt }), { date: nextDay }));
+        await addTable("14", 6);
+        const offer = offers({ untilAt, stays: false });
+        expect(await change(id, { date: nextDay }, { offer })).toEqual({ changed: true });
+        expect(await tablesOf(id)).toEqual(["14"]);
+        expect(await tablesOf(waiting)).toEqual(["12"]);
+      }),
+  );
+
   it.each(["waitron", "person"] as const)(
     "leaves both bookings as they were when no table is left, its own chosen by %s",
     (chosenBy) =>
@@ -384,7 +534,8 @@ describe("change", () => {
       const id = idOf(await save(offers(), { party: 2 }));
       await set(id, { chosenBy });
       const to = asked === "terrace" ? { party: 2, zoneId: terrace } : { ...asked, zoneId: null };
-      expect(await change(id, to, { moment: at("18:00"), lastChangeMinutes: 30 })).toEqual({
+      const offer = offers({ stays: asked !== "terrace" });
+      expect(await change(id, to, { offer, moment: at("18:00"), lastChangeMinutes: 30 })).toEqual({
         changed: true,
       });
       expect(await getBooking(tx, id)).toMatchObject({ chosenBy: chosenAfter, tables: [{ name }] });

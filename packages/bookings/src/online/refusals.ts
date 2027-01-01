@@ -8,8 +8,8 @@ import { MAX_PARTY, type BookingProfile } from "./profile.js";
 import type { OnlineBookingSettings } from "./settings.js";
 import { zoneLimits } from "./size-check.js";
 
-/** Why a guest cannot book a time; `asks_staff` only from `checkOffer`, for a changed booking. */
-export type BookingRefusal = "off" | "not_open" | "too_late" | "too_many" | "full" | "asks_staff";
+/** Why a guest cannot book a time. */
+export type BookingRefusal = "off" | "not_open" | "too_late" | "too_many" | "full";
 
 /** Why staff must accept a booking. */
 export type StaffReason = "partySize" | "notice" | "always";

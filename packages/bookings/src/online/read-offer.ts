@@ -135,9 +135,7 @@ export async function checkOffer(
   const day = await read(businessDay ?? "");
   if (typeof day === "string") return day;
   const arrival = day.arrivals.find(({ date, time }) => date === ask.date && time === ask.time);
-  const offer = offerAt(day, guest, arrival);
-  if (typeof offer === "string") return offer;
-  return guest.changing && offer.asks !== null ? "asks_staff" : offer;
+  return offerAt(day, guest, arrival);
 }
 
 export async function nextForTwo(

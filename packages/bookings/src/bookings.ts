@@ -564,7 +564,11 @@ export async function planBookingUpdate(
   const dateChanges = patch.bookingDate !== undefined && patch.bookingDate !== stored.bookingDate;
   const timeChanges = time !== undefined && time !== stored.bookingTime;
   const replaceAutomatic =
-    room && !tableChanges && stored.chosenBy === "waitron" && (dateChanges || timeChanges);
+    room &&
+    !patch.guest &&
+    !tableChanges &&
+    stored.chosenBy === "waitron" &&
+    (dateChanges || timeChanges);
   const ids = tableChanges
     ? (patch.tables ?? (patch.tableId ? [patch.tableId] : []))
     : replaceAutomatic

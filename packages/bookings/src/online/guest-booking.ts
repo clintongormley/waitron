@@ -1,7 +1,7 @@
-import { diningTables, floorZones, withRecoverableWrite, type Transaction } from "@waitron/db";
+import { floorZones, withRecoverableWrite, type Transaction } from "@waitron/db";
 import type { BookingGuestSaves, OfferedBookingTime } from "@waitron/module";
 import { AppError, hasCode } from "@waitron/shared";
-import { and, eq, inArray, ne } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import "../errors.js";
 import { readListedBooking } from "../booking-list.js";
 import {
@@ -12,6 +12,7 @@ import {
   type Booking,
 } from "../bookings.js";
 import { arrangeAfterClosure } from "../routes.js";
+import type { GuestPlaces } from "../settle-room.js";
 import { venueWallClockAt } from "../wall-clock.js";
 import { queueBookingEmail } from "./guest-mail.js";
 
@@ -48,13 +49,21 @@ const savedOrFull = <T>(tx: Transaction, save: () => Promise<T>) =>
     throw error;
   });
 
-async function outsideArea(tx: Transaction, id: string, zoneId: string) {
-  const ids = (await getBooking(tx, id))!.tables.flatMap((table) => table.id ?? []);
-  const outside = await tx
-    .select({ id: diningTables.id })
-    .from(diningTables)
-    .where(and(inArray(diningTables.id, ids), ne(diningTables.zoneId, zoneId)));
-  return outside.length > 0;
+/** The guest's own tables where they still serve, else any in the areas offered. */
+async function savedInOrder<T>(
+  tx: Transaction,
+  { zoneIds, stays }: OfferedBookingTime,
+  save: (guest: GuestPlaces) => Promise<T>,
+) {
+  // One search through several areas can run out of steps where one through a single area does not.
+  const areas = zoneIds.length > 1 ? [zoneIds, ...zoneIds.map((id) => [id])] : [zoneIds];
+  const tries = areas.map((area) => ({ zoneIds: area, stays: false }));
+  if (stays) tries.unshift({ zoneIds, stays });
+  for (const guest of tries) {
+    const saved = await savedOrFull(tx, () => save(guest));
+    if (saved !== "full") return saved;
+  }
+  return "full";
 }
 
 export const BOOKINGS_GUEST_SAVES: BookingGuestSaves = {
@@ -107,7 +116,7 @@ export const BOOKINGS_GUEST_SAVES: BookingGuestSaves = {
     const offered = await offer(tx, room, ask, now);
     if (typeof offered === "string") return offered;
     if (kind === "booking" && offered.asks !== null) return asksStaff(offered);
-    return savedOrFull(tx, async () => {
+    return savedInOrder(tx, offered, async (places) => {
       const saved = await createBooking(
         tx,
         {
@@ -120,6 +129,7 @@ export const BOOKINGS_GUEST_SAVES: BookingGuestSaves = {
           contactPhone: guest.phone,
           notes: guest.note ?? undefined,
           createdBy: null,
+          guest: places,
           online: {
             status: offered.asks === null ? "booked" : "requested",
             asks: offered.asks,
@@ -158,32 +168,27 @@ export const BOOKINGS_GUEST_SAVES: BookingGuestSaves = {
     const offered = await offer(tx, room, { ...ask, departmentId, changing: id }, now);
     if (typeof offered === "string") return offered;
     if (offered.asks !== null) return asksStaff(offered);
-    const save = (tables?: null) =>
-      savedOrFull(tx, async () => {
-        const served = await updateBooking(
-          tx,
-          id,
-          {
-            tables,
-            departmentId,
-            zoneId: ask.zoneId,
-            partySize: ask.party,
-            bookingDate: offered.date,
-            bookingTime: offered.time,
-            kept: { untilAt: offered.untilAt.toISOString(), openEnded: offered.until === null },
-          },
-          undefined,
-          room,
-          now,
-        );
-        if (!served || (ask.zoneId !== null && (await outsideArea(tx, id, ask.zoneId))))
-          throw noTable;
-        return { changed: true };
-      });
-    // The room never moves a booking whose table staff chose or that is under two hours away, even
-    // from too small a table or another area. Only then does Waitron choose afresh.
-    const saved = await save();
-    return saved === "full" ? save(null) : saved;
+    return savedInOrder(tx, offered, async (places) => {
+      const served = await updateBooking(
+        tx,
+        id,
+        {
+          tables: places.stays ? undefined : null,
+          guest: places,
+          departmentId,
+          zoneId: ask.zoneId,
+          partySize: ask.party,
+          bookingDate: offered.date,
+          bookingTime: offered.time,
+          kept: { untilAt: offered.untilAt.toISOString(), openEnded: offered.until === null },
+        },
+        undefined,
+        room,
+        now,
+      );
+      if (!served) throw noTable;
+      return { changed: true };
+    });
   },
 
   arrange: arrangeAfterClosure,

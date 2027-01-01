@@ -62,6 +62,8 @@ export interface OfferedTime {
   businessDay: string;
   /** The areas with a table for the party. */
   zoneIds: readonly string[];
+  /** The booking being changed can keep its own tables. */
+  stays: boolean;
   /** HH:MM; null: the rest of the service. */
   until: string | null;
   untilAt: Date;
@@ -97,16 +99,20 @@ export function offerAt(
   // Tables Waitron chose are the guest's own only for a stay that meets the one they were for.
   const own = changing && (changing.chosenBy === "person" || overlap(changing, stay));
   const held = own ? changing.held : [];
-  const wanted = { id: changing?.id ?? "new", party, ...stay, layout, zoneLimits: limits, held };
+  const wanted = { id: changing?.id ?? "new", party, ...stay, layout, zoneLimits: limits };
   const walkInTables = walkInTablesOf(profile);
   const { tables, units } = day.layouts.get(layout)!;
   const places = [...tables.map(({ id, zoneId }) => ({ zoneId, tableIds: [id] })), ...units];
-  const finds = (zoneId: string, mayMove: boolean) =>
+  // A save that looks for other tables has dropped the guest's own.
+  const finds = (zoneId: string, keeping: readonly string[]) =>
     findsPlace(
       {
         layouts: day.layouts,
         busy: day.busy,
-        bookings: [...others, { ...wanted, zoneIds: [zoneId], mayMove }],
+        bookings: [
+          ...others,
+          { ...wanted, zoneIds: [zoneId], held: keeping, mayMove: keeping.length === 0 },
+        ],
         walkInTables,
         wanted: wanted.id,
         steps: OFFER_STEPS,
@@ -120,17 +126,19 @@ export function offerAt(
     held.every((id) =>
       places.some((place) => place.zoneId === zoneId && place.tableIds.includes(id)),
     ) &&
-    finds(zoneId, false);
-  const zoneIds = [...new Set(places.map(({ zoneId }) => zoneId))].filter(
-    (zoneId) =>
-      (ask.zoneId === null || zoneId === ask.zoneId) && (keepsHeld(zoneId) || finds(zoneId, true)),
+    finds(zoneId, held);
+  const asked = [...new Set(places.map(({ zoneId }) => zoneId))].filter(
+    (zoneId) => ask.zoneId === null || zoneId === ask.zoneId,
   );
+  const home = asked.find(keepsHeld);
+  const zoneIds = asked.filter((zoneId) => zoneId === home || finds(zoneId, []));
   if (zoneIds.length === 0) return "full";
   return {
     date,
     time,
     businessDay,
     zoneIds,
+    stays: home !== undefined,
     until: kept.openEnded ? null : venueLocalMoment(kept.until, day.clock)!.timeOfDay,
     untilAt: kept.until,
     sitting: profile.arrivals.kind === "sittings",

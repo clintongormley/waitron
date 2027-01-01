@@ -21,6 +21,7 @@ import {
   bookings,
   bookingTables,
   BOOKINGS_CUSTOMERS,
+  BOOKINGS_GUEST_SAVES,
   checkOffer,
   offerDay,
   offerDays,
@@ -239,7 +240,7 @@ it("keeps a changed booking its table on a full night, and adds a guest unless s
   const four = { party: 4, changing: ours };
   const asked = { time: "21:15", asks: "partySize", asksLimit: 3 };
   expect(await r.day(four)).toContainEqual(expect.objectContaining(asked));
-  expect(await r.check(four, "21:15")).toBe("asks_staff");
+  expect(await r.check(four, "21:15")).toMatchObject({ asks: "partySize", asksLimit: 3 });
   expect(await r.check({ party: 4 }, "21:15")).toBe("full");
 
   await r.book(2, "21:00", r.table("A3"));
@@ -266,7 +267,10 @@ it("keeps the table a person chose on another day too, and knows only the depart
   expect(await word()).toEqual(new Map([[saturday, "open"]]));
 
   await r.paint(saturday, { name: "Asks", zones, accept });
-  expect(await r.check(change, "21:00", saturday)).toBe("asks_staff");
+  expect(await r.check(change, "21:00", saturday)).toMatchObject({
+    asks: "always",
+    asksLimit: null,
+  });
   const elsewhere = await inTx(r.venue, (tx) => createDepartment(tx, { name: "Bar" }));
   await suite.db.update(bookings).set({ departmentId: elsewhere.id }).where(eq(bookings.id, ours));
   expect(await r.check(change, "21:00", saturday)).toBe("full");
@@ -307,7 +311,7 @@ it("counts the guests and the table of a request nobody has answered", async () 
   expect(await r.check({ ...couple, changing: sitting }, "21:00", saturday)).toBe("full");
 });
 
-it("accepts every time it offers, on 200 evenings", async () => {
+it("accepts and saves every time it offers, on 200 evenings", async () => {
   const r = await restaurant({ inside: [2, 4, 4, 2], terrace: [4, 2, 4] });
   const saturday = "2026-10-17";
   const sizes = [null, 1, 2, 1, null, 1, 1, 1];
@@ -321,6 +325,15 @@ it("accepts every time it offers, on 200 evenings", async () => {
   await r.paint(friday, { arrivals });
   await r.paint(saturday, { arrivals, zones });
   const pick = seeded(1013);
+  const guest = {
+    name: "Laura",
+    phone: "+34 600 000 002",
+    email: "laura@example.com",
+    allergens: [],
+    note: null,
+    language: "en",
+  };
+  const undo = new Error("undo");
   let offered = 0;
   for (let evening = 0; evening < 200; evening++) {
     await suite.db.delete(bookingTables);
@@ -336,10 +349,41 @@ it("accepts every time it offers, on 200 evenings", async () => {
       zoneId,
       changing: pick(2) ? ids[pick(ids.length)] : undefined,
     };
-    for (const time of await r.day(ask, day)) {
+    const times = await r.day(ask, day);
+    for (const time of times) {
       offered++;
       expect(await r.check(ask, time.time, time.date), `evening ${evening}`).toEqual(time);
     }
+    if (times.length === 0) continue;
+    const { date, time } = times[evening % times.length]!;
+    const { changing, party } = ask;
+    const wish = { party, zoneId, date, time };
+    await expect(
+      inTx(r.venue, async (tx) => {
+        const saves = BOOKINGS_GUEST_SAVES;
+        const saved = changing
+          ? await saves.change(
+              tx,
+              changing,
+              wish,
+              { lastChangeMinutes: 120 },
+              checkOffer,
+              r.room,
+              monday,
+            )
+          : await saves.book(
+              tx,
+              { ...wish, departmentId: r.departmentId, kind: "booking", guest },
+              checkOffer,
+              r.room,
+              monday,
+            );
+        expect(saved, `evening ${evening}`).toEqual(
+          changing ? { changed: expect.any(Boolean) } : { id: expect.any(String) },
+        );
+        throw undo;
+      }),
+    ).rejects.toBe(undo);
   }
   expect(offered).toBeGreaterThan(200);
 });
