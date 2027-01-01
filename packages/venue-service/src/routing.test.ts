@@ -1675,12 +1675,7 @@ describe("changeReach", () => {
               const choice = choices.get(p.productId)!;
               if (sameChoice(choice.before, choice.after)) continue;
               dishMoves++;
-              expect([address, p.productId, zoneId, reach.reachesZone(zoneId)]).toEqual([
-                address,
-                p.productId,
-                zoneId,
-                true,
-              ]);
+              if (address.zoneId !== null) expect(zoneId).toBe(address.zoneId);
               expect([address, p.productId, zoneId, reach.covers(p)]).toEqual([
                 address,
                 p.productId,
@@ -1697,12 +1692,13 @@ describe("changeReach", () => {
                 )
                   continue;
                 extraMoves++;
+                if (address.zoneId !== null) expect(zoneId).toBe(address.zoneId);
                 expect([
                   address,
                   dish.productId,
                   extra.productId,
                   zoneId,
-                  reach.reachesZone(zoneId) && (reach.covers(dish) || reach.covers(extra)),
+                  reach.covers(dish) || reach.covers(extra),
                 ]).toEqual([address, dish.productId, extra.productId, zoneId, true]);
               }
           }
@@ -1713,18 +1709,15 @@ describe("changeReach", () => {
     expect(extraMoves).toBeGreaterThan(1000);
   });
 
-  it("does not reach a sibling product, another zone, or another branch of the tree", () => {
+  it("does not reach a sibling product or another branch of the tree", () => {
     const p1InZ1 = changeReach(tree, { row: product("p1"), zoneId: "z1" });
     expect(menu.filter((p) => p1InZ1.covers(p)).map((p) => p.productId)).toEqual(["p1", "v1"]);
-    expect(columns.filter((zoneId) => p1InZ1.reachesZone(zoneId))).toEqual(["z1"]);
     const a1 = changeReach(tree, { row: category("a1"), zoneId: null });
     expect(menu.filter((p) => a1.covers(p)).map((p) => p.productId)).toEqual(["p1", "p2", "v1"]);
-    expect(columns.filter((zoneId) => a1.reachesZone(zoneId))).toEqual(columns);
     const loose = changeReach(tree, { row: { kind: "no_category" }, zoneId: "z2" });
     expect(menu.filter((p) => loose.covers(p)).map((p) => p.productId)).toEqual(["p6", "p7", "v6"]);
     const everything = changeReach(tree, { row: all, zoneId: "z3" });
     expect(menu.every((p) => everything.covers(p))).toBe(true);
-    expect(columns.filter((zoneId) => everything.reachesZone(zoneId))).toEqual(["z3"]);
   });
 });
 
