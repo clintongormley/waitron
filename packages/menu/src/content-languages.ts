@@ -11,7 +11,6 @@ import {
 import { sql } from "drizzle-orm";
 import { readSettings, VENUE_SETTINGS, saveVenueFields } from "@waitron/db";
 import { liveTranslationRows } from "./content-translation-candidates.js";
-import { clearOldMainLanguageSources } from "./content-translation-sources.js";
 import "./errors.js";
 
 /**
@@ -194,7 +193,6 @@ export async function writeContentLanguages(
   personId: string | null = null,
 ): Promise<void> {
   const values = checkedContentLanguages(config, requiredLanguages);
-  const before = await readSavedContentLanguages(tx);
   await saveVenueFields(
     tx,
     {
@@ -203,5 +201,4 @@ export async function writeContentLanguages(
     },
     personId,
   );
-  await clearOldMainLanguageSources(tx, before?.defaultLanguage, values.defaultLanguage);
 }

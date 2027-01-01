@@ -71,12 +71,13 @@ export async function listTranslationGapCounts(
   const result = await tx.execute<{
     language: string;
     count: number;
-    outOfDate: number;
-  }>(sql`${translationGapsQuery(config, kinds, contributions)}, old as (${outOfDateItems(config)})
-    select enabled.value as language, count(gaps.id) as count,
-      (select count(*) from old where old.language = enabled.value) as outOfDate
+    outOfDate: number | null;
+  }>(sql`${translationGapsQuery(config, kinds, contributions)},
+      old as (select language, count(*) as total from (${outOfDateItems(config)}) group by language)
+    select enabled.value as language, count(gaps.id) as count, old.total as outOfDate
     from json_each(${JSON.stringify(config.languages)}) as enabled
       left join gaps on gaps.language = enabled.value
+      left join old on old.language = enabled.value
     group by enabled.key order by enabled.key`);
   return result.rows.map(({ outOfDate, ...row }) => (outOfDate ? { ...row, outOfDate } : row));
 }

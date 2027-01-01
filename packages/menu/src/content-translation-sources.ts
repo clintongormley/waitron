@@ -102,8 +102,8 @@ export async function clearOldMainLanguageSources(
     await tx.delete(translationSources).where(eq(translationSources.language, before));
 }
 
-/** An included menu taken out of its menu keeps its rows: its delete trigger cannot tell a removal
- * from a save, which adds the same id again. */
+/** The delete trigger cannot tell an included menu taken out of its menu from a save, which adds the
+ * same id again, so it leaves rows for both. */
 export async function pruneRemovedFolderSources(tx: Transaction): Promise<void> {
   await tx
     .delete(translationSources)
