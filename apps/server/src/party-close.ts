@@ -245,38 +245,22 @@ export async function readFamilyBills(
     .where(inArray(workingOrders.partyId, [...family]))
     .groupBy(workingOrders.id);
 }
-/** {@link readFamilyBills}; whether any of them still owes ({@link billOwes}), a settled bill not
- * left unpaid owing what a refund left it owing; and whether such a settled bill holds more than it
- * owes, which Finish table refuses as it refuses an open bill paid over. A settled bill's money is
- * read only when no other bill owes, and never for `paidInFull`, a bill just settled by its
- * payments. */
-export async function readFamilyOwing(
+
+/** Whether a settled bill not left unpaid holds more than it owes, which Finish table refuses as it
+ * refuses an open bill paid over. */
+export async function familySettledOverpaid(
   tx: Transaction,
-  family: readonly string[],
-  paidInFull?: string,
-): Promise<{
-  bills: Awaited<ReturnType<typeof readFamilyBills>>;
-  owes: boolean;
-  settledOverpaid: boolean;
-}> {
-  const bills = await readFamilyBills(tx, family);
-  if (await familyOwesBeforeSettlement(tx, bills))
-    return { bills, owes: true, settledOverpaid: false };
+  bills: Awaited<ReturnType<typeof readFamilyBills>>,
+): Promise<boolean> {
+  const settled = bills.filter((bill) => bill.status === "settled" && !bill.leftUnpaid);
   const money = await closedMoneyCountedOnce(
     tx,
-    bills
-      .filter((bill) => bill.status === "settled" && !bill.leftUnpaid && bill.id !== paidInFull)
-      .map((bill) => bill.id),
+    settled.map((bill) => bill.id),
   );
-  const owed = [...money.values()].map((read) => read.owed);
-  return {
-    bills,
-    owes: owed.some((cents) => cents > 0),
-    settledOverpaid: owed.some((cents) => cents < 0),
-  };
+  return [...money.values()].some(({ owed }) => owed < 0);
 }
 
-async function familyOwesBeforeSettlement(
+export async function familyOwesBeforeSettlement(
   tx: Transaction,
   bills: Awaited<ReturnType<typeof readFamilyBills>>,
 ) {
@@ -289,9 +273,9 @@ async function familyOwesBeforeSettlement(
 export async function owesBeforeSettlement(
   tx: Transaction,
   billId: string,
-  bill: Omit<Parameters<typeof billOwes>[0], "settledOwing">,
+  bill: Parameters<typeof billOwes>[0],
 ) {
-  if (!billOwes({ ...bill, settledOwing: false })) return false;
+  if (!billOwes(bill)) return false;
   if (bill.status !== "placed") return true;
   return !(await coveredWithCountedCards(tx, billId));
 }
@@ -310,19 +294,14 @@ export async function coveredWithCountedCards(tx: Transaction, billId: string) {
 }
 
 /** A bill that still blocks finishing service by what it owes; recorded debts are collected
- * separately, and a settled bill paid over is read by {@link readFamilyOwing}. `settledOwing` is
- * whether a settled bill still owes, as {@link readFamilyOwing} reads it. */
+ * separately, and a closed bill that owes again waits for Reopen bill. */
 export function billOwes(bill: {
   status: PartyBill["status"];
   lines: number;
   leftUnpaid?: boolean;
-  settledOwing: boolean;
 }): boolean {
   return (
-    !bill.leftUnpaid &&
-    (bill.status === "placed" ||
-      (bill.status === "open" && bill.lines > 0) ||
-      (bill.status === "settled" && bill.settledOwing))
+    !bill.leftUnpaid && (bill.status === "placed" || (bill.status === "open" && bill.lines > 0))
   );
 }
 /** The table is ready for the next party. Clearing a table that does not need it is not refused. */

@@ -34,7 +34,7 @@ import { insertDeparture } from "./unpaid-departure.js";
  * Marks the bill `billId`, which has its receipt, left unpaid for what it owes, naming nobody, and
  * takes its dishes off the kitchen's screens. Its kitchen work is not cancelled, or those dishes
  * could not come off the bill afterwards. Records that the box closed it ({@link recordClosedByBox}),
- * with the dishes `takenOff`; one that does not count (`counts`) is recorded only if it owes.
+ * with the dishes `takenOff`.
  */
 export async function leaveOwing(
   tx: Transaction,
@@ -42,10 +42,9 @@ export async function leaveOwing(
   cfg: SaleOriginConfig,
   billId: string,
   takenOff: readonly TakenOffDish[],
-  counts = true,
 ): Promise<void> {
   const owed = await settledBillOwing(tx, billId);
-  if (counts || owed !== undefined) await recordClosedByBox(tx, deps, cfg, billId, takenOff);
+  await recordClosedByBox(tx, deps, cfg, billId, takenOff);
   if (owed === undefined) return;
   const [bill] = await tx
     .select({ partyId: workingOrders.partyId, saleId: sales.id })
@@ -207,10 +206,10 @@ export function dueTables(tx: Transaction, rule: CloseOfDayRule, partyId?: strin
 }
 
 /** Frees the table of `partyId` ({@link dueTables}) as Finish table does, naming nobody; a dish never
- * sent comes off a paid bill first ({@link correctPaidBill}), and a paid bill a refund left owing is
- * left unpaid ({@link leaveOwing}). Both count as closed by the box, and so do a paid bill whose dish
- * had to stay on, and an open one with only an unsent basket, which this cancels; any other bill closed
- * before does not, even when its basket is dropped. Refuses while money is moving on a bill not left unpaid. */
+ * sent comes off a paid bill first ({@link correctPaidBill}). That bill counts as closed by the box,
+ * even when its dish had to stay on, and so does an open one with only an unsent basket, which this
+ * cancels; any other bill closed before does not. None is left unpaid, whatever it owes. Refuses
+ * while money is moving on a bill not left unpaid. */
 export async function freeTableAtClose(
   tx: Transaction,
   deps: CloseOfDayDeps,
@@ -230,7 +229,7 @@ export async function freeTableAtClose(
     if (toFinish) {
       const corrected = status === "settled" ? await correctPaidBill(tx, deps, cfg, id) : undefined;
       const counts = corrected !== undefined || (status === "open" && basket.length > 0);
-      await leaveOwing(tx, deps, cfg, id, [...(corrected ?? []), ...basket], counts);
+      if (counts) await recordClosedByBox(tx, deps, cfg, id, [...(corrected ?? []), ...basket]);
     }
     expectedEdits.push(await readBillEditState(tx, id));
   }

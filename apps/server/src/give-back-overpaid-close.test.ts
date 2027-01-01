@@ -310,10 +310,7 @@ describe("Give money back on a bill closed €9.50 overpaid (€30.00 card, €2
     ]);
     expect((await correctionsOf(saleId)).length).toBe(corrections);
     expect(await billRow(partyId, tabId)).toMatchObject({ status: "settled", outstanding: "2.00" });
-    expect(await finishAnswer(partyId)).toEqual({
-      status: 409,
-      json: { code: "party.bill_outstanding", params: { partyId } },
-    });
+    expect(await finishAnswer(partyId)).toEqual({ status: 200, json: { state: "closed" } });
   });
 
   it("offers goodwill with the full overpayment even after cancellation while records need checking", async () => {

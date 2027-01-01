@@ -8,6 +8,7 @@ import { filedInvoicesOf } from "@waitron/fiscal-verifactu/test/invoice-records.
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { computeDailyClose } from "@waitron/reporting";
 import { addDay, AppError, businessDayAt, businessDayBounds } from "@waitron/shared";
+import { readBillBalance } from "./bill-balance.js";
 import { readBillEditState } from "./bill-editing.js";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { addDish, seatedWithOneHeld } from "./testing/added-dish.js";
@@ -313,7 +314,7 @@ describe("a dish never sent, on a table's bill a till was paid in full for", () 
     },
   );
 
-  it.each<[string, () => Promise<string>, number[], object[], string[][]]>([
+  it.each<[string, () => Promise<string>, number[], string, string[][]]>([
     [
       "10.00 of the payment was refunded, so nothing is owed",
       async () => {
@@ -322,7 +323,7 @@ describe("a dish never sent, on a table's bill a till was paid in full for", () 
         return bill.tabId;
       },
       [3000, -1000],
-      [],
+      "0.00",
       [OFF],
     ],
     [
@@ -333,7 +334,7 @@ describe("a dish never sent, on a table's bill a till was paid in full for", () 
         return bill.tabId;
       },
       [3000, -1000],
-      [{ amount: 2000 }],
+      "20.00",
       [OFF],
     ],
     [
@@ -344,23 +345,27 @@ describe("a dish never sent, on a table's bill a till was paid in full for", () 
         return party.tabId;
       },
       [3000, 1800, -1800],
-      [],
+      "0.00",
       [[TORTE]],
     ],
     [
       "it was free",
       setUp(free("Croquettes"), ({ tabId }) => cash(tabId, "20.00")),
       [2000],
-      [],
+      "0.00",
       [OFF],
     ],
-  ])("comes off with nothing listed when %s", async (_, make, sales, left, byBox) => {
+  ])("comes off with nothing listed when %s", async (_, make, sales, owes, byBox) => {
     const tabId = await make();
 
     await closeDay();
 
     expect(filed(tabId)).toEqual(sales);
-    expect(leftUnpaid(tabId)).toEqual(left);
+    expect(leftUnpaid(tabId)).toEqual([]);
+    expect(await inTx(venue(), (tx) => readBillBalance(tx, tabId, { now: null }))).toMatchObject({
+      status: "settled",
+      outstanding: owes,
+    });
     expect(await listed(tabId)).toBe(0);
     expect(closedByBox(tabId)).toEqual(byBox);
     expect(tableOf(steps.partyOf(tabId))).toBe("closed");

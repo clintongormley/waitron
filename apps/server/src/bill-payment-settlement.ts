@@ -428,7 +428,7 @@ async function issueOrSettleWhenFullyPaid(
     }
     await settleIssuedOrder(
       tx,
-      { workingOrderId, saleId: issued.saleId, paid, paidInFull: true },
+      { workingOrderId, saleId: issued.saleId, paid },
       tendersOfBill,
       settledAt,
       deps.log,
@@ -555,7 +555,6 @@ async function issueOrSettleWhenFullyPaid(
   await clearBillRequestIfPaid(tx, workingOrderId, deps.log, {
     at: settledAt,
     paid,
-    paidInFull: true,
   });
   if (notSent !== null) {
     await raiseDishesNotSent(

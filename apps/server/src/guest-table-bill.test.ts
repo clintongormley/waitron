@@ -476,6 +476,20 @@ it("shows a paid cancellation once before and after the ordinary overpayment ref
   ]);
 });
 
+it("leaves a closed bill that owes again to the till, showing the guest the sum", async () => {
+  const venue = await provisionBillVenue(suite.db);
+  const { tabId } = await seatedWith(venue, "Octopus", "Croquettes");
+  const payment = await takeCashContribution(venue, tabId, "30.00");
+  const closed = await readBill(tabId, venue.zoneId);
+  expect(closed.owed).toBe("0.00");
+  expect(closed).not.toHaveProperty("tillOnly");
+
+  const refund = await refundAsManager(venue, tabId, payment, "10.00");
+  expect(refund.status, JSON.stringify(refund.json)).toBe(200);
+
+  expect(await readBill(tabId, venue.zoneId)).toMatchObject({ owed: "10.00", tillOnly: true });
+});
+
 it("shows a later goodwill refund separately from the cancelled dish", async () => {
   const { db, venue, tabId, lineId, cookie, payment } = await cancelledOctopus();
   const refund = await refundAsManager(venue, tabId, payment, "20.00", { overpaid: true });

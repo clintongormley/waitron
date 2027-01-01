@@ -232,17 +232,6 @@ describe("the bills the day close closed", () => {
       "cancelled",
       [],
     ],
-    ...[false, true].map((basket): [string, () => Promise<string>, string, object[]] => [
-      `paid, then owing after a refund, when its table is freed${basket ? ", with a basket" : ""}`,
-      async () => {
-        const bill = await settled.settledCardBill();
-        if (basket) await closedWithBasket(bill);
-        ok(await settled.refund(bill.tabId, bill.cardId, "15.00"));
-        return bill.tabId;
-      },
-      "paid",
-      basket ? [off(TORTE, "1", null)] : [],
-    ]),
     [
       "cancelled, sent at the Counter and then moved to a table",
       async () => placedCounterBillMovedTo(venue(), await counterZone(), await seatedWith(venue())),
@@ -263,6 +252,7 @@ describe("the bills the day close closed", () => {
   it.each<[string, () => Promise<string>]>([
     ["nobody ordered at", async () => (await seatedWith(venue())).tabId],
     ["whose bill staff closed", async () => (await settled.settledCardBill()).tabId],
+    ["whose closed bill a refund left owing", async () => (await settled.owingTen()).tabId],
   ])("leave out a table %s, which is only freed", async (_, setUp) => {
     const billId = await setUp();
 
@@ -274,26 +264,27 @@ describe("the bills the day close closed", () => {
     expect(await numbersFor(night)).toEqual([]);
   });
 
-  it.each(["paid", "unpaid"])("leave out one staff left %s, its basket dropped", async (end) => {
-    const party = await closedWithBasket(await settled.settledCardBill());
-    if (end === "unpaid") {
-      ok(await settled.refund(party.tabId, party.cardId, "15.00"));
-      ok(await settled.leaveUnpaid(party.partyId, party.tabId));
-    }
-    const detail = () => inTx(venue(), (tx) => readOrderDetail(tx, party.tabId, "all", false));
-    const before = await detail();
+  it.each(["paid", "owing", "unpaid"])(
+    "leave out one staff left %s, its basket dropped",
+    async (end) => {
+      const party = await closedWithBasket(await settled.settledCardBill());
+      if (end !== "paid") ok(await settled.refund(party.tabId, party.cardId, "15.00"));
+      if (end === "unpaid") ok(await settled.leaveUnpaid(party.partyId, party.tabId));
+      const detail = () => inTx(venue(), (tx) => readOrderDetail(tx, party.tabId, "all", false));
+      const before = await detail();
 
-    const { night } = await closeDay();
+      const { night } = await closeDay();
 
-    expect(
-      venue().db.all(sql`select state from order_drafts where bill_id = ${party.tabId}`),
-    ).toEqual([{ state: "discarded" }]);
-    const { party: table, ...bill } = await detail();
-    expect({ ...bill, party: before.party }).toEqual(before);
-    expect(table).toMatchObject({ closedBy: null, closedAtDayClose: true });
-    expect(await listed(night)).toEqual([]);
-    expect(await numbersFor(night)).toEqual([]);
-  });
+      expect(
+        venue().db.all(sql`select state from order_drafts where bill_id = ${party.tabId}`),
+      ).toEqual([{ state: "discarded" }]);
+      const { party: table, ...bill } = await detail();
+      expect({ ...bill, party: before.party }).toEqual(before);
+      expect(table).toMatchObject({ closedBy: null, closedAtDayClose: true });
+      expect(await listed(night)).toEqual([]);
+      expect(await numbersFor(night)).toEqual([]);
+    },
+  );
 
   it("show a dish moved onto another bill without its share of its old bill's discount", async () => {
     const { tabId } = await seatedHeldWith(venue(), "Croquettes", TORTE, "Octopus");

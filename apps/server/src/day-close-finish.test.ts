@@ -687,7 +687,7 @@ describe("the table of a bill the day close is done with", () => {
         return bill;
       },
       "settled",
-      LEFT(1000),
+      [],
     ],
   ])("is freed, naming nobody, when the bill %s", async (_, setUp, status, left) => {
     const { partyId, tabId } = await setUp();
@@ -703,6 +703,29 @@ describe("the table of a bill the day close is done with", () => {
     expect(
       venue().db.all(sql`select 1 from order_drafts where bill_id = ${tabId} and state = 'open'`),
     ).toEqual([]);
+  });
+
+  it("is freed beside a closed bill that owes 10.00, which still reopens the next day and takes it", async () => {
+    const { partyId, tabId, cardId } = await settled.settledCardBill();
+    ok(await settled.refund(tabId, cardId, "10.00"));
+
+    await closeDay();
+
+    expect(partyRow(partyId)).toEqual(FREED);
+    expect(await standing(tabId)).toEqual({
+      status: "settled",
+      filed: [3000],
+      left: [],
+      overpaid: 0,
+    });
+    const { clock, appAt } = venue();
+    const { at } = await nextDayClose();
+    const app = appAt({ ...clock, now: () => ({ ...clock.now(), instant: at }) });
+    expect(await reopenInPlace(venue(), tabId, { app })).toMatchObject({ status: 403 });
+    ok(await reopenInPlace(venue(), tabId, { app, approver: settled.ADMIN_PIN() }));
+    await takeCashContribution(venue(), tabId, "10.00");
+    expect(steps.billOf(tabId).status).toBe("settled");
+    expect(filed(tabId)).toEqual([3000]);
   });
 
   it("follows the party when it joined another: both tables are freed", async () => {

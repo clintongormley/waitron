@@ -26,6 +26,5 @@ export async function settleEmptyBill(
   await clearBillRequestIfPaid(tx, workingOrderId, log, {
     at: settledAt,
     paid,
-    paidInFull: true,
   });
 }

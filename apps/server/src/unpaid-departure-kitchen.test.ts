@@ -106,9 +106,8 @@ async function depart(partyId: string, billId?: string) {
     body: JSON.stringify({
       billId:
         billId ??
-        (await readBillsOfParties(venue.db, [partyId]))
-          .get(partyId)!
-          .find((bill) => billOwes({ ...bill, settledOwing: false }))?.workingOrderId,
+        (await readBillsOfParties(venue.db, [partyId])).get(partyId)!.find((bill) => billOwes(bill))
+          ?.workingOrderId,
       expectedPartyRevision: party!.revision,
       expectedEdits: await inTx(venue, (tx) => closingEditsForTest(tx, partyId)),
       reason: "Guests left without paying",
