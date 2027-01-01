@@ -1288,12 +1288,7 @@ declare module "@waitron/shared" {
      * notice, and the acknowledge routes here for an id that is not a UUID.
      */
     "kitchen_notice.not_found": { noticeId: string };
-    /**
-     * A line was fired but no routing cell applies and the venue has no active
-     * default station. Firing fails loud rather than silently dropping food from the kitchen.
-     * `dishes`: the staff names of the dishes no active station can make, other than those
-     * refused `station.no_replacement`, each once, in line order, joined by ", ".
-     */
+    /** Custom dish names may contain personal data. */
     "station.no_default": { dishes: string };
     "station.no_replacement": { stationId: string; productIds: string[] };
     /**

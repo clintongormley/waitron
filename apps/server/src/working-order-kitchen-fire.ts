@@ -478,8 +478,8 @@ export async function unsentDishLines(
  * decided after their dish against the same routing snapshot. An extra made elsewhere copies the
  * dish's course and hold, unless made here: then it is ready and fired at the send, even when its
  * dish is held.
- * An unroutable outcome refuses the send, unless payment uses `unroutable: "skip"` to leave
- * the dish unfired and unstamped and return it for the paid-order alert.
+ * Payment can skip menu dishes for the paid-order alert. A handwritten line without
+ * a chosen or default station still refuses the batch.
  */
 export async function fireLines<Line extends FireableLine>(
   tx: Transaction,
@@ -578,7 +578,11 @@ export async function fireLines<Line extends FireableLine>(
     if (outcome?.kind === "made" && outcome.route.kind === "no_preparation") return null;
     const kept = options.keepStations?.get(line.id);
     const state = kept === undefined ? undefined : keepStates?.get(kept);
-    if (kept !== undefined && state?.active && (!state.open || outcome?.kind === "no_replacement"))
+    if (
+      kept !== undefined &&
+      state !== undefined &&
+      (!state.open || outcome?.kind === "no_replacement")
+    )
       return kept;
     return null;
   };
@@ -600,29 +604,14 @@ export async function fireLines<Line extends FireableLine>(
       );
   }
   const unrouted: Line[] = [];
-  const nowhere: FireableLine[] = [];
-  const noReplacement: { stationId: string; productId: string }[] = [];
   lines = lines.filter((line) => {
-    const outcome = makers.get(line.id);
-    const hasMaker =
-      stationFor(line) !== null ||
-      (line.productId === null ? fallbackStationId !== null : outcome?.kind === "made");
-    if (hasMaker) return true;
-    if (outcome?.kind === "no_replacement")
-      noReplacement.push({ stationId: outcome.stationId, productId: line.productId! });
-    if (options.unroutable !== "skip" && outcome?.kind !== "no_replacement") {
-      nowhere.push(line);
-      return false;
-    }
+    if (stationFor(line) !== null) return true;
+    if (line.productId === null ? fallbackStationId !== null : makers.get(line.id)?.kind === "made")
+      return true;
     unrouted.push(line);
     return false;
   });
-  if (nowhere.length > 0) throw await noDefaultStation(tx, nowhere);
-  if (noReplacement.length > 0 && options.unroutable !== "skip")
-    throw new AppError("station.no_replacement", {
-      stationId: noReplacement[0]!.stationId,
-      productIds: noReplacement.map((line) => line.productId),
-    });
+  if (unrouted.length && options.unroutable !== "skip") throw await noDefaultStation(tx, unrouted);
   if (options.checkOnly || lines.length === 0) return unrouted;
 
   const madeHere = await readMadeHereStations(tx, cfg.sendingDeviceId);
@@ -674,7 +663,6 @@ export async function fireLines<Line extends FireableLine>(
 
   const sentLineIds: string[] = [];
   const dishPlaces: DishKitchenPlace[] = [];
-  // A line with nowhere to go refuses the whole fire.
   const placed = lines
     .map((line) => {
       const outcome = makers.get(line.id);

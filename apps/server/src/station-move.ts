@@ -373,8 +373,6 @@ export async function moveDishesToStation(
       const destination = stations.get(request.stationId);
       if (destination === undefined)
         throw new AppError("station.not_found", { stationId: request.stationId });
-      if (!destination.active)
-        throw new AppError("route.station_inactive", { stationId: request.stationId });
 
       const rows =
         lineIds.length === 0

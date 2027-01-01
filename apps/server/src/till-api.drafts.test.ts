@@ -1271,7 +1271,7 @@ describe("a draft's chosen station at submission", () => {
         await submitBody(party.partyId, another),
       );
       expect(refused.status).toBe(409);
-      expect(refused.json).toMatchObject({ code: "station.no_replacement" });
+      expect(refused.json).toMatchObject({ code: "station.no_default" });
       expect(await snapshot()).toEqual(before);
     } finally {
       await inTx(venue, async (tx) => {

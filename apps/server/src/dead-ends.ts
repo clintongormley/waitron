@@ -48,9 +48,7 @@ export async function availableStations(
   at: Date,
 ): Promise<DeadEndAnswer["stations"]> {
   const states = await VENUE_SERVICE.stationStates(tx, at);
-  return [...states].flatMap(([id, state]) =>
-    state.active ? [{ id, name: state.name, open: state.open }] : [],
-  );
+  return [...states].map(([id, { name, open }]) => ({ id, name, open }));
 }
 
 export interface DeadEndLine extends Partial<StaffUnit> {

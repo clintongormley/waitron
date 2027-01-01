@@ -746,7 +746,7 @@ it("keeps an unroutable Dinner dish out of the Lunch refusal", async () => {
     await setStationToday(tx, bar, "closed", new Date(), await seedActivityActor(tx));
   });
   const send = sendAtTable(v, [{ menuItemId: v.toast.brunch, quantity: "1" }]);
-  await expect(send).rejects.toMatchObject({ code: "station.no_replacement" });
+  await expect(send).rejects.toMatchObject({ code: "station.no_default" });
 });
 
 it.each(["19:30", "22:50"])(

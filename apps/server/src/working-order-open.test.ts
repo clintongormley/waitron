@@ -1355,8 +1355,8 @@ describe("opening hours", () => {
       try {
         await setStationToday(tx, upstairs.id, "closed", new Date(), await seedActivityActor(tx));
         await expect(fireLines(tx, cfg, orderId, lines)).rejects.toMatchObject({
-          code: "station.no_replacement",
-          params: { stationId: upstairs.id, productIds: [product] },
+          code: "station.no_default",
+          params: { dishes: "Line" },
         });
         expect(await ticketItemsFor(tx, orderId)).toEqual([]);
         expect(await fireLines(tx, cfg, orderId, lines, { unroutable: "skip" })).toEqual(lines);
@@ -1370,7 +1370,7 @@ describe("opening hours", () => {
           .set({ makeAtStationId: off.id })
           .where(eq(workingOrderLines.id, lines[0]!.id));
         await expect(fireLines(tx, cfg, orderId, lines)).rejects.toMatchObject({
-          code: "station.no_replacement",
+          code: "station.no_default",
         });
         expect(await ticketItemsFor(tx, orderId)).toEqual([]);
         await tx

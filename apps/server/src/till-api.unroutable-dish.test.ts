@@ -853,7 +853,10 @@ describe("paying a pay-first order, or an open counter order in a zone that send
         }),
       );
 
-    await expect(round(stranded)).rejects.toMatchObject({ code: "station.no_replacement" });
+    await expect(round(stranded)).rejects.toMatchObject({
+      code: "station.no_default",
+      params: { dishes: stranded.name },
+    });
     await expect(round(missing)).rejects.toMatchObject({
       code: "station.no_default",
       params: { dishes: missing.name },
@@ -863,7 +866,7 @@ describe("paying a pay-first order, or an open counter order in a zone that send
   it("names every dish in a round that no station can take, once each, in line order", async () => {
     const razorClams = await dish("Razor clams");
     const { dish: routed } = await routedDish("Octopus");
-    const clams = await dish("Clams");
+    const clams = await strandedDish("Clams");
     const { partyId } = await seat(v, await v.table(`T-${randomUUID().slice(0, 8)}`));
 
     await expect(
