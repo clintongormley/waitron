@@ -35,6 +35,7 @@ import {
   readTakeawayVatSchedules,
   sectionMembers,
   setProductVariants,
+  listProductVariants,
 } from "@waitron/menu";
 import type { MenuPreview, MenuStatus } from "@waitron/menu";
 import type { ExtraList, ExtraListRow, OptionList, OptionListRow } from "@waitron/menu";
@@ -736,6 +737,9 @@ beforeEach(async () => {
     sql`update products set name = 'earlier test ' || id where name <> 'earlier test ' || id`,
   );
 });
+
+const storedVariants = (id: string) =>
+  withTransaction(suite.db, (tx) => listProductVariants(tx, id));
 
 function mountApp(
   venueLocale = "es-ES",
@@ -2253,11 +2257,12 @@ describe("mountMenuApi — products", () => {
     expect(await updated.json()).toMatchObject({
       available: false,
       kitchenName: null,
-      variants: [
-        { id: saved.variants[0]!.id, active: false },
-        { id: saved.variants[1]!.id, active: false },
-      ],
+      variants: [],
     });
+    expect(await storedVariants(saved.id)).toMatchObject([
+      { id: saved.variants[0]!.id, active: false },
+      { id: saved.variants[1]!.id, active: false },
+    ]);
   });
 
   it("a product request with repeated allergen kinds stores them once", async () => {
@@ -2822,7 +2827,7 @@ describe("mountMenuApi — products", () => {
     });
   });
 
-  it("keeps an archived variant through the parent's page, and refuses restoring it", async () => {
+  it("omits an archived variant from the parent's page, and refuses restoring it", async () => {
     const app = mountApp("es-ES");
     const { parentId } = await parentWithVariant(app);
     type Editor = { variants: Record<string, unknown>[] };
@@ -2847,15 +2852,14 @@ describe("mountMenuApi — products", () => {
       200,
     );
     const saved = await read();
-    expect(flags(saved)).toEqual([
-      { name: "ES double coffee", active: true },
-      { name: "Short ES coffee", active: false },
-    ]);
+    expect(flags(saved)).toEqual([{ name: "ES double coffee", active: true }]);
+    const archived = (await storedVariants(parentId)).find((v) => v.name === shortVariant.name)!;
+    expect(archived.active).toBe(false);
 
     expect((await put(saved)).status).toBe(200);
     expect(flags(await read())).toEqual(flags(saved));
 
-    const noActive = { ...saved.variants[1] };
+    const noActive: Record<string, unknown> = { ...archived };
     delete noActive.active;
     const refused = await put({ ...saved, variants: [saved.variants[0], noActive] });
     expect(refused.status).toBe(400);
@@ -2865,13 +2869,13 @@ describe("mountMenuApi — products", () => {
 
     const restored = await put({
       ...saved,
-      variants: [saved.variants[0], { ...saved.variants[1], active: true }],
+      variants: [saved.variants[0], { ...archived, active: true }],
     });
     expect(restored.status).toBe(409);
     expect(await restored.json()).toEqual({
       error: {
         code: "product.deleted",
-        params: { productId: saved.variants[1]!.id, field: "variants.1.active" },
+        params: { productId: archived.id, field: "variants.1.active" },
       },
     });
     expect(flags(await read())).toEqual(flags(saved));
@@ -2950,9 +2954,7 @@ describe("mountMenuApi — products", () => {
         })
       ).status,
     ).toBe(200);
-    const { id } = (await editor(parentId)).variants.find(
-      ({ name }) => name === "Short ES coffee",
-    )!;
+    const { id } = (await storedVariants(parentId)).find(({ name }) => name === "Short ES coffee")!;
     const own = await editor(id);
     const put = (active: boolean) =>
       send(app, "PUT", `/management-api/products/${id}/editor`, {
@@ -4677,7 +4679,8 @@ describe("mountMenuApi — extras lists and products with variants", () => {
       body: { ...parent, variants: [glassVariant(false)] },
     });
     expect(inactive.status).toBe(200);
-    const variantId = ((await inactive.json()) as Editor).variants[0]!.id;
+    expect(await inactive.json()).toMatchObject({ variants: [] });
+    const variantId = (await storedVariants(beerId))[0]!.id;
     const fromOwnPage = await send(app, "PUT", `/management-api/products/${variantId}/editor`, {
       body: { ...(await editor(app, variantId)), active: true },
     });

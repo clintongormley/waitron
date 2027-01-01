@@ -115,10 +115,6 @@ export interface ReorderModel {
   /** `to` may be out of range (the pointer-drag path can pass -1); an implementation must ignore
    * it, as `reorder()` does. `via` says whether a key press or a pointer drag asked. */
   move(id: string, to: number, via: "key" | "pointer"): void;
-  /** Called as a pointer drag of `id` starts; returns what puts `id` back exactly where it is now.
-   * Needed by a model whose `order()` leaves rows out: without it, Escape moves the row back to its
-   * starting index in `order()`, which can land it on the other side of a row left out. */
-  keepPlace?(id: string): () => void;
   /** Called once when a pointer drag of `id` ends, whether released or cancelled. Escape cancels:
    * the row is first put back where the drag started, so the drop sees no move. */
   drop?(id: string): void;
@@ -137,7 +133,7 @@ export class ReorderController implements ReactiveController {
     pointerId: number;
     copy: HTMLElement;
     y: number;
-    putBack: () => void;
+    from: number;
   } | null = null;
   /** Each row's id and vertical bounds, measured from the top of the table body so scrolling the
    * host does not move them. The id is a SCREEN SNAPSHOT taken at measurement time: the i-th `<tr>`
@@ -345,17 +341,12 @@ export class ReorderController implements ReactiveController {
     const row = (event.currentTarget as HTMLElement).closest("tr")!;
     this.#draggedRow = row;
     const from = this.#model.order().indexOf(id);
-    const putBack =
-      this.#model.keepPlace?.(id) ??
-      (() => {
-        if (this.#model.order().indexOf(id) !== from) this.#model.move(id, from, "pointer");
-      });
     this.#stopSlide(row);
     row.setAttribute("data-dragging", "");
     // A copy beside the editor's modal would paint beneath its native dialog.
     const layer = row.closest<HTMLElement>("wt-modal, wt-dialog, dialog") ?? this.#host.shadowRoot!;
     const copy = createDragCopy(layer, copyName);
-    this.#drag = { id, pointerId: event.pointerId, copy, y: event.clientY, putBack };
+    this.#drag = { id, pointerId: event.pointerId, copy, y: event.clientY, from };
     this.#follow(this.#drag);
     holdPageCursor();
     this.#edgeScroll.start(row, { x: event.clientX, y: event.clientY }, () => {
@@ -404,9 +395,9 @@ export class ReorderController implements ReactiveController {
     if (event.key !== "Escape" || !this.#drag) return;
     event.preventDefault();
     event.stopPropagation();
-    const { id, putBack } = this.#drag;
+    const { id, from } = this.#drag;
     this.#endDrag();
-    putBack();
+    if (this.#model.order().indexOf(id) !== from) this.#model.move(id, from, "pointer");
     this.#model.drop?.(id);
   };
 

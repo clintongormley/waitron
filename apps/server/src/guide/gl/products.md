@@ -259,6 +259,8 @@ Usa variantes cando precises nomes e prezos distintos para un mesmo produto, por
 un café simple e un dobre. Cada variante ten a súa dispoñibilidade. Se as reordenas ou editas,
 os axustes de cada carta seguen asociados á variante correspondente.
 
+Ao gardar a eliminación da última variante, en **Variantes** só queda **Engade unha variante**.
+
 Baixo o prezo, en **Variantes**, escolle **Engade unha variante**. Na xanela pequena indica
 os tres nomes (persoal, clientela e estación), o prezo, a imaxe e a dispoñibilidade. Se deixas
 en branco o nome para a clientela ou a estación úsase o do persoal da variante, igual que no produto.

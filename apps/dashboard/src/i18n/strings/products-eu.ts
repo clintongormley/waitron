@@ -155,7 +155,6 @@ export const basqueProducts = {
   "editor.base_price": "Oinarrizko prezioa",
   "editor.base_price_unit": "Oinarrizko prezioa ({unit} bakoitzeko)",
   "editor.open_variant": "Ireki",
-  "editor.variants_all_deleted": "Ez dago aldaerarik.",
   "editor.variant_unavailable": "Aldaera hau ez dago jada erabilgarri.",
   "editor.open_variant_blocked": "Ezin da aldaera ireki gorde gabeko aldaketak dauden bitartean.",
   "editor.ordered_on_own": "Nork eska dezake bereizita",

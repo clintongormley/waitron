@@ -147,7 +147,6 @@ export const catalanProducts = {
   "editor.base_price": "Preu base",
   "editor.base_price_unit": "Preu base per {unit}",
   "editor.open_variant": "Obre",
-  "editor.variants_all_deleted": "No hi ha variants.",
   "editor.variant_unavailable": "Aquesta variant ja no està disponible.",
   "editor.open_variant_blocked": "No es pot obrir la variant mentre hi hagi canvis per desar.",
   "editor.ordered_on_own": "Qui el pot demanar per separat",

@@ -233,7 +233,7 @@ export interface TakeawayVatChange {
 }
 
 /** The product-editor READ shape (`GET /management-api/products/:id/editor`): the input fields as
- * stored — a variant's blanks blank — the product id, the persisted variants (each with an id), the
+ * stored — a variant's blanks blank — the product id, the active variants (each with an id), the
  * stored kitchen routing and, on a variant, its parent's values in `inherited`. */
 export type ProductEditorValue = Omit<ProductEditorInput, "variants" | "parentId"> & {
   id: string;

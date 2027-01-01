@@ -259,6 +259,8 @@ Fes servir variants per a formes del mateix producte que necessiten noms i preus
 i un de doble. Cada variant té la seva pròpia disponibilitat. Reordenar o editar les variants en conserva
 la identitat, de manera que els ajustos d’una carta per a una variant hi continuen apuntant.
 
+Quan deses la supressió de l’última variant, a **Variants** només queda **Afegeix una variant**.
+
 Les variants són sota el preu, en un grup propi, **Variants**. Tria **Afegeix una variant** per afegir-ne
 una. S’obre una finestra petita on dones a la variant els seus tres noms (per al personal, per als clients i
 per a l’estació), el preu, la imatge i la disponibilitat; el nom per als clients i el de l’estació de preparació recorren al

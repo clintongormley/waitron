@@ -39,14 +39,9 @@ export function stagedVariantDeleteWarning(
   draft: readonly EditorVariant[],
   lists: readonly Pick<ExtraList, "name" | "items">[],
 ) {
-  const savedActiveIds = new Set(
-    saved.filter((variant) => variant.active).map((variant) => variant.id),
-  );
-  if (savedActiveIds.size === 0) return nothing;
+  if (!saved.length) return nothing;
   const removed = new Set(
-    draft.flatMap(({ id, active }) =>
-      id !== undefined && !active && savedActiveIds.has(id) ? [id] : [],
-    ),
+    draft.flatMap(({ id, active }) => (id !== undefined && !active ? [id] : [])),
   );
   const warning = deleteExtraListWarningForIds(removed, lists);
   return html`<div class="variant-delete-status" role="status">${warning}</div>`;

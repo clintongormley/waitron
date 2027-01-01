@@ -259,6 +259,8 @@ Use variants for forms of the same product that need distinct names and prices, 
 a double coffee. Each variant has its own availability. Reordering or editing the variants keeps
 their stable identities, so a menu's settings for a variant keep pointing at it.
 
+After you save the deletion of the last variant, only **Add variant** remains in **Variants**.
+
 Variants sit below the price, in their own group, **Variants**. Choose **Add variant** to add
 one. A small window opens where you give the variant its three names (staff, customer-facing and
 station), its price, image and availability; the customer-facing and prep station names fall back to the

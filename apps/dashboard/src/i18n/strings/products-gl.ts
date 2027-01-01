@@ -147,7 +147,6 @@ export const galicianProducts = {
   "editor.base_price": "Prezo base",
   "editor.base_price_unit": "Prezo base por {unit}",
   "editor.open_variant": "Abre",
-  "editor.variants_all_deleted": "Non hai variantes.",
   "editor.variant_unavailable": "Esta variante xa non está dispoñible.",
   "editor.open_variant_blocked": "Non se pode abrir a variante mentres haxa cambios sen gardar.",
   "editor.ordered_on_own": "Quen o pode pedir por separado",

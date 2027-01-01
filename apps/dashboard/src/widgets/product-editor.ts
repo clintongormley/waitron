@@ -1061,14 +1061,7 @@ export class ProductEditor extends LitElement {
   }
 
   private async focusAfterRemove(): Promise<void> {
-    if (
-      this.draft.variants.some(
-        (variant) =>
-          variant.id === undefined ||
-          !(this.value?.variants ?? []).some((saved) => saved.id === variant.id && !saved.active),
-      )
-    )
-      return;
+    if (this.draft.variants.length) return;
     await this.updateComplete;
     this.shadowRoot!.querySelector<HTMLElement>("[data-test=add-variant]")?.focus();
   }
@@ -1612,7 +1605,6 @@ export class ProductEditor extends LitElement {
                 .busy=${this.suspended}
                 .openBlocked=${unsaved}
                 .errors=${this.#rowsNow}
-                .deletedIds=${new Set((this.value?.variants ?? []).filter((v) => !v.active).map((v) => v.id))}
                 @wt-unit-click=${(event: Event) => {
                   event.stopPropagation();
                   this.openUnits("heading");

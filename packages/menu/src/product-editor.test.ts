@@ -22,7 +22,7 @@ import { createUnit } from "./units.js";
 import { createCategory } from "./categories.js";
 import { createExtraList } from "./extras.js";
 import { createOptionList } from "./options.js";
-import { setProductVariants } from "./variants.js";
+import { listProductVariants, setProductVariants } from "./variants.js";
 import { readTakeawayVatSchedules, venueDateAt } from "./takeaway-vat-rates.js";
 import { customItemProduct } from "./custom-item-products.js";
 import {
@@ -888,42 +888,31 @@ describe("a removed variant in the parent's editor", () => {
   const flags = (value: { variants: { name: string; active: boolean }[] }) =>
     value.variants.map(({ name, active }) => ({ name, active }));
 
-  it("reads back with active false, and saving the read value back keeps it Inactive", async () => {
+  it("omits a deleted variant on reopening and keeps its stored row after saving again", async () => {
     const saved = await save(null, input);
     await save(saved.id, {
       ...saved,
       variants: [saved.variants[0]!, { ...saved.variants[1]!, active: false }],
     });
     const value = await read(saved.id);
-    expect(flags(value)).toEqual([
-      { name: "Small", active: true },
-      { name: "Large", active: false },
-    ]);
+    expect(value.variants).toEqual([saved.variants[0]]);
     await save(saved.id, value);
-    expect(flags(await read(saved.id))).toEqual([
-      { name: "Small", active: true },
-      { name: "Large", active: false },
-    ]);
+    expect((await read(saved.id)).variants).toEqual(value.variants);
+    expect(await read(saved.variants[1]!.id!)).toMatchObject({ name: "Large", active: false });
   });
 
   it("is archived when sent active false, and refuses becoming Active again", async () => {
     const saved = await save(null, input);
     const [small, large] = saved.variants;
     await save(saved.id, { ...saved, variants: [small!, { ...large!, active: false }] });
-    expect(flags(await read(saved.id))).toEqual([
-      { name: "Small", active: true },
-      { name: "Large", active: false },
-    ]);
+    expect(flags(await read(saved.id))).toEqual([{ name: "Small", active: true }]);
     await expect(
       save(saved.id, { ...saved, variants: [small!, { ...large!, active: true }] }),
     ).rejects.toMatchObject({
       code: "product.deleted",
       params: { productId: large!.id, field: "variants.1.active" },
     });
-    expect(flags(await read(saved.id))).toEqual([
-      { name: "Small", active: true },
-      { name: "Large", active: false },
-    ]);
+    expect(flags(await read(saved.id))).toEqual([{ name: "Small", active: true }]);
   });
 
   it("refuses a body whose variant leaves out active, naming that variant's field", async () => {
@@ -942,13 +931,18 @@ describe("a removed variant in the parent's editor", () => {
       ...saved,
       variants: [small!, { ...large!, ...spanishOnly, active: false }],
     });
-    expect(inactive.variants[1]).toMatchObject({ ...spanishOnly, active: false });
+    expect(inactive.variants).toEqual([small]);
+    const archived = await read(large!.id!);
+    expect(archived).toMatchObject({ ...spanishOnly, active: false });
     const updated = await save(saved.id, {
       ...saved,
-      variants: [{ ...small!, ...spanishOnly }, inactive.variants[1]!],
+      variants: [
+        { ...small!, ...spanishOnly },
+        { ...large!, ...spanishOnly, active: false },
+      ],
     });
     expect(updated.variants[0]!.customerName).toEqual({ es: "ES large" });
-    expect(updated.variants[1]).toEqual(inactive.variants[1]);
+    expect(await read(large!.id!)).toEqual(archived);
     await expect(
       save(saved.id, {
         ...saved,
@@ -1453,11 +1447,11 @@ describe("a variant's own page", () => {
     });
   });
 
-  it("leaves the parent, its variants list and its attached lists as they were", async () => {
+  it("removes the variant from the parent editor and leaves its attached lists alone", async () => {
     const before = await read(parentId);
     await save(variantId, { ...(await read(variantId)), active: false });
     const after = await read(parentId);
-    expect(after).toEqual({ ...before, variants: [{ ...before.variants[0]!, active: false }] });
+    expect(after).toEqual({ ...before, variants: [] });
   });
 
   it.each([
@@ -1527,6 +1521,7 @@ describe("a product an extras list offers", () => {
     withTransaction(fx.db, (tx) => saveProductEditor(tx, productId, body, "en"));
   const read = (productId: string) =>
     withTransaction(fx.db, (tx) => readProductEditor(tx, productId));
+  const stored = (id: string) => withTransaction(fx.db, (tx) => listProductVariants(tx, id));
   const small = () => ({ ...input.variants[0]!, active: false });
   const large = () => ({ ...input.variants[1]!, active: true });
 
@@ -1579,22 +1574,26 @@ describe("a product an extras list offers", () => {
 
   it("refuses a parent's save that makes an Inactive variant Active again", async () => {
     const withInactive = await save(coffeeId, { ...(await read(coffeeId)), variants: [small()] });
+    expect(withInactive.variants).toEqual([]);
+    const [deleted] = await stored(coffeeId);
 
     await expect(
       save(coffeeId, {
         ...withInactive,
-        variants: [{ ...withInactive.variants[0]!, active: true }],
+        variants: [{ ...deleted!, active: true }],
       }),
     ).rejects.toMatchObject({
       code: "product.deleted",
-      params: { productId: withInactive.variants[0]!.id, field: "variants.0.active" },
+      params: { productId: deleted!.id, field: "variants.0.active" },
     });
-    expect((await read(coffeeId)).variants.map((variant) => variant.active)).toEqual([false]);
+    expect((await stored(coffeeId)).map((variant) => variant.active)).toEqual([false]);
   });
 
   it("refuses a variant's own save that makes it Active", async () => {
     const withInactive = await save(coffeeId, { ...(await read(coffeeId)), variants: [small()] });
-    const variantId = withInactive.variants[0]!.id;
+    expect(withInactive.variants).toEqual([]);
+    const [deleted] = await stored(coffeeId);
+    const variantId = deleted!.id;
     const own = await read(variantId);
 
     await expect(save(variantId, { ...own, active: true })).rejects.toMatchObject({
@@ -1604,14 +1603,16 @@ describe("a product an extras list offers", () => {
     expect(await read(variantId)).toMatchObject({ active: false });
   });
 
-  it("keeps archived variants in the parent save and refuses changing their own page", async () => {
+  it("keeps archived variants in storage and refuses changing their own page", async () => {
     const saved = await save(coffeeId, {
       ...(await read(coffeeId)),
       variants: [small(), { ...large(), active: false }],
     });
-    expect(saved.variants.map((variant) => variant.active)).toEqual([false, false]);
+    expect(saved.variants).toEqual([]);
+    const variants = await stored(coffeeId);
+    expect(variants.map((variant) => variant.active)).toEqual([false, false]);
 
-    const variantId = saved.variants[0]!.id;
+    const variantId = variants[0]!.id;
     const own = await read(variantId);
     await expect(
       save(variantId, { ...own, name: "Small cup", active: false }),
@@ -1630,19 +1631,21 @@ describe("a product an extras list offers", () => {
     const juice = await save(null, { ...input, name: "Juice", customerName: null, variants: [] });
 
     const added = await save(juice.id, { ...juice, variants: [small(), large()] });
-    expect(added.variants.map((variant) => variant.active)).toEqual([false, true]);
+    const variants = await stored(juice.id);
+    expect(added.variants).toEqual([variants[1]]);
+    expect(variants.map((variant) => variant.active)).toEqual([false, true]);
     await expect(
       save(juice.id, {
         ...added,
-        variants: [{ ...added.variants[0]!, active: true }, added.variants[1]!],
+        variants: [{ ...variants[0]!, active: true }, variants[1]!],
       }),
     ).rejects.toMatchObject({
       code: "product.deleted",
-      params: { productId: added.variants[0]!.id, field: "variants.0.active" },
+      params: { productId: variants[0]!.id, field: "variants.0.active" },
     });
-    expect((await read(juice.id)).variants.map((variant) => variant.active)).toEqual([false, true]);
+    expect((await stored(juice.id)).map((variant) => variant.active)).toEqual([false, true]);
 
-    const variantId = added.variants[0]!.id;
+    const variantId = variants[0]!.id;
     await expect(
       save(variantId, { ...(await read(variantId)), active: false }),
     ).rejects.toMatchObject({ code: "product.deleted", params: { productId: variantId } });

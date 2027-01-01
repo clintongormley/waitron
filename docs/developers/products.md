@@ -1004,9 +1004,9 @@ The editor allows any number of variants, one included (`apps/dashboard/src/widg
   drag handle, the Available switch and the row menu keep their own clicks.
 - **Delete** stages `active: false` on a saved variant. Its row stays visible with
   **Deleted when saved** and **Keep**, which cancels that change before Save. **Remove** drops a
-  variant never saved from the draft. The table hides variants deleted before the editor opened;
-  there is no show/hide toggle and no action to bring them back (`dashboard-variant-table`,
-  `apps/dashboard/src/widgets/variant-table.ts`). A deletion refused on Save keeps the draft open
+  variant never saved from the draft. The parent editor receives only active variants from
+  `readProductEditor` in `packages/menu/src/product-editor.ts`. After the last deletion is saved,
+  only **Add variant** remains in the group. A deletion refused on Save keeps the draft open
   and names the live or scheduled menus holding the variant.
 
 A variant also has its own product page: the product editor's routes read and save a variant's id.
