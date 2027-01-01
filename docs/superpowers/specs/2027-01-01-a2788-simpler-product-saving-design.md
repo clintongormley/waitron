@@ -78,6 +78,8 @@ In 1a, change tests that delete by leaving a variant out (`product-editor.test.t
 
 **Pieces used.** Keep the photo field and attached lists in `widgets/product-editor.ts`, variant rows in `widgets/variant-table.ts`, field messages from `widgets/product-editor-dialog.ts` and the Save state from `packages/ui/src/leave-controller.ts`. Check the fields on the box and the messages and Open in the browser.
 
+Lane P passed bcc3d92825. On 2 January the variant row moved its width rule to a wrapper around the shared field message. All twelve new variant screenshots matched the earlier files byte for byte (English, Spanish and Galician at 390 and 1280 in both themes).
+
 Land-check:
 product: 20-100
 tests: 40-160

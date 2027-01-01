@@ -164,7 +164,7 @@ export class VariantTable extends LitElement {
         .row-message {
           contain: inline-size;
         }
-        .row-message .error {
+        .row-message > div {
           inline-size: 50cqw;
         }
       }
@@ -381,7 +381,13 @@ export class VariantTable extends LitElement {
                 ><span class="visually-hidden">${t("product.price")}</span> ${price}</span
               >`
         }
-        ${error && error !== EMPTY_REQUIRED ? html`<div class="row-message"><p class="error" data-test=${`error-${index}`}>${error}</p></div>` : nothing}
+        ${
+          error && error !== EMPTY_REQUIRED
+            ? html`<div class="row-message">
+                <div><p class="error" data-test=${`error-${index}`}>${error}</p></div>
+              </div>`
+            : nothing
+        }
       </td>
       <td>${price}</td>
       <td>
