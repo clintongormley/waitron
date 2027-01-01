@@ -415,3 +415,62 @@ it("keeps the original carry after leave is taken and shows people in a past yea
     { personId: ana, holidays: { used: 0, total: 12, carried: 0 } },
   ]);
 });
+
+it("prorates the full-time allowance and the part-time contract limit from July", async () => {
+  const { ana, marc } = await seedVenueWithStaff(suite.db);
+  const startsOn = "2027-07-01";
+  const [profile] = await suite.db
+    .insert(ruleProfiles)
+    .values({ name: "Service", nameFolded: "service" })
+    .returning();
+  const profileId = profile!.id;
+  const { profileStart } = await withTransaction(suite.db, readCountryWork);
+  const figures = {
+    ...profileStart,
+    fullTimeYearMinutes: 1800 * 60,
+    yearToleranceBasisPoints: 1000,
+    maxAdditionalYearBasisPoints: 2000,
+  };
+  await suite.db.insert(ruleProfileVersions).values([
+    { profileId, startsOn, figures },
+    { profileId, startsOn: "2027-09-10", figures: { ...figures, minRestMinutes: 780 } },
+  ]);
+  for (const personId of [ana, marc]) {
+    const [job] = await suite.db
+      .insert(employments)
+      .values({ personId, startDate: startsOn })
+      .returning();
+    await suite.db.insert(employmentTerms).values({
+      employmentId: job!.id,
+      startsOn,
+      profileId,
+      fullTime: personId === ana,
+      minutesPerWeek: personId === ana ? 2400 : 1800,
+    });
+  }
+  expect((await read(2027)).people).toMatchObject([
+    { personId: ana, contractMinutes: 900 * 60, limitMinutes: 90 * 60 },
+    { personId: marc, contractMinutes: 675 * 60, limitMinutes: 135 * 60 },
+  ]);
+
+  const [spring] = await suite.db
+    .insert(employments)
+    .values({
+      personId: ana,
+      startDate: "2027-03-01",
+      endDate: "2027-04-30",
+    })
+    .returning();
+  await suite.db.insert(employmentTerms).values({
+    employmentId: spring!.id,
+    startsOn: "2027-03-01",
+    profileId,
+    fullTime: true,
+    minutesPerWeek: 2400,
+  });
+  expect((await read(2027)).people[0]).toMatchObject({
+    personId: ana,
+    contractMinutes: 1200 * 60,
+    limitMinutes: 120 * 60,
+  });
+});

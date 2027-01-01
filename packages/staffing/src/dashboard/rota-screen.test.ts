@@ -1444,8 +1444,20 @@ it("keeps each person's booked and carried holidays in past years on desktop and
     roles: [],
     hasContracts: false,
     people: [
-      { personId: "a", name: "Alex", holidays: { used: 18, total: 30, carried: 4 } },
-      { personId: "b", name: "Sam", holidays: { used: 10, total: 24, carried: 0 } },
+      {
+        personId: "a",
+        name: "Alex",
+        contractMinutes: 108000,
+        limitMinutes: 10800,
+        holidays: { used: 18, total: 30, carried: 4 },
+      },
+      {
+        personId: "b",
+        name: "Sam",
+        contractMinutes: 54000,
+        limitMinutes: null,
+        holidays: { used: 10, total: 24, carried: 0 },
+      },
     ],
   }));
   await page.elementLocator(year()).getByRole("button", { name: "Previous year" }).click();

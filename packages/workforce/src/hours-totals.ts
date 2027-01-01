@@ -4,7 +4,7 @@ import { addDay, businessDayAt, businessDayBounds, type BusinessDayClock } from 
 import { readHolidays } from "@waitron/venue-service";
 import { and, asc, eq, gte, inArray, sql } from "drizzle-orm";
 import { readContractPay } from "./contract-pay.js";
-import { extraHour, holidayDayPay, roundCents } from "./work-cost.js";
+import { extraHour, holidayDayPay, hoursInYear, roundCents } from "./work-cost.js";
 import { readApprovedLeave, type ApprovedDay } from "./approved-leave.js";
 import {
   contractHours,
@@ -694,12 +694,31 @@ export async function readSeasonContracts(
         startsOn <= year + "-12-31" && (!ending || ending >= year + "-01-01"),
     );
     if (!runs.length) return [];
+    let contractMinutes = 0;
+    let limitMinutes: number | null = null;
     const contracts = runs.flatMap((run) => {
+      const { contracts } = run;
+      const annual = yearParts({ ...data, contracts }, personId, {
+        start: year + "-01-01",
+        end: year + 1 + "-01-01",
+      });
+      for (const { from, before, rules } of annual) {
+        const months = monthsInYear(year, from, before);
+        const minutes = ((hoursInYear(rules, country) ?? 0) * months) / 12;
+        contractMinutes += minutes;
+        if (!rules.fullTime) {
+          const share = (rules.figures ?? country.noProfile).maxAdditionalYearBasisPoints;
+          if (share !== null) limitMinutes = (limitMinutes ?? 0) + (minutes * share) / 10000;
+        }
+      }
+      if (annual.some(({ rules }) => rules.fullTime)) {
+        const { allowanceMinutes } = runTotals(venue, person, run, year + "-12").totals.year;
+        if (allowanceMinutes) limitMinutes = (limitMinutes ?? 0) + allowanceMinutes;
+      }
       const { result, brought } = holidayCalculation(venue, person, run, true).holidaysOf(year);
       holidays.used += result.taken + result.booked;
       holidays.total += result.forYear + result.corrected;
       holidays.carried += sum(brought, ({ days }) => Math.max(0, days ?? 0));
-      const { contracts } = run;
       const parts = periods.flatMap(({ start, end }) =>
         contractParts({ ...data, contracts }, personId, { start, end: addDay(end, 1) }),
       );
@@ -717,11 +736,21 @@ export async function readSeasonContracts(
       });
       return [{ personId, seasons, unbooked: Math.max(0, result.left) }];
     });
-    return [{ personId, holidays, contracts }];
+    return [
+      {
+        contracts,
+        person: {
+          personId,
+          holidays,
+          contractMinutes: Math.round(contractMinutes),
+          limitMinutes: limitMinutes === null ? null : Math.round(limitMinutes),
+        },
+      },
+    ];
   });
   return {
     contracts: people.flatMap(({ contracts }) => contracts),
-    people: people.map(({ personId, holidays }) => ({ personId, holidays })),
+    people: people.map(({ person }) => person),
   };
 }
 
