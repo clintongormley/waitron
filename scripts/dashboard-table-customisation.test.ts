@@ -125,6 +125,7 @@ const allowed = new Map<string, Reason>([
     "packages/venue-service/src/dashboard/floor-plans-screen.ts | ${department.name}",
     "nothing to offer",
   ],
+  ["packages/venue-service/src/dashboard/routing-preview.ts | ${heading}", "dialog"],
   // At both widths each type is one summary row with no columns to choose.
   [
     'packages/venue-service/src/dashboard/table-types-section.ts | ${t("types.title")}',
