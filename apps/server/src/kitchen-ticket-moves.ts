@@ -14,7 +14,7 @@ import {
 import { enqueuePrintJob } from "@waitron/printing";
 import { partyTablesName } from "@waitron/shared";
 import { kitchenNotices } from "@waitron/venue-service";
-import { eq, gt, inArray, and, sql } from "drizzle-orm";
+import { eq, inArray, and, sql } from "drizzle-orm";
 import { readKitchenLanguage } from "./kitchen-language.js";
 import { toNoticeItem, type CorrectionItem } from "./kitchen-ticket-corrections.js";
 import {
@@ -26,7 +26,7 @@ import {
 import { type SentWork, onHeldPaper } from "./kitchen-ticket-paper.js";
 import { type MappingsByStation, mappingsByStation } from "./kitchen-ticket-plan.js";
 import { printerMappings, groupByLayout } from "./kitchen-ticket-printers.js";
-import { type TicketState, firedQuantity, isStarted } from "./kitchen-ticket-state.js";
+import { type TicketState, firedQuantity, isStarted, leftToServe } from "./kitchen-ticket-state.js";
 import {
   movedPlaceText,
   type MovedSlip,
@@ -40,7 +40,7 @@ import type { TradingContext } from "./trading-context.js";
 
 /**
  * Tell the kitchen of sent work that moved; nothing when `before` is null. When the kitchen is to
- * be told ({@link kitchenToBeTold}), each of `before`'s items on paper now on `toOrderId` gets a
+ * be told ({@link kitchenToBeTold}), each of `before`'s items on paper now on `toOrderId` and still to serve gets a
  * `moved` notice, at the quantity its ticket asks for, and each station with an active printer that
  * prints MOVED slips ({@link readMovedSlipPrinting}) gets one listing those items.
  */
@@ -122,7 +122,7 @@ interface ItemOnOrder {
   quantity: number;
   madeHere: boolean;
 }
-/** The ticket items on each order, in line order, keyed by order. */
+/** The ticket items still to serve on each order, in line order, keyed by order. */
 async function readTicketItemsOn(
   tx: Transaction,
   orderIds: readonly string[],
@@ -139,7 +139,7 @@ async function readTicketItemsOn(
     })
     .from(ticketItems)
     .innerJoin(workingOrderLines, eq(workingOrderLines.id, ticketItems.workingOrderLineId))
-    .where(inArray(workingOrderLines.workingOrderId, [...orderIds]))
+    .where(and(inArray(workingOrderLines.workingOrderId, [...orderIds]), leftToServe()))
     .orderBy(workingOrderLines.lineNo, ticketItems.id);
   const byOrder = new Map<string, ItemOnOrder[]>();
   for (const { orderId, ...item } of rows) {
@@ -570,29 +570,4 @@ async function notifyOwnBillsWhere(
       onOrder: onOrders.get(billId) ?? [],
     })),
   );
-}
-
-/** `sent` narrowed to the items whose line has more fired than served; null when none is left. */
-export async function workStillToCome(
-  tx: Transaction,
-  sent: SentWork | null,
-): Promise<SentWork | null> {
-  if (sent === null) return null;
-  const rows = await tx
-    .select({ id: ticketItems.id })
-    .from(ticketItems)
-    .innerJoin(workingOrderLines, eq(workingOrderLines.id, ticketItems.workingOrderLineId))
-    .where(
-      and(
-        inArray(ticketItems.id, [...sent.ticketItemIds]),
-        gt(firedQuantity, workingOrderLines.servedQuantity),
-      ),
-    );
-  if (rows.length === 0) return null;
-  const live = new Set(rows.map((row) => row.id));
-  return {
-    places: sent.places,
-    ticketItemIds: live,
-    heldItemIds: new Set([...sent.heldItemIds].filter((id) => live.has(id))),
-  };
 }
