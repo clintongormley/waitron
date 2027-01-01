@@ -821,7 +821,7 @@ it("says a Counter order was once left unpaid, and keeps its name, also once reo
   const left = { label: "Terrace 3", partyId: null, onceLeftUnpaid: true };
   expect(await row()).toMatchObject({ collectionStatus: "left_without_paying", ...left });
   await reopen(id);
-  ok(await closeUnchanged(id));
+  ok(await closeUnchanged(venue, id));
   expect(await row()).toMatchObject({ collectionStatus: "left_without_paying", ...left });
   expect((await openRowOf(id))?.bill).toMatchObject({ collectionStatus: "left_without_paying" });
 
@@ -850,7 +850,7 @@ describe("a finished table's reopened bill in the lists", () => {
     expect(await row()).toMatchObject({ collectionStatus: "left_without_paying", ...left });
     ok(await reopenInPlace(venue, bill.tabId));
     expect(await row()).toMatchObject({ offTable: { paidAt: null }, ...left });
-    ok(await closeUnchanged(bill.tabId));
+    ok(await closeUnchanged(venue, bill.tabId));
     expect(await row()).toMatchObject({ collectionStatus: "left_without_paying", ...left });
   });
 
@@ -895,7 +895,7 @@ describe("a finished table's reopened bill in the lists", () => {
     const leave = async (billId: string) => ok(await steps.leaveUnpaid(bill.partyId, billId));
     const reopenAndClose = async (billId: string) => {
       await reopen(billId);
-      ok(await closeUnchanged(billId));
+      ok(await closeUnchanged(venue, billId));
     };
     await leave(bill.tabId);
     await reopenAndClose(bill.tabId);
@@ -917,7 +917,7 @@ describe("a finished table's reopened bill in the lists", () => {
     const before = await seen();
     expect(before).toEqual(["left_without_paying", "left_without_paying"]);
     await reopen(bill.tabId);
-    ok(await closeUnchanged(bill.tabId));
+    ok(await closeUnchanged(venue, bill.tabId));
     expect(await seen()).toEqual(before);
 
     await payInCash(venue, bill.tabId, "13.00");
