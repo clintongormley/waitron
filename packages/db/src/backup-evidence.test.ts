@@ -7,10 +7,12 @@ import { syncBuiltinESMExports } from "node:module";
 import { jobOrigin } from "@waitron/shared";
 import {
   compareBackupTables,
+  backupReferencesValid,
   verifyCoreBackupData,
   verifyBackupMembershipIdentity,
   CORE_BACKUP_TABLE_POLICIES,
 } from "./backup-evidence.js";
+import { invoiceSeries } from "./schema/series.js";
 import { CORE_OWN_CLASSIFICATION } from "./classification.js";
 import { appendOrderAmendment } from "./append-order-amendment.js";
 import { withTransaction } from "./tenancy.js";
@@ -47,6 +49,17 @@ describe("complete backup table comparison", () => {
       }),
     );
   }
+
+  it("checks a reference even when the backup table omits its constraint", async () => {
+    before.db.run(sql`create table invoice_series (node_id text)`);
+    before.db.run(sql`insert into invoice_series values ('missing')`);
+    expect(before.db.all(sql`pragma foreign_key_check`)).toEqual([]);
+    expect(
+      await queries(before.db, after.db, (query) =>
+        backupReferencesValid(query, { invoiceSeries }),
+      ),
+    ).toBe(false);
+  });
 
   it("detects same-count immutable replacement and non-hash field changes", async () => {
     for (const db of [before.db, after.db])

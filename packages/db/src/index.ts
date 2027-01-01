@@ -315,6 +315,10 @@ export {
 } from "./node-identity.js";
 export { readHistoryNodes } from "./history-nodes.js";
 export {
+  backupReferencesValid,
+  first as firstBackupRow,
+  hasTable as hasBackupTable,
+  ident as backupIdentifier,
   compareBackupTables,
   verifyCoreBackupData,
   verifyBackupMembershipIdentity,

@@ -1,8 +1,11 @@
-import { isTable } from "drizzle-orm";
-import { getTableConfig } from "drizzle-orm/sqlite-core";
-import { compareBackupTables } from "@waitron/db";
+import {
+  backupReferencesValid,
+  hasBackupTable,
+  firstBackupRow,
+  compareBackupTables,
+} from "@waitron/db";
 import type { BackupModuleStatus, BackupVerificationContribution } from "@waitron/module";
-import type { BackupQuery, BackupValue } from "@waitron/store";
+import type { BackupQuery } from "@waitron/store";
 import { PAYMENTS_OWN_CLASSIFICATION } from "./classification.js";
 import * as schema from "./schema/index.js";
 import type { CardProviderContribution } from "./card-provider.js";
@@ -33,7 +36,7 @@ export function paymentsBackupVerification(
       let data: BackupModuleStatus = "passed";
       for (const table of tables) {
         if (
-          (await hasTable(context.before, table)) !==
+          (await hasBackupTable(context.before, table)) !==
           (context.sourceSchema !== 0 && context.sourceSchema !== null)
         )
           data = "invalid";
@@ -76,61 +79,20 @@ export function paymentsBackupVerification(
   };
 }
 
-function ident(name: string): string {
-  return `"${name.replaceAll('"', '""')}"`;
-}
-async function first(query: BackupQuery, statement: string, values: readonly BackupValue[] = []) {
-  for await (const row of query.rows(statement, values)) return row;
-  return undefined;
-}
-async function hasTable(query: BackupQuery, name: string): Promise<boolean> {
-  return (
-    (await first(query, "select name from sqlite_schema where type='table' and name=?", [name])) !==
-    undefined
-  );
-}
 async function referencesValid(query: BackupQuery): Promise<boolean> {
-  for (const value of Object.values(schema)) {
-    if (!isTable(value)) continue;
-    const config = getTableConfig(value);
-    if (!(await hasTable(query, config.name))) continue;
-    for (const key of config.foreignKeys) {
-      const { columns, foreignColumns, foreignTable } = key.reference();
-      const present = columns
-        .map((column) => `child.${ident(column.name)} is not null`)
-        .join(" and ");
-      const parent = getTableConfig(foreignTable).name;
-      if (!(await hasTable(query, parent))) {
-        if (
-          await first(query, `select 1 from ${ident(config.name)} child where ${present} limit 1`)
-        )
-          return false;
-        continue;
-      }
-      const match = columns
-        .map((column, i) => `parent.${ident(foreignColumns[i]!.name)}=child.${ident(column.name)}`)
-        .join(" and ");
-      if (
-        await first(
-          query,
-          `select 1 from ${ident(config.name)} child where ${present} and not exists (select 1 from ${ident(parent)} parent where ${match}) limit 1`,
-        )
-      )
-        return false;
-    }
-  }
-  if (await hasTable(query, "card_readers")) {
+  if (!(await backupReferencesValid(query, schema))) return false;
+  if (await hasBackupTable(query, "card_readers")) {
     const readerIds = new Set<string>();
     for await (const row of query.rows("select id from card_readers"))
       readerIds.add(row.id as string);
-    if (await hasTable(query, "devices")) {
+    if (await hasBackupTable(query, "devices")) {
       for await (const row of query.rows(
         "select card_reader_id from devices where card_reader_id is not null",
       )) {
         if (!readerIds.has(row.card_reader_id as string)) return false;
       }
     }
-    if (await hasTable(query, "device_profiles")) {
+    if (await hasBackupTable(query, "device_profiles")) {
       for await (const row of query.rows("select card_readers from device_profiles")) {
         const list = JSON.parse(row.card_readers as string) as {
           ids?: string[];
@@ -152,8 +114,8 @@ async function providerCredentialPresent(
   provider: BackupProvider,
 ): Promise<boolean> {
   return (
-    (await hasTable(query, "venue_credentials")) &&
-    (await first(query, "select 1 from venue_credentials where purpose=? limit 1", [
+    (await hasBackupTable(query, "venue_credentials")) &&
+    (await firstBackupRow(query, "select 1 from venue_credentials where purpose=? limit 1", [
       provider.credentialPurpose,
     ])) !== undefined
   );
@@ -161,8 +123,8 @@ async function providerCredentialPresent(
 
 async function hasActiveReader(query: BackupQuery, provider: BackupProvider): Promise<boolean> {
   return (
-    (await hasTable(query, "card_readers")) &&
-    (await first(
+    (await hasBackupTable(query, "card_readers")) &&
+    (await firstBackupRow(
       query,
       "select 1 from card_readers where provider=? and disabled_at is null and deleted_at is null limit 1",
       [provider.providerId],

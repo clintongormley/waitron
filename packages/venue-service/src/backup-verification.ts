@@ -1,8 +1,5 @@
-import { isTable } from "drizzle-orm";
-import { getTableConfig } from "drizzle-orm/sqlite-core";
-import { compareBackupTables } from "@waitron/db";
+import { backupReferencesValid, hasBackupTable, compareBackupTables } from "@waitron/db";
 import type { BackupVerificationContribution } from "@waitron/module";
-import type { BackupQuery, BackupValue } from "@waitron/store";
 import { VENUE_SERVICE_TABLES } from "./classification.js";
 import * as schema from "@waitron/db/schema/venue-service.js";
 
@@ -19,7 +16,7 @@ export const VENUE_SERVICE_BACKUP_VERIFICATION: BackupVerificationContribution =
   async verifyRestoredData(context) {
     if (context.sourceSchema === 0) {
       for (const table of tables) {
-        if (await hasTable(context.before, table))
+        if (await hasBackupTable(context.before, table))
           return { status: "invalid", checks: [{ code: "data", status: "invalid" }] };
       }
     }
@@ -32,53 +29,9 @@ export const VENUE_SERVICE_BACKUP_VERIFICATION: BackupVerificationContribution =
         addedColumns: {},
       })),
     });
-    const sourceValid = await referencesValid(context.before);
-    const restoredValid = await referencesValid(context.after);
+    const sourceValid = await backupReferencesValid(context.before, schema);
+    const restoredValid = await backupReferencesValid(context.after, schema);
     const status = equal && sourceValid && restoredValid ? "passed" : "invalid";
     return { status, checks: [{ code: "data", status }] };
   },
 };
-function ident(name: string): string {
-  return `"${name.replaceAll('"', '""')}"`;
-}
-async function first(query: BackupQuery, statement: string, values: readonly BackupValue[] = []) {
-  for await (const row of query.rows(statement, values)) return row;
-  return undefined;
-}
-async function hasTable(query: BackupQuery, table: string): Promise<boolean> {
-  return (
-    (await first(query, "select name from sqlite_schema where type='table' and name=?", [
-      table,
-    ])) !== undefined
-  );
-}
-async function referencesValid(query: BackupQuery): Promise<boolean> {
-  for (const value of Object.values(schema)) {
-    if (!isTable(value)) continue;
-    const config = getTableConfig(value);
-    if (!(await hasTable(query, config.name))) continue;
-    for (const key of config.foreignKeys) {
-      const { columns, foreignColumns, foreignTable } = key.reference();
-      const present = columns.map((c) => `child.${ident(c.name)} is not null`).join(" and ");
-      const parent = getTableConfig(foreignTable).name;
-      if (!(await hasTable(query, parent))) {
-        if (
-          await first(query, `select 1 from ${ident(config.name)} child where ${present} limit 1`)
-        )
-          return false;
-        continue;
-      }
-      const match = columns
-        .map((c, i) => `parent.${ident(foreignColumns[i]!.name)}=child.${ident(c.name)}`)
-        .join(" and ");
-      if (
-        await first(
-          query,
-          `select 1 from ${ident(config.name)} child where ${present} and not exists (select 1 from ${ident(parent)} parent where ${match}) limit 1`,
-        )
-      )
-        return false;
-    }
-  }
-  return true;
-}

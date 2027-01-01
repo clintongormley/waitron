@@ -15,16 +15,20 @@ export interface BackupTablePolicy {
   addedColumns: Readonly<Record<string, BackupValue>>;
 }
 
-function ident(name: string): string {
+export function ident(name: string): string {
   return `"${name.replaceAll('"', '""')}"`;
 }
 
-async function first(query: BackupQuery, statement: string, values?: readonly BackupValue[]) {
+export async function first(
+  query: BackupQuery,
+  statement: string,
+  values?: readonly BackupValue[],
+) {
   for await (const row of query.rows(statement, values)) return row;
   return undefined;
 }
 
-async function hasTable(query: BackupQuery, name: string): Promise<boolean> {
+export async function hasTable(query: BackupQuery, name: string): Promise<boolean> {
   return (
     (await first(query, "select name from sqlite_schema where type = 'table' and name = ?", [
       name,
@@ -109,8 +113,12 @@ export const CORE_BACKUP_TABLE_POLICIES: readonly BackupTablePolicy[] = CORE_OWN
   }),
 );
 
-async function referencesValid(query: BackupQuery): Promise<boolean> {
-  for (const value of Object.values(schema)) {
+// SQLite only checks constraints present in the copy. Use the module's declarations too.
+export async function backupReferencesValid(
+  query: BackupQuery,
+  declarations: Readonly<Record<string, unknown>>,
+): Promise<boolean> {
+  for (const value of Object.values(declarations)) {
     if (!isTable(value)) continue;
     const config = getTableConfig(value);
     if (!(await hasTable(query, config.name))) continue;
@@ -277,7 +285,7 @@ export async function verifyCoreBackupData(input: {
       )
     )
       return false;
-    if (!(await referencesValid(query))) return false;
+    if (!(await backupReferencesValid(query, schema))) return false;
     if (
       await first(
         query,
