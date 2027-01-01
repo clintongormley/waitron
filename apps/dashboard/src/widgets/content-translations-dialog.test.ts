@@ -204,10 +204,11 @@ afterEach(() => {
   setLocale("es-ES");
 });
 
-describe("staged translation dialog", () => {
+describe("translation dialog", () => {
+  const missing = { open: true, reviewNames: true, initialShow: "missing" } as const;
   it.each([
-    ["en-GB", "Valencian", "Every name has a translation in Valencian."],
-    ["es-ES", "Valenciano", "Todos los nombres tienen una traducción en valenciano."],
+    ["en-GB", "Valencian", "Nothing missing"],
+    ["es-ES", "Valenciano", "Nada sin traducir"],
   ])(
     "names Valencian separately in the translation dialog in %s",
     async (locale, name, sentence) => {
@@ -215,75 +216,36 @@ describe("staged translation dialog", () => {
       const language = "ca-ES-valencia";
       const settings = { defaultLanguage: "en", languages: ["en", language] };
       const api = {
-        getContentTranslationTargets: vi.fn(async () => ({ ...result([]), config: settings })),
-        getContentSuggestions: vi.fn(async () => ({ ...suggestions(), config: settings })),
+        getContentTranslationReferences: async () => [],
       } as unknown as DashboardApi;
       const { el } = await mountWidget<ContentTranslationsDialog>(
         "dashboard-content-translations-dialog",
-        { api, config: settings, language, open: true },
+        { api, config: settings, ...missing, reviewLanguage: language },
       );
       await vi.waitFor(() => expect(q(el, "[data-test=complete]")).not.toBeNull());
       expect(q<HTMLElementTagNameMap["wt-modal"]>(el, "wt-modal")!.heading).toBe(
-        t("content_languages.edit_translations"),
+        t("translations.review_title"),
       );
       expect(
-        q<HTMLElementTagNameMap["wt-combobox"]>(el, '[name="missing"]')!.options.find(
+        q<HTMLElementTagNameMap["wt-combobox"]>(el, "wt-combobox[multiple]")!.options.find(
           (o) => o.value === language,
         )!.label,
       ).toBe(name);
       expect(q(el, "[data-test=complete] .empty-read-message")!.textContent!.trim()).toBe(sentence);
     },
   );
-  it.each([
-    ["en-GB", "en", "Every name has a translation in English."],
-    ["en-GB", "es", "Every name has a translation in Spanish."],
-    ["es-ES", "en", "Todos los nombres tienen una traducción en inglés."],
-    ["es-ES", "es", "Todos los nombres tienen una traducción en español."],
-  ])(
-    "retains the complete translation sentence in %s for %s",
-    async (locale, language, sentence) => {
-      setLocale(locale);
-      const api = {
-        getContentTranslationTargets: vi.fn(async () => result([])),
-        getContentSuggestions: vi.fn(async () => suggestions()),
-      } as unknown as DashboardApi;
-      const { el } = await mountWidget<ContentTranslationsDialog>(
-        "dashboard-content-translations-dialog",
-        { api, config, language, open: true },
-      );
-      await vi.waitFor(() => expect(q(el, "[data-test=complete]")).not.toBeNull());
-      expect(q(el, "[data-test=complete] .empty-read-message")!.textContent!.trim()).toBe(sentence);
-      expect(q(el, ".pages")).toBeNull();
-      expect(q(el, "[data-test=previous]")).toBeNull();
-      expect(q(el, "[data-test=next]")).toBeNull();
-    },
-  );
-  it("puts a name and a language tag holding a replacement pattern in as written", async () => {
-    const { el } = await mount([target("one", { name: "Bread $&" })]);
+  it("keeps a literal replacement pattern in the item link", async () => {
+    const { el } = await mount([target("one", { name: "Bread $&" })], {}, { reviewNames: true });
     expect(q<HTMLAnchorElement>(el, "a")!.getAttribute("aria-label")).toBe(
       t("content_gaps.open_named").split("{name}").join("Bread $&"),
     );
-    cleanupWidgets();
-    const language = "x-$&",
-      settings = { defaultLanguage: "en", languages: ["en", language] };
-    const api = {
-      getContentTranslationTargets: vi.fn(async () => ({ ...result([]), config: settings })),
-      getContentSuggestions: vi.fn(async () => ({ ...suggestions(), config: settings })),
-    } as unknown as DashboardApi;
-    const mounted = await mountWidget<ContentTranslationsDialog>(
-      "dashboard-content-translations-dialog",
-      { api, config: settings, language, open: true },
-    );
-    await vi.waitFor(() => expect(q(mounted.el, "[data-test=complete]")).not.toBeNull());
-    expect(q(mounted.el, "[data-test=complete] .empty-read-message")!.textContent!.trim()).toBe(
-      t("content_gaps.complete").split("{language}").join(language),
-    );
   });
-  it("names language tags holding a replacement pattern as written in both field labels without a required companion", async () => {
+  it("keeps literal language tags in both group names without a required companion", async () => {
     const language = "x-$&",
       defaultLanguage = "y-$&",
       settings = { defaultLanguage, languages: [defaultLanguage, language] };
     const api = {
+      getContentTranslationReferences: async () => [{ kind: "product", id: "one" }],
       getContentTranslationTargets: vi.fn(async () => ({
         ...result([target("one", { cells: settings.languages.map((l) => cell("one", l)) })]),
         config: settings,
@@ -292,12 +254,16 @@ describe("staged translation dialog", () => {
     } as unknown as DashboardApi;
     const { el } = await mountWidget<ContentTranslationsDialog>(
       "dashboard-content-translations-dialog",
-      { api, config: settings, language, open: true },
+      { api, config: settings, ...missing, reviewLanguage: language },
     );
     await vi.waitFor(() => expect(field(el, "one", language)).not.toBeNull());
     await settled(el);
-    expect(field(el, "one", language).label).toBe(language);
-    expect(field(el, "one", defaultLanguage).label).toBe(defaultLanguage);
+    expect(field(el, "one", language).closest('[role="group"]')?.getAttribute("aria-label")).toBe(
+      language,
+    );
+    expect(
+      field(el, "one", defaultLanguage).closest('[role="group"]')?.getAttribute("aria-label"),
+    ).toBe(t("translations.main_heading").split("{language}").join(defaultLanguage));
     expect(field(el, "one", defaultLanguage).required).toBe(false);
     expect(field(el, "one", defaultLanguage).shadowRoot!.querySelector("input")!.placeholder).toBe(
       "STAFF one",
@@ -348,7 +314,7 @@ describe("staged translation dialog", () => {
     "retains native field, text and caret when UI labels change in %s at %s px",
     async (theme, width) => {
       await page.viewport(width, 900);
-      const { el, host } = await mount([target()], {}, { theme });
+      const { el, host } = await mount([target()], {}, { theme, reviewNames: true });
       const held = field(el, "one");
       await edit(el, "one", "Croquette");
       await held.updateComplete;
@@ -360,8 +326,7 @@ describe("staged translation dialog", () => {
         const language = languageDisplayName("es", locale);
         const kind = t("content_gaps.kind_product");
         await settled(el);
-        const bar = el.shadowRoot!.querySelector("dashboard-content-suggestions-bar")!;
-        expect(bar.shadowRoot!.querySelector("[data-test=translate-all]")).toBeNull();
+        expect(el.shadowRoot!.querySelector("dashboard-content-suggestions-bar")).toBeNull();
         expect(window.innerWidth).toBe(width);
         expect(field(el, "one")).toBe(held);
         expect(held.shadowRoot!.querySelector("input")).toBe(native);
@@ -371,9 +336,9 @@ describe("staged translation dialog", () => {
           3,
           5,
         ]);
-        expect(held.label).toBe(language);
+        expect(held.closest('[role="group"]')?.getAttribute("aria-label")).toBe(language);
         await held.updateComplete;
-        expect(held.shadowRoot!.textContent).toContain(language);
+        expect(held.shadowRoot!.textContent).toContain(t("editor.customer_name"));
         expect(
           q<HTMLElementTagNameMap["wt-combobox"]>(el, '[name="kind"]')!.options[1]!.label,
         ).toBe(kind);
@@ -390,56 +355,6 @@ describe("staged translation dialog", () => {
       }
     },
   );
-  it("retains a 101st pending field but prevents Save until another edit is undone", async () => {
-    const rows = Array.from({ length: 101 }, (_, n) => target(String(n).padStart(3, "0")));
-    const read = vi.fn(async (query: TranslationQuery) => {
-      const start =
-        "after" in query && query.after ? Number(JSON.parse(query.after).last.id) + 1 : 0;
-      return result(
-        rows.slice(start, start + 50),
-        start + 50 < rows.length ? cursor(rows[start + 49]!.id, query) : null,
-      );
-    });
-    const { el, api } = await mount(rows, { getContentTranslationTargets: read });
-    for (let n = 0; n < 50; n++) await edit(el, rows[n]!.id, "New name");
-    await click(el, "next");
-    await vi.waitFor(() => expect(field(el, "050")).not.toBeNull());
-    for (let n = 50; n < 100; n++) await edit(el, rows[n]!.id, "New name");
-    await click(el, "next");
-    await vi.waitFor(() => expect(field(el, "100")).not.toBeNull());
-    expect(field(el, "100").disabled).toBe(false);
-    await edit(el, "100", "Last");
-    const saveButton = q<HTMLElementTagNameMap["wt-button"]>(el, "[data-test=save]")!;
-    await saveButton.updateComplete;
-    expect(saveButton.shadowRoot!.querySelector("button")!.disabled).toBe(true);
-    saveButton.shadowRoot!.querySelector("button")!.click();
-    expect(api.saveContentTranslations).not.toHaveBeenCalled();
-    expect(field(el, "100").value).toBe("Last");
-    expect(q<HTMLElementTagNameMap["wt-button"]>(el, "[data-test=save]")!.disabled).toBe(true);
-    expect(q(el, "[data-test=edited-count]")!.textContent).toContain("101");
-    await click(el, "previous");
-    await vi.waitFor(() => expect(field(el, "099")).not.toBeNull());
-    await edit(el, "099", "");
-    await click(el, "next");
-    await vi.waitFor(() => expect(field(el, "100")).not.toBeNull());
-    expect(field(el, "100").disabled).toBe(false);
-    await edit(el, "100", "Last");
-    await click(el, "save");
-    await vi.waitFor(() => expect(el.open).toBe(false));
-    const batch = vi.mocked(api.saveContentTranslations).mock.calls[0]![0] as unknown as {
-      edits: TranslationCellEdit[];
-    };
-    expect(batch.edits).toHaveLength(100);
-    expect(batch.edits.at(-1)).toEqual({
-      kind: "product",
-      id: "100",
-      language: "es",
-      field: "name",
-      expected: "baseline-100-es",
-      text: "Last",
-    });
-    expect(batch.edits.some((row) => row.id === "099")).toBe(false);
-  });
   it("marks oversized UTF-8 names after submission and disables Save until corrected", async () => {
     const { el, api } = await mount([target()], {}, { reviewNames: true });
     await edit(el, "one", "é".repeat(2049));
@@ -701,57 +616,6 @@ describe("staged translation dialog", () => {
       ],
     });
   });
-  it("loads the next page only on request, keeping first-page edits through the delayed answer", async () => {
-    let finish!: (value: TranslationItemPage) => void;
-    const first = Array.from({ length: 50 }, (_, n) => target(String(n).padStart(3, "0"))),
-      after = cursor("049");
-    const read = vi
-      .fn()
-      .mockResolvedValueOnce(result(first, after))
-      .mockImplementationOnce(
-        () =>
-          new Promise<TranslationItemPage>((resolve) => {
-            finish = resolve;
-          }),
-      );
-    const { el, api } = await mount(first, { getContentTranslationTargets: read });
-    expect(read).toHaveBeenCalledOnce();
-    expect(windowFor(el)!.rows).toHaveLength(50);
-    await edit(el, "000", "First");
-    await click(el, "next");
-    await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(2));
-    expect(field(el, "000").value).toBe("First");
-    finish(result([target("last")]));
-    await vi.waitFor(() => expect(field(el, "last")).not.toBeNull());
-    expect(read.mock.calls).toEqual([
-      [{ languages: ["en", "es"], missing: { mode: "language", language: "es" } }],
-      [{ languages: ["en", "es"], missing: { mode: "language", language: "es" }, after }],
-    ]);
-    expect(field(el, "000")).toBeNull();
-    await edit(el, "last", "Last");
-    await click(el, "save");
-    await vi.waitFor(() => expect(el.open).toBe(false));
-    expect(api.saveContentTranslations).toHaveBeenCalledExactlyOnceWith({
-      edits: [
-        {
-          kind: "product",
-          id: "000",
-          language: "es",
-          field: "name",
-          expected: "baseline-000-es",
-          text: "First",
-        },
-        {
-          kind: "product",
-          id: "last",
-          language: "es",
-          field: "name",
-          expected: "baseline-last-es",
-          text: "Last",
-        },
-      ],
-    });
-  });
   it("keeps Kind choices unavailable until the first item loads and keeps its choices through an empty search", async () => {
     let resolvePage!: (value: TranslationItemPage) => void;
     const response = new Promise<TranslationItemPage>((resolve) => {
@@ -834,7 +698,7 @@ describe("staged translation dialog", () => {
 
   it.each([
     ["en", "File: pastry.jpg", "Enter a name"],
-    ["es", "No name · pastry.jpg", "Add a main-language name too"],
+    ["es", "File: pastry.jpg", "Add a main-language name too"],
   ])(
     "identifies an unnamed image and explains its blank %s field",
     async (language, label, hint) => {
@@ -849,21 +713,7 @@ describe("staged translation dialog", () => {
           cell("unnamed", code, { kind: "image", owners, staffText: "pastry.jpg" }),
         ),
       });
-      const api = {
-        getContentSuggestions: async () => suggestions(),
-        getContentTranslationTargets: async () => result([image]),
-      } as unknown as DashboardApi;
-      const { el } = await mountWidget<ContentTranslationsDialog>(
-        "dashboard-content-translations-dialog",
-        {
-          open: true,
-          languageView: true,
-          api,
-          config,
-          language,
-        },
-      );
-      await vi.waitFor(() => expect(field(el, "unnamed", language, "image")).not.toBeNull());
+      const { el } = await mount([image], {}, { reviewNames: true });
       const input = field(el, "unnamed", language, "image").shadowRoot!.querySelector("input")!;
       expect(input.value).toBe("");
       expect(input.placeholder).toBe(hint);

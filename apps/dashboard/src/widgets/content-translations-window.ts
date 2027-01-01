@@ -515,7 +515,11 @@ export class ContentTranslationWindow extends LitElement {
                                 : t("editor.customer_name");
                             const hideLabel =
                               Boolean(this.main) && this.width === "desktop" && row.kind !== "unit";
-                            const needsMainImageName = secondaryLanguage && unnamedImage;
+                            const mainImageLanguage = this.drafts.reviewing
+                              ? this.drafts.defaultLanguage
+                              : this.main;
+                            const needsMainImageName =
+                              unnamedImage && mainImageLanguage && language !== mainImageLanguage;
                             const regionalName = cell.inheritedText?.trim();
                             const placeholder = needsMainImageName
                               ? t("translations.add_main_image_name")
@@ -541,7 +545,7 @@ export class ContentTranslationWindow extends LitElement {
                               ? inheritedValue(placeholder, hideLabel)
                               : undefined;
                             return html`${
-                                unnamedImage && language === this.main
+                                unnamedImage && language === mainImageLanguage
                                   ? html`<div class="image-file" lang=${currentLocale()}>
                                       ${fill("translations.image_file", { name: row.name })}
                                     </div>`
