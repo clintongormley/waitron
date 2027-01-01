@@ -29,9 +29,9 @@ function guestCancelsTo({ status, untilAt }: Booking, now: Date) {
 function changeableUntil(
   { status, arrivesAt }: Booking,
   now: Date,
-  lastChangeMinutes: number | null | undefined,
+  lastChangeMinutes: number | null,
 ) {
-  if (lastChangeMinutes == null) return null;
+  if (lastChangeMinutes === null) return null;
   const until = new Date(Date.parse(arrivesAt) - lastChangeMinutes * 60_000);
   return status === "booked" && now < until ? until.toISOString() : null;
 }
@@ -173,6 +173,8 @@ export const BOOKINGS_GUEST_SAVES: BookingGuestSaves = {
     const booking = await getBooking(tx, id);
     if (!booking) throw new AppError("booking.not_found", { bookingId: id });
     const { departmentId } = booking;
+    const rules = await guestRules(tx, departmentId);
+    if (rules?.lastChangeMinutes == null) return "not_changeable";
     if (
       booking.status === "booked" &&
       booking.partySize === ask.party &&
@@ -181,8 +183,7 @@ export const BOOKINGS_GUEST_SAVES: BookingGuestSaves = {
       booking.bookingTime.slice(0, 5) === ask.time
     )
       return { changed: false };
-    const rules = await guestRules(tx, departmentId);
-    if (!changeableUntil(booking, now, rules?.lastChangeMinutes)) return "not_changeable";
+    if (!changeableUntil(booking, now, rules.lastChangeMinutes)) return "not_changeable";
     const offered = await offer(tx, room, { ...ask, departmentId, changing: id }, now);
     if (typeof offered === "string") return offered;
     if (offered.asks !== null) return asksStaff(offered);

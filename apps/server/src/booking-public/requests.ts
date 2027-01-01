@@ -1,7 +1,7 @@
 import type { Context } from "hono";
 import type { CollectionRefusal } from "../collection-send.js";
 import { readKey, type BookingView } from "./routes.js";
-import { bookingShape } from "./send.js";
+import { bookingShape, cancelShape, changeShape } from "./send.js";
 
 type Ask = "book" | "open" | "change" | "cancel";
 type Places = { active: number; count: number; windowUntil: number };
@@ -12,6 +12,8 @@ const asks = new Map<string, Ask>([
   ["POST /_book/api/booking/change", "change"],
   ["POST /_book/api/booking/cancel", "cancel"],
 ]);
+
+const shapes = { book: bookingShape, change: changeShape, cancel: cancelShape };
 
 export const bookingAsk = (method: string, pathname: string) => asks.get(`${method} ${pathname}`);
 
@@ -51,13 +53,12 @@ export async function bookingRequest(
   const parsed = await gate.readOrderBody(65536);
   if (parsed instanceof Response) return parsed;
   const { body } = parsed;
-  if (ask === "book") {
-    const malformed = await bookingShape(body);
-    if (malformed) return c.json({ error: malformed.error }, malformed.status);
-  } else {
+  if (ask !== "book") {
     const wait = gate.waitForPass(key, "post");
     if (wait) return busy(wait);
   }
+  const malformed = await shapes[ask](body);
+  if (malformed) return c.json({ error: malformed.error }, malformed.status);
   const wait = gate.takeCollectionPlace(places);
   if (wait) return busy(wait);
   try {

@@ -384,7 +384,7 @@ describe("read", () => {
           changeUntil: null,
           canCancel: true,
         });
-        expect(await change(id, { party: 3 })).toBe("not_changeable");
+        for (const party of [4, 3]) expect(await change(id, { party })).toBe("not_changeable");
         expect(await saves.cancel(tx, id, now)).toEqual({ freed: true });
       }),
   );

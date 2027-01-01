@@ -311,7 +311,8 @@ export function createCustomerMenuApp(
     const page = parseCustomerMenuPath(pathname);
     const booking = page?.booking || pathname.startsWith("/_book/");
     const ask = booking && bookingAsk(method, pathname);
-    if (booking && (!view.booking || (method !== "GET" && !ask))) return c.notFound();
+    if (booking && (!view.booking || (ask ? url.includes("?") : method !== "GET")))
+      return c.notFound();
     const returning =
       method === "GET" &&
       view.returnPayment &&

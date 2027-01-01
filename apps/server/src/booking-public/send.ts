@@ -30,7 +30,7 @@ import { invalid, nullOrUuid, object } from "../menu-request-fields.js";
 import { runServiceCommand } from "../parties.js";
 import { authenticateBookingKey, createBookingKey } from "./key.js";
 import { guestVenue } from "./venue.js";
-import { publicTime } from "./view.js";
+import { publicBooking, publicTime, publicZone } from "./view.js";
 import "../errors.js";
 
 export interface GuestBookingDeps {
@@ -105,6 +105,16 @@ function parse(value: unknown) {
 /** The refusal of a body that can be no repeat, so that one never takes a work place. */
 export const bookingShape = (value: unknown) => answer(async () => void submissionOf(value));
 
+function parseChange(value: unknown) {
+  const body = object(value, "body");
+  only(body, ["party", "zone", "date", "time"]);
+  return readAsk(body);
+}
+export const changeShape = (value: unknown) => answer(async () => void parseChange(value));
+
+const parseCancel = (value: unknown) => only(object(value, "body"), []);
+export const cancelShape = (value: unknown) => answer(async () => parseCancel(value));
+
 function refuseUnlessServing({ serving }: GuestBookingDeps) {
   // The box can step down while this waits for the write lock.
   if (!serving()) refuse(503, "venue.unavailable", {});
@@ -113,8 +123,8 @@ function refuseUnlessServing({ serving }: GuestBookingDeps) {
 async function readOne(tx: Transaction, { saves, core }: GuestBookingDeps, id: string, now: Date) {
   const read = await saves.read(tx, id, now, core);
   if (!read) refuse(404, "booking.not_offered", {});
-  const { departmentId, ...booking } = read;
-  return { departmentId, booking: { ...booking, venue: await guestVenue(tx, departmentId) } };
+  const { departmentId } = read;
+  return { departmentId, booking: publicBooking(read, await guestVenue(tx, departmentId)) };
 }
 
 function refuseZone(error: unknown): never {
@@ -144,7 +154,7 @@ async function orWhatElseIsFree<T>({ db, saves, room, now }: GuestBookingDeps, s
       (tx) => saves.alternatives(tx, room, error.ask, now()),
       "guest",
     );
-    refuse(409, "booking.full", { times: times.map(publicTime), zones });
+    refuse(409, "booking.full", { times: times.map(publicTime), zones: zones.map(publicZone) });
   }
 }
 
@@ -216,9 +226,7 @@ export function readBooking(deps: GuestBookingDeps, key: string) {
 
 export function changeBooking(deps: GuestBookingDeps, key: string, value: unknown) {
   return answer(async () => {
-    const body = object(value, "body");
-    only(body, ["party", "zone", "date", "time"]);
-    const ask = readAsk(body);
+    const ask = parseChange(value);
     const { db, saves, offer, room, log } = deps;
     const save = async (tx: Transaction) => {
       refuseUnlessServing(deps);
@@ -238,7 +246,7 @@ export function changeBooking(deps: GuestBookingDeps, key: string, value: unknow
 
 export function cancelBooking(deps: GuestBookingDeps, key: string, body: unknown) {
   return answer(async () => {
-    only(object(body, "body"), []);
+    parseCancel(body);
     const { db, saves, room, log } = deps;
     const { id, freed, booking } = await withTransaction(db, async (tx) => {
       refuseUnlessServing(deps);

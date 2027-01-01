@@ -151,7 +151,10 @@ function alternativesTo() {
     period: "Dinner",
   };
   const zones = [{ id: "terrace", name: "Terrace" }];
-  const alternatives = vi.fn(async () => ({ times: [{ ...time, tableIds: ["12"] }], zones }));
+  const alternatives = vi.fn(async () => ({
+    times: [{ ...time, tableIds: ["12"] }],
+    zones: zones.map((zone) => ({ ...zone, seats: 40 })),
+  }));
   return { saves: { ...saves, alternatives }, alternatives, params: { times: [time], zones } };
 }
 
@@ -475,6 +478,15 @@ describe("a guest's key", () => {
       status: "cancelled",
     });
     expect(await status(other)).toBe("booked");
+  });
+
+  it("shows a guest no other field of what is stored", async () => {
+    const { key, booking } = await placed();
+    const read: typeof saves.read = async (...args) => {
+      const found = (await saves.read(...args))!;
+      return { ...found, internalNote: "VIP", zone: { ...found.zone!, seats: 40 } };
+    };
+    expect(await readBooking({ ...deps, saves: { ...saves, read } }, key)).toEqual(booking);
   });
 
   it("is refused when it is not ours or has ended", async () => {

@@ -15,8 +15,12 @@ const TIMES = "/_book/api/times/sol?party=4&day=2027-01-10";
 const calls = [
   ["book", "POST", BOOK, { submissionId, party: 4 }],
   ["open", "GET", OPEN, undefined],
-  ["change", "POST", CHANGE, { party: 5 }],
+  ["change", "POST", CHANGE, { party: 5, date: "2027-01-10", time: "19:00" }],
   ["cancel", "POST", CANCEL, {}],
+] as const;
+const malformed = [
+  ["change", "POST", CHANGE, { ...calls[2][3], party: 0 }, "party"],
+  ["cancel", "POST", CANCEL, { id: key }, "id"],
 ] as const;
 const writes = calls.filter(([name]) => name !== "open");
 type Call = (typeof calls)[number];
@@ -139,6 +143,15 @@ it("answers 404 to another method or path, and to all four without booking", asy
   off.untouched();
 });
 
+it("answers 404 to all four with a query, and counts none of them", async () => {
+  const { send, untouched } = await fixture();
+  for (let i = 0; i < 31; i++)
+    for (const [name, method, path, body] of calls)
+      expect((await send([name, method, path + "?extra=1", body])).status).toBe(404);
+  untouched();
+  for (const call of calls) expect((await send(call)).status).toBe(call === book ? 201 : 200);
+});
+
 it("refuses another site, and a write that names none", async () => {
   const { send, untouched, view } = await fixture();
   for (const call of calls)
@@ -207,11 +220,24 @@ it("counts 20 changes and cancellations, and 30 reads, a minute for each key", a
   for (const call of [open, change]) expect((await send(call)).status).toBe(200);
 });
 
+it("counts a change or a cancellation with a wrong field in its key's minute", async () => {
+  const { send, untouched } = await fixture();
+  for (let i = 0; i < 20; i++) {
+    const [name, method, path, body] = malformed[i % 2]!;
+    expect((await send([name, method, path, body])).status).toBe(400);
+  }
+  for (const [name, method, path, body] of malformed)
+    await refused(await send([name, method, path, body]), 429, "limit.reached");
+  untouched();
+});
+
 it("takes 300 bookings, changes and cancellations a minute in all", async () => {
   const { send } = await fixture();
   let time = 0;
   const clock = vi.spyOn(performance, "now").mockImplementation(() => (time += 5));
   onTestFinished(() => clock.mockRestore());
+  for (const [name, method, path, body, field] of malformed)
+    await refused(await send([name, method, path, body]), 400, "request.invalid", { field });
   for (let i = 0; i < 298; i++) expect((await send(book)).status).toBe(201);
   for (const call of [change, cancel]) expect((await send(call)).status).toBe(200);
   for (const call of writes) await refused(await send(call), 429, "limit.reached");
@@ -233,6 +259,8 @@ it.each(["an answer", "a refusal", "an error"])(
       await refused(await send(["book", "POST", BOOK, body]), 400, "request.invalid", {
         field: body ? "submissionId" : "body",
       });
+    for (const [name, method, path, body, field] of malformed)
+      await refused(await send([name, method, path, body]), 400, "request.invalid", { field });
     expect((await app.request(TIMES)).status).toBe(200);
     expect((await send(open)).status).toBe(200);
     expect(view.book).toHaveBeenCalledOnce();
