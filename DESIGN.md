@@ -330,7 +330,8 @@ larger sizes and weights of its own (Patterns, "The kitchen card").
   normal browser size. It follows larger inherited or venue text.
 - **Label** (600, 0.75rem, uppercase with 0.04em spacing for group labels): group labels; field
   labels use the same size at normal weight in muted ink.
-- **A fact shown as text** has a muted label in normal weight and its value in bold body text; on a
+- **A fact shown as text** has a muted label in normal weight. Its value is body text in normal
+  weight in a list of details and on a settings card, and bold for an amount in a summary. On a
   settings card they stand side by side, and one above the other on a phone (no owner decision
   recorded). Lines that add up to a total are drawn as Patterns, "Lines that add up", says.
 - **On the till**, hierarchy comes from five sizes and three weights, plus the money figures.
