@@ -80,8 +80,8 @@ table, the bill stays open. **Refund** also leaves it open, even when the balanc
 When a reopened bill's refund gives back money from a payment with its own receipt, closing the bill files two
 corrections: the payment's and the bill's. If neither can print and the bill's own receipt still stands above €0.00, the till offers only the bill's to print or email. There the
 payment's, which can be the one whose amount changed, is listed in **Alerts** and says "Not delivered." in **Bills**, where it can be emailed, but the till does not say so as the bill closes (seen on Finish
-table, 24 December 2026, A2353: `deliverPartialCorrective` lists the payment's, `readRefundReceipt` names only the
-bill's). Nor does the Refund window ask how to send a receipt first on such a bill (`correctionDue` was absent).
+table, 24 December 2026, A2353: `deliverPartialCorrective` lists the payment's, `readClosingCorrection` names only the
+bill's). Nor does the Refund window ask how to send a receipt first on such a bill.
 Close without paying (`apps/server/src/close-without-paying-cancel.ts`, `close-without-paying.ts`), Reopen to split
 (`apps/server/src/split-after-print.ts`) and Pay for items (`apps/server/src/pay-for-items.ts`, through
 `split-after-print.ts`) deliver a corrected receipt or credit through `deliverPartialCorrective`. Reopen to split and Pay

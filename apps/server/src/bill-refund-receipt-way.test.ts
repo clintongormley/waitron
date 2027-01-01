@@ -68,7 +68,7 @@ const {
   closeReopenedByPrint,
   tenderRefundsOf,
 } = settledBillSteps(venue);
-const { ok, ownSale, correctivesOf, reopeningsOf, printersOf, emailedTo, email, printOnFirstTill } =
+const { ok, ownSale, correctivesOf, reopeningsOf, printersOf, emailedTo, email } =
   reopenedSettleSteps(() => v);
 
 const KNOWN = "known@example.test";
@@ -191,9 +191,8 @@ describe("closing a reopened bill after a refund, with a choice for the correcte
       ? { way: "emailed", recipient: CHOSEN }
       : { way: way ?? "printed", ...(way && { saleId: expect.any(String) }) };
     const app = canEmail ? emailing() : venue().app;
-    const submissionId = randomUUID();
 
-    expect(receiptIn(await refundExtra(bill, undefined, { app, submissionId }))).toBeUndefined();
+    expect(receiptIn(await refundExtra(bill, undefined, { app }))).toBeUndefined();
     const closed = await close(bill.tabId, receipt, app);
 
     const { id } = correctivesOf(bill.saleId)[0]!;
@@ -206,9 +205,6 @@ describe("closing a reopened bill after a refund, with a choice for the correcte
     expect(printersOf(id)).toEqual(said.way === "printed" ? [{ printerId: v.printer1 }] : []);
     expect(await alertsOf(venue(), id)).toEqual(said.way === "listed" ? ["failed"] : []);
     expect(await statusOf(venue(), bill.tabId)).toBe("settled");
-    if (said.way !== "listed") return;
-    await printOnFirstTill(id);
-    expect(receiptIn(await refundExtra(bill, receipt, { app, submissionId }))).toEqual(said);
   });
 
   it("refuses a choice it cannot read before anything is written", async () => {
@@ -232,7 +228,7 @@ describe("closing a reopened bill after a refund, with a choice for the correcte
     expect(await reopeningsOf(bill.tabId)).toEqual([{ closedHow: null, correctiveSaleId: null }]);
   });
 
-  it("answers the same refund sent again with a corrected address as first done, sending nothing more", async () => {
+  it("says nothing about the receipt, and sends nothing more, when the same refund is sent again with a corrected address", async () => {
     const bill = await overpaidCashBill();
     const submissionId = randomUUID();
     expect(
@@ -243,16 +239,12 @@ describe("closing a reopened bill after a refund, with a choice for the correcte
 
     const again = await refundExtra(bill, toEmail("ana@example.test"), { submissionId });
 
-    expect(receiptIn(again)).toEqual({ way: "emailed", recipient: "anna@example.test" });
+    expect(receiptIn(again)).toBeUndefined();
     expect(tenderRefundsOf(bill.tabId)).toHaveLength(1);
     expect(fiscalRecordCount(venue())).toBe(filed);
     const correctives = correctivesOf(bill.saleId);
     expect(correctives).toHaveLength(1);
     expect(await emailedTo(correctives[0]!.id)).toEqual([{ recipient: "anna@example.test" }]);
-    venue().db.run(sql`update invoice_deliveries set status = 'failed',
-      failure_code = 'transport_failed', reported_at = created_at
-      where sale_id = ${correctives[0]!.id}`);
-    expect(receiptIn(await refundExtra(bill, PRINT, { submissionId }))).toEqual(receiptIn(again));
   });
 
   it("files and emails one correction for a refund spread over two payments, at Close", async () => {
@@ -530,40 +522,35 @@ describe("closing an exactly paid bill after a refund to issue its first receipt
     ["that has no receipt printer", tillHasNoPrinter],
     ["that may not print receipts", tillMayNotPrint],
   ])(
-    "says a till %s only listed it, also once it is emailed and the refund repeated",
+    "lists it under Alerts for a till %s, filing nothing more once it is emailed and the refund repeated",
     async (_till, setUp) => {
       const bill = await openOverpaidBill();
       setUp();
 
       expect(receiptIn(await giveBack(bill))).toBeUndefined();
       await close(bill.tabId);
-      expect(receiptIn(await giveBack(bill))).toEqual({ way: "listed" });
 
       const saleId = await ownSale(bill.tabId);
       expect(await alertsOf(venue(), saleId)).toEqual(["failed"]);
       await email(saleId, CHOSEN);
       const filed = fiscalRecordCount(venue());
-      expect(receiptIn(await giveBack(bill))).toEqual({ way: "listed" });
+      ok(await giveBack(bill));
       expect(fiscalRecordCount(venue())).toBe(filed);
     },
   );
 
-  it("says nothing while the till has yet to print it, and that it printed once it has", async () => {
+  it("neither prints nor lists it while the till has yet to print it", async () => {
     const bill = await openOverpaidBill();
 
     expect(receiptIn(await giveBack(bill))).toBeUndefined();
     await close(bill.tabId);
-    expect(receiptIn(await giveBack(bill))).toBeUndefined();
 
     const saleId = await ownSale(bill.tabId);
     expect(printersOf(saleId)).toEqual([]);
     expect(await alertsOf(venue(), saleId)).toEqual([]);
-    await printOnFirstTill(saleId);
-    expect(receiptIn(await giveBack(bill))).toEqual({ way: "printed" });
-    expect(receiptIn(await refund(bill.tabId, bill.paymentId, "1.00"))).toBeUndefined();
   });
 
-  it("says where a full invoice went by the way saved for it", async () => {
+  it("sends a full invoice by the way saved for it", async () => {
     const { profileId } = venue().db.get<{ profileId: string }>(
       sql`select device_profile_id as profileId from devices where id = ${venue().deviceId}`,
     )!;
@@ -576,16 +563,32 @@ describe("closing an exactly paid bill after a refund to issue its first receipt
     const emailed = await openOverpaidBill(toEmail(CHOSEN));
     const paged = await openOverpaidBill(page);
     const switchedOff = await openOverpaidBill(page);
+    const went = async ({ tabId }: Open) => {
+      const saleId = await ownSale(tabId);
+      return {
+        emails: await emailedTo(saleId),
+        pages: printersOf(saleId),
+        alerts: await alertsOf(venue(), saleId),
+      };
+    };
 
     expect(receiptIn(await giveBack(emailed))).toBeUndefined();
     await close(emailed.tabId);
-    expect(receiptIn(await giveBack(emailed))).toEqual({ way: "emailed", recipient: CHOSEN });
+    expect(await went(emailed)).toEqual({
+      emails: [{ recipient: CHOSEN }],
+      pages: [],
+      alerts: [],
+    });
     expect(receiptIn(await giveBack(paged))).toBeUndefined();
     await close(paged.tabId);
-    expect(receiptIn(await giveBack(paged))).toEqual({ way: "printed" });
+    expect(await went(paged)).toEqual({
+      emails: [],
+      pages: [{ printerId: pagePrinterId }],
+      alerts: [],
+    });
     venue().db.run(sql`update printers set active = 0 where id = ${pagePrinterId}`);
     expect(receiptIn(await giveBack(switchedOff))).toBeUndefined();
     await close(switchedOff.tabId);
-    expect(receiptIn(await giveBack(switchedOff))).toEqual({ way: "listed" });
+    expect(await went(switchedOff)).toEqual({ emails: [], pages: [], alerts: ["failed"] });
   });
 });

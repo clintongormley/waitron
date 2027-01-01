@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import {
   correctionTargetNamesACustomer,
   firstOfRepeats,
@@ -26,10 +26,11 @@ import { firstDeliveredUnder, newestDocumentsOf } from "./receipt-version.js";
 import type { RequestEffects } from "./trading-context.js";
 import "./errors.js";
 
-/** What the box did with the corrected or first receipt a refund filed; `listed` is not delivered, under
- * Alerts, with the sale of a correction. */
-export type RefundReceipt =
-  { way: "emailed"; recipient: string } | { way: "printed" } | { way: "listed"; saleId?: string };
+/** The correction a booking payment's refund filed, when it was not delivered and is under Alerts. */
+export type RefundReceipt = { way: "listed"; saleId: string };
+
+/** How a document went out; `listed` is not delivered, under Alerts. */
+type DocumentWay = { way: "emailed"; recipient: string } | { way: "printed" } | { way: "listed" };
 
 /** A refund request's `receipt`, as the choice for `billId`'s corrected receipt; none when absent. */
 export function parseRefundReceiptWay(
@@ -47,38 +48,17 @@ export function parseRefundReceiptWay(
 
 export async function readRefundReceipt(
   tx: Transaction,
-  billId: string,
+  _billId: string,
   { id, completedAt }: { id: string; completedAt: string | null },
   method?: BillPaymentMethod,
 ): Promise<RefundReceipt | undefined> {
-  if (completedAt === null) return undefined;
-  if (method === "booking_advance") {
-    const correction = await correctionOfLeg(tx, id);
-    if (correction) {
-      const { correctiveSaleId: saleId } = await readCorrectionRow(tx, correction);
-      if (!saleId) return undefined;
-      const sent = await firstDeliveryOf(tx, saleId, correctiveRequestKey(correction), true);
-      return sent?.way === "listed" ? { ...sent, saleId } : undefined;
-    }
-  }
-  const reopening = await latestReopening(tx, billId);
-  if (
-    reopening !== undefined &&
-    reopening.closedAt !== null &&
-    completedAt >= reopening.reopenedAt &&
-    completedAt <= reopening.closedAt
-  ) {
-    const saleId = await closingDocument(tx, reopening);
-    if (saleId === undefined) return undefined;
-    const waited = await namesWaitingCustomer(tx, reopening.reopenedVersionId, saleId);
-    const sent = await firstDeliveryOf(tx, saleId, reopening.id, waited);
-    return sent?.way === "listed" ? { ...sent, saleId } : sent;
-  }
-  const [first] = await tx
-    .select({ id: sales.id })
-    .from(sales)
-    .where(and(eq(sales.workingOrderId, billId), gte(sales.issuedAt, completedAt)));
-  return first && firstDeliveryOf(tx, first.id, `issuance:${first.id}`);
+  if (completedAt === null || method !== "booking_advance") return undefined;
+  const correction = await correctionOfLeg(tx, id);
+  if (!correction) return undefined;
+  const { correctiveSaleId: saleId } = await readCorrectionRow(tx, correction);
+  if (!saleId) return undefined;
+  const sent = await firstDeliveryOf(tx, saleId, correctiveRequestKey(correction), true);
+  return sent?.way === "listed" ? { way: "listed", saleId } : undefined;
 }
 
 /** The document a reopened bill closed with ({@link closingDocument}, or
@@ -89,7 +69,7 @@ export interface ClosingCorrection {
   fullInvoice: boolean;
   /** Issued to a customer who waited, correcting no other document. */
   files?: "new";
-  way?: RefundReceipt["way"];
+  way?: DocumentWay["way"];
   recipient?: string;
 }
 
@@ -167,7 +147,7 @@ async function closingCorrectionOf(
 }
 
 /** Whether two documents went the same way, to the same address when emailed. */
-const wentAlike = (a: Pick<ClosingCorrection, "way" | "recipient">, b: RefundReceipt | undefined) =>
+const wentAlike = (a: Pick<ClosingCorrection, "way" | "recipient">, b: DocumentWay | undefined) =>
   a.way === b?.way &&
   (b?.way !== "emailed" || a.recipient!.toLowerCase() === b.recipient.toLowerCase());
 
@@ -176,7 +156,7 @@ const wentAlike = (a: Pick<ClosingCorrection, "way" | "recipient">, b: RefundRec
 async function failedBeside(
   tx: Transaction,
   { paper, ownKey }: { paper: ClosingCorrection; ownKey: string },
-  other: RefundReceipt | undefined,
+  other: DocumentWay | undefined,
 ): Promise<boolean> {
   const [own] = await tx
     .select({ medium: invoiceDeliveries.medium, recipient: invoiceDeliveries.recipient })
@@ -258,9 +238,9 @@ async function firstDeliveryOf(
   tx: Transaction,
   saleId: string,
   ownKey: string,
-  waited = false,
+  waited: boolean,
   emailed = false,
-): Promise<RefundReceipt | undefined> {
+): Promise<DocumentWay | undefined> {
   const deliveries = await tx
     .select()
     .from(invoiceDeliveries)
