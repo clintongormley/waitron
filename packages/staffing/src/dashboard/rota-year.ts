@@ -277,6 +277,16 @@ export class RotaYear extends LitElement {
         }),
       };
     };
+    const monthWarning = (fullTimeMonths: Person["fullTimeMonths"]) =>
+      fullTimeMonths
+        .map(({ month, minutes, fullTimeMinutes }) =>
+          tf("staffing.year.full_month", {
+            time: used(minutes, null),
+            month: formatMonthName(Number(month.slice(5)), currentLocale()),
+            full: used(fullTimeMinutes, null),
+          }),
+        )
+        .join(" ");
     const figures: {
       key: string;
       label: string;
@@ -291,15 +301,7 @@ export class RotaYear extends LitElement {
         key: "extra",
         label: t("staffing.year.extra"),
         line: ({ extraMinutes, limitMinutes, fullTimeMonths }) => ({
-          detail: fullTimeMonths
-            .map(({ month, minutes, fullTimeMinutes }) =>
-              tf("staffing.year.full_month", {
-                time: used(minutes, null),
-                month: formatMonthName(Number(month.slice(5)), currentLocale()),
-                full: used(fullTimeMinutes, null),
-              }),
-            )
-            .join(" "),
+          detail: this.phone ? monthWarning(fullTimeMonths) : undefined,
           detailTone: "danger",
           value: used(extraMinutes, limitMinutes),
           tone:
@@ -316,7 +318,16 @@ export class RotaYear extends LitElement {
       { key: "holidays", label, line: (p) => ({ value: holidays(p) }) },
     ];
     const columns: DataTableColumn<Person>[] = [
-      { key: "name", label: t("staffing.role.column.name"), cell: (p) => p.name },
+      {
+        key: "name",
+        label: t("staffing.role.column.name"),
+        cell: (p) => {
+          const warning = monthWarning(p.fullTimeMonths);
+          return warning
+            ? html`${p.name}<br /><small part="year-danger">${warning}</small>`
+            : p.name;
+        },
+      },
       ...figures.map(({ key, label, line }): DataTableColumn<Person> => ({
         key,
         label,

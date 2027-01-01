@@ -1499,6 +1499,12 @@ it("keeps each person's booked and carried holidays in past years on desktop and
     cell.textContent.includes("44 h"),
   )!;
   expect(owed.innerText.replaceAll("\u00a0", " ")).toContain("44 h\n18 h by 31 May");
+  const sam = Array.from(table()!.querySelectorAll("td")).find((cell) =>
+    cell.textContent.includes("Sam"),
+  )!;
+  expect(sam.innerText.replaceAll("\u00a0", " ")).toContain(
+    "Sam\nPart time, but 180 h in July. Full time is 177 h.",
+  );
   const values = ["605 / 1,800 h", "26 / 180 h", "44 h", "18 h by 31 May", "200 / 900 h", "—"];
   for (const value of values)
     expect(table()!.textContent!.replaceAll("\u00a0", " ")).toContain(value);
