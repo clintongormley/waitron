@@ -29,7 +29,6 @@ export interface CloudHandoverSuccessor {
   publicKey: string;
   tunnelPublicKey: string;
   operationId: string;
-  remoteAccess?: false;
 }
 
 export const isCloudHandoverRefusal = (status: number) => [400, 401, 403, 409].includes(status);
@@ -212,7 +211,6 @@ export function createCloudHandoverSender({
           privateKey: attempt.cloudPrivateKey,
           publicKey: keys.successorCloudPublicKey,
           tunnelPublicKey: keys.successorTunnelPublicKey,
-          ...(attempt.remoteAccess === false && { remoteAccess: false }),
         },
         eligible,
         signal,

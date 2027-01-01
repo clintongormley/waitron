@@ -113,7 +113,7 @@ it("leaves an empty management origin out of the regular refresh", async () => {
     await f.close();
   }
 });
-it.each(["replay", "removed", "cloud disabled", "production"] as const)(
+it.each(["replay", "removed", "cloud disabled", "production", "access turned off"] as const)(
   "renews the saved emergency nomination for %s",
   async (scenario) => {
     const f = await installationFixture(undefined, {
@@ -139,7 +139,11 @@ it.each(["replay", "removed", "cloud disabled", "production"] as const)(
       const saved = JSON.parse(await readFile(path, "utf8"));
       await writeFile(
         path,
-        JSON.stringify({ ...saved, remoteAccessEnabled: true, emergencySpare: spare }),
+        JSON.stringify({
+          ...saved,
+          remoteAccessEnabled: scenario !== "access turned off",
+          emergencySpare: spare,
+        }),
       );
       const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 55 * 60000);
       if (scenario === "removed" || scenario === "replay") {
@@ -156,9 +160,13 @@ it.each(["replay", "removed", "cloud disabled", "production"] as const)(
       }
       const named = JSON.stringify({ emergencySpare: spare });
       expect(renewals().map((request) => request[7])).toEqual(
-        scenario === "production" ? [named] : [named, scenario === "replay" ? named : "{}"],
+        scenario === "production"
+          ? [named]
+          : scenario === "access turned off"
+            ? ["{}"]
+            : [named, scenario === "replay" ? named : "{}"],
       );
-      if (scenario !== "production")
+      if (renewals().length > 1)
         expect(renewals()[0]![4] === renewals()[1]![4]).toBe(scenario === "replay");
     } finally {
       vi.restoreAllMocks();
@@ -324,9 +332,10 @@ it("rejects malformed cached lifecycle state and changed lease bindings without 
     await f.close();
   }
 });
-it("names a spare source until Cloud ends the connection, and forgets only the spare that stopped nominating", async () => {
+it("names a spare source unless access was turned on and later off, and forgets only the spare that stopped nominating", async () => {
+  let remoteAccess: "unconfigured" | "ready" = "unconfigured";
   const f = await installationFixture(undefined, {
-    remoteAccess: () => ({ state: "unconfigured", configuration: {} }),
+    remoteAccess: () => ({ state: remoteAccess, configuration: {} }),
   });
   const path = join(f.stateDir, "cloud/connection.json");
   const key = generateKeyPairSync("ed25519").publicKey.export({ format: "der", type: "spki" });
@@ -348,12 +357,20 @@ it("names a spare source until Cloud ends the connection, and forgets only the s
       path,
       JSON.stringify({ ...(await saved()), remoteAccessEnabled: false, emergencySpare: spare }),
     );
-    expect(await client.emergencySpareSource()).toEqual({ ...source, remoteAccess: false });
+    expect(await client.emergencySpareSource()).toEqual(source);
+    expect(await client.plannedHandoverSource()).toMatchObject(source);
     const binding = { ...source, sourceNodeId: spare.sourceNodeId };
     await client.rememberEmergencySpare({ ...binding, nodeId: randomUUID() }, undefined);
     expect((await saved()).emergencySpare).toEqual(spare);
     await client.rememberEmergencySpare({ ...binding, nodeId: spare.nodeId }, undefined);
     expect(await saved()).not.toHaveProperty("emergencySpare");
+    remoteAccess = "ready";
+    await client.refresh();
+    expect(await client.emergencySpareSource()).toBeUndefined();
+    expect(await client.plannedHandoverSource()).toBeUndefined();
+    await client.setRemoteAccess(true, async () => {});
+    expect(await client.emergencySpareSource()).toEqual(source);
+    expect(await client.plannedHandoverSource()).toMatchObject(source);
     f.revoke();
     await client.refresh();
     expect(await client.emergencySpareSource()).toBeUndefined();

@@ -304,35 +304,22 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, SEVERAL_TICKS_
 
 describe("the spare fetches the old box's final copy", () => {
   it.each([
-    [
-      "replaces staged server-made tunnel keys with the key the companion publishes",
-      "unchanged",
-      "preproduction",
-    ],
-    [
-      "keeps the signed Cloud source when status fails during a comparison retry",
-      "unavailable",
-      "preproduction",
-    ],
-    ["keeps a live box's Cloud source with access from outside on", "unchanged", "production"],
-    [
-      "keeps access from outside off when a new signed reply shows it is off",
-      "disabled",
-      "preproduction",
-    ],
-    ["keeps a live box's access from outside off", "disabled", "production"],
-    [
-      "omits Cloud keys when a new signed reply shows the connection was stopped",
-      "stopped",
-      "preproduction",
-    ],
-  ] as const)("%s", async (_description, sourceStatus, environment) => {
+    ["replaces staged server-made tunnel keys with the key the companion publishes", "unchanged"],
+    ["keeps the signed Cloud source when status fails during a comparison retry", "unavailable"],
+    ["omits Cloud keys when a new signed reply shows Remote access is off", "disabled"],
+    ["offers a live box's Cloud source with Remote access on", "live"],
+    ["offers a live box's Cloud source with Remote access never on", "live, never on"],
+  ] as const)("%s", async (_description, sourceStatus) => {
+    const live = sourceStatus.startsWith("live");
     const r = await rig();
+    const state = sourceStatus === "live, never on" ? "unconfigured" : "ready";
     const cloud = await installationFixture(undefined, {
-      environment: environment === "production" ? "production" : "test",
+      environment: live ? "production" : "test",
+      remoteAccess: () => ({ state, configuration: {} }),
     });
     onTestFinished(() => cloud.close());
-    await cloud.client.setRemoteAccess(true, async () => {});
+    await cloud.client.refresh();
+    await cloud.client.setRemoteAccess(state === "ready", async () => {});
     const operationDir = join(r.stateDir, HANDOVER_DIR, OP);
     const keyFile = join(operationDir, "cloud-keys.json");
     const encoded = (key: ReturnType<typeof createPrivateKey>) =>
@@ -361,7 +348,7 @@ describe("the spare fetches the old box's final copy", () => {
       r.m1App(
         { restricted: true },
         {
-          config: { stateDir: cloud.stateDir, environment },
+          config: { stateDir: cloud.stateDir, environment: live ? "production" : "preproduction" },
           origin: cloud.options.origin,
           venue: cloud.options,
         },
@@ -379,15 +366,14 @@ describe("the spare fetches the old box's final copy", () => {
       accept: acceptFinalCopy,
       compare: async () => {
         compares++;
-        if (sourceStatus === "unchanged" || compares > 1) return { ok: true };
+        if (live || sourceStatus === "unchanged" || compares > 1) return { ok: true };
         if (sourceStatus === "disabled") await cloud.client.setRemoteAccess(false, async () => {});
-        if (sourceStatus === "stopped") await cloud.client.revoke(async () => {});
         return { ok: false, reason: "handover.copy_check_failed", detail: null };
       },
       compareRetryMs: 1,
       prepareHandoverTunnel: spare.prepareHandoverTunnel,
     });
-    if (sourceStatus === "stopped") {
+    if (sourceStatus === "disabled") {
       await vi.waitFor(async () => expect((await r.m2Row()).state).toBe("copy_accepted"), {
         timeout: 10_000,
       });
@@ -412,7 +398,6 @@ describe("the spare fetches the old box's final copy", () => {
     const saved = JSON.parse(await readFile(keyFile, "utf8"));
     expect(saved).toEqual({
       sourceInstallationId: cloud.installationId,
-      ...(sourceStatus === "disabled" && { remoteAccess: false }),
       successorTunnelPublicKey: freshKey,
       cloudPrivateKey: expect.any(String),
     });

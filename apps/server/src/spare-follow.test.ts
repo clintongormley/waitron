@@ -45,11 +45,7 @@ import { installationFixture } from "../test/cloud-installation-fixture.js";
 import { caCertPath } from "./box-secrets.js";
 import { createCloudBootConnection } from "./cloud-boot-connection.js";
 import { createCloudConnection } from "./cloud-client.js";
-import {
-  emergencySpareFromReply,
-  emergencySpareReader,
-  type EmergencySpareBinding,
-} from "./cloud-emergency-spare.js";
+import { emergencySpareFromReply, emergencySpareReader } from "./cloud-emergency-spare.js";
 import { diskKeyId } from "./disk-root.js";
 import { mountPeerStatusApi, type PeerStatusBody } from "./peer-status-api.js";
 import { startSpareFollow } from "./spare-follow.js";
@@ -148,7 +144,7 @@ it("keeps the mirror's nominated keys across restarts and withholds them after i
     if (leaveMirrorDuringRead) isMirror = false;
     return venueId;
   };
-  const read = (asked: EmergencySpareBinding = binding) =>
+  const read = () =>
     emergencySpareReader(
       deps,
       { stateDir: dir, tunnelControlDir },
@@ -163,7 +159,7 @@ it("keeps the mirror's nominated keys across restarts and withholds them after i
       }),
       () => isMirror,
       { readCloudVenueId: async () => (copyUnavailable ? undefined : readVenueId()) },
-    )!(asked, main.nodeId);
+    )!(binding, main.nodeId);
   const first = await read();
   expect(first).toEqual({
     ...binding,
@@ -172,12 +168,6 @@ it("keeps the mirror's nominated keys across restarts and withholds them after i
   });
   expect(await read()).toEqual(first);
   const nominationFile = join(dir, CLOUD_EMERGENCY_SPARE_FILE);
-  expect(await read({ ...binding, remoteAccess: false })).toEqual({
-    ...first,
-    remoteAccess: false,
-  });
-  expect(JSON.parse(await readFile(nominationFile, "utf8")).remoteAccess).toBe(false);
-  expect(await read()).toEqual(first);
   const staged = JSON.parse(await readFile(nominationFile, "utf8"));
   await writeFile(
     nominationFile,
@@ -528,22 +518,20 @@ it("resumes a Cloud sign-in published on this box only while it is primary", asy
 });
 
 const pairings = [
-  ["preproduction", true],
-  ["production", true],
-  ["production", false],
+  ["preproduction", "ready"],
+  ["production", "ready"],
+  ["production", "unconfigured"],
 ] as const;
-it.each(pairings)("nominates a joined spare once paired (%s, %s)", async (environment, on) => {
+it.each(pairings)("nominates a joined spare once paired (%s, %s)", async (environment, state) => {
   const deps = await setup("serves");
   await seedVenue(suite.db, { name: "Dining room", invoiceLocales: ["es-ES"] });
   const f = await installationFixture(undefined, {
     environment: environment === "production" ? "production" : "test",
-    remoteAccess: () => ({ state: "ready", configuration: {} }),
+    remoteAccess: () => ({ state, configuration: {} }),
   });
   onTestFinished(f.close);
   await f.client.refresh();
-  const connection = join(f.stateDir, CLOUD_CONNECTION_FILE);
-  const connected = JSON.parse(await readFile(connection, "utf8"));
-  await writeFile(connection, JSON.stringify({ ...connected, remoteAccessEnabled: on }));
+  await f.client.setRemoteAccess(state === "ready", async () => {});
   const origin = f.options.origin;
   const primary = await setup("streams");
   const held = (await readNodeMembership(primary.db))!;
@@ -650,7 +638,6 @@ it.each(pairings)("nominates a joined spare once paired (%s, %s)", async (enviro
     const { emergencySpare } = await ask();
     expect(emergencySpare).toEqual({
       ...binding,
-      ...(!on && { remoteAccess: false }),
       successorCloudPublicKey: expect.any(String),
       successorTunnelPublicKey: tunnelKey,
     });

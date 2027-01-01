@@ -140,12 +140,14 @@ The [replacement check](conventions-data.md#a-solo-box-stays-stopped-when-it-ver
 uses the list. The flag alone only changes the Cloud notice.
 
 A main box that is connected to Cloud and has a tunnel folder asks its paired spare for the public keys
-the spare would use, and names them in its renewal, on a practice or a Live box alike. If access from
-outside is off, the signed question says `remoteAccess: false`, and the spare keeps it off after
-taking over. After an emergency takeover the spare sends Cloud the new signed list with those keys and
-saves the connection Cloud gives it. Cloud then returns that list as `emergencyChart` on a revoked
-reply to the old main box, which [stops](conventions-data.md#a-solo-box-stays-stopped-when-it-verifies-a-replacement)
-if the list passes its checks. If it does not, the box keeps selling and its Cloud access ends.
+the spare would use, and names them in its renewal, on a practice or a Live box alike. It does so, and
+offers its connection in a planned handover, only while access from outside is on or Cloud lists
+`remote_access` as `unconfigured`. The new box turns access on unless Cloud answers `unconfigured`. If
+access was turned on and later off, use **Connect to Cloud** on the new box. After an emergency takeover
+the spare sends Cloud the new signed list with those keys and saves the connection Cloud gives it. Cloud
+then returns that list as `emergencyChart` on a revoked reply to the old main box, which
+[stops](conventions-data.md#a-solo-box-stays-stopped-when-it-verifies-a-replacement) if the list passes
+its checks. If it does not, the box keeps selling and its Cloud access ends.
 
 When another box has connected in a production box's place, Cloud answers the replaced box's
 `renew`, `configuration`, `report` and `revoke` requests with `403 revoked` and `wentLive: true`,

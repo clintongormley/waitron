@@ -24,7 +24,6 @@ import {
 } from "@waitron/node-db";
 import { isAppError, isUuid, type ErrorCode } from "@waitron/shared";
 import { askPeerStatus, boxRefusal, isOperationStatus } from "./boot-peer-check.js";
-import type { CloudHandoverTarget } from "./cloud-handover-keys.js";
 import type { CloudConnection } from "./cloud-client.js";
 import {
   acceptedCopyPath,
@@ -168,14 +167,12 @@ function describesOperation(
   );
 }
 
-type CloudSource = Omit<CloudHandoverTarget, "successorTunnelPublicKey">;
-
 /** A whole file this duty fetched for an operation, and how far comparing it has got. */
 interface HeldCopy {
   operationId: string;
   indicator: unknown;
   path: string;
-  cloudSource: CloudSource | undefined;
+  sourceInstallationId: string | undefined;
   compareDueAt: number;
   found: CopyFileChecks;
 }
@@ -407,7 +404,7 @@ function runDuty(deps: DestinationDutyDeps): HandoverDestinationDuty {
     operation: HandoverOperation,
     base: string,
     ca: string,
-    cloudSource: CloudSource | undefined,
+    sourceInstallationId: string | undefined,
   ): Promise<void> {
     const { operationId } = operation;
     const path = receivedCopyPath(deps.stateDir, operationId);
@@ -468,7 +465,7 @@ function runDuty(deps: DestinationDutyDeps): HandoverDestinationDuty {
       await discard();
       return;
     }
-    held = { operationId, indicator, path, cloudSource, compareDueAt: 0, found: {} };
+    held = { operationId, indicator, path, sourceInstallationId, compareDueAt: 0, found: {} };
     await recordWait(current, null);
     // Another writer may have closed the operation while the reason was being cleared.
     const cleared = await stillWorkingOn(operation);
@@ -507,23 +504,23 @@ function runDuty(deps: DestinationDutyDeps): HandoverDestinationDuty {
     }
     let current = await stillWorkingOn(operation);
     if (current?.state !== "prepared") return;
-    const { cloudSource } = copy;
-    const successorTunnelPublicKey = cloudSource
+    const { sourceInstallationId } = copy;
+    const successorTunnelPublicKey = sourceInstallationId
       ? await deps.prepareHandoverTunnel?.(signal)
       : undefined;
-    if (cloudSource && deps.prepareHandoverTunnel) {
+    if (sourceInstallationId && deps.prepareHandoverTunnel) {
       current = await stillWorkingOn(operation);
       if (current?.state !== "prepared") return;
     }
     const cloudTarget =
-      cloudSource && successorTunnelPublicKey
-        ? { ...cloudSource, successorTunnelPublicKey }
+      sourceInstallationId && successorTunnelPublicKey
+        ? { sourceInstallationId, successorTunnelPublicKey }
         : undefined;
     await accept(deps, current, copy.indicator, copy.path, cloudTarget);
     if (deps.prepareHandoverTunnel && !cloudTarget) {
       deps.log("info", "handover-destination.cloud_keys_omitted", {
         operationId: operation.operationId,
-        reason: cloudSource ? "tunnel_key_not_prepared" : "no_eligible_status",
+        reason: sourceInstallationId ? "tunnel_key_not_prepared" : "no_eligible_status",
       });
     }
     held = undefined;
@@ -635,16 +632,13 @@ function runDuty(deps: DestinationDutyDeps): HandoverDestinationDuty {
       return false;
     }
     const sourceInstallationId = status?.sourceCloudInstallationId;
-    const eligibleSource =
+    const eligibleInstallation =
       described && typeof sourceInstallationId === "string" && isUuid(sourceInstallationId)
-        ? {
-            sourceInstallationId,
-            ...(status?.sourceCloudRemoteAccess === false && { remoteAccess: false as const }),
-          }
+        ? sourceInstallationId
         : undefined;
     if (held?.operationId === operation.operationId) {
       // Silence does not replace the signed status that accompanied this retained copy.
-      if (status !== null) held.cloudSource = eligibleSource;
+      if (status !== null) held.sourceInstallationId = eligibleInstallation;
       await compareHeld(held, current);
       return true;
     }
@@ -669,7 +663,7 @@ function runDuty(deps: DestinationDutyDeps): HandoverDestinationDuty {
         return true;
       }
     }
-    if (monotonicNow() >= fetchDueAt) await fetchCopy(operation, base, ca, eligibleSource);
+    if (monotonicNow() >= fetchDueAt) await fetchCopy(operation, base, ca, eligibleInstallation);
     return true;
   }
 

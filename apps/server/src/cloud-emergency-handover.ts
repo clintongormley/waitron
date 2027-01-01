@@ -148,7 +148,6 @@ export function emergencyCloudMove(
             privateKey: staged.cloudPrivateKey,
             publicKey: staged.successorCloudPublicKey,
             tunnelPublicKey: successorTunnelPublicKey,
-            remoteAccess: staged.remoteAccess,
           },
           async () => !!(await authorizedChart(operationId)),
           signal,

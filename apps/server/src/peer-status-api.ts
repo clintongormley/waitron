@@ -99,8 +99,6 @@ export interface PeerStatusBody {
   /** The operation the query names, open or closed. */
   requestedOperation: PeerOperationStatus | null;
   sourceCloudInstallationId?: string;
-  /** Present only when access from outside is off, so the successor keeps it off. */
-  sourceCloudRemoteAccess?: false;
   emergencySpare?: EmergencySpareReply | null;
   nonce: string;
   /** A spare still in its latch start: it cannot sell or file, so a start check sets it aside. */
@@ -131,7 +129,6 @@ const EMERGENCY_QUERY_KEYS = new Set([
   "sourceInstallationId",
   "sourceNodeId",
   "nodeId",
-  "remoteAccess",
 ]);
 
 function isPurpose(value: unknown): value is PeerQueryPurpose {
@@ -250,7 +247,7 @@ export function mountPeerStatusApi(
         query.operationId === undefined
           ? null
           : await readHandoverOperation(deps.node, deps.nodeId, query.operationId);
-      const sourceCloud =
+      const sourceCloudInstallationId =
         requested?.role === "source" &&
         requested.scenario === "controlled" &&
         requested.state === "source_stepped_down" &&
@@ -259,7 +256,7 @@ export function mountPeerStatusApi(
         restriction?.kind === "handed-over" &&
         restriction.operationId === requested.operationId &&
         restriction.successorNodeId === signerNodeId
-          ? await readCloudSource?.().catch(() => undefined)
+          ? (await readCloudSource?.().catch(() => undefined))?.sourceInstallationId
           : undefined;
       const follow = deps.readFollow?.();
       const upgrade = deps.readUpgrade?.();
@@ -291,10 +288,7 @@ export function mountPeerStatusApi(
               },
         openOperation: operationStatus(open),
         requestedOperation: operationStatus(requested),
-        ...(sourceCloud && {
-          sourceCloudInstallationId: sourceCloud.sourceInstallationId,
-          ...(!sourceCloud.remoteAccess && { sourceCloudRemoteAccess: false as const }),
-        }),
+        ...(sourceCloudInstallationId === undefined ? {} : { sourceCloudInstallationId }),
         nonce: query.nonce,
         ...(emergencySpare === undefined ? {} : { emergencySpare }),
         ...(follow == null

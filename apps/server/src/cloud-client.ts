@@ -1,5 +1,5 @@
 import { captureConflict, streamConfigurator } from "./cloud-stream.js";
-import { canHandOver, cloudHandoverConnection } from "./cloud-handover-connection.js";
+import { cloudHandoverConnection } from "./cloud-handover-connection.js";
 import {
   readCloudSignInAttempt,
   readHeldSetupAdmin,
@@ -28,6 +28,7 @@ import {
 } from "./cloud-pairing.js";
 import { cloudCaptureMethods } from "./cloud-backup.js";
 import {
+  canHandOver,
   checkPracticeStop,
   checkedCloudOptions,
   startupReplacement,
@@ -446,7 +447,6 @@ export function createCloudConnection(input: CloudConnectionOptions) {
         origin: state.origin,
         venueId: registration.venueId,
         sourceInstallationId: registration.installationId,
-        remoteAccess: remoteAccessEnabledFor(state),
         sign: (bytes: Uint8Array) => signCloudPayload(bytes, state.privateKey),
       };
     },

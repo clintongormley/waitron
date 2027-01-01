@@ -24,8 +24,6 @@ interface EmergencySpareSource {
   origin: string;
   venueId: string;
   sourceInstallationId: string;
-  /** Present only when the main box has access from outside off. */
-  remoteAccess?: false;
 }
 export interface EmergencySpareBinding extends EmergencySpareSource {
   sourceNodeId: string;
@@ -42,7 +40,7 @@ interface StagedEmergencySpare extends EmergencySpareReply {
 
 export function readEmergencySpareBinding(value: unknown): EmergencySpareBinding | undefined {
   if (!value || typeof value !== "object") return;
-  const { origin, venueId, sourceInstallationId, sourceNodeId, nodeId, remoteAccess } =
+  const { origin, venueId, sourceInstallationId, sourceNodeId, nodeId } =
     value as Partial<EmergencySpareBinding>;
   if (
     typeof origin === "string" &&
@@ -51,17 +49,9 @@ export function readEmergencySpareBinding(value: unknown): EmergencySpareBinding
     isOperationId(sourceInstallationId) &&
     isOperationId(sourceNodeId) &&
     isOperationId(nodeId) &&
-    sourceNodeId !== nodeId &&
-    (remoteAccess === undefined || remoteAccess === false)
+    sourceNodeId !== nodeId
   )
-    return {
-      origin,
-      venueId,
-      sourceInstallationId,
-      sourceNodeId,
-      nodeId,
-      ...(remoteAccess === false && { remoteAccess }),
-    };
+    return { origin, venueId, sourceInstallationId, sourceNodeId, nodeId };
 }
 
 export function sameEmergencySpareSource(a: EmergencySpareSource, b: EmergencySpareSource) {
@@ -183,15 +173,7 @@ export function emergencySpareReader(
           : undefined;
       const { cloudPrivateKey, successorCloudPublicKey } = kept ?? newCloudHandoverKeys();
       const reply = { ...binding, successorCloudPublicKey, successorTunnelPublicKey };
-      if (
-        kept &&
-        kept.remoteAccess === binding.remoteAccess &&
-        !kept.operationId &&
-        !kept.chart &&
-        !kept.retryAt &&
-        !kept.refused
-      )
-        return reply;
+      if (kept && !kept.operationId && !kept.chart && !kept.retryAt && !kept.refused) return reply;
       await mkdir(dirname(path), { recursive: true, mode: 0o700 });
       await writeFileDurable(path, JSON.stringify({ ...reply, cloudPrivateKey }), 0o600);
       return isMirror() ? reply : undefined;
