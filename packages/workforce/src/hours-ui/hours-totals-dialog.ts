@@ -1,3 +1,4 @@
+import { buttonRowStyles } from "@waitron/ui/src/button-row-styles.js";
 import type { YearHours } from "../hours-year.js";
 import { lastDay } from "../hours-owed.js";
 import { css, html, nothing, type TemplateResult } from "lit";
@@ -55,10 +56,8 @@ export const totalsStyles = css`
     margin-top: var(--wt-space-2);
     color: var(--wt-color-text-muted);
   }
+  ${buttonRowStyles}
   .pay-choices {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--wt-space-2);
     margin-block: var(--wt-space-3) var(--wt-space-4);
   }
   .ended-pay {
@@ -564,7 +563,7 @@ function payrollChoice(run: Run, choice: Choice, locale: string) {
         months: conjunctionList(months, locale),
       })}
     </div>
-    <div class="pay-choices">
+    <div class="button-row pay-choices">
       ${addButton(run, choice, locale, true)}
       <wt-button
         variant="secondary"
@@ -642,7 +641,7 @@ export function owedCard(
     ${(short ? b.makeUp : b.owed).map(({ minutes, by }) => (by ? html`<div class=${today >= addDay(by, -28) ? "warning" : "muted"}>${figure(t(short ? "hours.makeup_by" : "hours.owed_by", { date: date(by) }), time(minutes))}</div>` : nothing))}
     ${
       after !== nothing || removal?.run.correctionDays
-        ? html`<div class="pay-choices">
+        ? html`<div class="button-row pay-choices">
             ${after}
             ${removal && !(short && removal.run.ending && removal.run.ending < today) ? correctButton(removal, locale, false) : nothing}
           </div>`
