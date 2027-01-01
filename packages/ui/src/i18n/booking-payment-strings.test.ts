@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 
 it("keeps the payment details and distinct refund states in every language", async () => {
+  // Load the labels inside the test so Stryker can change them before the module builds them.
   const { bookingPaymentWords } = await import("./booking-payment-strings.js");
   const labels = [
     [
@@ -44,6 +45,9 @@ it("keeps the payment details and distinct refund states in every language", asy
       "Waitronetik kanpo itzulita",
     ],
   ] as const;
+  expect(new Set(Object.keys(bookingPaymentWords))).toEqual(
+    new Set(labels.map(([language]) => language)),
+  );
   for (const [language, receipt, invoice, kept, cash, outside] of labels) {
     const words = bookingPaymentWords[language];
     for (const [key, text] of Object.entries(words))
