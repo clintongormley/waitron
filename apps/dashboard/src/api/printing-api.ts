@@ -339,7 +339,7 @@ export interface PrintJobRow {
   lastError: string | null;
   waitReason?: "printer.not_visible" | Exclude<PrintDeliveryFailure, "print_job.delivery_failed">;
   kind?: "a4" | "drawer";
-  pageDocument?: "invoice" | "receipt" | null;
+  pageDocument?: "invoice" | "receipt" | "test_page" | null;
   printerHold?: string | null;
   createdAt: string;
   deliveredAt: string | null;

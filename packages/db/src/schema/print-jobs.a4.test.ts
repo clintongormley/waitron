@@ -61,7 +61,7 @@ it("requires payloads on thermal jobs and forbids them on office jobs", async ()
   }
 });
 
-it("requires an office print to name a sale", async () => {
+it("requires an office invoice to name a sale", async () => {
   expect(engineErrorMessage(await captureError(() => insert("a4", null, null)))).toBe(
     "CHECK constraint failed: print_jobs_a4_sale_ck",
   );

@@ -58,7 +58,7 @@ export async function enqueuePrintJob(
 export function enqueueA4PrintJob(
   tx: Transaction,
   printerId: string,
-  saleId: string,
+  saleId: string | null,
   createdAt: string,
 ): Promise<{ jobId: string }> {
   return insertPrintJob(tx, printerId, null, "a4", {
@@ -66,7 +66,8 @@ export function enqueueA4PrintJob(
     saleId,
     receiptCopy: null,
     tenderRefundId: null,
-    pageDocument: "invoice",
+    pageDocument: saleId === null ? "test_page" : "invoice",
+    printoutKind: saleId === null ? "test_page" : null,
     createdAt,
   });
 }
@@ -96,7 +97,7 @@ async function insertPrintJob(
     receiptCopy: boolean | null;
     tenderRefundId: string | null;
     printoutKind?: typeof printJobs.$inferSelect.printoutKind;
-    pageDocument?: "invoice";
+    pageDocument?: "invoice" | "test_page";
     pageLanguage?: string | null;
     reprintDocument?: unknown;
     createdAt?: string;
