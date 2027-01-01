@@ -99,8 +99,7 @@ export interface PersonHoursTotals extends Omit<PersonTotals, "runs"> {
   canOpenContract: boolean;
   displayName: string;
   tips?: number;
-  runs: (Omit<RunTotals, "owed" | "payroll" | "holidayCorrectionDays" | "year"> & {
-    year: YearHours | null;
+  runs: (Omit<RunTotals, "owed" | "payroll" | "holidayCorrectionDays"> & {
     correctionDays?: Record<number, number>;
     corrections?: {
       id: string;

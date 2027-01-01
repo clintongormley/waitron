@@ -372,6 +372,7 @@ function runPayroll(
       closing.rows.push({
         employmentId,
         month: start,
+        allowanceByDate: {},
         extraPartTimeMinutes: extra.partTimeMinutes,
         extraFullTimeMinutes: extra.fullTimeMinutes,
         changesPartTimeMinutes: changes.partTimeMinutes,
@@ -563,7 +564,7 @@ function runTotals(
 
 function personMonth(
   venue: Venue,
-  person: Person,
+  person: Pick<Person, "personId" | "worked" | "rota">,
   month: string,
   runs: readonly { totals: RunTotals; month: RunMonth }[],
 ): PersonMonth {
@@ -994,13 +995,22 @@ function totalsForMonth(
       .filter((person) => personIds || selected.has(person.personId))
       .map((person) => {
         const frozen = selected.get(person.personId);
-        if (!frozen) return person;
+        if (!frozen)
+          return {
+            ...person,
+            hasContract: false,
+            month: personMonth(
+              venue,
+              { personId: person.personId, worked: [], rota: [] },
+              month,
+              [],
+            ),
+          };
         for (const run of person.runs) {
           const original = frozen.runs.find((r) =>
             r.employmentIds.some((id) => run.employmentIds.includes(id)),
           );
           if (original) {
-            run.year = original.year;
             run.payroll = original.payroll;
             run.payrollHolidayDays = original.payrollHolidayDays;
             if (original.payrollChanges) run.payrollChanges = original.payrollChanges;
@@ -1010,7 +1020,6 @@ function totalsForMonth(
           ...person,
           month: frozen.month,
           hasContract: frozen.hasContract,
-          yearWorkedMinutes: frozen.yearWorkedMinutes,
         };
       });
   }
@@ -1025,6 +1034,7 @@ function totalsForMonth(
         rows.push({
           employmentId: run.employmentIds.at(-1)!,
           month: asked.start,
+          allowanceByDate: {},
           extraPartTimeMinutes: 0,
           extraFullTimeMinutes: 0,
           changesPartTimeMinutes: 0,

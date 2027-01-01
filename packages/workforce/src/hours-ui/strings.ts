@@ -198,6 +198,7 @@ export const hoursViewEnglish = {
   "hours.month_difference": "Difference at month end",
   "hours.extra_payroll": "Extra hours on payroll",
   "hours.part_payroll": "Extra hours on payroll",
+  "hours.payroll_from": "{label}, from {month}",
   "hours.days_payroll": "Holidays on payroll",
   "hours.tips": "Tips",
   "hours.holiday_title": "Holidays in {year}",
@@ -553,6 +554,7 @@ export const hoursViewSpanish: Record<keyof typeof hoursViewEnglish, string> = {
   "hours.month_difference": "Diferencia a fin de mes",
   "hours.extra_payroll": "Horas extra en nómina",
   "hours.part_payroll": "Horas complementarias en nómina",
+  "hours.payroll_from": "{label}, de {month}",
   "hours.days_payroll": "Vacaciones en nómina",
   "hours.tips": "Propinas",
   "hours.holiday_title": "Vacaciones de {year}",
@@ -912,6 +914,7 @@ export const hoursViewCatalan: Record<keyof typeof hoursViewEnglish, string> = {
   "hours.month_difference": "Diferència a final de mes",
   "hours.extra_payroll": "Hores extres en nòmina",
   "hours.part_payroll": "Hores complementàries en nòmina",
+  "hours.payroll_from": "{label}, de {month}",
   "hours.days_payroll": "Vacances en nòmina",
   "hours.tips": "Propines",
   "hours.holiday_title": "Vacances de {year}",
@@ -1371,6 +1374,7 @@ export const hoursViewGalician: Record<keyof typeof hoursViewEnglish, string> = 
   "hours.month_difference": "Diferenza a fin de mes",
   "hours.extra_payroll": "Horas extra en nómina",
   "hours.part_payroll": "Horas complementarias en nómina",
+  "hours.payroll_from": "{label}, de {month}",
   "hours.days_payroll": "Vacacións en nómina",
   "hours.tips": "Propinas",
   "hours.holiday_title": "Vacacións de {year}",
@@ -1764,6 +1768,7 @@ export const hoursViewBasque: Record<keyof typeof hoursViewEnglish, string> = {
   "hours.month_difference": "Hilaren amaierako aldea",
   "hours.extra_payroll": "Nominako aparteko orduak",
   "hours.part_payroll": "Nominako ordu osagarriak",
+  "hours.payroll_from": "{label} · {month}",
   "hours.days_payroll": "Nominako oporrak",
   "hours.tips": "Eskupekoak",
   "hours.holiday_title": "{year}(e)ko oporrak",
@@ -1978,6 +1983,21 @@ export function hoursText(
     text = text.replace(/\bde (?=\{months?\})/, catalanPrefix("de", month));
   }
   return values ? text.replace(/\{(\w+)\}/g, (whole, name: string) => values[name] ?? whole) : text;
+}
+
+export function payrollChangeLabel(
+  locale: string,
+  partTime: boolean,
+  both: boolean,
+  month: string,
+) {
+  const label =
+    both && locale.startsWith("en")
+      ? partTime
+        ? "Extra hours (part time) on payroll"
+        : "Extra hours (full time) on payroll"
+      : hoursText(locale, partTime ? "hours.part_payroll" : "hours.extra_payroll");
+  return hoursText(locale, "hours.payroll_from", { label, month });
 }
 
 export function hoursDifferenceText(locale: string, difference: HoursDifference) {

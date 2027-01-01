@@ -1,4 +1,3 @@
-import { hoursText } from "@waitron/dashboard-modules/hours-ui";
 import { deferred } from "../../test/manager-hours-fixtures.js";
 import { applyTokens } from "@waitron/ui";
 import { tableSearchInput, PHONE_FONT, loadPhoneFont } from "@waitron/ui/src/test-helpers.js";
@@ -499,26 +498,11 @@ it("keeps deadlines, carried days and contract status together beside the sideba
   expect(scroll.scrollWidth).toBeLessThanOrEqual(scroll.clientWidth);
 });
 
-it("names the earlier month beside the name and in the phone detail", () => {
+it("keeps adjustment details out of the name and phone summary", () => {
   const row = { ...person, payrollChanges: [{ month: "2026-11", minutes: 60 }] };
   const name = totalsColumns("2026-12-20", "2026-12", false)[0]!;
-  const change = "Extra hours on payroll · November 2026 +1 h";
-  const host = document.createElement("div");
-  render(name.cell(row, { ancestorOnly: false }), host);
-  expect(host.textContent).toContain("November\u00a02026\u00a0+1\u00a0h");
-  expect.soft(text(name.cell(row, { ancestorOnly: false }))).toBe("Diego Molina · " + change);
+  expect(text(name.cell(row, { ancestorOnly: false }))).toBe("Diego Molina");
   expect(text(totalsPhoneRow("2026-12-20", "2026-12", row).detail)).toBe(
-    "136 h 20 min worked, 16 h on the rota · " + change,
-  );
-});
-
-it("labels a part-time change on the phone", () => {
-  setLocale("es-ES");
-  const row = {
-    ...person,
-    payrollChanges: [{ month: "2026-11", minutes: 60, partTime: true as const }],
-  };
-  expect(text(totalsPhoneRow("2026-12-20", "2026-12", row).detail)).toContain(
-    hoursText("es-ES", "hours.part_payroll") + " ·",
+    "136 h 20 min worked, 16 h on the rota",
   );
 });

@@ -555,7 +555,7 @@ it("keeps a settled former contract off the file at close", async () => {
   expect(await rows()).toHaveLength(1);
 });
 
-it("keeps the year difference blank for a contract entered after the close", async () => {
+it("keeps the list year difference blank but the year card live for a contract entered after the close", async () => {
   const { personId } = venue;
   await shift(personId, "2026-11-30", "16:00");
   await closeMonth("2026-11-01", "2026-12-01", "2026-12-04");
@@ -578,7 +578,7 @@ it("keeps the year difference blank for a contract entered after the close", asy
     ).json();
   }
   expect.soft((await totals("")).people[0].balance.yearMinutes).toBeNull();
-  expect((await totals("/" + personId)).runs[0].year).toBeNull();
+  expect((await totals("/" + personId)).runs[0].year.workedMinutes).toBe(480);
 });
 
 it("keeps the unknown holiday year on the payroll file after closing", async () => {
@@ -606,4 +606,35 @@ it("keeps the unknown holiday year on the payroll file after closing", async () 
   await closeMonth("2026-11-01", "2026-12-01", "2026-12-04");
   expect.soft(before).toContain("2026");
   expect(await cell()).toBe(before);
+});
+
+it("keeps a person absent at close out of that month's figures in their window", async () => {
+  const { personId } = venue;
+  await shift(personId, "2026-10-30", "10:00");
+  await closeMonth("2026-11-01", "2026-12-01", "2026-12-04");
+  await shift(personId, "2026-11-30", "16:00");
+  const { cookie } = await sessionHolding(suite.db, ["workforce.correct"]);
+  const response = await app.request(
+    "/management-api/attendance/totals/" + personId + "?month=2026-11",
+    { headers: { cookie } },
+  );
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({
+    month: { workedMinutes: 0 },
+    yearWorkedMinutes: 600,
+  });
+});
+
+it("shows December work in the live year card when looking at closed November", async () => {
+  await closeNovember();
+  await shift(venue.personId, "2026-12-09", "10:00");
+  const { cookie } = await sessionHolding(suite.db, ["workforce.correct"]);
+  const response = await app.request(
+    "/management-api/attendance/totals/" + venue.personId + "?month=2026-11",
+    { headers: { cookie } },
+  );
+  expect(await response.json()).toMatchObject({
+    month: { workedMinutes: 480 },
+    runs: [{ year: { workedMinutes: 600 } }],
+  });
 });

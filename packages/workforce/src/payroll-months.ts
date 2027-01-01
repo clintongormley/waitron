@@ -31,7 +31,15 @@ export async function preparePayroll(
 ) {
   const month = monthOf(closure.period.start);
   const closing: ClosingPayroll = { month, rows: [], sources: [] };
+  const allowances = new Map<string, Record<string, number>>();
   const history = await readHoursHistory(tx, {
+    onClosingParts(parts) {
+      for (const { employmentId, from, allowanceMinutes } of parts) {
+        const dates = allowances.get(employmentId) ?? {};
+        dates[from] = allowanceMinutes ?? 0;
+        allowances.set(employmentId, dates);
+      }
+    },
     month,
     closing,
     now: new Date(closure.closedAt),
@@ -75,6 +83,7 @@ export async function preparePayroll(
       }),
   }));
   closure.snapshot.payroll = { today, people, sources: closing.sources };
+  for (const row of closing.rows) row.allowanceByDate = allowances.get(row.employmentId) ?? {};
   return closing.rows;
 }
 

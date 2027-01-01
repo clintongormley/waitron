@@ -154,13 +154,7 @@ export function mountPersonTotals(app: Hono, deps: ManagementAttendanceApiDeps, 
             countFrom: run.countFrom,
             payrollChanges: run.payrollChanges,
             payrollHolidayDays: run.payrollHolidayDays,
-            year:
-              saved &&
-              !frozen?.runs.some((r) =>
-                r.employmentIds.some((id) => run.employmentIds.includes(id)),
-              )
-                ? null
-                : run.year,
+            year: run.year,
             holidays: run.holidays,
             owed: {
               totalMinutes: owed.totalMinutes,
