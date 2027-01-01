@@ -394,15 +394,11 @@ export function changedRefund(message: string, close: () => void) {
   </wt-dialog>`;
 }
 
-const settlementWidth = css`
-  wt-dialog::part(dialog) {
-    width: min(90vw, calc(var(--wt-space-6) * 15));
-  }
-`;
-
 export const moneyStyles = [
-  settlementWidth,
   css`
+    wt-dialog::part(dialog) {
+      width: min(90vw, calc(var(--wt-space-6) * 15));
+    }
     .order-refund + .order-refund {
       margin-block-start: var(--wt-space-1);
     }

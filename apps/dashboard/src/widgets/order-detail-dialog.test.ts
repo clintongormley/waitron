@@ -1763,6 +1763,7 @@ it("lists the tip a closed bill used and still holds, and offers no way to use i
   const root = el.shadowRoot!;
   const rows = () => [...root.querySelectorAll("wt-menu-row")].map((row) => row.label);
   await expect.poll(rows).toContain("€1.00 of the tip used for the bill");
+  expect(root.querySelector("[data-pay-outstanding] dd")?.textContent).toBe("€2.00");
   const buttons = [...root.querySelectorAll("wt-button")].map((button) =>
     button.textContent?.trim(),
   );

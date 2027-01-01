@@ -1342,8 +1342,8 @@ switch, or has no sent time. What is still wrong:
 - Both boxes giving back the same 5.00 of a paid 30.00 bill leaves 20.00 filed where 25.00 is right, with an alert (run).
   When that 5.00 is for a 5.00 plate taken off a paid 35.00 bill, 25.00 is filed where 30.00 is right, and **Reopen bill**
   and **Close** do not put it right (run).
-- Money the old box took after its last copy is not on the main box: the closed bill says it is owed, and
-  staff choose **Leave unpaid**.
+- Money the old box took after its last copy is not on the main box: the closed bill says it is owed. Staff can
+  finish the table all the same, and nothing is recorded as left unpaid (A2759).
 - Until it is closed, the bill shows what its own dishes come to. After 5.00 the old box gave back it asks for
   5.00. After a steak the old box sold for 13.00 it offers 12.00 back, which is lost if staff give it.
 - Its paper lists the first receipt's dishes above the corrected total. A2443 leaves corrections out.

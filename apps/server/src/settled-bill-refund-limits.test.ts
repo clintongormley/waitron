@@ -307,11 +307,13 @@ describe("money on a closed bill a refund left owing €10", () => {
     };
     const first = await post(tabId, "payments", sent);
     expect(first).toMatchObject({ status: 200, json: { balance: { status: "settled" } } });
+    expect(first.json).toHaveProperty("invoice");
     const { id } = first.json.payment as { id: string };
     expect((await refund(tabId, id, "10.00")).status).toBe(200);
     const before = [paymentsOf(tabId), venue.card.collectCalls.length];
 
-    expect(await post(tabId, "payments", sent)).toMatchObject({
+    const again = await post(tabId, "payments", sent);
+    expect(again).toMatchObject({
       status: 200,
       json: {
         outcome: "received",
@@ -319,8 +321,44 @@ describe("money on a closed bill a refund left owing €10", () => {
         balance: { status: "settled", outstanding: "10.00" },
       },
     });
+    expect(again.json).not.toHaveProperty("invoice");
 
     expect([paymentsOf(tabId), venue.card.collectCalls.length]).toEqual(before);
+  });
+});
+
+describe("Pay on a reopened bill a refund left owing €10", () => {
+  it("refuses €10.01 and takes exactly €10.00", async () => {
+    const { tabId } = await owingTen();
+    expect((await reopenInPlace(venue, tabId)).status).toBe(200);
+    const paymentsBefore = venue.db.all(
+      sql`select id from bill_payments where working_order_id = ${tabId}`,
+    );
+    const take = (amount: string) =>
+      send(venue.app, venue.cookie, "POST", `/api/working-orders/${tabId}/payments`, {
+        submissionId: randomUUID(),
+        kind: "contribution",
+        amount,
+        method: "cash",
+        tendered: amount,
+        applied: amount,
+        tip: "0.00",
+      });
+
+    expect(await take("10.01")).toMatchObject({
+      status: 409,
+      json: {
+        code: "bill.allocation_changed",
+        params: { workingOrderId: tabId, preview: { applied: "10.00", change: "0.01" } },
+      },
+    });
+    expect(
+      venue.db.all(sql`select id from bill_payments where working_order_id = ${tabId}`),
+    ).toEqual(paymentsBefore);
+    expect(await take("10.00")).toMatchObject({
+      status: 200,
+      json: { balance: { status: "settled", outstanding: "0.00", overpaid: "0.00" } },
+    });
   });
 });
 
