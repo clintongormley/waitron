@@ -1638,6 +1638,157 @@ describe("A737 Find a bill page", () => {
         reads,
       };
     };
+    describe.each([
+      ["receipt", "F2", "R5"],
+      ["full invoice", "F1", "R1"],
+    ] as const)(
+      "a %s whose reopened bill's correction failed to print",
+      (kind, firstType, correctionType) => {
+        const receiptAttempt = (id: string, status: string) =>
+          ({ ...refusedEmail, id, medium: "receipt", status, failureCode: null }) as const;
+        const deliveriesOf = (current: object, originalCompleted: boolean) => ({
+          current,
+          originalCompleted,
+          originalPrinterId: BAR_PRINTER.id,
+          history: [current],
+          actions: {
+            print: null,
+            retryOriginal: originalCompleted ? null : { medium: "receipt" },
+            receiptInstead: null,
+            email: { designation: originalCompleted ? "duplicate" : "original" },
+          },
+        });
+        const done = { status: "done", jobId: "first-job", canRetry: false };
+        const failed = { status: "failed", jobId: "correction-job", canRetry: true };
+        const onBar = { printerId: BAR_PRINTER.id, printerName: BAR_PRINTER.name };
+        /** Opens one document from Bills, the box answering by bill about the correction. */
+        const openDocument = async (
+          saleId: "first" | "correction",
+          { reopened = true, printer = BAR_PRINTER, afterRefund = false } = {},
+        ) => {
+          const api = {
+            getTenderRefundAcknowledgment: vi.fn().mockResolvedValue({
+              ...acknowledgment,
+              refund: { ...acknowledgment.refund, saleId },
+            }),
+            getDeviceEquipment: vi
+              .fn()
+              .mockResolvedValue({ roles: [roleOf("receipt", printer, [printer])] }),
+            getTransactionReceipt: vi.fn(async (id: string) =>
+              id === "first"
+                ? {
+                    ...saleResult,
+                    invoiceNumber: "F/8",
+                    invoiceType: firstType,
+                    workingOrderId: "bill-7",
+                    ...(reopened && { earlierVersion: true }),
+                  }
+                : {
+                    ...saleResult,
+                    invoiceNumber: "FR/7",
+                    invoiceType: correctionType,
+                    corrects: { invoiceNumber: "F/8", issuedAt: saleResult.issuedAt },
+                    billId: "bill-7",
+                    ...(kind === "receipt" && { deliveryTracked: true }),
+                  },
+            ),
+            getTransactionReceiptPrint: vi.fn().mockResolvedValue({ ...failed, ...onBar }),
+            getTransactionDeliveries: vi
+              .fn()
+              .mockResolvedValue(deliveriesOf(receiptAttempt("d2", "failed"), false)),
+            getReceiptPrintStatus: vi.fn().mockResolvedValue(reopened ? failed : done),
+            reprintTransaction: vi.fn().mockResolvedValue(undefined),
+            retryTransactionReceipt: vi.fn().mockResolvedValue({ jobId: "again" }),
+            retryReceipt: vi.fn().mockResolvedValue({ jobId: "again" }),
+            printReceipt: vi.fn().mockResolvedValue(undefined),
+          };
+          const ofBill = vi
+            .fn()
+            .mockResolvedValue(
+              reopened
+                ? deliveriesOf(receiptAttempt("d2", "failed"), false)
+                : deliveriesOf(receiptAttempt("d1", "sent"), true),
+            );
+          const { el, view } = await open({
+            ...api,
+            getInvoiceDeliveries: ofBill,
+            getReceiptEmailDeliveries: ofBill,
+          });
+          if (afterRefund) {
+            emit(view, "find-transaction-open", { row: { ...refundRow(), saleId } });
+            await vi.waitFor(() => expect(refundView(el)).not.toBeNull());
+            emit(refundView(el)!, "refund-original");
+          } else
+            emit(view, "find-transaction-open", {
+              row: transactionRow({
+                saleId,
+                workingOrderId: saleId === "first" ? "bill-7" : null,
+              }),
+            });
+          await vi.waitFor(() => expect(ticket(el)?.result).toBeTruthy());
+          await flush(el);
+          return { el, api: { ...api, ofBill }, root: ticket(el)!.shadowRoot! };
+        };
+
+        it.each([
+          ["its own row", false],
+          ["Original on its refund", true],
+        ])(
+          "says nothing of how the first document went out, opened from %s, and prints that one again",
+          async (_from, afterRefund) => {
+            const { el, api, root } = await openDocument("first", { afterRefund });
+            const saysNothing = () => {
+              expect(root.querySelector("wt-top-bar")!.heading).toBe("F/8");
+              expect(root.textContent).not.toContain(t("invoice.print_failed"));
+              for (const gone of ["original-delivery", "retry-receipt", "email-invoice"])
+                expect(root.querySelector(`[data-test="${gone}"]`), gone).toBeNull();
+              for (const read of [
+                api.getReceiptPrintStatus,
+                api.getTransactionReceiptPrint,
+                api.getTransactionDeliveries,
+                api.ofBill,
+              ])
+                expect(read).not.toHaveBeenCalled();
+            };
+
+            saysNothing();
+            await printAgain(el);
+            expect(api.reprintTransaction).toHaveBeenCalledExactlyOnceWith(
+              "first",
+              undefined,
+              BAR_PRINTER.id,
+            );
+            expect(api.printReceipt).not.toHaveBeenCalled();
+            await flush(el);
+            saysNothing();
+          },
+        );
+
+        it("shows the correction's failed print on its own row and retries that one", async () => {
+          // With a printer on, a failed receipt prints from Print again instead of Retry.
+          const { api, root } = await openDocument("correction", {
+            printer: { ...BAR_PRINTER, available: false },
+          });
+
+          expect(root.querySelector("wt-top-bar")!.heading).toBe("FR/7");
+          expect(root.textContent).toContain(t("invoice.print_failed"));
+          root.querySelector<HTMLElement>("[data-test=retry-receipt]")!.click();
+          await vi.waitFor(() =>
+            expect(api.retryTransactionReceipt).toHaveBeenCalledExactlyOnceWith("correction"),
+          );
+          expect(api.retryReceipt).not.toHaveBeenCalled();
+        });
+
+        it("asks a bill never reopened by its bill", async () => {
+          const { api, root } = await openDocument("first", { reopened: false });
+
+          expect(root.textContent).not.toContain(t("invoice.print_failed"));
+          expect(api.getReceiptPrintStatus).toHaveBeenCalledWith("bill-7");
+          expect(api.getTransactionReceiptPrint).not.toHaveBeenCalled();
+          expect(api.getTransactionDeliveries).not.toHaveBeenCalled();
+        });
+      },
+    );
     const payersOwn = null;
     describe.each([true, false])("the box can email: %s", (email) => {
       it.each([

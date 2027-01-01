@@ -83,14 +83,8 @@ export function mountTillSaleReceiptRoutes(
       const id = requireUuidId(c.req.param("id"), "working_order.not_found");
       const status = await deps.db.withWriteLock(async () => {
         const tx = deps.db;
-        await checkZones(tx, session, [{ orderId: id }]);
-        const [sale] = await tx
-          .select({ id: sales.id, recipient: sales.counterpartyTaxId })
-          .from(sales)
-          .where(eq(sales.workingOrderId, id));
-        if (sale === undefined)
-          throw new AppError("working_order.not_found", { workingOrderId: id });
-        const { receipt, withdrawn } = await tillReceiptOriginal(tx, session, sale);
+        const saleId = await zonedSale(tx, session, id);
+        const { receipt, withdrawn } = await tillReceiptOriginal(tx, session, saleId);
         // Named only where it is the reason the retry route refuses.
         return withdrawn && receipt.status !== "not_queued" && receipt.canRetry
           ? { ...receipt, printerWithdrawn: true }
@@ -105,16 +99,9 @@ export function mountTillSaleReceiptRoutes(
       const session = await requireSession(deps, c);
       await assertRequestDevice(deps, c, session);
       const id = requireUuidId(c.req.param("id"), "working_order.not_found");
-      const status = await withTransaction(deps.db, async (tx) => {
-        await checkZones(tx, session, [{ orderId: id }]);
-        const [sale] = await tx
-          .select({ id: sales.id })
-          .from(sales)
-          .where(eq(sales.workingOrderId, id));
-        if (sale === undefined)
-          throw new AppError("working_order.not_found", { workingOrderId: id });
-        return confirmReceiptHandover(tx, sale.id, session.personId);
-      });
+      const status = await withTransaction(deps.db, async (tx) =>
+        confirmReceiptHandover(tx, await zonedSale(tx, session, id), session.personId),
+      );
       return c.json(status);
     }),
   );
@@ -142,15 +129,9 @@ export function mountTillSaleReceiptRoutes(
       await assertRequestDevice(deps, c, session);
       const id = requireUuidId(c.req.param("id"), "working_order.not_found");
       const result = await withTransaction(deps.db, async (tx) => {
-        await checkZones(tx, session, [{ orderId: id }]);
-        const [sale] = await tx
-          .select({ id: sales.id, recipient: sales.counterpartyTaxId })
-          .from(sales)
-          .where(eq(sales.workingOrderId, id));
-        if (sale === undefined)
-          throw new AppError("working_order.not_found", { workingOrderId: id });
+        const saleId = await zonedSale(tx, session, id);
         await expireInvoiceDeliveryClaims(tx);
-        const { receipt: original, withdrawn } = await tillReceiptOriginal(tx, session, sale);
+        const { receipt: original, withdrawn } = await tillReceiptOriginal(tx, session, saleId);
         if (original.status === "not_queued") throw new AppError("print_job.not_found", { id });
         if (!original.canRetry)
           throw new AppError("print_job.not_resendable", { id: original.jobId });
@@ -173,12 +154,16 @@ export function mountTillSaleReceiptRoutes(
   async function tillReceiptOriginal(
     tx: Transaction,
     session: { deviceId: string },
-    sale: { id: string; recipient: string | null },
+    saleId: string,
   ): Promise<{ receipt: OriginalReceiptPrint; withdrawn: boolean }> {
-    if (sale.recipient === null) {
-      return { receipt: await readOriginalReceiptPrint(tx, sale.id), withdrawn: false };
+    const [sale] = await tx
+      .select({ recipient: sales.counterpartyTaxId })
+      .from(sales)
+      .where(eq(sales.id, saleId));
+    if (sale!.recipient === null) {
+      return { receipt: await readOriginalReceiptPrint(tx, saleId), withdrawn: false };
     }
-    const state = (await readInvoiceDeliveryState(tx, sale.id, {
+    const state = (await readInvoiceDeliveryState(tx, saleId, {
       emailAvailable: false,
       printers: invoicePrinterOffer(tx, requestCfg(deps.cfg, session)),
     }))!;

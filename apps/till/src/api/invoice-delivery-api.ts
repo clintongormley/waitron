@@ -246,7 +246,8 @@ export class InvoiceDeliveryApi extends CustomerChangeApi {
       { requestKey },
     );
   }
-  /** Print the ORIGINAL receipt offered at invoice issuance. */
+  /** Prints the bill's latest version unless it already has an original print job, as a marked copy if
+   * its original was emailed; with `ifOwed`, the bill's own sale instead, only while it is owed. */
   async printReceipt(
     workingOrderId: string,
     { signal, ...body }: { ifOwed?: true } & ReadOptions = {},

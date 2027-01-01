@@ -1281,6 +1281,9 @@ dashboard invoice PDF, the order detail's status and reprint list, the dashboard
 `GET /api/sales/:id/receipt`, `/receipt/retry` and `/receipt/handover`. No till control calls
 close-reopened yet.)
 
+(2027-01-01: the till's switch to a receipt (#8230), and `GET /api/sales/:id/receipt`, `/receipt/retry` and
+`/receipt/handover` (A2764), now read the latest version.)
+
 **Files:**
 - Create: `apps/server/src/bill-reopen-close.ts`, test `bill-reopen-close.test.ts`;
   `apps/server/src/bill-reopen-change.ts` (`changeSinceLastClose`), test `bill-reopen-change.test.ts`;

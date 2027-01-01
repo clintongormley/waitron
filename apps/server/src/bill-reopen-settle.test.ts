@@ -8,6 +8,7 @@ import { taxpayer, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import type { FiscalBackend } from "@waitron/fiscal";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { MAX_DELIVERY_ATTEMPTS } from "@waitron/printing";
 import { AppError } from "@waitron/shared";
 import { settleFromProviderRow, type BillPaymentsLoopDeps } from "./bill-payments-loop.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
@@ -1262,5 +1263,225 @@ describe("money under way on a reopened bill when a restore leaves it for staff,
       { state: "completed" },
     ]);
     await expectLeftReopened(tabId, filed);
+  });
+});
+
+describe("the receipt requests of a reopened bill name its latest version", () => {
+  const KINDS = ["receipt", "full invoice"] as const;
+  type Kind = (typeof KINDS)[number];
+
+  const ofReceipt = (method: string, billId: string, path = "", body?: object) =>
+    send(venue().app, venue().cookie, method, `/api/sales/${billId}/receipt${path}`, body);
+
+  /** The prints of `saleId`, oldest first. */
+  const jobsOf = (saleId: string) =>
+    venue().db.all<{ id: string; copy: number; status: string; printerId: string }>(
+      sql`select id, receipt_copy as copy, status, printer_id as printerId from print_jobs
+        where sale_id = ${saleId} and kind = 'document' order by rowid`,
+    );
+
+  /** Marks the prints of `saleId` printed, or failed for good. */
+  function endPrints(saleId: string, ended: "done" | "failed") {
+    const [delivery, code] = ended === "done" ? ["sent", null] : ["failed", "transport_failed"];
+    venue().db.run(sql`update print_jobs set status = ${ended}, attempts = ${MAX_DELIVERY_ATTEMPTS}
+      where sale_id = ${saleId}`);
+    venue().db.run(sql`update invoice_deliveries set status = ${delivery}, failure_code = ${code}
+      where print_job_id in (select id from print_jobs where sale_id = ${saleId})`);
+  }
+
+  /** A bill whose document printed, reopened with a dish added, then closed by paying for it while
+   * `closing`'s state holds: its first document and the correction. */
+  async function correctedBill(kind: Kind, closing?: { set: SQL; undo: SQL }) {
+    const { tabId, partyId } = await seatedWith(venue(), "Octopus", "Croquettes");
+    if (kind === "full invoice") {
+      await inTx(venue(), (tx) =>
+        tx.update(taxpayer).set({ taxpayerDomicile: "8 Main Street, 28001 Madrid" }),
+      );
+      await chooseFullInvoice(venue(), tabId);
+    }
+    await pay(tabId, "card", "30.00");
+    const saleId = await ownSale(tabId);
+    ok(await ofReceipt("POST", tabId, "", {}));
+    endPrints(saleId, "done");
+    ok(await reopenInPlace(venue(), tabId));
+    await sendDish(partyId, tabId);
+    if (closing) venue().db.run(closing.set);
+    try {
+      await pay(tabId, "cash", "6.50");
+    } finally {
+      if (closing) venue().db.run(closing.undo);
+    }
+    const [correction] = correctivesOf(saleId);
+    return { tabId, saleId, correctionId: correction!.id };
+  }
+
+  const printerOff = () => ({
+    set: sql`update printers set active = 0 where id = ${v.printer1}`,
+    undo: sql`update printers set active = 1 where id = ${v.printer1}`,
+  });
+
+  it.each(KINDS)(
+    "says the correction's print waits, and hands over nothing yet (%s)",
+    async (kind) => {
+      const { tabId, correctionId } = await correctedBill(kind);
+      const [job] = jobsOf(correctionId);
+
+      const read = await ofReceipt("GET", tabId);
+      const handover = await ofReceipt("POST", tabId, "/handover", {});
+
+      expect(read.json).toMatchObject({ status: "queued", jobId: job!.id });
+      expect(handover.json).toMatchObject({ code: "receipt.not_printed" });
+    },
+  );
+
+  it.each(KINDS)(
+    "says the correction's print failed, and Retry queues it again (%s)",
+    async (kind) => {
+      const { tabId, saleId, correctionId } = await correctedBill(kind);
+      endPrints(correctionId, "failed");
+      const [job] = jobsOf(correctionId);
+
+      const read = await ofReceipt("GET", tabId);
+      const retry = await ofReceipt("POST", tabId, "/retry", {});
+
+      expect(read.json).toMatchObject({ status: "failed", jobId: job!.id, canRetry: true });
+      ok(retry);
+      expect(jobsOf(correctionId)).toEqual([
+        job,
+        { ...job, id: retry.json.jobId as string, status: "queued" },
+      ]);
+      expect(jobsOf(saleId)).toHaveLength(1);
+    },
+  );
+
+  it.each(KINDS)(
+    "prints once a correction that was never queued, ending its alert (%s)",
+    async (kind) => {
+      const { tabId, saleId, correctionId } = await correctedBill(kind, printerOff());
+      expect(jobsOf(correctionId)).toEqual([]);
+      expect(await alertsOf(venue(), correctionId)).toEqual(["failed"]);
+      expect((await ofReceipt("GET", tabId)).json).toEqual({ status: "not_queued" });
+
+      ok(await ofReceipt("POST", tabId, "", {}));
+      ok(await ofReceipt("POST", tabId, "", {}));
+
+      const jobs = jobsOf(correctionId);
+      expect(jobs).toMatchObject([{ copy: 0, status: "queued", printerId: v.printer1 }]);
+      expect(jobsOf(saleId)).toHaveLength(1);
+      expect((await ofReceipt("GET", tabId)).json).toMatchObject({
+        status: "queued",
+        jobId: jobs[0]!.id,
+      });
+      endPrints(correctionId, "done");
+      expect(await alertsOf(venue(), correctionId)).toEqual([]);
+    },
+  );
+
+  it.each(KINDS)("hands over the correction once it has printed (%s)", async (kind) => {
+    const { tabId, saleId, correctionId } = await correctedBill(kind);
+    endPrints(correctionId, "done");
+
+    const handover = await ofReceipt("POST", tabId, "/handover", {});
+
+    ok(handover);
+    const [job] = jobsOf(correctionId);
+    expect(handover.json).toMatchObject({ status: "done", jobId: job!.id });
+    const handedOver = (id: string) =>
+      venue().db.all<{ by: string | null }>(
+        sql`select handed_over_by as by from print_jobs where sale_id = ${id}`,
+      );
+    expect(handedOver(correctionId)).toEqual([{ by: venue().operatorId }]);
+    expect(handedOver(saleId)).toEqual([{ by: null }]);
+  });
+
+  describe("read and printed by sale, as Bills does for the document on its screen", () => {
+    const ofSale = (method: string, saleId: string, path: string, body?: object) =>
+      send(venue().app, venue().cookie, method, `/api/transactions/${saleId}/${path}`, body);
+
+    it.each(KINDS)("marks only the first document as an earlier version (%s)", async (kind) => {
+      const { tabId, saleId, correctionId } = await correctedBill(kind);
+
+      const first = await ofSale("GET", saleId, "receipt");
+      const correction = await ofSale("GET", correctionId, "receipt");
+
+      expect(first.json).toMatchObject({ workingOrderId: tabId, earlierVersion: true });
+      expect(first.json).not.toHaveProperty("deliveryTracked");
+      ok(correction);
+      expect(correction.json).not.toHaveProperty("earlierVersion");
+    });
+
+    it.each(KINDS)(
+      "prints the first document again, and answers nothing else about it (%s)",
+      async (kind) => {
+        const { saleId, correctionId } = await correctedBill(kind);
+        endPrints(correctionId, "failed");
+        const requestKey = randomUUID();
+
+        for (const [method, path, body] of [
+          ["GET", "receipt-print"],
+          ["GET", "deliveries"],
+          ["POST", "receipt-print/retry", {}],
+          ["POST", "receipt-print/handover", {}],
+          ["POST", "deliveries", { medium: "email", requestKey, recipient: "guest@example.test" }],
+        ] as const)
+          expect(
+            (await ofSale(method, saleId, path, body)).json,
+            `${method} ${path}`,
+          ).toMatchObject({ code: "sale.not_found" });
+        ok(await ofSale("POST", saleId, "reprint", {}));
+
+        expect(jobsOf(saleId)).toMatchObject([{ copy: 0 }, { copy: 1, status: "queued" }]);
+        expect(jobsOf(correctionId)).toHaveLength(1);
+        expect(await emailedTo(saleId)).toEqual([]);
+      },
+    );
+
+    it("prints the first receipt's original from Print again when its own print failed", async () => {
+      const { saleId, correctionId } = await correctedBill("receipt");
+      endPrints(saleId, "failed");
+      endPrints(correctionId, "done");
+
+      ok(await ofSale("POST", saleId, "reprint", {}));
+
+      expect(jobsOf(saleId)).toMatchObject([{ status: "failed" }, { copy: 0, status: "queued" }]);
+      expect(jobsOf(correctionId)).toHaveLength(1);
+    });
+
+    it.each(KINDS)("reads and retries the correction's failed print (%s)", async (kind) => {
+      const { saleId, correctionId } = await correctedBill(kind);
+      endPrints(correctionId, "failed");
+      const [job] = jobsOf(correctionId);
+
+      expect((await ofSale("GET", correctionId, "receipt-print")).json).toMatchObject({
+        status: "failed",
+        jobId: job!.id,
+        canRetry: true,
+      });
+      const retry = await ofSale("POST", correctionId, "receipt-print/retry", {});
+
+      ok(retry);
+      expect(jobsOf(correctionId)).toMatchObject([
+        { id: job!.id },
+        { id: retry.json.jobId as string, status: "queued" },
+      ]);
+      expect(jobsOf(saleId)).toHaveLength(1);
+    });
+
+    it("marks nothing on a bill never reopened, nor before a correction is filed", async () => {
+      const { tabId } = await settledCardBill();
+      const saleId = await ownSale(tabId);
+      const unmarked = async () => {
+        const read = await ofSale("GET", saleId, "receipt");
+        expect(read.json).toMatchObject({ workingOrderId: tabId });
+        expect(read.json).not.toHaveProperty("earlierVersion");
+      };
+
+      await unmarked();
+      expect((await ofSale("GET", saleId, "receipt-print")).json).toMatchObject({
+        code: "sale.not_found",
+      });
+      ok(await reopenInPlace(venue(), tabId));
+      await unmarked();
+    });
   });
 });

@@ -69,7 +69,13 @@ import { enqueueReceiptReprint } from "./receipt-again.js";
 import { enqueueOriginalReceipt, printerLookup } from "./receipt-print.js";
 import { queueOriginal, saleReceiptLookup } from "./staged-invoice-printer.js";
 import { owesOriginal } from "./owed-receipts.js";
-import { billCopiesOf, wasReopened, type ReceiptCopy } from "./receipt-version.js";
+import {
+  billCopiesOf,
+  readBillTicket,
+  receiptVersionOf,
+  wasReopened,
+  type ReceiptCopy,
+} from "./receipt-version.js";
 import { deliverOwedEarlier } from "./owed-earlier-documents.js";
 import { readFiledReceiptLines } from "./transaction-receipt.js";
 
@@ -392,9 +398,10 @@ export async function printSaleReceipt(
       await deliverOwedEarlier(tx, owedEarlier, personId ?? null, reprint);
       return;
     }
-    const ticket = await readSettledTicket(deps.backend, tx, cfg, workingOrderId);
-    const printers = await saleReceiptLookup(tx, cfg, existing.id, printerLookup(tx, cfg.origin));
-    const made = await enqueueOriginalReceipt(tx, cfg, ticket, existing.id, { personId, printers });
+    const version = await receiptVersionOf(tx, workingOrderId, existing.id);
+    const ticket = await readBillTicket(deps.backend, tx, cfg, workingOrderId);
+    const printers = await saleReceiptLookup(tx, cfg, version, printerLookup(tx, cfg.origin));
+    const made = await enqueueOriginalReceipt(tx, cfg, ticket, version, { personId, printers });
     // "not_queued" also covers a receipt that could not be built; only a missing printer is refused.
     if (made === "not_queued" && (await printers("receipt")) === undefined)
       throw new AppError("receipt.no_printer", {});

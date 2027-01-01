@@ -135,6 +135,7 @@ export function ticketDeliveryTarget(
   result: TillSaleResult | undefined,
   orderId: string | undefined,
 ): TicketDeliveryTarget | undefined {
+  if (result?.earlierVersion) return undefined; // The bill's delivery is its later version's.
   if (
     historical?.kind === "invoice" &&
     historical.workingOrderId === null &&
