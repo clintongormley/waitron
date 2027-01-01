@@ -1656,8 +1656,8 @@ Per continuar més tard, obre **Comptes** → **Oberts** i toca el compte marcat
 A **Comptes**, **Tiquet corregit per imprimir** o **Factura corregida per imprimir** al costat del compte vol dir que
 només falta tancar-lo.
 
-Quan tanques el compte amb **Tanca**, se n’obre el tiquet. Una línia a sobre diu on va el
-tiquet o la factura corregits, o que no ha canviat res. Si el document no s’ha pogut enviar, el punt de venda ho
+Quan tanques el compte amb **Tanca**, se n’obre el tiquet. Una línia a sobre diu que el compte està
+tancat i, si hi ha un tiquet o una factura corregits, on va el document. Si el document no s’ha pogut enviar, el punt de venda ho
 indica.
 
 ## Quan Reobre el compte anul·la el tiquet {#reopen-cancels}

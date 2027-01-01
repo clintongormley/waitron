@@ -1714,8 +1714,8 @@ Para continuar más tarde, abre **Cuentas** → **Abiertas** y toca la cuenta ma
 En **Cuentas**, **Ticket corregido por imprimir** o **Factura corregida por imprimir** junto a la cuenta significa que
 solo falta cerrarla.
 
-Cuando cierras la cuenta con **Cerrar**, se abre su ticket. Una línea encima dice adónde va el
-ticket o la factura corregidos, o que no ha cambiado nada. Si el documento no se ha podido enviar, el punto de
+Cuando cierras la cuenta con **Cerrar**, se abre su ticket. Una línea encima dice que la cuenta está
+cerrada y, si hay un ticket o una factura corregidos, adónde va el documento. Si el documento no se ha podido enviar, el punto de
 venta lo indica.
 
 ## Cuándo Reabrir cuenta anula el ticket {#reopen-cancels}

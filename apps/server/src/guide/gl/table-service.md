@@ -1768,8 +1768,8 @@ Para continuar máis tarde, abre **Contas** → **Abertas** e toca a conta marca
 En **Contas**, **Tícket corrixido por imprimir** ou **Factura corrixida por imprimir** ao lado da conta significa que
 só falta pechala.
 
-Cando pechas a conta con **Pecha**, ábrese o seu tícket. Unha liña enriba di onde vai o tícket ou a
-factura corrixidos, ou que non cambiou nada. Se o documento non se puido enviar, o punto de venda indícao.
+Cando pechas a conta con **Pecha**, ábrese o seu tícket. Unha liña enriba di que a conta está
+pechada e, se hai un tícket ou unha factura corrixidos, onde vai o documento. Se o documento non se puido enviar, o punto de venda indícao.
 
 ## Cando Reabre a conta anula o tícket {#reopen-cancels}
 

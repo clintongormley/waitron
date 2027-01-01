@@ -1653,8 +1653,8 @@ open **Bills** → **Open** and tap the bill marked **Reopened**.
 In **Bills**, **Corrected receipt to print** or **Corrected invoice to print** beside the bill means it only needs
 closing.
 
-When you close the bill with **Close**, its receipt opens. A line above it says where the
-corrected receipt or invoice is going, or that nothing changed. If the document could not be sent, the till says
+When you close the bill with **Close**, its receipt opens. A line above it says the bill is closed
+and, if there is a corrected receipt or invoice, where it is going. If the document could not be sent, the till says
 so.
 
 ## When Reopen bill cancels the receipt {#reopen-cancels}
