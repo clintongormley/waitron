@@ -2,7 +2,8 @@ import { printingSample } from "./testing/a4-print-job.js";
 import { dateA4Job, readDeliveryAndClaim } from "./testing/a4-print-job.js";
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
+import { readSendingPagePrinters } from "./invoice-delivery-status.js";
 import { describe, expect, it, vi } from "vitest";
 import {
   CORE_MIGRATIONS,
@@ -38,6 +39,16 @@ import {
 } from "./invoice-page-print.js";
 
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
+it("finds busy office printers by status without reading completed jobs", async () => {
+  await withTransaction(suite.db, async (tx) => {
+    const query = readSendingPagePrinters(tx);
+    const plan = await tx.execute<{ detail: string }>(sql`explain query plan ${query.getSQL()}`);
+    expect(plan.rows.map((row) => row.detail)).toContain(
+      "SEARCH print_jobs USING INDEX print_jobs_pull_idx (printer_id=? AND status=?)",
+    );
+  });
+});
+
 const T0 = Date.parse("2026-10-12T10:00:00.000Z");
 const at = (ms: number) => new Date(T0 + ms);
 const clock: TrustedClock = {

@@ -13,7 +13,7 @@ import {
 } from "@waitron/db";
 import { MAX_DELIVERY_ATTEMPTS, PRINTER_DELETED } from "@waitron/printing";
 import { AppError } from "@waitron/shared";
-import type { InvoiceDelivery } from "./invoice-delivery.js";
+import { officePrintJobs, type InvoiceDelivery } from "./invoice-delivery.js";
 import { type OriginalReceiptPrint, readOriginalReceiptPrints } from "./receipt-print.js";
 import { deliversAsFullInvoice } from "./invoice-selection.js";
 import { listableDocument, originalsEmailMayEnd } from "./owed-receipts.js";
@@ -134,9 +134,8 @@ export type InvoiceDeliverySaleReadOptions = {
 export function readSendingPagePrinters(tx: Transaction) {
   return tx
     .select({ printerId: printJobs.printerId, hold: printJobs.printerHold })
-    .from(printers)
-    .innerJoin(printJobs, eq(printJobs.printerId, printers.id))
-    .where(and(isA4Printer(), eq(printJobs.kind, "a4"), eq(printJobs.status, "printing")));
+    .from(printJobs)
+    .where(and(officePrintJobs(), eq(printJobs.status, "printing")));
 }
 
 /** The status, with what the reader read on the way that an action deciding on it needs again. */

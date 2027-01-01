@@ -20,6 +20,7 @@ import {
   type InvoiceDeliveryClaim,
 } from "./invoice-delivery.js";
 
+import { readSendingPagePrinters } from "./invoice-delivery-status.js";
 import { pagePrinterColumns, type PagePrinter } from "./page-printers.js";
 
 export type A4DeliveryOutcome =
@@ -50,13 +51,8 @@ export async function claimInvoicePagePrint(
 ): Promise<{ job: PagePrintJob | SampleJob | undefined; busyPrinterIds: string[] }> {
   // After the expiry, so a lapsed claim frees its printer on this same call.
   await expireInvoiceDeliveryClaims(tx, now);
-  const busyPrinterIds = (
-    await tx
-      .selectDistinct({ id: printers.id })
-      .from(printJobs)
-      .innerJoin(printers, and(isA4Printer(), eq(printers.id, printJobs.printerId)))
-      .where(and(eq(printJobs.kind, "a4"), eq(printJobs.status, "printing")))
-  ).map(({ id }) => id);
+  const busyPrinterIds = (await readSendingPagePrinters(tx)).map((row) => row.printerId);
+  // Restrict by printer first so SQLite can look up queued jobs without scanning print history.
   const queued = and(officePrintJobs(), eq(printJobs.status, "queued"));
   const disabled = await tx
     .select({ printJobId: printJobs.id })
