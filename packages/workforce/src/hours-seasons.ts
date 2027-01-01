@@ -5,10 +5,12 @@ import {
   contractedWeekMinutes,
   contractHours,
   contractParts,
+  earliest,
+  latest,
   unroundedMinutes,
 } from "./contract-hours.js";
 import type { HoursOwed } from "./hours-owed.js";
-import { runTotals, totalsData, type RosterPlan } from "./hours-totals.js";
+import { monthOf, periodOf, runTotals, totalsData, type RosterPlan } from "./hours-totals.js";
 import { holidayCalculation, yearParts } from "./hours-totals-year.js";
 import { fullTimeMonths, hasAllowance, monthsInYear, sum, yearLimits } from "./hours-year.js";
 import { weekStartOf } from "./roster-validation.js";
@@ -180,26 +182,40 @@ export async function readWeekRules(
       if (key.startsWith(year + "-") && finished(key)) used += extra.counted;
     }
     // A blank week has no plan yet and cannot offset a busy week.
-    const weeks = new Map<string, number>();
+    const planned = new Map<string, { minutes: number; weeks: Set<string> }>();
     for (const { date, minutes } of [...worked, ...rota]) {
+      const key = monthOf(date);
+      const monday = weekStartOf(date);
       if (
+        monday === week ||
         !date.startsWith(year + "-") ||
-        finished(date.slice(0, 7)) ||
+        finished(key) ||
         date < run.countFrom ||
         (run.ending && date > run.ending)
       )
         continue;
-      const monday = weekStartOf(date);
-      if (monday !== week) weeks.set(monday, (weeks.get(monday) ?? 0) + minutes);
+      const entry = planned.get(key) ?? { minutes: 0, weeks: new Set<string>() };
+      entry.minutes += minutes;
+      entry.weeks.add(monday);
+      planned.set(key, entry);
     }
-    const balances = new Map<string, number>();
-    for (const [monday, minutes] of weeks) {
-      const other = parts(monday);
-      if (!other.length || !hasAllowance(other.at(-1)!.rules, country)) continue;
-      const key = monday.slice(0, 7);
-      balances.set(key, (balances.get(key) ?? 0) + minutes - contractedWeekMinutes(other)!);
+    for (const [key, { minutes, weeks }] of planned) {
+      const { start, end } = periodOf(key);
+      const covered = [...weeks].sort().flatMap((monday) =>
+        contractParts(terms, personId, {
+          start: latest(start, monday, run.countFrom),
+          end: earliest(end, addDay(monday, 7)),
+        }),
+      );
+      if (!covered.length || !hasAllowance(covered.at(-1)!.rules, country)) continue;
+      const asked = contractHours({
+        parts: covered,
+        country,
+        leave: person.leave,
+        publicHolidays: venue.publicHolidays,
+      });
+      used += Math.max(0, minutes - asked.minutes);
     }
-    for (const balance of balances.values()) used += Math.max(0, balance);
     left[personId] = Math.max(0, allowanceMinutes - used);
   }
   if (Object.keys(left).length) data.weekAllowanceMinutes = { [week]: left };

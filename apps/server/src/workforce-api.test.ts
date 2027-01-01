@@ -1073,6 +1073,7 @@ describe("roster warnings while planning", () => {
     await suite.db.delete(shiftSwaps);
     await suite.db.delete(shifts);
     await suite.db.delete(rosterVersions);
+    await suite.db.delete(absences);
     await clearRules();
   });
   afterEach(clearRules);
@@ -1463,6 +1464,54 @@ describe("roster warnings while planning", () => {
     ]);
   });
 
+  async function busy(monday: string, kind: "published" | "draft", first = monday) {
+    const id = await version(monday, kind);
+    for (let day = 0; day < 5; day++) {
+      const date = new Date(Date.parse(first) + day * 86400000).toISOString().slice(0, 10);
+      await planned(date + "T08:00:00Z", date + "T13:00:00Z", id);
+      await planned(date + "T14:00:00Z", date + (day ? "T18:00:00Z" : "T19:00:00Z"), id);
+    }
+  }
+
+  it.each([
+    ["2026-03-30", "2026-04-01", 34],
+    ["2026-04-06", "2026-04-06", 720],
+  ])(
+    "uses April’s contract days despite a quiet March for the week of %s",
+    async (week, first, left) => {
+      await seedRules({
+        maxExtraWeekMinutes: 0,
+        fullTimeYearMinutes: 1800 * 60,
+        yearToleranceBasisPoints: 100,
+        extraHours: { kind: "time_off", months: 4, backMinutesPerHour: 60 },
+      });
+      const quiet = await version("2026-03-23", "draft");
+      for (const day of ["23", "24", "25", "26", "27"]) {
+        await planned("2026-03-" + day + "T08:00:00Z", "2026-03-" + day + "T13:00:00Z", quiet);
+        await planned(
+          "2026-03-" + day + "T14:00:00Z",
+          "2026-03-" + day + (day === "23" ? "T15:00:00Z" : "T16:00:00Z"),
+          quiet,
+        );
+      }
+      await busy(week, "draft", first);
+      vi.useFakeTimers({ toFake: ["Date"] });
+      try {
+        vi.setSystemTime(new Date("2026-03-01T12:00:00Z"));
+        const session = await withTransaction(suite.db, (tx) =>
+          startManagementSession(tx, { method: "password", personId }),
+        );
+        const response = await read("2026-04-20", `${MANAGEMENT_COOKIE}=${session.token}`);
+        expect(response.status).toBe(200);
+        expect(await response.json()).toMatchObject({
+          rules: { weekAllowanceMinutes: { "2026-04-20": { [personId]: left } } },
+        });
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
   it("leaves six of eighteen hours for the picker after two 46-hour weeks, using the draft once", async () => {
     await seedRules({
       maxExtraWeekMinutes: 0,
@@ -1470,14 +1519,6 @@ describe("roster warnings while planning", () => {
       yearToleranceBasisPoints: 100,
       extraHours: { kind: "time_off", months: 4, backMinutesPerHour: 60 },
     });
-    const busy = async (monday: string, kind: "published" | "draft") => {
-      const id = await version(monday, kind);
-      for (let day = 0; day < 5; day++) {
-        const date = new Date(Date.parse(monday) + day * 86400000).toISOString().slice(0, 10);
-        await planned(date + "T08:00:00Z", date + "T13:00:00Z", id);
-        await planned(date + "T14:00:00Z", date + (day ? "T18:00:00Z" : "T19:00:00Z"), id);
-      }
-    };
     await busy("2026-03-02", "published");
     await busy("2026-03-02", "draft");
     await busy("2026-03-09", "published");
