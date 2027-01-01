@@ -117,13 +117,22 @@ function documentOf(raw: unknown): SignedMembershipDocument | null {
 export function saveVerifiedMembership(
   db: Database,
   incoming: SignedMembershipDocument,
-): Promise<{ verdict: AcceptResult; held: SignedMembershipDocument | null }> {
+  fromSpareOnly = false,
+): Promise<{
+  verdict: AcceptResult | { accepted: false; reason: "signer_not_spare" };
+  held: SignedMembershipDocument | null;
+}> {
   return withTransaction(db, async (tx) => {
     const held = await readNodeMembership(tx);
     const trustSet = await readMembershipTrustSetTx(tx);
     // Judged against the chart held before it: a retirement chart is signed by the node it evicts.
     const verdict = acceptMembershipDocument(incoming, held?.body.term ?? null, trustSet, held);
     if (!verdict.accepted) return { verdict, held };
+    if (
+      fromSpareOnly &&
+      (held === null || standingOf(held, incoming.signerNodeId) !== "serving-secondary")
+    )
+      return { verdict: { accepted: false, reason: "signer_not_spare" }, held };
     if (await persistNodeMembershipIfNewerTx(tx, incoming)) return { verdict, held: incoming };
     return { verdict: { accepted: false, reason: "not_newer" }, held };
   });
@@ -194,14 +203,8 @@ export async function applyCloudEmergencyChart(
     new Set(nodes.map((entry) => entry.nodeId)).size !== nodes.length
   )
     return refuse("standings");
-  const current = await readNodeMembership(deps.db);
+  const { verdict, held } = await saveVerifiedMembership(deps.db, chart, true);
   // A repeat after an interrupted stepdown finds this same list already held.
-  if (
-    !matchesHeld(chart, current) &&
-    (current === null || standingOf(current, chart.signerNodeId) !== "serving-secondary")
-  )
-    return refuse("signer_not_spare");
-  const { verdict, held } = await saveVerifiedMembership(deps.db, chart);
   if (!verdict.accepted && (verdict.reason !== "not_newer" || !matchesHeld(chart, held)))
     return refuse(verdict.reason === "invalid" ? verdict.failure : verdict.reason);
   await stepDownIfFenced(deps, chart);
