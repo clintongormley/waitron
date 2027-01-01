@@ -117,7 +117,7 @@ export interface BillRefundRequest {
 export interface BillRefundResult {
   refund: BillRefundView;
   balance: BillBalance;
-  /** The correction this refund issued, when it is under Alerts as not delivered. */
+  /** The correction a booking payment's refund issued, when it is under Alerts as not delivered. */
   receipt?: RefundReceipt;
   /** This refund had already ended, completed or failed, before this send of the same press; false
    * when this send carried on a pending one. */
