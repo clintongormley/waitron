@@ -1,5 +1,5 @@
 import { editorDefaults } from "./testing/product-editor.js";
-import { editorFields } from "@waitron/menu/src/testing/editor-fields.js";
+import { editorFields } from "@waitron/menu/test/editor-fields.js";
 import { fixturePasswordHash, fixturePinHash } from "./testing/known-secret-hashes.js";
 import { seedZone as seedFloorZone } from "@waitron/db/testing/seed.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";

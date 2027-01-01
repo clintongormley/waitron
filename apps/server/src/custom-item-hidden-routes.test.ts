@@ -1,4 +1,4 @@
-import { editorFields } from "@waitron/menu/src/testing/editor-fields.js";
+import { editorFields } from "@waitron/menu/test/editor-fields.js";
 import {
   CORE_MIGRATIONS,
   menuItems,

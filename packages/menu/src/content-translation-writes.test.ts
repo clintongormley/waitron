@@ -1,4 +1,4 @@
-import { editorFields } from "./testing/editor-fields.js";
+import { editorFields } from "../test/editor-fields.js";
 import { columnsFromOverrides } from "./include-folder.js";
 import { storedMenuParts } from "../test/menu-parts.js";
 import { beforeEach, describe, expect, it, vi } from "vitest";

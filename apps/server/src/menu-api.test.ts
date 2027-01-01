@@ -1,5 +1,5 @@
 import { editorDefaults } from "./testing/product-editor.js";
-import { editorFields } from "@waitron/menu/src/testing/editor-fields.js";
+import { editorFields } from "@waitron/menu/test/editor-fields.js";
 import { outsideManagement } from "./cloud-remote-management.js";
 import { holdChartNamingMainBox, signedMembershipDoc } from "./testing/membership-doc-fixture.js";
 import { outsideCookie } from "./testing/fresh-management-sign-in.js";

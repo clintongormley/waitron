@@ -158,7 +158,8 @@ Land-check:
 product: 10-45
 tests: 20-160
 files:
-- packages/menu/src/testing/editor-fields.ts
+- packages/menu/test/editor-fields.ts
+- apps/dashboard/src/widgets/product-editor-dialog.test.ts
 - packages/menu/src/contract-input.ts
 - packages/menu/src/product-editor-input.ts
 - packages/menu/src/*.test.ts

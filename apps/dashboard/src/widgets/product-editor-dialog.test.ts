@@ -404,6 +404,7 @@ it("closes after a saved rate and, reopened, sends the rate it reads again", asy
   await editor.updateComplete;
   editor.shadowRoot!.querySelector<HTMLElement>("[data-test=save]")!.click();
   await vi.waitFor(() => expect(updateProductEditor).toHaveBeenCalledTimes(2));
+  expect(updateProductEditor.mock.calls[1]![1]).not.toHaveProperty("declarationMenus");
   expect(updateProductEditor.mock.calls[1]![1]).toMatchObject({
     takeawayVatRate: "21.00",
     takeawayVatRateWas: "4.00",

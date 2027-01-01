@@ -1126,8 +1126,8 @@ Use `POST /management-api/products/editor` to create a product and
 inside the same transaction the product write already opened (`apps/server/src/menu-products-routes.ts`),
 so a course id the venue does not have rolls the whole product back, and you can choose a course as you create the product.
 
-Send only write fields. The editor refuses an unknown field with `product.invalid` and names
-the field, including the row for a variant (for example, `variants.1.price`). Leave out
+The editor checks field names on the product itself and on each row in `variants`. An unknown
+name there returns `product.invalid` with the field path (for example, `variants.1.price`). Leave out
 `inherited`, `takeawayVatChanges` and `declarationMenus` when you send an edit. Send
 `takeawayVatRateWas` only on updates.
 

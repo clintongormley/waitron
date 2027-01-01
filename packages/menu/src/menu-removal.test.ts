@@ -1,4 +1,4 @@
-import { editorFields } from "./testing/editor-fields.js";
+import { editorFields } from "../test/editor-fields.js";
 import { draftSection, editStructure } from "../test/menu-structure-fixture.js";
 import { addShortcut } from "../test/menu-home-fixture.js";
 import { seedPerson } from "@waitron/db/testing/seed.js";

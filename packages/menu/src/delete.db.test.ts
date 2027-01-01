@@ -1,4 +1,4 @@
-import { editorFields } from "./testing/editor-fields.js";
+import { editorFields } from "../test/editor-fields.js";
 import { addShortcut } from "../test/menu-home-fixture.js";
 import { seedPerson, seedPhotoMetadata } from "@waitron/db/testing/seed.js";
 import { beforeEach, describe, expect, it } from "vitest";

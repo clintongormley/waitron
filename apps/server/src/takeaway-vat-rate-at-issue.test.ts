@@ -1,4 +1,4 @@
-import { editorFields } from "@waitron/menu/src/testing/editor-fields.js";
+import { editorFields } from "@waitron/menu/test/editor-fields.js";
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { Hono } from "hono";

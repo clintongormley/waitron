@@ -1,4 +1,4 @@
-import { editorFields } from "./testing/editor-fields.js";
+import { editorFields } from "../test/editor-fields.js";
 import { describe, expect, it, beforeEach } from "vitest";
 import { eq, inArray, sql } from "drizzle-orm";
 import {

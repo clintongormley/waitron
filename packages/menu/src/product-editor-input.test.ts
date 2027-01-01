@@ -292,6 +292,9 @@ it.each([
   ["image", false],
   ["categoryId", undefined],
   ["categoryId", "not-an-id"],
+  ["inherited", null],
+  ["takeawayVatChanges", []],
+  ["declarationMenus", []],
   ["primaryCategoryId", categoryId],
   // The retired membership list is refused, not ignored: ignoring it would report a save the
   // caller meant differently as a success.

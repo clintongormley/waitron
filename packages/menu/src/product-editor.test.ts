@@ -1,4 +1,4 @@
-import { editorFields } from "./testing/editor-fields.js";
+import { editorFields } from "../test/editor-fields.js";
 import type { ProductEditorSaveBody } from "@waitron/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { eq, sql } from "drizzle-orm";
