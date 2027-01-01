@@ -4881,6 +4881,24 @@ describe("Bluetooth Pair and Delete commands", () => {
     expect(bystanderRow).not.toHaveProperty("printerLike");
   });
 
+  it("can send Forget again after a late success when the agent recently reported the pairing", async () => {
+    const app = mountApp();
+    const { token } = await joinAndAccept(app);
+    const mac = randomMac();
+    const at = holdClocks();
+    at(0);
+    const report = { pairedBluetooth: [{ localKey: mac }] };
+    await pull(app, token, report);
+    const removed = await deleteBluetooth(app, await registerBluetooth(app, mac));
+    const { command } = removed.bluetoothUnpair.commands[0]!;
+    at(119_000);
+    await pull(app, token, report);
+    at(121_000);
+    await pull(app, token, { bluetoothOutcomes: [{ id: command.id, ok: true }] });
+    const again = await deleteBluetooth(app, await registerBluetooth(app, mac));
+    expect(again.bluetoothUnpair.commands).toHaveLength(1);
+  });
+
   it("sends a Forget without a PIN, and keeps a failed outcome's error bounded to 500 characters", async () => {
     const app = mountApp();
     const { agentId, token } = await joinAndAccept(app);

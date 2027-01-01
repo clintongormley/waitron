@@ -70,8 +70,8 @@ export function createPrinterBluetoothCommands(
   ): BluetoothCommandStatus;
   current(agentId: string): BluetoothCommand[];
   refuseWhileForgetting(address: string): void;
-  /** Issued unpairings reported succeeded, including remembered expired IDs; settles nothing. */
-  unpaired(agentId: string, outcomes: BluetoothCommandOutcome[], paired?: string[]): string[];
+  /** Pending unpairings reported succeeded; settles nothing. */
+  unpaired(agentId: string, outcomes: BluetoothCommandOutcome[]): string[];
   accept(agentId: string, outcomes: BluetoothCommandOutcome[]): void;
   latest(agentId: string, address: string): BluetoothCommandStatus | undefined;
   /** How many agents hold entries. */
@@ -80,17 +80,11 @@ export function createPrinterBluetoothCommands(
   const now = options.now ?? steadyNow;
   const newId = options.id ?? randomUUID;
   const agents = new Map<string, AgentCommands>();
-  const expiredUnpairs = new Map<string, { agentId: string; address: string }>();
   let nextSweepAt = 0;
 
   function pruneAgent(agentId: string, agent: AgentCommands, instant: number): void {
     for (const [address, entry] of agent.pending) {
       if (entry.expiresAt > instant) continue;
-      if (entry.command.kind === "forget") {
-        expiredUnpairs.set(entry.command.id, { agentId, address });
-        if (expiredUnpairs.size > BLUETOOTH_COMMAND_LIMIT)
-          expiredUnpairs.delete(expiredUnpairs.keys().next().value!);
-      }
       agent.pending.delete(address);
     }
     for (const [address, entry] of agent.results)
@@ -151,33 +145,18 @@ export function createPrinterBluetoothCommands(
       }
     },
 
-    unpaired(agentId, outcomes, paired = []) {
-      const first = new Map<string, boolean>();
-      for (const { id, ok } of outcomes) if (!first.has(id)) first.set(id, ok);
-      const pending = prune(agentId).agent?.pending ?? new Map<string, Pending>();
-      return [
-        ...new Set([
-          ...[...pending]
-            .filter(
-              ([, { command }]) => command.kind === "forget" && first.get(command.id) === true,
-            )
-            .map(([address]) => address),
-          ...[...expiredUnpairs]
-            .filter(
-              ([id, entry]) =>
-                entry.agentId === agentId &&
-                first.get(id) === true &&
-                !paired.includes(entry.address),
-            )
-            .map(([, entry]) => entry.address),
-        ]),
-      ];
+    unpaired(agentId, outcomes) {
+      const pending = prune(agentId).agent?.pending.values() ?? [];
+      return [...pending]
+        .filter(
+          ({ command }) =>
+            command.kind === "forget" && outcomes.find(({ id }) => id === command.id)?.ok,
+        )
+        .map(({ command }) => command.address);
     },
 
     accept(agentId, outcomes) {
       const { instant, agent } = prune(agentId);
-      for (const { id } of outcomes)
-        if (expiredUnpairs.get(id)?.agentId === agentId) expiredUnpairs.delete(id);
       if (!agent) return;
       for (const outcome of outcomes) {
         for (const [address, { command }] of agent.pending) {

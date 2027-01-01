@@ -122,10 +122,7 @@ export function mountPrintAgentRoutes(
   );
 
   // A usb/bluetooth printer is claimed only by a box whose `visible` report lists its `local_key`;
-  // a network_tcp printer by any box. A box that says it cannot print
-  // over Bluetooth has its paired Bluetooth printers' due jobs ended failed instead, unless another
-  // box reported it can print to that printer within `DISCOVERED_TTL_MS`. The jobs are ended anyway
-  // when that report is older than the window or, being held in memory, lost to a server restart.
+  // a network_tcp printer by any box.
   app.post("/print-api/agent/jobs", (c) =>
     run(c, log, async () => {
       if (deps.stopping?.aborted) return c.body(null, 503);
@@ -155,11 +152,7 @@ export function mountPrintAgentRoutes(
       const scanned = screenScanned(body.scanned);
       const pairedBluetooth = screenPairedBluetooth(body.pairedBluetooth);
       const bluetoothOutcomes = screenBluetoothOutcomes(body.bluetoothOutcomes);
-      const unpaired = bluetoothCommands.unpaired(
-        agentId,
-        bluetoothOutcomes,
-        pairedBluetooth.map((entry) => entry.localKey),
-      );
+      const unpaired = bluetoothCommands.unpaired(agentId, bluetoothOutcomes);
 
       const now = steadyNow();
       const lastSeenAt = Date.now();
