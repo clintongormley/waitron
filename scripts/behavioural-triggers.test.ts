@@ -125,6 +125,7 @@ const IMAGE_REFERENCE_TRIGGERS = [
  * this list is what notices.
  */
 const EXPECTED_TRIGGERS = [
+  "translation_sources_marker_insert",
   "products_translation_sources_update",
   "option_lists_translation_sources_update",
   "option_lists_translation_sources_delete",

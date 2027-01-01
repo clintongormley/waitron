@@ -1,5 +1,5 @@
 import { asc, sql } from "drizzle-orm";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   translationSources,
   withTransaction,
@@ -41,6 +41,9 @@ const stored = () =>
     .select()
     .from(translationSources)
     .orderBy(asc(translationSources.itemId), asc(translationSources.language));
+afterEach(async () => {
+  expect((await stored()).filter((row) => row.language === "")).toEqual([]);
+});
 const notes = async (field: TranslationSourceRow["field"] = "name") =>
   Object.fromEntries(
     (await stored())
@@ -381,6 +384,13 @@ describe("which names a translation is kept beside", () => {
     expect(await notes()).toEqual({ "pt-BR": { es: "ES one", "pt-BR": "PT one" } });
     await item.save({ es: "ES two", "pt-BR": "PT two" });
     expect((await notes())["pt-BR"]).toBeUndefined();
+  });
+
+  it("skips a name held under no language, and keeps the other languages' names", async () => {
+    const item = await rawUnitItem({ "": "stray", ...names });
+    await item.save({ "": "stray", es: "ES two", en: "EN one" });
+    await item.save({ "": "stray", es: "ES three", en: "EN one" });
+    expect(await notes()).toEqual({ en: names });
   });
 
   it("writes nothing when only other columns are saved", async () => {

@@ -2004,34 +2004,35 @@ BEGIN
   SELECT raise(abort, 'a take-off is never deleted');
 END;
 --> statement-breakpoint
+-- The name triggers below insert one marker here, with no language, holding the old names and then the
+-- new ones (none after a delete). This rule reads it and removes it, so a marker is never left.
 -- A translation whose own text stays while another language's text changes keeps the old names it was
 -- last right beside. A row that is there already keeps its older names and only gains the languages it
--- lacks. A map that is not valid JSON is skipped, so no name's save is refused here.
-CREATE TRIGGER products_translation_sources_update
-AFTER UPDATE OF customer_name ON products
+-- lacks.
+CREATE TRIGGER translation_sources_marker_insert
+AFTER INSERT ON translation_sources
 FOR EACH ROW
-WHEN new.customer_name IS NOT old.customer_name
-  AND json_valid(coalesce(old.customer_name, '{}')) AND json_valid(coalesce(new.customer_name, '{}'))
+WHEN new.language = ''
 BEGIN
   DELETE FROM translation_sources
-  WHERE kind = 'product' AND item_id = new.id AND field = 'name'
-    AND CASE WHEN json_valid(made_from) THEN NOT EXISTS (
-      SELECT 1 FROM json_each(new.customer_name) AS now
-      JOIN json_each(old.customer_name) AS was ON was.key = now.key AND was.value = now.value
+  WHERE kind = new.kind AND item_id = new.item_id AND field = new.field
+    AND (language = '' OR CASE WHEN json_valid(made_from) THEN NOT EXISTS (
+      SELECT 1 FROM json_each(new.made_from, '$[#-1]') AS now
+      JOIN json_each(new.made_from, '$[0]') AS was ON was.key = now.key AND was.value = now.value
       JOIN json_each(made_from) AS made ON made.key = now.key AND made.value = now.value
       WHERE now.key = language
-    ) ELSE 1 END;
+    ) ELSE 1 END);
   INSERT INTO translation_sources (kind, item_id, field, language, made_from)
-  SELECT 'product', new.id, 'name', kept.key, before.names
+  SELECT new.kind, new.item_id, new.field, kept.key, before.names
   FROM (
-    SELECT json_group_object(key, value) AS names FROM json_each(old.customer_name)
-    WHERE typeof(key) = 'text' AND type = 'text' AND trim(value) <> ''
+    SELECT json_group_object(key, value) AS names FROM json_each(new.made_from, '$[0]')
+    WHERE typeof(key) = 'text' AND key <> '' AND type = 'text' AND trim(value) <> ''
   ) AS before
   JOIN json_each(before.names) AS kept
-  JOIN json_each(new.customer_name) AS now ON now.key = kept.key AND now.value = kept.value
-  WHERE EXISTS (
+  JOIN json_each(new.made_from, '$[#-1]') AS now ON now.key = kept.key AND now.value = kept.value
+  WHERE json_array_length(new.made_from) = 1 OR EXISTS (
     SELECT key, value FROM json_each(before.names)
-    EXCEPT SELECT key, value FROM json_each(new.customer_name)
+    EXCEPT SELECT key, value FROM json_each(new.made_from, '$[1]')
   )
   ON CONFLICT (kind, item_id, field, language) DO UPDATE
     SET made_from = json_patch(excluded.made_from, translation_sources.made_from)
@@ -2041,38 +2042,27 @@ BEGIN
     );
 END;
 --> statement-breakpoint
+-- A map that is not valid JSON is skipped, so no name's save is refused here.
+CREATE TRIGGER products_translation_sources_update
+AFTER UPDATE OF customer_name ON products
+FOR EACH ROW
+WHEN new.customer_name IS NOT old.customer_name
+  AND json_valid(coalesce(old.customer_name, '{}')) AND json_valid(coalesce(new.customer_name, '{}'))
+BEGIN
+  INSERT INTO translation_sources (kind, item_id, field, language, made_from)
+  VALUES ('product', new.id, 'name', '',
+    json_array(json(coalesce(old.customer_name, '{}')), json(coalesce(new.customer_name, '{}'))));
+END;
+--> statement-breakpoint
 CREATE TRIGGER option_lists_translation_sources_update
 AFTER UPDATE OF customer_name ON option_lists
 FOR EACH ROW
 WHEN new.customer_name IS NOT old.customer_name
   AND json_valid(coalesce(old.customer_name, '{}')) AND json_valid(coalesce(new.customer_name, '{}'))
 BEGIN
-  DELETE FROM translation_sources
-  WHERE kind = 'option_list' AND item_id = new.id AND field = 'name'
-    AND CASE WHEN json_valid(made_from) THEN NOT EXISTS (
-      SELECT 1 FROM json_each(new.customer_name) AS now
-      JOIN json_each(old.customer_name) AS was ON was.key = now.key AND was.value = now.value
-      JOIN json_each(made_from) AS made ON made.key = now.key AND made.value = now.value
-      WHERE now.key = language
-    ) ELSE 1 END;
   INSERT INTO translation_sources (kind, item_id, field, language, made_from)
-  SELECT 'option_list', new.id, 'name', kept.key, before.names
-  FROM (
-    SELECT json_group_object(key, value) AS names FROM json_each(old.customer_name)
-    WHERE typeof(key) = 'text' AND type = 'text' AND trim(value) <> ''
-  ) AS before
-  JOIN json_each(before.names) AS kept
-  JOIN json_each(new.customer_name) AS now ON now.key = kept.key AND now.value = kept.value
-  WHERE EXISTS (
-    SELECT key, value FROM json_each(before.names)
-    EXCEPT SELECT key, value FROM json_each(new.customer_name)
-  )
-  ON CONFLICT (kind, item_id, field, language) DO UPDATE
-    SET made_from = json_patch(excluded.made_from, translation_sources.made_from)
-    WHERE EXISTS (
-      SELECT key FROM json_each(excluded.made_from)
-      EXCEPT SELECT key FROM json_each(translation_sources.made_from)
-    );
+  VALUES ('option_list', new.id, 'name', '',
+    json_array(json(coalesce(old.customer_name, '{}')), json(coalesce(new.customer_name, '{}'))));
 END;
 --> statement-breakpoint
 CREATE TRIGGER option_lists_translation_sources_delete
@@ -2088,32 +2078,9 @@ FOR EACH ROW
 WHEN new.customer_name IS NOT old.customer_name
   AND json_valid(coalesce(old.customer_name, '{}')) AND json_valid(coalesce(new.customer_name, '{}'))
 BEGIN
-  DELETE FROM translation_sources
-  WHERE kind = 'option_label' AND item_id = new.id AND field = 'name'
-    AND CASE WHEN json_valid(made_from) THEN NOT EXISTS (
-      SELECT 1 FROM json_each(new.customer_name) AS now
-      JOIN json_each(old.customer_name) AS was ON was.key = now.key AND was.value = now.value
-      JOIN json_each(made_from) AS made ON made.key = now.key AND made.value = now.value
-      WHERE now.key = language
-    ) ELSE 1 END;
   INSERT INTO translation_sources (kind, item_id, field, language, made_from)
-  SELECT 'option_label', new.id, 'name', kept.key, before.names
-  FROM (
-    SELECT json_group_object(key, value) AS names FROM json_each(old.customer_name)
-    WHERE typeof(key) = 'text' AND type = 'text' AND trim(value) <> ''
-  ) AS before
-  JOIN json_each(before.names) AS kept
-  JOIN json_each(new.customer_name) AS now ON now.key = kept.key AND now.value = kept.value
-  WHERE EXISTS (
-    SELECT key, value FROM json_each(before.names)
-    EXCEPT SELECT key, value FROM json_each(new.customer_name)
-  )
-  ON CONFLICT (kind, item_id, field, language) DO UPDATE
-    SET made_from = json_patch(excluded.made_from, translation_sources.made_from)
-    WHERE EXISTS (
-      SELECT key FROM json_each(excluded.made_from)
-      EXCEPT SELECT key FROM json_each(translation_sources.made_from)
-    );
+  VALUES ('option_label', new.id, 'name', '',
+    json_array(json(coalesce(old.customer_name, '{}')), json(coalesce(new.customer_name, '{}'))));
 END;
 --> statement-breakpoint
 CREATE TRIGGER option_labels_translation_sources_delete
@@ -2129,32 +2096,9 @@ FOR EACH ROW
 WHEN new.customer_name IS NOT old.customer_name
   AND json_valid(coalesce(old.customer_name, '{}')) AND json_valid(coalesce(new.customer_name, '{}'))
 BEGIN
-  DELETE FROM translation_sources
-  WHERE kind = 'extra_list' AND item_id = new.id AND field = 'name'
-    AND CASE WHEN json_valid(made_from) THEN NOT EXISTS (
-      SELECT 1 FROM json_each(new.customer_name) AS now
-      JOIN json_each(old.customer_name) AS was ON was.key = now.key AND was.value = now.value
-      JOIN json_each(made_from) AS made ON made.key = now.key AND made.value = now.value
-      WHERE now.key = language
-    ) ELSE 1 END;
   INSERT INTO translation_sources (kind, item_id, field, language, made_from)
-  SELECT 'extra_list', new.id, 'name', kept.key, before.names
-  FROM (
-    SELECT json_group_object(key, value) AS names FROM json_each(old.customer_name)
-    WHERE typeof(key) = 'text' AND type = 'text' AND trim(value) <> ''
-  ) AS before
-  JOIN json_each(before.names) AS kept
-  JOIN json_each(new.customer_name) AS now ON now.key = kept.key AND now.value = kept.value
-  WHERE EXISTS (
-    SELECT key, value FROM json_each(before.names)
-    EXCEPT SELECT key, value FROM json_each(new.customer_name)
-  )
-  ON CONFLICT (kind, item_id, field, language) DO UPDATE
-    SET made_from = json_patch(excluded.made_from, translation_sources.made_from)
-    WHERE EXISTS (
-      SELECT key FROM json_each(excluded.made_from)
-      EXCEPT SELECT key FROM json_each(translation_sources.made_from)
-    );
+  VALUES ('extra_list', new.id, 'name', '',
+    json_array(json(coalesce(old.customer_name, '{}')), json(coalesce(new.customer_name, '{}'))));
 END;
 --> statement-breakpoint
 CREATE TRIGGER extra_lists_translation_sources_delete
@@ -2170,32 +2114,9 @@ FOR EACH ROW
 WHEN new.names IS NOT old.names
   AND json_valid(coalesce(old.names, '{}')) AND json_valid(coalesce(new.names, '{}'))
 BEGIN
-  DELETE FROM translation_sources
-  WHERE kind = 'section' AND item_id = new.id AND field = 'name'
-    AND CASE WHEN json_valid(made_from) THEN NOT EXISTS (
-      SELECT 1 FROM json_each(new.names) AS now
-      JOIN json_each(old.names) AS was ON was.key = now.key AND was.value = now.value
-      JOIN json_each(made_from) AS made ON made.key = now.key AND made.value = now.value
-      WHERE now.key = language
-    ) ELSE 1 END;
   INSERT INTO translation_sources (kind, item_id, field, language, made_from)
-  SELECT 'section', new.id, 'name', kept.key, before.names
-  FROM (
-    SELECT json_group_object(key, value) AS names FROM json_each(old.names)
-    WHERE typeof(key) = 'text' AND type = 'text' AND trim(value) <> ''
-  ) AS before
-  JOIN json_each(before.names) AS kept
-  JOIN json_each(new.names) AS now ON now.key = kept.key AND now.value = kept.value
-  WHERE EXISTS (
-    SELECT key, value FROM json_each(before.names)
-    EXCEPT SELECT key, value FROM json_each(new.names)
-  )
-  ON CONFLICT (kind, item_id, field, language) DO UPDATE
-    SET made_from = json_patch(excluded.made_from, translation_sources.made_from)
-    WHERE EXISTS (
-      SELECT key FROM json_each(excluded.made_from)
-      EXCEPT SELECT key FROM json_each(translation_sources.made_from)
-    );
+  VALUES ('section', new.id, 'name', '',
+    json_array(json(coalesce(old.names, '{}')), json(coalesce(new.names, '{}'))));
 END;
 --> statement-breakpoint
 CREATE TRIGGER sections_translation_sources_delete
@@ -2211,32 +2132,9 @@ FOR EACH ROW
 WHEN new.folder_names IS NOT old.folder_names
   AND json_valid(coalesce(old.folder_names, '{}')) AND json_valid(coalesce(new.folder_names, '{}'))
 BEGIN
-  DELETE FROM translation_sources
-  WHERE kind = 'included_menu' AND item_id = new.id AND field = 'name'
-    AND CASE WHEN json_valid(made_from) THEN NOT EXISTS (
-      SELECT 1 FROM json_each(new.folder_names) AS now
-      JOIN json_each(old.folder_names) AS was ON was.key = now.key AND was.value = now.value
-      JOIN json_each(made_from) AS made ON made.key = now.key AND made.value = now.value
-      WHERE now.key = language
-    ) ELSE 1 END;
   INSERT INTO translation_sources (kind, item_id, field, language, made_from)
-  SELECT 'included_menu', new.id, 'name', kept.key, before.names
-  FROM (
-    SELECT json_group_object(key, value) AS names FROM json_each(old.folder_names)
-    WHERE typeof(key) = 'text' AND type = 'text' AND trim(value) <> ''
-  ) AS before
-  JOIN json_each(before.names) AS kept
-  JOIN json_each(new.folder_names) AS now ON now.key = kept.key AND now.value = kept.value
-  WHERE EXISTS (
-    SELECT key, value FROM json_each(before.names)
-    EXCEPT SELECT key, value FROM json_each(new.folder_names)
-  )
-  ON CONFLICT (kind, item_id, field, language) DO UPDATE
-    SET made_from = json_patch(excluded.made_from, translation_sources.made_from)
-    WHERE EXISTS (
-      SELECT key FROM json_each(excluded.made_from)
-      EXCEPT SELECT key FROM json_each(translation_sources.made_from)
-    );
+  VALUES ('included_menu', new.id, 'name', '',
+    json_array(json(coalesce(old.folder_names, '{}')), json(coalesce(new.folder_names, '{}'))));
 END;
 --> statement-breakpoint
 -- Saving a menu deletes its members and adds them again under the same ids, so the delete keeps the
@@ -2246,27 +2144,8 @@ AFTER DELETE ON section_members
 FOR EACH ROW
 WHEN old.folder_names IS NOT NULL AND json_valid(old.folder_names)
 BEGIN
-  DELETE FROM translation_sources
-  WHERE kind = 'included_menu' AND item_id = old.id AND field = 'name'
-    AND CASE WHEN json_valid(made_from) THEN NOT EXISTS (
-      SELECT 1 FROM json_each(old.folder_names) AS was
-      JOIN json_each(made_from) AS made ON made.key = was.key AND made.value = was.value
-      WHERE was.key = language
-    ) ELSE 1 END;
   INSERT INTO translation_sources (kind, item_id, field, language, made_from)
-  SELECT 'included_menu', old.id, 'name', kept.key, before.names
-  FROM (
-    SELECT json_group_object(key, value) AS names FROM json_each(old.folder_names)
-    WHERE typeof(key) = 'text' AND type = 'text' AND trim(value) <> ''
-  ) AS before
-  JOIN json_each(before.names) AS kept
-  WHERE true
-  ON CONFLICT (kind, item_id, field, language) DO UPDATE
-    SET made_from = json_patch(excluded.made_from, translation_sources.made_from)
-    WHERE EXISTS (
-      SELECT key FROM json_each(excluded.made_from)
-      EXCEPT SELECT key FROM json_each(translation_sources.made_from)
-    );
+  VALUES ('included_menu', old.id, 'name', '', json_array(json(old.folder_names)));
 END;
 --> statement-breakpoint
 CREATE TRIGGER units_translation_sources_update
@@ -2275,32 +2154,9 @@ FOR EACH ROW
 WHEN new.name IS NOT old.name
   AND json_valid(coalesce(old.name, '{}')) AND json_valid(coalesce(new.name, '{}'))
 BEGIN
-  DELETE FROM translation_sources
-  WHERE kind = 'unit' AND item_id = new.id AND field = 'name'
-    AND CASE WHEN json_valid(made_from) THEN NOT EXISTS (
-      SELECT 1 FROM json_each(new.name) AS now
-      JOIN json_each(old.name) AS was ON was.key = now.key AND was.value = now.value
-      JOIN json_each(made_from) AS made ON made.key = now.key AND made.value = now.value
-      WHERE now.key = language
-    ) ELSE 1 END;
   INSERT INTO translation_sources (kind, item_id, field, language, made_from)
-  SELECT 'unit', new.id, 'name', kept.key, before.names
-  FROM (
-    SELECT json_group_object(key, value) AS names FROM json_each(old.name)
-    WHERE typeof(key) = 'text' AND type = 'text' AND trim(value) <> ''
-  ) AS before
-  JOIN json_each(before.names) AS kept
-  JOIN json_each(new.name) AS now ON now.key = kept.key AND now.value = kept.value
-  WHERE EXISTS (
-    SELECT key, value FROM json_each(before.names)
-    EXCEPT SELECT key, value FROM json_each(new.name)
-  )
-  ON CONFLICT (kind, item_id, field, language) DO UPDATE
-    SET made_from = json_patch(excluded.made_from, translation_sources.made_from)
-    WHERE EXISTS (
-      SELECT key FROM json_each(excluded.made_from)
-      EXCEPT SELECT key FROM json_each(translation_sources.made_from)
-    );
+  VALUES ('unit', new.id, 'name', '',
+    json_array(json(coalesce(old.name, '{}')), json(coalesce(new.name, '{}'))));
 END;
 --> statement-breakpoint
 CREATE TRIGGER units_abbreviation_translation_sources_update
@@ -2309,32 +2165,9 @@ FOR EACH ROW
 WHEN new.abbreviation IS NOT old.abbreviation
   AND json_valid(coalesce(old.abbreviation, '{}')) AND json_valid(coalesce(new.abbreviation, '{}'))
 BEGIN
-  DELETE FROM translation_sources
-  WHERE kind = 'unit' AND item_id = new.id AND field = 'abbreviation'
-    AND CASE WHEN json_valid(made_from) THEN NOT EXISTS (
-      SELECT 1 FROM json_each(new.abbreviation) AS now
-      JOIN json_each(old.abbreviation) AS was ON was.key = now.key AND was.value = now.value
-      JOIN json_each(made_from) AS made ON made.key = now.key AND made.value = now.value
-      WHERE now.key = language
-    ) ELSE 1 END;
   INSERT INTO translation_sources (kind, item_id, field, language, made_from)
-  SELECT 'unit', new.id, 'abbreviation', kept.key, before.names
-  FROM (
-    SELECT json_group_object(key, value) AS names FROM json_each(old.abbreviation)
-    WHERE typeof(key) = 'text' AND type = 'text' AND trim(value) <> ''
-  ) AS before
-  JOIN json_each(before.names) AS kept
-  JOIN json_each(new.abbreviation) AS now ON now.key = kept.key AND now.value = kept.value
-  WHERE EXISTS (
-    SELECT key, value FROM json_each(before.names)
-    EXCEPT SELECT key, value FROM json_each(new.abbreviation)
-  )
-  ON CONFLICT (kind, item_id, field, language) DO UPDATE
-    SET made_from = json_patch(excluded.made_from, translation_sources.made_from)
-    WHERE EXISTS (
-      SELECT key FROM json_each(excluded.made_from)
-      EXCEPT SELECT key FROM json_each(translation_sources.made_from)
-    );
+  VALUES ('unit', new.id, 'abbreviation', '',
+    json_array(json(coalesce(old.abbreviation, '{}')), json(coalesce(new.abbreviation, '{}'))));
 END;
 --> statement-breakpoint
 CREATE TRIGGER units_translation_sources_delete
@@ -2350,32 +2183,9 @@ FOR EACH ROW
 WHEN new.customer_names IS NOT old.customer_names
   AND json_valid(coalesce(old.customer_names, '{}')) AND json_valid(coalesce(new.customer_names, '{}'))
 BEGIN
-  DELETE FROM translation_sources
-  WHERE kind = 'course' AND item_id = new.id AND field = 'name'
-    AND CASE WHEN json_valid(made_from) THEN NOT EXISTS (
-      SELECT 1 FROM json_each(new.customer_names) AS now
-      JOIN json_each(old.customer_names) AS was ON was.key = now.key AND was.value = now.value
-      JOIN json_each(made_from) AS made ON made.key = now.key AND made.value = now.value
-      WHERE now.key = language
-    ) ELSE 1 END;
   INSERT INTO translation_sources (kind, item_id, field, language, made_from)
-  SELECT 'course', new.id, 'name', kept.key, before.names
-  FROM (
-    SELECT json_group_object(key, value) AS names FROM json_each(old.customer_names)
-    WHERE typeof(key) = 'text' AND type = 'text' AND trim(value) <> ''
-  ) AS before
-  JOIN json_each(before.names) AS kept
-  JOIN json_each(new.customer_names) AS now ON now.key = kept.key AND now.value = kept.value
-  WHERE EXISTS (
-    SELECT key, value FROM json_each(before.names)
-    EXCEPT SELECT key, value FROM json_each(new.customer_names)
-  )
-  ON CONFLICT (kind, item_id, field, language) DO UPDATE
-    SET made_from = json_patch(excluded.made_from, translation_sources.made_from)
-    WHERE EXISTS (
-      SELECT key FROM json_each(excluded.made_from)
-      EXCEPT SELECT key FROM json_each(translation_sources.made_from)
-    );
+  VALUES ('course', new.id, 'name', '',
+    json_array(json(coalesce(old.customer_names, '{}')), json(coalesce(new.customer_names, '{}'))));
 END;
 --> statement-breakpoint
 CREATE TRIGGER kitchen_courses_translation_sources_delete
@@ -2391,32 +2201,9 @@ FOR EACH ROW
 WHEN new.names IS NOT old.names
   AND json_valid(coalesce(old.names, '{}')) AND json_valid(coalesce(new.names, '{}'))
 BEGIN
-  DELETE FROM translation_sources
-  WHERE kind = 'image' AND item_id = new.id AND field = 'name'
-    AND CASE WHEN json_valid(made_from) THEN NOT EXISTS (
-      SELECT 1 FROM json_each(new.names) AS now
-      JOIN json_each(old.names) AS was ON was.key = now.key AND was.value = now.value
-      JOIN json_each(made_from) AS made ON made.key = now.key AND made.value = now.value
-      WHERE now.key = language
-    ) ELSE 1 END;
   INSERT INTO translation_sources (kind, item_id, field, language, made_from)
-  SELECT 'image', new.id, 'name', kept.key, before.names
-  FROM (
-    SELECT json_group_object(key, value) AS names FROM json_each(old.names)
-    WHERE typeof(key) = 'text' AND type = 'text' AND trim(value) <> ''
-  ) AS before
-  JOIN json_each(before.names) AS kept
-  JOIN json_each(new.names) AS now ON now.key = kept.key AND now.value = kept.value
-  WHERE EXISTS (
-    SELECT key, value FROM json_each(before.names)
-    EXCEPT SELECT key, value FROM json_each(new.names)
-  )
-  ON CONFLICT (kind, item_id, field, language) DO UPDATE
-    SET made_from = json_patch(excluded.made_from, translation_sources.made_from)
-    WHERE EXISTS (
-      SELECT key FROM json_each(excluded.made_from)
-      EXCEPT SELECT key FROM json_each(translation_sources.made_from)
-    );
+  VALUES ('image', new.id, 'name', '',
+    json_array(json(coalesce(old.names, '{}')), json(coalesce(new.names, '{}'))));
 END;
 --> statement-breakpoint
 CREATE TRIGGER media_images_translation_sources_delete
@@ -2432,32 +2219,9 @@ FOR EACH ROW
 WHEN new.names IS NOT old.names
   AND json_valid(coalesce(old.names, '{}')) AND json_valid(coalesce(new.names, '{}'))
 BEGIN
-  DELETE FROM translation_sources
-  WHERE kind = 'adjustment_reason' AND item_id = new.id AND field = 'name'
-    AND CASE WHEN json_valid(made_from) THEN NOT EXISTS (
-      SELECT 1 FROM json_each(new.names) AS now
-      JOIN json_each(old.names) AS was ON was.key = now.key AND was.value = now.value
-      JOIN json_each(made_from) AS made ON made.key = now.key AND made.value = now.value
-      WHERE now.key = language
-    ) ELSE 1 END;
   INSERT INTO translation_sources (kind, item_id, field, language, made_from)
-  SELECT 'adjustment_reason', new.id, 'name', kept.key, before.names
-  FROM (
-    SELECT json_group_object(key, value) AS names FROM json_each(old.names)
-    WHERE typeof(key) = 'text' AND type = 'text' AND trim(value) <> ''
-  ) AS before
-  JOIN json_each(before.names) AS kept
-  JOIN json_each(new.names) AS now ON now.key = kept.key AND now.value = kept.value
-  WHERE EXISTS (
-    SELECT key, value FROM json_each(before.names)
-    EXCEPT SELECT key, value FROM json_each(new.names)
-  )
-  ON CONFLICT (kind, item_id, field, language) DO UPDATE
-    SET made_from = json_patch(excluded.made_from, translation_sources.made_from)
-    WHERE EXISTS (
-      SELECT key FROM json_each(excluded.made_from)
-      EXCEPT SELECT key FROM json_each(translation_sources.made_from)
-    );
+  VALUES ('adjustment_reason', new.id, 'name', '',
+    json_array(json(coalesce(old.names, '{}')), json(coalesce(new.names, '{}'))));
 END;
 --> statement-breakpoint
 CREATE TRIGGER adjustment_reasons_translation_sources_delete
