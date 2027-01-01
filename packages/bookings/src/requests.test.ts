@@ -33,7 +33,7 @@ it("catches up after downtime once, freeing only tables whose requests were miss
     const earlier = await ask(tx, "12:00", table!.id);
     const due = await ask(tx, "19:00", table!.id);
     const later = await ask(tx, "21:00", table!.id);
-    const held = () => BOOKINGS_TABLE_REMOVAL.bookingsOnTables!(tx, [table!.id], date, date, false);
+    const held = () => BOOKINGS_TABLE_REMOVAL.bookingsOnTables!(tx, [table!.id], date, date, null);
     expect(await held()).toHaveLength(3);
     expect((await requests.missRequests(tx, now)).sort()).toEqual([earlier, due].sort());
     expect(await held()).toMatchObject([{ id: later }]);
@@ -68,7 +68,7 @@ it("keeps the accepted party's table and frees the declined party's table", asyn
     expect(await getBooking(tx, yes)).toMatchObject({ status: "booked", answeredBy: first });
     expect(await getBooking(tx, no)).toMatchObject({ status: "declined", answeredBy: second });
     expect(
-      await BOOKINGS_TABLE_REMOVAL.bookingsOnTables!(tx, [table!.id], date, date, false),
+      await BOOKINGS_TABLE_REMOVAL.bookingsOnTables!(tx, [table!.id], date, date, null),
     ).toMatchObject([{ id: yes, tableId: table!.id }]);
   });
 });
