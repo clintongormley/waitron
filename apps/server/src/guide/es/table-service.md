@@ -116,6 +116,8 @@ caja asignada al cajón. Elige **Entrada** o **Salida**, indica el importe y el 
 **Añadir** o **Retirar** con el importe. Waitron registra el movimiento y abre el cajón. Si sigue
 cerrado, usa la llave.
 
+Si el servidor [espera la confirmación de la hora](box-status.md#clock-waiting), no puedes registrar entradas ni salidas de efectivo hasta que se confirme.
+
 ## Retirar y liquidar un fondo de cambio {#waiter-float}
 
 Si necesitas cambio, abre **Más → Efectivo → Retirar fondo de cambio** en una caja con cajón de efectivo. Comprueba el nombre del cajón, elige o introduce el importe y pulsa **Retirar**. Si el

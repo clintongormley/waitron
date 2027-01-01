@@ -120,6 +120,8 @@ nun punto de venda asignado ao caixón. Escolle **Entrada** ou **Saída**, indic
 movemento e preme **Engade** ou **Retira** co importe. Waitron rexistra o movemento e abre o caixón.
 Se segue pechado, ábreo coa chave.
 
+Se o servidor [agarda pola confirmación da hora](box-status.md#clock-waiting), non podes rexistrar entradas nin saídas de efectivo ata que se confirme.
+
 ## Retirar e liquidar un fondo de cambio {#waiter-float}
 
 Se precisas cambio para a clientela, abre **Máis → Efectivo → Retira un fondo de cambio** nun

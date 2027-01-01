@@ -53,8 +53,8 @@ function postCount(body: Record<string, unknown>) {
 
 const entriesPath = "/api/drawer/entries";
 
-function postEntry(fields: Record<string, unknown> = {}) {
-  return send(venue.app, venue.cookie, "POST", entriesPath, {
+function postEntry(fields: Record<string, unknown> = {}, app = venue.app) {
+  return send(app, venue.cookie, "POST", entriesPath, {
     submissionId: randomUUID(),
     printerId,
     kind: "cash_in",
@@ -297,6 +297,39 @@ it("refuses another drawer's count the same way as an unknown one", async () => 
     { kind: "count" },
   ]);
 });
+
+it.each(["cash_in", "cash_out"])(
+  "%s waits for confirmed time only on a new entry",
+  async (kind) => {
+    let waiting = true;
+    const app = venue.appWith({ backend: gateSeatOnStartClock(venue.backend, () => waiting) });
+    const entry = { submissionId: randomUUID(), kind };
+    const setActive = (active: boolean) =>
+      inTx(venue, (tx) => tx.update(printers).set({ active }).where(eq(printers.id, printerId)));
+    if (kind === "cash_out") await setActive(false);
+    expect(await postEntry(entry, app)).toMatchObject({
+      status: 409,
+      json: { code: "clock.unconfirmed" },
+    });
+    expect(await store.db.select().from(drawerEntries)).toEqual([]);
+    expect(await store.db.select().from(drawerOpens)).toEqual([]);
+    expect(await store.db.select().from(printJobs)).toEqual([]);
+
+    if (kind === "cash_out") await setActive(true);
+    waiting = false;
+    const saved = await postEntry(entry, app);
+    expect(saved).toEqual({ status: 200, json: { id: entry.submissionId, printerId } });
+    waiting = true;
+    expect(await postEntry(entry, app)).toEqual(saved);
+    expect(await postEntry({ ...entry, amount: "12.00" }, app)).toMatchObject({
+      status: 409,
+      json: { code: "submission.id_reused" },
+    });
+    expect(await store.db.select().from(drawerEntries)).toHaveLength(1);
+    expect(await store.db.select().from(drawerOpens)).toHaveLength(1);
+    expect(await store.db.select().from(printJobs)).toMatchObject([{ kind: "drawer" }]);
+  },
+);
 
 it("allows a manually counted close during a clock stop", async () => {
   const holds = () => true;

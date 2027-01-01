@@ -111,6 +111,8 @@ assignada al calaix. Tria **Entrada** o **Eixida**, introduïx l’import i per 
 i després prem **Afig** o **Retira** amb l’import. Waitron registra el moviment i obri el
 calaix. Si continua tancat, usa la clau.
 
+Si el servidor [espera la confirmació de l’hora](box-status.md#clock-waiting), no pots registrar entrades ni eixides d’efectiu fins que es confirme.
+
 ## Retira i liquida un fons de canvi {#waiter-float}
 
 Si necessites canvi per als clients, obri **Més → Efectiu → Retira un fons de canvi** en una caixa amb calaix. Comprova el nom del calaix, tria o introduïx l’import i prem **Retira**. Usa la clau si el

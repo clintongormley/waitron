@@ -111,6 +111,8 @@ assigned to the drawer. Choose **Cash in** or **Cash out**, enter the amount and
 it, then press **Add** or **Take out** with the amount. Waitron records the movement and opens the
 drawer. If it stays shut, use the key.
 
+While the box is [waiting for its time to be confirmed](box-status.md#clock-waiting), you can’t record cash in or out.
+
 ## Take and settle a float {#waiter-float}
 
 If you need change for guests, open **More → Cash → Take a float** on a till with a cash drawer. Check the drawer name, choose or enter the amount and press **Take**. Use the key if the
