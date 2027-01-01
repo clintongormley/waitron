@@ -95,6 +95,7 @@ export const translationActionStyles = css`
     }
   }
   .translation-action.translation-warning {
+    white-space: normal;
     gap: var(--wt-space-2);
     color: var(--wt-color-warning);
   }

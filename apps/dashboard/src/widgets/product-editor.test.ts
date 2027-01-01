@@ -8393,6 +8393,9 @@ it("leaves room for a translation next to a long regional language at phone widt
 
 it("keeps only the chosen out-of-date name on the product's Save", async () => {
   inLocale("en-GB");
+  const size = [globalThis.innerWidth, globalThis.innerHeight] as const;
+  onTestFinished(() => page.viewport(...size));
+  await page.viewport(390, 844);
   const customerName = { en: "Cup", fr: "Old cup", es: "Small cup" };
   const locales = Object.keys(customerName);
   const target = { kind: "product", id: saved.id, field: "name" };
@@ -8425,6 +8428,11 @@ it("keeps only the chosen out-of-date name on the product's Save", async () => {
   await openSection(el, "details");
   const details = section(el, "details");
   await expect.element(page.getByText("Out of date").first()).toBeVisible();
+  const warning = details.querySelector(".translation-warning")!;
+  const keep = warning.querySelector("wt-button")!.shadowRoot!.querySelector("button")!;
+  expect(warning.getBoundingClientRect().height).toBeLessThan(
+    2 * keep.getBoundingClientRect().height,
+  );
   expect(saveButton(el).disabled).toBe(true);
   await page.getByRole("button", { name: /Keep as it is.*French/ }).click({ timeout: 2000 });
   expect(details.querySelectorAll(".translation-warning")).toHaveLength(1);
