@@ -1309,6 +1309,37 @@ it("the takeaway VAT appears in Details' line, not in the price card", async () 
   expect(section(el, "price").textContent).not.toContain(t("editor.takeaway_vat"));
 });
 
+it("stages translations of a new product from Details until the product is saved", async () => {
+  const { el } = await mountWidget<ProductEditor>("dashboard-product-editor", {
+    open: true,
+    value: product,
+    locales: ["en", "es"],
+    units: [unit],
+  });
+  const submit = vi.fn();
+  el.addEventListener("wt-submit", submit);
+  await openSection(el, "details");
+  await input(el, "customer-name-en", "Morning coffee");
+  const edit = page.getByRole("button", { name: t("content_languages.edit_translations") });
+  await edit.click({ timeout: 2000 });
+  const dialog = el.shadowRoot!.querySelector("dashboard-form-translations")!;
+  const fields = dialog.shadowRoot!.querySelector(
+    "dashboard-content-translation-window",
+  )!.shadowRoot!;
+  const names = fields.querySelectorAll("wt-input");
+  expect(names[0]!.value).toBe("Morning coffee");
+  await userEvent.fill(names[1]!.shadowRoot!.querySelector("input")!, "Morning blend");
+  await page.getByRole("button", { name: t("action.done"), exact: true }).click();
+  await expect.element(edit).toBeVisible();
+  expect(el.shadowRoot!.querySelector("dashboard-form-translations")).toBeNull();
+  expect(submit).not.toHaveBeenCalled();
+  save(el);
+  expect(submit.mock.calls[0]![0].detail.value).toEqual({
+    ...product,
+    customerName: { en: "Morning coffee", es: "Morning blend" },
+  });
+});
+
 it("keeps the staff name, customer name, description and kitchen name independent", async () => {
   const { el } = await mountWidget<ProductEditor>("dashboard-product-editor", {
     open: true,
@@ -6284,7 +6315,9 @@ async function mountWithPhoto(props: Partial<ProductEditor> = {}) {
       value: saved,
       locales: ["en"],
       units: [unit],
-      api: { imageLibraryRequest: vi.fn().mockResolvedValue({}) } as never,
+      api: {
+        imageLibraryRequest: vi.fn().mockResolvedValue({ images: [], total: 0, unusedTotal: 0 }),
+      } as never,
       ...props,
     })
   ).el;

@@ -22,6 +22,42 @@ export interface FormTranslationValue {
   reviewedNames?: TranslationBatch;
 }
 
+export function newProductTranslations(
+  parent: object,
+  languages: string[],
+  value: FormTranslationValue & { name: string },
+  done: (value: FormTranslationValue) => void,
+  cancel: () => void,
+) {
+  const product = { kind: "product", id: "", name: value.name, owners: null } as const;
+  const item: TranslationItem = {
+    ...product,
+    cells: languages.map((language) => ({
+      ...product,
+      language,
+      field: "name",
+      eligible: true,
+      text: null,
+      effectiveText: null,
+      defaultText: null,
+      inheritedText: null,
+      effectiveDefaultText: null,
+      inheritedDefaultText: null,
+      staffText: value.name,
+      unavailableReason: null,
+      expected: "",
+    })),
+  };
+  return html`<dashboard-form-translations
+    .draftParent=${parent}
+    .config=${{ languages, defaultLanguage: languages[0] }}
+    .item=${item}
+    .value=${value}
+    .done=${done}
+    .cancel=${cancel}
+  ></dashboard-form-translations>`;
+}
+
 @customElement("dashboard-form-translations")
 export class FormTranslations extends LitElement {
   @property({ attribute: false }) config!: ContentLanguages;

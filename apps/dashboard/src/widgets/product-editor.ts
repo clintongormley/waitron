@@ -1,3 +1,5 @@
+import { deepActiveElement } from "@waitron/ui/src/tabbable.js";
+import { newProductTranslations } from "./form-translations.js";
 import {
   comparableDeclarations,
   declarationWarning,
@@ -78,7 +80,7 @@ import {
   descriptionHint,
   inheritedValue,
   namesLine,
-  nonBlankNames,
+  translations,
   optionalTextFields,
   priceLabel,
   switchField,
@@ -134,8 +136,6 @@ const CREATE_OPTION_LIST = "create-options";
 
 const EDIT_COURSES = "edit-courses";
 
-/** Keep the kind labels consistent with the Extras and Options pages so a list is called the
- * same thing wherever it is named. */
 const KIND_TITLE = { extras: "extras.title", options: "options.title" } as const;
 
 function kindLabel(name: string, kind: ProductModifierRef["kind"]): string {
@@ -438,6 +438,7 @@ export class ProductEditor extends LitElement {
   ) => string | null;
   @property({ attribute: false }) variantId: string | null = null;
   readonly #variantSelection = new ProductVariantSelection(this);
+  @state() private translationsOpen = false;
   @state() private variantOpen = false;
   @state() private variantIndex: number | null = null;
   #detailsStartOpen = false;
@@ -508,6 +509,7 @@ export class ProductEditor extends LitElement {
           };
       this.generation++;
       this.#vatSchedule.reset(this.value);
+      this.translationsOpen = false;
       this.imageOpen = false;
       this.feedback.reset();
       this.submitted = false;
@@ -631,7 +633,13 @@ export class ProductEditor extends LitElement {
     return this.busy || this.windowOpen;
   }
   private get windowOpen() {
-    return this.childOpen || this.imageOpen || this.variantOpen || this.#vatSchedule.dialogOpen;
+    return (
+      this.translationsOpen ||
+      this.childOpen ||
+      this.imageOpen ||
+      this.variantOpen ||
+      this.#vatSchedule.dialogOpen
+    );
   }
   private error(name: string) {
     return this.#errorsNow[name] ?? "";
@@ -916,8 +924,8 @@ export class ProductEditor extends LitElement {
     }
     value.name = value.name.trim();
     value.kitchenName = value.kitchenName?.trim() || null;
-    value.customerName = blankToNull(value.customerName);
-    value.description = blankToNull(value.description);
+    value.customerName = translations(value.customerName ?? {});
+    value.description = translations(value.description ?? {});
     return value;
   }
 
@@ -1286,6 +1294,7 @@ export class ProductEditor extends LitElement {
         undefined,
         { textarea: { readValue: () => this.draft.description ?? {} } },
       )}
+      ${!this.draft.id && this.locales.length > 1 ? html`<wt-button variant="secondary" ?disabled=${this.suspended} @click=${() => (this.translationsOpen = true)}>${t("content_languages.edit_translations")}</wt-button>` : nothing}
     </fieldset>`;
   }
 
@@ -1952,6 +1961,21 @@ export class ProductEditor extends LitElement {
         >
       </wt-modal>
       ${this.inherited === null ? this.renderUnitChooser() : nothing}
+      ${
+        this.open && this.translationsOpen
+          ? newProductTranslations(
+              this,
+              this.locales,
+              this.draft,
+              (value) => {
+                this.change("customerName", value.customerName);
+                this.change("description", value.description);
+                this.translationsOpen = false;
+              },
+              () => (this.translationsOpen = false),
+            )
+          : nothing
+      }
       <dashboard-variant-form
         .draftParent=${this}
         .open=${this.variantOpen}
@@ -1971,16 +1995,4 @@ export class ProductEditor extends LitElement {
         }}
       ></dashboard-variant-form>`;
   }
-}
-
-/** A translated field with nothing but blanks in it is absent, not empty text. */
-function blankToNull(value: LocalizedText | null): LocalizedText | null {
-  const kept = nonBlankNames(value ?? {});
-  return Object.keys(kept).length ? kept : null;
-}
-
-function deepActiveElement(): Element | null {
-  let active = document.activeElement;
-  while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
-  return active;
 }
