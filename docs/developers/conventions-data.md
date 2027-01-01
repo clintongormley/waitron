@@ -6815,6 +6815,13 @@ accepts an unexpired pass signed before the copy, also when the box id in it has
 stamped `production` refuses a pass or key signed under `preproduction`, even when it holds the same
 secret. A database with no stamp signs too, and stamping it ends what it signed.
 
+The key in a guest's private booking link is signed the same way and not stored (`createBookingKey`
+in `apps/server/src/booking-public/key.ts`). It carries the booking's id. It ends when the business
+day after the visit's is over, or when the booking's email is erased, and then answers 410
+`booking.link_ended`. Whoever sends a booking's `submissionId` again is given its key, so the box
+stores only the SHA-256 hash of that id (`placeBooking`, `send.ts` in the same folder).
+Cases: `apps/server/src/booking-public/key.test.ts` and `send.test.ts` beside it.
+
 A guest can share a bill as a link, `/_order/o/<link>`, signed the same way and not stored
 (`billLink` and `openBillLink`, same file). It carries the bill's id and the first phone's scan: the
 table, the party if one sat there, the table code's generation, the two counters that place the scan

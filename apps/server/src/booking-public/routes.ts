@@ -1,21 +1,28 @@
 import type {
-  BookingRead,
+  BookingRead as GuestRead,
   BookingPlace as Place,
   BookingTime as Time,
   BookingDays as Days,
 } from "@waitron/module";
-export type { BookingRead } from "@waitron/module";
 import { isCalendarDate, isCustomerMenuAddress, isValidGuestCount } from "@waitron/shared";
 import { isLocalDate } from "@waitron/venue-service";
 import type { Context } from "hono";
 import type { menuShell } from "../customer-menu-public-shell.js";
+import type { cancelBooking, changeBooking, placeBooking, readBooking } from "./send.js";
 import { publicPlace, publicTime } from "./view.js";
+
+/** `key` is as the guest sent it, unchecked. */
+export type BookingRead = Omit<GuestRead, "changing"> & { key?: string };
 
 export interface BookingView {
   ready: () => boolean;
   read: (
     query: BookingRead,
   ) => Promise<Place | Days | readonly Time[] | null | "pass.invalid" | "booking.link_ended">;
+  book: (body: unknown) => ReturnType<typeof placeBooking>;
+  open: (key: string) => ReturnType<typeof readBooking>;
+  change: (key: string, body: unknown) => ReturnType<typeof changeBooking>;
+  cancel: (key: string, body: unknown) => ReturnType<typeof cancelBooking>;
 }
 
 const link = /^[a-zA-Z0-9._-]{16,512}$/;
@@ -29,6 +36,11 @@ function parse(url: URL, page?: { language?: string; address?: string }): Bookin
   if (api && isCustomerMenuAddress(api[2]!))
     return { kind: api[1] as BookingRead["kind"], address: api[2] };
   return;
+}
+/** The key a request carries, if it has the form of one. */
+export function readKey(c: Context) {
+  const key = /^Bearer (.+)$/i.exec(c.req.header("authorization") ?? "")?.[1];
+  return key !== undefined && link.test(key) ? key : undefined;
 }
 export async function bookingReply(
   c: Context,
@@ -76,10 +88,9 @@ export async function bookingReply(
         if (query.to < query.from || Date.parse(query.to) - Date.parse(query.from) > 30 * 86400000)
           return invalid("to");
       }
-      const auth = c.req.header("authorization");
-      if (auth !== undefined) {
-        const key = /^Bearer (.+)$/i.exec(auth)?.[1];
-        if (!key || !link.test(key)) return denied();
+      if (c.req.header("authorization") !== undefined) {
+        const key = readKey(c);
+        if (!key) return denied();
         query.key = key;
       }
     }

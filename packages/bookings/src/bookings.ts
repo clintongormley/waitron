@@ -2,7 +2,7 @@
 import "./errors.js";
 import { bookingsWhere, heldTables, insertTables } from "./booking-rows.js";
 export { bookingsWhere, heldTables };
-import { SAVE_STEPS, settleRoom } from "./settle-room.js";
+import { SAVE_STEPS, settleRoom, type GuestPlaces } from "./settle-room.js";
 import { stayOn, usualStayAt } from "./stay.js";
 import { venueWallClockAt } from "./wall-clock.js";
 import { queueBookingEmail } from "./online/guest-mail.js";
@@ -72,6 +72,8 @@ export interface CreateBookingInput extends BookingEnd {
       "status" | "asks" | "asksLimit" | "untilAt" | "openEnded" | "email" | "allergens" | "language"
     >
   >;
+  /** Only in a guest's own save. */
+  guest?: GuestPlaces;
 }
 
 /** A field left `undefined` is untouched; `null` clears a nullable one. */
@@ -88,6 +90,8 @@ export interface UpdateBookingPatch extends BookingEnd {
   tableId?: string | null;
   /** How long an offered time keeps the table, in place of the usual stay or an end staff set. */
   kept?: Required<Pick<typeof bookings.$inferInsert, "untilAt" | "openEnded">>;
+  /** Only in a guest's own save. */
+  guest?: GuestPlaces;
 }
 
 /**
@@ -318,6 +322,7 @@ export async function createBooking(
     businessDay: stay.businessDay,
     now,
     wanted: row!.id,
+    guest: input.guest,
     steps: SAVE_STEPS,
   });
   return { id: row!.id };
@@ -559,7 +564,11 @@ export async function planBookingUpdate(
   const dateChanges = patch.bookingDate !== undefined && patch.bookingDate !== stored.bookingDate;
   const timeChanges = time !== undefined && time !== stored.bookingTime;
   const replaceAutomatic =
-    room && !tableChanges && stored.chosenBy === "waitron" && (dateChanges || timeChanges);
+    room &&
+    !patch.guest &&
+    !tableChanges &&
+    stored.chosenBy === "waitron" &&
+    (dateChanges || timeChanges);
   const ids = tableChanges
     ? (patch.tables ?? (patch.tableId ? [patch.tableId] : []))
     : replaceAutomatic
@@ -681,6 +690,7 @@ export async function updateBooking(
       departmentId: next.nextDepartment,
       businessDay: next.nextDay,
       wanted: id,
+      guest: patch.guest,
       now,
       steps: SAVE_STEPS,
     });

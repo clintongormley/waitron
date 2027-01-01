@@ -1,11 +1,22 @@
 import { randomUUID } from "node:crypto";
-import { bookings, bookingTables, BOOKINGS_GUEST_SAVES as saves } from "@waitron/bookings";
+import {
+  bookings,
+  bookingTables,
+  BOOKINGS_GUEST_SAVES as saves,
+  ONLINE_BOOKING_SETTINGS,
+} from "@waitron/bookings";
 import { at, businessDay, oneTable } from "@waitron/bookings/testing/one-table.js";
-import { serviceCommands, withTransaction } from "@waitron/db";
+import {
+  departments,
+  readSettings,
+  saveSettings,
+  serviceCommands,
+  withTransaction,
+} from "@waitron/db";
 import { seedVenue, seedVenueSettings } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import type { BookingAsk, GuestBooking, OfferedBookingTime } from "@waitron/module";
+import type { BookingAsk, BookingTime, GuestBooking, OfferedBookingTime } from "@waitron/module";
 import { ALLERGEN_CODES } from "@waitron/shared";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -30,6 +41,15 @@ const badField = (field: string) => refused(400, "request.invalid", { field });
 let floor: Awaited<ReturnType<typeof oneTable>>;
 let deps: GuestBookingDeps;
 
+const storeSettings = (doc: Parameters<typeof ONLINE_BOOKING_SETTINGS.parse>[0]) =>
+  withTransaction(suite.db, async (tx) => {
+    const { revision: expectedRevision } = await readSettings(tx, ONLINE_BOOKING_SETTINGS);
+    const parsed = ONLINE_BOOKING_SETTINGS.parse(doc);
+    if (!parsed.ok) throw new Error(parsed.field);
+    const change = { doc: parsed.doc, expectedRevision, personId: null };
+    await saveSettings(tx, ONLINE_BOOKING_SETTINGS, change);
+  });
+
 beforeEach(async () => {
   vi.setSystemTime(at("12:00"));
   await seedVenue(suite.db, { timeZone: "Europe/Madrid" });
@@ -39,6 +59,17 @@ beforeEach(async () => {
     privacyNoticeUrl: "https://example.test/privacy",
   });
   floor = await withTransaction(suite.db, oneTable);
+  await storeSettings({
+    [floor.ask.departmentId]: {
+      enabled: true,
+      address: "sol",
+      opens: { kind: "daily", days: 60 },
+      lastBookingMinutes: 60,
+      lastChangeMinutes: 120,
+      lateMinutes: 15,
+      message: {},
+    },
+  });
   deps = {
     db: suite.db,
     ring: { current: { version: 1, key: Buffer.alloc(32, 7) } },
@@ -49,15 +80,15 @@ beforeEach(async () => {
       date,
       time,
       businessDay: date,
+      zoneIds: [floor.zoneId],
+      stays: false,
       until: "20:30",
       untilAt: at("20:30"),
       asks: null,
       asksLimit: null,
     }),
-    departmentAt: async (_tx, address) => (address === "sol" ? floor.ask.departmentId : null),
     serving: () => true,
     now: () => new Date(),
-    lastChangeMinutes: 120,
     log: vi.fn(),
   };
 });
@@ -103,6 +134,29 @@ const waiting = async (time = "19:00") => {
   await suite.db.update(bookings).set({ email: "ann@example.com" }).where(eq(bookings.id, id));
   return id;
 };
+
+/** What a full time is answered with, from a reading that also holds what no guest may see. */
+function alternativesTo() {
+  const time: BookingTime = {
+    businessDay,
+    date: businessDay,
+    time: "20:30",
+    zoneIds: [floor.zoneId],
+    until: "22:00",
+    open_ended: false,
+    asks: null,
+    asksLimit: null,
+    sitting: false,
+    part: "evening",
+    period: "Dinner",
+  };
+  const zones = [{ id: "terrace", name: "Terrace" }];
+  const alternatives = vi.fn(async () => ({
+    times: [{ ...time, tableIds: ["12"] }],
+    zones: zones.map((zone) => ({ ...zone, seats: 40 })),
+  }));
+  return { saves: { ...saves, alternatives }, alternatives, params: { times: [time], zones } };
+}
 
 /** What `work` answers when the box stops serving while it waits for the write lock. */
 async function stoppedWhileWaiting<T>(work: (serving: () => boolean) => Promise<T>) {
@@ -327,8 +381,58 @@ describe("a guest's booking", () => {
   it("gets the last table when two are sent at once, and the other is told it is full", async () => {
     const [first, second] = await Promise.all([send(request()), send(request())]);
     expect(first).toHaveProperty("key");
-    expect(second).toEqual(refused(409, "booking.full"));
+    expect(second).toEqual(refused(409, "booking.full", { times: [], zones: [] }));
     expect(await stored()).toHaveLength(1);
+  });
+
+  it("is told what else is free when it is full, and is booked with the same id once it can be", async () => {
+    const { key } = await placed();
+    const body = request();
+    const found = alternativesTo();
+    expect(await send(body, { saves: found.saves })).toEqual(
+      refused(409, "booking.full", found.params),
+    );
+    expect(await stored()).toHaveLength(1);
+    await cancelBooking(deps, key, {});
+    expect(await placed(body)).toMatchObject({ booking: { status: "booked" } });
+  });
+
+  it("keeps no submissionId, which would open the booking", async () => {
+    const body = request();
+    await placed(body);
+    const kept = await suite.db.select().from(serviceCommands);
+    expect(kept).toHaveLength(1);
+    expect(JSON.stringify(kept)).not.toContain(body.submissionId);
+  });
+
+  it("names the venue, also once its department is deleted", async () => {
+    const { departmentId } = floor.ask;
+    const own = eq(departments.id, departmentId);
+    const phone = "922 123 456";
+    await suite.db.update(departments).set({ receiptText: { phone } }).where(own);
+    const { key, booking } = await placed();
+    expect(booking.venue).toEqual({
+      name: expect.any(String),
+      phone,
+      address: null,
+      timeZone: "Europe/Madrid",
+    });
+    expect(booking).not.toHaveProperty("departmentId");
+    const bar = { name: "Bar", tradingName: "Bar" };
+    const [other] = await suite.db.insert(departments).values(bar).returning();
+    await storeSettings({
+      [other!.id]: {
+        enabled: true,
+        address: "bar",
+        opens: { kind: "daily", days: 60 },
+        lastBookingMinutes: 60,
+        lastChangeMinutes: 120,
+        lateMinutes: 15,
+        message: {},
+      },
+    });
+    await suite.db.update(departments).set({ active: false }).where(own);
+    expect(await readBooking(deps, key)).toMatchObject({ address: "bar", venue: booking.venue });
   });
 
   it("is not stored by a box that stopped serving while it waited", async () => {
@@ -376,6 +480,15 @@ describe("a guest's key", () => {
     expect(await status(other)).toBe("booked");
   });
 
+  it("shows a guest no other field of what is stored", async () => {
+    const { key, booking } = await placed();
+    const read: typeof saves.read = async (...args) => {
+      const found = (await saves.read(...args))!;
+      return { ...found, internalNote: "VIP", zone: { ...found.zone!, seats: 40 } };
+    };
+    expect(await readBooking({ ...deps, saves: { ...saves, read } }, key)).toEqual(booking);
+  });
+
   it("is refused when it is not ours or has ended", async () => {
     const { key } = await placed();
     const changed = "A".repeat(22) + key.slice(22);
@@ -390,6 +503,21 @@ describe("a guest's key", () => {
       expect(await act(key)).toEqual(refused(410, "booking.link_ended"));
     }
     expect(await status(await idOf())).toBe("booked");
+  });
+
+  it("finds nothing, and does nothing, while no department has an address", async () => {
+    const { key } = await placed();
+    await storeSettings({});
+    const before = await stored();
+    for (const act of [
+      () => readBooking(deps, key),
+      () => changeBooking(deps, key, move()),
+      () => cancelBooking(deps, key, {}),
+    ])
+      expect(await act()).toEqual(refused(404, "booking.not_offered"));
+    expect(await stored()).toEqual(before);
+    await suite.db.update(bookings).set({ status: "seated" });
+    expect(await cancelBooking(deps, key, {})).toEqual(refused(404, "booking.not_offered"));
   });
 
   it("changes its own booking and no other, and answers the same change the same", async () => {
@@ -445,6 +573,24 @@ describe("a guest's key", () => {
     expect(await stored()).toEqual(before);
   });
 
+  it("is told what else is free, its own table too, when the time it asks for is full", async () => {
+    const { key } = await placed();
+    const before = await stored();
+    const found = alternativesTo();
+    const full = { ...deps, saves: found.saves, offer: async () => "full" as const };
+    expect(await changeBooking(full, key, move())).toEqual(
+      refused(409, "booking.full", found.params),
+    );
+    const { zone: zoneId, ...to } = move();
+    expect(found.alternatives).toHaveBeenCalledWith(
+      expect.anything(),
+      floor.room,
+      { ...to, zoneId, departmentId: floor.ask.departmentId, changing: before[0]!.id },
+      at("12:00"),
+    );
+    expect(await stored()).toEqual(before);
+  });
+
   it("gives the table a later time frees to a booking that waits", async () => {
     const { key } = await placed();
     const id = await idOf();
@@ -453,6 +599,8 @@ describe("a guest's key", () => {
       date,
       time,
       businessDay: date,
+      zoneIds: [floor.zoneId],
+      stays: false,
       until: "23:00",
       untilAt: at("23:00"),
       asks: null,

@@ -260,7 +260,7 @@ async function expectGuestBoot(
   let running: StartedServer | undefined;
   try {
     const venue = await setupVenue(suite.db);
-    await seedModuleSettings(suite.db, { "fiscal-none": false });
+    await seedModuleSettings(suite.db, { "fiscal-none": false, bookings: true });
     await stampDeployment(suite.db, environment);
     const visitor = { code: crypto.randomUUID(), label: "Garden" };
     const zone = await seedZone(suite.db, { name: "Garden" });
@@ -332,7 +332,7 @@ async function expectGuestBoot(
     running = await startServer(
       env,
       env,
-      ordering ? guestOrderHost(zone.id, visitor, loadKeyRing(env)) : {},
+      ordering ? { ...guestOrderHost(zone.id, visitor, loadKeyRing(env)), guestBooking: true } : {},
     );
     expect(worker).toBeDefined();
     const onCertificate = worker?.onStaffCertificate;
@@ -450,8 +450,16 @@ async function expectGuestBoot(
       expect(view.mock.calls[0]?.[2]?.payment).toMatchObject(payment);
       expect(dashboard.mock.calls[0]?.[1]).toMatchObject(payment);
       expect(view.mock.calls[0]).toHaveLength(5);
-      expect(view.mock.calls[0]?.[4]).toBeUndefined();
-      expect((await read("/_book/api/place/room")).status).toBe(404);
+      expect(view.mock.calls[0]?.[4]).toMatchObject({
+        reader: expect.any(Function),
+        saves: expect.anything(),
+        ring: expect.anything(),
+        core: expect.anything(),
+        room: expect.anything(),
+        log: expect.anything(),
+        now: expect.any(Function),
+        ready: expect.any(Function),
+      });
       expect(view.mock.calls[0]?.[2]?.payment).toMatchObject({
         backend: expect.anything(),
         clock: expect.anything(),
@@ -463,6 +471,28 @@ async function expectGuestBoot(
       expect(availability.status).toBe(200);
       expect(JSON.parse(availability.body).ordering.state).toBe("closed");
     } else expect(availability.status).toBe(404);
+    const bookingAnswers = [];
+    for (const [method, path, payload] of [
+      ["POST", "bookings", "{}"],
+      ["GET", "booking"],
+      ["GET", "place/room"],
+      ["POST", "booking/change", "{}"],
+      ["POST", "booking/cancel", "{}"],
+    ] as const) {
+      const headers = {
+        Origin: "https://menu.example.test",
+        "Content-Type": "application/json",
+      };
+      const reply = await read("/_book/api/" + path, method, headers, payload);
+      bookingAnswers.push([path, reply.status]);
+    }
+    expect(bookingAnswers).toEqual([
+      ["bookings", ordering ? 400 : 404],
+      ["booking", ordering ? 401 : 404],
+      ["place/room", 404],
+      ["booking/change", ordering ? 401 : 404],
+      ["booking/cancel", ordering ? 401 : 404],
+    ]);
     const check = "/_order/api/check";
     if (ordering) {
       const pass = /"pass":"([^"]+)"/.exec(table.body)?.[1];

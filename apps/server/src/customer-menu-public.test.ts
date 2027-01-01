@@ -4,11 +4,8 @@ import { guestBuild } from "./testing/guest-build.js";
 import { request as httpRequest } from "node:http";
 import { serve } from "@hono/node-server";
 import { tableCodes } from "./guest-visit.js";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
-import { request } from "node:https";
-import { tmpdir } from "node:os";
+import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { checkServerIdentity } from "node:tls";
 import {
   CORE_CHANGE_SOURCES,
   CORE_MIGRATIONS,
@@ -54,9 +51,9 @@ import { eq } from "drizzle-orm";
 
 import sharp from "sharp";
 import { expect, it, onTestFinished, vi } from "vitest";
-import { createCustomerMenuApp, startCustomerMenuListener } from "./customer-menu-public.js";
+import { createCustomerMenuApp } from "./customer-menu-public.js";
 import { customerMenuTestFont } from "./testing/customer-menu-font.js";
-import { mintSelfSignedServerCert } from "./self-signed-cert.js";
+import { customerMenuHttps } from "./testing/customer-menu-https.js";
 import * as guestTable from "./guest-table.js";
 import { guestTableHeader } from "./guest-table.js";
 import { createPublicMenuView } from "./customer-menu-public-view.js";
@@ -303,77 +300,12 @@ async function httpsFixture(
   photoWidth?: number,
 ) {
   const f = await fixture(true, { inSection: true, photoWidth });
-  const stateDir = await mkdtemp(join(tmpdir(), "wt-customer-"));
-  onTestFinished(() => rm(stateDir, { recursive: true, force: true }));
-  const hostname = "staff.waitron.local";
-  const socketPath = join(stateDir, "customer-menu.sock");
-  const root = await guestBuild();
-  await mkdir(join(stateDir, "cloud"));
-  await writeFile(join(root, "THIRD-PARTY-NOTICES.txt"), "Notices");
-  let ca: string;
-  async function install() {
-    const cert = mintSelfSignedServerCert({
-      now: new Date(),
-      hostnames: [hostname],
-      ipAddresses: [],
-    });
-    await writeFile(join(stateDir, "cloud/staff.key"), cert.serverKeyPem);
-    await writeFile(join(stateDir, "cloud/staff.crt"), cert.serverCertPem);
-    ca = cert.caCertPem;
-  }
-  await install();
-  let remoteAccess = true;
-  let serving = true;
-  const listener = startCustomerMenuListener(
-    { root, socketPath, stateDir },
-    f.view,
-    () => {},
-    async () => remoteAccess,
-    () => serving,
-    publicOrigin,
-  );
-  onTestFinished(() => listener?.close());
-  expect(listener?.isListening()).toBe(true);
+  const { send, ...listener } = await customerMenuHttps(f.view, publicOrigin);
   return {
     ...f,
-    setRemoteAccess(enabled: boolean) {
-      remoteAccess = enabled;
-    },
-    stepDown: () => {
-      serving = false;
-    },
-    async renew() {
-      await install();
-      listener!.checkNow();
-    },
-    ask(path: string, method = "GET", host = hostname, servername = hostname) {
-      return new Promise<{ status: number; body: string; headers: Record<string, unknown> }>(
-        (resolve, reject) => {
-          const req = request(
-            {
-              socketPath,
-              path,
-              method,
-              servername,
-              checkServerIdentity: (_name, certificate) =>
-                checkServerIdentity(hostname, certificate),
-              ca,
-              agent: false,
-              headers: { Host: host },
-            },
-            async (res) => {
-              let body = "";
-              for await (const chunk of res) body += chunk;
-              resolve({ status: res.statusCode!, body, headers: res.headers });
-            },
-          );
-          req
-            .on("error", reject)
-            .setTimeout(4000, () => req.destroy(new Error("Customer request timed out")));
-          req.end();
-        },
-      );
-    },
+    ...listener,
+    ask: (path: string, method?: string, host?: string, servername?: string) =>
+      send(path, { method, host, servername }),
   };
 }
 

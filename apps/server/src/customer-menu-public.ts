@@ -1,3 +1,4 @@
+import { bookingAsk, bookingRequest } from "./booking-public/requests.js";
 import { bookingReply, type BookingView } from "./booking-public/routes.js";
 import { menuShell, previewTags } from "./customer-menu-public-shell.js";
 import * as landing from "./customer-menu-front.js";
@@ -283,6 +284,8 @@ export function createCustomerMenuApp(
   const browsing = { active: 0, count: 0, windowUntil: 0 };
   const ordering = { ...browsing };
   const bookings = { ...browsing };
+  const bookingPosts = { ...browsing };
+  const bookingWork = { ...browsing };
   const scripts = { ...browsing };
   const collectionChecks = { ...browsing };
   const collectionOrders = { ...browsing };
@@ -307,7 +310,9 @@ export function createCustomerMenuApp(
     c.header("Cache-Control", "no-store");
     const page = parseCustomerMenuPath(pathname);
     const booking = page?.booking || pathname.startsWith("/_book/");
-    if (booking && (!view.booking || method !== "GET")) return c.notFound();
+    const ask = booking && bookingAsk(method, pathname);
+    if (booking && (!view.booking || (ask ? url.includes("?") : method !== "GET")))
+      return c.notFound();
     const returning =
       method === "GET" &&
       view.returnPayment &&
@@ -350,7 +355,8 @@ export function createCustomerMenuApp(
       return c.json({ error: { code: "request.method", params: {} } }, 405);
     if (post && method !== "POST")
       return c.json({ error: { code: "request.method", params: {} } }, 405);
-    if (!paymentRoute && !post && method !== "GET" && method !== "HEAD") return c.notFound();
+    if (!paymentRoute && !post && !ask && method !== "GET" && method !== "HEAD")
+      return c.notFound();
     const live =
       method === "GET" && view.ordering && pathname === "/_order/api/live/" + view.ordering.zoneId
         ? zoneLive
@@ -404,7 +410,9 @@ export function createCustomerMenuApp(
     if (query && !booking && !orderRequest && !page) return c.notFound();
 
     const limits = booking
-      ? bookings
+      ? method === "POST"
+        ? bookingPosts
+        : bookings
       : orderRequest
         ? ordering
         : view.ordering && asset?.endsWith(".js")
@@ -421,7 +429,7 @@ export function createCustomerMenuApp(
       });
     // Leave room for new menu visits even when several guests scroll through photos together.
     const share = photo ? 0.75 : 1;
-    if (booking && limits.active >= 2) return busy();
+    if (limits === bookings && limits.active >= 2) return busy();
     if (limits.active >= MAX_ACTIVE * share || limits.count >= MAX_PER_SECOND * share)
       return booking || paymentRoute || withoutPass
         ? busy()
@@ -495,6 +503,11 @@ export function createCustomerMenuApp(
     const send = async () => {
       if (!(await allowed(c.req.raw))) return c.notFound();
       if (!serving()) return unavailable();
+      if (ask && view.booking) {
+        const limit = { waitForPass, takeCollectionPlace, busy };
+        const gate = { ...limit, publicOrigin, readOrderBody, unavailable };
+        return bookingRequest(c, ask, view.booking, bookingWork, gate);
+      }
       if (booking && view.booking)
         return bookingReply(
           c,

@@ -1,164 +1,45 @@
-import { createPublicMenuView } from "./customer-menu-public-view.js";
 import { createCustomerMenuApp } from "./customer-menu-public.js";
 import { guestBuild } from "./testing/guest-build.js";
 import { ALL_MODULES } from "./modules.js";
-import { sql, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { expect, it } from "vitest";
 import {
   departments,
   menus,
   VENUE_SETTINGS,
-  menuPeriods,
   parties,
   readSettings,
   saveSettings,
-  tableTypes,
-  type Transaction,
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import {
   bookings,
   bookingTables,
-  BOOKINGS_CUSTOMERS,
-  checkOffer,
-  offerDay,
-  offerDays,
+  BOOKINGS_GUEST_SAVES,
   ONLINE_BOOKING_SETTINGS,
   settleBookingDays,
 } from "@waitron/bookings";
-import { bookingSlot, paintDay, seedBooking } from "@waitron/bookings/testing/booking-slot.js";
 import { seeded } from "@waitron/bookings/testing/seeded.js";
+import { createDepartment, saveSpecialDay } from "@waitron/venue-service";
 import {
-  createDepartment,
-  createServiceZone,
-  replaceMenuWeek,
-  saveSpecialDay,
-} from "@waitron/venue-service";
-import { readLayout, saveLayout } from "./floor-plan.js";
-import { moduleCoreServices } from "./parties.js";
-import { defaultLayout } from "./testing/floor-sets.js";
-import { setsDepartment } from "./testing/floor-today-venue.js";
-import { inTx, OPERATOR, seat, setupPartyVenue } from "./testing/party-venue.js";
+  asked,
+  bookingRestaurant,
+  bookingView,
+  friday,
+  monday,
+} from "./testing/booking-restaurant.js";
+import { inTx, seat } from "./testing/party-venue.js";
 
 const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 
-const monday = new Date("2026-10-12T10:00Z");
-const friday = "2026-10-16";
-type Profile = NonNullable<Parameters<typeof paintDay>[3][string]>;
-type Ask = { party: number; zoneId?: string | null; changing?: string };
-
-/** A restaurant open every evening from 20:00 to 01:00 except on Wednesday, seen on Monday. */
-async function restaurant(seats: { inside: number[]; terrace: number[] }) {
-  const venue = await setupPartyVenue(suite.db);
-  const { bookingRoom: room } = moduleCoreServices(venue.cfg, [], () => monday, BOOKINGS_CUSTOMERS);
-  const painted = new Date("2026-10-09T06:00Z");
-  const { departmentId, zoneId: inside, dinnerPeriod } = await setsDepartment(venue, painted);
-  const { terrace, tables } = await inTx(venue, async (tx) => {
-    const dinner = eq(menuPeriods.id, dinnerPeriod);
-    await tx.update(menuPeriods).set({ floorPlanSetId: null }).where(dinner);
-    const week = [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
-      weekday,
-      slots: weekday === 3 ? [] : [{ periodId: dinnerPeriod, startsAt: "20:00", endsAt: "01:00" }],
-    }));
-    await replaceMenuWeek(tx, departmentId, week, painted, 1);
-    const { id: terrace } = await createServiceZone(tx, { name: "Terrace", departmentId });
-    const [type] = await tx
-      .insert(tableTypes)
-      .values({ departmentId, name: "Square", seats: 4, lostPerSide: 1 })
-      .returning();
-    const tables = new Map<string, string>();
-    for (const [zoneId, name, sizes] of [
-      [inside, "A", seats.inside],
-      [terrace, "T", seats.terrace],
-    ] as const) {
-      const ref = await defaultLayout(tx, zoneId);
-      const { revision } = await readLayout(tx, ref);
-      const entries = sizes.map((size, i) => ({
-        key: `${name}${i + 1}`,
-        label: `${name}${i + 1}`,
-        seats: size,
-        fixed: false,
-        typeId: type!.id,
-        placement: { x: i * 9, y: 0, width: 8, height: 8, rotation: 0, shape: "rect" as const },
-        partKeys: [],
-      }));
-      await saveLayout(tx, [], ref, { revision, tables: entries }, monday);
-      for (const { label, liveTableId } of (await readLayout(tx, ref)).tables)
-        tables.set(label, liveTableId!);
-    }
-    return { terrace, tables };
-  });
-
-  async function save(over = {}) {
-    const doc = {
-      enabled: true,
-      opens: { kind: "daily" as const, days: 5 },
-      lastBookingMinutes: 60,
-      lastChangeMinutes: 120,
-      lateMinutes: 15,
-      message: {},
-      ...over,
-    };
-    await inTx(venue, async (tx) => {
-      const { revision: expectedRevision } = await readSettings(tx, ONLINE_BOOKING_SETTINGS);
-      const change = { doc: { [departmentId]: doc }, expectedRevision, personId: null };
-      await saveSettings(tx, ONLINE_BOOKING_SETTINGS, change);
-    });
-  }
-  await save();
-
-  const changes = async (tx: Transaction) =>
-    (await tx.execute<{ n: number }>(sql`select total_changes() as n`)).rows[0]!.n;
-  /** Every answer in this file also shows that reading it wrote nothing. */
-  async function reads<T>(read: (tx: Transaction) => Promise<T>) {
-    return inTx(venue, async (tx) => {
-      const before = await changes(tx);
-      const answer = await read(tx);
-      expect(await changes(tx)).toBe(before);
-      return answer;
-    });
-  }
-  const full = ({ party, zoneId = null, changing }: Ask) => ({
-    departmentId,
-    party,
-    zoneId,
-    changing,
-  });
-  return {
-    venue,
-    departmentId,
-    room,
-    inside,
-    terrace,
-    save,
-    table: (label: string) => tables.get(label)!,
-    paint: (day: string, profile: Profile = {}) =>
-      inTx(venue, (tx) =>
-        paintDay(tx, departmentId, day, { "20:00-01:00": { name: day, ...profile } }),
-      ),
-    book: (partySize: number, time: string, tableId: string | null, day = friday) =>
-      inTx(venue, async (tx) =>
-        seedBooking(tx, {
-          ...(await bookingSlot(tx, day, time, room)),
-          departmentId,
-          createdBy: OPERATOR,
-          partySize,
-          contactName: "Lee",
-          chosenBy: "waitron",
-          tableId,
-        }),
-      ),
-    day: (ask: Ask, day = friday, now = monday) =>
-      reads((tx) => offerDay(tx, room, full(ask), day, now)),
-    days: (ask: Ask, from: string, to: string) =>
-      reads((tx) => offerDays(tx, room, full(ask), from, to, monday)),
-    check: (ask: Ask, time: string, date = friday, now = monday) =>
-      reads((tx) => checkOffer(tx, room, { ...full(ask), date, time }, now)),
-  };
-}
+const restaurant = (seats: Parameters<typeof bookingRestaurant>[1]) =>
+  bookingRestaurant(suite.db, seats);
 
 const couple = { party: 2 };
+
+type GuestView = Parameters<typeof bookingView>;
+const guestView = (room: GuestView[1], over?: GuestView[2]) => bookingView(suite.db, room, over);
 
 it("takes guests only when the department is open, up to the furthest day", async () => {
   const r = await restaurant({ inside: [4], terrace: [] });
@@ -239,7 +120,7 @@ it("keeps a changed booking its table on a full night, and adds a guest unless s
   const four = { party: 4, changing: ours };
   const asked = { time: "21:15", asks: "partySize", asksLimit: 3 };
   expect(await r.day(four)).toContainEqual(expect.objectContaining(asked));
-  expect(await r.check(four, "21:15")).toBe("asks_staff");
+  expect(await r.check(four, "21:15")).toMatchObject({ asks: "partySize", asksLimit: 3 });
   expect(await r.check({ party: 4 }, "21:15")).toBe("full");
 
   await r.book(2, "21:00", r.table("A3"));
@@ -266,7 +147,10 @@ it("keeps the table a person chose on another day too, and knows only the depart
   expect(await word()).toEqual(new Map([[saturday, "open"]]));
 
   await r.paint(saturday, { name: "Asks", zones, accept });
-  expect(await r.check(change, "21:00", saturday)).toBe("asks_staff");
+  expect(await r.check(change, "21:00", saturday)).toMatchObject({
+    asks: "always",
+    asksLimit: null,
+  });
   const elsewhere = await inTx(r.venue, (tx) => createDepartment(tx, { name: "Bar" }));
   await suite.db.update(bookings).set({ departmentId: elsewhere.id }).where(eq(bookings.id, ours));
   expect(await r.check(change, "21:00", saturday)).toBe("full");
@@ -307,8 +191,9 @@ it("counts the guests and the table of a request nobody has answered", async () 
   expect(await r.check({ ...couple, changing: sitting }, "21:00", saturday)).toBe("full");
 });
 
-it("accepts every time it offers, on 200 evenings", async () => {
+it("accepts and saves every time it offers, on 200 evenings", async () => {
   const r = await restaurant({ inside: [2, 4, 4, 2], terrace: [4, 2, 4] });
+  await r.save({ address: "room" });
   const saturday = "2026-10-17";
   const sizes = [null, 1, 2, 1, null, 1, 1, 1];
   const zones = [r.inside, r.terrace].map((zoneId) => ({ zoneId, sizes, walkInTables: 1 }));
@@ -321,6 +206,15 @@ it("accepts every time it offers, on 200 evenings", async () => {
   await r.paint(friday, { arrivals });
   await r.paint(saturday, { arrivals, zones });
   const pick = seeded(1013);
+  const guest = {
+    name: "Laura",
+    phone: "+34 600 000 002",
+    email: "laura@example.com",
+    allergens: [],
+    note: null,
+    language: "en",
+  };
+  const undo = new Error("undo");
   let offered = 0;
   for (let evening = 0; evening < 200; evening++) {
     await suite.db.delete(bookingTables);
@@ -336,12 +230,69 @@ it("accepts every time it offers, on 200 evenings", async () => {
       zoneId,
       changing: pick(2) ? ids[pick(ids.length)] : undefined,
     };
-    for (const time of await r.day(ask, day)) {
+    const times = await r.day(ask, day);
+    for (const time of times) {
       offered++;
       expect(await r.check(ask, time.time, time.date), `evening ${evening}`).toEqual(time);
     }
+    if (times.length === 0) continue;
+    const { date, time } = times[evening % times.length]!;
+    const { changing, party } = ask;
+    const wish = { party, zoneId, date, time };
+    await expect(
+      inTx(r.venue, async (tx) => {
+        const saves = BOOKINGS_GUEST_SAVES;
+        const saved = changing
+          ? await saves.change(tx, changing, wish, saves.checkOffer, r.room, monday)
+          : await saves.book(
+              tx,
+              { ...wish, departmentId: r.departmentId, kind: "booking", guest },
+              saves.checkOffer,
+              r.room,
+              monday,
+            );
+        expect(saved, `evening ${evening}`).toEqual(
+          changing ? { changed: expect.any(Boolean) } : { id: expect.any(String) },
+        );
+        throw undo;
+      }),
+    ).rejects.toBe(undo);
   }
   expect(offered).toBeGreaterThan(200);
+});
+
+it("names the nearest other times and the other areas free then", async () => {
+  const r = await restaurant({ inside: [4], terrace: [4] });
+  const arrivals = { kind: "any", everyMinutes: 30, keptMinutes: 30, guestsPerTime: null } as const;
+  await r.paint(friday, { arrivals });
+  const taken = await r.book(2, "21:00", r.table("T1"));
+  const untilAt = "2026-10-16T19:30:00.000Z";
+  const fixed = { untilAt, chosenBy: "person" } as const;
+  await suite.db.update(bookings).set(fixed).where(eq(bookings.id, taken));
+  expect(await r.check({ party: 2, zoneId: r.terrace }, "21:00")).toBe("full");
+  const alternatives = (time: string, zoneId: string | null, party = 2) =>
+    inTx(r.venue, (tx) => {
+      const ask = { departmentId: r.departmentId, party, zoneId, date: friday, time };
+      return BOOKINGS_GUEST_SAVES.alternatives(tx, r.room, ask, monday);
+    });
+  const inside = { id: r.inside, name: expect.any(String) };
+  const rows = (zoneIds: string[], ...times: string[]) =>
+    times.map((time) =>
+      expect.objectContaining({ time, zoneIds, period: "Dinner", part: "evening" }),
+    );
+
+  expect(await alternatives("21:00", r.terrace)).toEqual({
+    times: rows([r.terrace], "20:00", "20:30", "21:30", "22:00"),
+    zones: [inside],
+  });
+  expect((await alternatives("21:30", r.terrace)).times).toEqual(
+    rows([r.terrace], "20:00", "20:30", "22:00", "22:30"),
+  );
+  expect(await alternatives("21:00", null)).toEqual({
+    times: rows([r.inside, r.terrace], "20:00", "20:30", "21:30", "22:00"),
+    zones: [],
+  });
+  expect(await alternatives("21:00", null, 5)).toEqual({ times: [], zones: [] });
 });
 
 it("offers the painted dinner through the installed guest reader and keeps the short link when a second room opens", async () => {
@@ -369,7 +320,6 @@ it("offers the painted dinner through the installed guest reader and keeps the s
     lateMinutes: 15,
     largestParty: 3,
   });
-  expect(await read({ ...ask, kind: "times", key: "unverified-key-123" })).toBe("pass.invalid");
   expect(await read({ ...ask, kind: "days", from: friday, to: friday })).toEqual({
     [friday]: "open",
   });
@@ -431,12 +381,7 @@ it("serves the short booking page and public place through the live menu, closin
     });
   });
   let waiting = false;
-  const view = createPublicMenuView(suite.db, "en", undefined, undefined, {
-    reader: ALL_MODULES.find((m) => m.bookingGuests)!.bookingGuests!,
-    room: r.room,
-    now: () => monday,
-    ready: () => !waiting,
-  });
+  const view = guestView(r.room, { ready: () => !waiting });
   try {
     const app = createCustomerMenuApp(
       await guestBuild(),
@@ -497,15 +442,12 @@ it("lets staff read during the guest's turn", async () => {
     release = resolve;
   });
   const reader = ALL_MODULES.find((m) => m.bookingGuests)!.bookingGuests!;
-  const view = createPublicMenuView(suite.db, "en", undefined, undefined, {
+  const view = guestView(r.room, {
     reader: async (...args) => {
       signalStart();
       await held;
       return reader(...args);
     },
-    room: r.room,
-    now: () => monday,
-    ready: () => true,
   });
   const guest = view.booking!.read({ kind: "place", address: "room" });
   await started;
@@ -521,6 +463,115 @@ it("lets staff read during the guest's turn", async () => {
     release();
     await guest;
     expect(await staff).toBe("staff");
+    view.close();
+  }
+});
+
+const twoHours = {
+  arrivals: { kind: "any", everyMinutes: 30, keptMinutes: 120, guestsPerTime: null },
+} as const;
+async function booked(view: ReturnType<typeof guestView>, over?: object) {
+  const reply = await view.booking!.book(asked(over));
+  if ("error" in reply) throw new Error(JSON.stringify(reply));
+  return reply;
+}
+
+it("offers a guest their own table's times by their key, and refuses a key that is not one", async () => {
+  const r = await restaurant({ inside: [4], terrace: [] });
+  await r.save({ address: "room" });
+  await r.paint(friday, twoHours);
+  let now = monday;
+  const view = guestView(r.room, { now: () => now });
+  try {
+    const { key } = await booked(view);
+    const app = createCustomerMenuApp(
+      await guestBuild(),
+      view,
+      async () => true,
+      () => {},
+    );
+    const get = (path: string, bearer?: string) =>
+      app.request(`/_book/api/${path}`, {
+        headers: bearer ? { authorization: `Bearer ${bearer}` } : {},
+      });
+    const day = `times/room?party=2&day=${friday}`;
+    const calendar = `days/room?party=2&from=${friday}&to=${friday}`;
+    const times = async (bearer?: string) =>
+      ((await (await get(day, bearer)).json()) as { time: string }[]).map(({ time }) => time);
+    expect(await times()).not.toContain("21:30");
+    expect(await times(key)).toContain("21:30");
+    expect((await get(calendar, key)).status).toBe(200);
+    const madeUp = "A".repeat(22) + key.slice(22);
+    for (const path of [day, calendar]) expect((await get(path, madeUp)).status).toBe(401);
+
+    expect(await view.booking!.book(asked())).toEqual({
+      status: 409,
+      error: {
+        code: "booking.full",
+        params: {
+          times: expect.arrayContaining([
+            expect.objectContaining({ time: "23:00", zoneIds: [r.inside] }),
+          ]),
+          zones: [],
+        },
+      },
+    });
+
+    now = new Date("2026-10-18T10:00Z");
+    for (const path of [day, calendar]) expect((await get(path, key)).status).toBe(410);
+  } finally {
+    view.close();
+  }
+});
+
+it("saves nothing for a guest while the box may not take payments", async () => {
+  const r = await restaurant({ inside: [4], terrace: [] });
+  await r.save({ address: "room" });
+  await r.paint(friday, twoHours);
+  let ready = true;
+  const view = guestView(r.room, { ready: () => ready });
+  try {
+    const { key, booking } = await booked(view);
+    ready = false;
+    const closed = { status: 503, error: { code: "venue.unavailable", params: {} } };
+    const before = await suite.db.select().from(bookings);
+    const move = { party: 2, zone: null, date: friday, time: "21:30" };
+    expect(await view.booking!.book(asked({ time: "23:00" }))).toEqual(closed);
+    expect(await view.booking!.change(key, move)).toEqual(closed);
+    expect(await view.booking!.cancel(key, {})).toEqual(closed);
+    expect(await suite.db.select().from(bookings)).toEqual(before);
+    ready = true;
+    expect(await view.booking!.open(key)).toEqual(booking);
+    expect(await view.booking!.change(key, move)).toMatchObject({ time: "21:30" });
+    expect(await view.booking!.cancel(key, {})).toMatchObject({ status: "cancelled" });
+  } finally {
+    view.close();
+  }
+});
+
+it.each([
+  ["the venue's receipts when it chose none", null, null, ["es"]],
+  ["the venue's own choice, its default first", ["en", "es"], "es", ["es", "en"]],
+])("books in the languages the page offers: %s", async (_, chosen, standard, offered) => {
+  const r = await restaurant({ inside: [4], terrace: [] });
+  await r.save({ address: "room" });
+  await r.paint(friday, twoHours);
+  await inTx(r.venue, async (tx) => {
+    const { doc, revision } = await readSettings(tx, VENUE_SETTINGS);
+    await saveSettings(tx, VENUE_SETTINGS, {
+      doc: { ...doc, contentLanguages: chosen, defaultContentLanguage: standard },
+      personId: null,
+      expectedRevision: revision,
+    });
+  });
+  const view = guestView(r.room);
+  try {
+    const place = await view.booking!.read({ kind: "place", address: "room" });
+    const { languages } = place as unknown as { languages: string[] };
+    expect(languages.map((language) => language.split("-")[0])).toEqual(offered);
+    for (const [n, language] of languages.entries())
+      await booked(view, { language, time: n ? "23:00" : "21:00" });
+  } finally {
     view.close();
   }
 });

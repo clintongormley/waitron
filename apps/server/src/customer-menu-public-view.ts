@@ -1,5 +1,15 @@
-import type { BookingGuests, BookingRoom } from "@waitron/module";
+import type { BookingGuests } from "@waitron/module";
+import { authenticateBookingKey } from "./booking-public/key.js";
 import type { BookingView } from "./booking-public/routes.js";
+import {
+  cancelBooking,
+  changeBooking,
+  placeBooking,
+  readBooking,
+  type GuestBookingDeps,
+} from "./booking-public/send.js";
+import { guestVenue } from "./booking-public/venue.js";
+import { readGuestLanguage } from "./guest-line-names.js";
 import { withTransaction } from "@waitron/db";
 import { changeGuestDish } from "./guest-dish.js";
 import {
@@ -376,7 +386,11 @@ export function createPublicMenuView(
   venueLocale: string,
   area?: OrderingArea,
   cfg?: TradingContext,
-  guests?: { reader: BookingGuests; room: BookingRoom; now: () => Date; ready: () => boolean },
+  guests?: Omit<GuestBookingDeps, "db" | "offer" | "serving"> & {
+    reader: BookingGuests;
+    /** The box may serve and its time is confirmed. */
+    ready: () => boolean;
+  },
 ) {
   const booking = area?.tables?.annotators.find((a) => a.seating)?.seating?.read;
   const renditions = new RenditionCache({ maxPending: 7 });
@@ -516,31 +530,34 @@ export function createPublicMenuView(
     (await assets())?.photos.get(path) ??
     (await read()).photos.get(path);
 
-  const guestView: BookingView | undefined = guests && {
-    ready: guests.ready,
-    read: async (query) => {
+  const saving = guests && {
+    ...guests,
+    db,
+    offer: guests.saves.checkOffer,
+    serving: guests.ready,
+  };
+  const guestView: BookingView | undefined = saving && {
+    ready: saving.ready,
+    book: placeBooking.bind(null, saving),
+    open: readBooking.bind(null, saving),
+    change: changeBooking.bind(null, saving),
+    cancel: cancelBooking.bind(null, saving),
+    read: async ({ key, ...ask }) => {
       const result = await db.withReadTransaction(async (tx) => {
-        const { defaultLanguage, languages } = await readContentLanguages(tx, venueLocale);
-        const answer = await guests.reader(tx, guests.room, guests.now(), query, {
-          defaultLanguage,
-          languages,
-        });
-        if (!answer || typeof answer === "string" || !("departments" in answer)) return answer;
+        const { ring, saves, room, reader } = saving;
+        const now = saving.now();
+        const opened =
+          key === undefined ? undefined : await authenticateBookingKey(tx, ring, saves, key, now);
+        if (opened && "error" in opened) return opened.error;
+        const { languages: content } = await readGuestLanguage(tx, undefined);
+        const { defaultLanguage, languages } = content;
+        const query = { ...ask, changing: opened?.bookingId };
+        const answer = await reader(tx, room, now, query, content);
+        if (!answer || !("departments" in answer)) return answer;
         const { doc } = await readVenueSettings(tx);
-        const { timeZone } = await readVenueClock(tx);
-        const receipt = await VENUE_SERVICE.readDepartmentReceipt(
-          tx,
-          { receiptLanguages: [] },
-          answer.departmentId,
-        );
         return {
           ...answer,
-          venue: {
-            name: doc.name,
-            phone: receipt.phone || null,
-            address: addressLines(doc).join(", ") || null,
-            timeZone,
-          },
+          venue: await guestVenue(tx, answer.departmentId),
           languages: [defaultLanguage, ...languages.filter((l) => l !== defaultLanguage)],
           privacyNoticeUrl: doc.privacyNoticeUrl ?? undefined,
           otherOffers: !!(area?.collection && cfg && (await collectionDepartments(tx)).length),

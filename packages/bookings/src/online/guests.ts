@@ -1,27 +1,27 @@
-import { readSettings, readVenueClock } from "@waitron/db";
-import type { BookingGuests, BookingTime } from "@waitron/module";
+import { readVenueClock } from "@waitron/db";
+import type { BookingGuests } from "@waitron/module";
 import { resolveEnabledContentText, businessDayAt } from "@waitron/shared";
-import { rangeDates, listDepartments } from "@waitron/venue-service";
+import { rangeDates } from "@waitron/venue-service";
 import { resolveBookingPaint } from "./paint.js";
 import { listProfiles } from "./profiles.js";
 import { zoneLimits } from "./size-check.js";
 import { zoneCapacities } from "./most-guests.js";
 import { openDates } from "./opens.js";
 import { nextForTwo, offerDay, offerDays } from "./read-offer.js";
-import { ONLINE_BOOKING_SETTINGS } from "./settings.js";
+import { readAddressed } from "./settings.js";
+import { timeRows } from "./time-rows.js";
 
 export const bookingGuests: BookingGuests = async (tx, room, now, ask, content) => {
-  const { doc } = await readSettings(tx, ONLINE_BOOKING_SETTINGS);
-  const known = (await listDepartments(tx)).filter(({ id }) => doc[id]?.address);
+  const { doc, known } = await readAddressed(tx);
   const enabled = known.filter(({ id }) => doc[id]!.enabled);
   const selected = ask.address
     ? known.find(({ id }) => doc[id]!.address === ask.address)
     : (enabled[0] ?? known[0]);
   if (!selected) return null;
-  if (ask.key) return "pass.invalid";
   const departmentId = selected.id;
   const settings = doc[departmentId]!;
-  const guest = { departmentId, party: ask.party!, zoneId: ask.zone ?? null };
+  const { changing } = ask;
+  const guest = { departmentId, party: ask.party!, zoneId: ask.zone ?? null, changing };
   const clock = await readVenueClock(tx);
   const today = businessDayAt(clock, now);
   if (ask.kind === "days") {
@@ -36,21 +36,7 @@ export const bookingGuests: BookingGuests = async (tx, room, now, ask, content) 
     const day = ask.day!;
     if (day < today) return [];
     const offers = await offerDay(tx, room, guest, day, now);
-    if (!offers.length) return [];
-    const { periods } = await room.day(tx, { departmentId, businessDay: day });
-    const times: BookingTime[] = [];
-    for (const offer of offers) {
-      const { date, time, until } = offer;
-      const at = (await room.arrival(tx, { date, time }))!.instant;
-      const period = periods.find((p) => p.startsAt <= at && at < p.endsAt);
-      times.push({
-        ...offer,
-        period: period!.name,
-        open_ended: until === null,
-        part: date > day || time >= "18:00" ? "evening" : "afternoon",
-      });
-    }
-    return times;
+    return timeRows(tx, room, departmentId, day, offers);
   }
   const dates = openDates(settings.opens, now, clock);
   const departments = [];

@@ -1,4 +1,7 @@
-import type { BookingPlace as Place, BookingTime as Time } from "@waitron/module";
+import type { BookingPlace as Place, BookingTime as Time, GuestBooking } from "@waitron/module";
+
+export const publicZone = ({ id, name }: Place["zones"][number]) => ({ id, name });
+
 export function publicPlace(place: Place) {
   const {
     venue: { name, address, phone, timeZone },
@@ -28,7 +31,7 @@ export function publicPlace(place: Place) {
     state,
     message,
     privacyNoticeUrl,
-    zones: zones.map(({ id, name }) => ({ id, name })),
+    zones: zones.map(publicZone),
     largestParty,
     lateMinutes,
     today,
@@ -64,3 +67,25 @@ export function publicTime({
     period,
   };
 }
+
+export const publicBooking = (read: GuestBooking, venue: Place["venue"]) => ({
+  status: read.status,
+  name: read.name,
+  party: read.party,
+  zone: read.zone && publicZone(read.zone),
+  businessDay: read.businessDay,
+  date: read.date,
+  time: read.time,
+  until: read.until,
+  open_ended: read.open_ended,
+  part: read.part,
+  arrivesAt: read.arrivesAt,
+  untilAt: read.untilAt,
+  changeUntil: read.changeUntil,
+  canCancel: read.canCancel,
+  hasPayment: read.hasPayment,
+  lateMinutes: read.lateMinutes,
+  address: read.address,
+  department: read.department,
+  venue,
+});

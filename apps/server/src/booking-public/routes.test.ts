@@ -49,6 +49,8 @@ async function fixture(enabled = true, serving = () => true, allowed = true) {
     if (query.kind === "days") return { ...days, "2027-01-12": "closed" as const };
     return { ...place, staffNotes: "private" };
   });
+  const unused = async () => Promise.reject(new Error("not a read"));
+  const saving = { book: unused, open: unused, change: unused, cancel: unused };
   const app = createCustomerMenuApp(
     await guestBuild(),
     {
@@ -64,7 +66,7 @@ async function fixture(enabled = true, serving = () => true, allowed = true) {
       readPhoto: async () => null,
       readFont: async () => null,
       ordering: { zoneId: "garden", read: async () => ({ menuVersionId: "lunch" }) },
-      booking: enabled ? { read, ready: serving } : undefined,
+      booking: enabled ? { read, ready: serving, ...saving } : undefined,
     },
     async () => allowed,
     () => {},
@@ -174,7 +176,7 @@ it("accepts 31 inclusive dates, refuses unknown departments and serves only GET"
   for (const path of [
     "/book/other",
     "/_book/b/short",
-    "/_book/api/booking",
+    "/_book/api/bookings",
     "/_book/sol-",
     "/_book/api/place/other",
   ]) {
