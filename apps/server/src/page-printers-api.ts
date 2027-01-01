@@ -33,8 +33,7 @@ import {
   type PagePrinterDiscovery,
 } from "./page-printers.js";
 import { assignAddedPrinter, requestedPrinterProfiles } from "./printer-profile-assignments.js";
-import type { PageTestPages } from "./page-test-pages.js";
-import { pagePrinterHold, readSendingPagePrinters } from "./invoice-delivery-status.js";
+import { readSendingPagePrinters } from "./invoice-delivery-status.js";
 import { readPrinterJobSummaries } from "./printer-job-summaries.js";
 
 /** The IPP queue a discovery entry's office report names, as reported by one agent. */
@@ -50,8 +49,6 @@ export interface PagePrintersApiDeps {
   /** The agent's held discovery entry for that queue, fresh or not; `registerPagePrinter` judges freshness. */
   findDiscovery: (queue: PagePrinterQueue) => PagePrinterDiscovery | undefined;
   discoveryWindow: () => DiscoveryWindow;
-  /** Shared with the agent routes that hand them out. */
-  testPages: PageTestPages;
   now?: () => Date;
   wakeAgent?: (agentId: string) => void;
 }
@@ -145,7 +142,7 @@ export function mountPagePrintersApi(app: Hono, deps: PagePrintersApiDeps, log: 
                   lastPrintAt: summary?.lastPrintAt ?? null,
                   lastDeliveryFailure: summary?.lastDeliveryFailure ?? null,
                   lastDeliveryFailureAt: summary?.lastDeliveryFailureAt ?? null,
-                  printerHold: pagePrinterHold(row.id, holds, deps.testPages),
+                  printerHold: holds.get(row.id) ?? null,
                 }
               : {}),
           };

@@ -1120,7 +1120,7 @@ describe("fetching a page job's document", () => {
 
     const direct = await queueA4(await fullInvoice(v, "Tea"), office, 60_000);
     const { job: directJob } = await withTransaction(suite.db, (tx) =>
-      claimInvoicePagePrint(tx, v.agentOne, {}, at(60_000)),
+      claimInvoicePagePrint(tx, v.agentOne, at(60_000)),
     );
     expect(directJob?.jobId).toBe(direct);
     expect(rendered).toBe(1);

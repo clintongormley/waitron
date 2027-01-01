@@ -210,30 +210,27 @@ it("keeps the button quiet while its request or its page is out, and sends one r
 });
 
 it.each([
-  ["failed", "printer_refused", "printers.test_page_failed", "printers.test_page_reason_refused"],
-  [
-    "failed",
-    "printer_unreachable",
-    "printers.test_page_failed",
-    "printers.test_page_reason_unreachable",
-  ],
-  [
-    "failed",
-    "document_unavailable",
-    "printers.test_page_failed",
-    "printers.test_page_reason_document",
-  ],
-  ["failed", "printer_disabled", "printers.test_page_failed", "printers.test_page_reason_disabled"],
-  ["failed", "not_claimed", "printers.test_page_failed", "printers.test_page_reason_not_claimed"],
-  ["unknown", "printer_aborted", "printers.test_page_unknown", "printers.test_page_reason_aborted"],
-  ["unknown", "timeout", "printers.test_page_unknown", "printers.test_page_reason_timeout"],
+  ["printer_refused", "printers.test_page_reason_refused"],
+  ["printer_unreachable", "printers.test_page_reason_unreachable"],
+  ["document_unavailable", "printers.test_page_reason_document"],
+  ["printer_disabled", "printers.test_page_reason_disabled"],
+  ["printer_aborted", "printers.test_page_reason_aborted"],
+  ["timeout", "printers.test_page_reason_timeout"],
+  ["restart", "printers.job_result_restart"],
 ] as const)(
-  "shows a %s page (%s) on its row with the reason, and offers the button again",
-  async (status, failureCode, sentence, reason) => {
+  "shows a failed page (%s) on its row with the reason, and offers the button again",
+  async (failureCode, key) => {
     const { el, api } = await mount();
-    api.background.readPagePrinterTestPage.mockResolvedValue({ id: "tp1", status, failureCode });
+    api.background.readPagePrinterTestPage.mockResolvedValue({
+      id: "tp1",
+      status: "failed",
+      failureCode,
+    });
     await click(el, "[data-test=print-test-page-pp2]");
-    await vi.waitFor(() => expect(testPageNote(el)).toBe(fill(sentence, { reason: t(reason) })));
+    const reason = t(key);
+    await vi.waitFor(() =>
+      expect(testPageNote(el)).toBe(fill("printers.test_page_failed", { reason })),
+    );
     expect(button(el, "[data-test=print-test-page-pp2]").disabled).toBe(false);
   },
 );

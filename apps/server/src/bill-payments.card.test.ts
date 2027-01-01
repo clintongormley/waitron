@@ -518,9 +518,7 @@ describe("a card on a reader: the three phases (design §5.3)", () => {
           const now = new Date(sent + seconds * 1000);
           const alerts = async () =>
             (
-              await inTx(venue, async (tx) =>
-                invoiceDeliveryAlertSource({ testPages: { holdOn: () => null } }).read({ tx, now }),
-              )
+              await inTx(venue, async (tx) => invoiceDeliveryAlertSource().read({ tx, now }))
             ).filter((alert) => alert.params?.orderId === billId);
           if (answer === "email") {
             const rows = venue.db.all(sql`select d.medium from invoice_deliveries d

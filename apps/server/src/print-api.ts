@@ -2,7 +2,6 @@ import { publishState } from "./live-publish.js";
 // Load server-owned error codes; imported printing verbs load the printing registry.
 import "./errors.js";
 import { createPrinterProbes } from "./printer-probes.js";
-import { createPageTestPages } from "./page-test-pages.js";
 import { createPrinterBluetoothCommands } from "./printer-bluetooth-commands.js";
 import type { Hono } from "hono";
 import { and, desc, eq, gt, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
@@ -81,7 +80,6 @@ export function mountPrintApi(app: Hono, deps: PrintApiDeps, log: Logger): void 
     agentBluetooth.set(agentId, { value, at, expiry });
   };
   const printerProbes = createPrinterProbes();
-  const testPages = deps.testPages ?? createPageTestPages();
   const bluetoothCommands = createPrinterBluetoothCommands();
   const pullWakes = new Set<(agentId?: string) => void>();
   const wakePulls = (agentId?: string): void => {
@@ -298,8 +296,6 @@ export function mountPrintApi(app: Hono, deps: PrintApiDeps, log: Logger): void 
         // Pending pages and discovery retain their two-second maintenance cadence on this same hold.
         if (
           page ||
-          testPages.anyWaiting() ||
-          testPages.printingOn().length > 0 ||
           bluetoothCommands.current(agentId).length > 0 ||
           printerProbes.current().length > 0 ||
           discoveryLeftMs() > 0
@@ -427,7 +423,6 @@ export function mountPrintApi(app: Hono, deps: PrintApiDeps, log: Logger): void 
       db: deps.db,
       findDiscovery: findPagePrinterDiscovery,
       discoveryWindow: () => ({ now: steadyNow(), discoveryEnd }),
-      testPages,
       wakeAgent: wakePulls,
       ...(deps.now === undefined ? {} : { now: deps.now }),
     },
@@ -438,7 +433,6 @@ export function mountPrintApi(app: Hono, deps: PrintApiDeps, log: Logger): void 
     {
       db: deps.db,
       readInvoiceDocument: deps.readInvoiceDocument,
-      testPages,
       ...(deps.receiptQrText === undefined ? {} : { receiptQrText: deps.receiptQrText }),
       ...(deps.renderInvoicePage === undefined ? {} : { render: deps.renderInvoicePage }),
       ...(deps.now === undefined ? {} : { now: deps.now }),
@@ -504,7 +498,7 @@ export function mountPrintApi(app: Hono, deps: PrintApiDeps, log: Logger): void 
     );
   }
 
-  mountPrintJobsRoutes(app, deps, gated, visibleNow, seen, testPages, log);
+  mountPrintJobsRoutes(app, deps, gated, visibleNow, seen, log);
 
   mountPrintAssignmentRoutes(app, gated, log);
 }

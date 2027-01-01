@@ -46,7 +46,6 @@ type SampleJob = Pick<PagePrintJob, "jobId" | "printer">;
 export async function claimInvoicePagePrint(
   tx: Transaction,
   agentId: string,
-  ctx: { exceptPrinterIds?: readonly string[] },
   now = new Date(),
 ): Promise<{ job: PagePrintJob | SampleJob | undefined; busyPrinterIds: string[] }> {
   // After the expiry, so a lapsed claim frees its printer on this same call.
@@ -58,7 +57,6 @@ export async function claimInvoicePagePrint(
       .innerJoin(printers, and(isA4Printer(), eq(printers.id, printJobs.printerId)))
       .where(and(eq(printJobs.kind, "a4"), eq(printJobs.status, "printing")))
   ).map(({ id }) => id);
-  const skipped = [...busyPrinterIds, ...(ctx.exceptPrinterIds ?? [])];
   const queued = queuedA4Print();
   const disabled = await tx
     .select({ printJobId: printJobs.id })
@@ -91,7 +89,7 @@ export async function claimInvoicePagePrint(
         or(eq(printJobs.pageDocument, "test_page"), eq(invoiceDeliveries.status, "queued")),
         eq(printers.agentId, agentId),
         eq(printers.active, true),
-        skipped.length === 0 ? undefined : notInArray(printers.id, skipped),
+        busyPrinterIds.length === 0 ? undefined : notInArray(printers.id, busyPrinterIds),
       ),
     )
     .orderBy(

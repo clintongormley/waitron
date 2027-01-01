@@ -544,11 +544,9 @@ describe("a bill that closes", () => {
     await jobGaveUp(retry.jobId);
     const day = Date.parse(sale.issuedAt) + 86400000;
     const listed = async (ms: number) =>
-      (
-        await inTx(venue, (tx) =>
-          readUndeliveredInvoices(tx, new Date(day + ms), { holdOn: () => null }),
-        )
-      ).filter((row) => row.sale.id === sale.id);
+      (await inTx(venue, (tx) => readUndeliveredInvoices(tx, new Date(day + ms)))).filter(
+        (row) => row.sale.id === sale.id,
+      );
     expect(await listed(0)).toEqual([]);
     expect(await listed(1)).toMatchObject([
       { sale: { number: sale.invoiceNumber }, found: { kind: "failed" } },

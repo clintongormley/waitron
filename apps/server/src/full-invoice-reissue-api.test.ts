@@ -879,7 +879,7 @@ describe("POST /api/transactions/:saleId/full-invoice", () => {
   const alertOf = async (saleId: string) =>
     (
       await withTransaction(venue.db, (tx) =>
-        invoiceDeliveryAlertSource({ testPages: { holdOn: () => null } }).read({
+        invoiceDeliveryAlertSource().read({
           tx,
           now: new Date(),
         }),

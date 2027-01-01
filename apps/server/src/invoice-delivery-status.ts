@@ -17,7 +17,6 @@ import type { InvoiceDelivery } from "./invoice-delivery.js";
 import { type OriginalReceiptPrint, readOriginalReceiptPrints } from "./receipt-print.js";
 import { deliversAsFullInvoice } from "./invoice-selection.js";
 import { listableDocument, originalsEmailMayEnd } from "./owed-receipts.js";
-import type { PageTestPages } from "./page-test-pages.js";
 
 export const invoiceDeliveryAttemptColumns = {
   ...getTableColumns(invoiceDeliveries),
@@ -130,7 +129,6 @@ export type InvoiceDeliverySaleReadOptions = {
   includeInvoiceRecipientEmail?: boolean;
   offerA4Retry?: boolean;
   printers?: PrinterOffer;
-  testPages?: Pick<PageTestPages, "holdOn">;
 };
 
 export function readSendingPagePrinters(tx: Transaction) {
@@ -139,14 +137,6 @@ export function readSendingPagePrinters(tx: Transaction) {
     .from(printers)
     .innerJoin(printJobs, eq(printJobs.printerId, printers.id))
     .where(and(isA4Printer(), eq(printJobs.kind, "a4"), eq(printJobs.status, "printing")));
-}
-
-export function pagePrinterHold(
-  printerId: string,
-  sendingHolds: ReadonlyMap<string, A4HoldCode | null>,
-  testPages?: Pick<PageTestPages, "holdOn">,
-): A4HoldCode | null {
-  return sendingHolds.get(printerId) ?? testPages?.holdOn(printerId) ?? null;
 }
 
 /** The status, with what the reader read on the way that an action deciding on it needs again. */
@@ -354,11 +344,7 @@ async function readStates(
     );
     const latest = saleRows[0];
     if (latest?.medium === "a4" && latest.status === "queued" && latest.printerId !== null) {
-      status.current!.printerHold = pagePrinterHold(
-        latest.printerId,
-        sendingHolds,
-        options.testPages,
-      );
+      status.current!.printerHold = sendingHolds.get(latest.printerId) ?? null;
     }
     states.set(sale.id, {
       status,

@@ -1,3 +1,4 @@
+import { printingSample } from "./testing/a4-print-job.js";
 import { dateA4Job, readDeliveryAndClaim } from "./testing/a4-print-job.js";
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import { randomUUID } from "node:crypto";
@@ -153,9 +154,9 @@ async function queueA4(saleId: string, pagePrinterId: string, ms = 0) {
   return delivery.id;
 }
 
-async function pull(agentId: string, ms: number, exceptPrinterIds: readonly string[] = []) {
+async function pull(agentId: string, ms: number) {
   const { job, busyPrinterIds } = await withTransaction(suite.db, (tx) =>
-    claimInvoicePagePrint(tx, agentId, { exceptPrinterIds }, at(ms)),
+    claimInvoicePagePrint(tx, agentId, at(ms)),
   );
   if (job && !("claim" in job)) throw new Error("Expected an invoice");
   return { job, busyPrinterIds };
@@ -806,19 +807,18 @@ describe("one A4 job per printer", () => {
     expect((await row(later)).status).toBe("queued");
   });
 
-  it("skips a printer it is told to, and hands out another printer's invoice", async () => {
+  it("skips a printer printing a sample, and hands out another printer's invoice", async () => {
     const v = await venue();
     const x = await printer(v.agentOne);
     const y = await printer(v.agentOne);
     const onX = await queueA4(await fullInvoice(v.nodeId), x, 0);
     const onY = await queueA4(await fullInvoice(v.nodeId), y, 1_000);
 
-    expect((await pull(v.agentOne, 5_000, [x])).job?.claim.deliveryId).toBe(onY);
-    expect(await pull(v.agentOne, 5_000, [x])).toEqual({
-      job: undefined,
-      busyPrinterIds: [y],
-    });
+    const sample = await printingSample(suite.db, x, v.agentOne, at(0));
+    expect((await pull(v.agentOne, 5_000)).job?.claim.deliveryId).toBe(onY);
+    expect((await pull(v.agentOne, 5_000)).job).toBeUndefined();
     expect((await row(onX)).status).toBe("queued");
+    await suite.db.update(printJobs).set({ status: "done" }).where(eq(printJobs.id, sample));
     expect((await pull(v.agentOne, 5_000)).job?.claim.deliveryId).toBe(onX);
   });
 

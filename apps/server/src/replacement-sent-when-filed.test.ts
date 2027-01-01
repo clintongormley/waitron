@@ -162,7 +162,7 @@ const printOriginal = async (saleId: string) => printJob(saleId, await tillPrint
 /** What the dashboard's undelivered-invoice alert says of `saleId`, if it lists it. */
 async function alertOf(saleId: string) {
   const alerts = await inTx(venue, (tx) =>
-    invoiceDeliveryAlertSource({ testPages: { holdOn: () => null } }).read({
+    invoiceDeliveryAlertSource().read({
       tx,
       now: new Date(),
     }),

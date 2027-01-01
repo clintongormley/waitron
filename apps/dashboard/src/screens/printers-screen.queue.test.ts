@@ -30,6 +30,7 @@ import {
   retryIn,
   text,
   jobsRefusal,
+  timesShown,
   timeSentence,
   timeWords,
   selectTab,
@@ -1383,15 +1384,46 @@ it("shows office printer holds and allows viewing uncertain invoice pages", asyn
   const printing = { ...held, id: "printing-page", printerHold: null };
   const failed = { ...office, id: "failed-page", status: "failed", lastError: "printer_refused" };
   const switched = { ...failed, id: "switched-page", lastError: "switched" };
+  const sample = {
+    ...office,
+    pageDocument: "test_page",
+    printout: { kind: "test_page" },
+    canResend: false,
+  };
+  const printedSample = { ...sample, id: "printed-sample", status: "done" };
+  const failedSample = {
+    ...sample,
+    id: "failed-sample",
+    status: "failed",
+    lastError: "printer_refused",
+  };
   const uncertain = { ...office, id: "uncertain-page", status: "unknown", printerHold: null };
   const liveData = new LiveData();
   const listRecentJobs = vi
     .fn()
-    .mockResolvedValue([held, cover, queued, printing, failed, switched, uncertain]);
+    .mockResolvedValue([
+      held,
+      cover,
+      queued,
+      printing,
+      failed,
+      switched,
+      uncertain,
+      printedSample,
+      failedSample,
+    ]);
   const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
     api: stubApi({ liveData, listRecentJobs }),
   });
   await flush(el);
+  expect(timesShown(el, "Test page")).toBe(2);
+  expect(text(el, "[data-test=job-status-printed-sample]")).toBe("Done");
+  expect(text(el, "[data-test=job-status-failed-sample]")).toBe("Failed");
+  expect(text(el, "[data-test=job-error-failed-sample]")).toBe("the printer refused it");
+  for (const id of ["printed-sample", "failed-sample"]) {
+    expect(q(el, `[data-test=view-job-${id}]`)).toBeNull();
+    expect(q(el, `[data-test=resend-job-${id}]`)).toBeNull();
+  }
   expect(text(el, "[data-test=job-wait-held-page]")).toBe(
     "Back office is out of paper. The job will print when paper is available.",
   );

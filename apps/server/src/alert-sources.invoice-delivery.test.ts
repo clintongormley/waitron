@@ -1,3 +1,4 @@
+import { printingSample } from "./testing/a4-print-job.js";
 import { dateA4Job, readDeliveryAndClaim } from "./testing/a4-print-job.js";
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
@@ -51,7 +52,6 @@ import { createJobRunner } from "./job-runner.js";
 import { realSleep } from "./loop.js";
 import { mailSendJob, runMailPass } from "./mail-sender.js";
 import { deletePrinter } from "./printer-delete.js";
-import { createPageTestPages, type PageTestPages } from "./page-test-pages.js";
 import { invoiceDeliveryAlertSource, undeliveredInvoice } from "./alert-sources.js";
 import { insertCorrective } from "./testing/replacement-fixture.js";
 import { recordSyntheticInvoice, SYNTHETIC_CUSTOMER } from "./testing/synthetic-invoice.js";
@@ -226,30 +226,8 @@ async function secondPrinter(): Promise<string> {
   return printerId;
 }
 
-/** A store whose test page on `pagePrinterId` is printing and held for `hold`. */
-function heldTestPage(pagePrinterId: string, hold: A4HoldCode, now: Date): PageTestPages {
-  const pages = createPageTestPages(() => now.getTime());
-  pages.request(pagePrinterId, "es-ES");
-  const job = pages.claim("agent", [
-    {
-      id: pagePrinterId,
-      active: true,
-      agentId: "agent",
-      documentFormat: "application/pdf",
-      resolutionDpi: 600,
-    },
-  ])!;
-  pages.renew({ deliveryId: job.id, generation: 1, holder: "agent" }, hold);
-  return pages;
-}
-
-function alerts(
-  now: Date = LATER,
-  testPages: PageTestPages = createPageTestPages(() => now.getTime()),
-) {
-  return withTransaction(suite.db, (tx) =>
-    invoiceDeliveryAlertSource({ testPages }).read({ tx, now }),
-  );
+function alerts(now: Date = LATER) {
+  return withTransaction(suite.db, (tx) => invoiceDeliveryAlertSource().read({ tx, now }));
 }
 
 describe("invoiceDeliveryAlertSource", () => {
@@ -418,7 +396,6 @@ describe("invoiceDeliveryAlertSource", () => {
     const read = (available: boolean) =>
       withTransaction(suite.db, (tx) =>
         invoiceDeliveryAlertSource({
-          testPages: createPageTestPages(() => LATER.getTime()),
           invoiceEmailAvailable: async () => available,
         }).read({ tx, now: LATER }),
       );
@@ -446,7 +423,6 @@ describe("invoiceDeliveryAlertSource", () => {
     await attempt(v, email.saleId, "email", "queued");
     const rows = await withTransaction(suite.db, (tx) =>
       invoiceDeliveryAlertSource({
-        testPages: createPageTestPages(() => LATER.getTime()),
         invoiceEmailAvailable: () => Promise.reject(new Error("unreadable settings")),
       }).read({ tx, now: LATER }),
     );
@@ -872,7 +848,6 @@ describe("invoiceDeliveryAlertSource", () => {
         officePrinters: new Map(),
         sendingHolds: new Map(),
         sendingPrinters: new Set(),
-        testPages: createPageTestPages(() => LATER.getTime()),
       });
 
     expect(
@@ -1115,9 +1090,7 @@ describe("invoiceDeliveryAlertSource's database reads", () => {
           return (value as (...a: unknown[]) => unknown).bind(target);
         },
       });
-      return invoiceDeliveryAlertSource({
-        testPages: createPageTestPages(() => LATER.getTime()),
-      }).read({
+      return invoiceDeliveryAlertSource().read({
         tx: counted,
         now: LATER,
       });
@@ -1264,9 +1237,13 @@ describe("invoiceDeliveryAlertSource, while an office printer holds a job", () =
     const queued = await invoice(v);
     await attempt(v, queued.saleId, "a4", "queued");
 
-    expect(
-      await alerts(DUE_PLUS_TWO, heldTestPage(v.officeId, "cover_open", DUE_PLUS_TWO)),
-    ).toEqual([
+    const sample = await printingSample(suite.db, v.officeId, v.agentId, DUE_PLUS_TWO);
+    expect(await alerts(DUE_PLUS_TWO)).toEqual([]);
+    await suite.db
+      .update(printJobs)
+      .set({ printerHold: "cover_open" })
+      .where(eq(printJobs.id, sample));
+    expect(await alerts(DUE_PLUS_TWO)).toEqual([
       {
         key: `invoice_delivery.undelivered:${queued.saleId}`,
         code: "invoice_delivery.queued_behind_hold",
@@ -1290,7 +1267,8 @@ describe("invoiceDeliveryAlertSource, while an office printer holds a job", () =
     const queued = await invoice(v);
     await attempt(v, queued.saleId, "a4", "queued");
 
-    const raised = await alerts(DUE_PLUS_TWO, heldTestPage(upstairs, "paper_jam", DUE_PLUS_TWO));
+    await printingSample(suite.db, upstairs, v.agentId, DUE_PLUS_TWO, "paper_jam");
+    const raised = await alerts(DUE_PLUS_TWO);
 
     expect(raised.filter((a) => a.key === `invoice_delivery.undelivered:${queued.saleId}`)).toEqual(
       [

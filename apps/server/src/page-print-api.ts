@@ -23,7 +23,7 @@ import {
 import type { Logger } from "./logger.js";
 import { asObject } from "./bill-payments-api.js";
 import { requireAgent } from "./print-agent-session.js";
-import { expireInvoiceDeliveryClaims, type InvoiceDeliveryClaim } from "./invoice-delivery.js";
+import { expireInvoiceDeliveryClaims } from "./invoice-delivery.js";
 import {
   claimInvoicePagePrint,
   renewInvoicePagePrint,
@@ -35,10 +35,9 @@ import { renderInvoiceRaster } from "./invoice-raster.js";
 import { encodeInvoiceRaster } from "./invoice-raster-encode.js";
 import type { ReceiptDocumentInput } from "./receipt-document.js";
 import type { ReceiptQrText } from "@waitron/fiscal";
-import type { PageTestPages } from "./page-test-pages.js";
 import { sampleDocument } from "./sample-receipt.js";
 
-import { pagePrinterColumns, type PagePrinter } from "./page-printers.js";
+import type { PagePrinter } from "./page-printers.js";
 
 export type PageFormat = PagePrinter["documentFormat"];
 
@@ -53,8 +52,6 @@ export interface PagePrintApiDeps {
   readInvoiceDocument: (tx: Transaction, saleId: string) => Promise<ReceiptDocumentInput>;
   /** Tests hold a render here; production renders with {@link renderInvoicePage}. */
   render?: RenderInvoicePage;
-  /** Shared with the management route that requests them. */
-  testPages: PageTestPages;
   receiptQrText?: ReceiptQrText;
   now?: () => Date;
 }
@@ -80,10 +77,6 @@ export const renderInvoicePage: RenderInvoicePage = async (document, format, res
 };
 
 type PageClaim = { id: string; holder: string };
-
-function testPageClaim({ id, holder }: PageClaim): InvoiceDeliveryClaim {
-  return { deliveryId: id, generation: 1, holder };
-}
 
 async function heldPage(tx: Transaction, { id, holder }: PageClaim) {
   const [job] = await tx
@@ -145,39 +138,10 @@ export function mountPagePrintApi(app: Hono, deps: PagePrintApiDeps, log: Logger
     run(c, log, async () => {
       const { agentId } = await requireAgent({ db: deps.db }, c);
       const at = now();
-      // The test page is claimed inside the transaction too, so an overlapping claim sees it.
-      const job = await withTransaction(deps.db, async (tx) => {
-        const { job: invoice, busyPrinterIds } = await claimInvoicePagePrint(
-          tx,
-          agentId,
-          { exceptPrinterIds: deps.testPages.printingOn() },
-          at,
-        );
-        if (invoice !== undefined || !deps.testPages.anyWaiting()) return invoice;
-        const offices = (await tx
-          .select(pagePrinterColumns)
-          .from(printers)
-          .where(isA4Printer())) as PagePrinter[];
-        const page = deps.testPages.claim(agentId, offices, busyPrinterIds);
-        if (page === undefined) return undefined;
-        return { page, printer: offices.find(({ id }) => id === page.pagePrinterId)! };
-      });
+      const { job } = await withTransaction(deps.db, (tx) =>
+        claimInvoicePagePrint(tx, agentId, at),
+      );
       if (job === undefined) return c.body(null, 204);
-      if ("page" in job) {
-        const { page, printer } = job;
-        return c.json({
-          id: page.id,
-          printer: {
-            id: printer.id,
-            host: printer.host,
-            port: printer.port,
-            resourcePath: printer.resourcePath,
-            documentFormat: printer.documentFormat,
-            media: printer.media,
-            resolutionDpi: printer.resolutionDpi,
-          },
-        });
-      }
       return c.json({
         id: job.jobId,
         printer: job.printer,
@@ -188,19 +152,6 @@ export function mountPagePrintApi(app: Hono, deps: PagePrintApiDeps, log: Logger
   app.post("/print-api/agent/page-jobs/:id/document", (c) =>
     run(c, log, async () => {
       const { claim } = await claimFrom(c);
-      if (deps.testPages.knows(claim.id)) {
-        const held = deps.testPages.printing(testPageClaim(claim));
-        if (held === undefined) throw new AppError("invoice_delivery.claim_lost", {});
-        const bytes = await render(
-          sampleDocument(deps.receiptQrText, held.receiptLocale),
-          held.format,
-          held.resolutionDpi,
-        );
-        return c.body(new Uint8Array(bytes), 200, {
-          "content-type": held.format,
-          "cache-control": "no-store",
-        });
-      }
       const at = now();
       const read = await withTransaction(deps.db, async (tx) => {
         await expireInvoiceDeliveryClaims(tx, at);
@@ -253,12 +204,6 @@ export function mountPagePrintApi(app: Hono, deps: PagePrintApiDeps, log: Logger
     run(c, log, async () => {
       const { claim, body } = await claimFrom(c);
       const hold = readHold(body);
-      if (deps.testPages.knows(claim.id)) {
-        if (!deps.testPages.renew(testPageClaim(claim), hold)) {
-          throw new AppError("invoice_delivery.claim_lost", {});
-        }
-        return c.body(null, 204);
-      }
       const at = now();
       const renewed = await withTransaction(deps.db, async (tx) =>
         renewInvoicePagePrint(tx, await heldPage(tx, claim), hold, at),
@@ -272,12 +217,6 @@ export function mountPagePrintApi(app: Hono, deps: PagePrintApiDeps, log: Logger
     run(c, log, async () => {
       const { claim, body } = await claimFrom(c);
       const outcome = readOutcome(body);
-      if (deps.testPages.knows(claim.id)) {
-        if (!deps.testPages.report(testPageClaim(claim), outcome)) {
-          throw new AppError("invoice_delivery.claim_lost", {});
-        }
-        return c.body(null, 204);
-      }
       const reported = await withTransaction(deps.db, async (tx) =>
         reportInvoicePagePrint(tx, await heldPage(tx, claim), outcome, now()),
       );

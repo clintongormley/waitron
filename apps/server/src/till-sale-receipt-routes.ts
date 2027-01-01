@@ -229,7 +229,6 @@ export function mountTillSaleReceiptRoutes(
           includeInvoiceRecipientEmail: canDeliverInvoice,
           offerA4Retry: canDeliverInvoice,
           printers: invoicePrinterOffer(tx, requestCfg(deps.cfg, session)),
-          testPages: deps.testPages,
         });
       };
       const current = await deps.db.withWriteLock(async () => {

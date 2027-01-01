@@ -37,7 +37,6 @@ import { reserveInvoiceDelivery } from "./invoice-delivery.js";
 import { readInvoiceDocument } from "./invoice-document.js";
 import { mountPrintApi } from "./print-api.js";
 import { createPairingMode } from "./pairing-mode.js";
-import { createPageTestPages } from "./page-test-pages.js";
 import { sampleDocument } from "./sample-receipt.js";
 import type { ReceiptDocumentInput } from "./receipt-document.js";
 import type { TradingContext } from "./trading-context.js";
@@ -128,7 +127,6 @@ async function venue(opts: { render?: Render } = {}) {
         state.reads++;
         return state.now;
       },
-      testPages: createPageTestPages(() => state.now.getTime()),
       readInvoiceDocument: (tx, saleId) => readInvoiceDocument(backend, tx, cfg, saleId),
       layOutSaleReceipt: () => Promise.reject(new Error("No receipt is laid out here")),
       ...(opts.render === undefined ? {} : { renderInvoicePage: opts.render }),
@@ -858,52 +856,6 @@ describe("a test page the printer is holding", () => {
 
     expect((await agentPost(v, `${job.id}/result`, { status: "sent" })).status).toBe(204);
     expect(await outcome(v, office)).toEqual({ id: page.id, status: "sent" });
-  });
-
-  it("answers a printer's held test page's hold, and null for any other printer or state", () => {
-    const state = { now: at(0) };
-    const holds: (string | null)[] = [];
-    const pages = createPageTestPages(
-      () => state.now.getTime(),
-      () => {
-        holds.push(pages.holdOn("x"));
-      },
-    );
-    const printers = ["x", "y"].map((id) => ({
-      id,
-      active: true,
-      agentId: "agent",
-      documentFormat: "application/pdf" as const,
-      resolutionDpi: 300,
-    }));
-    expect(pages.holdOn("x")).toBeNull();
-    pages.request("x", "es-ES");
-    pages.request("y", "es-ES");
-    expect(pages.holdOn("x")).toBeNull();
-    const onX = pages.claim("agent", printers)!;
-    const onY = pages.claim("agent", printers)!;
-    const claimOf = (job: typeof onX) => ({
-      deliveryId: job.id,
-      generation: 1,
-      holder: "agent",
-    });
-    expect(onX.pagePrinterId).toBe("x");
-
-    state.now = at(20_000);
-    expect(pages.renew(claimOf(onX), "paper_out")).toBe(true);
-    expect(pages.renew(claimOf(onX), "paper_out")).toBe(true);
-    expect(pages.renew(claimOf(onY), null)).toBe(true);
-    expect(pages.holdOn("x")).toBe("paper_out");
-    expect(pages.holdOn("y")).toBeNull();
-    expect(pages.holdOn("z")).toBeNull();
-    expect(pages.renew({ ...claimOf(onX), deliveryId: randomUUID() }, "paper_jam")).toBe(false);
-    expect(pages.holdOn("x")).toBe("paper_out");
-
-    expect(pages.report(claimOf(onY), { status: "sent" })).toBe(true);
-    state.now = at(80_000);
-    expect(pages.holdOn("x")).toBeNull();
-    expect(pages.read("x")).toMatchObject({ status: "unknown", failureCode: "timeout" });
-    expect(holds).toEqual(["paper_out", null]);
   });
 });
 

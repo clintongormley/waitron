@@ -90,7 +90,6 @@ export interface TillApiDeps {
   /** "Check the time": mounts the till's clock check when the seat can confirm a stop. */
   boxClock?: TillBoxClockDeps;
   invoiceEmailAvailable?: (tx: Transaction) => Promise<boolean>;
-  testPages?: Pick<import("./page-test-pages.js").PageTestPages, "holdOn">;
   workforceEnabled?: boolean;
   attendanceResponsesEnabled?: boolean;
   /** Unset, Find a bill matches as it does while the list is being built. */
