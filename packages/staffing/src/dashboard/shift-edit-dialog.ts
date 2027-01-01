@@ -74,7 +74,10 @@ export class ShiftEditDialog extends LitElement {
   @state() private draft: Draft = empty();
   @state() private busy = false;
   get submitting() {
-    return this.busy;
+    return this.open && this.busy;
+  }
+  get hasEdits() {
+    return this.open && !same(this.draft, this.baseline);
   }
   readonly #feedback = new FormFeedback(this);
   @state() private reloading = false;
@@ -214,13 +217,15 @@ export class ShiftEditDialog extends LitElement {
     const refused = t(
       this.conflict === "delete" ? "staffing.shift.delete_changed" : "staffing.shift.changed",
     );
-    return same(this.draft, this.baseline)
-      ? refused
-      : `${refused} ${t("staffing.shift.changes_kept")}`;
+    return !this.hasEdits ? refused : `${refused} ${t("staffing.shift.changes_kept")}`;
   }
-  /** Whether the refusal says this window's shift was changed or deleted by somebody else. */
   private async offersReload(code: string, action: "save" | "delete"): Promise<boolean> {
-    if (code !== "shift.changed" && code !== "shift.not_found") return false;
+    if (
+      code !== "shift.changed" &&
+      code !== "shift.not_found" &&
+      !(this.shiftId && code === "roster.not_draft")
+    )
+      return false;
     const identity = this.identity;
     this.conflict = code === "shift.not_found" ? "gone" : action;
     this.confirmation = undefined;

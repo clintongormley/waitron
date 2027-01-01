@@ -350,9 +350,9 @@ export class RotaView extends LitElement {
     }
     const read = this.read;
     if (!read || read.week !== this.week || id === this.#closing || this.busy) return;
+    if (this.editor?.shiftId === id) return;
     if (read.version?.status === "published")
       return this.refuseShift(t("staffing.rota.already_published"));
-    if (this.editor?.shiftId === id) return;
     const shift = read.shifts.find((s) => s.shiftId === id);
     if (!shift) return this.refuseShift(t("staffing.rota.shift_unavailable"));
     const loose = read.days.find((day) => day.notInSlot.some((n) => n.shiftId === id));
@@ -475,7 +475,11 @@ export class RotaView extends LitElement {
         warningRead = this.#watchWarnings(week);
         if (read.version?.status === "published") {
           this.publishing = false;
-          this.editor = undefined;
+          if (
+            !this.editor?.shiftId ||
+            !this.renderRoot.querySelector<ShiftEditDialog>("rota-shift-dialog")?.hasEdits
+          )
+            this.editor = undefined;
         }
         const picked = this.picked;
         const listed = picked
