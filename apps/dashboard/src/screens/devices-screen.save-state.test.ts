@@ -58,8 +58,7 @@ const printer = (id: string, name: string, extra: Partial<Printer> = {}): Printe
 const printers = [
   printer("pr1", "Kitchen"),
   printer("pr2", "Terrace"),
-  // Switched off since the till chose it; the till may keep it.
-  printer("pr3", "Counter", { active: false }),
+  printer("pr3", "Counter"),
   printer("pr4", "Drawer", { hasCashDrawer: true }),
 ];
 

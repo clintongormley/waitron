@@ -1726,7 +1726,7 @@ it.each(["connection.failed", "device_profile.not_found"])(
 );
 
 describe("device-profiles-screen printer lists", () => {
-  function printer(id: string, name: string, active = true): Printer {
+  function printer(id: string, name: string): Printer {
     return {
       id,
       name,
@@ -1746,7 +1746,7 @@ describe("device-profiles-screen printer lists", () => {
       lastDeliveryFailure: null,
       lastDeliveryFailureAt: null,
       lastPrintAgentId: null,
-      active,
+      active: true,
     };
   }
 
@@ -1754,7 +1754,6 @@ describe("device-profiles-screen printer lists", () => {
     printer("pr1", "Bar"),
     printer("pr2", "Kitchen"),
     printer("pr3", "Terrace"),
-    printer("pr4", "Old", false),
   ];
 
   const listedProfile: DeviceProfile = {
@@ -1819,28 +1818,6 @@ describe("device-profiles-screen printer lists", () => {
     expect(savedLists(api)).toEqual({
       receiptPrinterIds: ["pr2", "pr1", "pr3"],
       paymentSlipPrinterIds: ["pr3"],
-    });
-  });
-
-  it("keeps an existing switched-off assignment removable and disables its other jobs", async () => {
-    const withOld: DeviceProfile = { ...listedProfile, paymentSlipPrinterIds: ["pr4", "pr3"] };
-    const { api, el } = await editListed({
-      getDeviceProfile: vi.fn().mockResolvedValue(withOld),
-    });
-    const oldSlip = profilePrinterControl<HTMLInputElement>(el, "payment-slip-printers-pr4")!;
-    const oldReceipt = profilePrinterControl<HTMLInputElement>(el, "receipt-printers-pr4")!;
-    expect(oldSlip.checked).toBe(true);
-    expect(oldSlip.disabled).toBe(false);
-    expect(oldSlip.getAttribute("aria-label")).toMatch(/: Old, desactivada$/);
-    expect(oldReceipt.checked).toBe(false);
-    expect(oldReceipt.disabled).toBe(true);
-    expect(profilePrinterControl(el, "payment-slip-printers-default-pr4")).toBeNull();
-    await expectSaveQuiet(el);
-    rename(el);
-    await save(el);
-    expect(savedLists(api)).toEqual({
-      receiptPrinterIds: ["pr2", "pr1"],
-      paymentSlipPrinterIds: ["pr4", "pr3"],
     });
   });
 
@@ -3966,15 +3943,15 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
     expect(savedExtras(api)).toMatchObject({ receiptPrinterDefaultId: "pr2" });
   });
 
-  it("sets the default when the first usable printer joins a switched-off assignment", async () => {
+  it("sets the default when the first usable drawer printer joins one without a drawer", async () => {
     const { api, el } = await editListed(
-      { listPrinters: async () => [venuePrinters[0]!, { ...venuePrinters[1]!, active: false }] },
-      { ...listedProfile, receiptPrinterIds: ["pr2"], receiptPrinterDefaultId: null },
+      {},
+      { ...listedProfile, cashDrawerPrinterIds: ["pr2"], cashDrawerPrinterDefaultId: null },
     );
-    toggle(el, "receipt-printers-pr1", true);
+    toggle(el, "cash-drawer-printers-pr1", true);
     await flush(el);
     await save(el);
-    expect(savedExtras(api)).toMatchObject({ receiptPrinterDefaultId: "pr1" });
+    expect(savedExtras(api)).toMatchObject({ cashDrawerPrinterDefaultId: "pr1" });
   });
 
   it("keeps Save quiet after undoing an added printer on a job with no default", async () => {
@@ -3987,38 +3964,30 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
   });
 
   it("clears the default when no remaining assignment can be chosen", async () => {
-    const { api, el } = await editListed({
-      listPrinters: async () => [venuePrinters[0]!, { ...venuePrinters[1]!, active: false }],
-    });
-    toggle(el, "receipt-printers-pr1", false);
+    const { api, el } = await editListed(
+      {},
+      {
+        ...listedProfile,
+        cashDrawerPrinterIds: ["pr2", "pr1"],
+        cashDrawerPrinterDefaultId: "pr1",
+      },
+    );
+    toggle(el, "cash-drawer-printers-pr1", false);
     await flush(el);
     await save(el);
-    expect(savedExtras(api)).toMatchObject({ receiptPrinterDefaultId: null });
+    expect(savedExtras(api)).toMatchObject({ cashDrawerPrinterDefaultId: null });
   });
 
-  it.each([true, false])(
-    "keeps keyboard focus in the editor after a switched-off printer disappears (another row: %s)",
-    async (anotherPrinter) => {
-      const { el } = await editListed(
-        {
-          listPrinters: async () => [
-            ...(anotherPrinter ? [venuePrinters[0]!] : []),
-            { ...venuePrinters[1]!, active: false },
-          ],
-        },
-        { ...listedProfile, receiptPrinterIds: ["pr2"], receiptPrinterDefaultId: "pr2" },
-      );
-      await selectProfileTab(el, "equipment");
-      const tick = profilePrinterControl<HTMLInputElement>(el, "receipt-printers-pr2")!;
-      const root = profilePrinterTable(el)!.shadowRoot!;
-      tick.focus();
-      await userEvent.keyboard(" ");
-      expect(tick.isConnected).toBe(false);
-      const scope = anotherPrinter ? root : el.shadowRoot!;
-      const target = anotherPrinter ? "[data-sort=receiptPrinterIds]" : "[data-test=profile-save]";
-      expect(scope.activeElement).toBe(scope.querySelector(target));
-    },
-  );
+  it("keeps keyboard focus in the editor after a drawerless printer's tick disappears", async () => {
+    const { el } = await editListed({}, { ...listedProfile, cashDrawerPrinterIds: ["pr2"] });
+    await selectProfileTab(el, "equipment");
+    const tick = profilePrinterControl<HTMLInputElement>(el, "cash-drawer-printers-pr2")!;
+    const root = profilePrinterTable(el)!.shadowRoot!;
+    tick.focus();
+    await userEvent.keyboard(" ");
+    expect(tick.isConnected).toBe(false);
+    expect(root.activeElement).toBe(root.querySelector("[data-sort=cashDrawerPrinterIds]"));
+  });
 
   it("lets staff remove a saved drawer assignment from a printer without a drawer", async () => {
     const { api, el } = await editListed(
@@ -4085,7 +4054,7 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
     },
   );
 
-  function a4(id: string, name: string, active = true): PagePrinterRow {
+  function a4(id: string, name: string): PagePrinterRow {
     return {
       id,
       name,
@@ -4096,12 +4065,12 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
       supportedFormats: ["application/pdf"],
       media: "iso_a4_210x297mm",
       resolutionDpi: 300,
-      active,
+      active: true,
       agentId: "ag1",
       agentName: "Box",
     };
   }
-  const offices = [a4("pg1", "Office"), a4("pg2", "Storeroom", false), a4("pg3", "Reception")];
+  const offices = [a4("pg1", "Office"), a4("pg3", "Reception")];
 
   function equipmentSwitches(el: DeviceProfilesScreen, group: string) {
     return group === "profile-readers"
@@ -4264,17 +4233,17 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
     });
 
     it.each([
-      ["en-GB", "switched off", "Invoice"],
-      ["es-ES", "desactivada", "Factura"],
+      ["en-GB", "Invoice"],
+      ["es-ES", "Factura"],
     ] as const)(
-      "names each printer plainly with its paper and state in grey, in %s",
-      async (locale, off, invoice) => {
+      "names each printer plainly with its paper in grey, in %s",
+      async (locale, invoice) => {
         const before = currentLocale();
         onTestFinished(() => setLocale(before));
         setLocale(locale);
         const { el } = await editListed(withOffices, {
           ...invoiceProfile,
-          invoicePrinterIds: ["pg3", "pr2", "pg2"],
+          invoicePrinterIds: ["pg3", "pr2"],
         });
         await selectProfileTab(el, "equipment");
         const root = profilePrinterTable(el)!.shadowRoot!;
@@ -4290,13 +4259,8 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
           ["Kitchen 80 mm", "Kitchen", "80 mm"],
           ["Office A4", "Office", "A4"],
           ["Reception A4", "Reception", "A4"],
-          [`Storeroom A4 · ${off}`, "Storeroom", `A4 · ${off}`],
           ["Terrace 80 mm", "Terrace", "80 mm"],
         ]);
-        const storeroom = profilePrinterControl<HTMLInputElement>(el, "invoice-printers-pg2")!;
-        expect(storeroom.getAttribute("aria-label")).toMatch(
-          new RegExp(`^${invoice}[^:]*: Storeroom, ${off}$`),
-        );
         expect(
           profilePrinterControl<HTMLInputElement>(el, "invoice-printers-pg3")!.getAttribute(
             "aria-label",

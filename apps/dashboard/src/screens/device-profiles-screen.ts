@@ -1655,11 +1655,8 @@ export class DeviceProfilesScreen extends LitElement {
       await (root.host as WtDataTable<PrinterAssignmentRow>).updateComplete;
       // The focused tick can move or disappear when an assignment changes.
       if (this.ownerDocument.activeElement === this.ownerDocument.body) {
-        const fallback =
-          (root.host.isConnected
-            ? root.querySelector<HTMLElement>(`[data-sort=${list.key}]`)
-            : null) ?? this.renderRoot.querySelector<HTMLElement>("[data-test=profile-save]");
-        (checkbox.isConnected ? checkbox : fallback)?.focus();
+        const heading = root.querySelector<HTMLElement>(`[data-sort=${list.key}]`);
+        (checkbox.isConnected ? checkbox : heading)?.focus();
       }
     }
   }
@@ -2286,14 +2283,12 @@ export class DeviceProfilesScreen extends LitElement {
       ...this.printers,
       ...pagePrinterChoices(this.pagePrinters),
     ];
-    const assigned = PRINTER_LISTS.flatMap(({ key }) => this.draftPrinterLists[key]);
-    const visible = rows.filter(({ id, active }) => active || assigned.includes(id));
     return renderDeviceProfilePrinterLists({
       loading: this.#printerReads.loading,
       reading: this.#printerReads.reading,
       readFailed:
         this.#queries.failing("listPrinters") || this.#queries.failing("listPagePrinters"),
-      rows: visible,
+      rows,
       lists: PRINTER_LISTS.map((list) => ({
         list,
         listed: this.draftPrinterLists[list.key],
@@ -2303,7 +2298,7 @@ export class DeviceProfilesScreen extends LitElement {
         defaultValue: this.draftPrinterLists[list.defaultKey] ?? "",
       })),
       onPrinterToggle: (checkbox, list, printerId) => {
-        void this.#onPrinterToggle(checkbox, list, printerId, visible);
+        void this.#onPrinterToggle(checkbox, list, printerId, rows);
       },
       onPrinterDefault: (list, printerId) => this.#onPrinterDefault(list, printerId),
     });

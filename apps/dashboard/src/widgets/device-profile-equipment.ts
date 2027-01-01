@@ -2,7 +2,7 @@ import { type ReactiveControllerHost, type TemplateResult, css, html, nothing } 
 import { repeat } from "lit/directives/repeat.js";
 import { createLabelComparator } from "@waitron/shared";
 import type { DataTableColumn } from "@waitron/ui/src/components/wt-data-table.js";
-import { type PrinterPaper, printerDetail } from "@waitron/ui";
+import type { PrinterPaper } from "@waitron/ui";
 import { printerChoiceDetail } from "../i18n/domain.js";
 import { currentLocale, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
@@ -29,15 +29,8 @@ export interface PrinterList {
 export interface PrinterAssignmentRow {
   id: string;
   name: string;
-  active: boolean;
   paperWidth: PrinterPaper;
   hasCashDrawer?: boolean;
-}
-
-/** A printer's name for a sentence, with "switched off" in words where it is. */
-function spokenName(printer: PrinterAssignmentRow): string {
-  if (printer.active) return printer.name;
-  return `${printer.name}, ${printerDetail(currentLocale(), { state: "switched_off" })}`;
 }
 
 export function availableForPrinterJob(
@@ -45,10 +38,9 @@ export function availableForPrinterJob(
   job: PrinterListKey,
 ): boolean {
   return (
-    printer.active &&
-    (job === "invoicePrinterIds" ||
-      (printer.hasCashDrawer !== undefined &&
-        (job !== "cashDrawerPrinterIds" || printer.hasCashDrawer)))
+    job === "invoicePrinterIds" ||
+    (printer.hasCashDrawer !== undefined &&
+      (job !== "cashDrawerPrinterIds" || printer.hasCashDrawer))
   );
 }
 
@@ -165,9 +157,6 @@ export const profileEquipmentStyles = css`
     block-size: var(--wt-space-4);
     accent-color: var(--wt-color-primary);
   }
-  wt-data-table[data-test="printer-assignments"]::part(printer-checkbox):disabled {
-    opacity: var(--wt-opacity-disabled);
-  }
   wt-data-table[data-test="printer-assignments"]::part(printer-note) {
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-sm);
@@ -270,7 +259,6 @@ function printerColumn<L extends PrinterList>(
           >–</span
         >`;
       }
-      const unavailable = !availableForPrinterJob(printer, list.key);
       const note = drawerless ? t("device_profiles.no_drawer_attached") : "";
       return html`<span part="printer-assignment">
         <label part="printer-tick">
@@ -282,10 +270,9 @@ function printerColumn<L extends PrinterList>(
             data-printer-id=${printer.id}
             ?data-printer-drawerless=${drawerless}
             name=${list.key}
-            aria-label="${label}: ${spokenName(printer)}${note ? ` (${note})` : ""}"
+            aria-label="${label}: ${printer.name}${note ? ` (${note})` : ""}"
             aria-invalid=${error ? "true" : nothing}
             .checked=${checked}
-            ?disabled=${unavailable && !checked}
             @change=${(event: Event) =>
               onPrinterToggle(event.currentTarget as HTMLInputElement, list, printer.id)}
           />
@@ -298,7 +285,7 @@ function printerColumn<L extends PrinterList>(
               ? html`<span part="printer-note" data-test="${list.test}-current-${printer.id}"
                   >${t("device_profiles.printer_default")}</span
                 >`
-              : unavailable
+              : drawerless
                 ? nothing
                 : html`<wt-button
                     variant="link"

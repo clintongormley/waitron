@@ -1456,19 +1456,13 @@ export class DevicesScreen extends LitElement {
     return { value: printer.id, label: printer.name, trailing };
   }
 
-  /** Keep a stored printer visible on its profile so a switched-off choice can be seen. */
-  #printerOptions(
-    role: PrinterRole,
-    profile: DeviceProfile | undefined,
-    held: string | null,
-  ): ComboboxOption[] {
+  #printerOptions(role: PrinterRole, profile: DeviceProfile | undefined): ComboboxOption[] {
     const ids = profile?.[role.list] ?? [];
     const drawer = role.field === "drawer" || role.field === "invoice";
-    const keep = this.editForm.profileId === this.editing?.deviceProfileId ? held : null;
     const pool = this.#rolePrinters(role);
     const listed = ids.flatMap((id) => {
       const printer = pool.find((p) => p.id === id);
-      return printer !== undefined && (printer.active || printer.id === keep) ? [printer] : [];
+      return printer === undefined ? [] : [printer];
     });
     const fallback = pool.find((p) => p.id === profile?.[role.defaultKey]);
     const followed =
@@ -2279,9 +2273,7 @@ export class DevicesScreen extends LitElement {
                 ${pending ? firstReadNotice(this.#printerRead.view, readStateCopy(currentLocale()), undefined, true) : nothing}
                 ${printers.map((role) => {
                   const loading = this.printerListsRead.size < 2;
-                  const options = loading
-                    ? []
-                    : this.#printerOptions(role, profile, this.#storedChoice(device, role));
+                  const options = loading ? [] : this.#printerOptions(role, profile);
                   return html`<div class="printer-field ${pending ? "pending" : ""}">
                     ${pending && this.#printerRead.view !== "quiet" ? html`<wt-placeholder></wt-placeholder>` : nothing}
                     <wt-combobox

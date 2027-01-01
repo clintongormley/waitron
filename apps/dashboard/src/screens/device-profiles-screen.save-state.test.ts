@@ -63,8 +63,7 @@ const printers = [
   printer("pr3", "Terrace"),
   printer("pr4", "Drawer", { hasCashDrawer: true }),
   printer("pr5", "Side counter", { hasCashDrawer: true }),
-  // Switched off since the slip list took it; the list keeps it.
-  printer("pr-old", "Old", { active: false }),
+  printer("pr-old", "Old"),
 ];
 
 const readers: ReaderRow[] = [
