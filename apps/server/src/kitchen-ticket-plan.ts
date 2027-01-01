@@ -10,6 +10,7 @@ import {
 import {
   readStations,
   type FiredItem,
+  type OrderHeader,
   buildTicketItems,
   readOrderHeader,
   atFiredQuantity,
@@ -90,6 +91,31 @@ export function routeKitchenTickets(
     }
   }
   return routes;
+}
+export function correctionRoutes(
+  byStation: ReadonlyMap<string, readonly { orderId: string }[]>,
+  stations: ReadonlyMap<string, { name: string }>,
+  mappings: readonly PrinterMapping[],
+  headers: ReadonlyMap<string, OrderHeader>,
+) {
+  const sorted = [...byStation.keys()].sort((a, b) =>
+    compareStationNames(stations.get(a)!.name, stations.get(b)!.name),
+  );
+  return routeKitchenTickets(sorted, mappingsByStation(mappings)).map((route) => {
+    const ids = new Set(
+      route.stationIds.flatMap((id) => byStation.get(id)!.map((item) => item.orderId)),
+    );
+    const orders = [...ids]
+      .map((id) => headers.get(id)!)
+      .sort((a, b) => Number(a.orderNumber) - Number(b.orderNumber));
+    return {
+      ...route,
+      orders,
+      orderNumbers: orders.map((order) => order.orderNumber),
+      tableLabel:
+        [...new Set(orders.flatMap((order) => order.tableLabel ?? []))].join(" · ") || null,
+    };
+  });
 }
 /**
  * What one printer's whole paper prints of the rest of the order when the paper joins more than one
