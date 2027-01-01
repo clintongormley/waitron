@@ -1007,6 +1007,20 @@ it("changes the product's unit on update", async () => {
   expect(updated.unitId).toBe(other.id);
 });
 
+it.each(["image", "variants.1.image"])("names a missing photo at %s", async (field) => {
+  const image = libraryImageName("removed.webp");
+  const body =
+    field === "image"
+      ? { ...input, image }
+      : { ...input, variants: [input.variants[0], { ...input.variants[1], image }] };
+  await expect(
+    withTransaction(fx.db, (tx) => saveProductEditor(tx, null, body, "en")),
+  ).rejects.toMatchObject({
+    code: "product.invalid",
+    params: { field, reason: "image.not_found" },
+  });
+});
+
 it("rolls back product and variants when a supporting association fails", async () => {
   // An attachment naming no stored list is the failure this reaches for: the product and its
   // variants roll back with it.

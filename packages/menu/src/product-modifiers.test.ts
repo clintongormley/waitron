@@ -405,7 +405,10 @@ describe("what a product's attachment write refuses", () => {
     );
 
     expect(error).toEqual(
-      expect.objectContaining({ code: "product.invalid", params: { field: "modifiers.1.id" } }),
+      expect.objectContaining({
+        code: "product.invalid",
+        params: { field: "modifiers.1.id", reason: "list.not_found" },
+      }),
     );
   });
 
@@ -415,7 +418,10 @@ describe("what a product's attachment write refuses", () => {
     );
 
     expect(error).toEqual(
-      expect.objectContaining({ code: "product.invalid", params: { field: "modifiers.0.id" } }),
+      expect.objectContaining({
+        code: "product.invalid",
+        params: { field: "modifiers.0.id", reason: "list.not_found" },
+      }),
     );
   });
 
@@ -424,14 +430,20 @@ describe("what a product's attachment write refuses", () => {
       writeProductModifiers(tx, dishes.burger, [{ kind: "extras", id: options.doneness }]),
     );
     expect(asExtras).toEqual(
-      expect.objectContaining({ code: "product.invalid", params: { field: "modifiers.0.id" } }),
+      expect.objectContaining({
+        code: "product.invalid",
+        params: { field: "modifiers.0.id", reason: "list.not_found" },
+      }),
     );
 
     const asOptions = await refusal((tx) =>
       writeProductModifiers(tx, dishes.burger, [{ kind: "options", id: extras.breads }]),
     );
     expect(asOptions).toEqual(
-      expect.objectContaining({ code: "product.invalid", params: { field: "modifiers.0.id" } }),
+      expect.objectContaining({
+        code: "product.invalid",
+        params: { field: "modifiers.0.id", reason: "list.not_found" },
+      }),
     );
   });
 
@@ -451,7 +463,10 @@ describe("what a product's attachment write refuses", () => {
         ]),
       );
       expect(error).toEqual(
-        expect.objectContaining({ code: "product.invalid", params: { field: "modifiers.1.id" } }),
+        expect.objectContaining({
+          code: "product.invalid",
+          params: { field: "modifiers.1.id", reason: "list.not_found" },
+        }),
       );
 
       expect(await readProductModifiers(tx, [dishes.burger])).toEqual(

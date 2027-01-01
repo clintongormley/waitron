@@ -166,8 +166,7 @@ declare module "@waitron/shared" {
      */
     "product.offered_as_extra": { field: string; extraLists: { id: string; name: string }[] };
     "product.name_taken": { field: string; name: string };
-    /** A request field is missing or malformed; `field` names it. */
-    "product.invalid": { field: string };
+    "product.invalid": { field: string; reason?: "image.not_found" | "list.not_found" };
     "product.not_found": { productId: string; field?: string };
     "product.deleted": { productId: string; field?: string };
     /** A variant cannot follow its product's takeaway rate again: that would change the rate of
