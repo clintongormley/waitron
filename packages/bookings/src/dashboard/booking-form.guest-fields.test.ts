@@ -123,6 +123,25 @@ it("opens on what the booking holds and sends only what changes, quiet until som
   expect(patch).not.toHaveProperty("language");
 });
 
+it("sends none of the three when an edit changes only the guests, and each alone when it changes", async () => {
+  const { el, sent, type, speak, submit } = await open(guest());
+  el.shadowRoot!.querySelector('[data-test="party-size"]')!.dispatchEvent(
+    new CustomEvent("wt-change", { detail: { value: "5" } }),
+  );
+  await submit();
+  expect(sent.mock.lastCall![0]).toStrictEqual({ partySize: 5 });
+  const write = el.writeCompletion();
+  await speak("en");
+  expect(write.succeeded()).toBe(false);
+  await submit();
+  expect(sent.mock.lastCall![0]).toStrictEqual({ language: "en" });
+  const spoken = el.writeCompletion();
+  await type("ana@example.com");
+  expect(spoken.succeeded()).toBe(false);
+  await submit();
+  expect(sent.mock.lastCall![0]).toStrictEqual({ email: "ana@example.com" });
+});
+
 it("saves the email without the spaces round it, its language and the allergens chosen", async () => {
   const { el, fields, sent, speak, askAllergies, press, submit } = await open(booking());
   // An email input drops the spaces itself, so the piece's own event carries them.
