@@ -336,7 +336,12 @@ reached no booking is taken (Cloud's D88). Waiting list, advance payments online
 booking inside Google (A1514) are outlined there and need designs of their own.
 
 On a wide Dashboard screen, choose **Tables** in **Bookings** to see when each table is booked
-for a service. Guests cannot book online yet.
+for a service.
+
+Guests cannot book online yet. The box has the addresses where a guest books a table, sends a
+request, and reads, changes or cancels the booking by its private link, but they answer 404 until
+part 16 of the guest's page plan switches them on. The page's Book button, the emails and the
+staff's answers to requests are parts 9b, 8 and 11.
 
 One gap in the diary, found while reviewing the Dashboard's booking window (31 December 2026):
 
