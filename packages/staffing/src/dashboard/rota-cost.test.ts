@@ -31,17 +31,20 @@ afterEach(() => {
   setLocale("en");
 });
 
-it("shows only planned hours for someone without a contract or a cost read", async () => {
-  setLocale("en");
-  panel.person = { plannedMinutes: 375, contractedMinutes: null };
-  document.body.append(panel);
-  await panel.updateComplete;
-  const lists = panel.shadowRoot!.querySelectorAll("wt-sum-lines");
-  expect(lists).toHaveLength(1);
-  expect(lists[0]!.label).toBe("Hours");
-  expect(lists[0]!.lines).toEqual([{ label: "Hours", value: "6 h 15 min" }]);
-  expect(lists[0]!.total).toBe("");
-});
+it.each([null, 0])(
+  "shows only planned hours without fixed hours (%s minutes)",
+  async (contractedMinutes) => {
+    setLocale("en");
+    panel.person = { plannedMinutes: 375, contractedMinutes };
+    document.body.append(panel);
+    await panel.updateComplete;
+    const lists = panel.shadowRoot!.querySelectorAll("wt-sum-lines");
+    expect(lists).toHaveLength(1);
+    expect(lists[0]!.label).toBe("Hours");
+    expect(lists[0]!.lines).toEqual([{ label: "Hours", value: "6 h 15 min" }]);
+    expect(lists[0]!.total).toBe("");
+  },
+);
 
 it("shows Ana's contracted hours and all six amounts from her weekly cost", async () => {
   setLocale("en");

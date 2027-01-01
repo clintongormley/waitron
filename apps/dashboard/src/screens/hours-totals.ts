@@ -215,6 +215,7 @@ export function totalsTable(
 ) {
   return html`<wt-data-table
     aria-label=${t("hours.totals")}
+    style="--wt-table-cell-padding-inline: var(--wt-space-1)"
     wrap-to-fit
     searchable
     searchLabel=${t("hours.search_names")}

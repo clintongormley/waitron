@@ -2066,6 +2066,14 @@ it("corrects carried and current holidays together for a leaver", async () => {
     });
 });
 
+it("shows the increase in days left when the previous year becomes known", async () => {
+  const { panel, change } = await openBalance({ unknownYear: 2025 }, "holidays");
+  change(panel.querySelector("wt-number-stepper")!, "3");
+  await new Promise(requestAnimationFrame);
+  expect(panel.textContent).toMatch(/Change\s*\+3 days/);
+  expect(panel.textContent).not.toMatch(/Change\s*0 days/);
+});
+
 it("leaves an unknown previous year empty and sends only the year confirmed", async () => {
   const { edits, panel, change, save } = await openBalance({ unknownYear: 2025 }, "holidays");
   const fields = panel.querySelectorAll("wt-number-stepper");

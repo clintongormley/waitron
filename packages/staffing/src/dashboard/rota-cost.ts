@@ -101,7 +101,7 @@ export class RotaCost extends LitElement {
   private hours() {
     if (!this.person) return nothing;
     const label = t(
-      this.person.contractedMinutes === null ? "staffing.cost.hours" : "staffing.cost.planned",
+      !this.person.contractedMinutes ? "staffing.cost.hours" : "staffing.cost.planned",
     );
     return html`<wt-sum-lines
       label=${t("staffing.cost.hours")}

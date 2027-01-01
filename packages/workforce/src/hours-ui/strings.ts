@@ -176,6 +176,7 @@ export const hoursViewEnglish = {
   "hours.owed_lapsed": "Lapsed {date}",
   "hours.year_title": "Hours in {year}",
   "hours.year_worked": "Worked until today",
+  "hours.year_without_public": "Contract, without public holidays",
   "hours.year_contract": "Contract, without public holidays and {days} of holiday",
   "hours.year_over": "Over the contract",
   "hours.year_under": "Under the contract",
@@ -227,6 +228,7 @@ export const hoursViewEnglish = {
   "attendance.counted_none": "{manager} counted no hours.",
   "attendance.settled": "Dispute settled",
   "attendance.waiting_manager": "Waiting for a manager",
+  "attendance.waiting_you": "Waiting for you",
   "attendance.waiting_worker": "Waiting for the worker",
   "clock.on_break": "On a break",
   "hours.approved_inline": "approved",
@@ -497,6 +499,7 @@ export const hoursViewSpanish: Record<keyof typeof hoursViewEnglish, string> = {
   "hours.owed_lapsed": "Caducaron el {date}",
   "hours.year_title": "Horas de {year}",
   "hours.year_worked": "Trabajadas hasta hoy",
+  "hours.year_without_public": "Contrato, sin festivos",
   "hours.year_contract": "Contrato, sin festivos ni {days} de vacaciones",
   "hours.year_over": "Por encima del contrato",
   "hours.year_under": "Por debajo del contrato",
@@ -549,6 +552,7 @@ export const hoursViewSpanish: Record<keyof typeof hoursViewEnglish, string> = {
   "attendance.counted_none": "{manager} no contó ninguna hora.",
   "attendance.settled": "Desacuerdo resuelto",
   "attendance.waiting_manager": "Pendiente de un responsable",
+  "attendance.waiting_you": "Pendiente de tu respuesta",
   "attendance.waiting_worker": "Pendiente del trabajador",
   "clock.on_break": "En descanso",
   "hours.approved_inline": "aprobado",
@@ -821,6 +825,7 @@ export const hoursViewCatalan: Record<keyof typeof hoursViewEnglish, string> = {
   "hours.owed_lapsed": "Van caducar el {date}",
   "hours.year_title": "Hores de {year}",
   "hours.year_worked": "Treballades fins avui",
+  "hours.year_without_public": "Contracte, sense festius",
   "hours.year_contract": "Contracte, sense festius ni {days} de vacances",
   "hours.year_over": "Per sobre del contracte",
   "hours.year_under": "Per sota del contracte",
@@ -873,6 +878,7 @@ export const hoursViewCatalan: Record<keyof typeof hoursViewEnglish, string> = {
   "attendance.counted_none": "{manager} no ha comptat cap hora.",
   "attendance.settled": "Desacord resolt",
   "attendance.waiting_manager": "Pendent de la resposta d’un responsable",
+  "attendance.waiting_you": "Pendent de la teva resposta",
   "attendance.waiting_worker": "Pendent de la resposta de la persona que ha fet el torn",
   "clock.on_break": "En descans",
   "hours.approved_inline": "aprovat",
@@ -1035,6 +1041,7 @@ export const hoursViewValencian: Partial<Record<keyof typeof hoursViewEnglish, s
   "hours.withdrew_unnamed": "Un responsable ha retirat un canvi a les {time}.",
   "attendance.withdrawn": "Retirat",
   "attendance.overtaken": "Un canvi més recent ha substituït esta sol·licitud.",
+  "attendance.waiting_you": "Pendent de la teua resposta",
   "attendance.uncertain": "No s’ha pogut confirmar si s’ha registrat la teua resposta.",
   "hours.automatic_out": "Eixida registrada automàticament",
   "hours.payroll_closed_before":
@@ -1239,6 +1246,7 @@ export const hoursViewGalician: Record<keyof typeof hoursViewEnglish, string> = 
   "hours.owed_lapsed": "Caducaron o {date}",
   "hours.year_title": "Horas de {year}",
   "hours.year_worked": "Traballadas ata hoxe",
+  "hours.year_without_public": "Contrato, sen festivos",
   "hours.year_contract": "Contrato, sen festivos nin {days} de vacacións",
   "hours.year_over": "Por riba do contrato",
   "hours.year_under": "Por baixo do contrato",
@@ -1291,6 +1299,7 @@ export const hoursViewGalician: Record<keyof typeof hoursViewEnglish, string> = 
   "attendance.counted_none": "{manager} non contou ningunha hora.",
   "attendance.settled": "Desacordo resolto",
   "attendance.waiting_manager": "Pendente dunha persoa responsable",
+  "attendance.waiting_you": "Pendente da túa resposta",
   "attendance.waiting_worker": "Pendente da persoa que fixo a quenda",
   "clock.on_break": "En descanso",
   "hours.approved_inline": "aprobado",
@@ -1597,6 +1606,7 @@ export const hoursViewBasque: Record<keyof typeof hoursViewEnglish, string> = {
   "hours.owed_lapsed": "Iraungita ({date})",
   "hours.year_title": "{year}ko orduak",
   "hours.year_worked": "Gaur arte lan egindakoak",
+  "hours.year_without_public": "Kontratua, jaiegunak kenduta",
   "hours.year_contract": "Kontratua, jaiegunak eta {days} opor kenduta",
   "hours.year_over": "Kontratuaren gainetik",
   "hours.year_under": "Kontratuaren azpitik",
@@ -1649,6 +1659,7 @@ export const hoursViewBasque: Record<keyof typeof hoursViewEnglish, string> = {
   "attendance.counted_none": "{manager} arduradunak ez du ordurik zenbatu.",
   "attendance.settled": "Desadostasuna konponduta",
   "attendance.waiting_manager": "Arduradun baten zain",
+  "attendance.waiting_you": "Zure zain",
   "attendance.waiting_worker": "Langilearen zain",
   "clock.on_break": "Atsedenaldian",
   "hours.approved_inline": "onartuta",
@@ -1772,7 +1783,8 @@ const attendanceStatuses = {
   overtaken: "attendance.overtaken",
 } as const satisfies Record<CorrectionItem["status"], keyof typeof hoursViewEnglish>;
 
-export function attendanceStatusKey(status: CorrectionItem["status"]) {
+export function attendanceStatusKey(status: CorrectionItem["status"], own = false) {
+  if (own && status === "waiting-worker") return "attendance.waiting_you";
   return attendanceStatuses[status];
 }
 

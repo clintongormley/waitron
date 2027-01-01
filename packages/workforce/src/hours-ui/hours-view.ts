@@ -651,7 +651,7 @@ export class HoursView extends LitElement {
             ? manager
               ? "hours.awaiting_approval"
               : "hours.request_waiting"
-            : attendanceStatusKey(status);
+            : attendanceStatusKey(status, !manager);
         return html`<wt-lozenge tone=${manager ? tone : "neutral"} wrap
           >${this.#t(key)}</wt-lozenge
         >`;

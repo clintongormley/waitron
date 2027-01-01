@@ -292,6 +292,17 @@ async function month(changes: Partial<PersonMonth>, locale = "en-GB", tips?: num
   };
 }
 
+it("names booked holiday separately from the days already taken", async () => {
+  const { figures } = await month({
+    leave: [
+      { kind: "holiday", days: 1, minutes: 360 },
+      { kind: "holiday", days: 2, minutes: 720, booked: true },
+    ],
+  });
+  expect(figures).toContain("1 day of holiday taken");
+  expect(figures).toContain("Booked · 2 days of holiday");
+});
+
 it("uses the singular for one day of holiday taken in Spanish", async () => {
   const { figures } = await month({ leave: [{ kind: "holiday", days: 1, minutes: 343 }] }, "es-ES");
   expect(figures).toContain(hoursText("es-ES", "hours.month_holiday_one"));
@@ -471,6 +482,12 @@ async function annual(changes: Partial<YearHours> = {}, locale = "en-GB") {
     notes: card.textContent.replace(/\s+/g, " ").trim(),
   };
 }
+
+it("omits a holiday deduction of zero days from the contract label", async () => {
+  const { figures } = await annual({ contractHolidayDays: 0 });
+  expect(figures).toContain("Contract, without public holidays");
+  expect(figures.join(" ")).not.toContain("0 days of holiday");
+});
 
 it("keeps work and shifts at zero weekly hours out of the annual balance", async () => {
   const { figures, notes } = await annual({

@@ -211,5 +211,19 @@ export function weekCost(input: WeekInput) {
       sumFor(days, shift.rotaDay ?? businessDay).add(personId, parts);
     }
   }
-  return { week: week.cost(), days: costs(days), people: costs(people) };
+  const total = week.cost();
+  const daily = costs(days);
+  const priced = Object.keys(daily)
+    .sort()
+    .filter((day) => daily[day]!.lines.length);
+  const last = priced.at(-1);
+  if (last) {
+    const difference =
+      total.totalCents - priced.reduce((sum, day) => sum + daily[day]!.totalCents, 0);
+    const day = daily[last]!;
+    day.totalCents += difference;
+    day.lines.at(-1)!.cents += difference;
+    day.lines = day.lines.filter((line) => line.cents !== 0);
+  }
+  return { week: total, days: daily, people: costs(people) };
 }

@@ -20,7 +20,7 @@ export function hours(
   person: Pick<RotaWeek["people"][number], "plannedMinutes" | "contractedMinutes">,
 ): string {
   const { plannedMinutes, contractedMinutes } = person;
-  if (contractedMinutes === null) return formatDayLength(plannedMinutes);
+  if (!contractedMinutes) return formatDayLength(plannedMinutes);
   return tf("staffing.rota.hours", {
     planned: formatDayLength(plannedMinutes),
     contract: formatDayLength(contractedMinutes),

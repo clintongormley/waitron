@@ -232,8 +232,9 @@ export function monthCard(
     true,
   );
   for (const item of m.leave) {
-    const label =
-      item.kind === "holiday" && item.days === 1
+    const label = item.booked
+      ? t("hours.holiday_booked") + " · " + t("hours.pay_holiday", { days: days(item.days) })
+      : item.kind === "holiday" && item.days === 1
         ? t("hours.month_holiday_one")
         : t(`hours.month_${item.kind}`, { days: days(item.days) });
     add(label, item.minutes, true);
@@ -287,7 +288,9 @@ export function yearCard(
       value: time(countedRota),
     });
   lines.push({
-    label: t("hours.year_contract", { days: days(y.contractHolidayDays) }),
+    label: !y.contractHolidayDays
+      ? t("hours.year_without_public")
+      : t("hours.year_contract", { days: days(y.contractHolidayDays) }),
     value: time(-y.contractMinutes),
   });
   const balance = y.workedMinutes - y.withoutHoursMinutes + countedRota - y.contractMinutes;

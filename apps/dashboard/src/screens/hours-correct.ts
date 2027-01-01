@@ -243,7 +243,10 @@ export class BalanceWindow {
           const delta = (this.days ? Number(row.value) : corrections[0]!.to) - Number(row.from);
           return html`${this.days ? total : html`<div class="payroll-duration">${total}${field(text("hours.pay_minutes"), this.minutes, (v) => (this.minutes = v), true)}</div>`}
           ${
-            row.from !== null && valid(row.value, row.year) && minutesOK
+            (row.from !== null || row.year !== holidays.year) &&
+            (!this.days || delta !== 0) &&
+            valid(row.value, row.year) &&
+            minutesOK
               ? html`<div>
                   <div class="muted">${text("hours.change")}</div>
                   ${delta > 0 ? "+" : ""}${this.days ? days(delta) : time(delta)}

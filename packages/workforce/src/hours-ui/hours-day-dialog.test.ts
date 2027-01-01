@@ -190,7 +190,7 @@ describe("chosen-day attendance detail", () => {
     const { el } = await mount({ view: data });
     expect(el.shadowRoot!.textContent).toContain("Disputed — both versions stay on record");
     expect(el.shadowRoot!.textContent).toContain("Self-approved by an admin");
-    expect(el.shadowRoot!.textContent).toContain("Waiting for the worker");
+    expect(el.shadowRoot!.textContent).toContain("Waiting for you");
     expect(el.shadowRoot!.querySelector("[data-approve]")).toBeNull();
     expect(el.shadowRoot!.querySelector("[data-decline]")).toBeNull();
     expect(el.shadowRoot!.textContent).toContain("Finished the stock count");

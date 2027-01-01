@@ -1,6 +1,6 @@
 import { deferred } from "../../test/manager-hours-fixtures.js";
 import { applyTokens } from "@waitron/ui";
-import { tableSearchInput } from "@waitron/ui/src/test-helpers.js";
+import { tableSearchInput, PHONE_FONT, loadPhoneFont } from "@waitron/ui/src/test-helpers.js";
 import { userEvent } from "vitest/browser";
 import { render } from "lit";
 import { beforeEach, expect, it } from "vitest";
@@ -386,6 +386,51 @@ it("links the selected month to a person and restores focus without filtering Da
   history.back();
   await expect.poll(() => dialog()?.shadowRoot?.querySelector("dialog[open]") ?? null).toBeNull();
   expect(location.pathname).toBe(list);
+});
+
+it("fits tips and holidays beside a closed month's full figures at desktop width", async ({
+  onTestFinished,
+}) => {
+  const host = document.createElement("div");
+  applyTokens(host);
+  host.style.width = "900px";
+  document.body.append(host);
+  onTestFinished(() => host.remove());
+  const font = await loadPhoneFont();
+  onTestFinished(() => {
+    document.fonts.delete(font);
+  });
+  host.style.setProperty("--wt-font-family", PHONE_FONT);
+  const people = [
+    {
+      ...person,
+      name: "Diego Molina",
+      differenceMinutes: -9829,
+      contractMinutes: 9829,
+      tips: 10120,
+      balance: {
+        ...balance,
+        totalMinutes: -9589,
+        yearMinutes: -6234,
+        holidays: {
+          year: 2027,
+          left: 35,
+          by: "2027-12-31",
+          earlier: [{ year: 2026, days: 5 }],
+          unknown: null,
+        },
+      },
+    },
+  ];
+  render(
+    totalsTable({ today: "2027-02-04", people }, "2027-01", () => undefined),
+    host,
+  );
+  const table = host.querySelector("wt-data-table")!;
+  await table.updateComplete;
+  const scroll = table.shadowRoot!.querySelector(".scroll")!;
+  expect(scroll.textContent).toContain("€101.20");
+  expect(scroll.scrollWidth).toBeLessThanOrEqual(scroll.clientWidth);
 });
 
 it("keeps deadlines, carried days and contract status together beside the sidebar", async ({
