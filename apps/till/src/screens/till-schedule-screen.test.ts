@@ -142,7 +142,9 @@ beforeEach(() => {
   const clock = vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-05-01T10:00:00Z"));
   return () => clock.mockRestore();
 });
-afterEach(cleanupWidgets);
+afterEach(() => {
+  cleanupWidgets();
+});
 
 describe("till-schedule-screen", () => {
   it("follows a published change while My schedule stays open", async () => {
