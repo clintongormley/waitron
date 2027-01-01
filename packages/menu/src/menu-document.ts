@@ -1064,16 +1064,22 @@ function changedSectionFields(
   const before = was.fixed ?? {},
     after = node.fixed ?? {};
   const changes: { field: SectionChangeField; path: readonly string[] }[] = [];
-  if (!same(before.names, after.names)) changes.push({ field: "names", path: parent });
   const fixedLanguages = fixedNameLanguages(before, after);
+  // A live correction changes what the folder shows without changing its settings.
+  if ([...fixedLanguages].some((language) => was.names[language] !== node.names[language]))
+    changes.push({ field: "names", path: parent });
   const followed = (names: Record<string, string>) =>
     Object.fromEntries(Object.entries(names).filter(([language]) => !fixedLanguages.has(language)));
   if (was.internalName !== node.internalName || !same(followed(was.names), followed(node.names)))
     changes.push({ field: "names", path: own });
-  for (const field of ["image", "color"] as const)
-    if (!same(before[field], after[field])) changes.push({ field, path: parent });
-    else if (after[field] === undefined && was[field] !== node[field])
-      changes.push({ field, path: own });
+  if (was.image !== node.image)
+    changes.push({
+      field: "image",
+      path: before.image !== undefined || after.image !== undefined ? parent : own,
+    });
+  if (!same(before.color, after.color)) changes.push({ field: "color", path: parent });
+  else if (after.color === undefined && was.color !== node.color)
+    changes.push({ field: "color", path: own });
   if (was.direct !== node.direct) changes.push({ field: "direct", path: parent });
   return changes;
 }

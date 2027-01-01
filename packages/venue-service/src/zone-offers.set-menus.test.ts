@@ -232,7 +232,6 @@ it("keeps the newer price selected after wording is corrected on the older copy"
     const correction = await patchLiveMenu(
       tx,
       f.lunch,
-      versions.lunch,
       [
         {
           target: { kind: "offer", menuItemId: before.offers[0]!.id },

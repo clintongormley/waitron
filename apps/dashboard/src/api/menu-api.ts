@@ -296,14 +296,7 @@ export class MenuApi {
   getLiveMenu(menuId: string): Promise<LiveMenu | null> {
     return this.#request<LiveMenu | null>(`/management-api/menus/${menuId}/live`, "GET");
   }
-  /** A live version other than `baseVersionId` is refused `menu_patch.base_changed`. */
-  patchLiveMenu(
-    menuId: string,
-    body: {
-      baseVersionId: string;
-      changes: MenuPatchChange[];
-    },
-  ): Promise<MenuPatchResult> {
+  patchLiveMenu(menuId: string, body: { changes: MenuPatchChange[] }): Promise<MenuPatchResult> {
     return this.#request<MenuPatchResult>(`/management-api/menus/${menuId}/patch`, "POST", body);
   }
   getMenuPublications(menuId: string): Promise<MenuPublicationsAnswer> {

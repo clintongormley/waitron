@@ -867,22 +867,6 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES": "La carta ha canviat després de la previsualització i no s’ha publicat.",
     "eu-ES": "Karta hau aurrebista erakutsi ondoren aldatu da eta ez da argitaratu.",
   },
-  "menu_patch.base_changed": {
-    "gl-ES": "Publicouse outra versión mentres facías a corrección.",
-    en: "Another version went live while you were patching. Changes that still fit can be kept.",
-    es: "Otra versión se ha publicado mientras corregías la carta. Las correcciones que todavía encajan se pueden conservar.",
-    "ca-ES": "S’ha publicat una altra versió mentre corregies la carta.",
-    "eu-ES":
-      "Zuzenketa egiten ari zinela beste bertsio bat argitaratu da. Oraindik bateragarriak diren aldaketak gorde daitezke.",
-  },
-  "menu_patch.unchanged": {
-    "gl-ES": "Estes valores xa están publicados. Non se gardou nada.",
-    en: "These values are already live. Nothing was saved.",
-    es: "Estos valores ya están publicados. No se ha guardado nada.",
-    "ca-ES": "Aquests valors ja són a la carta publicada. No s’ha desat res.",
-    "ca-ES-valencia": "Estos valors ja estan en la carta publicada. No s’ha guardat res.",
-    "eu-ES": "Balio hauek argitaratuta daude dagoeneko. Ez da ezer gorde.",
-  },
   "menu_patch.not_published": {
     "gl-ES": "Esta carta nunca se publicou e non hai ningunha versión publicada que corrixir.",
     en: "This menu has never been published, so there is nothing live to patch.",

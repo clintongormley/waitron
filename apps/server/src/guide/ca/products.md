@@ -655,9 +655,12 @@ o treu una imatge com ho faries a l’editor del producte. Un plat amb variants 
 així que corregeix el preu a les variants, que el formulari del plat mostra amb el seu preu; corregir el plat
 no les canvia mai. Un canvi en un extra, en una opció d’una llista d’opcions
 o en el nom d’una llista es fa a tots els llocs d’aquesta carta on apareix la llista. Un producte que es ven com a plat i com a extra, o en dues
-llistes d’extres, es corregeix a cada lloc per separat. Una secció que apareix dins de la carpeta d’una carta inclosa conserva el nom o la imatge que li fixa aquesta carpeta,
-i el nom en un idioma que les carpetes fixen a tots els llocs on apareix la secció es mostra en gris,
-amb **El nom el determina la carpeta inclosa.** a sota, i no es pot canviar aquí.
+llistes d’extres, es corregeix a cada lloc per separat.
+
+Si una secció apareix més d’una vegada, la finestra mostra el nom i la imatge de la primera
+còpia. Deixa un camp com està perquè cada còpia conservi el seu valor. Si el canvies, el
+substitueixes a tota la carta, fins i tot dins d’una carpeta inclosa. La propera publicació
+normal torna a fer servir els ajustos de la carpeta.
 
 [Corregeix els al·lèrgens i les dietes al producte](products.md#allergens), encara que el plat només es vengui dins d’un menú tancat.
 
@@ -673,7 +676,7 @@ treu-la.
 **Revisa 1 canvi**, o **Revisa** seguit del nombre de canvis, mostra cadascun com el valor anterior
 → el nou. Tria **Continua editant** per tornar enrere, o **Publica ara**. Això és el que fa publicar una correcció:
 
-- Es publica de seguida com una versió nova d’aquesta carta, amb el número següent. Les línies que s’afegeixen a les comandes
+- El canvi es publica de seguida com una versió nova d’aquesta carta, amb el número següent. Les línies que s’afegeixen a les comandes
   a partir de llavors fan servir els valors corregits. Les línies que ja són a comandes obertes mantenen el preu anterior.
 - En una comanda aparcada de taulell, canviar el nom d’una llista d’opcions o d’una de les seves opcions fa el mateix que després
   de publicar, com explica [Com funciona la llista a la caixa](modifiers.md#till): amb un nom per al personal nou,
@@ -684,14 +687,13 @@ treu-la.
 - Una versió programada per publicar-se més tard conserva la data i el contingut, i es publica llavors sense
   la correcció. Rep un número nou
   posterior al de la correcció, a **Versions programades** de la pestanya **Previsualització**.
-- La propera publicació normal torna a crear la carta a partir dels productes, així que hi torna a posar els valors anteriors,
-  tret que corregeixis també els productes.
+- La propera publicació recupera els valors anteriors, tret que corregeixis també la carta o els productes.
 
-Un camp que torna al seu valor publicat no compta com a canvi. Si es publica una altra versió mentre
-tens canvis o un camp per corregir a la finestra, la finestra continua mostrant la versió que
-corregies i ho indica, i **Publica ara** es rebutja: **Torna a carregar** obre la versió publicada
-ara i conserva els canvis que encara hi encaixen. Si es publica quan no tens cap de les dues coses, la finestra
-hi passa sola.
+La finestra conserva la versió que has obert. Quan tries **Publica ara**, corregeixes la versió
+publicada en aquell moment. Revisa els preus abans de confirmar. El teu preu substitueix fins i
+tot el que algú acaba de canviar. Només canvien els idiomes que edites. Waitron indica quins
+elements ha omès perquè ja no són a la carta o perquè el plat ara té preus per variant. Si res
+no canvia, es conserva el número de versió.
 
 ## Reutilitza les opcions {#reusable-choices}
 

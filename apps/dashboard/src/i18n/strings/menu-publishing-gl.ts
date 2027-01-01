@@ -50,6 +50,9 @@ export const galicianMenuPublishing = {
   "menu_publications.move_intro":
     "A versión {number} de {menu} publicarase o día e á hora que escollas, segundo o reloxo do local ({zone}).",
   "menu_publications.move_action": "Cambia a hora",
+  "menu_patch.some_skipped":
+    "{menu}: as demais correccións están publicadas. Sen aplicar: {names}.",
+  "menu_patch.all_skipped": "{menu}: non se aplicou ningunha corrección. Sen aplicar: {names}.",
   "menu_patch.heading": "Corrixe a versión {number} de {menu}",
   "menu_patch.search_placeholder": "Busca pratos, extras e seccións",
   "menu_patch.tree": "Elementos da carta publicada",
@@ -66,7 +69,6 @@ export const galicianMenuPublishing = {
   "menu_patch.review_heading": "Revisa os cambios antes de publicalos",
   "menu_patch.change_line": "{item}: {field} {from} → {to}",
   "menu_patch.empty": "(baleiro)",
-  "menu_patch.folder_fixed": "O cartafol incluído determina o nome.",
   "menu_patch.no_image": "sen imaxe",
   "menu_patch.current_image": "imaxe actual",
   "menu_patch.new_image": "imaxe nova",
@@ -77,23 +79,10 @@ export const galicianMenuPublishing = {
     "As versións que se publican os días {dates} non incorporan estes cambios.",
   "menu_patch.needs_correcting": "Pendente de corrixir",
   "menu_patch.fix_items": "Campos non válidos en {items}.",
-  "menu_patch.no_longer_fits":
-    "Un dos cambios xa non se pode aplicar á carta publicada. Non se publicou ningún cambio.",
   "menu_patch.products_note":
-    "Se os produtos seguen igual, a próxima publicación recuperará os valores anteriores.",
+    "A próxima publicación volverá poñer os valores anteriores, agás que os corrixas tamén na carta ou nos produtos.",
   "menu_patch.keep_editing": "Segue editando",
   "menu_patch.put_live": "Publica agora",
-  "menu_patch.reload": "Volve cargar",
-  "menu_patch.base_changed_live": "Publicouse a versión {liveNumber} mentres facías a corrección.",
-  "menu_patch.dropped_one": "Descartouse 1 cambio que xa non se pode aplicar á versión publicada.",
-  "menu_patch.dropped_many":
-    "Descartáronse {count} cambios que xa non se poden aplicar á versión publicada.",
-  "menu_patch.trimmed_one": "1 cambio perdeu o texto dun idioma que se retirou.",
-  "menu_patch.trimmed_many": "{count} cambios perderon o texto dun idioma que se retirou.",
-  "menu_patch.refixed_one":
-    "1 cambio perdeu o nome nun idioma no que agora o determina o cartafol incluído.",
-  "menu_patch.refixed_many":
-    "{count} cambios perderon o nome nun idioma no que agora o determina o cartafol incluído.",
   "live_declarations.live_title": "Queres actualizar agora as cartas publicadas?",
   "live_declarations.scheduled_title": "Queres actualizar agora as cartas programadas?",
   "live_declarations.old_one":

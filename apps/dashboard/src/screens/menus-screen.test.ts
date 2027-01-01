@@ -9106,12 +9106,18 @@ describe("publishing", () => {
     const other = await mountPreview(again);
     await publish(other);
     await click(other, "back");
+    emit(q(other, "dashboard-menu-patch-dialog")!, "wt-menu-patched", { notice: () => "Skipped" });
+    await other.updateComplete;
+    expect(q<HTMLElementTagNameMap["wt-banner"]>(other, ".list-refusal wt-banner")?.tone).toBe(
+      "warning",
+    );
     stale.reject({ code: "menu.changed_since_preview" });
     await vi.waitFor(() =>
       expect(q<HTMLElementTagNameMap["wt-banner"]>(other, ".list-refusal wt-banner")?.message).toBe(
         `Lunch Menu was not published. ${codeMessage("menu.changed_since_preview")}`,
       ),
     );
+    expect(other.shadowRoot!.querySelectorAll(".list-refusal wt-banner")).toHaveLength(1);
   });
 
   it("keeps each menu's publish apart: another menu publishes while one's publish is out", async () => {
@@ -9308,6 +9314,40 @@ describe("patching the live menu", () => {
     dialog(el).dispatchEvent(new CustomEvent("wt-menu-patched", { bubbles: true, composed: true }));
   }
 
+  it("shows omitted corrections in a dismissible warning on a scrolled list", async () => {
+    const others = Array.from({ length: 30 }, (_, i) => ({
+      ...menus[0]!,
+      id: "early-" + i,
+      name: "Breakfast " + i,
+    }));
+    const el = await mount(api({ listMenus: async () => [...others, ...menus] }));
+    await vi.waitFor(() => expect(patch(el)).not.toBeNull());
+    row(el).scrollIntoView();
+    expect(table(el).getBoundingClientRect().top).toBeLessThan(0);
+    await openPatch(el);
+    const line = () => q<HTMLElementTagNameMap["wt-banner"]>(el, '[slot="row-refusal"] wt-banner');
+    const notice = () =>
+      fill("menu_patch.some_skipped", { menu: "Lunch Menu", names: "Salad (Price)" });
+    emit(dialog(el), "wt-menu-patched", { notice });
+    await dialog(el).shadowRoot!.querySelector("wt-modal")!.requestClose("cancel");
+    await expect.poll(() => location.pathname).toBe("/menus");
+    await expect
+      .poll(() => line()?.message)
+      .toBe("Lunch Menu: the other corrections are live. Not applied: Salad (Price).");
+    expect(line()?.getAttribute("role")).toBe("alert");
+    expect(line()?.tone).toBe("warning");
+    await expect.poll(() => line()!.getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
+    expect(line()!.getBoundingClientRect().bottom).toBeLessThanOrEqual(innerHeight);
+    expect(table(el).getBoundingClientRect().top).toBeLessThan(0);
+    setLocale("es-ES");
+    el.requestUpdate();
+    await el.updateComplete;
+    expect(line()?.message).toBe(notice());
+    emit(line()!, "wt-close", {});
+    await el.updateComplete;
+    expect(line()).toBeNull();
+  });
+
   it("offers Patch for live rows only and opens the chosen menu", async () => {
     const first = deferred<Record<string, MenuStatus>>();
     const client = api({
@@ -9370,6 +9410,33 @@ describe("patching the live menu", () => {
     };
     const pressClose = (el: MenusScreen) =>
       void dialog(el).shadowRoot!.querySelector("wt-modal")!.requestClose("cancel");
+
+    it("Add menu clears the patch warning", async () => {
+      const el = await mount();
+      emit(dialog(el), "wt-menu-patched", { notice: () => "Skipped" });
+      await expect.poll(() => refusal(el)).toBe("Skipped");
+      await click(el, "add-menu");
+      expect(refusal(el)).toBeUndefined();
+    });
+
+    it.each([address, DINNER_PATH])(
+      "clears the patch warning on visiting %s",
+      async (destination) => {
+        const el = await mount();
+        await openPatch(el);
+        emit(dialog(el), "wt-menu-patched", { notice: () => "Skipped" });
+        pressClose(el);
+        await expect.poll(() => location.pathname).toBe("/menus");
+        await expect.poll(() => dialog(el).open).toBe(false);
+        await expect.poll(() => refusal(el)).toBe("Skipped");
+        await go(el, destination);
+        if (destination === address) await expect.poll(() => dialog(el).open).toBe(true);
+        else await expect.poll(() => table(el)).toBeNull();
+        await go(el, "/menus");
+        await expect.poll(() => table(el)).not.toBeNull();
+        expect(refusal(el)).toBeUndefined();
+      },
+    );
 
     it("Patch adds one history entry, and × and Back each close the window", async () => {
       const el = await mount();

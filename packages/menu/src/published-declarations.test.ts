@@ -53,12 +53,11 @@ const queue = (menuId: string, activatesAt: Date, at?: Date) =>
     const { hash } = await previewMenu(tx, menuId);
     return queueMenuPublication(tx, menuId, hash, activatesAt, PERSON, { at });
   });
-const patchName = (menuId: string, baseVersionId: string, menuItemId: string, value: string) =>
+const patchName = (menuId: string, menuItemId: string, value: string) =>
   app((tx) =>
     patchLiveMenu(
       tx,
       menuId,
-      baseVersionId,
       [{ target: { kind: "offer", menuItemId }, field: "name", value }],
       PERSON,
     ),
@@ -132,11 +131,11 @@ it("reads a dish from its menu's live version after a later publish and a patch"
   await declare(f.soup, "fish");
   expect(await allergensOf(soup)).toEqual({ milk: {} });
 
-  const v2 = await publish(f.lunch);
+  await publish(f.lunch);
   await declare(f.soup, "eggs");
   expect(await allergensOf(soup)).toEqual({ fish: {} });
 
-  await patchName(f.lunch, v2, soup.menuItemId!, "Broth");
+  await patchName(f.lunch, soup.menuItemId!, "Broth");
   expect(await allergensOf(soup)).toEqual({ fish: {} });
 
   // Both reads share one handle, and so the documents it keeps.
@@ -271,12 +270,12 @@ it("passes over a queued version a patch cancelled and queued again", async () =
   const v1 = await publish(f.lunch);
   const soup = await line(f.lunch, v1, f.soup);
   await removeFrom(f.lunchRoot, f.soup);
-  const v2 = await publish(f.lunch);
+  await publish(f.lunch);
   await app((tx) => addMember(tx, f.lunchRoot, product(f.soup)));
   await declare(f.soup, "fish");
   const queued = await queue(f.lunch, hoursFromNow(24));
   const lemonade = await app((tx) => offerOf(tx, f.lunch, f.lemonade));
-  const { number, requeued } = await patchName(f.lunch, v2, lemonade, "Lemon soda");
+  const { number, requeued } = await patchName(f.lunch, lemonade, "Lemon soda");
   expect(queued.number).toBeLessThan(number);
   expect(requeued).toHaveLength(1);
   expect(await allergensOf(soup)).toEqual({ milk: {} });
@@ -330,12 +329,12 @@ it("reads a line's own version last, even one that was never live", async () => 
   await publish(f.lunch);
   await removeFrom(f.lunchRoot, f.soup);
   await declare(f.lager, "sesame");
-  const v2 = await publish(f.lunch);
+  await publish(f.lunch);
   await app((tx) => addMember(tx, f.lunchRoot, product(f.soup)));
   await declare(f.soup, "fish");
   const { versionId } = await queue(f.lunch, hoursFromNow(24));
   const lemonade = await app((tx) => offerOf(tx, f.lunch, f.lemonade));
-  await patchName(f.lunch, v2, lemonade, "Lemon soda");
+  await patchName(f.lunch, lemonade, "Lemon soda");
   expect(await allergensOf(await line(f.lunch, versionId, f.soup))).toEqual({ fish: {} });
 });
 

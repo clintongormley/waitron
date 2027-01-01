@@ -25,7 +25,7 @@ const LIVE: LiveMenu = {
   ),
 };
 
-const PATCHED: MenuPatchResult = { versionId: "v-4", number: 4, requeued: [] };
+const PATCHED: MenuPatchResult = { versionId: "v-4", number: 4, requeued: [], skipped: [] };
 
 class PatchLeaveApp extends LitElement {
   readonly leave = new LeaveController(this);

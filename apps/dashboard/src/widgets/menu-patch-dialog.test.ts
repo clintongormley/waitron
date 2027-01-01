@@ -137,7 +137,7 @@ function publications(
   } as MenuPublicationsAnswer;
 }
 
-const patched: MenuPatchResult = { versionId: "v-5", number: 5, requeued: [] };
+const patched: MenuPatchResult = { versionId: "v-5", number: 5, requeued: [], skipped: [] };
 
 function stubApi(overrides: Partial<Record<keyof DashboardApi, unknown>> = {}) {
   return {
@@ -222,17 +222,6 @@ const changedDot = (el: MenuPatchDialog, label: string) =>
   node(el, label).querySelector('[data-test="changed"]');
 
 const soup = { kind: "offer", menuItemId: "mi-soup" } as const;
-
-const newerNotice = (number: number) =>
-  `Version ${number} went live while you were patching. Changes that still fit can be kept.`;
-
-/** Waits for the notice that version `number` went live while the draft held work, checks the
- * dialog still shows version 3, then presses Reload. */
-async function reloadOnto(el: MenuPatchDialog, number: number): Promise<void> {
-  await vi.waitFor(() => expect(bottomMessage(el)).toContain(newerNotice(number)));
-  expect(modal(el).heading).toBe("Patch version 3 of Lunch Menu");
-  await press(el, "reload");
-}
 
 it("names the live version's number and the menu in its heading", async () => {
   const el = await mount();
@@ -503,12 +492,12 @@ it("shows the inherited customer name and stages it when explicitly entered", as
     {
       target: soup,
       field: "customerName",
-      value: { en: "Soup", es: "Soup for diners" },
+      value: { en: "Soup" },
     },
   ]);
 });
 
-it("stages a translated name as every content language's text", async () => {
+it("stages a translated name only for the edited language", async () => {
   const el = await mount();
   await pick(el, "Soup");
   await type(el, "wt-input", "customer-name-en", "Daily soup");
@@ -516,7 +505,7 @@ it("stages a translated name as every content language's text", async () => {
     {
       target: soup,
       field: "customerName",
-      value: { en: "Daily soup", es: "Soup for diners" },
+      value: { en: "Daily soup" },
     },
   ]);
 });
@@ -909,7 +898,7 @@ it("shows only a list's three name fields", async () => {
   ]);
 });
 
-it("leaves out a field no copy of the section takes", async () => {
+it("offers a photo even when the included folder sets it to blank", async () => {
   const document = lunch();
   const drinks = document.root.members[1] as Extract<
     MenuDocument["root"]["members"][number],
@@ -918,7 +907,12 @@ it("leaves out a field no copy of the section takes", async () => {
   drinks.fixed = { image: null };
   const el = await mount(stubApi({ getLiveMenu: vi.fn(async () => live(3, document)) }));
   await pick(el, "Drinks");
-  expect(fieldNames(el)).toEqual(["internal-name", "names-en", "names-es"]);
+  expect(fieldNames(el)).toEqual([
+    "internal-name",
+    "names-en",
+    "names-es",
+    "dashboard-image-upload",
+  ]);
 });
 
 /** Lunch whose Starters is shown only through a folder that fixes its English name. */
@@ -933,7 +927,7 @@ function startersFixedInEnglish(): MenuDocument {
   return document;
 }
 
-it("draws a name language every copy's folder fixes as disabled, and reviews only what changes", async () => {
+it("edits a folder name and reviews only the language changed", async () => {
   const document = startersFixedInEnglish();
   const el = await mount(stubApi({ getLiveMenu: vi.fn(async () => live(3, document)) }));
   await pick(el, "Starters");
@@ -942,311 +936,17 @@ it("draws a name language every copy's folder fixes as disabled, and reviews onl
     return { value: input.value, disabled: input.disabled, hint: input.hint };
   };
   expect([shown("names-en"), shown("names-es")]).toEqual([
-    { value: "Fixed English", disabled: true, hint: "The included folder sets this name." },
+    { value: "Fixed English", disabled: false, hint: "" },
     { value: "First plates", disabled: false, hint: "" },
   ]);
-  await type(el, "wt-input", "names-es", "To start");
+  await type(el, "wt-input", "names-en", "To start");
   await press(el, "review");
   expect(reviewLines(el)).toEqual([
-    "Starters: Customer-facing name · Spanish: First plates → To start",
+    "Starters: Customer-facing name · English: Fixed English → To start",
   ]);
 });
 
-it("lets go of a section name typed only in a language a newer version's folder fixes", async () => {
-  const data = new LiveData();
-  const before = lunch();
-  (before.root.members[0] as { names: Record<string, string> }).names = {
-    en: "Starters",
-    es: "First plates",
-  };
-  const getLiveMenu = vi
-    .fn()
-    .mockResolvedValueOnce(live(3, before))
-    .mockResolvedValue(live(4, startersFixedInEnglish()));
-  const api = stubApi({ liveData: data, getLiveMenu });
-  const el = await mount(api);
-  await pick(el, "Starters");
-  await type(el, "wt-input", "names-en", "Openers");
-  data.invalidate([{ type: "menu_versions", id: "v-4" }]);
-  await reloadOnto(el, 4);
-  expect(el.changes).toEqual([]);
-  expect(droppedNote(el)).toBe("1 change no longer fits the live version and was dropped.");
-  expect(field(el, "wt-input", "names-en").value).toBe("Fixed English");
-  expect(field(el, "wt-input", "names-en").disabled).toBe(true);
-  expect(footerButton(el, "review")!.disabled).toBe(true);
-  await type(el, "wt-input", "names-es", "To start");
-  expect(el.changes).toEqual([
-    {
-      target: { kind: "section", sectionId: "sec-starters" },
-      field: "names",
-      value: { en: "Fixed English", es: "To start" },
-    },
-  ]);
-});
-
-it("shows a newer version's folder name in its locked language beside a staged change to another", async () => {
-  const data = new LiveData();
-  const before = lunch();
-  (before.root.members[0] as { names: Record<string, string> }).names = {
-    en: "Starters",
-    es: "First plates",
-  };
-  const getLiveMenu = vi
-    .fn()
-    .mockResolvedValueOnce(live(3, before))
-    .mockResolvedValue(live(4, startersFixedInEnglish()));
-  const el = await mount(stubApi({ liveData: data, getLiveMenu }));
-  await pick(el, "Starters");
-  await type(el, "wt-input", "names-en", "Openers");
-  await type(el, "wt-input", "names-es", "To start");
-  data.invalidate([{ type: "menu_versions", id: "v-4" }]);
-  await reloadOnto(el, 4);
-  expect(field(el, "wt-input", "names-en").value).toBe("Fixed English");
-  expect(field(el, "wt-input", "names-es").value).toBe("To start");
-  expect(droppedNote(el)).toBeNull();
-  expect(el.changes).toEqual([
-    {
-      target: { kind: "section", sectionId: "sec-starters" },
-      field: "names",
-      value: { en: "Fixed English", es: "To start" },
-    },
-  ]);
-});
-
-it("says so when a Reload replaces typed name text that a newer version's folder now sets, keeping the rest", async () => {
-  const data = new LiveData();
-  const before = lunch();
-  (before.root.members[0] as { names: Record<string, string> }).names = {
-    en: "Starters",
-    es: "First plates",
-  };
-  const getLiveMenu = vi
-    .fn()
-    .mockResolvedValueOnce(live(3, before))
-    .mockResolvedValue(live(4, startersFixedInEnglish()));
-  const el = await mount(stubApi({ liveData: data, getLiveMenu }));
-  await pick(el, "Starters");
-  await type(el, "wt-input", "names-en", "Openers");
-  await type(el, "wt-input", "names-es", "To start");
-  data.invalidate([{ type: "menu_versions", id: "v-4" }]);
-  await reloadOnto(el, 4);
-  expect(field(el, "wt-input", "names-es").value).toBe("To start");
-  expect(el.changes).toHaveLength(1);
-  expect(folderNote(el)).toBe(
-    "1 change lost the name typed in a language the included folder now sets.",
-  );
-  expect(droppedNote(el)).toBeNull();
-  expect(trimmedNote(el)).toBeNull();
-});
-
-it("lets go of a name language failing its own check once a newer version's folder sets it, and stages the rest", async () => {
-  const data = new LiveData();
-  const before = lunch();
-  (before.root.members[0] as { names: Record<string, string> }).names = {
-    en: "Starters",
-    es: "First plates",
-  };
-  const getLiveMenu = vi
-    .fn()
-    .mockResolvedValueOnce(live(3, before))
-    .mockResolvedValue(live(4, startersFixedInEnglish()));
-  const el = await mount(stubApi({ liveData: data, getLiveMenu }));
-  await pick(el, "Starters");
-  await type(el, "wt-input", "names-en", "x".repeat(5000));
-  await type(el, "wt-input", "names-es", "To start");
-  await press(el, "review");
-  expect(field(el, "wt-input", "names-en").error).not.toBe("");
-  data.invalidate([{ type: "menu_versions", id: "v-4" }]);
-  await reloadOnto(el, 4);
-  expect(field(el, "wt-input", "names-en").value).toBe("Fixed English");
-  expect(field(el, "wt-input", "names-en").error).toBe("");
-  expect(el.changes).toEqual([
-    {
-      target: { kind: "section", sectionId: "sec-starters" },
-      field: "names",
-      value: { en: "Fixed English", es: "To start" },
-    },
-  ]);
-  expect(footerButton(el, "review")!.disabled).toBe(false);
-  expect(bottomMessage(el)).toBe(
-    "1 change lost the name typed in a language the included folder now sets.",
-  );
-});
-
-it("says so when a Reload replaces typed name text that a newer version's folder now sets in a field failing its own check", async () => {
-  const data = new LiveData();
-  const before = lunch();
-  (before.root.members[0] as { names: Record<string, string> }).names = {
-    en: "Starters",
-    es: "First plates",
-  };
-  const getLiveMenu = vi
-    .fn()
-    .mockResolvedValueOnce(live(3, before))
-    .mockResolvedValue(live(4, startersFixedInEnglish()));
-  const el = await mount(stubApi({ liveData: data, getLiveMenu }));
-  await pick(el, "Starters");
-  await type(el, "wt-input", "names-en", "Openers");
-  await type(el, "wt-input", "names-es", "x".repeat(5000));
-  await press(el, "review");
-  data.invalidate([{ type: "menu_versions", id: "v-4" }]);
-  await reloadOnto(el, 4);
-  expect(field(el, "wt-input", "names-en").value).toBe("Fixed English");
-  expect(field(el, "wt-input", "names-es").error).not.toBe("");
-  expect(folderNote(el)).toBe(
-    "1 change lost the name typed in a language the included folder now sets.",
-  );
-  await type(el, "wt-input", "names-es", "To start");
-  expect(el.changes).toEqual([
-    {
-      target: { kind: "section", sectionId: "sec-starters" },
-      field: "names",
-      value: { en: "Fixed English", es: "To start" },
-    },
-  ]);
-});
-
-it("says in Spanish that a newer version's folder took typed name text", async () => {
-  const data = new LiveData();
-  const before = lunch();
-  (before.root.members[0] as { names: Record<string, string> }).names = {
-    en: "Starters",
-    es: "First plates",
-  };
-  const getLiveMenu = vi
-    .fn()
-    .mockResolvedValueOnce(live(3, before))
-    .mockResolvedValue(live(4, startersFixedInEnglish()));
-  const el = await mount(stubApi({ liveData: data, getLiveMenu }));
-  await pick(el, "Starters");
-  await type(el, "wt-input", "names-en", "Openers");
-  await type(el, "wt-input", "names-es", "To start");
-  data.invalidate([{ type: "menu_versions", id: "v-4" }]);
-  await reloadOnto(el, 4);
-  setLocale("es");
-  await el.updateComplete;
-  expect(bottomMessage(el)).toBe(
-    "1 corrección ha perdido el nombre escrito en un idioma que ahora fija la carpeta incluida.",
-  );
-});
-
-it("says in Spanish that the included folder sets a fixed name", async () => {
-  setLocale("es");
-  const document = startersFixedInEnglish();
-  const el = await mount(stubApi({ getLiveMenu: vi.fn(async () => live(3, document)) }));
-  await pick(el, "Starters");
-  expect(field(el, "wt-input", "names-en").hint).toBe("La carpeta incluida fija este nombre.");
-});
-
-/** Every element in `root`, its shadow roots' included, whose own text is `text` and which takes
- * more than a pixel of the page: the visually hidden pattern clips to one. */
-function visibleWithText(root: Element, text: string): Element[] {
-  const all = (element: Element): Element[] => [
-    element,
-    ...[...element.children].flatMap(all),
-    ...(element.shadowRoot === null ? [] : [...element.shadowRoot.children].flatMap(all)),
-  ];
-  return all(root).filter((element) => {
-    if (element.children.length > 0 || element.textContent!.trim() !== text) return false;
-    const box = element.getBoundingClientRect();
-    return box.width > 1 && box.height > 1 && element.checkVisibility();
-  });
-}
-
-for (const [locale, words] of [
-  ["en", "The included folder sets this name."],
-  ["es", "La carpeta incluida fija este nombre."],
-] as const)
-  it(`shows why a fixed name is locked under its field, in ${locale}, read once by a screen reader`, async () => {
-    setLocale(locale);
-    const document = startersFixedInEnglish();
-    const el = await mount(stubApi({ getLiveMenu: vi.fn(async () => live(3, document)) }));
-    await pick(el, "Starters");
-    const shown = visibleWithText(form(el), words);
-    expect(shown).toHaveLength(1);
-    const locked = field(el, "wt-input", "names-en").getBoundingClientRect();
-    const next = field(el, "wt-input", "names-es").getBoundingClientRect();
-    const note = shown[0]!.getBoundingClientRect();
-    expect(note.top).toBeGreaterThanOrEqual(locked.bottom);
-    expect(note.bottom).toBeLessThanOrEqual(next.top);
-    // The field's own description already says it.
-    expect(shown[0]!.closest('[aria-hidden="true"]')).not.toBeNull();
-    const inputRoot = field(el, "wt-input", "names-en").shadowRoot!;
-    const input = inputRoot.querySelector("input")!;
-    expect(
-      input
-        .getAttribute("aria-describedby")!
-        .split(" ")
-        .map((id) => inputRoot.getElementById(id)!.textContent!.trim()),
-    ).toEqual([words]);
-  });
-
-it("keeps staged changes and what is being typed when reloaded onto a newer live version", async () => {
-  const data = new LiveData();
-  const getLiveMenu = vi
-    .fn()
-    .mockResolvedValueOnce(live(3))
-    .mockResolvedValue(live(4, lunch("Broth")));
-  const el = await mount(stubApi({ liveData: data, getLiveMenu }));
-  await pick(el, "Soup");
-  await type(el, "wt-price-input", "price", "4");
-  await pick(el, "Salad");
-  await type(el, "wt-input", "name", "");
-  await press(el, "review");
-  data.invalidate([{ type: "menu_versions", id: "v-4" }]);
-  await reloadOnto(el, 4);
-  expect(modal(el).heading).toBe("Patch version 4 of Lunch Menu");
-  expect(treeLabels(el)).toContain("Broth");
-  expect(changedDot(el, "Broth")).not.toBeNull();
-  expect(el.changes).toEqual([{ target: soup, field: "price", value: "4.00" }]);
-  expect(field(el, "wt-input", "name").value).toBe("");
-  expect(field(el, "wt-input", "name").error).toBe(EMPTY_REQUIRED);
-});
-
-it("shows a newer live value in a field set back to the live one", async () => {
-  const data = new LiveData();
-  const newer = lunch();
-  newer.offers["mi-soup"]!.unitPrice = "3.50";
-  const getLiveMenu = vi.fn().mockResolvedValueOnce(live(3)).mockResolvedValueOnce(live(4, newer));
-  const el = await mount(stubApi({ liveData: data, getLiveMenu }));
-  await pick(el, "Soup");
-  await type(el, "wt-price-input", "price", "4");
-  await type(el, "wt-price-input", "price", "3");
-  data.invalidate([{ type: "menu_versions", id: "v-4" }]);
-  await vi.waitFor(() => expect(modal(el).heading).toBe("Patch version 4 of Lunch Menu"));
-  expect(field(el, "wt-price-input", "price").value).toBe("3.50");
-  expect(el.changes).toEqual([]);
-});
-
-it("forgets the typing behind a change a newer version drops", async () => {
-  const data = new LiveData();
-  const newer = lunch();
-  newer.offers["mi-soup"]!.offeredModifiers = [];
-  let current = live(3);
-  const getLiveMenu = vi.fn(async () => current);
-  const el = await mount(stubApi({ liveData: data, getLiveMenu }));
-  await pick(el, "Toppings");
-  await type(el, "wt-input", "name", "Add-ons");
-  await pick(el, "Soup");
-  await type(el, "wt-input", "name", "Broth");
-  current = live(4, newer);
-  data.invalidate([{ type: "menu_versions", id: "v-4" }]);
-  await reloadOnto(el, 4);
-  expect(modal(el).heading).toBe("Patch version 4 of Lunch Menu");
-  expect(el.changes).toEqual([{ target: soup, field: "name", value: "Broth" }]);
-  expect(field(el, "wt-input", "name").value).toBe("Broth");
-  expect(treeLabels(el)).not.toContain("Toppings");
-  current = live(5);
-  data.invalidate([{ type: "menu_versions", id: "v-5" }]);
-  await vi.waitFor(() => expect(refusalsIn(el)).toBe(newerNotice(5)));
-  expect(modal(el).heading).toBe("Patch version 4 of Lunch Menu");
-  await press(el, "reload");
-  expect(modal(el).heading).toBe("Patch version 5 of Lunch Menu");
-  await pick(el, "Toppings");
-  expect(field(el, "wt-input", "name").value).toBe("Toppings");
-});
-
-it("keeps following the live menu, and its staged changes, when moved on the page", async () => {
+it("keeps the opening menu and its staged changes, when moved on the page", async () => {
   const data = new LiveData();
   const getLiveMenu = vi
     .fn()
@@ -1261,8 +961,10 @@ it("keeps following the live menu, and its staged changes, when moved on the pag
   parent.append(el);
   await flush(el);
   data.invalidate([{ type: "menu_versions", id: "v-4" }]);
-  await reloadOnto(el, 4);
-  expect(modal(el).heading).toBe("Patch version 4 of Lunch Menu");
+  await flush(el);
+  expect(getLiveMenu).toHaveBeenCalledTimes(1);
+  expect(modal(el).heading).toBe("Patch version 3 of Lunch Menu");
+  expect(bottomMessage(el)).toBe("");
   expect(el.changes).toEqual([{ target: soup, field: "price", value: "4.00" }]);
 });
 
@@ -1339,34 +1041,6 @@ const footerButton = (el: MenuPatchDialog, name: string) =>
 
 const bottomMessage = (el: MenuPatchDialog) =>
   el.shadowRoot!.querySelector("wt-form-actions")!.error as string;
-
-/** The bottom message without the sentences saying what newer versions and removed languages
- * took, which follow everything else in it. */
-const refusalsIn = (el: MenuPatchDialog) =>
-  [droppedNote(el), trimmedNote(el), folderNote(el)]
-    .reduce<string>(
-      (message, note) => (note === null ? message : message.replace(note, "")),
-      bottomMessage(el),
-    )
-    .trim();
-
-/** The bottom message's sentence saying how many changes newer versions dropped, if any. */
-const droppedNote = (el: MenuPatchDialog) =>
-  /\d+ changes? no longer fits? the live version and (?:was|were) dropped\./.exec(
-    bottomMessage(el),
-  )?.[0] ?? null;
-
-/** The bottom message's sentence saying how many changes a removed language cut, if any. */
-const trimmedNote = (el: MenuPatchDialog) =>
-  /\d+ changes? lost what was typed in a language that was removed\./.exec(
-    bottomMessage(el),
-  )?.[0] ?? null;
-
-/** The bottom message's sentence saying how many changes lost a name a folder now sets, if any. */
-const folderNote = (el: MenuPatchDialog) =>
-  /\d+ changes? lost the name typed in a language the included folder now sets\./.exec(
-    bottomMessage(el),
-  )?.[0] ?? null;
 
 const reviewLines = (el: MenuPatchDialog) =>
   [...el.shadowRoot!.querySelectorAll('[data-test="review-line"]')].map((line) =>
@@ -1510,7 +1184,7 @@ it("reviews each change as old → new with the notes that always apply, then go
   expect(reviewLines(el)).toEqual(["Soup: Price €3.00 → €3.50"]);
   expect(reviewNotes(el)).toEqual([
     "Lines already on open orders keep their old price.",
-    "The next normal publish from the products puts the old values back unless you fix the products too.",
+    "The next publish puts the old values back unless you also correct the menu or the products.",
   ]);
   expect(form(el)).toBeNull();
   expect(footerButton(el, "put-live")!.textContent!.trim()).toBe("Put live now");
@@ -1541,7 +1215,52 @@ it("says a queued version, named by its date, will not carry the changes", async
   );
 });
 
-it("puts the changes live against the version read, then says so and closes", async () => {
+it.each([
+  [[1], "Lunch Menu: the other corrections are live. Not applied: Salad (Prep station name)."],
+  [
+    [0, 1],
+    "Lunch Menu: no corrections applied. Not applied: Soup (Price) and Salad (Prep station name).",
+  ],
+] as const)(
+  "names the omitted items from the opening menu for indexes %j",
+  async (skipped, words) => {
+    const el = await mount(
+      stubApi({ patchLiveMenu: vi.fn().mockResolvedValue({ ...patched, skipped }) }),
+    );
+    let notice: (() => string) | undefined;
+    el.addEventListener("wt-menu-patched", (event) => {
+      notice = event.detail.notice;
+    });
+    await pick(el, "Soup");
+    await type(el, "wt-price-input", "price", "4");
+    await pick(el, "Salad");
+    await type(el, "wt-input", "kitchen-name", "SALAD");
+    await press(el, "review");
+    await press(el, "put-live");
+    expect(notice?.()).toBe(words);
+    setLocale("es-ES");
+    expect(notice?.()).not.toBe(words);
+    expect(el.open).toBe(false);
+  },
+);
+
+it("names the omitted price when the same dish's name went live", async () => {
+  const el = await mount(
+    stubApi({ patchLiveMenu: vi.fn().mockResolvedValue({ ...patched, skipped: [1] }) }),
+  );
+  let notice: (() => string) | undefined;
+  el.addEventListener("wt-menu-patched", (event) => {
+    notice = event.detail.notice;
+  });
+  await pick(el, "Soup");
+  await type(el, "wt-input", "name", "Winter soup");
+  await type(el, "wt-price-input", "price", "4");
+  await press(el, "review");
+  await press(el, "put-live");
+  expect(notice?.()).toBe("Lunch Menu: the other corrections are live. Not applied: Soup (Price).");
+});
+
+it("puts only the changes live, then says so and closes", async () => {
   const api = stubApi();
   const el = await mount(api);
   const patchedEvents: MenuPatchResult[] = [];
@@ -1551,34 +1270,11 @@ it("puts the changes live against the version read, then says so and closes", as
   await press(el, "review");
   await press(el, "put-live");
   expect(api.patchLiveMenu).toHaveBeenCalledWith("menu-lunch", {
-    baseVersionId: "v-3",
     changes: [{ target: soup, field: "price", value: "4.00" }],
   });
   expect(patchedEvents).toEqual([patched]);
   expect(el.open).toBe(false);
   expect(modal(el).open).toBe(false);
-});
-
-it("goes quiet and puts nothing live when reloaded onto a newer version that holds the change", async () => {
-  const data = new LiveData();
-  const newer = lunch();
-  newer.offers["mi-soup"]!.unitPrice = "4.00";
-  const getLiveMenu = vi.fn().mockResolvedValueOnce(live(3)).mockResolvedValue(live(4, newer));
-  const api = stubApi({ liveData: data, getLiveMenu });
-  const el = await mount(api);
-  await pick(el, "Soup");
-  await type(el, "wt-price-input", "price", "4");
-  await press(el, "review");
-  data.invalidate([{ type: "menu_versions", id: "v-4" }]);
-  await reloadOnto(el, 4);
-  expect(modal(el).heading).toBe("Patch version 4 of Lunch Menu");
-  expect(el.changes).toEqual([]);
-  expect(el.shadowRoot!.activeElement).toBe(footerButton(el, "close"));
-  expect(footerButton(el, "review")!.disabled).toBe(true);
-  expect(footerButton(el, "review")!.variant).toBe("secondary");
-  footerButton(el, "review")!.dispatchEvent(new MouseEvent("click"));
-  await flush(el);
-  expect(api.patchLiveMenu).not.toHaveBeenCalled();
 });
 
 it("puts a refused value back under its field, on its item, with the bottom message", async () => {
@@ -1637,90 +1333,32 @@ it("keeps a refused field's sentence until the next send", async () => {
   expect(field(el, "wt-input", "kitchen-name").value).toBe("SALAD");
 });
 
-it("lets go of a refused change a newer version already holds, showing the live value", async () => {
-  const newer = lunch();
-  newer.offers["mi-salad"]!.kitchenName = "SALAD";
-  const getLiveMenu = vi.fn().mockResolvedValueOnce(live(3)).mockResolvedValue(live(4, newer));
-  const data = new LiveData();
-  const el = await mount(
-    stubApi({
-      liveData: data,
-      getLiveMenu,
-      patchLiveMenu: vi.fn(async () => {
-        throw refusal("menu_patch.invalid", { change: 0, field: "kitchenName" });
+it.each(["content.translation_required", "content.translation_invalid"])(
+  "shows %s: the refusal's own reason under the first language of a translated field",
+  async (reason) => {
+    const el = await mount(
+      stubApi({
+        patchLiveMenu: vi.fn(async () => {
+          throw refusal("menu_patch.invalid", {
+            change: 0,
+            field: "customerName",
+            reason,
+          });
+        }),
       }),
-    }),
-  );
-  await pick(el, "Salad");
-  await type(el, "wt-input", "kitchen-name", "SALAD");
-  await press(el, "review");
-  await press(el, "put-live");
-  expect(field(el, "wt-input", "kitchen-name").error).toBe("Check this value.");
-  data.invalidate([{ type: "menu_versions", id: "v-4" }]);
-  await reloadOnto(el, 4);
-  expect(el.changes).toEqual([]);
-  expect(field(el, "wt-input", "kitchen-name").error).toBe("");
-  expect(node(el, "Salad").querySelector('[data-test="needs-correcting"]')).toBeNull();
-  expect(bottomMessage(el)).toBe("");
-});
-
-it("takes away a refusal under a language the venue switches off", async () => {
-  const el = await mount(
-    stubApi({
-      patchLiveMenu: vi.fn(async () => {
-        throw refusal("menu_patch.invalid", { change: 0, field: "description" });
-      }),
-    }),
-  );
-  await pick(el, "Soup");
-  await type(el, "wt-input", "description-en", "Hot");
-  await type(el, "wt-input", "description-es", "Served hot");
-  await press(el, "review");
-  await press(el, "put-live");
-  expect(bottomMessage(el)).toBe("Invalid fields in Soup.");
-  setContentLanguages({ defaultLanguage: "es", languages: ["es"] });
-  await el.updateComplete;
-  expect(el.changes).toEqual([{ target: soup, field: "description", value: { es: "Served hot" } }]);
-  expect(node(el, "Soup").querySelector('[data-test="needs-correcting"]')).toBeNull();
-  expect(refusalsIn(el)).toBe("");
-});
-
-it("shows the refusal's own reason under the first language of a translated field", async () => {
-  const el = await mount(
-    stubApi({
-      patchLiveMenu: vi.fn(async () => {
-        throw refusal("menu_patch.invalid", {
-          change: 0,
-          field: "customerName",
-          reason: "content.translation_required",
-        });
-      }),
-    }),
-  );
-  await pick(el, "Soup");
-  await type(el, "wt-input", "customer-name-en", "Daily soup");
-  await press(el, "review");
-  await press(el, "put-live");
-  expect(field(el, "wt-input", "customer-name-en").error).toBe(
-    codeMessage("content.translation_required"),
-  );
-  expect(field(el, "wt-input", "customer-name-es").error).toBe("");
-});
+    );
+    await pick(el, "Soup");
+    await type(el, "wt-input", "customer-name-en", "Daily soup");
+    await press(el, "review");
+    await press(el, "put-live");
+    expect(field(el, "wt-input", "customer-name-en").error).toBe(codeMessage(reason));
+    expect(field(el, "wt-input", "customer-name-es").error).toBe("");
+  },
+);
 
 it("explains a refusal that names no field shown, at the bottom, and keeps Put live working", async () => {
   for (const [error, message] of [
-    [
-      refusal("menu_patch.unchanged", { menuId: "menu-lunch" }),
-      codeMessage("menu_patch.unchanged"),
-    ],
-    [
-      refusal("menu_patch.not_published", { menuId: "menu-lunch" }),
-      codeMessage("menu_patch.not_published"),
-    ],
-    [
-      refusal("menu_patch.invalid", { change: 0, field: "target" }),
-      "One of these changes no longer fits the live menu, for example because the venue's languages changed while you were editing. Nothing was put live. Reload reads the live menu and languages again and checks each change: it drops each one that does not fit, says how many, and keeps the rest.",
-    ],
+    [refusal("menu.not_found", { menuId: "menu-lunch" }), codeMessage("menu.not_found")],
     [new Error("the box is unreachable"), codeMessage("server.internal")],
   ] as const) {
     const el = await mount(stubApi({ patchLiveMenu: vi.fn().mockRejectedValue(error) }));
@@ -1729,143 +1367,12 @@ it("explains a refusal that names no field shown, at the bottom, and keeps Put l
     await press(el, "review");
     await press(el, "put-live");
     expect(bottomMessage(el)).toBe(message);
-    // Of these refusals, only the change that no longer fits offers Reload.
-    expect(footerButton(el, "reload") !== null).toBe(message.startsWith("One of these changes"));
+    expect(footerButton(el, "reload")).toBeNull();
     expect(reviewLines(el)).toEqual(["Soup: Price €3.00 → €4.00"]);
     expect(footerButton(el, "put-live")!.disabled).toBe(false);
     expect(el.open).toBe(true);
     cleanupWidgets();
   }
-});
-
-it("offers to reload onto a newer live version, keeping what still fits and counting the rest", async () => {
-  const newer = lunch();
-  newer.offers["mi-soup"]!.offeredModifiers = [];
-  const getLiveMenu = vi.fn().mockResolvedValueOnce(live(3)).mockResolvedValueOnce(live(4, newer));
-  const patchLiveMenu = vi
-    .fn()
-    .mockRejectedValueOnce(
-      refusal("menu_patch.base_changed", {
-        menuId: "menu-lunch",
-        baseVersionId: "v-3",
-        liveVersionId: "v-4",
-        liveNumber: 4,
-      }),
-    )
-    .mockResolvedValueOnce(patched);
-  const el = await mount(stubApi({ getLiveMenu, patchLiveMenu }));
-  await pick(el, "Toppings");
-  await type(el, "wt-input", "name", "Add-ons");
-  await pick(el, "Salad");
-  await type(el, "wt-input", "name", "Green salad");
-  await press(el, "review");
-  await press(el, "put-live");
-  expect(bottomMessage(el)).toBe(
-    "Version 4 went live while you were patching. Changes that still fit can be kept.",
-  );
-  expect(droppedNote(el)).toBeNull();
-  await press(el, "reload");
-  expect(getLiveMenu).toHaveBeenCalledTimes(2);
-  expect(modal(el).heading).toBe("Patch version 4 of Lunch Menu");
-  expect(droppedNote(el)).toBe("1 change no longer fits the live version and was dropped.");
-  expect(refusalsIn(el)).toBe("");
-  expect(footerButton(el, "reload")).toBeNull();
-  expect(el.changes).toEqual([
-    { target: { kind: "offer", menuItemId: "mi-salad" }, field: "name", value: "Green salad" },
-  ]);
-  await press(el, "review");
-  await press(el, "put-live");
-  expect(patchLiveMenu).toHaveBeenLastCalledWith("menu-lunch", {
-    baseVersionId: "v-4",
-    changes: [
-      { target: { kind: "offer", menuItemId: "mi-salad" }, field: "name", value: "Green salad" },
-    ],
-  });
-});
-
-it("keeps a refused field's own text through a reload", async () => {
-  const getLiveMenu = vi.fn().mockResolvedValueOnce(live(3)).mockResolvedValueOnce(live(4));
-  const el = await mount(
-    stubApi({
-      getLiveMenu,
-      patchLiveMenu: vi.fn().mockRejectedValue(
-        refusal("menu_patch.base_changed", {
-          menuId: "menu-lunch",
-          baseVersionId: "v-3",
-          liveVersionId: "v-4",
-          liveNumber: 4,
-        }),
-      ),
-    }),
-  );
-  await pick(el, "Soup");
-  await type(el, "wt-price-input", "price", "4");
-  await press(el, "review");
-  await press(el, "put-live");
-  await press(el, "keep-editing");
-  await pick(el, "Salad");
-  await type(el, "wt-input", "name", "");
-  await press(el, "reload");
-  expect(droppedNote(el)).toBeNull();
-  expect(field(el, "wt-input", "name").value).toBe("");
-  expect(field(el, "wt-input", "name").error).toBe(EMPTY_REQUIRED);
-  expect(el.changes).toEqual([{ target: soup, field: "price", value: "4.00" }]);
-});
-
-function reloadMessage(el: MenuPatchDialog) {
-  return el.shadowRoot!.querySelector("[data-first-read-failed] [role=alert]")?.textContent?.trim();
-}
-
-it("explains a reload that fails and offers it again", async () => {
-  const getLiveMenu = vi
-    .fn()
-    .mockResolvedValueOnce(live(3))
-    .mockRejectedValueOnce(new Error("the box is unreachable"))
-    .mockResolvedValueOnce(live(4));
-  const el = await mount(
-    stubApi({
-      getLiveMenu,
-      patchLiveMenu: vi.fn().mockRejectedValue(
-        refusal("menu_patch.base_changed", {
-          menuId: "menu-lunch",
-          baseVersionId: "v-3",
-          liveVersionId: "v-4",
-          liveNumber: 4,
-        }),
-      ),
-    }),
-  );
-  await pick(el, "Soup");
-  await type(el, "wt-price-input", "price", "4");
-  await press(el, "review");
-  await press(el, "put-live");
-  await press(el, "reload");
-  expect(bottomMessage(el)).toBe(
-    `Version 4 went live while you were patching. Changes that still fit can be kept.`,
-  );
-  expect(footerButton(el, "reload")).not.toBeNull();
-  expect(reloadMessage(el)).toBe(t("menus.structure_error"));
-  el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
-  await flush(el);
-  expect(reloadMessage(el)).toBeUndefined();
-  expect(getLiveMenu).toHaveBeenCalledTimes(3);
-  expect(bottomMessage(el)).toBe("");
-});
-
-it("says when reloading onto a newer live version that arrived on its own drops changes", async () => {
-  const data = new LiveData();
-  const newer = lunch();
-  newer.offers["mi-soup"]!.offeredModifiers = [];
-  const getLiveMenu = vi.fn().mockResolvedValueOnce(live(3)).mockResolvedValue(live(4, newer));
-  const el = await mount(stubApi({ liveData: data, getLiveMenu }));
-  await pick(el, "Toppings");
-  await type(el, "wt-input", "name", "Add-ons");
-  await pick(el, "Bread");
-  await type(el, "wt-input", "name", "Toast");
-  data.invalidate([{ type: "menu_versions", id: "v-4" }]);
-  await reloadOnto(el, 4);
-  expect(modal(el).heading).toBe("Patch version 4 of Lunch Menu");
-  expect(droppedNote(el)).toBe("2 changes no longer fit the live version and were dropped.");
 });
 
 it("disables the dialog's actions while the patch is being put live", async () => {
@@ -1961,7 +1468,7 @@ it("sends a patch once however often Put live is pressed", async () => {
   await flush(el);
 });
 
-it("ignores a refusal or a reload once the dialog has closed", async () => {
+it("ignores a refusal once the dialog has closed", async () => {
   let refuse!: (error: Error) => void;
   const el = await mount(
     stubApi({
@@ -1974,42 +1481,12 @@ it("ignores a refusal or a reload once the dialog has closed", async () => {
   await press(el, "put-live");
   el.open = false;
   await flush(el);
-  refuse(refusal("menu_patch.unchanged", { menuId: "menu-lunch" }));
+  refuse(refusal("menu.not_found", { menuId: "menu-lunch" }));
   await flush(el);
   el.open = true;
   await flush(el);
   expect(footerButton(el, "review")).not.toBeNull();
   expect(bottomMessage(el)).toBe("");
-
-  let reread!: (value: LiveMenu) => void;
-  const getLiveMenu = vi
-    .fn()
-    .mockResolvedValueOnce(live(3))
-    .mockReturnValueOnce(new Promise((resolve) => (reread = resolve)));
-  const other = await mount(
-    stubApi({
-      getLiveMenu,
-      patchLiveMenu: vi.fn().mockRejectedValue(
-        refusal("menu_patch.base_changed", {
-          menuId: "menu-lunch",
-          baseVersionId: "v-3",
-          liveVersionId: "v-4",
-          liveNumber: 4,
-        }),
-      ),
-    }),
-  );
-  await pick(other, "Soup");
-  await type(other, "wt-price-input", "price", "4");
-  await press(other, "review");
-  await press(other, "put-live");
-  await press(other, "reload");
-  other.open = false;
-  await flush(other);
-  reread(live(4));
-  await flush(other);
-  expect(other.changes).toEqual([]);
-  expect(modal(other).heading).toBe("");
 });
 
 it("is no longer an unsaved draft by the time it says the patch is live", async () => {
@@ -2050,925 +1527,6 @@ it("marks the item holding a refused field, and names it, when another item is p
   expect(node(el, "Salad").querySelector('[data-test="needs-correcting"]')!.textContent).toContain(
     "Necesita corrección",
   );
-});
-
-it("stops holding back Review for a refused field whose item a newer version no longer has", async () => {
-  const data = new LiveData();
-  const newer = lunch();
-  newer.root.members = newer.root.members.slice(1);
-  const getLiveMenu = vi.fn().mockResolvedValueOnce(live(3)).mockResolvedValue(live(4, newer));
-  const el = await mount(stubApi({ liveData: data, getLiveMenu }));
-  await pick(el, "Salad");
-  await type(el, "wt-input", "name", "");
-  await pick(el, "Lemonade");
-  await type(el, "wt-input", "name", "Lemon soda");
-  await press(el, "review");
-  expect(footerButton(el, "review")!.disabled).toBe(true);
-  data.invalidate([{ type: "menu_versions", id: "v-4" }]);
-  await reloadOnto(el, 4);
-  expect(modal(el).heading).toBe("Patch version 4 of Lunch Menu");
-  expect(footerButton(el, "review")!.disabled).toBe(false);
-  expect(refusalsIn(el)).toBe("");
-});
-
-it("drops a failed reload's message once a version newer than the refusal named arrives, then reloads onto it", async () => {
-  const data = new LiveData();
-  const getLiveMenu = vi
-    .fn()
-    .mockResolvedValueOnce(live(3))
-    .mockRejectedValueOnce(new Error("the box is unreachable"))
-    .mockResolvedValue(live(5));
-  const el = await mount(
-    stubApi({
-      liveData: data,
-      getLiveMenu,
-      patchLiveMenu: vi.fn().mockRejectedValue(
-        refusal("menu_patch.base_changed", {
-          menuId: "menu-lunch",
-          baseVersionId: "v-3",
-          liveVersionId: "v-4",
-          liveNumber: 4,
-        }),
-      ),
-    }),
-  );
-  await pick(el, "Soup");
-  await type(el, "wt-price-input", "price", "4");
-  await press(el, "review");
-  await press(el, "put-live");
-  await press(el, "reload");
-  expect(reloadMessage(el)).toBe(t("menus.structure_error"));
-  data.invalidate([{ type: "menu_versions", id: "v-5" }]);
-  await vi.waitFor(() => expect(bottomMessage(el)).toBe(newerNotice(5)));
-  expect(reloadMessage(el)).toBeUndefined();
-  expect(modal(el).heading).toBe("Patch version 3 of Lunch Menu");
-  await press(el, "reload");
-  expect(modal(el).heading).toBe("Patch version 5 of Lunch Menu");
-  expect(bottomMessage(el)).toBe("");
-  expect(footerButton(el, "reload")).toBeNull();
-});
-
-it("keeps the newer-version refusal when the same version is read again", async () => {
-  const data = new LiveData();
-  const getLiveMenu = vi.fn().mockResolvedValueOnce(live(3)).mockResolvedValueOnce(live(3));
-  const el = await mount(
-    stubApi({
-      liveData: data,
-      getLiveMenu,
-      patchLiveMenu: vi.fn().mockRejectedValue(
-        refusal("menu_patch.base_changed", {
-          menuId: "menu-lunch",
-          baseVersionId: "v-3",
-          liveVersionId: "v-4",
-          liveNumber: 4,
-        }),
-      ),
-    }),
-  );
-  await pick(el, "Soup");
-  await type(el, "wt-price-input", "price", "4");
-  await press(el, "review");
-  await press(el, "put-live");
-  data.invalidate([{ type: "menu_versions", id: "v-3" }]);
-  await vi.waitFor(() => expect(getLiveMenu).toHaveBeenCalledTimes(2));
-  await flush(el);
-  expect(footerButton(el, "reload")).not.toBeNull();
-});
-
-it("counts as text let go a change typed only in a language the venue's content languages remove", async () => {
-  const document = lunch();
-  const drinks = document.root.members[1] as Extract<
-    MenuDocument["root"]["members"][number],
-    { kind: "section" }
-  >;
-  drinks.names = { en: "Bar", es: "Soft drinks" };
-  drinks.fixed = { names: { en: "Bar" } };
-  const el = await mount(stubApi({ getLiveMenu: vi.fn(async () => live(3, document)) }));
-  await pick(el, "Drinks");
-  await type(el, "wt-input", "names-es", "Glasses");
-  await pick(el, "Soup");
-  await type(el, "wt-price-input", "price", "4");
-  expect(el.changes).toHaveLength(2);
-  setContentLanguages({ defaultLanguage: "en", languages: ["en"] });
-  await el.updateComplete;
-  expect(el.changes).toEqual([{ target: soup, field: "price", value: "4.00" }]);
-  expect(droppedNote(el)).toBeNull();
-  expect(trimmedNote(el)).toBe("1 change lost what was typed in a language that was removed.");
-});
-
-for (const [width, height] of [
-  [1280, 600],
-  [390, 844],
-] as const)
-  it(`says what a removed language took where someone working low in the form sees it, at ${width}×${height}`, async () => {
-    const before = { width: window.innerWidth, height: window.innerHeight };
-    await page.viewport(width, height);
-    try {
-      const el = await mount();
-      await pick(el, "Soup");
-      await type(el, "wt-input", "customer-name-es", "House soup");
-      await type(el, "wt-price-input", "price", "4");
-      const body = modal(el).shadowRoot!.querySelector<HTMLElement>(".body")!;
-      const scroller = width > 400 ? form(el) : body;
-      await vi.waitFor(() => expect(scroller.scrollHeight).toBeGreaterThan(scroller.clientHeight));
-      scroller.scrollTop = scroller.scrollHeight;
-      setContentLanguages({ defaultLanguage: "en", languages: ["en"] });
-      await el.updateComplete;
-      await modal(el).updateComplete;
-      const sentence = "1 change lost what was typed in a language that was removed.";
-      const message = modal(el).shadowRoot!.querySelector<HTMLElement>(".footer > .form-message");
-      expect(message?.textContent).toContain(sentence);
-      const box = message!.getBoundingClientRect();
-      expect(box.top).toBeGreaterThanOrEqual(0);
-      expect(box.bottom).toBeLessThanOrEqual(window.innerHeight);
-      await press(el, "review");
-      expect(el.shadowRoot!.querySelector('[data-test="review-step"]')).not.toBeNull();
-      expect(bottomMessage(el)).toContain(sentence);
-    } finally {
-      await page.viewport(before.width, before.height);
-    }
-  });
-
-it("forgets and counts an error in a language the venue switches off", async () => {
-  const document = lunch();
-  const drinks = document.root.members[1] as Extract<
-    MenuDocument["root"]["members"][number],
-    { kind: "section" }
-  >;
-  drinks.names = { en: "Bar", es: "Soft drinks" };
-  delete drinks.fixed;
-  const el = await mount(stubApi({ getLiveMenu: vi.fn(async () => live(3, document)) }));
-  await pick(el, "Drinks");
-  await type(el, "wt-input", "names-es", "x".repeat(5000));
-  await press(el, "review");
-  expect(field(el, "wt-input", "names-es").error).not.toBe("");
-  expect(bottomMessage(el)).not.toBe("");
-  expect(el.changes).toEqual([]);
-  setContentLanguages({ defaultLanguage: "en", languages: ["en"] });
-  await el.updateComplete;
-  expect(refusalsIn(el)).toBe("");
-  expect(droppedNote(el)).toBeNull();
-  expect(trimmedNote(el)).toBe("1 change lost what was typed in a language that was removed.");
-});
-
-it("shows a refusal for a change the venue's content languages drop while it is being sent", async () => {
-  const document = lunch();
-  const drinks = document.root.members[1] as Extract<
-    MenuDocument["root"]["members"][number],
-    { kind: "section" }
-  >;
-  drinks.names = { en: "Bar", es: "Soft drinks" };
-  drinks.fixed = { names: { en: "Bar" } };
-  let refuse!: (error: Error) => void;
-  const el = await mount(
-    stubApi({
-      getLiveMenu: vi.fn(async () => live(3, document)),
-      patchLiveMenu: vi.fn(() => new Promise((_resolve, reject) => (refuse = reject))),
-    }),
-  );
-  const failures: unknown[] = [];
-  const record = (event: PromiseRejectionEvent) => {
-    event.preventDefault();
-    failures.push(event.reason);
-  };
-  window.addEventListener("unhandledrejection", record);
-  try {
-    await pick(el, "Drinks");
-    await type(el, "wt-input", "names-es", "Glasses");
-    await press(el, "review");
-    await press(el, "put-live");
-    setContentLanguages({ defaultLanguage: "en", languages: ["en"] });
-    await el.updateComplete;
-    refuse(refusal("menu_patch.invalid", { change: 0, field: "names" }));
-    await flush(el);
-    await flush(el);
-    expect(failures).toEqual([]);
-    expect(el.shadowRoot!.querySelector('[data-test="review-step"]')).toBeNull();
-    expect(form(el).querySelector("h3")!.textContent!.trim()).toBe("Drinks");
-    expect(droppedNote(el)).toBeNull();
-    expect(trimmedNote(el)).toBe("1 change lost what was typed in a language that was removed.");
-    expect(refusalsIn(el)).toBe("");
-  } finally {
-    window.removeEventListener("unhandledrejection", record);
-  }
-});
-
-it("keeps a field's refusal for when the form is back after a read fails during the send, and applies what waited for the answer", async () => {
-  const document = lunch();
-  document.offers["mi-soup"]!.description = { en: "Old soup", es: "Stale soup" };
-  const data = new LiveData();
-  const getLiveMenu = vi
-    .fn()
-    .mockResolvedValueOnce(live(3, document))
-    .mockRejectedValueOnce(new Error("the box is unreachable"))
-    .mockResolvedValue(live(3, document));
-  let refuse!: (error: Error) => void;
-  const el = await mount(
-    stubApi({
-      liveData: data,
-      getLiveMenu,
-      patchLiveMenu: vi.fn(() => new Promise((_resolve, reject) => (refuse = reject))),
-    }),
-  );
-  const failures: unknown[] = [];
-  const record = (event: PromiseRejectionEvent) => {
-    event.preventDefault();
-    failures.push(event.reason);
-  };
-  window.addEventListener("unhandledrejection", record);
-  try {
-    await pick(el, "Soup");
-    await type(el, "wt-input", "description-en", "Hot");
-    await type(el, "wt-input", "description-es", "Served hot");
-    await pick(el, "Salad");
-    await type(el, "wt-input", "kitchen-name", "SALAD");
-    await press(el, "review");
-    await press(el, "put-live");
-    data.invalidate([{ type: "menu_versions", id: "v-3" }]);
-    await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector('[data-test="read-error"]')).not.toBeNull(),
-    );
-    setContentLanguages({ defaultLanguage: "en", languages: ["en"] });
-    await el.updateComplete;
-    refuse(refusal("menu_patch.invalid", { change: 1, field: "kitchenName" }));
-    await flush(el);
-    await flush(el);
-    expect(failures).toEqual([]);
-    expect(el.changes).toEqual([
-      { target: soup, field: "description", value: { en: "Hot" } },
-      { target: { kind: "offer", menuItemId: "mi-salad" }, field: "kitchenName", value: "SALAD" },
-    ]);
-    el.shadowRoot!.querySelector<HTMLElement>('[data-test="read-error"] wt-button')!.click();
-    await vi.waitFor(() => expect(form(el)).not.toBeNull());
-    expect(form(el).querySelector("h3")!.textContent!.trim()).toBe("Salad");
-    expect(field(el, "wt-input", "kitchen-name").error).toBe("Check this value.");
-    expect(refusalsIn(el)).toBe("Invalid fields in Salad.");
-    expect(trimmedNote(el)).toBe("1 change lost what was typed in a language that was removed.");
-  } finally {
-    window.removeEventListener("unhandledrejection", record);
-  }
-});
-
-it("offers a newer live version that arrives while a patch is being sent, once it is refused", async () => {
-  const data = new LiveData();
-  const getLiveMenu = vi.fn().mockResolvedValueOnce(live(3)).mockResolvedValue(live(4));
-  let refuse!: (error: Error) => void;
-  const el = await mount(
-    stubApi({
-      liveData: data,
-      getLiveMenu,
-      patchLiveMenu: vi.fn(() => new Promise((_resolve, reject) => (refuse = reject))),
-    }),
-  );
-  await pick(el, "Soup");
-  await type(el, "wt-price-input", "price", "4");
-  await pick(el, "Salad");
-  await type(el, "wt-input", "kitchen-name", "SALAD");
-  await press(el, "review");
-  await press(el, "put-live");
-  data.invalidate([{ type: "menu_versions", id: "v-4" }]);
-  await vi.waitFor(() => expect(getLiveMenu).toHaveBeenCalledTimes(2));
-  await flush(el);
-  expect(modal(el).heading).toBe("Patch version 3 of Lunch Menu");
-  refuse(refusal("menu_patch.invalid", { change: 1, field: "kitchenName" }));
-  await reloadOnto(el, 4);
-  expect(modal(el).heading).toBe("Patch version 4 of Lunch Menu");
-  expect(field(el, "wt-input", "kitchen-name").error).toBe("Check this value.");
-  expect(el.changes).toEqual([
-    { target: soup, field: "price", value: "4.00" },
-    { target: { kind: "offer", menuItemId: "mi-salad" }, field: "kitchenName", value: "SALAD" },
-  ]);
-});
-
-/** The lunch menu without Salad. */
-function withoutSalad(): MenuDocument {
-  const document = lunch();
-  const starters = document.root.members[0] as Extract<
-    MenuDocument["root"]["members"][number],
-    { kind: "section" }
-  >;
-  starters.members = starters.members.filter(
-    (member) => member.kind !== "product" || member.menuItemId !== "mi-salad",
-  );
-  delete document.offers["mi-salad"];
-  return document;
-}
-
-it("counts a refused change as dropped when a newer version held during the send removes its item", async () => {
-  const data = new LiveData();
-  const getLiveMenu = vi
-    .fn()
-    .mockResolvedValueOnce(live(3))
-    .mockResolvedValue(live(4, withoutSalad()));
-  let refuse!: (error: Error) => void;
-  const el = await mount(
-    stubApi({
-      liveData: data,
-      getLiveMenu,
-      patchLiveMenu: vi.fn(() => new Promise((_resolve, reject) => (refuse = reject))),
-    }),
-  );
-  await pick(el, "Soup");
-  await type(el, "wt-price-input", "price", "4");
-  await pick(el, "Salad");
-  await type(el, "wt-input", "kitchen-name", "SALAD");
-  await press(el, "review");
-  await press(el, "put-live");
-  data.invalidate([{ type: "menu_versions", id: "v-4" }]);
-  await vi.waitFor(() => expect(getLiveMenu).toHaveBeenCalledTimes(2));
-  await flush(el);
-  refuse(refusal("menu_patch.invalid", { change: 1, field: "kitchenName" }));
-  await reloadOnto(el, 4);
-  expect(modal(el).heading).toBe("Patch version 4 of Lunch Menu");
-  await flush(el);
-  expect(treeLabels(el)).not.toContain("Salad");
-  expect(el.changes).toEqual([{ target: soup, field: "price", value: "4.00" }]);
-  expect(droppedNote(el)).toBe("1 change no longer fits the live version and was dropped.");
-  expect(refusalsIn(el)).toBe("");
-  expect(footerButton(el, "review")!.disabled).toBe(false);
-});
-
-it("counts a field showing an error as dropped when reloaded onto a newer version without its item", async () => {
-  const data = new LiveData();
-  const getLiveMenu = vi
-    .fn()
-    .mockResolvedValueOnce(live(3))
-    .mockResolvedValue(live(4, withoutSalad()));
-  const el = await mount(stubApi({ liveData: data, getLiveMenu }));
-  await pick(el, "Salad");
-  await type(el, "wt-input", "name", "");
-  await press(el, "review");
-  expect(bottomMessage(el)).toBe("Invalid fields in Salad.");
-  data.invalidate([{ type: "menu_versions", id: "v-4" }]);
-  await reloadOnto(el, 4);
-  expect(modal(el).heading).toBe("Patch version 4 of Lunch Menu");
-  expect(droppedNote(el)).toBe("1 change no longer fits the live version and was dropped.");
-  expect(refusalsIn(el)).toBe("");
-});
-
-it("keeps a newer version held during the send when the content languages change after it", async () => {
-  const data = new LiveData();
-  const getLiveMenu = vi.fn().mockResolvedValueOnce(live(3)).mockResolvedValue(live(4));
-  let refuse!: (error: Error) => void;
-  const el = await mount(
-    stubApi({
-      liveData: data,
-      getLiveMenu,
-      patchLiveMenu: vi.fn(() => new Promise((_resolve, reject) => (refuse = reject))),
-    }),
-  );
-  await pick(el, "Soup");
-  await type(el, "wt-price-input", "price", "4");
-  await press(el, "review");
-  await press(el, "put-live");
-  data.invalidate([{ type: "menu_versions", id: "v-4" }]);
-  await vi.waitFor(() => expect(getLiveMenu).toHaveBeenCalledTimes(2));
-  await flush(el);
-  setContentLanguages({ defaultLanguage: "en", languages: ["en"] });
-  await el.updateComplete;
-  expect(modal(el).heading).toBe("Patch version 3 of Lunch Menu");
-  refuse(refusal("menu_patch.unchanged", { menuId: "menu-lunch" }));
-  await flush(el);
-  await flush(el);
-  expect(bottomMessage(el)).toBe(`${codeMessage("menu_patch.unchanged")} ${newerNotice(4)}`);
-  await reloadOnto(el, 4);
-  expect(modal(el).heading).toBe("Patch version 4 of Lunch Menu");
-});
-
-it("keeps correcting the version read when a newer one goes live with changes staged, and says so", async () => {
-  const data = new LiveData();
-  const newer = lunch();
-  newer.offers["mi-soup"]!.unitPrice = "5.00";
-  let current = live(3);
-  const getLiveMenu = vi.fn(async () => current);
-  const patchLiveMenu = vi.fn().mockRejectedValue(
-    refusal("menu_patch.base_changed", {
-      menuId: "menu-lunch",
-      baseVersionId: "v-3",
-      liveVersionId: "v-4",
-      liveNumber: 4,
-    }),
-  );
-  const el = await mount(stubApi({ liveData: data, getLiveMenu, patchLiveMenu }));
-  await pick(el, "Soup");
-  await type(el, "wt-price-input", "price", "4");
-  await press(el, "review");
-  current = live(4, newer);
-  data.invalidate([{ type: "menu_versions", id: "v-4" }]);
-  await vi.waitFor(() => expect(getLiveMenu).toHaveBeenCalledTimes(2));
-  await flush(el);
-  expect(modal(el).heading).toBe("Patch version 3 of Lunch Menu");
-  expect(reviewLines(el)).toEqual(["Soup: Price €3.00 → €4.00"]);
-  const notice = "Version 4 went live while you were patching. Changes that still fit can be kept.";
-  expect(bottomMessage(el)).toBe(notice);
-  expect(footerButton(el, "reload")).not.toBeNull();
-  await press(el, "put-live");
-  expect(patchLiveMenu).toHaveBeenCalledWith("menu-lunch", {
-    baseVersionId: "v-3",
-    changes: [{ target: soup, field: "price", value: "4.00" }],
-  });
-  expect(bottomMessage(el)).toBe(notice);
-  await press(el, "reload");
-  expect(modal(el).heading).toBe("Patch version 4 of Lunch Menu");
-  expect(el.shadowRoot!.querySelector('[data-test="review-step"]')).toBeNull();
-  expect(el.changes).toEqual([{ target: soup, field: "price", value: "4.00" }]);
-  expect(bottomMessage(el)).toBe("");
-  expect(footerButton(el, "reload")).toBeNull();
-});
-
-it("never moves back to an older version that a delayed Reload reads", async () => {
-  const data = new LiveData();
-  let answerReload!: (value: LiveMenu) => void;
-  const getLiveMenu = vi
-    .fn()
-    .mockResolvedValueOnce(live(3))
-    .mockReturnValueOnce(new Promise((resolve) => (answerReload = resolve)))
-    .mockResolvedValue(live(5));
-  const el = await mount(
-    stubApi({
-      liveData: data,
-      getLiveMenu,
-      patchLiveMenu: vi.fn().mockRejectedValue(
-        refusal("menu_patch.base_changed", {
-          menuId: "menu-lunch",
-          baseVersionId: "v-3",
-          liveVersionId: "v-4",
-          liveNumber: 4,
-        }),
-      ),
-    }),
-  );
-  await pick(el, "Soup");
-  await type(el, "wt-price-input", "price", "4");
-  await press(el, "review");
-  await press(el, "put-live");
-  await press(el, "reload");
-  data.invalidate([{ type: "menu_versions", id: "v-5" }]);
-  await vi.waitFor(() => expect(getLiveMenu).toHaveBeenCalledTimes(3));
-  await flush(el);
-  answerReload(live(4));
-  await flush(el);
-  expect(modal(el).heading).toBe("Patch version 5 of Lunch Menu");
-  expect(el.changes).toEqual([{ target: soup, field: "price", value: "4.00" }]);
-  expect(bottomMessage(el)).toBe("");
-});
-
-it("goes back to editing, saying why, when a removed language leaves the review step nothing to put live", async () => {
-  const document = lunch();
-  const drinks = document.root.members[1] as Extract<
-    MenuDocument["root"]["members"][number],
-    { kind: "section" }
-  >;
-  drinks.names = { en: "Bar", es: "Soft drinks" };
-  drinks.fixed = { names: { en: "Bar" } };
-  const el = await mount(stubApi({ getLiveMenu: vi.fn(async () => live(3, document)) }));
-  await pick(el, "Drinks");
-  await type(el, "wt-input", "names-es", "Glasses");
-  await press(el, "review");
-  expect(el.shadowRoot!.querySelector('[data-test="review-step"]')).not.toBeNull();
-  setContentLanguages({ defaultLanguage: "en", languages: ["en"] });
-  await flush(el);
-  expect(el.changes).toEqual([]);
-  expect(el.shadowRoot!.querySelector('[data-test="review-step"]')).toBeNull();
-  expect(footerButton(el, "put-live")).toBeNull();
-  expect(form(el).querySelector("h3")!.textContent!.trim()).toBe("Drinks");
-  expect(trimmedNote(el)).toBe("1 change lost what was typed in a language that was removed.");
-  expect(el.shadowRoot!.activeElement).toBe(footerButton(el, "close"));
-});
-
-it("retires a no-longer-fits refusal once the content languages drop the change it was about", async () => {
-  const document = lunch();
-  const drinks = document.root.members[1] as Extract<
-    MenuDocument["root"]["members"][number],
-    { kind: "section" }
-  >;
-  drinks.names = { en: "Bar", es: "Soft drinks" };
-  drinks.fixed = { names: { en: "Bar" } };
-  const patchLiveMenu = vi.fn(async () => {
-    throw refusal("menu_patch.invalid", { change: 0, field: "target" });
-  });
-  const el = await mount(
-    stubApi({ getLiveMenu: vi.fn(async () => live(3, document)), patchLiveMenu }),
-  );
-  await pick(el, "Drinks");
-  await type(el, "wt-input", "names-es", "Glasses");
-  await press(el, "review");
-  await press(el, "put-live");
-  expect(bottomMessage(el)).toContain("no longer fits");
-  setContentLanguages({ defaultLanguage: "en", languages: ["en"] });
-  await flush(el);
-  expect(el.changes).toEqual([]);
-  expect(refusalsIn(el)).toBe("");
-  expect(footerButton(el, "put-live")).toBeNull();
-  expect(footerButton(el, "review")!.disabled).toBe(true);
-  expect(footerButton(el, "review")!.variant).toBe("secondary");
-  footerButton(el, "review")!.dispatchEvent(new MouseEvent("click"));
-  await flush(el);
-  expect(el.shadowRoot!.querySelector('[data-test="review-step"]')).toBeNull();
-  expect(patchLiveMenu).toHaveBeenCalledTimes(1);
-  expect(droppedNote(el)).toBeNull();
-  expect(trimmedNote(el)).toBe("1 change lost what was typed in a language that was removed.");
-});
-
-it("leaves a typed value alone when the version shown is delivered again", async () => {
-  const data = new LiveData();
-  const getLiveMenu = vi.fn(async () => live());
-  const el = await mount(stubApi({ liveData: data, getLiveMenu }));
-  await pick(el, "Soup");
-  await type(el, "wt-price-input", "price", "3");
-  expect(field(el, "wt-price-input", "price").value).toBe("3");
-  data.invalidate([{ type: "menu_versions", id: "v-3" }]);
-  await vi.waitFor(() => expect(getLiveMenu).toHaveBeenCalledTimes(2));
-  await flush(el);
-  expect(field(el, "wt-price-input", "price").value).toBe("3");
-});
-
-it("moves onto the version a Reload reads even when the read comes back during a send", async () => {
-  let answerReload!: (value: LiveMenu) => void;
-  const getLiveMenu = vi
-    .fn()
-    .mockResolvedValueOnce(live(3))
-    .mockReturnValueOnce(new Promise((resolve) => (answerReload = resolve)));
-  const baseChanged = refusal("menu_patch.base_changed", {
-    menuId: "menu-lunch",
-    baseVersionId: "v-3",
-    liveVersionId: "v-4",
-    liveNumber: 4,
-  });
-  let refuseSecond!: (error: Error) => void;
-  const patchLiveMenu = vi
-    .fn()
-    .mockRejectedValueOnce(baseChanged)
-    .mockReturnValueOnce(new Promise((_resolve, reject) => (refuseSecond = reject)));
-  const el = await mount(stubApi({ getLiveMenu, patchLiveMenu }));
-  await pick(el, "Soup");
-  await type(el, "wt-price-input", "price", "4");
-  await press(el, "review");
-  await press(el, "put-live");
-  await press(el, "reload");
-  await press(el, "put-live");
-  expect(patchLiveMenu).toHaveBeenCalledTimes(2);
-  answerReload(live(4));
-  await flush(el);
-  refuseSecond(baseChanged);
-  await flush(el);
-  expect(modal(el).heading).toBe("Patch version 4 of Lunch Menu");
-  expect(el.changes).toEqual([{ target: soup, field: "price", value: "4.00" }]);
-  expect(bottomMessage(el)).toBe("");
-});
-
-it("keeps focus inside the dialog when Reload takes it back to editing", async () => {
-  const getLiveMenu = vi.fn().mockResolvedValueOnce(live(3)).mockResolvedValue(live(4));
-  const el = await mount(
-    stubApi({
-      getLiveMenu,
-      patchLiveMenu: vi.fn().mockRejectedValue(
-        refusal("menu_patch.base_changed", {
-          menuId: "menu-lunch",
-          baseVersionId: "v-3",
-          liveVersionId: "v-4",
-          liveNumber: 4,
-        }),
-      ),
-    }),
-  );
-  await pick(el, "Soup");
-  await type(el, "wt-price-input", "price", "4");
-  await press(el, "review");
-  await press(el, "put-live");
-  footerButton(el, "reload")!.focus();
-  await press(el, "reload");
-  expect(modal(el).heading).toBe("Patch version 4 of Lunch Menu");
-  expect(el.shadowRoot!.activeElement).toBe(footerButton(el, "review"));
-});
-
-it("retires a no-longer-fits refusal once the change it was about is typed back to the live value", async () => {
-  const el = await mount(
-    stubApi({
-      patchLiveMenu: vi.fn(async () => {
-        throw refusal("menu_patch.invalid", { change: 1, field: "target" });
-      }),
-    }),
-  );
-  await pick(el, "Soup");
-  await type(el, "wt-price-input", "price", "4");
-  await pick(el, "Salad");
-  await type(el, "wt-input", "kitchen-name", "SALAD");
-  await press(el, "review");
-  await press(el, "put-live");
-  expect(bottomMessage(el)).toContain("no longer fits");
-  await press(el, "keep-editing");
-  await pick(el, "Soup");
-  await type(el, "wt-price-input", "price", "3");
-  expect(bottomMessage(el)).toContain("no longer fits");
-  await pick(el, "Salad");
-  await type(el, "wt-input", "kitchen-name", "SALAD KITCHEN");
-  expect(el.changes).toEqual([]);
-  expect(bottomMessage(el)).toBe("");
-  expect(footerButton(el, "reload")).toBeNull();
-});
-
-it("names the higher of a delivered newer version and the one a refused send names", async () => {
-  const data = new LiveData();
-  const getLiveMenu = vi.fn().mockResolvedValueOnce(live(3)).mockResolvedValue(live(4));
-  const el = await mount(
-    stubApi({
-      liveData: data,
-      getLiveMenu,
-      patchLiveMenu: vi.fn().mockRejectedValue(
-        refusal("menu_patch.base_changed", {
-          menuId: "menu-lunch",
-          baseVersionId: "v-3",
-          liveVersionId: "v-5",
-          liveNumber: 5,
-        }),
-      ),
-    }),
-  );
-  await pick(el, "Soup");
-  await type(el, "wt-price-input", "price", "4");
-  await press(el, "review");
-  data.invalidate([{ type: "menu_versions", id: "v-4" }]);
-  await vi.waitFor(() => expect(bottomMessage(el)).toBe(newerNotice(4)));
-  await press(el, "put-live");
-  expect(bottomMessage(el)).toBe(newerNotice(5));
-});
-
-it("keeps a failed Reload's message when the version it offered is delivered again", async () => {
-  const before = [innerWidth, innerHeight] as const;
-  await page.viewport(390, 700);
-  onTestFinished(() => page.viewport(...before));
-  const data = new LiveData();
-  const getLiveMenu = vi
-    .fn()
-    .mockResolvedValueOnce(live(3))
-    .mockResolvedValueOnce(live(4))
-    .mockRejectedValueOnce(new Error("the box is unreachable"))
-    .mockResolvedValue(live(4));
-  const el = await mount(stubApi({ liveData: data, getLiveMenu }));
-  await pick(el, "Soup");
-  await type(el, "wt-price-input", "price", "4");
-  data.invalidate([{ type: "menu_versions", id: "v-4" }]);
-  await vi.waitFor(() => expect(bottomMessage(el)).toBe(newerNotice(4)));
-  await press(el, "reload");
-  expect(reloadMessage(el)).toBe(t("menus.structure_error"));
-  const panel = el.shadowRoot!.querySelector("[data-first-read-failed]")!;
-  await expect
-    .poll(() => panel.getBoundingClientRect().bottom)
-    .toBeLessThanOrEqual(footerButton(el, "reload")!.getBoundingClientRect().top);
-  data.invalidate([{ type: "menu_versions", id: "v-4" }]);
-  await vi.waitFor(() => expect(getLiveMenu).toHaveBeenCalledTimes(4));
-  await flush(el);
-  expect(modal(el).heading).toBe("Patch version 3 of Lunch Menu");
-  expect(reloadMessage(el)).toBe(t("menus.structure_error"));
-});
-
-/** Pressing Reload, then Put live before the read returns; the read answers version 4 during the
- * send, and `refuseSecond` then answers the send. */
-async function reloadThenSend(
-  el: MenuPatchDialog,
-  answerReload: () => (value: LiveMenu) => void,
-  document = lunch(),
-) {
-  await press(el, "review");
-  await press(el, "put-live");
-  await press(el, "reload");
-  await press(el, "put-live");
-  answerReload()(live(4, document));
-  await flush(el);
-}
-
-function reloadDuringSend() {
-  let answerReload!: (value: LiveMenu) => void;
-  let refuseSecond!: (error: Error) => void;
-  const getLiveMenu = vi
-    .fn()
-    .mockResolvedValueOnce(live(3))
-    .mockReturnValueOnce(new Promise((resolve) => (answerReload = resolve)));
-  const patchLiveMenu = vi
-    .fn()
-    .mockRejectedValueOnce(
-      refusal("menu_patch.base_changed", {
-        menuId: "menu-lunch",
-        baseVersionId: "v-3",
-        liveVersionId: "v-4",
-        liveNumber: 4,
-      }),
-    )
-    .mockReturnValueOnce(new Promise((_resolve, reject) => (refuseSecond = reject)));
-  return {
-    api: stubApi({ getLiveMenu, patchLiveMenu }),
-    answerReload: () => answerReload,
-    refuseSecond: (error: Error) => refuseSecond(error),
-  };
-}
-
-it.each([
-  ["a network error", () => new Error("the box is unreachable"), "server.internal"],
-  [
-    "menu_patch.unchanged",
-    () => refusal("menu_patch.unchanged", { menuId: "menu-lunch" }),
-    "menu_patch.unchanged",
-  ],
-])(
-  "keeps a send's own refusal (%s) when a Reload read during the send moves the draft",
-  async (_name, error, code) => {
-    const { api, answerReload, refuseSecond } = reloadDuringSend();
-    const el = await mount(api);
-    await pick(el, "Soup");
-    await type(el, "wt-price-input", "price", "4");
-    await reloadThenSend(el, answerReload);
-    refuseSecond(error());
-    await flush(el);
-    expect(modal(el).heading).toBe("Patch version 4 of Lunch Menu");
-    expect(el.changes).toEqual([{ target: soup, field: "price", value: "4.00" }]);
-    expect(bottomMessage(el)).toBe(codeMessage(code));
-  },
-);
-
-it("leaves focus on the refused field when a Reload read during the send moves the draft", async () => {
-  const { api, answerReload, refuseSecond } = reloadDuringSend();
-  const el = await mount(api);
-  await pick(el, "Soup");
-  await type(el, "wt-price-input", "price", "4");
-  await pick(el, "Salad");
-  await type(el, "wt-input", "kitchen-name", "SALAD");
-  await reloadThenSend(el, answerReload);
-  refuseSecond(refusal("menu_patch.invalid", { change: 1, field: "kitchenName" }));
-  await flush(el);
-  expect(modal(el).heading).toBe("Patch version 4 of Lunch Menu");
-  expect(field(el, "wt-input", "kitchen-name").error).toBe("Check this value.");
-  expect(el.shadowRoot!.activeElement).toBe(field(el, "wt-input", "kitchen-name"));
-  expect(bottomMessage(el)).toBe("Invalid fields in Salad.");
-});
-
-it("shows in a section name's field the live text once a newer version stops fixing the language it put in the staged change", async () => {
-  const data = new LiveData();
-  const before = lunch();
-  (before.root.members[0] as { names: Record<string, string> }).names = {
-    en: "Starters",
-    es: "First plates",
-  };
-  let current = live(3, before);
-  const el = await mount(stubApi({ liveData: data, getLiveMenu: vi.fn(async () => current) }));
-  await pick(el, "Starters");
-  await type(el, "wt-input", "names-en", "Openers");
-  await type(el, "wt-input", "names-es", "To start");
-  current = live(4, startersFixedInEnglish());
-  data.invalidate([{ type: "menu_versions", id: "v-4" }]);
-  await reloadOnto(el, 4);
-  current = live(5, before);
-  data.invalidate([{ type: "menu_versions", id: "v-5" }]);
-  await vi.waitFor(() => expect(bottomMessage(el)).toContain(newerNotice(5)));
-  await press(el, "reload");
-  expect(modal(el).heading).toBe("Patch version 5 of Lunch Menu");
-  expect(field(el, "wt-input", "names-en").disabled).toBe(false);
-  expect(field(el, "wt-input", "names-en").value).toBe("Starters");
-  expect(el.changes).toEqual([
-    {
-      target: { kind: "section", sectionId: "sec-starters" },
-      field: "names",
-      value: { en: "Starters", es: "To start" },
-    },
-  ]);
-});
-
-it("keeps a failed Reload's message when the version a refused send named is delivered", async () => {
-  const data = new LiveData();
-  const getLiveMenu = vi
-    .fn()
-    .mockResolvedValueOnce(live(3))
-    .mockRejectedValueOnce(new Error("the box is unreachable"))
-    .mockResolvedValue(live(4));
-  const el = await mount(
-    stubApi({
-      liveData: data,
-      getLiveMenu,
-      patchLiveMenu: vi.fn().mockRejectedValue(
-        refusal("menu_patch.base_changed", {
-          menuId: "menu-lunch",
-          baseVersionId: "v-3",
-          liveVersionId: "v-4",
-          liveNumber: 4,
-        }),
-      ),
-    }),
-  );
-  await pick(el, "Soup");
-  await type(el, "wt-price-input", "price", "4");
-  await press(el, "review");
-  await press(el, "put-live");
-  await press(el, "reload");
-  expect(reloadMessage(el)).toBe(t("menus.structure_error"));
-  data.invalidate([{ type: "menu_versions", id: "v-4" }]);
-  await vi.waitFor(() => expect(getLiveMenu).toHaveBeenCalledTimes(3));
-  await flush(el);
-  expect(modal(el).heading).toBe("Patch version 3 of Lunch Menu");
-  expect(bottomMessage(el)).toBe(newerNotice(4));
-  expect(reloadMessage(el)).toBe(t("menus.structure_error"));
-});
-
-it("shows a newer version's folder name in its locked language in a field still showing an error", async () => {
-  const data = new LiveData();
-  const before = lunch();
-  (before.root.members[0] as { names: Record<string, string> }).names = {
-    en: "Starters",
-    es: "First plates",
-  };
-  let current = live(3, before);
-  const el = await mount(
-    stubApi({
-      liveData: data,
-      getLiveMenu: vi.fn(async () => current),
-      patchLiveMenu: vi.fn(async () => {
-        throw refusal("menu_patch.invalid", { change: 0, field: "names" });
-      }),
-    }),
-  );
-  await pick(el, "Starters");
-  await type(el, "wt-input", "names-en", "Openers");
-  await type(el, "wt-input", "names-es", "To start");
-  await press(el, "review");
-  await press(el, "put-live");
-  expect(el.changes).toHaveLength(1);
-  current = live(4, startersFixedInEnglish());
-  data.invalidate([{ type: "menu_versions", id: "v-4" }]);
-  await reloadOnto(el, 4);
-  expect(field(el, "wt-input", "names-en").value).toBe("Fixed English");
-  await type(el, "wt-input", "names-es", "To kick off");
-  expect(field(el, "wt-input", "names-en").value).toBe("Fixed English");
-});
-
-it("drops a failed Reload's message once the version it offered is delivered to a draft typed back to live", async () => {
-  const data = new LiveData();
-  const getLiveMenu = vi
-    .fn()
-    .mockResolvedValueOnce(live(3))
-    .mockRejectedValueOnce(new Error("the box is unreachable"))
-    .mockResolvedValue(live(4));
-  const el = await mount(
-    stubApi({
-      liveData: data,
-      getLiveMenu,
-      patchLiveMenu: vi.fn().mockRejectedValue(
-        refusal("menu_patch.base_changed", {
-          menuId: "menu-lunch",
-          baseVersionId: "v-3",
-          liveVersionId: "v-4",
-          liveNumber: 4,
-        }),
-      ),
-    }),
-  );
-  await pick(el, "Soup");
-  await type(el, "wt-price-input", "price", "4");
-  await press(el, "review");
-  await press(el, "put-live");
-  await press(el, "reload");
-  expect(reloadMessage(el)).toBe(t("menus.structure_error"));
-  await press(el, "keep-editing");
-  await type(el, "wt-price-input", "price", "3");
-  expect(el.changes).toEqual([]);
-  data.invalidate([{ type: "menu_versions", id: "v-4" }]);
-  await vi.waitFor(() => expect(modal(el).heading).toBe("Patch version 4 of Lunch Menu"));
-  expect(bottomMessage(el)).toBe("");
-  expect(footerButton(el, "reload")).toBeNull();
-});
-
-it("keeps a send's refusal naming a later version than a Reload read during the send answered", async () => {
-  const { api, answerReload, refuseSecond } = reloadDuringSend();
-  const el = await mount(api);
-  await pick(el, "Soup");
-  await type(el, "wt-price-input", "price", "4");
-  await reloadThenSend(el, answerReload);
-  refuseSecond(
-    refusal("menu_patch.base_changed", {
-      menuId: "menu-lunch",
-      baseVersionId: "v-3",
-      liveVersionId: "v-5",
-      liveNumber: 5,
-    }),
-  );
-  await flush(el);
-  expect(modal(el).heading).toBe("Patch version 4 of Lunch Menu");
-  expect(el.changes).toEqual([{ target: soup, field: "price", value: "4.00" }]);
-  expect(bottomMessage(el)).toBe(newerNotice(5));
-  expect(footerButton(el, "reload")).not.toBeNull();
-});
-
-it("keeps focus inside the dialog when a Reload read during the send removes the refused field's item", async () => {
-  const { api, answerReload, refuseSecond } = reloadDuringSend();
-  const el = await mount(api);
-  await pick(el, "Soup");
-  await type(el, "wt-price-input", "price", "4");
-  await pick(el, "Salad");
-  await type(el, "wt-input", "kitchen-name", "SALAD");
-  await reloadThenSend(el, answerReload, withoutSalad());
-  refuseSecond(refusal("menu_patch.invalid", { change: 1, field: "kitchenName" }));
-  await flush(el);
-  expect(modal(el).heading).toBe("Patch version 4 of Lunch Menu");
-  expect(treeLabels(el)).not.toContain("Salad");
-  expect(el.shadowRoot!.activeElement).toBe(footerButton(el, "review"));
 });
 
 it("says under the picture that a refused picture left the image library, as its chooser's description", async () => {
@@ -3065,449 +1623,18 @@ it("keeps focus on a tree item when it is picked", async () => {
   expect(el.shadowRoot!.activeElement).toBe(node(el, "Lemonade"));
 });
 
-it("lets go of a refusal under a language the venue switches off, keeping its change staged", async () => {
-  const document = lunch();
-  document.offers["mi-soup"]!.customerName = { en: "Soup", es: "House soup" };
-  const el = await mount(
-    stubApi({
-      getLiveMenu: vi.fn(async () => live(3, document)),
-      patchLiveMenu: vi.fn(async () => {
-        throw refusal("menu_patch.invalid", {
-          change: 0,
-          field: "customerName",
-          reason: "content.translation_required",
-        });
-      }),
-    }),
-  );
-  await pick(el, "Soup");
-  await type(el, "wt-input", "customer-name-es", "Soup of the day");
-  await press(el, "review");
-  await press(el, "put-live");
-  expect(field(el, "wt-input", "customer-name-en").error).toBe(
-    codeMessage("content.translation_required"),
-  );
-  setContentLanguages({ defaultLanguage: "es", languages: ["es"] });
-  await el.updateComplete;
-  expect(el.changes).toHaveLength(1);
-  expect(node(el, "Soup").querySelector('[data-test="needs-correcting"]')).toBeNull();
-  expect(bottomMessage(el)).toBe("");
-  expect(footerButton(el, "review")!.disabled).toBe(false);
-});
-
-it("keeps a translated change in the languages the venue keeps, and counts each change that lost typed text", async () => {
-  const document = lunch();
-  document.offers["mi-soup"]!.description = { en: "Old soup", es: "Stale soup" };
-  const el = await mount(stubApi({ getLiveMenu: vi.fn(async () => live(3, document)) }));
-  await pick(el, "Soup");
-  await type(el, "wt-input", "description-en", "Hot");
-  await type(el, "wt-input", "description-es", "Served hot");
-  await pick(el, "Salad");
-  await type(el, "wt-input", "description-en", "Fresh");
-  expect(el.changes).toHaveLength(2);
-  setContentLanguages({ defaultLanguage: "es", languages: ["es"] });
-  await el.updateComplete;
-  expect(el.changes).toEqual([{ target: soup, field: "description", value: { es: "Served hot" } }]);
-  expect(droppedNote(el)).toBeNull();
-  expect(trimmedNote(el)).toBe("2 changes lost what was typed in a language that was removed.");
-  setContentLanguages({ defaultLanguage: "en", languages: ["en", "es"] });
-  await el.updateComplete;
-  await pick(el, "Soup");
-  // The typed English went with the language; the field shows what a send carries.
-  expect(field(el, "wt-input", "description-en").value).toBe("Old soup");
-  expect(field(el, "wt-input", "description-es").value).toBe("Served hot");
-  expect(el.changes).toEqual([
-    { target: soup, field: "description", value: { en: "Old soup", es: "Served hot" } },
-  ]);
-});
-
-it("sends the stored text of a language switched off and back on that the person never changed", async () => {
-  const document = lunch();
-  document.offers["mi-soup"]!.description = { en: "Old soup", es: "Stale soup" };
-  const api = stubApi({ getLiveMenu: vi.fn(async () => live(3, document)) });
-  const el = await mount(api);
-  await pick(el, "Soup");
-  await type(el, "wt-input", "description-es", "Newly made soup");
-  setContentLanguages({ defaultLanguage: "es", languages: ["es"] });
-  await el.updateComplete;
-  setContentLanguages({ defaultLanguage: "en", languages: ["en", "es"] });
-  await el.updateComplete;
-  expect(field(el, "wt-input", "description-en").value).toBe("Old soup");
-  expect(droppedNote(el)).toBeNull();
-  expect(trimmedNote(el)).toBeNull();
-  await press(el, "review");
-  expect(reviewLines(el)).toEqual(["Soup: Description · Spanish: Stale soup → Newly made soup"]);
-  await press(el, "put-live");
-  expect(api.patchLiveMenu).toHaveBeenCalledWith("menu-lunch", {
-    baseVersionId: "v-3",
-    changes: [
-      { target: soup, field: "description", value: { en: "Old soup", es: "Newly made soup" } },
-    ],
-  });
-});
-
-it("sends the stored text, or a blank, in each language switched on while a change is staged, as its field shows", async () => {
-  const document = lunch();
-  document.offers["mi-soup"]!.description = {
-    en: "Old soup",
-    es: "Stale soup",
-    fr: "Aged soup (fr)",
-  };
-  const api = stubApi({ getLiveMenu: vi.fn(async () => live(3, document)) });
-  const el = await mount(api);
-  await pick(el, "Soup");
-  await type(el, "wt-input", "description-es", "Newly made soup");
-  setContentLanguages({ defaultLanguage: "en", languages: ["en", "es", "fr", "it"] });
-  await el.updateComplete;
-  expect(field(el, "wt-input", "description-fr").value).toBe("Aged soup (fr)");
-  expect(field(el, "wt-input", "description-it").value).toBe("");
-  await press(el, "review");
-  expect(reviewLines(el)).toEqual(["Soup: Description · Spanish: Stale soup → Newly made soup"]);
-  await press(el, "put-live");
-  expect(api.patchLiveMenu).toHaveBeenCalledWith("menu-lunch", {
-    baseVersionId: "v-3",
-    changes: [
-      {
-        target: soup,
-        field: "description",
-        value: { en: "Old soup", es: "Newly made soup", fr: "Aged soup (fr)", it: "" },
-      },
-    ],
-  });
-});
-
-it("counts a change once however many times it loses wording to a switched-off language", async () => {
-  const document = lunch();
-  document.offers["mi-soup"]!.description = { en: "Old soup", es: "Stale soup" };
-  const el = await mount(stubApi({ getLiveMenu: vi.fn(async () => live(3, document)) }));
-  await pick(el, "Soup");
-  for (const english of ["Hot", "Warm"]) {
-    await type(el, "wt-input", "description-en", english);
-    await type(el, "wt-input", "description-es", "Served hot");
-    setContentLanguages({ defaultLanguage: "es", languages: ["es"] });
-    await el.updateComplete;
-    setContentLanguages({ defaultLanguage: "en", languages: ["en", "es"] });
-    await el.updateComplete;
-  }
-  expect(trimmedNote(el)).toBe("1 change lost what was typed in a language that was removed.");
-});
-
-/** Soup's description is "Old soup" in English throughout; version 3's Spanish is "Stale soup",
- * and a Reload reads version 4, whose Spanish is "Rival soup". */
-async function reloadedOntoOtherSpanish() {
-  const description = (es: string) => {
-    const document = lunch();
-    document.offers["mi-soup"]!.description = { en: "Old soup", es };
-    return document;
-  };
-  const data = new LiveData();
-  const getLiveMenu = vi
-    .fn()
-    .mockResolvedValueOnce(live(3, description("Stale soup")))
-    .mockResolvedValue(live(4, description("Rival soup")));
-  const api = stubApi({ liveData: data, getLiveMenu });
-  const el = await mount(api);
-  await pick(el, "Soup");
-  await type(el, "wt-input", "description-en", "New soup");
-  data.invalidate([{ type: "menu_versions", id: "v-4" }]);
-  await reloadOnto(el, 4);
-  return { api, el };
-}
-
-it("moves text the person left as it was onto the version a Reload reads, and sends only what they typed", async () => {
-  const { api, el } = await reloadedOntoOtherSpanish();
-  expect(field(el, "wt-input", "description-es").value).toBe("Rival soup");
-  await press(el, "review");
-  expect(reviewLines(el)).toEqual(["Soup: Description · English: Old soup → New soup"]);
-  await press(el, "put-live");
-  expect(api.patchLiveMenu).toHaveBeenCalledWith("menu-lunch", {
-    baseVersionId: "v-4",
-    changes: [{ target: soup, field: "description", value: { en: "New soup", es: "Rival soup" } }],
-  });
-});
-
-it("says nothing was lost when a language the person never typed in is removed after a Reload", async () => {
-  const { el } = await reloadedOntoOtherSpanish();
-  setContentLanguages({ defaultLanguage: "en", languages: ["en"] });
-  await el.updateComplete;
-  expect(el.changes).toEqual([{ target: soup, field: "description", value: { en: "New soup" } }]);
-  expect(trimmedNote(el)).toBeNull();
-  expect(droppedNote(el)).toBeNull();
-});
-
-/** As `reloadedOntoOtherSpanish`, but the English typed before the Reload fails its own check, so
- * nothing is staged until the English is put right after it. */
-async function fixedAfterReloadOntoOtherSpanish() {
-  const description = (es: string) => {
-    const document = lunch();
-    document.offers["mi-soup"]!.description = { en: "Old soup", es };
-    return document;
-  };
-  const data = new LiveData();
-  const getLiveMenu = vi
-    .fn()
-    .mockResolvedValueOnce(live(3, description("Stale soup")))
-    .mockResolvedValue(live(4, description("Rival soup")));
-  const api = stubApi({ liveData: data, getLiveMenu });
-  const el = await mount(api);
-  await pick(el, "Soup");
-  await type(el, "wt-input", "description-en", "x".repeat(5000));
-  expect(el.changes).toEqual([]);
-  data.invalidate([{ type: "menu_versions", id: "v-4" }]);
-  await reloadOnto(el, 4);
-  expect(field(el, "wt-input", "description-es").value).toBe("Rival soup");
-  await type(el, "wt-input", "description-en", "New soup");
-  return { api, el };
-}
-
-it("moves the untouched text of a field failing its own check onto the version a Reload reads", async () => {
-  const { api, el } = await fixedAfterReloadOntoOtherSpanish();
-  expect(field(el, "wt-input", "description-es").value).toBe("Rival soup");
-  await press(el, "review");
-  expect(reviewLines(el)).toEqual(["Soup: Description · English: Old soup → New soup"]);
-  await press(el, "put-live");
-  expect(api.patchLiveMenu).toHaveBeenCalledWith("menu-lunch", {
-    baseVersionId: "v-4",
-    changes: [{ target: soup, field: "description", value: { en: "New soup", es: "Rival soup" } }],
-  });
-});
-
-it("says nothing was lost when a language left untouched in a field failing its own check is removed after a Reload", async () => {
-  const { el } = await fixedAfterReloadOntoOtherSpanish();
-  setContentLanguages({ defaultLanguage: "en", languages: ["en"] });
-  await el.updateComplete;
-  expect(el.changes).toEqual([{ target: soup, field: "description", value: { en: "New soup" } }]);
-  expect(trimmedNote(el)).toBeNull();
-  expect(droppedNote(el)).toBeNull();
-});
-
-it("counts text typed in a language removed while its field fails its own check", async () => {
-  const document = lunch();
-  document.offers["mi-soup"]!.description = { en: "Old soup", es: "Stale soup" };
-  const el = await mount(stubApi({ getLiveMenu: vi.fn(async () => live(3, document)) }));
-  await pick(el, "Soup");
-  await type(el, "wt-input", "description-es", "Own soup");
-  await type(el, "wt-input", "description-en", "x".repeat(5000));
-  expect(el.changes).toEqual([]);
-  setContentLanguages({ defaultLanguage: "en", languages: ["en"] });
-  await el.updateComplete;
-  expect(trimmedNote(el)).toBe("1 change lost what was typed in a language that was removed.");
-  setContentLanguages({ defaultLanguage: "en", languages: ["en", "es"] });
-  await el.updateComplete;
-  expect(field(el, "wt-input", "description-es").value).toBe("Stale soup");
-  await type(el, "wt-input", "description-en", "New soup");
-  expect(el.changes).toEqual([
-    { target: soup, field: "description", value: { en: "New soup", es: "Stale soup" } },
-  ]);
-});
-
-it("keeps and stages the valid text of a field whose failing language is removed, counting only the removed text", async () => {
-  const document = lunch();
-  document.offers["mi-soup"]!.description = { en: "Old soup", es: "Stale soup" };
-  const el = await mount(stubApi({ getLiveMenu: vi.fn(async () => live(3, document)) }));
-  await pick(el, "Soup");
-  await type(el, "wt-input", "description-en", "Hot soup");
-  await type(el, "wt-input", "description-es", "x".repeat(5000));
-  await press(el, "review");
-  expect(field(el, "wt-input", "description-es").error).not.toBe("");
-  expect(el.changes).toEqual([]);
-  setContentLanguages({ defaultLanguage: "en", languages: ["en"] });
-  await el.updateComplete;
-  expect(field(el, "wt-input", "description-en").value).toBe("Hot soup");
-  expect(field(el, "wt-input", "description-en").error).toBe("");
-  expect(el.changes).toEqual([{ target: soup, field: "description", value: { en: "Hot soup" } }]);
-  expect(droppedNote(el)).toBeNull();
-  expect(trimmedNote(el)).toBe("1 change lost what was typed in a language that was removed.");
-  expect(refusalsIn(el)).toBe("");
-  expect(footerButton(el, "review")!.disabled).toBe(false);
-});
-
-it("keeps marking a field whose failing language is removed while another of its languages still fails", async () => {
-  const document = lunch();
-  document.offers["mi-soup"]!.description = { en: "Old soup", es: "Stale soup", fr: "Soup (fr)" };
-  setContentLanguages({ defaultLanguage: "en", languages: ["en", "es", "fr"] });
-  const el = await mount(stubApi({ getLiveMenu: vi.fn(async () => live(3, document)) }));
-  await pick(el, "Soup");
-  await type(el, "wt-input", "description-es", "x".repeat(5000));
-  await type(el, "wt-input", "description-fr", "y".repeat(5000));
-  await press(el, "review");
-  expect(field(el, "wt-input", "description-es").error).not.toBe("");
-  setContentLanguages({ defaultLanguage: "en", languages: ["en", "fr"] });
-  await el.updateComplete;
-  expect(field(el, "wt-input", "description-fr").value).toBe("y".repeat(5000));
-  expect(field(el, "wt-input", "description-fr").error).not.toBe("");
-  expect(el.changes).toEqual([]);
-  expect(droppedNote(el)).toBeNull();
-  expect(refusalsIn(el)).toBe("Invalid fields in Soup.");
-});
-
-it("judges a field whose failing language was removed against the version shown when it is next edited", async () => {
-  const drinksNamed = (es: string) => {
-    const document = lunch();
-    const drinks = document.root.members[1] as Extract<
-      MenuDocument["root"]["members"][number],
-      { kind: "section" }
-    >;
-    drinks.names = { en: "Bar", es };
-    delete drinks.fixed;
-    return document;
-  };
-  const data = new LiveData();
-  const getLiveMenu = vi
-    .fn()
-    .mockResolvedValueOnce(live(3, drinksNamed("Soft drinks")))
-    .mockResolvedValueOnce(live(4, drinksNamed("Glasses")))
-    .mockResolvedValue(live(5, drinksNamed("Cool drinks")));
-  const el = await mount(stubApi({ liveData: data, getLiveMenu }));
-  await pick(el, "Drinks");
-  await type(el, "wt-input", "names-es", "x".repeat(5000));
-  setContentLanguages({ defaultLanguage: "en", languages: ["en"] });
-  await el.updateComplete;
-  expect(trimmedNote(el)).toBe("1 change lost what was typed in a language that was removed.");
-  data.invalidate([{ type: "menu_versions", id: "v-4" }]);
-  await vi.waitFor(() => expect(modal(el).heading).toBe("Patch version 4 of Lunch Menu"));
-  setContentLanguages({ defaultLanguage: "en", languages: ["en", "es"] });
-  await el.updateComplete;
-  await type(el, "wt-input", "names-en", "Refreshments");
-  expect(el.changes).toEqual([
-    {
-      target: { kind: "section", sectionId: "sec-drinks" },
-      field: "names",
-      value: { en: "Refreshments", es: "Glasses" },
-    },
-  ]);
-  // The Spanish was left as version 4 has it, so it follows the version a Reload reads.
-  data.invalidate([{ type: "menu_versions", id: "v-5" }]);
-  await vi.waitFor(() => expect(bottomMessage(el)).toContain(newerNotice(5)));
-  await press(el, "reload");
-  expect(modal(el).heading).toBe("Patch version 5 of Lunch Menu");
-  expect(field(el, "wt-input", "names-es").value).toBe("Cool drinks");
-  expect(el.changes).toEqual([
-    {
-      target: { kind: "section", sectionId: "sec-drinks" },
-      field: "names",
-      value: { en: "Refreshments", es: "Cool drinks" },
-    },
-  ]);
-});
-
-it("Reload takes menu and languages together, applying neither after a language failure", async () => {
-  const getLiveMenu = vi.fn().mockResolvedValueOnce(live()).mockResolvedValue(live(4));
-  const getContentLanguages = vi
-    .fn()
-    .mockRejectedValueOnce(new Error("offline"))
-    .mockResolvedValue({ defaultLanguage: "es", languages: ["es"] });
-  const el = await mount(
-    stubApi({
-      getLiveMenu,
-      getContentLanguages,
-      patchLiveMenu: vi
-        .fn()
-        .mockRejectedValue(refusal("menu_patch.invalid", { change: 0, field: "target" })),
-    }),
-  );
-  await pick(el, "Soup");
-  await type(el, "wt-price-input", "price", "4");
-  await type(el, "wt-input", "customer-name-en", "Fresh soup");
-  await press(el, "review");
-  await press(el, "put-live");
-  await press(el, "reload");
-  expect(getContentLanguages).toHaveBeenCalledTimes(1);
-  expect(modal(el).heading).toBe("Patch version 3 of Lunch Menu");
-  expect(currentContentLanguages().languages).toEqual(["en", "es"]);
-  expect(el.changes).toHaveLength(2);
-  expect(reloadMessage(el)).toBe(t("menus.structure_error"));
-  await press(el, "reload");
-  expect(modal(el).heading).toBe("Patch version 4 of Lunch Menu");
-  expect(currentContentLanguages().languages).toEqual(["es"]);
-  expect(el.changes).toEqual([{ target: soup, field: "price", value: "4.00" }]);
-  expect(trimmedNote(el)).toBe("1 change lost what was typed in a language that was removed.");
-});
-
-it("reports losses per event, retaining the notice through automatic zero-loss updates", async () => {
-  const data = new LiveData();
-  const next = lunch();
-  const getLiveMenu = vi
-    .fn()
-    .mockResolvedValueOnce(live())
-    .mockImplementation(async () => live(4, next));
-  const el = await mount(stubApi({ liveData: data, getLiveMenu }));
-  await pick(el, "Bread");
-  await type(el, "wt-input", "name", "Toast");
-  (next.offers["mi-soup"]!.offeredModifiers[0] as { items: unknown[] }).items = [];
-  data.invalidate([{ type: "menu_versions", id: "v-4" }]);
-  await reloadOnto(el, 4);
-  expect(droppedNote(el)).toBe("1 change no longer fits the live version and was dropped.");
-  await pick(el, "Toppings");
-  await type(el, "wt-input", "name", "Add-ons");
-  await pick(el, "Soup");
-  await type(el, "wt-price-input", "price", "4");
-  next.offers["mi-soup"]!.offeredModifiers = [];
-  next.offers["mi-soup"]!.unitPrice = "4.00";
-  getLiveMenu.mockResolvedValue(live(5, next));
-  data.invalidate([{ type: "menu_versions", id: "v-5" }]);
-  await vi.waitFor(() => expect(bottomMessage(el)).toContain(newerNotice(5)));
-  await press(el, "reload");
-  expect(droppedNote(el)).toBe("1 change no longer fits the live version and was dropped.");
-  expect(el.changes).toEqual([]);
-  getLiveMenu.mockResolvedValue(live(6, next));
-  data.invalidate([{ type: "menu_versions", id: "v-6" }]);
-  await vi.waitFor(() => expect(modal(el).heading).toBe("Patch version 6 of Lunch Menu"));
-  expect(droppedNote(el)).toBe("1 change no longer fits the live version and was dropped.");
-  setContentLanguages({ defaultLanguage: "en", languages: ["en"] });
-  await flush(el);
-  expect(droppedNote(el)).toBe("1 change no longer fits the live version and was dropped.");
-  await pick(el, "Soup");
-  await type(el, "wt-price-input", "price", "5");
-  getLiveMenu.mockResolvedValue(live(7, next));
-  data.invalidate([{ type: "menu_versions", id: "v-7" }]);
-  await vi.waitFor(() => expect(bottomMessage(el)).toContain(newerNotice(7)));
-  await press(el, "reload");
-  expect(droppedNote(el)).toBeNull();
-  expect(el.changes).toEqual([{ target: soup, field: "price", value: "5.00" }]);
-});
-
-it("keeps equal-live price spelling through language changes and Reload, until live really changes", async () => {
-  const getLiveMenu = vi.fn(async () => live());
-  const el = await mount(
-    stubApi({
-      getLiveMenu,
-      patchLiveMenu: vi
-        .fn()
-        .mockRejectedValue(refusal("menu_patch.invalid", { change: 0, field: "target" })),
-    }),
-  );
-  await pick(el, "Soup");
-  await type(el, "wt-price-input", "price", "3");
-  setContentLanguages({ defaultLanguage: "en", languages: ["en"] });
-  await flush(el);
-  expect(field(el, "wt-price-input", "price").value).toBe("3");
-  expect(footerButton(el, "review")!.disabled).toBe(true);
-  await pick(el, "Salad");
-  await type(el, "wt-input", "name", "Green salad");
-  await press(el, "review");
-  await press(el, "put-live");
-  await press(el, "reload");
-  await pick(el, "Soup");
-  expect(field(el, "wt-price-input", "price").value).toBe("3");
-  const newer = lunch();
-  newer.offers["mi-soup"]!.unitPrice = "3.50";
-  getLiveMenu.mockResolvedValue(live(4, newer));
-  await press(el, "review");
-  await press(el, "put-live");
-  await press(el, "reload");
-  await pick(el, "Soup");
-  expect(field(el, "wt-price-input", "price").value).toBe("3.50");
-});
-
-it("puts a real switched-off-language refusal at the bottom rather than blaming filled Spanish", async () => {
+it("saves both edits when English is switched off before the box receives them", async () => {
   setContentLanguages({ defaultLanguage: "es", languages: ["es", "en"] });
   const document = lunch();
   document.offers["mi-soup"]!.customerName = { es: "Soup", en: "Soup" };
+  let saved: MenuDocument | undefined;
   const api = stubApi({
     getLiveMenu: vi.fn(async () => live(3, document)),
     patchLiveMenu: vi.fn(async (_menuId, { changes }) => {
-      applyMenuPatch(document, changes, { defaultLanguage: "es", languages: ["es"] });
+      saved = applyMenuPatch(document, changes, {
+        defaultLanguage: "es",
+        languages: ["es"],
+      }).document;
       return patched;
     }),
   });
@@ -3515,54 +1642,15 @@ it("puts a real switched-off-language refusal at the bottom rather than blaming 
   await pick(el, "Soup");
   await type(el, "wt-input", "customer-name-es", "Daily soup");
   await type(el, "wt-input", "customer-name-en", "Fresh soup");
-  await press(el, "review");
-  await press(el, "put-live");
-  expect(footerButton(el, "keep-editing")).not.toBeNull();
-  await press(el, "keep-editing");
-  expect(field(el, "wt-input", "customer-name-es").error).toBe("");
-  expect(field(el, "wt-input", "customer-name-en").error).toBe("");
-  expect(bottomMessage(el)).toContain("no longer fits");
-  expect(footerButton(el, "reload")).not.toBeNull();
   setContentLanguages({ defaultLanguage: "es", languages: ["es"] });
   await flush(el);
-  expect(bottomMessage(el)).toContain("no longer fits");
-  await type(el, "wt-input", "customer-name-es", "Soup");
-  expect(refusalsIn(el)).toBe("");
-});
-
-it("retires a server refusal when a newer folder locks its language, keeping the other edit", async () => {
-  const data = new LiveData();
-  const getLiveMenu = vi
-    .fn()
-    .mockResolvedValueOnce(live())
-    .mockResolvedValue(live(4, startersFixedInEnglish()));
-  const el = await mount(
-    stubApi({
-      liveData: data,
-      getLiveMenu,
-      patchLiveMenu: vi.fn().mockRejectedValue(
-        refusal("menu_patch.invalid", {
-          change: 0,
-          field: "names",
-          reason: "content.translation_required",
-        }),
-      ),
-    }),
-  );
-  await pick(el, "Starters");
-  await type(el, "wt-input", "names-en", "Openers");
-  await type(el, "wt-input", "names-es", "First dishes");
+  expect(field(el, "wt-input", "customer-name-en").value).toBe("Fresh soup");
+  await type(el, "wt-input", "customer-name-en", "Seasonal soup");
   await press(el, "review");
+  expect(reviewLines(el)).toHaveLength(2);
   await press(el, "put-live");
-  expect(field(el, "wt-input", "names-en").error).toBe(codeMessage("content.translation_required"));
-  data.invalidate([{ type: "menu_versions", id: "v-4" }]);
-  await reloadOnto(el, 4);
-  expect(field(el, "wt-input", "names-en").disabled).toBe(true);
-  expect(field(el, "wt-input", "names-en").error).toBe("");
-  expect(node(el, "Starters").querySelector('[data-test="needs-correcting"]')).toBeNull();
-  expect(refusalsIn(el)).toBe("");
-  expect(el.changes).toHaveLength(1);
-  expect(footerButton(el, "review")!.disabled).toBe(false);
+  expect(el.open).toBe(false);
+  expect(saved?.offers["mi-soup"]!.customerName).toEqual({ es: "Daily soup", en: "Seasonal soup" });
 });
 
 it("Patch cannot change declarations on any kind of item", async () => {

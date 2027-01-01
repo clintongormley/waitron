@@ -1,6 +1,6 @@
 import { and, asc, eq, gt } from "drizzle-orm";
 import { menuReleases, menus, menuVersions, now, type Transaction } from "@waitron/db";
-import { AppError, type LocalTime, type MenuDocument } from "@waitron/shared";
+import { type LocalTime, type MenuDocument } from "@waitron/shared";
 import type { DeclarationValues } from "./declaration-values.js";
 import { canonicalJson } from "./menu-document.js";
 
@@ -228,7 +228,7 @@ export async function linesReadingChange(
  * the changes its own document needs, including at copies the live version lacks. Versions already
  * agreeing, and queued ones not named, keep their documents. `menus` lists only the menus it
  * changed; `liveChanges` only the live versions it replaced, since a queued version is not what a
- * kitchen reads until it starts. Refuses an id that is neither a product nor a variant.
+ * kitchen reads until it starts.
  */
 export async function correctMenuDeclarations(
   tx: Transaction,
@@ -239,7 +239,6 @@ export async function correctMenuDeclarations(
   const at = options.at ?? now();
   const family = [productId, ...(await listProductVariants(tx, productId)).map(({ id }) => id)];
   const current = await readProductDeclarationValues(tx, family);
-  if (!current.has(productId)) throw new AppError("product.not_found", { productId });
   const drift = await driftFrom(tx, family, new Map(), current, at);
   const named = new Set(options.queued);
   const menus: { menuId: string; name: string }[] = [];

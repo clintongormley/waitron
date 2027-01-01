@@ -767,13 +767,7 @@ describe("refusals", () => {
     await expectNoSlip(before);
   });
 
-  it("refuses an id that names no product as not found, and accepts a variant's", async () => {
-    const missing = randomUUID();
-    const response = await request(mountApp(), path(missing), { queued: [] });
-    expect(response.status).toBe(404);
-    expect(await response.json()).toMatchObject({
-      error: { code: "product.not_found", params: { productId: missing } },
-    });
+  it("accepts a variant's id", async () => {
     const [double] = await inTx(v, (tx) =>
       setProductVariants(
         tx,

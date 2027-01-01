@@ -433,6 +433,7 @@ export class MenusScreen extends LitElement {
     "menus.unavailable" | "menus.link_unavailable" | "authorization.not_permitted" | null = null;
   readonly #menuLinkRefusals = new ListRefusalActions(this, '[data-test="menus"]', () => {
     this.unavailableMenu = null;
+    this.patchNotice = undefined;
   });
 
   /** The menu being edited; null on the list. */
@@ -509,10 +510,10 @@ export class MenusScreen extends LitElement {
   @state() private preview: MenuPreview | null = null;
   @state() private previewError: { error: unknown } | null = null;
   @state() private previewResetRequired = false;
-  /** The menus whose publish is out. Replaced, never mutated, so a change re-renders. */
   @state() private publishing: ReadonlySet<string> = new Set();
   @state() private copyingMenu: MenuSummary | null = null;
   @state() private publishResult: PublishResult | null = null;
+  @state() private patchNotice?: () => string;
   @state() private patching: { id: string; name: string } | null = null;
   @state() private scheduleAvailable = false;
   readonly #publicationHeading: MenuPublicationHeading = {
@@ -1286,6 +1287,7 @@ export class MenusScreen extends LitElement {
     this.structureError = null;
     this.memberError = null;
     this.publishResult = null;
+    this.patchNotice = undefined;
     this.patching = null;
     this.#releasePreview();
     this.#releaseHome();
@@ -1321,6 +1323,7 @@ export class MenusScreen extends LitElement {
       const judged = !this.loading && !this.loadError && this.contentLanguages !== null;
       const patch = this.#patch.restore(judged ? this.menus : null);
       if (patch) {
+        if (patch.menu) this.patchNotice = undefined;
         this.patching = patch.menu;
         this.unavailableMenu = patch.refusal;
       }
@@ -2092,7 +2095,7 @@ export class MenusScreen extends LitElement {
       slot=${ifDefined(slot)}
       variant="primary"
       @click=${(event: Event) => {
-        this.unavailableMenu = null;
+        this.#menuLinkRefusals.clear();
         this.#addOpener = event.currentTarget as HTMLElement;
         void this.#openMenuForm(null);
       }}
@@ -2130,6 +2133,16 @@ export class MenusScreen extends LitElement {
         <h1>${t("menus.title")}</h1>
         ${loaded && (this.#rows.length || this.statusFiltered) ? this.#renderAddMenu() : nothing}
       </div>
+      ${renderPatchDialog(this.api, this.patching, {
+        closed: (id) => {
+          this.patching = null;
+          this.#patch.close(id);
+        },
+        patched: (message) => {
+          this.patchNotice = message;
+          if (this.menuId === null) void this.#watchListStatuses();
+        },
+      })}
       <div class="list">
         ${!readError && checks ? firstReadNotice(checks.unreachable ? "unreachable" : { failed: checks.message }, readStateCopy(currentLocale()), retry, true) : nothing}
         <wt-data-table
@@ -2172,20 +2185,11 @@ export class MenusScreen extends LitElement {
           filtersClearAllLabel=${t("table.filters_clear_all")}
           filtersCloseLabel=${t("table.filters_close")}
           @wt-filter-change=${() => void this.#syncStatusFilter()}
-          >${loaded && this.#rows.length === 0 && !this.statusFiltered ? this.#renderAddMenu("empty-action") : nothing}${this.#memberRefusals.render(this.memberError, t("action.close"), "row-refusal")}${this.#menuLinkRefusals.render(notice, t("action.close"), "row-refusal")}</wt-data-table
+          >${loaded && this.#rows.length === 0 && !this.statusFiltered ? this.#renderAddMenu("empty-action") : nothing}${this.#memberRefusals.render(this.memberError, t("action.close"), "row-refusal")}${this.#menuLinkRefusals.render(notice ?? (this.memberError ? null : (this.patchNotice?.() ?? null)), t("action.close"), "row-refusal", true, notice ? "error" : "warning")}</wt-data-table
         >
       </div>
       ${readingStatuses || readError || checks || this.#cellRead.view !== "waiting" ? nothing : firstReadNotice(this.#cellRead.view, readStateCopy(currentLocale()), undefined, true)}
       ${this.#renderMenuForm()}
-      ${renderPatchDialog(this.api, this.patching, {
-        closed: (id) => {
-          this.patching = null;
-          this.#patch.close(id);
-        },
-        patched: () => {
-          if (this.menuId === null) void this.#watchListStatuses();
-        },
-      })}
       <dashboard-menu-copy-dialog
         .open=${this.copyingMenu !== null}
         .menu=${this.copyingMenu}

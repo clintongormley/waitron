@@ -296,6 +296,16 @@ describe("correctMenuDeclarations", () => {
       return id;
     });
 
+  it("leaves a live menu alone when no product matches", async () => {
+    await publish(f.lunch);
+    const before = await liveOf(f.lunch);
+    expect(await corrections("no-such-product")).toEqual({
+      menus: [],
+      liveChanges: [],
+    });
+    expect(await liveOf(f.lunch)).toEqual(before);
+  });
+
   it("corrects every drifting live version and each named queued version in one call, and leaves an unnamed queued version unchanged", async () => {
     // Bar holds Extra lemon as a dish; Set lunch holds it only as an extra of a set menu's
     // Lemonade; Lunch holds it as Lemonade's extra and has two queued versions; Dinner has only a
@@ -551,15 +561,6 @@ describe("correctMenuDeclarations", () => {
 });
 
 describe("which live versions and products a correction names", () => {
-  it("refuses an id that names no product", async () => {
-    await expect(
-      app((tx) => correctMenuDeclarations(tx, "no-such-product", PERSON)),
-    ).rejects.toMatchObject({
-      code: "product.not_found",
-      params: { productId: "no-such-product" },
-    });
-  });
-
   it("names an extra offered on two dishes of the replaced live version once", async () => {
     await app((tx) => writeProductModifiers(tx, f.soup, [{ kind: "extras", id: f.extrasList }]));
     await publish(f.lunch);
@@ -581,7 +582,7 @@ describe("which live versions and products a correction names", () => {
     expect(await app((tx) => replacedLiveDeclarations(tx, f.lunch, v1, v1))).toEqual([]);
     const target = await offer(f.lunch, f.soup);
     const { versionId } = await app((tx) =>
-      patchLiveMenu(tx, f.lunch, v1, [{ target, field: "price", value: "4.50" }], PERSON),
+      patchLiveMenu(tx, f.lunch, [{ target, field: "price", value: "4.50" }], PERSON),
     );
     expect(versionId).not.toBe(v1);
     expect(await app((tx) => replacedLiveDeclarations(tx, f.lunch, v1, versionId))).toEqual([]);

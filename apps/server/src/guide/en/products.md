@@ -655,9 +655,11 @@ or remove an image as you would in the product editor. A dish with variants is c
 price, so correct the price on its variants, which its form lists with their price; correcting the dish
 never changes them. A change to an extra, an options list's choice
 or a list's name is made everywhere that list appears in this menu. A product sold both as a dish and as an extra, or in two
-extras lists, is corrected in each place separately. A section shown inside an included menu's folder keeps any name or picture that folder sets for it,
-and a language's name that the folders set in every place the section appears is shown greyed out,
-with **The included folder sets this name.** under it, and cannot be changed here.
+extras lists, is corrected in each place separately.
+
+If a section appears more than once, the window shows the first copy’s name and image. Leave a
+field alone to keep each copy’s value. Change it to replace that value everywhere on this menu,
+even inside an included folder. The next normal publish uses the folder settings again.
 
 [Correct allergens and diets on the product](products.md#allergens), including for dishes sold only in set menus.
 
@@ -673,7 +675,7 @@ remove it.
 **Review 1 change**, or **Review** followed by the number of changes, lists each one as the old
 value → the new one. Choose **Keep editing** to go back, or **Put live now**. What putting a patch live does:
 
-- It goes live at once as a new version of this menu, under the next number. Lines added to orders
+- A change goes live at once as a new version of this menu, under the next number. Lines added to orders
   from then on use the corrected values. Lines already on open orders keep their old price.
 - On a parked counter order, renaming an options list or one of its choices does what it does after
   a publish, as [What the till does with a list](modifiers.md#till) describes: with a new staff name
@@ -684,14 +686,13 @@ value → the new one. Choose **Keep editing** to go back, or **Put live now**. 
 - A version scheduled to go live later keeps its date and its content, and goes live then without
   the patch. It is given a new number
   after the patch's, under **Scheduled versions** on the **Preview** tab.
-- The next normal publish builds the menu from the products again, so it puts the old values back
-  unless you correct the products too.
+- The next publish puts the old values back unless you also correct the menu or the products.
 
-A field set back to its live value is not counted as a change. If another version goes live while
-you have changes or a field to correct in the window, the window keeps showing the version you were
-correcting and says so, and **Put live now** is refused: **Reload** opens the version that is live
-now and keeps the changes that still fit it. If it goes live while you have neither, the window
-moves to it by itself.
+The window keeps the version you opened. When you choose **Put live now**, your corrections
+apply to whatever is live then. Check prices before you confirm. Your price replaces even one
+someone just changed. Only the languages you edit change. Waitron names any items it leaves out
+because they’ve gone, or because a dish now has separate prices for its variants. If nothing
+changes, the version number stays the same.
 
 ## Keep choices reusable {#reusable-choices}
 

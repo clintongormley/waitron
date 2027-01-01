@@ -197,16 +197,20 @@ describe("reading and patching a menu's live version", () => {
     await publish(app, menuId);
     const read = await live(app, menuId);
     const revisionBefore = revisionOf(read);
-    const base = await json<LiveMenu>(read, 200);
+    await json<LiveMenu>(read, 200);
     const res = await patch(app, menuId, {
-      baseVersionId: base.versionId,
-      changes: [price(itemId, "4.50")],
+      changes: [price(itemId, "4.50"), price(crypto.randomUUID(), "6")],
     });
     const revisionAfter = revisionOf(res);
     expect(revisionAfter.epoch).toBe(revisionBefore.epoch);
     expect(revisionAfter.sequence).toBeGreaterThan(revisionBefore.sequence);
     const result = await json<MenuPatchResult>(res, 200);
-    expect(result).toEqual({ versionId: expect.any(String), number: 2, requeued: [] });
+    expect(result).toEqual({
+      versionId: expect.any(String),
+      number: 2,
+      requeued: [],
+      skipped: [1],
+    });
     const after = await json<LiveMenu>(await live(app, menuId), 200);
     expect(after).toMatchObject({ versionId: result.versionId, number: 2 });
     expect(after.document.offers[itemId]).toMatchObject({ unitPrice: "4.50" });
@@ -256,14 +260,12 @@ describe("reading and patching a menu's live version", () => {
           (select product_id from menu_items where menu_id = ${menuId})`,
       );
     await setAllergens('{"milk":{}}');
-    const base = await json<LiveMenu>(await live(app, menuId), 200);
     const declarations = {
       target: { kind: "offer", menuItemId: itemId },
       field: "declarations",
       value: "product",
     };
     const body = {
-      baseVersionId: base.versionId,
       changes: [price(itemId, "4.50"), declarations],
     };
     const before = await publicationTables();
@@ -273,7 +275,6 @@ describe("reading and patching a menu's live version", () => {
     expect(await publicationTables()).toEqual(before);
     await json(
       await patch(app, menuId, {
-        baseVersionId: base.versionId,
         changes: [price(itemId, "4.60")],
       }),
       200,
@@ -282,28 +283,12 @@ describe("reading and patching a menu's live version", () => {
     expect(after.document.offers[itemId]).toMatchObject({ unitPrice: "4.60", allergens: null });
   });
 
-  it("refuses a malformed change", async () => {
-    const app = mountApp();
-    const { menuId } = await lunchWithSoup(app);
-    await publish(app, menuId);
-    const base = await json<LiveMenu>(await live(app, menuId), 200);
-    for (const change of [null, 7, "declarations"])
-      expect(
-        await json(
-          await patch(app, menuId, { baseVersionId: base.versionId, changes: [change] }),
-          400,
-        ),
-      ).toMatchObject({ error: { code: "menu_patch.invalid" } });
-  });
-
   it("merges translated text against the venue's language when none are saved", async () => {
     const app = mountApp();
     const { menuId, itemId } = await lunchWithSoup(app);
     await publish(app, menuId);
-    const base = await json<LiveMenu>(await live(app, menuId), 200);
     const result = await json<MenuPatchResult>(
       await patch(app, menuId, {
-        baseVersionId: base.versionId,
         changes: [
           {
             target: { kind: "offer", menuItemId: itemId },
@@ -323,10 +308,8 @@ describe("reading and patching a menu's live version", () => {
     const app = mountApp();
     const { menuId, itemId } = await lunchWithSoup(app);
     await publish(app, menuId);
-    const base = await json<LiveMenu>(await live(app, menuId), 200);
     const result = await json<MenuPatchResult>(
       await patch(app, menuId, {
-        baseVersionId: base.versionId,
         changes: [{ target: { kind: "offer", menuItemId: itemId }, field: "image", value: PHOTO }],
       }),
       200,
@@ -342,7 +325,6 @@ describe("reading and patching a menu's live version", () => {
     const app = mountApp();
     const { menuId, itemId } = await lunchWithSoup(app);
     await publish(app, menuId);
-    const base = await json<LiveMenu>(await live(app, menuId), 200);
     const deleted = `${"d".repeat(64)}.jpg`;
     await seedPhotoMetadata(suite.db, { filename: deleted, names: { es: "Deleted" } });
     await suite.db.execute(sql`delete from media_images where filename = ${deleted}`);
@@ -350,7 +332,6 @@ describe("reading and patching a menu's live version", () => {
     expect(
       await json(
         await patch(app, menuId, {
-          baseVersionId: base.versionId,
           changes: [
             price(itemId, "4.50"),
             { target: { kind: "offer", menuItemId: itemId }, field: "image", value: deleted },
@@ -371,7 +352,6 @@ describe("reading and patching a menu's live version", () => {
     const app = mountApp();
     const { menuId, itemId } = await lunchWithSoup(app);
     await publish(app, menuId);
-    const base = await json<LiveMenu>(await live(app, menuId), 200);
     const before = await publicationTables();
     const refused = [
       await send(app, "POST", `/management-api/menus/${menuId}/publish`, {
@@ -379,12 +359,7 @@ describe("reading and patching a menu's live version", () => {
         cookie: staffCookie,
       }),
       await live(app, menuId, staffCookie),
-      await patch(
-        app,
-        menuId,
-        { baseVersionId: base.versionId, changes: [price(itemId, "4.50")] },
-        staffCookie,
-      ),
+      await patch(app, menuId, { changes: [price(itemId, "4.50")] }, staffCookie),
     ];
     for (const res of refused)
       expect(await json(res, 403)).toMatchObject({
@@ -402,7 +377,6 @@ describe("reading and patching a menu's live version", () => {
     const refused = [
       await live(app, missing),
       await patch(app, missing, {
-        baseVersionId: crypto.randomUUID(),
         changes: [price(itemId, "4.50")],
       }),
     ];
@@ -413,43 +387,17 @@ describe("reading and patching a menu's live version", () => {
     expect(await publicationTables()).toEqual(before);
   });
 
-  it("refuses a malformed menu id, base version id or body", async () => {
+  it("refuses a malformed menu id", async () => {
     const app = mountApp();
-    const { menuId, itemId } = await lunchWithSoup(app);
     expect(await json(await live(app, "not-a-uuid"), 400)).toMatchObject({
       error: { code: "shared.invalid_id", params: { kind: "MenuId" } },
     });
-    expect(
-      await json(
-        await patch(app, "not-a-uuid", { baseVersionId: crypto.randomUUID(), changes: [] }),
-        400,
-      ),
-    ).toMatchObject({ error: { code: "shared.invalid_id", params: { kind: "MenuId" } } });
-    expect(
-      await json(await patch(app, menuId, { changes: [price(itemId, "4.50")] }), 400),
-    ).toMatchObject({ error: { params: { field: "baseVersionId" } } });
-    expect(
-      await json(
-        await patch(app, menuId, { baseVersionId: "v1", changes: [price(itemId, "4.50")] }),
-        400,
-      ),
-    ).toMatchObject({
-      error: { code: "shared.invalid_id", params: { kind: "MenuVersionId", value: "v1" } },
+    expect(await json(await patch(app, "not-a-uuid", { changes: [] }), 400)).toMatchObject({
+      error: { code: "shared.invalid_id", params: { kind: "MenuId" } },
     });
   });
 
-  it("refuses a body without a list of changes before reading the menu", async () => {
-    const app = mountApp();
-    const { menuId, itemId } = await lunchWithSoup(app);
-    for (const changes of [undefined, null, "changes", price(itemId, "4.50")])
-      expect(
-        await json(await patch(app, menuId, { baseVersionId: crypto.randomUUID(), changes }), 400),
-      ).toMatchObject({
-        error: { code: "management.request_invalid", params: { field: "changes" } },
-      });
-  });
-
-  it("refuses a dish id its menu only inherits, leaving every object's prototype alone", async () => {
+  it("skips a dish id its menu only inherits, leaving every object's prototype alone", async () => {
     const app = mountApp();
     const { menuId, itemId } = await lunchWithSoup(app);
     await publish(app, menuId);
@@ -465,9 +413,8 @@ describe("reading and patching a menu's live version", () => {
         expect(
           await json(
             await patch(app, menuId, {
-              baseVersionId: base.versionId,
               changes: [
-                price(itemId, "4.50"),
+                price(itemId, "4"),
                 {
                   target: { kind: "offer", menuItemId: inherited },
                   field: "kitchenName",
@@ -475,10 +422,11 @@ describe("reading and patching a menu's live version", () => {
                 },
               ],
             }),
-            400,
+            200,
           ),
         ).toMatchObject({
-          error: { code: "menu_patch.invalid", params: { change: 1, field: "target" } },
+          versionId: base.versionId,
+          skipped: [1],
         });
       expect(({} as Record<string, unknown>).kitchenName).toBeUndefined();
       expect(holders.map((holder) => Object.hasOwn(holder, "kitchenName"))).toEqual([
@@ -495,39 +443,19 @@ describe("reading and patching a menu's live version", () => {
   it("gives each refusal from the patch its own status, writing nothing", async () => {
     const app = mountApp();
     const { menuId, itemId } = await lunchWithSoup(app);
-    const unpublished = await patch(app, menuId, {
-      baseVersionId: crypto.randomUUID(),
-      changes: [price(itemId, "4.50")],
-    });
-    expect(await json(unpublished, 409)).toMatchObject({
-      error: { code: "menu_patch.not_published", params: { menuId } },
-    });
     await publish(app, menuId);
     const base = await json<LiveMenu>(await live(app, menuId), 200);
     const before = await publicationTables();
 
-    const stale = crypto.randomUUID();
-    expect(
-      await json(
-        await patch(app, menuId, { baseVersionId: stale, changes: [price(itemId, "4.50")] }),
-        409,
-      ),
-    ).toMatchObject({
-      error: {
-        code: "menu_patch.base_changed",
-        params: { menuId, baseVersionId: stale, liveVersionId: base.versionId, liveNumber: 1 },
-      },
+    expect(await json(await patch(app, menuId, { changes: [price(itemId, "4")] }), 200)).toEqual({
+      versionId: base.versionId,
+      number: 1,
+      requeued: [],
+      skipped: [],
     });
     expect(
       await json(
-        await patch(app, menuId, { baseVersionId: base.versionId, changes: [price(itemId, "4")] }),
-        409,
-      ),
-    ).toMatchObject({ error: { code: "menu_patch.unchanged", params: { menuId } } });
-    expect(
-      await json(
         await patch(app, menuId, {
-          baseVersionId: base.versionId,
           changes: [
             { target: { kind: "offer", menuItemId: itemId }, field: "allergens", value: [] },
           ],
@@ -540,7 +468,6 @@ describe("reading and patching a menu's live version", () => {
     expect(
       await json(
         await patch(app, menuId, {
-          baseVersionId: base.versionId,
           changes: [
             {
               target: { kind: "offer", menuItemId: itemId },

@@ -140,7 +140,7 @@ export function renderPatchAction(menuId: string, open: () => void): TemplateRes
 export function renderPatchDialog(
   api: DashboardApi,
   menu: { id: string; name: string } | null,
-  on: { closed(id: string): void; patched(): void },
+  on: { closed(id: string): void; patched(notice?: () => string): void },
 ): TemplateResult {
   return html`<dashboard-menu-patch-dialog
     .api=${api}
@@ -151,9 +151,9 @@ export function renderPatchDialog(
       event.stopPropagation();
       if (menu !== null && !(event.currentTarget as MenuPatchDialog).open) on.closed(menu.id);
     }}
-    @wt-menu-patched=${(event: Event) => {
+    @wt-menu-patched=${(event: HTMLElementEventMap["wt-menu-patched"]) => {
       event.stopPropagation();
-      on.patched();
+      on.patched(event.detail?.notice);
     }}
   ></dashboard-menu-patch-dialog>`;
 }

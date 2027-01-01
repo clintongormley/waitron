@@ -1373,24 +1373,6 @@ it("refreshes the box's health every fifteen seconds, from no table, passively a
   expect(active).toHaveBeenCalledOnce();
 });
 
-it("refreshes the live menu read only when a publication or version changes", async () => {
-  expect([...QUERY_DEPENDENCIES.getLiveMenu].sort()).toEqual(["menu_releases", "menu_versions"]);
-  const fetchImpl = vi.fn<(path: string, init: RequestInit) => Promise<Response>>(
-    async () => new Response("null"),
-  );
-  const api = new DashboardApi("", fetchImpl);
-  const observed = api.liveData.observe(dashboardQuery(api, "getLiveMenu", ["lunch"]), () => {});
-  try {
-    await vi.waitFor(() => expect(observed.snapshot.status).toBe("ready"));
-    expect(fetchImpl.mock.calls[0]![0]).toBe("/management-api/menus/lunch/live");
-    const before = fetchImpl.mock.calls.length;
-    api.liveData.invalidate([{ type: "menu_versions", id: "v4" }]);
-    await vi.waitFor(() => expect(fetchImpl).toHaveBeenCalledTimes(before + 1));
-  } finally {
-    observed.unsubscribe();
-  }
-});
-
 it("refreshes print queue visibility after fifteen seconds without table changes and keeps it passive", async () => {
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
   let reads = 0;

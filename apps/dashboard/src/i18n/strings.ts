@@ -5074,6 +5074,8 @@ export const en = {
   "menu_publications.time_column": "Goes live",
   "menu_publications.state_column": "Status",
   "menu_publications.actions": "Actions",
+  "menu_patch.some_skipped": "{menu}: the other corrections are live. Not applied: {names}.",
+  "menu_patch.all_skipped": "{menu}: no corrections applied. Not applied: {names}.",
   "menu_patch.heading": "Patch version {number} of {menu}",
   "menu_patch.search_placeholder": "Search dishes, extras and sections",
   "menu_patch.tree": "Items in the live menu",
@@ -5090,7 +5092,6 @@ export const en = {
   "menu_patch.review_heading": "Check the changes before putting them live",
   "menu_patch.change_line": "{item}: {field} {from} → {to}",
   "menu_patch.empty": "(empty)",
-  "menu_patch.folder_fixed": "The included folder sets this name.",
   "menu_patch.no_image": "no image",
   "menu_patch.current_image": "current image",
   "menu_patch.new_image": "new image",
@@ -5100,23 +5101,10 @@ export const en = {
   "menu_patch.queued_note_many": "The versions going live on {dates} do not include these changes.",
   "menu_patch.needs_correcting": "Needs correcting",
   "menu_patch.fix_items": "Invalid fields in {items}.",
-  "menu_patch.no_longer_fits":
-    "One of these changes no longer fits the live menu, for example because the venue's languages changed while you were editing. Nothing was put live. Reload reads the live menu and languages again and checks each change: it drops each one that does not fit, says how many, and keeps the rest.",
   "menu_patch.products_note":
-    "The next normal publish from the products puts the old values back unless you fix the products too.",
+    "The next publish puts the old values back unless you also correct the menu or the products.",
   "menu_patch.keep_editing": "Keep editing",
   "menu_patch.put_live": "Put live now",
-  "menu_patch.reload": "Reload",
-  "menu_patch.base_changed_live":
-    "Version {liveNumber} went live while you were patching. Changes that still fit can be kept.",
-  "menu_patch.dropped_one": "1 change no longer fits the live version and was dropped.",
-  "menu_patch.dropped_many": "{count} changes no longer fit the live version and were dropped.",
-  "menu_patch.trimmed_one": "1 change lost what was typed in a language that was removed.",
-  "menu_patch.trimmed_many": "{count} changes lost what was typed in a language that was removed.",
-  "menu_patch.refixed_one":
-    "1 change lost the name typed in a language the included folder now sets.",
-  "menu_patch.refixed_many":
-    "{count} changes lost the name typed in a language the included folder now sets.",
   "menu_publications.version": "Version {number}",
   "menu_publications.state_queued": "Scheduled",
   "menu_publications.state_cancelled": "Cancelled",
@@ -10908,6 +10896,9 @@ export const es: Record<StringKey, string> = {
   "menu_publications.time_column": "Se publica",
   "menu_publications.state_column": "Estado",
   "menu_publications.actions": "Acciones",
+  "menu_patch.some_skipped":
+    "{menu}: las demás correcciones están publicadas. Sin aplicar: {names}.",
+  "menu_patch.all_skipped": "{menu}: no se ha aplicado ninguna corrección. Sin aplicar: {names}.",
   "menu_patch.heading": "Corregir la versión {number} de {menu}",
   "menu_patch.search_placeholder": "Busca platos, extras y secciones",
   "menu_patch.tree": "Elementos de la carta publicada",
@@ -10924,7 +10915,6 @@ export const es: Record<StringKey, string> = {
   "menu_patch.review_heading": "Revisa las correcciones antes de publicarlas",
   "menu_patch.change_line": "{item}: {field} {from} → {to}",
   "menu_patch.empty": "(vacío)",
-  "menu_patch.folder_fixed": "La carpeta incluida fija este nombre.",
   "menu_patch.no_image": "sin imagen",
   "menu_patch.current_image": "imagen actual",
   "menu_patch.new_image": "imagen nueva",
@@ -10936,25 +10926,10 @@ export const es: Record<StringKey, string> = {
     "Las versiones que se publican en estas fechas no incluyen estas correcciones: {dates}.",
   "menu_patch.needs_correcting": "Necesita corrección",
   "menu_patch.fix_items": "Hay campos no válidos en {items}.",
-  "menu_patch.no_longer_fits":
-    "Una de estas correcciones ya no encaja en la carta publicada, por ejemplo porque los idiomas del local han cambiado mientras editabas. No se ha publicado nada. Volver a cargar lee de nuevo la carta publicada y los idiomas y comprueba cada corrección: descarta las que no encajan, dice cuántas y conserva el resto.",
   "menu_patch.products_note":
-    "La próxima publicación normal desde los productos vuelve a poner los valores anteriores, salvo que corrijas también los productos.",
+    "La próxima publicación volverá a poner los valores anteriores, salvo que los corrijas también en la carta o en los productos.",
   "menu_patch.keep_editing": "Seguir editando",
   "menu_patch.put_live": "Publicar la corrección",
-  "menu_patch.reload": "Volver a cargar",
-  "menu_patch.base_changed_live":
-    "La versión {liveNumber} se ha publicado mientras corregías la carta. Las correcciones que todavía encajan se pueden conservar.",
-  "menu_patch.dropped_one": "1 corrección ya no encaja en la versión publicada y se ha descartado.",
-  "menu_patch.dropped_many":
-    "{count} correcciones ya no encajan en la versión publicada y se han descartado.",
-  "menu_patch.trimmed_one": "1 corrección ha perdido lo escrito en un idioma que se ha quitado.",
-  "menu_patch.trimmed_many":
-    "{count} correcciones han perdido lo escrito en un idioma que se ha quitado.",
-  "menu_patch.refixed_one":
-    "1 corrección ha perdido el nombre escrito en un idioma que ahora fija la carpeta incluida.",
-  "menu_patch.refixed_many":
-    "{count} correcciones han perdido el nombre escrito en un idioma que ahora fija la carpeta incluida.",
   "menu_publications.version": "Versión {number}",
   "menu_publications.state_queued": "Programada",
   "menu_publications.state_cancelled": "Cancelada",

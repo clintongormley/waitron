@@ -29,7 +29,7 @@ const LIVE: LiveMenu = {
   ),
 };
 
-const states = ["nothing picked", "form", "field error", "review", "refused", "changed"] as const;
+const states = ["nothing picked", "form", "field error", "review", "refused"] as const;
 
 const savedLanguages = currentContentLanguages();
 
@@ -79,8 +79,8 @@ describe.each(["light", "dark"] as const)("the patch dialog (%s)", (theme) => {
         editions: [],
       })),
       patchLiveMenu: vi.fn().mockRejectedValue({
-        code: state === "changed" ? "menu_patch.base_changed" : "menu_patch.unchanged",
-        params: { menuId: "menu-lunch", liveNumber: 4 },
+        code: "menu.not_found",
+        params: { menuId: "menu-lunch" },
       }),
       imageLibraryRequest: vi.fn(),
     } as unknown as DashboardApi;
@@ -102,16 +102,14 @@ describe.each(["light", "dark"] as const)("the patch dialog (%s)", (theme) => {
       await press(el, "review");
       expect(bottom(el)).toBe("Invalid fields in Salad.");
     }
-    if (state === "review" || state === "refused" || state === "changed") {
+    if (state === "review" || state === "refused") {
       await press(el, "review");
       expect(el.shadowRoot!.querySelector('[data-test="review-step"]')).not.toBeNull();
     }
-    if (state === "refused" || state === "changed") {
+    if (state === "refused") {
       await press(el, "put-live");
       await vi.waitFor(() => expect(bottom(el)).not.toBe(""));
-      expect(el.shadowRoot!.querySelector('[data-test="reload"]') !== null).toBe(
-        state === "changed",
-      );
+      expect(el.shadowRoot!.querySelector('[data-test="reload"]')).toBeNull();
     }
     await settle(el);
     await expectNoA11yViolations(host);
@@ -140,9 +138,10 @@ describe.each(["light", "dark"] as const)("the patch dialog (%s)", (theme) => {
       expect(el.shadowRoot!.querySelector('[data-test="tree"] a[href]')).not.toBeNull(),
     );
     await pick(el, "Starters");
-    expect(el.shadowRoot!.querySelector(".locked-note")!.textContent!.trim()).toBe(
-      "The included folder sets this name.",
-    );
+    expect(
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>('wt-input[name="names-en"]')!
+        .disabled,
+    ).toBe(false);
     await expectNoA11yViolations(host);
   });
 

@@ -2432,6 +2432,32 @@ describe("an include shown as a folder or directly", () => {
       ]);
     });
 
+    it("lists the folder name and photo a publish would restore until the settings match", async () => {
+      const f = await menusFixture(fx.db);
+      const memberId = await includeIn(f.lunch, f.lunchRoot, f.drinks);
+      const save = (en: string, image: string | null) =>
+        app((tx) =>
+          tx
+            .update(sectionMembers)
+            .set(columnsFromOverrides({ names: { en }, image }))
+            .where(eq(sectionMembers.id, memberId)),
+        );
+      await save("Bar", null);
+      const live = structuredClone(await build(f.lunch));
+      const shown = sectionAt(live.root.members, f.drinks);
+      shown.names = { en: "Cold drinks" };
+      shown.image = libraryImageName("drinks.jpg");
+      expect(changeBodies(diffMenuDocuments(live, await build(f.lunch)))).toEqual([
+        { ...drinksChanged(f), fields: ["names", "image"], source: "this_menu" },
+      ]);
+      await save("Cold drinks", shown.image);
+      expect(diffMenuDocuments(live, await build(f.lunch))).toEqual([]);
+      await save("Fresh drinks", shown.image);
+      expect(changeBodies(diffMenuDocuments(live, await build(f.lunch)))).toEqual([
+        { ...drinksChanged(f), fields: ["names"], source: "this_menu" },
+      ]);
+    });
+
     it("an include's names read back with their keys in another order are no change", async () => {
       const f = await menusFixture(fx.db);
       await app((tx) =>

@@ -1,7 +1,6 @@
 import { AppError, decimal, isAppError, toScale, type ContentLanguages } from "@waitron/shared";
 import "./errors.js";
-import { folderPresentation } from "./include-folder-presentation.js";
-import type { DocumentMember, MenuDocument, IncludeFolderOverrides } from "@waitron/shared";
+import type { DocumentMember, MenuDocument } from "@waitron/shared";
 import { PATCH_FIELDS, type MenuPatchChange, type MenuPatchTarget } from "./menu-patch-types.js";
 import { isProductPrice } from "./price-limits.js";
 import {
@@ -38,42 +37,6 @@ function refusalFrom(error: unknown, change: number, field: string): AppError {
   return invalid(change, field, error.code);
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-
-const id = (value: unknown): value is string => typeof value === "string" && value !== "";
-
-function parseTarget(value: unknown): MenuPatchTarget | null {
-  if (
-    !isRecord(value) ||
-    typeof value.kind !== "string" ||
-    !Object.hasOwn(PATCH_FIELDS, value.kind)
-  )
-    return null;
-  switch (value.kind as MenuPatchTarget["kind"]) {
-    case "offer":
-      return id(value.menuItemId) ? { kind: "offer", menuItemId: value.menuItemId } : null;
-    case "variant":
-      return id(value.menuItemId) && id(value.variantId)
-        ? { kind: "variant", menuItemId: value.menuItemId, variantId: value.variantId }
-        : null;
-    case "extra":
-      return id(value.listId) && id(value.productId)
-        ? { kind: "extra", listId: value.listId, productId: value.productId }
-        : null;
-    case "option_label":
-      return id(value.listId) && id(value.labelId)
-        ? { kind: "option_label", listId: value.listId, labelId: value.labelId }
-        : null;
-    case "list":
-      return (value.listKind === "extras" || value.listKind === "options") && id(value.listId)
-        ? { kind: "list", listKind: value.listKind, listId: value.listId }
-        : null;
-    case "section":
-      return id(value.sectionId) ? { kind: "section", sectionId: value.sectionId } : null;
-  }
-}
-
 function checkedValue(change: number, field: string, value: unknown): unknown {
   switch (field) {
     case "name":
@@ -94,7 +57,6 @@ function checkedValue(change: number, field: string, value: unknown): unknown {
     default:
       // customerName, names and description: the field table admits nothing else.
       if (value === null) return null;
-      if (!isRecord(value)) throw invalid(change, field);
       try {
         validateOptionalTranslations(value);
       } catch (error) {
@@ -104,53 +66,30 @@ function checkedValue(change: number, field: string, value: unknown): unknown {
   }
 }
 
-/** Refuses anything but a list of changes to the fields `PATCH_FIELDS` allows, each value checked
- * as the product editor checks it. */
 export function parseMenuPatch(body: unknown): MenuPatchChange[] {
-  if (!Array.isArray(body)) throw new AppError("management.request_invalid", { field: "changes" });
-  return body.map((change: unknown, index) => {
-    const target = isRecord(change) ? parseTarget(change.target) : null;
-    if (target === null) throw invalid(index, "target");
-    const field = (change as Record<string, unknown>).field;
-    if (typeof field !== "string" || !PATCH_FIELDS[target.kind].includes(field))
+  return (body as MenuPatchChange[]).map(({ target, field, value }, index) => {
+    // Older windows can still send declaration changes. Reject the whole patch in that case.
+    if (!Object.hasOwn(PATCH_FIELDS, target.kind) || !PATCH_FIELDS[target.kind].includes(field))
       throw invalid(index, "field");
-    return { target, field, value: checkedValue(index, field, (change as Copy).value) };
+    return { target, field, value: checkedValue(index, field, value) };
   });
 }
 
-const fixedOf = (copy: Copy): IncludeFolderOverrides =>
-  (copy.fixed as IncludeFolderOverrides | undefined) ?? {};
-
-function sectionCopies(
-  members: readonly DocumentMember[],
-  sectionId: string,
-  takes: (fixed: IncludeFolderOverrides) => boolean,
-): Copy[] {
+function sectionCopies(members: readonly DocumentMember[], sectionId: string): Copy[] {
   return members.flatMap((member): Copy[] =>
     member.kind === "section"
       ? [
-          ...(member.sectionId === sectionId && takes(member.fixed ?? {}) ? [member as Copy] : []),
-          ...sectionCopies(member.members, sectionId, takes),
+          ...(member.sectionId === sectionId ? [member as Copy] : []),
+          ...sectionCopies(member.members, sectionId),
         ]
       : [],
   );
-}
-
-/** A fixed name is per language, so a copy refuses a names change only when it fixes every
- * language the change can write; without `languages`, every copy fixing names may take it. */
-function takesChange(field: string, languages?: ContentLanguages) {
-  return (fixed: IncludeFolderOverrides): boolean =>
-    field === "names"
-      ? languages === undefined ||
-        !languages.languages.every((language) => Object.hasOwn(fixed.names ?? {}, language))
-      : !Object.hasOwn(fixed, field);
 }
 
 function locate(
   document: MenuDocument,
   target: MenuPatchTarget,
   field: string,
-  languages?: ContentLanguages,
 ): Located | undefined {
   const setMenuOffers = () =>
     Object.values(document.setMenus ?? {}).flatMap((copy) => Object.values(copy.offers));
@@ -176,7 +115,6 @@ function locate(
   let located: Located;
   switch (target.kind) {
     case "offer": {
-      // A price change is refused when the live copy lists variants.
       const offers = offersOf(target.menuItemId).filter(
         (offer) => field !== "price" || offer.variants.length === 0,
       );
@@ -228,64 +166,21 @@ function locate(
       break;
     case "section":
       located = {
-        copies: sectionCopies(
-          document.root.members,
-          target.sectionId,
-          takesChange(field, languages),
-        ),
+        copies: sectionCopies(document.root.members, target.sectionId),
       };
   }
   return located.copies.length === 0 ? undefined : located;
 }
 
-const fixedNames = (copy: Copy): Record<string, string> => fixedOf(copy).names ?? {};
-
-/** The value a field holds now at the first copy a patch would change, preferring a copy that fixes
- * none of it; `undefined` when no copy takes the change, which for a section's names needs the
- * `languages` `applyMenuPatch` is given. Given them, each language of a section's names is read
- * from a copy that takes a change to it, so a value built from this one never carries one folder's
- * fixed text into another copy; a language every copy fixes keeps the fixed text. */
 export function patchFieldValue(
   document: MenuDocument,
   target: MenuPatchTarget,
   field: string,
-  languages?: ContentLanguages,
 ): unknown {
   if (!PATCH_FIELDS[target.kind].includes(field)) return undefined;
-  const located = locate(document, target, field, languages);
-  if (located === undefined) return undefined;
-  const copy =
-    located.copies.find((candidate) => !Object.hasOwn(fixedOf(candidate), field)) ??
-    located.copies[0]!;
-  const value = copy[field === "price" ? located.priceKey! : field];
-  if (field !== "names" || languages === undefined) return value;
-  const names = { ...(value as Record<string, string>) };
-  for (const language of languages.languages) {
-    const taking = located.copies.find(
-      (candidate) => !Object.hasOwn(fixedNames(candidate), language),
-    );
-    if (taking === undefined) continue;
-    const text = (taking.names as Record<string, string>)[language];
-    if (text === undefined) delete names[language];
-    else names[language] = text;
-  }
-  return names;
-}
-
-/** The languages of a translated field that every copy of the target fixes: a patch changes none of
- * them, so the form draws them disabled and the review never lists them. */
-export function fixedLanguages(
-  document: MenuDocument,
-  target: MenuPatchTarget,
-  field: string,
-  languages: ContentLanguages,
-): string[] {
-  if (field !== "names") return [];
   const located = locate(document, target, field);
-  if (located === undefined) return [];
-  return languages.languages.filter((language) =>
-    located.copies.every((copy) => Object.hasOwn(fixedNames(copy), language)),
-  );
+  if (!located) return undefined;
+  return located.copies[0]![field === "price" ? located.priceKey! : field];
 }
 
 /** A patched copy of `document`, which is never changed and may be deep-frozen. */
@@ -293,34 +188,24 @@ export function applyMenuPatch(
   document: MenuDocument,
   changes: readonly MenuPatchChange[],
   languages: ContentLanguages,
-): MenuDocument {
+): { document: MenuDocument; skipped: number[] } {
+  const skipped: number[] = [];
   const patched = structuredClone(document);
-  parseMenuPatch(changes).forEach(({ target, field, value }, index) => {
-    const located = locate(patched, target, field, languages);
-    if (located === undefined) throw invalid(index, "target");
+  changes.forEach(({ target, field, value }, index) => {
+    const located = locate(patched, target, field);
+    if (located === undefined) {
+      skipped.push(index);
+      return;
+    }
     for (const copy of located.copies as Copy[]) {
       if (TRANSLATED.has(field)) {
-        let merged: Record<string, string> | null;
-        try {
-          merged = mergeOptionalTranslations(
-            copy[field] as Record<string, string> | null,
-            value as Record<string, string> | null,
-            languages,
-          );
-        } catch (error) {
-          throw refusalFrom(error, index, field);
-        }
-        const names = field === "names" ? fixedOf(copy).names : undefined;
-        // A section's names are never null.
-        copy[field] =
-          names !== undefined
-            ? folderPresentation(
-                { names: merged ?? {}, image: null, color: null },
-                { showAsFolder: true, overrides: { names } },
-              ).names
-            : merged === null && field === "names"
-              ? {}
-              : merged;
+        const merged = mergeOptionalTranslations(
+          copy[field] as Record<string, string> | null,
+          value as Record<string, string> | null,
+          // Only supplied keys replace live text. An explicit blank clears that language.
+          value === null ? languages : { ...languages, languages: Object.keys(value as Copy) },
+        );
+        copy[field] = merged === null && field === "names" ? {} : merged;
       } else if (field === "price") {
         const price = toScale(decimal(value as string), 2);
         copy[located.priceKey!] = price;
@@ -340,5 +225,5 @@ export function applyMenuPatch(
         };
     }
   });
-  return patched;
+  return { document: patched, skipped };
 }

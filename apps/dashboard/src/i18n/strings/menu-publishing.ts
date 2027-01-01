@@ -53,6 +53,9 @@ export const catalanMenuPublishing = {
     "La versió {number} de {menu} es publicarà el dia i a l’hora que triïs, segons el rellotge del local ({zone}).",
   "menu_publications.move_action": "Canvia l’hora",
 
+  "menu_patch.some_skipped":
+    "{menu}: la resta de correccions estan publicades. Sense aplicar: {names}.",
+  "menu_patch.all_skipped": "{menu}: no s’ha aplicat cap correcció. Sense aplicar: {names}.",
   "menu_patch.heading": "Corregeix la versió {number} de {menu}",
   "menu_patch.search_placeholder": "Cerca plats, extres i seccions",
   "menu_patch.tree": "Elements de la carta publicada",
@@ -69,7 +72,6 @@ export const catalanMenuPublishing = {
   "menu_patch.review_heading": "Revisa els canvis abans de publicar-los",
   "menu_patch.change_line": "{item}: {field} {from} → {to}",
   "menu_patch.empty": "(buit)",
-  "menu_patch.folder_fixed": "El nom el determina la carpeta inclosa.",
   "menu_patch.no_image": "sense imatge",
   "menu_patch.current_image": "imatge actual",
   "menu_patch.new_image": "imatge nova",
@@ -80,24 +82,10 @@ export const catalanMenuPublishing = {
     "Les versions que es publiquen els dies {dates} no incorporen aquests canvis.",
   "menu_patch.needs_correcting": "Pendent de corregir",
   "menu_patch.fix_items": "Camps no vàlids a {items}.",
-  "menu_patch.no_longer_fits":
-    "Un dels canvis ja no es pot aplicar a la carta publicada. No s’ha publicat cap canvi.",
   "menu_patch.products_note":
-    "Si els productes segueixen igual, la propera publicació recuperarà els valors anteriors.",
+    "La propera publicació tornarà a posar els valors anteriors, tret que els corregeixis també a la carta o als productes.",
   "menu_patch.keep_editing": "Continua editant",
   "menu_patch.put_live": "Publica ara",
-  "menu_patch.reload": "Torna a carregar",
-  "menu_patch.base_changed_live": "La versió {liveNumber} s’ha publicat mentre feies la correcció.",
-  "menu_patch.dropped_one":
-    "S’ha descartat 1 canvi que ja no es pot aplicar a la versió publicada.",
-  "menu_patch.dropped_many":
-    "S’han descartat {count} canvis que ja no es poden aplicar a la versió publicada.",
-  "menu_patch.trimmed_one": "1 canvi ha perdut el text d’una llengua que s’ha tret.",
-  "menu_patch.trimmed_many": "{count} canvis han perdut el text d’una llengua que s’ha tret.",
-  "menu_patch.refixed_one":
-    "1 canvi ha perdut el nom en una llengua que ara determina la carpeta inclosa.",
-  "menu_patch.refixed_many":
-    "{count} canvis han perdut el nom en una llengua que ara determina la carpeta inclosa.",
 
   "live_declarations.live_title": "Vols actualitzar ara les cartes publicades?",
   "live_declarations.scheduled_title": "Vols actualitzar ara les cartes programades?",
@@ -140,6 +128,9 @@ export const valencianMenuPublishing = {
   "menu_publications.move_intro":
     "La versió {number} de {menu} es publicarà el dia i a l’hora que tries, segons el rellotge del local ({zone}).",
 
+  "menu_patch.some_skipped":
+    "{menu}: la resta de correccions estan publicades. Sense aplicar: {names}.",
+  "menu_patch.all_skipped": "{menu}: no s’ha aplicat cap correcció. Sense aplicar: {names}.",
   "menu_patch.heading": "Corregix la versió {number} de {menu}",
   "menu_patch.search_placeholder": "Busca plats, extres i seccions",
   "menu_patch.no_matches": "Cap element coincidix amb la busca.",
@@ -149,7 +140,7 @@ export const valencianMenuPublishing = {
   "menu_patch.queued_note_many":
     "Les versions que es publiquen els dies {dates} no incorporen estos canvis.",
   "menu_patch.products_note":
-    "Si els productes seguixen igual, la pròxima publicació recuperarà els valors anteriors.",
+    "La pròxima publicació tornarà a posar els valors anteriors, tret que els corregisques també a la carta o als productes.",
 
   "live_declarations.editor_refused": "Estes cartes no s’han actualitzat: {menus}.",
   "live_declarations.live_menus":

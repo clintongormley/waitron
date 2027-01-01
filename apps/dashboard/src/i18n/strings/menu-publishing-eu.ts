@@ -51,6 +51,9 @@ export const basqueMenuPublishing = {
   "menu_publications.move_intro":
     "{menu}: {number}. bertsioa zuk aukeratutako egunean eta orduan argitaratuko da, lokaleko erlojuaren arabera ({zone}).",
   "menu_publications.move_action": "Aldatu ordua",
+  "menu_patch.some_skipped":
+    "{menu}: gainerako zuzenketak argitaratu dira. Aplikatu gabe: {names}.",
+  "menu_patch.all_skipped": "{menu}: ez da zuzenketarik aplikatu. Aplikatu gabe: {names}.",
   "menu_patch.heading": "{menu}: zuzendu {number}. bertsioa",
   "menu_patch.search_placeholder": "Bilatu platerak, gehigarriak eta atalak",
   "menu_patch.tree": "Argitaratutako kartako elementuak",
@@ -67,7 +70,6 @@ export const basqueMenuPublishing = {
   "menu_patch.review_heading": "Berrikusi aldaketak argitaratu aurretik",
   "menu_patch.change_line": "{item}: {field} {from} → {to}",
   "menu_patch.empty": "(hutsik)",
-  "menu_patch.folder_fixed": "Txertatutako karpetak zehazten du izena.",
   "menu_patch.no_image": "irudirik gabe",
   "menu_patch.current_image": "oraingo irudia",
   "menu_patch.new_image": "irudi berria",
@@ -79,25 +81,10 @@ export const basqueMenuPublishing = {
     "Egun hauetan argitaratuko diren bertsioek ez dituzte aldaketa hauek jasoko: {dates}.",
   "menu_patch.needs_correcting": "Zuzentzeko",
   "menu_patch.fix_items": "Eremu baliogabeak elementu hauetan: {items}.",
-  "menu_patch.no_longer_fits":
-    "Aldaketetako bat jada ezin zaio aplikatu argitaratutako kartari. Ez da aldaketarik argitaratu.",
   "menu_patch.products_note":
-    "Produktuak bere horretan utziz gero, hurrengo argitalpenak aurreko balioak berreskuratuko ditu.",
+    "Hurrengo argitalpenak aurreko balioak berreskuratuko ditu, kartan edo produktuetan ere zuzentzen ez badituzu.",
   "menu_patch.keep_editing": "Jarraitu editatzen",
   "menu_patch.put_live": "Argitaratu orain",
-  "menu_patch.reload": "Kargatu berriro",
-  "menu_patch.base_changed_live":
-    "Zuzenketa egiten ari zinela, {liveNumber}. bertsioa argitaratu da.",
-  "menu_patch.dropped_one":
-    "Aldaketa bat baztertu da, jada ezin zaiolako aplikatu argitaratutako bertsioari.",
-  "menu_patch.dropped_many":
-    "{count} aldaketa baztertu dira, jada ezin zaizkiolako aplikatu argitaratutako bertsioari.",
-  "menu_patch.trimmed_one": "Aldaketa batek kendutako hizkuntza bateko testua galdu du.",
-  "menu_patch.trimmed_many": "{count} aldaketak kendutako hizkuntza bateko testua galdu dute.",
-  "menu_patch.refixed_one":
-    "Aldaketa batek hizkuntza bateko izena galdu du, orain txertatutako karpetak zehazten duelako izena hizkuntza horretan.",
-  "menu_patch.refixed_many":
-    "{count} aldaketak hizkuntza bateko izena galdu dute, orain txertatutako karpetak zehazten duelako izena hizkuntza horretan.",
   "live_declarations.live_title": "Argitaratutako kartak orain eguneratu nahi dituzu?",
   "live_declarations.scheduled_title": "Programatutako kartak orain eguneratu nahi dituzu?",
   "live_declarations.old_one":

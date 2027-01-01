@@ -92,8 +92,8 @@ async function lagerPriceChange(price: string) {
   return [{ target: { kind: "offer", menuItemId }, field: "price", value: price }];
 }
 
-function patch(baseVersionId: string, changes: unknown, at = NOW, menuId = f.lunch) {
-  return app((tx) => patchLiveMenu(tx, menuId, baseVersionId, changes, ANA, { at }));
+function patch(changes: unknown, at = NOW, menuId = f.lunch) {
+  return app((tx) => patchLiveMenu(tx, menuId, changes, ANA, { at }));
 }
 
 /** Every row of the four publication tables, in a stable order. */
@@ -170,8 +170,8 @@ describe("patchLiveMenu", () => {
   it("puts the patch live at once under the next number", async () => {
     const item = await app((tx) => offerOf(tx, f.lunch, f.lager));
     const later = new Date(NOW.getTime() + 60_000);
-    const result = await patch(v1, await lagerPriceChange("5.5"), later);
-    expect(result).toEqual({ versionId: expect.any(String), number: 2, requeued: [] });
+    const result = await patch(await lagerPriceChange("5.5"), later);
+    expect(result).toEqual({ versionId: expect.any(String), number: 2, requeued: [], skipped: [] });
 
     const live = await app((tx) => readLiveMenu(tx, f.lunch, later));
     expect(live).toMatchObject({
@@ -209,7 +209,7 @@ describe("patchLiveMenu", () => {
         "en",
       ),
     );
-    const result = await patch(v1, await lagerPriceChange("5.5"));
+    const result = await patch(await lagerPriceChange("5.5"));
     const live = await app((tx) => readLiveMenu(tx, f.lunch));
     expect(live!.versionId).toBe(result.versionId);
     expect(live!.document.offers[item]).toMatchObject({
@@ -238,14 +238,14 @@ describe("patchLiveMenu", () => {
 
   it("leaves the products and the working menu untouched", async () => {
     const before = await hashOf(f.lunch);
-    await patch(v1, await priceChange("5.5"));
+    await patch(await priceChange("5.5"));
     expect(await hashOf(f.lunch)).toBe(before);
   });
 
   it("leaves the menu marked changed under the patch's number when nothing else changed", async () => {
     const statusOf = async () => (await app((tx) => menuStatus(tx, [f.lunch]))).get(f.lunch);
     expect(await statusOf()).toMatchObject({ state: "current", version: 1 });
-    const result = await patch(v1, await priceChange("5.5"));
+    const result = await patch(await priceChange("5.5"));
     const live = (await app((tx) => liveVersions(tx, [f.lunch], "format"))).get(f.lunch)!;
     expect(await statusOf()).toEqual({
       state: "changed",
@@ -262,7 +262,7 @@ describe("patchLiveMenu", () => {
     const dinnerBefore = (await app((tx) => liveVersions(tx, [f.dinner], "document"))).get(
       f.dinner,
     )!;
-    await patch(v1, await priceChange("5.5"));
+    await patch(await priceChange("5.5"));
     const dinnerAfter = (await app((tx) => liveVersions(tx, [f.dinner], "document"))).get(
       f.dinner,
     )!;
@@ -283,7 +283,7 @@ describe("patchLiveMenu", () => {
     ];
 
     const later = new Date(NOW.getTime() + 60_000);
-    const result = await patch(v1, await priceChange("5.5"), later);
+    const result = await patch(await priceChange("5.5"), later);
     expect(result.number).toBe(4);
     expect(result.requeued).toEqual([
       { versionId: expect.any(String), number: 5, activatesAt: day(8).toISOString() },
@@ -340,7 +340,7 @@ describe("patchLiveMenu", () => {
     await setSoup("5.50");
     const first = await queue(day(8));
     const original = await versionRow(first.versionId);
-    const result = await patch(v1, await priceChange("5.5"));
+    const result = await patch(await priceChange("5.5"));
 
     const { activated } = await app((tx) => activateDueMenuPublications(tx, day(8)));
     expect(activated).toEqual([
@@ -351,63 +351,56 @@ describe("patchLiveMenu", () => {
     expect(live!.document).toEqual(original.document);
   });
 
+  it("applies the last correction over a newer correction", async () => {
+    await patch(await priceChange("5.5"));
+    const result = await patch(await priceChange("6"));
+    expect(result.number).toBe(3);
+    const live = await app((tx) => readLiveMenu(tx, f.lunch));
+    expect(live!.document.offers[await soupItem()]!.unitPrice).toBe("6.00");
+  });
+
+  it("corrects the edition due at save and skips a missing photo target and a variant-priced dish", async () => {
+    await setSoup("5.50");
+    await queue(day(8));
+    const result = await patch(
+      [
+        { target: { kind: "offer", menuItemId: "gone" }, field: "image", value: "gone.jpg" },
+        ...(await lagerPriceChange("6")),
+        { target: { kind: "offer", menuItemId: await lemonadeItem() }, field: "price", value: "4" },
+      ],
+      day(8),
+    );
+    expect(result.skipped).toEqual([0, 2]);
+    const live = await app((tx) => readLiveMenu(tx, f.lunch, day(8)));
+    expect(live!.number).toBe(3);
+    expect(live!.document.offers[await soupItem()]!.unitPrice).toBe("5.50");
+    const lager = await app((tx) => offerOf(tx, f.lunch, f.lager));
+    expect(live!.document.offers[lager]!.unitPrice).toBe("6.00");
+  });
+
+  it("keeps the live and scheduled versions when everything is identical or skipped", async () => {
+    await setSoup("5.50");
+    await queue(day(8));
+    const before = await publicationTables();
+    const current = { versionId: v1, number: 1, requeued: [] };
+    const target = { kind: "offer", menuItemId: await lemonadeItem() };
+    expect(await patch([{ target, field: "name", value: "Lemonade" }])).toEqual({
+      ...current,
+      skipped: [],
+    });
+    expect(await patch([{ target, field: "price", value: "4" }])).toEqual({
+      ...current,
+      skipped: [0],
+    });
+    expect(await publicationTables()).toEqual(before);
+  });
+
   describe("refuses, writing nothing", () => {
-    it("a stale base", async () => {
-      await setSoup("5.50");
-      const v2 = await publish(f.lunch);
-      await refuses(async () => patch(v1, await priceChange("5.5")), {
-        code: "menu_patch.base_changed",
-        params: { menuId: f.lunch, baseVersionId: v1, liveVersionId: v2.versionId, liveNumber: 2 },
-      });
-    });
-
-    it("a base a queued version replaced when its date passed before the save", async () => {
-      await setSoup("5.50");
-      const queued = await queue(day(8));
-      const changes = await priceChange("5.5");
-      await refuses(() => patch(v1, changes, day(8)), {
-        code: "menu_patch.base_changed",
-        params: {
-          menuId: f.lunch,
-          baseVersionId: v1,
-          liveVersionId: queued.versionId,
-          liveNumber: 2,
-        },
-      });
-    });
-
-    it("an unpublished menu and a patch that changes nothing", async () => {
-      await refuses(async () => patch(v1, await priceChange("5.5"), NOW, f.dinner), {
-        code: "menu_patch.not_published",
-        params: { menuId: f.dinner },
-      });
-      const item = await lemonadeItem();
-      const live = await app((tx) => readLiveMenu(tx, f.lunch));
-      await refuses(
-        () =>
-          patch(v1, [
-            {
-              target: { kind: "offer", menuItemId: item },
-              field: "name",
-              value: live!.document.offers[item]!.name,
-            },
-          ]),
-        { code: "menu_patch.unchanged", params: { menuId: f.lunch } },
-      );
-    });
-
     it("a menu id that names no menu", async () => {
       const missing = "00000000-0000-4000-8000-000000000000";
-      await refuses(async () => patch(v1, await priceChange("5.5"), NOW, missing), {
+      await refuses(async () => patch(await priceChange("5.5"), NOW, missing), {
         code: "menu.not_found",
         params: { menuId: missing },
-      });
-    });
-
-    it("a malformed patch", async () => {
-      await refuses(() => patch(v1, "not a list"), {
-        code: "management.request_invalid",
-        params: { field: "changes" },
       });
     });
 
@@ -421,7 +414,7 @@ describe("patchLiveMenu", () => {
       const soup = { kind: "offer", menuItemId: await soupItem() };
       await refuses(
         () =>
-          patch(v1, [
+          patch([
             { target: soup, field: "price", value: "5.5" },
             { target, field: "image", value: picture },
           ]),
@@ -436,7 +429,7 @@ describe("patchLiveMenu", () => {
   it("takes a picture away without asking the library", async () => {
     const item = await lemonadeItem();
     const soup = await soupItem();
-    const result = await patch(v1, [
+    const result = await patch([
       { target: { kind: "offer", menuItemId: item }, field: "image", value: null },
       { target: { kind: "offer", menuItemId: soup }, field: "price", value: "5.5" },
     ]);
@@ -451,7 +444,7 @@ describe("patchLiveMenu", () => {
     await app((tx) =>
       writeContentLanguages(tx, { defaultLanguage: "en", languages: ["en", "es", "fr"] }),
     );
-    const named = await patch(v1, [
+    await patch([
       {
         target,
         field: "customerName",
@@ -461,9 +454,7 @@ describe("patchLiveMenu", () => {
     await app((tx) =>
       writeContentLanguages(tx, { defaultLanguage: "en", languages: ["en", "es"] }),
     );
-    await patch(named.versionId, [
-      { target, field: "customerName", value: { en: "Fresh lemonade", es: "" } },
-    ]);
+    await patch([{ target, field: "customerName", value: { en: "Fresh lemonade", es: "" } }]);
     const live = await app((tx) => readLiveMenu(tx, f.lunch));
     expect(live!.document.offers[target.menuItemId]!.customerName).toEqual({
       en: "Fresh lemonade",
@@ -471,16 +462,9 @@ describe("patchLiveMenu", () => {
     });
   });
 
-  it("merges against the fallback language when no content languages are saved", async () => {
+  it("keeps other languages when no content languages are saved", async () => {
     const target = { kind: "offer", menuItemId: await lemonadeItem() };
-    const changes = [{ target, field: "customerName", value: { es: "Limonada" } }];
-    await refuses(() => patch(v1, changes), {
-      code: "menu_patch.invalid",
-      params: { change: 0, field: "customerName" },
-    });
-    await app((tx) =>
-      patchLiveMenu(tx, f.lunch, v1, changes, ANA, { at: NOW, fallbackLanguage: "es" }),
-    );
+    await patch([{ target, field: "customerName", value: { es: "Limonada" } }]);
     const live = await app((tx) => readLiveMenu(tx, f.lunch));
     expect(live!.document.offers[target.menuItemId]!.customerName).toEqual({
       en: "Lemonade for guests",
@@ -492,7 +476,8 @@ describe("patchLiveMenu", () => {
     await setSoup("5.50");
     await queue(day(8));
     const changes = await priceChange("5.5");
-    const written = await statements((tx) => patchLiveMenu(tx, f.lunch, v1, changes, ANA));
+    const written = await statements((tx) => patchLiveMenu(tx, f.lunch, changes, ANA));
+    expect(written.filter((sql) => sql.includes('from "menus"'))).toHaveLength(1);
     const tables = new Set(writtenTables(written));
     expect(tables.has("menu_versions")).toBe(true);
     expect(tables.has("menu_releases")).toBe(true);

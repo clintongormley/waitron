@@ -658,9 +658,10 @@ do formulario, onde verás os prezos. Corrixir o prato non cambia as variantes. 
 lista nesta carta. Se vendes un produto como prato e como extra ou en dúas listas de extras,
 corríxeo por separado en cada lugar.
 
-Unha sección dentro do cartafol dunha carta incluída conserva o nome ou a imaxe que fixe o cartafol.
-Se os cartafoles fixan o nome nun idioma en todos os lugares onde aparece a sección, veralo en gris
-coa explicación «O cartafol incluído determina o nome». Non podes cambialo aquí.
+Se unha sección aparece varias veces, a xanela amosa o nome e a imaxe da primeira copia. Deixa
+un campo como está para que cada copia conserve o seu valor. Se o cambias, substitúelo en toda a
+carta, mesmo dentro dun cartafol incluído. A próxima publicación normal volve usar os axustes do
+cartafol.
 
 [Corrixe os alérxenos e as dietas no produto](products.md#allergens), mesmo se o prato só se vende nun menú pechado.
 
@@ -678,7 +679,7 @@ Escolle **Segue editando** para volver ou **Publica agora** para aplicar a corre
 
 **Que cambia unha corrección**
 
-- A carta pasa a ter unha nova versión co seguinte número. As liñas que engadas desde ese momento
+- Ao cambiar un valor, a carta pasa a ter unha nova versión co seguinte número. As liñas que engadas desde ese momento
   usan os valores corrixidos. As que xa estaban nos pedidos abertos conservan o prezo anterior.
 - Nun pedido de mostrador aparcado, cambiar o nome dunha lista de opcións ou dunha opción ten
   o mesmo efecto que ao publicar, como explica [o uso das listas no punto de venda](modifiers.md#till).
@@ -688,13 +689,13 @@ Escolle **Segue editando** para volver ou **Publica agora** para aplicar a corre
   Se un produto está en dúas cartas, corríxeo en cada unha.
 - Cada versión programada conserva a data e o contido. Publícase sen a corrección. En **Versións programadas** da lapela **Vista previa** verás
   que recibe un número posterior ao da corrección.
-- A próxima publicación normal reconstrúe a carta cos produtos. Se non corrixes tamén os produtos,
-  volven os valores anteriores.
+- A próxima publicación recupera os valores anteriores, a menos que corrixas tamén a carta ou os produtos.
 
-Se devolves un campo ao valor publicado, non conta como cambio. Se se publica outra versión mentres
-tes cambios ou un campo por corrixir, a xanela segue amosando a versión que corrixías e avísate.
-Non poderás usar **Publica agora**. **Volve cargar** abre a versión en uso e conserva os cambios
-que aínda encaixan. Se non tes cambios nin campos por corrixir, a xanela pasa soa á nova versión.
+A xanela conserva a versión que abriches. Ao escoller **Publica agora**, corrixes a versión
+publicada nese momento. Revisa os prezos antes de confirmar. O teu prezo substitúe mesmo o que
+alguén acaba de cambiar. Só cambian os idiomas que editas. Waitron indica que elementos omitiu
+porque xa non están na carta ou porque o prato agora ten prezos por variante. Se nada cambia,
+consérvase o número de versión.
 
 ## Reutiliza as opcións {#reusable-choices}
 

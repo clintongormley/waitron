@@ -14,7 +14,6 @@ export function refusalText(field: string, error: unknown, raw: unknown): string
   );
 }
 
-/** A merge refusal can name no language whose text fails the patch parser. */
 export function refusedLanguage(
   target: MenuPatchTarget,
   field: string,
