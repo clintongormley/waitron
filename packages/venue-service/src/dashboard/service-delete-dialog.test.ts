@@ -934,6 +934,6 @@ it("names the staff role losing this assignment before deletion", async () => {
   const dialog = await openDelete(screen);
   await ready(dialog);
   expect(dialog.shadowRoot!.textContent).toContain(
-    "This place will be removed from the staff role Chef.",
+    "Removes this department from 1 staff role: Chef.",
   );
 });

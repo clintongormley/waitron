@@ -517,7 +517,7 @@ it("permanent delete closes after a successful write even when refresh fails", a
   expect(api.deleteStation).toHaveBeenCalledTimes(1);
 });
 
-it("names the affected roles separately from the printer settings", async () => {
+it("names the affected roles after the printer and profile in one sentence", async () => {
   const targets = [
     { id: "cook", name: "Chef" },
     { id: "bar", name: "Waiter" },
@@ -527,6 +527,7 @@ it("names the affected roles separately from the printer settings", async () => 
       ...allowedImpact,
       removes: [
         { key: "station_printers", count: 1, targets: [{ id: "p", name: "Thermal" }] },
+        { key: "station_profile_screens", count: 1, targets: [{ id: "k", name: "Kitchen" }] },
         { key: "staff_roles", count: 2, targets },
       ],
     }),
@@ -536,7 +537,6 @@ it("names the affected roles separately from the printer settings", async () => 
   expect(
     [...dialog.shadowRoot!.querySelectorAll(".summary")].map((line) => line.textContent.trim()),
   ).toEqual([
-    "This place will be removed from the staff roles Chef and Waiter.",
-    "It comes off Thermal.",
+    "It comes off Thermal, off the Kitchen profile and off the Chef and Waiter staff roles.",
   ]);
 });
