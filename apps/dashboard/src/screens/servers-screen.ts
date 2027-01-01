@@ -16,6 +16,7 @@ import {
   focusFirstInvalid,
   rowActionTail,
   baseStyles,
+  buttonRowStyles,
   pageTitleStyles,
   type DataTableColumn,
   tableTextLinkStyles,
@@ -120,6 +121,7 @@ export class ServersScreen extends LitElement {
     ListRefusalActions.styles,
     tableTextLinkStyles,
     baseStyles,
+    buttonRowStyles,
     pageTitleStyles,
     css`
       :host {
@@ -245,11 +247,14 @@ export class ServersScreen extends LitElement {
         align-items: center;
         gap: var(--wt-space-2) var(--wt-space-3);
       }
+      .join-row > * {
+        flex-grow: 1;
+      }
       .join-details {
         display: flex;
         flex-direction: column;
         gap: var(--wt-space-1);
-        margin-right: auto;
+        flex-grow: 9999;
         overflow-wrap: anywhere;
       }
       .join-asking {
@@ -622,24 +627,26 @@ export class ServersScreen extends LitElement {
                       : nothing
                   }
                 </div>
-                <wt-button
-                  variant="primary"
-                  size="sm"
-                  data-test="join-check-${request.id}"
-                  aria-label=${`${t("servers.join_check")}: ${asking}`}
-                  ?disabled=${this.joinBusy !== null}
-                  @click=${() => void this.#checkJoin(request)}
-                  >${t("servers.join_check")}</wt-button
-                >
-                <wt-button
-                  variant="secondary"
-                  size="sm"
-                  data-test="join-dismiss-${request.id}"
-                  aria-label=${`${t("servers.join_dismiss")}: ${asking}`}
-                  ?disabled=${this.joinBusy !== null}
-                  @click=${() => void this.#dismissJoin(request)}
-                  >${t("servers.join_dismiss")}</wt-button
-                >
+                <div class="button-row">
+                  <wt-button
+                    variant="secondary"
+                    size="sm"
+                    data-test="join-dismiss-${request.id}"
+                    aria-label=${`${t("servers.join_dismiss")}: ${asking}`}
+                    ?disabled=${this.joinBusy !== null}
+                    @click=${() => void this.#dismissJoin(request)}
+                    >${t("servers.join_dismiss")}</wt-button
+                  >
+                  <wt-button
+                    variant="primary"
+                    size="sm"
+                    data-test="join-check-${request.id}"
+                    aria-label=${`${t("servers.join_check")}: ${asking}`}
+                    ?disabled=${this.joinBusy !== null}
+                    @click=${() => void this.#checkJoin(request)}
+                    >${t("servers.join_check")}</wt-button
+                  >
+                </div>
               </div>
             </wt-card>
           </li>`;
