@@ -1,5 +1,5 @@
 import { formatBusinessDate } from "@waitron/shared";
-import { bookingSummary } from "@waitron/ui-core/email";
+import { bookingSummary, fillTemplate } from "@waitron/ui-core/email";
 import { saveFile } from "@waitron/ui/src/save-file.js";
 import { html, nothing } from "lit";
 import { bookingCalendar } from "./booking-calendar.js";
@@ -94,7 +94,7 @@ export function done(
     ${
       request
         ? html`<p class="book-message">${t.waitStaff}</p>`
-        : html`<p class="book-message">${t.bookConfirmation!.replace("{email}", email)} ${hold}</p>
+        : html`<p class="book-message">${fillTemplate(t.bookConfirmation!, { email })} ${hold}</p>
             <p class="book-deadline">${deadline || t.bookLocked}</p>`
     }
     ${address ? html`<div class="book-address"><wt-icon name="map-pin" aria-hidden="true"></wt-icon>${address}<a href=${"https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(address)} rel="noreferrer" target="_blank">${t.map}</a></div>` : nothing}

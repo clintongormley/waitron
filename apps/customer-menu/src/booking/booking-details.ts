@@ -1,3 +1,4 @@
+import { fillTemplate } from "@waitron/ui-core/email";
 import { callRestaurant } from "../call-restaurant.js";
 import { submitOnEnter } from "@waitron/ui-core/submit-on-enter";
 import { formatInvalidFieldsMessage } from "@waitron/shared";
@@ -179,10 +180,11 @@ export class BookingDetails {
     const area = place.zones.find((a) => a.id === zone);
     const guests = party === 1 ? t.guestOne : t.guestCount!.replace("{n}", String(party));
     const evening = formatBusinessDate(slot.businessDay, language).replace(/\.$/, "");
-    const unavailable = (area ? t.areaFull! + "." : t.dayLimit!)
-      .replace("{guests}", guests!)
-      .replace("{date}", evening)
-      .replace("{area}", area?.name ?? "");
+    const unavailable = fillTemplate(area ? t.areaFull! + "." : t.dayLimit!, {
+      guests: guests!,
+      date: evening,
+      area: area?.name ?? "",
+    });
     const paused = this.#error === "booking.paused";
     if (this.#unavailable)
       return html`<h2 tabindex="-1">${t.bookTable}</h2>
