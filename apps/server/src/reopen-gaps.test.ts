@@ -9,7 +9,7 @@ import { readBillBalance } from "./bill-balance.js";
 import { advanceBills } from "./testing/advance-bills.js";
 import * as bills from "./testing/bill-venue.js";
 import { tenderOf } from "./testing/full-invoice-give-back.js";
-import { clockAtIso } from "./testing/later-sale-date-fixture.js";
+import { clockDayAfter } from "./testing/later-sale-date-fixture.js";
 import * as orders from "./testing/order-venue.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import { closeUnchanged, reopenInPlace } from "./testing/split-after-print-fixture.js";
@@ -235,7 +235,7 @@ it.each(["reader", "terminal", "cash"] as const)(
     const [tabId, paymentId] = await closedWithTip[how]();
     const closed = await read(tabId);
     expect(closed).toMatchObject({ ...paidExactly, total: "20.00", tips: "30.00" });
-    const app = venue.appAt(clockAtIso(new Date(Date.now() + 86_400_000).toISOString()));
+    const app = venue.appAt(await clockDayAfter(venue, tabId));
     const approver = { personId: venue.adminId, pin: "1234" };
     ok(await reopenInPlace(venue, tabId, { app, approver }));
     const more = { app, ...(how === "terminal" && { manualConfirmed: true }) };

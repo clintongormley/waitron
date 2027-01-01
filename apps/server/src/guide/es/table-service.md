@@ -676,7 +676,7 @@ efectivo** o el PIN de alguien que tenga ese permiso.
 Mientras la cuenta no tenga factura, o cuando su factura ya ha descontado ese pago, **Devolver**
 junto a un pago que tiene su propio ticket o factura abre [Devolución desde un ticket](table-service.md#give-money-back)
 en ese ticket o factura.
-Si has reabierto la cuenta y ese pago aún tiene propina, **Devolver** devuelve la propina, entera o en parte.
+Si has reabierto la cuenta, **Devolver** solo devuelve la propina de ese pago, entera o en parte.
 Si la cuenta ya se pagó entera y ahora suma menos de lo que se pagó, **Devolver** devuelve de ese pago lo pagado de más.
 
 Si aparece **Origen del efectivo**, elige el cajón del que sacarás el dinero. Se abre una vez y el

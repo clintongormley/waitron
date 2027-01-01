@@ -504,7 +504,8 @@ export class TillBillRefundDialog extends LitElement {
     this.#scope?.commit(this.#baseline);
   }
 
-  /** Whether `amount` is a part this payment can give: above zero, and below what is left of it. */
+  /** Whether the window opens on `amount`, not on all that is left: above zero, and below what is
+   * left of the payment's own money. */
   #canGivePart(amount: string | null): amount is string {
     return (
       amount !== null &&

@@ -651,7 +651,7 @@ d’algú que tinga este permís.
 Mentre el compte no té factura, o una vegada que la seua factura ha utilitzat eixe pagament,
 **Fes una devolució** al costat d’un pagament que té el seu propi tiquet o factura obri
 [Retorna diners des d’un tiquet](table-service.md#give-money-back) en eixe tiquet o factura.
-Si has reobert el compte i eixe pagament encara té propina, **Fes una devolució** retorna la propina, sencera o en part.
+Si has reobert el compte, **Fes una devolució** només retorna la propina d’eixe pagament, sencera o en part.
 Si el compte ja s’havia pagat sencer i ara suma menys del que s’ha pagat, **Fes una devolució** retorna d’eixe pagament l’import de més.
 
 Si apareix **Origen de l’efectiu**, tria el calaix d’on trauràs els diners. S’obri una vegada i

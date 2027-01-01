@@ -717,7 +717,7 @@ quen teña ese permiso.
 Se o pagamento ten un tícket ou unha factura de seu, **Devolve** a carón do pagamento abre
 [Devolver diñeiro desde un tícket](table-service.md#give-money-back) nese documento mentres a
 conta non teña factura ou unha vez que a factura da conta desconte ese pagamento.
-Se reabriches a conta e ese pagamento aínda ten propina, **Devolve** devolve a propina, enteira ou en parte.
+Se reabriches a conta, **Devolve** só devolve a propina dese pagamento, enteira ou en parte.
 Se a conta xa se pagou enteira e agora suma menos do que se pagou, **Devolve** devolve dese pagamento o que se pagou de máis.
 
 Se aparece **Orixe do efectivo**, escolle o caixón do que sacarás os cartos. Ábrese unha vez e o

@@ -636,10 +636,9 @@ available to refund.
 In the bill's payment window, choose **Refund** beside the payment. The **Refund a payment**
 window asks how much to refund and why. The **Amount to refund** already holds the full amount.
 If part of the payment has already been refunded, the window shows each refund with its time. To
-refund less, type the amount on the keypad. If you refund less than the
-full amount, the tip is the last part to go back. Choose the **Reason** from the list. A reason
-that needs a note, such as **Other**, asks you to type one,
-and the note is recorded as the reason.
+refund less, type the amount on the keypad. If you refund less than the full amount, the tip is the
+last part to go back. Choose the **Reason** from the list. A reason that needs a note, such as
+**Other**, asks you to type one, and the note is recorded as the reason.
 
 When available, **Cash** is already selected. Choose the card to refund the card instead.
 Choose **Outside Waitron** if you send the money yourself, for example by bank transfer. The button
@@ -650,7 +649,7 @@ has it.
 While the bill has no invoice, or once its invoice has taken that payment off, **Refund** beside a
 payment that has a receipt or invoice of its own opens [Refund from a receipt](table-service.md#give-money-back)
 on that receipt or invoice instead.
-If you have reopened the bill and that payment still holds a tip, **Refund** gives back the tip instead, in full or in part.
+If you have reopened the bill, **Refund** gives back only that payment's tip, in full or in part.
 If the bill was already paid in full and now comes to less than was paid, **Refund** gives back the extra from that payment instead.
 
 When you see **Cash from**, choose the drawer you’ll take the money from. It opens once and its
