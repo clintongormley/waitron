@@ -1,5 +1,6 @@
-import type { DashboardRequest } from "@waitron/dashboard-kit";
+import { FILE_TIME_LIMIT_MS, type DashboardRequest } from "@waitron/dashboard-kit";
 import type {
+  DraftSuggestionInput,
   TranslationCellRef,
   TranslationCellPage,
   TranslationQuery,
@@ -105,6 +106,15 @@ export class TranslationsApi extends CatalogApi {
       if (query.after !== undefined) params.append("after", query.after);
     }
     return this.#request(`/management-api/content-translations?${params}`, "GET");
+  }
+  suggestDraftNames(
+    draft: DraftSuggestionInput,
+    signal: AbortSignal,
+  ): Promise<{ names: Record<string, string> }> {
+    return this.#request("/management-api/content-suggestions/item", "POST", draft, {
+      signal,
+      timeLimitMs: FILE_TIME_LIMIT_MS,
+    });
   }
   startContentSuggestions(): Promise<{ run: SuggestionRunView | null }> {
     return this.#request("/management-api/content-suggestions/jobs", "POST", {});
