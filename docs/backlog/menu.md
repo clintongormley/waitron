@@ -54,6 +54,8 @@ notifications" while running `src/widgets/folder-made-at.test.ts` and
 
 _2026-11-14, A1308 mn1: that browser suite now lives at `src/widgets/product-browser.test.ts`._
 
+_2027-01-01, A2769 §1 removes `folder-made-at.test.ts` with the category star._
+
 A349's Preview, price-table and navigation suites also logged the message.
 That comparison does not establish which observer causes it or its effect on the rendered screen.
 A487a also saw it in `src/components/wt-tabs` runs. Which test logs it was not looked for.

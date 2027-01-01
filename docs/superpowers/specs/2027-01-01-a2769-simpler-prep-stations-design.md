@@ -174,7 +174,7 @@ Refresh it when the destination, products or categories change. For a route chan
 cancel and reopen Move (watcher, Lane G, 1 January 15:11).
 
 **Current design.** Keep the Products tree in DESIGN.md, List rows (#6505, December 2026).
-Remove its routing star and the failed-read notice under the owner's 1 January decision in §1.
+Remove the routing star and its read as specified in §1. The notice goes because that read goes.
 **Pieces used.** Keep the category counts in `product-list.ts` and the existing Move window
 in `product-browser.ts`. Check that a category refresh keeps Move disabled until its preview returns.
 
