@@ -755,7 +755,6 @@ it.each(Object.entries(STAFFING_STRINGS))(
 );
 
 it.each([
-  ["save", "shift.changed", CHANGED],
   ["save", "shift.not_found", "This shift is no longer available."],
   ["save after the overlap question", "shift.not_found", "This shift is no longer available."],
   ["delete", "shift.not_found", "This shift is no longer available."],
@@ -781,6 +780,33 @@ it.each([
   await new Promise((done) => requestAnimationFrame(done));
   expect(el.shadowRoot!.activeElement === reload()).toBe(true);
   expect(reload()!.disabled).toBe(false);
+});
+
+it("keeps the typed time when Enter is pressed again after a refused save", async () => {
+  const api = await mount();
+  api.updateRotaShift.mockImplementation(refuse as never);
+  api.readRota.mockImplementation(async () => givenToMarc());
+  const input = field("startsAt").shadowRoot!.querySelector("input")!;
+  await userEvent.fill(input, "08:00");
+  await userEvent.keyboard("{Enter}");
+  await expect.poll(() => reload()?.disabled).toBe(false);
+  await expect.poll(() => el.shadowRoot!.activeElement === button("save")).toBe(true);
+  await userEvent.keyboard("{Enter}");
+  await expect.poll(() => api.updateRotaShift.mock.calls.length).toBe(2);
+  expect(field("startsAt").value).toBe("08:00");
+  expect(api.readRota).not.toHaveBeenCalled();
+});
+
+it("returns to Save when a confirmed clash is refused because the shift changed", async () => {
+  const api = await mount();
+  api.updateRotaShift.mockImplementation(refuse as never);
+  await change("personId", "joan");
+  await userEvent.click(button("save"));
+  await userEvent.click(button("confirm"));
+  await expect.poll(() => footer().error).toBe(CHANGED);
+  await expect.poll(() => el.shadowRoot!.activeElement === button("save")).toBe(true);
+  await new Promise((done) => requestAnimationFrame(done));
+  expect(el.shadowRoot!.activeElement === button("save")).toBe(true);
 });
 
 it("keeps what was typed and Reload when the week cannot be read again", async () => {

@@ -227,7 +227,9 @@ export class ShiftEditDialog extends LitElement {
     this.busy = false;
     await this.updateComplete;
     if (this.open && identity === this.identity)
-      this.shadowRoot!.querySelector<HTMLElement>("[data-reload]")?.focus();
+      this.shadowRoot!.querySelector<HTMLElement>(
+        this.conflict === "save" ? "[data-test=save]" : "[data-reload]",
+      )?.focus();
     return true;
   }
   private change(field: Field, value: string) {
@@ -266,7 +268,9 @@ export class ShiftEditDialog extends LitElement {
     await this.updateComplete;
     if (this.open && identity === this.identity)
       this.shadowRoot!.querySelector<HTMLElement>(
-        accepted && this.conflict && !this.refusal ? "[data-reload]" : "[data-test=save]",
+        accepted && this.conflict === "gone" && !this.refusal
+          ? "[data-reload]"
+          : "[data-test=save]",
       )?.focus();
   }
   private hasSwap(): boolean {
