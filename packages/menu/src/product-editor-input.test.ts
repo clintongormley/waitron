@@ -233,8 +233,10 @@ describe("the takeaway rate the editor read, on an update", () => {
       }),
     );
   });
-  it("is not read on a create", () => {
-    expect(parse({ ...input, takeawayVatRateWas: "abc" })).not.toHaveProperty("takeawayVatRateWas");
+  it("refuses the previous rate on a create", () => {
+    expect(() => parse({ ...input, takeawayVatRateWas: "5.00" })).toThrow(
+      expect.objectContaining({ code: "product.invalid", params: { field: "takeawayVatRateWas" } }),
+    );
   });
 });
 it.each(["general", null])(
@@ -394,6 +396,13 @@ it.each([
     expect.objectContaining({ code: "product.invalid", params: { field } }),
   );
 });
+it("names the row and unknown field of a listed variant", () => {
+  const row = { name: "Small", unitPrice: null, active: true };
+  expect(() => parse({ ...input, variants: [row, { ...row, name: "Large", price: "4" }] })).toThrow(
+    expect.objectContaining({ code: "product.invalid", params: { field: "variants.1.price" } }),
+  );
+});
+
 it("parses a variant listed with a blank price as blank, so it follows the product's", () => {
   const blank = {
     name: "Small",

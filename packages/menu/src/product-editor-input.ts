@@ -132,13 +132,34 @@ export function parseProductEditorInput(
   { isVariant, update = false }: { isVariant: boolean; update?: boolean },
 ): ProductEditorSaveBody {
   const body = object(value, "product");
+  input.keys(body, [
+    "id",
+    "parentId",
+    "name",
+    "customerName",
+    "reviewedNames",
+    "ordering",
+    "description",
+    "kitchenName",
+    "image",
+    "unitId",
+    "unitPrice",
+    "active",
+    "available",
+    "takeawayVatRate",
+    ...(update ? ["takeawayVatRateWas"] : []),
+    "variants",
+    "categoryId",
+    "color",
+    "modifiers",
+    "allergens",
+    "dietaryDeclarations",
+    "courseId",
+  ]);
   const parentId =
     body.parentId === undefined ? {} : { parentId: nullableId(body.parentId, "parentId") };
   const name = requiredText(body.name, "name");
   const customerName = nullableTranslations(body.customerName, "customerName");
-  // `ordering` replaced it. Refused rather than ignored, so a caller still sending it is not told
-  // its setting was saved.
-  if (body.soldAlone !== undefined) invalid("soldAlone");
   const orderingValue = ordering(body.ordering, "ordering");
   const description =
     body.description === null
@@ -147,16 +168,6 @@ export function parseProductEditorInput(
   const unitId = nullableId(body.unitId, "unitId");
   // A variant's unit is always its parent's.
   if (isVariant && unitId !== null) invalid("unitId");
-  // A body still on the membership contract is refused rather than having its categories ignored.
-  if (body.categoryIds !== undefined) invalid("categoryIds");
-  if (body.primaryCategoryId !== undefined) invalid("primaryCategoryId");
-  // A body still carrying labels is refused rather than having them silently dropped.
-  if (body.labelIds !== undefined) invalid("labelIds");
-  // The two fields the ordered `modifiers` list replaced. A body carrying either is refused rather
-  // than having it ignored: ignoring would save a product with NO attachments and report success,
-  // the one outcome a caller still on the old contract could not tell from having worked.
-  for (const legacy of ["modifierIds", "optionGroupIds"] as const)
-    if (body[legacy] !== undefined) invalid(legacy);
   const attachments = emptyOnVariant(
     modifiers(body.modifiers, "modifiers"),
     "modifiers",
@@ -168,10 +179,6 @@ export function parseProductEditorInput(
   const color = colorOrNull(body.color ?? null, () => invalid("color"));
   // A variant's colour is always its parent's.
   if (isVariant && color !== null) invalid("color");
-  // Every line eaten here files at the area's one dine-in rate, and `takeawayVatRate` replaced the
-  // takeaway class. Refused rather than ignored, as `soldAlone` is.
-  for (const retired of ["vatClass", "takeawayVatClass"] as const)
-    if (body[retired] !== undefined) invalid(retired);
   const takeawayRate = inheritable(body.takeawayVatRate, "takeawayVatRate", isVariant, rate);
   const takeawayRateWas =
     update && body.takeawayVatRateWas !== undefined
@@ -183,6 +190,11 @@ export function parseProductEditorInput(
   const variants = listed.map((value, index): ProductEditorSaveBody["variants"][number] => {
     const field = `variants.${index}`;
     const variant = object(value, field);
+    input.keys(
+      variant,
+      ["id", "name", "customerName", "kitchenName", "image", "unitPrice", "available", "active"],
+      field,
+    );
     const variantId = variant.id === undefined ? undefined : id(variant.id, `${field}.id`);
     if (variantId !== undefined) {
       if (seen.has(variantId)) invalid(`${field}.id`);

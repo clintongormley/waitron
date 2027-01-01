@@ -152,6 +152,20 @@ A save that names one a colleague deleted is still refused. A variant marked for
 
 ## 4. One list of fields
 
+**Reuse search.** Searching for `contractInput`, `keys(item`, `keys(label` and `saveProductEditor` found the extras and options checks and the shared save parser. Use the same check there, keeping bare product field names and indexed variant names. The editor removes read-only fields before saving. Use its request shape in tests. No screen change.
+
+Land-check:
+product: 10-45
+tests: 20-160
+files:
+- packages/menu/src/testing/editor-fields.ts
+- packages/menu/src/contract-input.ts
+- packages/menu/src/product-editor-input.ts
+- packages/menu/src/*.test.ts
+- apps/server/src/*test.ts
+- docs/developers/products.md
+- docs/superpowers/specs/2027-01-01-a2788-simpler-product-saving-design.md
+
 After part 1, because the row's Delete sends fields that aren't on the list. `contractInput.keys`, which extras and options lists use, for the product and for each variant, in place of the eight
 named refusals. Run: `descripton` is dropped and the save succeeds. Keep the check on `parentId`, sent on each edit. Allow `parentId`, `id`, `courseId`, `reviewedNames` and, when changing one, `takeawayVatRateWas`. A variant's refusal names its row.
 

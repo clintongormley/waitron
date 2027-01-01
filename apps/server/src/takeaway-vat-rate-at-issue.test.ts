@@ -1,3 +1,4 @@
+import { editorFields } from "@waitron/menu/src/testing/editor-fields.js";
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
@@ -391,7 +392,7 @@ describe("a takeaway rate changed in the product editor after a meal, before its
     const path = `/management-api/products/${productId}/editor`;
     const opened = await send(app, cookie, "GET", path);
     expect(opened.status).toBe(200);
-    return send(app, cookie, "PUT", path, { ...opened.json, takeawayVatRate: rate });
+    return send(app, cookie, "PUT", path, { ...editorFields(opened.json), takeawayVatRate: rate });
   }
 
   async function rowsOf(venue: BillVenue, productId: string) {

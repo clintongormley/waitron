@@ -1,3 +1,4 @@
+import { editorFields } from "./testing/editor-fields.js";
 import { describe, expect, it, beforeEach } from "vitest";
 import { eq, inArray, sql } from "drizzle-orm";
 import {
@@ -213,7 +214,7 @@ describe("setProductVariants stores each variant as a product under its parent",
       ),
     );
     await app((tx) => savePrices(tx, f, [{ variantId: large!.id, price: "8.00" }]));
-    const saved = await app((tx) => saveProductEditor(tx, f.parentId, older, "en"));
+    const saved = await app((tx) => saveProductEditor(tx, f.parentId, editorFields(older), "en"));
     expect.soft(saved.variants).toEqual([small, large, medium]);
     expect((await storedVariants(f.parentId)).map((row) => row.variant_order)).toEqual([0, 1, 2]);
     expect(await pricesOf(f)).toEqual([
@@ -235,7 +236,7 @@ describe("setProductVariants stores each variant as a product under its parent",
       app((tx) => setProductVariants(tx, f.parentId, variants, "en")),
     ).rejects.toMatchObject(clash);
     await expect(
-      app((tx) => saveProductEditor(tx, f.parentId, { ...older, variants }, "en")),
+      app((tx) => saveProductEditor(tx, f.parentId, { ...editorFields(older), variants }, "en")),
     ).rejects.toMatchObject(clash);
   });
 
@@ -492,7 +493,7 @@ describe("the product editor", () => {
       { id: w125!.id, active: true },
     ]);
 
-    await app((tx) => saveProductEditor(tx, f.parentId, value, "en"));
+    await app((tx) => saveProductEditor(tx, f.parentId, editorFields(value), "en"));
     expect((await storedVariants(f.parentId)).map(({ id, active }) => ({ id, active }))).toEqual([
       { id: w125!.id, active: 1 },
       { id: w175!.id, active: 0 },
@@ -522,20 +523,27 @@ describe("a variant's id given to functions that take a product's id", () => {
     // is left out, which a variant's body refuses first.
     await expect(
       app((tx) =>
-        saveProductEditor(tx, f.variantId, { ...parent, unitId: null, variants: [] }, "en"),
+        saveProductEditor(
+          tx,
+          f.variantId,
+          { ...editorFields(parent), unitId: null, variants: [] },
+          "en",
+        ),
       ),
     ).rejects.toMatchObject({ code: "product.invalid", params: { field: "parentId" } });
     expect((await storedVariants(f.parentId))[0]).toEqual(stored);
     await expect(
-      app((tx) => saveProductEditor(tx, f.variantId, { ...value, vatClass: "general" }, "en")),
+      app((tx) =>
+        saveProductEditor(tx, f.variantId, { ...editorFields(value), vatClass: "general" }, "en"),
+      ),
     ).rejects.toMatchObject({ code: "product.invalid", params: { field: "vatClass" } });
     expect((await storedVariants(f.parentId))[0]).toEqual(stored);
     await expect(
-      app((tx) => saveProductEditor(tx, f.variantId, value, "en")),
+      app((tx) => saveProductEditor(tx, f.variantId, editorFields(value), "en")),
     ).resolves.toMatchObject({ id: f.variantId });
     expect((await storedVariants(f.parentId))[0]).toEqual(stored);
     await expect(
-      app((tx) => saveProductEditor(tx, f.parentId, parent, "en")),
+      app((tx) => saveProductEditor(tx, f.parentId, editorFields(parent), "en")),
     ).resolves.toMatchObject({ id: f.parentId });
   });
 

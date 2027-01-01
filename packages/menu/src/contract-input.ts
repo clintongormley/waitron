@@ -5,7 +5,7 @@ import "./errors.js";
 interface ContractInput {
   invalid: (field: string) => never;
   record: (value: unknown, field: string) => Record<string, unknown>;
-  keys: (value: Record<string, unknown>, allowed: string[], field: string) => void;
+  keys: (value: Record<string, unknown>, allowed: string[], field?: string) => void;
   staffName: (value: unknown, field: string) => string;
   translations: (value: unknown, field: string) => Record<string, string> | null;
   kitchenName: (value: unknown, field: string) => string | null;
@@ -22,8 +22,9 @@ export function contractInput(
     if (!value || typeof value !== "object" || Array.isArray(value)) invalid(field);
     return value as Record<string, unknown>;
   }
-  function keys(value: Record<string, unknown>, allowed: string[], field: string) {
-    for (const key of Object.keys(value)) if (!allowed.includes(key)) invalid(`${field}.${key}`);
+  function keys(value: Record<string, unknown>, allowed: string[], field?: string) {
+    for (const key of Object.keys(value))
+      if (!allowed.includes(key)) invalid(field === undefined ? key : `${field}.${key}`);
   }
   function staffName(value: unknown, field: string): string {
     if (typeof value !== "string" || value.trim() === "") invalid(field);

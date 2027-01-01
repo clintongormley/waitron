@@ -1,3 +1,4 @@
+import { editorFields } from "./testing/editor-fields.js";
 import { addShortcut } from "../test/menu-home-fixture.js";
 import { seedPerson, seedPhotoMetadata } from "@waitron/db/testing/seed.js";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -541,7 +542,7 @@ describe("deleting products", () => {
     await app((tx) => updateProduct(tx, f.burger, { active: false }));
     const value = await app((tx) => readProductEditor(tx, f.burger));
     await expect(
-      app((tx) => saveProductEditor(tx, f.burger, { ...value, active: true }, "en")),
+      app((tx) => saveProductEditor(tx, f.burger, { ...editorFields(value), active: true }, "en")),
     ).rejects.toMatchObject(deletedProductRefusal(f.burger));
     expect(await app((tx) => readProductEditor(tx, f.burger))).toEqual(value);
   });
@@ -554,7 +555,7 @@ describe("deleting products", () => {
           tx,
           f.lemonade,
           {
-            ...value,
+            ...editorFields(value),
             active: false,
             name: "Renamed",
             variants: value.variants.map((v) => ({ ...v, name: `${v.name} x` })),
