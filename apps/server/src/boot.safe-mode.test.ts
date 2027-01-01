@@ -4,13 +4,7 @@ import { zonePaymentVenue } from "./testing/zone-payment-venue.js";
 import { takeReaderBillPayment } from "./bill-reader-payment.js";
 import { refundPayment } from "./bill-refunds.js";
 import { loadKeyRing } from "@waitron/credentials";
-import {
-  refunds,
-  menus,
-  withTransaction,
-  saveCloudVenueId,
-  writeNodeMembership,
-} from "@waitron/db";
+import { refunds, menus, withTransaction, saveCloudVenueId } from "@waitron/db";
 import { seedNode } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { drain } from "@waitron/fiscal-verifactu";
@@ -610,10 +604,14 @@ it.each(["running", "safe mode"])(
           expect(await (await fetch(base + "/api/node")).json()).toMatchObject({
             acceptingSales: true,
           });
-          await writeNodeMembership(
-            suite.db,
-            await list(1, nodeId, ["serving-primary", "serving-secondary"]),
-          );
+          const sent = await fetch(base + "/api/node/membership", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              document: await list(1, nodeId, ["serving-primary", "serving-secondary"]),
+            }),
+          });
+          expect(await sent.json()).toEqual({ accepted: true });
         } finally {
           answer();
         }
