@@ -54,7 +54,7 @@ export class ReopenedBillNavigation {
   session?: ReopenedBillSession | undefined;
   /** The bill this till reopened to show it here: leaving it unchanged closes it again. */
   #reopenedHere?: string | undefined;
-  /** How this till's refund has just closed the bill on screen, for the line above its receipt. */
+  /** What this till's refund gave back, for the line above the receipt of a bill closed meanwhile. */
   #closed?: string | undefined;
   /** This till's Close went through: "Bill closed.", and what is still overpaid. */
   #closedHere?: string | undefined;

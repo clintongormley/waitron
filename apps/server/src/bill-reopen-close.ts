@@ -478,8 +478,7 @@ export interface CorrectionDue {
  * the reopened bill is as it was last closed and nobody waits on it. Another customer who waits, or
  * any on an invoice the authority refused ({@link heldOf}), is offered only the address chosen at the
  * change, never the old customer's. Neither for a bill not reopened, nor for one whose
- * change cannot be worked out. A discount that no longer holds is not refused: the refund this is
- * read for closes the bill with it as it stands.
+ * change cannot be worked out. A discount that no longer holds is not refused.
  * Working it out writes the bill's discounts, so all of it is undone.
  */
 export async function readCorrectionDue(
