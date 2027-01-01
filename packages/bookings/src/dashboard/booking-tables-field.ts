@@ -1,6 +1,7 @@
 import type { ComboboxOption } from "@waitron/ui/src/components/wt-combobox.js";
 import { currentLocale } from "@waitron/dashboard-kit";
 import { createLabelComparator } from "@waitron/shared";
+import { HOLDS_TABLES } from "../holds-tables.js";
 import { t, tf } from "./strings.js";
 import type { Booking, DashboardTable, NamedTable } from "./client.js";
 
@@ -27,9 +28,18 @@ export function hasAssignedTable(booking: Pick<Booking, "tables">): boolean {
   return booking.tables.some(({ id }) => id !== null);
 }
 
+/** A booking or a guest's request whose party has not come. */
+export function isComing({ status }: Pick<Booking, "status">): boolean {
+  return HOLDS_TABLES.some((holds) => holds === status);
+}
+
+export function keepsTables(booking: Pick<Booking, "status">): boolean {
+  return isComing(booking) || booking.status === "seated";
+}
+
 /** The tables to show a booking at: none while it waits with only removed ones. */
 export function shownTables(booking: Pick<Booking, "status" | "tables">): Booking["tables"] {
-  return booking.status === "booked" && !hasAssignedTable(booking) ? [] : booking.tables;
+  return isComing(booking) && !hasAssignedTable(booking) ? [] : booking.tables;
 }
 
 export function storedChoice(booking: Booking | null): TableChoice {

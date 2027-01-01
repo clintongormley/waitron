@@ -104,7 +104,7 @@ function scoped<T>(fn: (tx: Transaction) => Promise<T>): Promise<T> {
 /** Insert a booking directly at an arbitrary status, bypassing the lifecycle verbs. */
 async function seedBooking(
   createdBy: string,
-  status: "booked" | "seated" | "completed" | "no_show" | "cancelled",
+  status: (typeof bookings.$inferInsert)["status"],
 ): Promise<string> {
   return scoped(async (tx) => {
     const [row] = await tx
@@ -459,16 +459,27 @@ describe("updateBooking", () => {
     ).rejects.toMatchObject({ code: "booking.not_found" });
   });
 
-  it.each(["seated", "completed", "no_show", "cancelled"] as const)(
+  it.each(["seated", "completed", "no_show", "cancelled", "requested"] as const)(
     "rejects an edit of a %s booking with booking.invalid_transition",
     async (status) => {
       const { createdBy } = await setupVenue();
       const id = await seedBooking(createdBy, status);
+      const tableId = await makeTable();
+      await db.insert(bookingTables).values({ bookingId: id, tableId, position: 0 });
+      const other = await insertDiningTable("13", true);
       const before = await scoped((tx) => getBooking(tx, id));
-      await expect(scoped((tx) => updateBooking(tx, id, { partySize: 3 }))).rejects.toMatchObject({
-        code: "booking.invalid_transition",
-        params: { bookingId: id },
-      });
+      const edits = [
+        { partySize: 3 },
+        { tables: null },
+        { tableId: null },
+        { tables: [other] },
+        { tableId: other },
+      ];
+      for (const patch of edits)
+        await expect(scoped((tx) => updateBooking(tx, id, patch))).rejects.toMatchObject({
+          code: "booking.invalid_transition",
+          params: { bookingId: id },
+        });
       expect(await scoped((tx) => getBooking(tx, id))).toEqual(before);
     },
   );
@@ -714,12 +725,30 @@ describe("a booking's end where its hours are painted", () => {
   it("follows a change of department alone, unless staff set it", async () => {
     const { book, change, second } = await paintedRooms();
     const usual = await book();
-    // What a booking made before the hours were painted got.
-    const twoHours = await book("16:00");
     const byHand = await book("16:15");
-    const all = [usual, twoHours, byHand];
-    for (const id of all) await change(id, { departmentId: second });
-    expect(await Promise.all(all.map(until))).toEqual(["17:00", "17:00", "16:15"]);
+    for (const id of [usual, byHand]) await change(id, { departmentId: second });
+    expect([await until(usual), await until(byHand)]).toEqual(["17:00", "16:15"]);
+  });
+
+  it("is staff's own from when they send it, usual or not, until it is lost", async () => {
+    const { book, change, second } = await paintedRooms();
+    const end = async (id: string) => {
+      const { untilAt, untilSet } = (await scoped((tx) => getBooking(tx, id)))!;
+      return [untilAt.slice(11, 16), untilSet];
+    };
+    const usual = await book();
+    expect(await end(usual)).toEqual(["15:30", false]);
+    await change(usual, { departmentId: second });
+    expect(await end(usual)).toEqual(["17:00", false]);
+    await change(usual, { until: "17:00" });
+    expect(await end(usual)).toEqual(["17:00", true]);
+
+    const sent = await book("15:30");
+    expect(await end(sent)).toEqual(["15:30", true]);
+    await change(sent, { partySize: 3 });
+    expect(await end(sent)).toEqual(["15:30", true]);
+    await change(sent, { bookingTime: "20:00" });
+    expect(await end(sent)).toEqual(["22:30", false]);
   });
 });
 
@@ -1370,7 +1399,7 @@ describe("recordBookingAdvance", () => {
     expect(core.issued.map((req) => req.tableId)).toEqual([null]);
   });
 
-  it.each(["seated", "completed", "no_show", "cancelled"] as const)(
+  it.each(["seated", "completed", "no_show", "cancelled", "requested"] as const)(
     "refuses a %s booking and asks core for nothing",
     async (status) => {
       const { core, createdBy, recordedBy } = await setupPaymentVenue();

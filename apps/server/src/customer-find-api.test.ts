@@ -246,6 +246,45 @@ describe("one row for each visit", () => {
     for (const text of ["1187", "118"]) expect((await customer(text)).detail).toBe("1187");
   });
 
+  it("finds a booking by its own email, and every guest at a domain only by the domain", async () => {
+    const find = await finder();
+    const id = await book({ email: "m.reed@example.org" });
+    const other = { contactName: "Bo Li", contactPhone: "655 010 204", email: "bo.li@example.org" };
+    const bo = await book(other);
+    await book({ ...other, contactName: "Eva", email: null });
+    expect(idsOf(await find("example.org")).sort()).toEqual([id, bo].sort());
+    for (const text of ["m.reed@example.org", "M.Reed@Example.org", "m.reed"])
+      expect((await find(text)).rows, text).toMatchObject([
+        { id, customer: { name: "Marcy Reed", detail: PHONE } },
+      ]);
+  });
+
+  it("answers with no more of a guest's request than the page shows", async () => {
+    const find = await finder();
+    await book({
+      source: "online",
+      status: "requested",
+      createdBy: null,
+      email: "m.reed@example.org",
+      language: "ca-ES",
+      allergens: ["nuts"],
+    });
+    const [row] = (await find("m.reed")).rows;
+    expect(Object.keys(row!.booking!).sort()).toEqual([
+      "bookingDate",
+      "bookingTime",
+      "contactName",
+      "contactPhone",
+      "id",
+      "notes",
+      "partySize",
+      "payments",
+      "status",
+      "tabId",
+      "tables",
+    ]);
+  });
+
   it.each([
     ["118", "S/118"],
     ["1187", "1187"],
@@ -371,6 +410,25 @@ describe("the order of the rows", () => {
     expect(rows[3]).toMatchObject({ at: wantedAt(5), order: { online: true } });
   });
 
+  it("a guest's request to come stands among the bookings, with its status", async () => {
+    const find = await finder();
+    const { tableId } = await seatedWith(venue, TORTE);
+    const on = (days: number, values = {}) =>
+      book({ bookingDate: addDay(venueToday(), days), ...values });
+    const later = await on(3);
+    const request = { status: "requested", source: "online", createdBy: null };
+    const past = await on(-1, request);
+    const asked = await on(2, { ...request, tableId });
+    const sooner = await on(1);
+    const { rows } = await find("marcy");
+    expect(rows.map(({ part, id, booking }) => [part, id, booking!.status])).toEqual([
+      ["coming", sooner, "booked"],
+      ["coming", asked, "requested"],
+      ["coming", later, "booked"],
+      ["past", past, "requested"],
+    ]);
+  });
+
   it.each([
     ["the hour after the change", "2027-03-28", "03:15:00", "2027-03-28T01:15:00.000Z"],
     ["before it", "2027-03-28", "01:30:00", "2027-03-28T00:30:00.000Z"],
@@ -434,20 +492,20 @@ describe("who may see what", () => {
     for (const its of [ACME.legalName, ACME.taxId]) expect(company).not.toContain(its);
   });
 
-  // A booking holds no other contact detail, and its notes are never searched. "s" starts a word of
-  // the seated table's name, which the order holds itself. `seatedOn` leaves the party unnamed: real
+  // A booking's notes are never searched. "s" starts a word of the seated table's name, which the order holds itself. `seatedOn` leaves the party unnamed: real
   // seating copies the booking's name onto it, and by that name the order is found.
   it.each([
     ["phone", ["612345678", PHONE, "345678", `s ${PHONE}`]],
     ["name", ["marcy reed", "reed", "vale"]],
+    ["email", ["m.reed@example.org", "m.reed", "example.org"]],
   ])(
     "without the bookings permission, a booking's own %s finds nothing, its order included, and the answer shows no trace",
     async (_what, typed) => {
       const find = await finder();
-      const id = await book({ bookingDate: venueToday() });
+      const id = await book({ bookingDate: venueToday(), email: "m.reed@example.org" });
       const { tableId } = await seatedOn(id);
       await deposit(id, tableId);
-      await book({ contactName: "Amy Vale" });
+      await book({ contactName: "Amy Vale", email: "amy@example.org" });
       const nothing = { ...(await find("nobody")), rows: [], more: false };
       for (const text of typed) {
         expect((await find(text)).rows.length, text).toBeGreaterThan(0);

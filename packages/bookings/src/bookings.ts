@@ -231,6 +231,7 @@ async function stayFrom(
     businessDay,
     arrivesAt: instant.toISOString(),
     untilAt: arrival.untilAt ?? (await usual()).untilAt,
+    untilSet: arrival.untilAt !== null,
   };
 }
 
@@ -441,33 +442,13 @@ export async function getBooking(tx: Transaction, id: string): Promise<Booking |
   return row;
 }
 
-async function openBooking(tx: Transaction, id: string) {
+async function openBooking(tx: Transaction, id: string, orRequested = false) {
   const stored = await getBooking(tx, id);
   if (stored === undefined) throw new AppError("booking.not_found", { bookingId: id });
-  if (stored.status !== "booked")
+  if (stored.status !== "booked" && !(orRequested && stored.status === "requested"))
     throw new AppError("booking.invalid_transition", { bookingId: id });
   return stored;
 }
-
-type StoredStay = Pick<
-  Booking,
-  "departmentId" | "businessDay" | "bookingTime" | "arrivesAt" | "untilAt"
->;
-
-const usualEnd = async (tx: Transaction, b: StoredStay, departmentId: string) =>
-  (
-    await usualStayAt(tx, {
-      departmentId,
-      businessDay: b.businessDay,
-      time: b.bookingTime,
-      arrival: new Date(b.arrivesAt),
-    })
-  ).untilAt;
-
-/** Painting hours changes no booking already made, so its two hours are nobody's choice either. */
-export const endSetByHand = async (tx: Transaction, stored: StoredStay) =>
-  stored.untilAt !== usualStay(new Date(stored.arrivesAt)).untilAt &&
-  stored.untilAt !== (await usualEnd(tx, stored, stored.departmentId));
 
 async function movedArrival(
   tx: Transaction,
@@ -478,7 +459,7 @@ async function movedArrival(
   sent: BookingEnd,
 ) {
   let end: SetEnd | undefined = sentEnd(time, sent);
-  if (!end && (await endSetByHand(tx, stored))) {
+  if (!end && stored.untilSet) {
     const { time: until } = await venueWallClockAt(tx, new Date(stored.untilAt));
     end = { from: stored.bookingTime, until, stored: true };
   }
@@ -499,9 +480,11 @@ async function editedStay(
     const arrival = await movedArrival(tx, room, stored, date, time, slot);
     return { stay: await stayFrom(tx, departmentId, arrival), lostUntil: arrival.lostUntil };
   }
-  if (departmentId === stored.departmentId || (await endSetByHand(tx, stored)))
+  if (departmentId === stored.departmentId || stored.untilSet)
     return { stay: undefined, lostUntil: null };
-  const untilAt = await usualEnd(tx, stored, departmentId);
+  const arrival = new Date(arrivesAt);
+  const at = { departmentId, businessDay, time: bookingTime, arrival };
+  const { untilAt } = await usualStayAt(tx, at);
   return { stay: { businessDay, arrivesAt, untilAt }, lostUntil: null };
 }
 
@@ -548,7 +531,8 @@ export async function planBookingUpdate(
   requireValidBooking(patch);
   const time = patch.bookingTime === undefined ? undefined : storedTime(patch.bookingTime);
   let departmentId: string | undefined;
-  const stored = await openBooking(tx, id);
+  // Only the floor's own move passes no room, and it moves a guest's request too.
+  const stored = await openBooking(tx, id, room === undefined);
   const held = stored.tables.flatMap(({ id }) => (id === null ? [] : [id]));
   const tableChanges =
     patch.tables !== undefined ||
@@ -632,12 +616,7 @@ export async function planBookingUpdate(
 export function updateBooking(
   tx: Transaction,
   id: string,
-  patch: UpdateBookingPatch & {
-    move?: true;
-    bookingDate?: never;
-    bookingTime?: never;
-    until?: never;
-  },
+  patch: { tableId: string; move: true },
   checkLayout?: CoreServices["bookingTableOffLayout"],
 ): Promise<void>;
 export function updateBooking(
@@ -767,7 +746,7 @@ function outcomeOf(by: BookingCloser): "kept" | "given_back" {
 }
 
 /** Every status Cancel closes from, which includes No-show's. */
-const CANCELLABLE: readonly (typeof bookings.$inferSelect)["status"][] = ["booked", "seated"];
+const CANCELLABLE = ["booked", "seated"] as const;
 
 function linkedPayment(tx: Transaction, currentBillId?: string) {
   return exists(

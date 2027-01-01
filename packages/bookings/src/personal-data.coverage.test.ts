@@ -24,13 +24,14 @@ it("classifies every actor column of the Bookings migration schema", () => {
   );
   expect(actors.sort()).toEqual([
     "booking_advances.recorded_by",
+    "bookings.answered_by",
     "bookings.chosen_by",
     "bookings.created_by",
   ]);
 });
 
 it("classifies every field of bookings", () => {
-  const included = ["id", "created_at", "created_by"];
+  const included = ["id", "created_at", "created_by", "answered_by"];
   const excluded = [
     "booking_date",
     "booking_time",
@@ -42,10 +43,18 @@ it("classifies every field of bookings", () => {
     "business_day",
     "arrives_at",
     "until_at",
+    "until_set",
     "chosen_by",
     "wanted_zone_id",
     "tab_id",
     "status",
+    "source",
+    "email",
+    "language",
+    "allergens",
+    "open_ended",
+    "asks",
+    "asks_limit",
   ];
   const columns = getTableConfig(bookings).columns.map(({ name }) => name);
   expect(columns.sort()).toEqual([...included, ...excluded].sort());

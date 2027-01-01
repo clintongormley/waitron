@@ -1,5 +1,5 @@
 import type { Transaction } from "@waitron/db";
-import type { CustomerBooking, CustomerBookings } from "@waitron/module";
+import type { BookingAsk, CustomerBooking, CustomerBookings } from "@waitron/module";
 import { sql } from "drizzle-orm";
 import { ordersLeadingTo } from "./customer-search-visits.js";
 import { idSet } from "./find-bill-transactions.js";
@@ -25,7 +25,9 @@ export async function readOrderGuests(
   tx: Transaction,
   orderIds: readonly string[],
   bookings: CustomerBookings | undefined,
-): Promise<Map<string, { bookings: CustomerBooking[]; collection: OrderGuest["collection"] }>> {
+): Promise<
+  Map<string, { bookings: (CustomerBooking & BookingAsk)[]; collection: OrderGuest["collection"] }>
+> {
   const orders = await tx.all<{
     visit: string;
     id: string;
@@ -37,7 +39,7 @@ export async function readOrderGuests(
     order by o.id = o.visit desc, c.wanted_at, o.id`);
   const byVisit = groupBy(orders, ({ visit }) => visit);
   const byId = groupBy(orders, ({ id }) => id);
-  const booked = new Map<string, CustomerBooking[]>(orderIds.map((id) => [id, []]));
+  const booked = new Map<string, (CustomerBooking & BookingAsk)[]>(orderIds.map((id) => [id, []]));
   for (const booking of (await bookings?.read(tx, [...byId.keys()])) ?? [])
     for (const { visit } of byId.get(booking.tabId!)!) booked.get(visit)!.push(booking);
   return new Map(

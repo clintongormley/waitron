@@ -277,6 +277,29 @@ it("takes a cancelled booking's id for that of a new booking", async () => {
   expect(await r.check(change, "21:00")).toBe("full");
 });
 
+it("counts the guests and the table of a request nobody has answered", async () => {
+  const r = await restaurant({ inside: [2, 4], terrace: [4] });
+  const saturday = "2026-10-17";
+  await r.paint(friday, {
+    arrivals: { kind: "any", everyMinutes: 15, keptMinutes: 120, guestsPerTime: 4 },
+  });
+  await r.paint(saturday, {
+    arrivals: { kind: "sittings", times: ["21:00", "23:00"] },
+    zones: [{ zoneId: r.inside, sizes: [null, 1], walkInTables: 0 }],
+  });
+  const request = await r.book(3, "21:00", r.table("T1"));
+  const sitting = await r.book(2, "21:00", r.table("A1"), saturday);
+  await suite.db.update(bookings).set({ status: "requested", chosenBy: "person" });
+  expect(await r.check(couple, "21:00")).toBe("full");
+  expect(await r.check(couple, "21:15")).toMatchObject({ zoneIds: [r.inside] });
+  expect(await r.check({ party: 2, zoneId: r.terrace }, "21:15")).toBe("full");
+  expect(await r.check(couple, "21:00", saturday)).toBe("full");
+  expect(await r.check(couple, "23:00", saturday)).toMatchObject({ zoneIds: [r.inside] });
+
+  expect(await r.check({ ...couple, changing: request }, "21:00")).toBe("full");
+  expect(await r.check({ ...couple, changing: sitting }, "21:00", saturday)).toBe("full");
+});
+
 it("accepts every time it offers, on 200 evenings", async () => {
   const r = await restaurant({ inside: [2, 4, 4, 2], terrace: [4, 2, 4] });
   const saturday = "2026-10-17";

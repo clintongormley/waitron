@@ -1,7 +1,5 @@
 import {
   bookingSlot,
-  keptFor,
-  paintDay,
   seedBooking,
   type BookingSeed,
 } from "@waitron/bookings/testing/booking-slot.js";
@@ -141,36 +139,28 @@ it("can keep just the first table of a pair when explicitly chosen", async () =>
   });
 });
 
-it("names an automatic choice and a nonstandard end in venue time", async () => {
+it("names an automatic choice, and an end a person set in venue time", async () => {
   await seedBusinessDay(suite.db, { timeZone: "Europe/Madrid" });
   const id = await book({
     chosenBy: "waitron",
     arrivesAt: "2027-01-09T20:00:00.000Z",
     untilAt: "2027-01-09T22:30:00.000Z",
+    untilSet: true,
   });
   expect((await read(id)).json).toMatchObject({
     booking: { chosenBy: "waitron", until: "23:30", dayStart: "05:00" },
   });
 });
 
-it("names an end only when it is neither the stay painted at the arrival nor two hours", async () => {
+it("names an end only when a person set it, the usual one too", async () => {
   await seedBusinessDay(suite.db, { timeZone: "Europe/Madrid" });
-  const bookingDate = "2027-01-09";
-  const at = { bookingDate, arrivesAt: "2027-01-09T20:00:00.000Z" };
-  const usual = await book({ ...at, untilAt: "2027-01-09T21:30:00.000Z" });
-  const beforePainting = await book({ ...at, untilAt: "2027-01-09T22:00:00.000Z" });
-  const byHand = await book({ ...at, untilAt: "2027-01-09T22:15:00.000Z" });
-  const { departmentId } = await stored(usual);
-  await inTx(venue, (tx) =>
-    paintDay(tx, departmentId, bookingDate, { "20:00-23:00": keptFor(90) }),
-  );
-  for (const id of [usual, beforePainting]) {
-    const { status, json } = await read(id);
-    expect(status).toBe(200);
-    expect(json).not.toHaveProperty("booking.until");
-    expect(json).toMatchObject({ booking: { dayStart: "05:00" } });
-  }
-  expect((await read(byHand)).json).toMatchObject({ booking: { until: "23:15" } });
+  const at = { arrivesAt: "2027-01-09T20:00:00.000Z", untilAt: "2027-01-09T22:00:00.000Z" };
+  const { status, json } = await read(await book(at));
+  expect(status).toBe(200);
+  expect(json).not.toHaveProperty("booking.until");
+  expect(json).toMatchObject({ booking: { dayStart: "05:00" } });
+  const byHand = await book({ ...at, untilSet: true });
+  expect((await read(byHand)).json).toMatchObject({ booking: { until: "23:00" } });
 });
 
 it("everybody reads name, phone and note, the payments, and who may approve a change", async () => {
@@ -440,6 +430,20 @@ it("refuses to change or cancel a booking whose guests have sat down, and leaves
     .from(workingOrders)
     .where(eq(workingOrders.id, party.tabId));
   expect(bill!.status).toBe("open");
+});
+
+it.each([
+  ["cancel", undefined],
+  ["another date", { bookingDate: "2027-01-09", bookingTime: "20:00" }],
+  ["no table", { tableId: null }],
+  ["no table, from a group", { tableId: null, single: true }],
+])("refuses %s on a guest's request and leaves it", async (_, changes) => {
+  const id = await book({ status: "requested" });
+  const before = await stored(id);
+  expect(before.tableId).toBe(terrace);
+  const answer = changes ? await change(id, { ...changes, ...approve() }) : await cancel(id);
+  expect(answer).toEqual(refused(409, "booking.invalid_transition", { bookingId: id }));
+  expect(await stored(id)).toEqual(before);
 });
 
 it("refuses to cancel while a payment waits, also one paid since the read, and credits nothing", async () => {

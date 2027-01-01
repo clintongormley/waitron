@@ -483,7 +483,16 @@ export interface DashboardCustomerBooking {
   notes: string | null;
   tables: { id: string | null; name: string }[];
   tabId: string | null;
-  status: "booked" | "seated" | "completed" | "no_show" | "cancelled";
+  status:
+    | "booked"
+    | "seated"
+    | "completed"
+    | "no_show"
+    | "cancelled"
+    | "requested"
+    | "declined"
+    | "withdrawn"
+    | "missed";
   payments: DashboardBookingPayment[];
 }
 

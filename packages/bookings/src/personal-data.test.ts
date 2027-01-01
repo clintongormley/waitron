@@ -114,3 +114,31 @@ it("lists the booking payments the subject recorded, with the booking and when",
     jsonFile("bookings-created.json", { entries: [{ bookingId: "acme", at: firstAt }] }),
   ]);
 });
+
+it("lists only the IDs of the guests' requests the subject answered", async () => {
+  const db = suite.db;
+  const answerer = await seedPerson(db, { displayName: "Answerer" });
+  const colleague = await seedPerson(db, { displayName: "Colleague" });
+  const request = {
+    ...(await bookingSlot(db, "2026-12-14", "21:00")),
+    partySize: 8,
+    contactName: "Laura Vega",
+    source: "online",
+    asks: "partySize",
+    asksLimit: 6,
+  } as const;
+  await withTransaction(db, async (tx) => {
+    await tx.insert(bookings).values([
+      { ...request, id: "a-late", answeredBy: answerer, createdAt: laterAt },
+      { ...request, id: "z-early", answeredBy: answerer, createdAt: firstAt },
+      { ...request, id: "other", answeredBy: colleague, createdAt: firstAt },
+      { ...request, id: "waiting", status: "requested", createdAt: firstAt },
+    ]);
+  });
+
+  expect(await download(answerer)).toEqual([
+    jsonFile("booking-requests-answered.json", {
+      entries: [{ bookingId: "z-early" }, { bookingId: "a-late" }],
+    }),
+  ]);
+});

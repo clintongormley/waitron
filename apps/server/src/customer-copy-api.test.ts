@@ -228,17 +228,67 @@ describe("what the file holds", () => {
       partySize: 4,
     };
     const payments = [{ total: "5.00", note: "Transfer 34" }];
-    const booking = { ...booked, status: "booked", staffNotes: "Nut allergy", payments };
+    const booking = { ...booked, status: "booked", notes: "Nut allergy", payments };
     const nothingElse = { orders: [], onlinePayments: [], receipts: [] };
     expect(customer).toMatchObject({ bookings: [booking], ...nothingElse });
     expect(customer).not.toHaveProperty("bookings.0.payments.0.purpose");
     expect(names).toEqual(["README.txt", "customer.json"]);
     expect(readme).toContain(`Prepared for ${MARCY.name}`);
-    expect(readme).toContain("staffNotes");
+    expect(readme).toContain(
+      "The notes field holds the notes on the booking, written by you or by staff.",
+    );
     expect(leftOut).toEqual({ details: [MARCY.email], count: 1 });
     const emailed = await copied(MARCY.email);
     expect(emailed.customer).toMatchObject({ bookings: [], receipts: [{ total: "5.00" }] });
     expect(emailed.leftOut).toEqual({ details: [MARCY.phone], count: 1 });
+  });
+
+  it("holds what a guest gave with their own booking, and counts its email as theirs", async () => {
+    const { tableId } = await seatedWith(venue, TORTE);
+    const { email } = MARCY;
+    const own = { source: "online", email, language: "ca-ES" } as const;
+    const request = { ...own, status: "requested", createdBy: null } as const;
+    await deposit(
+      await book({ ...request, tableId, allergens: ["nuts"] }),
+      tableId,
+      "Marcy@Example.org",
+    );
+    const { customer, readme, leftOut } = await copied(MARCY.phone);
+    expect(customer).toMatchObject({
+      bookings: [{ ...own, status: "requested", allergens: ["nuts"] }],
+      receipts: [{ total: "5.00" }],
+    });
+    expect(readme).toContain("allergens");
+    expect(leftOut).toBeNull();
+  });
+
+  it.each([
+    ["partySize", 6],
+    ["notice", 2],
+    ["always", null],
+  ] as const)(
+    "holds why staff had to answer a guest's request, for %s, and not who answered",
+    async (asks, asksLimit) => {
+      await book({
+        source: "online",
+        status: "declined",
+        createdBy: null,
+        answeredBy: venue.adminId,
+        asks,
+        asksLimit,
+      });
+      const { customer, readme, everything } = await copied(MARCY.phone);
+      expect(customer).toMatchObject({ bookings: [{ asks, asksLimit }] });
+      expect(readme).toContain("asksLimit");
+      expect(everything).not.toContain(venue.adminId.toLowerCase());
+    },
+  );
+
+  it("does not explain the reason in the README when no booking of theirs has one", async () => {
+    await book();
+    const { customer, readme } = await copied(MARCY.phone);
+    expect(customer).toMatchObject({ bookings: [{ asks: null, asksLimit: null }] });
+    expect(readme).not.toContain("asksLimit");
   });
 
   it("holds an emailed receipt, as a PDF only once it was sent", async () => {
@@ -321,7 +371,7 @@ describe("what it leaves out, and tells the page", () => {
     await emailTo(fullInvoice.saleId, BOB.email);
 
     const marcy = await copied(MARCY.phone, MARCY.email);
-    expect(marcy.customer.bookings).toMatchObject([{ staffNotes: "Window" }]);
+    expect(marcy.customer.bookings).toMatchObject([{ notes: "Window" }]);
     expect(marcy.customer.onlinePayments).toMatchObject([{ amount: "7.00" }]);
     expect(marcy.customer.receipts).toMatchObject([{ emails: [{ to: MARCY.email }] }]);
     expect(marcy.names).toHaveLength(3);
@@ -421,6 +471,31 @@ describe("what it leaves out, and tells the page", () => {
       expect(customer.bookings, text).toMatchObject([{ name, phone }]);
       expect(leftOut, text).toEqual({ details, count: 4 });
     }
+  });
+
+  it("names another guest's booking email among what it leaves out, and nothing else they gave", async () => {
+    const [one, two] = [await newOrder(), await newOrder()];
+    const guest: Partial<BookingSeed> = {
+      source: "online",
+      language: "ca-ES",
+      allergens: ["nuts"],
+    };
+    const marcys = (tabId: string, email: string) =>
+      book({ ...guest, status: "seated", tabId, email });
+    await marcys(one, MARCY.email);
+    await marcys(two, "second@example.org");
+    await inTx(venue, (tx) => guestOf(tx, two, BOB.name, BOB.email));
+    const bob = await copied(BOB.email);
+    for (const other of [MARCY.name, "second@example.org", "ca-ES", "nuts"])
+      expect(bob.everything).not.toContain(other.toLowerCase());
+    expect(bob.leftOut).toEqual({ details: [MARCY.phone, "second@example.org"], count: 2 });
+
+    const first = (await rowsFor(venue, MARCY.phone)).filter(({ id }) => id === one);
+    const both = await holding(
+      await askCopy(venue, [...first, ...(await rowsFor(venue, BOB.email))]),
+    );
+    expect(both.customer.bookings).toHaveLength(2);
+    expect(both.leftOut).toBeNull();
   });
 
   it("an address two online guests share does not bring the other's name", async () => {

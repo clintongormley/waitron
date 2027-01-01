@@ -43,6 +43,7 @@ const EXPECTED_FOREIGN_KEYS = [
   ["party_allergy_guests", ["party_id"], "parties"],
   ["ticket_item_moves", ["moved_by_person_id"], "persons"],
   ["bookings", ["created_by"], "persons"],
+  ["bookings", ["answered_by"], "persons"],
   ["dining_tables", ["merge_id"], "table_merges"],
   ["activity_log", ["device_id"], "devices"],
   ["activity_log", ["person_id"], "persons"],

@@ -2,6 +2,7 @@ import { readVenueClock, type Transaction } from "@waitron/db";
 import type { FloorAnnotator } from "@waitron/module";
 import { businessDayAt, formatClockTime } from "@waitron/shared";
 import { and, eq, gte, inArray, lt } from "drizzle-orm";
+import { HOLDS_TABLES } from "./holds-tables.js";
 import { bookings, bookingTables } from "./schema/bookings.js";
 import { arrangeWithWalkIn, movesFrom } from "./settle-room.js";
 import { usualStayAt } from "./stay.js";
@@ -41,7 +42,7 @@ function reachedBookings(
     .where(
       and(
         inArray(bookingTables.tableId, [...tableIds]),
-        eq(bookings.status, "booked"),
+        inArray(bookings.status, HOLDS_TABLES),
         gte(bookings.arrivesAt, from.toISOString()),
         lt(bookings.arrivesAt, untilAt),
       ),

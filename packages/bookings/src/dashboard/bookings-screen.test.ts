@@ -338,6 +338,35 @@ describe("bookings-screen", () => {
     expect(Math.max(second!.top - first!.bottom, second!.left - first!.right)).toBeGreaterThan(0);
   });
 
+  it("warns about a waiting request's table, and leaves guests' requests out of the count", async () => {
+    setLocale("en-GB");
+    const times = { arrivesAt: "2026-08-20T20:00:00Z", untilAt: "2026-08-20T22:00:00Z" };
+    const tables = [{ id: "4", name: "Table 4" }];
+    const api = stubApi({
+      listBookings: vi
+        .fn()
+        .mockResolvedValue([
+          booking({ ...times, tables }),
+          booking({ ...times, tables, id: "asks", status: "requested" }),
+          booking({ ...times, id: "waits", status: "requested" }),
+          ...(["declined", "withdrawn", "missed"] as const).map((status) =>
+            booking({ ...times, tables, id: status, status }),
+          ),
+        ]),
+    });
+    const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
+    await flush(el);
+    const row = (id: string) => bookingRows(el).querySelector(`[data-row-key="${id}"]`)!;
+    expect
+      .soft(el.shadowRoot!.querySelector(".list h2")!.textContent)
+      .toContain("1 booking, 4 guests");
+    expect.soft(row("bk-1").textContent).toContain("Table 4 is booked twice");
+    expect.soft(row("asks").textContent).toContain("Table 4 is booked twice");
+    expect.soft(row("waits").textContent).toContain("No table");
+    for (const id of ["declined", "withdrawn", "missed"])
+      expect.soft(row(id).querySelector("wt-lozenge")).toBeNull();
+  });
+
   it("marks overlapping tables across periods, but not a back-to-back or cancelled party", async () => {
     setLocale("en-GB");
     const shared = { id: "4", name: "Table 4" };
@@ -558,6 +587,27 @@ describe("bookings-screen", () => {
     await userEvent.click(root.querySelector("[data-test=confirm-seat-bk-late]")!);
     expect(api.seatBooking).toHaveBeenCalledWith("bk-late", { tableId: "t-2" });
   });
+
+  it.each(["requested", "declined", "withdrawn", "missed"] as const)(
+    "gives a %s row its status and no menu or editor",
+    async (status) => {
+      startAt("/bookings");
+      const api = stubApi({
+        listBookings: vi
+          .fn()
+          .mockResolvedValue([BOOKINGS[0], booking({ id: "bk-online", status })]),
+      });
+      const { el, host } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
+      host.style.inlineSize = "390px";
+      const row = (id: string) =>
+        el
+          .shadowRoot!.querySelector("wt-data-table")
+          ?.shadowRoot!.querySelector(`[data-row-key="${id}"]`);
+      await expect.poll(() => row("bk-late")?.querySelector("wt-row-actions")).toBeTruthy();
+      expect(row("bk-online")!.textContent).toContain(bookingStatusName(status));
+      expect(row("bk-online")!.querySelector("wt-row-actions, a.row-activate")).toBeNull();
+    },
+  );
 
   it("links the booked guest's phone row and Edit menu to the same editor", async () => {
     startAt("/bookings");
@@ -3018,6 +3068,67 @@ describe("Bookings by table", () => {
       expect(block.scrollWidth).toBeLessThanOrEqual(block.clientWidth);
       expect(block.scrollHeight).toBeLessThanOrEqual(block.clientHeight);
     }
+  });
+
+  it("shows a guest's request at its table, named as one, with nothing to press", async () => {
+    const request = { ...guest, status: "requested" as const };
+    const { timeline } = await show("/bookings/view/tables", {
+      ...day,
+      bookings: [
+        { ...request, tables: [{ id: "a", name: "Window" }] },
+        { ...request, id: "removed", tables: [{ id: null, name: "Old" }] },
+      ],
+    });
+    await expect.poll(() => timeline()?.querySelectorAll(".block")).toHaveLength(2);
+    const [waiting, placed] = timeline()!.querySelectorAll<HTMLElement>(".block");
+    expect(waiting!.closest(".row")!.textContent).toContain("No table");
+    expect(placed!.closest(".row")!.textContent).toContain("Window");
+    expect(placed!.innerText).toContain("Morgan");
+    expect(placed!.innerText).toContain("4 guests · Requested");
+    expect(placed!.querySelector("[aria-label]")!.ariaLabel).toContain("Requested");
+    expect(timeline()!.querySelector(".block :is(button, wt-row-actions)")).toBeNull();
+    timeline()!.querySelector("wt-segmented-control")!.shadowRoot!.querySelector("button")!.click();
+    await expect.poll(() => timeline()?.textContent).toContain("Dinner · 1 booking has no table");
+  });
+
+  it("draws a request on two joined tables over the half-hour lines", async () => {
+    const tables = [
+      { id: "a", name: "Window" },
+      { id: "b", name: "Bench" },
+    ];
+    const zones = [{ id: "z", name: "Garden", tables: [windowTable, bench] }];
+    const [main] = day.rooms;
+    const { timeline } = await show("/bookings/view/tables", {
+      ...day,
+      bookings: [{ ...guest, tables, status: "requested" }],
+      rooms: [{ ...main!, periods: main!.periods.map((p) => ({ ...p, zones })) }],
+    });
+    await expect.poll(() => timeline()?.querySelector(".block")).toBeTruthy();
+    const block = timeline()!.querySelector(".block")!;
+    const { left, top, width, height } = block.getBoundingClientRect();
+    const hit = timeline()!.elementFromPoint(left + width / 2, top + (height * 3) / 4);
+    expect(hit?.closest(".block")).toBe(block);
+  });
+
+  it("lists a guest's request that no service holds below the tables", async () => {
+    const outside = { arrivesAt: "2026-08-20T16:00:00Z", untilAt: "2026-08-20T17:00:00Z" };
+    const { root } = await show("/bookings/view/tables", {
+      ...day,
+      bookings: [guest, { ...guest, ...outside, id: "asks", status: "requested" }],
+    });
+    await expect
+      .poll(() => root.querySelector("wt-data-table")?.shadowRoot!.textContent)
+      .toContain("Requested");
+  });
+
+  it("keeps a room without tables for a guest's request", async () => {
+    const [main] = day.rooms;
+    const { timeline } = await show("/bookings/view/tables", {
+      ...day,
+      bookings: [{ ...guest, status: "requested" }],
+      rooms: [{ ...main!, periods: main!.periods.map((p) => ({ ...p, zones: [] })) }],
+    });
+    await expect.poll(() => timeline()?.textContent).toContain("Morgan");
   });
 
   it("keeps the menu on the same table when an unassigned party adds a row", async () => {

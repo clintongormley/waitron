@@ -67,6 +67,18 @@ it("keeps the original day of past and cancelled bookings when the day start cha
   expect((await inTx((tx) => getBooking(tx, cancelled)))?.businessDay).toBe("2026-12-14");
 });
 
+it("gives a request still to come its new day when the day start changes", async () => {
+  const id = await book({
+    bookingDate: "2026-12-15",
+    bookingTime: "01:00:00",
+    businessDay: "2026-12-14",
+    status: "requested",
+  });
+  await seedBusinessDay(suite.db, { timeZone: "UTC", dayCutover: "00:00" });
+  await inTx((tx) => BOOKINGS_CUSTOMERS.refreshBusinessDays(tx, new Date("2026-12-14T12:00Z")));
+  expect((await inTx((tx) => getBooking(tx, id)))?.businessDay).toBe("2026-12-15");
+});
+
 const seatedOrder = async () => (await inTx((tx) => seedWorkingOrder(tx))).id;
 
 it("gives the bookings of the orders named, as Bookings lists them, and of no other", async () => {
@@ -194,6 +206,23 @@ it("gives the bookings still to come among those named, the soonest first", asyn
   const named = [...others, sale, today, sooner];
   const read = await inTx((tx) => BOOKINGS_CUSTOMERS.upcoming(tx, named, "2026-12-14"));
   expect(read.map(({ id }) => id)).toEqual([today, sooner, later]);
+});
+
+it("finds a guest's request with their details, but neither lists it as payable nor cancels it", async () => {
+  const guest: Partial<typeof bookings.$inferInsert> = {
+    source: "online",
+    status: "requested",
+    createdBy: null,
+    email: "marta@example.com",
+    language: "ca-ES",
+    allergens: ["nuts"],
+  };
+  const id = await book(guest);
+  await pay(id);
+  const { found } = await inTx((tx) => BOOKINGS_CUSTOMERS.find(tx, [id]));
+  expect(found).toMatchObject([{ id, ...guest }]);
+  expect(await inTx((tx) => BOOKINGS_CUSTOMERS.upcoming(tx, [id], "2026-12-14"))).toEqual([]);
+  await expect(cancel(id)).rejects.toMatchObject({ code: "booking.invalid_transition" });
 });
 
 it("changes only the fields given, asking whether the table is out on that day", async () => {

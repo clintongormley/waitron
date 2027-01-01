@@ -110,7 +110,9 @@ describe("booking change interests", () => {
       const old = assignment(await assignmentId(), oldId);
       expect(events).toEqual([booking, old]);
       events.length = 0;
-      await withTransaction(suite.db, (tx) => updateBooking(tx, id, { tableId: newId }));
+      await withTransaction(suite.db, (tx) =>
+        updateBooking(tx, id, { tableId: newId, move: true }),
+      );
       expect(events).toEqual([old, assignment(await assignmentId(), newId)]);
       events.length = 0;
       await withTransaction(suite.db, (tx) => cancelBooking(tx, id, UNPAID_CLOSER));

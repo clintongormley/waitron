@@ -1,5 +1,5 @@
 import type { Database, Transaction } from "@waitron/db";
-import type { Decimal } from "@waitron/shared";
+import type { AllergenCode, Decimal } from "@waitron/shared";
 import type { BookingTableOffLayout } from "./floor-annotations.js";
 
 /** A full invoice's customer as a request names it; core checks every field. */
@@ -235,7 +235,29 @@ export interface CustomerBooking {
   tables: { id: string | null; name: string }[];
   /** The order its guests were seated on, null until then. */
   tabId: string | null;
-  status: "booked" | "seated" | "completed" | "no_show" | "cancelled";
+  status:
+    | "booked"
+    | "seated"
+    | "completed"
+    | "no_show"
+    | "cancelled"
+    | "requested"
+    | "declined"
+    | "withdrawn"
+    | "missed";
+  source: "staff" | "online";
+  email: string | null;
+  language: string | null;
+  /** Null when no answer is recorded; empty when the guest answered No. */
+  allergens: AllergenCode[] | null;
+}
+
+/** Why staff had to answer a guest's request. */
+export interface BookingAsk {
+  /** Null when nobody had to. */
+  asks: "partySize" | "notice" | "always" | null;
+  /** The number behind `asks`: guests for partySize, hours for notice, else null. */
+  asksLimit: number | null;
 }
 
 export type CustomerBookingPayment = DescribedAdvance;
@@ -246,7 +268,7 @@ export interface CustomerBookings {
    * The bookings whose guests were seated on exactly these orders, the earliest first. It checks no
    * permission and follows no link between orders.
    */
-  read(tx: Transaction, orderIds: readonly string[]): Promise<CustomerBooking[]>;
+  read(tx: Transaction, orderIds: readonly string[]): Promise<(CustomerBooking & BookingAsk)[]>;
   /**
    * The bookings `ids` name, by their own id or by the id of a payment's sale, the earliest first,
    * and by each of `ids` that is such a sale, its booking's id. Any other id is ignored. It checks
@@ -256,13 +278,15 @@ export interface CustomerBookings {
     tx: Transaction,
     ids: readonly string[],
   ): Promise<{
-    found: (CustomerBooking & {
-      departmentId: string;
-      businessDay: string;
-      chosenBy: "person" | "waitron";
-      arrivesAt: string;
-      untilAt: string;
-    })[];
+    found: (CustomerBooking &
+      BookingAsk & {
+        departmentId: string;
+        businessDay: string;
+        chosenBy: "person" | "waitron";
+        arrivesAt: string;
+        untilAt: string;
+        untilSet: boolean;
+      })[];
     bookingOf: Map<string, string>;
   }>;
   /**

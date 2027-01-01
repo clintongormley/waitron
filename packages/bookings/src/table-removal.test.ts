@@ -3,7 +3,7 @@ import { bookingSlot } from "./testing/booking-slot.js";
 import { seedPerson } from "@waitron/db/testing/seed.js";
 import { sql, eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
-import { newId, nowIso, withTransaction, diningTables } from "@waitron/db";
+import { departments, newId, nowIso, withTransaction, diningTables } from "@waitron/db";
 import type { Database, Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedVenue, seedZone } from "@waitron/db/testing/seed.js";
@@ -175,25 +175,75 @@ describe("BOOKINGS_TABLE_REMOVAL.refuse", () => {
   });
 });
 
+it("treats a request at a table exactly as a booking", async () => {
+  await setupVenue();
+  const tableId = await makeTable("Online");
+  const id = await insertBooking({ tableId, date: "2026-09-16" });
+  const [{ departmentId }] = await db.select().from(bookings);
+  const answers = () =>
+    inTx(async (tx) => ({
+      refused: [...(await BOOKINGS_TABLE_REMOVAL.refuse(tx, [tableId], AFTER_MADRID_MIDNIGHT))],
+      table: await BOOKINGS_TABLE_REMOVAL.deleteRefusals!(tx, [tableId], AFTER_MADRID_MIDNIGHT),
+      department: await BOOKINGS_TABLE_REMOVAL.deleteRefusals!(
+        tx,
+        [],
+        AFTER_MADRID_MIDNIGHT,
+        departmentId,
+      ),
+      listed: await BOOKINGS_TABLE_REMOVAL.bookingsOnTables!(
+        tx,
+        [tableId],
+        "2026-09-16",
+        "2026-09-16",
+      ),
+      withSeated: await BOOKINGS_TABLE_REMOVAL.bookingsOnTables!(
+        tx,
+        [tableId],
+        "2026-09-16",
+        "2026-09-16",
+        true,
+      ),
+    }));
+  const booked = await answers();
+  expect(Object.values(booked).map((found) => found.length)).toEqual([1, 1, 1, 1, 1]);
+  await db.update(bookings).set({ status: "requested" }).where(eq(bookings.id, id));
+  expect(await answers()).toEqual(booked);
+});
+
+it("takes a request along when its zone moves to another department", async () => {
+  await setupVenue();
+  const tableId = await makeTable("Online");
+  const id = await insertBooking({ tableId, date: "2026-09-16", status: "requested" });
+  await db.insert(departments).values({ id: "terrace", name: "Terrace", tradingName: "Terrace" });
+  const [table] = await db.select().from(diningTables).where(eq(diningTables.id, tableId));
+  await inTx((tx) =>
+    BOOKINGS_TABLE_REMOVAL.moveZoneBookings!(tx, table!.zoneId!, "terrace", AFTER_MADRID_MIDNIGHT),
+  );
+  expect(await inTx((tx) => getBooking(tx, id))).toMatchObject({ departmentId: "terrace" });
+});
+
 describe("BOOKINGS_TABLE_REMOVAL.release", () => {
-  it("lets a Waitron booking lose its whole assignment when one of its tables goes", async () => {
-    await setupVenue();
-    const tableId = await makeTable("First");
-    const other = await makeTable("Second");
-    const id = await insertBooking({ tableId, date: "2026-09-18" });
-    await db.update(bookings).set({ chosenBy: "waitron" }).where(eq(bookings.id, id));
-    await db.insert(bookingTables).values({ bookingId: id, tableId: other, position: 1 });
-    expect.soft((await refusalsOf([tableId])).size).toBe(0);
-    expect
-      .soft(
-        await inTx((tx) =>
-          BOOKINGS_TABLE_REMOVAL.deleteRefusals!(tx, [tableId], AFTER_MADRID_MIDNIGHT),
-        ),
-      )
-      .toEqual([]);
-    await inTx((tx) => BOOKINGS_TABLE_REMOVAL.release(tx, tableId, "First"));
-    expect(await inTx((tx) => getBooking(tx, id))).toMatchObject({ tables: [] });
-  });
+  it.each(["booked", "requested"])(
+    "lets a Waitron party (%s) lose all its tables when one goes",
+    async (status) => {
+      await setupVenue();
+      const tableId = await makeTable("First");
+      const other = await makeTable("Second");
+      const id = await insertBooking({ tableId, date: "2026-09-18", status });
+      await db.update(bookings).set({ chosenBy: "waitron" }).where(eq(bookings.id, id));
+      await db.insert(bookingTables).values({ bookingId: id, tableId: other, position: 1 });
+      expect.soft((await refusalsOf([tableId])).size).toBe(0);
+      expect
+        .soft(
+          await inTx((tx) =>
+            BOOKINGS_TABLE_REMOVAL.deleteRefusals!(tx, [tableId], AFTER_MADRID_MIDNIGHT),
+          ),
+        )
+        .toEqual([]);
+      await inTx((tx) => BOOKINGS_TABLE_REMOVAL.release(tx, tableId, "First"));
+      expect(await inTx((tx) => getBooking(tx, id))).toMatchObject({ tables: [] });
+    },
+  );
 
   it("keeps the table's name on past bookings when it lets go", async () => {
     await setupVenue();

@@ -3987,6 +3987,7 @@ for (const locale of ["en", "es"] as const) {
         ...["department_id", "business_day", "arrives_at", "until_at"].map((name) =>
           tipColumn(name, 0),
         ),
+        { ...tipColumn("until_set", 0), type: "INTEGER", dflt_value: "false" },
       );
       diary.foreignKeys.push({ ...departmentKey(3), on_delete: "NO ACTION" });
       diary.columns.splice(
@@ -3998,6 +3999,20 @@ for (const locale of ["en", "es"] as const) {
       const wantedZone = diary.foreignKeys.find((key) => key.from === "table_id")!;
       wantedZone.from = "wanted_zone_id";
       wantedZone.table = "floor_zones";
+      const creator = diary.columns.findIndex((column) => column.name === "created_by");
+      diary.columns[creator]!.notnull = 0;
+      diary.columns.splice(
+        creator,
+        0,
+        { ...tipColumn("source", 0), dflt_value: "'staff'" },
+        ...["email", "language", "allergens"].map((name) => tipColumn(name, 0, 0)),
+        { ...tipColumn("open_ended", 0), type: "INTEGER", dflt_value: "false" },
+        tipColumn("asks", 0, 0),
+        { ...tipColumn("asks_limit", 0, 0), type: "INTEGER" },
+        tipColumn("answered_by", 0, 0),
+      );
+      for (const key of diary.foreignKeys) if (key.id >= 2) key.id++;
+      diary.foreignKeys.splice(2, 0, personKey("answered_by", 2));
       const types: CanonicalMadridSemantics["tables"][string] = {
         columns: [
           tipColumn("id", 1),

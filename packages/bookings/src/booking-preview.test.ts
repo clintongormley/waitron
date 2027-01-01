@@ -261,7 +261,9 @@ it.each([
       lostUntil: until === undefined || until === ends ? null : until,
     });
     expect((await send("PATCH", `${PATH}/${bookingId}`, slot(body))).status).toBe(204);
-    expect((await stored()).bookings).toMatchObject([{ untilAt: instant }]);
+    expect((await stored()).bookings).toMatchObject([
+      { untilAt: instant, untilSet: until === ends },
+    ]);
   },
 );
 
@@ -328,9 +330,7 @@ it.each([
   [undefined, {}, true, "23:00", null, "22:00"],
   ["22:15", {}, true, "22:15", null, "21:15"],
   ["22:15", { bookingTime: "22:30" }, true, "01:30", "22:15", "00:30"],
-  // Two hours: what a booking made before the hours were painted got.
-  ["22:00", { bookingTime: "21:00" }, false, "22:30", null, "21:30"],
-  ["22:00", { bookingTime: "22:30" }, false, "00:00", null, "23:00"],
+  ["22:00", { bookingTime: "21:00" }, false, "22:00", null, "21:00"],
 ])(
   "where the hours are painted, an end of %s changed by %j (another department: %s) ends at %s",
   async (until, change, moves, ends, lostUntil, utc) => {
@@ -348,11 +348,20 @@ it.each([
 );
 
 it.each([
-  ["the painted stay of its new time", "21:30", "23:00", "22:00"],
-  ["its stored stay while it keeps its time", "20:00", "22:00", "21:00"],
-])("gives a booking made before the hours were painted %s", async (_, bookingTime, ends, utc) => {
+  ["painted", "the painted stay of its new time", "21:30", "23:00", "22:00"],
+  ["painted", "its stored stay while it keeps its time", "20:00", "22:00", "21:00"],
+  ["painted again", "the new stay of its new time", "21:00", "21:45", "20:45"],
+  ["painted again", "its stored stay while it keeps its time", "20:00", "21:30", "20:30"],
+])("gives a booking made before the hours were %s %s", async (...row) => {
+  const [painting, , bookingTime, ends, utc] = row;
+  const again = painting === "painted again";
+  if (again) await paintedEvening();
   const bookingId = await book("Ines");
-  await paintedEvening();
+  if (again)
+    await withTransaction(suite.db, (tx) =>
+      paintDay(tx, dining.departmentId, DAY, { "13:00-23:45": keptFor(45) }),
+    );
+  else await paintedEvening();
   for (const partySize of [2, undefined])
     expect(await answer({ bookingId, bookingTime, partySize })).toMatchObject({
       until: ends,
@@ -782,6 +791,24 @@ it("lists the chosen table's other booked and seated bookings of the business da
     { guestName: "Night", time: "01:00", partySize: 3 },
   ]);
   expect(await answer()).toMatchObject({ tables: [tables["5"]], alsoBooked: [] });
+});
+
+it("counts a guest's request at the chosen table as a booking there", async () => {
+  const chosen = { tables: [tables["4"].id] };
+  const id = await book("Ron", { ...chosen, bookingTime: "13:30" });
+  await suite.db.update(bookings).set({ status: "requested" }).where(eq(bookings.id, id));
+  expect(await answer(chosen)).toMatchObject({
+    problem: null,
+    alsoBooked: [{ guestName: "Ron", time: "13:30", partySize: 2 }],
+  });
+  expect(await answer({ ...chosen, bookingTime: "13:00" })).toMatchObject({
+    problem: { kind: "taken", guestName: "Ron" },
+  });
+  for (const partySize of [2, undefined])
+    expect(await preview({ bookingId: id, partySize })).toMatchObject({
+      status: 409,
+      body: { error: { code: "booking.invalid_transition" } },
+    });
 });
 
 it("puts five at a chosen table for four without a problem", async () => {

@@ -150,20 +150,23 @@ export async function readCustomerCopy(
       (other) => phoneOf(other) === phoneOf(one) && bookingKey(other) !== bookingKey(one),
     );
   const mentions: Mention[] = [
-    ...bookings.map((booking) => ({
-      key: bookingKey(booking),
-      name: booking.contactName,
-      // A search for a phone two people share does not say which of them is meant.
-      detail:
-        phoneOf(booking) && !sharesPhone(booking) ? booking.contactPhone : booking.contactName,
-    })),
+    ...bookings.flatMap((booking) => [
+      {
+        key: bookingKey(booking),
+        name: booking.contactName,
+        // A search for a phone two people share does not say which of them is meant.
+        detail:
+          phoneOf(booking) && !sharesPhone(booking) ? booking.contactPhone : booking.contactName,
+      },
+      ...(booking.email === null ? [] : [emailed({ email: booking.email })]),
+    ]),
     ...[...visits.values()].flatMap(({ collection }) =>
       collection
         ? [{ key: guestKey(collection), name: collection.name, detail: null }, emailed(collection)]
         : [],
     ),
     // The latest first, so that its name is the one the file is under. An address is never joined to
-    // the buyer, nor a payer to the booking: nothing recorded says they are one person.
+    // the buyer: nothing recorded says they are one person.
     ...[...sales]
       .reverse()
       .flatMap((sale) => [
@@ -199,9 +202,13 @@ export async function readCustomerCopy(
   });
   if (shown.length === 0) throw new AppError("customer_copy.nobody_named", {});
   const settled = new Set(shown);
+  for (const booking of bookings)
+    if (booking.email !== null && settled.has(bookingKey(booking)))
+      settled.add(emailKey(booking.email));
   const theirs = (key: string) => settled.has(key);
   const isTheirEmail = (email: string) => theirs(emailKey(email));
   const named = mentions.filter(({ key }) => theirs(key));
+  const theirBookings = bookings.filter((booking) => theirs(bookingKey(booking)));
   const isTheirs = (sale: InvoiceCustomerSale) =>
     (sale.taxId !== "" && theirs(taxKey(sale))) ||
     (addresses.get(sale.saleId) ?? []).some(
@@ -224,24 +231,28 @@ export async function readCustomerCopy(
     isTheirEmail,
     sales: sales.filter(isTheirs),
     details: {
-      bookings: bookings
-        .filter((booking) => theirs(bookingKey(booking)))
-        .map((booking) => ({
-          name: booking.contactName,
-          phone: booking.contactPhone,
-          date: booking.bookingDate,
-          time: booking.bookingTime,
-          partySize: booking.partySize,
-          table: bookingTableNames(booking.tables),
-          status: booking.status,
-          staffNotes: booking.notes,
-          payments: booking.payments.map(({ invoiceNumber, issuedOn, total, note }) => ({
-            invoice: invoiceNumber,
-            issuedOn,
-            total,
-            ...(note && { note }),
-          })),
+      bookings: theirBookings.map((booking) => ({
+        name: booking.contactName,
+        phone: booking.contactPhone,
+        email: booking.email,
+        language: booking.language,
+        source: booking.source,
+        date: booking.bookingDate,
+        time: booking.bookingTime,
+        partySize: booking.partySize,
+        table: bookingTableNames(booking.tables),
+        status: booking.status,
+        notes: booking.notes,
+        allergens: booking.allergens,
+        asks: booking.asks,
+        asksLimit: booking.asksLimit,
+        payments: booking.payments.map(({ invoiceNumber, issuedOn, total, note }) => ({
+          invoice: invoiceNumber,
+          issuedOn,
+          total,
+          ...(note && { note }),
         })),
+      })),
       orders: orders.map((order) => {
         const collection = visits.get(order.id)!.collection;
         return {

@@ -247,7 +247,8 @@ També hi figuren les referències i les dates de les hores o els dies de vacanc
 
 Mira `menu-publications.json` per a les edicions de carta que vas publicar o programar i les
 cancel·lacions registrades al teu nom. Si Reserves està activat, `bookings-created.json` recull les
-reserves que vas crear, i `booking-payments-recorded.json`, els pagaments de reserves que vas registrar.
+reserves que vas crear; `booking-requests-answered.json`, les sol·licituds de reserva de clients que
+vas respondre, i `booking-payments-recorded.json`, els pagaments de reserves que vas registrar.
 
 Un `README.txt` explica cada fitxer, qui més rep les dades, quant de temps es conserven i quins són
 els teus drets. La descàrrega no conté mai cap secret, com ara el PIN o la contrasenya. Per a
@@ -274,7 +275,7 @@ les compta totes, fins a 500. Marca només visites de qui ho ha demanat i prem *
 
 El ZIP conté:
 
-- `customer.json`: les seues reserves amb les notes del personal i els pagaments, les comandes, els
+- `customer.json`: les seues reserves amb les notes i els pagaments, les comandes, els
   pagaments en línia i els tiquets que el servidor li va enviar o va intentar enviar-li per correu.
 - `invoices.json`: el nom, el NIF i l’adreça de cada una de les seues factures completes, i cada
   enviament a les seues pròpies adreces de correu. Un document que no siga un NIF espanyol també

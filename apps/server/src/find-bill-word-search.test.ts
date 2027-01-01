@@ -1637,6 +1637,7 @@ describe("the bookings still to come", () => {
     const sooner = await coming({ bookingDate: today, bookingTime: "00:01:00" });
     await coming({ bookingDate: addDay(today, -1) });
     await coming({ status: "cancelled" });
+    await coming({ status: "requested" });
     await coming({ contactName: "Bo Li", contactPhone: null });
     const { search } = await tillWithList();
     const page = await search("marta");

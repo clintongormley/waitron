@@ -526,7 +526,9 @@ const jordi: CustomerCopyReadmeInput = {
   date: "2026-10-26",
   privacyNoticeUrl: "https://examplebar.example/privacy",
   files: ["customer.json", "invoices.json", "invoices/FF-1.pdf", "receipts/S-1.pdf"],
-  anyStaffNotes: true,
+  anyBookingNotes: true,
+  anyAllergens: true,
+  anyAsks: true,
   anyTaxRecord: true,
   anyEmail: true,
   leftOut: true,
@@ -545,7 +547,7 @@ describe("customerCopyReadme", () => {
 Prepared for Jordi Puig on 2026-10-26.
 
 What each file holds
-- customer.json: your bookings with their payments, your orders, your online payments, and the receipts the venue's Waitron box emailed you or tried to, with the name, phone and email held on each. The staffNotes field holds the notes staff wrote on the booking.
+- customer.json: your bookings with their payments, your orders, your online payments, and the receipts the venue's Waitron box emailed you or tried to, with the name, phone and email held on each. The notes field holds the notes on the booking, written by you or by staff. The allergens field holds the allergens recorded on your booking; an empty list means you said you have none, and null means no answer is recorded. The asks field says why staff had to answer the request you sent: partySize, it was for more guests than the number in asksLimit; notice, it was sent fewer hours before the booking than the number in asksLimit; always, every request for that time needed an answer; null, staff did not have to answer.
 - receipts/: a copy of each receipt that was emailed to you, as a PDF marked as a copy.
 - invoices.json: your full invoices: for each one, its number, when it was issued, the name, tax number, country and address on it, its total, the name of its PDF, whether the venue's Waitron box keeps a tax record of it, and each time the box emailed it to an address of yours or tried to. Kept because an invoice must name its customer and the venue must keep a copy of each invoice it issues.
 - invoices/: a copy of each of those invoices as a PDF, marked as a copy.
@@ -579,7 +581,9 @@ ${ASK}
         ...jordi,
         language,
         files: ["customer.json"],
-        anyStaffNotes: false,
+        anyBookingNotes: false,
+        anyAllergens: false,
+        anyAsks: false,
         anyTaxRecord: false,
         anyEmail: false,
         leftOut: false,

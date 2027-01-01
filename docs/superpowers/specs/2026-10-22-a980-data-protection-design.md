@@ -175,7 +175,7 @@ Tips are not staff data: a tip rides on the payer's tender, attributed to the pa
 - c1 staged on `working_orders` (`packages/db/src/schema/orders.ts:99-102`); issued on `sales`, append-only (`sales.ts:101-104`); filed record `registros_facturacion.destinatarios`, append-only (`packages/fiscal-verifactu/src/schema/registros.ts:75`)
 - c2 `invoice_deliveries.recipient` (`packages/db/src/schema/invoice-deliveries.ts:74`); staged in `working_orders.invoice_delivery` (`orders.ts:104`)
 - c3 `print_jobs.payload`, raw printer bytes (`packages/db/src/schema/print-jobs.ts:50`); invoice block at `apps/server/src/receipt-document.ts:234-239`; allergy block at `apps/server/src/kitchen-ticket.ts:196-198`; "nothing deletes a job today" (`docs/backlog/printers.md:228`)
-- c4 `bookings` (`packages/bookings/src/schema/bookings.ts:41-53`)
+- c4 `bookings` (`packages/bookings/src/schema/bookings.ts:41-53`). *31 December 2026:* `bookings` now also has `email`, `language`, `allergens`, `asks`, `asks_limit` and the staff link `answered_by` ([A1013 plan, 1a](../plans/2026-12-30-a1013-2-guest-page.md))
 - c5 `parties.name` ([audit](2026-10-16-a664-personal-data-audit.md#core-88-tables)); ticket field at `apps/server/src/kitchen-ticket.ts:63`
 - c6 `party_allergy`, `party_allergy_guests` (`packages/venue-service/src/schema/party-allergy.ts:26-42`); `ticket_item_allergies` (`packages/venue-service/src/schema/kitchen-allergy.ts:30-31`); `kitchen_notices` ([audit](2026-10-16-a664-personal-data-audit.md#venue-service-41-tables))
 - c7 order, draft, ticket and kitchen notes ([audit](2026-10-16-a664-personal-data-audit.md#read-each-field-category-as-a-review-instruction))

@@ -3,12 +3,13 @@ import { tableExists, readVenueClock, type Transaction } from "@waitron/db";
 import type { FloorAnnotator, FloorDestinationBooking } from "@waitron/module";
 import { AppError, businessDayAt } from "@waitron/shared";
 import { bookingSaleIds, getBooking, heldTables, markSeated, updateBooking } from "./bookings.js";
+import { HOLDS_TABLES } from "./holds-tables.js";
 import { bookings, bookingTables } from "./schema/bookings.js";
 import { insertTables } from "./booking-rows.js";
 import { walkInReach } from "./walk-in-reach.js";
 import { safeTimeZone } from "./wall-clock.js";
 
-/** How long a `booked` reservation stays on the floor after its time, for a guest running late. */
+/** How long a reservation stays on the floor after its time, for a guest running late. */
 const RESERVATION_GRACE_MINUTES = 30;
 
 async function floorDay(tx: Transaction, now: Date) {
@@ -21,7 +22,7 @@ function minute(now: Date, delta = 0) {
 }
 
 function bookedOn(day: string) {
-  return and(eq(bookings.status, "booked"), eq(bookings.businessDay, day));
+  return and(inArray(bookings.status, HOLDS_TABLES), eq(bookings.businessDay, day));
 }
 
 export function floorGraceStart(now: Date) {
@@ -206,6 +207,7 @@ export const BOOKINGS_FLOOR_ANNOTATIONS: FloorAnnotator = {
                     .having(eq(count(), others.length)),
                 )
               : undefined,
+            eq(bookings.status, "booked"),
             bookedFrom(date, now),
             lt(bookings.arrivesAt, minute(now, 31)),
           ),

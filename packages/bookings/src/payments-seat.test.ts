@@ -89,7 +89,7 @@ describe("BOOKINGS_PAYMENTS.usedOnBill", () => {
   let recorded = 0;
 
   async function booking(
-    status: "booked" | "seated" | "completed" | "no_show" | "cancelled",
+    status: "booked" | "seated" | "completed" | "no_show" | "cancelled" | "requested",
   ): Promise<string> {
     await seedVenue(suite.db, {
       name: "Sala",
@@ -177,7 +177,7 @@ describe("BOOKINGS_PAYMENTS.usedOnBill", () => {
     expect(asked).toEqual([[other]]);
   });
 
-  it.each(["completed", "no_show", "cancelled"] as const)(
+  it.each(["completed", "no_show", "cancelled", "requested"] as const)(
     "leaves a %s booking alone, refusing nothing and asking about no payment",
     async (status) => {
       const id = await booking(status);

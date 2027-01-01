@@ -199,6 +199,10 @@ const catalanReadme: ReadmeWords = {
       holds: "l’identificador de cada reserva que vas crear i quan la vas crear.",
       use: "Serveix per saber qui va prendre cada reserva.",
     },
+    "booking-requests-answered.json": {
+      holds: "l’identificador de cada sol·licitud de reserva d’un client que vas respondre.",
+      use: "Serveix per saber qui va respondre cada sol·licitud.",
+    },
     "booking-payments-recorded.json": {
       holds:
         "l’identificador de cada pagament anterior al dia d’una reserva que vas registrar, l’identificador de la reserva i quan el vas registrar.",
@@ -393,6 +397,10 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
       "bookings-created.json": {
         holds: "the ID of each booking you created and when you created it.",
         use: "Used to track who took each booking.",
+      },
+      "booking-requests-answered.json": {
+        holds: "the ID of each guest's booking request you answered.",
+        use: "Used to track who answered each request.",
       },
       "booking-payments-recorded.json": {
         holds:
@@ -591,6 +599,10 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
         holds: "el identificador de cada reserva que creaste y cuándo la creaste.",
         use: "Se usa para saber quién tomó cada reserva.",
       },
+      "booking-requests-answered.json": {
+        holds: "el identificador de cada solicitud de reserva de un cliente a la que respondiste.",
+        use: "Se usa para saber quién respondió a cada solicitud.",
+      },
       "booking-payments-recorded.json": {
         holds:
           "el identificador de cada pago anterior al día de una reserva que registraste, el identificador de la reserva y cuándo lo registraste.",
@@ -774,6 +786,10 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
         ...ca["bookings-created.json"]!,
         use: "Servix per a saber qui va prendre cada reserva.",
       },
+      "booking-requests-answered.json": {
+        ...ca["booking-requests-answered.json"]!,
+        use: "Servix per a saber qui va respondre cada sol·licitud.",
+      },
       "booking-payments-recorded.json": {
         ...ca["booking-payments-recorded.json"]!,
         use: "Servix per a saber qui va registrar cada pagament d’una reserva.",
@@ -803,7 +819,9 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
 /** The own lines of the copy made for the visits ticked in Find a customer. */
 export interface InvoiceCustomerReadmeWords {
   readonly details: string;
-  readonly staffNotes: string;
+  readonly notes: string;
+  readonly allergens: string;
+  readonly asks: string;
   readonly receipts: string;
   readonly invoices: string;
   readonly use: string;
@@ -821,7 +839,10 @@ export interface InvoiceCustomerReadmeWords {
 const catalanInvoiceCustomer: InvoiceCustomerReadmeWords = {
   details:
     "les teves reserves amb els seus pagaments, les comandes, els pagaments en línia i els tiquets que se’t van enviar o es van intentar enviar per correu, amb el nom, el telèfon i el correu que consten en cadascun.",
-  staffNotes: "El camp staffNotes conté les notes que el personal ha escrit sobre la reserva.",
+  notes: "El camp notes conté les notes de la reserva, escrites per tu o pel personal.",
+  allergens:
+    "El camp allergens conté els al·lèrgens que consten a la teva reserva; una llista buida vol dir que vas dir que no en tens cap, i null vol dir que no hi consta cap resposta.",
+  asks: "El camp asks indica per què el personal havia de respondre la sol·licitud que vas enviar: partySize, per a més comensals que el nombre d’asksLimit; notice, amb menys hores d’antelació que el nombre d’asksLimit; always, calia respondre totes les sol·licituds per a aquella hora; null, el personal no havia de respondre.",
   receipts:
     "una còpia en PDF de cadascun dels tiquets que se’t van enviar per correu, marcada com a còpia.",
   invoices:
@@ -849,7 +870,10 @@ export const INVOICE_CUSTOMER_README_WORDS: Record<OutputLanguage, InvoiceCustom
   en: {
     details:
       "your bookings with their payments, your orders, your online payments, and the receipts the venue's Waitron box emailed you or tried to, with the name, phone and email held on each.",
-    staffNotes: "The staffNotes field holds the notes staff wrote on the booking.",
+    notes: "The notes field holds the notes on the booking, written by you or by staff.",
+    allergens:
+      "The allergens field holds the allergens recorded on your booking; an empty list means you said you have none, and null means no answer is recorded.",
+    asks: "The asks field says why staff had to answer the request you sent: partySize, it was for more guests than the number in asksLimit; notice, it was sent fewer hours before the booking than the number in asksLimit; always, every request for that time needed an answer; null, staff did not have to answer.",
     receipts: "a copy of each receipt that was emailed to you, as a PDF marked as a copy.",
     invoices:
       "your full invoices: for each one, its number, when it was issued, the name, tax number, country and address on it, its total, the name of its PDF, whether the venue's Waitron box keeps a tax record of it, and each time the box emailed it to an address of yours or tried to.",
@@ -874,7 +898,10 @@ export const INVOICE_CUSTOMER_README_WORDS: Record<OutputLanguage, InvoiceCustom
   "gl-ES": {
     details:
       "as túas reservas cos seus pagamentos, os pedidos, os pagamentos en liña e os tíckets que se che enviaron ou se intentaron enviar por correo, co nome, o teléfono e o correo que constan en cada un.",
-    staffNotes: "O campo staffNotes contén as notas que o persoal escribiu sobre a reserva.",
+    notes: "O campo notes contén as notas da reserva, escritas por ti ou polo persoal.",
+    allergens:
+      "O campo allergens contén os alérxenos que constan na túa reserva; unha lista baleira significa que dixeches que non tes ningún, e null significa que non consta ningunha resposta.",
+    asks: "O campo asks indica por que o persoal tiña que responder á solicitude que enviaches: partySize, para máis comensais ca o número de asksLimit; notice, con menos horas de antelación ca o número de asksLimit; always, había que responder a todas as solicitudes para esa hora; null, o persoal non tiña que responder.",
     receipts:
       "unha copia en PDF de cada un dos tíckets que se che enviaron por correo, marcada como copia.",
     invoices:
@@ -900,7 +927,10 @@ export const INVOICE_CUSTOMER_README_WORDS: Record<OutputLanguage, InvoiceCustom
   es: {
     details:
       "tus reservas con sus pagos, tus pedidos, tus pagos en línea y los recibos que se te enviaron o se intentaron enviar por correo, con el nombre, el teléfono y el correo que constan en cada uno.",
-    staffNotes: "El campo staffNotes contiene las notas que el personal escribió sobre la reserva.",
+    notes: "El campo notes contiene las notas de la reserva, escritas por ti o por el personal.",
+    allergens:
+      "El campo allergens contiene los alérgenos que constan en tu reserva; una lista vacía significa que dijiste que no tienes ninguno, y null significa que no consta ninguna respuesta.",
+    asks: "El campo asks indica por qué el personal tenía que responder a la solicitud que enviaste: partySize, para más comensales que el número de asksLimit; notice, con menos horas de antelación que el número de asksLimit; always, había que responder a todas las solicitudes para esa hora; null, el personal no tenía que responder.",
     receipts:
       "una copia en PDF de cada uno de los recibos que se te enviaron por correo, marcada como copia.",
     invoices:
@@ -928,6 +958,8 @@ export const INVOICE_CUSTOMER_README_WORDS: Record<OutputLanguage, InvoiceCustom
     ...catalanInvoiceCustomer,
     details:
       "les teues reserves amb els seus pagaments, les comandes, els pagaments en línia i els tiquets que se’t van enviar o es van intentar enviar per correu, amb el nom, el telèfon i el correu que consten en cada un.",
+    allergens:
+      "El camp allergens conté els al·lèrgens que consten a la teua reserva; una llista buida vol dir que vas dir que no en tens cap, i null vol dir que no hi consta cap resposta.",
     receipts:
       "una còpia en PDF de cada un dels tiquets que se’t van enviar per correu, marcada com a còpia.",
     invoices:
