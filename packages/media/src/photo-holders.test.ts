@@ -81,7 +81,7 @@ describe("the photo holder list", () => {
 
   it("names exactly the columns the database protects a photo for", () => {
     const triggers = suite.db.all<{ sql: string }>(
-      sql`select sql from sqlite_master where type = 'trigger' and tbl_name = 'media_images' and sql like '%DELETE ON media_images%'`,
+      sql`select sql from sqlite_master where type = 'trigger' and tbl_name = 'media_images' and sql like '%DELETE ON media_images%' and sql like '%raise(%'`,
     );
     const fromTriggers = triggers.flatMap(({ sql: body }) => triggerHolders(body));
     const fromForeignKeys = suite.db.all<{ holder: string }>(
@@ -92,6 +92,17 @@ describe("the photo holder list", () => {
     expect([...fromTriggers, ...fromForeignKeys.map(({ holder }) => holder)].sort()).toEqual(
       PHOTO_HOLDERS.map((h) => `${h.table}.${h.column} -> ${h.refersTo}`).sort(),
     );
+  });
+
+  it("does not count a trigger that only clears up after a deleted photo", () => {
+    const clearing = suite.db.all<{ name: string; sql: string }>(
+      sql`select name, sql from sqlite_master where type = 'trigger' and tbl_name = 'media_images' and sql like '%DELETE ON media_images%' and sql not like '%raise(%'`,
+    );
+    expect(clearing.map(({ name }) => name)).toEqual(["media_images_translation_sources_delete"]);
+    expect(clearing.flatMap(({ sql: body }) => triggerHolders(body))).toEqual([
+      "translation_sources.item_id -> id",
+    ]);
+    expect(PHOTO_HOLDERS.map(({ table }) => table)).not.toContain("translation_sources");
   });
 });
 

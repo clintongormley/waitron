@@ -33,7 +33,7 @@ files:
 
 ## PR 2 · Keep the bell until nothing waits
 
-- [ ] After A2733, remove the opened and preview flow, keeping the unused openedAt column to avoid a venue reset for cleanup alone. Replace the raw waiting gate with live eligibility even for corrections alone. Hide and prune a staff typo once the wrong text is gone, preserving any other note. Share eligible suggestions between bell and page. In `content-suggestion-store.list.test.ts` count distinct items by language including spelling fixes, excluding staff notes, stale, locked and inherited cells. In `content-suggestions-api.test.ts` and `alert-sources.test.ts` open, partially accept, then clear the last. Check corrected staff notes disappear and Translate all skips saved and waiting names in `content-suggestion-collect.test.ts`.
+- [ ] After A2733, remove the opened and preview flow, keeping the unused openedAt column to avoid a venue reset for cleanup alone. (Dropped on 1 January 2027, A2740.) Replace the raw waiting gate with live eligibility even for corrections alone. Hide and prune a staff typo once the wrong text is gone, preserving any other note. Share eligible suggestions between bell and page. In `content-suggestion-store.list.test.ts` count distinct items by language including spelling fixes, excluding staff notes, stale, locked and inherited cells. In `content-suggestions-api.test.ts` and `alert-sources.test.ts` open, partially accept, then clear the last. Check corrected staff notes disappear and Translate all skips saved and waiting names in `content-suggestion-collect.test.ts`.
 
 Land-check:
 product: 180-340

@@ -471,6 +471,10 @@ are relative to this file.
   weaker than its name. Verify by RUNNING `scripts/schema-constraints.test.ts`,
   `scripts/append-only-triggers.test.ts`, `scripts/behavioural-triggers.test.ts`,
   `scripts/starting-migrations.test.ts` and `packages/fiscal-verifactu/src/inmutabilidad.test.ts`.
+- **A new column of names in several languages gets a `*_translation_sources_update` trigger and a kind
+  in `TRANSLATION_SOURCE_KINDS`; code that changes the main language calls
+  `clearOldMainLanguageSources`.** Nothing guards it.
+  [Detail](../../docs/developers/conventions-data.md#old-names-are-kept-by-triggers-not-by-the-forms).
 - **A drizzle table rebuild on this engine runs with foreign keys ON, so its `DROP TABLE` silently
   deletes every cascading child's rows, and fails on a `no action` or `restrict` child holding
   rows.** Before shipping a rebuild, list the foreign keys that point at the table.

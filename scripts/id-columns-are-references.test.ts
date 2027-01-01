@@ -26,7 +26,7 @@ import { scratchParent } from "./scratch-dir.mjs";
  * unless its name ends in `_ids`.
  */
 
-/** Id-shaped columns that hold no id of a transferred row, each with the reason. */
+/** Id-shaped columns an import may carry unchecked, each with the reason. */
 const NOT_REFERENCES: Readonly<Record<string, string>> = {
   "printers.poll_id":
     "free text the operator types for a cloud-poll printer (`apps/server/src/print-printers-routes.ts`), no row's id",
@@ -34,6 +34,8 @@ const NOT_REFERENCES: Readonly<Record<string, string>> = {
     "the box's own id, in `nodes`, which stays behind; the same-box copy sets it itself",
   "webauthn_credentials.credential_id":
     "the id the passkey's authenticator chose (`packages/identity/src/passkey.ts`), no row's id",
+  "translation_sources.item_id":
+    "a row of the table `kind` names; a note whose row did not come matches nothing, and refusing it would stop Go live",
 };
 
 const ID_SHAPED = /_ids?$/;
@@ -200,6 +202,7 @@ describe("every id-holding column of a transferred table is checked or left out 
     expect(uncheckedIdColumns(declarations, realSchema, {}).sort()).toEqual([
       "print_agents.node_id",
       "printers.poll_id",
+      "translation_sources.item_id",
       "webauthn_credentials.credential_id",
     ]);
   });

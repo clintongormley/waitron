@@ -56,6 +56,8 @@ it("keeps only the named triggers for floor and kitchen tables", () => {
       .filter((trigger) => !trigger.name.startsWith("waitron_change_") && area.test(trigger.sql))
       .map((trigger) => trigger.name),
   ).toEqual([
+    "kitchen_courses_translation_sources_delete",
+    "kitchen_courses_translation_sources_update",
     "parties_last_bill_number_no_decrease",
     "party_allergy_guests_need_answer_insert",
     "party_allergy_guests_need_answer_update",

@@ -1,6 +1,12 @@
 import { Hono } from "hono";
 import { beforeEach, expect, it } from "vitest";
-import { readVenueSettings, saveVenueFields, withTransaction } from "@waitron/db";
+import {
+  readVenueSettings,
+  saveVenueFields,
+  translationSources,
+  units,
+  withTransaction,
+} from "@waitron/db";
 import { getCountryPack } from "@waitron/country-packs";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -78,6 +84,25 @@ it("reads area wording and saves content and receipt languages in one revision",
   expect(after.doc.defaultContentLanguage).toBe("en");
   expect(after.doc.contentLanguages).toEqual(["en", "es", "gl"]);
   expect(after.doc.invoiceLocales).toEqual(["gl-ES"]);
+});
+
+it("takes the old main language's translation notes with a switch, and no other's", async () => {
+  await suite.db.insert(units).values({
+    staffName: "Tray",
+    staffAbbreviation: "tr",
+    name: { es: "ES one", en: "EN one", gl: "GL one" },
+    abbreviation: {},
+    precision: 0,
+  });
+  await suite.db.update(units).set({ name: { es: "ES one", en: "EN two", gl: "GL one" } });
+  const noted = async () =>
+    (await suite.db.select().from(translationSources)).map(({ language }) => language).sort();
+  expect(await noted()).toEqual(["es", "gl"]);
+  const same = { defaultLanguage: "es", languages: ["es", "en", "gl"] };
+  expect((await write({ content: { expected: spanish, value: same } })).status).toBe(200);
+  expect(await noted()).toEqual(["es", "gl"]);
+  expect((await write({ content: { expected: same, value: english } })).status).toBe(200);
+  expect(await noted()).toEqual(["gl"]);
 });
 
 it("refuses a stale draft without overwriting the language choices saved elsewhere", async () => {

@@ -359,6 +359,7 @@ const HOSTED_CLASSIFICATION: readonly ClassifiedTable[] = [
   classify("menu_releases", "state", MENU_STATE),
   classify("content_suggestion_jobs", "state", SUGGESTIONS),
   classify("content_suggestions", "state", SUGGESTIONS),
+  classify("translation_sources", "state", MENU_STATE),
 
   // venue-service
   classify(

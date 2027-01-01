@@ -22,6 +22,7 @@ export const MENU_TABLES = [
   "menu_releases",
   "content_suggestion_jobs",
   "content_suggestions",
+  "translation_sources",
 ] as const;
 
 // Readers follow font assignments through changes to the style.

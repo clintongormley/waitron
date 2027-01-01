@@ -19,6 +19,7 @@ import {
   type TranslationCellRef,
   type TranslationCellPage,
 } from "./content-translation-types.js";
+import { JOIN_SOURCES } from "./content-translation-sources.js";
 import "./errors.js";
 
 export function invalidTranslationQuery(): never {
@@ -75,6 +76,8 @@ type CellRow = Omit<NamedRow, "names" | "abbreviations" | "inherited"> & {
   inherited_text: string | null;
   inherited_default: string | null;
   staff_text: string;
+  made_text: string | null;
+  made_main: string | null;
 };
 function selectedMap(
   language: string,
@@ -111,6 +114,10 @@ function cellOf(row: CellRow, settings: TranslationSettings): TranslationCell {
   const unavailableReason = !settings.config.languages.includes(row.language)
     ? "language_disabled"
     : target.unavailableReason;
+  const outOfDate =
+    row.made_text === target.selectedText &&
+    row.made_main !== target.defaultText &&
+    !!target.defaultText?.trim();
   return {
     kind: row.kind,
     id: row.id,
@@ -130,6 +137,7 @@ function cellOf(row: CellRow, settings: TranslationSettings): TranslationCell {
     }),
     eligible: unavailableReason === null,
     unavailableReason,
+    ...(outOfDate && row.made_main?.trim() ? { was: row.made_main } : {}),
   };
 }
 function missingCell(cell: TranslationCellRef, settings: TranslationSettings): TranslationCell {
@@ -191,9 +199,12 @@ export async function readTranslationCells(
       json_extract(${names}, ${defaultPath}) as default_text,
       json_extract(c.inherited, ${path}) as inherited_text,
       json_extract(c.inherited, ${defaultPath}) as inherited_default,
-      case when r.field = 'abbreviation' then u.staff_abbreviation else c.name end as staff_text
+      case when r.field = 'abbreviation' then u.staff_abbreviation else c.name end as staff_text,
+      json_extract(s.made_from, ${path}) as made_text,
+      json_extract(s.made_from, ${defaultPath}) as made_main
     from requested r join candidates c on c.kind = r.kind and c.id = r.id
       left join units u on c.kind = 'unit' and u.id = c.id
+      ${JOIN_SOURCES}
   `);
   const byKey = new Map(result.rows.map((row) => [translationCellKey(row), cellOf(row, settings)]));
   return cells.map((cell) => byKey.get(translationCellKey(cell)) ?? missingCell(cell, settings));

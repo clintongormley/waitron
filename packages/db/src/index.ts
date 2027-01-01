@@ -465,6 +465,7 @@ export {
   sectionMembers,
   sections,
   takeawayVatCorrections,
+  translationSources,
   units,
 } from "./schema/index.js";
 export {
@@ -472,7 +473,11 @@ export {
   SUGGESTION_JOB_STATES,
   SUGGESTION_REFUSALS,
 } from "./schema/menu/suggestions.js";
-export type { SuggestionJobRow, SuggestionRow } from "./schema/menu/suggestions.js";
+export type {
+  SuggestionJobRow,
+  SuggestionRow,
+  TranslationSourceRow,
+} from "./schema/menu/suggestions.js";
 export {
   adjustmentLines,
   adjustmentReasons,

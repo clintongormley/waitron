@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "d297cd10-548a-48a0-af7c-d8c5e047d49a",
+  "id": "926155f9-b666-47d3-b8fb-7765cdeede13",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -17849,13 +17849,6 @@
           "notNull": false,
           "autoincrement": false
         },
-        "opened_at": {
-          "name": "opened_at",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
         "collect_cursor": {
           "name": "collect_cursor",
           "type": "integer",
@@ -18060,6 +18053,70 @@
         "content_suggestions_text_language_ck": {
           "name": "content_suggestions_text_language_ck",
           "value": "\"content_suggestions\".\"text\" is null or \"content_suggestions\".\"language\" is not null"
+        }
+      }
+    },
+    "translation_sources": {
+      "name": "translation_sources",
+      "columns": {
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "item_id": {
+          "name": "item_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "field": {
+          "name": "field",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "language": {
+          "name": "language",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "made_from": {
+          "name": "made_from",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "translation_sources_kind_item_id_field_language_pk": {
+          "columns": [
+            "kind",
+            "item_id",
+            "field",
+            "language"
+          ],
+          "name": "translation_sources_kind_item_id_field_language_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "translation_sources_kind_ck": {
+          "name": "translation_sources_kind_ck",
+          "value": "\"translation_sources\".\"kind\" in ('product', 'option_list', 'option_label', 'extra_list', 'section', 'included_menu', 'unit', 'course', 'image', 'adjustment_reason')"
+        },
+        "translation_sources_field_ck": {
+          "name": "translation_sources_field_ck",
+          "value": "\"translation_sources\".\"field\" in ('name', 'abbreviation')"
         }
       }
     },

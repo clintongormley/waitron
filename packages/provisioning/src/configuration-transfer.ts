@@ -44,6 +44,7 @@ import {
   personStaffRoles,
   roles,
   staffRoles,
+  translationSources,
   readVenue,
   readVenueSettings,
   saveVenueFields,
@@ -979,6 +980,9 @@ export async function importConfigurationTables(
       `);
     }
   }
+  // After the loop, because emptying `section_members` writes rows here. The imported rows keep
+  // their ids, so this venue's old names would match them.
+  await tx.delete(translationSources);
 
   const sourceOperatorIds = new Set(
     bundle.sourceOperatorId === "" ? [] : [bundle.sourceOperatorId],

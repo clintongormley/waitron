@@ -26,6 +26,7 @@ import {
 import { NODE_CLASSIFICATION } from "@waitron/node-db";
 import {
   MENU_BACKUP_VERIFICATION,
+  MENU_BOX_TRANSFER,
   MENU_CHANGE_SOURCES,
   MENU_CONFIGURATION_TRANSFER,
   MENU_PROVISIONING,
@@ -228,6 +229,7 @@ export const ALL_MODULES: readonly WaitronModule[] = [
     backup: { verification: MENU_BACKUP_VERIFICATION },
     changes: MENU_CHANGE_SOURCES,
     configurationTransfer: MENU_CONFIGURATION_TRANSFER,
+    boxTransfer: MENU_BOX_TRANSFER,
     provisioning: MENU_PROVISIONING,
     personalData: MENU_PERSONAL_DATA,
     settings: [MENU_SETTINGS],

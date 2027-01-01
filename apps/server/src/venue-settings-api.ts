@@ -3,6 +3,7 @@ import type { Hono } from "hono";
 import { eq, sql } from "drizzle-orm";
 import {
   checkedContentLanguages,
+  clearOldMainLanguageSources,
   contentLanguagesOr,
   readMenuSettings,
   readVenueVatRates,
@@ -316,6 +317,11 @@ export function mountVenueSettingsApi(
           if (!sameContentLanguages(contentFor(configured), expected))
             throw new AppError("venue.detail_changed", { field: "languages" });
           content = checkedContentLanguages(requested, contentRules.required);
+          await clearOldMainLanguageSources(
+            tx,
+            contentFor(configured).defaultLanguage,
+            content.defaultLanguage,
+          );
           configured = content;
         }
         if ("receiptLanguage" in body) {

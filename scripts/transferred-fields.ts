@@ -154,6 +154,8 @@ export const TABLES_THAT_STAY: Readonly<Record<string, readonly string[]>> = {
   "work waiting to be done, or a record of it": columns(`
     content_suggestion_jobs content_suggestions kitchen_print_job_lines kitchen_print_jobs
     outgoing_mail print_jobs`),
+  "the old names beside translations, which start as up to date in a new venue":
+    columns(`translation_sources`),
   "written by setup from the file's own venue fields": columns(`day_cutover_changes taxpayer`),
   "its documents are listed one by one in SETTINGS": columns(`settings`),
 };
@@ -190,6 +192,7 @@ export const BOX_TABLES: Readonly<Record<string, readonly string[]>> = {
     id person_id starts_at starts_offset_minutes ends_at ends_offset_minutes roster_version_id
     setup_minutes setup_note cleanup_minutes cleanup_note
     staff_role_id department_id station_id announced_at created_at`),
+  translation_sources: columns(`kind item_id field language made_from`),
   venue_credentials: columns(`purpose ciphertext iv auth_tag key_version updated_at`),
   webauthn_credentials: columns(`
     id person_id credential_id public_key counter transports aaguid created_at last_used_at outside_address`),

@@ -459,10 +459,19 @@ character set in SQL as well, so tabs and nonbreaking spaces remain missing text
 uses that same whitespace rule when collecting and storing name suggestions.
 
 `listTranslationGapReport` returns the full per-language gap lists, with staff names and parent
-identities. `listTranslationGapCounts` returns only `{language, count}` rows, including zero counts,
-in one database read. Both use the same gap query and count an item at most once per language.
+identities. `listTranslationGapCounts` returns one `{language, count}` row per language, zero counts
+included, in one database read. A row adds `outOfDate` when that language has items whose translation
+is out of date. Both use the same gap query and count an item at most once per language.
 `listContentTranslationGaps` retains its menu-specific identifiers and a variant's product id
 for its internal callers, with the same discovery rules.
+
+A translation is out of date when the main-language text it was made from has changed and it has
+not. Its `TranslationCell` then carries that old text as `was`; the save's `expected` value never
+includes it. An included-menu folder compares its own main text only, never the one it inherits.
+Saving a translation through `saveContentTranslations`, the same text too, settles it, unless the
+unchanged text carries a `suggestionId`, which only dismisses that suggestion. Accepting an offered
+spelling correction of the main-language name there makes no translation out of date, and leaves one
+that already was. The old names come from [`translation_sources`](conventions-data.md#old-names-are-kept-by-triggers-not-by-the-forms).
 
 Media and Adjustments contribute their name queries, writers, permissions and editor links through
 `WaitronModule.contentTranslations`. The server supplies the active contributions when it assembles

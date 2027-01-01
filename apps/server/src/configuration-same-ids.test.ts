@@ -10,10 +10,21 @@ import {
   personRoles,
   persons,
   printers,
+  products,
   roles,
+  sectionMembers,
+  translationSources,
+  withTransaction,
 } from "@waitron/db";
 import { attachStationPrinterForTest } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import {
+  createMenu,
+  createProduct,
+  listTranslationGapCounts,
+  resolveTranslationCells,
+  saveMenuStructure,
+} from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import type { ConfigurationBundle } from "@waitron/provisioning";
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
@@ -161,4 +172,65 @@ it("leaves no venue after an import cut off half way, and then imports the same 
   await importVenue();
   expect(rowsIn(target.db, table).map((row) => row.id)).toContain(rows[0]!.id);
   expect(rowsIn(target.db, "taxpayer")).toHaveLength(1);
+});
+
+it("leaves no imported name out of date, whatever this venue's names were before", async () => {
+  const { exported, importInto } = await practiceVenue(source);
+  const names = { es: "ES one", en: "EN one" };
+  const memberId = randomUUID();
+  const { id: productId } = await withTransaction(source.db, async (tx) => {
+    const holder = await createMenu(tx, { name: "STAFF holder" });
+    const child = await createMenu(tx, { name: "STAFF child", names: { es: "ES child" } });
+    const folder = { showAsFolder: true, overrides: { names } };
+    await saveMenuStructure(tx, holder.id, {
+      rows: [{ id: memberId, kind: "include", menuId: child.id, folder }],
+      prices: [],
+    });
+    return createProduct(tx, {
+      name: "STAFF dish",
+      customerName: names,
+      categoryId: null,
+      unitId: null,
+      unitPrice: "1.00",
+    });
+  });
+  const importRows = importInto(await exported());
+  const read = () =>
+    withTransaction(target.db, async (tx) => {
+      const refs = [
+        { kind: "product", id: productId },
+        { kind: "included_menu", id: memberId },
+      ] as const;
+      const { cells } = await resolveTranslationCells(
+        tx,
+        refs.map((ref) => ({ ...ref, language: "en", field: "name" })),
+        { fallbackLanguage: "es", required: ["es"] },
+      );
+      const config = { defaultLanguage: "es", languages: ["en"] };
+      const [count] = await listTranslationGapCounts(tx, config);
+      return { cells: cells.map(({ text, was }) => [text, was]), outOfDate: count!.outOfDate };
+    });
+
+  await setUpImporting(target, importRows);
+  for (const edited of [
+    { es: "ES two", en: "EN two" },
+    { es: "ES two", en: "EN one" },
+    { es: "ES three", en: "EN one" },
+  ]) {
+    await target.db
+      .update(products)
+      .set({ customerName: edited })
+      .where(eq(products.id, productId));
+    await target.db
+      .update(sectionMembers)
+      .set({ folderNames: edited })
+      .where(eq(sectionMembers.id, memberId));
+  }
+  const old = ["EN one", "ES two"];
+  expect(await read()).toEqual({ cells: [old, old], outOfDate: 2 });
+
+  await withTransaction(target.db, importRows);
+  expect(await target.db.select().from(translationSources)).toEqual([]);
+  const current = ["EN one", undefined];
+  expect(await read()).toEqual({ cells: [current, current], outOfDate: undefined });
 });

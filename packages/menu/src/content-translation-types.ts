@@ -28,6 +28,8 @@ export interface TranslationCell extends TranslationCellRef {
   staffText: string | null;
   eligible: boolean;
   unavailableReason: "missing" | "inactive" | "ownership" | "role" | "language_disabled" | null;
+  /** Only when out of date: the main-language text this translation was made from. */
+  was?: string;
 }
 export interface TranslationItem extends TranslationRef {
   name: string;
