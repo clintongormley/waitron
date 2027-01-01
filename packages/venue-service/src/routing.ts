@@ -7,6 +7,7 @@ import type {
   RoutingCell,
   RoutingDecision,
   RoutingModel,
+  RoutingMove,
   RoutingRow,
   RoutingSelectionRules,
   SelectedCell,
@@ -113,6 +114,18 @@ export const cellKey = ({ row, zoneId }: CellAddress): string =>
 export function targetKey(target: RouteTarget | null): string {
   if (target === null) return "";
   return target.kind === "no_preparation" ? "no_preparation" : `station:${target.stationId}`;
+}
+
+export function groupRoutingMoves(moves: readonly RoutingMove[]): RoutingMove[][] {
+  const groups = new Map<string, RoutingMove[]>();
+  for (const move of moves) {
+    if (move.periodIds !== null || move.dish) continue;
+    const key = JSON.stringify([targetKey(move.from), targetKey(move.to)]);
+    const group = groups.get(key);
+    if (group) group.push(move);
+    else groups.set(key, [move]);
+  }
+  return [...groups.values()];
 }
 
 export function parseTargetKey(key: string): RouteTarget | null {

@@ -9,6 +9,7 @@ import {
   closedSendsTo,
   followFallbacks,
   folderAncestors,
+  groupRoutingMoves,
   rowKey,
   selectRoutingCell,
   stationStatus,
@@ -20,6 +21,7 @@ import {
   type RouteTarget,
   type RoutingCell,
   type RoutingMoment,
+  type RoutingMove,
   type RoutingRow,
   type RoutingRules,
   type StationTiming,
@@ -35,6 +37,39 @@ type FormerStationTiming = StationTiming & {
 
 const station = (stationId: string) => ({ kind: "station" as const, stationId });
 const noPreparation = { kind: "no_preparation" as const };
+
+it("groups usual moves by both ends across zones and lists an extra only on its own route", () => {
+  const coffee: RoutingMove = {
+    productId: "coffee",
+    productName: "Coffee",
+    zoneId: "hall",
+    zoneName: "Hall",
+    from: station("bar"),
+    to: station("kitchen"),
+    toNoReplacement: false,
+    periodIds: null,
+  };
+  const milk = {
+    ...coffee,
+    productId: "milk",
+    productName: "Milk",
+    zoneId: "deck",
+    zoneName: "Deck",
+  };
+  const otherOrigin = { ...milk, zoneId: "hall", zoneName: "Hall", from: station("cafe") };
+  const stops = { ...coffee, zoneId: "deck", zoneName: "Deck", to: noPreparation };
+  expect(
+    groupRoutingMoves([
+      coffee,
+      otherOrigin,
+      stops,
+      milk,
+      { ...milk, dish: { productId: "coffee", productName: "Coffee" } },
+      { ...coffee, periodIds: ["lunch"], to: station("grill") },
+    ]),
+  ).toEqual([[coffee, milk], [otherOrigin], [stops]]);
+});
+
 const all: RoutingRow = { kind: "all" };
 const category = (categoryId: string): RoutingRow => ({ kind: "category", categoryId });
 const product = (productId: string): RoutingRow => ({ kind: "product", productId });
