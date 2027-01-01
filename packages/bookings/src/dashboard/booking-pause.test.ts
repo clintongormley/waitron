@@ -93,12 +93,13 @@ it("pauses from the menu after the title, then offers only Resume", async () => 
   await openMenu();
   expect(menu(el)!.previousElementSibling!.tagName).toBe("H1");
   expect(lines(el)).toEqual([PAUSE]);
-  expect(menu(el)!.querySelector("wt-button")!.hasAttribute("icon")).toBe(false);
+  expect(menu(el)!.querySelector("wt-button")!.getAttribute("icon")).toBe("menu-start-break");
   expect(strips(el)).toEqual([]);
   await press(PAUSE);
   await expect.poll(() => strips(el)).toEqual([PAUSED]);
   expect(setPause.mock.calls).toEqual([["d-1", true]]);
   expect(lines(el)).toEqual([RESUME]);
+  expect(menu(el)!.querySelector("wt-button")!.getAttribute("icon")).toBe("menu-end-break");
   expect(deepActiveElement()).not.toBe(document.body);
 });
 

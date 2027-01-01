@@ -138,6 +138,7 @@ export class BookingPause implements ReactiveController {
         (d) => d.departmentId,
         (d) =>
           html`<wt-button
+            icon=${d.paused ? "menu-end-break" : "menu-start-break"}
             .loading=${this.#isSending("menu", d)}
             @click=${() => void this.#set(d, "menu")}
             >${this.#named(d, t(d.paused ? "booking.resume" : "booking.pause"))}</wt-button
