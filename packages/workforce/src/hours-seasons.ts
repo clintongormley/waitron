@@ -12,7 +12,15 @@ import {
 import type { HoursOwed } from "./hours-owed.js";
 import { monthOf, periodOf, runTotals, totalsData, type RosterPlan } from "./hours-totals.js";
 import { holidayCalculation, yearParts } from "./hours-totals-year.js";
-import { fullTimeMonths, hasAllowance, monthsInYear, sum, yearLimits } from "./hours-year.js";
+import {
+  fullTimeMonths,
+  partTimeMonths,
+  hasAllowance,
+  monthsInYear,
+  sum,
+  yearLimits,
+} from "./hours-year.js";
+import { rulesOn } from "./work-rules.js";
 import { weekStartOf } from "./roster-validation.js";
 import { readPaidBreakPolicy } from "./pay-periods.js";
 import { hoursInYear } from "./work-cost.js";
@@ -121,7 +129,7 @@ export async function readSeasonContracts(
       personId,
       holidays: { ...holidays, ...missing },
       ...(since && { since }),
-      fullTimeMonths: fullTimeMonths(country, partTime),
+      fullTimeMonths: fullTimeMonths(partTimeMonths(country, partTime)),
       ordinaryMinutes,
       extraMinutes,
       balance: paidOnly && !balance?.totalMinutes ? null : balance,
@@ -164,6 +172,25 @@ export async function readWeekRules(
     const parts = (start: string) =>
       contractParts(terms, personId, { start, end: addDay(start, 7) });
     const rules = parts(week).at(-1)?.rules;
+    const partTime = new Map<string, number>();
+    for (let i = 0; i < 7; i++) {
+      const date = addDay(week, i);
+      if (rulesOn(terms, personId, date)?.fullTime === false) partTime.set(monthOf(date), 0);
+    }
+    if (partTime.size) {
+      for (const { date, minutes } of [...worked, ...rota]) {
+        const key = monthOf(date);
+        if (
+          partTime.has(key) &&
+          weekStartOf(date) !== week &&
+          rulesOn(terms, personId, date)?.fullTime === false
+        )
+          partTime.set(key, partTime.get(key)! + minutes);
+      }
+      const months = partTimeMonths(country, partTime);
+      if (months.length)
+        (data.partTimeMonths ??= {})[personId] = months.map((row) => ({ ...row, weekStart: week }));
+    }
     if (!rules || !hasAllowance(rules, country)) continue;
     const eligible = yearParts(terms, personId, {
       start: year + "-01-01",

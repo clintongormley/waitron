@@ -17,20 +17,26 @@ export function monthsInYear(year: number, from: string, before: string | null) 
   return (before === null ? 12 : offset(before)) - offset(from);
 }
 
-export function fullTimeMonths(
+export function partTimeMonths(
   country: CountryWorkRules,
   minutesByMonth: ReadonlyMap<string, number>,
 ) {
   if (country.partTimeFullTimePeriod !== "month") return [];
   return [...minutesByMonth]
     .sort(([a], [b]) => a.localeCompare(b))
-    .flatMap(([month, minutes]) => {
+    .map(([month, minutes]) => {
       const days = Number(lastDay(month).slice(8));
       const fullTimeMinutes = Math.round(
         unroundedMinutes(country.fullTimeWeekMinutes, days, 0, country),
       );
-      return minutes >= fullTimeMinutes ? [{ month, minutes, fullTimeMinutes }] : [];
+      return { month, minutes, fullTimeMinutes };
     });
+}
+
+export function fullTimeMonths<T extends { minutes: number; fullTimeMinutes: number }>(
+  months: T[],
+) {
+  return months.filter(({ minutes, fullTimeMinutes }) => minutes >= fullTimeMinutes);
 }
 
 export function profileAllowance(

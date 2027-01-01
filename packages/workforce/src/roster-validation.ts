@@ -1,3 +1,4 @@
+import { fullTimeMonths } from "./hours-year.js";
 import { contractDates } from "./contract-dates.js";
 import { longStretches } from "./long-stretch.js";
 import { nightWarning } from "./night-minutes.js";
@@ -97,6 +98,14 @@ interface ShortNoticeBreach extends DayBreach {
 }
 
 export type RosterBreach =
+  | {
+      kind: "full_time_month";
+      personId: string;
+      weekStart: string;
+      month: string;
+      minutes: number;
+      fullTimeMinutes: number;
+    }
   | ReturnType<typeof contractDates>[number]
   | ReturnType<typeof longStretches>[number]
   | ReturnType<typeof nightWarning>[number]
@@ -415,6 +424,27 @@ export function validateRoster(
     ...people.flatMap(checkRest),
     ...people.flatMap(checkDay),
     ...people.flatMap((days) => checkWeek(days, data)),
+    ...people.flatMap((days) => {
+      const { personId } = days[0]!;
+      const months = (data.partTimeMonths?.[personId] ?? []).flatMap((row) => {
+        const planned = days.reduce(
+          (total, day) =>
+            day.asked &&
+            day.rules?.fullTime === false &&
+            day.businessDay.startsWith(row.month) &&
+            weekStartOf(day.businessDay) === row.weekStart
+              ? total + day.plannedMinutes
+              : total,
+          0,
+        );
+        return planned ? [{ ...row, minutes: row.minutes + planned }] : [];
+      });
+      return fullTimeMonths(months).map((row) => ({
+        ...row,
+        personId,
+        kind: "full_time_month" as const,
+      }));
+    }),
     ...people.flat().flatMap(checkSplit),
     ...(today === undefined
       ? []

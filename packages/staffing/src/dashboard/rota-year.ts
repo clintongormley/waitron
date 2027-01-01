@@ -1,3 +1,4 @@
+import { fullMonthText } from "./rota-format.js";
 import { hoursText } from "@waitron/workforce/hours-strings";
 import { contractsHref } from "@waitron/workforce/dashboard/contracts-address";
 import { LitElement, css, html, nothing } from "lit";
@@ -10,13 +11,7 @@ import {
   t as tableText,
 } from "@waitron/dashboard-kit";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
-import {
-  addDay,
-  formatDateRange,
-  formatDayLength,
-  formatMonthName,
-  numberFormat,
-} from "@waitron/shared";
+import { addDay, formatDateRange, formatDayLength, numberFormat } from "@waitron/shared";
 import {
   type DataTableColumn,
   type SumLine,
@@ -315,15 +310,7 @@ export class RotaYear extends LitElement {
       };
     };
     const monthWarning = (fullTimeMonths: Person["fullTimeMonths"]) =>
-      fullTimeMonths
-        .map(({ month, minutes, fullTimeMinutes }) =>
-          tf("staffing.year.full_month", {
-            time: used(minutes, null),
-            month: formatMonthName(Number(month.slice(5)), currentLocale()),
-            full: used(fullTimeMinutes, null),
-          }),
-        )
-        .join(" ");
+      fullTimeMonths.map(fullMonthText).join(" ");
     const figures: {
       key: string;
       label: string;

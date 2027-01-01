@@ -1,7 +1,32 @@
-import { businessDayAt, formatDayLength, formatTimeRange } from "@waitron/shared";
+import { currentLocale } from "@waitron/dashboard-kit";
+import {
+  numberFormat,
+  formatMonthName,
+  businessDayAt,
+  formatDayLength,
+  formatTimeRange,
+} from "@waitron/shared";
 import { shortAttendanceLabel, storedAttendanceTime } from "@waitron/workforce/hours-time";
 import type { RotaWeek } from "../staffing-types.js";
 import { tf } from "./strings.js";
+export function fullMonthText({
+  month,
+  minutes,
+  fullTimeMinutes,
+}: {
+  month: string;
+  minutes: number;
+  fullTimeMinutes: number;
+}) {
+  const locale = currentLocale();
+  const { format } = numberFormat(locale, {});
+  const hours = (value: number) => format(Math.round(value / 60)) + " h";
+  return tf("staffing.year.full_month", {
+    time: hours(minutes),
+    month: formatMonthName(Number(month.slice(5)), locale),
+    full: hours(fullTimeMinutes),
+  });
+}
 export const wallTime = (instant: string, offset: number): string =>
   new Date(Date.parse(instant) + offset * 60000).toISOString().slice(11, 16);
 export function shiftTime(s: RotaWeek["shifts"][number]): string {

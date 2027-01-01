@@ -1512,6 +1512,33 @@ describe("roster warnings while planning", () => {
     },
   );
 
+  it("warns about a full month on a part-time contract using each draft week once", async () => {
+    await seedRules({});
+    await suite.db.update(employmentTerms).set({ fullTime: false, minutesPerWeek: 1800 });
+    await busy("2026-03-02", "published");
+    for (const day of ["02", "09", "16", "23"]) await busy("2026-03-" + day, "draft");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date("2026-03-01T12:00:00Z"));
+      const session = await withTransaction(suite.db, (tx) =>
+        startManagementSession(tx, { method: "password", personId }),
+      );
+      const response = await read("2026-03-23", `${MANAGEMENT_COOKIE}=${session.token}`);
+      expect(response.status).toBe(200);
+      const { breaches } = (await response.json()) as Body;
+      expect(breaches).toContainEqual({
+        kind: "full_time_month",
+        personId,
+        weekStart: "2026-03-23",
+        month: "2026-03",
+        minutes: 11040,
+        fullTimeMinutes: 10629,
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("leaves six of eighteen hours for the picker after two 46-hour weeks, using the draft once", async () => {
     await seedRules({
       maxExtraWeekMinutes: 0,

@@ -6,7 +6,7 @@ import { limitSentence } from "@waitron/workforce/dashboard/limit-text";
 import { offsetMinutes } from "@waitron/venue-service/hours-occurrences";
 import { wall, type Slot } from "../slots.js";
 import type { RotaWeek } from "../staffing-types.js";
-import { businessDayNow } from "./rota-format.js";
+import { businessDayNow, fullMonthText } from "./rota-format.js";
 import { slotInstants } from "./rota-model.js";
 import { dateLabel } from "./format.js";
 import { rosterWeeks, validateRoster, weekStartOf } from "@waitron/workforce/roster-validation";
@@ -33,6 +33,7 @@ export function breachText(
   short = false,
   week?: string,
 ): string {
+  if (breach.kind === "full_time_month") return fullMonthText(breach);
   if (breach.kind === "limit") return limitSentence(breach.limits);
   if (breach.kind === "exceeds_weekly_max") {
     const over = formatDayLength(breach.plannedMinutes - breach.maxMinutes);

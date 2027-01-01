@@ -32,6 +32,22 @@ function preview(day: string, startsAt: string, endsAt: string) {
   };
   return { week, slot };
 }
+it("warns at exactly a full month for a part-time shift in the picker", () => {
+  const { week, slot } = preview("2026-02-20", "09:00", "14:00");
+  const rules = {
+    ...workRules({}, { ana: 1800 }),
+    partTimeMonths: {
+      ana: [{ weekStart: week.week, month: "2026-02", minutes: 9300, fullTimeMinutes: 9600 }],
+    },
+  };
+  expect(candidateWarnings(week, { ...slot, endsAt: "13:59" }, "ana", rules)).toEqual([]);
+  const warnings = candidateWarnings(week, slot, "ana", rules);
+  expect(warnings).toMatchObject([{ kind: "full_time_month", minutes: 9600 }]);
+  expect(rotaBreachText(week, warnings[0]!)).toBe(
+    "Part time, but 160 h in February. Full time is 160 h.",
+  );
+});
+
 it("previews only the minutes beyond the yearly allowance left for this week", () => {
   const { week, slot } = preview("2026-12-04", "09:00", "14:00");
   const rules = {
