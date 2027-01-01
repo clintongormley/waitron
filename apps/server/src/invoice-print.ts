@@ -199,7 +199,7 @@ export async function claimInvoiceReceipt(
 export async function claimInvoicePrintJobs(
   tx: Transaction,
   agentId: string,
-  ctx: { visibleKeys: string[]; printerId?: string },
+  ctx: { visibleKeys: string[]; printerId?: string; busyPrinterIds?: string[] },
   now = new Date(),
 ): Promise<InvoicePrintJob[]> {
   await expireInvoiceDeliveryClaims(tx, now);

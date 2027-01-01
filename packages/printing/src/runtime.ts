@@ -135,6 +135,7 @@ export async function claimPrintJobs(
   ctx: {
     visibleKeys: string[];
     printerId?: string;
+    busyPrinterIds?: string[];
     /** The caller must attach invoice tokens in this transaction. */
     includeInvoiceReceipts?: boolean;
     skipFinished?: (tx: Transaction, ids: string[]) => Promise<Set<string>>;
@@ -162,6 +163,13 @@ export async function claimPrintJobs(
           and p.active = true
           and (p.transport = 'network_tcp' or ${usbBt})
           ${ctx.printerId === undefined ? sql`` : sql`and p.id = ${ctx.printerId}`}
+          ${ctx.busyPrinterIds?.length ? sql`and p.id not in ${ctx.busyPrinterIds}` : sql``}
+          and not exists (
+            select 1 from print_jobs held indexed by print_jobs_pull_idx
+            where held.printer_id = p.id and held.status = 'printing'
+              and held.claimed_by <> ${agentId}
+              and held.claimed_at between ${leaseCutoff} and ${leaseAhead}
+          )
         ), blockers as materialized (
           select k.printer_id, k.status, k.created_at, k.rowid as position
           from visible p cross join print_jobs k indexed by print_jobs_pull_idx

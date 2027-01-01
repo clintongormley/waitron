@@ -37,7 +37,7 @@ import { requireAgent } from "./print-agent-session.js";
 import type { PrintApiDeps } from "./print-api-deps.js";
 import { run } from "./print-api-errors.js";
 import type { DiscoveredEntry } from "./print-discovery-types.js";
-import { optionalString } from "./print-request-fields.js";
+import { optionalIds, optionalString } from "./print-request-fields.js";
 import type { createPrinterBluetoothCommands } from "./printer-bluetooth-commands.js";
 import type { createPrinterProbes } from "./printer-probes.js";
 
@@ -67,10 +67,12 @@ export function mountPrintAgentRoutes(
   waitForJobs: (
     agentId: string,
     visibleKeys: string[],
+    busyPrinterIds: string[],
     firstClaim: () => ReturnType<typeof claimInvoicePrintJobs>,
     wait: number,
     signal: AbortSignal,
   ) => ReturnType<typeof claimInvoicePrintJobs>,
+  wakePulls: (agentId: string) => void,
   printerProbes: ReturnType<typeof createPrinterProbes>,
   bluetoothCommands: ReturnType<typeof createPrinterBluetoothCommands>,
   discoveryLeftMs: () => number,
@@ -136,6 +138,7 @@ export function mountPrintAgentRoutes(
         throw new AppError("management.request_invalid", { field: "wait" });
       const body = await readJsonBody<{
         visible?: unknown;
+        busyPrinterIds?: unknown;
         scanned?: unknown;
         host?: unknown;
         setupUrl?: unknown;
@@ -148,6 +151,7 @@ export function mountPrintAgentRoutes(
       const host = reportedHost === undefined ? undefined : reportedHost.trim() || null;
       const setupUrl = optionalAgentSetupUrl(body.setupUrl);
       const setupPort = optionalAgentSetupPort(body.setupPort);
+      const busyPrinterIds = optionalIds(body.busyPrinterIds, "busyPrinterIds");
       const visible = screenVisible(body.visible);
       const scanned = screenScanned(body.scanned);
       const pairedBluetooth = screenPairedBluetooth(body.pairedBluetooth);
@@ -272,12 +276,19 @@ export function mountPrintAgentRoutes(
                 ),
               );
           }
-          return claimInvoicePrintJobs(tx, agentId, { visibleKeys }, deps.now?.());
+          return claimInvoicePrintJobs(tx, agentId, { visibleKeys, busyPrinterIds }, deps.now?.());
         });
         bluetoothCommands.accept(agentId, bluetoothOutcomes);
         return jobs;
       };
-      const claimed = await waitForJobs(agentId, visibleKeys, firstClaim, wait, c.req.raw.signal);
+      const claimed = await waitForJobs(
+        agentId,
+        visibleKeys,
+        busyPrinterIds,
+        firstClaim,
+        wait,
+        c.req.raw.signal,
+      );
       // `servers` lets the agent follow the primary across a failover, as the till's pull does.
       const held = await deps.readMembership();
       const networkProbes = printerProbes.current();
@@ -326,6 +337,7 @@ export function mountPrintAgentRoutes(
       const updated = await withTransaction(deps.db, (tx) =>
         reportInvoicePrintJob(tx, { agentId, jobId, outcome, invoiceClaim }, deps.now?.()),
       );
+      if (updated) wakePulls(agentId);
       if (updated && diagnostic !== "") {
         log("warn", "print_job.delivery_failed", {
           agentId,

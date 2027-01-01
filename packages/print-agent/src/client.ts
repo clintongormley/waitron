@@ -13,6 +13,7 @@ import type { PrintTransport } from "./transport.js";
  * address-check results (`scanned`).
  */
 export interface AgentInventory {
+  busyPrinterIds?: string[];
   host?: string;
   setupUrl?: string | null;
   setupPort?: number;

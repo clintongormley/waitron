@@ -153,6 +153,7 @@ export function mountPrintApi(app: Hono, deps: PrintApiDeps, log: Logger): void 
   const waitForJobs = async (
     agentId: string,
     visibleKeys: string[],
+    busyPrinterIds: string[],
     firstClaim: () => ReturnType<typeof claimInvoicePrintJobs>,
     wait: number,
     signal: AbortSignal,
@@ -201,7 +202,7 @@ export function mountPrintApi(app: Hono, deps: PrintApiDeps, log: Logger): void 
       return withTransaction(deps.db, (tx) =>
         ended
           ? Promise.resolve([])
-          : claimInvoicePrintJobs(tx, agentId, { visibleKeys }, deps.now?.()),
+          : claimInvoicePrintJobs(tx, agentId, { visibleKeys, busyPrinterIds }, deps.now?.()),
       );
     };
     try {
@@ -273,6 +274,7 @@ export function mountPrintApi(app: Hono, deps: PrintApiDeps, log: Logger): void 
             if (!retryingPrinters.has(job.printerId)) remaining = Math.min(remaining, 2_000);
             continue;
           }
+          if (job.status === "queued") remaining = Math.min(remaining, 2_000);
           const at =
             job.status === "queued"
               ? Date.parse(job.createdAt) + 30_000
@@ -345,6 +347,7 @@ export function mountPrintApi(app: Hono, deps: PrintApiDeps, log: Logger): void 
     rememberAgentBluetooth,
     AGENT_BLUETOOTH_TTL_MS,
     waitForJobs,
+    wakePulls,
     printerProbes,
     bluetoothCommands,
     discoveryLeftMs,
