@@ -10,7 +10,7 @@ export const DEMO_WORK: DemoWork = {
     },
     {
       name: { en: "Kitchen", es: "Cocina", ca: "Cuina", "ca-ES-valencia": "Cuina", gl: "Cociña" },
-      differences: { night: { ...night, extraBasisPoints: 2500 } },
+      differences: { maxWeekMinutes: 2400, night: { ...night, extraBasisPoints: 2500 } },
     },
   ],
   people: [

@@ -5,7 +5,7 @@ it("starts a Spanish profile with a zero extra-hour limit and gives time off, un
   expect(SPAIN.work).toEqual({
     profileStart: {
       maxDayMinutes: 540,
-      maxWeekMinutes: 2400,
+      maxWeekMinutes: null,
       maxExtraWeekMinutes: 0,
       fullTimeYearMinutes: null,
       minRestMinutes: 720,

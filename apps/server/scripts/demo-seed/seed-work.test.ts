@@ -213,6 +213,7 @@ for (const [today, start, draft] of [
       const end = today.slice(0, 7) + "-01";
       const previous = addDay(end, -1).slice(0, 7);
       const figures = ids.slice(0, 4).map((id) => rulesOn(data, id, start)?.figures);
+      expect(figures.map((row) => row?.maxWeekMinutes)).toEqual([null, null, null, 2400]);
       expect
         .soft(figures.map((f) => f?.extraHours.kind))
         .toEqual(["either", "either", "paid", "time_off"]);
