@@ -103,7 +103,7 @@ usa outra impresora de tíckets. A cifra de tarxeta amosa os pagamentos antes de
 
 ## Revisa un peche de caixón pendente {#drawer-close-reminders}
 
-Se queda un caixón por pechar fóra do horario de apertura, consulta **Avisos** no panel. No punto de venda
+Se queda un caixón por pechar ao rematar a xornada, consulta **Avisos** no panel. No punto de venda
 asignado, escolle **Máis → Efectivo → Pecha o caixón**. Se o aviso indica que o caixón non ten punto de venda,
 asígnalle un primeiro en **Dispositivos**.
 

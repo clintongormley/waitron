@@ -109,7 +109,7 @@ El importe de tarjeta muestra los cobros antes de las devoluciones.
 
 ## Revisa un cierre de caja pendiente {#drawer-close-reminders}
 
-Si queda un cajón por cerrar después del horario de apertura, revisa **Avisos** en el panel. En la
+Si queda un cajón por cerrar al terminar el día de negocio, revisa **Avisos** en el panel. En la
 caja asignada, elige **Más → Efectivo → Cerrar el cajón**. Si el aviso indica que el cajón no tiene un terminal asignado,
 asígnalo primero en **Dispositivos**.
 

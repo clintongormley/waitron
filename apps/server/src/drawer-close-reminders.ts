@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, exists, gt, inArray, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, exists, gt, inArray, isNull, lt, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import {
   deviceNotDeleted,
@@ -10,48 +10,7 @@ import {
   type Transaction,
 } from "@waitron/db";
 import { profileAllows, resolveDevicePrinterIds } from "@waitron/layouts";
-import { businessDayAt, type BusinessDayClock } from "@waitron/shared";
-import {
-  addDays,
-  clockChangesBetween,
-  localTimeOccurrences,
-  readPlannedServiceGuides,
-  serviceDayContext,
-} from "@waitron/venue-service";
-
-const HOUR = 60 * 60_000;
-
-async function latestReminderAt(tx: Transaction, clock: BusinessDayClock, now: Date) {
-  const today = businessDayAt(clock, now);
-  // The previous day's closing plus its grace hour can fall in the current business day.
-  const dates = [today, addDays(today, -1), addDays(today, -2)];
-  const { departmentRanges } = await readPlannedServiceGuides(tx, [], {
-    kind: "dates",
-    dates,
-    clock,
-  });
-  let latest = "";
-  const at = now.toISOString();
-  for (const date of dates) {
-    const { startAt, endAt, dayCutover } = serviceDayContext(clock, date);
-    const dayEnd = Date.parse(endAt);
-    const ranges = [...departmentRanges.values()].flatMap((days) => days.get(date) ?? []);
-    let closing = Number.NEGATIVE_INFINITY;
-    for (const { endsAt } of ranges) {
-      const end = endsAt.slice(0, 5);
-      const endDate = end <= dayCutover ? addDays(date, 1) : date;
-      const lastOccurrence = localTimeOccurrences(endDate, end, clock.timeZone).at(-1);
-      // When the clock skips a scheduled end, service ends at the jump over it.
-      const instant =
-        lastOccurrence ??
-        clockChangesBetween(new Date(startAt), new Date(endAt), clock.timeZone)[0];
-      closing = Math.max(closing, Math.min(instant?.getTime() ?? dayEnd, dayEnd));
-    }
-    const due = ranges.length === 0 ? endAt : new Date(closing + HOUR).toISOString();
-    if (due <= at && due > latest) latest = due;
-  }
-  return latest;
-}
+import { businessDayAt, businessDayBoundaryAt, type BusinessDayClock } from "@waitron/shared";
 
 async function assignedDrawers(tx: Transaction) {
   const tills = await tx
@@ -101,7 +60,7 @@ export async function readDrawerCloseReminders(
   clock: BusinessDayClock,
   now: Date,
 ) {
-  const due = await latestReminderAt(tx, clock, now);
+  const due = businessDayBoundaryAt(clock, businessDayAt(clock, now));
   const lastFinish = tx
     .select({ sequence: finish.sequence })
     .from(finish)
@@ -115,7 +74,7 @@ export async function readDrawerCloseReminders(
       and(
         eq(drawerEntries.printerId, printers.id),
         gt(drawerEntries.sequence, sql<number>`coalesce((${lastFinish}), 0)`),
-        lte(drawerEntries.recordedAt, due),
+        lt(drawerEntries.recordedAt, due),
         inArray(drawerEntries.kind, [
           "cash_payment",
           "cash_refund",

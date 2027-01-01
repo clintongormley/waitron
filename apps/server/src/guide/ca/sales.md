@@ -115,7 +115,7 @@ mostra els cobraments abans de les devolucions.
 
 ## Revisa un tancament de calaix pendent {#drawer-close-reminders}
 
-Si queda un calaix per tancar després de l’horari d’obertura, consulta **Avisos** al tauler.
+Si queda un calaix per tancar quan acaba la jornada, consulta **Avisos** al tauler.
 A la caixa assignada, tria **Més → Efectiu → Tanca el calaix**. Si l’avís indica que el calaix no té
 cap caixa assignada, assigna’l primer a una caixa a **Dispositius**.
 
