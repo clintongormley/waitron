@@ -32,7 +32,7 @@ export const shellEn = {
   "shell.reset.first_setup_held":
     "This box has an unfinished first setup, so it wasn't reset. Reload this page to see your choices for the unfinished setup.",
   "shell.first_setup.attempt_invalid":
-    "This box couldn't read or save its record of this setup, so this step has stopped. Open this page in a new tab to check this setup again.",
+    "This box couldn't read or save its record of this setup, so this step has stopped. Reload this page. If this message comes back, open this page in a new tab.",
   "shell.first_setup.start_again_incomplete":
     "This box hasn't finished deleting the old setup. Reload this page to see how to continue.",
   "shell.first_setup.disk_full":
@@ -65,8 +65,7 @@ export const shellEn = {
     "This page isn't using a secure connection, so the box can't show your master key here. Set up the secure connection, then try again.",
 
   "shell.not_ready": "This box isn't ready for this step yet. Wait a minute, then try again.",
-  "shell.operation_conflict":
-    "This box can't use the setup it has saved. Reload this page to check it.",
+  "shell.operation_conflict": "This box can't use the setup it has saved. Reload this page.",
   "shell.already_provisioning":
     "This box is busy with another setup step, so this request wasn't carried out. Wait for that step to finish, then reload this page.",
   "shell.already_provisioned": "This box is already set up.",
@@ -250,7 +249,7 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
   "shell.reset.first_setup_held":
     "Este servidor tiene una primera configuración sin terminar, así que no se ha restablecido. Recarga esta página para ver qué puedes hacer con ella.",
   "shell.first_setup.attempt_invalid":
-    "Este servidor no ha podido leer o guardar su registro de esta configuración, así que este paso se ha detenido. Abre esta página en una pestaña nueva para volver a comprobar la configuración.",
+    "Este servidor no ha podido leer o guardar su registro de esta configuración, así que este paso se ha detenido. Recarga esta página. Si vuelve a aparecer este mensaje, abre esta página en una pestaña nueva.",
   "shell.first_setup.start_again_incomplete":
     "Este servidor no ha terminado de borrar la configuración anterior. Recarga esta página para ver cómo continuar.",
   "shell.first_setup.disk_full":
@@ -285,7 +284,7 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
   "shell.not_ready":
     "Este servidor todavía no está listo para este paso. Espera un minuto y vuelve a intentarlo.",
   "shell.operation_conflict":
-    "Este servidor no puede usar la configuración que tiene guardada. Recarga esta página para comprobarla.",
+    "Este servidor no puede usar la configuración que tiene guardada. Recarga esta página.",
   "shell.already_provisioning":
     "Este servidor está ocupado con otro paso de la configuración, así que esta petición no se ha llevado a cabo. Espera a que termine ese paso y recarga esta página.",
   "shell.already_provisioned": "Este servidor ya está configurado.",
@@ -475,7 +474,7 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
   "shell.reset.first_setup_held":
     "El servidor té una configuració inicial inacabada i no s’ha restablert. Torna a carregar la pàgina per veure les opcions de la configuració inacabada.",
   "shell.first_setup.attempt_invalid":
-    "El servidor no ha pogut llegir o desar el registre de la configuració i aquest pas s’ha aturat. Obre aquesta pàgina en una pestanya nova per tornar a comprovar la configuració.",
+    "El servidor no ha pogut llegir o desar el registre de la configuració i aquest pas s’ha aturat. Torna a carregar aquesta pàgina. Si torna a aparèixer aquest missatge, obre aquesta pàgina en una pestanya nova.",
   "shell.first_setup.start_again_incomplete":
     "El servidor no ha acabat d’esborrar la configuració anterior. Torna a carregar la pàgina per veure com continuar.",
   "shell.first_setup.disk_full":
@@ -510,7 +509,7 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
   "shell.not_ready":
     "El servidor encara no està a punt per a aquest pas. Espera un minut i torna-ho a provar.",
   "shell.operation_conflict":
-    "Aquest servidor no pot fer servir la configuració que té desada. Torna a carregar aquesta pàgina per comprovar-la.",
+    "Aquest servidor no pot fer servir la configuració que té desada. Torna a carregar aquesta pàgina.",
   "shell.already_provisioning":
     "El servidor està ocupat amb un altre pas de configuració i no ha atès la petició. Espera que acabi i torna a carregar la pàgina.",
   "shell.already_provisioned": "El servidor ja està configurat.",
@@ -685,7 +684,7 @@ export const shellValencia = {
   "shell.first_setup.series_minute_taken":
     "No s’ha pogut acabar la configuració perquè el nom que Waitron ha triat per a la instal·lació ja està en ús. És un error de Waitron. Torna a carregar la pàgina per a veure com continuar.",
   "shell.first_setup.attempt_invalid":
-    "El servidor no ha pogut llegir o guardar el registre de la configuració i este pas s’ha aturat. Obre aquesta pàgina en una pestanya nova per tornar a comprovar la configuració.",
+    "El servidor no ha pogut llegir o guardar el registre de la configuració i este pas s’ha aturat. Torna a carregar esta pàgina. Si torna a aparéixer este missatge, obri esta pàgina en una pestanya nova.",
   "shell.first_setup.attempt_uncertain":
     "El servidor té una configuració inicial inacabada. Torna a carregar la pàgina per a veure com continuar.",
   "shell.first_setup.attempt_conflict":
@@ -762,7 +761,7 @@ export const shellValencia = {
   "shell.connection.provision_secure":
     "Esta pàgina no usa una connexió segura i per això el servidor no et pot mostrar ací la clau mestra. Configura la connexió segura i torna-ho a provar.",
   "shell.operation_conflict":
-    "Este servidor no pot usar la configuració que té guardada. Torna a carregar esta pàgina per a comprovar-la.",
+    "Este servidor no pot usar la configuració que té guardada. Torna a carregar esta pàgina.",
   "shell.provision.usb_demo_refused":
     "Demostració no està disponible en un servidor instal·lat des de la memòria USB de Waitron. Torna a carregar la pàgina i tria una altra opció.",
   "shell.provision.throwaway_refused":

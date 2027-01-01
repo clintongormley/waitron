@@ -736,7 +736,7 @@ it("the repair page's words for a setup this page cannot carry on and an uncerta
 });
 
 const ATTEMPT_INVALID_EN =
-  "This box couldn't read or save its record of this setup, so this step has stopped. Open this page in a new tab to check this setup again.";
+  "This box couldn't read or save its record of this setup, so this step has stopped. Reload this page. If this message comes back, open this page in a new tab.";
 
 const shownErrors = (app: SetupApp) => formErrors(app).filter(Boolean);
 it("a tab whose own copy of the setup is damaged shows the same words after a reload, and a new tab reaches Start again", async () => {

@@ -31,7 +31,7 @@ export const shellEu: Record<keyof typeof shellEn, string> = {
   "shell.reset.first_setup_held":
     "Zerbitzari honetan hasierako konfigurazioa amaitu gabe dago eta ez da zerbitzaria berrezarri. Kargatu berriro orria amaitu gabeko konfigurazioaren aukerak ikusteko.",
   "shell.first_setup.attempt_invalid":
-    "Zerbitzari honek ezin izan du konfigurazioaren erregistroa irakurri edo gorde eta urrats hau gelditu egin da. Ireki orri hau beste fitxa batean konfigurazioa berriz egiaztatzeko.",
+    "Zerbitzari honek ezin izan du konfigurazioaren erregistroa irakurri edo gorde eta urrats hau gelditu egin da. Kargatu berriro orri hau. Mezu hau berriro agertzen bada, ireki orri hau beste fitxa batean.",
   "shell.first_setup.start_again_incomplete":
     "Zerbitzari honek ez du aurreko konfigurazioa ezabatzen amaitu. Kargatu berriro orria nola jarraitu ikusteko.",
   "shell.first_setup.disk_full":
@@ -63,7 +63,7 @@ export const shellEu: Record<keyof typeof shellEn, string> = {
   "shell.not_ready":
     "Zerbitzari hau ez dago prest oraindik urrats honetarako. Itxaron minutu bat eta saiatu berriro.",
   "shell.operation_conflict":
-    "Zerbitzari honek ezin du gordeta duen konfigurazioa erabili. Kargatu berriro orri hau konfigurazioa egiaztatzeko.",
+    "Zerbitzari honek ezin du gordeta duen konfigurazioa erabili. Kargatu berriro orri hau.",
   "shell.already_provisioning":
     "Zerbitzari hau beste konfigurazio-urrats batekin lanpetuta dago eta ez du eskaera gauzatu. Itxaron urratsa amaitu arte eta kargatu berriro orria.",
   "shell.already_provisioned": "Waitron zerbitzari hau dagoeneko konfiguratuta dago.",

@@ -420,7 +420,7 @@ const diagnostics = [
   [
     "email.test_host_not_found",
     "server",
-    "No mail server was found with this name. Check the spelling and this box’s internet connection.",
+    "No mail server was found with this name. Check the spelling and this box's internet connection.",
   ],
   [
     "email.test_connection_refused",

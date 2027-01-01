@@ -3109,10 +3109,7 @@ describe("resetting a join that stopped partway", () => {
       "setup.already_provisioning",
       "This box is busy with another setup step, so this request wasn't carried out. Wait for that step to finish, then reload this page.",
     ],
-    [
-      "setup.operation_conflict",
-      "This box can't use the setup it has saved. Reload this page to check it.",
-    ],
+    ["setup.operation_conflict", "This box can't use the setup it has saved. Reload this page."],
   ])("ends at a Reload for %s", async (code, message) => {
     const resetIncompleteAdopt = vi.fn().mockRejectedValue({ code, params: {}, status: 409 });
     const el = await offerReset(stubApi({ finishJoin: incomplete(), resetIncompleteAdopt }));
@@ -4601,7 +4598,7 @@ describe("restore from my bucket", () => {
     [
       "setup.operation_conflict",
       undefined,
-      "This box can't use the setup it has saved. Reload this page to check it.",
+      "This box can't use the setup it has saved. Reload this page.",
     ],
     [
       "setup.request_invalid",
@@ -6790,7 +6787,7 @@ describe("first setup owner refusals", () => {
     ["setup.attempt_uncertain", ...FIRST_SETUP_HELD.provision],
     [
       "setup.attempt_invalid",
-      "This box couldn't read or save its record of this setup, so this step has stopped. Open this page in a new tab to check this setup again.",
+      "This box couldn't read or save its record of this setup, so this step has stopped. Reload this page. If this message comes back, open this page in a new tab.",
       setupEs["shell.first_setup.attempt_invalid"],
     ],
   ] as const;

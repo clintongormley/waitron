@@ -43,7 +43,7 @@ export const venueEn = {
   "email.from.error": "Enter a valid sender email address.",
   "email.accepted": "The mail server accepted the test message. Check your inbox.",
   "email.test_host_not_found":
-    "No mail server was found with this name. Check the spelling and this box’s internet connection.",
+    "No mail server was found with this name. Check the spelling and this box's internet connection.",
   "email.test_connection_refused":
     "This mail server refused the connection on this port. Check the port.",
   "email.test_starttls_refused":
