@@ -1688,10 +1688,7 @@ in the sweep below are retired. The booking writer remains; the account below re
   closed-all-day, or names any department's or zone's paint, even to clear it, gets both checks
   (`timed` in `saveSpecialDay`; that group's "still checks the clock revision of …" cases test the
   revision check for each, and its "still refuses a save that also …" cases the waiting-start
-  check for a closed-all-day change and for paint). The Calendar cuts a weekly range
-  at a past day's own changeover when the range misfits that day's start but fits the start in force
-  (`cutToOwnDay`, `packages/venue-service/src/calendar-cut.ts`; "a past day's range that misfits its
-  own start" in `opening-hours-calendar.test.ts`). The editor shows an
+  check for a closed-all-day change and for paint). The editor shows an
   unreadable clock but provides no repair path. The request cases are in
   `apps/server/src/business-day-start.test.ts`; historical reports and frozen close/fiscal rows
   are compared in `apps/server/src/business-day-history.test.ts`.

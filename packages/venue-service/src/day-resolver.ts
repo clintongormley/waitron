@@ -3,10 +3,8 @@ import { readVenueClockAndPlace, floorZones, type Transaction } from "@waitron/d
 import type { PreparedServiceDay } from "@waitron/module";
 import { cutoverForBusinessDay, type BusinessDayClock } from "@waitron/shared";
 import { layerPaint, layerZonePaint } from "./day-paint.js";
-import { cutToOwnDay } from "./calendar-cut.js";
 import { addDays, weekdayOf } from "./hours-rules.js";
 import type { LocalDate } from "./hours-types.js";
-import { serviceDayWallContext, type ServiceDayContext } from "./service-day-context.js";
 import { seasonOn, type Season } from "./season-rules.js";
 import { readDepartmentSeasonWeeks, readZoneSeasonWeeks, type SeasonDays } from "./season-weeks.js";
 import { readSeasons } from "./seasons.js";
@@ -35,52 +33,13 @@ function fromChangeover<T extends { startsAt: string; endsAt: string }>(
   return [...ranges].sort((a, b) => rangeSpan(a, cutover).start - rangeSpan(b, cutover).start);
 }
 
-/** Each day's season ranges as {@link cutToOwnDay} draws them, `anchor` being the start in force
- *  when the days are read. */
-export interface CalendarCut {
-  anchor: string;
-}
-
-type WallDay = Pick<ServiceDayContext, "dayCutover" | "endMinute">;
-
-/** Each day's own start and length for {@link cutSeason}; undefined when nothing is cut. */
-function cutDays(
-  clock: BusinessDayClock,
-  businessDays: readonly LocalDate[],
-  cut: CalendarCut | undefined,
-): { anchor: string; days: ReadonlyMap<LocalDate, WallDay> } | undefined {
-  // Without start changes every day's clock-face span (endMinute) is 1440 minutes from the
-  // clock's one start, and that start is the anchor, so no range is cut.
-  if (cut === undefined || clock.cutoverChanges.length === 0) return undefined;
-  return {
-    anchor: cut.anchor,
-    days: new Map(businessDays.map((day) => [day, serviceDayWallContext(clock, day)])),
-  };
-}
-
-function cutSeason<T extends ClosedRange>(
-  ranges: readonly T[],
-  cut: ReturnType<typeof cutDays>,
-  day: LocalDate,
-  painted: boolean,
-): readonly T[] {
-  if (cut === undefined || ranges.length === 0) return ranges;
-  const own = cut.days.get(day)!;
-  // The paint layer works on one 1440-minute day and skips a range crossing its changeover.
-  const drawn = painted ? { ...own, endMinute: Math.min(own.endMinute, 1440) } : own;
-  return ranges.flatMap((range) => cutToOwnDay(range, drawn, cut.anchor) ?? []);
-}
-
 function resolveDayRanges<T extends ClosedRange>(
   seasonRanges: readonly T[],
   special: SpecialDayOccurrence | null | undefined,
-  wall: ReturnType<typeof cutDays>,
-  day: LocalDate,
   overlay: (season: readonly T[], special: SpecialDayOccurrence) => T[],
 ): readonly T[] {
   if (special?.closedAllDay) return [];
-  const season = cutSeason(seasonRanges, wall, day, special != null);
-  return special == null ? season : overlay(season, special);
+  return special == null ? seasonRanges : overlay(seasonRanges, special);
 }
 
 /** Each day's season, and the special day standing on it, for the days it was read for. */
@@ -234,7 +193,6 @@ export async function resolveDepartmentsDays(
   businessDays: readonly LocalDate[],
   clock: BusinessDayClock,
   given?: DayPlan,
-  cut?: CalendarCut,
 ): Promise<Map<string, Map<LocalDate, ResolvedDepartmentDay>>> {
   const resolved = new Map<string, Map<LocalDate, ResolvedDepartmentDay>>();
   if (businessDays.length === 0 || departmentIds.length === 0) return resolved;
@@ -246,7 +204,6 @@ export async function resolveDepartmentsDays(
     seasonDays(plan, businessDays),
   );
   const cutovers = new Map(businessDays.map((day) => [day, cutoverForBusinessDay(clock, day)]));
-  const wall = cutDays(clock, businessDays, cut);
   for (const departmentId of departmentIds) {
     const weeks = allWeeks.get(departmentId) ?? new Map<string, ServiceRange[][]>();
     const days = new Map<LocalDate, ResolvedDepartmentDay>();
@@ -256,8 +213,6 @@ export async function resolveDepartmentsDays(
       const ranges = resolveDayRanges(
         (seasonId === null ? undefined : weeks.get(seasonId)?.[weekdayOf(day)]) ?? [],
         plan.special.get(day),
-        wall,
-        day,
         (season, special) => layerPaint(season, special.paint.get(departmentId) ?? [], cutover),
       );
       days.set(day, { businessDay: day, seasonId, ranges: fromChangeover(ranges, cutover) });
@@ -275,7 +230,6 @@ export async function resolveZoneClosedDays(
   businessDays: readonly LocalDate[],
   clock: BusinessDayClock,
   given?: DayPlan,
-  cut?: CalendarCut,
 ): Promise<Map<string, Map<LocalDate, ClosedRange[]>>> {
   const resolved = new Map<string, Map<LocalDate, ClosedRange[]>>();
   if (zoneIds?.length === 0 || businessDays.length === 0) return resolved;
@@ -292,7 +246,6 @@ export async function resolveZoneClosedDays(
     seasonDays(plan, businessDays),
   );
   const cutovers = new Map(businessDays.map((day) => [day, cutoverForBusinessDay(clock, day)]));
-  const wall = cutDays(clock, businessDays, cut);
   for (const zoneId of zones) {
     const days = new Map<LocalDate, ClosedRange[]>();
     for (const day of businessDays) {
@@ -301,8 +254,6 @@ export async function resolveZoneClosedDays(
       const ranges = resolveDayRanges(
         (seasonId === null ? undefined : weeks.get(zoneId)?.get(seasonId)?.[weekdayOf(day)]) ?? [],
         plan.special.get(day),
-        wall,
-        day,
         (season, special) => layerZonePaint(season, special.zonePaint.get(zoneId) ?? [], cutover),
       );
       days.set(day, fromChangeover(ranges, cutover));

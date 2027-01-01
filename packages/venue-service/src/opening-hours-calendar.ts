@@ -1,7 +1,6 @@
 import { readVenueClock, readVenueClockAndPlace, type Transaction } from "@waitron/db";
 import type { BusinessDayClock } from "@waitron/shared";
 import { readBusinessDayScheduleStatus } from "./business-day-schedule.js";
-import { calendarCutAnchor } from "./calendar-cut.js";
 import {
   readDayPlan,
   resolveDepartmentsDays,
@@ -66,7 +65,6 @@ export async function readOpeningHoursYear(
     holidays.facts,
     clock,
     seasons,
-    at,
   );
   return {
     ...status,
@@ -220,14 +218,12 @@ export async function readOpeningHoursMonth(
   const status = await readBusinessDayScheduleStatus(tx, frame.clock, at);
   const departments = await readActiveDepartments(tx);
   const zones = await readServiceZones(tx);
-  const cut = { anchor: calendarCutAnchor(frame.clock, at) };
   const hours = await resolveDepartmentsDays(
     tx,
     departments.map(({ id }) => id),
     dates,
     clock,
     plan,
-    cut,
   );
   const closures = await resolveZoneClosedDays(
     tx,
@@ -235,7 +231,6 @@ export async function readOpeningHoursMonth(
     dates,
     clock,
     plan,
-    cut,
   );
   const specialOn = (day: CalendarMonthPlan["days"][number]) => {
     const storedDate = frame.plan.special.get(day.date)?.storedDate;
@@ -284,7 +279,6 @@ export interface SeasonDays {
 export async function readSeasonDays(
   tx: Transaction,
   dates: readonly LocalDate[],
-  at: Date,
 ): Promise<SeasonDays> {
   const days = [...new Set(dates)];
   const stored = await readVenueClock(tx);
@@ -296,14 +290,12 @@ export async function readSeasonDays(
   };
   const departments = await readActiveDepartments(tx);
   const zones = await readServiceZones(tx);
-  const cut = { anchor: calendarCutAnchor(stored, at) };
   const hours = await resolveDepartmentsDays(
     tx,
     departments.map(({ id }) => id),
     days,
     clock,
     plan,
-    cut,
   );
   const closures = await resolveZoneClosedDays(
     tx,
@@ -311,7 +303,6 @@ export async function readSeasonDays(
     days,
     clock,
     plan,
-    cut,
   );
   return {
     days: days.map((date) => ({
