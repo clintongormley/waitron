@@ -97,7 +97,6 @@ describe("VENUE_SERVICE", () => {
       "replaceDeletedPeriodMenus",
       "requestDepartmentTransfer",
       "rescopeBillNumbers",
-      "resolveDefaultMenu",
       "resolveDepartmentService",
       "resolveExtraMakers",
       "resolveMakers",

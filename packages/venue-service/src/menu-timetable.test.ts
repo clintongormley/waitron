@@ -61,7 +61,7 @@ import {
   readOpeningHoursModel,
   readMenuDeletePeriods,
   replaceMenuWeek,
-  resolveDefaultMenu,
+  servedDefault,
   resolveDepartmentService,
   saveMenuPeriod,
   updateMenuPeriod,
@@ -2365,6 +2365,7 @@ describe("the offers a zone lists at an instant", () => {
       await updateMenuPeriod(tx, v.periods.noon, { staffMenuIds: [v.menus.Drinks] });
       const offers = await listZoneOffers(tx, v.bar, { at });
       expect(offers.defaultMenuId).toBe(v.menus.Drinks);
+      expect((await menuState(tx, v.bar, at)).defaultMenuId).toBe(v.menus.Drinks);
       expect(await VENUE_SERVICE.resolveZoneMainMenu(tx, v.bar, at)).toBe(v.menus.Lunch);
     });
   });
@@ -2372,10 +2373,13 @@ describe("the offers a zone lists at an instant", () => {
   it("resolves the default among the menus a caller already found served", async () => {
     const v = await timed();
     const at = madrid(MONDAY, "10:00");
-    const served = (ids: string[]) => scoped((tx) => resolveDefaultMenu(tx, v.bar, at, ids));
-    expect(await served([v.menus.Breakfast, v.menus.Coffee])).toBe(v.menus.Breakfast);
-    expect(await served([v.menus.Drinks, v.menus.Breakfast])).toBe(v.menus.Breakfast);
-    expect(await served([])).toBeNull();
+    const service = await scoped((tx) =>
+      resolveDepartmentService(tx, v.restaurant, at, { zone: { zoneId: v.bar, counter: true } }),
+    );
+    const served = (ids: string[]) => servedDefault(service, ids);
+    expect(served([v.menus.Breakfast, v.menus.Coffee])).toBe(v.menus.Breakfast);
+    expect(served([v.menus.Drinks, v.menus.Breakfast])).toBe(v.menus.Breakfast);
+    expect(served([])).toBeNull();
   });
 });
 
@@ -2411,6 +2415,14 @@ describe("statements", () => {
       prepared.mockRestore();
       return texts;
     });
+
+  it("reads department opening hours once when the zone has no closures", async () => {
+    const v = await timed();
+    const statements = await statementsOf((tx) => menuState(tx, v.bar, madrid(MONDAY, "10:00")));
+    expect(
+      statements.filter((text) => /from "opening_hours".*"department_id" is not null/.test(text)),
+    ).toHaveLength(1);
+  });
 
   it("reads the live versions for a day of collection menus together", async () => {
     const v = await timed();

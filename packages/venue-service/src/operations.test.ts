@@ -2800,6 +2800,7 @@ describe("zone offers from the published menus", () => {
       ];
       const before = await menuState(tx, venue.diningZone);
       expect({ ...before, menus: before.menus.map(stateVersionOf) }).toEqual({
+        defaultMenuId: venue.menuId,
         service: {
           open: true,
           zoneOpen: true,
@@ -2868,13 +2869,14 @@ describe("zone offers from the published menus", () => {
       const { menus: served, unavailable } = await menuState(tx, venue.diningZone);
       // One of them is the last-orders revision's single read of the Routes, the category tree and
       // the stations.
-      expect(prepared).toHaveBeenCalledTimes(18);
+      expect(prepared).toHaveBeenCalledTimes(16);
       expect(served.map(stateVersionOf)).toEqual(menus);
       expect({ ...unavailable, products: [...unavailable.products].sort() }).toEqual({
         products: [venue.productId, venue.burger, venue.large, venue.extraMint].sort(),
         optionLabels: [WITH_ICE],
       });
       await expect(menuState(tx, UNKNOWN_ID)).resolves.toEqual({
+        defaultMenuId: null,
         service: {
           open: false,
           zoneOpen: true,

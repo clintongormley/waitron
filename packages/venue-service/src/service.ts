@@ -64,7 +64,6 @@ import { kitchenNoteKey, readKitchenNotes, writeKitchenNote } from "./order-kitc
 import {
   replaceDeletedPeriodMenus,
   readMenuDeletePeriods,
-  resolveDefaultMenu,
   resolveDepartmentService,
   resolveNextDepartmentMenu,
   resolveZoneMainMenu,
@@ -218,7 +217,6 @@ export const VENUE_SERVICE: VenueServiceContribution = {
   openStationForToday,
   listZoneOffers,
   listZoneSetMenus,
-  resolveDefaultMenu,
   menuState,
   readZoneClosingStates,
   resolveNewOrderZone,

@@ -9,7 +9,7 @@ export { effectiveTableOrdering } from "./operations-service-zones.js";
 import { activeServiceZones, applyCounterService } from "./operations-service-zones.js";
 import { rangeSpanInDay } from "./service-day.js";
 import { stopInstant } from "./last-orders.js";
-import { readServiceDayPlan, serviceDayOf } from "./day-resolver.js";
+import { readServiceDay, serviceDayOf } from "./day-resolver.js";
 import { specialDayReadiness } from "./special-days.js";
 import type { LocalDate } from "./hours-types.js";
 import { closedZoneIdsIn, zoneClosureDays } from "./zone-closed-times.js";
@@ -68,6 +68,7 @@ import {
   type ServiceZoneOffers,
 } from "./zone-offers.js";
 import {
+  servedDefault,
   collectionPeriods,
   departmentDay,
   periodMainMenus,
@@ -1014,7 +1015,7 @@ export async function listZoneOffers(
 
 export async function collectionDay(tx: Transaction, zoneId: string, at: Date) {
   const { departmentId } = await resolveZoneContext(tx, zoneId);
-  const prepared = await readServiceDayPlan(tx, at);
+  const prepared = await readServiceDay(tx, at);
   const { moment, clock, plan } = prepared;
   const day = await departmentDay(tx, departmentId, moment ?? null, clock, plan);
   const choices = new Map(collectionPeriods(day).map(({ id, menuId }) => [id, menuId]));
@@ -1084,7 +1085,7 @@ export async function listZoneSetMenus(
 async function orderableMenuIdsAt(tx: Transaction, zoneId: string, at: Date) {
   const { departmentId, serviceMode } = await resolveZoneContext(tx, zoneId);
   const service = await resolveDepartmentService(tx, departmentId, at, {
-    ...(await readServiceDayPlan(tx, at)),
+    ...(await readServiceDay(tx, at)),
     zone: { zoneId, counter: serviceMode !== "table_tab" },
   });
   return service.orderableMenuIds;
@@ -1153,6 +1154,7 @@ export async function menuState(
         keepOpen: null,
         closedZoneName: null,
       },
+      defaultMenuId: null,
       menus: [],
       unavailable: { products: [], optionLabels: [] },
       liveFields: NO_LIVE_FIELDS,
@@ -1182,6 +1184,10 @@ export async function menuState(
       keepOpen: service.keepOpen,
       closedZoneName,
     },
+    defaultMenuId: servedDefault(
+      service,
+      published.map((menu) => menu.menuId),
+    ),
     menus: published.map(({ menuId, versionId }) => ({
       menuId,
       versionId,
@@ -1676,7 +1682,7 @@ async function zoneServiceState(
   at: Date,
   mode: OrderStart | "collection",
 ) {
-  const prepared = await readServiceDayPlan(tx, at);
+  const prepared = await readServiceDay(tx, at);
   const service = await resolveDepartmentService(tx, departmentId, at, {
     ...prepared,
     ...(mode === "collection"

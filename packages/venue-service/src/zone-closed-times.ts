@@ -185,6 +185,9 @@ export async function zoneClosureDays(
     (prepared?.moment?.businessDay === moment.businessDay ? prepared.plan : undefined) ??
     (await readDayPlan(tx, [moment.businessDay]));
   const closures = await resolveZoneClosedDays(tx, zoneIds, [moment.businessDay], clock, plan);
+  for (const [id, days] of closures) {
+    if (!days.get(moment.businessDay)?.length) closures.delete(id);
+  }
   const parents =
     closures.size === 0
       ? []

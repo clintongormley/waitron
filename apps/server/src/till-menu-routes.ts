@@ -181,19 +181,13 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
           await VENUE_SERVICE.menuState(tx, zone, at),
           at,
         );
-        const defaultMenuId = await VENUE_SERVICE.resolveDefaultMenu(
-          tx,
-          zone,
-          at,
-          menuState.menus.map((menu) => menu.menuId),
-        );
         const setupRead = await readTillSetup(tx, deps, device);
         const dining = VENUE_SERVICE.diningStartOf(
           await VENUE_SERVICE.resolveSalePolicy(tx, zone),
           setupRead.setup.takeawayVat,
           "basket",
         );
-        return { state: { ...menuState, defaultMenuId, dining }, setupRead };
+        return { state: { ...menuState, dining }, setupRead };
       });
       return c.json({
         ...state,
