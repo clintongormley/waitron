@@ -395,15 +395,7 @@ export async function listPrintProblems(tx: Transaction, partyId: string, now: D
     includeWaiting: true,
   });
 }
-/** Which of `orderIds` have a printing problem at `stationId`. */
-export async function ordersWithPrintProblem(
-  tx: Transaction,
-  stationId: string,
-  orderIds: readonly string[],
-  now: Date,
-): Promise<Set<string>> {
-  return (await stationOrdersWithPrintProblem(tx, [stationId], orderIds, now)).get(stationId)!;
-}
+
 /**
  * For each of `stationIds`, which of `orderIds` have a printing problem there, less a failed
  * ticket whose dishes a printer serving fewer stations printed there, such as the pass's when the

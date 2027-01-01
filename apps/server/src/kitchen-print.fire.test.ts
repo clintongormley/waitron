@@ -26,7 +26,7 @@ import { setStationPrinting } from "./testing/station-printing.js";
 import { placeGroups } from "./testing/group-submit-fixture.js";
 import { recordHeldPaper } from "./order-group-hold-paper.js";
 import { attachPrinterToStation } from "./station-printers.js";
-import { ordersWithPrintProblem } from "./kitchen-ticket-problems.js";
+import { stationOrdersWithPrintProblem } from "./kitchen-ticket-problems.js";
 import { reprintOrderTickets } from "./kitchen-ticket-reprint.js";
 import { enqueueCorrectionSlips } from "./kitchen-ticket-corrections.js";
 import { enqueueKitchenTickets } from "./kitchen-ticket-enqueue.js";
@@ -732,7 +732,9 @@ describe("a station printer that was deleted", () => {
         "RECALLED",
       );
       const corrected = await fresh();
-      const problems = await ordersWithPrintProblem(tx, kitchenStation.id, [orderId], new Date());
+      const problems = (
+        await stationOrdersWithPrintProblem(tx, [kitchenStation.id], [orderId], new Date())
+      ).get(kitchenStation.id)!;
       return { p, q, fired, reprinted, corrected, problems, before };
     });
 
@@ -762,12 +764,9 @@ describe("a station printer that was deleted", () => {
         const orderId = await fireNewOrder(tx, cfg, [line(steak)]);
         // Past the waiting window, so P's unprinted ticket is a printing problem before the delete.
         const later = new Date(Date.now() + JOBS_WAITING_MS + 60_000);
-        const problemsBefore = await ordersWithPrintProblem(
-          tx,
-          kitchenStation.id,
-          [orderId],
-          later,
-        );
+        const problemsBefore = (
+          await stationOrdersWithPrintProblem(tx, [kitchenStation.id], [orderId], later)
+        ).get(kitchenStation.id)!;
         const links = () =>
           tx.select().from(kitchenPrintJobs).where(eq(kitchenPrintJobs.workingOrderId, orderId));
         const linksBefore = await links();
@@ -779,7 +778,9 @@ describe("a station printer that was deleted", () => {
           orderId,
           added: (await printJobsFor(tx)).length - count,
           problemsBefore,
-          problems: await ordersWithPrintProblem(tx, kitchenStation.id, [orderId], later),
+          problems: (
+            await stationOrdersWithPrintProblem(tx, [kitchenStation.id], [orderId], later)
+          ).get(kitchenStation.id)!,
           linksBefore,
           linksAfter: await links(),
         };
@@ -842,7 +843,9 @@ describe("a station printer that was deleted", () => {
         .update(printers)
         .set({ active: false, deletedAt: new Date().toISOString() })
         .where(eq(printers.id, p));
-      return ordersWithPrintProblem(tx, kitchenStation.id, [orderId], new Date());
+      return (
+        await stationOrdersWithPrintProblem(tx, [kitchenStation.id], [orderId], new Date())
+      ).get(kitchenStation.id)!;
     });
     expect(problems).toEqual(new Set());
   });
