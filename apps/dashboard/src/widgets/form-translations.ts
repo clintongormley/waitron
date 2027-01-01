@@ -1,0 +1,149 @@
+import { LitElement, html } from "lit";
+import { customElement, property } from "lit/decorators.js";
+import { draftScopeFor, saveActionState, type DraftScope, type LeaveReason } from "@waitron/ui";
+import "@waitron/ui/src/components/wt-modal.js";
+import "@waitron/ui/src/components/wt-form-actions.js";
+import type { ContentLanguages } from "@waitron/shared";
+import type {
+  TranslationBatch,
+  TranslationItem,
+} from "@waitron/menu/src/content-translation-types.js";
+import type { ContentSuggestionView } from "@waitron/menu/src/content-suggestion-types.js";
+import { t } from "../i18n/t.js";
+import { TranslationDrafts } from "./content-translations-model.js";
+import "./content-translations-window.js";
+import { translations } from "./form-fields.js";
+import { sameValue } from "./product-editor-model.js";
+
+type Texts = Record<string, string>;
+export interface FormTranslationValue {
+  customerName: Texts | null;
+  description: Texts | null;
+  reviewedNames?: TranslationBatch;
+}
+
+@customElement("dashboard-form-translations")
+export class FormTranslations extends LitElement {
+  @property({ attribute: false }) config!: ContentLanguages;
+  @property({ attribute: false }) item!: TranslationItem;
+  @property({ attribute: false }) offers: ContentSuggestionView[] = [];
+  @property({ attribute: false }) value!: FormTranslationValue;
+  @property({ attribute: false }) parentDescriptions?: Texts | null;
+  @property({ attribute: false }) draftParent?: object;
+  @property({ attribute: false }) done!: (value: FormTranslationValue) => void;
+  @property({ attribute: false }) cancel!: () => void;
+
+  #drafts!: TranslationDrafts;
+  #descriptions!: Texts;
+  #scope?: DraftScope<FormTranslationValue>;
+  #beforeClose?: (reason: LeaveReason) => Promise<boolean>;
+  readonly #media = matchMedia("(max-width: 600px)");
+  readonly #refresh = () => this.requestUpdate();
+
+  override connectedCallback() {
+    super.connectedCallback();
+    this.#media.addEventListener("change", this.#refresh);
+    this.#reset();
+    const { scope, coordinator } = draftScopeFor(this, {
+      id: this,
+      parent: this.draftParent,
+      current: () => this.#result(),
+      snapshot: (value) => structuredClone(value),
+      equal: sameValue,
+      restore: () => this.#reset(),
+    });
+    this.#scope = scope;
+    if (coordinator)
+      this.#beforeClose = async (reason) =>
+        (await coordinator.request({ scopes: [this], reason, proceed() {} })) === "proceeded";
+  }
+
+  override disconnectedCallback() {
+    this.#media.removeEventListener("change", this.#refresh);
+    this.#scope?.dispose();
+    super.disconnectedCallback();
+  }
+
+  #reset() {
+    this.#descriptions = { ...this.value.description };
+    const cells = this.item.cells.map((cell) => {
+      const text = this.value.customerName?.[cell.language] ?? null;
+      return { ...cell, text, effectiveText: text || cell.inheritedText };
+    });
+    const waiting = this.offers.filter(
+      (offer) => !this.value.reviewedNames?.edits.some((edit) => edit.language === offer.language),
+    );
+    this.#drafts = new TranslationDrafts(this.config, cells, waiting);
+  }
+
+  #result(): FormTranslationValue {
+    const customerName = { ...this.value.customerName };
+    const reviewed = new Map(this.value.reviewedNames?.edits.map((edit) => [edit.language, edit]));
+    for (const edit of this.#drafts.submission().edits) {
+      customerName[edit.language] = edit.text ?? "";
+      if (this.item.id) reviewed.set(edit.language, edit);
+    }
+    return {
+      customerName: translations(customerName),
+      description: translations(this.#descriptions),
+      ...(reviewed.size ? { reviewedNames: { edits: [...reviewed.values()] } } : {}),
+    };
+  }
+
+  #change() {
+    this.#scope?.changed();
+    this.requestUpdate();
+  }
+
+  override firstUpdated() {
+    this.requestUpdate();
+  }
+
+  override render() {
+    const phone = this.#media.matches;
+    const action = saveActionState(this.#scope, {
+      savableAtOpen: this.#drafts.staged().length > 0,
+    });
+    return html`<wt-modal
+      open
+      size="wide"
+      .height=${phone ? undefined : "medium"}
+      heading=${this.item.name || t("content_languages.edit_translations")}
+      .beforeClose=${this.#beforeClose}
+      @wt-close=${(event: Event) => {
+        event.stopPropagation();
+        this.cancel();
+      }}
+    >
+      <dashboard-content-translation-window
+        fieldsOnly
+        .rows=${[this.item]}
+        .languages=${this.config.languages}
+        .drafts=${this.#drafts}
+        .width=${phone ? "phone" : "desktop"}
+        .actions=${this.shadowRoot?.querySelector("wt-form-actions")}
+        .descriptions=${this.#descriptions}
+        .parentDescriptions=${this.parentDescriptions}
+        @translation-change=${this.#change}
+        @description-change=${(event: CustomEvent<Texts>) => {
+          this.#descriptions = event.detail;
+          this.#change();
+        }}
+      ></dashboard-content-translation-window>
+      <wt-form-actions slot="footer">
+        <wt-button
+          slot="cancel"
+          variant="secondary"
+          @click=${() => void this.shadowRoot!.querySelector("wt-modal")!.requestClose("cancel")}
+          >${t("action.cancel")}</wt-button
+        >
+        <wt-button
+          variant=${action.variant}
+          ?disabled=${action.unchanged}
+          @click=${() => this.done(this.#result())}
+          >${t("action.done")}</wt-button
+        >
+      </wt-form-actions>
+    </wt-modal>`;
+  }
+}

@@ -206,6 +206,7 @@ export function optionalTextFields(
   placeholder: string | ((locale: string) => string) = "",
   defaultLanguage?: string,
   options: {
+    omitLanguage?: boolean;
     languageName?: (locale: string) => string;
     textarea?: { readValue: () => Record<string, string> };
   } = {},
@@ -213,7 +214,9 @@ export function optionalTextFields(
   return context.locales.map((locale) => {
     const fieldContext = { ...context, wrapLabel: true };
     const name = `${key}-${locale}`;
-    const fieldLabel = `${label} · ${(options.languageName ?? formLanguageName)(locale)}`;
+    const fieldLabel = options.omitLanguage
+      ? label
+      : `${label} · ${(options.languageName ?? formLanguageName)(locale)}`;
     const text = languageText(value, locale);
     const fallback =
       typeof placeholder === "function"

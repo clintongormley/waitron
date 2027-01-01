@@ -2674,6 +2674,13 @@ For a variant, pass `parentDescriptions` for hints while every description is bl
 Listen on the window for `description-change`. Its `detail` holds the new map, separate
 from the name edits in `TranslationDrafts`.
 
+When you open translations from a form, mount `dashboard-form-translations` for that
+opening. Pass the language configuration, item, waiting offers and current form values.
+Use an empty item id for a new product. The dialog uses `fieldsOnly` to omit the link
+back to the editor. On **Done**, put the returned names, descriptions and any
+`reviewedNames` into your draft. Remove the dialog on **Done** or **Cancel**.
+The form owns **Save**.
+
 For editable rows such as the zones on Department details, line up the fields and actions
 across rows. On a phone, keep the action beside the name and put Service below it. Wrap a
 refusal under its field. Add an empty row without choosing a service and focus its name.
