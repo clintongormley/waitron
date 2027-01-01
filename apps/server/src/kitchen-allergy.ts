@@ -152,8 +152,6 @@ export async function resolveKitchenAllergyBlocks(
       ),
     );
   if (tickets.length === 0) return new Map();
-  const parents = [...new Set(tickets.map((ticket) => ticket.parentId ?? ticket.lineId))];
-  const byParent = await readAsServedAllergens(tx, parents);
   const guestsByLine = new Map<string, PartyAllergyGuest & { acceptedClashes?: AllergenMap }>();
   const owners = await allergyOwners(tx, tickets);
   const parties = new Map<string | { orderId: string }, PartyAllergyGuest[]>();
@@ -167,6 +165,10 @@ export async function resolveKitchenAllergyBlocks(
         guestsByLine.set(tick.workingLineId, { ...guest, acceptedClashes: tick.acceptedClashes });
     }
   }
+  if ([...parties.values()].every((guests) => guests.length === 0))
+    return new Map(tickets.map(({ id }) => [id, null]));
+  const parents = [...new Set(tickets.map((ticket) => ticket.parentId ?? ticket.lineId))];
+  const byParent = await readAsServedAllergens(tx, parents);
   const blocks = new Map<string, KitchenAllergyBlock | null>();
   for (const ticket of tickets) {
     const parentId = ticket.parentId ?? ticket.lineId;
@@ -595,21 +597,25 @@ export async function notifyKitchenAllergyDestination(
     tx,
     rows.map((row) => row.id),
   );
-  const cancelled = await readLineCancellations(
-    tx,
-    rows.map((row) => row.lineId),
-  );
-  const byOrder = new Map<
-    string,
-    (CorrectionItem & { allergyBlock: KitchenAllergyBlock | null })[]
-  >();
-  for (const row of rows) {
+  const changed = rows.flatMap((row) => {
     const copy = copies.get(row.id);
     if (
       copy === undefined ||
       fingerprint({ block: copy.originalBlock }) === fingerprint({ block: copy.currentBlock })
     )
-      continue;
+      return [];
+    return [{ row, copy }];
+  });
+  if (!changed.length) return;
+  const cancelled = await readLineCancellations(
+    tx,
+    changed.map(({ row }) => row.lineId),
+  );
+  const byOrder = new Map<
+    string,
+    (CorrectionItem & { allergyBlock: KitchenAllergyBlock | null })[]
+  >();
+  for (const { row, copy } of changed) {
     const quantity = Math.min(
       row.firedQuantity ?? row.quantity,
       serviceQuantities(row.quantity, row.served, cancelled.get(row.lineId) ?? 0).remaining,

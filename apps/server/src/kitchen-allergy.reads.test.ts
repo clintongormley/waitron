@@ -33,8 +33,9 @@ import {
   type PartyVenue,
 } from "./testing/party-venue.js";
 import { createStation } from "./kitchen.js";
-import { resolveKitchenAllergyBlocks } from "./kitchen-allergy.js";
-import { readLineNutrition } from "./line-nutrition.js";
+import * as serviceState from "./line-service-state.js";
+import * as lineNutrition from "./line-nutrition.js";
+import { notifyKitchenAllergyDestination, resolveKitchenAllergyBlocks } from "./kitchen-allergy.js";
 import { routeProductTo } from "./testing/zone-offers.js";
 import { republishMenus } from "./testing/publish-menu.js";
 import { mergeBills } from "./testing/bill-action-fixture.js";
@@ -196,7 +197,7 @@ describe("A669 reads", () => {
     const lineIds = tickets.map((ticket) => ticket.workingOrderLineId);
     const { blocks, nutrition } = await inTx(v, async (tx) => ({
       blocks: await resolveKitchenAllergyBlocks(tx, [tickets[0]!.id]),
-      nutrition: await readLineNutrition(tx, lineIds),
+      nutrition: await lineNutrition.readLineNutrition(tx, lineIds),
     }));
     expect(blocks.get(tickets[0]!.id)).toEqual({
       ...original,
@@ -484,6 +485,48 @@ describe("A669 reads", () => {
         ),
       ).toEqual(ownCopies);
     }
+  });
+
+  it("keeps an explicit empty copy for each dish without reading ingredients when no guest remains", async () => {
+    const p = await sent();
+    await inTx(v, async (tx) => {
+      await VENUE_SERVICE.writePartyAllergy(
+        tx,
+        p.partyId,
+        { answer: "none", guests: [] },
+        OPERATOR,
+      );
+      const ids = p.tickets.map(({ id }) => id);
+      const read = vi.spyOn(lineNutrition, "readLineNutrition");
+      try {
+        expect(await resolveKitchenAllergyBlocks(tx, ids)).toEqual(
+          new Map(ids.map((id) => [id, null])),
+        );
+        expect(read.mock.calls.length).toBe(0);
+      } finally {
+        read.mockRestore();
+      }
+    });
+  });
+
+  it("checks cancellations only for changed instructions at the destination", async () => {
+    const { tickets } = await sent();
+    const ids = tickets.map(({ id }) => id);
+    await inTx(v, async (tx) => {
+      const read = vi.spyOn(serviceState, "readLineCancellations");
+      try {
+        await notifyKitchenAllergyDestination(tx, v.cfg, ids);
+        expect.soft(read.mock.calls.length).toBe(0);
+        read.mockClear();
+        await VENUE_SERVICE.setTicketAllergyCurrent(tx, ids[0]!, current);
+        await notifyKitchenAllergyDestination(tx, v.cfg, ids);
+        expect(read.mock.calls.map(([, lines]) => lines)).toEqual([
+          [tickets[0]!.workingOrderLineId],
+        ]);
+      } finally {
+        read.mockRestore();
+      }
+    });
   });
 
   it("reads copies once for a station batch and once for the whole pass board", async () => {
