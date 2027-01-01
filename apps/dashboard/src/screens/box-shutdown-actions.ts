@@ -19,18 +19,18 @@ export function renderShutdownPauseActions(
       : (["retry", retryCheck ? "retry_check" : "retry"] as const);
   return html`
     <wt-button
-      variant="primary"
-      data-test=${`box-shutdown-${decision}`}
-      ?disabled=${busy}
-      @click=${() => choose(decision)}
-      >${t(`box_status.shutdown.${label}`)}</wt-button
-    >
-    <wt-button
       variant="danger"
       data-test="box-shutdown-anyway"
       ?disabled=${busy}
       @click=${confirmUnchecked}
       >${t("box_status.shutdown.anyway")}</wt-button
+    >
+    <wt-button
+      variant="primary"
+      data-test=${`box-shutdown-${decision}`}
+      ?disabled=${busy}
+      @click=${() => choose(decision)}
+      >${t(`box_status.shutdown.${label}`)}</wt-button
     >
   `;
 }
