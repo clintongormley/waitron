@@ -2,12 +2,7 @@ import { attendanceMailRows, setAttendanceMail } from "../test/fixtures.js";
 import { describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { attendanceFixture } from "../test/attendance-fixture.js";
-import {
-  appendToChain,
-  attendanceQuestions,
-  enqueueAttendanceDay,
-  upsertAttendanceQuestion,
-} from "./index.js";
+import { attendanceQuestions, enqueueAttendanceDay, upsertAttendanceQuestion } from "./index.js";
 
 const f = attendanceFixture();
 const morning = () => f.plan("morning", "2026-01-05T09:00:00Z", "2026-01-05T12:00:00Z");
@@ -141,27 +136,7 @@ describe("attendance obligations follow current clock and planning evidence", ()
   });
   it("retains a replaced old start as missing and leaves the newer open interval unchanged", async () => {
     const old = await f.open();
-    await f.run((tx) =>
-      appendToChain(
-        tx,
-        { nodeId: f.nodeId },
-        {
-          personId: f.personId,
-          entryKind: "in",
-          eventAt: "2026-01-06T09:00:00.000Z",
-          eventOffsetMinutes: 0,
-          recordedByPersonId: f.personId,
-          origin: f.event("").origin,
-          extension: {
-            authorKind: "worker",
-            direction: null,
-            missingEntryKind: null,
-            respondsToEntryId: null,
-            payPeriodClosureId: null,
-          },
-        },
-      ),
-    );
+    await f.clockInAgain("2026-01-06T09:00:00.000Z");
     const before = await f.state();
     await f.process();
     expect((await f.state()).entries).toEqual(before.entries);

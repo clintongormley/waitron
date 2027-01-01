@@ -1,6 +1,16 @@
-import { beforeEach, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
+import { newId } from "@waitron/db";
 import { seedBusinessDay } from "@waitron/db/testing/seed.js";
 import { attendanceFixture } from "../test/attendance-fixture.js";
+import {
+  attendanceDays,
+  enqueueAttendanceDay,
+  executeAttendanceCommand,
+  listPendingAttendanceQuestions,
+  type AttendanceFact,
+  type PlannedAttendanceShift,
+} from "./index.js";
+import { readAttendanceRevision } from "./attendance-responses.js";
 
 const f = attendanceFixture();
 beforeEach(() => seedBusinessDay(f.suite.db, { timeZone: "UTC", dayCutover: "04:00" }));
@@ -105,5 +115,131 @@ it("an overnight legal break end remains activity after the day changeover", asy
   expect((await f.entries()).at(-1)).toMatchObject({
     entryKind: "out",
     eventAt: "2026-01-06T05:00:00.000Z",
+  });
+});
+
+describe("a clock-in with no clock-out belongs to one day", () => {
+  const lunch = (date: string) => f.plan(`lunch ${date}`, `${date}T09:00:00Z`, `${date}T17:00:00Z`);
+  const processDay = async (
+    date: string,
+    planned: PlannedAttendanceShift[] = [],
+    facts: AttendanceFact[] = [],
+  ) => {
+    const startAt = new Date(`${date}T04:00:00Z`);
+    const day = {
+      businessDay: date,
+      startAt: startAt.toISOString(),
+      endAt: new Date(startAt.getTime() + 86_400_000).toISOString(),
+    };
+    await f.run((tx) => enqueueAttendanceDay(tx, day));
+    return f.process({ day, now: new Date(day.endAt), planned, facts });
+  };
+  const asked = async (personId = f.personId) =>
+    (await f.run((tx) => listPendingAttendanceQuestions(tx, personId))).map((q) => [
+      q.day.businessDay,
+      q.shiftKey,
+      q.missingKinds,
+    ]);
+
+  it("one person's forgotten clock-out and missed next shift leave the next days worked through for everybody", async () => {
+    const open = await f.open();
+    await processDay("2026-01-05", [lunch("2026-01-05")]);
+    await processDay("2026-01-06", [
+      lunch("2026-01-06"),
+      { ...lunch("2026-01-06"), id: "other lunch", personId: f.other },
+    ]);
+    await processDay("2026-01-07", [
+      { ...lunch("2026-01-07"), id: "other next", personId: f.other },
+    ]);
+    expect(await asked()).toEqual([
+      ["2026-01-05", `in:${open}`, ["out"]],
+      ["2026-01-06", "rota:lunch 2026-01-06", ["in", "out"]],
+    ]);
+    expect(await asked(f.other)).toEqual([
+      ["2026-01-06", "rota:other lunch", ["in", "out"]],
+      ["2026-01-07", "rota:other next", ["in", "out"]],
+    ]);
+    const days = await f.suite.db.select().from(attendanceDays);
+    expect(days).toHaveLength(3);
+    for (const day of days) expect(day.evaluatedRevision).toBe(day.dirtyRevision);
+  });
+
+  it("a later clock-in leaves the missed shift between them its own question", async () => {
+    const open = await f.open();
+    await processDay("2026-01-05", [lunch("2026-01-05")]);
+    await f.clockInAgain("2026-01-07T09:05:00.000Z");
+    await f.run((tx) => f.backend.clockOut(tx, f.event("2026-01-07T17:00:00Z")));
+    await processDay("2026-01-06", [lunch("2026-01-06")]);
+    await processDay("2026-01-07", [lunch("2026-01-07")]);
+    expect(await asked()).toEqual([
+      ["2026-01-05", `in:${open}`, ["out"]],
+      ["2026-01-06", "rota:lunch 2026-01-06", ["in", "out"]],
+    ]);
+  });
+
+  it("a finish Waitron wrote at the next day's till use covers that day's shift only once answered", async () => {
+    const open = await f.open();
+    const use = f.tillUse("2026-01-05T10:00:00.000Z", "r1", "2026-01-06T10:00:00.000Z");
+    const closed = await processDay("2026-01-05", [lunch("2026-01-05")], use);
+    expect(closed.automaticEntryIds).toHaveLength(1);
+    await processDay("2026-01-06", [lunch("2026-01-06")], use);
+    expect(await asked()).toEqual([
+      ["2026-01-05", `in:${open}`, []],
+      ["2026-01-06", "rota:lunch 2026-01-06", ["in", "out"]],
+    ]);
+    const revision = await f.run((tx) => readAttendanceRevision(tx, f.personId));
+    await f.run((tx) =>
+      executeAttendanceCommand(tx, {
+        nodeId: f.nodeId,
+        requestedByPersonId: f.personId,
+        authorizedByPersonId: f.personId,
+        origin: f.event("").origin,
+        command: {
+          action: "confirm",
+          questionId: closed.questionIds[0]!,
+          commandId: newId(),
+          expectedRevision: revision,
+        },
+        now: new Date("2026-01-07T09:00:00Z"),
+      }),
+    );
+    await processDay("2026-01-06", [lunch("2026-01-06")], use);
+    expect(await asked()).toEqual([]);
+  });
+
+  it("a clock-in after the changeover for the night before is asked about on that night's day only", async () => {
+    const open = await f.open("2026-01-06T05:00:00Z");
+    await f.process({
+      planned: [f.plan("night", "2026-01-06T02:00:00Z", "2026-01-06T06:00:00Z")],
+      facts: [],
+      now: new Date("2026-01-06T06:00:00Z"),
+    });
+    await processDay("2026-01-06", [], [f.fact("2026-01-06T20:00:00Z", "evening")]);
+    expect(await asked()).toEqual([
+      ["2026-01-05", `in:${open}`, ["out"]],
+      ["2026-01-06", "activity:2026-01-06:after:start", ["in", "out"]],
+    ]);
+  });
+
+  it("a clock-in before the changeover covers the next day's shift once its real clock-out is there", async () => {
+    await f.open("2026-01-06T03:50:00Z");
+    await processDay("2026-01-05");
+    await f.run((tx) => f.backend.clockOut(tx, f.event("2026-01-06T12:00:00Z")));
+    await processDay("2026-01-06", [
+      f.plan("early", "2026-01-06T04:30:00Z", "2026-01-06T12:00:00Z"),
+    ]);
+    expect((await asked()).filter(([day]) => day === "2026-01-06")).toEqual([]);
+  });
+
+  it("a real clock-out added once both days are asked about answers the next day's missed shift", async () => {
+    const open = await f.open();
+    await processDay("2026-01-05", [lunch("2026-01-05")]);
+    await processDay("2026-01-06", [lunch("2026-01-06")]);
+    expect((await asked()).map(([day]) => day)).toEqual(["2026-01-05", "2026-01-06"]);
+    await f.run((tx) => f.backend.clockOut(tx, f.event("2026-01-06T12:00:00Z")));
+    await processDay("2026-01-06", [lunch("2026-01-06")]);
+    expect((await asked()).map(([, key]) => key)).toEqual([`in:${open}`]);
+    await processDay("2026-01-05", [lunch("2026-01-05")]);
+    expect(await asked()).toEqual([]);
   });
 });

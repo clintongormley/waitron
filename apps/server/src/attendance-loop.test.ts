@@ -95,6 +95,30 @@ async function snapshot() {
       .innerJoin(attendanceDays, eq(attendanceDays.id, attendanceQuestions.attendanceDayId)),
   };
 }
+async function publishShift(startsAt: string, endsAt: string): Promise<string> {
+  const [version] = await suite.db
+    .insert(rosterVersions)
+    .values({
+      periodStart: "2026-01-05",
+      periodEnd: "2026-01-11",
+      status: "published",
+      publishedAt: "2026-01-01T09:00:00.000Z",
+    })
+    .returning();
+  const [shift] = await suite.db
+    .insert(shifts)
+    .values({
+      personId,
+      startsAt,
+      endsAt,
+      startsOffsetMinutes: 60,
+      endsOffsetMinutes: 60,
+      rosterVersionId: version!.id,
+    })
+    .returning();
+  await withTransaction(suite.db, (tx) => markAttendanceSourceChanged(tx, "shift", shift!.id));
+  return shift!.id;
+}
 async function pass() {
   return (await import("./attendance-loop.js")).runAttendancePass(deps());
 }
@@ -155,27 +179,7 @@ describe("attendance duty pass", () => {
     ).toEqual({ processed: false, more: false });
   });
   it("retains overnight deferred work until its end without another source change", async () => {
-    const [version] = await suite.db
-      .insert(rosterVersions)
-      .values({
-        periodStart: "2026-01-05",
-        periodEnd: "2026-01-11",
-        status: "published",
-        publishedAt: "2026-01-01T09:00:00.000Z",
-      })
-      .returning();
-    const [shift] = await suite.db
-      .insert(shifts)
-      .values({
-        personId,
-        startsAt: "2026-01-06T01:00:00.000Z",
-        endsAt: "2026-01-06T05:00:00.000Z",
-        startsOffsetMinutes: 60,
-        endsOffsetMinutes: 60,
-        rosterVersionId: version!.id,
-      })
-      .returning();
-    await withTransaction(suite.db, (tx) => markAttendanceSourceChanged(tx, "shift", shift!.id));
+    const shiftId = await publishShift("2026-01-06T01:00:00.000Z", "2026-01-06T05:00:00.000Z");
     const { runAttendancePass } = await import("./attendance-loop.js");
     const early = new Date("2026-01-06T04:00:00Z");
     expect(await runAttendancePass({ ...deps(), now: () => early })).toEqual({
@@ -192,7 +196,7 @@ describe("attendance duty pass", () => {
       more: false,
     });
     expect((await snapshot()).questions).toMatchObject([
-      { shiftKey: `rota:${shift!.id}`, missingKinds: ["in", "out"] },
+      { shiftKey: `rota:${shiftId}`, missingKinds: ["in", "out"] },
     ]);
     expect((await snapshot()).work.filter((row) => row.businessDay === "2026-01-05")).toMatchObject(
       [{ nextDueAt: "2026-01-06T04:00:00.000Z" }],
@@ -926,6 +930,32 @@ describe("attendance runner job", () => {
       }
     }
     throw new Error("The month did not close after attendance settled");
+  });
+
+  it("closes the month with a forgotten clock-out and the next day's missed shift still unanswered", async () => {
+    await withTransaction(suite.db, (tx) =>
+      backend.clockIn(tx, {
+        nodeId,
+        personId,
+        at: "2026-01-05T09:00:00Z",
+        offsetMinutes: 60,
+        origin: jobOrigin("dashboard"),
+      }),
+    );
+    await publishShift("2026-01-06T09:00:00.000Z", "2026-01-06T17:00:00.000Z");
+    const { attendanceJob } = await import("./attendance-loop.js");
+    const at = new Date("2026-02-05T04:00:00Z");
+    const job = attendanceJob({ ...deps(), now: () => at, maxSleepMs: 86_400_000 });
+    const closures = () => suite.db.select().from(payPeriodClosures);
+    for (let i = 0; i < 6 && (await closures()).length === 0; i++)
+      await job.pass({ now: at, signal: new AbortController().signal });
+    expect(await closures()).toMatchObject([{ periodStart: "2026-01-01" }]);
+    expect(
+      (await snapshot()).questions.map((q) => [q.businessDay, q.missingKinds, q.resolvedByEntryId]),
+    ).toEqual([
+      ["2026-01-05", ["out"], null],
+      ["2026-01-06", ["in", "out"], null],
+    ]);
   });
 
   it("gives newly due attendance work precedence while a close waits for its write turn", async () => {
