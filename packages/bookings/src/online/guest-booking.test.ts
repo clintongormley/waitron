@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import {
   departments,
   diningTables,
+  outgoingMail,
   subscribeToChanges,
   withTransaction,
   type Transaction,
@@ -10,7 +11,7 @@ import { seedNode, seedVenue, seedZone } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import type { CheckOffer, GuestTimeAsk, OfferedBookingTime } from "@waitron/module";
 import { decimal } from "@waitron/shared";
-import { eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { getBooking, recordBookingAdvance } from "../bookings.js";
 import { bookings, bookingTables } from "../schema/bookings.js";
@@ -507,6 +508,66 @@ it("links a staff booking that has an email, and one without is erased", () =>
     expect(await saves.link(tx, id)).toEqual({ businessDay });
     expect(await saves.link(tx, randomUUID())).toBeNull();
   }));
+
+describe("the guest's emails", () => {
+  const mails = (tx: Transaction) =>
+    tx
+      .select({
+        kind: outgoingMail.kind,
+        subjectId: outgoingMail.subjectId,
+        status: outgoingMail.status,
+      })
+      .from(outgoingMail)
+      .orderBy(asc(outgoingMail.seq));
+
+  it.each([
+    [null, "booking_confirmed"],
+    ["always", "booking_requested"],
+  ] as const)("queues one when staff are asked for %s, and none when it is full", (asks, kind) =>
+    inVenue(async ({ save }, tx) => {
+      const id = idOf(await save(offers({ asks }), { kind: "request" }));
+      expect(await save(offers({ asks }), { kind: "request" })).toBe("full");
+      expect(await mails(tx)).toEqual([{ kind, subjectId: id, status: "pending" }]);
+    }),
+  );
+
+  it("queues one for a change that needs a fresh table, and none for the same booking again", () =>
+    inVenue(async ({ save, set, change, addTable }, tx) => {
+      await addTable("14", 6);
+      const id = idOf(await save());
+      await set(id, { chosenBy: "person" });
+      const confirmed = { kind: "booking_confirmed", subjectId: id };
+      expect(await change(id, {})).toEqual({ changed: false });
+      expect(await mails(tx)).toEqual([{ ...confirmed, status: "pending" }]);
+      expect(await change(id, { party: 5 })).toEqual({ changed: true });
+      expect(await mails(tx)).toEqual([
+        { ...confirmed, status: "cancelled" },
+        { kind: "booking_changed", subjectId: id, status: "pending" },
+      ]);
+    }));
+
+  it("queues one for a cancelled booking, once", () =>
+    inVenue(async ({ save }, tx) => {
+      const id = idOf(await save());
+      for (const freed of [true, false]) expect(await saves.cancel(tx, id, now)).toEqual({ freed });
+      expect(await mails(tx)).toEqual([
+        { kind: "booking_confirmed", subjectId: id, status: "cancelled" },
+        { kind: "booking_cancelled", subjectId: id, status: "pending" },
+      ]);
+      const queued = await tx.select({ at: outgoingMail.queuedAt }).from(outgoingMail);
+      expect(queued).toEqual(queued.map(() => ({ at: now.toISOString() })));
+    }));
+
+  it("queues none for a withdrawn request", () =>
+    inVenue(async ({ save, status }, tx) => {
+      const id = idOf(await save(offers({ asks: "always" }), { kind: "request" }));
+      await saves.cancel(tx, id, now);
+      expect(await status(id)).toBe("withdrawn");
+      expect(await mails(tx)).toEqual([
+        { kind: "booking_requested", subjectId: id, status: "pending" },
+      ]);
+    }));
+});
 
 function lostTables() {
   const lost: unknown[] = [];
