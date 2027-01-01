@@ -53,7 +53,6 @@ function openPage(
     fetch,
     location: { replace },
     document: {
-      addEventListener: vi.fn(),
       querySelectorAll: () => [{ type: "email", value: editing() ? "a" : "" }],
     },
     setTimeout: add,
@@ -227,46 +226,61 @@ describe("the waiting page", () => {
     expect(response.headers.get("content-type")).not.toContain("text/html");
   });
 
-  it("leaves the replaced box's page after a download, its sign-in cleared", async () => {
-    const browser = await chromium.launch({ headless: true });
-    try {
-      const tab = await browser.newPage();
-      const now = Date.now();
-      await tab.clock.install({ time: now });
-      await tab.clock.pauseAt(now + 60000);
-      const html = renderRestrictedPage({ follow: true, returnState: null }, "en-GB", true);
-      await tab.route("https://box.example/", (route) =>
-        route.fulfill({
-          contentType: "text/html",
-          body: html,
-          headers: { "X-Waitron-Waiting": "1" },
-        }),
-      );
-      await tab.route("https://box.example/old-box-data", (route) =>
-        route.fulfill({
-          headers: { "Content-Disposition": "attachment; filename=data.xlsx" },
-          body: "data",
-        }),
-      );
-      await tab.goto("https://box.example/");
-      const email = tab.locator("#old-box-data-email");
-      const password = tab.locator("#old-box-data-password");
-      await email.fill("owner@example.com");
-      await password.fill("secret");
-      const posted = tab.waitForRequest("**/old-box-data");
-      const saved = tab.waitForEvent("download");
-      await tab.locator('button[type="submit"]').click();
-      await saved;
-      expect((await posted).postData()).toContain("password=secret");
-      expect.soft(await password.inputValue()).toBe("");
-      expect.soft(await email.inputValue()).toBe("");
-      const refreshed = tab.waitForRequest((r) => r.isNavigationRequest(), { timeout: 3000 });
-      await tab.clock.fastForward(5000);
-      expect((await refreshed).url()).toBe("https://box.example/");
-    } finally {
-      await browser.close();
-    }
-  });
+  it.each(
+    ["password", "passkey"].flatMap((signIn) => [
+      [signIn, "the box starts waiting", { "X-Waitron-Waiting": "1" }] as const,
+      [signIn, "a wipe is ordered", {}] as const,
+    ]),
+  )(
+    "lets a slow download after a %s sign-in finish when %s meanwhile",
+    async (signIn, _change, headers) => {
+      const browser = await chromium.launch({ headless: true });
+      try {
+        const tab = await browser.newPage();
+        tab.setDefaultTimeout(5000);
+        const html = renderRestrictedPage({ follow: true, returnState: null }, "en-GB", true);
+        const soon = html.replaceAll("setTimeout(ask, 5000)", "setTimeout(ask, 100)");
+        expect(soon).not.toBe(html);
+        let answers: Record<string, string> = { "X-Waitron-Waiting": "replaced" };
+        let asked = 0;
+        await tab.route("https://box.example/", (route) => {
+          if (answers === headers) asked++;
+          return route.fulfill({ contentType: "text/html", body: soon, headers: answers });
+        });
+        let send = () => {};
+        const made = new Promise<void>((resolve) => (send = resolve));
+        await tab.route("https://box.example/old-box-data", async (route) => {
+          await made;
+          await route
+            .fulfill({
+              headers: { "Content-Disposition": "attachment; filename=data.xlsx" },
+              body: "data",
+            })
+            .catch(() => {});
+        });
+        await tab.goto("https://box.example/");
+        const posted = tab.waitForRequest("**/old-box-data");
+        const saved = tab.waitForEvent("download").catch(() => "cut off" as const);
+        if (signIn === "password") {
+          await tab.locator("#old-box-data-email").fill("owner@example.com");
+          await tab.locator("#old-box-data-password").fill("secret");
+          await tab.locator('button[type="submit"]').click({ noWaitAfter: true });
+        } else {
+          await tab.evaluate(() =>
+            document.querySelector<HTMLFormElement>("#old-box-data-passkey-form")!.submit(),
+          );
+        }
+        await posted;
+        answers = headers;
+        // The second request shows that the page has acted on the first one's answer.
+        await expect.poll(() => asked).toBeGreaterThan(1);
+        send();
+        expect(await saved).not.toBe("cut off");
+      } finally {
+        await browser.close();
+      }
+    },
+  );
 
   it("leaves a partly filled form when the stopped box no longer accepts Take over", async () => {
     const page = openPage(

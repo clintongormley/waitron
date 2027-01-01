@@ -53,7 +53,8 @@ export function leaveWhenDone(destination: string, state = "1"): string {
   return `<script>${leaveWhenDoneScript(destination, state)}</script>\n`;
 }
 
-export function leaveWhenDoneScript(destination: string, state: string): string {
+/** `stayIf` is the script expression that keeps the page from leaving. */
+export function leaveWhenDoneScript(destination: string, state: string, stayIf = "false"): string {
   return `
 (() => {
   const destination = ${JSON.stringify(destination).replaceAll("<", "\\u003c")};
@@ -64,7 +65,7 @@ export function leaveWhenDoneScript(destination: string, state: string): string 
       const changed = waiting && waiting !== ${JSON.stringify(state)};
       const editing = changed && waiting !== "replaced" && [...document.querySelectorAll('form input:not([type="hidden"])')].some(input =>
         input.type === "checkbox" ? input.checked : input.value !== "");
-      if (response.ok && (!waiting || (changed && !editing))) {
+      if (!${stayIf} && response.ok && (!waiting || (changed && !editing))) {
         if (destination === "/" && location.pathname === "/" && location.hash === "#box-guides")
           return location.reload();
         return location.replace(destination);

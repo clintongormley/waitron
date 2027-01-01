@@ -424,13 +424,11 @@ ${code}${bottom}<p><button type="submit">${escapeHtml(words.action)}</button></p
 ${passkeyForm}`;
 }
 
-// A sent sign-in left in the fields would stop the page from moving on.
-const follow = `document.addEventListener("formdata", ({target}) => {
-  if (target.getAttribute("action") !== "/old-box-data") return;
-  const form = document.getElementById("old-box-data-email").form;
-  for (const input of form.querySelectorAll('input:not([type="hidden"])'))
-    input.value = "";
-});${leaveWhenDoneScript("/", "replaced")}`;
+// Leaving once a sign-in is sent would cancel the download while its file is being made.
+const follow = `let sent = false;
+document.addEventListener("formdata", ({target}) => {
+  sent ||= target.getAttribute("action") === "/old-box-data";
+});${leaveWhenDoneScript("/", "replaced", "sent")}`;
 export function renderRestrictedPage(
   view: RestrictedView,
   requested: WaitingUiLocale,
