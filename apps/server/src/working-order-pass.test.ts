@@ -264,7 +264,7 @@ describe("the pass board (cross-station expo/pass read)", () => {
     });
   });
 
-  it("drops a served line and its timing band from the pass board", async () => {
+  it("drops a served line from the pass board", async () => {
     const { cfg } = await setupVenue();
     await withTransaction(db, async (tx) => {
       await createStation(tx, { name: "Kitchen", isDefault: true }); // 5/10/15 defaults
