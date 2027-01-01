@@ -265,7 +265,7 @@ it.each(["reader", "terminal", "cash"] as const)(
     );
     expect(await read(tabId)).toEqual({ ...closed, tips: "3.00" });
     const { id: paper } = venue.db.get<{ id: string }>(
-      sql`select id from sales where working_order_id = ${tabId} order by rowid desc`,
+      sql`select id from sales where ${receiptOf(tabId)!} in (id, corrects_sale_id) order by rowid desc`,
     )!;
     const { payments } = await bills.inTx(venue, (tx) =>
       readTransactionReceipt(venue.backend, tx, venue.cfg, saleId(paper)),
