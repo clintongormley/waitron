@@ -33,7 +33,7 @@ import {
   expandDietaryDeclarations,
   classifyBand,
 } from "@waitron/shared";
-import { inArray, eq, type SQL, and, sql } from "drizzle-orm";
+import { inArray, eq, type SQL, and, isNotNull, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { readFormerNumbers } from "./former-numbers.js";
 import { type KitchenPhase, kitchenPhase } from "./kitchen-phase.js";
@@ -419,6 +419,26 @@ function onStationQueues(stationIds: readonly string[]): SQL | undefined {
     inArray(sql`+${ticketItems.stationId}`, [...stationIds]),
     kitchenWork(),
   );
+}
+export async function readCookingQuantities(tx: Transaction, stationIds: readonly string[]) {
+  return tx
+    .select({
+      stationId: ticketItems.stationId,
+      quantity: sql<number>`${firedQuantity} - ${workingOrderLines.servedQuantity}`,
+      unitName: workingOrderLines.unitName,
+      soldInEach: workingOrderLines.soldInEach,
+    })
+    .from(ticketItems)
+    .innerJoin(workingOrderLines, eq(ticketItems.workingOrderLineId, workingOrderLines.id))
+    .innerJoin(workingOrders, eq(workingOrderLines.workingOrderId, workingOrders.id))
+    .innerJoin(kitchenStations, eq(ticketItems.stationId, kitchenStations.id))
+    .where(
+      and(
+        onStationQueues(stationIds),
+        isNotNull(ticketItems.firedAt),
+        ne(ticketItems.state, "ready"),
+      ),
+    );
 }
 /** Whether {@link listStationQueue} lists anything at `stationId`, without reading it. */
 export async function stationHasWork(tx: Transaction, stationId: string): Promise<boolean> {
