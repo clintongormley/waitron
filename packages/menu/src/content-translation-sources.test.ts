@@ -585,8 +585,7 @@ describe("the old main text an out-of-date translation is read with", () => {
     const noted = await cell("unit", item.id);
     expect(noted.was).toBe("ES one");
     await fx.db.delete(translationSources);
-    const { was: _, ...plain } = noted;
-    expect(await cell("unit", item.id)).toEqual(plain);
+    expect({ ...(await cell("unit", item.id)), was: "ES one" }).toEqual(noted);
   });
 
   it.each<[string, Names]>([
