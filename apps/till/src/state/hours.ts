@@ -1,6 +1,6 @@
 import { READ_LIMIT_MS } from "../api/till-request.js";
-import type { HoursSelection, PersonHours } from "@waitron/workforce/attendance-contract";
-import type { MyShift } from "../api/attendance-api.js";
+import { ownBalanceMonth, type HoursSelection } from "@waitron/workforce/attendance-contract";
+import type { MyShift, PersonHours } from "../api/attendance-api.js";
 import type { TillApi } from "../api/client.js";
 import { watchFirstRead, type FirstReadStage } from "./first-read.js";
 
@@ -87,7 +87,12 @@ export class HoursController {
         aborted,
       ]);
       if (!current()) return;
-      if (view.personId !== personId || !sameSelection(view.selection, selection))
+      if (
+        view.personId !== personId ||
+        view.totals.personId !== personId ||
+        view.totals.month.month !== ownBalanceMonth(view) ||
+        !sameSelection(view.selection, selection)
+      )
         throw new TypeError("Hours belongs to another selection");
       const samePeriod =
         previous?.period.start === view.period.start && previous.period.end === view.period.end;

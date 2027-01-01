@@ -437,10 +437,12 @@ For a manager’s list, pass `manager` to [`workforce-hours-view`](../../package
 It reuses the day rows. When you list everyone, names sit above the shifts on a phone and
 beside them from 500 px. Each shift has its own differences.
 For one person, it shows worked time, rota time through today and changes since the close.
-On Days and My hours, put [`dashboard-hours-balance`](../../apps/dashboard/src/widgets/hours-balance.ts) in the `balance` slot for one person and a calendar month. It shows time off and holidays below the worked total. On My hours, Week shows the month of the current business day if it falls in that week, or the month the week starts in otherwise.
+On the Dashboard’s Days and My hours, put [`dashboard-hours-balance`](../../apps/dashboard/src/widgets/hours-balance.ts) in the `balance` slot for one person and a calendar month. It shows time off and holidays below the worked total. On My hours, Week shows the month of the current business day if it falls in that week, or the month the week starts in otherwise.
 
 Everyone starts with **Only differences** on. The list distinguishes a period without shifts or
 hours from one where the switch hides every row. Only the latter shows the switch when empty.
+
+On the till, put [`till-hours-balance`](../../apps/till/src/widgets/till-hours-balance.ts) in the same slot. Both apps use [`balanceCard` and `totalsModal`](../../packages/workforce/src/hours-ui/hours-balance.ts).
 
 The till and dashboard use `workforce-hours-view` for My hours. It renders the period selector,
 worked and rota totals, day rows and payroll note from the hours snapshot. Each app supplies

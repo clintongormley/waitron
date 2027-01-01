@@ -1,5 +1,11 @@
-import { readVenueClock, withTransaction } from "@waitron/db";
-import { authorizeManager, holds, persons, resolveManagementSession } from "@waitron/identity";
+import { type Transaction, readVenueClock, withTransaction } from "@waitron/db";
+import {
+  type PersonAuthority,
+  authorizeManager,
+  holds,
+  persons,
+  resolveManagementSession,
+} from "@waitron/identity";
 import {
   readRawJsonBody,
   requireBodyUuid,
@@ -21,7 +27,6 @@ import {
   type PersonHoursTotals,
   type RunHolidays,
   readHoursTotals,
-  readHoursHistory,
   readPaidBreakPolicy,
   resolvePayPeriod,
 } from "@waitron/workforce";
@@ -34,6 +39,146 @@ import { readDailyTips, tipTotals } from "./tip-shares.js";
 
 function canCorrectYear(h: RunHolidays, year: number) {
   return year >= h.year - 1 || h.unknown === year || h.earlier.some((row) => row.year === year);
+}
+
+export async function readPersonTotals(
+  tx: Transaction,
+  personId: string,
+  month: string,
+  now: Date,
+  clock: Awaited<ReturnType<typeof readVenueClock>>,
+  policy: Awaited<ReturnType<typeof readPaidBreakPolicy>>,
+  authority: PersonAuthority | null,
+): Promise<PersonHoursTotals> {
+  const businessDay = requirePeriod(month + "-01", "month");
+  const [person] = await tx
+    .select({ displayName: persons.displayName, status: persons.status })
+    .from(persons)
+    .where(eq(persons.id, personId));
+  if (!person) throw new AppError("person.not_found", { personId });
+
+  const canAdd = authority !== null && holds(authority, "schedule.manage");
+  const today = businessDayAt(clock, now);
+  const bookings = canAdd
+    ? await tx
+        .select({
+          absenceId: absences.id,
+          startsOn: absences.startsOn,
+          endsOn: absences.endsOn,
+        })
+        .from(absences)
+        .where(
+          and(
+            eq(absences.personId, personId),
+            eq(absences.kind, "holiday"),
+            eq(absences.status, "approved"),
+            gt(absences.endsOn, today),
+          ),
+        )
+        .orderBy(absences.startsOn)
+    : undefined;
+  const [totals] = await readHoursTotals(tx, {
+    month,
+    personIds: [personId],
+    bookings,
+    omitFutureRenewals: canAdd,
+    includeRemovable: canAdd,
+    includePayrollPrices: canAdd && holds(authority, "staff_pay.manage"),
+    now,
+    policy,
+  });
+  const { end } = resolvePayPeriod({ frequency: "monthly", anchorDate: null }, businessDay);
+  const visible = totals!.runs.filter(
+    (run) =>
+      (run.startsOn <= today && (run.ending === null || run.ending >= today)) ||
+      (run.startsOn < end && (run.ending === null || run.ending >= businessDay)) ||
+      run.holidays.bookings?.length ||
+      run.removable ||
+      hasToSettle(run, today),
+  );
+  // A change to days taken before Waitron can replace a correction in the sum, never in the history.
+  const entry = balanceCorrections;
+  const history = await tx
+    .select({
+      employmentId: entry.employmentId,
+      id: entry.id,
+      createdAt: entry.createdAt,
+      by: persons.displayName,
+      reason: entry.reason,
+      side: entry.side,
+      holidayYear: entry.holidayYear,
+      fromAmount: entry.fromAmount,
+      toAmount: entry.toAmount,
+    })
+    .from(entry)
+    .leftJoin(persons, eq(persons.id, entry.createdByPersonId))
+    .where(
+      inArray(
+        entry.employmentId,
+        visible.flatMap((run) => run.employmentIds),
+      ),
+    )
+    .orderBy(entry.createdAt, entry.id);
+  const runs = visible.map(({ owed, ...run }) => ({
+    employmentIds: run.employmentIds,
+    correctionDays:
+      canAdd && run.startsOn <= today
+        ? Object.fromEntries(
+            Object.entries(run.holidayCorrectionDays).filter(([year]) =>
+              canCorrectYear(run.holidays, Number(year)),
+            ),
+          )
+        : undefined,
+    corrections: history.flatMap(({ employmentId, createdAt, ...row }) =>
+      run.employmentIds.includes(employmentId)
+        ? [{ ...row, on: businessDayAt(clock, new Date(createdAt)) }]
+        : [],
+    ),
+    prices: run.prices,
+    removable: run.removable,
+    startsOn: run.startsOn,
+    ending: run.ending,
+    countFrom: run.countFrom,
+    payrollHolidayDays: run.payrollHolidayDays,
+    year: run.year,
+    holidays: run.holidays,
+    owed: {
+      totalMinutes: owed.totalMinutes,
+      owed: owed.owed,
+      makeUp: owed.makeUp,
+      lines: owed.lines,
+      monthEnd: owed.monthEnd,
+      question: owed.question,
+      forPayroll: owed.forPayroll,
+    },
+  }));
+  const result: PersonHoursTotals = {
+    displayName: person.displayName,
+    canOpenContract:
+      authority !== null && person.status !== "suspended" && holds(authority, "schedule.manage"),
+    ...totals!,
+    today,
+    runs,
+  };
+  if (canAdd) {
+    const next = await readNextMonthlyPayPeriod(tx);
+    if (next) {
+      result.payroll = {
+        month: next.start.slice(0, 7),
+        payableDuringContract: (await readCountryWork(tx)).leave.payableDuringContract,
+      };
+    }
+  }
+  if (
+    authority !== null &&
+    (!holds(authority, "report.view") || !holds(authority, "report.export"))
+  )
+    return result;
+  const daily = await readDailyTips(tx, { ...clock, businessDay }, policy, addDay(end, -1));
+  const tips = tipTotals(daily)
+    .filter((row) => row.personId === personId)
+    .reduce((sum, row) => sum + row.cents, 0);
+  return { ...result, tips };
 }
 
 export function mountPersonTotals(app: Hono, deps: ManagementAttendanceApiDeps, log: Logger) {
@@ -54,144 +199,15 @@ export function mountPersonTotals(app: Hono, deps: ManagementAttendanceApiDeps, 
           const month = query.get("month");
           if (query.size !== 1 || !month)
             throw new AppError("management.request_invalid", { field: "query" });
-          const businessDay = requirePeriod(month + "-01", "month");
-          const [person] = await tx
-            .select({ displayName: persons.displayName, status: persons.status })
-            .from(persons)
-            .where(eq(persons.id, personId));
-          if (!person) throw new AppError("person.not_found", { personId });
-          const policy = await readPaidBreakPolicy(tx);
-          const clock = await readVenueClock(tx);
-          const now = deps.now();
-          const canAdd = !own && holds(authority, "schedule.manage");
-          const today = businessDayAt(clock, now);
-          const bookings = canAdd
-            ? await tx
-                .select({
-                  absenceId: absences.id,
-                  startsOn: absences.startsOn,
-                  endsOn: absences.endsOn,
-                })
-                .from(absences)
-                .where(
-                  and(
-                    eq(absences.personId, personId),
-                    eq(absences.kind, "holiday"),
-                    eq(absences.status, "approved"),
-                    gt(absences.endsOn, today),
-                  ),
-                )
-                .orderBy(absences.startsOn)
-            : undefined;
-          const next = canAdd ? await readNextMonthlyPayPeriod(tx) : null;
-          const months = await readHoursHistory(tx, {
-            paidYearMonth: next?.start.slice(0, 7) ?? month,
+          return readPersonTotals(
+            tx,
+            personId,
             month,
-            personIds: [personId],
-            bookings,
-            omitFutureRenewals: canAdd,
-            includeRemovable: canAdd,
-            includePayrollPrices: canAdd && holds(authority, "staff_pay.manage"),
-            now,
-            policy,
-          });
-          const [totals] = months.totals(month);
-          const { end } = resolvePayPeriod({ frequency: "monthly", anchorDate: null }, businessDay);
-          const visible = totals!.runs.filter(
-            (run) =>
-              (run.startsOn <= today && (run.ending === null || run.ending >= today)) ||
-              (run.startsOn < end && (run.ending === null || run.ending >= businessDay)) ||
-              run.holidays.bookings?.length ||
-              run.removable ||
-              hasToSettle(run, today),
+            deps.now(),
+            await readVenueClock(tx),
+            await readPaidBreakPolicy(tx),
+            own ? null : authority,
           );
-          // A change to days taken before Waitron can replace a correction in the sum, never in the history.
-          const entry = balanceCorrections;
-          const history = await tx
-            .select({
-              employmentId: entry.employmentId,
-              id: entry.id,
-              createdAt: entry.createdAt,
-              by: persons.displayName,
-              reason: entry.reason,
-              side: entry.side,
-              holidayYear: entry.holidayYear,
-              fromAmount: entry.fromAmount,
-              toAmount: entry.toAmount,
-            })
-            .from(entry)
-            .leftJoin(persons, eq(persons.id, entry.createdByPersonId))
-            .where(
-              inArray(
-                entry.employmentId,
-                visible.flatMap((run) => run.employmentIds),
-              ),
-            )
-            .orderBy(entry.createdAt, entry.id);
-          const saved = months.saved.get(month);
-          const frozen = saved?.people.find((p) => p.personId === personId);
-          const runs = visible.map(({ owed, ...run }) => ({
-            employmentIds: run.employmentIds,
-            correctionDays:
-              canAdd && run.startsOn <= today
-                ? Object.fromEntries(
-                    Object.entries(run.holidayCorrectionDays).filter(([year]) =>
-                      canCorrectYear(run.holidays, Number(year)),
-                    ),
-                  )
-                : undefined,
-            corrections: history.flatMap(({ employmentId, createdAt, ...row }) =>
-              run.employmentIds.includes(employmentId)
-                ? [{ ...row, on: businessDayAt(clock, new Date(createdAt)) }]
-                : [],
-            ),
-            payrollFullTime: run.payrollFullTime,
-            paidYear: run.paidYear,
-            prices: run.prices,
-            removable: run.removable,
-            startsOn: run.startsOn,
-            ending: run.ending,
-            countFrom: run.countFrom,
-            payrollChanges: run.payrollChanges,
-            payrollHolidayDays: run.payrollHolidayDays,
-            year: run.year,
-            holidays: run.holidays,
-            owed: {
-              totalMinutes: owed.totalMinutes,
-              owed: owed.owed,
-              makeUp: owed.makeUp,
-              lines: owed.lines,
-              monthEnd: owed.monthEnd,
-              question: owed.question,
-              forPayroll: owed.forPayroll,
-            },
-          }));
-          const result: PersonHoursTotals = {
-            displayName: person.displayName,
-            canOpenContract:
-              !own && person.status !== "suspended" && holds(authority, "schedule.manage"),
-            ...totals!,
-            today,
-            runs,
-          };
-          if (next) {
-            result.payroll = {
-              month: next.start.slice(0, 7),
-              payableDuringContract: (await readCountryWork(tx)).leave.payableDuringContract,
-            };
-          }
-          if (!own && (!holds(authority, "report.view") || !holds(authority, "report.export")))
-            return result;
-          if (saved)
-            return {
-              ...result,
-              tips: frozen?.tips ?? 0,
-            };
-          const daily = await readDailyTips(tx, { ...clock, businessDay }, policy, addDay(end, -1));
-          const tips = tipTotals(daily)
-            .filter((row) => row.personId === personId)
-            .reduce((sum, row) => sum + row.cents, 0);
-          return { ...result, tips };
         }),
       );
     });

@@ -1,3 +1,4 @@
+import { dialogOpenUnder } from "./widgets/track-dialog.js";
 import { pageEntry, settledAt, pressBack } from "../test/window-back.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -812,6 +813,31 @@ it("previews a split day and sends only the changed time, with its day, before s
     expect(dayPanel.querySelector("[data-waiting]")?.textContent).toContain("19:30");
     expect(dayPanel.querySelector("[data-fix-entry]")).toBeNull();
   });
+});
+
+it("Open totals and Back keep my week across New Year", async () => {
+  const f = await clockApp({ state: clockState("working", "in") });
+  await signIn(f.el);
+  await working(f.el);
+  f.api.getHours.mockResolvedValueOnce(
+    hoursView({
+      selection: { kind: "week" },
+      businessDay: "2026-01-01",
+      period: { start: "2025-12-29", end: "2026-01-05" },
+    }),
+  );
+  await open(f.el);
+  const { index, pathname: parent } = await pageEntry(/\/view\/hours$/);
+  const card = () => screen(f.el)?.querySelector("till-hours-balance");
+  await vi.waitFor(() => expect(card()?.shadowRoot?.textContent).toContain("No contract"));
+  await userEvent.click(card()!.shadowRoot!.querySelector("wt-button")!);
+  await expect.poll(() => location.pathname).toBe(parent + "/window/1");
+  expect(dialogOpenUnder(card()!)).toBe(true);
+  expect(card()!.shadowRoot!.textContent).not.toMatch(/Add to payroll|Correct/);
+  await pressBack(f.el);
+  await settledAt(index, parent);
+  expect(dialogOpenUnder(card()!)).toBe(false);
+  expect(screen(f.el)!.view?.period.start).toBe("2025-12-29");
 });
 
 it("Back from the calendar-day editor stays in My hours", async () => {

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { HoursSelection, PersonHours } from "@waitron/workforce/attendance-contract";
+import type { HoursSelection, PersonHours } from "../api/client.js";
+import { ownTotals } from "../../test/hours-fixtures.js";
 import type { MyShift } from "../api/attendance-api.js";
 import type { ReadOptions } from "../api/till-request.js";
 import type { HoursController, HoursSnapshot } from "./hours.js";
@@ -9,6 +10,7 @@ function view(personId = "ana", selected = selection): PersonHours {
   return {
     personId,
     selection: { ...selected },
+    totals: ownTotals(personId),
     period: { start: "2026-01-05", end: "2026-01-12" },
     businessDay: "2026-01-06",
     clock: { timeZone: "Europe/Madrid", dayCutover: "05:00", cutoverChanges: [] },
@@ -145,6 +147,15 @@ it.each(["person", "selection"] as const)("rejects a view for the wrong %s", asy
     reading: false,
     readError: { code: "attendance.read_failed" },
   });
+});
+it.each(["person", "month"])("rejects totals for another %s", async (kind) => {
+  const f = await fixture();
+  const data = view();
+  if (kind === "person") data.totals.personId = "bea";
+  else data.totals.month.month = "2025-12";
+  f.getHours.mockResolvedValueOnce(data);
+  await f.controller.start("ana", selection);
+  expect(f.snapshot()).toMatchObject({ view: null, readError: { code: "attendance.read_failed" } });
 });
 it("a refusal of null reads as a failed read", async () => {
   const f = await fixture();

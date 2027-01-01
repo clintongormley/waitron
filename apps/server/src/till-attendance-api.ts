@@ -1,3 +1,5 @@
+import { ownBalanceMonth } from "@waitron/workforce/attendance-contract";
+import { readPersonTotals } from "./hours-totals-api-person.js";
 import { readPaidBreakPolicy } from "@waitron/workforce";
 import "./errors.js";
 import type { Context, Hono } from "hono";
@@ -119,11 +121,22 @@ export function mountTillAttendanceApi(app: Hono, deps: TillAttendanceApiDeps, l
           await admit(tx, session);
           const now = deps.now();
           const clock = await readVenueClock(tx);
-          return readPersonHours(
+          const policy = await readPaidBreakPolicy(tx);
+          const hours = await readPersonHours(
             tx,
             { ...scope, personId: session.personId, clock, now },
-            await readPaidBreakPolicy(tx),
+            policy,
           );
+          const totals = await readPersonTotals(
+            tx,
+            session.personId,
+            ownBalanceMonth(hours),
+            now,
+            clock,
+            policy,
+            null,
+          );
+          return { ...hours, totals };
         }),
       );
     }),

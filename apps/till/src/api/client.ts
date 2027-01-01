@@ -75,9 +75,9 @@ export type {
   HoursDay,
   HoursOpenShift,
   HoursClosure,
-  PersonHours,
 } from "@waitron/workforce/attendance-contract";
 
+export type { PersonHours } from "./attendance-api.js";
 export type { JoinSide } from "@waitron/shared";
 
 /** Re-exported, never re-declared, so a widget imports the offered-list shapes where it imports every

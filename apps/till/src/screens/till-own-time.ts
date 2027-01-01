@@ -50,6 +50,7 @@ import {
 import { questionDay, questionListeners } from "./own-time-questions.js";
 import { renderClockInScreen } from "./till-clock-in-screen.js";
 import "./till-hours-screen.js";
+import "../widgets/till-hours-balance.js";
 
 const settled = (reads: (Promise<void> | undefined)[]) => Promise.allSettled(reads).then(() => {});
 
@@ -957,7 +958,8 @@ export class TillOwnTime {
         event.stopPropagation();
         this.callbacks.requestLeave(() => this.callbacks.closeDrill());
       }}
-    ></till-hours-screen>`;
+      >${this.hoursSnapshot?.view ? html`<till-hours-balance slot="balance" .view=${this.hoursSnapshot.view} .locale=${visitLocale ?? currentLocale()}></till-hours-balance>` : nothing}</till-hours-screen
+    >`;
   }
 
   #attendanceActionFailed(): boolean {

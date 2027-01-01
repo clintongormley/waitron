@@ -6,13 +6,17 @@ import type {
   AttendanceDayApprovalTarget,
   AttendanceCommand,
   HoursSelection,
-  PersonHours,
+  PersonHours as Hours,
   AttendanceDayView,
   AttendanceCommandResult,
   OwnAttendanceCommand,
 } from "@waitron/workforce/attendance-contract";
 import { DepartmentTransfersApi } from "./department-transfers-api.js";
 import type { TillRequest, ReadOptions } from "./till-request.js";
+
+export type PersonHours = Hours & {
+  totals: import("@waitron/workforce/hours-ui").PersonHoursTotals;
+};
 
 export type TillClockStatus = "out" | "working" | "on_break";
 

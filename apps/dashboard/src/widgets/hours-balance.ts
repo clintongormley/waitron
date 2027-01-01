@@ -1,14 +1,20 @@
 import { FirstListRead } from "./first-list-read.js";
 import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
-import { holidayFigures } from "../screens/hours-totals.js";
+
 import { dashboardPath } from "../navigation.js";
 import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { QueryController } from "@waitron/dashboard-kit";
-import type { HoursSelection, PersonHours, PersonHoursTotals } from "@waitron/dashboard-modules";
-import { hoursText, totalsContent, totalsStyles } from "@waitron/dashboard-modules/hours-ui";
-import { isCalendarDate, formatAbsoluteDate, formatDayLength } from "@waitron/shared";
+import type { HoursSelection, PersonHoursTotals } from "@waitron/dashboard-modules";
+import {
+  balanceCard,
+  totalsModal,
+  hoursText,
+  totalsContent,
+  totalsStyles,
+} from "@waitron/dashboard-modules/hours-ui";
+import { isCalendarDate } from "@waitron/shared";
 import {
   DialogEntryHistory,
   encodePathSegment,
@@ -16,12 +22,10 @@ import {
   pressLinkOnSpace,
   UrlStateController,
   baseStyles,
-  settingsCard,
   settingsCardStyles,
-  settingsRows,
 } from "@waitron/ui";
 import type { HoursApi } from "../api/hours.js";
-import { currentLocale, fill, t } from "../i18n/t.js";
+import { currentLocale, t } from "../i18n/t.js";
 import { dashboardReadNotice, dashboardReadNoticeStyles } from "./dashboard-read-notice.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 
@@ -127,7 +131,7 @@ export class HoursBalance extends LitElement {
   #card(data: PersonHoursTotals) {
     const locale = currentLocale();
     const words = hoursText.bind(null, locale);
-    const length = (n: number) => formatDayLength(Math.abs(n), locale);
+
     const { personId, month } = this;
     const id = personId === null ? null : encodePathSegment(personId);
     const href =
@@ -158,52 +162,7 @@ export class HoursBalance extends LitElement {
       @click=${open}
       >${words("hours.open_totals")}</wt-button
     >`;
-    return settingsCard({
-      id: "balance",
-      heading: words("hours.balance_title"),
-      action,
-      editing: false,
-      body: html`${data.runs.length ? nothing : t("hours.no_contract")}${data.runs.map(
-        ({ owed, holidays }) => {
-          const { totalMinutes } = owed;
-          const first = owed.owed[0];
-          let time = length(totalMinutes);
-          if (first?.by && totalMinutes > 0) {
-            const date = formatAbsoluteDate(first.by, locale);
-            const minutes = owed.owed.reduce(
-              (sum, row) => (row.by === first.by ? sum + row.minutes : sum),
-              0,
-            );
-            time +=
-              ", " +
-              (minutes === totalMinutes
-                ? fill("hours.by_date", { date })
-                : words("hours.of_which_due", { hours: length(minutes), date }));
-          }
-          const { forYear, unknown, year } = holidays;
-          const { own, carry } = holidayFigures(data.today, holidays);
-          const days = fill(forYear === 1 ? "hours.day" : "hours.days", {
-            count: String(forYear),
-          });
-          const remaining = words("hours.days_remaining", { left: String(own), days });
-          const note =
-            unknown === null ? "" : fill("hours.days_unknown", { year: String(unknown) });
-          return settingsRows([
-            {
-              label: totalMinutes < 0 ? words("hours.make_up_today") : t("hours.off_today"),
-              dataTest: "off",
-              value: time,
-            },
-            {
-              label: t("hours.holidays_today"),
-              dataTest: "holidays",
-              value: html`${unknown === year ? note : [remaining, note].filter(Boolean).join(" · ")}
-              ${carry}`,
-            },
-          ]);
-        },
-      )}`,
-    });
+    return balanceCard(data, locale, action);
   }
 }
 
@@ -216,20 +175,7 @@ export function personTotalsModal(
   action: unknown = nothing,
   error = "",
 ) {
-  return html`<wt-modal
-    size="standard"
-    data-person-totals
-    .open=${open}
-    .opener=${opener}
-    .heading=${heading}
-    @wt-close=${close}
-  >
-    ${body}
-    <wt-form-actions slot="footer" .error=${error}
-      ><wt-button slot="cancel" variant="secondary" @click=${close}>${t("action.close")}</wt-button
-      >${action}</wt-form-actions
-    >
-  </wt-modal>`;
+  return totalsModal(t("action.close"), open, opener, heading, close, body, action, error);
 }
 
 export function ownHoursSelection(date: string | null, month: string | null): HoursSelection {
@@ -238,6 +184,4 @@ export function ownHoursSelection(date: string | null, month: string | null): Ho
   return { kind: "week", ...(date && isCalendarDate(date) && { date }) };
 }
 
-export function ownBalanceMonth({ businessDay, period: { start, end } }: PersonHours) {
-  return (start <= businessDay && businessDay < end ? businessDay : start).slice(0, 7);
-}
+export { ownBalanceMonth } from "@waitron/dashboard-modules/hours-ui";
