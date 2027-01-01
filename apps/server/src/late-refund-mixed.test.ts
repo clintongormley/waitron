@@ -29,6 +29,7 @@ import { VENUE_SERVICE } from "./modules.js";
 import * as reopenedMoney from "./reopened-bill-money.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import { attestTenderRefund } from "./tender-refund-sends.js";
+import { addDish } from "./testing/added-dish.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
 import { bookedParty } from "./testing/booked-party.js";
 import { inTx, refundAsManager, send, takeContribution } from "./testing/bill-venue.js";
@@ -43,6 +44,9 @@ import {
   provisionOldBox,
   takeOverOnCopy,
 } from "./testing/taken-over-box.js";
+import { clockDayAfter } from "./testing/later-sale-date-fixture.js";
+import { printBill, reopenInPlace } from "./testing/split-after-print-fixture.js";
+import { chooseVenuePrinters, receiptPrinter } from "./testing/venue-printing.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 
 let at: AdvanceVenue;
@@ -90,6 +94,7 @@ const BILLS = {
   snack: { dishes: [PLATE, PLATE, "Snack"], rest: "4.00" },
   plates: { dishes: [PLATE, PLATE, PLATE], rest: "5.00" },
   "two deposits": { dishes: [PLATE, PLATE, PLATE], rest: "2.00", second: "3.00" },
+  "two VAT rates": { dishes: [PLATE, "Wine"], rest: "5.00", takeaway: true },
   /** Not paid beyond its deposit, so never closed. */
   unpaid: { dishes: [PLATE, PLATE, PLATE], rest: undefined },
   "booking payment": { dishes: [PLATE, PLATE, PLATE], rest: "2.00", booking: "3.00" },
@@ -120,13 +125,13 @@ async function unfiled(step: () => Promise<unknown>) {
 
 /** One of {@link BILLS}, paid whole and reopened, and what staff and the card company do to it. */
 async function reopenedBill(kind: Kind) {
-  const { dishes, rest, second, booking } = {
-    ...{ second: undefined, booking: undefined },
+  const { dishes, rest, second, booking, takeaway } = {
+    ...{ second: undefined, booking: undefined, takeaway: false },
     ...BILLS[kind],
   };
   const id = booking
     ? await withBookingPayment(dishes, booking)
-    : await on.advances.seated(...dishes);
+    : await on.advances[takeaway ? "seatedTakeaway" : "seated"](...dishes);
   const deposit = await on.advances.cardDeposit(id, "10.00", "reader");
   if (second) await on.advances.advance(id, second);
   if (rest) {
@@ -167,6 +172,20 @@ async function reopenedBill(kind: Kind) {
     });
     return recover();
   };
+  /** How many refunds the box stores from the deposit's list at the card company. */
+  const look = async () => {
+    const { id: payment } = at.venue.db.get<{ id: string }>(sql`select id from payments
+      where bill_payment_id in (select bill_payment_id from bill_advances
+        where advance_sale_id = ${deposit})`)!;
+    const now = at.venue.clock.now().instant;
+    const listed = events.map((event) => ({
+      providerRefundRef: String(event.id),
+      amount: decimal(String(event.amount)),
+      at: new Date(event.timestamp!),
+    }));
+    const box = { nodeId: at.venue.cfg.nodeId, now };
+    return (await inTx(at.venue, (tx) => storeFoundRefunds(tx, box, payment, listed))).length;
+  };
   const close = (how: "print" | "unchanged") => on.onAdvance.close(id, how);
 
   /** Staff record the card refund just asked for as not refunded. */
@@ -187,6 +206,7 @@ async function reopenedBill(kind: Kind) {
     async cut(plates) {
       for (let i = 0; i < Number(plates); i++) await on.onAdvance.cancel(id, PLATE);
     },
+    "drop wine": () => on.onAdvance.cancel(id, "Wine").then(() => {}),
     cash: (amount) => give("deposit", amount, true),
     "till cash": (amount) => give("till", amount, false),
     /** A card refund then {@link count}ed. */
@@ -198,14 +218,17 @@ async function reopenedBill(kind: Kind) {
     "arrive unfiled": () => unfiled(arrive),
     /** Somebody gave money back on the deposit in the card company's own app. */
     async "app refund"(amount) {
-      const { id: payment } = at.venue.db.get<{ id: string }>(sql`select id from payments
-        where bill_payment_id in (select bill_payment_id from bill_advances
-          where advance_sale_id = ${deposit})`)!;
-      const now = at.venue.clock.now().instant;
-      const listed = [{ providerRefundRef: "app-1", amount: decimal(amount), at: now }];
-      const box = { nodeId: at.venue.cfg.nodeId, now };
-      const stored = await inTx(at.venue, (tx) => storeFoundRefunds(tx, box, payment, listed));
-      expect(stored).toHaveLength(1);
+      events.push({
+        id: `app-${events.length}`,
+        amount: decimal(amount),
+        status: "REFUNDED",
+        timestamp: at.venue.clock.now().instant.toISOString(),
+      });
+      expect(await look()).toBe(1);
+    },
+    /** The card company's list is read again, with nothing new on it. */
+    async "read again"() {
+      expect(await look()).toBe(0);
     },
     /** The box's next card check. */
     check: recover,
@@ -229,6 +252,20 @@ async function reopenedBill(kind: Kind) {
       await newDayCloseJob(at.venue, { at: new Date(first.getTime() + 86_400_000) }).pass();
     },
     reopen: () => on.reopen(id).then(() => {}),
+    async "print with a dish held"() {
+      const party = { partyId: on.partyOf(id), tabId: id };
+      await addDish(at.venue, party, at.offerFor("Snack"), "hold");
+      return printBill(at.venue, party, id, true);
+    },
+    /** On the next day, which takes a manager's PIN. */
+    async "reopen by PIN"() {
+      const app = at.venue.appAt(await clockDayAfter(at.venue, id));
+      expect((await reopenInPlace(at.venue, id, { app })).status).not.toBe(200);
+      return reopenInPlace(at.venue, id, {
+        app,
+        approver: { personId: at.venue.adminId, pin: "1234" },
+      });
+    },
     async "other box takes over"() {
       spare = await takeOverOnCopy(at);
     },
@@ -426,6 +463,102 @@ const CASES: [name: string, bill: Kind, ...steps: (string | Figures | number)[]]
     13,
     "reopen, close",
     [0, 0, 0, 5],
+  ],
+
+  // Money given back in the card company's own app.
+  [
+    "app 5 on a closed meal of 5",
+    "plates",
+    "cut 2, day close, app refund 5, reopen",
+    [0, 5, 5, 10],
+    "till cash 5, close",
+    [0, 0, 5, 5],
+  ],
+  ["app 5 on a reopened bill", "plates", "cut 2, app refund 5, till cash 5, close", [0, 0, 5, 5]],
+  [
+    "app 10 on a meal of 5, which the guest pays again",
+    "plates",
+    "cut 2, till cash 5, day close, app refund 10, reopen",
+    [5, 0, 0, 10],
+    "pay 5, close",
+    [0, 0, 0, 5],
+  ],
+  [
+    "app 10 on a meal of 5, left unpaid to the day close",
+    "plates",
+    "cut 2, till cash 5, day close, app refund 10, reopen, next day close",
+    5,
+  ],
+  [
+    "app 3 and 2 in cash",
+    "plates",
+    "cut 2, till cash 5, day close, app refund 3, reopen, cash 2, close",
+    [0, 0, 5, 5],
+  ],
+  [
+    "app 5, read twice",
+    "plates",
+    "cut 2, day close, app refund 5, read again, reopen, read again, till cash 5, close, read again",
+    [0, 0, 5, 5],
+  ],
+  [
+    "app 10 on a meal of 0",
+    "plates",
+    "cut 3, day close, app refund 10, reopen, till cash 5, close",
+    [0, 0, 0, 0],
+  ],
+  [
+    "5 in cash, then app 10, and the last dish taken off, left to the day close",
+    "plates",
+    "cut 2, till cash 5, cash 5, day close, app refund 10, reopen, cut 1, next day close",
+    0,
+  ],
+  [
+    "the same, paid again, closed and reopened",
+    "plates",
+    "cut 2, till cash 5, cash 5, day close, app refund 10, reopen, pay 10, close",
+    5,
+    "reopen, cut 1, tip 5, close",
+    [0, 0, 0, 0],
+  ],
+  [
+    "late 5, then app 5",
+    "plates",
+    "cut 2, card 5, day close, arrive, app refund 5, reopen, close",
+    [0, 0, 0, 5],
+  ],
+  [
+    "app 4, then late 5",
+    "plates",
+    "cut 2, card 5, day close, app refund 4, arrive, reopen, till cash 1, close",
+    [0, 0, 1, 5],
+  ],
+  [
+    "app 5 again after a second Reopen",
+    "plates",
+    "cut 2, day close, app refund 5, reopen, till cash 5, close, reopen, app refund 5",
+    [5, 0, 0, 5],
+    "pay 5, close",
+    [0, 0, 0, 5],
+  ],
+
+  [
+    "app 5 again with the last dish taken off after a second Reopen",
+    "plates",
+    "cut 2, day close, app refund 5, reopen, till cash 5, close, reopen, cut 1, app refund 5, close",
+    [0, 0, 0, 0],
+  ],
+  [
+    "7 in cash, app 5 and late 3, which is more than the deposit",
+    "plates",
+    "cut 2, card 3, cash 7, day close, app refund 5, arrive, reopen, pay 5, close",
+    [0, 0, 0, 5],
+  ],
+  [
+    "7 in cash, then app 5, on a meal of 0",
+    "plates",
+    "cut 3, cash 7, app refund 5, till cash 3, close",
+    [0, 0, 0, 0],
   ],
 
   // The late refund reaches the box that was replaced, whose records then come back to the new one.
@@ -666,4 +799,95 @@ it("files a late refund in the correction staff opened for it, on a bill never c
     { total: -7, prints: 1 },
   ]);
   expect((await on.advances.readCorrection(id)).json).toMatchObject({ state: "filed" });
+});
+
+/** The corrections of the deposit's receipt: what each files, who filed it and for whom. */
+const correctionsOf = (deposit: string) =>
+  at.venue.db.all(sql`select s.total, s.source, s.authorized_by as authorizedBy,
+      c.requested_by as requestedBy,
+      (select count(*) from print_jobs p where p.sale_id = s.id) as prints,
+      (select count(*) from invoice_deliveries d where d.sale_id = s.id and d.status <> 'sent')
+        as unsent
+    from sales s join invoice_corrections c on c.corrective_sale_id = s.id
+    where s.corrects_sale_id = ${deposit} order by s.rowid`);
+
+it.each([
+  ["Close", "reopen", "close", "device", true],
+  ["Close, reopened by PIN on the next day", "reopen by PIN", "close", "device", true],
+  ["the day close", "reopen", "next day close", "business_day_close", true],
+  [
+    "the day close, with no printer chosen",
+    "reopen",
+    "next day close",
+    "business_day_close",
+    false,
+  ],
+])(
+  "files an app refund's correction at its own VAT rate for whoever reopened the bill, and prints it or lists it as not printed: %s",
+  async (_, reopen, end, source, prints) => {
+    if (source === "business_day_close" && prints)
+      await chooseVenuePrinters(at.venue, {
+        receiptPrinterId: (await receiptPrinter(at.venue)).id,
+        invoicePrinterId: null,
+      });
+    const b = await reopenedBill("two VAT rates");
+    await b.press(`drop wine, day close, app refund 5, ${reopen}, till cash 5, ${end}`);
+    const by = at.venue.db.get<{ reopened: string; approved: string | null }>(sql`
+      select reopened_by as reopened, authorized_by as approved from bill_reopenings
+      order by rowid desc limit 1`)!;
+    expect(by.approved).toBe(reopen === "reopen" ? null : at.venue.adminId);
+    expect(by.reopened).not.toBe(at.venue.adminId);
+    expect(correctionsOf(b.deposit)).toEqual([
+      {
+        ...{ total: -500, source, prints: Number(prints), unsent: Number(!prints) },
+        ...{ requestedBy: by.reopened, authorizedBy: by.approved ?? by.reopened },
+      },
+    ]);
+    expect(on.onAdvance.filedByRate(b.id)).toEqual({ "10.00": 500 });
+  },
+);
+
+it.each([
+  ["late, then app", "arrive, app refund 5, reopen"],
+  ["app, then late", "app refund 4, arrive, reopen, till cash 1"],
+])("files one correction for two refunds, opened by the first stored: %s", async (_, steps) => {
+  const b = await reopenedBill("plates");
+  await b.press(`cut 2, card 5, day close, ${steps}, close`);
+  const [first] = at.venue.db.all<{ submission: string }>(sql`select submission_id as submission
+    from refunds where state = 'completed' order by rowid`);
+  expect(
+    at.venue.db.all(sql`select submission_id as submission from invoice_corrections
+      where original_sale_id = ${b.deposit} and state = 'filed'`),
+  ).toEqual([first]);
+});
+
+it("leaves an app refund's correction to staff when the day close reopened the bill itself", async () => {
+  const b = await reopenedBill("unpaid");
+  await b.press("print with a dish held, app refund 5, day close");
+  const reopening = on.reopeningOf(b.id);
+  expect(reopening).toMatchObject({ how: "day_close", filed: expect.any(String) });
+  expect(correctionsOf(b.deposit)).toEqual([]);
+  expect((await b.figures())[3]).toBe(15);
+});
+
+it("files nothing for an app refund of a payment with no receipt of its own but the meal's difference", async () => {
+  const id = await on.advances.seated(PLATE, PLATE, PLATE);
+  const card = { method: "card", entry: "reader", tendered: undefined };
+  const paid = await on.advances.cash(id, "15.00", card);
+  expect(paid, JSON.stringify(paid.json)).toMatchObject({ status: 200 });
+  const now = at.venue.clock.now().instant;
+  const { id: payment } = at.venue.db.get<{ id: string }>(sql`select id from payments`)!;
+  const listed = [{ providerRefundRef: "app", amount: decimal("5.00"), at: now }];
+  const box = { nodeId: at.venue.cfg.nodeId, now };
+  expect(await inTx(at.venue, (tx) => storeFoundRefunds(tx, box, payment, listed))).toHaveLength(1);
+  await on.reopen(id);
+  await on.onAdvance.cancel(id, PLATE);
+  expect(await pressClose(at.venue, at.venue.cookie, id)).toMatchObject({ status: 200 });
+  expect(
+    at.venue.db.all(sql`select total, (corrects_sale_id is not null) as corrects from sales
+      order by rowid`),
+  ).toEqual([
+    { total: 1500, corrects: 0 },
+    { total: -500, corrects: 1 },
+  ]);
 });

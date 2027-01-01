@@ -1,7 +1,7 @@
 import { alreadyBackCents, failedRefundReturned, returnedElsewhere } from "./closed-bill-money.js";
 import { refuseTakenOffAdvance } from "./advance-taken-off.js";
 import type { ActingConfig } from "./acting-person.js";
-import { isDeviceConfig } from "./trading-context.js";
+import { isDeviceConfig, type SaleOriginConfig } from "./trading-context.js";
 import { handleCorrectionAlerts } from "./correction-incidents.js";
 import { isReopenedIn, refuseReopenedBills } from "./reopened-party-guard.js";
 import { and, asc, eq, notExists, sql } from "drizzle-orm";
@@ -432,7 +432,7 @@ export async function insertCorrection(
     | { cfg: CustomerRequestConfig }
     | {
         deps: InvoiceCorrectionDeps;
-        cfg: ActingConfig;
+        cfg: SaleOriginConfig;
         actor: { personId: string; authorization: Authorization };
       },
   saleId: SaleId,
@@ -683,7 +683,7 @@ export async function listWaitingCardRefunds(
 export async function fileCorrectionIn(
   tx: Transaction,
   deps: InvoiceCorrectionEndDeps,
-  cfg: ActingConfig | CustomerRequestConfig,
+  cfg: SaleOriginConfig | CustomerRequestConfig,
   correctionId: string,
   authz: RecordCorrectionInput["authz"],
   /** Null when filed automatically. */

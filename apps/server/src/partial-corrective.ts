@@ -73,7 +73,7 @@ import type { VenuePrinterSet } from "./venue-printers.js";
 export async function filePartialCorrective(
   tx: Transaction,
   deps: Pick<InvoiceCorrectionDeps, "backend" | "clock">,
-  cfg: ActingConfig | CustomerRequestConfig,
+  cfg: SaleOriginConfig | CustomerRequestConfig,
   saleId: SaleId,
   preview: CorrectionPreview,
   authz: RecordCorrectionInput["authz"],
@@ -343,7 +343,7 @@ export async function deliverPartialCorrective(
 export async function deliverCorrection(
   tx: Transaction,
   deps: Pick<InvoiceCorrectionDeps, "backend" | "invoiceEmailAvailable">,
-  cfg: ActingConfig | CustomerRequestConfig,
+  cfg: SaleOriginConfig | CustomerRequestConfig,
   correction: Pick<
     typeof invoiceCorrections.$inferSelect,
     "id" | "originalSaleId" | "source" | "delivery"
@@ -356,7 +356,10 @@ export async function deliverCorrection(
   },
 ): Promise<void> {
   const fromDashboard = cfg.origin.source === "dashboard";
-  const venue = fromDashboard ? await venuePrintersOrNone(tx) : undefined;
+  const venue =
+    fromDashboard || cfg.origin.source === "business_day_close"
+      ? await venuePrintersOrNone(tx)
+      : undefined;
   let { delivery } = correction;
   if (
     delivery === null &&

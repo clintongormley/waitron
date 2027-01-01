@@ -181,7 +181,9 @@ export async function closeReopenedBill(
       await fileCorrectionIn(
         tx,
         deps,
-        isDeviceConfig(cfg) ? cfg : storedActingConfig(cfg, { source, deviceId }),
+        isDeviceConfig(cfg) || source === "business_day_close"
+          ? cfg
+          : storedActingConfig(cfg, { source, deviceId }),
         advanceCorrectionId,
         { advanceCorrectionId, billPaymentId },
         operator.personId,

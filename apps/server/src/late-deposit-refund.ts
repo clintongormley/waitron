@@ -3,19 +3,19 @@ import { advanceOwnGroups } from "./advance-own-groups.js";
 import { raiseRefundFound } from "./bill-refund-alerts.js";
 import { fileAfterRefund } from "./invoice-correction-alerts.js";
 import { requireEconomicWrite } from "./trading-admission.js";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
 import {
   billAdvances,
   billPayments,
+  billReopenings,
   correctivesOf,
   refunds,
   withTransaction,
   type Transaction,
 } from "@waitron/db";
 import { AppError, centsToDecimal, decimalToCents, saleId } from "@waitron/shared";
-import type { ActingConfig } from "./acting-person.js";
 import type { InvoiceCorrectionDeps } from "./invoice-corrections.js";
-import type { TradingContext } from "./trading-context.js";
+import type { SaleOriginConfig } from "./trading-context.js";
 import { advancesTakenOff } from "./advance-taken-off.js";
 import { billOfAdvance } from "./bill-advances.js";
 import {
@@ -93,11 +93,13 @@ export async function storeLateDepositRefund(
     });
 }
 
-export const waitingLate = sql`${refunds.lateRefundOf} is not null
-  and not exists (select 1 from returned_rows where row_id=${refunds.id}) and not exists
+/** Money back that no correction names yet, on a receipt that still holds some. */
+const uncorrected = sql`not exists (select 1 from returned_rows where row_id=${refunds.id}) and not exists
   (select 1 from invoice_correction_refunds l where l.tender_refund_id=${refunds.id})
   and exists (select 1 from sales a where a.id=${refunds.saleId}
     and a.total + coalesce((select sum(c.total) from sales c where ${correctivesOf(sql`c`, sql`a.id`)}),0)>0)`;
+
+export const waitingLate = and(isNotNull(refunds.lateRefundOf), uncorrected);
 
 export async function fileLate(deps: TenderRefundDeps, row: typeof refunds.$inferSelect) {
   try {
@@ -122,13 +124,13 @@ async function fileCorrection(deps: TenderRefundDeps, row: typeof refunds.$infer
   if (id) await fileAfterRefund(deps, cfg, id, row.id);
 }
 
-/** Puts the late refund `row` toward its deposit's correction where it fits, without filing it, and
+/** Puts the refund `row` toward its deposit's correction where it fits, without filing it, and
  * answers that correction's id. On a closed bill only the alert comes: Close corrects it once the
  * bill is reopened. */
 async function correctLate(
   tx: Transaction,
   deps: InvoiceCorrectionDeps,
-  cfg: ActingConfig,
+  cfg: SaleOriginConfig,
   row: typeof refunds.$inferSelect,
 ): Promise<string | undefined> {
   const sale = row.saleId!;
@@ -180,18 +182,36 @@ async function correctLate(
   }
 }
 
-/** {@link correctLate} for every late refund still waiting on a deposit of `billId`. */
+/** {@link correctLate} for every refund still waiting on a deposit of `billId`: late ones, and those
+ * found at the card provider, which nobody here gave, in the name of whoever reopened the bill. */
 export async function correctWaitingLate(
   tx: Transaction,
   deps: InvoiceCorrectionDeps,
-  cfg: TradingContext,
+  cfg: SaleOriginConfig,
   billId: string,
 ): Promise<void> {
   const late = await tx
-    .select({ row: refunds })
+    .select({ row: refunds, by: billReopenings.reopenedBy, approver: billReopenings.authorizedBy })
     .from(refunds)
     .innerJoin(billAdvances, eq(billAdvances.advanceSaleId, refunds.saleId))
     .innerJoin(billPayments, eq(billPayments.id, billAdvances.billPaymentId))
-    .where(and(eq(billPayments.workingOrderId, billId), waitingLate));
-  for (const { row } of late) await correctLate(tx, deps, storedActingConfig(cfg, row), row);
+    .leftJoin(
+      billReopenings,
+      and(eq(billReopenings.workingOrderId, billId), isNull(billReopenings.closedAt)),
+    )
+    .where(
+      and(
+        eq(billPayments.workingOrderId, billId),
+        uncorrected,
+        or(
+          isNotNull(refunds.lateRefundOf),
+          and(eq(refunds.source, "payment_check"), isNotNull(billReopenings.reopenedBy)),
+        ),
+      ),
+    )
+    .orderBy(sql`${refunds}.rowid`);
+  for (const { row, by, approver } of late)
+    await (row.lateRefundOf
+      ? correctLate(tx, deps, storedActingConfig(cfg, row), row)
+      : correctLate(tx, deps, cfg, { ...row, requestedBy: by, authorizedBy: approver ?? by }));
 }
