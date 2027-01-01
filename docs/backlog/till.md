@@ -1151,7 +1151,8 @@ The owner's answer, 2026-10-07 ~08:50 (lane C's questions file): "Ok", keep ever
 - Q2. A card reader serves one device at a time. Saving a free default gives it to the active
   device that held the previous default, or to the only active device on Use default. If several
   devices follow the profile and none held the previous default, choose **Use default** on the
-  device that will take the payments.
+  device that will take the payments. **Changed by the owner, 2027-01-01 (A2796, not built yet):**
+  a belt printer follows the same rule.
 - Q3. A payment stuck "attempting" (started, outcome unknown) after a crash keeps its reader busy
   until the sweep or a manager resolves it.
 - Q4. QR labels are decoded with the `jsqr` package, not the browser's own decoder.
