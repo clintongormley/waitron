@@ -4,11 +4,14 @@ import {
   drawerEntries,
   drawerOpens,
   readVenueClock,
+  sales,
   type Transaction,
 } from "@waitron/db";
 import { enqueuePrintJob } from "@waitron/printing";
 import { businessDayAt, decimalToCents, type Decimal } from "@waitron/shared";
-import { DRAWER_KICK } from "./receipt-print.js";
+import type { PaymentRow } from "./bill-payment-rows.js";
+import { DRAWER_KICK, resolveDrawerAssignment, type PrinterLookup } from "./receipt-print.js";
+import { paymentStaffId } from "./request-config.js";
 
 async function alreadyCounted(tx: Transaction, printerId: string, receivedOn: string) {
   const [last] = await tx
@@ -54,10 +57,39 @@ export async function recordBookingCash(
     advanceSaleId: saleId,
   });
   if (!today) return;
-  await tx.insert(drawerOpens).values({ printerId, personId, saleId, reason: "cash_sale" });
-  await enqueuePrintJob(tx, printerId, DRAWER_KICK, null, {
+  await openDrawer(tx, { printerId, personId, saleId, jobId: saleId });
+}
+
+/** Opens the drawer the Dashboard's cash `payment` of a reopened bill goes in, recorded against the
+ * bill's receipt. The job takes the payment's id, because a bill may take several. */
+export async function openNamedDrawer(
+  tx: Transaction,
+  payment: PaymentRow,
+  printers: PrinterLookup,
+): Promise<void> {
+  const drawer = await resolveDrawerAssignment(printers);
+  if (drawer === undefined) return;
+  const [receipt] = await tx
+    .select({ id: sales.id })
+    .from(sales)
+    .where(eq(sales.workingOrderId, payment.workingOrderId));
+  await openDrawer(tx, {
+    printerId: drawer.id,
+    personId: paymentStaffId(payment),
+    saleId: receipt!.id,
+    jobId: payment.id,
+  });
+}
+
+async function openDrawer(
+  tx: Transaction,
+  open: { printerId: string; personId: string; saleId: string; jobId: string },
+): Promise<void> {
+  const { jobId, ...opened } = open;
+  await tx.insert(drawerOpens).values({ ...opened, reason: "cash_sale" });
+  await enqueuePrintJob(tx, open.printerId, DRAWER_KICK, null, {
     kind: "drawer",
-    id: saleId,
+    id: jobId,
     whileSwitchedOff: true,
   });
 }

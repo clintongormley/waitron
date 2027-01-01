@@ -7,12 +7,21 @@ import type { TrustedClock } from "@waitron/fiscal";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { AppError, decimal, jobOrigin } from "@waitron/shared";
 import { readBillEditState } from "./bill-editing.js";
+import { failBillPayment } from "./bill-payment-settlement.js";
 import { refuseChangedSinceLastClose } from "./bill-reopen-actions.js";
 import { createDiskFullState, type DiskFullState } from "./disk-full-state.js";
+import { readRefundDrawers } from "./drawer-close-reminders.js";
 import { storeFoundRefunds } from "./found-refunds.js";
 import { mountOrdersApi } from "./orders-api.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
-import { fiscalRecordCount, inTx, send, statusOf } from "./testing/bill-venue.js";
+import {
+  fiscalRecordCount,
+  inTx,
+  paymentRows,
+  send,
+  statusOf,
+  torteByReaderBody,
+} from "./testing/bill-venue.js";
 import { compWholeBill } from "./testing/cancel-line.js";
 import {
   dayCloseReopenedSteps,
@@ -22,11 +31,13 @@ import { clockDayAfter } from "./testing/later-sale-date-fixture.js";
 import { sessionHolding } from "./testing/session-holding.js";
 import { billRevisionOf } from "./testing/split-after-print-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
+import { receiptPrinter } from "./testing/venue-printing.js";
 import { TradingAdmission } from "./trading-admission.js";
 
 let box: AdvanceVenue;
 let cashier: { cookie: string; personId: string };
 let corrector: { cookie: string; personId: string };
+let drawerId: string;
 
 useVenueDb({
   resetPerTest: false,
@@ -36,6 +47,7 @@ useVenueDb({
     box = await provisionDayCloseVenue(db);
     cashier = await sessionHolding(db, ["payment.take"]);
     corrector = await sessionHolding(db, ["payment.take", "sale.rectify"]);
+    drawerId = (await inTx(box.venue, readRefundDrawers))[0]!.id;
   },
 });
 
@@ -145,9 +157,9 @@ function fullDisk() {
 }
 
 const papers = () => ({
-  ...box.venue.db.get<object>(sql`select (select count(*) from sales) as sales,
+  ...box.venue.db.get<{ jobs: number }>(sql`select (select count(*) from sales) as sales,
     (select count(*) from print_jobs) as jobs,
-    (select count(*) from invoice_deliveries) as deliveries`),
+    (select count(*) from invoice_deliveries) as deliveries`)!,
   records: fiscalRecordCount(box.venue),
 });
 
@@ -672,6 +684,268 @@ describe("Pay with Tip on the Dashboard", () => {
     await expectStillReopened(id, () => useTip(id, "2.00", { app: full }), {
       status: 507,
       json: { code: "storage.disk_full" },
+    });
+  });
+});
+
+/** What Pay with Cash sends for `amount` into the venue's drawer, unless `more` says otherwise. */
+const cashRequest = async (billId: string, amount: string, more: object = {}) => ({
+  submissionId: randomUUID(),
+  amount,
+  drawer: drawerId,
+  expectedEdit: await inTx(box.venue, (tx) => readBillEditState(tx, billId)),
+  ...more,
+});
+
+/** Presses Pay with Cash on the Dashboard. */
+const payCash = async (billId: string, amount: string, more?: object, how?: Press) =>
+  press(billId, "payments", await cashRequest(billId, amount, more), how);
+
+const paymentIdOf = (answer: { json: Record<string, unknown> }) =>
+  (answer.json.payment as { id: string }).id;
+
+/** What the Dashboard's cash on the bill wrote: its payments, where the money went, the openings
+ * recorded against the bill's receipt, and each payment's own drawer job. */
+const cashTaken = (billId: string) => ({
+  payments: box.venue.db.all(sql`select applied, tip, tendered, device_id as device,
+      requested_by as by, waiter_float_id as float from bill_payments
+    where working_order_id = ${billId} and method = 'cash' and source = 'dashboard' order by rowid`),
+  entries: box.venue.db.all(sql`select d.printer_id as drawer, d.kind, d.amount,
+      d.device_id as device, d.person_id as by from drawer_entries d
+    join bill_payments b on b.id = d.bill_payment_id
+    where b.working_order_id = ${billId} and b.source = 'dashboard' order by d.sequence`),
+  opens: box.venue.db.all(sql`select o.reason, o.printer_id as drawer, o.device_id as device,
+      o.person_id as by from drawer_opens o join sales s on s.id = o.sale_id
+    where s.working_order_id = ${billId} order by o.rowid`),
+  jobs: box.venue.db.all(sql`select j.kind, j.printer_id as drawer from print_jobs j
+    join bill_payments b on b.id = j.id where b.working_order_id = ${billId} order by j.rowid`),
+});
+/** {@link cashTaken} for payments of `amounts`, in cents, all into the venue's drawer. */
+const takenInto = (...amounts: number[]) => {
+  const by = cashier.personId;
+  const [drawer, device] = [drawerId, null];
+  return {
+    payments: amounts.map((cents) => ({
+      applied: cents,
+      tip: 0,
+      tendered: cents,
+      device,
+      by,
+      float: null,
+    })),
+    entries: amounts.map((amount) => ({ drawer, kind: "cash_payment", amount, device, by })),
+    opens: amounts.map(() => ({ reason: "cash_sale", drawer, device, by })),
+    jobs: amounts.map(() => ({ kind: "drawer", drawer })),
+  };
+};
+
+describe("Pay with Cash on the Dashboard", () => {
+  it("takes a part and then the rest, opening the drawer for each, and closes the bill by itself", async () => {
+    const { id } = await reopenedOwing();
+    const before = papers();
+
+    const part = await payCash(id, "0.50");
+
+    expect(part, JSON.stringify(part.json)).toMatchObject({
+      status: 200,
+      json: { outcome: "received", balance: { status: "open", outstanding: "1.50" } },
+    });
+    expect(reopeningsOf(id)).toMatchObject([{ closedAt: null }]);
+    expect(cashTaken(id)).toEqual(takenInto(50));
+
+    const rest = await payCash(id, "1.50");
+
+    expect(rest, JSON.stringify(rest.json)).toMatchObject({
+      status: 200,
+      json: { outcome: "received", balance: { status: "settled", outstanding: "0.00" } },
+    });
+    expect(cashTaken(id)).toEqual(takenInto(50, 150));
+    expect(papers()).toEqual({ ...before, jobs: before.jobs + 2 });
+    expect(reopeningOf(id)).toMatchObject({
+      how: "unchanged",
+      closedBy: cashier.personId,
+      filed: null,
+    });
+  });
+
+  it("answers the same request again after it closed the bill, with no second entry or opening", async () => {
+    const { id } = await reopenedOwing();
+    const asked = await cashRequest(id, "2.00");
+    const first = await press(id, "payments", asked);
+    expect(first.status, JSON.stringify(first.json)).toBe(200);
+    const closed = written(id);
+
+    const again = await press(id, "payments", asked);
+
+    expect(again).toMatchObject({ status: 200, json: { payment: { id: paymentIdOf(first) } } });
+    expect(written(id)).toEqual(closed);
+    expect(cashTaken(id)).toEqual(takenInto(200));
+  });
+
+  it("refuses the same request id with another drawer", async () => {
+    const { id } = await reopenedOwing();
+    const asked = await cashRequest(id, "0.50");
+    expect((await press(id, "payments", asked)).status).toBe(200);
+    const { id: other } = await receiptPrinter(box.venue, true);
+    await expectStillReopened(id, () => press(id, "payments", { ...asked, drawer: other }), {
+      status: 409,
+      json: { code: "submission.id_reused" },
+    });
+  });
+
+  it("puts the cash in the named drawer though the person holds a float", async () => {
+    const { db } = box.venue;
+    const { id } = await reopenedOwing();
+    const floatId = randomUUID();
+    db.run(sql`insert into waiter_floats (id, person_id, opened_at)
+      values (${floatId}, ${cashier.personId}, '2026-09-27T12:00:00.000Z')`);
+    try {
+      const paid = await payCash(id, "2.00");
+      expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    } finally {
+      db.run(sql`update waiter_floats set settled_at = '2026-09-27T12:01:00.000Z',
+        settlement_drawer_id = ${drawerId}, first_count = 0, expected_at_settlement = 0
+        where id = ${floatId}`);
+    }
+    expect(cashTaken(id)).toEqual(takenInto(200));
+  });
+
+  it("refuses no drawer, and one no till uses, where a till uses a drawer", async () => {
+    const { id } = await reopenedOwing();
+    const { id: unused } = await receiptPrinter(box.venue, true);
+    for (const drawer of [undefined, null, "none", unused, randomUUID()])
+      await expectStillReopened(id, () => payCash(id, "2.00", { drawer }), {
+        status: 409,
+        json: { code: "drawer.assignment_changed" },
+      });
+  });
+
+  it("takes cash with no drawer where no till uses one, and then refuses a named one", async () => {
+    const { db } = box.venue;
+    const { id } = await reopenedOwing();
+    const before = papers();
+    const { entries } = written(id);
+    db.run(sql`update printers set has_cash_drawer = 0 where id = ${drawerId}`);
+    try {
+      expect(await moneyOf(id)).toMatchObject({ drawers: [] });
+      await expectStillReopened(id, () => payCash(id, "2.00"), {
+        status: 409,
+        json: { code: "drawer.assignment_changed" },
+      });
+      expect(await payCash(id, "2.00", { drawer: undefined })).toMatchObject({
+        status: 200,
+        json: { balance: { status: "settled", outstanding: "0.00" } },
+      });
+    } finally {
+      db.run(sql`update printers set has_cash_drawer = 1 where id = ${drawerId}`);
+    }
+    expect(cashTaken(id)).toEqual({
+      payments: takenInto(200).payments,
+      entries: [],
+      opens: [],
+      jobs: [],
+    });
+    expect(papers()).toEqual(before);
+    expect(written(id)).toMatchObject({ entries });
+  });
+
+  it("refuses more than is owed, nothing at all, any other way of paying, and a drawer that is no id", async () => {
+    const { id } = await reopenedOwing();
+    await expectStillReopened(id, () => payCash(id, "2.01"), {
+      status: 409,
+      json: { code: "bill.allocation_changed" },
+    });
+    for (const [field, value] of [
+      ["amount", "0.00"],
+      ["method", "card"],
+      ["drawer", 1],
+    ] as const)
+      await expectStillReopened(id, () => payCash(id, "2.00", { [field]: value }), {
+        status: 400,
+        json: { code: "management.request_invalid", params: { field } },
+      });
+  });
+
+  it("carries on when a card for some of its dishes then fails at a till and they stay apart", async () => {
+    const { venue } = box;
+    const { id } = await reopenedOwing();
+    expect((await payCash(id, "0.50")).status).toBe(200);
+    venue.card.stallNextCollect();
+    const asked = await torteByReaderBody(venue, id, "4.00");
+    const path = `/api/working-orders/${id}/item-payments`;
+    const { json } = await send(venue.app, venue.cookie, "POST", path, asked);
+    expect(json).toMatchObject({ payment: { outcome: "timeout" } });
+    const dishes = json.billId as string;
+    const [card] = await paymentRows(venue, dishes);
+
+    // Putting the dishes back is refused, over this limit, so the bill they came from is looked at.
+    const cfg = { ...venue.cfg, simplifiedInvoiceLimit: decimal("20.00") };
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const deps = { ...venue, admission: testTradingAdmission() };
+      await inTx(venue, (tx) => failBillPayment(tx, deps, cfg, card!.id, new Date()));
+      expect(warn).toHaveBeenCalledWith("payment.items_put_back_refused", expect.anything());
+    } finally {
+      warn.mockRestore();
+    }
+
+    expect(await paymentRows(venue, dishes)).toMatchObject([{ state: "failed" }]);
+    expect(await statusOf(venue, dishes)).toBe("open");
+    expect(await moneyOf(id)).toMatchObject({ status: "open", overpaid: "2.50" });
+  });
+
+  it("refuses a bill with a dish added at a till since it was last closed, writing and opening nothing", async () => {
+    const { id } = await reopenedOwing();
+    await receipts.sendDish(partyOf(id), id, box.offerFor("Snack"));
+    const opens = () => box.venue.db.get(sql`select count(*) as n from drawer_opens`);
+    const before = opens();
+    await expectStillReopened(id, () => payCash(id, "2.00"), {
+      status: 409,
+      json: { code: "bill.changed_since_last_close", params: { workingOrderId: id } },
+    });
+    expect(opens()).toEqual(before);
+  });
+
+  it("refuses a bill never closed, and a closed one not reopened", async () => {
+    const open = await advances.seated("House paella", ["Snack", "2"]);
+    const { id: closed, paymentId } = await paidBill();
+    await refundedInApp(paymentId, "2.00");
+    for (const billId of [open, closed]) {
+      const before = written(billId);
+      expect(await payCash(billId, "2.00")).toMatchObject(
+        billId === open
+          ? { status: 409, json: { code: "working_order.not_settled" } }
+          : { status: 409, json: { code: "bill.not_reopened" } },
+      );
+      expect(written(billId)).toEqual(before);
+    }
+  });
+
+  it("refuses a person who may not take payments, and a bill not on the person's Orders list", async () => {
+    const { id } = await reopenedOwing();
+    const { cookie } = await sessionHolding(box.venue.db, ["report.view", "sale.rectify"]);
+    await expectStillReopened(id, () => payCash(id, "2.00", {}, { cookie }), {
+      status: 403,
+      json: { code: "authorization.not_permitted", params: { permission: "payment.take" } },
+    });
+    const older = await olderPaidBill();
+    await expectRefused(older, payCash(older, "2.00"), {
+      status: 404,
+      json: { code: "working_order.not_found", params: { workingOrderId: older } },
+    });
+  });
+
+  it("refuses while a waiter is editing the bill, and while the disk is full", async () => {
+    const { id } = await reopenedOwing();
+    const full = dashboard({ disk: fullDisk().disk });
+    await expectStillReopened(id, () => payCash(id, "2.00", {}, { app: full }), {
+      status: 507,
+      json: { code: "storage.disk_full" },
+    });
+    await receipts.draft(partyOf(id), id, box.offerFor("Snack"));
+    await expectStillReopened(id, () => payCash(id, "2.00"), {
+      status: 409,
+      json: { code: "draft.taken_over" },
     });
   });
 });

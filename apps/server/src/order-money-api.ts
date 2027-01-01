@@ -25,7 +25,8 @@ import { refuseUntilRefundable } from "./tender-refund-completion.js";
 import { AppError, decimal, jobOrigin } from "@waitron/shared";
 import { readBillBalance } from "./bill-balance.js";
 import { parseBillEditExpected, readBillEditState } from "./bill-editing.js";
-import { diskFullBeforePayment } from "./bill-payments.js";
+import { diskFullBeforePayment, takeBillPayment } from "./bill-payments.js";
+import type { BillPaymentRequest } from "./bill-payment-types.js";
 import { closeReopenedOnDashboard, reopenBillForStaff } from "./bill-reopen-actions.js";
 import { refuseForDiskStop } from "./disk-full-state.js";
 import { mayReopenBill } from "./reopened-bill-read.js";
@@ -166,6 +167,39 @@ export function mountOrderMoneyApi(app: Hono, deps: OrdersApiDeps, log: Logger):
           { ...deps.tradingContext, origin: jobOrigin("dashboard") },
           id,
           tip,
+          { personId, sessionId },
+        ),
+      );
+    }),
+  );
+  app.post("/management-api/orders/:id/payments", (c) =>
+    run(c, log, async () => {
+      const sessionId = requireManagementSession(c);
+      const id = requireBillParam(c.req.param("id").toLowerCase());
+      const body = asObject(await readRawJsonBody<unknown>(c));
+      if (body.method !== undefined && body.method !== "cash") throw invalid("method");
+      if (body.drawer != null && typeof body.drawer !== "string") throw invalid("drawer");
+      const amount = moneyField(body.amount, "amount");
+      const cash: BillPaymentRequest = {
+        submissionId: submissionIdOf(body),
+        kind: "contribution",
+        method: "cash",
+        amount,
+        tendered: amount,
+        applied: amount,
+        tip: "0.00",
+        drawer: body.drawer ?? undefined,
+        expectedEdit: body.expectedEdit == null ? null : parseBillEditExpected(body.expectedEdit),
+      };
+      const personId = await withTransaction(deps.db, (tx) =>
+        visibleOrderPerson(deps.cfg.nodeId, tx, sessionId, id),
+      );
+      return c.json(
+        await takeBillPayment(
+          { ...money, db: deps.db, backend: deps.backend, log },
+          { ...deps.tradingContext, origin: jobOrigin("dashboard") },
+          id,
+          cash,
           { personId, sessionId },
         ),
       );

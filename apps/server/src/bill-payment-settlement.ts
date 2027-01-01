@@ -93,7 +93,7 @@ import {
   printerLookup,
 } from "./receipt-print.js";
 import { recordUndeliveredUnlessPrintable } from "./receipt-undelivered.js";
-import { paymentStaffId, storedDeviceOrigin } from "./request-config.js";
+import { paymentStaffId, storedActingConfig, storedDeviceOrigin } from "./request-config.js";
 import { bookedMealEnd, latestAcceptance, earlier, reportedAt } from "./sale-day.js";
 import { readSaleOperationDescription } from "./sale-operation-description.js";
 import { hasInvoice, withSentOrderOpen } from "./sent-order-open.js";
@@ -662,8 +662,8 @@ export async function issueHeldBill(
   const { completing, waitsForClose } = await heldBillPayments(tx, workingOrderId);
   if (options.endingCorrection && (await waitsForClose())) return null;
   const staff = completing?.source === "customer" ? undefined : completing;
-  const issuer: DeviceRequestConfig | CustomerPaymentConfig = staff
-    ? { ...cfg, origin: storedDeviceOrigin(staff) }
+  const issuer: ActingConfig | CustomerPaymentConfig = staff
+    ? storedActingConfig(cfg, staff)
     : cfg.origin.source === "device"
       ? { ...cfg, origin: cfg.origin }
       : { ...cfg, origin: cfg.origin, customerPayment: null };
@@ -679,7 +679,7 @@ export async function issueHeldBill(
 }
 export async function recordBillDrawerPayment(
   tx: Transaction,
-  cfg: DeviceRequestConfig,
+  cfg: ActingConfig,
   payment: PaymentRow,
   printers: PrinterLookup,
 ): Promise<void> {

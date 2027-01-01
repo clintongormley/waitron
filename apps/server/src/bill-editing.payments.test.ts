@@ -16,6 +16,7 @@ import { saveDraft, type BillEditExpected } from "./order-drafts.js";
 import { gateSeatOnStartClock, startClockGateHolds } from "./start-clock-gate.js";
 import { startClockState } from "./start-clock-check.js";
 import { TradingAdmission } from "./trading-admission.js";
+import type { DeviceRequestConfig } from "./trading-context.js";
 import { withoutRefundNeeds } from "./testing/refund-advice.js";
 import {
   inTx,
@@ -79,7 +80,7 @@ type Mode = "preview" | "cash" | "manual" | "reader";
 /** What a case changes about the payment's dependencies or configuration. */
 interface Over {
   deps?: Partial<Parameters<typeof takeBillPayment>[0]>;
-  cfg?: Partial<Parameters<typeof takeBillPayment>[1]>;
+  cfg?: Partial<DeviceRequestConfig>;
 }
 function ask(mode: Mode, expectedEdit: BillEditExpected | null | undefined) {
   return {
