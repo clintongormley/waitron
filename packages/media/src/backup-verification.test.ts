@@ -56,7 +56,7 @@ const replacementHash = createHash("sha256").update(replacement).digest("hex");
 const stamp = new Date("2026-10-20T08:00:00.000Z");
 const passed = { status: "passed", checks: [{ code: "data", status: "passed" }] };
 const historyDocument: MenuDocument = {
-  format: 9,
+  format: 10,
   menuNames: {},
   menuId: menu,
   menuName: "Old menu",

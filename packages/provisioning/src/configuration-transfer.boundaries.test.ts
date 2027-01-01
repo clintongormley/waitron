@@ -146,6 +146,7 @@ it("refuses a configuration format newer than this box's as newer software", () 
 it.each([
   {},
   { version: 2 },
+  { ...configurationBundle(), version: 84 },
   { ...configurationBundle(), version: 80 },
   { ...configurationBundle(), version: 79 },
   { ...configurationBundle(), version: 78 },

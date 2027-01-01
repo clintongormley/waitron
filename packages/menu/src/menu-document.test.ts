@@ -359,7 +359,7 @@ describe("buildMenuDocument", () => {
     const lager = await app((tx) => offerOf(tx, f.lunch, f.lager));
     const soup = await app((tx) => offerOf(tx, f.lunch, f.soup));
     expect(document).toMatchObject({
-      format: 9,
+      format: 10,
       menuNames: {},
       menuId: f.lunch,
       menuName: "Lunch Menu",
