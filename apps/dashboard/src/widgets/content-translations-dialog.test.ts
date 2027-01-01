@@ -96,9 +96,10 @@ const cursor = (id: string, query?: TranslationQuery) =>
 async function mount(
   rows = [target()],
   overrides: Record<string, unknown> = {},
-  theme?: "light" | "dark",
+  { theme, reviewNames = false }: { theme?: "light" | "dark"; reviewNames?: boolean } = {},
 ) {
   const api = {
+    getContentTranslationReferences: async () => rows.map(({ kind, id }) => ({ kind, id })),
     getContentSuggestions: vi.fn(async () => suggestions()),
     getContentTranslationTargets: vi.fn(async () => result(rows)),
     getContentTranslationCells: vi.fn(async (refs: readonly TranslationCellRef[]) => ({
@@ -123,10 +124,16 @@ async function mount(
   } as unknown as DashboardApi;
   const mounted = await mountWidget<ContentTranslationsDialog>(
     "dashboard-content-translations-dialog",
-    { open: true, language: "es", config, api },
+    { open: true, language: "es", config, api, reviewNames, initialShow: "missing" },
     theme,
   );
   await vi.waitFor(() => expect(q(mounted.el, "[data-test=loading]")).toBeNull());
+  if (reviewNames)
+    await vi.waitFor(() =>
+      expect(
+        q(mounted.el, "[data-test=read-error], [data-test=complete], a.item-link"),
+      ).toBeTruthy(),
+    );
   await settled(mounted.el);
   return { ...mounted, api };
 }
@@ -334,7 +341,7 @@ describe("staged translation dialog", () => {
     "retains native field, text and caret when UI labels change in %s at %s px",
     async (theme, width) => {
       await page.viewport(width, 900);
-      const { el, host } = await mount([target()], {}, theme);
+      const { el, host } = await mount([target()], {}, { theme });
       const held = field(el, "one");
       await edit(el, "one", "Croquette");
       await held.updateComplete;
@@ -609,13 +616,12 @@ describe("staged translation dialog", () => {
     expect(windowFor(el)!.rows[0]!.name).toBe("Ham sandwich");
     expect(field(el, "pan").value).toBe("My bread");
   });
-  it("initializes Missing in and Jump to the selected language, keeps Save quiet and never requires or copies a default companion", async () => {
-    const { el, api } = await mount();
+  it("opens Missing, keeps Save quiet and never requires or copies a default companion", async () => {
+    const { el, api } = await mount([target()], {}, { reviewNames: true });
     expect(q<HTMLElementTagNameMap["wt-modal"]>(el, "wt-modal")!.heading).toBe(
-      t("content_languages.edit_translations"),
+      t("translations.review_title"),
     );
-    expect(q<HTMLElementTagNameMap["wt-combobox"]>(el, '[name="missing"]')!.value).toBe("es");
-    expect(q<HTMLElementTagNameMap["wt-combobox"]>(el, '[name="jump"]')!.value).toBe("es");
+    expect(q<HTMLElementTagNameMap["wt-combobox"]>(el, '[name="show"]')!.value).toBe("missing");
     expect(field(el, "one").value).toBe("");
     expect(field(el, "one", "en").value).toBe("");
     expect(field(el, "one", "en").required).toBe(false);
@@ -632,7 +638,7 @@ describe("staged translation dialog", () => {
     expect(field(el, "one").getAttribute("lang")).toBe("es");
     expect(field(el, "one", "en").getAttribute("lang")).toBe("en");
     await click(el, "save");
-    await vi.waitFor(() => expect(el.open).toBe(false));
+    await vi.waitFor(() => expect(q(el, "[data-test=complete]")).toBeTruthy());
     expect(api.saveContentTranslations).toHaveBeenCalledExactlyOnceWith({
       edits: [
         {
@@ -647,12 +653,12 @@ describe("staged translation dialog", () => {
     });
   });
   it("saves independently entered optional Spanish and English cells without copying either value", async () => {
-    const { el, api } = await mount();
+    const { el, api } = await mount([target()], {}, { reviewNames: true });
     await edit(el, "one", "Croquette");
     await edit(el, "one", " Ham croquette ", "en");
     expect(field(el, "one", "en").required).toBe(false);
     await click(el, "save");
-    await vi.waitFor(() => expect(el.open).toBe(false));
+    await vi.waitFor(() => expect(q(el, "[data-test=complete]")).toBeTruthy());
     expect(api.saveContentTranslations).toHaveBeenCalledExactlyOnceWith({
       edits: [
         {
@@ -936,7 +942,7 @@ describe("staged translation dialog", () => {
     expect(save).toHaveBeenCalledTimes(2);
   });
   it("holds the failed-read retry while a new translation search is pending", async () => {
-    const rows = result([target()]);
+    const rows = [{ kind: "product", id: "one" }];
     let answer!: (value: typeof rows) => void;
     const pending = new Promise<typeof rows>((resolve) => {
       answer = resolve;
@@ -946,7 +952,11 @@ describe("staged translation dialog", () => {
       .mockRejectedValueOnce({ code: "connection.failed" })
       .mockReturnValueOnce(pending)
       .mockResolvedValue(rows);
-    const { el } = await mount([target()], { getContentTranslationTargets: read });
+    const { el } = await mount(
+      [target()],
+      { getContentTranslationReferences: read },
+      { reviewNames: true },
+    );
     const retry = q<HTMLElementTagNameMap["wt-button"]>(el, "[data-first-read-retry]")!;
     q(el, "[name=search]")!.dispatchEvent(
       new CustomEvent("wt-change", {
@@ -957,6 +967,7 @@ describe("staged translation dialog", () => {
     );
     await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(2));
     await retry.updateComplete;
+    expect(q(el, "[data-first-read-retry]")).toBe(retry);
     retry.click();
     expect(read).toHaveBeenCalledTimes(2);
     expect(retry.shadowRoot!.querySelector("button")?.getAttribute("aria-disabled")).toBe("true");
@@ -965,8 +976,12 @@ describe("staged translation dialog", () => {
   });
   it("shows empty, unavailable and failed reads without enabling Save, with a retry", async () => {
     setLocale("en-GB");
-    const read = vi.fn().mockRejectedValueOnce(Error("offline")).mockResolvedValue(result([]));
-    const { el } = await mount([], { getContentTranslationTargets: read });
+    const read = vi.fn().mockRejectedValueOnce(Error("offline")).mockResolvedValue([]);
+    const { el } = await mount(
+      [],
+      { getContentTranslationReferences: read },
+      { reviewNames: true },
+    );
     const panel = q(el, "[data-test=read-error] [data-first-read-failed]");
     expect(panel?.getAttribute("data-stage")).toBe("failed");
     expect(panel?.querySelector("[role=alert]")?.textContent?.trim()).toBe(
@@ -974,14 +989,18 @@ describe("staged translation dialog", () => {
     );
     await userEvent.click(panel!.querySelector<HTMLElement>("[data-first-read-retry]")!);
     await vi.waitFor(() => expect(q(el, "[data-test=complete]")).not.toBeNull());
-    expect(q<HTMLElementTagNameMap["wt-button"]>(el, "[data-test=save]")!.disabled).toBe(true);
+    expect(q(el, "[data-test=save]")).toBeNull();
     cleanupWidgets();
-    const unavailable = await mount([
-      target("one", {
-        cells: [cell("one", "es", { eligible: false, unavailableReason: "inactive" })],
-      }),
-    ]);
-    expect(field(unavailable.el, "one").disabled).toBe(true);
+    const unavailable = await mount(
+      [
+        target("one", {
+          cells: [cell("one", "es", { eligible: false, unavailableReason: "inactive" })],
+        }),
+      ],
+      {},
+      { reviewNames: true },
+    );
+    await vi.waitFor(() => expect(field(unavailable.el, "one")?.disabled).toBe(true));
     expect(
       q(unavailable.el, `[data-unavailable='["product","one","es","name"]']`)?.textContent?.trim(),
     ).toBe(t("translations.unavailable"));
@@ -993,7 +1012,7 @@ describe("staged translation dialog", () => {
     ).toBe(true);
   });
   it("empty reversion makes Save quiet and prevents an accidental request", async () => {
-    const { el, api } = await mount();
+    const { el, api } = await mount([target()], {}, { reviewNames: true });
     await edit(el, "one", "Croquette");
     await edit(el, "one", "English", "en");
     await edit(el, "one", " ");
@@ -1003,7 +1022,7 @@ describe("staged translation dialog", () => {
     expect(api.saveContentTranslations).not.toHaveBeenCalled();
   });
   it("trims only at submission, retaining selection during a middle edit", async () => {
-    const { el, api } = await mount();
+    const { el, api } = await mount([target()], {}, { reviewNames: true });
     const control = field(el, "one");
     await control.updateComplete;
     const native = control.shadowRoot!.querySelector("input")!;
@@ -1014,7 +1033,7 @@ describe("staged translation dialog", () => {
     expect(native.value).toBe("  CrXoquette  ");
     expect(native.selectionStart).toBe(5);
     await click(el, "save");
-    await vi.waitFor(() => expect(el.open).toBe(false));
+    await vi.waitFor(() => expect(q(el, "[data-test=complete]")).toBeTruthy());
     expect(api.saveContentTranslations).toHaveBeenCalledExactlyOnceWith({
       edits: [
         {
@@ -1232,15 +1251,19 @@ describe("translation live review", () => {
   });
   it("ignores old PUT success after close and reopen", async () => {
     let finish!: (value: { saved: TranslationCell[] }) => void;
-    const save = vi.fn(
+    const save = vi.fn(accepted).mockImplementationOnce(
       () =>
         new Promise<{ saved: TranslationCell[] }>((resolve) => {
           finish = resolve;
         }),
     );
-    const { el } = await mount([target()], { saveContentTranslations: save }),
+    const { el } = await mount(
+        [target()],
+        { saveContentTranslations: save },
+        { reviewNames: true },
+      ),
       saved = vi.fn();
-    el.addEventListener("translations-saved", saved);
+    el.addEventListener("translation-reviewed", saved);
     await edit(el, "one", "Old draft");
     await click(el, "save");
     el.open = false;
@@ -1254,6 +1277,9 @@ describe("translation live review", () => {
     expect(field(el, "one").value).toBe("New draft");
     expect(saved).not.toHaveBeenCalled();
     expect(el.open).toBe(true);
+    await click(el, "save");
+    expect(save).toHaveBeenCalledTimes(2);
+    await vi.waitFor(() => expect(saved).toHaveBeenCalledTimes(1));
   });
 });
 
@@ -1268,7 +1294,11 @@ it("reconnect abandons an old PUT while keeping edited text retryable", async ()
         }),
     )
     .mockImplementation(accepted);
-  const { el, host } = await mount([target()], { saveContentTranslations: save });
+  const { el, host } = await mount(
+    [target()],
+    { saveContentTranslations: save },
+    { reviewNames: true },
+  );
   await edit(el, "one", "Draft");
   await click(el, "save");
   el.remove();
@@ -1280,7 +1310,7 @@ it("reconnect abandons an old PUT while keeping edited text retryable", async ()
   expect(el.open).toBe(true);
   expect(field(el, "one").value).toBe("Draft");
   await click(el, "save");
-  await vi.waitFor(() => expect(el.open).toBe(false));
+  await vi.waitFor(() => expect(q(el, "[data-test=complete]")).toBeTruthy());
   expect(save).toHaveBeenCalledTimes(2);
 });
 it("retained cell review reads 51 filled drafts without dropping any", async () => {
@@ -1576,7 +1606,11 @@ it.each(["reopen", "reconnect"] as const)("ignores an old PUT refusal after %s",
         refuse = reject;
       }),
   );
-  const { el, host } = await mount([target()], { saveContentTranslations: save });
+  const { el, host } = await mount(
+    [target()],
+    { saveContentTranslations: save },
+    { reviewNames: true },
+  );
   await edit(el, "one", "Old draft");
   await click(el, "save");
   if (mode === "reopen") {

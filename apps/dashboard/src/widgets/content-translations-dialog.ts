@@ -386,7 +386,6 @@ export class ContentTranslationsDialog extends LitElement {
       this.#scope = undefined;
       this.#leave = undefined;
       this.reader = undefined;
-      this.readError = null;
       await this.#open();
     } else await this.#advance(reader, index);
   }
@@ -784,7 +783,7 @@ export class ContentTranslationsDialog extends LitElement {
       ${
         this.readError
           ? html`<div data-test="read-error">
-              ${dashboardReadNotice(this.readError.error, () => (reader ? this.#read(() => reader.refresh()) : this.#open()), t(this.reviewNames ? "suggestions.load_error" : "content_gaps.load_error"), this.reading)}
+              ${dashboardReadNotice(this.readError.error, () => (reader ? this.#read(() => reader.refresh()) : this.#open()), !this.reviewNames || this.#show === "missing" ? t("content_gaps.load_error") : this.#show === "review" ? t("suggestions.load_error") : undefined, this.loading || this.reading)}
             </div>`
           : nothing
       }
