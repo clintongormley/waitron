@@ -387,6 +387,66 @@ describe("ClockingController", () => {
   });
 });
 
+it("an order and a cash payment on another till start no clock read", async () => {
+  const live = liveConnectionFixture();
+  const f = fixture(live.connection);
+  try {
+    await f.controller.start("ana");
+    live.ready();
+    await flush();
+    const reads = f.api.getClockState.mock.calls.length;
+    for (const type of [
+      "working_orders",
+      "working_order_lines",
+      "ticket_items",
+      "bill_payments",
+      "sales",
+      "tenders",
+      "staff_activity",
+      "attendance_days",
+    ]) {
+      live.change(type);
+      await flush();
+    }
+    expect(f.api.getClockState).toHaveBeenCalledTimes(reads);
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(f.api.getClockState).toHaveBeenCalledTimes(reads + 1);
+  } finally {
+    f.controller.stop();
+    live.connection.stop();
+  }
+});
+
+const unscheduled = {
+  ...clock(),
+  tipDepartments: [
+    { id: "bar", name: "Bar" },
+    { id: "deli", name: "Deli" },
+  ],
+};
+const inBar = { ...unscheduled, ...clock("working", "saved"), currentTipDepartment: "bar" };
+it.each([
+  ["a department change", "tip_assignments", inBar, { ...inBar, currentTipDepartment: "deli" }],
+  ["a published rota", "roster_versions", unscheduled, clock()],
+])("%s on another device shows at once", async (_what, type, before, after) => {
+  const live = liveConnectionFixture();
+  const f = fixture(live.connection);
+  try {
+    f.api.getClockState.mockResolvedValue(before);
+    await f.controller.start("ana");
+    live.ready();
+    await flush();
+    expect(f.snapshot().state).toEqual(before);
+    f.api.getClockState.mockResolvedValue(after);
+    live.change(type);
+    await flush();
+    expect(f.snapshot().state).toEqual(after);
+  } finally {
+    f.controller.stop();
+    live.connection.stop();
+  }
+});
+
 it("clock changes refresh immediately, retain the clock timer and do not read over a clock-in", async () => {
   const live = liveConnectionFixture();
   const f = fixture(live.connection);
