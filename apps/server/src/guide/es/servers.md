@@ -265,17 +265,14 @@ Mientras se siguen esperando sus registros de facturación y horas trabajadas, o
 su fila ofrece también **Borrar y retirar**. Su diálogo avisa de que el servidor principal anterior
 no ha devuelto todos sus registros de facturación y horas trabajadas: antes de borrarse, intenta enviarlos una vez
 más; después sus bases de datos se apartan en él en lugar de borrarse, y dejan de usarse. Antes de
-confirmar, marca que has descargado sus datos o que lo aceptas. El botón **Descargar los datos del
-servidor principal anterior** del diálogo, descrito más abajo, también sirve aquí.
+confirmar, marca que has descargado sus datos o que lo aceptas.
 
 Cuando haya devuelto sus registros de facturación y horas trabajadas, **Borrar y retirar** no pide
 marcar nada. El
 diálogo dice que puede que el servidor principal anterior tenga datos que este servidor no tiene
 e indica la dirección del servidor anterior cuando su fila tiene una: ábrela y
 [descarga esos datos](servers.md#handed-over) antes de confirmar, porque una vez empezado el borrado
-ya no se pueden descargar. O elige **Descargar los datos del servidor principal anterior** debajo
-de esa línea: este servidor trae los datos desde el anterior. Si este servidor no puede
-conectar con él, usa la propia página del servidor anterior. Una línea de **ATENCIÓN** en el diálogo indica que los registros
+ya no se pueden descargar. Una línea de **ATENCIÓN** en el diálogo indica que los registros
 recuperados solo están en este servidor hasta que se haga una copia de seguridad. Cuando lo
 confirmes, la fila dice **Borrado solicitado**. El servidor principal anterior se borra y sale de la
 lista la próxima vez que esté encendido y pueda conectar con este servidor, y se reinicia en la
@@ -361,17 +358,16 @@ Mantén este servidor encendido mientras devuelve sus registros de facturación 
 servidor principal.
 El envío a Hacienda continúa en el principal.
 
-Antes de que el servidor principal borre este servidor, descarga sus datos en **Descargar los datos
-de este servidor**. Introduce el correo electrónico y la contraseña de un administrador, o de una
+Antes de que el servidor principal borre este servidor, abre **Descargar facturas y
+horas de trabajo**. Introduce el correo electrónico y la contraseña de un administrador, o de una
 cuenta con **Gestionar servidores**, tal como estaban la última vez que este servidor llevó el local,
 y el código del autenticador si la cuenta lo usa, y elige **Descargar**. También puedes elegir
 **Entrar con llave de acceso** y usar una llave de acceso que esa cuenta tuviera entonces; el archivo se
 descarga enseguida.
 El inicio de sesión con Google no funciona aquí. La pestaña **Facturas** del archivo lista los
 registros de facturación; su primera línea dice si son solo los que el principal no tenía o todos
-los que tiene este servidor. Tras un [traspaso de emergencia](servers.md#emergency), el archivo tiene
-también las pestañas **Pedidos**, **Pagos y caja**, **Horas de trabajo** y **Actividad**. La primera
-línea de cada pestaña dice qué lista, normalmente desde poco antes de la última venta o pedido de la copia con la que empezó el nuevo servidor principal.
+los que tiene este servidor. Si al principal le pueden faltar horas trabajadas, la pestaña
+**Horas de trabajo** lista esos días.
 
 Cuando alguien elige **Borrar y retirar** en el servidor principal, este servidor se borra. La página lo indica entonces, y el servidor se reinicia en breve en la primera
 página de la configuración, listo para [volver a unirse como servidor de
@@ -389,11 +385,9 @@ entonces sus bases de datos en lugar de borrarlas, incluidos los registros que n
 
 Si la página indica que el servidor principal no ha podido guardar algunas de las horas trabajadas
 de este servidor, sus registros de facturación ya han llegado. Descarga los datos de este servidor
-antes de que nadie elija **Borrar y retirar** en el servidor principal: tras un cambio de
-emergencia, la pestaña **Horas de trabajo** del archivo lista las horas de este servidor, desde la
-hora que indica su primera línea cuando indica una. Reiniciar este servidor no sirve. El borrado
-aparta entonces las bases de datos de este servidor en lugar de borrarlas, así que cualquier hora
-anterior también se conserva en ellas.
+antes de que nadie elija **Borrar y retirar** en el servidor principal: la pestaña **Horas de
+trabajo** del archivo lista los días que le faltan al principal. Reiniciar este servidor no sirve. El
+borrado aparta entonces las bases de datos de este servidor en lugar de borrarlas.
 
 Tras un traspaso de emergencia, si los servidores discrepan sobre un pago de la misma factura y la devolución de datos puede terminar, el nuevo servidor conserva sus cifras. En **Intervalos del traspaso**, abre **Diferencias de pago** para comparar los registros o descargar la hoja de cálculo. Si el servidor anterior aún estaba devolviendo parte de ese pago, los importes aparecen en **Avisos**. Si ambos servidores pidieron abrir el cajón por la misma devolución en efectivo, verás las dos anotaciones, pero la devolución cuenta una sola vez.
 
@@ -462,7 +456,7 @@ totales del informe.
 
 Si al arrancar el servidor principal no puede conectar con el servidor de reserva, espera porque el otro podría haber tomado el relevo. Mientras espera, no acepta ventas ni envía registros a Hacienda.
 
-Si **El otro servidor ha respondido** muestra una dirección y una descarga sin el formulario para tomar el relevo, este servidor no puede confirmar cuál es el principal. Puedes guardar sus datos, pero no puede tomar el relevo mientras el otro responda.
+Si **El otro servidor ha respondido** muestra una dirección sin el formulario para tomar el relevo, este servidor no puede confirmar cuál es el principal. No puede tomar el relevo mientras el otro responda.
 
 Si ves **Otro servidor principal sigue activo**, compara la hora de la última venta de este servidor con las ventas de tus cajas. Para usar este servidor, apaga el otro o desconéctalo de la red. Cuando el otro deje de responder, si este servidor ya lo había sustituido, empezará a aceptar ventas automáticamente. En caso contrario, aparecerá el formulario para tomar el relevo.
 
@@ -478,12 +472,9 @@ marca las dos casillas. Este servidor sigue consultando al otro. Si comprueba qu
 [retíralo](servers.md#remove-a-spare) cuando este servidor esté funcionando, para que deje de
 esperarlo en cada inicio.
 
-Antes de borrar el servidor que no vayas a usar, descarga sus datos para conservar una copia de las ventas. Déjalo apagado hasta que lo borres.
+Deja apagado el servidor que no vayas a usar hasta que lo borres.
 
 Si el otro servidor responde, este sigue parado. Si el servidor de reserva falla tras un [cambio de emergencia](servers.md#emergency), apágalo y vuelve a abrir la página del servidor anterior. Cuando aparezca el formulario, puedes volver a intentar tomar el relevo. Un traspaso planificado ya completado es definitivo.
-
-Debajo del formulario, la página también ofrece **Descargar los datos de este servidor**, la misma
-descarga que en [un servidor que ya no lleva el local](servers.md#handed-over).
 
 Si la copia de seguridad confirma que otro servidor ha tomado el relevo, este servidor no puede
 tomarlo. Si el otro servidor funciona, pulsa **Abrir el otro servidor**. Si ha fallado y está apagado, elige **Recuperar desde una copia de seguridad** si aparece. Vuelve a iniciar sesión y ten a mano la clave maestra. Si la confirmación llega después

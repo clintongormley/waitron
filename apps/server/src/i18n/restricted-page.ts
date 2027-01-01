@@ -277,8 +277,9 @@ const catalanDownload: RestrictedDownloadWords = {
   failed: "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
   heading: "Descarrega les factures i la jornada laboral",
   action: "Descarrega",
-  insecure: "No es poden descarregar les dades d’aquest servidor amb una connexió HTTP.",
-  wipeUnderWay: "No es poden descarregar les dades perquè el servidor s’està esborrant.",
+  insecure: "No es poden descarregar les factures i la jornada laboral amb una connexió HTTP.",
+  wipeUnderWay:
+    "No es poden descarregar les factures i la jornada laboral perquè el servidor s’està esborrant.",
   otherPage: "La sol·licitud de descàrrega prové d’una altra pàgina. No s’ha canviat res.",
   busy: "Aquest servidor ja està creant el fitxer.",
   signInRefused:
@@ -290,7 +291,7 @@ const catalanDownload: RestrictedDownloadWords = {
     "La sol·licitud d’inici de sessió amb clau d’accés ha caducat. No s’ha canviat res.",
   passkeyCancelled: "L’inici de sessió amb clau d’accés no s’ha completat.",
   notPermitted:
-    "Aquest compte no pot descarregar les dades d’aquest servidor. No s’ha canviat res.",
+    "Aquest compte no pot descarregar les factures i la jornada laboral d’aquest servidor. No s’ha canviat res.",
 };
 
 export const RESTRICTED_DOWNLOAD_WORDS: Readonly<Record<WaitingUiLocale, RestrictedDownloadWords>> =
@@ -304,8 +305,9 @@ export const RESTRICTED_DOWNLOAD_WORDS: Readonly<Record<WaitingUiLocale, Restric
       failed: "Request unsuccessful, please try again.",
       heading: "Download invoices and working hours",
       action: "Download",
-      insecure: "This box's data cannot be downloaded over HTTP.",
-      wipeUnderWay: "This box is being wiped, so its data can no longer be downloaded.",
+      insecure: "The invoices and working hours cannot be downloaded over HTTP.",
+      wipeUnderWay:
+        "This box is being wiped, so its invoices and working hours can no longer be downloaded.",
       otherPage: "The download request came from another page. Nothing was changed.",
       busy: "This box is already making the file.",
       signInRefused:
@@ -315,7 +317,8 @@ export const RESTRICTED_DOWNLOAD_WORDS: Readonly<Record<WaitingUiLocale, Restric
         "That passkey could not sign you in. This box knows the passkeys as they were when it last ran the venue. Nothing was changed.",
       passkeyExpired: "The passkey request expired. Nothing was changed.",
       passkeyCancelled: "The passkey sign-in did not finish.",
-      notPermitted: "This account cannot download this box's data. Nothing was changed.",
+      notPermitted:
+        "This account cannot download this box's invoices and working hours. Nothing was changed.",
     },
     "es-ES": {
       email: "Correo electrónico",
@@ -326,8 +329,9 @@ export const RESTRICTED_DOWNLOAD_WORDS: Readonly<Record<WaitingUiLocale, Restric
       failed: "No se pudo completar la solicitud. Inténtalo de nuevo.",
       heading: "Descargar facturas y horas de trabajo",
       action: "Descargar",
-      insecure: "No se pueden descargar los datos de este servidor por HTTP.",
-      wipeUnderWay: "Este servidor se está borrando, así que ya no se pueden descargar sus datos.",
+      insecure: "No se pueden descargar las facturas y las horas de trabajo por HTTP.",
+      wipeUnderWay:
+        "Este servidor se está borrando, así que ya no se pueden descargar sus facturas y horas de trabajo.",
       otherPage: "La solicitud de descarga procede de otra página. No se ha cambiado nada.",
       busy: "Este servidor ya está creando el archivo.",
       signInRefused:
@@ -338,7 +342,7 @@ export const RESTRICTED_DOWNLOAD_WORDS: Readonly<Record<WaitingUiLocale, Restric
       passkeyExpired: "La solicitud de llave de acceso ha caducado. No se ha cambiado nada.",
       passkeyCancelled: "El inicio de sesión con llave de acceso no ha terminado.",
       notPermitted:
-        "Esta cuenta no puede descargar los datos de este servidor. No se ha cambiado nada.",
+        "Esta cuenta no puede descargar las facturas y horas de trabajo de este servidor. No se ha cambiado nada.",
     },
     "eu-ES": {
       email: "Helbide elektronikoa",
@@ -349,9 +353,9 @@ export const RESTRICTED_DOWNLOAD_WORDS: Readonly<Record<WaitingUiLocale, Restric
       failed: "Eragiketak huts egin du, saiatu berriro.",
       heading: "Deskargatu fakturak eta lan-orduak",
       action: "Deskargatu",
-      insecure: "Ezin dira Waitron zerbitzari honetako datuak HTTP bidez deskargatu.",
+      insecure: "Ezin dira fakturak eta lan-orduak HTTP bidez deskargatu.",
       wipeUnderWay:
-        "Waitron zerbitzari honetako datuak ezabatzen ari dira eta jada ezin dira deskargatu.",
+        "Waitron zerbitzari honetako datuak ezabatzen ari dira. Jada ezin dira fakturak eta lan-orduak deskargatu.",
       otherPage: "Deskarga-eskaera beste orri batetik iritsi da. Ez da ezer aldatu.",
       busy: "Waitron zerbitzari hau dagoeneko fitxategia sortzen ari da.",
       signInRefused:
@@ -362,7 +366,7 @@ export const RESTRICTED_DOWNLOAD_WORDS: Readonly<Record<WaitingUiLocale, Restric
       passkeyExpired: "Sarbide-gakoaren eskaera iraungi da. Ez da ezer aldatu.",
       passkeyCancelled: "Ez da amaitu sarbide-gakoarekin saioa hastea.",
       notPermitted:
-        "Kontu honek ezin ditu Waitron zerbitzari honetako datuak deskargatu. Ez da ezer aldatu.",
+        "Kontu honek ezin ditu Waitron zerbitzari honetako fakturak eta lan-orduak deskargatu. Ez da ezer aldatu.",
     },
     "gl-ES": {
       email: "Correo electrónico",
@@ -375,8 +379,9 @@ export const RESTRICTED_DOWNLOAD_WORDS: Readonly<Record<WaitingUiLocale, Restric
       failed: "Non se puido completar a solicitude. Téntao de novo.",
       heading: "Descarga as facturas e as horas de traballo",
       action: "Descarga",
-      insecure: "Non se poden descargar os datos deste servidor por HTTP.",
-      wipeUnderWay: "Estanse a borrar os datos deste servidor e xa non se poden descargar.",
+      insecure: "Non se poden descargar as facturas e as horas de traballo por HTTP.",
+      wipeUnderWay:
+        "Estanse a borrar os datos deste servidor. Xa non se poden descargar as facturas nin as horas de traballo.",
       otherPage: "A solicitude de descarga procede doutra páxina. Non se cambiou nada.",
       busy: "Este servidor xa está a crear o ficheiro.",
       signInRefused:
@@ -386,20 +391,20 @@ export const RESTRICTED_DOWNLOAD_WORDS: Readonly<Record<WaitingUiLocale, Restric
         "Non se puido iniciar sesión con esa clave de acceso. As claves de acceso son as da última vez que este servidor se encargou do local. Non se cambiou nada.",
       passkeyExpired: "A solicitude da clave de acceso caducou. Non se cambiou nada.",
       passkeyCancelled: "Non se completou o inicio de sesión coa clave de acceso.",
-      notPermitted: "Esta conta non pode descargar os datos deste servidor. Non se cambiou nada.",
+      notPermitted:
+        "Esta conta non pode descargar as facturas e as horas de traballo deste servidor. Non se cambiou nada.",
     },
     "ca-ES": catalanDownload,
     "ca-ES-valencia": {
       ...catalanDownload,
       throttled: (minutes) =>
         `Hi ha hagut massa intents incorrectes. El bloqueig s’acaba d’ací a ${minutes === 1 ? "un minut" : `${minutes} minuts`}. No s’ha canviat res.`,
-      insecure: "No es poden descarregar les dades d’este servidor amb una connexió HTTP.",
       busy: "Este servidor ja està creant el fitxer.",
       signInRefused:
         "El correu electrònic i la contrasenya no coincidixen amb cap compte d’este servidor. Els comptes són els de l’última vegada que este servidor va portar el local. No s’ha canviat res.",
       passkeyRefused:
         "No s’ha pogut iniciar la sessió amb esta clau d’accés. Les claus d’accés són les de l’última vegada que este servidor va portar el local. No s’ha canviat res.",
       notPermitted:
-        "Este compte no pot descarregar les dades d’este servidor. No s’ha canviat res.",
+        "Este compte no pot descarregar les factures i la jornada laboral d’este servidor. No s’ha canviat res.",
     },
   };

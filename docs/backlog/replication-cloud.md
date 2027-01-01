@@ -782,12 +782,7 @@ Slice 3.
   [Detail](replication-cloud.md#replication-membership--failover--residuals-afterwards)
 - **SQLite slice 2 Task 9a.** Restore fencing, membership trust and term handling.
   [Detail](replication-cloud.md#loose-ends-left-by-sqlite-slice-2-task-9a)
-- **What A1558 left open (23 November 2026).** A replaced main box's own page offers its data for
-  download, the new main box's Wipe and remove dialog can fetch it from the old box, and the old
-  box's Servers row offers Wipe and remove, also before its records have all come back.
-  The new main box's button cannot fetch from an old box on the waiting page, which offers its own
-  download instead.
-  Chrome and Safari accepting the warning for a box's IP address during a join is not yet tried on
+- **What A1558 left open (23 November 2026).** Chrome and Safari accepting the warning for a box's IP address during a join is not yet tried on
   real boxes.
 
 ## Bundle: Everything needing a third box or a Cloud peer

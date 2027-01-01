@@ -1015,10 +1015,11 @@ describe("the restricted page's download section", () => {
       password: "Password",
       totp: "Authenticator code",
       action: "Download",
-      insecure: "This box's data cannot be downloaded over HTTP.",
+      insecure: "The invoices and working hours cannot be downloaded over HTTP.",
       signInRefused:
         "That email and password do not match an account on this box. This box knows the accounts as they were when it last ran the venue. Nothing was changed.",
-      notPermitted: "This account cannot download this box's data. Nothing was changed.",
+      notPermitted:
+        "This account cannot download this box's invoices and working hours. Nothing was changed.",
       busy: "This box is already making the file.",
       otherPage: "The download request came from another page. Nothing was changed.",
       passkeyAction: "Sign in with a passkey",
@@ -1027,7 +1028,8 @@ describe("the restricted page's download section", () => {
       passkeyExpired: "The passkey request expired. Nothing was changed.",
       passkeyCancelled: "The passkey sign-in did not finish.",
       throttled: "Too many incorrect attempts. The lockout ends in 2 minutes. Nothing was changed.",
-      wipeUnderWay: "This box is being wiped, so its data can no longer be downloaded.",
+      wipeUnderWay:
+        "This box is being wiped, so its invoices and working hours can no longer be downloaded.",
       failed: "Request unsuccessful, please try again.",
     },
     "es-ES": {
@@ -1036,11 +1038,11 @@ describe("the restricted page's download section", () => {
       password: "Contraseña",
       totp: "Código del autenticador",
       action: "Descargar",
-      insecure: "No se pueden descargar los datos de este servidor por HTTP.",
+      insecure: "No se pueden descargar las facturas y las horas de trabajo por HTTP.",
       signInRefused:
         "Ese correo electrónico y esa contraseña no coinciden con ninguna cuenta de este servidor. Este servidor conoce las cuentas tal como estaban la última vez que llevó el local. No se ha cambiado nada.",
       notPermitted:
-        "Esta cuenta no puede descargar los datos de este servidor. No se ha cambiado nada.",
+        "Esta cuenta no puede descargar las facturas y horas de trabajo de este servidor. No se ha cambiado nada.",
       busy: "Este servidor ya está creando el archivo.",
       otherPage: "La solicitud de descarga procede de otra página. No se ha cambiado nada.",
       passkeyAction: "Entrar con llave de acceso",
@@ -1050,7 +1052,8 @@ describe("the restricted page's download section", () => {
       passkeyCancelled: "El inicio de sesión con llave de acceso no ha terminado.",
       throttled:
         "Demasiados intentos incorrectos. El bloqueo termina en 2 minutos. No se ha cambiado nada.",
-      wipeUnderWay: "Este servidor se está borrando, así que ya no se pueden descargar sus datos.",
+      wipeUnderWay:
+        "Este servidor se está borrando, así que ya no se pueden descargar sus facturas y horas de trabajo.",
       failed: "No se pudo completar la solicitud. Inténtalo de nuevo.",
     },
   } as const;
