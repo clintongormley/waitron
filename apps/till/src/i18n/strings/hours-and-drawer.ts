@@ -70,6 +70,7 @@ export const catalanHoursAndDrawer = {
   "drawer_close.cash_moved": "Hi ha hagut moviments d’efectiu durant el recompte.",
   "drawer_close.save_count": "Desa el recompte",
   "drawer_close.recount": "Torna a comptar",
+  "drawer_close.after_count": "Moviment d’efectiu després del recompte {amount}",
   "drawer_close.cash_changed":
     "Sense tancar: hi ha hagut moviments d’efectiu després del recompte ({amount}). Comprova l’import Per al banc i torna a acabar el tancament.",
   "drawer_close.left": "Deixa al calaix per al servei següent",
@@ -240,6 +241,7 @@ export const galicianHoursAndDrawer = {
   "drawer_close.cash_moved": "Houbo movementos de efectivo durante o reconto.",
   "drawer_close.save_count": "Garda o reconto",
   "drawer_close.recount": "Volve contar",
+  "drawer_close.after_count": "Efectivo movido tras o reconto {amount}",
   "drawer_close.cash_changed":
     "Sen pechar: houbo movementos de efectivo despois do reconto ({amount}). Comproba o importe Para o banco e volve rematar o peche.",
   "drawer_close.left": "Deixa no caixón para o seguinte servizo",

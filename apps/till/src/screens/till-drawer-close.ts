@@ -50,6 +50,12 @@ function money(value: string) {
   return formatMoney(value, currentLocale());
 }
 
+function movedAmount(saved: SavedDrawerCount) {
+  const count = saved.recount ?? saved.first;
+  const moved = subtractDecimal(decimal(saved.available), decimal(count.counted));
+  return (moved.startsWith("-") ? "" : "+") + money(moved);
+}
+
 function describeDifference(value: string) {
   const short = value.startsWith("-");
   const label =
@@ -191,7 +197,7 @@ export class TillDrawerClose extends LitElement {
         }
       }
 
-      [data-drawer-action="recount"] {
+      .words [data-drawer-action="recount"] {
         align-self: center;
         margin-block: calc(-1 * var(--wt-space-2));
         --wt-action-text: var(--wt-color-primary-text);
@@ -334,12 +340,7 @@ export class TillDrawerClose extends LitElement {
       } else if (previous && !this.recounting && previous.recount?.id === snapshot.recount?.id) {
         this.snapshot = snapshot;
         if (previous.confirmSequence !== snapshot.confirmSequence) {
-          const count = snapshot.recount ?? snapshot.first;
-          const moved = subtractDecimal(decimal(snapshot.available), decimal(count.counted));
-          this.error = t("drawer_close.cash_changed").replace(
-            "{amount}",
-            (moved.startsWith("-") ? "" : "+") + money(moved),
-          );
+          this.error = t("drawer_close.cash_changed").replace("{amount}", movedAmount(snapshot));
         }
       } else {
         this.#showCount(snapshot);
@@ -511,11 +512,22 @@ export class TillDrawerClose extends LitElement {
     </div>`;
   }
 
+  #recountButton(primary: boolean) {
+    return html`<wt-button
+      data-drawer-action="recount"
+      variant=${primary ? "primary" : "ghost"}
+      .disabled=${this.busy}
+      @click=${this.#startRecount}
+      >${t("drawer_close.recount")}</wt-button
+    >`;
+  }
+
   #review(
     saved: SavedDrawerCount,
     amount: ReturnType<typeof cashAmount>,
     error: string,
     negativeBalance: boolean,
+    movement: string,
   ) {
     const count = saved.recount ?? saved.first;
     const leftHint =
@@ -539,17 +551,10 @@ export class TillDrawerClose extends LitElement {
         </dl>
       </wt-card>
       ${count.cashMovedWhileCounting ? html`<p role="status">${t("drawer_close.cash_moved")}</p>` : nothing}
-      <wt-button
-        data-drawer-action="recount"
-        variant="ghost"
-        .disabled=${this.busy}
-        @click=${this.#startRecount}
-        >${t("drawer_close.recount")}</wt-button
-      >
+      ${movement ? html`<p role="status">${movement}</p>` : nothing}
+      ${negativeBalance ? nothing : this.#recountButton(false)}
     </div>`;
-    if (negativeBalance)
-      return html`${words}
-        <p role="status">${t("drawer_close.too_much")}</p>`;
+    if (negativeBalance) return words;
     return html`<div class="left" data-words-above>
       ${words}
       <div
@@ -639,8 +644,12 @@ export class TillDrawerClose extends LitElement {
     const negativeBalance =
       saved !== null && !counting && compareDecimal(decimal(saved.available), decimal("0.00")) < 0;
     const editing = snapshot !== null && finished === null && !negativeBalance;
-    const feet = editing || finished !== null;
-    const refused = negativeBalance || error ? "" : this.error;
+    const feet = snapshot !== null;
+    const movement =
+      saved && !counting && saved.available !== (saved.recount ?? saved.first).counted
+        ? t("drawer_close.after_count").replace("{amount}", movedAmount(saved))
+        : "";
+    const refused = negativeBalance ? movement : error ? "" : this.error;
     const feedback =
       refused === ""
         ? nothing
@@ -699,7 +708,7 @@ export class TillDrawerClose extends LitElement {
                 : counting
                   ? this.#countScreen(error)
                   : saved
-                    ? this.#review(saved, amount, error, negativeBalance)
+                    ? this.#review(saved, amount, error, negativeBalance, refused ? "" : movement)
                     : this.#loading()
             }
           </div>
@@ -708,7 +717,7 @@ export class TillDrawerClose extends LitElement {
             ${
               feet
                 ? html`<wt-foot-button-bar>
-                    ${feedback}
+                    ${feedback} ${negativeBalance ? this.#recountButton(true) : nothing}
                     ${
                       editing
                         ? html`<wt-button

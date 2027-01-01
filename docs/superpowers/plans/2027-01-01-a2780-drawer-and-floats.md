@@ -130,6 +130,8 @@ files:
 
 ## 3 · Drawer count
 
+**1 January 2027, 23:35, watcher correction to §3.** Show the signed cash movement when you reopen a count. If more cash went out than you counted, show that line in red above **Count again** in the footer. The amount warning below applies only when you enter too much to leave in the drawer.
+
 **Drawer Finish** keeps `confirmSequence` (watcher, 1 January 2027 at 23:14, replacing the two amount checks for drawers). A later count or cash movement changes that number. Refresh before confirming again.
 
 **Float Finish** sends the displayed `counted` and `expected`. Check both inside the transaction, against saved figures on retry. Refuse either mismatch, including €50 replaced by €0 with unchanged expected cash. Refresh before confirming again.

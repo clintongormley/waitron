@@ -329,7 +329,9 @@ it("offers Count again when more cash has gone out than was counted", async () =
     api: requests,
     printerId: "bar",
   });
-  await vi.waitFor(() => expect(words(el)).toContain("The amount exceeds the cash available."));
+  await vi.waitFor(() => expect(footerError(el)).toBe("Cash moved after the count −\u2060€85.00"));
+  expect(action(el, "recount")?.closest("wt-foot-button-bar")).toBeTruthy();
+  expect(action(el, "recount")?.getAttribute("variant")).toBe("primary");
   expect(words(el)).not.toContain("Recount the drawer to finish");
   expect(action(el, "finish")).toBeNull();
   await press(el, "recount");
@@ -371,6 +373,21 @@ it.each(["read", "finish"] as const)(
     expect(requests.openDrawer).not.toHaveBeenCalled();
   },
 );
+
+it("explains the bank amount when a saved count is reopened after cash sales", async () => {
+  setLocale("en-GB");
+  const requests = api();
+  requests.readDrawerClose.mockResolvedValue({ ...pending, available: "342.00" });
+  const { el } = await mountWidget<TillDrawerClose>("till-drawer-close", {
+    api: requests,
+    printerId: "bar",
+  });
+  await vi.waitFor(() => expect(words(el)).toContain("€337.00"));
+  expect(words(el)).toContain("Cash moved after the count +€300.00");
+  expect(footerError(el)).toBeUndefined();
+  await press(el, "recount");
+  expect(words(el)).not.toContain("€300.00");
+});
 
 it("resumes the saved count without a new kick and leaves it available on Back", async () => {
   const requests = api();
@@ -1188,11 +1205,11 @@ it("on a phone on its side keeps the result in one column when cash moved after 
     expect(root.querySelector("till-numeric-pad")).toBeNull();
     const result = root.querySelector("wt-card")!.getBoundingClientRect();
     const reason = page
-      .getByText("The amount exceeds the cash available.")
+      .getByText("Cash moved after the count −\u2060€43.00")
       .element()
       .getBoundingClientRect();
     expect(reason.top).toBeGreaterThanOrEqual(result.bottom);
-    expect(reason.left).toBe(result.left);
+    expect(reason.bottom).toBeLessThanOrEqual(action(el, "recount")!.getBoundingClientRect().top);
     expect(result.left).toBeGreaterThanOrEqual(16);
   } finally {
     await resetPage();
