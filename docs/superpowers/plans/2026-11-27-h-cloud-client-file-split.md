@@ -1,5 +1,7 @@
 # Split the Cloud connection factory
 
+> 2027-01-01 (A2776). The November split maps and mover are retired. You can retrieve them with `git show 766b79705d:scripts/<filename>`.
+
 Give connection setup and signed-in services their own Server files, each under 1,000 lines.
 Lane H’s `SPLIT-SERVER-FILES` records the owner’s 24 November size request and the watcher’s
 27 November 19:03 assignment. At `400c64363c`, `cloud-client.ts` is 1,705 lines and

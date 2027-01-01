@@ -1,5 +1,7 @@
 # A2010 · Temporary passwords for invitation and recovery
 
+> 2027-01-01 (A2776). The November split maps and mover are retired. You can retrieve them with `git show 766b79705d:scripts/<filename>`.
+
 ## Reuse search
 
 Searching `issueAccountAction|queueAccountRecovery|complete.*ByCode` found the issuer, Save and worker in Identity and Server.

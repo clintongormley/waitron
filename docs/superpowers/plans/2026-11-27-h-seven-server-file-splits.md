@@ -1,5 +1,7 @@
 # Split the Server files by job
 
+> 2027-01-01 (A2776). The November split maps and mover are retired. You can retrieve them with `git show 766b79705d:scripts/<filename>`.
+
 Split six oversized Server files by job so developers can find the code in files of at most 1,000 lines. The watcher named seven candidates at 10:04 on 27 November in Lane H’s queue. Decide Cloud separately. In `3dfeed8db9`, `createCloudConnection` alone spans lines 294–1702. Moving it whole cannot meet the cap. Keep `cloud-client.ts` under its existing 1,750-line cap until a separate plan can break up the factory. Bill payments and the other parked files remain separate work.
 
 ## Moves from `apps/server/src/`

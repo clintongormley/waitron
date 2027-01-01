@@ -1,5 +1,7 @@
 # Split the Server order-group file
 
+> 2027-01-01 (A2776). The November split maps and mover are retired. You can retrieve them with `git show 766b79705d:scripts/<filename>`.
+
 Developers can find group operations by job and use the move on an open branch. This is the
 `order-groups.ts` slice of Lane H's 24 November queue. Land it in one PR. Use Server's existing
 `node scripts/move-ts-declarations.mjs scripts/order-groups-split.json` workflow. Move functions

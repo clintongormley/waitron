@@ -1,5 +1,7 @@
 # A2735 · Remove twelve unused menu requests
 
+> 2027-01-01 (A2776). The November split maps and mover are retired. You can retrieve them with `git show 766b79705d:scripts/<filename>`.
+
 ## Reuse search
 
 Searches on A2734 (#8141) at `cdc4ae1ab9`

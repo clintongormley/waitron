@@ -1,5 +1,7 @@
 # Split kitchen printing
 
+> 2027-01-01 (A2776). The November split maps and mover are retired. You can retrieve them with `git show 766b79705d:scripts/<filename>`.
+
 Developers can find ticket routing, corrections, reprints and their tests by filename. The
 watcher cleared this plan with three edits at 18:08 on 24 November. Build after Lane H’s
 working-order split lands. Aim for one PR and an hour of build time. Move

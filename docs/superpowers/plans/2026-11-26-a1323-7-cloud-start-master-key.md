@@ -1,5 +1,7 @@
 # A1323-7 — Emergency start in the cloud needs only the master key
 
+> 2027-01-01 (A2776). The November split maps and mover are retired. You can retrieve them with `git show 766b79705d:scripts/<filename>`.
+
 When this lands, nothing in Waitron shows, prints or fetches a Cloud emergency code. The pack's
 first page holds the venue heading, the master key box, the key's QR code and, when the venue is on
 Waitron Cloud, a second QR code that opens its Cloud address, with the address under it. The bucket
