@@ -1,6 +1,7 @@
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { kitchenStations, products, readVenueClock, type Transaction } from "@waitron/db";
 import { effectiveProductColumns, parentJoin, parentProducts } from "@waitron/menu";
+import { calendarCutAnchor } from "./calendar-cut.js";
 import { readStoredSpecialDayPlan, resolveDepartmentsDays } from "./day-resolver.js";
 import { LAST_ORDER_MINUTES } from "./menu-timetable-rules.js";
 import type { LastOrderChoice, LastOrderDraftMenus } from "./menu-timetable-types.js";
@@ -122,6 +123,7 @@ export function* afterPeriod(runs: ReturnType<typeof lastOrderRuns>, start: numb
 export async function readLastOrderChoices(
   tx: Transaction,
   draft: LastOrderDraftMenus,
+  at = new Date(),
 ): Promise<LastOrderChoice[]> {
   const { departmentId, periodId } = draft;
   const id = periodId ?? "";
@@ -146,9 +148,10 @@ export async function readLastOrderChoices(
           running.add(later.periodId);
       }
     };
-    const weeks = await readDepartmentSeasonWeeks(tx, [departmentId], clock.dayCutover);
+    const cutover = calendarCutAnchor(clock, at);
+    const weeks = await readDepartmentSeasonWeeks(tx, [departmentId], cutover);
     for (const week of weeks.get(departmentId)?.values() ?? [])
-      for (const ranges of week) addSuccessors(ranges, clock.dayCutover, 1440);
+      for (const ranges of week) addSuccessors(ranges, cutover, 1440);
     const plan = await readStoredSpecialDayPlan(tx);
     const dates = [...plan.special.keys()];
     const resolved = await resolveDepartmentsDays(tx, [departmentId], dates, clock, plan);
