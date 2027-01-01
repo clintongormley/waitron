@@ -2771,7 +2771,6 @@ describe("the product list at phone width", () => {
     ({ locale, categoryId, reordering }) =>
       onPhone(locale, 390, async () => {
         const { el, root } = await mountNarrowTree({
-          unroutedFolderIds: ["f", "d", "b"],
           reordering,
         });
         await openWithRefusal(el, { kind: "rename", categoryId });
@@ -2781,13 +2780,6 @@ describe("the product list at phone width", () => {
         const count = row.querySelector('[part~="count"]')!.getBoundingClientRect();
         expect.soft(line.box.top - count.bottom).toBeGreaterThanOrEqual(4);
         expect.soft(line.edges.pinned - line.box.right).toBeGreaterThanOrEqual(4);
-        expect(row.querySelector('[part~="unrouted-folder"]')).not.toBeNull();
-        for (const after of row.querySelectorAll('[part~="unrouted-folder"]')) {
-          const rect = after.getBoundingClientRect();
-          expect(rect.top).toBeLessThan(count.bottom);
-          expect(rect.right).toBeLessThanOrEqual(line.edges.pinned);
-          expect(rect.bottom).toBeLessThanOrEqual(line.box.top);
-        }
       }),
   );
 
@@ -2816,7 +2808,6 @@ describe("the product list at phone width", () => {
     ({ locale, reordering }) =>
       onPhone(locale, 1280, async () => {
         const { el, table, root } = await mountTree({
-          unroutedFolderIds: ["f", "d", "b"],
           reordering,
         });
         await openWithRefusal(el, { kind: "rename", categoryId: "d" });
@@ -2886,7 +2877,6 @@ describe("the product list at phone width", () => {
     const { el, host } = await mountWidget<ProductList>("dashboard-product-list", {
       categories: [longCategory],
       products: [longProduct()],
-      unroutedFolderIds: ["long"],
       ...props,
     });
     if (bounded) {
@@ -2924,8 +2914,8 @@ describe("the product list at phone width", () => {
       return [
         ...cell.querySelectorAll<HTMLElement>(
           root.host.hasAttribute("phone-rows")
-            ? 'strong, [part="phone-variant-name"], [part="phone-row-toggle"], [part~="unrouted-folder"]'
-            : 'strong, [part~="count"], [part~="unrouted-folder"], [part~="variant-count"], [part~="variant-name"]',
+            ? 'strong, [part="phone-variant-name"], [part="phone-row-toggle"]'
+            : 'strong, [part~="count"], [part~="variant-count"], [part~="variant-name"]',
         ),
       ]
         .filter(
@@ -2982,7 +2972,6 @@ describe("the product list at phone width", () => {
           expect.arrayContaining([
             t("folders.all_products"),
             longCategory.name,
-            "*",
             longProduct().name,
             t("product.variant_count").replace("{count}", "4"),
             "Portion of ten handmade aged ham fritters",
@@ -6814,7 +6803,7 @@ describe("stable column inputs", () => {
   });
 });
 
-it("keeps columns while live folder warnings and add permission update", async () => {
+it("keeps columns while add permission changes", async () => {
   const { el, table, root } = await mountTree({ canAddProduct: true });
   const columns = table.columns;
   expect(root.querySelector('[data-test="unrouted-folder"]')).toBeNull();
@@ -6822,13 +6811,9 @@ it("keeps columns while live folder warnings and add permission update", async (
     `[data-test="add-product-${ROOT_KEY}"]`,
   )!;
   expect(add.disabled).toBe(false);
-  el.unroutedFolderIds = ["d"];
   el.canAddProduct = false;
   await el.updateComplete;
   await table.updateComplete;
-  expect(
-    root.querySelector('tr[data-row-key="folder:d"] [data-test="unrouted-folder"]'),
-  ).not.toBeNull();
   expect(add.disabled).toBe(true);
   expect(table.columns).toBe(columns);
 });
@@ -8057,44 +8042,40 @@ it("refreshes live price unit labels after a content default change with the sam
 
 it.each(
   [390, 600, 700, 1280].flatMap((width) => ["en-GB", "es-ES"].map((locale) => ({ width, locale }))),
-)(
-  "keeps category rename counts and routing marks before Actions ($width px, $locale)",
-  async ({ width, locale }) => {
-    const before = currentLocale();
-    onTestFinished(() => setLocale(before));
-    setLocale(locale);
-    await page.viewport(width, 844);
-    const { el, table, root } = await mountTree({ unroutedFolderIds: ["d"] });
-    table.setExpanded("folder:d", true);
-    await table.updateComplete;
-    el.nameDraft = { kind: "rename", categoryId: "d" };
-    await el.updateComplete;
-    await table.updateComplete;
-    await vi.waitFor(() =>
-      expect(root.querySelector('wt-input[name="category-name"]')).not.toBeNull(),
-    );
-    await vi.waitFor(() => expect(table.hasAttribute("narrow")).toBe(width === 390));
-    await vi.waitFor(() => {
-      const row = root.querySelector<HTMLElement>('tr[data-row-key="folder:d"]')!;
-      if (width < 768)
-        expect(row.querySelector(".tree-toggle")?.checkVisibility() ?? false).toBe(false);
-      const pinned = row.querySelector('td[data-pinned="end"]')!.getBoundingClientRect().left;
-      const markers = [...row.querySelectorAll<HTMLElement>('[part~="name-after"] > span')];
-      expect(markers).toHaveLength(2);
-      expect(markers[0]!.textContent).toContain(counted(1, 1));
-      const name = row.querySelector('wt-input[name="category-name"]')!.getBoundingClientRect();
-      for (const marker of markers) {
-        const label = marker.getBoundingClientRect();
-        if (width < 768) expect(label.bottom).toBeLessThanOrEqual(name.top);
-        else
-          expect(
-            Math.abs((label.top + label.bottom - name.top - name.bottom) / 2),
-          ).toBeLessThanOrEqual(2);
-        const range = document.createRange();
-        range.selectNodeContents(marker);
-        for (const rect of range.getClientRects())
-          expect(rect.right).toBeLessThanOrEqual(pinned + 1);
-      }
-    });
-  },
-);
+)("keeps category rename counts before Actions ($width px, $locale)", async ({ width, locale }) => {
+  const before = currentLocale();
+  onTestFinished(() => setLocale(before));
+  setLocale(locale);
+  await page.viewport(width, 844);
+  const { el, table, root } = await mountTree();
+  table.setExpanded("folder:d", true);
+  await table.updateComplete;
+  el.nameDraft = { kind: "rename", categoryId: "d" };
+  await el.updateComplete;
+  await table.updateComplete;
+  await vi.waitFor(() =>
+    expect(root.querySelector('wt-input[name="category-name"]')).not.toBeNull(),
+  );
+  await vi.waitFor(() => expect(table.hasAttribute("narrow")).toBe(width === 390));
+  await vi.waitFor(() => {
+    const row = root.querySelector<HTMLElement>('tr[data-row-key="folder:d"]')!;
+    if (width < 768)
+      expect(row.querySelector(".tree-toggle")?.checkVisibility() ?? false).toBe(false);
+    const pinned = row.querySelector('td[data-pinned="end"]')!.getBoundingClientRect().left;
+    const markers = [...row.querySelectorAll<HTMLElement>('[part~="name-after"] > span')];
+    expect(markers).toHaveLength(1);
+    expect(markers[0]!.textContent).toContain(counted(1, 1));
+    const name = row.querySelector('wt-input[name="category-name"]')!.getBoundingClientRect();
+    for (const marker of markers) {
+      const label = marker.getBoundingClientRect();
+      if (width < 768) expect(label.bottom).toBeLessThanOrEqual(name.top);
+      else
+        expect(
+          Math.abs((label.top + label.bottom - name.top - name.bottom) / 2),
+        ).toBeLessThanOrEqual(2);
+      const range = document.createRange();
+      range.selectNodeContents(marker);
+      for (const rect of range.getClientRects()) expect(rect.right).toBeLessThanOrEqual(pinned + 1);
+    }
+  });
+});

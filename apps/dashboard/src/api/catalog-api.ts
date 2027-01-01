@@ -18,7 +18,7 @@ import type {
   DeleteImpact,
   ProductTakeawayVatRates,
 } from "@waitron/shared";
-import type { ProductItemsRoutingPreview, RoutingView } from "@waitron/venue-service/routing";
+import type { ProductItemsRoutingPreview } from "@waitron/venue-service/routing";
 import { MenuApi } from "./menu-api.js";
 
 export type ProductSaveBody = ProductEditorSaveBody;
@@ -267,9 +267,6 @@ export class CatalogApi extends MenuApi {
   }
   listProducts(): Promise<Product[]> {
     return this.#request<Product[]>("/management-api/products", "GET");
-  }
-  getFolderRouting(): Promise<RoutingView> {
-    return this.#request<RoutingView>("/management-api/venue-service/routing?periods=false", "GET");
   }
   getProductEditor(id: string): Promise<ProductEditorUpdate> {
     return this.#request<ProductEditorUpdate>(`/management-api/products/${id}/editor`, "GET");

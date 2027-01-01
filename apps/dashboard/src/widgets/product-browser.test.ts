@@ -3,7 +3,7 @@ import { pressOnBox } from "../testing/phone-press.js";
 // itemEditLink tests cover Ctrl-, Cmd- and middle-click.
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { tableNoMatches } from "@waitron/dashboard-kit";
+import { LiveData, tableNoMatches } from "@waitron/dashboard-kit";
 import { registerIcons } from "@waitron/ui";
 import {
   chooseOption,
@@ -26,7 +26,6 @@ import { codeMessage } from "../i18n/codes.js";
 import { en, es } from "../i18n/strings.js";
 import type { DashboardApi, Product } from "../api/client.js";
 import type { CategorySummary } from "../api/catalog-api.js";
-import type { RoutingModel } from "@waitron/venue-service/routing";
 import type { ProductBrowser } from "./product-browser.js";
 import "./product-browser.js";
 import { ROOT_KEY } from "./product-list.js";
@@ -182,90 +181,6 @@ async function nameBox(el: ProductBrowser) {
   )!;
 }
 
-it("marks a category with no cell while the default station is switched off, or whose cell names a switched-off station with no fallback, and clears the mark once it has a cell", async () => {
-  setLocale("en-GB");
-  const routing: RoutingModel = {
-    stationTimes: [],
-    periods: [],
-    todayEnds: null,
-    clockReadable: true,
-    zones: [],
-    categories: [],
-    products: [],
-    cells: [
-      {
-        row: { kind: "category", categoryId: "d" },
-        zoneId: null,
-        target: { kind: "station", stationId: "bar" },
-      },
-    ],
-    defaultStationId: "default",
-    stations: [
-      { id: "bar", name: "Bar", active: true, colour: "blue" },
-      { id: "default", name: "Kitchen", active: false, colour: "orange" },
-    ],
-  };
-  const el = await mountBrowser({ routing });
-  expect(await unroutedMarker(el, "folder:d")).toBeNull();
-  expect(await unroutedMarker(el, "folder:f")).not.toBeNull();
-  expect((await unroutedMarker(el, "folder:f"))?.getAttribute("title")).toBe(
-    "No active station assigned",
-  );
-  await toggleCategory(el, "d");
-  expect(await unroutedMarker(el, "folder:b")).toBeNull();
-  el.routing = {
-    ...routing,
-    cells: [
-      ...routing.cells,
-      {
-        row: { kind: "category", categoryId: "f" },
-        zoneId: null,
-        target: { kind: "station", stationId: "bar" },
-      },
-    ],
-  };
-  await el.updateComplete;
-  expect(await unroutedMarker(el, "folder:f")).toBeNull();
-  el.routing = {
-    ...routing,
-    stations: routing.stations.map((station) =>
-      station.id === "bar" ? { ...station, active: false } : station,
-    ),
-  };
-  await el.updateComplete;
-  expect(await unroutedMarker(el, "folder:d")).not.toBeNull();
-  expect(await unroutedMarker(el, "folder:b")).not.toBeNull();
-  setLocale("es");
-  await el.updateComplete;
-  expect((await unroutedMarker(el, "folder:b"))?.getAttribute("title")).toBe(
-    "Ninguna estación activa asignada",
-  );
-});
-
-it("does not mark a folder covered by its own Every zone cell", async () => {
-  const el = await mountBrowser({
-    routing: {
-      stationTimes: [],
-      periods: [],
-      todayEnds: null,
-      clockReadable: true,
-      zones: [],
-      categories: [],
-      products: [],
-      cells: [
-        {
-          row: { kind: "category", categoryId: "f" },
-          zoneId: null,
-          target: { kind: "station", stationId: "kitchen" },
-        },
-      ],
-      defaultStationId: null,
-      stations: [{ id: "kitchen", name: "Kitchen", active: true, colour: "orange" }],
-    },
-  });
-  expect(await unroutedMarker(el, "folder:f")).toBeNull();
-  expect(await unroutedMarker(el, "folder:d")).not.toBeNull();
-});
 it("hands the courses to the products list", async () => {
   const courses = [
     {
@@ -282,104 +197,6 @@ it("hands the courses to the products list", async () => {
   const el = await mountBrowser({ courses });
   await tableOf(el);
   expect(el.shadowRoot!.querySelector("dashboard-product-list")!.courses).toEqual(courses);
-});
-
-/** The red asterisk on a category's row, or null when the row has none. */
-async function unroutedMarker(el: ProductBrowser, key: string) {
-  const row = (await tableOf(el)).shadowRoot!.querySelector(`tr[data-row-key="${key}"]`);
-  expect(row).not.toBeNull();
-  return row!.querySelector('[data-test="unrouted-folder"]');
-}
-type RoutingFixture = Omit<RoutingModel, "stationTimes"> & {
-  stationTimes: (RoutingModel["stationTimes"][number] & { fallbackStationId?: string | null })[];
-};
-const routingWith = (overrides: Partial<RoutingFixture> = {}): RoutingModel => ({
-  stationTimes: [],
-  periods: [],
-  todayEnds: null,
-  clockReadable: true,
-  zones: [],
-  categories: [],
-  products: [],
-  cells: [
-    {
-      row: { kind: "category", categoryId: "d" },
-      zoneId: null,
-      target: { kind: "station", stationId: "bar" },
-    },
-  ],
-  defaultStationId: "kitchen",
-  stations: [
-    { id: "bar", name: "Bar", active: true, colour: "blue" },
-    { id: "kitchen", name: "Kitchen", active: true, colour: "orange" },
-  ],
-  ...overrides,
-});
-
-it("works the asterisk out again when the categories change", async () => {
-  const el = await mountBrowser({ routing: routingWith({ defaultStationId: null }) });
-  expect(await unroutedMarker(el, "folder:f")).not.toBeNull();
-  el.categories = [...CATEGORIES, folder("s", "Soups", "f")];
-  await toggleCategory(el, "f");
-  expect(await unroutedMarker(el, "folder:s")).not.toBeNull();
-});
-
-it("decides the asterisk from default recovery for a switched-off station", async () => {
-  const barOff = (defaultAvailable: boolean) =>
-    routingWith({
-      defaultStationId: defaultAvailable ? "kitchen" : null,
-      stations: [
-        { id: "bar", name: "Bar", active: false, colour: "blue" },
-        { id: "terrace", name: "Terrace", active: true, colour: "teal" },
-        { id: "kitchen", name: "Kitchen", active: true, colour: "orange" },
-      ],
-      stationTimes: [
-        {
-          stationId: "bar",
-          status: { open: false, why: "switched_off" },
-          fallbackStationId: "terrace",
-          today: null,
-          closedSendsTo: defaultAvailable ? "kitchen" : null,
-        },
-      ],
-    });
-  const el = await mountBrowser({ routing: barOff(true) });
-  await toggleCategory(el, "d");
-  expect(await unroutedMarker(el, "folder:d")).toBeNull();
-  expect(await unroutedMarker(el, "folder:b")).toBeNull();
-  expect(await unroutedMarker(el, "folder:f")).toBeNull();
-  el.routing = barOff(false);
-  expect(await unroutedMarker(el, "folder:d")).not.toBeNull();
-  expect(await unroutedMarker(el, "folder:b")).not.toBeNull();
-});
-
-it("clears the asterisk on a category that falls through to a switched-on default station, and keeps it once that station is switched off", async () => {
-  const kitchenOn = (active: boolean) =>
-    routingWith({
-      stations: [
-        { id: "bar", name: "Bar", active: true, colour: "blue" },
-        { id: "kitchen", name: "Kitchen", active, colour: "orange" },
-      ],
-    });
-  const el = await mountBrowser({ routing: kitchenOn(true) });
-  expect(await unroutedMarker(el, "folder:f")).toBeNull();
-  el.routing = kitchenOn(false);
-  expect(await unroutedMarker(el, "folder:f")).not.toBeNull();
-  expect(await unroutedMarker(el, "folder:d")).toBeNull();
-});
-
-it("marks no category while routing loads, and says so above the list when its read failed", async () => {
-  const el = await mountBrowser();
-  const line = () => el.shadowRoot!.querySelector('[data-test="routing-unavailable"]');
-  await tableOf(el);
-  expect(line()).toBeNull();
-  expect(await unroutedMarker(el, "folder:d")).toBeNull();
-  expect(await unroutedMarker(el, "folder:f")).toBeNull();
-  el.routingError = { error: { code: "server.internal" } };
-  await el.updateComplete;
-  expect(line()).not.toBeNull();
-  expect(await unroutedMarker(el, "folder:d")).toBeNull();
-  expect(await unroutedMarker(el, "folder:f")).toBeNull();
 });
 
 async function nameCell(el: ProductBrowser, key: string) {
@@ -2959,6 +2776,7 @@ export async function destination(el: ProductBrowser, value: string) {
     new CustomEvent("wt-change", { detail: { value } }),
   );
   await el.updateComplete;
+  await new Promise(requestAnimationFrame);
 }
 it("selects folders and products but never variants", async () => {
   const el = await mountBrowser({
@@ -5718,55 +5536,6 @@ it("keeps a row availability refusal visible while scrolling with selected produ
   expect(el.shadowRoot!.elementFromPoint(x + 16, y + height / 2)?.localName).toBe("wt-banner");
 });
 
-const routingLine = (el: ProductBrowser) =>
-  el.shadowRoot!.querySelector<HTMLElement>('[data-test="routing-unavailable"]');
-
-it("says above the list that routing could not be read, when there are categories", async () => {
-  const el = await mountBrowser({
-    routingError: { error: { code: "server.internal" } },
-    retryRouting: async () => {},
-  });
-  const table = await tableOf(el);
-  const line = routingLine(el);
-  expect(line).not.toBeNull();
-  expect(line!.getAttribute("slot")).toBe("toolbar-bottom");
-  expect(line!.parentElement!.localName).toBe("dashboard-product-list");
-  expect(line!.querySelector("[role=alert]")?.textContent?.trim()).toBe(
-    "Station routing unavailable: categories with no station are not marked.",
-  );
-  expect(line!.querySelector("[data-first-read-failed] [role=alert]")).not.toBeNull();
-  const search = el.shadowRoot!.querySelector<HTMLElement>('wt-input[name="menu-search"]')!;
-  const head = table.shadowRoot!.querySelector("thead")!;
-  expect(line!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-    search.getBoundingClientRect().bottom,
-  );
-  expect(line!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-    head.getBoundingClientRect().top,
-  );
-  expect(line!.querySelector("[data-first-read-retry]")?.checkVisibility()).toBe(true);
-  await press(el, "select");
-  const bar = el.shadowRoot!.querySelector<HTMLElement>('[data-test="selection-bar"]')!;
-  expect(bar.nextElementSibling).toBe(routingLine(el));
-  expect(routingLine(el)!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-    bar.getBoundingClientRect().bottom,
-  );
-  expect(routingLine(el)!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-    head.getBoundingClientRect().top,
-  );
-});
-
-it("shows no routing line while routing is read, or when there are no categories", async () => {
-  const el = await mountBrowser();
-  await tableOf(el);
-  expect(routingLine(el)).toBeNull();
-  const bare = await mountBrowser({
-    routingError: { error: { code: "server.internal" } },
-    categories: [],
-  });
-  await tableOf(bare);
-  expect(routingLine(bare)).toBeNull();
-});
-
 it.each(
   [390, 430, 1280].flatMap((width) =>
     (["en-GB", "es-ES"] as const).flatMap((locale) =>
@@ -6392,6 +6161,8 @@ it.each(
 
 it("previews the current folder move, ignores replaced reads and waits before confirming", async () => {
   const el = await mountBrowser();
+  const liveData = new LiveData();
+  Object.assign(el.api, { liveData });
   const reads: ((
     answer: Awaited<ReturnType<DashboardApi["previewProductItemsRouting"]>>,
   ) => void)[] = [];
@@ -6435,7 +6206,7 @@ it("previews the current folder move, ignores replaced reads and waits before co
   expect(preview.textContent).toContain("Patio");
   expect(preview.textContent).toContain("Bar");
   expect(preview.textContent).toContain("Kitchen");
-  el.routing = routingWith({ defaultStationId: null });
+  liveData.invalidate([{ type: "routing_cells" }]);
   await vi.waitFor(() => expect(reads).toHaveLength(3));
   expect(confirm().disabled).toBe(true);
   expect(el.shadowRoot!.querySelector("wt-modal")!.getAttribute("size")).toBe("wide");
@@ -6448,6 +6219,8 @@ it("previews the current folder move, ignores replaced reads and waits before co
       null,
     ),
   );
+  await vi.waitFor(() => expect(operationModal(el)).toBeNull());
+  expect(liveData.interests).not.toContainEqual({ type: "routing_cells" });
 });
 
 it("counts mixed selections and omits a contents choice when everything inside is selected", async () => {

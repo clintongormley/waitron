@@ -198,11 +198,6 @@ superior per ordre (la fila **Sense categoria** per a un producte sense categori
 les categories**. Dins d’una fila, una cel·la per a la zona de servei de la comanda va abans que la cel·la **Totes
 les zones** de la fila. Quan no s’aplica cap cel·la, el plat va a l’estació per defecte del local.
 
-La llista de Productes no mostra on es prepara cada plat; ho mostra la pestanya **Rutes**. Un asterisc vermell
-després del nom d’una categoria a la llista indica que la seva ruta de **Totes les zones** no arriba a cap estació activa. Altres
-rutes de la pestanya **Rutes** encara poden enviar alguns dels seus plats a una estació. Quan les rutes no
-es poden carregar i la llista té categories, una línia sobre la llista ho indica i no es marca cap categoria.
-
 Pots crear una unitat, una llista d’extres o una llista d’opcions sense abandonar el producte que
 edites. Obre el formulari niat i desa l’element nou: quan hi tornes, el producte ja el fa servir.
 Els camps del producte sense desar es mantenen si el desament niat falla o el cancel·les.

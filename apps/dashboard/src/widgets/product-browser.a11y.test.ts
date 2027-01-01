@@ -102,21 +102,6 @@ describe.each(["light", "dark"] as const)("menu browser (%s)", (theme) => {
     await expectNoA11yViolations(host);
   });
 
-  it("renders the line saying routing could not be read accessibly", async () => {
-    const { el, host } = await mountWidget<ProductBrowser>(
-      "dashboard-product-browser",
-      {
-        products: PRODUCTS,
-        api: {} as DashboardApi,
-        categories: [{ id: "d", name: "Drinks", parentId: null, color: null }],
-        routingError: { error: { code: "server.internal" } },
-      },
-      theme,
-    );
-    expect(el.shadowRoot!.querySelector('[data-test="routing-unavailable"]')).not.toBeNull();
-    await expectNoA11yViolations(host);
-  });
-
   it("renders the Filters panel open beside the rows accessibly", async () => {
     const width = innerWidth,
       height = innerHeight;
@@ -169,18 +154,6 @@ describe.each(["light", "dark"] as const)("menu browser (%s)", (theme) => {
             { id: "d", name: "Drinks", parentId: null, color: "red" },
             { id: "b", name: "Beer", parentId: "d", color: null },
           ],
-          routing: {
-            stationTimes: [],
-            periods: [],
-            todayEnds: null,
-            clockReadable: true,
-            zones: [],
-            categories: [],
-            products: [],
-            cells: [],
-            defaultStationId: null,
-            stations: [],
-          },
         },
         theme,
       );
@@ -296,10 +269,7 @@ describe.each(["light", "dark"] as const)("menu browser (%s)", (theme) => {
     },
   );
 
-  it.each([
-    ["routed", false],
-    ["unreadable", true],
-  ] as const)("renders the categories' routing marks %s accessibly", async (_state, failed) => {
+  it("renders expanded categories accessibly", async () => {
     const { el, host } = await mountWidget<ProductBrowser>(
       "dashboard-product-browser",
       {
@@ -310,35 +280,6 @@ describe.each(["light", "dark"] as const)("menu browser (%s)", (theme) => {
           { id: "b", name: "Beer", parentId: "d", color: null },
           { id: "f", name: "Food", parentId: null, color: null },
         ],
-        routingError: failed ? { error: { code: "server.internal" } } : null,
-        routing: failed
-          ? null
-          : {
-              stationTimes: [],
-              periods: [],
-              todayEnds: null,
-              clockReadable: true,
-              zones: [],
-              categories: [],
-              products: [],
-              cells: [
-                {
-                  row: { kind: "category", categoryId: "d" },
-                  zoneId: null,
-                  target: { kind: "station", stationId: "bar" },
-                },
-                {
-                  row: { kind: "product", productId: "cola" },
-                  zoneId: null,
-                  target: { kind: "station", stationId: "kitchen" },
-                },
-              ],
-              defaultStationId: "kitchen",
-              stations: [
-                { id: "bar", name: "Bar", active: true, colour: "blue" },
-                { id: "kitchen", name: "Kitchen", active: true, colour: "orange" },
-              ],
-            },
       },
       theme,
     );
@@ -350,13 +291,9 @@ describe.each(["light", "dark"] as const)("menu browser (%s)", (theme) => {
       .shadowRoot!.querySelector<HTMLElement>('tr[data-row-key="folder:d"] .row-activate')!
       .click();
     await table.updateComplete;
-    if (failed) {
-      expect(el.shadowRoot!.querySelector('[data-test="routing-unavailable"]')).not.toBeNull();
-    } else {
-      const beer = table.shadowRoot!.querySelector('tr[data-row-key="folder:b"]');
-      expect(beer).not.toBeNull();
-      expect(beer!.querySelector('[part~="unrouted-folder"]')).toBeNull();
-    }
+    const beer = table.shadowRoot!.querySelector('tr[data-row-key="folder:b"]');
+    expect(beer).not.toBeNull();
+    expect(beer!.querySelector('[part~="unrouted-folder"]')).toBeNull();
     await expectNoA11yViolations(host);
   });
 

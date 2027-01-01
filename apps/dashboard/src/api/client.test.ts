@@ -131,34 +131,6 @@ describe("DashboardApi", () => {
       expect.objectContaining({ method: "GET" }),
     );
   });
-  it("reads the current routing model", async () => {
-    const routing = {
-      stationTimes: [],
-      todayEnds: null,
-      clockReadable: true,
-      zones: [{ id: "terrace", name: "Terrace" }],
-      categories: [{ id: "drinks", name: "Drinks", parentId: null }],
-      products: [{ id: "cola", name: "Cola", categoryId: "drinks" }],
-      cells: [
-        {
-          row: { kind: "category", categoryId: "drinks" },
-          zoneId: null,
-          target: { kind: "station", stationId: "bar" },
-        },
-      ],
-      defaultStationId: null,
-      stations: [{ id: "bar", name: "Bar", active: true }],
-      canMakeDefault: false,
-    };
-    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(routing));
-    const api = new DashboardApi("", fetchImpl);
-    expect(await api.getFolderRouting()).toEqual(routing);
-    expect(fetchImpl).toHaveBeenCalledWith("/management-api/venue-service/routing?periods=false", {
-      method: "GET",
-      credentials: "include",
-      signal: expect.any(AbortSignal),
-    });
-  });
   it("uses the discovery, adoption and separate reader-management routes", async () => {
     const fetchImpl = vi.fn().mockResolvedValue(emptyResponse());
     const api = new DashboardApi("", fetchImpl);

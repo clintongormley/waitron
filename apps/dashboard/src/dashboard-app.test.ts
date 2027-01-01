@@ -12425,7 +12425,6 @@ describe("the Products screen in the shell", () => {
       listUnits: vi.fn().mockResolvedValue([]),
       listExtraLists: vi.fn().mockResolvedValue([]),
       listOptionLists: vi.fn().mockResolvedValue([]),
-      getFolderRouting: vi.fn().mockRejectedValue({ code: "authorization.not_permitted" }),
     });
     Object.defineProperty(api, "background", { get: () => api });
     return api;

@@ -403,7 +403,7 @@ export const QUERY_DEPENDENCIES = {
     // table, so neither is named here.
     "product_modifiers",
   ],
-  getFolderRouting: [
+  previewProductItemsRouting: [
     "categories",
     "routing_cells",
     "routing_cell_periods",

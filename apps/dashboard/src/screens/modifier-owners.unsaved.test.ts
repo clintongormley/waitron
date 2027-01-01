@@ -67,7 +67,6 @@ function api(overrides: Partial<DashboardApi> = {}): DashboardApi {
     listStations: async () => [],
     listCourses: async () => [],
     listProducts: async () => [],
-    getFolderRouting: async () => null,
     getMenuStructures: async () => [
       {
         menu: { id: "menu", name: "Menu", active: true },

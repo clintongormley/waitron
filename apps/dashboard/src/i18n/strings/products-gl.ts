@@ -95,9 +95,6 @@ export const galicianProducts = {
   "folders.product_count_one": "1 produto",
   "folders.matching_products": "{matching} de {total} produtos",
   "folders.matching_products_one": "{matching} de 1 produto",
-  "folders.no_active_station": "Sen estación activa asignada",
-  "folders.routing_unavailable":
-    "Non se puido comprobar a asignación ás estacións de preparación. As categorías sen estación aparecen sen marca.",
   "folders.preview_error": "Non se puido cargar a vista previa da asignación.",
   "folders.summary_loading": "Comprobando a que elementos afecta…",
   "folders.summary_changed": "O contido das categorías cambiou. Non se eliminou nada.",

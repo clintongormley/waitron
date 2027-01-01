@@ -564,18 +564,30 @@ it("refreshes course settings and product counts when either changes", () => {
   expect(query.dependencies).toEqual([{ type: "kitchen_courses" }, { type: "products" }]);
 });
 
+const folderMove = {
+  kind: "move" as const,
+  selection: { categoryIds: ["d"], productIds: [] },
+  to: null,
+};
+
 it("reads the categories' routing again when a routing cell's period lines change", () => {
-  const query = dashboardQuery(new DashboardApi("", vi.fn()), "getFolderRouting", []);
+  const query = dashboardQuery(new DashboardApi("", vi.fn()), "previewProductItemsRouting", [
+    folderMove,
+  ]);
   expect(query.dependencies).toContainEqual({ type: "routing_cell_periods" });
 });
 
 it("reads the categories' routing again when a zone's department changes", () => {
-  const query = dashboardQuery(new DashboardApi("", vi.fn()), "getFolderRouting", []);
+  const query = dashboardQuery(new DashboardApi("", vi.fn()), "previewProductItemsRouting", [
+    folderMove,
+  ]);
   expect(query.dependencies).toContainEqual({ type: "floor_zones" });
 });
 
-it("keeps plain category routing independent of periods, department labels and opening hours", () => {
-  const query = dashboardQuery(new DashboardApi("", vi.fn()), "getFolderRouting", []);
+it("keeps the Move refresh independent of periods, department labels and opening hours", () => {
+  const query = dashboardQuery(new DashboardApi("", vi.fn()), "previewProductItemsRouting", [
+    folderMove,
+  ]);
   for (const type of [
     "menu_periods",
     "departments",
@@ -908,7 +920,7 @@ it.each([
   ["getSalesOverview", false],
   ["getSalesPeriod", false],
   ["getCategorySales", false],
-  ["getFolderRouting", false],
+  ["previewProductItemsRouting", false],
   ["getCourseDeleteImpact", false],
   ["getContentTranslationGaps", false],
 ] as const)("%s subscribes to takeaway rates: %s", (name, rated) => {
@@ -972,25 +984,18 @@ it.each([
   }
 });
 
-it.each(["getFolderRouting"] as const)(
+it.each(["previewProductItemsRouting"] as const)(
   "%s ignores retired station sources and applies current station changes",
   async (name) => {
     let station = "bar";
     const value = () => ({
-      stationTimes: [],
-      todayEnds: null,
-      clockReadable: true,
-      zones: [],
-      categories: [],
-      products: [],
-      cells: [],
-      defaultStationId: station,
-      stations: [{ id: station, name: station, active: true }],
-      canMakeDefault: true,
+      moves: [],
+      periods: [],
+      stations: [{ id: station, name: station }],
     });
     const fetchImpl = vi.fn(async () => Response.json(value()));
     const api = new DashboardApi("", fetchImpl);
-    const observed = api.liveData.observe(dashboardQuery(api, name, []), () => {});
+    const observed = api.liveData.observe(dashboardQuery(api, name, [folderMove]), () => {});
     try {
       await vi.waitFor(() => expect(observed.snapshot.value).toEqual(value()));
       station = "kitchen";

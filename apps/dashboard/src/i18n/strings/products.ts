@@ -94,9 +94,6 @@ export const catalanProducts = {
   "folders.product_count_one": "1 producte",
   "folders.matching_products": "{matching} de {total} productes",
   "folders.matching_products_one": "{matching} d’1 producte",
-  "folders.no_active_station": "No hi ha cap estació activa assignada",
-  "folders.routing_unavailable":
-    "No s’ha pogut comprovar l’assignació a les estacions de preparació. Les categories sense estació es mostren sense marca.",
   "folders.preview_error": "No s’ha pogut carregar la vista prèvia de l’assignació.",
   "folders.summary_loading": "S’està comprovant quins elements es veuen afectats…",
   "folders.summary_changed": "El contingut de les categories ha canviat. No s’ha eliminat res.",

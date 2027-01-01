@@ -196,11 +196,6 @@ por orde (a fila **Sen categoría** se non ten ningunha) e por último **Todas a
 Dentro de cada fila ten prioridade a cela da zona de servizo do pedido sobre a de **Todas as zonas**.
 Se non se aplica ningunha cela, o prato vai á estación predeterminada do local.
 
-Consulta onde se prepara cada prato en **Rutas**. Na lista de produtos só verás un asterisco
-vermello tras o nome dunha categoría se a ruta de **Todas as zonas** non chega a ningunha estación
-activa. Outras rutas poden enviar algúns dos pratos a unha estación. Se non se cargan as rutas
-e hai categorías, verás un aviso sobre a lista e ningunha categoría aparecerá marcada.
-
 Podes crear unha unidade, unha lista de extras ou unha lista de opcións mentres editas o produto.
 Abre o formulario correspondente e garda o novo elemento. Ao volver, o produto xa o usa.
 Se cancelas ou non se pode gardar, conservas os campos do produto que aínda non gardaras.

@@ -262,19 +262,7 @@ function stubApi(overrides: Partial<DashboardApi> = {}): DashboardApi {
     listStations: vi.fn().mockResolvedValue([]),
     listCourses: vi.fn().mockResolvedValue([]),
     listProducts: vi.fn().mockResolvedValue(products),
-    getFolderRouting: vi.fn().mockResolvedValue({
-      stationTimes: [],
-      todayEnds: null,
-      clockReadable: true,
-      zones: [],
-      categories: [],
-      products: [],
-      cells: [],
-      periods: [],
-      defaultStationId: null,
-      stations: [],
-      canMakeDefault: false,
-    }),
+    previewProductItemsRouting: vi.fn(),
     getProductEditor: vi.fn().mockResolvedValue(value),
     countProductMenus: vi.fn().mockResolvedValue(0),
     createProductEditor: vi.fn().mockResolvedValue({ ...value, id: "new" }),
@@ -500,8 +488,7 @@ describe("menu-screen", () => {
     expect(api.listUnits).toHaveBeenCalledOnce();
     expect(api.listCategories).toHaveBeenCalledOnce();
     expect(api.listProducts).toHaveBeenCalledExactlyOnceWith();
-    expect(api.getFolderRouting).toHaveBeenCalledOnce();
-    expect(list(el).routing).toMatchObject({ cells: [], defaultStationId: null });
+    expect(api.previewProductItemsRouting).not.toHaveBeenCalled();
     expect(list(el).products).toEqual(products);
     expect(list(el).courses).toEqual([oneCourse]);
     expect(el.shadowRoot!.querySelector('select[name="product-menu"]')).toBeNull();
@@ -996,19 +983,6 @@ describe("menu-screen", () => {
     expect(api.listProducts).toHaveBeenCalledTimes(2);
   });
 
-  it("keeps products available when the optional folder routing read is refused", async () => {
-    const api = stubApi({
-      getFolderRouting: vi.fn().mockRejectedValue({ code: "authorization.not_permitted" }),
-    });
-    const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api });
-    await flush(el);
-    expect(api.getFolderRouting).toHaveBeenCalledOnce();
-    expect(list(el).products).toEqual(products);
-    expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
-    expect(list(el).routing).toBeNull();
-    expect(list(el).routingError).toBeNull();
-  });
-
   it("names the products in a failed first read's panel", async () => {
     const api = stubApi({
       listProducts: vi.fn().mockRejectedValue({ code: "server.internal", status: 500 }),
@@ -1021,76 +995,25 @@ describe("menu-screen", () => {
     );
   });
 
-  it("uses one retry when both the Products list and routing lose the connection", async () => {
+  it("uses one retry when both the Products list and units lose the connection", async () => {
     const api = Object.assign(stubApi(), { liveData: new LiveData() });
     const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api });
     await flush(el);
     const table = await productTable(el);
     vi.mocked(api.listProducts).mockRejectedValueOnce({ code: "connection.failed" });
     vi.mocked(api.listUnits).mockRejectedValueOnce({ code: "connection.failed" });
-    vi.mocked(api.getFolderRouting).mockRejectedValueOnce({ code: "connection.timed_out" });
     api.liveData.refresh();
-    await expect.poll(() => api.getFolderRouting).toHaveBeenCalledTimes(2);
+    await expect.poll(() => api.listUnits).toHaveBeenCalledTimes(2);
     await flush(el);
     const retries = page.getByRole("button", { name: "Try again", exact: true });
     expect(retries.elements()).toHaveLength(1);
     expect(table.shadowRoot!.querySelector("[data-first-read-failed]")).not.toBeNull();
-    const routing = await stubApi().getFolderRouting();
-    const reply = deferred<typeof routing>();
-    vi.mocked(api.getFolderRouting).mockReturnValueOnce(reply.promise);
     await retries.click();
     await expect.poll(() => retries.elements()).toHaveLength(0);
     expect(el.shadowRoot!.activeElement?.localName).toBe("h1");
-    reply.resolve(routing);
     expect(api.listProducts).toHaveBeenCalledTimes(3);
-    expect(api.getFolderRouting).toHaveBeenCalledTimes(3);
     expect(api.listUnits).toHaveBeenCalledTimes(3);
     expect(api.listCategories).toHaveBeenCalledTimes(2);
-  });
-
-  it("retries a failed routing read without reloading the Products list", async () => {
-    const api = Object.assign(
-      stubApi({ getFolderRouting: vi.fn().mockRejectedValue({ code: "connection.failed" }) }),
-      { liveData: new LiveData() },
-    );
-    const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api });
-    await flush(el);
-    expect(list(el).routing).toBeNull();
-    expect(list(el).routingError).not.toBeNull();
-    const routing = await stubApi().getFolderRouting();
-    vi.mocked(api.getFolderRouting).mockResolvedValue(routing);
-    const retry = list(el).shadowRoot!.querySelector<HTMLElement>(
-      '[data-test="routing-unavailable"] [data-first-read-retry]',
-    );
-    expect(retry).not.toBeNull();
-    retry!.click();
-    await vi.waitFor(() => expect(list(el).routingError).toBeNull());
-    expect(list(el).routing).toEqual(routing);
-    expect(api.listProducts).toHaveBeenCalledOnce();
-  });
-
-  it("drops routing without marking it failed when a refresh after a good read is refused", async () => {
-    const api = Object.assign(stubApi(), { liveData: new LiveData() });
-    const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api });
-    await flush(el);
-    expect(list(el).routing).not.toBeNull();
-    vi.mocked(api.getFolderRouting).mockRejectedValue({ code: "authorization.not_permitted" });
-    api.liveData.refresh();
-    await vi.waitFor(() => expect(list(el).routing).toBeNull());
-    expect(api.getFolderRouting).toHaveBeenCalledTimes(2);
-    expect(list(el).routingError).toBeNull();
-  });
-
-  it("marks routing failed when a refresh after a good read fails, and not before", async () => {
-    const api = Object.assign(stubApi(), { liveData: new LiveData() });
-    const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api });
-    await flush(el);
-    expect(list(el).routingError).toBeNull();
-    expect(list(el).routing).not.toBeNull();
-    vi.mocked(api.getFolderRouting).mockRejectedValue({ code: "connection.failed" });
-    api.liveData.refresh();
-    await vi.waitFor(() => expect(list(el).routingError).not.toBeNull());
-    expect(list(el).routing).toBeNull();
   });
 
   const reads = ["getMenuSettings", "listUnits"] as const;

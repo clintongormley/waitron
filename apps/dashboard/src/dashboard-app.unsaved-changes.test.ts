@@ -2475,9 +2475,6 @@ describe("Products browser history", () => {
     const m = await mount({
       ...products,
       listProducts: async () => [menuProduct],
-      getFolderRouting: async () => {
-        throw { code: "authorization.not_permitted" };
-      },
       getMe: async () => ({
         personId: "p1",
         displayName: "Ada",
