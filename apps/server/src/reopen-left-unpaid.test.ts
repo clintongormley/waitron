@@ -8,6 +8,7 @@ import { isLeftUnpaid } from "./bill-reopen-state.js";
 import { keptClosedByBox } from "./closed-by-box.js";
 import { correctReceiptsTakingOffTooMuch } from "./copied-bill-return.js";
 import { listOrders } from "./orders-list.js";
+import { seatedWithOneHeld } from "./testing/added-dish.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
 import { cashPayment, inTx, seatedWith, send, takeContribution } from "./testing/bill-venue.js";
 import { add, money, papersOut, print, reopen, steps, type Step } from "./testing/bill-steps.js";
@@ -249,6 +250,15 @@ it.each([
     await expectNoCancel(box, billId);
   },
 );
+
+it("a dish the night took off as never sent, a moment before leaving the bill: does not count as charged, and Cancel bill is offered", async () => {
+  const box = await provisionOldBox(main.db);
+  const { venue } = box;
+  const { tabId: billId } = await seatedWithOneHeld(venue, ["Octopus"], "Croquettes");
+  await printed(box, billId);
+  await night(box, 1);
+  expect(await cancellable(box, billId)).toBe(true);
+});
 
 it("Bills offers to reopen a bill left unpaid, of a table or of the Counter, and still offers Cancel bill after a second night", async () => {
   const box = await provisionOldBox(main.db);
