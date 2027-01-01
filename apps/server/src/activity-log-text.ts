@@ -5,11 +5,44 @@ import {
   formatDateRange,
   type SupportedLocale,
 } from "@waitron/shared";
+import type { activityNames } from "./activity-log-names.js";
 import { activityWords } from "./i18n/activity-log.js";
 
-export function activityText(entry: ActivityEntry, locale: SupportedLocale, timeZone: string) {
+export function activityText(
+  entry: ActivityEntry,
+  locale: SupportedLocale,
+  timeZone: string,
+  names?: Awaited<ReturnType<typeof activityNames>>,
+) {
   const words = activityWords[locale];
   switch (entry.kind) {
+    case "zone.closed_action_confirmed":
+      return {
+        group: "service",
+        sentence: words.afterClose(
+          names?.zones.get(entry.subjectId) ?? words.zone,
+          entry.data.closesAt,
+        ),
+      };
+    case "station.closed_for_day":
+    case "station.reopened": {
+      const station = names?.stations.get(entry.subjectId) ?? words.station;
+      const closed = entry.kind === "station.closed_for_day";
+      const { sendsTo, authorizedBy } = entry.data;
+      const destination = closed && sendsTo && names?.stations.get(sendsTo);
+      const approver = authorizedBy !== entry.personId && names?.approvers.get(authorizedBy);
+      const detail = [
+        destination && words.redirect(destination),
+        approver && words.approved(approver),
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      return {
+        group: "service",
+        sentence: closed ? words.closed(station) : words.reopened(station),
+        detail: detail || undefined,
+      };
+    }
     case "dashboard.signed_in":
       return { group: "logins", sentence: words.login, detail: words[entry.data.method] };
     case "dashboard.signed_out":

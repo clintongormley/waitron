@@ -177,3 +177,21 @@ it("shows the requested calendar period and only the accountant file's totals", 
     });
   }
 });
+
+it("does not credit a station actor twice even when they approved another change", () => {
+  const reopened = {
+    ...entry,
+    kind: "station.reopened",
+    subjectKind: "station",
+    data: { businessDay: "2027-01-01", sendsTo: null, authorizedBy: entry.personId },
+  } as const;
+  const names = {
+    stations: new Map<string, string>(),
+    zones: new Map<string, string>(),
+    approvers: new Map([[entry.personId, "Sam"]]),
+  };
+  expect(activityText(reopened, "en-GB", "Europe/Madrid", names)).toEqual({
+    group: "service",
+    sentence: "Reopened the station",
+  });
+});

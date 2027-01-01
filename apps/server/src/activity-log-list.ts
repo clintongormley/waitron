@@ -6,6 +6,7 @@ import {
   textSearch,
   type SupportedLocale,
 } from "@waitron/shared";
+import { activityNames } from "./activity-log-names.js";
 import { activityText } from "./activity-log-text.js";
 import { activityWords } from "./i18n/activity-log.js";
 
@@ -31,12 +32,13 @@ export async function listActivity(
     end = Math.min(end, Date.parse(businessDayBounds(clock, to).endAt));
   }
   const entries = await readActivityInRange(tx, new Date(start), new Date(end));
+  const names = await activityNames(tx, entries);
   const words = activityWords[query.locale];
   const search = textSearch(query.search);
   const people = new Map<string, string>();
   const rows = [];
   for (const entry of entries) {
-    const text = activityText(entry, query.locale, clock.timeZone);
+    const text = activityText(entry, query.locale, clock.timeZone, names);
     if (!text) continue;
     const actor = entry.personId ?? "box";
     const who = entry.personName ?? words.box;

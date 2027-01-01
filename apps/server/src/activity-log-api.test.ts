@@ -1,4 +1,4 @@
-import { seedVenue } from "@waitron/db/testing/seed.js";
+import { seedKitchenStation, seedPerson, seedVenue, seedZone } from "@waitron/db/testing/seed.js";
 import {
   CORE_MIGRATIONS,
   activityLog,
@@ -254,4 +254,55 @@ it("searches the displayed login method and names the person signed out by the b
     { who: "The box", sentence: "Logged Anonymous out of the Dashboard" },
   ]);
   expect((await (await get("search=Ruiz")).json()).total).toBe(0);
+});
+
+it("searches current service names and credits only a separate approver", async () => {
+  const { get, personId } = await fixture();
+  const subjectId = await seedKitchenStation(suite.db, { name: "Grill", isDefault: false });
+  const sendsTo = await seedKitchenStation(suite.db, { name: "Kitchen", isDefault: false });
+  const authorizedBy = await seedPerson(suite.db, { displayName: "Jo" });
+  const zone = await seedZone(suite.db, { name: "Terrace" });
+  const businessDay = "2027-01-01";
+  await withTransaction(suite.db, async (tx) => {
+    await recordActivity(tx, {
+      kind: "station.closed_for_day",
+      personId,
+      subjectId,
+      data: { businessDay, sendsTo, authorizedBy },
+    });
+    await recordActivity(tx, {
+      kind: "station.reopened",
+      personId,
+      subjectId,
+      data: { businessDay, sendsTo: null, authorizedBy: personId },
+    });
+    await recordActivity(tx, {
+      kind: "zone.closed_action_confirmed",
+      personId,
+      subjectId: zone.id,
+      data: { closesAt: "23:00" },
+    });
+  });
+  const result = await (await get("group=service")).json();
+  expect(result).toMatchObject({
+    total: 3,
+    people: [{ id: personId, name: "Ana Ruiz" }],
+    rows: [
+      { sentence: "Carried on in Terrace after it closed at 23:00" },
+      { sentence: "Reopened Grill" },
+      {
+        sentence: "Closed Grill for the day",
+        detail: "Its tickets go to Kitchen · Approved by Jo",
+      },
+    ],
+  });
+  expect(result.rows[1]).not.toHaveProperty("detail");
+  await suite.db
+    .update(persons)
+    .set({ displayName: "Anonymous" })
+    .where(eq(persons.id, authorizedBy));
+  expect(await (await get("group=service&search=anonymous")).json()).toMatchObject({
+    total: 1,
+    rows: [{ detail: "Its tickets go to Kitchen · Approved by Anonymous" }],
+  });
 });

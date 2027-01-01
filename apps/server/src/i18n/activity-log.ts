@@ -2,6 +2,13 @@ import type { SupportedLocale } from "@waitron/shared";
 
 export const activityWords = {
   "en-GB": {
+    station: "the station",
+    zone: "the zone",
+    closed: (name: string) => `Closed ${name} for the day`,
+    reopened: (name: string) => `Reopened ${name}`,
+    redirect: (name: string) => `Its tickets go to ${name}`,
+    approved: (name: string) => `Approved by ${name}`,
+    afterClose: (name: string, time: string) => `Carried on in ${name} after it closed at ${time}`,
     login: "Logged in to the Dashboard",
     password: "With a password",
     passkey: "With a passkey",
@@ -62,6 +69,13 @@ export const activityWords = {
     download: "Downloaded a backup",
   },
   "es-ES": {
+    station: "la estación",
+    zone: "la zona",
+    closed: (name: string) => `${name} cerrada por hoy`,
+    reopened: (name: string) => `${name} reabierta`,
+    redirect: (name: string) => `Sus comandas van a ${name}`,
+    approved: (name: string) => `Aprobado por ${name}`,
+    afterClose: (name: string, time: string) => `${name} usada después de su cierre a las ${time}`,
     login: "Inicio de sesión en el Panel",
     password: "Con contraseña",
     passkey: "Con llave de acceso",
@@ -122,6 +136,14 @@ export const activityWords = {
     download: "Copia de seguridad descargada",
   },
   "ca-ES": {
+    station: "l’estació",
+    zone: "la zona",
+    closed: (name: string) => `${name} tancada per avui`,
+    reopened: (name: string) => `${name} reoberta`,
+    redirect: (name: string) => `Les seves comandes van a ${name}`,
+    approved: (name: string) => `Aprovat per ${name}`,
+    afterClose: (name: string, time: string) =>
+      `${name} utilitzada després del tancament a les ${time}`,
     login: "Inici de sessió al Tauler",
     password: "Amb contrasenya",
     passkey: "Amb clau d’accés",
@@ -182,6 +204,14 @@ export const activityWords = {
     download: "Còpia de seguretat baixada",
   },
   "ca-ES-valencia": {
+    station: "l’estació",
+    zone: "la zona",
+    closed: (name: string) => `${name} tancada per hui`,
+    reopened: (name: string) => `${name} reoberta`,
+    redirect: (name: string) => `Les seues comandes van a ${name}`,
+    approved: (name: string) => `Aprovat per ${name}`,
+    afterClose: (name: string, time: string) =>
+      `${name} utilitzada després del tancament a les ${time}`,
     login: "Inici de sessió al Tauler",
     password: "Amb contrasenya",
     passkey: "Amb clau d’accés",
@@ -242,6 +272,13 @@ export const activityWords = {
     download: "Còpia de seguretat baixada",
   },
   "gl-ES": {
+    station: "a estación",
+    zone: "a zona",
+    closed: (name: string) => `${name} pechada por hoxe`,
+    reopened: (name: string) => `${name} reaberta`,
+    redirect: (name: string) => `As súas comandas van a ${name}`,
+    approved: (name: string) => `Aprobado por ${name}`,
+    afterClose: (name: string, time: string) => `${name} usada despois do peche ás ${time}`,
     login: "Inicio de sesión no Panel",
     password: "Con contrasinal",
     passkey: "Con clave de acceso",
