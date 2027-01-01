@@ -450,6 +450,19 @@ const editor = (screen: RotaScreen) =>
     "rota-shift-dialog",
   );
 
+async function expectHeadingFocused(screen: RotaScreen) {
+  const focused = () => {
+    const modal = editor(screen)!.shadowRoot!.querySelector("wt-modal")!;
+    return (
+      editor(screen)!.shadowRoot!.activeElement === modal &&
+      modal.shadowRoot!.activeElement?.localName === "h2"
+    );
+  };
+  await expect.poll(focused).toBe(true);
+  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  expect(focused()).toBe(true);
+}
+
 it.each([
   ["everyone", "everyone"],
   ["department%3Arestaurant", "station%3Akitchen"],
@@ -544,6 +557,7 @@ it.each([
   });
   root().querySelector<HTMLElement>("[data-test=save]")!.click();
   await expect.poll(() => root().querySelector("[data-reload]")).toBeTruthy();
+  root().querySelector<HTMLElement>("[data-reload]")!.focus();
   root().querySelector<HTMLElement>("[data-reload]")!.click();
   if (notice === null) {
     await expect.poll(() => root().querySelector("[data-reload]")).toBeNull();
@@ -552,10 +566,12 @@ it.each([
       .toBe(shiftWeek + "department%3Arestaurant/shift/filled");
     expect(editor(screen)!.open).toBe(true);
     expect([input("personId").value, input("startsAt").value]).toEqual(["marc", "09:00"]);
+    await expectHeadingFocused(screen);
   } else {
     await expect.poll(() => screen.shadowRoot!.querySelector("wt-banner")?.message).toBe(notice);
     await expect.poll(() => location.pathname).toBe(shiftWeek + "station%3Akitchen");
     expect(editor(screen)!.open).toBe(false);
+    expect(screen.blocksNavigation()).toBe(false);
   }
 });
 
@@ -627,6 +643,7 @@ it.each([
       await expect.poll(() => root().querySelector("[data-reload]")).toBeNull();
       expect(editor(screen)!.open).toBe(true);
       expect([input("personId").value, input("startsAt").value]).toEqual(["joan", "09:00"]);
+      await expectHeadingFocused(screen);
     } else {
       await expect.poll(() => screen.shadowRoot!.querySelector("wt-banner")?.message).toBe(notice);
       await expect.poll(() => location.pathname).toBe(shiftWeek + "station%3Akitchen");

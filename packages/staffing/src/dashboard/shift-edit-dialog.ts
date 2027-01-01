@@ -346,6 +346,10 @@ export class ShiftEditDialog extends LitElement {
       if (code === "shift.changed") {
         this.conflict = true;
         this.confirmation = undefined;
+        this.busy = false;
+        await this.updateComplete;
+        if (this.open && identity === this.identity)
+          this.shadowRoot!.querySelector<HTMLElement>("[data-reload]")?.focus();
       } else this.deleteError = codeMessage(code);
     } finally {
       if (identity === this.identity) this.busy = false;
@@ -363,6 +367,9 @@ export class ShiftEditDialog extends LitElement {
       this.load();
       this.scope?.commit(this.baseline);
       this.dispatchEvent(new CustomEvent("shift-reload", { detail: this.week }));
+      await this.updateComplete;
+      if (this.open && identity === this.identity)
+        this.shadowRoot!.querySelector("wt-modal")!.focusHeading();
     } catch (error) {
       if (identity === this.identity) this.refusal = { code: codeOf(error) };
     } finally {

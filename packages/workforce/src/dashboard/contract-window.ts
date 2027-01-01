@@ -481,6 +481,8 @@ export class ContractWindow extends LitElement {
       if (!contracts) {
         const data = await this.request<ContractData>(url, "GET");
         if (this.isConnected) this.load(data);
+        await this.updateComplete;
+        this.shadowRoot!.querySelector("wt-modal")!.focusHeading();
         return;
       }
       const detail = await this.request<{ revision: number }>(url, "PUT", {

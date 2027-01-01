@@ -573,6 +573,13 @@ it("marks both lengths when setup and cleanup exceed the shift", async () => {
 const footer = () => el.shadowRoot!.querySelector("wt-form-actions")!;
 const reload = () =>
   el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-reload]");
+const deepFocus = () => {
+  let at = document.activeElement;
+  while (at?.shadowRoot?.activeElement) at = at.shadowRoot.activeElement;
+  return at;
+};
+const headingFocused = () =>
+  deepFocus() === el.shadowRoot!.querySelector("wt-modal")!.shadowRoot!.querySelector("h2");
 const CHANGED =
   "Not saved. Someone changed this shift while you were editing. Your changes are kept until you reload.";
 /** The week after another manager gave the shift to Marc. */
@@ -681,6 +688,33 @@ it("closes a refused delete's question and offers Reload in the shift window", a
     ["filled", "filled-opened"],
     ["filled", "filled-changed"],
   ]);
+});
+
+it("moves the focus from Reload to the window's heading", async () => {
+  const api = await mount();
+  api.updateRotaShift.mockImplementation(refuse as never);
+  api.readRota.mockImplementation(async () => givenToMarc());
+  await change("startsAt", "08:00");
+  button("save").click();
+  await expect.poll(() => reload()?.disabled).toBe(false);
+  await userEvent.click(reload()!);
+  await expect.poll(reload).toBeNull();
+  await expect.poll(headingFocused).toBe(true);
+  expect(reload()).toBeNull();
+  await change("startsAt", "08:00");
+  expect(button("save").disabled).toBe(false);
+});
+
+it("puts the focus on Reload after a refused delete", async () => {
+  const api = await mount();
+  api.removeRotaShift.mockImplementation(refuse as never);
+  await askDelete();
+  await userEvent.click(deletePart("delete-confirm"));
+  await expect.poll(deleteDialog).toBeNull();
+  await expect.poll(() => el.shadowRoot!.activeElement === reload()).toBe(true);
+  expect(deepFocus()?.localName).toBe("button");
+  await userEvent.keyboard("{Enter}");
+  await expect.poll(() => api.readRota.mock.calls.length).toBe(1);
 });
 
 it("keeps what was typed and Reload when the week cannot be read again", async () => {

@@ -130,6 +130,25 @@ it("keeps refused hours until Reload reads the new revision", async () => {
   expect(request).toHaveBeenLastCalledWith(url, "GET");
   expect(root.querySelector("wt-number-stepper")!.value).toBe("40");
 });
+it("moves the focus from Reload to the window's heading", async () => {
+  const { root, type, request, save, apply, data, ready } = await show();
+  request
+    .mockRejectedValueOnce({ code: "contract.changed" })
+    .mockResolvedValueOnce({ ...data, revision: 3 });
+  await type("hours", "20");
+  await save();
+  await ready();
+  await apply();
+  const reload = () => root.querySelector<HTMLElement>("[data-reload]");
+  await expect.poll(reload).toBeTruthy();
+  reload()!.focus();
+  expect(root.activeElement).toBe(reload());
+  reload()!.click();
+  await expect.poll(reload).toBeNull();
+  await expect
+    .poll(() => root.querySelector("wt-modal")!.shadowRoot!.activeElement?.localName)
+    .toBe("h2");
+});
 it("keeps a start refused for a closed month beside its explanation until edited", async () => {
   registerCodeMessages({
     "contract.start_closed": { en: "Closed month", es: "Closed month" },
