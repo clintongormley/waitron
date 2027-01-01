@@ -664,13 +664,15 @@ export class HoursDayDialog extends LitElement {
             }
             ${kind === "in" || kind === "out" ? this.#marks(kind, entry.eventAt) : nothing}
             ${outcomes
-              .filter((item) =>
-                item.changes.some(
-                  ({ target }) =>
-                    "entryId" in target &&
-                    (target.entryId === entry.entryId ||
-                      (paired && target.entryId === next.entryId)),
-                ),
+              .filter(
+                (item) =>
+                  item.status !== "waiting-worker" &&
+                  item.changes.some(
+                    ({ target }) =>
+                      "entryId" in target &&
+                      (target.entryId === entry.entryId ||
+                        (paired && target.entryId === next.entryId)),
+                  ),
               )
               .map((item) => this.#outcome(item))}
           </dd>
@@ -733,6 +735,7 @@ export class HoursDayDialog extends LitElement {
     ${outcomes
       .filter(
         (item) =>
+          item.status === "waiting-worker" ||
           !item.changes.some(
             ({ target }) =>
               "entryId" in target && entries.some(({ entryId }) => entryId === target.entryId),
@@ -765,7 +768,7 @@ export class HoursDayDialog extends LitElement {
             })
           : this.#t(attendanceStatusKey(item.status, !this.manager))
       }
-      ${item.status === "waiting-worker" ? html` · ${requestedTimes(item)}` : nothing}
+      ${item.status === "waiting-worker" ? html` · ${requestedTimes(item, this.locale)}` : nothing}
       ${item.selfApproved ? html` · ${this.#t("attendance.self_approved")}` : nothing}
       ${item.keptByName && item.status === "overtaken" ? html` ${this.#t(attendanceStatusKey(item.status))}` : nothing}
       ${!item.keptByName && item.reason ? html` · ${item.reason}` : nothing}

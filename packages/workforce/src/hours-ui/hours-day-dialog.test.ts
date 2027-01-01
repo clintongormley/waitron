@@ -1222,3 +1222,40 @@ it("shows the proposed times once while waiting for you without counting them as
   expect(text).toContain("0 min");
   expect(text.match(/10:00–19:00/g)).toEqual(["10:00–19:00"]);
 });
+
+it("distinguishes a proposed break from a second shift and shows the proposal once", async () => {
+  const view = hoursDay();
+  const first = view.record.entries[0]!;
+  const last = {
+    ...first,
+    entry: {
+      ...first.entry,
+      entryId: "out",
+      entryKind: "out" as const,
+      eventAt: "2026-10-14T16:00:00Z",
+    },
+  };
+  first.entry.entryKind = "in";
+  view.record.entries.push(last);
+  view.items = [
+    dayRequest({
+      direction: "manager_proposal",
+      status: "waiting-worker",
+      history: [first.entry, last.entry],
+      changes: [
+        {
+          target: { entryId: first.entry.entryId },
+          at: "2026-10-14T08:00:00Z",
+          offsetMinutes: 120,
+        },
+        { target: { missingKind: "break_start" }, at: "2026-10-14T10:00:00Z", offsetMinutes: 120 },
+        { target: { missingKind: "break_end" }, at: "2026-10-14T10:30:00Z", offsetMinutes: 120 },
+        { target: { entryId: last.entry.entryId }, at: "2026-10-14T17:00:00Z", offsetMinutes: 120 },
+      ],
+    }),
+  ];
+  const { el } = await mount({ view, dashboard: true });
+  const text = el.shadowRoot!.textContent!;
+  expect(text.match(/Waiting for you/g)).toEqual(["Waiting for you"]);
+  expect(text).toMatch(/10:00.*Break start 12:00.*Break end 12:30.*19:00/s);
+});
