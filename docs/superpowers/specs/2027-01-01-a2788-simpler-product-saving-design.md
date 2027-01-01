@@ -164,6 +164,7 @@ Keep `pricingUnit` on `createProduct`. When removing the diet column, raise `MEN
 - **`dietOverride`, in a pull request of its own.** Once that request is gone nothing writes it. Remove the column, `DietOverride`, `overlayDietProfile`, and its copy in published menus, the till and the
   Products list. The labels (`dietaryDeclarations`) stay and are what every screen must show: prove it for a till line, a kitchen ticket, the allergy check and the guests' menu, with a dish that
   has labels and one that has none. **This is one reset of the test venues.** Share A2774's, A2775's or A2780's if it has not landed.
+  **Clarification (watcher, 1 January 2027, 23:50).** Check diet labels on the till line and guest menu. Check that kitchen screens and printed tickets still show allergens and omit diet labels, as in the [kitchen design](../../design/kitchen.md).
 
 ## 6. Read and check once
 
