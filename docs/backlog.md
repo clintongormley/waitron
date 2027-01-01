@@ -409,6 +409,9 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
   code only tests use; work done twice when building menus; copies in products and options; and the
   hand-written backup checks. Two small faults go with them: a delete warning that can leave out a menu,
   and a product description that skips the length check.
+  First, put back the checks on menu
+  requests that A2734 and A2739 removed (owner, 2027-01-01): today a wrong request can wipe a set menu's
+  supplements without a word.
   [Design](superpowers/specs/2027-01-01-a2763-menu-code-tidy-up-design.md)
 
 - **Translations, one item at a time (A2736).** Review and Translate in one window, Accept all, Edit translations in every form with names, descriptions included; typing works without the paid service. The bell counts items still to review. Accept all fills blank names and offers corrections separately. Review shows one item at a time. Missing and Everything still use the paged editor. Descriptions need Cloud work and a quality trial before launch.

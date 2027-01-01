@@ -1,5 +1,8 @@
 # A simpler Patch live menu (A2739)
 
+> **2027-01-01:** the owner reversed the answer that the box should not check for things the screen never sends. The
+> checks come back in section 6 of the [A2763 design](2027-01-01-a2763-menu-code-tidy-up-design.md).
+
 Status: approved by the owner, 31 December 2026. The strip's drawing was approved the same day: asked "Is this
 drawing OK to build?", **"y"**.
 

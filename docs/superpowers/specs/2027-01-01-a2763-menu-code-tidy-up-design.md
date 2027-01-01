@@ -39,7 +39,8 @@ It matches names as text, so search for each one again first.
   `defaultLanguageText`, `setMenuVariantPrice`, `listMenuVariants`, `priceBasket`.
 - **Move to test helpers, because many tests set up with them:** `setMenuVariants` (about 20 files).
   Where a test checks price rules through it, it checks Save (`saveMenuStructure`) instead, since that
-  is what the screen uses. A rule only the old function has, and no screen can break, goes with it.
+  is what the screen uses. **A rule only the old function has moves to Save; it is not dropped** (owner,
+  2027-01-01, section 6).
 - **Leave:** `createSectionIn` and `setProductVariants`, which the demo data uses; `diffMenuDocuments`;
   `listAvailableProducts`, until the demo data and about 25 test files move off it.
 - **Wait until the open A2736 pull requests have landed, then look again:** the older translation
@@ -106,7 +107,41 @@ work out `tax` and the base, correct the comment above, and add the 10.53 case a
 on 2027-01-01. Nothing filed changes: the list only reports. Owner, the same day: "If you're reusing the same
 code, it should all work."
 
-This one goes first: it is small and a person could notice it.
+This one goes early: it is small and a person could notice it.
+
+## 6. Put back the checks on menu requests
+
+The owner, 2027-01-01, on checks for things the screen never sends: **"i think we should probably keep
+these checks. (1) it protects us from losing data in the future when the UI or backend changes out of sync
+with the other and (2) it makes it harder for somebody malicious to send incorrect data to our backend"**.
+This replaces the "no" of 31 December, which A2734 and A2739 were built on.
+
+Nine wrong requests were sent to main at 2027-01-01's code
+(`~/workspace/.waitron-dev/claude/logic-map/simplify/probe-wrong-menu-requests.test.ts`; copy it into
+`packages/menu/src` to run it):
+
+| Request | Today |
+| --- | --- |
+| A set menu saved as an ordinary menu | **Saved, and its dish supplements are wiped** (3.50 became nothing) |
+| A variant placed as a dish | **Saved** |
+| An ordinary menu placed as a set menu | **Saved** |
+| One dish's price sent twice | **Saved**, the last one wins |
+| A price for another dish's variant | Raw database error |
+| Another menu's section | Raw database error |
+| A live correction that isn't a list | Raw error, before anything is saved |
+| A live correction with no target | Raw error, before anything is saved |
+| A live correction whose price is a number | Refused properly |
+
+**Build:** each of the first eight is refused with the code it had before A2734 and A2739, or the nearest one
+that still exists, naming the field. Failing test first for each. Keep the tree, the "left out and named" rule
+for things a colleague has deleted, and "the draft's names win": those don't change. Put each check in one place,
+where the request arrives or where the save first reads the row, never in both.
+
+**Also add the rule to CLAUDE.md**, in the same pull request: the box checks every request where it arrives, even
+for values the screen never sends, once per fact; what may be deleted is a second copy of a check, or code for a
+state the box cannot reach.
+
+This goes first: it protects saved data.
 
 ## Not included
 

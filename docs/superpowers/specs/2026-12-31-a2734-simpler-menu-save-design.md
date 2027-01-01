@@ -1,5 +1,8 @@
 # A simpler menu Save (A2734)
 
+> **2027-01-01:** the owner reversed the answer that the box should not check for things the screen never sends. The
+> checks come back in section 6 of the [A2763 design](2027-01-01-a2763-menu-code-tidy-up-design.md).
+
 Status: approved by the owner, 31 December 2026, in the logic map review (owner chat). Changes
 [the menu editor design](2026-11-24-menu-editor-redesign-design.md), section 4, and points 2 and 3 of
 [the Save request plan](../plans/2026-11-25-k-menu-structure-save.md).
