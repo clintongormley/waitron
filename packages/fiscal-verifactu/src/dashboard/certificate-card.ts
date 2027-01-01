@@ -108,22 +108,11 @@ export class AeatCertificateCard extends LitElement {
         margin: 0;
         min-width: 0;
       }
-      header {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: var(--wt-space-2) var(--wt-space-3);
-      }
       .heading {
-        flex-grow: 1000;
         display: flex;
         flex-wrap: wrap;
         gap: var(--wt-space-2);
         align-items: center;
-      }
-      header .button-row {
-        flex-grow: 1;
       }
       h2 {
         margin: 0;
@@ -459,7 +448,7 @@ export class AeatCertificateCard extends LitElement {
     const state = failure ? "failed" : card === undefined ? "loading" : "loaded";
     const filing = state === "loaded" && card?.filing;
     return html`<section aria-labelledby="aeat-certificate-title" data-state=${state}>
-      <header>
+      <header class="with-button-row">
         <div class="heading">
           <h2 id="aeat-certificate-title">${t("aeat_certificate.title")}</h2>
           ${
