@@ -4,7 +4,7 @@ import * as reopenClose from "./bill-reopen-close.js";
 import * as settlement from "./bill-payment-settlement.js";
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { BOOKINGS_PERMISSIONS } from "@waitron/bookings";
 import { listOpenIncidents } from "@waitron/core";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -111,8 +111,36 @@ const close = async ({ venue }: AdvanceVenue, billId: string) => {
   expect(status, JSON.stringify(json)).toBe(200);
 };
 
-/** A €10.00 booking payment on a bill of €5.00, all it overpays kept as a tip. */
-async function booked(box: AdvanceVenue) {
+const READER = { method: "card", entry: "reader", tendered: undefined };
+/** The payments with a receipt of their own, and how the overpaid list and the day's report name them. */
+const KINDS = {
+  booking: { listed: "booking_advance", reported: "outside_waitron", pay: {} },
+  "separate receipt in cash": { listed: "cash", reported: "cash", pay: {} },
+  "separate receipt by card": { listed: "card", reported: "card", pay: READER },
+};
+type Kind = keyof typeof KINDS;
+const kinds = Object.keys(KINDS) as Kind[];
+let kind: Kind;
+
+/** Guests pay `amounts`, each with a receipt of its own, then all but €5.00 of the bill comes off. */
+async function guestsPaid(box: AdvanceVenue, ...amounts: string[]) {
+  const { advances, onAdvance, ok } = on(box);
+  const billId = await advances.seatedTakeaway("Small plate", "Wine case");
+  for (const amount of amounts)
+    ok(await advances.cash(billId, amount, { ...KINDS[kind].pay, ownReceipt: true }));
+  await onAdvance.cancel(billId, "Wine case");
+  return { billId, receipts: await advances.advancesOf(billId) };
+}
+
+/** A €10.00 payment on a bill of €5.00, all it overpays kept as a tip. */
+async function paid(box: AdvanceVenue) {
+  if (kind !== "booking") {
+    const { billId, receipts } = await guestsPaid(box, "10.00");
+    const takeOffAndKeep = async (at: AdvanceVenue) => {
+      await post(at, `/api/working-orders/${billId}/overpaid/keep-as-tip`, { overpaid: "5.00" });
+    };
+    return { billId, advanceSaleId: receipts[0]!, takeOffAndKeep };
+  }
   const dishes = ["Small plate"];
   const party = { dishes, amount: "10.00", invoice: "ticket", dining: "takeaway" } as const;
   const { billId, advanceSaleId } = await bookedParty(box, "Set dinner", party);
@@ -123,6 +151,21 @@ async function booked(box: AdvanceVenue) {
   return { billId, advanceSaleId, takeOffAndKeep };
 }
 
+/** Two payments of €7.50 on a bill of €5.00. */
+async function paidTwice(box: AdvanceVenue) {
+  if (kind !== "booking") return (await guestsPaid(box, "7.50", "7.50")).billId;
+  const opts = { amount: "7.50", invoice: "ticket" } as const;
+  const { billId, bookingId, tableId, advanceSaleId } = await bookedParty(box, "Set dinner", {
+    ...opts,
+    dishes: ["Small plate"],
+    dining: "takeaway",
+  });
+  const second = await issueBookingPayment(box, { bookingId, tableId, day: venueToday() }, opts);
+  for (const id of [advanceSaleId, second])
+    await post(box, `/api/working-orders/${billId}/booking-payments`, { advanceSaleId: id });
+  return billId;
+}
+
 const add = (box: AdvanceVenue, billId: string, dish: string, release: "fire" | "hold" = "fire") =>
   addDish(
     box.venue,
@@ -131,10 +174,10 @@ const add = (box: AdvanceVenue, billId: string, dish: string, release: "fire" | 
     release,
   );
 
-/** A €5.00 meal, €5.00 of its €10.00 booking payment kept as a tip, closed and reopened. */
+/** A €5.00 meal, €5.00 of its €10.00 payment kept as a tip, closed and reopened. */
 async function reopened() {
   const box = await provisionOldBox(main.db);
-  const { billId, advanceSaleId, takeOffAndKeep } = await booked(box);
+  const { billId, advanceSaleId, takeOffAndKeep } = await paid(box);
   await takeOffAndKeep(box);
   await close(box, billId);
   await on(box).reopen(billId);
@@ -159,7 +202,11 @@ function filedVat({ venue }: AdvanceVenue) {
   return sums;
 }
 
-describe("a tip kept from a booking payment, on one box", () => {
+describe.each(kinds)("a tip kept from a %s, on one box", (each) => {
+  beforeEach(() => {
+    kind = each;
+  });
+
   it("closes after a snack paid from the tip comes off and the money is kept and used again", async () => {
     const { box, billId, look } = await reopened();
     await add(box, billId, "Snack");
@@ -171,7 +218,7 @@ describe("a tip kept from a booking payment, on one box", () => {
     expect(await look()).toMatchObject({ status: "settled", agency: "10.00", tips: "0.00" });
   });
 
-  it("uses a card tip while the cheaper dish leaves the booking receipt open for correction", async () => {
+  it("uses a card tip while the cheaper dish leaves the first receipt open for correction", async () => {
     const { box, billId, look } = await reopened();
     await add(box, billId, "Snack");
     await on(box).onAdvance.cancel(billId, "Small plate");
@@ -236,7 +283,7 @@ describe("a tip kept from a booking payment, on one box", () => {
     expect(sumDecimals(again.filed.map(decimal))).toBe("10.00");
   });
 
-  it("shows the booking payment without a cash payment or refund when its tip covers the dish", async () => {
+  it("names the separate receipt without a cash payment or refund when its tip covers the dish", async () => {
     const { box, advanceSaleId, billId } = await reopened();
     await add(box, billId, "Small plate");
     await payTip(box, billId, "5.00");
@@ -254,7 +301,7 @@ describe("a tip kept from a booking payment, on one box", () => {
       expect.soft(rows).toMatchObject([
         {
           type: "tip",
-          methods: [{ method: "booking_advance" }],
+          methods: [{ method: KINDS[kind].listed }],
           keptTips: [{ remaining: "0.00", refunds: [] }],
         },
       ]);
@@ -280,7 +327,7 @@ describe("a tip kept from a booking payment, on one box", () => {
     );
     const methods = cash.byOrigin.flatMap((origin) => origin.byMethod);
     expect(
-      sumDecimals(methods.filter((m) => m.method === "outside_waitron").map((m) => m.tip)),
+      sumDecimals(methods.filter((m) => m.method === KINDS[kind].reported).map((m) => m.tip)),
     ).toBe("3.00");
     await on(box).settled.pay(billId, "cash", "3.00");
     if ((await look()).status === "open") await close(box, billId);
@@ -304,7 +351,7 @@ describe("a tip kept from a booking payment, on one box", () => {
     );
   });
 
-  it("refunds only the unused part of a booking tip", async () => {
+  it("refunds only the unused part of the tip", async () => {
     const { box, billId, look } = await reopened();
     await add(box, billId, "Small plate");
     await payTip(box, billId, "2.00");
@@ -331,15 +378,7 @@ describe("a tip kept from a booking payment, on one box", () => {
 
   it("names both advances when one tip payment draws from two", async () => {
     const box = await provisionOldBox(main.db);
-    const opts = { amount: "7.50", invoice: "ticket" } as const;
-    const { billId, bookingId, tableId, advanceSaleId } = await bookedParty(box, "Set dinner", {
-      ...opts,
-      dishes: ["Small plate"],
-      dining: "takeaway",
-    });
-    const second = await issueBookingPayment(box, { bookingId, tableId, day: venueToday() }, opts);
-    for (const id of [advanceSaleId, second])
-      await post(box, `/api/working-orders/${billId}/booking-payments`, { advanceSaleId: id });
+    const billId = await paidTwice(box);
     await post(box, `/api/working-orders/${billId}/overpaid/keep-as-tip`, { overpaid: "10.00" });
     await add(box, billId, "Small plate");
     await add(box, billId, "Small plate");
@@ -357,10 +396,10 @@ describe("a tip kept from a booking payment, on one box", () => {
       );
   });
 
-  it("names the full invoice on the tip line after exchanging a booking receipt", async () => {
+  it("names the full invoice on the tip line after exchanging the separate receipt", async () => {
     const box = await provisionOldBox(main.db);
     const { venue } = box;
-    const { advanceSaleId, billId, takeOffAndKeep } = await booked(box);
+    const { advanceSaleId, billId, takeOffAndKeep } = await paid(box);
     const cookie = await inTx(venue, (tx) => adminTillCookie(tx, venue));
     const { invoiceSaleId } = await makeFullInvoice(venue.app, cookie, advanceSaleId);
     await takeOffAndKeep(box);
@@ -371,11 +410,11 @@ describe("a tip kept from a booking payment, on one box", () => {
     expect(ticket.payments).toMatchObject([{ tipAdvance: await numberOf(invoiceSaleId) }]);
   });
 
-  it("closes Mia's booking with the tip without reopening", async () => {
+  it("closes Mia's bill with the tip without reopening", async () => {
     try {
       vi.setSystemTime(new Date("2027-03-31T21:30:00Z"));
       const box = await provisionOldBox(main.db);
-      const { advanceSaleId, billId, takeOffAndKeep } = await booked(box);
+      const { advanceSaleId, billId, takeOffAndKeep } = await paid(box);
       await takeOffAndKeep(box);
       await add(box, billId, "Small plate");
       vi.setSystemTime(new Date("2027-03-31T22:10:00Z"));
@@ -513,15 +552,31 @@ describe("a tip kept from a booking payment, on one box", () => {
   });
 });
 
-/** A €5.00 meal and €5.00 kept here from its €10.00 booking payment, which the old box, then found,
+const TIP_BACK = { tip: "5.00", keptTip: true, outside: true, outsideNote: "Cash" } as const;
+
+/** What managers are told was given back too much. */
+async function excessAlerts({ venue }: AdvanceVenue) {
+  await raiseExcessRefunds(venue.db, new Date());
+  const open = await inTx(venue, listOpenIncidents);
+  return open.filter(({ code }) => code === "bill.excess_refund").map(({ params }) => params);
+}
+
+/** A €5.00 meal and €5.00 kept here from its €10.00 payment, which the old box, then found,
  * gave back as `back`. */
 async function twoBoxes() {
   const old = await provisionOldBox(main.db);
-  const { billId, advanceSaleId, takeOffAndKeep } = await booked(old);
+  const { billId, advanceSaleId, takeOffAndKeep } = await paid(old);
   const now = await takeOverOnCopy(old);
   await answerNotPaid(now, billId);
   await takeOffAndKeep(now);
   const back = async () => {
+    if (kind !== "booking") {
+      const { onAdvance, ok } = on(old);
+      await onAdvance.cancel(billId, "Small plate");
+      ok(await onAdvance.refundAdvance(billId, advanceSaleId, "10.00"));
+      expect(new Set(await returnedTo(now, old))).toEqual(new Set([true]));
+      return;
+    }
     const { venue } = old;
     const { token } = await inTx(venue, (tx) =>
       startManagementSession(tx, { method: "password", personId: venue.adminId }),
@@ -536,7 +591,11 @@ async function twoBoxes() {
   return { old, now, billId, back, look: watch(now, billId) };
 }
 
-describe("a tip kept from a booking payment the old box gave back", () => {
+describe.each(kinds)("a tip kept from a %s the old box gave back", (each) => {
+  beforeEach(() => {
+    kind = each;
+  });
+
   it.each(["tip first", "cash first"])("leaves the guest the meal to pay: %s", async (order) => {
     const { now, billId, back, look } = await twoBoxes();
     await close(now, billId);
@@ -604,6 +663,15 @@ describe("a tip kept from a booking payment the old box gave back", () => {
     expect(alerts.map(({ code }) => code)).not.toContain("bill.excess_refund");
   });
 
+  it("tells managers when this box refunded the tip as well", async () => {
+    const { now, billId, back } = await twoBoxes();
+    const { payments } = await balance(now, billId);
+    on(now).ok(await refundAsManager(now.venue, billId, payments[0]!.id, "0.00", TIP_BACK));
+    expect(await excessAlerts(now)).toEqual([]);
+    await back();
+    expect(await excessAlerts(now)).toMatchObject([{ amount: "5.00" }]);
+  });
+
   it("is used while the bill was never closed, once the records are back", async () => {
     const { now, billId, back, look } = await twoBoxes();
     await back();
@@ -667,23 +735,31 @@ it("still tells managers of too much given back on a card whose tip was used", a
   expect(await excess()).toEqual([100]);
 });
 
-it("reports no negative tip when the booking payment was still waiting at the last copy", async () => {
-  const old = await provisionOldBox(main.db);
-  const { billId, takeOffAndKeep } = await booked(old);
-  const now = await takeOverOnCopy(old);
-  await takeOffAndKeep(old);
-  await close(old, billId);
-  await on(old).reopen(billId);
-  await add(old, billId, "Small plate");
-  await payTip(old, billId, "5.00");
-  expect(new Set(await returnedTo(now, old))).toEqual(new Set([true]));
-  expect(await watch(now, billId)()).toMatchObject({ agency: "10.00", report: ["10.00", "0.00"] });
-});
+it.each(kinds)(
+  "reports no negative tip when a %s was still waiting at the last copy",
+  async (each) => {
+    kind = each;
+    const old = await provisionOldBox(main.db);
+    const { billId, takeOffAndKeep } = await paid(old);
+    const now = await takeOverOnCopy(old);
+    await takeOffAndKeep(old);
+    await close(old, billId);
+    await on(old).reopen(billId);
+    await add(old, billId, "Small plate");
+    await payTip(old, billId, "5.00");
+    expect(new Set(await returnedTo(now, old))).toEqual(new Set([true]));
+    expect(await watch(now, billId)()).toMatchObject({
+      agency: "10.00",
+      report: ["10.00", "0.00"],
+    });
+  },
+);
 
-it("reports no negative tip when the booking payment was taken after the last copy", async () => {
+it.each(kinds)("reports no negative tip when a %s was taken after the last copy", async (each) => {
+  kind = each;
   const old = await provisionOldBox(main.db);
   const now = await takeOverOnCopy(old);
-  const { billId, takeOffAndKeep } = await booked(old);
+  const { billId, takeOffAndKeep } = await paid(old);
   await takeOffAndKeep(old);
   await close(old, billId);
   await on(old).reopen(billId);
@@ -697,12 +773,16 @@ it("reports no negative tip when the booking payment was taken after the last co
   expect([cash.tenderTotal, cash.tipTotal]).toEqual(["10.00", "0.00"]);
 });
 
-describe("a tip kept from a booking payment before the last copy", () => {
+describe.each(kinds)("a tip kept from a %s before the last copy", (each) => {
+  beforeEach(() => {
+    kind = each;
+  });
+
   it.each(["leaves open", "closes"])(
     "stays usable here when the old box used it on a bill it %s",
     async (end) => {
       const old = await provisionOldBox(main.db);
-      const { billId, takeOffAndKeep } = await booked(old);
+      const { billId, takeOffAndKeep } = await paid(old);
       await takeOffAndKeep(old);
       await close(old, billId);
       const now = await takeOverOnCopy(old);
@@ -727,4 +807,20 @@ describe("a tip kept from a booking payment before the last copy", () => {
       expect(await look()).toMatchObject({ ...settled, report: ["10.00", "0.00"] });
     },
   );
+});
+
+it.each(kinds)("tells managers when the old box refunded the tip used here: %s", async (each) => {
+  kind = each;
+  const old = await provisionOldBox(main.db);
+  const { billId, takeOffAndKeep } = await paid(old);
+  await takeOffAndKeep(old);
+  const now = await takeOverOnCopy(old);
+  await answerNotPaid(now, billId);
+  const { payments } = await balance(old, billId);
+  on(old).ok(await refundAsManager(old.venue, billId, payments[0]!.id, "0.00", TIP_BACK));
+  await add(now, billId, "Small plate");
+  await payTip(now, billId, "5.00");
+  expect(await excessAlerts(now)).toEqual([]);
+  expect(new Set(await returnedTo(now, old))).toEqual(new Set([true]));
+  expect(await excessAlerts(now)).toMatchObject([{ amount: "5.00" }]);
 });

@@ -591,11 +591,10 @@ function toView(
 const wasRefunded = ({ refunds }: BillPaymentView) =>
   refunds.some((refund) => refund.state === "completed");
 
-/** The tip of the payment that may pay what the bill owes. A booking's payment keeps its own after
- * another box gave the payment back: using it pays no money out. A deposit's belongs to its receipt. */
-export function usableTip({ method, hasTicket, tipLeft, refundable }: BillPaymentView): Decimal {
-  if (method === "booking_advance") return tipLeft ?? ZERO;
-  return hasTicket ? ZERO : refundable.tip;
+/** The tip of the payment that may pay what the bill owes. One with a receipt of its own keeps its
+ * tip after another box gave the payment back: using it pays no money out. */
+export function usableTip({ tipLeft, refundable }: BillPaymentView): Decimal {
+  return tipLeft ?? refundable.tip;
 }
 
 /** The payments whose {@link usableTip} may pay what their bill owes, the first to use first: those
@@ -625,8 +624,9 @@ export async function tipUseRefusal(
     return new AppError("bill.refund_in_progress", { workingOrderId });
   if (payments.some((payment) => payment.state === "pending"))
     return new AppError("order.payment_in_flight", { workingOrderId });
-  // A kept tip may leave a booking's receipt while its correction is open (`reserveTenderRefund`).
-  const ids = tips.filter(({ method }) => method !== "booking_advance").map(({ id }) => id);
+  // A kept tip may leave its payment's own receipt while that receipt's correction is open
+  // (`reserveTenderRefund`).
+  const ids = tips.filter(({ hasTicket }) => !hasTicket).map(({ id }) => id);
   for (const { saleId } of await tendersOfPayments(tx, ids)) {
     const open = await openCorrectionOf(tx, saleId);
     if (open !== undefined) return correctionOpenRefusal(saleId, open);

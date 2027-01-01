@@ -165,12 +165,12 @@ describe("the tip a bill offers to use", () => {
     expect((await offered(id)).tipToUse).toBeUndefined();
   });
 
-  it("offers nothing of a deposit's own tip", async () => {
+  it("offers the tip of a payment with its own receipt", async () => {
     const id = await seated();
     const more = { method: "card", entry: "reader", tendered: undefined, ownReceipt: true };
     ok(await advances.cash(id, "10.00", { ...more, tip: "3.00", addedTip: "3.00" }));
     await refundedInApp(await card(id, "5.00", "2.00"), "1.00");
-    expect(await balance(id)).toMatchObject({ tips: "5.00", tipToUse: "2.00" });
+    expect(await balance(id)).toMatchObject({ tips: "5.00", tipToUse: "5.00" });
   });
 
   it("offers the tip of a card another box refunded 2.00 of", async () => {

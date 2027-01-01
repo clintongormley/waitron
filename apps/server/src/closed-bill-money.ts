@@ -715,7 +715,7 @@ export function paymentMove(payment: {
 // Two boxes can also give one tip back twice within the payment. A box taken over may have kept, and
 // given back, tips never heard of here: its kept-tip refunds beyond the tips kept by the time it was
 // taken over count as more tip on the payment, unless the tender's own tip is higher still.
-// A booking's tip used to pay its bill gave no money back.
+// A tip of a payment with a receipt of its own, used to pay the bill, gave no money back.
 // Leaves out a payment whose alert, open or handled, already names at least this much.
 export function excessRefunds(tx: Transaction) {
   const knownToRefunder = (at: SQL) => sql`not exists (select 1 from handover_activations h
@@ -733,7 +733,7 @@ export function excessRefunds(tx: Transaction) {
     select coalesce(p.id,t.id) as paymentId, s.id as filed, i.code, s.invoice_number as number,
       case when ${listedWithoutOrder(sql`s`)} then s.id else s.working_order_id end as orderId,
       s.counterparty_tax_id is null as receipt,
-      max(sum(r.applied_amount + iif(p.id is null and ${tipUsedSql(sql`r`)}, 0, r.tip_amount)) - coalesce(${receivedBeforeTip(sql`p`)} + p.tip, t.amount)
+      max(sum(r.applied_amount + iif(a.bill_payment_id is not null and ${tipUsedSql(sql`r`)}, 0, r.tip_amount)) - coalesce(${receivedBeforeTip(sql`p`)} + p.tip, t.amount)
         + coalesce((select sum(b.applied_amount + b.tip_amount) from refunds b
           where b.bill_payment_id = p.id and b.state = 'completed'), 0),
         sum(r.tip_amount) + coalesce((select sum(b.tip_amount) from refunds b
@@ -749,7 +749,7 @@ export function excessRefunds(tx: Transaction) {
     from refunds r join tenders t on r.tender_id = t.id
     join sales s on s.id = t.sale_id join invoice_series i on i.id = s.series_id
     left join bill_payments p on p.id = t.bill_payment_id
-    left join bill_advances a on a.advance_sale_id = s.id and p.id is null
+    left join bill_advances a on a.advance_sale_id = s.id
     left join bill_payments advance on advance.id = a.bill_payment_id
     where r.state = 'completed'
     group by t.id having excess > sum(case when (r.failed_at is not null or r.late_refund_of is not null)
