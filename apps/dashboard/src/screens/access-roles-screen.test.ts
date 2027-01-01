@@ -158,6 +158,11 @@ it("keeps the role editor's buttons and title spaced apart", async () => {
   const toolbar = el.shadowRoot!.querySelector(".toolbar")!;
   const title = el.shadowRoot!.querySelector("h1")!;
   expect(q(el, "reload")).toBeNull();
+  expect([...toolbar.children]).toEqual([q(el, "back"), q(el, "delete"), q(el, "copy")]);
+  expect(q(el, "copy").getBoundingClientRect().right).toBeCloseTo(
+    toolbar.getBoundingClientRect().right,
+    0,
+  );
   expect(getComputedStyle(toolbar).marginBlockStart).toBe("16px");
   expect(toolbar.getBoundingClientRect().top - title.getBoundingClientRect().bottom).toBe(16);
   expect(getComputedStyle(title).marginBlockEnd).toBe("16px");
