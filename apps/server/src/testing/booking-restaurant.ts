@@ -129,7 +129,7 @@ export async function bookingRestaurant(
 
   const changes = async (tx: Transaction) =>
     (await tx.execute<{ n: number }>(sql`select total_changes() as n`)).rows[0]!.n;
-  /** Every answer in this file also shows that reading it wrote nothing. */
+  /** Runs a read, and checks that it wrote nothing. */
   async function reads<T>(read: (tx: Transaction) => Promise<T>) {
     return inTx(venue, async (tx) => {
       const before = await changes(tx);
