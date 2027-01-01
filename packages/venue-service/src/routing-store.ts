@@ -109,7 +109,8 @@ async function validateRoutingCell(
   tx: Transaction,
   address: CellAddress,
   target: RouteTarget | null,
-): Promise<{ address: CellAddress; target: RouteTarget | null; departmentId: string | null }> {
+  periods?: readonly PeriodLine[],
+) {
   const { row } = address;
   if (row.kind === "all" && address.zoneId === null)
     throw new AppError("management.request_invalid", { field: "address" });
@@ -146,25 +147,43 @@ async function validateRoutingCell(
       throw new AppError("route.subject_not_found", { subject: "product", id: productId });
     canonicalRow = { kind: "product", productId };
   }
+  const cell = { address: { row: canonicalRow, zoneId }, departmentId };
+  const base = target === null ? null : canonicalTarget(target);
+  const lines = periods?.map(({ periodId, target }) => ({
+    periodId,
+    target: canonicalTarget(target),
+  }));
+  await requireActiveStations(tx, [base, ...(lines ?? []).map((line) => line.target)]);
   return {
-    address: { row: canonicalRow, zoneId },
-    target: target === null ? null : await activeTarget(tx, target),
-    departmentId,
+    ...cell,
+    target: base,
+    lines: lines === undefined ? undefined : await validatePeriodLines(tx, cell, lines),
   };
 }
 
-async function activeTarget(tx: Transaction, target: RouteTarget): Promise<RouteTarget> {
-  return target.kind === "station" ? activeStationTarget(tx, target.stationId) : target;
+function canonicalTarget(target: RouteTarget): RouteTarget {
+  return target.kind === "station"
+    ? { kind: "station", stationId: normaliseUuid(target.stationId, "StationId") }
+    : target;
 }
 
-async function activeStationTarget(tx: Transaction, id: string) {
-  const stationId = normaliseUuid(id, "StationId");
-  const [station] = await tx
-    .select({ id: kitchenStations.id })
-    .from(kitchenStations)
-    .where(and(eq(kitchenStations.id, stationId), eq(kitchenStations.active, true)));
-  if (station === undefined) throw new AppError("route.station_inactive", { stationId });
-  return { kind: "station" as const, stationId };
+async function requireActiveStations(tx: Transaction, targets: (RouteTarget | null)[]) {
+  const stationIds = targets.flatMap((target) =>
+    target?.kind === "station" ? [target.stationId] : [],
+  );
+  if (stationIds.length > 0) {
+    const active = new Set(
+      (
+        await tx
+          .select({ id: kitchenStations.id })
+          .from(kitchenStations)
+          .where(and(inArray(kitchenStations.id, stationIds), eq(kitchenStations.active, true)))
+      ).map((row) => row.id),
+    );
+    const inactive = stationIds.find((stationId) => !active.has(stationId));
+    if (inactive !== undefined)
+      throw new AppError("route.station_inactive", { stationId: inactive });
+  }
 }
 
 type StoredLine = PeriodLine & { departmentId: string };
@@ -211,27 +230,8 @@ async function validatePeriodLines(
     valid.push({
       periodId: line.periodId,
       departmentId: period.departmentId,
-      target:
-        line.target.kind === "station"
-          ? { kind: "station", stationId: normaliseUuid(line.target.stationId, "StationId") }
-          : line.target,
+      target: line.target,
     });
-  }
-  const stationIds = valid.flatMap(({ target }) =>
-    target.kind === "station" ? [target.stationId] : [],
-  );
-  if (stationIds.length > 0) {
-    const active = new Set(
-      (
-        await tx
-          .select({ id: kitchenStations.id })
-          .from(kitchenStations)
-          .where(and(inArray(kitchenStations.id, stationIds), eq(kitchenStations.active, true)))
-      ).map((row) => row.id),
-    );
-    const inactive = stationIds.find((stationId) => !active.has(stationId));
-    if (inactive !== undefined)
-      throw new AppError("route.station_inactive", { stationId: inactive });
   }
   const stored = await storedLines(tx, cell.address);
   const unchecked = valid.filter(
@@ -323,14 +323,10 @@ export async function setRoutingCell(
   target: RouteTarget,
   periods?: readonly PeriodLine[],
 ): Promise<void> {
-  const valid = await validateRoutingCell(tx, address, target);
-  const lines =
-    periods === undefined
-      ? undefined
-      : (await validatePeriodLines(tx, valid, periods)).filter(
-          (line) =>
-            line.target.kind !== "station" || targetKey(line.target) !== targetKey(valid.target!),
-        );
+  const valid = await validateRoutingCell(tx, address, target, periods);
+  const lines = valid.lines?.filter(
+    (line) => line.target.kind !== "station" || targetKey(line.target) !== targetKey(valid.target!),
+  );
   const stored = storedTarget(valid.target!);
   const [updated] = await tx
     .update(routingCells)
@@ -463,7 +459,8 @@ export async function previewRoutingChange(
 ): Promise<RoutingMove[]> {
   const { rules } = await snapshot(tx);
   if (change.kind === "default") {
-    const { stationId } = await activeStationTarget(tx, change.target.stationId);
+    const stationId = normaliseUuid(change.target.stationId, "StationId");
+    await requireActiveStations(tx, [{ kind: "station", stationId }]);
     return compareRoutingChange(
       tx,
       rules,
@@ -472,10 +469,12 @@ export async function previewRoutingChange(
       changeReach(rules.parentOf, change.address),
     );
   }
-  const valid = await validateRoutingCell(tx, change.address, change.target);
-  const { address, target } = valid;
-  const lines =
-    change.periods === undefined ? undefined : await validatePeriodLines(tx, valid, change.periods);
+  const { address, target, lines } = await validateRoutingCell(
+    tx,
+    change.address,
+    change.target,
+    change.periods,
+  );
   const key = cellKey(address);
   const cells = rules.cells.filter((cell) => cellKey(cell) !== key);
   if (target !== null) cells.push({ ...address, target });
