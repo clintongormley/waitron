@@ -1,6 +1,6 @@
 import type { RefundDecision } from "@waitron/ui/src/bill-money/refund-outcome.js";
 import { t } from "../i18n/t.js";
-import type { BillMoneyBalance, HistoryPayment, RefundOffer, TipUseRequest } from "@waitron/ui";
+import type { BillMoneyBalance, HistoryPayment, RefundOffer } from "@waitron/ui";
 import type { RecipientIdentifierType } from "@waitron/country-packs";
 import type {
   DashboardCustomerBooking,
@@ -391,9 +391,6 @@ export class OrdersApi extends ReportingApi {
   }
   getOrderMoney(id: string): Promise<OrderMoney> {
     return this.#request(`${orderUrl(id)}/money`, "GET", undefined, { passive: true });
-  }
-  useTip(id: string, request: TipUseRequest): Promise<OrderMoney> {
-    return this.#request(`${orderUrl(id)}/use-tip`, "POST", request);
   }
   keepOrderOverpayment(id: string, submissionId: string, overpaid: string): Promise<OrderMoney> {
     return this.#request(

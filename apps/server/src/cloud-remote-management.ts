@@ -108,8 +108,7 @@ menus/:id/set-menu/dishes modifiers/extras modifiers/options orders/:id/invoice-
 orders/:id/invoice-deliveries/:deliveryId/retry orders/:id/invoice-pdf
 orders/:id/overpaid/keep-as-tip orders/:id/payments/:paymentId/refunds
 orders/:id/refunds/:refundId/resolve orders/:id/reprint orders/:id/terminal-refund
-orders/:id/use-tip page-printers
-page-printers/:id/test-page passkey/auth/options passkey/auth/verify passkey/register/options
+page-printers page-printers/:id/test-page passkey/auth/options passkey/auth/verify passkey/register/options
 passkey/register/verify password-reset payments/bill-payments/:id/attest
 payments/bill-payments/:id/resolve payments/bill-refunds/:id/attest
 payments/bill-refunds/:id/resolve payments/held/:id/outcome payments/partial-refunds/:id/release

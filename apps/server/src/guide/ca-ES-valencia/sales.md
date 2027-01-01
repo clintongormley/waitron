@@ -14,10 +14,6 @@ A **Origen de l’efectiu**, comprova de quin calaix trauràs els diners. El cal
 
 Si has deixat l’import pagat de més com a propina per error, obri el compte en **Comandes** i tria **Retorna** davall dels pagaments.
 
-Si queda alguna cosa per pagar en un compte tancat, pots cobrir tot l’import o una part amb la propina.
-Obri el compte en **Comandes** i tria **Fes servir la propina** davall dels pagaments. Comprova l’import,
-escriu-ne un de més baix si cal i confirma. No tornes a cobrar al client l’import que has usat.
-
 Quan comptes el calaix, recorda que **Efectiu** ja descompta les **Devolucions en efectiu de pagaments amb targeta**. Si les tornes a restar, comptaràs de menys.
 
 Per a saber de qui era una comanda, obri-la en **Comandes**: els detalls indiquen qui arreplega una comanda en línia i, si tens el permís **Gestiona les reserves**, qui va reservar la taula.

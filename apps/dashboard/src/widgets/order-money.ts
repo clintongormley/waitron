@@ -40,7 +40,6 @@ export function billLabel(name?: string | null, bill?: number | null, order?: nu
 
 export type Settlement = { id: string } & (
   | { submissionId: string; overpaid: string }
-  | { tip: ui.TipUseRequest }
   | { refundId: string }
   | {
       needsRefund?: boolean;
@@ -76,16 +75,7 @@ export function keepRequest(id: string, balance: OrderMoney): Settlement {
 
 export function answered(request: Retry, balance: OrderMoney, reopened: boolean) {
   if (reopened && !("target" in request && request.target.kind === "overpaid")) return true;
-  return "tip" in request
-    ? tipRecorded(request, balance)
-    : !!pendingRefund(balance) || stale(request, balance);
-}
-
-export function tipRecorded(
-  request: Extract<Retry, { tip: ui.TipUseRequest }>,
-  balance: OrderMoney | null,
-) {
-  return balance?.tipsUsed?.some((row) => row.id === request.tip.submissionId);
+  return !!pendingRefund(balance) || stale(request, balance);
 }
 
 function permission(request: Settlement) {
@@ -104,13 +94,11 @@ export function authorize(
   draft?: object,
 ) {
   const title =
-    "tip" in request
-      ? "permission_sign_in.use_tip"
-      : "refundId" in request
-        ? "permission_sign_in.check_payment"
-        : "overpaid" in request
-          ? "permission_sign_in.keep_tip"
-          : "permission_sign_in.refund";
+    "refundId" in request
+      ? "permission_sign_in.check_payment"
+      : "overpaid" in request
+        ? "permission_sign_in.keep_tip"
+        : "permission_sign_in.refund";
   return signInInPlace(continuation, permission(request), title, {
     key: ORDER_SETTLEMENT,
     draft,
@@ -148,7 +136,7 @@ export function lowerRefund(previous: OrderMoney, balance: OrderMoney) {
 }
 
 export function stale(request: Settlement, balance: OrderMoney | null) {
-  if ("refundId" in request || "tip" in request) return false;
+  if ("refundId" in request) return false;
   return "target" in request
     ? changed(request.target, balance)
     : request.overpaid !== ui.keepableOverpaid(balance);
@@ -394,19 +382,19 @@ export function cardFields(
   };
 }
 
-export function changedRefund(
-  message: string,
-  close: () => void,
-  heading = t("orders.detail.refund_payment"),
-) {
-  return html`<wt-dialog .open=${true} heading=${heading} @wt-close=${close}>
+export function changedRefund(message: string, close: () => void) {
+  return html`<wt-dialog
+    .open=${true}
+    heading=${t("orders.detail.refund_payment")}
+    @wt-close=${close}
+  >
     <wt-form-actions slot="footer" .error=${message}>
       <wt-button slot="cancel" variant="secondary" @click=${close}>${t("action.close")}</wt-button>
     </wt-form-actions>
   </wt-dialog>`;
 }
 
-export const settlementWidth = css`
+const settlementWidth = css`
   wt-dialog::part(dialog) {
     width: min(90vw, calc(var(--wt-space-6) * 15));
   }
@@ -481,7 +469,6 @@ export function settlementButtons(
   sending: Settlement | null,
   refund: () => void,
   keep: (() => void) | undefined,
-  useTip: () => void,
 ) {
   const selected = target(balance);
   if (!keep && selected.kind === "keptTip") return nothing;
@@ -491,13 +478,7 @@ export function settlementButtons(
   const amount = formatMoney(selected.amount, currentLocale());
   const tip = keep && ui.keepableOverpaid(balance);
   const keeping = !!sending && "overpaid" in sending;
-  return html`${
-    keep && balance.tipToUse
-      ? html`<wt-button data-use-tip variant="secondary" .disabled=${!!sending} @click=${useTip}
-          >${billMoneyWords(currentLocale())["use_tip.title"]}</wt-button
-        >`
-      : nothing
-  }${available ? html`<wt-button data-refund-card variant="secondary" .disabled=${!!sending} @click=${refund}>${label("orders.detail.refund_card", { amount })}</wt-button>` : nothing}
+  return html`${available ? html`<wt-button data-refund-card variant="secondary" .disabled=${!!sending} @click=${refund}>${label("orders.detail.refund_card", { amount })}</wt-button>` : nothing}
   ${
     tip
       ? html`<wt-button

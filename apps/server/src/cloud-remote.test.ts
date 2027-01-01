@@ -338,7 +338,7 @@ it("forwards only listed management paths with their Dashboard methods", async (
     ["POST", "me/attendance/inbox", 404],
     ["GET", "reports/unlisted", 404],
     ["POST", "orders/one/unlisted", 404],
-    ["POST", "orders/one/use-tip", 200],
+    ["POST", "orders/one/use-tip", 404],
     ["POST", "email/settings/cloud/check", 404],
     ["POST", "email/settings/cloud/enable", 404],
     ["POST", "email/settings/test", 200],

@@ -1,4 +1,3 @@
-import { tipForm } from "./order-use-tip.js";
 import { divertToPhone } from "@waitron/ui/src/phone-action.js";
 import { billMoneyWords } from "@waitron/ui/src/i18n/bill-money-strings.js";
 import * as orderMoney from "./order-money.js";
@@ -257,11 +256,7 @@ export class OrderDetailDialog extends LitElement {
     this.refusal = null;
     try {
       if (!orderMoney.permitted(continuation, request)) {
-        const draft =
-          "tip" in request
-            ? (this.renderRoot.querySelector("dashboard-order-use-tip") ?? undefined)
-            : this.#draft?.scope.id;
-        await orderMoney.authorize(continuation, request, draft);
+        await orderMoney.authorize(continuation, request, this.#draft?.scope.id);
         if (
           !this.isConnected ||
           this.orderId !== request.id ||
@@ -269,8 +264,7 @@ export class OrderDetailDialog extends LitElement {
         )
           return;
       }
-      if (!("refundId" in request || "tip" in request) && orderMoney.pendingRefund(this.balance))
-        return;
+      if (!("refundId" in request) && orderMoney.pendingRefund(this.balance)) return;
       if (orderMoney.stale(request, this.balance)) {
         return this.#balanceChanged(
           "refund" in request,
@@ -297,20 +291,13 @@ export class OrderDetailDialog extends LitElement {
         const { outcome } = await this.api.resolveOrderRefund(request.id, request.refundId);
         if (this.orderId === request.id && outcome === "failed") this.refusal = failed;
       } else {
-        const { id } = request;
-        if ("tip" in request) this.#unanswered.set(id, request);
-        const result =
-          "tip" in request
-            ? await this.api.useTip(id, request.tip)
-            : await this.api.keepOrderOverpayment(id, request.submissionId, request.overpaid);
-        if (this.orderId === id) {
-          this.#closeTip();
-          this.balance = orderMoney.updatedBalance(this.balance, result);
-        }
+        const { id, submissionId, overpaid } = request;
+        const result = await this.api.keepOrderOverpayment(id, submissionId, overpaid);
+        if (this.orderId === id) this.balance = orderMoney.updatedBalance(this.balance, result);
       }
       this.#unanswered.delete(request.id);
       this.api.liveData.invalidate([
-        { type: "submissionId" in request || "tip" in request ? "bill_kept_tips" : "refunds" },
+        { type: "submissionId" in request ? "bill_kept_tips" : "refunds" },
       ]);
     } catch (error) {
       const reason = codeOf(error);
@@ -337,17 +324,6 @@ export class OrderDetailDialog extends LitElement {
           undefined,
           "target" in request && request.target.kind === "keptTip",
         );
-      if ("tip" in request) {
-        if (orderMoney.tipRecorded(request, this.balance)) return this.#closeTip();
-        if (noAnswer) {
-          this.#closeTip();
-        } else {
-          this.#unanswered.delete(request.id);
-          this.refusal = codeMessage(reason);
-        }
-        this.api.liveData.invalidate([{ type: "bill_kept_tips" }]);
-        return;
-      }
       if (noAnswer) this.api.liveData.invalidate([{ type: "refunds" }]);
       if (!("refundId" in request) && noAnswer) {
         this.#closeCard();
@@ -382,7 +358,7 @@ export class OrderDetailDialog extends LitElement {
 
   #checkAgain() {
     const refund = orderMoney.pendingRefund(this.balance);
-    const retry = this.card || this.usingTip ? undefined : this.unanswered;
+    const retry = this.card ? undefined : this.unanswered;
     if (!this.permissionContinuation || this.changedBalance || !(refund || retry)) return nothing;
     return html`<wt-button
       variant="primary"
@@ -561,15 +537,6 @@ export class OrderDetailDialog extends LitElement {
     </wt-dialog>`;
   }
 
-  @state() private usingTip = false;
-
-  #closeTip() {
-    if (!this.usingTip) return;
-    this.usingTip = false;
-    this.refusal = null;
-    this.#returnToBill("[data-use-tip]");
-  }
-
   #settlement(balance: OrderMoney) {
     if (
       !this.permissionContinuation ||
@@ -586,15 +553,10 @@ export class OrderDetailDialog extends LitElement {
       this.detail?.row.status !== "paid"
         ? undefined
         : () => void this.#settle(orderMoney.keepRequest(this.orderId!, balance)),
-      () => {
-        this.refusal = null;
-        this.usingTip = true;
-      },
     );
   }
 
   #clearMoney() {
-    this.usingTip = false;
     this.#closeCard();
     this.changedBalance = false;
     this.#queries.release("getOrderMoney");
@@ -614,17 +576,14 @@ export class OrderDetailDialog extends LitElement {
           return;
         }
         if (reopened && previous !== "open") {
-          this.#closeTip();
           this.#closeCard();
           this.changedBalance = false;
         }
         void this.#queries
           .watch("getOrderMoney", [detail.row.id], (balance) => {
             const retry = this.#unanswered.get(detail.row.id);
-            if (retry && orderMoney.answered(retry, balance, reopened)) {
+            if (retry && orderMoney.answered(retry, balance, reopened))
               this.#unanswered.delete(detail.row.id);
-              if ("tip" in retry) this.#closeTip();
-            }
             if (this.card && (balance.unansweredCopy || orderMoney.pendingRefund(balance)))
               this.#closeCard();
             else if (
@@ -951,7 +910,7 @@ export class OrderDetailDialog extends LitElement {
         <wt-form-actions
           slot="footer"
           .stacked=${this.#phone.matches}
-          .error=${this.unanswered && !this.settling ? t("orders.detail.unanswered") : this.card || this.usingTip || this.changedBalance === "refund" ? "" : (this.refusal ?? "")}
+          .error=${this.unanswered && !this.settling ? t("orders.detail.unanswered") : this.card || this.changedBalance === "refund" ? "" : (this.refusal ?? "")}
         >
           <wt-button
             slot="cancel"
@@ -971,16 +930,6 @@ export class OrderDetailDialog extends LitElement {
               this.refusal = null;
               this.#returnToBill();
             })
-          : nothing
-      }${
-        this.usingTip && this.balance
-          ? tipForm(
-              this.balance,
-              !!this.settling,
-              this.refusal,
-              () => this.#closeTip(),
-              (tip) => void this.#settle({ id: this.orderId!, tip }),
-            )
           : nothing
       }${this.card && this.balance ? this.#cardForm(this.balance) : nothing}${
         this.mayExport

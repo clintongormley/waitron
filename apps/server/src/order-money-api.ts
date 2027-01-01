@@ -32,8 +32,6 @@ import { refundPayment } from "./bill-refunds.js";
 import { parseRefund } from "./bill-refund-request.js";
 import { asObject, requireBillParam, optionalMoney, submissionIdOf } from "./bill-payments-api.js";
 import { keepOverpaidAsTip } from "./bill-overpaid.js";
-import { payWithTip } from "./bill-tip-use.js";
-import { parseTipUse } from "./bill-tip-use-api.js";
 import { STATUS } from "./till-api-errors.js";
 
 const run = createErrorBoundary(
@@ -209,22 +207,6 @@ export function mountOrderMoneyApi(app: Hono, deps: OrdersApiDeps, log: Logger):
             { overpaid: decimal(overpaid) },
             { personId, sessionId },
           );
-        }),
-      );
-    }),
-  );
-
-  app.post("/management-api/orders/:id/use-tip", (c) =>
-    run(c, log, async () => {
-      const sessionId = requireManagementSession(c);
-      const id = requireBillParam(c.req.param("id").toLowerCase());
-      const { submissionId, ask } = parseTipUse(await readRawJsonBody<unknown>(c));
-      const cfg = { ...deps.tradingContext, origin: jobOrigin("dashboard") };
-      return c.json(
-        await withTransaction(deps.db, async (tx) => {
-          const personId = await visibleOrderPerson(deps.cfg.nodeId, tx, sessionId, id);
-          const saleDeps = { ...money, db: deps.db, backend: deps.backend, log };
-          return payWithTip(tx, saleDeps, cfg, id, submissionId, ask, { personId, sessionId });
         }),
       );
     }),
