@@ -244,3 +244,11 @@ export {
   keptInstantMs,
   measureDeviceReading,
 } from "./device-clock.js";
+
+export type {
+  BookingRead,
+  BookingGuests,
+  Place as BookingPlace,
+  Time as BookingTime,
+  Days as BookingDays,
+} from "./booking-guests.js";

@@ -1,12 +1,13 @@
 import { readVenueClock, type Transaction } from "@waitron/db";
 import type { BookingRoom } from "@waitron/module";
-import { rangeDates, resolveDepartmentsDays } from "@waitron/venue-service";
+import { addDays, rangeDates, resolveDepartmentsDays } from "@waitron/venue-service";
 import { and, eq } from "drizzle-orm";
 import { bookingsWhere } from "../booking-rows.js";
 import { bookings as bookingRows } from "../schema/bookings.js";
 import { readRoom } from "../settle-room.js";
 import {
   offerAt,
+  firstOffer,
   offerTimes,
   offerWord,
   type BookingDay,
@@ -137,4 +138,27 @@ export async function checkOffer(
   const offer = offerAt(day, guest, arrival);
   if (typeof offer === "string") return offer;
   return guest.changing && offer.asks !== null ? "asks_staff" : offer;
+}
+
+export async function nextForTwo(
+  tx: Transaction,
+  room: BookingRoom,
+  departmentId: string,
+  today: string,
+  furthest: string,
+  now: Date,
+) {
+  const couple = { departmentId, party: 2, zoneId: null };
+  for (let from = today; from <= furthest; from = addDays(from, 31)) {
+    const end = addDays(from, 30);
+    const days = rangeDates(from, end < furthest ? end : furthest);
+    const { guest, read } = await dayReader(tx, room, couple, days, now);
+    for (const date of days) {
+      const day = await read(date);
+      if (typeof day === "string") continue;
+      const first = await firstOffer(day, guest);
+      if (first) return { date: first.date, time: first.time };
+    }
+  }
+  return null;
 }

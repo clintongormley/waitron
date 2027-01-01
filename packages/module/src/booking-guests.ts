@@ -113,3 +113,67 @@ export interface BookingGuestSaves {
    * never thrown. */
   arrange(db: Database, room: BookingRoom, id: string, log: Logger): Promise<void>;
 }
+
+export interface BookingRead {
+  kind: "page" | "place" | "days" | "times";
+  address?: string;
+  language?: string;
+  party?: number;
+  zone?: string;
+  day?: string;
+  from?: string;
+  to?: string;
+  key?: string;
+}
+export interface Place {
+  venue: { name: string; phone: string | null; address: string | null; timeZone: string };
+  languages: readonly string[];
+  departments: readonly {
+    name: string;
+    address: string;
+    today: string;
+    nextForTwo: { date: string; time: string } | null;
+  }[];
+  otherOffers: boolean;
+  state: "on" | "paused" | "off";
+  message: string;
+  privacyNoticeUrl?: string;
+  zones: readonly { id: string; name: string }[];
+  largestParty: number;
+  lateMinutes: number;
+  today: string;
+  furthest: string;
+  next: { at: string; from: string; to: string } | null;
+}
+export interface Time {
+  businessDay: string;
+  date: string;
+  time: string;
+  zoneIds: readonly string[];
+  until: string | null;
+  open_ended: boolean;
+  asks: "partySize" | "notice" | "always" | null;
+  asksLimit: number | null;
+  sitting: boolean;
+  part: "afternoon" | "evening";
+  period: string;
+}
+export type Days = Readonly<
+  Record<`${number}-${number}-${number}`, "open" | "full" | "closed" | "too_many">
+>;
+
+export type BookingGuests = (
+  tx: Transaction,
+  room: BookingRoom,
+  now: Date,
+  ask: BookingRead,
+  content: import("@waitron/shared").ContentLanguages,
+) => Promise<
+  | (Omit<Place, "venue" | "languages" | "otherOffers" | "privacyNoticeUrl"> & {
+      departmentId: string;
+    })
+  | Days
+  | readonly Time[]
+  | null
+  | "pass.invalid"
+>;

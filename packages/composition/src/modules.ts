@@ -58,6 +58,7 @@ import {
   FISCAL_STAFF_NOTICES,
 } from "@waitron/fiscal-verifactu";
 import {
+  bookingGuests,
   BOOKINGS_CLASSIFICATION,
   BOOKINGS_CONFIGURATION_TRANSFER,
   BOOKINGS_CUSTOMERS,
@@ -425,6 +426,7 @@ export const ALL_MODULES: readonly WaitronModule[] = [
       ],
     },
     bookingPayments: BOOKINGS_PAYMENTS,
+    bookingGuests,
     customerBookings: BOOKINGS_CUSTOMERS,
     tableRemoval: BOOKINGS_TABLE_REMOVAL,
     personalData: BOOKINGS_PERSONAL_DATA,

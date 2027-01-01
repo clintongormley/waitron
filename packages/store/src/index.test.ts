@@ -101,6 +101,40 @@ describe("openVenueStore", () => {
     await expect(Promise.all([first, next])).resolves.toEqual([[], [{ id: 1, total: 23 }]]);
   });
 
+  it("finishes a staff read before a held guest search and drains both on close", async () => {
+    const {
+      store: { venue },
+    } = await open();
+    let release!: () => void;
+    let signalStart!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const started = new Promise<void>((resolve) => {
+      signalStart = resolve;
+    });
+    const guest = venue.withReadTransaction(async (view) => {
+      signalStart();
+      await held;
+      return tableNames(view);
+    }, "guest");
+    await started;
+    const staff = venue.withReadTransaction(async (view) => tableNames(view));
+    const closing = venue.close();
+    try {
+      expect(
+        await Promise.race([
+          staff,
+          new Promise((resolve) => setImmediate(() => resolve("waiting"))),
+        ]),
+      ).toEqual([]);
+    } finally {
+      release();
+      await expect(guest).resolves.toEqual([]);
+      await closing;
+    }
+  });
+
   it("refuses writes and releases the reader after failure, including at shutdown", async () => {
     const {
       store: { venue },

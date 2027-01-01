@@ -109,12 +109,12 @@ it("carries painted hours, a date painted empty with them", async () => {
   expect(await painted(target)).toEqual(stored);
 });
 
-it("gives two departments that take bookings an address of their own", async () => {
+it.each([1, 2])("assigns booking addresses on import with %i enabled", async (count) => {
   const practice = await practiceVenue(source);
   const [first, second] = await withTransaction(source.db, async (tx) => {
     const ids: string[] = [];
     const { doc } = await readSettings(tx, ONLINE_BOOKING_SETTINGS);
-    for (const name of ["Red Door", "Red Door!"]) {
+    for (const name of ["Red Door", "Red Door!"].slice(0, count)) {
       const { id } = await createDepartment(tx, { name });
       ids.push(id);
       doc[id] = {
@@ -137,7 +137,7 @@ it("gives two departments that take bookings an address of their own", async () 
   );
   expect(doc).toMatchObject({
     [first]: { enabled: true, address: "red-door" },
-    [second]: { enabled: true, address: "red-door-2" },
+    ...(count === 2 && { [second]: { enabled: true, address: "red-door-2" } }),
   });
 });
 

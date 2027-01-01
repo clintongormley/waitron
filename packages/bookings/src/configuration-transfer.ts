@@ -104,5 +104,5 @@ export const BOOKINGS_CONFIGURATION_TRANSFER = {
     validatePaint(tables);
   },
   afterImport: (tx: Transaction): Promise<void> =>
-    fillImportedAddresses(tx, ONLINE_BOOKING_SETTINGS),
+    fillImportedAddresses(tx, ONLINE_BOOKING_SETTINGS, 1),
 } as const;

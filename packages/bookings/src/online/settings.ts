@@ -104,7 +104,18 @@ export async function saveOnlineBookingSettings(
       module: ONLINE_BOOKING_SETTINGS.module,
       field: parsed.field,
     });
-  await fillAddresses(tx, parsed.doc);
+  await fillAddresses(tx, parsed.doc, 1);
   const saved = await saveSettings(tx, ONLINE_BOOKING_SETTINGS, { ...change, doc: parsed.doc });
   return { revision: saved.revision, doc: saved.doc[departmentId]! };
+}
+
+// The Dashboard shares the short link while it opens just one department.
+export async function dashboardSettings(
+  tx: Transaction,
+  settings: { revision: number; doc: OnlineBookingSettings },
+) {
+  if (!settings.doc.address) return settings;
+  const { doc } = await readSettings(tx, ONLINE_BOOKING_SETTINGS);
+  if ((await listDepartments(tx)).filter(({ id }) => doc[id]?.enabled).length > 1) return settings;
+  return { ...settings, doc: { ...settings.doc, address: undefined } };
 }

@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import {
+  customerBookingPath,
   customerOrderPath,
   customerMenuPath,
   parseCustomerMenuPath,
@@ -89,3 +90,21 @@ it("keeps the collection department when following a printed link or switching l
   expect(parseCustomerMenuPath("/pedir/-deli")).toBeUndefined();
   expect(parseCustomerMenuPath("/pedir/deli/extra")).toBeUndefined();
 });
+
+it.each(["en", "es", "ca", "ca-valencia", "gl"])(
+  "keeps the booking address apart from menu names in %s",
+  (language) => {
+    const word = language === "en" ? "book" : "reservar";
+    expect(parseCustomerMenuPath("/" + language + "/" + word + "/sol")).toEqual({
+      language,
+      booking: true,
+      address: "sol",
+    });
+    expect(parseCustomerMenuPath("/" + word)).toEqual({ booking: true });
+    expect(parseCustomerMenuPath("/menu/" + word)).toEqual({ address: word });
+    expect(parseCustomerMenuPath("/" + word + "/sol/extra")).toBeUndefined();
+    expect(parseCustomerMenuPath("/" + word + "/sol-")).toBeUndefined();
+    expect(customerBookingPath("en", language, "sol")).toBe("/" + language + "/" + word + "/sol");
+    expect(customerBookingPath(language)).toBe("/" + word);
+  },
+);

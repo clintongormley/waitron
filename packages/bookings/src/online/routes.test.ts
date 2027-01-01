@@ -92,6 +92,12 @@ describe("the online booking settings routes", () => {
       status: 200,
       body: { revision: 1, doc: { enabled: false } },
     });
+    expect(await send("PUT", settings(bar), { doc, expectedRevision: 1 })).toMatchObject({
+      body: { doc: { address: "bar" } },
+    });
+    expect(await send("GET", settings(room))).toMatchObject({ body: { doc: { address: "room" } } });
+    await send("PUT", settings(bar), { doc: { ...doc, enabled: false }, expectedRevision: 2 });
+    expect(await send("GET", settings(room))).toEqual({ ...saved, body: { revision: 3, doc } });
   });
 
   it("refuse a save made from settings somebody has changed since", async () => {

@@ -171,3 +171,8 @@ export async function offerWord(day: BookingDay, ask: GuestAsk): Promise<DayWord
   }
   return word;
 }
+
+export async function firstOffer(day: BookingDay, ask: GuestAsk) {
+  for await (const { answer } of answers(day, ask)) if (typeof answer !== "string") return answer;
+  return null;
+}

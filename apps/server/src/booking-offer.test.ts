@@ -1,6 +1,13 @@
+import { createPublicMenuView } from "./customer-menu-public-view.js";
+import { createCustomerMenuApp } from "./customer-menu-public.js";
+import { guestBuild } from "./testing/guest-build.js";
+import { ALL_MODULES } from "./modules.js";
 import { sql, eq } from "drizzle-orm";
 import { expect, it } from "vitest";
 import {
+  departments,
+  menus,
+  VENUE_SETTINGS,
   menuPeriods,
   parties,
   readSettings,
@@ -335,4 +342,185 @@ it("accepts every time it offers, on 200 evenings", async () => {
     }
   }
   expect(offered).toBeGreaterThan(200);
+});
+
+it("offers the painted dinner through the installed guest reader and keeps the short link when a second room opens", async () => {
+  const r = await restaurant({ inside: [4], terrace: [] });
+  const reader = ALL_MODULES.find((m) => m.name === "bookings")?.bookingGuests;
+  expect(reader).toBeDefined();
+  const read = (ask: Parameters<NonNullable<typeof reader>>[3]) =>
+    suite.db.withReadTransaction((tx) =>
+      reader!(tx, r.room, monday, ask, { defaultLanguage: "en", languages: ["en"] }),
+    );
+  expect(await read({ kind: "page" })).toBeNull();
+  await r.save({ address: "room", message: { en: "Welcome" } });
+  await r.paint(friday, {
+    arrivals: { kind: "any", everyMinutes: 30, keptMinutes: 120, guestsPerTime: 3 },
+  });
+  const ask = { address: "room", party: 2, day: friday, language: "en" };
+  expect(await read({ kind: "page" })).toMatchObject({
+    departments: [{ address: "room", nextForTwo: { date: friday, time: "20:00" } }],
+  });
+  expect(await read({ ...ask, kind: "place" })).toMatchObject({
+    message: "Welcome",
+    state: "on",
+    today: "2026-10-12",
+    furthest: "2026-10-17",
+    lateMinutes: 15,
+    largestParty: 3,
+  });
+  expect(await read({ ...ask, kind: "times", key: "unverified-key-123" })).toBe("pass.invalid");
+  expect(await read({ ...ask, kind: "days", from: friday, to: friday })).toEqual({
+    [friday]: "open",
+  });
+  expect(await read({ ...ask, kind: "times" })).toContainEqual(
+    expect.objectContaining({
+      time: "20:00",
+      period: "Dinner",
+      part: "evening",
+      zoneIds: [r.inside],
+      open_ended: false,
+    }),
+  );
+  await inTx(r.venue, async (tx) => {
+    const { id } = await createDepartment(tx, { name: "Bar" });
+    const { doc, revision } = await readSettings(tx, ONLINE_BOOKING_SETTINGS);
+    doc[id] = { ...doc[r.departmentId]!, address: "bar" };
+    await saveSettings(tx, ONLINE_BOOKING_SETTINGS, {
+      doc,
+      expectedRevision: revision,
+      personId: null,
+    });
+  });
+  expect(await read({ kind: "page" })).toMatchObject({
+    departments: expect.arrayContaining([
+      expect.objectContaining({ address: "room" }),
+      expect.objectContaining({ address: "bar" }),
+    ]),
+  });
+  expect(
+    await read({ ...ask, kind: "days", address: "unknown", from: friday, to: friday }),
+  ).toBeNull();
+  await r.save({ enabled: false, address: "room" });
+  expect(await read({ ...ask, kind: "place" })).toMatchObject({ state: "off" });
+  expect(await read({ ...ask, kind: "times" })).toEqual([]);
+});
+
+it("serves the short booking page and public place through the live menu, closing while the clock waits", async () => {
+  const r = await restaurant({ inside: [4], terrace: [4] });
+  await r.save({ address: "room", message: { en: "Welcome" } });
+  await r.paint(friday, {
+    largestParty: 2,
+    zones: [{ zoneId: r.inside, sizes: [null, null], walkInTables: 0 }],
+  });
+  const privacyNoticeUrl = "https://example.com/privacy";
+  await inTx(r.venue, async (tx) => {
+    await tx
+      .update(departments)
+      .set({ receiptText: { phone: "922 123 456" } })
+      .where(eq(departments.id, r.departmentId));
+    await tx
+      .update(menus)
+      .set({ onlineEnabled: true, onlineAddress: "lunch" })
+      .where(eq(menus.id, r.venue.tables.menuId));
+    const { doc, revision } = await readSettings(tx, VENUE_SETTINGS);
+    await saveSettings(tx, VENUE_SETTINGS, {
+      doc: { ...doc, privacyNoticeUrl },
+      personId: null,
+      expectedRevision: revision,
+    });
+  });
+  let waiting = false;
+  const view = createPublicMenuView(suite.db, "en", undefined, undefined, {
+    reader: ALL_MODULES.find((m) => m.bookingGuests)!.bookingGuests!,
+    room: r.room,
+    now: () => monday,
+    ready: () => !waiting,
+  });
+  try {
+    const app = createCustomerMenuApp(
+      await guestBuild(),
+      view,
+      async () => true,
+      () => {},
+    );
+    const page = await app.request("/book");
+    expect(page.status).toBe(200);
+    expect(await page.text()).toContain('"address":"room"');
+    const info = "/_book/api/place/room";
+    const place = await (await app.request(info, { headers: { "accept-language": "en" } })).json();
+    expect(place).toMatchObject({
+      venue: {
+        timeZone: "Europe/Madrid",
+        phone: "922 123 456",
+        address: expect.stringContaining("Madrid"),
+      },
+      privacyNoticeUrl,
+      otherOffers: true,
+      message: "Welcome",
+      state: "on",
+    });
+    expect.soft(place).toMatchObject({ zones: [{ id: r.inside }], largestParty: 2 });
+    await r.save({ address: "room", message: { es: "Default message" } });
+    expect
+      .soft(await (await app.request(info, { headers: { "accept-language": "en" } })).json())
+      .toMatchObject({ message: "Default message" });
+    expect(place).not.toHaveProperty("departmentId");
+    const past = await app.request("/_book/api/times/room?party=2&day=1800-10-03");
+    expect.soft(await past.json()).toEqual([]);
+    const calendar = await app.request(
+      "/_book/api/days/room?party=2&from=1800-10-03&to=1800-10-03",
+    );
+    expect.soft(await calendar.json()).toEqual({ "1800-10-03": "closed" });
+    expect(
+      (
+        await app.request("/_book/api/times/room?party=2&day=" + friday, {
+          headers: { authorization: "Bearer unverified-link-123" },
+        })
+      ).status,
+    ).toBe(401);
+    waiting = true;
+    expect((await app.request(info)).status).toBe(503);
+  } finally {
+    view.close();
+  }
+});
+it("lets staff read during the guest's turn", async () => {
+  const r = await restaurant({ inside: [4], terrace: [] });
+  await r.save({ address: "room" });
+  let signalStart!: () => void;
+  let release!: () => void;
+  const started = new Promise<void>((resolve) => {
+    signalStart = resolve;
+  });
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const reader = ALL_MODULES.find((m) => m.bookingGuests)!.bookingGuests!;
+  const view = createPublicMenuView(suite.db, "en", undefined, undefined, {
+    reader: async (...args) => {
+      signalStart();
+      await held;
+      return reader(...args);
+    },
+    room: r.room,
+    now: () => monday,
+    ready: () => true,
+  });
+  const guest = view.booking!.read({ kind: "place", address: "room" });
+  await started;
+  const staff = suite.db.withReadTransaction(async (tx) => {
+    await readSettings(tx, ONLINE_BOOKING_SETTINGS);
+    return "staff";
+  });
+  try {
+    expect(
+      await Promise.race([staff, new Promise((resolve) => setImmediate(() => resolve("waiting")))]),
+    ).toBe("staff");
+  } finally {
+    release();
+    await guest;
+    expect(await staff).toBe("staff");
+    view.close();
+  }
 });
