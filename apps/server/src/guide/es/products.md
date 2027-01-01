@@ -247,7 +247,8 @@ en todo el local.
 Antes de enviar, usa **Mover** si quieres que esos platos salgan juntos a cocina.
 Pulsa **Añadir orden de plato** y escribe el nombre. Empieza con **Marchar ya, en cualquier
 momento**. Pulsa Intro en el nombre o sal de la fila para guardar. Selecciona la fila de un orden de plato para cambiarle el nombre, o abre su menú ⋮ para cambiarle el nombre o eliminarlo.
-Elige **Nombres para el cliente** en el mismo menú para poner un nombre en cada idioma. Puedes
+Elige **Nombres para el cliente** en el mismo menú para poner un nombre en cada idioma.
+Elige **Editar traducciones** para cambiar los nombres en los demás idiomas. Puedes
 abrir ambos editores en otra pestaña desde sus enlaces. **Atrás** cierra **Nombres para el cliente**.
 Para publicar cambios en esos nombres, revisa y publica la carta que ofrece el menú.
 
@@ -481,7 +482,7 @@ del borrador, pulsa **Deshacer** en la barra antes de editar de nuevo o guardar.
 
 Selecciona una sección y copia la dirección para volver a abrirla.
 Al nombrar una carta o sección, deja vacío el nombre para el cliente si quieres usar el que
-aparece junto a la flecha. Escribe el nombre para fijarlo en ese idioma.
+aparece junto a la flecha. Elige **Editar traducciones** para cambiar los nombres en los demás idiomas.
 
 Al editar una carta o sección, abre **Color** para ver la paleta con sus nombres y qué secciones
 de la carta usan cada color. Elige **Sin color** para dejar la muestra en blanco. Si una carta

@@ -59,7 +59,7 @@ dispoñibilidade que gardaches.
 ## Ponlle nome á lista e decide se está activa {#names}
 
 Escribe en texto simple o nome que usades ti e o teu persoal. Xusto debaixo tes o
-**Nome para a estación de preparación**. Tamén podes indicar o **Nome para a clientela** en cada idioma. Se deixas
+**Nome para a estación de preparación**. Tamén podes indicar o **Nome para a clientela**. Se deixas
 algún destes campos en branco, úsase o nome para o persoal. O propio campo baleiro amosa ese nome.
 
 Nas respostas novas, o tícket recolle os nomes da lista de opcións e da opción escollida no idioma

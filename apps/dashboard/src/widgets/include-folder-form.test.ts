@@ -531,6 +531,7 @@ it("keeps a staged folder review in step with a later main name edit", async () 
     text: "Bar",
   } as const;
   const el = await includeForm({ placementId: edit.id, reviewedNames: { edits: [edit] } });
+  expect(el.shadowRoot!.textContent).toContain(t("translations.not_saved"));
   await type(el, "names-en", "Counter");
   expect(submitted(el)).toMatchObject({
     overrides: { names: { en: "Counter" } },

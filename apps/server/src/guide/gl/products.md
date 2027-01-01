@@ -234,7 +234,8 @@ Antes de enviar, usa **Move** se queres que os pratos cheguen xuntos á cociña.
 Escolle **Engade unha quenda de pratos** e escribe o nome. Comeza con **Envía agora, en calquera momento**.
 Preme Intro no nome ou sae da fila para gardar. Selecciona a fila para cambiar o nome ou abre
 o menú ⋮ para cambialo ou eliminar a quenda. Nese menú, escolle **Nomes para a clientela**
-para poñerlle nome en cada idioma. Podes abrir cada editor noutra lapela desde a súa ligazón.
+para poñerlle nome en cada idioma.
+Escolle **Edita as traducións** para cambiar os nomes nos demais idiomas. Podes abrir cada editor noutra lapela desde a súa ligazón.
 Con **Atrás** pechas **Nomes para a clientela**. Para publicar os novos nomes, revisa e publica
 a carta completa que ofrece o menú pechado.
 
@@ -451,8 +452,7 @@ Para recuperar algo que retiraches do borrador, escolle **Desfai** na barra ante
 ou gardar.
 
 Preme na fila dunha sección e copia o enderezo para enlazar con ela. Ao nomear unha carta ou sección,
-deixa en branco o nome para a clientela se queres usar o que aparece xunto á frecha. Escríbeo para
-fixalo nese idioma.
+deixa en branco o nome para a clientela se queres usar o que aparece xunto á frecha. Escolle **Edita as traducións** para cambiar os nomes nos demais idiomas.
 
 Ao editar unha carta ou sección, abre **Cor** para ver os nomes da paleta e as seccións da carta
 que xa usan cada cor. Escolle **Sen cor** para deixar a mostra lisa. Se unha carta incluída aparece

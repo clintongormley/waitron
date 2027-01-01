@@ -62,7 +62,7 @@ printed anywhere today. While a name is blank, its field shows, in place of the 
 falls back to.
 
 On an extras list, open **Customer-facing names**. On an options list or an individual option,
-the name is already in view. Enter the main name here. If you use several languages, you can
+the name is already in view. Enter the name in your main language. If you use several languages, you can
 read the others below it. Choose **Edit translations**, then **Done** to bring your changes
 back to the form. Save the list to keep them. See [languages](content-and-images.md).
 

@@ -235,7 +235,8 @@ Abans d’enviar, fes servir **Mou** si vols que aquests plats vagin junts a la 
 Per afegir un ordre de plat, tria **Afegeix un ordre de plat** i escriu-ne el nom. Comença com a **Prepareu ara, en qualsevol moment**.
 Prem Retorn al camp del nom o surt de la fila per desar. Selecciona la fila d’un ordre de plat per canviar-ne el nom, o obre
 el seu menú ⋮ per canviar-ne el nom o eliminar-lo. Tria **Noms per als clients** al mateix menú per posar nom a
-l’ordre de plat en cada idioma. Pots obrir qualsevol dels dos editors en una altra pestanya des del seu enllaç. **Enrere** tanca
+l’ordre de plat en cada idioma.
+Tria **Edita les traduccions** per canviar els noms en els altres idiomes. Pots obrir qualsevol dels dos editors en una altra pestanya des del seu enllaç. **Enrere** tanca
 **Noms per als clients**.
 Per publicar els canvis als noms dels ordres de plat, revisa i publica la carta completa que ofereix el menú tancat.
 
@@ -451,7 +452,7 @@ supressió. Per recuperar un element tret de l’esborrany, tria **Desfés** a l
 
 Tria la fila d’una secció i copia l’adreça si necessites un enllaç per tornar a aquesta secció.
 Quan poses nom a una carta o a una secció, deixa en blanc un nom per als clients per fer servir el nom del costat de la
-fletxa. Escriu el nom per fixar-lo en aquest idioma.
+fletxa. Tria **Edita les traduccions** per canviar els noms en els altres idiomes.
 
 Quan edites una carta o una secció, obre **Color** per veure la paleta amb els noms i quines seccions de la carta
 ja fan servir cada color. Tria **Sense color** per a una mostra sense color. En una carta inclosa que apareix

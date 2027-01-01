@@ -336,7 +336,8 @@ export class NameTranslations {
       this.read,
       value,
       busy,
-      this.staged && translationsChanged(value, { customerName: this.original ?? null }),
+      !!value.reviewedNames ||
+        (this.staged && translationsChanged(value, { customerName: this.original ?? null })),
       () => toggle(true),
       retry,
     )}
