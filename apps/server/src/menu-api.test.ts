@@ -77,13 +77,6 @@ it("does not expose the retired product PATCH route or change a product through 
   expect((await send(app, "GET", `/management-api/products/${productId}/editor`)).status).toBe(200);
 });
 
-async function deleteThroughFolders(app: Hono, productId: string) {
-  const response = await send(app, "POST", "/management-api/folders/delete", {
-    body: { productIds: [productId], categoryIds: [], contents: "delete" },
-  });
-  expect(response.status).toBe(204);
-}
-
 describe("folder selection routes", () => {
   async function folder(app: Hono, name: string, parentId: string | null = null) {
     const response = await send(app, "POST", "/management-api/categories", {
