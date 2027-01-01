@@ -182,8 +182,6 @@ export const basqueShifts = {
   "drawer_close.cash_moved": "Eskudirua mugitu da zenbatzen ari zinela.",
   "drawer_close.save_count": "Gorde zenbaketa",
   "drawer_close.recount": "Zenbatu berriro",
-  "drawer_close.recount_hint": "Zerbait zenbatu gabe utzi duzula uste baduzu, zenbatu beste behin",
-  "drawer_close.stale_recount": "Zenbaketaren ondoren eskudirua mugitu da.",
   "drawer_close.cash_changed":
     "Ez da itxi: zenbaketaren ondoren eskudirua mugitu da ({amount}). Egiaztatu Bankurako zenbatekoa eta saiatu berriro ixten.",
   "drawer_close.left": "Utzi tiraderan hurrengo zerbitzurako",

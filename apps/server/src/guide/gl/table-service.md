@@ -143,14 +143,13 @@ o reconto, escolle **Liquida** nun punto de venda asignado ao mesmo caixón para
 
 Nun punto de venda asignado ao caixón, abre **Máis → Efectivo → Pecha o caixón**. Se segue pechado,
 ábreo coa chave. Introduce o reconto no teclado e escolle **Garda o reconto**. Waitron amosa entón
-a diferenza, se a hai. Se queres comprobala, podes usar **Volve contar** unha vez. Se saes despois
+a diferenza, se a hai. Podes usar **Volve contar** cantas veces precises ata rematar o peche. Se saes despois
 de gardar o reconto, escolle outra vez **Pecha o caixón** en calquera punto de venda asignado a ese caixón
 para continuar onde o deixaches.
 
 Se aparece un erro ao cargar **Pecha o caixón**, escolle **Téntao de novo**.
 
-Se houbo movementos de efectivo e Waitron che pide outro reconto, escolle **Volve contar** e
-introduce canto hai agora no caixón.
+Se saíu máis efectivo do que contaches, escolle **Volve contar** e indica canto hai agora no caixón.
 
 Introduce no teclado canto queres deixar para o seguinte servizo e comproba **Para o banco**
 antes de retirar o resto. Escolle **Remata e imprime o xustificante** ou, se a impresora está

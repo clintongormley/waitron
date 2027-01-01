@@ -552,7 +552,7 @@ cuts the work into pull requests. Every point below is the owner's unless marked
   goes out if it does not happen; nothing more happens. The person types the count first, then sees the
   difference, and may recount once; both counts are saved for the manager. A close is purely about cash; an email can carry a summary. The frozen copy of
   sales and VAT, and its tamper-evident chain, go.
-  **Changed by the owner, 2027-01-01 (A2780):** The `cash.drawer` permission is gone. Counting again as often as needed until Finish is still to come. The
+  **Changed by the owner, 2027-01-01 (A2780):** The `cash.drawer` permission is gone. Staff can count again as often as needed until Finish. Sales shows the first and last counts. The
   [design](../superpowers/specs/2027-01-01-a2780-simpler-drawer-and-floats-design.md) has both.
 - **Typing on the till (owner, 2026-11-21).** Moved here from the deleted design. Numbers stay on the till's own pad, which a
   physical keyboard also drives; text uses the device's keyboard; one layout fix for the whole till

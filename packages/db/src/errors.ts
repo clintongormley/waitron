@@ -10,7 +10,6 @@ declare module "@waitron/shared" {
   interface ErrorParams {
     "drawer.close_not_found": Record<string, never>;
     "drawer.close_changed": Record<string, never>;
-    "drawer.recount_unavailable": Record<string, never>;
     "drawer.close_invalid_amount": { field: "amountLeft" };
     "waiter_float.changed": Record<string, never>;
     "waiter_float.count_started": Record<string, never>;

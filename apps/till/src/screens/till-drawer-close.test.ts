@@ -69,7 +69,6 @@ function api() {
     readDrawerClose: vi.fn().mockResolvedValue({ ...drawer, state: "new", startSequence: 7 }),
     openDrawer: vi.fn().mockRejectedValue({ code: "drawer.no_printer" }),
     saveDrawerCount: vi.fn().mockResolvedValue(pending),
-    recountDrawer: vi.fn().mockResolvedValue(recounted),
     finishDrawerClose: vi.fn().mockResolvedValue({
       ...drawer,
       state: "finished",
@@ -155,8 +154,8 @@ it("keeps the count blind until the keypad entry is saved and lets staff count a
   const requests = api();
   const counted = { ...first, counted: "412.30", expected: "415.00", difference: "-2.70" };
   let save!: (value: SavedDrawerCount) => void;
-  requests.saveDrawerCount.mockReturnValue(new Promise((resolve) => (save = resolve)));
-  requests.recountDrawer.mockResolvedValue({
+  requests.saveDrawerCount.mockReturnValueOnce(new Promise((resolve) => (save = resolve)));
+  requests.saveDrawerCount.mockResolvedValue({
     ...recounted,
     recount: { ...counted, id: "recount", counted: "417.00", difference: "2.00" },
     available: "417.00",
@@ -182,7 +181,7 @@ it("keeps the count blind until the keypad entry is saved and lets staff count a
   });
   expect(words(el)).not.toContain("€415.00");
   save({ ...pending, first: counted, available: "412.30" });
-  await vi.waitFor(() => expect(words(el)).toMatch(/Short by\s*(?:Count again once[^€]+)?€2\.70/));
+  await vi.waitFor(() => expect(words(el)).toMatch(/Short by\s*€2\.70/));
   expect(words(el)).toContain("€415.00");
   expect(words(el)).not.toMatch(/[-−]\u2060?€2\.70/);
   await press(el, "recount");
@@ -191,7 +190,7 @@ it("keeps the count blind until the keypad entry is saved and lets staff count a
   await userEvent.keyboard("417");
   await press(el, "count");
   await vi.waitFor(() => expect(words(el)).toMatch(/Over by\s*€2\.00/));
-  expect(action(el, "recount")).toBeNull();
+  expect(action(el, "recount")).toBeTruthy();
   expect(requests.openDrawer).toHaveBeenCalledOnce();
 });
 
@@ -225,6 +224,7 @@ it("accepts zero counted and zero left and shows the saved close figures", async
   await vi.waitFor(() => expect(action(el, "count")).toBeTruthy());
   await userEvent.keyboard("0{Enter}");
   await vi.waitFor(() => expect(action(el, "finish")).toBeTruthy());
+  expect(action(el, "recount")).toBeTruthy();
   const left =
     el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=amountLeft]")!;
   expect(left.error).toBe("");
@@ -238,6 +238,8 @@ it("accepts zero counted and zero left and shows the saved close figures", async
   expect(action(el, "finish")?.textContent?.trim()).toBe("Finish and print the slip");
   await press(el, "finish");
   expect(requests.finishDrawerClose).toHaveBeenCalledExactlyOnceWith("first", {
+    counted: "0.00",
+    expected: "0.00",
     confirmSequence: 8,
     amountLeft: "0.00",
   });
@@ -294,13 +296,15 @@ it("saves the count before showing the difference, allows a recount and saves th
   expect(words(el)).toContain("€2.00");
 
   await press(el, "recount");
+  requests.saveDrawerCount.mockResolvedValue(recounted);
   await fill(el, "counted", "45");
   await press(el, "count");
-  expect(requests.recountDrawer).toHaveBeenCalledWith("first", {
+  expect(requests.saveDrawerCount).toHaveBeenLastCalledWith({
+    printerId: "bar",
     startSequence: 8,
     counted: "45.00",
   });
-  await vi.waitFor(() => expect(action(el, "recount")).toBeNull());
+  await vi.waitFor(() => expect(action(el, "recount")).toBeTruthy());
   const left =
     el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=amountLeft]")!;
   expect(left.value).toBe("5.00");
@@ -310,6 +314,8 @@ it("saves the count before showing the difference, allows a recount and saves th
   expect(words(el)).toContain("€39.00");
   await press(el, "finish");
   expect(requests.finishDrawerClose).toHaveBeenCalledWith("first", {
+    counted: "45.00",
+    expected: "40.00",
     confirmSequence: 9,
     amountLeft: "6.00",
   });
@@ -327,13 +333,14 @@ it("offers Recount again when later cash makes the latest count stale", async ()
     api: requests,
     printerId: "bar",
   });
-  await vi.waitFor(() => expect(words(el)).toContain("Cash moved after the count."));
+  await vi.waitFor(() => expect(words(el)).toContain("The amount exceeds the cash available."));
   expect(words(el)).not.toContain("Recount the drawer to finish");
   expect(action(el, "finish")).toBeNull();
   await press(el, "recount");
   await fill(el, "counted", "3.00");
   await press(el, "count");
-  expect(requests.recountDrawer).toHaveBeenCalledExactlyOnceWith("first", {
+  expect(requests.saveDrawerCount).toHaveBeenCalledExactlyOnceWith({
+    printerId: "bar",
     counted: "3.00",
     startSequence: 9,
   });
@@ -633,12 +640,14 @@ it("keeps the typed amount and updates For the bank when cash moves before Finis
   );
   await press(el, "finish");
   expect(requests.finishDrawerClose).toHaveBeenLastCalledWith("first", {
+    counted: "42.00",
+    expected: "40.00",
     amountLeft: "6.00",
     confirmSequence: 9,
   });
 });
 
-it.each(["drawer.close_changed", "drawer.recount_unavailable", "drawer.close_not_found"])(
+it.each(["drawer.close_changed", "drawer.close_not_found"])(
   "reloads the same count and explains the refusal when finishing fails with %s",
   async (code) => {
     setLocale("en-GB");
@@ -809,6 +818,8 @@ it("types the amount left on the till keypad, replacing the last close's amount,
   expect(words(el)).toContain("€39.50");
   await press(el, "finish");
   expect(requests.finishDrawerClose).toHaveBeenCalledExactlyOnceWith("first", {
+    counted: "42.00",
+    expected: "40.00",
     confirmSequence: 8,
     amountLeft: "2.50",
   });
@@ -841,6 +852,8 @@ it("finishes on a page Enter once the amount left was typed on the keypad", asyn
   await userEvent.keyboard("{Enter}");
   await vi.waitFor(() =>
     expect(requests.finishDrawerClose).toHaveBeenCalledExactlyOnceWith("first", {
+      counted: "42.00",
+      expected: "40.00",
       confirmSequence: 8,
       amountLeft: "4.00",
     }),
@@ -1028,7 +1041,7 @@ it.each([
   },
 );
 
-/** Step 2 of a close that was short, so Count again and its hint show, at the last close's 150.00. */
+/** Step 2 of a close that was short, so Count again shows, at the last close's 150.00. */
 async function mountStepTwo() {
   const requests = api();
   const counted = { ...first, counted: "2412.30", expected: "2415.00", difference: "-2.70" };
@@ -1058,7 +1071,7 @@ it.each([
       await pageAt(width, height);
       setLocale("en-GB");
       const el = await mountStepTwo();
-      expect(getComputedStyle(el.shadowRoot!.querySelector("dt small")!).fontSize).toBe("12px");
+      expect(words(el)).not.toContain("Count again once");
       const under = [".left-hint", "wt-card"];
       await expectBigCentredAmount(el, "Leave in the drawer for the next service", under);
       await expectOneKeypadColumn(el, under);
@@ -1184,7 +1197,10 @@ it("on a phone on its side keeps the result in one column when cash moved after 
     const root = el.shadowRoot!;
     expect(root.querySelector("till-numeric-pad")).toBeNull();
     const result = root.querySelector("wt-card")!.getBoundingClientRect();
-    const reason = page.getByText("Cash moved after the count.").element().getBoundingClientRect();
+    const reason = page
+      .getByText("The amount exceeds the cash available.")
+      .element()
+      .getBoundingClientRect();
     expect(reason.top).toBeGreaterThanOrEqual(result.bottom);
     expect(reason.left).toBe(result.left);
     expect(result.left).toBeGreaterThanOrEqual(16);

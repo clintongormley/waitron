@@ -172,7 +172,7 @@ it.each([false, true])(
     });
     const id = (first.json.first as { id: string }).id;
     const recount = (counted: string, startSequence: number) =>
-      send(venue.app, venue.cookie, "POST", `${path}/${id}/recount`, { counted, startSequence });
+      postCount({ counted, startSequence });
     if (alreadyRecounted) expect((await recount("10.00", 2)).status).toBe(200);
     expect((await postEntry({ kind: "cash_out", amount: "50.00" })).status).toBe(200);
     const pending = await send(venue.app, venue.cookie, "GET", path);
@@ -186,6 +186,8 @@ it.each([false, true])(
     expect(await recount("3.00", restart)).toEqual(saved);
     expect(await send(venue.app, venue.cookie, "GET", path)).toEqual(saved);
     const done = await send(venue.app, venue.cookie, "POST", `${path}/${id}/finish`, {
+      counted: "3.00",
+      expected: "-40.00",
       confirmSequence: saved.json.confirmSequence,
       amountLeft: "0.00",
     });
@@ -270,14 +272,10 @@ it("refuses another drawer's count the same way as an unknown one", async () => 
   for (const id of [firstId, randomUUID()]) {
     expect(
       await send(venue.app, venue.cookie, "POST", `${path}/${id}/finish`, {
+        counted: "10.00",
+        expected: "0.00",
         confirmSequence: 1,
         amountLeft: "0.00",
-      }),
-    ).toEqual({ status: 404, json: { code: "drawer.close_not_found", params: {} } });
-    expect(
-      await send(venue.app, venue.cookie, "POST", `${path}/${id}/recount`, {
-        startSequence: 1,
-        counted: "9.00",
       }),
     ).toEqual({ status: 404, json: { code: "drawer.close_not_found", params: {} } });
   }
@@ -342,6 +340,8 @@ it("allows a manually counted close during a clock stop", async () => {
   expect(saved.status).toBe(200);
   const firstId = (saved.json.first as { id: string }).id;
   const done = await send(app, venue.cookie, "POST", `${path}/${firstId}/finish`, {
+    counted: "10.00",
+    expected: "0.00",
     confirmSequence: 1,
     amountLeft: "2.00",
   });
@@ -349,6 +349,26 @@ it("allows a manually counted close during a clock stop", async () => {
     status: 200,
     json: { state: "finished", bankWithdrawal: "8.00", amountLeft: "2.00" },
   });
+});
+
+it("checks both displayed figures on Finish and on a retry after another count", async () => {
+  const saved = await postCount({ counted: "50.00" });
+  const firstId = (saved.json.first as { id: string }).id;
+  const last = await postCount({ counted: "0.00", startSequence: 1 });
+  expect(last.json.recount).toMatchObject({ counted: "0.00", expected: "0.00" });
+  const finish = (counted: string, expected: string) =>
+    send(venue.app, venue.cookie, "POST", `${path}/${firstId}/finish`, {
+      confirmSequence: last.json.confirmSequence,
+      amountLeft: "0.00",
+      counted,
+      expected,
+    });
+  const changed = { status: 409, json: { code: "drawer.close_changed" } };
+  for (const slip of ["queued", "already_closed"]) {
+    expect(await finish("50.00", "0.00")).toMatchObject(changed);
+    expect(await finish("0.00", "1.00")).toMatchObject(changed);
+    expect(await finish("0.00", "0.00")).toMatchObject({ status: 200, json: { slip } });
+  }
 });
 
 it.each([true, false])(
@@ -364,6 +384,8 @@ it.each([true, false])(
     const firstId = (saved.json.first as { id: string }).id;
     const finish = () =>
       send(venue.app, venue.cookie, "POST", `${path}/${firstId}/finish`, {
+        counted: "10.00",
+        expected: "0.00",
         confirmSequence: 1,
         amountLeft: "2.00",
       });
@@ -408,7 +430,12 @@ it("prints the close in the staff member's saved language on a till set to anoth
       "content-type": "application/json",
       "accept-language": "en-GB",
     },
-    body: JSON.stringify({ confirmSequence: 1, amountLeft: "2.00" }),
+    body: JSON.stringify({
+      counted: "10.00",
+      expected: "0.00",
+      confirmSequence: 1,
+      amountLeft: "2.00",
+    }),
   });
   expect(response.status).toBe(200);
   const { id } = (await response.json()) as { id: string };
@@ -430,6 +457,8 @@ it("prints the cash the drawer started with, so each close's lines add up to the
     const { confirmSequence } = (await send(venue.app, venue.cookie, "GET", path)).json;
     const firstId = (saved.json.first as { id: string }).id;
     const done = await send(venue.app, venue.cookie, "POST", `${path}/${firstId}/finish`, {
+      counted,
+      expected: (saved.json.first as { expected: string }).expected,
       confirmSequence,
       amountLeft,
     });

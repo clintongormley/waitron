@@ -433,13 +433,6 @@ const ROUTES: readonly Row[] = [
   ["POST", "/api/waiter-float/finish", "open-cash-drawer", forbidden("open-cash-drawer"), {}],
   ["GET", "/api/drawer/close", "open-cash-drawer", forbidden("open-cash-drawer"), undefined],
   ["POST", "/api/drawer/close/count", "open-cash-drawer", forbidden("open-cash-drawer"), {}],
-  [
-    "POST",
-    `/api/drawer/close/${id}/recount`,
-    "open-cash-drawer",
-    forbidden("open-cash-drawer"),
-    {},
-  ],
   ["POST", `/api/drawer/close/${id}/finish`, "open-cash-drawer", forbidden("open-cash-drawer"), {}],
   [
     "POST",

@@ -1515,6 +1515,8 @@ it("pays a Dashboard refund from the drawer without reducing the waiter's float"
   });
   expect(
     await till(`${close}/${id}/finish`, {
+      counted: "0.00",
+      expected: (counted.json.first as { expected: string }).expected,
       confirmSequence: counted.json.confirmSequence,
       amountLeft: "0.00",
     }),
@@ -1524,13 +1526,15 @@ it("pays a Dashboard refund from the drawer without reducing the waiter's float"
   });
   const changed = await send(venue.app, venue.cookie, "GET", close);
   expect(changed).toMatchObject({ json: { available: "-5.00" } });
-  const recount = await till(`${close}/${id}/recount`, {
+  const recount = await till(close + "/count", {
     startSequence: changed.json.confirmSequence,
     counted: "0.00",
   });
   expect(
     (
       await till(`${close}/${id}/finish`, {
+        counted: "0.00",
+        expected: (recount.json.recount as { expected: string }).expected,
         confirmSequence: recount.json.confirmSequence,
         amountLeft: "0.00",
       })
@@ -1845,6 +1849,8 @@ it("pays a mixed kept tip once when two Dashboard sessions claim it together", a
     expect(
       await send(venue.app, venue.cookie, "POST", `${close}/${first.id}/finish`, {
         printerId,
+        counted,
+        expected: first.expected,
         confirmSequence: count.json.confirmSequence,
         amountLeft: "0.00",
       }),

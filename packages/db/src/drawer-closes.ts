@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, inArray, lt, ne, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, lt, ne, or, sql } from "drizzle-orm";
 import {
   AppError,
   addDecimal,
@@ -47,7 +47,7 @@ async function readDrawer(tx: Transaction, printerId: string) {
     .where(onDrawer)
     .orderBy(desc(drawerEntries.sequence))
     .limit(1);
-  const [first, recount] = await tx
+  const counts = await tx
     .select()
     .from(drawerEntries)
     .where(
@@ -57,9 +57,18 @@ async function readDrawer(tx: Transaction, printerId: string) {
         inArray(drawerEntries.kind, ["count", "recount"]),
       ),
     )
-    .orderBy(desc(eq(drawerEntries.kind, "count")), desc(drawerEntries.sequence))
-    .limit(2);
-  return { printerId, openingCash, afterClose, sequence: last?.sequence ?? 0, first, recount };
+    .orderBy(drawerEntries.sequence);
+  const first = counts[0];
+  const recount = counts.length > 1 ? counts.at(-1) : undefined;
+  return {
+    printerId,
+    openingCash,
+    afterClose,
+    sequence: last?.sequence ?? 0,
+    first,
+    recount,
+    counts,
+  };
 }
 
 type Drawer = Awaited<ReturnType<typeof readDrawer>>;
@@ -140,11 +149,6 @@ export async function readDrawerClose(tx: Transaction, printerId: string) {
     : pendingClose(tx, drawer, drawer.first);
 }
 
-function checkStartSequence(drawer: Drawer, startSequence: number, earliest: number) {
-  if (startSequence < earliest || startSequence > drawer.sequence)
-    throw new AppError("drawer.close_changed", {});
-}
-
 async function writeCount(
   tx: Transaction,
   actor: DrawerActor,
@@ -170,48 +174,38 @@ async function writeCount(
 
 export async function saveDrawerCount(tx: Transaction, actor: DrawerActor, input: CountInput) {
   const drawer = await readDrawer(tx, actor.printerId);
-  checkStartSequence(drawer, input.startSequence, drawer.afterClose);
-  if (drawer.first !== undefined) return pendingClose(tx, drawer, drawer.first);
-  const first = await writeCount(tx, actor, drawer, input, null);
-  return pendingClose(tx, { ...drawer, sequence: first.sequence }, first);
-}
-
-export async function recountDrawer(
-  tx: Transaction,
-  actor: DrawerActor,
-  input: CountInput & { firstCountId: string },
-) {
-  const drawer = await readDrawer(tx, actor.printerId);
-  const { first, recount } = drawer;
-  if (first?.id !== input.firstCountId) throw new AppError("drawer.close_not_found", {});
-  const pending = await pendingClose(tx, drawer, first);
-  const facts = recount?.facts as CountFacts | undefined;
+  if (input.startSequence < drawer.afterClose || input.startSequence > drawer.sequence)
+    throw new AppError("drawer.close_changed", {});
+  const { first, counts } = drawer;
   if (
-    recount !== undefined &&
-    facts?.startSequence === input.startSequence &&
-    recount.amount === decimalToCents(input.counted)
-  ) {
-    return pending;
-  }
-  if (
-    compareDecimal(pending.available, zero) >= 0 &&
-    (recount !== undefined || compareDecimal(pending.first.difference, zero) === 0)
-  ) {
-    throw new AppError("drawer.recount_unavailable", {});
-  }
-  checkStartSequence(drawer, input.startSequence, (recount ?? first).sequence);
-
-  const saved = await writeCount(tx, actor, drawer, input, first.id);
-  return pendingClose(tx, { ...drawer, sequence: saved.sequence }, first, saved);
+    first &&
+    counts.some(
+      (row) =>
+        row.facts?.startSequence === input.startSequence &&
+        row.amount === decimalToCents(input.counted),
+    )
+  )
+    return pendingClose(tx, drawer, first);
+  const saved = await writeCount(tx, actor, drawer, input, first?.id ?? null);
+  return pendingClose(tx, drawer, first ?? saved, first ? saved : undefined);
 }
 
 export async function finishDrawerClose(
   tx: Transaction,
   actor: DrawerActor,
-  input: { firstCountId: string; amountLeft: Decimal; confirmSequence: number },
+  input: {
+    firstCountId: string;
+    amountLeft: Decimal;
+    confirmSequence: number;
+    counted: Decimal;
+    expected: Decimal;
+  },
   onFinished?: (close: ReturnType<typeof savedFinish>) => Promise<void>,
 ) {
   const drawer = await readDrawer(tx, actor.printerId);
+  const matches = (count: { counted: Decimal; expected: Decimal }) =>
+    compareDecimal(count.counted, input.counted) === 0 &&
+    compareDecimal(count.expected, input.expected) === 0;
   if (drawer.first?.id !== input.firstCountId) {
     const [finished] = await tx
       .select()
@@ -225,6 +219,21 @@ export async function finishDrawerClose(
       );
     if (finished === undefined) throw new AppError("drawer.close_not_found", {});
     const saved = savedFinish(finished);
+    const [lastCount] = await tx
+      .select()
+      .from(drawerEntries)
+      .where(
+        and(
+          eq(drawerEntries.printerId, actor.printerId),
+          or(
+            eq(drawerEntries.id, input.firstCountId),
+            eq(drawerEntries.firstCountId, input.firstCountId),
+          ),
+          inArray(drawerEntries.kind, ["count", "recount"]),
+        ),
+      )
+      .orderBy(desc(drawerEntries.sequence))
+      .limit(1);
     const [confirmed] = await tx
       .select({ sequence: drawerEntries.sequence })
       .from(drawerEntries)
@@ -238,6 +247,7 @@ export async function finishDrawerClose(
       .orderBy(desc(drawerEntries.sequence))
       .limit(1);
     if (
+      !matches(savedCount(lastCount!)) ||
       confirmed?.sequence !== input.confirmSequence ||
       compareDecimal(saved.amountLeft, input.amountLeft) !== 0
     )
@@ -245,7 +255,10 @@ export async function finishDrawerClose(
     return saved;
   }
   const pending = await pendingClose(tx, drawer, drawer.first);
-  if (input.confirmSequence !== pending.confirmSequence)
+  if (
+    input.confirmSequence !== pending.confirmSequence ||
+    !matches(pending.recount ?? pending.first)
+  )
     throw new AppError("drawer.close_changed", {});
   const bank = subtractDecimal(pending.available, input.amountLeft);
   if (compareDecimal(input.amountLeft, zero) < 0 || compareDecimal(bank, zero) < 0) {

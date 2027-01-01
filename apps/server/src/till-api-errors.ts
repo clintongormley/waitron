@@ -295,7 +295,6 @@ export const STATUS: Record<string, ContentfulStatusCode> = {
   "drawer.close_not_found": 404,
   "drawer.close_changed": 409,
   "drawer.assignment_changed": 409,
-  "drawer.recount_unavailable": 409,
   "waiter_float.changed": 409,
   "waiter_float.count_started": 409,
   "waiter_float.settle_at_original_drawer": 409,

@@ -411,6 +411,8 @@ it("downloads drawer counts and differences even on a day without sales", async 
     });
     await finishDrawerClose(tx, onDrawer, {
       firstCountId: count.first.id,
+      counted: count.first.counted,
+      expected: count.first.expected,
       confirmSequence: count.confirmSequence,
       amountLeft: decimal("0.00"),
     });

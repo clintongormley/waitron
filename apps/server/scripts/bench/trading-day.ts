@@ -505,6 +505,8 @@ async function closeDay(venue: BenchVenue, day: string, at: Date) {
     const count = await saveDrawerCount(tx, actor, { counted, startSequence: state.startSequence });
     await finishDrawerClose(tx, actor, {
       firstCountId: count.first.id,
+      counted: count.first.counted,
+      expected: count.first.expected,
       confirmSequence: count.confirmSequence,
       amountLeft: decimal("0.00"),
     });

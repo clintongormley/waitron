@@ -36,7 +36,7 @@ import { trackDialog } from "../widgets/track-dialog.js";
 
 type DrawerCloseApi = Pick<
   TillApi,
-  "readDrawerClose" | "openDrawer" | "saveDrawerCount" | "recountDrawer" | "finishDrawerClose"
+  "readDrawerClose" | "openDrawer" | "saveDrawerCount" | "finishDrawerClose"
 >;
 
 function cashAmount(input: string) {
@@ -120,15 +120,10 @@ export class TillDrawerClose extends LitElement {
         color: var(--wt-color-danger);
       }
 
-      dt small,
       .left-hint {
         display: block;
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-md);
-      }
-
-      dt small {
-        font-size: var(--wt-font-size-sm);
       }
 
       .note {
@@ -402,25 +397,21 @@ export class TillDrawerClose extends LitElement {
     this.busy = true;
     this.error = "";
     try {
-      if (snapshot.state === "new") {
+      if (snapshot.state === "new" || this.recounting) {
         this.#showCount(
           await this.api.saveDrawerCount({
             printerId: snapshot.printerId,
-            startSequence: snapshot.startSequence,
+            startSequence:
+              snapshot.state === "new" ? snapshot.startSequence : snapshot.confirmSequence,
             counted: amount,
-          }),
-          fromKeyboard,
-        );
-      } else if (this.recounting) {
-        this.#showCount(
-          await this.api.recountDrawer(snapshot.first.id, {
-            counted: amount,
-            startSequence: snapshot.confirmSequence,
           }),
           fromKeyboard,
         );
       } else {
+        const { counted, expected } = snapshot.recount ?? snapshot.first;
         this.finished = await this.api.finishDrawerClose(snapshot.first.id, {
+          counted,
+          expected,
           amountLeft: amount,
           confirmSequence: snapshot.confirmSequence,
         });
@@ -430,9 +421,7 @@ export class TillDrawerClose extends LitElement {
       const { code } = refusal;
       if (
         snapshot.state === "counted" &&
-        (code === "drawer.close_changed" ||
-          code === "drawer.recount_unavailable" ||
-          code === "drawer.close_not_found")
+        (code === "drawer.close_changed" || code === "drawer.close_not_found")
       ) {
         this.error = t("drawer_close.changed");
         await this.#load(snapshot);
@@ -517,12 +506,10 @@ export class TillDrawerClose extends LitElement {
     </div>`;
   }
 
-  #difference(value: string, recountHint = false) {
+  #difference(value: string) {
     const { short, label, amount } = describeDifference(value);
     return html`<div class=${short ? "short" : nothing}>
-      <dt>
-        ${label}${short && recountHint ? html`<small>${t("drawer_close.recount_hint")}</small>` : nothing}
-      </dt>
+      <dt>${label}</dt>
       <dd>${amount}</dd>
     </div>`;
   }
@@ -531,10 +518,9 @@ export class TillDrawerClose extends LitElement {
     saved: SavedDrawerCount,
     amount: ReturnType<typeof cashAmount>,
     error: string,
-    stale: boolean,
+    negativeBalance: boolean,
   ) {
     const count = saved.recount ?? saved.first;
-    const canRecount = stale || (saved.recount === null && saved.first.difference !== "0.00");
     const leftHint =
       amount === saved.openingCash && saved.openingCash !== "0.00"
         ? t("drawer_close.same_as_last")
@@ -552,25 +538,21 @@ export class TillDrawerClose extends LitElement {
         <dl class="figures">
           ${this.#figure(t("drawer_close.you_counted"), count.counted)}
           ${this.#figure(t("drawer_close.expected"), count.expected)}
-          ${this.#difference(count.difference, canRecount && !stale)}
+          ${this.#difference(count.difference)}
         </dl>
       </wt-card>
       ${count.cashMovedWhileCounting ? html`<p role="status">${t("drawer_close.cash_moved")}</p>` : nothing}
-      ${
-        canRecount
-          ? html`<wt-button
-              data-drawer-action="recount"
-              variant="ghost"
-              .disabled=${this.busy}
-              @click=${this.#startRecount}
-              >${t("drawer_close.recount")}</wt-button
-            >`
-          : nothing
-      }
+      <wt-button
+        data-drawer-action="recount"
+        variant="ghost"
+        .disabled=${this.busy}
+        @click=${this.#startRecount}
+        >${t("drawer_close.recount")}</wt-button
+      >
     </div>`;
-    if (stale)
+    if (negativeBalance)
       return html`${words}
-        <p role="status">${t("drawer_close.stale_recount")}</p>`;
+        <p role="status">${t("drawer_close.too_much")}</p>`;
     return html`<div class="left" data-words-above>
       ${words}
       <div
@@ -657,11 +639,11 @@ export class TillDrawerClose extends LitElement {
     const counting = snapshot?.state === "new" || recounting;
     const amount = cashAmount(this.input);
     const error = this.#feedback.error(this.#amountError());
-    const stale =
+    const negativeBalance =
       saved !== null && !counting && compareDecimal(decimal(saved.available), decimal("0.00")) < 0;
-    const editing = snapshot !== null && finished === null && !stale;
+    const editing = snapshot !== null && finished === null && !negativeBalance;
     const feet = editing || finished !== null;
-    const refused = stale || error ? "" : this.error;
+    const refused = negativeBalance || error ? "" : this.error;
     const feedback =
       refused === ""
         ? nothing
@@ -720,7 +702,7 @@ export class TillDrawerClose extends LitElement {
                 : counting
                   ? this.#countScreen(error)
                   : saved
-                    ? this.#review(saved, amount, error, stale)
+                    ? this.#review(saved, amount, error, negativeBalance)
                     : this.#loading()
             }
           </div>

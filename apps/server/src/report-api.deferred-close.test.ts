@@ -164,6 +164,8 @@ describe("reports, a bill closed as a deferred payment", () => {
     expect(count.status).toBe(200);
     const first = count.json.first as { id: string };
     const done = await post(`/api/drawer/close/${first.id}/finish`, {
+      counted: "10.00",
+      expected: "10.00",
       confirmSequence: count.json.confirmSequence,
       amountLeft: "4.00",
     });

@@ -9,7 +9,6 @@ import {
   CORE_CHANGE_SOURCES,
   installChangeFeed,
   saveDrawerCount,
-  recountDrawer,
   finishDrawerClose,
   subscribeToChanges,
   devices,
@@ -234,6 +233,8 @@ it("queues only a document for a deleted drawer, with cash up to the recount and
     });
     await finishDrawerClose(tx, actor("02"), {
       firstCountId: firstClose.first.id,
+      counted: firstClose.first.counted,
+      expected: firstClose.first.expected,
       confirmSequence: firstClose.confirmSequence,
       amountLeft: decimal("3.00"),
     });
@@ -243,8 +244,7 @@ it("queues only a document for a deleted drawer, with cash up to the recount and
       startSequence: nextDeposit.sequence - 1,
     });
     const betweenCounts = await cashIn("05", 300);
-    await recountDrawer(tx, actor("06"), {
-      firstCountId: counted.first.id,
+    const last = await saveDrawerCount(tx, actor("06"), {
       counted: decimal("13.00"),
       startSequence: betweenCounts.sequence,
     });
@@ -274,6 +274,8 @@ it("queues only a document for a deleted drawer, with cash up to the recount and
     });
     const close = await finishDrawerClose(tx, actor("09"), {
       firstCountId: counted.first.id,
+      counted: last.recount!.counted,
+      expected: last.recount!.expected,
       confirmSequence: lastCash.sequence,
       amountLeft: decimal("4.00"),
     });
@@ -341,6 +343,8 @@ it("prints the cash left by another box's earlier close as the cash at the start
       });
       return finishDrawerClose(tx, actor, {
         firstCountId: saved.first.id,
+        counted: saved.first.counted,
+        expected: saved.first.expected,
         confirmSequence: saved.confirmSequence,
         amountLeft: decimal(amountLeft),
       });

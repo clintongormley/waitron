@@ -9,7 +9,6 @@ import {
   persons,
   readDrawerClose,
   readHistoryNodes,
-  recountDrawer,
   saveDrawerCount,
   settleWaiterFloat,
   waiterFloatSummary,
@@ -276,16 +275,6 @@ export function mountDrawerApi(app: Hono, deps: TillApiDeps, log: Logger, run: R
     }),
   );
 
-  app.post(`${DRAWER_CLOSE}/:firstCountId/recount`, (c) =>
-    onDrawer(c, (tx, actor, body) => {
-      return recountDrawer(tx, actor, {
-        firstCountId: firstCountId(c),
-        counted: amount(body.counted, "counted"),
-        startSequence: sequence(body.startSequence, "startSequence"),
-      });
-    }),
-  );
-
   app.post(`${DRAWER_CLOSE}/:firstCountId/finish`, (c) =>
     onDrawer(c, async (tx, actor, body, lookup) => {
       let slip: "queued" | "unavailable" | "already_closed" = "already_closed";
@@ -294,6 +283,12 @@ export function mountDrawerApi(app: Hono, deps: TillApiDeps, log: Logger, run: R
         actor,
         {
           firstCountId: firstCountId(c),
+          counted: amount(body.counted, "counted"),
+          expected:
+            typeof body.expected === "string" &&
+            /^-?(?:0|[1-9]\d*)(?:\.\d{1,2})?$/.test(body.expected)
+              ? decimal(body.expected)
+              : invalidField("expected"),
           amountLeft: amount(body.amountLeft, "amountLeft"),
           confirmSequence: sequence(body.confirmSequence, "confirmSequence"),
         },
