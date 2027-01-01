@@ -131,8 +131,14 @@ there; the list at the top of its Patterns says which file holds which. Who deci
 - **Courses page:** `mockups/2026-11-28-courses-fire-hold/` `list`, `open`, `phone`. Spec:
   `2026-11-28-a1650-table-warnings-design.md` §4–5. Approved 28 Nov. A department's Tables tab is now
   Table service, round 7 picture 04, and its first heading is "Inactivity alerts".
-- **Prep stations and Routes:** `mockups/2026-11-29-prep-stations/` `f1`–`f10` (`f3`, `f4`
-  redrawn). Spec: `2026-11-29-prep-stations-design.md` §3. Approved 29 Nov. Set aside: the "Done on the screen" setting
+- **Prep stations and Routes:** `mockups/2026-11-29-prep-stations/` `f1`–`f6`, `f8` and
+  `f10` (`f3`, `f4` redrawn). Saving a route in its editor saves it at once, with no second window; a
+  refused save keeps the editor open with its message. Deleting a station, and the products that
+  change station in the Move window: `~/waitron-campaign-p/designs/a2769-3/pictures/`, with
+  `design.md` in the folder above them. In the Delete pictures, the sentence "It comes off … and off
+  …" is now two: "{printer} will stop printing tickets for this station." and "Devices with the
+  {profile} profile will stop showing it.", each only when it applies. Spec:
+  `2026-11-29-prep-stations-design.md` §3. Approved 29 Nov; the two lists of products, 1 Jan 2027. Set aside: the "Done on the screen" setting
   (removed 11 Dec, `2026-12-11-a2008-kitchen-boards-design.md` §1 answer 12).
 - **Floor plans:** `mockups/2026-11-29-floor-plans/` `f1`–`f6`. Spec:
   `2026-11-29-floor-plans-design.md` §3. Approved 29 Nov (desk
