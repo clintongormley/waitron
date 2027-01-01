@@ -84,7 +84,7 @@ export type PaymentReply =
       };
     }
   | {
-      status: 400 | 401 | 409 | 410 | 503;
+      status: CollectionRefusal["status"];
       error: { code: string; params: object };
     };
 

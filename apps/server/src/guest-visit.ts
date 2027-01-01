@@ -80,7 +80,7 @@ export async function tableCodes(
 
 const lifetime = 12 * 60 * 60 * 1000;
 
-type PassKind = "table-visit" | "order-key" | "bill-link";
+type PassKind = "table-visit" | "order-key" | "bill-link" | "booking-key";
 
 async function signature(
   tx: Transaction,

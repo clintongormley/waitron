@@ -9,6 +9,7 @@ export { HOLDS_TABLES } from "./holds-tables.js";
 export { BOOKINGS_CLASSIFICATION } from "./classification.js";
 export { BOOKINGS_CONFIGURATION_TRANSFER } from "./configuration-transfer.js";
 export { BOOKINGS_CUSTOMERS } from "./customer-bookings.js";
+export { BOOKINGS_GUEST_SAVES } from "./online/guest-booking.js";
 export { BOOKINGS_FLOOR_ANNOTATIONS } from "./floor.js";
 export { BOOKINGS_PAYMENTS } from "./payments-seat.js";
 export { BOOKINGS_MIGRATIONS } from "./migrations.js";

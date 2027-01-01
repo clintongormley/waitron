@@ -10,7 +10,7 @@ import {
   withTransaction,
   type Transaction,
 } from "@waitron/db";
-import { seedPerson, seedVenue, seedZone } from "@waitron/db/testing/seed.js";
+import { seedVenue, seedZone } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import type { BookingRoom } from "@waitron/module";
 import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
@@ -18,47 +18,11 @@ import { createBooking, getBooking, updateBooking } from "./bookings.js";
 import { BOOKINGS_FLOOR_ANNOTATIONS } from "./floor.js";
 import { readRoom, settleRoom, settleBookingDays } from "./settle-room.js";
 import { bookingSlot, keptFor, paintDay, seedBooking, sittings } from "./testing/booking-slot.js";
-import { fakeCore } from "./testing/fake-core.js";
 import { BOOKINGS_TEST_MIGRATIONS } from "./testing/migrations.js";
+import { at, businessDay, oneTable } from "./testing/one-table.js";
 
 const suite = useVenueDb({ migrations: BOOKINGS_TEST_MIGRATIONS });
 beforeEach(() => seedVenue(suite.db, { timeZone: "UTC" }));
-const businessDay = "2027-01-08";
-const at = (time: string) => new Date(businessDay + "T" + time + "Z");
-
-async function oneTable(tx: Transaction) {
-  const createdBy = await seedPerson(tx);
-  const { id: zoneId, departmentId } = await seedZone(tx, { name: "Dining" });
-  const [table] = await tx
-    .insert(diningTables)
-    .values({ zoneId, label: "12", onFloor: true })
-    .returning();
-  const id = table!.id;
-  const inUse: { tableIds: string[]; since: Date; bookingId: string | null }[] = [];
-  const units = [{ tableIds: [id], zoneId, seats: 4, order: 0 }];
-  const room: BookingRoom = {
-    ...fakeCore({ nodeId: "unused" }).bookingRoom,
-    async read(_, { arrivals }) {
-      return {
-        layoutOf: new Map([...arrivals.keys()].map((key) => [key, "front"])),
-        layouts: new Map([["front", { units, tables: [] }]]),
-        inUse,
-      };
-    },
-  };
-  const book = async (time: string, status?: "booked" | "requested") =>
-    seedBooking(tx, {
-      status,
-      ...(await bookingSlot(tx, businessDay, time)),
-      departmentId,
-      createdBy,
-      partySize: 2,
-      contactName: "Taylor",
-      chosenBy: "waitron",
-    });
-  const ask = { departmentId, businessDay, now: at("18:00"), steps: 100 };
-  return { room, book, ask, id, inUse, units, zoneId, createdBy };
-}
 
 it("saves two simultaneous requests for the last table and assigns it only once", async () => {
   const { room, ask, id, createdBy } = await withTransaction(suite.db, oneTable);

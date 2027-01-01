@@ -1,0 +1,556 @@
+import { randomUUID } from "node:crypto";
+import {
+  departments,
+  diningTables,
+  subscribeToChanges,
+  withTransaction,
+  type Transaction,
+} from "@waitron/db";
+import { seedNode, seedVenue, seedZone } from "@waitron/db/testing/seed.js";
+import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import type { CheckOffer, GuestTimeAsk, OfferedBookingTime } from "@waitron/module";
+import { decimal } from "@waitron/shared";
+import { eq } from "drizzle-orm";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { getBooking, recordBookingAdvance } from "../bookings.js";
+import { bookings, bookingTables } from "../schema/bookings.js";
+import { fakeCore } from "../testing/fake-core.js";
+import { BOOKINGS_TEST_MIGRATIONS } from "../testing/migrations.js";
+import { at, businessDay, oneTable } from "../testing/one-table.js";
+import { BOOKINGS_GUEST_SAVES as saves } from "./guest-booking.js";
+
+const suite = useVenueDb({ migrations: BOOKINGS_TEST_MIGRATIONS });
+const core = fakeCore({ nodeId: "unused" }).bookingAdvances;
+const settings = { lastChangeMinutes: 120 };
+const now = at("12:00");
+
+const guest = {
+  name: "Laura Vega",
+  phone: "+34 600 000 002",
+  email: "laura@example.com",
+  allergens: ["nuts" as const],
+  note: "A birthday",
+  language: "en",
+};
+
+const offers =
+  (over: Partial<OfferedBookingTime> = {}): CheckOffer =>
+  async (_tx, _room, { date, time }) => ({
+    date,
+    time,
+    businessDay: date,
+    until: "20:30",
+    untilAt: at("20:30"),
+    asks: null,
+    asksLimit: null,
+    ...over,
+  });
+
+async function venue(tx: Transaction) {
+  await seedVenue(tx, { timeZone: "Europe/Madrid" });
+  const fixture = await oneTable(tx);
+  const ask = {
+    departmentId: fixture.ask.departmentId,
+    party: 4,
+    zoneId: fixture.zoneId,
+    date: businessDay,
+    time: "19:00",
+    guest,
+  };
+  const save = (
+    offer: CheckOffer = offers(),
+    over: Partial<GuestTimeAsk & { kind: "booking" | "request" }> = {},
+  ) => saves.book(tx, { ...ask, kind: "booking", ...over }, offer, fixture.room, now);
+  const set = (id: string, values: Partial<typeof bookings.$inferInsert>) =>
+    tx.update(bookings).set(values).where(eq(bookings.id, id));
+  const status = async (id: string) => (await getBooking(tx, id))?.status;
+  const change = (
+    id: string,
+    over: Partial<GuestTimeAsk>,
+    { offer = offers(), moment = now, lastChangeMinutes = 120 } = {},
+  ) => {
+    const { party, zoneId, date, time } = { ...ask, ...over };
+    const to = { party, zoneId, date, time };
+    return saves.change(tx, id, to, { lastChangeMinutes }, offer, fixture.room, moment);
+  };
+  const addTable = async (label: string, seats: number, zoneId = fixture.zoneId) => {
+    const [table] = await tx.insert(diningTables).values({ zoneId, label }).returning();
+    fixture.units.push({ tableIds: [table!.id], zoneId, seats, order: fixture.units.length });
+  };
+  return { ...fixture, save, set, status, change, addTable };
+}
+
+const inVenue = (run: (v: Awaited<ReturnType<typeof venue>>, tx: Transaction) => Promise<void>) =>
+  withTransaction(suite.db, async (tx) => run(await venue(tx), tx));
+
+function idOf(saved: Awaited<ReturnType<typeof saves.book>>): string {
+  if (typeof saved === "string" || !("id" in saved)) throw new Error(JSON.stringify(saved));
+  return saved.id;
+}
+
+describe("book", () => {
+  it.each([
+    ["booking", null, null, "booked"],
+    ["request", null, null, "booked"],
+    ["request", "partySize", 3, "requested"],
+    ["request", "notice", 24, "requested"],
+    ["request", "always", null, "requested"],
+  ] as const)("stores a %s when staff are asked for %s", (kind, asks, asksLimit, status) =>
+    inVenue(async ({ save, id: tableId, zoneId, ask }, tx) => {
+      const id = idOf(await save(offers({ asks, asksLimit }), { kind }));
+      expect(await getBooking(tx, id)).toMatchObject({
+        status,
+        asks,
+        asksLimit,
+        answeredBy: null,
+        source: "online",
+        createdBy: null,
+        chosenBy: "waitron",
+        departmentId: ask.departmentId,
+        wantedZoneId: zoneId,
+        businessDay,
+        bookingDate: businessDay,
+        bookingTime: "19:00:00",
+        arrivesAt: at("19:00").toISOString(),
+        untilAt: at("20:30").toISOString(),
+        untilSet: false,
+        openEnded: false,
+        partySize: 4,
+        contactName: guest.name,
+        contactPhone: guest.phone,
+        email: guest.email,
+        allergens: guest.allergens,
+        notes: guest.note,
+        language: guest.language,
+        tables: [{ id: tableId }],
+      });
+    }),
+  );
+
+  it.each([
+    ["partySize", 3],
+    ["always", null],
+  ] as const)("stores no booking that staff must accept for %s", (asks, asksLimit) =>
+    inVenue(async ({ save }, tx) => {
+      expect(await save(offers({ asks, asksLimit }))).toEqual({ asksStaff: { asks, asksLimit } });
+      expect(await tx.select().from(bookings)).toEqual([]);
+    }),
+  );
+
+  it("asks the offer about the time, and keeps the table for the rest of the service", () =>
+    inVenue(async ({ save, room }, tx) => {
+      const asked: unknown[] = [];
+      const read = vi.spyOn(room, "read");
+      const id = idOf(
+        await save(async (...args) => {
+          asked.push(args);
+          return offers({ until: null, untilAt: at("23:45") })(...args);
+        }),
+      );
+      expect(asked).toEqual([
+        [tx, room, expect.objectContaining({ party: 4, date: businessDay, time: "19:00" }), now],
+      ]);
+      expect(read).toHaveBeenCalledWith(tx, expect.objectContaining({ now }));
+      expect(await getBooking(tx, id)).toMatchObject({
+        openEnded: true,
+        untilAt: at("23:45").toISOString(),
+      });
+      expect(await saves.read(tx, id, now, settings, core)).toMatchObject({
+        until: null,
+        untilAt: null,
+        open_ended: true,
+      });
+    }));
+
+  it("stores nothing when the offer refuses", () =>
+    inVenue(async ({ save }, tx) => {
+      expect(await save(async () => "paused")).toBe("paused");
+      expect(await tx.select().from(bookings)).toEqual([]);
+    }));
+
+  it("stores nothing when no table is left, though the caller's transaction goes on", async () => {
+    let first = "";
+    await inVenue(async ({ save }) => {
+      first = idOf(await save());
+      expect(await save()).toBe("full");
+    });
+    expect(await suite.db.select({ id: bookings.id }).from(bookings)).toEqual([{ id: first }]);
+    expect(await suite.db.select().from(bookingTables)).toHaveLength(1);
+  });
+
+  it("passes on a failure that is not a missing table", () =>
+    inVenue(async ({ save }) => {
+      await expect(save(offers(), { zoneId: randomUUID() })).rejects.toMatchObject({
+        code: "booking.invalid",
+        params: { field: "zoneId" },
+      });
+    }));
+});
+
+describe("read", () => {
+  it("answers the booking without the guest's details", () =>
+    inVenue(async ({ save, zoneId }, tx) => {
+      const read = await saves.read(tx, idOf(await save()), now, settings, core);
+      expect(read).toEqual({
+        status: "booked",
+        name: "Laura Vega",
+        party: 4,
+        zone: { id: zoneId, name: "Dining" },
+        businessDay,
+        date: businessDay,
+        time: "19:00",
+        until: "21:30",
+        open_ended: false,
+        arrivesAt: at("19:00").toISOString(),
+        untilAt: at("20:30").toISOString(),
+        changeUntil: at("17:00").toISOString(),
+        canCancel: true,
+        hasPayment: false,
+      });
+    }));
+
+  it("names no area when the guest chose anywhere", () =>
+    inVenue(async ({ save }, tx) => {
+      const id = idOf(await save(offers(), { zoneId: null }));
+      expect((await saves.read(tx, id, now, settings, core)).zone).toBeNull();
+    }));
+
+  it("says until when a booking can be changed, and nothing for a request", () =>
+    inVenue(async ({ save, set }, tx) => {
+      const id = idOf(await save());
+      const changeUntil = async (moment: Date) =>
+        (await saves.read(tx, id, moment, settings, core)).changeUntil;
+      expect(await changeUntil(at("16:59"))).toBe(at("17:00").toISOString());
+      expect(await changeUntil(at("17:00"))).toBeNull();
+      await set(id, { status: "requested" });
+      expect(await changeUntil(at("16:59"))).toBeNull();
+    }));
+});
+
+describe("change", () => {
+  const nextDay = "2027-01-09";
+
+  it("stores what the guest asks and what the offer keeps, and touches nothing else", () =>
+    inVenue(async ({ save, change, room, ask }, tx) => {
+      const id = idOf(await save());
+      const before = await getBooking(tx, id);
+      const read = vi.spyOn(room, "read");
+      const untilAt = new Date(nextDay + "T23:45Z");
+      const offer = vi.fn(offers({ until: null, untilAt }));
+      const to = { party: 2, zoneId: null, date: nextDay, time: "21:00" };
+      expect(await change(id, to, { offer })).toEqual({ changed: true });
+      expect(offer.mock.calls).toEqual([
+        [tx, room, { ...to, departmentId: ask.departmentId, changing: id }, now],
+      ]);
+      expect(read).toHaveBeenCalledWith(tx, expect.objectContaining({ now }));
+      expect(await getBooking(tx, id)).toEqual({
+        ...before,
+        partySize: 2,
+        wantedZoneId: null,
+        businessDay: nextDay,
+        bookingDate: nextDay,
+        bookingTime: "21:00:00",
+        arrivesAt: nextDay + "T21:00:00.000Z",
+        untilAt: untilAt.toISOString(),
+        openEnded: true,
+      });
+    }));
+
+  it.each([{ party: 3 }, { time: "19:15" }, { date: nextDay }])(
+    "gives the end back to Waitron when a guest changes %j",
+    (over) =>
+      inVenue(async ({ save, set, change }, tx) => {
+        const id = idOf(await save());
+        await set(id, { untilAt: at("22:45").toISOString(), untilSet: true });
+        const untilAt = new Date((over.date ?? businessDay) + "T20:45Z");
+        expect(await change(id, over, { offer: offers({ untilAt }) })).toEqual({ changed: true });
+        expect(await getBooking(tx, id)).toMatchObject({
+          untilAt: untilAt.toISOString(),
+          untilSet: false,
+        });
+      }),
+  );
+
+  it("leaves a staff table whose area is closed at the new time", () =>
+    inVenue(async ({ save, set, change, addTable, room, zoneId }, tx) => {
+      const { id: terrace } = await seedZone(tx, { name: "Terrace" });
+      await addTable("14", 4, terrace);
+      const id = idOf(await save(offers(), { zoneId: null }));
+      await set(id, { chosenBy: "person" });
+      vi.spyOn(room, "closedZones").mockResolvedValue([{ id: zoneId, name: "Dining" }]);
+      const read = room.read;
+      vi.spyOn(room, "read").mockImplementation(async (...args) => {
+        const found = await read(...args);
+        const units = found.layouts.get("front")!.units.filter((unit) => unit.zoneId === terrace);
+        return { ...found, layouts: new Map([["front", { units, tables: [] }]]) };
+      });
+      expect(await change(id, { zoneId: null, time: "19:15" })).toEqual({ changed: true });
+      expect(await getBooking(tx, id)).toMatchObject({
+        chosenBy: "waitron",
+        tables: [{ name: "14" }],
+      });
+    }));
+
+  it("is served until the last moment, and the same change again at any time", () =>
+    inVenue(async ({ save, change }, tx) => {
+      const id = idOf(await save());
+      expect(await change(id, { party: 3 }, { moment: at("17:00") })).toBe("not_changeable");
+      expect((await getBooking(tx, id))?.partySize).toBe(4);
+      const longer = { moment: at("16:59"), offer: offers({ untilAt: at("21:00") }) };
+      expect(await change(id, { party: 3 }, longer)).toEqual({ changed: true });
+      const changed = await getBooking(tx, id);
+      expect(changed).toMatchObject({ partySize: 3, untilAt: at("21:00").toISOString() });
+      const again = { moment: at("17:00"), offer: async () => "off" as const };
+      expect(await change(id, { party: 3 }, again)).toEqual({ changed: false });
+      expect(await getBooking(tx, id)).toEqual(changed);
+    }));
+
+  it.each(["requested", "seated", "cancelled"] as const)("refuses a booking that is %s", (from) =>
+    inVenue(async ({ save, set, change }, tx) => {
+      const id = idOf(await save());
+      await set(id, { status: from });
+      const before = await getBooking(tx, id);
+      for (const party of [4, 3]) expect(await change(id, { party })).toBe("not_changeable");
+      expect(await getBooking(tx, id)).toEqual(before);
+    }),
+  );
+
+  it.each<[unknown, CheckOffer]>([
+    ["paused", async () => "paused"],
+    [
+      { asksStaff: { asks: "partySize", asksLimit: 3 } },
+      offers({ asks: "partySize", asksLimit: 3 }),
+    ],
+  ])("leaves the booking as it was when the offer answers %j", (refusal, offer) =>
+    inVenue(async ({ save, change }, tx) => {
+      const id = idOf(await save());
+      const before = await getBooking(tx, id);
+      expect(await change(id, { party: 3 }, { offer })).toEqual(refusal);
+      expect(await getBooking(tx, id)).toEqual(before);
+    }),
+  );
+
+  it("moves a quarter of an hour and adds a guest at its own table on a full night", () =>
+    inVenue(async ({ save, change, addTable }, tx) => {
+      const id = idOf(await save(offers(), { party: 3 }));
+      await addTable("14", 4);
+      const other = idOf(await save());
+      const before = [await getBooking(tx, id), await getBooking(tx, other)];
+      expect(await change(id, { time: "19:15" })).toEqual({ changed: true });
+      expect(await getBooking(tx, id)).toMatchObject({
+        partySize: 4,
+        bookingTime: "19:15:00",
+        tables: before[0]!.tables,
+      });
+      expect(await getBooking(tx, other)).toEqual(before[1]);
+    }));
+
+  it.each(["waitron", "person"] as const)(
+    "leaves both bookings as they were when no table is left, its own chosen by %s",
+    (chosenBy) =>
+      inVenue(async ({ save, set, change }, tx) => {
+        const first = idOf(await save());
+        const id = idOf(await save(offers({ untilAt: at("22:30") }), { time: "21:00" }));
+        await set(id, { chosenBy });
+        const both = async () => [await getBooking(tx, first), await getBooking(tx, id)];
+        const before = await both();
+        expect(await change(id, { time: "20:00" })).toBe("full");
+        expect(await both()).toEqual(before);
+      }),
+  );
+
+  it("leaves both days as they were when the new day has no table", () =>
+    inVenue(async ({ save, change, book }, tx) => {
+      const id = idOf(await save());
+      const untilAt = new Date(nextDay + "T20:30Z");
+      const offer = offers({ untilAt });
+      const ids = [id, await book("19:30"), idOf(await save(offer, { date: nextDay }))];
+      const all = () => Promise.all(ids.map((each) => getBooking(tx, each)));
+      const before = await all();
+      expect(await change(id, { date: nextDay }, { offer })).toBe("full");
+      expect(await all()).toEqual(before);
+    }));
+
+  it.each([
+    ["keeps a staff table that serves", "person", { party: 4 }, "12", "person"],
+    ["leaves a staff table that is too small", "person", { party: 5 }, "14", "waitron"],
+    ["leaves a staff table outside the area asked for", "person", "terrace", "14", "waitron"],
+    ["leaves its table for another area at short notice", "waitron", "terrace", "14", "waitron"],
+  ] as const)("%s", (_, chosenBy, asked, name, chosenAfter) =>
+    inVenue(async ({ save, set, change, addTable }, tx) => {
+      const { id: terrace } = await seedZone(tx, { name: "Terrace" });
+      await addTable("14", 6, terrace);
+      const id = idOf(await save(offers(), { party: 2 }));
+      await set(id, { chosenBy });
+      const to = asked === "terrace" ? { party: 2, zoneId: terrace } : { ...asked, zoneId: null };
+      expect(await change(id, to, { moment: at("18:00"), lastChangeMinutes: 30 })).toEqual({
+        changed: true,
+      });
+      expect(await getBooking(tx, id)).toMatchObject({ chosenBy: chosenAfter, tables: [{ name }] });
+    }),
+  );
+
+  it("stays in its department when its table no longer does", () =>
+    inVenue(async ({ save, change, addTable, id: tableId, units, ask }, tx) => {
+      const id = idOf(await save());
+      const [other] = await tx
+        .insert(departments)
+        .values({ name: "Bar", tradingName: "Bar" })
+        .returning();
+      const { id: bar } = await seedZone(tx, { name: "Bar", departmentId: other!.id });
+      await tx.update(diningTables).set({ zoneId: bar }).where(eq(diningTables.id, tableId));
+      units[0]!.zoneId = bar;
+      await addTable("14", 4);
+      const untilAt = new Date(nextDay + "T20:30Z");
+      expect(await change(id, { date: nextDay }, { offer: offers({ untilAt }) })).toEqual({
+        changed: true,
+      });
+      expect(await getBooking(tx, id)).toMatchObject({
+        departmentId: ask.departmentId,
+        tables: [{ name: "14" }],
+      });
+    }));
+
+  it("refuses an id that is no booking", () =>
+    inVenue(async ({ change }) => {
+      await expect(change(randomUUID(), {})).rejects.toMatchObject({ code: "booking.not_found" });
+    }));
+});
+
+describe("cancel", () => {
+  it.each([
+    ["booked", "cancelled"],
+    ["requested", "withdrawn"],
+  ] as const)("moves %s to %s after the last moment to change, once", (from, to) =>
+    inVenue(async ({ save, set, status }, tx) => {
+      const id = idOf(await save());
+      await set(id, { status: from });
+      const late = at("20:29");
+      expect((await saves.read(tx, id, late, settings, core)).canCancel).toBe(true);
+      expect(await saves.cancel(tx, id, late)).toEqual({ freed: true });
+      expect(await status(id)).toBe(to);
+      expect((await saves.read(tx, id, late, settings, core)).canCancel).toBe(false);
+      expect(await saves.cancel(tx, id, at("20:30"))).toEqual({ freed: false });
+      expect(await status(id)).toBe(to);
+    }),
+  );
+
+  it("frees nothing when the booking had no table", () =>
+    inVenue(async ({ book }, tx) => {
+      expect(await saves.cancel(tx, await book("19:00"), now)).toEqual({ freed: false });
+    }));
+
+  it.each(["seated", "completed", "no_show", "declined", "missed"] as const)(
+    "refuses a booking that is %s",
+    (from) =>
+      inVenue(async ({ save, set, status }, tx) => {
+        const id = idOf(await save());
+        await set(id, { status: from });
+        expect(await saves.cancel(tx, id, now)).toBe("not_cancellable");
+        expect(await status(id)).toBe(from);
+      }),
+  );
+
+  it("refuses from the end of the stay", () =>
+    inVenue(async ({ save, status }, tx) => {
+      const id = idOf(await save());
+      expect((await saves.read(tx, id, at("20:30"), settings, core)).canCancel).toBe(false);
+      expect(await saves.cancel(tx, id, at("20:30"))).toBe("not_cancellable");
+      expect(await status(id)).toBe("booked");
+    }));
+
+  it("leaves a waiting payment waiting", () =>
+    inVenue(async ({ save, createdBy }, tx) => {
+      const paying = fakeCore({ nodeId: await seedNode(tx) });
+      const id = idOf(await save());
+      const { saleId } = await recordBookingAdvance(
+        tx,
+        id,
+        {
+          amount: decimal("50.00"),
+          place: "outside_waitron",
+          receivedOn: "2027-01-05",
+          invoice: { kind: "ticket" },
+          recordedBy: createdBy,
+          submissionId: randomUUID(),
+        },
+        paying.bookingAdvances,
+      );
+      const hasPayment = async () =>
+        (await saves.read(tx, id, now, settings, paying.bookingAdvances)).hasPayment;
+      expect(await hasPayment()).toBe(true);
+      expect(await saves.cancel(tx, id, now)).toEqual({ freed: true });
+      expect(await hasPayment()).toBe(true);
+      await paying.bookingAdvances.creditBookingAdvances(tx, {
+        saleIds: [saleId],
+        payments: [{ saleId, amount: decimal("50.00"), invoiceNumber: "F/1" }],
+        outcome: "given_back",
+        authz: { managementSessionId: "unused" },
+        personId: createdBy,
+      });
+      expect(await hasPayment()).toBe(false);
+    }));
+
+  it("refuses an id that is no booking", () =>
+    inVenue(async (_, tx) => {
+      await expect(saves.cancel(tx, randomUUID(), now)).rejects.toMatchObject({
+        code: "booking.not_found",
+      });
+    }));
+});
+
+it("links a staff booking that has an email, and one without is erased", () =>
+  inVenue(async ({ book, set }, tx) => {
+    const id = await book("19:00");
+    expect(await saves.link(tx, id)).toBe("erased");
+    await set(id, { email: guest.email });
+    expect(await saves.link(tx, id)).toEqual({ businessDay });
+    expect(await saves.link(tx, randomUUID())).toBeNull();
+  }));
+
+function lostTables() {
+  const lost: unknown[] = [];
+  onTestFinished(
+    subscribeToChanges(({ resources }) => {
+      for (const { type, id } of resources) if (type === "bookings.released") lost.push(id);
+    }),
+  );
+  return lost;
+}
+
+it("reports no lost table when a change finds none and the booking keeps its own", async () => {
+  const lost = lostTables();
+  await inVenue(async ({ save, change, id: tableId }, tx) => {
+    const id = idOf(await save());
+    expect(await change(id, { party: 5 })).toBe("full");
+    expect((await getBooking(tx, id))?.tables).toMatchObject([{ id: tableId }]);
+  });
+  expect(lost).toEqual([]);
+});
+
+it.each(["book", "change", "cancel"] as const)(
+  "reports another party's lost table when a guest's %s puts the room in order",
+  async (act) => {
+    vi.useFakeTimers({ toFake: ["Date"], now });
+    onTestFinished(() => void vi.useRealTimers());
+    const lost = lostTables();
+    const { other, id, room } = await withTransaction(suite.db, async (tx) => {
+      const { save, set, change, book, addTable, units, room } = await venue(tx);
+      const id = act === "book" ? undefined : idOf(await save());
+      await addTable("14", 6);
+      const other = await book("19:00", "requested");
+      await set(other, { partySize: 6 });
+      const tableId = units.pop()!.tableIds[0]!;
+      await tx.insert(bookingTables).values({ bookingId: other, tableId, position: 0 });
+      if (act === "book") idOf(await save());
+      else if (act === "change") expect(await change(id!, { party: 3 })).toEqual({ changed: true });
+      else expect(await saves.cancel(tx, id!, now)).toEqual({ freed: true });
+      return { other, id, room };
+    });
+    if (act === "cancel") {
+      expect(lost).toEqual([]);
+      await saves.arrange(suite.db, room, id!, vi.fn());
+    }
+    expect(lost).toEqual([other]);
+  },
+);

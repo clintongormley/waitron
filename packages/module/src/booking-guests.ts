@@ -1,0 +1,115 @@
+import type { Database, Transaction } from "@waitron/db";
+import type { Logger } from "@waitron/server-kit";
+import type { AllergenCode } from "@waitron/shared";
+import type { BookingRoom } from "./booking-room.js";
+import type { BookingAdvanceServices, BookingAsk, CustomerBooking } from "./booking-seats.js";
+
+/** A booking as its guest reads it: never their phone, email, allergens or note, nor a table. */
+export interface GuestBooking {
+  status: CustomerBooking["status"];
+  name: string;
+  party: number;
+  /** The area the guest chose; null for anywhere. */
+  zone: { id: string; name: string } | null;
+  /** The evening the booking belongs to; after midnight, the day before `date`. */
+  businessDay: string;
+  date: string;
+  /** `HH:MM`. */
+  time: string;
+  /** `HH:MM`; null when the table is kept for the rest of the service. */
+  until: string | null;
+  open_ended: boolean;
+  arrivesAt: string;
+  untilAt: string | null;
+  /** Null when the booking can't be changed now. */
+  changeUntil: string | null;
+  canCancel: boolean;
+  /** A payment staff could still keep or give back. */
+  hasPayment: boolean;
+}
+
+export interface GuestTimeAsk {
+  departmentId: string;
+  party: number;
+  zoneId: string | null;
+  date: string;
+  /** `HH:MM`. */
+  time: string;
+  /** The booking being changed, which does not stand in its own way. */
+  changing?: string;
+}
+
+export interface OfferedBookingTime extends BookingAsk {
+  date: string;
+  time: string;
+  businessDay: string;
+  /** `HH:MM`; null for the rest of the service. */
+  until: string | null;
+  /** When the table is free again, also when `until` is null. */
+  untilAt: Date;
+}
+
+export type BookingRefusal = "full" | "too_many" | "too_late" | "not_open" | "off" | "paused";
+
+/** Staff would have to accept it, which the guest has not agreed to. */
+export interface AsksStaff {
+  asksStaff: BookingAsk;
+}
+
+/** An offer that staff must accept comes with its `asks`, also for a booking being changed. */
+export type CheckOffer = (
+  tx: Transaction,
+  room: BookingRoom,
+  ask: GuestTimeAsk,
+  now: Date,
+) => Promise<OfferedBookingTime | BookingRefusal>;
+
+export interface GuestDetails {
+  name: string;
+  phone: string;
+  email: string;
+  /** Empty when the guest answered No. */
+  allergens: AllergenCode[];
+  note: string | null;
+  language: string;
+}
+
+/** What the public addresses do with one booking. The caller has checked the guest's key. */
+export interface BookingGuestSaves {
+  /** Null for no such booking; "erased" when it holds no email. */
+  link(tx: Transaction, id: string): Promise<{ businessDay: string } | "erased" | null>;
+  read(
+    tx: Transaction,
+    id: string,
+    now: Date,
+    settings: { lastChangeMinutes: number },
+    core: Pick<BookingAdvanceServices, "describeAdvances">,
+  ): Promise<GuestBooking>;
+  /** Cancels a booking and withdraws a request; one already cancelled or withdrawn stays as it is.
+   * After `freed`, the caller runs {@link arrange} once this has committed. */
+  cancel(tx: Transaction, id: string, now: Date): Promise<{ freed: boolean } | "not_cancellable">;
+  /** A refusal leaves nothing stored, also when the caller's transaction goes on. Only a `kind` of
+   * "request" is stored as a request, and it is booked at once where nobody has to accept it. */
+  book(
+    tx: Transaction,
+    ask: Omit<GuestTimeAsk, "changing"> & { kind: "booking" | "request"; guest: GuestDetails },
+    offer: CheckOffer,
+    room: BookingRoom,
+    now: Date,
+  ): Promise<{ id: string } | AsksStaff | BookingRefusal>;
+  /** Saves the booking as asked, in one transaction with the rooms of its old and new day; one
+   * already as asked stays as it is. After `changed`, the caller runs {@link arrange} once this has
+   * committed. A refusal leaves the booking and its tables as they were. */
+  change(
+    tx: Transaction,
+    id: string,
+    ask: Omit<GuestTimeAsk, "changing" | "departmentId">,
+    settings: { lastChangeMinutes: number },
+    offer: CheckOffer,
+    room: BookingRoom,
+    now: Date,
+  ): Promise<{ changed: boolean } | AsksStaff | BookingRefusal | "not_changeable">;
+  /** Puts the room of the booking's day in order, in a transaction of its own. A failure is logged,
+   * never thrown. */
+  arrange(db: Database, room: BookingRoom, id: string, log: Logger): Promise<void>;
+}
