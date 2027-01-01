@@ -69,3 +69,111 @@ it("shows only the local archive date, version or action for box events", () => 
     });
   }
 });
+
+it("shows only the named settings group and omits automatic and internal saves", () => {
+  const saved = { ...entry, kind: "settings.saved", data: { revision: 92 } } as const;
+  for (const [subjectId, name] of Object.entries({
+    venue: "Venue",
+    business_day: "Business day",
+    payments: "Payments",
+    menu: "New products",
+    modules: "Modules",
+    adjustments: "Cancellations and discounts",
+    online_booking: "Online booking",
+    collection: "Online collection",
+    venue_printers: "Venue printers",
+    department_printers: "Department receipt printers",
+    mail: "Mail server",
+    guest_mail: "Guest emails",
+    daily_report_mail: "Daily Sales & takings email",
+    recovery_pack: "Recovery pack",
+    cloud_error_reports: "Automatic error reports",
+    workforce: "Staff hours",
+  })) {
+    expect(activityText({ ...saved, subjectId }, "en-GB", "UTC"), subjectId).toEqual({
+      group: "settings",
+      sentence: "Saved settings: " + name,
+    });
+  }
+  expect(activityText({ ...saved, subjectId: "collection_pause" }, "en-GB", "UTC")?.sentence).toBe(
+    "Paused or resumed collection orders",
+  );
+  for (const subjectId of ["equipment_not_needed", "still_to_do", "backup_watch", "unknown"]) {
+    expect(activityText({ ...saved, subjectId }, "en-GB", "UTC")).toBeUndefined();
+  }
+  expect(
+    activityText({ ...saved, subjectId: "mail", personId: null }, "en-GB", "UTC"),
+  ).toBeUndefined();
+});
+
+it("reports the changed business field or connection without its private values", () => {
+  const data = { keyVersion: 42 };
+  for (const [event, sentence] of [
+    [{ kind: "venue.bank_account_changed", data: {} }, "Changed the bank account"],
+    [{ kind: "taxpayer.domicile_changed", data: {} }, "Changed the business address"],
+    [{ kind: "taxpayer.tax_id_changed", data: {} }, "Changed the tax number"],
+    [
+      { kind: "taxpayer.legal_name_changed", data: { from: "Oak", to: "Pine" } },
+      "Changed the business name from Oak to Pine",
+    ],
+    [
+      { kind: "credentials.saved", subjectId: "email.smtp", data },
+      "Saved the connection to the mail server",
+    ],
+    [
+      { kind: "credentials.saved", subjectId: "payments.sumup", data },
+      "Saved the connection to SumUp",
+    ],
+    [
+      { kind: "credentials.removed", subjectId: "payments.stripe", data },
+      "Removed the connection to Stripe",
+    ],
+    [
+      { kind: "credentials.saved", subjectId: "fiscal.aeat", data },
+      "Installed the AEAT certificate",
+    ],
+    [
+      { kind: "credentials.removed", subjectId: "fiscal.aeat", data },
+      "Removed the AEAT certificate",
+    ],
+  ] as const) {
+    expect(activityText({ ...entry, ...event }, "en-GB", "UTC"), event.kind).toEqual({
+      group: "settings",
+      sentence,
+    });
+  }
+});
+
+it("shows the requested calendar period and only the accountant file's totals", () => {
+  const range = { from: "2026-12-01", to: "2026-12-31" };
+  const month = "2026-12";
+  for (const [event, sentence, detail] of [
+    [
+      { kind: "payroll_export.downloaded", data: { month } },
+      "Downloaded the payroll file: December 2026",
+      undefined,
+    ],
+    [
+      { kind: "tax_office.month_requested", data: { month, invoices: 8 } },
+      "Asked for the tax office's invoices: December 2026",
+      undefined,
+    ],
+    [
+      { kind: "deferred_payment_export.downloaded", data: { ...range, rows: 42 } },
+      "Downloaded the deferred payments: 1 – 31 Dec 2026",
+      undefined,
+    ],
+    [
+      { kind: "accountant_export.downloaded", data: { ...range, invoices: 1, purchases: 38 } },
+      "Downloaded the accountant's file: 1 – 31 Dec 2026",
+      "1 invoice, 38 purchases",
+    ],
+  ] as const) {
+    const row = activityText({ ...entry, ...event }, "en-GB", "America/New_York");
+    expect({ ...row, sentence: row?.sentence.replaceAll("\u00a0", " ") }).toEqual({
+      group: "downloads",
+      sentence,
+      detail,
+    });
+  }
+});

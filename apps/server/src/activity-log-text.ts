@@ -1,5 +1,10 @@
 import type { ActivityEntry } from "@waitron/db";
-import { formatAbsoluteDate, type SupportedLocale } from "@waitron/shared";
+import {
+  formatAbsoluteDate,
+  formatMonthInSentence,
+  formatDateRange,
+  type SupportedLocale,
+} from "@waitron/shared";
 import { activityWords } from "./i18n/activity-log.js";
 
 export function activityText(entry: ActivityEntry, locale: SupportedLocale, timeZone: string) {
@@ -38,13 +43,64 @@ export function activityText(entry: ActivityEntry, locale: SupportedLocale, time
       return { group: "box", sentence: words.confirmed };
     case "backup.downloaded":
       return { group: "downloads", sentence: words.download };
-    case "settings.saved":
-      if (entry.personId && entry.subjectId === "backup")
-        return { group: "settings", sentence: words.backups };
+    case "payroll_export.downloaded":
+    case "tax_office.month_requested": {
+      const label = entry.kind === "payroll_export.downloaded" ? words.payroll : words.taxOffice;
+      return {
+        group: "downloads",
+        sentence: label + ": " + formatMonthInSentence(entry.data.month, locale),
+      };
+    }
+    case "deferred_payment_export.downloaded":
+      return {
+        group: "downloads",
+        sentence: words.deferred + ": " + formatDateRange(entry.data.from, entry.data.to, locale),
+      };
+    case "accountant_export.downloaded": {
+      const { from, to, invoices, purchases } = entry.data;
+      return {
+        group: "downloads",
+        sentence: words.accountant + ": " + formatDateRange(from, to, locale),
+        detail: `${invoices} ${invoices === 1 ? words.invoice : words.invoices}, ${purchases} ${purchases === 1 ? words.purchase : words.purchases}`,
+      };
+    }
+    case "settings.saved": {
+      if (!entry.personId) break;
+      if (entry.subjectId === "collection_pause")
+        return { group: "settings", sentence: words.pause };
+      const settings: Readonly<Record<string, string>> = words.settings;
+      if (Object.hasOwn(settings, entry.subjectId))
+        return { group: "settings", sentence: words.saved + ": " + settings[entry.subjectId] };
       break;
-    case "credentials.removed":
-      if (entry.subjectId === "backup.archive")
-        return { group: "settings", sentence: words.archiveRemoved };
+    }
+    case "venue.bank_account_changed":
+      return { group: "settings", sentence: words.bank };
+    case "taxpayer.domicile_changed":
+      return { group: "settings", sentence: words.address };
+    case "taxpayer.tax_id_changed":
+      return { group: "settings", sentence: words.taxId };
+    case "taxpayer.legal_name_changed":
+      return { group: "settings", sentence: words.business(entry.data.from, entry.data.to) };
+    case "credentials.saved":
+    case "credentials.removed": {
+      const saved = entry.kind === "credentials.saved";
+      if (entry.subjectId === "fiscal.aeat")
+        return { group: "settings", sentence: saved ? words.install : words.uninstall };
+      if (saved && entry.subjectId === "backup.archive") break;
+      const services: Readonly<Record<string, string>> = {
+        "payments.sumup": "SumUp",
+        "payments.stripe": "Stripe",
+        "email.smtp": words.mail,
+        "backup.archive": words.storage,
+        "backup.stream": words.storage,
+      };
+      const service = services[entry.subjectId];
+      if (typeof service === "string")
+        return {
+          group: "settings",
+          sentence: saved ? words.connect(service) : words.disconnect(service),
+        };
+    }
   }
   return undefined;
 }
