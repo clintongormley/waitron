@@ -712,7 +712,9 @@ it.each([
     const { app } = await reloadHoldingKey(ownerStatus({ status, consumptionIntent }));
     const owner = await screen(app, "first-owner");
     await expect.poll(() => enabled(owner, "start-again")).toBe(true);
-    expect(owner.textContent).toContain("The box no longer lets this page carry this setup on.");
+    expect(owner.textContent).toContain(
+      "This page no longer controls this setup, so it can't continue it. This setup may have been continued or stopped from another page or device.",
+    );
     expect(owner.textContent).not.toContain("resolve the incident");
   },
 );
@@ -728,7 +730,7 @@ it.each(["en-GB", "es-ES"])(
       expect(words).toBe(
         locale === "es-ES"
           ? setupEs["shell.first_setup.owner_required"]
-          : "The box no longer lets this page carry this setup on.",
+          : "This page no longer controls this setup, so it can't continue it. This setup may have been continued or stopped from another page or device.",
       );
     } finally {
       setLocale("en-GB");
@@ -754,7 +756,7 @@ it.each([false, true])(
       .toContain(
         resolution
           ? "Setup stopped before it finished"
-          : "The box no longer lets this page carry this setup on.",
+          : "This page no longer controls this setup, so it can't continue it. This setup may have been continued or stopped from another page or device.",
       );
     expect(requests.filter((r) => r.path.endsWith("/claim"))).toEqual([]);
   },
@@ -815,7 +817,9 @@ it("shows the duplicate-tab refusal without discarding the original owner's proo
   const recovery = await screen(second.app, "first-owner");
   expect(
     (recovery.querySelector("wt-form-actions") as HTMLElement & { error: string }).error,
-  ).toContain("Another setup attempt owns this venue.");
+  ).toContain(
+    "This request wasn't carried out. This setup may have changed after this page last read it. Reload this page to see where this setup is now.",
+  );
   expect(sessionStorage.getItem(FIRST_SETUP_SESSION_KEY)).toBe(saved);
   expect(first.app.shadowRoot!.querySelector("[data-test=screen-cert]")).not.toBeNull();
   expect(second.requests.filter((request) => request.path.endsWith("/claim"))).toEqual([]);
@@ -1168,7 +1172,7 @@ it("explains why an installed host refused the disk slot during activation", asy
     params: { reason: "unsupported", detail: "unknown_request" },
   });
   expect(ownerWords(owner)).toBe(
-    "The box could not prepare the disk for the master key because its disk service was unavailable.",
+    "This box couldn't prepare its disk for the master key, because its disk service wasn't available. Try again in a minute.",
   );
   expect(enabled(owner, "reconnect-first")).toBe(true);
 });
@@ -1176,7 +1180,7 @@ it("explains why an installed host refused the disk slot during activation", asy
 for (const [locale, expected, ownerStrings] of [
   [
     "en-GB",
-    "The box's time was set from this device, but the box could not save a note of that change, so setup cannot finish yet.",
+    "This box's time was set from this device, but the record of that change couldn't be saved, so setup hasn't finished. Try again.",
     initialOwnerStrings.en,
   ],
   ["es-ES", setupEs["shell.first_setup.clock_step_unsaved"], initialOwnerStrings.es],
@@ -1199,7 +1203,8 @@ for (const [locale, expected, ownerStrings] of [
   });
 
 const UNREADABLE_EXPORT = {
-  "en-GB": "The box can no longer read the configuration export imported earlier.",
+  "en-GB":
+    "This box can no longer read the configuration export you imported, so this setup can't continue. Reload this page to see how to continue.",
   "es-ES": setupEs["shell.first_setup.configuration_unreadable"],
 } as const;
 const ownerControls = (owner: HTMLElement) =>
@@ -1331,7 +1336,9 @@ it.each(["abandoned", "uncertain"])(
     owner.querySelector<HTMLElement>("[data-test=reconnect-first]")!.click();
     await expect
       .poll(() => owner.textContent)
-      .toContain("The box no longer lets this page carry this setup on.");
+      .toContain(
+        "This page no longer controls this setup, so it can't continue it. This setup may have been continued or stopped from another page or device.",
+      );
     expect(owner.querySelector("[data-test=replace-attempt]")).toBeNull();
     expect(requests.filter((r) => r.path.endsWith("/claim"))).toHaveLength(1);
   },
@@ -1356,7 +1363,7 @@ it("keeps the attempt when abandonment is refused", async () => {
       () =>
         (owner.querySelector("wt-form-actions") as (HTMLElement & { error: string }) | null)?.error,
     )
-    .toContain("Another setup attempt");
+    .toContain("This setup may have changed");
   expect(owner.querySelector("[data-test=replace-attempt]")).toBeNull();
 });
 it("refuses a direct provision action while owner confirmations are incomplete", async () => {

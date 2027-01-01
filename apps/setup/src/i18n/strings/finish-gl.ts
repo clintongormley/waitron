@@ -58,7 +58,7 @@ export const finishGl: Record<keyof typeof finishEn, string> = {
   "provisioning.slow":
     "Está tardando máis do habitual. Mantén esta páxina aberta para que siga comprobándoo.",
   "provisioning.attention":
-    "O servidor volve estar dispoñible, pero aínda non pode cobrar. Mantén esta páxina aberta.",
+    "O servidor reiniciouse, pero aínda non pode cobrar. Mantén esta páxina aberta. A comprobación repítese automaticamente.",
   "done.slow_restart":
     "Está tardando máis do habitual. Restaurar unha copia de seguridade grande pode levar varios minutos. Mantén esta páxina aberta para que siga comprobándoo.",
   "done.extended_restart":

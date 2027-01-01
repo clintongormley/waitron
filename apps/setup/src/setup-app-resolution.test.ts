@@ -509,10 +509,10 @@ const shellText = (locale: string) => (locale.startsWith("es") ? shellEs : shell
 
 it("the unfinished-deletion message is the owner's words, in English and Spanish", () => {
   expect(shellEn["shell.first_setup.start_again_incomplete"]).toBe(
-    "Deletion interrupted. Reload the page to continue.",
+    "This box hasn't finished deleting the old setup. Reload this page to see how to continue.",
   );
   expect(shellEs["shell.first_setup.start_again_incomplete"]).toBe(
-    "Borrado interrumpido. Recarga la página para continuar.",
+    "Este servidor no ha terminado de borrar la configuración anterior. Recarga esta página para ver cómo continuar.",
   );
 });
 it.each(["en-GB", "es-ES"])(
@@ -722,23 +722,21 @@ for (const locale of ["en-GB", "es-ES"] as const)
 
 it("the repair page's words for a setup this page cannot carry on and an uncertain attempt, in English and Spanish", () => {
   expect(shellEn["shell.first_setup.owner_required"]).toBe(
-    "The box no longer lets this page carry this setup on.",
+    "This page no longer controls this setup, so it can't continue it. This setup may have been continued or stopped from another page or device.",
   );
   expect(shellEs["shell.first_setup.owner_required"]).toBe(
-    "El servidor ya no deja que esta página continúe esta configuración.",
+    "Esta página ya no controla esta configuración, así que no puede continuarla. Puede que se haya continuado o detenido desde otra página o dispositivo.",
   );
-  expect(shellEn["shell.first_setup.attempt_uncertain"]).toBe("Setup was interrupted.");
-  expect(shellEs["shell.first_setup.attempt_uncertain"]).toBe("Se interrumpió la configuración.");
+  expect(shellEn["shell.first_setup.attempt_uncertain"]).toBe(
+    "This box has an unfinished first setup. Reload this page to see how to continue.",
+  );
+  expect(shellEs["shell.first_setup.attempt_uncertain"]).toBe(
+    "Este servidor tiene una primera configuración sin terminar. Recarga esta página para ver cómo continuar.",
+  );
 });
 
 const ATTEMPT_INVALID_EN =
-  "Waitron cannot read or save part of what it keeps about this setup, so this step cannot go on.";
-it("says why an unreadable or unsavable setup cannot continue, in English and Spanish", () => {
-  expect(shellEn["shell.first_setup.attempt_invalid"]).toBe(ATTEMPT_INVALID_EN);
-  expect(shellEs["shell.first_setup.attempt_invalid"]).toBe(
-    "Waitron no puede leer o guardar parte de lo que conserva sobre esta configuración, así que este paso no puede seguir.",
-  );
-});
+  "This box couldn't read or save its record of this setup, so this step has stopped. Reload this page to check this setup again.";
 
 const shownErrors = (app: SetupApp) => formErrors(app).filter(Boolean);
 it("a tab whose own copy of the setup is damaged shows the same words after a reload, and a new tab reaches Start again", async () => {

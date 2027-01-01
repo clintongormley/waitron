@@ -9,6 +9,15 @@ import { venueEn } from "./strings/venue.js";
 import { currentLocale, setLocale, t } from "./t.js";
 import { masterKeyFieldWords, wordsLanguage } from "./master-key-words.js";
 
+it("says why an unreadable or unsavable setup cannot continue, in English and Spanish", () => {
+  expect(en["shell.first_setup.attempt_invalid"]).toBe(
+    "This box couldn't read or save its record of this setup, so this step has stopped. Reload this page to check this setup again.",
+  );
+  expect(es["shell.first_setup.attempt_invalid"]).toBe(
+    "Este servidor no ha podido leer o guardar su registro de esta configuración, así que este paso se ha detenido. Recarga esta página para volver a comprobar esta configuración.",
+  );
+});
+
 it("names the master key in the Galician preview", () => {
   const previous = currentLocale();
   try {

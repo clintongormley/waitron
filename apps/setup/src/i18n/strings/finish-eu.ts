@@ -57,7 +57,7 @@ export const finishEu: Record<keyof typeof finishEn, string> = {
   "provisioning.slow":
     "Ohi baino gehiago luzatzen ari da. Eduki orri hau irekita, egiaztatzen jarrai dezan.",
   "provisioning.attention":
-    "Waitron zerbitzaria berriz martxan dago, baina oraindik ezin du salmentarik erregistratu. Eduki orri hau irekita.",
+    "Zerbitzaria berrabiarazi da, baina oraindik ezin du salmentarik egin. Utzi orri hau irekita. Egiaztapena automatikoki errepikatuko da.",
   "done.slow_restart":
     "Ohi baino gehiago luzatzen ari da. Segurtasun-kopia handi bat leheneratzeak hainbat minutu behar izan ditzake. Eduki orri hau irekita, egiaztatzen jarrai dezan.",
   "done.extended_restart":

@@ -12,34 +12,41 @@ export const shellEn = {
   "shell.problem_report.description_invalid":
     "Use up to 2,000 characters and remove unsupported characters.",
   "shell.problem_report.download": "Download report",
-  "shell.problem_report.download_failed": "Could not create the download.",
+  "shell.problem_report.download_failed":
+    "This report wasn't downloaded. Press Download report to try again.",
 
-  "shell.first_setup.owner_required": "The box no longer lets this page carry this setup on.",
-  "shell.first_setup.attempt_conflict": "Another setup attempt owns this venue.",
-  "shell.first_setup.attempt_uncertain": "Setup was interrupted.",
+  "shell.first_setup.owner_required":
+    "This page no longer controls this setup, so it can't continue it. This setup may have been continued or stopped from another page or device.",
+  "shell.first_setup.attempt_conflict":
+    "This request wasn't carried out. This setup may have changed after this page last read it. Reload this page to see where this setup is now.",
+  "shell.first_setup.attempt_uncertain":
+    "This box has an unfinished first setup. Reload this page to see how to continue.",
   "shell.setup_not_accepted":
-    "This box did not accept this request from this page, so nothing changed. Reload starts setup again from its first screen; what you typed on this page is not kept.",
-  "shell.setup_conflict": "Another setup on this box is in the way, so the box did not do this.",
+    "This box refused this request, because it didn't come from the box's own page over a secure connection. Open this box's own address, starting with https://, then try again.",
+  "shell.setup_conflict":
+    "This request wasn't carried out. This setup may have changed after this page last read it. Reload this page to see where this setup is now.",
   "shell.provisioning.first_setup_held":
-    "This box holds an unfinished first setup, so it sets nothing else up while that setup is there.",
+    "This box has an unfinished first setup, so nothing else can be set up on it yet. Reload this page to see your choices for the unfinished setup.",
   "shell.restore.first_setup_held":
-    "This box holds an unfinished first setup, so it restores no copy while that setup is there.",
+    "This box has an unfinished first setup, so this backup wasn't restored. Reload this page to see your choices for the unfinished setup.",
   "shell.reset.first_setup_held":
-    "This box holds an unfinished first setup, so it resets nothing while that setup is there.",
+    "This box has an unfinished first setup, so it wasn't reset. Reload this page to see your choices for the unfinished setup.",
   "shell.first_setup.attempt_invalid":
-    "Waitron cannot read or save part of what it keeps about this setup, so this step cannot go on.",
-  "shell.first_setup.start_again_incomplete": "Deletion interrupted. Reload the page to continue.",
+    "This box couldn't read or save its record of this setup, so this step has stopped. Reload this page to check this setup again.",
+  "shell.first_setup.start_again_incomplete":
+    "This box hasn't finished deleting the old setup. Reload this page to see how to continue.",
   "shell.first_setup.disk_full":
-    "The box's disk is full, so Waitron cannot save anything. The box can clear old logs and crash reports when it restarts. If the disk is still full afterwards, Waitron cannot free more space on its own. Reinstalling Waitron erases the box's data, including sales. Only data in a backup can be restored afterwards.",
+    "This box's disk is full, so Waitron can't save anything. Restart the box so that it can delete old logs and crash reports, then try again. If the disk is still full, Waitron can't free more space by itself: reinstalling it erases this box's data, including sales, and only data in a backup can be restored.",
   "shell.first_setup.disk_full_restart_unknown":
     "The box's disk is full, so Waitron cannot save anything. Reinstalling Waitron erases the box's data, including sales. Only data in a backup can be restored afterwards.",
-  "shell.first_setup.series_minute_taken": "Setup could not finish. This is a fault in Waitron.",
+  "shell.first_setup.series_minute_taken":
+    "Setup couldn't finish, because the name Waitron chose for this installation is already in use. This is a fault in Waitron. Reload this page to see how to continue.",
   "shell.first_setup.configuration_unreadable":
-    "The box can no longer read the configuration export imported earlier.",
+    "This box can no longer read the configuration export you imported, so this setup can't continue. Reload this page to see how to continue.",
   "shell.first_setup.clock_step_unsaved":
-    "The box's time was set from this device, but the box could not save a note of that change, so setup cannot finish yet.",
+    "This box's time was set from this device, but the record of that change couldn't be saved, so setup hasn't finished. Try again.",
   "shell.clock_step_unsaved":
-    "The box's time was set from this device, but the box could not save a note of that change, so this step cannot finish yet.",
+    "This box's time was set from this device, but the record of that change couldn't be saved, so this step hasn't finished. Try again.",
 
   "shell.document_title": "Waitron — set up your box",
   "shell.reload": "Reload",
@@ -57,10 +64,11 @@ export const shellEn = {
   "shell.connection.provision_secure":
     "This page isn't using a secure connection, so the box can't show your master key here. Set up the secure connection, then try again.",
 
-  "shell.not_ready": "The box isn't ready yet.",
+  "shell.not_ready": "This box isn't ready for this step yet. Wait a minute, then try again.",
   "shell.operation_conflict":
-    "This box holds saved setup work that does not match this request, so it did not do this one.",
-  "shell.already_provisioning": "Setup is already in progress on this box.",
+    "This box already has a different setup saved, so this one wasn't carried out. Reload this page to see where the saved setup is.",
+  "shell.already_provisioning":
+    "This box is busy with another setup step, so this request wasn't carried out. Wait for that step to finish, then reload this page.",
   "shell.already_provisioned": "This box is already set up.",
 
   "shell.venue_error.territory_country_mismatch": "The country must match the fiscal territory.",
@@ -78,15 +86,18 @@ export const shellEn = {
   "shell.fiscal_test.required":
     "This box can't take real sales yet, because it couldn't confirm that the tax agency (AEAT) accepted a test invoice for this setup. Reload this page to see how to continue.",
 
-  "shell.provision.usb_demo_refused": "Demo is unavailable on this box.",
+  "shell.provision.usb_demo_refused":
+    "Demo isn't available on a box installed from the Waitron USB drive. Reload this page, then choose another option.",
   "shell.provision.throwaway_refused":
-    "This box is stamped for production, so it does not offer Demo or Prepare your restaurant.",
+    "This box is set up for real sales, so Demo and Prepare your restaurant aren't available. Reload this page, then choose another option.",
 
   "shell.disk_master_key.unavailable":
-    "The box could not prepare the disk for the master key because its disk service was unavailable.",
-  "shell.disk_master_key.retry": "The box could not prepare the disk for the master key.",
+    "This box couldn't prepare its disk for the master key, because its disk service wasn't available. Try again in a minute.",
+  "shell.disk_master_key.retry":
+    "This box couldn't prepare its disk for the master key. Try again in a minute.",
   "shell.provision.failed": "Request unsuccessful, please try again.",
-  "shell.provision.no_reply": "Setup could not get a reply from the box.",
+  "shell.provision.no_reply":
+    "The box didn't reply, so this page can't tell whether this step finished. Check that the box is switched on and connected to the network, then try again.",
 
   "shell.adopt.vault_not_empty":
     "This box already holds saved keys for other services, and joining would make them unreadable for good. Nothing was changed.",
@@ -148,7 +159,8 @@ export const shellEn = {
   "shell.bucket.request_failed": "The backup location did not answer or refused access.",
   "shell.bucket.disk_full":
     "This box's disk filled while the copy was downloading. Nothing on this box was changed.",
-  "shell.bucket.already_provisioning": "Setup is already in progress on this box.",
+  "shell.bucket.already_provisioning":
+    "This box is busy with another setup step, so this request wasn't carried out. Wait for that step to finish, then try again.",
   "shell.bucket.request_invalid": "The box rejected the details.",
 
   "shell.cloud.other_version":
@@ -218,39 +230,41 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
   "shell.problem_report.description_invalid":
     "Usa hasta 2000 caracteres y elimina los caracteres no admitidos.",
   "shell.problem_report.download": "Descargar informe",
-  "shell.problem_report.download_failed": "No se ha podido crear la descarga.",
+  "shell.problem_report.download_failed":
+    "Este informe no se ha descargado. Pulsa «Descargar informe» para volver a intentarlo.",
 
   "shell.first_setup.owner_required":
-    "El servidor ya no deja que esta página continúe esta configuración.",
+    "Esta página ya no controla esta configuración, así que no puede continuarla. Puede que se haya continuado o detenido desde otra página o dispositivo.",
   "shell.first_setup.attempt_conflict":
-    "Otro intento de configuración tiene el control de este local.",
-  "shell.first_setup.attempt_uncertain": "Se interrumpió la configuración.",
+    "Esta petición no se ha llevado a cabo. Puede que esta configuración haya cambiado después de que esta página la leyera por última vez. Recarga esta página para ver en qué punto está.",
+  "shell.first_setup.attempt_uncertain":
+    "Este servidor tiene una primera configuración sin terminar. Recarga esta página para ver cómo continuar.",
   "shell.setup_not_accepted":
-    "Este servidor no ha aceptado esta petición desde esta página, así que no ha cambiado nada. Recargar empieza la configuración de nuevo desde su primera pantalla; lo que has escrito en esta página no se guarda.",
+    "Este servidor ha rechazado esta petición, porque no venía de la página del propio servidor con una conexión segura. Abre la dirección de este servidor que empieza por https:// y vuelve a intentarlo.",
   "shell.setup_conflict":
-    "Otra configuración de este servidor lo impide, así que el servidor no lo ha hecho.",
+    "Esta petición no se ha llevado a cabo. Puede que esta configuración haya cambiado después de que esta página la leyera por última vez. Recarga esta página para ver en qué punto está.",
   "shell.provisioning.first_setup_held":
-    "Este servidor tiene una primera configuración sin terminar, así que no configura nada más mientras esa configuración siga ahí.",
+    "Este servidor tiene una primera configuración sin terminar, así que todavía no se puede configurar nada más. Recarga esta página para ver qué puedes hacer con ella.",
   "shell.restore.first_setup_held":
-    "Este servidor tiene una primera configuración sin terminar, así que no restaura ninguna copia mientras esa configuración siga ahí.",
+    "Este servidor tiene una primera configuración sin terminar, así que esta copia no se ha restaurado. Recarga esta página para ver qué puedes hacer con ella.",
   "shell.reset.first_setup_held":
-    "Este servidor tiene una primera configuración sin terminar, así que no restablece nada mientras esa configuración siga ahí.",
+    "Este servidor tiene una primera configuración sin terminar, así que no se ha restablecido. Recarga esta página para ver qué puedes hacer con ella.",
   "shell.first_setup.attempt_invalid":
-    "Waitron no puede leer o guardar parte de lo que conserva sobre esta configuración, así que este paso no puede seguir.",
+    "Este servidor no ha podido leer o guardar su registro de esta configuración, así que este paso se ha detenido. Recarga esta página para volver a comprobar esta configuración.",
   "shell.first_setup.start_again_incomplete":
-    "Borrado interrumpido. Recarga la página para continuar.",
+    "Este servidor no ha terminado de borrar la configuración anterior. Recarga esta página para ver cómo continuar.",
   "shell.first_setup.disk_full":
-    "El disco del servidor está lleno, así que Waitron no puede guardar nada. Al arrancar, el servidor puede eliminar registros e informes de fallos antiguos. Si después el disco sigue lleno, Waitron no puede liberar más espacio por sí solo. Reinstalar Waitron borra los datos del servidor, incluidas las ventas. Después, solo se pueden restaurar los datos guardados en una copia de seguridad.",
+    "El disco de este servidor está lleno, así que Waitron no puede guardar nada. Reinicia el servidor para que pueda eliminar registros e informes de fallos antiguos y vuelve a intentarlo. Si el disco sigue lleno, Waitron no puede liberar más espacio por sí solo: reinstalarlo borra los datos de este servidor, incluidas las ventas, y solo se pueden restaurar los datos de una copia de seguridad.",
   "shell.first_setup.disk_full_restart_unknown":
     "El disco del servidor está lleno, así que Waitron no puede guardar nada. Reinstalar Waitron borra los datos del servidor, incluidas las ventas. Después, solo se pueden restaurar los datos guardados en una copia de seguridad.",
   "shell.first_setup.series_minute_taken":
-    "No se pudo completar la configuración. Es un fallo de Waitron.",
+    "La configuración no ha podido terminar, porque el nombre que Waitron eligió para esta instalación ya está en uso. Es un fallo de Waitron. Recarga esta página para ver cómo continuar.",
   "shell.first_setup.configuration_unreadable":
-    "El servidor ya no puede leer la exportación de configuración importada antes.",
+    "Este servidor ya no puede leer la exportación de configuración que importaste, así que esta configuración no puede continuar. Recarga esta página para ver qué puedes hacer.",
   "shell.first_setup.clock_step_unsaved":
-    "La hora del servidor se puso desde este dispositivo, pero el servidor no pudo guardar una nota de ese cambio, así que la configuración todavía no puede terminar.",
+    "La hora de este servidor se ha puesto desde este dispositivo, pero no se ha podido guardar el registro de ese cambio, así que la configuración no ha terminado. Vuelve a intentarlo.",
   "shell.clock_step_unsaved":
-    "La hora del servidor se puso desde este dispositivo, pero el servidor no pudo guardar una nota de ese cambio, así que este paso todavía no puede terminar.",
+    "La hora de este servidor se ha puesto desde este dispositivo, pero no se ha podido guardar el registro de ese cambio, así que este paso no ha terminado. Vuelve a intentarlo.",
 
   "shell.document_title": "Waitron — configura tu servidor",
   "shell.reload": "Recargar",
@@ -268,10 +282,12 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
   "shell.connection.provision_secure":
     "Esta página no usa una conexión segura, así que el servidor no puede mostrarte aquí la clave maestra. Configura la conexión segura y vuelve a intentarlo.",
 
-  "shell.not_ready": "El servidor aún no está listo.",
+  "shell.not_ready":
+    "Este servidor todavía no está listo para este paso. Espera un minuto y vuelve a intentarlo.",
   "shell.operation_conflict":
-    "Este servidor tiene guardado un trabajo de configuración que no coincide con esta solicitud, así que no ha hecho esta.",
-  "shell.already_provisioning": "La configuración ya está en curso en este servidor.",
+    "Este servidor ya tiene guardada otra configuración, así que esta no se ha llevado a cabo. Recarga esta página para ver en qué punto está la que tiene guardada.",
+  "shell.already_provisioning":
+    "Este servidor está ocupado con otro paso de la configuración, así que esta petición no se ha llevado a cabo. Espera a que termine ese paso y recarga esta página.",
   "shell.already_provisioned": "Este servidor ya está configurado.",
 
   "shell.venue_error.territory_country_mismatch":
@@ -291,16 +307,18 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
   "shell.fiscal_test.required":
     "Este servidor todavía no puede registrar ventas reales, porque no ha podido confirmar que la AEAT haya aceptado una factura de prueba para esta configuración. Recarga esta página para ver cómo continuar.",
 
-  "shell.provision.usb_demo_refused": "Demostración no está disponible en este servidor.",
+  "shell.provision.usb_demo_refused":
+    "Demostración no está disponible en un servidor instalado desde la memoria USB de Waitron. Recarga esta página y elige otra opción.",
   "shell.provision.throwaway_refused":
-    "Este servidor está marcado para producción, así que no ofrece Demostración ni Prepara tu restaurante.",
+    "Este servidor está preparado para ventas reales, así que Demostración y Prepara tu restaurante no están disponibles. Recarga esta página y elige otra opción.",
 
   "shell.disk_master_key.unavailable":
-    "El servidor no ha podido preparar el disco para la clave maestra porque su servicio de disco no estaba disponible.",
+    "Este servidor no ha podido preparar su disco para la clave maestra, porque su servicio de disco no estaba disponible. Vuelve a intentarlo en un minuto.",
   "shell.disk_master_key.retry":
-    "El servidor no ha podido preparar el disco para la clave maestra.",
+    "Este servidor no ha podido preparar su disco para la clave maestra. Vuelve a intentarlo en un minuto.",
   "shell.provision.failed": "No se pudo completar la solicitud. Inténtalo de nuevo.",
-  "shell.provision.no_reply": "No se recibió respuesta del servidor durante la configuración.",
+  "shell.provision.no_reply":
+    "El servidor no ha respondido, así que esta página no puede saber si este paso ha terminado. Comprueba que el servidor esté encendido y conectado a la red, y vuelve a intentarlo.",
 
   "shell.adopt.vault_not_empty":
     "Este servidor ya guarda claves de otros servicios y, al unirlo, dejarían de poder leerse para siempre. No se ha cambiado nada.",
@@ -366,7 +384,8 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
     "La ubicación de la copia de seguridad no ha respondido o ha rechazado el acceso.",
   "shell.bucket.disk_full":
     "El disco de este servidor se ha llenado mientras se descargaba la copia. No se ha cambiado nada en este servidor.",
-  "shell.bucket.already_provisioning": "La configuración ya está en curso en este servidor.",
+  "shell.bucket.already_provisioning":
+    "Este servidor está ocupado con otro paso de la configuración, así que esta petición no se ha llevado a cabo. Espera a que termine ese paso y vuelve a intentarlo.",
   "shell.bucket.request_invalid": "El servidor ha rechazado los datos.",
 
   "shell.cloud.other_version":
@@ -436,39 +455,41 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
   "shell.problem_report.description_invalid":
     "Fes servir un màxim de 2.000 caràcters i treu els caràcters no admesos.",
   "shell.problem_report.download": "Baixa l’informe",
-  "shell.problem_report.download_failed": "No s’ha pogut preparar la baixada.",
+  "shell.problem_report.download_failed":
+    "No s’ha baixat l’informe. Prem «Baixa l’informe» per tornar-ho a provar.",
 
   "shell.first_setup.owner_required":
-    "El servidor ja no permet continuar la configuració des d’aquesta pàgina.",
+    "Aquesta pàgina ja no controla la configuració i no la pot continuar. Pot ser que s’hagi continuat o aturat des d’una altra pàgina o dispositiu.",
   "shell.first_setup.attempt_conflict":
-    "Ja hi ha un altre intent de configuració en curs per al mateix local.",
-  "shell.first_setup.attempt_uncertain": "La configuració s’ha interromput.",
+    "No s’ha fet el que has demanat. Pot ser que la configuració hagi canviat des de l’última consulta d’aquesta pàgina. Torna a carregar la pàgina per veure com està ara.",
+  "shell.first_setup.attempt_uncertain":
+    "El servidor té una configuració inicial inacabada. Torna a carregar la pàgina per veure com continuar.",
   "shell.setup_not_accepted":
-    "El servidor ha rebutjat la sol·licitud de la pàgina. No s’ha fet cap canvi. Si tornes a carregar la pàgina, la configuració tornarà a començar des de la primera pantalla i es perdrà el que hi has escrit.",
+    "El servidor ha rebutjat la petició perquè no venia de la seva pròpia pàgina per una connexió segura. Obre l’adreça del servidor que comença per https:// i torna-ho a provar.",
   "shell.setup_conflict":
-    "El servidor té una altra configuració en curs i no ha pogut completar l’operació.",
+    "No s’ha fet el que has demanat. Pot ser que la configuració hagi canviat des de l’última consulta d’aquesta pàgina. Torna a carregar la pàgina per veure com està ara.",
   "shell.provisioning.first_setup_held":
-    "El servidor té una configuració inicial inacabada que impedeix iniciar-ne una altra.",
+    "El servidor té una configuració inicial inacabada i encara no se’n pot iniciar cap altra. Torna a carregar la pàgina per veure les opcions de la configuració inacabada.",
   "shell.restore.first_setup_held":
-    "El servidor té una configuració inicial inacabada i ara no pot restaurar cap còpia.",
+    "El servidor té una configuració inicial inacabada i no s’ha restaurat la còpia de seguretat. Torna a carregar la pàgina per veure les opcions de la configuració inacabada.",
   "shell.reset.first_setup_held":
-    "El servidor té una configuració inicial inacabada i ara no es pot restablir.",
+    "El servidor té una configuració inicial inacabada i no s’ha restablert. Torna a carregar la pàgina per veure les opcions de la configuració inacabada.",
   "shell.first_setup.attempt_invalid":
-    "Waitron no pot llegir o conservar part de les dades de la configuració i el pas no pot continuar.",
+    "El servidor no ha pogut llegir o desar el registre de la configuració i aquest pas s’ha aturat. Torna a carregar la pàgina per comprovar la configuració de nou.",
   "shell.first_setup.start_again_incomplete":
-    "S’ha interromput la supressió. Torna a carregar la pàgina per continuar.",
+    "El servidor no ha acabat d’esborrar la configuració anterior. Torna a carregar la pàgina per veure com continuar.",
   "shell.first_setup.disk_full":
-    "El disc del servidor és ple i Waitron no pot guardar res. En arrencar, el servidor pot eliminar registres antics i informes d’errors. Si després el disc continua ple, Waitron no pot alliberar més espai tot sol. Reinstal·lar Waitron esborra les dades del servidor, incloses les vendes. Després, només es poden restaurar les dades guardades en una còpia de seguretat.",
+    "El disc del servidor és ple i Waitron no pot guardar res. Reinicia el servidor perquè pugui esborrar registres antics i informes d’errors i torna-ho a provar. Si el disc continua ple, Waitron no pot alliberar més espai tot sol. Reinstal·lar-lo esborra les dades del servidor, incloses les vendes, i només es poden restaurar les dades d’una còpia de seguretat.",
   "shell.first_setup.disk_full_restart_unknown":
     "El disc del servidor és ple i Waitron no pot guardar res. Reinstal·lar Waitron esborra les dades del servidor, incloses les vendes. Després, només es poden restaurar les dades guardades en una còpia de seguretat.",
   "shell.first_setup.series_minute_taken":
-    "No s’ha pogut completar la configuració. És un error de Waitron.",
+    "No s’ha pogut acabar la configuració perquè el nom que Waitron ha triat per a la instal·lació ja està en ús. És un error de Waitron. Torna a carregar la pàgina per veure com continuar.",
   "shell.first_setup.configuration_unreadable":
-    "El servidor ja no pot llegir el fitxer de configuració que has importat.",
+    "El servidor ja no pot llegir l’exportació de configuració que has importat i la configuració no pot continuar. Torna a carregar la pàgina per veure com continuar.",
   "shell.first_setup.clock_step_unsaved":
-    "Has ajustat l’hora del servidor des del dispositiu, però el servidor no ha pogut registrar el canvi. Encara no es pot completar la configuració.",
+    "S’ha ajustat l’hora del servidor des del dispositiu, però no s’ha pogut registrar el canvi i la configuració no ha acabat. Torna-ho a provar.",
   "shell.clock_step_unsaved":
-    "Has ajustat l’hora del servidor des del dispositiu, però el servidor no ha pogut registrar el canvi. Encara no es pot acabar l’operació.",
+    "S’ha ajustat l’hora del servidor des del dispositiu, però no s’ha pogut registrar el canvi i el pas no ha acabat. Torna-ho a provar.",
 
   "shell.document_title": "Waitron — configura el teu servidor",
   "shell.reload": "Torna a carregar",
@@ -486,10 +507,12 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
   "shell.connection.provision_secure":
     "Aquesta pàgina no fa servir una connexió segura i per això el servidor no et pot mostrar aquí la clau mestra. Configura la connexió segura i torna-ho a provar.",
 
-  "shell.not_ready": "El servidor encara no està a punt.",
+  "shell.not_ready":
+    "El servidor encara no està a punt per a aquest pas. Espera un minut i torna-ho a provar.",
   "shell.operation_conflict":
-    "Les dades de configuració que conserva el servidor no coincideixen amb les de la sol·licitud. El servidor no ha fet l’operació.",
-  "shell.already_provisioning": "El servidor ja s’està configurant.",
+    "El servidor ja té una altra configuració guardada i no s’ha aplicat aquesta. Torna a carregar la pàgina per veure com està la configuració guardada.",
+  "shell.already_provisioning":
+    "El servidor està ocupat amb un altre pas de configuració i no ha atès la petició. Espera que acabi i torna a carregar la pàgina.",
   "shell.already_provisioned": "El servidor ja està configurat.",
 
   "shell.venue_error.territory_country_mismatch":
@@ -510,15 +533,18 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
   "shell.fiscal_test.required":
     "Aquest servidor encara no pot registrar vendes reals perquè no ha pogut confirmar que l’AEAT hagi acceptat una factura de prova per a aquesta configuració. Torna a carregar la pàgina per veure com continuar.",
 
-  "shell.provision.usb_demo_refused": "La demostració no està disponible al servidor.",
+  "shell.provision.usb_demo_refused":
+    "Demostració no està disponible en un servidor instal·lat des de la memòria USB de Waitron. Torna a carregar la pàgina i tria una altra opció.",
   "shell.provision.throwaway_refused":
-    "El servidor està marcat per a producció. No ofereix Demostració ni Prepara el teu restaurant.",
+    "El servidor està preparat per a vendes reals i no hi ha disponibles les opcions Demostració i Prepara el teu restaurant. Torna a carregar la pàgina i tria una altra opció.",
 
   "shell.disk_master_key.unavailable":
-    "El servidor no ha pogut preparar el disc per a la clau mestra perquè el servei de disc no estava disponible.",
-  "shell.disk_master_key.retry": "El servidor no ha pogut preparar el disc per a la clau mestra.",
+    "El servidor no ha pogut preparar el disc per a la clau mestra perquè el servei de disc no estava disponible. Torna-ho a provar d’aquí a un minut.",
+  "shell.disk_master_key.retry":
+    "El servidor no ha pogut preparar el disc per a la clau mestra. Torna-ho a provar d’aquí a un minut.",
   "shell.provision.failed": "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
-  "shell.provision.no_reply": "No s’ha rebut resposta del servidor durant la configuració.",
+  "shell.provision.no_reply":
+    "El servidor no ha respost i la pàgina no pot saber si el pas ha acabat. Comprova que el servidor està encès i connectat a la xarxa i torna-ho a provar.",
 
   "shell.adopt.vault_not_empty":
     "El servidor nou ja conserva claus per a altres serveis. Si l’uneixes, les claus deixaran de ser llegibles de manera definitiva. No s’ha fet cap canvi.",
@@ -582,7 +608,8 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
     "La ubicació de la còpia de seguretat no ha respost o ha denegat l’accés.",
   "shell.bucket.disk_full":
     "El disc del servidor s’ha omplert durant la descàrrega de la còpia. No s’ha fet cap canvi al servidor.",
-  "shell.bucket.already_provisioning": "El servidor ja s’està configurant.",
+  "shell.bucket.already_provisioning":
+    "El servidor està ocupat amb un altre pas de configuració i no ha atès la petició. Espera que acabi i torna-ho a provar.",
   "shell.bucket.request_invalid": "El servidor ha rebutjat les dades.",
 
   "shell.cloud.other_version":
@@ -641,6 +668,30 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
 };
 
 export const shellValencia = {
+  "shell.bucket.already_provisioning":
+    "El servidor està ocupat amb un altre pas de configuració i no ha atès la petició. Espera que acabe i torna-ho a provar.",
+  "shell.already_provisioning":
+    "El servidor està ocupat amb un altre pas de configuració i no ha atès la petició. Espera que acabe i torna a carregar la pàgina.",
+  "shell.not_ready":
+    "El servidor encara no està a punt per a este pas. Espera un minut i torna-ho a provar.",
+  "shell.first_setup.configuration_unreadable":
+    "El servidor ja no pot llegir l’exportació de configuració que has importat i la configuració no pot continuar. Torna a carregar la pàgina per a veure com continuar.",
+  "shell.first_setup.series_minute_taken":
+    "No s’ha pogut acabar la configuració perquè el nom que Waitron ha triat per a la instal·lació ja està en ús. És un error de Waitron. Torna a carregar la pàgina per a veure com continuar.",
+  "shell.first_setup.attempt_invalid":
+    "El servidor no ha pogut llegir o desar el registre de la configuració i este pas s’ha aturat. Torna a carregar la pàgina per comprovar la configuració de nou.",
+  "shell.first_setup.attempt_uncertain":
+    "El servidor té una configuració inicial inacabada. Torna a carregar la pàgina per a veure com continuar.",
+  "shell.first_setup.attempt_conflict":
+    "No s’ha fet el que has demanat. Pot ser que la configuració haja canviat des de l’última consulta d’esta pàgina. Torna a carregar la pàgina per a veure com està ara.",
+  "shell.reset.first_setup_held":
+    "El servidor té una configuració inicial inacabada i no s’ha restablert. Torna a carregar la pàgina per a veure les opcions de la configuració inacabada.",
+  "shell.restore.first_setup_held":
+    "El servidor té una configuració inicial inacabada i no s’ha restaurat la còpia de seguretat. Torna a carregar la pàgina per a veure les opcions de la configuració inacabada.",
+  "shell.setup_conflict":
+    "No s’ha fet el que has demanat. Pot ser que la configuració haja canviat des de l’última consulta d’esta pàgina. Torna a carregar la pàgina per a veure com està ara.",
+  "shell.setup_not_accepted":
+    "El servidor ha rebutjat la petició perquè no venia de la seua pròpia pàgina per una connexió segura. Obre l’adreça del servidor que comença per https:// i torna-ho a provar.",
   "shell.configuration.outdated":
     "Esta exportació de configuració fa servir un format antic que este servidor no pot importar. Actualitza Waitron al servidor original i descarrega una nova exportació de configuració.",
   "shell.configuration.counter_tables":
@@ -688,15 +739,16 @@ export const shellValencia = {
   "shell.problem_report.warning":
     "La descripció pot identificar algú. No hi inclogues contrasenyes, dades de pagament ni informació personal.",
   "shell.problem_report.download": "Descarrega l’informe",
-  "shell.problem_report.download_failed": "No s’ha pogut preparar la descàrrega.",
+  "shell.problem_report.download_failed":
+    "No s’ha descarregat l’informe. Prem «Descarrega l’informe» per a tornar-ho a provar.",
   "shell.first_setup.owner_required":
-    "El servidor ja no permet continuar la configuració des d’esta pàgina.",
+    "Esta pàgina ja no controla la configuració i no la pot continuar. Pot ser que s’haja continuat o aturat des d’una altra pàgina o dispositiu.",
   "shell.provisioning.first_setup_held":
-    "El servidor té una configuració inicial inacabada que impedix iniciar-ne una altra.",
+    "El servidor té una configuració inicial inacabada i encara no se’n pot iniciar cap altra. Torna a carregar la pàgina per a veure les opcions de la configuració inacabada.",
   "shell.first_setup.start_again_incomplete":
-    "S’ha interromput la supressió. Torna a carregar la pàgina per a continuar.",
+    "El servidor no ha acabat d’esborrar la configuració anterior. Torna a carregar la pàgina per a veure com continuar.",
   "shell.first_setup.disk_full":
-    "El disc del servidor és ple i Waitron no pot guardar res. En arrencar, el servidor pot eliminar registres antics i informes d’errors. Si després el disc continua ple, Waitron no pot alliberar més espai tot sol. Reinstal·lar Waitron esborra les dades del servidor, incloses les vendes. Després, només es poden restaurar les dades guardades en una còpia de seguretat.",
+    "El disc del servidor és ple i Waitron no pot guardar res. Reinicia el servidor perquè puga esborrar registres antics i informes d’errors i torna-ho a provar. Si el disc continua ple, Waitron no pot alliberar més espai tot sol. Reinstal·lar-lo esborra les dades del servidor, incloses les vendes, i només es poden restaurar les dades d’una còpia de seguretat.",
   "shell.reload_open_till": "Torna a carregar per a obrir Punt de venda",
   "shell.connection.setup_unavailable":
     "La configuració no està disponible en esta adreça. Pot ser que este servidor ja estiga configurat o que l’adreça siga d’un altre lloc web. Comprova l’adreça i torna a carregar la pàgina.",
@@ -704,10 +756,11 @@ export const shellValencia = {
   "shell.connection.provision_secure":
     "Esta pàgina no usa una connexió segura i per això el servidor no et pot mostrar ací la clau mestra. Configura la connexió segura i torna-ho a provar.",
   "shell.operation_conflict":
-    "Les dades de configuració que conserva el servidor no coincidixen amb les de la sol·licitud. El servidor no ha fet l’operació.",
-  "shell.provision.usb_demo_refused": "La demostració no està disponible al servidor.",
+    "El servidor ja té una altra configuració guardada i no s’ha aplicat esta. Torna a carregar la pàgina per a veure com està la configuració guardada.",
+  "shell.provision.usb_demo_refused":
+    "Demostració no està disponible en un servidor instal·lat des de la memòria USB de Waitron. Torna a carregar la pàgina i tria una altra opció.",
   "shell.provision.throwaway_refused":
-    "El servidor està marcat per a producció. No oferix Demostració ni Prepara el teu restaurant.",
+    "El servidor està preparat per a vendes reals i no hi ha disponibles les opcions Demostració i Prepara el teu restaurant. Torna a carregar la pàgina i tria una altra opció.",
   "shell.adopt.vault_not_empty":
     "El servidor nou ja conserva claus per a altres serveis. Si l’unixes, les claus deixaran de ser llegibles de manera definitiva. No s’ha fet cap canvi.",
   "shell.adopt.setting_missing":
