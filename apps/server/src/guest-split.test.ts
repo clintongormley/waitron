@@ -1029,7 +1029,7 @@ it.each([
   "paid",
   "printed",
   "reopened",
-  "copied",
+  "copied and without email",
 ])(
   "answers a till's number on a bill %s with the bill as it stands, writing nothing",
   async (state) => {
@@ -1040,7 +1040,7 @@ it.each([
     if (state === "with nobody left and no email") await share(2, "10.00");
     else if (state === "paid")
       expect((await cashPayment(venue, venue.cookie, billId, "20.00")).status).toBe(200);
-    else if (state === "copied")
+    else if (state === "copied and without email")
       await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx, "emergency_switch"));
     else if (state !== "without email") await printed(venue, { partyId, tabId: billId });
     if (state === "reopened") expect((await reopenInPlace(venue, billId)).status).toBe(200);
