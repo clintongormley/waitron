@@ -102,6 +102,12 @@ export class ClockingController {
     await this.#read();
   }
 
+  /** A read already under way may have begun before what was just saved, so it is dropped. */
+  async refreshAfterSave(): Promise<void> {
+    this.#invalidateRead();
+    await this.#read();
+  }
+
   /** A new attempt stands on its own read, not on a refused write before it. */
   forgetFailedWrite(): void {
     if (this.#snapshot.error !== "write") return;

@@ -740,7 +740,7 @@ export class TillOwnTime {
     try {
       if (this.#attendanceRefreshClock) {
         this.#clocking?.forgetFailedWrite();
-        await this.#clocking?.refresh();
+        await this.#clocking?.refreshAfterSave();
       }
       if (
         version !== this.#attendanceGateVersion ||

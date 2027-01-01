@@ -25,6 +25,8 @@ import {
 import type { AttendanceCommandResult, AttendanceInbox } from "./api/client.js";
 import type { TimeEntryRecord } from "@waitron/workforce/projection";
 import type { TillClockState } from "./api/attendance-api.js";
+import { codeMessage } from "./i18n/codes.js";
+import { liveReadFixture } from "../test/live-connection.js";
 import { NO_BOX_ANSWERING, ServerRouter } from "./api/server-router.js";
 import type { TillApp } from "./till-app.js";
 import type { AttendanceQuestions } from "@waitron/workforce/attendance-questions";
@@ -504,6 +506,77 @@ describe("till attendance at sign-in and Clock in", () => {
     ]);
     expect(f.api.clockIn).toHaveBeenCalledTimes(1);
   });
+
+  describe.each([
+    ["clocks in on a read begun after the last answer was saved", undefined, true],
+    ["is refused when another device clocked the person in meanwhile", "elsewhere", false],
+  ])(
+    "with a clock read under way as the last question is answered",
+    (name, elsewhere, clockedIn) => {
+      it(name, async () => {
+        const stream = liveReadFixture();
+        const f = await clockApp({ api: { readLiveEvents: stream.read } });
+        const before = clockState("out", "before", "p1", true);
+        f.setState(before);
+        let lastEntryId = "before";
+        f.api.clockIn.mockImplementation(async (expected) => {
+          if (expected !== lastEntryId) throw { code: "attendance.state_changed" };
+          const now = clockState("working", "clocked-in");
+          f.setState(now);
+          return now;
+        });
+        const item = attendanceItem({ personId: "p1" });
+        const prompt = attendancePrompt({
+          kind: "proposal",
+          questionId: null,
+          itemId: item.id,
+          personId: "p1",
+          businessDay: null,
+          day: null,
+          history: item.history,
+        });
+        f.api.getAttendanceInbox
+          .mockResolvedValueOnce({ ...empty(), prompts: [prompt], items: [item] })
+          .mockResolvedValue(empty());
+        await signIn(f.el);
+        await askAtClockIn(f);
+        await vi.waitFor(() =>
+          expect(questions(f.el)?.shadowRoot!.querySelector("[data-accept]")).toBeTruthy(),
+        );
+        const underWay = deferred<TillClockState>();
+        const sent = f.api.sendAttendanceCommand.getMockImplementation()!;
+        f.api.sendAttendanceCommand.mockImplementationOnce(async (command, options) => {
+          const reads = f.api.getClockState.mock.calls.length;
+          f.api.getClockState.mockReturnValueOnce(underWay.promise);
+          stream.event("ready");
+          await vi.waitFor(() => expect(f.api.getClockState).toHaveBeenCalledTimes(reads + 1));
+          lastEntryId = "accepted";
+          f.setState(clockState("out", lastEntryId, "p1", true));
+          return sent(command, options);
+        });
+        if (elsewhere) {
+          const read = f.api.getClockState.getMockImplementation()!;
+          f.api.getClockState.mockImplementation(async (options) => {
+            const answer = await read(options);
+            if (answer.lastEntryId === "accepted") lastEntryId = elsewhere;
+            return answer;
+          });
+        }
+        await questionButton(f.el, "[data-accept]");
+        await vi.waitFor(() => expect(f.api.clockIn).toHaveBeenCalledTimes(1));
+        if (clockedIn) await working(f.el);
+        else
+          await vi.waitFor(() =>
+            expect(clockPage(f.el)?.shadowRoot!.textContent).toContain(
+              codeMessage("attendance.state_changed"),
+            ),
+          );
+        underWay.resolve(before);
+        await f.el.updateComplete;
+        expect(f.api.clockIn.mock.calls.map(([expected]) => expected)).toEqual(["accepted"]);
+      });
+    },
+  );
 
   it("a proposal waiting for the worker is asked at Clock in with distinct times, then clocks in", async () => {
     const f = await clockApp();
