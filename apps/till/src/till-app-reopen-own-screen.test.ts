@@ -12,7 +12,10 @@ import {
   emit,
   flush,
   mountApp,
+  seated,
   shell,
+  tabBill,
+  table7,
   tableOrder,
   till,
 } from "../test/party-app-fixture.js";
@@ -852,11 +855,15 @@ describe("Reopen bill on a receipt opened from Bills", () => {
     expect(reopenRow(el)).not.toBeNull();
   });
 
-  it("opens the table when the bill's table is still open", async () => {
+  it("opens the same bill at a table still open, whichever other bill is there", async () => {
     box.atTable = true;
-    const { el, api } = await openReceipt();
+    const { el, api } = await openReceipt({
+      getPartyBills: vi.fn(async () => [tabBill, row]),
+      getTablesState: vi.fn(async () => [seated(), table7]),
+    });
     await pressReopen(el);
-    await expect.poll(() => tableOrder(el)?.party?.id).toBe("v1");
+    await expect.poll(() => tableOrder(el)?.orderId).toBe(ID);
+    expect(tableOrder(el)!.party!.id).toBe("v1");
     expect(own(el)).toBeNull();
     // The bill's own screen, which would find the table too, was never opened.
     expect(api.getBillReopening!).toHaveBeenCalledOnce();

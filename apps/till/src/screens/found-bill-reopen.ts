@@ -8,7 +8,6 @@ import { expectedEditOf, foundBillEdit } from "../state/bill-edit.js";
 import { refusalOf } from "../state/bill-payment.js";
 import type { ShownBill } from "../state/copied-bill-question.js";
 import { foundDeferredOffer } from "../state/deferred-close.js";
-import { TABLE_REQUEST_LIMIT_MS } from "../state/draft-request.js";
 import type { WholePayment } from "../state/till-app-types.js";
 import { withinLimit } from "../state/write-answer.js";
 import type { FindBillReopenView } from "../widgets/find-bill-dialog.js";
@@ -19,6 +18,7 @@ import {
   notReopenedWords,
   reopenApproval,
   reopenApprovalWindow,
+  sendReopening,
   type ReopenApproval,
 } from "./reopen-approval.js";
 
@@ -142,8 +142,8 @@ export class FoundBillReopen {
     const live = () => h.isConnected() && api === h.api() && session === h.operatorSession();
     const current = () => this.view === shown && live();
     try {
-      const at = await this.#reopen(billId, approver);
-      if (current()) await this.#open(billId, at, live);
+      const at = await this.#reopen(billId, current, approver);
+      if (at && current()) await this.#open(billId, at, live);
     } catch (error) {
       if (current()) await this.#refused(billId, error, live, current, approver);
     }
@@ -154,19 +154,18 @@ export class FoundBillReopen {
     return withinLimit((signal) => api.getBillReopening(billId, { signal }), READ_LIMIT_MS);
   }
 
-  async #reopen(billId: string, approver?: OverrideConfirmDetail): Promise<Reopened> {
-    const api = this.host.api();
+  /** Undefined, with nothing sent, once `current` ends while the bill is being read. */
+  async #reopen(
+    billId: string,
+    current: () => boolean,
+    approver?: OverrideConfirmDetail,
+  ): Promise<Reopened | undefined> {
     const found = await this.#read(billId);
-    if (found?.reopened) return reopenedElsewhere(found);
-    this.#revision = found?.revision;
-    const body = found && { expectedRevision: found.revision, ...(approver && { approver }) };
-    const bill =
-      body &&
-      (await withinLimit(
-        (signal) => api.reopenBill(billId, body, { signal }),
-        TABLE_REQUEST_LIMIT_MS,
-      ));
-    if (!bill) throw new TypeError("no answer");
+    if (!current()) return undefined;
+    if (!found) throw new TypeError("no answer");
+    if (found.reopened) return reopenedElsewhere(found);
+    this.#revision = found.revision;
+    const bill = await sendReopening(this.host.api(), billId, found.revision, approver);
     return bill.atTable === false
       ? { here: true, atTable: false, partyId: null }
       : { here: true, atTable: true, partyId: bill.partyId };
@@ -184,7 +183,8 @@ export class FoundBillReopen {
     else h.openReopenedBill(billId, at.here);
   }
 
-  /** What "Has this table paid?" shows and sends of the bill: the box reads no closed bill by its id. */
+  /** What "Has this table paid?" shows and sends of the bill, as Bills read it: the question's own
+   * read finds only open bills. */
   #copied(): Partial<ShownBill> {
     const row = this.#row!;
     return {

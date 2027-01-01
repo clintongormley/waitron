@@ -2,7 +2,6 @@ import { TILL_LIVE_TYPES } from "../api/live-connection.js";
 import type { BillReopening } from "../api/orders-api.js";
 import { READ_LIMIT_MS } from "../api/till-request.js";
 import { refusalOf } from "../state/bill-payment.js";
-import { TABLE_REQUEST_LIMIT_MS } from "../state/draft-request.js";
 import { liveRefresh } from "../state/live-gate.js";
 import { withinLimit } from "../state/write-answer.js";
 import type { OverrideConfirmDetail } from "../widgets/supervisor-override-dialog.js";
@@ -12,6 +11,7 @@ import {
   notReopenedWords,
   reopenApproval,
   reopenApprovalWindow,
+  sendReopening,
   type ReopenApproval,
 } from "./reopen-approval.js";
 import type { HistoricalReceipt } from "./till-document-delivery.js";
@@ -93,16 +93,12 @@ export class ReceiptReopen {
   }
 
   async #reopen(offer: Offer, approver?: OverrideConfirmDetail): Promise<void> {
-    const body = { expectedRevision: offer.revision!, ...(approver && { approver }) };
-    const bill = await withinLimit(
-      (signal) => this.host.api().reopenBill(offer.billId, body, { signal }),
-      TABLE_REQUEST_LIMIT_MS,
-    );
-    if (!bill) throw new TypeError("no answer");
+    const { billId, revision } = offer;
+    const bill = await sendReopening(this.host.api(), billId, revision!, approver);
     if (!this.#shown(offer)) return;
     offer.approval = undefined;
-    if (bill.atTable === false) this.host.openReopenedBill(offer.billId, true);
-    else await openParty(this.host, bill.partyId, () => this.#shown(offer));
+    if (bill.atTable === false) this.host.openReopenedBill(billId, true);
+    else await openParty(this.host, bill.partyId, () => this.#shown(offer), billId);
   }
 
   async #refused(offer: Offer, error: unknown, approver?: OverrideConfirmDetail): Promise<void> {

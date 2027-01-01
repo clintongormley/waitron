@@ -348,6 +348,34 @@ describe("Reopen bill in Bills, on a bill its guests left unpaid", () => {
     expect(own(el)).toBeNull();
     expect(windowOf(el)).toBeNull();
   });
+
+  it.each([
+    [
+      "the person signs out",
+      async (el: TillApp) => {
+        emit(shell(el), "logout");
+        await expect.poll(() => lock(el)).not.toBeNull();
+      },
+    ],
+    [
+      "the window closes",
+      async (el: TillApp) => {
+        emit(windowOf(el)!, "find-bill-close", null);
+        await expect.poll(() => windowOf(el)).toBeNull();
+      },
+    ],
+  ])("sends nothing once %s while the bill is still being read", async (_, leave) => {
+    const { call, answer } = held();
+    const { el, api } = await openLeft({ getBillReopening: call });
+    await pressTile(el);
+    expect(call).toHaveBeenCalledOnce();
+
+    await leave(el);
+    answer.settle({ reopened: false, revision: 7, mayReopen: true });
+    await flush(el, 8);
+    expect(api.reopenBill!).not.toHaveBeenCalled();
+    expect(own(el)).toBeNull();
+  });
 });
 
 describe("where Bills offers Reopen bill on a bill left unpaid", () => {
