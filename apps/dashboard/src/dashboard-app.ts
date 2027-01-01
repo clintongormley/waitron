@@ -30,6 +30,7 @@ import { dashboardReadNotice, dashboardReadNoticeStyles } from "./widgets/dashbo
 import "./widgets/fresh-sign-in-dialog.js";
 import "./widgets/about-dialog.js";
 import {
+  buttonRowStyles,
   captureAppLinks,
   encodePathSegment,
   LeaveController,
@@ -147,7 +148,7 @@ import "@waitron/ui/src/components/wt-language-chooser.js";
 import "@waitron/ui/src/components/wt-theme-chooser.js";
 import "@waitron/ui/src/components/wt-demo-bar.js";
 import "./screens/login-screen.js";
-import "./screens/venue-zone-repair.js";
+import { zoneRepairActions } from "./screens/venue-zone-repair.js";
 import "./screens/profile-screen.js";
 import type { ProfileScreen } from "./screens/profile-screen.js";
 import "./screens/my-schedule-screen.js";
@@ -375,6 +376,7 @@ const CORE_NAV_ITEMS = NAV_GROUPS.flatMap((group) => group.items);
 @customElement("dashboard-app")
 export class DashboardApp extends LitElement {
   static override styles = [
+    buttonRowStyles,
     switchHintStyles,
     alertToastStyles,
     dashboardReadNoticeStyles,
@@ -2100,6 +2102,7 @@ export class DashboardApp extends LitElement {
       `;
     }
     if (this.screen === "zone-repair") {
+      const canConfigure = this.#sessionPermissions.includes("venue.configure");
       return html`${this.leaveConfirmation()}
         <div
           class="login-page"
@@ -2109,27 +2112,12 @@ export class DashboardApp extends LitElement {
           <main class="body">
             <dashboard-venue-zone-repair
               .api=${this.api}
-              .canConfigure=${this.#sessionPermissions.includes("venue.configure")}
+              .canConfigure=${canConfigure}
               .admission=${this.tradingAdmission}
               .sessionKey=${`${this.myPersonId}:${this.sessionGeneration}`}
               .reload=${this.reload}
             ></dashboard-venue-zone-repair>
-            ${
-              !this.#sessionPermissions.includes("venue.configure")
-                ? html`<p data-test="zone-sign-in-explanation">
-                      ${t("zone_repair.sign_in_explanation")}
-                    </p>
-                    <wt-button data-test="zone-sign-in" @click=${() => void this.#onLogout()}
-                      >${t("zone_repair.sign_in")}</wt-button
-                    >`
-                : nothing
-            }
-            <wt-button
-              data-test="zone-logout"
-              variant="secondary"
-              @click=${() => void this.#onLogout()}
-              >${t("action.logout")}</wt-button
-            >
+            ${zoneRepairActions(canConfigure, () => void this.#onLogout())}
           </main>
         </div>`;
     }
