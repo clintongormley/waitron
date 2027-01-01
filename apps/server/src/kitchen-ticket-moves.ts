@@ -1,11 +1,5 @@
 import type { PrintJobDocument } from "./print-job-document.js";
-import {
-  type Transaction,
-  workingOrderLines,
-  ticketItems,
-  workingOrders,
-  readVenueClock,
-} from "@waitron/db";
+import { type Transaction, workingOrderLines, ticketItems, readVenueClock } from "@waitron/db";
 import { enqueuePrintJob } from "@waitron/printing";
 import { partyTablesName } from "@waitron/shared";
 import { eq, inArray, and } from "drizzle-orm";
@@ -176,21 +170,6 @@ async function notifyMoved(
     tx,
     printing === null ? [] : [...new Set(told.map((move) => move.to))],
   );
-  const takenAway = new Set(
-    printing === null
-      ? []
-      : (
-          await tx
-            .select({ id: workingOrders.id })
-            .from(workingOrders)
-            .where(
-              and(
-                inArray(workingOrders.id, [...new Set(told.map((move) => move.to))]),
-                eq(workingOrders.dining, "takeaway"),
-              ),
-            )
-        ).map(({ id }) => id),
-  );
   for (const { before, to, after, items } of told) {
     const texts = movedTexts(before.places, after.places, printing?.language ?? cfg.locale);
     // The station screen words the counter itself, in the screen's own language.
@@ -214,7 +193,7 @@ async function notifyMoved(
       ...(toNumber === before.places.orderNumber ? {} : { toNumber: String(toNumber) }),
       ...(partyName === null ? {} : { partyName }),
       ...texts,
-      takeAway: takenAway.has(to),
+      takeAway: after.takeAway,
     });
   }
 }
@@ -236,6 +215,7 @@ type MovedItem = CorrectionItem & { held: boolean };
 /** What MOVED slips print with: their stations' printers and stations, their lines. */
 interface MovedSlipPrinting {
   language: string;
+  timeZone: string;
   byStation: MappingsByStation;
   itemsByLine: Awaited<ReturnType<typeof buildTicketItems>>;
   stationNames: Awaited<ReturnType<typeof readStations>>;
@@ -265,7 +245,8 @@ async function readMovedSlipPrinting(
     language,
     "currentBlock",
   );
-  return { byStation, itemsByLine, stationNames, language };
+  const { timeZone } = await readVenueClock(tx);
+  return { byStation, itemsByLine, stationNames, language, timeZone };
 }
 /**
  * One MOVED slip per station of `items`, to its printers, listing its fired items and its held
@@ -273,7 +254,7 @@ async function readMovedSlipPrinting(
  */
 async function printMovedSlips(
   tx: Transaction,
-  { byStation, itemsByLine, stationNames, language }: MovedSlipPrinting,
+  { byStation, itemsByLine, stationNames, language, timeZone }: MovedSlipPrinting,
   items: readonly MovedItem[],
   slip: Pick<
     MovedSlip,
@@ -282,7 +263,6 @@ async function printMovedSlips(
 ): Promise<void> {
   const stationIds = [...new Set(items.map((item) => item.stationId))];
   const at = new Date().toISOString();
-  const { timeZone } = await readVenueClock(tx);
 
   for (const stationId of stationIds) {
     const targets = byStation.get(stationId);

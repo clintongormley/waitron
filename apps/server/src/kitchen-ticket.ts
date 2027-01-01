@@ -528,6 +528,21 @@ function hhmm(at: Date, timeZone: string): string {
   }).format(at);
 }
 
+function openPaper(layout: EscSetting) {
+  const b = esc(layout).init();
+  b.printArea(b.grid.widthDots);
+  return b;
+}
+
+function emitText(b: KitchenTicketBuilder, value: string): void {
+  for (const line of wrapText(prepareText(value), b.grid.columns)) b.line(line);
+}
+
+function emitTakeAway(b: KitchenTicketBuilder, slip: { locale: string; takeAway?: boolean }): void {
+  if (slip.takeAway === true)
+    emitMarkedHeading(b, `*** ${kitchenTicketWords(slip.locale).takeAway} ***`);
+}
+
 /**
  * An empty `items`/`stations` array yields a header-only ticket rather than throwing. A ticket whose
  * items all share one group names it once under the header; one spanning groups heads each group's
@@ -538,12 +553,8 @@ export function formatKitchenTicket(
   layout: EscSetting,
   timeZone: string,
 ): Uint8Array {
-  const b = esc(layout).init();
-  b.printArea(b.grid.widthDots);
+  const b = openPaper(layout);
   const { columns } = b.grid;
-  const text = (s: string): void => {
-    for (const line of wrapText(prepareText(s), columns)) b.line(line);
-  };
   const lists =
     ticket.scope === "station" ? [ticket.items] : ticket.stations.map((station) => station.items);
   const onlyGroup = onlyGroupOf(lists.flat());
@@ -561,8 +572,7 @@ export function formatKitchenTicket(
       b,
       `*** ${kitchenTicketWords(ticket.locale)[ticket.mark === "HOLD" ? "hold" : "fire"]} ***`,
     );
-  if (ticket.takeAway === true)
-    emitMarkedHeading(b, `*** ${kitchenTicketWords(ticket.locale).takeAway} ***`);
+  emitTakeAway(b, ticket);
   const { order } = kitchenTicketWords(ticket.party?.locale ?? ticket.locale);
   emitHead(
     b,
@@ -575,7 +585,7 @@ export function formatKitchenTicket(
     hhmm(ticket.firedAt, timeZone),
   );
   if (ticket.from !== undefined)
-    text(`${kitchenTicketWords(ticket.from.locale).fromStation} ${ticket.from.stationName}`);
+    emitText(b, `${kitchenTicketWords(ticket.from.locale).fromStation} ${ticket.from.stationName}`);
   emitKitchenNote(b, ticket.kitchenNote, columns);
   if (onlyGroup !== undefined) {
     emitGroup(b, onlyGroup, lists.flat(), columns, ticket.locale);
@@ -585,7 +595,7 @@ export function formatKitchenTicket(
   if (ticket.scope === "station") emitList(ticket.items);
   else {
     for (const station of ticket.stations) {
-      text(station.stationName);
+      emitText(b, station.stationName);
       if (station.mark === "FIRE")
         emitMarkedHeading(b, `*** ${kitchenTicketWords(ticket.locale).fire} ***`);
       if (onlyGroup !== undefined) emitCue(b, station.items, columns, ticket.locale);
@@ -674,19 +684,16 @@ function kitchenNoteChangeHeading(change: KitchenNoteChange, locale: string): st
 
 /** The new note, or that it was removed, then the old one. */
 function emitKitchenNoteChange(
-  b: ReturnType<typeof esc>,
+  b: KitchenTicketBuilder,
   change: KitchenNoteChange,
   locale: string,
   columns: number,
 ): void {
-  const text = (s: string): void => {
-    for (const line of wrapText(prepareText(s), columns)) b.line(line);
-  };
   const words = kitchenTicketWords(locale);
   const { before, after } = change;
-  if (after === null) text(words.noteRemovedBody);
+  if (after === null) emitText(b, words.noteRemovedBody);
   else emitKitchenNote(b, { text: after, locale }, columns);
-  if (before !== null) text(`${words.was}: ${cleanOrderNote(before)}`);
+  if (before !== null) emitText(b, `${words.was}: ${cleanOrderNote(before)}`);
 }
 
 function slipHeader(slip: CorrectionSlip): string {
@@ -719,12 +726,10 @@ export function formatCorrectionSlip(
   layout: EscSetting,
   timeZone: string,
 ): Uint8Array {
-  const b = esc(layout).init();
-  b.printArea(b.grid.widthDots);
+  const b = openPaper(layout);
   const { columns } = b.grid;
   emitMarkedHeading(b, `*** ${slipHeader(slip)} ***`);
-  if (slip.takeAway === true)
-    emitMarkedHeading(b, `*** ${kitchenTicketWords(slip.locale).takeAway} ***`);
+  emitTakeAway(b, slip);
   const { order } = kitchenTicketWords(slip.party?.locale ?? slip.locale);
   emitHead(
     b,
@@ -774,18 +779,13 @@ export function formatKitchenNoteChangeSlip(
   layout: EscSetting,
   timeZone: string,
 ): Uint8Array {
-  const b = esc(layout).init();
-  b.printArea(b.grid.widthDots);
+  const b = openPaper(layout);
   const { columns } = b.grid;
-  const text = (s: string): void => {
-    for (const line of wrapText(prepareText(s), columns)) b.line(line);
-  };
   const allItems = slip.stations.flatMap((station) => station.items);
   const onlyGroup = onlyGroupOf(allItems);
 
   emitMarkedHeading(b, `*** ${kitchenNoteChangeHeading(slip.orderNoteChange, slip.locale)} ***`);
-  if (slip.takeAway === true)
-    emitMarkedHeading(b, `*** ${kitchenTicketWords(slip.locale).takeAway} ***`);
+  emitTakeAway(b, slip);
   const numbers = slip.orderNumbers ?? [slip.orderNumber];
   const words = kitchenTicketWords(slip.locale);
   emitHead(
@@ -801,7 +801,7 @@ export function formatKitchenNoteChangeSlip(
   emitKitchenNoteChange(b, slip.orderNoteChange, slip.locale, columns);
   if (onlyGroup !== undefined) emitGroup(b, onlyGroup, allItems, columns, slip.locale);
   for (const station of slip.stations) {
-    if (slip.stations.length > 1) text(station.stationName);
+    if (slip.stations.length > 1) emitText(b, station.stationName);
     emitGrouped(b, station.items, columns, onlyGroup, slip.locale, false);
   }
 
@@ -823,8 +823,7 @@ export function formatPartyNameChangeSlip(
   layout: EscSetting,
   timeZone: string,
 ): Uint8Array {
-  const b = esc(layout).init();
-  b.printArea(b.grid.widthDots);
+  const b = openPaper(layout);
   const words = kitchenTicketWords(slip.locale);
   emitMarkedHeading(b, `*** ${words.nameChanged} ***`);
   emitHead(
@@ -876,13 +875,12 @@ export function movedPlaceText(
 }
 
 export function formatMovedSlip(slip: MovedSlip, layout: EscSetting, timeZone: string): Uint8Array {
-  const b = esc(layout).init();
-  b.printArea(b.grid.widthDots);
+  const b = openPaper(layout);
   const { columns } = b.grid;
   const words = kitchenTicketWords(slip.locale);
   emitAllergyHeading(b, [...slip.items, ...slip.held.flatMap((group) => group.items)], slip.locale);
   emitMarkedHeading(b, `*** ${words.moved} ***`);
-  if (slip.takeAway === true) emitMarkedHeading(b, `*** ${words.takeAway} ***`);
+  emitTakeAway(b, slip);
   const numbers =
     slip.toNumber === undefined ? slip.fromNumber : `${slip.fromNumber} -> ${slip.toNumber}`;
   emitHead(

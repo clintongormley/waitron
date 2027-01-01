@@ -32,7 +32,7 @@ import { createStation } from "./kitchen.js";
 import { attachPrinterToStation } from "./station-printers.js";
 import { detachPrinterFromStation } from "./testing/station-printers.js";
 import { createTable } from "./testing/live-table.js";
-import { listPrintProblems, ordersWithPrintProblem } from "./kitchen-ticket-problems.js";
+import { listPrintProblems, stationOrdersWithPrintProblem } from "./kitchen-ticket-problems.js";
 import { reprintOrderTickets } from "./kitchen-ticket-reprint.js";
 import { seedLegacySellingUnits } from "./testing/seed-units.js";
 import { routeProductTo, offerProducts } from "./testing/zone-offers.js";
@@ -2354,7 +2354,9 @@ async function linesCarried(printJobId: string): Promise<string[]> {
 /** Whether the station's own read, which its cards use, finds a problem on `orderId`. */
 function stationSees(stationId: string, orderId: string): Promise<boolean> {
   return inTx(async (tx) =>
-    (await ordersWithPrintProblem(tx, stationId, [orderId], new Date())).has(orderId),
+    (await stationOrdersWithPrintProblem(tx, [stationId], [orderId], new Date()))
+      .get(stationId)!
+      .has(orderId),
   );
 }
 

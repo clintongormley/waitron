@@ -1,7 +1,7 @@
 import { moveDishesToStation } from "./testing/order-writer-fixture.js";
 import { mergeBills } from "./testing/bill-action-fixture.js";
 import { partyRevisionOfOrder } from "./parties.js";
-import { ordersWithPrintProblem } from "./kitchen-ticket-problems.js";
+import { stationOrdersWithPrintProblem } from "./kitchen-ticket-problems.js";
 import { reprintOrderTickets } from "./kitchen-ticket-reprint.js";
 import { eq, inArray } from "drizzle-orm";
 import { beforeAll, expect, it } from "vitest";
@@ -416,7 +416,11 @@ it.each(["failed", "lost"])("honours Reprint during a %s connection attempt", as
   const [, copy] = await asApp(printJobsFor);
   const [link] = await asApp((tx) => tx.select().from(kitchenPrintJobs));
   const warnings = () =>
-    asApp((tx) => ordersWithPrintProblem(tx, link!.stationId, [bill], new Date()));
+    asApp(async (tx) =>
+      (await stationOrdersWithPrintProblem(tx, [link!.stationId], [bill], new Date())).get(
+        link!.stationId,
+      )!,
+    );
   expect(await warnings()).toContain(bill);
   expect((await pull()).map((job) => job.id)).toEqual([copy!.id]);
   expect(await warnings()).toContain(bill);
