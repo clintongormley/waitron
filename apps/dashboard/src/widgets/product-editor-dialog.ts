@@ -27,7 +27,6 @@ import { t } from "../i18n/t.js";
 import { ProductChildCreate, type ProductChildKind } from "../state/product-child-create.js";
 import { categoryRefusalErrors } from "./category-form.js";
 import { refusalText } from "./delete-refusal.js";
-import { missingChoiceField } from "./product-editor-missing-choice.js";
 import { productEditorField, type ProductEditor } from "./product-editor.js";
 import { modifierKey, type ProductEditorDraft } from "./product-editor-model.js";
 import type { CourseList } from "./course-list.js";
@@ -440,8 +439,8 @@ export class ProductEditorDialog implements ReactiveController {
       };
     }
     const code = codeOf(error);
-    const name = missingChoiceField(code, error, submitted);
-    return name === null ? {} : { [name]: codeMessage(code) };
+    const name = MISSING_CHOICE.get(code);
+    return name === undefined ? {} : { [name]: codeMessage(code) };
   }
 
   /** Empty while nothing has been refused: the create controller clears its error whenever a form
@@ -746,7 +745,12 @@ export class ProductEditorDialog implements ReactiveController {
   }
 }
 
-/** Field refusals worded by their code rather than as a rejected value. */
+const MISSING_CHOICE = new Map([
+  ["category.not_found", "primary"],
+  ["unit.not_found", "unit"],
+  ["course.not_found", "product-course"],
+]);
+
 const OWN_WORDS = new Set([
   "product.deleted",
   "product.offered_as_extra",

@@ -57,7 +57,6 @@ export class VariantForm extends LitElement {
     `,
   ];
   @property({ type: Boolean }) open = false;
-  @property({ type: Boolean }) busy = false;
   @property({ attribute: false }) draftParent?: object;
   @property({ attribute: false }) locales: string[] = [];
   @property({ attribute: false }) value: ProductEditorVariant | null = null;
@@ -105,7 +104,6 @@ export class VariantForm extends LitElement {
   #leave?: LeaveCoordinator;
   #baseline?: ProductEditorVariant;
   readonly #beforeClose = async (reason: LeaveReason): Promise<boolean> =>
-    !this.busy &&
     (await this.#leave!.request({ scopes: [this], reason, proceed() {} })) === "proceeded";
 
   override connectedCallback(): void {
@@ -193,7 +191,7 @@ export class VariantForm extends LitElement {
     return {
       fallbackAsInherited: true,
       numberFeedback: this.#feedback,
-      busy: this.busy,
+      busy: false,
       locales: this.locales,
       error: (key) => errors[key] ?? "",
     };
@@ -201,19 +199,18 @@ export class VariantForm extends LitElement {
 
   #cancel(event: Event): void {
     event.stopPropagation();
-    if (this.busy || !this.open) return;
+    if (!this.open) return;
     if (this.#leave) void this.shadowRoot!.querySelector("wt-modal")!.requestClose("cancel");
     else this.#reportCancel();
   }
 
   #reportCancel(): void {
-    if (!this.open || this.busy) return;
+    if (!this.open) return;
     this.dispatchEvent(new CustomEvent("wt-cancel", { detail: {}, bubbles: true, composed: true }));
   }
 
   #save(event: Event): void {
     event.stopPropagation();
-    if (this.busy) return;
     if (saveActionState(this.#scope).unchanged) return;
     this.#feedback.press();
     const errors = this.#validate();
@@ -290,7 +287,7 @@ export class VariantForm extends LitElement {
     return html`<wt-modal
       size="standard"
       .open=${this.open}
-      .dismissible=${!this.busy}
+      dismissible
       .beforeClose=${this.#leave ? this.#beforeClose : undefined}
       heading=${this.#heading()}
       @wt-close=${(event: Event) => {
@@ -299,7 +296,6 @@ export class VariantForm extends LitElement {
         this.#reportCancel();
       }}
       @keydown=${(event: KeyboardEvent) => {
-        if (this.busy && event.key === "Escape") event.preventDefault();
         submitOnEnter(
           event,
           this.shadowRoot!.querySelector<HTMLElement>('[data-test="variant-save"]'),
@@ -364,7 +360,7 @@ export class VariantForm extends LitElement {
             ? translationAction(
                 this.page,
                 this.#currentValue(),
-                this.busy,
+                false,
                 this.staged && translationsChanged(this.#currentValue(), this.value),
                 () => (this.editing = true),
                 () => this.loadTranslations(),
@@ -378,13 +374,12 @@ export class VariantForm extends LitElement {
           data-test="variant-cancel"
           slot="cancel"
           variant="secondary"
-          .disabled=${this.busy}
           @click=${(event: Event) => this.#cancel(event)}
           >${t("action.cancel")}</wt-button
         ><wt-button
           data-test="variant-save"
           variant=${saveAction.variant}
-          .disabled=${saveAction.unchanged || this.busy || invalid}
+          .disabled=${saveAction.unchanged || invalid}
           @click=${(event: Event) => this.#save(event)}
           >${t("action.save")}</wt-button
         ></wt-form-actions

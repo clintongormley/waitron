@@ -3342,31 +3342,14 @@ describe("menu-screen", () => {
     expect(editor(el).fieldErrors).toEqual({});
   });
 
-  // Each of these codes names the missing thing by id; the editor holds the one field that chose it.
   it.each([
-    ["category.not_found", { categoryId: "c1" }, "primary"],
+    ["category.not_found", {}, "primary"],
     ["unit.not_found", { unitId: "u1" }, "unit"],
     ["course.not_found", { courseId: "k1" }, "product-course"],
-    ["product.variant_not_found", { variantId: "v2" }, "variant-1-name"],
   ])(
     "puts %s beside the editor field that chose it, leaving Save working",
     async (code, params, field) => {
-      const variant = {
-        customerName: null,
-        kitchenName: null,
-        image: null,
-        unitPrice: null,
-        available: true,
-        active: true,
-      };
-      const sent = {
-        ...value,
-        courseId: "k1",
-        variants: [
-          { ...variant, id: "v1", name: "Half serving" },
-          { ...variant, id: "v2", name: "Full serving" },
-        ],
-      };
+      const sent = { ...value, courseId: "k1" };
       const api = stubApi({
         getProductEditor: vi.fn().mockResolvedValue(sent),
         updateProductEditor: vi.fn().mockRejectedValue({ code, params, status: 404 }),
@@ -3393,7 +3376,7 @@ describe("menu-screen", () => {
     const api = stubApi({
       updateProductEditor: vi
         .fn()
-        .mockRejectedValue({ code: "category.not_found", params: { categoryId: "c9" } }),
+        .mockRejectedValue({ code: "product.variant_not_found", params: { variantId: "v9" } }),
     });
     const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api });
     await flush(el);

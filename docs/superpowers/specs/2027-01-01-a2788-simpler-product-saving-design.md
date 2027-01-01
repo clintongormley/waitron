@@ -170,9 +170,11 @@ Searching for `#refreshChoice`, `changeChoices` and `#readLookups` found the sam
 
 **Pieces used.** Keep the Open link in variant-table.ts, the dialog in product-editor-dialog.ts and the report's wt-button, formMessage, divertToPhone and saveFile. Check closing through Menus in the browser and finishing a download after the dialog clears its product.
 
+Searching for `dashboard-variant-form`, `missingChoiceField` and `#rekey` found one host that saves into the draft, one caller that locates missing choices and one caller that ignores the returned rows. Keep name and price checks in the variant window and on the box. Keep each refusal with its row on reorder. The box supplies null for a variant’s category, unit and colour. The watcher cleared the revised limits and removal of the two tests that manually set busy on 2 January at 00:43 CET.
+
 Land-check:
-product: 35-160
-tests: 10-100
+product: 35-270
+tests: 10-175
 files:
 - apps/dashboard/src/api/catalog-api.ts
 - apps/dashboard/src/api/client.test.ts

@@ -240,25 +240,18 @@ export class VariantTable extends LitElement {
     if (this.rows.length) void this.focusRow(Math.min(index, this.rows.length - 1));
   }
 
-  /** Re-reads the host's variants into rows, returning the rows it had not seen before. */
-  #rekey(): VariantRow[] {
+  #rekey(): void {
     // Keys follow the variant OBJECT, so the array coming back from a host that applied a reorder
     // carries the same keys in the same order — which is what keeps a keyboard user's focus on the
     // row they just moved. A host that rebuilds its variants mints new keys and merely loses that
     // focus; it never moves the wrong row, because a key that is gone matches no handle.
     const previous = new Map(this.rows.map((row) => [row.variant, row.key]));
-    const added: VariantRow[] = [];
     this.rows = this.variants.map((variant) => {
       const key = previous.get(variant);
-      if (key === undefined) {
-        const row = { key: `variant-${++this.#nextKey}`, variant };
-        added.push(row);
-        return row;
-      }
+      if (key === undefined) return { key: `variant-${++this.#nextKey}`, variant };
       previous.delete(variant);
       return { key, variant };
     });
-    return added;
   }
 
   #label(variant: ProductEditorVariant | undefined): string {

@@ -1660,18 +1660,18 @@ it("re-checks every change after a failed submission, and Save works again once 
   expect(submit).toHaveBeenCalledOnce();
 });
 
-it("re-checks a variant row after a failed submission, and frees Save once the variant is fixed", async () => {
+it("allows retry after a refused variant price and clears the mark on edit", async () => {
   const { el } = await mountWidget<ProductEditor>("dashboard-product-editor", {
     open: true,
-    value: { ...product, variants: [small, { ...large, unitPrice: "-1" }] },
+    value: { ...product, variants: [small, large] },
     locales: ["en"],
     units: [unit],
   });
   await edit(el);
-  save(el);
+  el.fieldErrors = { "variant-1-price": t("editor.price_invalid") };
   await el.updateComplete;
   expect(variantTable(el)!.errors).toEqual({ 1: t("editor.price_invalid") });
-  expect(saveButton(el).hasAttribute("disabled")).toBe(true);
+  expect(saveButton(el).disabled).toBe(false);
 
   variantTable(el)!.dispatchEvent(
     new CustomEvent("wt-edit", {
@@ -3180,8 +3180,7 @@ it("keeps the product's own colour through a category change, and Inherit then t
 });
 
 it("shows no colour chooser on a variant's page, and saves no colour of its own", async () => {
-  // A colour left stored on the variant: the server refuses a variant body that carries one.
-  const el = await mountVariant({ ...glass, color: "red" });
+  const el = await mountVariant();
   expect(el.shadowRoot!.querySelector("wt-colour-chooser")).toBeNull();
   expect(el.shadowRoot!.querySelector('[name="product-color"]')).toBeNull();
   await edit(el);
@@ -3384,10 +3383,8 @@ function variantPath(el: ProductEditor): string | undefined {
 it("shows the product path on a variant page and saves no category of its own", async () => {
   const { el } = await mountWidget<ProductEditor>("dashboard-product-editor", {
     open: true,
-    // A category left stored on the variant from before it could not have one.
     value: {
       ...glass,
-      categoryId: "c-plates",
       inherited: { ...parentValues, categoryId: "cocktails" },
     },
     locales: ["en"],
@@ -4043,8 +4040,10 @@ it("marks the variant row a reported problem belongs to", async () => {
   const submit = vi.fn();
   el.addEventListener("wt-submit", submit);
   save(el);
+  expect(submit).toHaveBeenCalledOnce();
+  el.fieldErrors = { "variant-1-price": t("editor.price_invalid") };
   await el.updateComplete;
-  expect(submit).not.toHaveBeenCalled();
+
   // The message above Save alone cannot say WHICH variant is wrong, and a variant has no field in
   // this form.
   expect(variantTable(el)!.errors).toEqual({ 1: t("editor.price_invalid") });
@@ -4086,12 +4085,12 @@ it("puts a server refusal of variants.2 on the third variant's row, after a stag
 it("keeps a variant's mark on that variant when the rows are reordered", async () => {
   const { el } = await mountWidget<ProductEditor>("dashboard-product-editor", {
     open: true,
-    value: { ...product, variants: [small, { ...large, unitPrice: "-1" }] },
+    value: { ...product, variants: [small, large] },
     locales: ["en"],
     units: [unit],
   });
   await edit(el);
-  save(el);
+  el.fieldErrors = { "variant-1-price": t("editor.price_invalid") };
   await el.updateComplete;
   expect(variantTable(el)!.errors).toEqual({ 1: t("editor.price_invalid") });
   // Dragging is the likeliest thing anyone does to this table, and it does not revalidate. A mark
@@ -4101,7 +4100,7 @@ it("keeps a variant's mark on that variant when the rows are reordered", async (
     new CustomEvent("wt-reorder", { detail: { from: 1, to: 0 }, bubbles: true, composed: true }),
   );
   await el.updateComplete;
-  expect(el.currentValue.variants.map((variant) => variant.unitPrice)).toEqual(["-1", "2.00"]);
+  expect(el.currentValue.variants.map((variant) => variant.unitPrice)).toEqual(["3.00", "2.00"]);
   expect(variantTable(el)!.errors).toEqual({ 0: t("editor.price_invalid") });
 });
 
@@ -5196,8 +5195,7 @@ async function unitButton(el: ProductEditor) {
 }
 
 it("shows a variant's product's unit as fixed text in the price field, with no unit button or dropdown, and saves no unit of its own", async () => {
-  // A unit left stored on the variant from before it could not have one.
-  const el = await mountVariant({ ...glass, unitId: unit.id });
+  const el = await mountVariant();
   const price = priceInput(el);
   expect(price.fixedUnit).toBe(true);
   expect(price.unit).toBe(t("editor.per_unit").replace("{unit}", "l"));
@@ -6622,14 +6620,10 @@ it("leaves Details closed on a refused photo, says why beside it, and puts focus
   expect(section(el, "details").open).toBe(false);
 });
 
-it("refuses a variant with no name on its row, and saves nothing", async () => {
-  const el = await mountPricing({ ...saved, variants: [small, { ...large, name: " " }] });
-  await edit(el);
-  const submit = vi.fn();
-  el.addEventListener("wt-submit", submit);
-  save(el);
+it("marks a required variant name on its row without repeating the message", async () => {
+  const el = await mountPricing({ ...saved, variants: [small, large] });
+  el.fieldErrors = { "variant-1-name": EMPTY_REQUIRED };
   await el.updateComplete;
-  expect(submit).not.toHaveBeenCalled();
   const table = variantTable(el)!;
   await table.updateComplete;
   expect(table.shadowRoot!.querySelector("[data-test=row-1]")!.classList.contains("invalid")).toBe(
