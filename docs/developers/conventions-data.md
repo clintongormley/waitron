@@ -4675,6 +4675,23 @@ v26.11.1's `node:sqlite` (SQLite 3.54.0) ran the same statements and stored the 
 `"t".a > 0 OR "t".a = -1`. So a rehearsal on the command line fails a migration the app runs; run
 it on `node:sqlite`.
 
+## Old names are kept by triggers, not by the forms
+
+Names in several languages are saved by many forms, so triggers on the name columns in
+`packages/db/triggers/core.sql` write `translation_sources`: the names one translation was last right
+beside. A name trigger inserts one marker row with an empty language, holding the old and new names;
+`translation_sources_marker_insert` holds the only copy of the rule and removes the marker.
+
+- A new column of names needs its own update trigger, a kind in `TRANSLATION_SOURCE_KINDS`, and a
+  delete trigger if its rows are really deleted.
+- `kind` is one per table: a variant is stored as `product`, a menu or set menu as `section`.
+- The rule skips a name that is not valid JSON and a key that is not a language code, so it refuses no
+  save.
+- Saving a menu deletes its `section_members` and adds them again under the same ids, so that delete
+  keeps rows instead of removing them. `pruneSuggestions` removes those of folders that are gone.
+- Code that changes the venue's main language calls `clearOldMainLanguageSources`.
+- Go live carries the table to the live venue; a configuration file does not.
+
 ## From go-live, a rebuild drops and recreates every trigger whose body reads the table
 
 drizzle-kit makes some column changes, nullability among them, by rebuilding the table: create

@@ -16,6 +16,8 @@ import {
   readVenueStaffLanguage,
   saveSettings,
   saveVenueFields,
+  translationSources,
+  units,
   venueCredentials,
   withTransaction,
   type Database,
@@ -34,6 +36,7 @@ import {
   createProduct,
   addProductToMenu,
   previewMenu,
+  saveMenuStructure,
   publishMenu,
   updateProduct,
 } from "@waitron/menu";
@@ -421,6 +424,49 @@ it("only reads practice, and leaves no id naming a row that did not come", async
   expect(everything()).toEqual(before);
   expect(target.db.all(sql`pragma foreign_key_check`)).toEqual([]);
   expect(missingIds(tables, source.db, target.db)).toEqual([]);
+});
+
+it("keeps the old names beside a translation that is out of date", async () => {
+  const { administrator } = await practiceVenue(source);
+  await source.db.insert(units).values({
+    staffName: "Tray",
+    staffAbbreviation: "tr",
+    name: { es: "ES one", en: "EN one" },
+    abbreviation: {},
+    precision: 0,
+  });
+  await source.db
+    .update(units)
+    .set({ name: { es: "ES two", en: "EN one" } })
+    .where(sql`staff_name = 'Tray'`);
+  await withTransaction(source.db, async (tx) => {
+    const holder = await createMenu(tx, { name: "Holder" });
+    const child = await createMenu(tx, { name: "Child", names: { es: "ES child" } });
+    const overrides = { names: { es: "ES folder", en: "EN folder" } };
+    const rows = [
+      {
+        id: randomUUID(),
+        kind: "include" as const,
+        menuId: child.id,
+        folder: { showAsFolder: true, overrides },
+      },
+    ];
+    await saveMenuStructure(tx, holder.id, { rows, prices: [] });
+    await saveMenuStructure(tx, holder.id, { rows, prices: [] });
+  });
+  const notesIn = (db: Database) =>
+    db
+      .select()
+      .from(translationSources)
+      .orderBy(translationSources.itemId, translationSources.language);
+  const practice = await notesIn(source.db);
+  expect(practice.map(({ kind, language }) => `${kind} ${language}`).sort()).toEqual([
+    "included_menu en",
+    "included_menu es",
+    "unit en",
+  ]);
+  await goLive(administrator);
+  expect(await notesIn(target.db)).toEqual(practice);
 });
 
 it("keeps the venue's table types and the type each table was given", async () => {

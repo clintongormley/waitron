@@ -114,6 +114,7 @@ export {
 } from "@waitron/db";
 export type { SuggestionJobRow, SuggestionRow } from "@waitron/db";
 export { MENU_CONFIGURATION_TRANSFER } from "./configuration-transfer.js";
+export { MENU_BOX_TRANSFER } from "./go-live-transfer.js";
 export { MENU_PROVISIONING } from "./provisioning.js";
 export { MENU_TABLES } from "./classification.js";
 export { MENU_CHANGE_SOURCES } from "./classification.js";
