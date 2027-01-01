@@ -10,7 +10,6 @@ import type { Sent } from "../state/bill-windows.js";
 import type { CounterError } from "../state/counter-error.js";
 import type { CopiedBillQuestion } from "../state/copied-bill-question.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
-import { latestCorrectiveOf } from "../state/reopened-bill.js";
 import type {
   CancelCrediting,
   MealEndAnswer,
@@ -19,15 +18,11 @@ import type {
 import { CANCEL_MAY_HAVE_LANDED, type ReadBills } from "../till-app-helpers.js";
 import {
   cancelCreditRefusalOf,
-  creditedElsewhere,
   type CancelCreditContinue,
-  type CancelCreditDone,
   type CancelCreditRefusal,
-  type TillCancelCreditDialog,
 } from "../widgets/cancel-credit-dialog.js";
 import type { OverrideConfirmDetail } from "../widgets/supervisor-override-dialog.js";
 import { reopenApproval, reopenApprovalWindow } from "./reopen-approval.js";
-import { reopensInPlace } from "./table-bill-controls.js";
 import type { ServeLinesDetail } from "./table-service-details.js";
 
 export interface CancelCreditHost {
@@ -37,7 +32,6 @@ export interface CancelCreditHost {
   readonly activeTabId: string | undefined;
   readonly tabLinesSettled: boolean;
   readonly capabilities: readonly CapabilityFlag[];
-  readonly shadowRoot: ShadowRoot | null;
   readonly copiedBills: Pick<CopiedBillQuestion, "refused">;
   cancelCrediting: CancelCrediting | null;
   mealEndAnswers: ReadonlyMap<string, MealEndAnswer>;
@@ -67,35 +61,36 @@ export class CancelCredit {
 
   #cancelCreditings = 0;
 
-  /** Reopen bill chosen on an invoiced bill: its dialog opens, or one that
-   * {@link reopensInPlace} reopens at once. */
+  /** Reopen bill chosen in a closed bill's menu: the same bill opens again at once. */
   open(event: Event): void {
     const { workingOrderId } = (event as CustomEvent<{ workingOrderId: string }>).detail;
-    this.#open(workingOrderId);
+    const opening = this.#opening(workingOrderId);
+    if (opening !== undefined)
+      void this.#reopenPaid({ ...opening, paid: { revision: opening.revision, error: null } });
   }
 
-  openForPayment(workingOrderId: string, way: ReopenedPaymentWay): void {
-    this.#open(workingOrderId, way);
+  /** Pay chose a way to split a printed bill, which cancels its receipt: its dialog asks first. */
+  openForPayment(workingOrderId: string, paymentWay: ReopenedPaymentWay): void {
+    const opening = this.#opening(workingOrderId);
+    if (opening !== undefined) this.host.cancelCrediting = { ...opening, paymentWay };
   }
 
-  #open(workingOrderId: string, paymentWay?: ReopenedPaymentWay): void {
+  #opening(workingOrderId: string): CancelCrediting | undefined {
     const party = this.host.orderParty;
     const bill = this.host.partyBills.find((row) => row.workingOrderId === workingOrderId);
-    if (party === null || bill === undefined || this.host.cancelCrediting !== null) return;
-    const opening: CancelCrediting = {
+    if (party === null || bill === undefined || this.host.cancelCrediting !== null)
+      return undefined;
+    return {
       id: ++this.#cancelCreditings,
-      ...(paymentWay === undefined ? {} : { paymentWay, revision: bill.revision }),
+      revision: bill.revision,
       partyId: party.id,
       workingOrderId,
       invoiceNumber: bill.invoiceNumber ?? null,
       customer: bill.latestCustomer ?? bill.recipient?.legalName ?? null,
       refusal: null,
       busy: false,
-      done: null,
+      creditedElsewhere: false,
     };
-    if (reopensInPlace(bill) && paymentWay === undefined)
-      void this.#reopenPaid({ ...opening, paid: { revision: bill.revision, error: null } });
-    else this.host.cancelCrediting = opening;
   }
 
   /** The bill of the party on screen that is being reopened. */
@@ -205,30 +200,7 @@ export class CancelCredit {
       limit.done();
     }
     if (this.#cancelCreditingNow(open.id) === null) return;
-    await this.#onSplitAfterPrint(open.id, sent, answer);
-  }
-
-  async #onSplitAfterPrint(
-    id: number,
-    sent: Sent,
-    { billId, correctiveNumber, invoice }: ReopenAnswer,
-  ): Promise<void> {
-    const open = this.#cancelCreditingNow(id);
-    if (open === null) return;
-    const settled = invoice !== undefined;
-    if (open.paymentWay !== undefined) {
-      await this.#payAfterReopen(open, sent, billId, settled);
-      return;
-    }
-    this.#showCancelCredited(id, { corrective: correctiveNumber, paid: settled });
-    if (this.host.hasLeftParty(open.partyId, sent)) return;
-    const shown =
-      this.host.activeTabId === open.workingOrderId && (await this.host.switchToBill(billId));
-    await this.host.retakePartyFromFloor();
-    if (this.host.hasLeftParty(open.partyId, sent)) return;
-    await this.host.loadPartyBills();
-    if (shown && !this.host.hasLeftParty(open.partyId, sent))
-      await Promise.all([this.host.loadTabLines(), this.host.loadBillBalance()]);
+    await this.#payAfterReopen(open, sent, answer.billId, answer.invoice !== undefined);
   }
 
   async #payAfterReopen(
@@ -264,8 +236,7 @@ export class CancelCredit {
       if (bills === null && !this.host.hasLeftParty(open.partyId, sent))
         this.host.errorKey = "table.reread_failed";
     } else if (!linesRead || !balanceRead) this.host.errorKey = "table.reread_failed";
-    else if (open.paymentWay !== undefined && !settled)
-      await this.continuePayment(billId, open.paymentWay);
+    else if (!settled) await this.continuePayment(billId, open.paymentWay!);
   }
 
   /** Mark served in a split's not-served list: the dishes are served, then the split is sent
@@ -292,15 +263,6 @@ export class CancelCredit {
     await this.#sendCancelCredit({ ...now, busy: false });
   }
 
-  #showCancelCredited(id: number, done: CancelCreditDone): void {
-    const now = this.#cancelCreditingNow(id);
-    if (now === null) return;
-    this.host.shadowRoot
-      ?.querySelector<TillCancelCreditDialog>("till-cancel-credit-dialog")
-      ?.showResult(done);
-    this.host.cancelCrediting = { ...now, refusal: null, busy: false, done };
-  }
-
   async #onCancelCreditRefused(
     open: CancelCrediting,
     error: unknown,
@@ -309,7 +271,7 @@ export class CancelCredit {
   ): Promise<void> {
     if (this.#cancelCreditingNow(open.id) === null) return;
     const refusal = refusalOf(error);
-    if (open.paymentWay !== undefined && CANCEL_MAY_HAVE_LANDED.has(refusal.code)) {
+    if (CANCEL_MAY_HAVE_LANDED.has(refusal.code)) {
       const { bills } = await this.host.loadPartyBills(undefined, false);
       if (this.#cancelCreditingNow(open.id) === null || this.host.hasLeftParty(open.partyId, sent))
         return;
@@ -332,15 +294,8 @@ export class CancelCredit {
     const { bills } = await this.host.loadPartyBills();
     if (this.host.cancelCrediting !== shown || this.host.hasLeftParty(open.partyId, sent)) return;
     const bill = bills?.find((row) => row.workingOrderId === open.workingOrderId);
-    if (!CANCEL_MAY_HAVE_LANDED.has(refusal.code) || bill?.status !== "abandoned") return;
-    const corrective = latestCorrectiveOf(bills, open.workingOrderId);
-    this.#showCancelCredited(open.id, {
-      corrective,
-      creditedElsewhere: creditedElsewhere(open, bills!),
-      paid: bills!.some(
-        (row) => row.reopenedFrom === open.workingOrderId && row.status === "settled",
-      ),
-    });
+    if (CANCEL_MAY_HAVE_LANDED.has(refusal.code) && bill?.status === "abandoned")
+      this.host.cancelCrediting = { ...open, refusal: null, busy: false, creditedElsewhere: true };
   }
 
   render(): TemplateResult | typeof nothing {
@@ -355,14 +310,13 @@ export class CancelCredit {
         true,
       );
     return html`<till-cancel-credit-dialog
-      .forPayment=${open.paymentWay !== undefined}
-      .panelInset=${open.paymentWay === undefined ? 0 : this.host.payPanelInset({ billId: open.workingOrderId })}
+      .panelInset=${this.host.payPanelInset({ billId: open.workingOrderId })}
       .canMarkServed=${this.host.capabilities.includes("hand-over-orders")}
       .invoiceNumber=${open.invoiceNumber}
       .customer=${open.customer}
       .refusal=${open.refusal}
       .busy=${open.busy}
-      .done=${open.done}
+      .creditedElsewhere=${open.creditedElsewhere}
       @cancel-credit-continue=${(event: Event) => void this.#onCancelCreditContinue(event)}
       @cancel-credit-close=${() => this.close()}
       @split-mark-served=${(event: Event) => void this.#onSplitMarkServed(event)}

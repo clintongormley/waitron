@@ -64,12 +64,6 @@ export function isPaid(bill: PartyBill | undefined): boolean {
   return bill?.status === "settled" && bill.deferred !== true;
 }
 
-/** Reopen bill in the bill's menu opens it again as the same bill, cancelling no receipt: paid,
- * or printed and not recorded as left unpaid. */
-export function reopensInPlace(bill: PartyBill): boolean {
-  return isPaid(bill) || (bill.status === "placed" && bill.leftUnpaid !== true);
-}
-
 /** For a bill not cancelled: its receipt was corrected to zero and no payment on account or tip is
  * known to stand, so the box will not reopen it. Until the payments are read, true only for a bill
  * with no payment or a total of 0.00. */

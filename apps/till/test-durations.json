@@ -87,7 +87,6 @@
   "src/screens/different-people-ask.test.ts": 1.1,
   "src/screens/draft-undo.test.ts": 1.6,
   "src/screens/drawer-dialog.test.ts": 1,
-  "src/screens/found-bill-reopen.test.ts": 1,
   "src/screens/item-cancellation.test.ts": 0.7,
   "src/screens/keep-open-order-screens.a11y.test.ts": 9,
   "src/screens/keep-open-order-screens.test.ts": 1.4,

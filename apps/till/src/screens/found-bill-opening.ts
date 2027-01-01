@@ -3,6 +3,7 @@ import { failedTillRead } from "../state/first-read.js";
 import type { ReopenedBillSession } from "../state/reopened-bill-session.js";
 import * as bills from "./find-bill-open.js";
 import { orderLabelFor } from "../state/counter-paid-settlement.js";
+import { FoundBillReopen } from "./found-bill-reopen.js";
 import { ReceiptReopen } from "./receipt-reopen.js";
 import * as collection from "./found-bill-refresh.js";
 import { closedBillHistory, waitingForSumUp, waitingLabel } from "../widgets/bill-payments-list.js";
@@ -56,9 +57,11 @@ export class FoundBillOpening {
   #history?: ReturnType<typeof closedBillHistory>;
 
   readonly reopen: ReceiptReopen;
+  readonly #foundReopen: FoundBillReopen;
 
   constructor(private readonly host: FoundBillOpeningHost) {
     this.reopen = new ReceiptReopen(host);
+    this.#foundReopen = new FoundBillReopen(host);
   }
 
   startRead() {
@@ -847,7 +850,7 @@ export class FoundBillOpening {
     bills.findBill(this.host, this);
   }
   closeWindow(detail: FindBillCloseDetail | null) {
-    this.host.foundReopen().reset();
+    this.#foundReopen.reset();
     this.host.setFoundSlip(null);
     this.host.navigation().dismissPay("counter");
     if (detail && "deferred" in detail)
@@ -873,13 +876,8 @@ export class FoundBillOpening {
     waiting = false,
   ) {
     const h = this.host;
-    const pending = h.unansweredWholePayments.get(row.workingOrderId);
     this.#collectionObservation = collection.observeCollection(h, row, waiting);
-    const bill = h.foundReopen().collection(row, pending, {
-      fullInvoices: h.placement.fullInvoices(),
-      capabilities: h.capabilities(),
-      permissions: h.permissions(),
-    });
+    const bill = this.#foundReopen.collection(row);
     if (restored?.length) bill.restoredCards = restored;
     h.setCollectionBill(bill);
     h.setFindBillError(cardMessage(recorded));
@@ -912,14 +910,14 @@ export class FoundBillOpening {
         .takesCash=${h.takesCash()}
         .takesManualCard=${h.capabilities().includes("hand-keyed-card-payment")}
         .takesReaderCard=${h.capabilities().includes("integrated-card-payment")}
-        .busy=${h.findBillBusy()}
+        .busy=${h.findBillBusy() || this.#foundReopen.view.busy}
         .paymentSending=${sending}
         .cardUnanswered=${this.observation?.waiting || !!bill?.restoredCards || (bill !== null && h.unknownCardOutcome.has(bill.workingOrderId)) || (!sending && bill !== null && h.paymentChecks().billPaymentHeld(bill.workingOrderId))}
         .error=${this.foundWindowError()}
         .paymentSlip=${collection.foundSlipAction(h)}
-        .reopen=${h.foundReopen().view(h.opening.tables(), h.zones())}
+        .reopen=${this.#foundReopen.view}
       ></till-find-bill-dialog
-      >${h.foundReopen().render()}`;
+      >${this.#foundReopen.render()}`;
   }
   ticketBody(message: unknown) {
     const h = this.host;

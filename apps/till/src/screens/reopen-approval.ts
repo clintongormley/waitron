@@ -1,6 +1,7 @@
 import { html, nothing } from "lit";
 import type { TillApi } from "../api/client.js";
 import type { StaffMember } from "../api/device-session-api.js";
+import { codeMessage } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
 import { refusalOf } from "../state/bill-payment.js";
 import { readApprovers } from "../widgets/give-back-steps.js";
@@ -13,6 +14,17 @@ import {
 import { finishRightLacking } from "./finish-right-lacking.js";
 
 export type ReopenApproval = { approvers: StaffMember[]; error: ApproverRefusal | null };
+
+/** Why Reopen bill was refused with `code`; `known` is false while the box may have reopened it. */
+export function notReopenedWords(code: string, known: boolean): string {
+  const why =
+    code === "network"
+      ? t("deferred_close.unanswered")
+      : code === "order.payment_in_flight"
+        ? t("close_paid.payment_waiting")
+        : codeMessage(code).replace(/\.?$/, ".");
+  return known ? `${t("close_paid.not_reopened")} ${why}` : why;
+}
 
 /** The PIN window a refused Reopen bill opens or keeps open; else why it was refused. */
 export async function reopenApproval(

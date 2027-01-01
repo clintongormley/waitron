@@ -3,7 +3,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { TillApi } from "../api/client.js";
 import type { PartyBill, TableParty } from "../api/floor-api.js";
 import type { TillSaleResult } from "../api/payments-api.js";
-import { fill, t } from "../i18n/t.js";
 import type { ReopenedPaymentWay } from "../state/till-app-types.js";
 import { CancelCredit, type CancelCreditHost } from "./cancel-credit.js";
 
@@ -41,7 +40,6 @@ function setUp(api: Partial<TillApi> = {}, partyBills: PartyBill[] = [printed]) 
     partyBills,
     activeTabId: "w1",
     capabilities: [],
-    shadowRoot: null,
     copiedBills: { refused: () => false },
     cancelCrediting: null,
     mealEndAnswers: new Map(),
@@ -78,25 +76,18 @@ function setUp(api: Partial<TillApi> = {}, partyBills: PartyBill[] = [printed]) 
   const leave = () => {
     left = true;
   };
-  /** The result the dialog shows, drawn as the till draws it. */
-  const result = async () => {
-    render(credit.render(), container);
-    const dialog = container.querySelector("till-cancel-credit-dialog")!;
-    await dialog.updateComplete;
-    return dialog.shadowRoot!.querySelector("[data-cancel-credit-done]")?.textContent;
-  };
-  return { host, credit, continuePayment, fire, leave, result };
+  return { host, credit, continuePayment, fire, leave };
 }
 
-const opened = (credit: CancelCredit) =>
-  credit.open(new CustomEvent("x", { detail: { workingOrderId: "w1" } }));
+const opened = (credit: CancelCredit) => credit.openForPayment("w1", share);
 
 describe("CancelCredit opening", () => {
-  it("keeps the dialog already open when a second bill's Reopen bill is chosen", () => {
+  it("keeps the dialog already open when a second bill is chosen", () => {
     const { host, credit } = setUp({}, [printed, { workingOrderId: "w9" } as PartyBill]);
     opened(credit);
     const first = host.cancelCrediting;
 
+    credit.openForPayment("w9", share);
     credit.open(new CustomEvent("x", { detail: { workingOrderId: "w9" } }));
 
     expect(host.cancelCrediting).toBe(first);
@@ -122,7 +113,9 @@ describe("CancelCredit sending", () => {
   it("sends one reopen however often Continue is pressed while the box has not answered", async () => {
     const answer = deferred<{ billId: string; correctiveNumber: string }>();
     const splitAfterPrint = vi.fn(() => answer.promise);
-    const { host, credit, fire } = setUp({ splitAfterPrint } as Partial<TillApi>);
+    const { host, credit, fire, continuePayment } = setUp({
+      splitAfterPrint,
+    } as Partial<TillApi>);
     opened(credit);
 
     fire("cancel-credit-continue", {});
@@ -131,7 +124,7 @@ describe("CancelCredit sending", () => {
     expect(splitAfterPrint).toHaveBeenCalledTimes(1);
     expect(host.cancelCrediting?.busy).toBe(true);
     answer.resolve({ billId: "w2", correctiveNumber: "R-1" });
-    await vi.waitFor(() => expect(host.cancelCrediting?.done?.corrective).toBe("R-1"));
+    await vi.waitFor(() => expect(continuePayment).toHaveBeenCalledExactlyOnceWith("w2", share));
   });
 
   it("closes the dialog without sending when the till has moved to another party", () => {
@@ -145,52 +138,42 @@ describe("CancelCredit sending", () => {
     expect(splitAfterPrint).not.toHaveBeenCalled();
     expect(host.cancelCrediting).toBeNull();
   });
-
-  it("shows a reopen's corrective but reads nothing more once the person has left the party", async () => {
-    const splitAfterPrint = vi.fn(async () => {
-      leave();
-      return { billId: "w2", correctiveNumber: "R-1" };
-    });
-    const { host, credit, fire, leave } = setUp({ splitAfterPrint } as Partial<TillApi>);
-    opened(credit);
-
-    fire("cancel-credit-continue", {});
-
-    await vi.waitFor(() => expect(host.cancelCrediting?.done?.corrective).toBe("R-1"));
-    expect(host.switchToBill).not.toHaveBeenCalled();
-    expect(host.retakePartyFromFloor).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    ["still to pay", "open", null, () => t("split.done")],
-    ["already paid", "settled", null, () => t("split.done_paid")],
-    [
-      "already paid, on a full invoice",
-      "settled",
-      "Acme SL",
-      () => fill(t("split.done_paid_full"), { customer: "Acme SL" }),
-    ],
-  ] as const)("says where a reopened bill stands: %s", async (_, status, customer, words) => {
-    const splitAfterPrint = vi.fn(async () => ({
-      billId: "w2",
-      correctiveNumber: "R-1",
-      ...(status === "settled" ? { invoice: {} as TillSaleResult } : {}),
-    }));
-    const { host, credit, fire, result } = setUp({ splitAfterPrint } as Partial<TillApi>, [
-      { ...printed, latestCustomer: customer } as PartyBill,
-    ]);
-    const bill = { ...reopened, status, billNumber: 2, billName: null } as PartyBill;
-    host.loadPartyBills = vi.fn(async () => ({ read: 1, partyId: "p1", bills: [printed, bill] }));
-    opened(credit);
-
-    fire("cancel-credit-continue", {});
-
-    await vi.waitFor(() => expect(host.loadBillBalance).toHaveBeenCalled());
-    expect(await result()).toBe(words());
-  });
 });
 
 describe("CancelCredit refusals", () => {
+  it("leaves a bill copied to another box to that question, and closes the dialog", async () => {
+    const refusal = { code: "bill.copied_unconfirmed" };
+    const splitAfterPrint = vi.fn().mockRejectedValue(refusal);
+    const { host, credit, fire } = setUp({ splitAfterPrint } as Partial<TillApi>);
+    const refused = vi.fn(() => true);
+    host.copiedBills = { refused };
+    opened(credit);
+
+    fire("cancel-credit-continue", {});
+
+    await vi.waitFor(() => expect(host.cancelCrediting).toBeNull());
+    expect(refused).toHaveBeenCalledExactlyOnceWith(refusal, "w1");
+    expect(host.loadPartyBills).not.toHaveBeenCalled();
+  });
+
+  it("says a lost reopen of a bill cancelled elsewhere was already cancelled", async () => {
+    const splitAfterPrint = vi.fn().mockRejectedValue(new TypeError("network"));
+    const { host, credit, fire } = setUp({ splitAfterPrint } as Partial<TillApi>);
+    const bills = [{ ...printed, status: "abandoned" }] as PartyBill[];
+    host.loadPartyBills = vi.fn(async () => ({ read: 1, partyId: "p1", bills }));
+    opened(credit);
+
+    fire("cancel-credit-continue", {});
+
+    await vi.waitFor(() =>
+      expect(host.cancelCrediting).toMatchObject({
+        creditedElsewhere: true,
+        refusal: null,
+        busy: false,
+      }),
+    );
+  });
+
   it("drops a refusal that comes back after the dialog was closed", async () => {
     const answer = deferred<never>();
     const { host, credit, fire } = setUp({
@@ -221,7 +204,7 @@ describe("CancelCredit refusals", () => {
     expect(host.loadPartyBills).not.toHaveBeenCalled();
   });
 
-  it("takes a lost reopen whose new bill the read lists as paid as paid, paying or not", async () => {
+  it("takes a lost reopen whose new bill the read lists as paid as paid", async () => {
     const splitAfterPrint = vi.fn(async () => {
       throw new TypeError("network");
     });
@@ -229,25 +212,14 @@ describe("CancelCredit refusals", () => {
       { ...printed, status: "abandoned" },
       { ...reopened, status: "settled" },
     ] as PartyBill[];
-    const lost = () => {
-      const opening = setUp({ splitAfterPrint } as Partial<TillApi>);
-      opening.host.loadPartyBills = vi.fn(async () => ({ read: 1, partyId: "p1", bills }));
-      return opening;
-    };
-
-    const paying = lost();
-    paying.credit.openForPayment("w1", share);
+    const paying = setUp({ splitAfterPrint } as Partial<TillApi>);
+    paying.host.loadPartyBills = vi.fn(async () => ({ read: 1, partyId: "p1", bills }));
+    opened(paying.credit);
     paying.fire("cancel-credit-continue", {});
     await vi.waitFor(() => expect(paying.host.loadTabLines).toHaveBeenCalled());
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect([paying.host.activeTabId, paying.host.cancelCrediting]).toEqual(["w2", null]);
     expect(paying.continuePayment).not.toHaveBeenCalled();
-
-    const splitting = lost();
-    opened(splitting.credit);
-    splitting.fire("cancel-credit-continue", {});
-    await vi.waitFor(() => expect(splitting.host.cancelCrediting?.done).toBeTruthy());
-    expect(await splitting.result()).toBe(t("split.done_paid"));
   });
 
   it("does not pay when the dialog is closed while a lost reopen is looked for", async () => {
@@ -433,7 +405,7 @@ describe("CancelCredit marking dishes served", () => {
   it("sends the reopen again once the dishes are marked served", async () => {
     const splitAfterPrint = vi.fn(async () => ({ billId: "w2", correctiveNumber: "R-1" }));
     const markServed = vi.fn(async () => ({ revision: 4 }));
-    const { host, credit, fire } = setUp({
+    const { credit, fire, continuePayment } = setUp({
       splitAfterPrint,
       markServed,
     } as unknown as Partial<TillApi>);
@@ -441,7 +413,7 @@ describe("CancelCredit marking dishes served", () => {
 
     fire("split-mark-served", { items });
 
-    await vi.waitFor(() => expect(host.cancelCrediting?.done?.corrective).toBe("R-1"));
+    await vi.waitFor(() => expect(continuePayment).toHaveBeenCalledExactlyOnceWith("w2", share));
     expect(markServed).toHaveBeenCalledWith("p1", items, expect.anything());
     expect(splitAfterPrint).toHaveBeenCalledTimes(1);
   });

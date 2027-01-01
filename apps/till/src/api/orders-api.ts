@@ -13,12 +13,7 @@ import type {
   HardwareUnit,
 } from "@waitron/shared";
 import type { LateSend, BillRequestCommand } from "./drafts-api.js";
-import {
-  type MoveBillRevisions,
-  type MoveBillTarget,
-  type PartyBill,
-  FloorApi,
-} from "./floor-api.js";
+import { type PartyBill, FloorApi } from "./floor-api.js";
 import type { InvoiceDeliveryChoice } from "./invoice-delivery-api.js";
 import type {
   CancellationRead,
@@ -291,12 +286,6 @@ export interface OrderLinePatch {
   /** Staff checked with the kitchen, which agreed to change the started dish. */
   kitchenAgreed?: true;
 }
-
-/** What Reopen bill read at the table or counter it takes a bill to, sent as Move bill sends it. */
-export type ReopenRevisions = Pick<
-  MoveBillRevisions,
-  "otherPartyId" | "expectedOtherPartyRevision" | "expectedEdits"
-> & { closedZoneId?: string };
 
 /** A printed bill reopened: the new bill, the corrective filed, and the new bill's receipt when its
  * payments covered it exactly, so it was issued and the bill settled. */
@@ -665,24 +654,19 @@ export class OrdersApi extends FloorApi {
    * what is left. A `stopUnserved` reopen whose payments would exceed the new bill is also refused
    * `adjustment.no_longer_applies` (`discounts`) when an amount off would be cut down to what is
    * left. A new bill whose payments cover it exactly is already paid, its receipt issued: the
-   * answer then carries that receipt as `invoice`. `to` takes the new bill to a table or the
-   * counter, which a bill left unpaid needs once its party has closed; it is refused as Move bill
-   * refuses its place.
+   * answer then carries that receipt as `invoice`.
    */
   splitAfterPrint(
     id: string,
     options: ReadOptions & {
       stopUnserved?: true;
       expectedRevision?: number;
-      to?: MoveBillTarget;
-      revisions?: ReopenRevisions;
     } = {},
   ): Promise<ReopenAnswer> {
-    const { stopUnserved, expectedRevision, to, revisions } = options;
+    const { stopUnserved, expectedRevision } = options;
     const body = {
       ...(expectedRevision === undefined ? {} : { expectedRevision }),
       ...(stopUnserved ? { stopUnserved: true } : {}),
-      ...(to === undefined ? {} : { to, ...revisions }),
     };
     return this.#request(
       `/api/working-orders/${id}/split-after-print`,

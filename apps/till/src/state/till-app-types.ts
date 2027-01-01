@@ -27,7 +27,7 @@ import type { ServeLinesDetail } from "../screens/table-service-details.js";
 import type { MealEndShown, SplitTableDetail } from "../screens/till-table-order-screen.js";
 import type { PayRefusal, PayTaken } from "../widgets/bill-pay-dialog.js";
 import type { ShownPayRequest } from "../widgets/bill-pay-confirmation.js";
-import type { CancelCreditDone, CancelCreditRefusal } from "../widgets/cancel-credit-dialog.js";
+import type { CancelCreditRefusal } from "../widgets/cancel-credit-dialog.js";
 import type { RepaidPart } from "../widgets/payment-taken.js";
 import type { SeatedRead } from "../widgets/table-targets.js";
 import type { AgreedTip } from "./agreed-tip.js";
@@ -316,9 +316,10 @@ export interface ReopenedPaymentWay {
 
 export interface CancelCrediting {
   id: number;
+  /** The way to pay that asked; absent on a bill its menu reopens without a question. */
   paymentWay?: ReopenedPaymentWay;
-  /** The bill's revision when Pay asked; only Pay's question sends it. */
-  revision?: number;
+  /** The bill's revision when it was asked for. */
+  revision: number;
   partyId: string;
   workingOrderId: string;
   invoiceNumber: string | null;
@@ -326,7 +327,8 @@ export interface CancelCrediting {
   customer: string | null;
   refusal: CancelCreditRefusal | null;
   busy: boolean;
-  done: CancelCreditDone | null;
+  /** The bill was found already credited, and not by this reopen. */
+  creditedElsewhere: boolean;
   /** Set on a bill that reopens without a question; `approvers` once the box wants a PIN. */
   paid?: { revision: number; approvers?: StaffMember[]; error: ApproverRefusal | null };
 }

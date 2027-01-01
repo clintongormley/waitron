@@ -1,11 +1,11 @@
 import type { FloorZone } from "../api/floor-api.js";
 import type { BillLookupRow } from "../api/find-bill-api.js";
 import type { CounterListRefresh } from "./counter-list-refresh.js";
-import type { FoundBillReopen } from "./found-bill-reopen.js";
 import type { CustomerChangeFlow } from "../customer-change-flow.js";
 import type { FullInvoiceReissueFlow } from "../full-invoice-reissue-flow.js";
 import type { CounterPlacementOptions } from "./till-counter-placement.js";
 import type { CardOutcomeMark } from "../state/presented-reader.js";
+import type { OpenTableDetail } from "../state/floor-job-actions.js";
 import type { FoundBillPay, FoundBillError } from "../state/found-bill-pay.js";
 import type { WholeBillPay } from "../state/whole-bill-pay.js";
 import type { TillLeaveController } from "../till-leave.js";
@@ -41,6 +41,7 @@ export interface FoundBillOpeningHost {
   update(): void;
   /** `here`, from the bill's table or receipt: whether this till reopened it. */
   openReopenedBill(billId: string, here?: boolean): void;
+  openTable(detail: OpenTableDetail): Promise<void>;
   api(): TillApi;
   isConnected(): boolean;
   operatorSession(): number;
@@ -90,7 +91,6 @@ export interface FoundBillOpeningHost {
   unansweredWholePayments: Map<string, WholePayment>;
   unknownCardOutcome: Map<string, CardOutcomeMark>;
   basketOwner: object;
-  foundReopen(): FoundBillReopen;
   paymentChecks(): BillPaymentChecks;
   loading(): TillCounterOrderLoading;
   counterListRefresh(): CounterListRefresh;

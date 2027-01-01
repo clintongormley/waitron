@@ -1,7 +1,6 @@
 import { afterEach, describe, it } from "vitest";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
 import type { BillLookupRow } from "../api/find-bill-api.js";
-import type { TableState } from "../api/floor-api.js";
 import "./find-bill-dialog.js";
 import type { TillFindBillDialog } from "./find-bill-dialog.js";
 
@@ -45,33 +44,10 @@ describe.each(["light", "dark"] as const)("Selected bill collection a11y (%s the
   );
 });
 
-const leftUnpaid: BillLookupRow = { ...debt, reopenElsewhere: { customer: null } };
-
-const tableRow = (id: string, label: string, over: Partial<TableState> = {}): TableState => ({
-  id,
-  label,
-  zoneId: "z1",
-  state: "free",
-  condition: "free",
-  hasOpenTab: false,
-  pendingDeliveries: 0,
-  pendingToServe: 0,
-  readyToServe: 0,
-  timingBand: "fresh",
-  nextReservation: null,
-  today: null,
-  signals: [],
-  party: null,
-  shortName: label,
-  ...over,
-});
-const tables = [
-  tableRow("t2", "Table 2"),
-  tableRow("t6", "Table 6", { condition: "needs_clearing" }),
-];
+const leftUnpaid: BillLookupRow = { ...debt, reopens: true };
 
 describe.each(["light", "dark"] as const)("Find a bill's Reopen bill a11y (%s theme)", (theme) => {
-  it.each(["offered", "card-unanswered", "places", "no-tables", "refusal"] as const)(
+  it.each(["offered", "card-unanswered", "reopening", "refusal"] as const)(
     "%s has no violations",
     async (stage) => {
       const { el, host } = await mountWidget<TillFindBillDialog>(
@@ -80,49 +56,24 @@ describe.each(["light", "dark"] as const)("Find a bill's Reopen bill a11y (%s th
           bill: leftUnpaid,
           takesCash: true,
           reopen: {
-            tables: stage === "no-tables" ? [] : tables,
-            zones: [],
-            refusal: null,
-            counter: { closed: true },
+            busy: stage === "reopening",
+            failure: stage === "refusal" ? "Not reopened." : "",
+            press() {},
           },
         },
         theme,
       );
       if (stage === "card-unanswered")
         Object.assign(el, { cardUnanswered: true, error: "find_bill.reader_unanswered" });
-      else if (stage !== "offered") {
-        el.shadowRoot!.querySelector<HTMLElement>("[data-reopen-bill]")!.click();
-        await el.updateComplete;
-        if (el.shadowRoot!.querySelector('[data-target="counter"]') === null)
-          throw new Error("the scan must include The counter");
-      }
-      if (
-        stage === "places" &&
-        el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-choice-tile"]>(
-          'wt-choice-tile[data-target="t6"]',
-        )?.disabled !== true
-      )
-        throw new Error("the scan must include the table needing clearing");
-      if (stage === "no-tables" && el.shadowRoot!.querySelector(".empty-read-message") === null)
-        throw new Error("the scan must include the empty-list sentence");
-      if (stage === "refusal") {
-        el.reopen = { ...el.reopen, refusal: "party.out_of_date" };
-        await el.updateComplete;
-        const actions = el.shadowRoot!.querySelector<HTMLElement & { error: string }>(
-          "wt-form-actions",
-        );
-        if (el.shadowRoot!.querySelector("[data-reopen-bill]") === null || !actions?.error)
-          throw new Error("the scan must include the window's body with the refusal's red line");
-      }
-      if (stage === "offered" && el.shadowRoot!.querySelector("[data-reopen-bill]") === null)
-        throw new Error("the scan must include the Reopen bill tile");
+      el.busy = stage === "reopening";
       await el.updateComplete;
-      if (
-        stage === "card-unanswered" &&
-        el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-choice-tile"]>("[data-reopen-bill]")
-          ?.disabled !== true
-      )
-        throw new Error("the scan must include the greyed Reopen bill tile");
+      const tile =
+        el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-choice-tile"]>("[data-reopen-bill]");
+      const greyed = stage === "card-unanswered" || stage === "reopening";
+      if (tile?.disabled !== greyed) throw new Error("the scan must include the Reopen bill tile");
+      const actions = el.shadowRoot!.querySelector("wt-form-actions");
+      if (stage === "refusal" && actions?.error !== "Not reopened.")
+        throw new Error("the scan must include the refusal's red line");
       await expectNoA11yViolations(host);
     },
   );

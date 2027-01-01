@@ -72,7 +72,6 @@ function collectionAfterRead(before: Bill, row: Bill, waiting: boolean) {
         ...row,
         collectionStatus: before.collectionStatus,
         close: before.close,
-        ...(before.partyClosed && { partyClosed: true as const }),
       }
     : row;
 }

@@ -594,7 +594,6 @@ const said = (el: TillApp) =>
 
 const found = {
   ...leftUnpaid,
-  partyClosed: true as const,
   close: {
     revision: 0,
     total: "52.00",

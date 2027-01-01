@@ -8,7 +8,6 @@ import { fill, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
 import { isTakePaymentRefusal, type DialogRefusal } from "../state/bill-payment.js";
-import type { PartyBill } from "../api/floor-api.js";
 import type { MealEndUnservedDish } from "../api/meal-end-types.js";
 import {
   reopenUnservedText,
@@ -19,15 +18,6 @@ import {
 import { PHONE_WIDTH } from "./chooser-styles.js";
 import { checkWords, type ListedDiscount } from "../state/discount-check-words.js";
 import { MediaQueryController } from "@waitron/ui";
-
-/** A reopened bill: the corrective's number once a read of the bills names it.
- * `creditedElsewhere`: the bill was found already credited and no open bill reopened from it.
- * `paid`: the reopened bill's payments covered it exactly, so it was issued and settled. */
-export interface CancelCreditDone {
-  corrective: string | null;
-  creditedElsewhere?: boolean;
-  paid?: boolean;
-}
 
 /** A refusal; `bill.unserved_dishes`, and a stop's `bill.below_advances` or
  * `adjustment.no_longer_applies`, carry the dishes listed, and `canStop` when Reopen bill may stop
@@ -67,15 +57,6 @@ export function cancelCreditRefusalOf(
   return { ...refusal, dishes: dishes as MealEndUnservedDish[], canStop: canStop === true };
 }
 
-/** Whether a reopen that got no answer, finding the printed bill credited, was credited some other
- * way: no open bill names it as the bill it was reopened from. */
-export function creditedElsewhere(
-  sent: { workingOrderId: string },
-  bills: readonly Pick<PartyBill, "status" | "reopenedFrom">[],
-): boolean {
-  return !bills.some((row) => row.status === "open" && row.reopenedFrom === sent.workingOrderId);
-}
-
 const REFUSALS: Record<string, StringKey> = {
   network: "split.unconfirmed",
   "bill.payments_received": "split.refused_payments",
@@ -85,11 +66,6 @@ const REFUSALS: Record<string, StringKey> = {
   "bill.not_issued": "split.refused_not_issued",
   "bill.unserved_dishes": "split.unserved",
 };
-
-/** Whether Reopen bill's question has words of its own for a refusal `code`. */
-export function splitWords(code: string): boolean {
-  return Object.hasOwn(REFUSALS, code) || code === "authorization.not_permitted";
-}
 
 @customElement("till-cancel-credit-dialog")
 export class TillCancelCreditDialog extends LitElement {
@@ -138,17 +114,14 @@ export class TillCancelCreditDialog extends LitElement {
   ];
 
   @property({ attribute: false }) canMarkServed = false;
-  @property({ type: Boolean }) forPayment = false;
   @property({ attribute: false }) panelInset = 0;
   @property({ attribute: false }) invoiceNumber: string | null = null;
   /** The legal name of the customer a full invoice names; null on a receipt. */
   @property({ attribute: false }) customer: string | null = null;
   @property({ attribute: false }) refusal: CancelCreditRefusal | null = null;
-  @property({ attribute: false }) done: CancelCreditDone | null = null;
+  /** Another device had already cancelled the bill's receipt: says so, and offers only Done. */
+  @property({ type: Boolean }) creditedElsewhere = false;
   @property({ type: Boolean }) busy = false;
-  /** The table or the counter a reopen from Find a bill takes the bill to, which the heading
-   * names. */
-  @property({ attribute: false }) placeName: string | null = null;
 
   @state() private shownRefusal: CancelCreditRefusal | null = null;
 
@@ -157,10 +130,6 @@ export class TillCancelCreditDialog extends LitElement {
 
   override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("refusal")) this.shownRefusal = this.refusal;
-  }
-
-  showResult(done: CancelCreditDone): void {
-    this.done = done;
   }
 
   #refusalText(refusal: CancelCreditRefusal): string {
@@ -191,7 +160,7 @@ export class TillCancelCreditDialog extends LitElement {
   }
 
   #continue(): void {
-    if (!this.isConnected || !this.active || this.busy || this.done !== null) return;
+    if (!this.isConnected || !this.active || this.busy) return;
     if (this.#listsDishes()) return;
     this.shownRefusal = null;
     this.#emit("cancel-credit-continue", {});
@@ -210,24 +179,11 @@ export class TillCancelCreditDialog extends LitElement {
     this.#emit("cancel-credit-close");
   }
 
-  #doneText(done: CancelCreditDone): string {
-    if (done.paid === true)
-      return this.customer === null
-        ? t("split.done_paid")
-        : fill(t("split.done_paid_full"), { customer: this.customer });
-    if (done.creditedElsewhere)
-      return t(
-        this.customer === null ? "split.credited_elsewhere" : "split.credited_elsewhere_full",
-      );
-    if (this.customer === null) return t("split.done");
-    return done.corrective === null
-      ? fill(t("split.done_full_unnumbered"), { customer: this.customer })
-      : fill(t("split.done_full"), { number: done.corrective, customer: this.customer });
-  }
-
-  #doneBody(done: CancelCreditDone) {
+  #doneBody() {
+    const key =
+      this.customer === null ? "split.credited_elsewhere" : "split.credited_elsewhere_full";
     return html`<div class="body">
-      <p role="status" data-cancel-credit-done>${this.#doneText(done)}</p>
+      <p role="status" data-cancel-credit-done>${t(key)}</p>
       <wt-form-actions
         >${recoveryLink(this.shownRefusal)}
         <wt-button variant="primary" data-cancel-credit-finished @click=${() => this.#cancel()}>
@@ -292,17 +248,17 @@ export class TillCancelCreditDialog extends LitElement {
   }
 
   #stopUnserved(): void {
-    if (!this.isConnected || !this.active || this.busy || this.done !== null) return;
+    if (!this.isConnected || !this.active || this.busy) return;
     this.#emit("cancel-credit-continue", { stopUnserved: true });
   }
 
   #markServed(dishes: readonly MealEndUnservedDish[]): void {
-    if (!this.isConnected || !this.active || this.busy || this.done !== null) return;
+    if (!this.isConnected || !this.active || this.busy) return;
     this.#emit("split-mark-served", { items: serveListed(dishes) });
   }
 
   #scopeText(): string {
-    if (this.forPayment && this.invoiceNumber !== null) {
+    if (this.invoiceNumber !== null) {
       const number = this.invoiceNumber;
       return this.customer === null
         ? fill(t("split.payment_scope"), { number })
@@ -315,10 +271,7 @@ export class TillCancelCreditDialog extends LitElement {
   #formBody() {
     const unserved = this.#unservedShown();
     const unservedInFooter =
-      unserved !== null &&
-      this.forPayment &&
-      !this.canMarkServed &&
-      this.shownRefusal?.canStop !== true;
+      unserved !== null && !this.canMarkServed && this.shownRefusal?.canStop !== true;
     const error = unservedInFooter ? reopenUnservedText(unserved) : this.#bottomMessage();
     return html`<div class="body">
       <p data-cancel-credit-scope>${this.#scopeText()}</p>
@@ -332,7 +285,7 @@ export class TillCancelCreditDialog extends LitElement {
           .disabled=${this.busy}
           @click=${() => this.#cancel()}
         >
-          ${t(this.forPayment ? "action.back" : "cancel_credit.keep")}
+          ${t("action.back")}
         </wt-button>
         <wt-button
           variant="primary"
@@ -352,15 +305,11 @@ export class TillCancelCreditDialog extends LitElement {
       ${trackDialog()}
       .open=${this.active}
       .panelInset=${this.panelInset}
-      .heading=${
-        this.placeName !== null
-          ? fill(t("split.title_named"), { place: this.placeName })
-          : t("split.title")
-      }
+      .heading=${t("split.title")}
       .dismissible=${!this.busy}
       @wt-close=${(event: Event) => this.#closed(event)}
     >
-      ${this.done === null ? this.#formBody() : this.#doneBody(this.done)}
+      ${this.creditedElsewhere ? this.#doneBody() : this.#formBody()}
     </wt-dialog>`;
   }
 }

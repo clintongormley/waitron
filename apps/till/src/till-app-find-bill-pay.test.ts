@@ -22,6 +22,7 @@ import { appText, appRefusal, expectRefusal } from "../test/order-refusal.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
+  balanceOf,
   billOf,
   cardPaymentOf,
   cash,
@@ -2458,7 +2459,6 @@ it("cash for S/101 from Find a bill that goes through once another person has Pa
 
 const closedParty = {
   ...found,
-  partyClosed: true as const,
   close: {
     revision: 8,
     total: "52.00",
@@ -3995,7 +3995,6 @@ it.each(retryResults)("S/101 retries a lost cash share (%s)", async (refresh) =>
   });
   const collection = {
     ...row,
-    partyClosed: true,
     close: {
       revision: 8,
       total: row.total,
@@ -6101,4 +6100,114 @@ it("Check again in Find a bill's window on a reader this till no longer holds sa
     .poll(() => pay(el)?.equipmentErrors)
     .toEqual({ card_terminal: t("bill_pay.reader_not_held_unknown") });
   expect(offered(pay(el)!)).toEqual(["on", "greyed", "greyed"]);
+});
+
+describe("a closed bill's receipt in Bills", () => {
+  const root = (el: TillApp) => el.shadowRoot!;
+  const returned = {
+    id: "r1",
+    paymentId: "p1",
+    submissionId: "found",
+    appliedAmount: "26.70",
+    tipAmount: "0.00",
+    reason: "Refund made at the card provider",
+    state: "completed" as const,
+    createdAt: "2026-12-22T12:00:00.000Z",
+    completedAt: "2026-12-22T12:00:00.000Z",
+  };
+  /** 28.90 paid 2.20 in cash and 26.70 by card, the card's 26.70 since returned. */
+  const owing = balanceOf({
+    workingOrderId: "wo-52",
+    saleId: "s-101",
+    status: "settled",
+    collectedAt: "2026-12-21T22:00:00.000Z",
+    total: "28.90",
+    received: "2.20",
+    outstanding: "26.70",
+    payments: [
+      paymentOf({ id: "p0", submissionId: "s0", applied: "2.20", tendered: "2.20" }),
+      cardPaymentOf({ id: "p1", submissionId: "s1", applied: "26.70", refunds: [returned] }),
+    ],
+  });
+  const unanswered = {
+    ...returned,
+    state: "pending" as const,
+    completedAt: null,
+    provider: "sumup" as const,
+    sentAt: returned.createdAt,
+    lastLookupAt: "2026-12-22T12:02:00.000Z",
+    lastLookupAnswer: "none" as const,
+  };
+  const waiting = {
+    ...owing,
+    received: "28.90",
+    outstanding: "0.00",
+    payments: [
+      owing.payments[0]!,
+      cardPaymentOf({ id: "p1", applied: "26.70", refunds: [unanswered] }),
+    ],
+  };
+  const receipt = {
+    ...invoiceOf("28.90"),
+    invoiceNumber: "S/101",
+    invoiceType: "F2" as const,
+  };
+  const ticket = (el: TillApp) => root(el).querySelector("till-ticket-view");
+  const inTicket = (el: TillApp, selector: string) =>
+    ticket(el)?.shadowRoot?.querySelector<HTMLElement>(selector) ?? null;
+  const history = (el: TillApp) => inTicket(el, ".closed-history");
+
+  it.each(["bill", "payment"])(
+    "checks a waiting SumUp refund on a receipt opened from a %s, which then shows the money owed and no Pay",
+    async (source) => {
+      const api = stubApi({
+        getTill: vi.fn().mockResolvedValue({
+          ...till,
+          capabilities: [...till.capabilities, "take-orders", "integrated-card-payment"],
+        }),
+        findBillOptions: vi.fn().mockResolvedValue(billOptions),
+        listTransactions: vi.fn().mockResolvedValue(openPage([])),
+        getTransactionReceipt: vi.fn().mockResolvedValue(receipt),
+        getFiledTicket: vi.fn().mockResolvedValue(receipt),
+        getRefundableTenders: vi.fn().mockResolvedValue([]),
+        previewFullInvoice: vi.fn().mockResolvedValue({}),
+        getBillBalance: vi.fn().mockResolvedValue(waiting),
+        checkBillRefund: vi.fn().mockResolvedValue(owing),
+      });
+      const { el } = await mountWidget<TillApp>("till-app", { api });
+      await openTable(el, ["payment.take"]);
+      emit(shell(el), "find-bill");
+      await flush(el);
+      const bills = root(el).querySelector("till-find-bill-screen")!;
+      if (source === "bill")
+        emit(bills, "find-transaction-open", {
+          row: transactionRow({ workingOrderId: "wo-52", saleId: "s-101", amount: "28.90" }),
+        });
+      else
+        emit(bills, "find-payment-open", {
+          payment: { id: "p1", saleId: "s-101", workingOrderId: "wo-52", state: "received" },
+          found: "",
+        });
+      await expect
+        .poll(() => history(el)?.querySelectorAll("[data-found-payment]").length)
+        .toBe(source === "payment" ? 1 : 0);
+      await flush(el);
+
+      const actions = () => history(el)?.querySelector("till-refund-waiting")?.shadowRoot;
+      expect(actions()?.textContent).toContain("Count as not refunded");
+      const row = history(el)!.querySelector("[data-refund-id]")!;
+      expect.soft(getComputedStyle(row).borderTopWidth).toBe("1px");
+      expect
+        .soft(getComputedStyle(row.querySelector("[data-history]")!).borderTopWidth)
+        .toBe("0px");
+      expect(history(el)!.textContent).not.toContain("Still to pay");
+
+      actions()!.querySelector<HTMLElement>("wt-button")!.click();
+
+      await expect.poll(() => actions()).toBeUndefined();
+      expect(history(el)!.textContent!.replace(/\s+/g, " ")).toContain("Still to pay €26.70");
+      expect(inTicket(el, "[data-pay]")).toBeNull();
+      expect(ticket(el)!.shadowRoot!.activeElement?.getAttribute("data-refund-id")).toBe("r1");
+    },
+  );
 });

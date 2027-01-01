@@ -142,14 +142,6 @@ export function creditedNotice(
   return { kind: "credited", shown: refOf(shown), ...(customer === undefined ? {} : { customer }) };
 }
 
-/** The latest corrective a read of the party's bills shows on bill `billId`. */
-export function latestCorrectiveOf(
-  bills: readonly PartyBill[] | null,
-  billId: string,
-): string | null {
-  return bills?.find((row) => row.workingOrderId === billId)?.correctives?.at(-1) ?? null;
-}
-
 /** `notice` worded in the language shown now. */
 export function billNoticeText(
   notice: BillNotice | null | undefined,

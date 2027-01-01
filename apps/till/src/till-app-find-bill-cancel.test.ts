@@ -43,7 +43,6 @@ const left = (over: object = {}) => ({
   billNumber: 1,
   edit: { ...noDraft, billId: "wo-9", editorVersion: 3 },
   close: null,
-  partyClosed: true as const,
   ...over,
 });
 const balance = balanceOf({ ...owing, status: "placed", outstanding: "30.00" });
@@ -98,7 +97,7 @@ async function openScreen(el: TillApp) {
 describe("Find a bill's cancel of a bill the box left unpaid", () => {
   it.each([
     ["table bill", {}, { expectedPartyRevision: 7 }],
-    ["Counter order", { partyId: null, partyClosed: undefined }, { expectedRevision: 4 }],
+    ["Counter order", { partyId: null }, { expectedRevision: 4 }],
   ])(
     "cancels a %s with what the box sent, and lists the bills again",
     async (_, over, revision) => {

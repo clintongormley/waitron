@@ -1,37 +1,33 @@
 import { afterEach, describe, it } from "vitest";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
 import "./cancel-credit-dialog.js";
-import type {
-  CancelCreditDone,
-  CancelCreditRefusal,
-  TillCancelCreditDialog,
-} from "./cancel-credit-dialog.js";
+import type { CancelCreditRefusal, TillCancelCreditDialog } from "./cancel-credit-dialog.js";
 
 afterEach(cleanupWidgets);
 
 interface State {
   refusal: CancelCreditRefusal | null;
   busy: boolean;
-  done: CancelCreditDone | null;
+  creditedElsewhere: boolean;
 }
 
 const states: [string, State][] = [
-  ["empty", { refusal: null, busy: false, done: null }],
+  ["empty", { refusal: null, busy: false, creditedElsewhere: false }],
   [
     "refused",
     {
       refusal: { code: "series.no_corrective_for_node" },
       busy: false,
-      done: null,
+      creditedElsewhere: false,
     },
   ],
-  ["sending", { refusal: null, busy: true, done: null }],
+  ["sending", { refusal: null, busy: true, creditedElsewhere: false }],
   [
-    "done",
+    "already cancelled elsewhere",
     {
       refusal: null,
       busy: false,
-      done: { corrective: "R/3" },
+      creditedElsewhere: true,
     },
   ],
 ];
@@ -44,7 +40,7 @@ describe.each(["light", "dark"] as const)("till-cancel-credit-dialog a11y (%s th
         invoiceNumber: "A/12",
         refusal: state.refusal,
         busy: state.busy,
-        done: state.done,
+        creditedElsewhere: state.creditedElsewhere,
       },
       theme,
     );

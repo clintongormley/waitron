@@ -12,9 +12,6 @@ export const catalanFindBill = {
   "find_bill.left": "Van marxar sense pagar",
   "find_bill.reader_unanswered":
     "El lector de targetes no ha respost. És possible que el pagament s’hagi fet.",
-  "find_bill.reopen_counter": "el taulell",
-  "find_bill.reopen_at": "Reobre a",
-  "find_bill.reopen_no_tables": "No hi ha taules per triar.",
   "find_page.staff": "Personal",
   "find_page.kind": "Tipus",
   "find_page.held": "Aparcada",
@@ -134,7 +131,6 @@ export const catalanFindBill = {
   "action.print_receipt": "Imprimeix el tiquet",
   "action.reprint": "Torna a imprimir",
   "cancel_credit.done_action": "Fet",
-  "cancel_credit.keep": "Conserva el compte",
   "cancel_credit.refused_payment_in_flight":
     "Hi ha un pagament amb targeta pendent en aquest compte.",
   "customer_change.title": "Canvia el client",
@@ -184,7 +180,6 @@ export const catalanFindBill = {
   "refund_ack.load_failed": "No s’ha pogut obrir el justificant de devolució.",
   "split.action": "Reobre el compte",
   "split.title": "Reobre el compte",
-  "split.title_named": "Reobre el compte a {place}",
   "split.confirm": "Reobre el compte",
   "split.payment_unserved":
     "No es pot reobrir el compte perquè aquests plats no consten com a servits: {dishes}.",
@@ -203,11 +198,6 @@ export const catalanFindBill = {
   "split.refused_payments": "El compte té un pagament i no es pot anul·lar ni abonar.",
   "split.refused_not_at_table": "Només es poden reobrir els comptes de taula.",
   "split.refused_not_issued": "Aquest compte encara no té tiquet.",
-  "split.done":
-    "S’ha anul·lat el tiquet i s’ha reobert el compte. Mou els plats de cada comensal al seu compte i imprimeix cada compte.",
-  "split.done_paid": "S’ha anul·lat el tiquet. El compte està pagat, amb un tiquet nou.",
-  "split.done_paid_full":
-    "S’ha anul·lat la factura ({customer}). El compte està pagat, amb una factura nova.",
   "split.credited_elsewhere": "El tiquet d’aquest compte ja s’ha anul·lat en un altre dispositiu.",
   "split.credited_elsewhere_full":
     "La factura d’aquest compte ja s’ha anul·lat en un altre dispositiu.",
@@ -230,8 +220,6 @@ export const valencianFindBill = {
   "find_bill.left": "Se’n\u00a0van anar sense pagar",
   "find_bill.reader_unanswered":
     "El lector de targetes no ha respost. És possible que el pagament s’haja fet.",
-  "find_bill.reopen_at": "Reobri a",
-  "find_bill.reopen_no_tables": "No hi ha taules per a triar.",
   "find_page.business-day": "Esta jornada",
   "find_page.this-month": "Este mes",
   "find_page.strip_label": "{title}, {detail}, obri la llista",
@@ -259,7 +247,6 @@ export const valencianFindBill = {
   "refund_ack.original": "Obri la factura original",
   "split.action": "Reobri el compte",
   "split.title": "Reobri el compte",
-  "split.title_named": "Reobri el compte a {place}",
   "split.confirm": "Reobri el compte",
   "split.payment_unserved":
     "No es pot reobrir el compte perquè estos plats no consten com a servits: {dishes}.",
@@ -273,8 +260,6 @@ export const valencianFindBill = {
   "split.refused_left_unpaid":
     "El compte es va registrar com a impagat i els comensals se n’han anat.",
   "split.refused_not_issued": "Este compte encara no té tiquet.",
-  "split.done":
-    "S’ha anul·lat el tiquet i s’ha reobert el compte. Mou els plats de cada comensal al seu compte i imprimix cada compte.",
   "split.credited_elsewhere": "El tiquet d’este compte ja s’ha anul·lat en un altre dispositiu.",
   "split.credited_elsewhere_full":
     "La factura d’este compte ja s’ha anul·lat en un altre dispositiu.",
