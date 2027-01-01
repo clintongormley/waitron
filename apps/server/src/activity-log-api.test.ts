@@ -1,0 +1,237 @@
+import { seedVenue } from "@waitron/db/testing/seed.js";
+import {
+  CORE_MIGRATIONS,
+  activityLog,
+  persons,
+  recordActivity,
+  roles,
+  withTransaction,
+} from "@waitron/db";
+import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { ensureBuiltInRoles } from "@waitron/identity";
+import { openManagementSession } from "@waitron/identity/test/fixtures.js";
+import { eq } from "drizzle-orm";
+import { Hono } from "hono";
+import { expect, it, vi } from "vitest";
+import { mountManagementApi } from "./management-api.js";
+import { TOTP_KEY_RING } from "./testing/authenticator.js";
+
+const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
+
+async function fixture(permission: "person.admin" | "report.view" = "person.admin") {
+  const { personId, token } = await openManagementSession(suite.db);
+  const { manager } = await withTransaction(suite.db, ensureBuiltInRoles);
+  await suite.db
+    .update(roles)
+    .set({ permissions: [permission] })
+    .where(eq(roles.id, manager));
+  await suite.db.update(persons).set({ displayName: "Ana Ruiz" }).where(eq(persons.id, personId));
+  const app = new Hono();
+  mountManagementApi(
+    app,
+    {
+      db: suite.db,
+      cfg: { nodeId: crypto.randomUUID() },
+      secureCookies: false,
+      rpId: "localhost",
+      origin: "http://localhost",
+      credentialKeyRing: TOTP_KEY_RING,
+    },
+    () => {},
+  );
+  const get = (query = "", signedIn = true) =>
+    app.request("/management-api/activity-log?" + query, {
+      headers: signedIn ? { cookie: `waitron_management_session=${token}` } : {},
+    });
+  return { get, personId };
+}
+
+it("requires a session and Manage staff permissions even for a report reader", async () => {
+  const { get } = await fixture("report.view");
+  expect((await get("", false)).status).toBe(401);
+  const refused = await get();
+  expect(refused.status).toBe(403);
+  expect(await refused.json()).toMatchObject({
+    error: { code: "authorization.not_permitted", params: { permission: "person.admin" } },
+  });
+});
+
+it("allows person.admin alone and neither sends nor searches private download fields", async () => {
+  const { get, personId } = await fixture();
+  const entry = await withTransaction(suite.db, (tx) =>
+    recordActivity(tx, {
+      kind: "backup.downloaded",
+      personId,
+      subjectId: "privatebox",
+      data: { bytes: 78654321 },
+    }),
+  );
+  const response = await get("group=downloads");
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({
+    total: 1,
+    people: [{ id: personId, name: "Ana Ruiz" }],
+    rows: [
+      {
+        id: entry.id,
+        at: entry.at.toISOString(),
+        who: "Ana Ruiz",
+        sentence: "Downloaded a backup",
+      },
+    ],
+  });
+  for (const search of ["privatebox", "78654321"]) {
+    expect(await (await get("group=downloads&search=" + search)).json()).toMatchObject({
+      total: 0,
+      rows: [],
+    });
+  }
+});
+
+it("refuses unknown, repeated and malformed query values", async () => {
+  const { get } = await fixture();
+  for (const query of [
+    "raw=yes",
+    "page=1&page=2",
+    "page=-1",
+    "page=9007199254740991",
+    "locale=xx",
+    "group=private",
+    "who=invalid",
+  ]) {
+    expect((await get(query)).status, query).toBe(400);
+  }
+});
+
+it("searches Spanish words before paging, with newest insert first on ties and a rolling cutoff", async () => {
+  const { get, personId } = await fixture();
+  const at = new Date(Date.now() - 60000);
+  const ids = await withTransaction(suite.db, async (tx) => {
+    const ids: string[] = [];
+    for (let i = 0; i < 52; i++) {
+      const saved = await recordActivity(tx, {
+        kind: "backup.downloaded",
+        personId,
+        subjectId: "box",
+        data: { bytes: i },
+        at: i === 0 ? new Date(at.getTime() - 30 * 86400000) : at,
+      });
+      ids.push(saved.id);
+    }
+    return ids;
+  });
+  const query = "locale=es-ES&search=copia&who=" + personId;
+  const response = await get(query);
+  expect(response.status).toBe(200);
+  const first = await response.json();
+  expect(first.total).toBe(51);
+  expect(first.rows).toHaveLength(50);
+  expect(first.rows[0]).toMatchObject({ id: ids[51], sentence: "Copia de seguridad descargada" });
+  expect((await (await get(query + "&page=1")).json()).rows).toEqual([
+    expect.objectContaining({ id: ids[1] }),
+  ]);
+  expect((await (await get("locale=en-GB&search=copia")).json()).total).toBe(0);
+});
+
+it("uses the venue cutover for today and both ends of a range, within retention", async ({
+  onTestFinished,
+}) => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  vi.setSystemTime(new Date("2027-01-03T02:00:00Z"));
+  await seedVenue(suite.db, { timeZone: "Europe/Madrid", dayCutover: "06:00:00" });
+  const { get, personId } = await fixture();
+  const ids = await withTransaction(suite.db, async (tx) => {
+    const ids: string[] = [];
+    for (const stamp of [
+      "2026-12-01T10:00",
+      "2027-01-01T05:00",
+      "2027-01-02T04:59",
+      "2027-01-02T05:00",
+      "2027-01-03T01:00",
+    ]) {
+      const entry = await recordActivity(tx, {
+        kind: "backup.downloaded",
+        personId,
+        subjectId: "box",
+        data: { bytes: 11 },
+        at: new Date(stamp + ":00Z"),
+      });
+      ids.push(entry.id);
+    }
+    return ids;
+  });
+  async function downloads(query: string) {
+    const res = await get("group=downloads&" + query);
+    expect(res.status, query).toBe(200);
+    return (await res.json()).rows.map((row: { id: string }) => row.id);
+  }
+  expect(await downloads("period=today")).toEqual([ids[4], ids[3]]);
+  expect(await downloads("from=2027-01-01&to=2027-01-01")).toEqual([ids[2], ids[1]]);
+  expect(await downloads("from=2026-12-01&to=2027-01-02")).toEqual(ids.slice(1).reverse());
+  for (const query of [
+    "from=2027-01-01",
+    "to=2027-01-01",
+    "from=2027-01-03&to=2027-01-02",
+    "from=2026-12-32&to=2027-01-03",
+    "period=today&from=2027-01-01&to=2027-01-01",
+    "period=forever",
+  ]) {
+    expect((await get(query)).status, query).toBe(400);
+  }
+});
+
+it("shows backup settings and removal separately, excluding archive saves and unknown kinds from choices and counts", async () => {
+  const { get, personId } = await fixture();
+  await withTransaction(suite.db, async (tx) => {
+    await recordActivity(tx, {
+      kind: "credentials.saved",
+      subjectId: "backup.archive",
+      personId,
+      data: { keyVersion: 7 },
+    });
+    await recordActivity(tx, {
+      kind: "settings.saved",
+      subjectId: "backup",
+      personId,
+      data: { revision: 7 },
+    });
+    await recordActivity(tx, {
+      kind: "credentials.removed",
+      subjectId: "backup.archive",
+      personId,
+      data: { keyVersion: 7 },
+    });
+    await tx.insert(activityLog).values({
+      at: new Date(),
+      kind: "future.private",
+      subjectKind: "settings",
+      subjectId: "backup",
+      personId: null,
+      data: { secret: "private" },
+    });
+  });
+  const result = await (await get("group=settings")).json();
+  expect(result).toEqual({
+    total: 2,
+    people: [{ id: personId, name: "Ana Ruiz" }],
+    rows: [
+      {
+        id: expect.any(String),
+        at: expect.any(String),
+        who: "Ana Ruiz",
+        sentence: "Removed the connection to the backup storage",
+      },
+      {
+        id: expect.any(String),
+        at: expect.any(String),
+        who: "Ana Ruiz",
+        sentence: "Saved settings: Backups",
+      },
+    ],
+  });
+  expect((await (await get("search=private")).json()).total).toBe(0);
+  expect((await (await get("who=box")).json()).total).toBe(0);
+});
