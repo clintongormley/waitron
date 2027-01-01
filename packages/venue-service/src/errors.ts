@@ -239,7 +239,7 @@ declare module "@waitron/shared" {
     "special_day.invalid": {
       field: string;
       date?: string;
-      reason?: "empty" | "order" | "step" | "overlap" | "clock_skips";
+      reason?: "empty" | "order" | "step" | "overlap";
       departmentId?: string;
       zoneId?: string;
     };

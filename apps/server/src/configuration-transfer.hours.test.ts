@@ -10,11 +10,12 @@ import {
   readCollectionTimes,
   replaceMenuWeek,
   resolveDepartmentService,
+  saveSpecialDay,
 } from "@waitron/venue-service";
 import { configurationImport } from "./configuration-transfer.js";
 import { currentGuestMenu } from "./guest-table.js";
 import { ALL_MODULES } from "./modules.js";
-import { practiceRequest, practiceVenue } from "./testing/practice-export.js";
+import { practiceRequest, practiceVenue, setUpImporting } from "./testing/practice-export.js";
 import { buildMenuDocument, menuDocumentHash, publishMenu } from "@waitron/menu";
 import { useTestProducer } from "./testing/test-producer.js";
 
@@ -91,3 +92,33 @@ it.each(["08:00", "12:00"])(
     await check(target);
   },
 );
+
+it("closes a special day ending at 02:30 at the spring jump, before and after transfer", async () => {
+  const practice = await practiceVenue(source);
+  const [period] = await source.db.select().from(menuPeriods);
+  const { departmentId, id: periodId } = period!;
+  const date = "2027-03-27";
+  await withTransaction(source.db, async (tx) => {
+    await saveSpecialDay(
+      tx,
+      null,
+      {
+        name: "Late supper",
+        repeatsYearly: false,
+        dates: [{ date, closedAllDay: false }],
+        paint: [{ departmentId, date, ranges: [{ periodId, startsAt: "22:00", endsAt: "02:30" }] }],
+      },
+      new Date("2026-12-20T12:00Z"),
+      await readBusinessDayScheduleRevision(tx),
+    );
+  });
+  const check = (suite: typeof source) =>
+    withTransaction(suite.db, async (tx) => {
+      const service = (time: string) => resolveDepartmentService(tx, departmentId, new Date(time));
+      expect(await service("2027-03-28T01:59:59+01:00")).toMatchObject({ open: true, periodId });
+      expect((await service("2027-03-28T03:00:00+02:00")).open).toBe(false);
+    });
+  await check(source);
+  await setUpImporting(target, practice.importInto(await practice.exported()));
+  await check(target);
+});

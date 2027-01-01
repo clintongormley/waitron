@@ -724,18 +724,14 @@ describe("service-period writers", () => {
     ).not.toBe(v.periods!.supper);
   });
 
-  it("checks a start equal to the changeover on the business date", async () => {
+  it("accepts a start at the changeover even on the night the clock skips it", async () => {
     const v = await venue();
     await seedBusinessDay(db, { dayCutover: "02:30:00" });
     await saveDay(v, "2026-03-28", { paint: [slot(v.periods!.mornings, "02:30", "21:00")] });
-    await expect(
-      saveDay(v, "2026-03-29", { paint: [slot(v.periods!.mornings, "02:30", "21:00")] }),
-    ).rejects.toMatchObject({
-      code: "special_day.invalid",
-      params: { field: "paint.0.ranges.0.startsAt", reason: "clock_skips", date: "2026-03-29" },
-    });
+    await saveDay(v, "2026-03-29", { paint: [slot(v.periods!.mornings, "02:30", "21:00")] });
     expect(await paintedRanges(v.periods!.mornings)).toEqual([
       { date: "2026-03-28", startsAt: "02:30:00", endsAt: "21:00:00" },
+      { date: "2026-03-29", startsAt: "02:30:00", endsAt: "21:00:00" },
     ]);
   });
 
@@ -826,21 +822,6 @@ describe("service-period writers", () => {
       code: "special_day.invalid",
       params: { field: "paint.0.ranges", reason: "step" },
     });
-  });
-
-  it("checks skipped times on the calendar date that owns each business-day endpoint", async () => {
-    const v = await venue();
-    await seedBusinessDay(db, { dayCutover: "06:00:00" });
-    await expect(
-      saveDay(v, "2026-03-28", { paint: [slot(v.periods!.supper, "21:00", "02:30")] }),
-    ).rejects.toMatchObject({
-      code: "special_day.invalid",
-      params: { field: "paint.0.ranges.0.endsAt", reason: "clock_skips", date: "2026-03-28" },
-    });
-    await saveDay(v, "2026-03-29", { paint: [slot(v.periods!.supper, "06:00", "02:30")] });
-    expect(await paintedRanges(v.periods!.supper)).toEqual([
-      { date: "2026-03-29", startsAt: "06:00:00", endsAt: "02:30:00" },
-    ]);
   });
 
   it("keeps set menus out of both period pickers and refuses them in period writes", async () => {
@@ -1542,33 +1523,6 @@ describe("a special date's menu timetable", () => {
       });
   });
 
-  it("refuses a slot opening or closing at a minute the clock skips that date, writing nothing", async () => {
-    const v = await timed();
-    const forward = clockChangeAfter(ZONE, "2027-01-01T00:00:00Z", "forward");
-    const skipped = minutesAfter(forward.before, 16);
-    const date = addDays(forward.date, -1);
-    await expect(
-      saveDay(v, date, { paint: [slot(v.periods.mornings, "00:30", skipped)] }),
-    ).rejects.toMatchObject({
-      code: "special_day.invalid",
-      params: { field: "paint.0.ranges.0.endsAt", reason: "clock_skips", date },
-    });
-    await expect(
-      saveDay(v, date, {
-        paint: [
-          slot(v.periods.lateNight, "00:00", "00:30"),
-          slot(v.periods.mornings, skipped, "05:00"),
-        ],
-      }),
-    ).rejects.toMatchObject({
-      code: "special_day.invalid",
-      params: { field: "paint.0.ranges.1.startsAt", reason: "clock_skips", date },
-    });
-    expect(await db.select().from(specialDayDates).where(eq(specialDayDates.date, date))).toEqual(
-      [],
-    );
-  });
-
   it("refuses a department that does not exist", async () => {
     const v = await timed();
     const departmentId = randomUUID();
@@ -1580,7 +1534,7 @@ describe("a special date's menu timetable", () => {
 });
 
 describe("the timetable's writers", () => {
-  it("checks structural ranges but skips clock-gap checks when the clock cannot be read", async () => {
+  it("checks structural ranges when the clock cannot be read", async () => {
     const v = await timed();
     await db.run(
       sql`update settings set doc = json_set(doc, '$.timeZone', ${"Mars/Base"}) where module = 'business_day'`,

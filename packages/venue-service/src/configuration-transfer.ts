@@ -12,14 +12,11 @@ import {
 import type { PackLookup } from "./holidays.js";
 import { isLocalDate } from "./hours-rules.js";
 import { CALENDAR_COLOURS, type CalendarColour, type LocalDate } from "./hours-types.js";
-import { isReadableClock } from "./hours-clock.js";
 import { menuPeriodName, parseLastOrders } from "./menu-timetable-rules.js";
 import type { PaintRange } from "./day-paint.js";
-import { civilDateOf } from "@waitron/reporting";
 import { ZONE_PAINT_KINDS, type Transaction } from "@waitron/db";
 import { parseSeasonStart } from "./season-rules.js";
 import { NO_HOLIDAY_DATES, sharedSpecialDate } from "./repeat-rules.js";
-import { firstSkippedEnd } from "./special-days.js";
 import {
   parseClosedRanges,
   parseServiceDay,
@@ -196,17 +193,10 @@ export function validateMenuTimetables(tables: Tables): void {
   }
 }
 
-interface ImportedSpecialDate {
-  date: LocalDate;
-  repeats: boolean;
-  holidayName: string | null;
-  closedAllDay: boolean;
-}
-
 /** The bundle's special-day dates by id, refusing what `saveSpecialDay` could not have stored and
  *  two dates that would stand on one day. The bundle carries no holiday
  *  lists, so a date following a holiday's name is compared in its first year only. */
-function validateSpecialDays(tables: Tables): Map<unknown, ImportedSpecialDate> {
+function validateSpecialDays(tables: Tables): Set<unknown> {
   const repeats = new Map<unknown, boolean>();
   for (const row of tables.special_days ?? []) {
     if (typeof row.name !== "string" || row.name === "" || row.name.trim() !== row.name)
@@ -215,7 +205,7 @@ function validateSpecialDays(tables: Tables): Map<unknown, ImportedSpecialDate> 
     if (flag !== 0 && flag !== 1) refuse("special_days.repeats_yearly");
     repeats.set(row.id, flag === 1);
   }
-  const dates = new Map<unknown, ImportedSpecialDate>();
+  const dates = new Set<unknown>();
   // Every special-day date lands at the importing venue.
   const placed: { date: LocalDate; repeats: boolean; holidayName: string | null }[] = [];
   for (const row of tables.special_day_dates ?? []) {
@@ -230,7 +220,7 @@ function validateSpecialDays(tables: Tables): Map<unknown, ImportedSpecialDate> 
     if (placed.some((other) => sharedSpecialDate(rule, other, NO_HOLIDAY_DATES) !== null))
       refuse("special_day_dates.date");
     placed.push(rule);
-    dates.set(row.id, { ...rule, closedAllDay: closed === 1 });
+    dates.add(row.id);
   }
   return dates;
 }
@@ -255,11 +245,11 @@ function dayRows(
   owner: string,
   owners: Set<unknown>,
   seasonIds: Set<unknown>,
-  specialDates: ReadonlyMap<unknown, ImportedSpecialDate>,
+  specialDates: ReadonlySet<unknown>,
   ranges = false,
-): { seasonDays: DayRows; specialDays: Map<unknown, { ownerId: unknown; dateId: unknown }> } {
+): { seasonDays: DayRows; specialDays: Map<unknown, { ownerId: unknown }> } {
   const seasonDays: DayRows = new Map();
-  const specialDays = new Map<unknown, { ownerId: unknown; dateId: unknown }>();
+  const specialDays = new Map<unknown, { ownerId: unknown }>();
   const held = new Set<string>();
   for (const row of rows ?? []) {
     if (!owners.has(row[owner])) refuse(`${table}.${owner}`);
@@ -271,7 +261,7 @@ function dayRows(
       const key = JSON.stringify([row[owner], dateId]);
       if (!ranges && held.has(key)) refuse(`${table}.special_day_date_id`);
       held.add(key);
-      specialDays.set(ranges ? rangeDayKey(row, owner) : row.id, { ownerId: row[owner], dateId });
+      specialDays.set(ranges ? rangeDayKey(row, owner) : row.id, { ownerId: row[owner] });
       continue;
     }
     if (!seasonIds.has(row.season_id)) refuse(`${table}.season_id`);
@@ -301,8 +291,6 @@ function storedRange(row: Row, table: string): { startsAt: string; endsAt: strin
 }
 
 type ImportClock = {
-  readonly createdAt?: Date;
-  readonly timeZone?: string;
   readonly dayCutover: string;
 };
 
@@ -412,45 +400,6 @@ export function validateSeasonWeeks(tables: Tables, bundle?: ImportClock): void 
         bundle.dayCutover,
       ),
     );
-  refuseSkippedPaint(
-    departmentKeys.specialDays,
-    departmentPaint,
-    specialDates,
-    bundle,
-    "opening_hours",
-  );
-  refuseSkippedPaint(zoneKeys.specialDays, zonePaint, specialDates, bundle, "opening_hours");
-}
-
-/** Refuses special-day paint at a time the clocks skip on its business day; a repeating date is
- *  checked at its next occurrence from the venue's date when the bundle was made. */
-function refuseSkippedPaint(
-  days: ReadonlyMap<unknown, { dateId: unknown }>,
-  paint: ReadonlyMap<unknown, readonly ClosedRange[]>,
-  dates: ReadonlyMap<unknown, ImportedSpecialDate>,
-  bundle: ImportClock,
-  table: string,
-): void {
-  const { createdAt, timeZone } = bundle;
-  if (
-    createdAt === undefined ||
-    timeZone === undefined ||
-    !isReadableClock({ timeZone, dayCutover: bundle.dayCutover })
-  )
-    return;
-  const clock = { timeZone, dayCutover: bundle.dayCutover, cutoverChanges: [] };
-  const from = civilDateOf(createdAt, timeZone) as LocalDate;
-  for (const [dayId, ranges] of paint)
-    if (
-      firstSkippedEnd(
-        clock,
-        dates.get(days.get(dayId)!.dateId)!,
-        from,
-        ranges,
-        NO_HOLIDAY_DATES,
-      ) !== null
-    )
-      refuse(table);
 }
 
 function validateDepartmentTransfers(tables: Tables): void {

@@ -715,12 +715,10 @@ const en = {
   "hours.period_overlap": "This period overlaps another one on the same day.",
   "hours.overlap_previous_day": "These hours overlap {day}'s hours past midnight.",
   "hours.overlap_next_day": "These hours run past midnight into {day}'s hours.",
-  "hours.time_skipped": "The clock skips this time on this date.",
   "hours.time_repeats":
     "{subject}: the clock goes back, so {time} happens twice. These hours apply both times.",
   "hours.duplicate_time_repeats":
     "{subject} on {date}: the clock goes back, so {time} happens twice. These hours apply both times.",
-  "hours.duplicate_skipped": "The clock skips a time these hours use on this date.",
   "hours.date_moved_clash":
     "Moving this date away from {date} would leave its standard hours overlapping a neighbouring date.",
   "hours.delete_clash":
@@ -729,8 +727,6 @@ const en = {
     "{department}'s menu timetable would overlap a neighbouring date's menus here, or use a time the clock skips.",
   "hours.menu_overlap":
     "{department}'s menu timetable would overlap a neighbouring date's menus here.",
-  "hours.menu_clock_skips":
-    "{department}'s menu timetable uses a time the clock skips on this date.",
   "hours.menu_delete_clash":
     "Deleting this date would leave {department}'s standard menu week overlapping the menu timetable on {date}.",
   "hours.field_refused": "Check this value.",
@@ -1816,12 +1812,10 @@ const es: Record<keyof typeof en, string> = {
   "hours.period_overlap": "Este periodo se solapa con otro del mismo día.",
   "hours.overlap_previous_day": "Este horario se solapa con el del {day} pasada la medianoche.",
   "hours.overlap_next_day": "Este horario pasa de la medianoche y se solapa con el del {day}.",
-  "hours.time_skipped": "El reloj se salta esta hora en esta fecha.",
   "hours.time_repeats":
     "{subject}: el reloj se atrasa, así que la hora {time} se da dos veces. Este horario se aplica las dos veces.",
   "hours.duplicate_time_repeats":
     "{subject} el {date}: el reloj se atrasa, así que la hora {time} se da dos veces. Este horario se aplica las dos veces.",
-  "hours.duplicate_skipped": "En esta fecha el reloj se salta una hora que usa este horario.",
   "hours.date_moved_clash":
     "Mover esta fecha desde el {date} haría que su horario habitual se solapara con una fecha vecina.",
   "hours.delete_clash":
@@ -1830,8 +1824,6 @@ const es: Record<keyof typeof en, string> = {
     "El horario de cartas de {department} se solaparía aquí con las cartas de una fecha vecina, o usaría una hora que el reloj se salta.",
   "hours.menu_overlap":
     "El horario de cartas de {department} se solaparía aquí con las cartas de una fecha vecina.",
-  "hours.menu_clock_skips":
-    "El horario de cartas de {department} usa una hora que el reloj se salta en esta fecha.",
   "hours.menu_delete_clash":
     "Borrar esta fecha haría que la semana estándar de cartas de {department} se solapara con el horario de cartas del {date}.",
   "hours.field_refused": "Revisa este valor.",
@@ -2822,20 +2814,16 @@ const ca = {
   "hours.period_overlap": "Aquest període se superposa a un altre del mateix dia.",
   "hours.overlap_previous_day": "Aquest horari se superposa al de {day} després de mitjanit.",
   "hours.overlap_next_day": "Aquest horari passa de mitjanit i se superposa al de {day}.",
-  "hours.time_skipped": "El rellotge se salta aquesta hora en aquesta data.",
   "hours.time_repeats":
     "{subject}: el rellotge s’endarrereix i les {time} es repeteixen. L’horari s’aplica totes dues vegades.",
   "hours.duplicate_time_repeats":
     "{subject}, {date}: el rellotge s’endarrereix i les {time} es repeteixen. L’horari s’aplica totes dues vegades.",
-  "hours.duplicate_skipped": "En aquesta data el rellotge se salta una hora d’aquest horari.",
   "hours.date_moved_clash":
     "Si canvies la data del {date}, l’horari habitual se superposarà al d’un dia adjacent.",
   "hours.delete_clash": "Si elimines aquesta data, l’horari habitual se superposarà al del {date}.",
   "hours.menu_clash":
     "L’horari de cartes de {department} se superposaria al d’un dia adjacent o inclouria una hora que el rellotge se salta.",
   "hours.menu_overlap": "L’horari de cartes de {department} se superposaria al d’un dia adjacent.",
-  "hours.menu_clock_skips":
-    "L’horari de cartes de {department} inclou una hora que el rellotge se salta en aquesta data.",
   "hours.menu_delete_clash":
     "Si elimines aquesta data, la setmana habitual de cartes de {department} se superposarà a l’horari de cartes del {date}.",
   "hours.field_refused": "Revisa aquest valor.",
@@ -3536,15 +3524,11 @@ const valencian = {
   "hours.period_overlap": "Este període se superposa a un altre del mateix dia.",
   "hours.overlap_previous_day": "Este horari se superposa al de {day} després de mitjanit.",
   "hours.overlap_next_day": "Este horari passa de mitjanit i se superposa al de {day}.",
-  "hours.time_skipped": "El rellotge se salta esta hora en esta data.",
   "hours.time_repeats":
     "{subject}: el rellotge s’endarrerix i les {time} es repetixen. L’horari s’aplica les dos vegades.",
   "hours.duplicate_time_repeats":
     "{subject}, {date}: el rellotge s’endarrerix i les {time} es repetixen. L’horari s’aplica les dos vegades.",
-  "hours.duplicate_skipped": "En esta data el rellotge se salta una hora d’este horari.",
   "hours.delete_clash": "Si elimines esta data, l’horari habitual se superposarà al del {date}.",
-  "hours.menu_clock_skips":
-    "L’horari de cartes de {department} inclou una hora que el rellotge se salta en esta data.",
   "hours.menu_delete_clash":
     "Si elimines esta data, la setmana habitual de cartes de {department} se superposarà a l’horari de cartes del {date}.",
   "hours.field_refused": "Revisa este valor.",
@@ -3994,21 +3978,16 @@ const gl = {
   "hours.period_overlap": "Este período solápase con outro do mesmo día.",
   "hours.overlap_previous_day": "Este horario solápase co de {day} despois da medianoite.",
   "hours.overlap_next_day": "Este horario pasa da medianoite e solápase co de {day}.",
-  "hours.time_skipped": "O cambio de hora fai que esta hora non exista nesta data.",
   "hours.time_repeats":
     "{subject}: ao atrasar o reloxo, as {time} danse dúas veces. O horario aplícase as dúas veces.",
   "hours.duplicate_time_repeats":
     "{subject}, {date}: ao atrasar o reloxo, as {time} danse dúas veces. O horario aplícase as dúas veces.",
-  "hours.duplicate_skipped":
-    "O cambio de hora fai que unha hora deste horario non exista nesta data.",
   "hours.date_moved_clash":
     "Se moves esta data do {date}, o horario habitual solaparase co dun día contiguo.",
   "hours.delete_clash": "Se eliminas esta data, o horario habitual solaparase co do {date}.",
   "hours.menu_clash":
     "O horario de cartas de {department} solaparíase co dun día contiguo ou incluiría unha hora que non existe polo cambio de hora.",
   "hours.menu_overlap": "O horario de cartas de {department} solaparíase co dun día contiguo.",
-  "hours.menu_clock_skips":
-    "O horario de cartas de {department} inclúe unha hora que non existe nesta data polo cambio de hora.",
   "hours.menu_delete_clash":
     "Se eliminas esta data, a semana habitual de cartas de {department} solaparase co horario de cartas do {date}.",
   "hours.field_refused": "Este valor non é válido.",
@@ -5577,12 +5556,10 @@ const eu = {
     "Ordutegi hau aurreko eguneko ({day}) gauerdiaz osteko ordutegiarekin gainjartzen da.",
   "hours.overlap_next_day":
     "Ordutegi hau gauerdia igarota hurrengo eguneko ({day}) ordutegiarekin gainjartzen da.",
-  "hours.time_skipped": "Egun horretan erlojuak ordu hori saltatzen du.",
   "hours.time_repeats":
     "{subject}: erlojua atzeratzean, {time} bi aldiz izango da. Ordutegi hau bietan aplikatuko da.",
   "hours.duplicate_time_repeats":
     "{subject} ({date}): erlojua atzeratzean, {time} bi aldiz izango da. Ordutegi hau bietan aplikatuko da.",
-  "hours.duplicate_skipped": "Egun horretan erlojuak ordutegi honetako ordu bat saltatzen du.",
   "hours.date_moved_clash":
     "Data hau {date} egunetik beste egun batera eramanez gero, ohiko ordutegia ondoko egun batekoarekin gainjarriko litzateke.",
   "hours.delete_clash":
@@ -5591,8 +5568,6 @@ const eu = {
     "{department}: karten ordutegia ondoko egun batekoarekin gainjarriko litzateke edo erlojuak saltatzen duen ordu bat erabiliko luke.",
   "hours.menu_overlap":
     "{department}: karten ordutegia ondoko egun batekoarekin gainjarriko litzateke.",
-  "hours.menu_clock_skips":
-    "{department}: karten ordutegiak egun horretan erlojuak saltatzen duen ordu bat erabiltzen du.",
   "hours.menu_delete_clash":
     "Data hau ezabatuz gero, ohiko asteko karten ordutegia ({department}) {date} eguneko karten ordutegiarekin gainjarriko litzateke.",
   "hours.field_refused": "Balio hau ez da baliozkoa.",

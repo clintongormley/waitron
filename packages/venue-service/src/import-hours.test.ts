@@ -159,7 +159,7 @@ it("compares the hours of seasons after joining like periods", () => {
   expect(importHours({ seasons, opening_hours }, "04:00", "12:00")).toHaveLength(2);
 });
 
-it("names a date when its old end becomes a skipped interior time", () => {
+it("keeps an end in the skipped hour when it becomes an interior time", () => {
   const date = "2026-03-28";
   const row = {
     ...hours(6, "22:00", "02:30"),
@@ -169,7 +169,5 @@ it("names a date when its old end becomes a skipped interior time", () => {
   };
   const tables = { opening_hours: [row], special_day_dates: [{ id: "eve", date }] };
   const clock = { timeZone: "Europe/Madrid", createdAt: "2026-03-01T00:00Z" };
-  expect(() => importHours(tables, "02:30", "04:00", clock)).toThrow(
-    expect.objectContaining({ code: "setup.import_hours", params: { date } }),
-  );
+  expect(importHours(tables, "02:30", "04:00", clock)).toEqual([row]);
 });

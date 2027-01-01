@@ -2,7 +2,6 @@ import type { BusinessDayClock } from "@waitron/shared";
 import { civilDateOf, venueMomentAt } from "@waitron/reporting";
 import { AppError, isUuid } from "@waitron/shared";
 import { addDays, weekdayOf } from "./hours-rules.js";
-import { localTimeOccurrences } from "./hours-occurrences.js";
 import { invalidTimetable } from "./menu-timetable-rules.js";
 import { serviceDayContext } from "./service-day-context.js";
 import { clockMinutes, minuteOfServiceDay, rangeSpan, type ServiceRange } from "./service-range.js";
@@ -130,29 +129,4 @@ export { serviceMinuteInstant } from "./hours-occurrences.js";
 
 export function calendarDateOfTime(businessDay: string, time: string, cutover: string): string {
   return time < cutover ? addDays(businessDay, 1) : businessDay;
-}
-
-export function clockTimeSkipped(
-  businessDay: string,
-  time: string,
-  cutover: string,
-  timeZone: string,
-  asEnd: boolean,
-): boolean {
-  const date =
-    asEnd && time === cutover
-      ? addDays(businessDay, 1)
-      : calendarDateOfTime(businessDay, time, cutover);
-  return localTimeOccurrences(date, time, timeZone).length === 0;
-}
-
-export function clockTimeSkippedInDay(
-  clock: BusinessDayClock,
-  businessDay: string,
-  time: string,
-  asEnd: boolean,
-): boolean {
-  const context = serviceDayContext(clock, businessDay);
-  if (asEnd && time === context.dayCutover && context.endMinute === 1440) return false;
-  return clockTimeSkipped(businessDay, time, context.dayCutover, clock.timeZone, asEnd);
 }

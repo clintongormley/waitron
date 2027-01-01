@@ -1,6 +1,3 @@
-import { civilDateOf } from "@waitron/reporting";
-import { firstSkippedEnd } from "./special-days.js";
-import { NO_HOLIDAY_DATES } from "./repeat-rules.js";
 import { AppError, businessDayAt } from "@waitron/shared";
 import { scheduleDay } from "./business-day-schedule.js";
 import { addDays, weekdayOf } from "./hours-rules.js";
@@ -134,19 +131,6 @@ export function importHours(
       moved.set(strip, seen);
     }
     const joined = joinTouching(day, same);
-    const first = joined[0]!.row;
-    if (context && first.special_day_date_id) {
-      const d = dates.find((d) => d.id === first.special_day_date_id)!;
-      const clock = { timeZone: context.timeZone, dayCutover: to, cutoverChanges: [] };
-      const rule = {
-        date: d.date as string,
-        repeats: repeats.has(d.special_day_id),
-        holidayName: (d.holiday_name ?? null) as string | null,
-      };
-      const civilDate = civilDateOf(new Date(context.createdAt), clock.timeZone);
-      const skipped = firstSkippedEnd(clock, rule, civilDate, joined, NO_HOLIDAY_DATES);
-      if (skipped) refuse(skipped.range.source);
-    }
     for (const { source, row, startsAt, endsAt } of joined) {
       if ([startsAt, endsAt].some((t) => t !== to && clockMinutes(t) % SERVICE_STEP_MINUTES !== 0))
         refuse(source);
