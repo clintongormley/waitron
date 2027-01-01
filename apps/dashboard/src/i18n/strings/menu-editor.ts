@@ -97,7 +97,6 @@ export const catalanMenuEditor = {
   "menu_preview.field_options": "opcions",
   "menu_preview.field_color": "color",
   "menu_preview.field_direct": "es mostra com a carpeta o directament",
-  "menu_preview.shown_directly": "{name}: es mostra directament",
   "menu_preview.source_shared_product": "producte compartit",
   "menu_preview.source_included_menu": "carta inclosa",
   "menu_preview.also_on": "també a {menus}",

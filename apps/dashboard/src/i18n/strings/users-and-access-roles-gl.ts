@@ -142,7 +142,6 @@ export const galicianUsersAndAccessRoles = {
   "staff.field_email": "Correo electrónico",
   "staff.field_status": "Estado",
   "staff.field_telephone": "Teléfono",
-  "staff.credentials": "Formas de iniciar sesión",
   "staff.actions": "Accións",
   "staff.empty": "Aínda non hai usuarios.",
   "staff.search": "Busca usuarios",
@@ -156,8 +155,6 @@ export const galicianUsersAndAccessRoles = {
   "staff.filter_current_help":
     "Os usuarios actuais inclúen as contas activas e as pendentes das persoas invitadas que aínda non remataron a configuración.",
   "staff.filter_all_statuses": "Calquera estado",
-  "staff.badge_password": "Contrasinal",
-  "staff.badge_totp": "TOTP",
   "staff.invitation_sent": "A invitación xa vai camiño da caixa de entrada da persoa.",
   "staff.data_copy_busy": "Preparando unha copia dos datos de {name}…",
   "staff.data_copy_not_permitted":
@@ -181,11 +178,7 @@ export const galicianUsersAndAccessRoles = {
   "person.tip_departments": "Participa nas propinas de",
   "person.no_department": "Ningún departamento",
   "person.access_roles": "Roles de acceso — que pode facer",
-  "person.email_help":
-    "Neste enderezo recibirá a invitación e os correos para restablecer o contrasinal.",
-  "person.email_help_label": "Sobre o enderezo de correo",
   "person.edit": "Edita o usuario",
-  "person.save_role": "Garda o rol",
   "staff.email_settings": "Configuración do correo",
   "person.question_disable": "Desactivar a {name}?",
   "person.question_reset-pin": "Restablecer o PIN de {name}?",
@@ -205,9 +198,7 @@ export const galicianUsersAndAccessRoles = {
   "person.confirm_disable":
     "Isto pecha a sesión da persoa, elimina todas as súas formas de iniciar sesión e retíraa de todas as listas de propinas.",
   "person.confirm_enable": "Isto deixa a conta como pendente e envía unha nova invitación.",
-  "person.password": "Contrasinal",
   "person.set_password": "Define o contrasinal",
-  "person.save_email": "Garda o enderezo",
   "person.resend_invitation": "Envía unha nova invitación",
   "person.download_data": "Descarga os seus datos",
 };

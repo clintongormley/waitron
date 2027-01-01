@@ -150,7 +150,6 @@ export const basqueUsersAndAccessRoles = {
   "staff.field_role": accessRoles,
   "staff.field_email": basqueSignInAndShell["person.email"],
   "staff.field_status": "Egoera",
-  "staff.credentials": "Saioa hasteko moduak",
   "staff.actions": "Ekintzak",
   "staff.empty": "Oraindik ez dago erabiltzailerik.",
   "staff.search": "Bilatu erabiltzaileak",
@@ -164,8 +163,6 @@ export const basqueUsersAndAccessRoles = {
   "staff.filter_current_help":
     "Uneko erabiltzaileen artean daude kontu aktiboak eta gonbidapena jaso baina konfigurazioa amaitu ez dutenen kontuak.",
   "staff.filter_all_statuses": "Edozein egoera",
-  "staff.badge_password": basqueSignInAndShell["login.password"],
-  "staff.badge_totp": "TOTP",
   "staff.invitation_sent": "Gonbidapena hartzailearen sarrerako ontzira bidean da.",
   "staff.data_copy_busy": "Datuen kopia prestatzen ({name})…",
   "staff.data_copy_not_permitted":
@@ -187,11 +184,7 @@ export const basqueUsersAndAccessRoles = {
   "person.tip_departments": "Zein sailetako eskupekoetan parte hartzen du?",
   "person.no_department": "Sailik ez",
   "person.access_roles": "Sarbide-rolak — zer egin dezakeen",
-  "person.email_help":
-    "Helbide honetan jasoko ditu gonbidapena eta pasahitza berrezartzeko mezuak.",
-  "person.email_help_label": "Helbide elektronikoari buruz",
   "person.edit": "Editatu erabiltzailea",
-  "person.save_role": "Gorde rola",
   "staff.email_settings": "Postaren ezarpenak",
   "person.question_disable": "{name} desgaitu?",
   "person.question_reset-pin": "{name} erabiltzailearen PINa berrezarri?",
@@ -211,9 +204,7 @@ export const basqueUsersAndAccessRoles = {
   "person.confirm_disable":
     "Erabiltzailearen saioa amaituko da, saioa hasteko modu guztiak ezabatuko dira eta eskupekoen zerrenda guztietatik kenduko da.",
   "person.confirm_enable": "Kontua zain geratuko da eta beste gonbidapen bat bidaliko zaio.",
-  "person.password": basqueSignInAndShell["login.password"],
   "person.set_password": basqueSignInAndShell["action.set_password"],
-  "person.save_email": "Gorde helbidea",
   "person.resend_invitation": "Bidali beste gonbidapen bat",
   "person.download_data": "Deskargatu erabiltzailearen datuak",
 };

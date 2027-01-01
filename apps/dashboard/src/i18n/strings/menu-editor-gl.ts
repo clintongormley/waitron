@@ -95,7 +95,6 @@ export const galicianMenuEditor = {
   "menu_preview.field_options": "opcións",
   "menu_preview.field_color": "cor",
   "menu_preview.field_direct": "amósase como cartafol ou directamente",
-  "menu_preview.shown_directly": "{name}: amósase directamente",
   "menu_preview.source_shared_product": "produto compartido",
   "menu_preview.source_included_menu": "carta incluída",
   "menu_preview.also_on": "tamén en {menus}",

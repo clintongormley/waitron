@@ -315,8 +315,6 @@ export const basqueOrderEntry = {
   "set_menu.none_maybe_cheaper": "Baliteke menuekin kontu hau merkeago ateratzea.",
   "set_menu.not_cheapest": "Baliteke menu hauek kontu honetarako merkeenak ez izatea.",
   "set_menu.one": "Menu bat",
-  "set_menu.open": "Libre",
-  "set_menu.open_places": "Libre: {places}",
   "set_menu.still_to_order": "eskatzeko",
   "set_menu.tag": "barne",
   "set_menu.unsent": "bidali gabe",
@@ -660,8 +658,6 @@ export const basqueOrderEntry = {
     "Markatu {table} mahaiarekin batera doana. Gainerakoa {kept} mahaian geratuko da.",
   "table.split_presented": "Aurkeztuta: kontu hau osorik mugituko da edo bertan geratuko da.",
   "table.split_quantity": "Kantitatea",
-  "table.split_quantity_whole_error":
-    "Aukeratu 1etik eskatutako kantitatera arteko zenbaki oso bat",
   "table.split_read_failed": "Ezin izan dira mahai honetako kontuak kargatu.",
   "table.split_table_heading": "Bereizi mahai bat talde honetatik ({party}):",
   "table.split_take_over_first":

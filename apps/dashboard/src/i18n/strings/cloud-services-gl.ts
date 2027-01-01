@@ -176,10 +176,8 @@ export const galicianCloudServices = {
   "cloud.signup": "Crea unha conta de Cloud",
   "cloud.emergency_print_pack": "Imprime o paquete de recuperación",
   "members.name": "Nome",
-  "members.kind": "Tipo",
   "members.kind_product": "Produto",
   "members.kind_section": "Sección",
   "members.missing": "Xa non está dispoñible",
   "members.actions": "Accións",
-  "members.remove_from": "Retira de {list}",
 };

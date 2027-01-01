@@ -130,7 +130,6 @@ export const catalanUsersAndAccessRoles = {
   "staff.field_email": "Correu electrònic",
   "staff.field_status": "Estat",
   "staff.field_telephone": "Telèfon",
-  "staff.credentials": "Mètodes d’accés",
   "staff.actions": "Accions",
   "staff.empty": "Encara no hi ha cap usuari.",
   "staff.search": "Cerca usuaris",
@@ -144,8 +143,6 @@ export const catalanUsersAndAccessRoles = {
   "staff.filter_current_help":
     "Inclou tots els usuaris que no s’han desactivat: els actius i els pendents, que ja han rebut una invitació però encara no han configurat el compte.",
   "staff.filter_all_statuses": "Qualsevol estat",
-  "staff.badge_password": "Contrasenya",
-  "staff.badge_totp": "TOTP",
   "staff.invitation_sent": "El correu d’invitació està de camí.",
   "staff.invitation_captured": "La invitació està de camí a la safata del servidor.",
   "staff.invitation_unconfigured":
@@ -180,11 +177,7 @@ export const catalanUsersAndAccessRoles = {
   "person.access_roles": "Rols d’accés — què pot fer",
   "person.no_access_role": NO_ACCESS_ROLE_NAMES["ca-ES"],
   "person.pin": "PIN",
-  "person.email_help":
-    "A aquesta adreça arriben la invitació al compte i els correus per restablir la contrasenya.",
-  "person.email_help_label": "Per a què es fa servir el correu electrònic?",
   "person.edit": "Edita l’usuari",
-  "person.save_role": "Desa el rol",
   "staff.email_settings": "Configuració del correu",
   "person.question_disable": "Vols desactivar {name}?",
   "person.question_reset-pin": "Vols restablir el PIN per a {name}?",
@@ -204,9 +197,7 @@ export const catalanUsersAndAccessRoles = {
   "person.confirm_disable":
     "Es tancarà la sessió de la persona, se suprimiran tots els seus mètodes d’accés i se la traurà de totes les llistes de propines.",
   "person.confirm_enable": "L’usuari passarà a Pendent i rebrà una invitació nova.",
-  "person.password": "Contrasenya",
   "person.set_password": "Defineix la contrasenya",
-  "person.save_email": "Desa el correu",
   "person.resend_invitation": "Envia una invitació nova",
   "person.download_data": "Descarrega les seves dades",
   "action.delete": "Elimina",
@@ -303,17 +294,12 @@ export const valencianUsersAndAccessRoles = {
   "staff.email_missing_needs_admin":
     "Este usuari no té adreça electrònica. No s’ha enviat cap invitació ni s’ha canviat res. Per a afegir-ne una et cal permís per a canviar el correu d’altres persones. Iniciar la sessió com a administrador tanca la sessió actual.",
   "person.new": "Afig un usuari",
-  "person.email_help":
-    "A esta adreça arriben la invitació al compte i els correus per a restablir la contrasenya.",
-  "person.email_help_label": "Per a què s’usa el correu electrònic?",
-  "person.save_role": "Guarda el rol",
   "person.reset_pin": "Restablix el PIN",
   "person.open_contract": "Obri el contracte…",
   "person.reset_login": "Restablix l’accés",
   "person.set_password": "Definix la contrasenya",
   "person.confirm_reset_pin":
     "Se suprimirà el PIN actual. L’usuari no podrà usar la caixa fins que en cree un de nou.",
-  "person.save_email": "Guarda el correu",
   "person.download_data": "Descarrega les seues dades",
   "action.remove": "Trau",
   "action.save": "Guarda",

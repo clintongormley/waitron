@@ -76,7 +76,6 @@ export const galicianSignInAndShell = {
   "login.passkey_forgotten":
     "Esta clave de acceso xa non está rexistrada en Waitron. Pediuse ao navegador que a elimine.",
   "login.reset_by_email": "Esquecín o contrasinal",
-  "login.reset_by_email_hint": "Recibe un contrasinal temporal por correo.",
   "login.reset_sent":
     "Se hai unha conta de Waitron para {email}, enviarémosche un contrasinal temporal.",
   "login.repeat_password": "Escríbeo de novo",
