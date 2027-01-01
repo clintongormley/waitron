@@ -365,7 +365,7 @@ it("a department week writes one opening_hours row per range and none for empty 
   expect(await db.select().from(openingHours)).toEqual([]);
 });
 
-it("writes all ranges when a department's season weeks exceed one statement's bound values", async () => {
+it("writes all ranges when department and zone season weeks exceed one statement's bound values", async () => {
   const v = await venue();
   await db.delete(seasons);
   const seasonRows = Array.from({ length: 300 }, (_, day) => ({
@@ -393,6 +393,21 @@ it("writes all ranges when a department's season weeks exceed one statement's bo
     expect(own.filter((row) => row.periodId === v.lunch)).toHaveLength(7);
     expect(own.filter((row) => row.periodId === v.dinner)).toHaveLength(7);
   }
+  await scoped((tx) =>
+    writeZoneSeasonWeeks(
+      tx,
+      v.zoneId,
+      seasonRows.map(({ id }) => id),
+      Array.from({ length: 7 }, () => [
+        { startsAt: "10:00", endsAt: "11:00" },
+        { startsAt: "13:00", endsAt: "14:00" },
+        { startsAt: "16:00", endsAt: "17:00" },
+      ]),
+    ),
+  );
+  expect(
+    await db.select().from(openingHours).where(eq(openingHours.zoneId, v.zoneId)),
+  ).toHaveLength(6300);
 });
 
 describe("replaceMenuWeek writes season weeks", () => {
