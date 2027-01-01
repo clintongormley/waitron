@@ -1610,8 +1610,9 @@ a refund, a full invoice, a change of customer, **Close without paying**, or **C
 - _**A bill with two deposits and every dish taken off may not close by hand** (`bill.overpaid`). It happens
   when staff record a card refund of the first deposit as not refunded, give that money back in cash, and
   the card refund then arrives. The next day close ends the bill, but files 3.00 for a meal of 0.00. The
-  way out (run, 1 January 2027, no test): **Reopen bill**, add a 5.00 dish, take what the bill says is owed, **Reopen bill**, take the
-  dish off, give money back from the second deposit first and then the rest, and **Close**; 0.00 is then filed (A2726, a
+  way out (run by lane L, 1 January 2027, no test): on the closed bill, without **Reopen bill**, press **Refund** for the
+  3.00 shown as overpaid. Reopening first blocks it. It hands out another 3.00, and the bill then shows 8.00 owed,
+  which the box lets staff take; 0.00 is then filed (A2726, a
   limit; the watcher, 31 December 2026; `apps/server/src/late-refund-mixed.test.ts`)._
 - _**Too much stays filed on a closed bill nobody reopens**, when the day close closed it while it was overpaid and
   a card refund recorded as not refunded then arrives. A 15.00 bill with a 10.00 card deposit, cut to
@@ -1619,7 +1620,8 @@ a refund, a full invoice, a change of customer, **Close without paying**, or **C
   **Close** files 5.00 (A2726, a limit; `apps/server/src/late-refund-mixed.test.ts`)._
 - _**After a switch of boxes, one very rare bill asks the guest for a late card refund again.** The refund arrives before
   the switch, the old box stays in use, reopens the bill and corrects it, its records come back, and staff then
-  reopen the bill once more: a 5.00 refund shows 5.00 owed that nobody owes, and no way to clear it was found. Until that last
+  reopen the bill once more: a 5.00 refund shows 5.00 owed that nobody owes. The way out (run by lane L, no test): **Close**, then **Print receipt**, before
+  the last dish is taken off; the right 5.00 is filed. Until that last
   **Reopen bill** the bill and what is filed are right. After it, **Close** is refused while the false 5.00 shows; if the
   last dish is then taken off, **Close** works but leaves 5.00 filed for a meal of 0.00 (A2726, a limit; run, 1 January 2027)._
 
