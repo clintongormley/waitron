@@ -7,7 +7,6 @@ import {
   createPaperAllocationPreparation,
 } from "./allocation-preparation.js";
 import { createBoundPaperAllocationSource } from "./allocation-paper-source.js";
-import { createEmergencyAllocationPreparation } from "./emergency-preparation.js";
 
 import { configuredCloudTrust, readInitialCloudConfirmation } from "./initial-cloud-setup.js";
 import {
@@ -45,7 +44,6 @@ export interface HistoricalAllocationPaths {
   readonly custodianFile?: string;
   readonly custodianFingerprint?: string;
   readonly confirmationFile?: string;
-  readonly emergencyDirectory?: string;
   readonly paperHistoryFile?: string;
   readonly cloudTrustFile?: string;
   readonly cloudFingerprint?: string;
@@ -142,21 +140,6 @@ export function configuredOperations(
           confirmedFingerprint,
           confirmationPath,
           receiptDirectory,
-        }).prepare(operation, run);
-      }
-
-      if (
-        typeof operation.input === "object" &&
-        operation.input !== null &&
-        Object.hasOwn(operation.input, "emergency")
-      ) {
-        const confirmationPath = settings.confirmationFile;
-        const incidentDirectory = settings.emergencyDirectory;
-        if (!confirmationPath?.trim() || !incidentDirectory?.trim())
-          throw new AppError("sif.allocation_invalid", { reason: "outside_confirmation_missing" });
-        return createEmergencyAllocationPreparation({
-          confirmationPath,
-          incidentDirectory,
         }).prepare(operation, run);
       }
       const custodianPath = settings.custodianFile;

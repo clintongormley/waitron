@@ -9,7 +9,7 @@ import { fiscalSetupStrings } from "./strings.js";
 
 // The Waitron machine is "the box" in English and "servidor" in Spanish, never "equipo" (owner,
 // 2026-11-22). Weaker than its name: reads only the tables below, not words written inside a
-// component, the series register PDF's inline sentences, or the emergency record's printout.
+// component or the series register PDF's inline sentences.
 const OTHER_SERVERS = [/\btime[- ]servers?\b/gi];
 
 function collect(value: unknown, path: string, out: [string, string][]): void {

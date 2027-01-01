@@ -631,6 +631,6 @@ export function configureHistoricalInitialSetup(
       paths.confirmationFile,
       paths.paperHistoryFile,
     ].filter(present),
-    directories: [paths.cloudReceiptDirectory, paths.emergencyDirectory].filter(present),
+    directories: [paths.cloudReceiptDirectory].filter(present),
   });
 }
