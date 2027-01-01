@@ -958,7 +958,7 @@ export class TillOwnTime {
         event.stopPropagation();
         this.callbacks.requestLeave(() => this.callbacks.closeDrill());
       }}
-      >${this.hoursSnapshot?.view ? html`<till-hours-balance slot="balance" .view=${this.hoursSnapshot.view} .locale=${visitLocale ?? currentLocale()}></till-hours-balance>` : nothing}</till-hours-screen
+      >${this.hoursSnapshot?.view && !hoursError ? html`<till-hours-balance slot="balance" .view=${this.hoursSnapshot.view} .locale=${visitLocale ?? currentLocale()}></till-hours-balance>` : nothing}</till-hours-screen
     >`;
   }
 

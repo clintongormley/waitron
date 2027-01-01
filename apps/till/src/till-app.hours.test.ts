@@ -840,6 +840,26 @@ it("Open totals and Back keep my week across New Year", async () => {
   expect(screen(f.el)!.view?.period.start).toBe("2025-12-29");
 });
 
+it("hides stale balances after a failed refresh until Retry succeeds", async () => {
+  const f = await clockApp({ state: clockState("working", "in") });
+  await signIn(f.el);
+  await working(f.el);
+  await open(f.el);
+  const el = screen(f.el)!;
+  const card = () => el.querySelector("till-hours-balance");
+  await vi.waitFor(() => expect(card()).not.toBeNull());
+  f.api.getHours.mockRejectedValueOnce({ code: "attendance.read_failed" });
+  el.dispatchEvent(new CustomEvent("hours-select", { detail: { selection: { kind: "week" } } }));
+  const retry = await vi.waitFor(() => {
+    const button = el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
+    expect(button).not.toBeNull();
+    return button!;
+  });
+  expect(card()).toBeNull();
+  await userEvent.click(retry);
+  await vi.waitFor(() => expect(card()).not.toBeNull());
+});
+
 it("Back from the calendar-day editor stays in My hours", async () => {
   const f = await clockApp({ state: clockState("working", "in") });
   await signIn(f.el);
