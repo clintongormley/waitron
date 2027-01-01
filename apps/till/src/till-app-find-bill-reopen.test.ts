@@ -187,30 +187,97 @@ describe("Reopen bill in Bills, on a bill its guests left unpaid", () => {
     ]);
   });
 
-  it("asks whether the table paid when nobody has answered that for the bill", async () => {
-    const cause = { code: "copied_bill.unanswered", status: 409, workingOrderId: ID };
-    const { el } = await openLeft({
-      reopenBill: vi.fn().mockRejectedValue(cause),
-      retrieveWorkingOrder: vi.fn().mockResolvedValue({
-        id: ID,
-        orderNumber: 41,
-        fromCopy: true,
-        revision: 7,
-        total: "60.00",
-        expectedEdit: null,
-      }),
-    });
-    await pressTile(el);
+  describe("on a bill from a copy, which the box will not reopen until somebody says whether it was paid", () => {
+    const TABLE_EDIT = { billId: ID, editorVersion: 2, draftId: null, draftRevision: null };
+    /** The box's refusals: the reopening until answered, and its read of any closed order. */
+    const copied = (answered: () => unknown = () => ({ revision: 8 })) => {
+      let marked = true;
+      return {
+        reopenBill: vi.fn(async () => {
+          if (marked) throw { code: "copied_bill.unanswered", status: 409, workingOrderId: ID };
+          return reopens();
+        }),
+        retrieveWorkingOrder: vi
+          .fn()
+          .mockRejectedValue({ code: "working_order.not_found", status: 404, workingOrderId: ID }),
+        answerCopiedBill: vi.fn(async () => {
+          const answer = answered();
+          marked = false;
+          return answer;
+        }),
+      };
+    };
+    const question = (el: TillApp) => el.shadowRoot!.querySelector("till-copied-bill-dialog");
+    const inQuestion = (el: TillApp, part: string) =>
+      question(el)!.shadowRoot!.querySelector<HTMLElement>(part);
+    async function ask(over = copied()) {
+      const { el, api } = await openLeft(over);
+      await pressTile(el);
+      await expect.poll(() => question(el)).not.toBeNull();
+      await question(el)!.updateComplete;
+      return { el, api };
+    }
 
-    await expect
-      .poll(
-        () =>
-          document.querySelector("till-copied-bill-dialog") ??
-          el.shadowRoot!.querySelector("till-copied-bill-dialog"),
-      )
-      .not.toBeNull();
-    expect(tile(el)!.disabled).toBe(false);
-    expect(refusal(el)).toBe("");
+    it.each([
+      ["a table's bill", {}, "Has this table paid?", "No. 41 · Table 12 · €60.00", TABLE_EDIT],
+      [
+        "a Counter order",
+        { partyId: null, tables: [] },
+        "Has this order been paid?",
+        "No. 41 · Counter · €60.00",
+        null,
+      ],
+    ])(
+      "asks about %s; Not paid leaves the window, whose Reopen bill then opens the bill",
+      async (_, over, heading, info, expectedEdit) => {
+        box.listed = leftRow({ orderNumber: 41, ...over });
+        const { el, api } = await ask();
+        expect(inQuestion(el, "[data-copied-heading]")!.textContent!.trim()).toBe(heading);
+        expect(inQuestion(el, ".order-info")!.textContent).toBe(info);
+        expect(refusal(el)).toBe("");
+
+        inQuestion(el, "[data-copied-normal]")!.click();
+        await expect.poll(() => question(el)).toBeNull();
+        expect(api.answerCopiedBill!).toHaveBeenCalledExactlyOnceWith(ID, {
+          expectedRevision: 7,
+          expectedEdit,
+          answer: "normal",
+        });
+        expect(tile(el)!.disabled).toBe(false);
+        expect(own(el)).toBeNull();
+        await pressTile(el);
+        await expect.poll(() => own(el) && inOwn(el, "[data-title-reopened]")).toBeTruthy();
+        expect(banner(el)).toBeNull();
+      },
+    );
+
+    it("goes back to Bills, read again, once the bill was paid on the old box", async () => {
+      const { el, api } = await openLeft(copied());
+      const parent = await pageEntry(/\/payment\/pay$/);
+      await pressTile(el);
+      await expect.poll(() => question(el)).not.toBeNull();
+      api.listTransactions!.mockClear();
+      inQuestion(el, "[data-copied-paid]")!.click();
+      await question(el)!.updateComplete;
+      inQuestion(el, "[data-copied-unknown]")!.click();
+
+      await expect.poll(() => windowOf(el)).toBeNull();
+      expect(api.answerCopiedBill!.mock.calls[0]![1]).toMatchObject({ answer: "paid_on_old_box" });
+      await expect.poll(() => api.listTransactions!.mock.calls.length).toBeGreaterThan(0);
+      expect(billsShown(el)).toBe(true);
+      expect(banner(el)).toBeNull();
+      await settledAt(parent.index - 1, parent.pathname.split("/payment/")[0]!);
+    });
+
+    it("leaves the window as it was after Back", async () => {
+      const { el, api } = await ask();
+      inQuestion(el, "[data-copied-back]")!.click();
+      await expect.poll(() => question(el)).toBeNull();
+      expect(tile(el)!.disabled).toBe(false);
+      expect(refusal(el)).toBe("");
+      expect(banner(el)).toBeNull();
+      expect(api.answerCopiedBill!).not.toHaveBeenCalled();
+    });
   });
 
   it.each([

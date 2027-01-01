@@ -6,6 +6,7 @@ import { READ_LIMIT_MS } from "../api/till-request.js";
 import type { CapabilityFlag } from "../layout.js";
 import { expectedEditOf, foundBillEdit } from "../state/bill-edit.js";
 import { refusalOf } from "../state/bill-payment.js";
+import type { ShownBill } from "../state/copied-bill-question.js";
 import { foundDeferredOffer } from "../state/deferred-close.js";
 import { TABLE_REQUEST_LIMIT_MS } from "../state/draft-request.js";
 import type { WholePayment } from "../state/till-app-types.js";
@@ -96,6 +97,8 @@ const reopenedElsewhere = ({ atTable, bill }: Extract<BillReopening, { reopened:
  * still holds it, else on its own screen. */
 export class FoundBillReopen {
   #approval: ReopenApproval | undefined;
+  #row?: FoundRead;
+  #revision: number | undefined;
   /** What the window shows; another object after every change, so it draws itself again. */
   view!: FindBillReopenView;
 
@@ -112,6 +115,7 @@ export class FoundBillReopen {
   /** The collection window opening on the bill `row` read: nothing asked before carries over. */
   collection(row: FoundRead): BillLookupRow {
     this.reset();
+    this.#row = row;
     const h = this.host;
     return foundCollectionBill(row, h.unansweredWholePayments.get(row.workingOrderId), {
       fullInvoices: h.placement.fullInvoices(),
@@ -152,6 +156,7 @@ export class FoundBillReopen {
     const api = this.host.api();
     const found = await this.#read(billId);
     if (found?.reopened) return reopenedElsewhere(found);
+    this.#revision = found?.revision;
     const body = found && { expectedRevision: found.revision, ...(approver && { approver }) };
     const bill =
       body &&
@@ -177,6 +182,16 @@ export class FoundBillReopen {
     else h.openReopenedBill(billId, at.here);
   }
 
+  /** What "Has this table paid?" shows and sends of the bill: the box reads no closed bill by its id. */
+  #copied(): Partial<ShownBill> {
+    const row = this.#row!;
+    return {
+      order: row,
+      label: row.label ?? String(row.orderNumber),
+      sent: { revision: this.#revision!, expectedEdit: foundBillEdit(row) ?? null },
+    };
+  }
+
   async #refused(
     billId: string,
     error: unknown,
@@ -185,7 +200,8 @@ export class FoundBillReopen {
     approver?: OverrideConfirmDetail,
   ): Promise<void> {
     const h = this.host;
-    if (h.copiedBills().refused(error, billId, "found")) return this.reset();
+    if (h.copiedBills().refused(error, billId, "found", "refused", this.#copied()))
+      return this.reset();
     const asked = await reopenApproval(h.api(), error, approver, this.#approval?.approvers);
     if (!current()) return;
     if (!("refused" in asked)) {
