@@ -226,7 +226,8 @@ External provenance, read 2026-11-06:
 Set `DISPOSABLE_TESTS_MODE=server` to route CI jobs to Lane I's disposable Linux
 runners. Same-repository pull requests, main pushes, tags, schedules, manual runs and
 ordinary reruns can use the server. Fork pull requests stay on GitHub. The `server-queue-watchdog`, final `ci` summary, `publish` and `release` jobs stay on
-GitHub; the independent Server health workflow also stays hosted so rescue can run when server assignment stops. Image smoke always uses `ubuntu-latest` until a
+GitHub. Keeping both the required result and the independent Server health workflow on GitHub
+lets them run when server assignment stops (#2604). Image smoke always uses `ubuntu-latest` until a
 disposable guest is qualified (watcher, 2026-11-09 08:20). CI still passes
 `server_route` into the reusable image workflow, but that input does not choose its runner.
 
@@ -430,7 +431,12 @@ Reads require complete family membership, unique job IDs and matching run, metad
 On the first attempt, the watchdog checks the selected shard numbers against the server labels and
 accepts families selected wholly for GitHub. A later attempt may carry forward a completed hosted
 family. A completed job may retain an exact routing label from an earlier attempt of the same run;
-queued and running jobs require the current attempt's label. After the wait it dispatches
+queued and running jobs require the current attempt's label.
+
+After validating the inventory, the watchdog ends the wait early if a queued server job
+without a runner has already waited at least five minutes. It measures from `started_at`,
+falling back to `created_at` when the start is null or missing. A job without a usable
+timestamp follows ordinary polling. After the wait the watchdog dispatches
 `server-health.yml` on `main`. A valid waiting inventory and accepted dispatch pass this
 watchdog; incomplete inventories and refused dispatches fail it. The shell retains its
 1,260-second outer deadline inside a 22-minute job. Timeout selection prefers

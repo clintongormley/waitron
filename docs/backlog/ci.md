@@ -400,7 +400,16 @@ The watcher chose a one-off sweep for stale comments on 2026-11-23 because the
 [2026-09-14 run](https://github.com/clintongormley/waitron/blob/ea2178d378813e1b680444e53137616cc4bd312b/docs/backlog/ci.md#L205-L211)
 found that 13 of 19 matches were valid group headings a permanent guard would need to allow.
 
-### The CI controller's GitHub requests: enough after A1923's first cut
+### The CI controller's GitHub requests after A1923
+
+On 1 January 2027 the controller reached 5,000 requests at 16:03 CET. Its logs show
+3,508 job-list requests in 59 minutes (lane F, `receipts/a2779/minutes.tsv` and `403.tsv`).
+Cloud D852 covers reducing those reads and giving `changes` priority. A2779 waits for
+evidence of that priority before admitting planners to a nonempty queue.
+
+Compare the next 26 comparable watchdogs with the [A2779 sample](../superpowers/plans/2027-01-01-a2779-short-jobs.md).
+Include Server health runs in the cost. Aim to save 60 hosted minutes and revert the
+shorter wait if it saves nothing overall or misses a dispatch.
 
 On 8 December 2026 the watcher closed A1923 as measured. In the four busiest hours after the new
 controller was installed (7 December 19:10, 216–223 jobs each), GitHub's request count peaked at

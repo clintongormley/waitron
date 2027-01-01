@@ -889,7 +889,7 @@ exit "$status"
       .map((line) => line.slice(10))
       .join("\n");
     const dir = mkdtempSync(join(root, "case-"));
-    writeFileSync(join(dir, "clock"), "0\n");
+    writeFileSync(join(dir, "clock"), `${overrides.now ?? 0}\n`);
     const fixture = {
       polls: [pages(inventory())],
       runs: [{ out: identity }],
@@ -1451,6 +1451,20 @@ exit "$status"
     );
     expect(recoveryDispatches(result)).toHaveLength(1);
     expect(result.sleeps).toEqual(Array(10).fill("30"));
+  });
+  it.each([
+    [300, null, []],
+    [299, "1970-01-01T00:01:41Z", ["30"]],
+  ])("counts %i seconds already spent waiting for a server runner", (age, started, sleeps) => {
+    const jobs = inventory((entries) => {
+      entries[0].created_at = "1970-01-01T00:01:40Z";
+      entries[0].started_at = started;
+      entries[1].created_at = "1970-01-01T00:00:01Z";
+    });
+    const result = runWatch({ now: 400, polls: [pages(jobs)] }, { SLEEP_OVERRUN: "0" });
+    expect(result.status, result.output).toBe(0);
+    expect(result.sleeps).toEqual(sleeps);
+    expect(recoveryDispatches(result)).toHaveLength(1);
   });
   it("waits five minutes before requesting independent recovery of a queued run", () => {
     const result = runWatch({}, { SLEEP_OVERRUN: "0" });
