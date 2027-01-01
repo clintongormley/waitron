@@ -6,11 +6,17 @@ import {
   ONLINE_BOOKING_SETTINGS,
 } from "@waitron/bookings";
 import { at, businessDay, oneTable } from "@waitron/bookings/testing/one-table.js";
-import { readSettings, saveSettings, serviceCommands, withTransaction } from "@waitron/db";
+import {
+  departments,
+  readSettings,
+  saveSettings,
+  serviceCommands,
+  withTransaction,
+} from "@waitron/db";
 import { seedVenue, seedVenueSettings } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import type { BookingAsk, GuestBooking, OfferedBookingTime } from "@waitron/module";
+import type { BookingAsk, BookingTime, GuestBooking, OfferedBookingTime } from "@waitron/module";
 import { ALLERGEN_CODES } from "@waitron/shared";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -81,7 +87,6 @@ beforeEach(async () => {
       asks: null,
       asksLimit: null,
     }),
-    departmentAt: async (_tx, address) => (address === "sol" ? floor.ask.departmentId : null),
     serving: () => true,
     now: () => new Date(),
     log: vi.fn(),
@@ -129,6 +134,26 @@ const waiting = async (time = "19:00") => {
   await suite.db.update(bookings).set({ email: "ann@example.com" }).where(eq(bookings.id, id));
   return id;
 };
+
+/** What a full time is answered with, from a reading that also holds what no guest may see. */
+function alternativesTo() {
+  const time: BookingTime = {
+    businessDay,
+    date: businessDay,
+    time: "20:30",
+    zoneIds: [floor.zoneId],
+    until: "22:00",
+    open_ended: false,
+    asks: null,
+    asksLimit: null,
+    sitting: false,
+    part: "evening",
+    period: "Dinner",
+  };
+  const zones = [{ id: "terrace", name: "Terrace" }];
+  const alternatives = vi.fn(async () => ({ times: [{ ...time, tableIds: ["12"] }], zones }));
+  return { saves: { ...saves, alternatives }, alternatives, params: { times: [time], zones } };
+}
 
 /** What `work` answers when the box stops serving while it waits for the write lock. */
 async function stoppedWhileWaiting<T>(work: (serving: () => boolean) => Promise<T>) {
@@ -353,8 +378,58 @@ describe("a guest's booking", () => {
   it("gets the last table when two are sent at once, and the other is told it is full", async () => {
     const [first, second] = await Promise.all([send(request()), send(request())]);
     expect(first).toHaveProperty("key");
-    expect(second).toEqual(refused(409, "booking.full"));
+    expect(second).toEqual(refused(409, "booking.full", { times: [], zones: [] }));
     expect(await stored()).toHaveLength(1);
+  });
+
+  it("is told what else is free when it is full, and is booked with the same id once it can be", async () => {
+    const { key } = await placed();
+    const body = request();
+    const found = alternativesTo();
+    expect(await send(body, { saves: found.saves })).toEqual(
+      refused(409, "booking.full", found.params),
+    );
+    expect(await stored()).toHaveLength(1);
+    await cancelBooking(deps, key, {});
+    expect(await placed(body)).toMatchObject({ booking: { status: "booked" } });
+  });
+
+  it("keeps no submissionId, which would open the booking", async () => {
+    const body = request();
+    await placed(body);
+    const kept = await suite.db.select().from(serviceCommands);
+    expect(kept).toHaveLength(1);
+    expect(JSON.stringify(kept)).not.toContain(body.submissionId);
+  });
+
+  it("names the venue, also once its department is deleted", async () => {
+    const { departmentId } = floor.ask;
+    const own = eq(departments.id, departmentId);
+    const phone = "922 123 456";
+    await suite.db.update(departments).set({ receiptText: { phone } }).where(own);
+    const { key, booking } = await placed();
+    expect(booking.venue).toEqual({
+      name: expect.any(String),
+      phone,
+      address: null,
+      timeZone: "Europe/Madrid",
+    });
+    expect(booking).not.toHaveProperty("departmentId");
+    const bar = { name: "Bar", tradingName: "Bar" };
+    const [other] = await suite.db.insert(departments).values(bar).returning();
+    await storeSettings({
+      [other!.id]: {
+        enabled: true,
+        address: "bar",
+        opens: { kind: "daily", days: 60 },
+        lastBookingMinutes: 60,
+        lastChangeMinutes: 120,
+        lateMinutes: 15,
+        message: {},
+      },
+    });
+    await suite.db.update(departments).set({ active: false }).where(own);
+    expect(await readBooking(deps, key)).toMatchObject({ address: "bar", venue: booking.venue });
   });
 
   it("is not stored by a box that stopped serving while it waited", async () => {
@@ -483,6 +558,24 @@ describe("a guest's key", () => {
     );
     vi.setSystemTime(at("17:00"));
     expect(await changeBooking(deps, key, move())).toEqual(refused(409, "booking.not_changeable"));
+    expect(await stored()).toEqual(before);
+  });
+
+  it("is told what else is free, its own table too, when the time it asks for is full", async () => {
+    const { key } = await placed();
+    const before = await stored();
+    const found = alternativesTo();
+    const full = { ...deps, saves: found.saves, offer: async () => "full" as const };
+    expect(await changeBooking(full, key, move())).toEqual(
+      refused(409, "booking.full", found.params),
+    );
+    const { zone: zoneId, ...to } = move();
+    expect(found.alternatives).toHaveBeenCalledWith(
+      expect.anything(),
+      floor.room,
+      { ...to, zoneId, departmentId: floor.ask.departmentId, changing: before[0]!.id },
+      at("12:00"),
+    );
     expect(await stored()).toEqual(before);
   });
 

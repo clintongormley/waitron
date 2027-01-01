@@ -1414,6 +1414,7 @@ export interface WaitronModule {
   readonly floorAnnotations?: FloorAnnotator;
   readonly bookingPayments?: BookingPayments;
   readonly bookingGuests?: import("./booking-guests.js").BookingGuests;
+  readonly bookingGuestSaves?: import("./booking-guests.js").BookingGuestSaves;
   readonly customerBookings?: CustomerBookings;
   readonly tableRemoval?: TableRemoval;
   readonly venueService?: VenueServiceContribution;

@@ -1,21 +1,28 @@
 import type {
-  BookingRead,
+  BookingRead as GuestRead,
   BookingPlace as Place,
   BookingTime as Time,
   BookingDays as Days,
 } from "@waitron/module";
-export type { BookingRead } from "@waitron/module";
 import { isCalendarDate, isCustomerMenuAddress, isValidGuestCount } from "@waitron/shared";
 import { isLocalDate } from "@waitron/venue-service";
 import type { Context } from "hono";
 import type { menuShell } from "../customer-menu-public-shell.js";
+import type { cancelBooking, changeBooking, placeBooking, readBooking } from "./send.js";
 import { publicPlace, publicTime } from "./view.js";
+
+/** `key` is as the guest sent it, unchecked. */
+export type BookingRead = Omit<GuestRead, "changing"> & { key?: string };
 
 export interface BookingView {
   ready: () => boolean;
   read: (
     query: BookingRead,
   ) => Promise<Place | Days | readonly Time[] | null | "pass.invalid" | "booking.link_ended">;
+  book: (body: unknown) => ReturnType<typeof placeBooking>;
+  open: (key: string) => ReturnType<typeof readBooking>;
+  change: (key: string, body: unknown) => ReturnType<typeof changeBooking>;
+  cancel: (key: string, body: unknown) => ReturnType<typeof cancelBooking>;
 }
 
 const link = /^[a-zA-Z0-9._-]{16,512}$/;

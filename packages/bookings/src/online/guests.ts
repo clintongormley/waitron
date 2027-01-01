@@ -18,10 +18,10 @@ export const bookingGuests: BookingGuests = async (tx, room, now, ask, content) 
     ? known.find(({ id }) => doc[id]!.address === ask.address)
     : (enabled[0] ?? known[0]);
   if (!selected) return null;
-  if (ask.key) return "pass.invalid";
   const departmentId = selected.id;
   const settings = doc[departmentId]!;
-  const guest = { departmentId, party: ask.party!, zoneId: ask.zone ?? null };
+  const { changing } = ask;
+  const guest = { departmentId, party: ask.party!, zoneId: ask.zone ?? null, changing };
   const clock = await readVenueClock(tx);
   const today = businessDayAt(clock, now);
   if (ask.kind === "days") {

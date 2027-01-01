@@ -319,9 +319,10 @@ describe("book", () => {
 
 describe("read", () => {
   it("answers the booking without the guest's details", () =>
-    inVenue(async ({ save, zoneId }, tx) => {
+    inVenue(async ({ save, zoneId, ask }, tx) => {
       const read = await saves.read(tx, idOf(await save()), now, core);
       expect(read).toEqual({
+        departmentId: ask.departmentId,
         status: "booked",
         name: "Laura Vega",
         party: 4,

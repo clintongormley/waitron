@@ -89,13 +89,14 @@ export interface GuestDetails {
 export interface BookingGuestSaves {
   /** Null for no such booking; "erased" when it holds no email. */
   link(tx: Transaction, id: string): Promise<{ businessDay: string } | "erased" | null>;
-  /** Null while no department has an address for bookings. */
+  /** Null while no department has an address for bookings. `departmentId` is for the caller, not
+   * for the guest. */
   read(
     tx: Transaction,
     id: string,
     now: Date,
     core: Pick<BookingAdvanceServices, "describeAdvances">,
-  ): Promise<GuestBooking | null>;
+  ): Promise<(GuestBooking & { departmentId: string }) | null>;
   /** The department with this address, also while it takes no bookings. */
   departmentAt(tx: Transaction, address: string): Promise<string | null>;
   checkOffer: CheckOffer;
@@ -144,7 +145,8 @@ export interface BookingRead {
   day?: string;
   from?: string;
   to?: string;
-  key?: string;
+  /** The booking being changed, by a key the caller has checked. */
+  changing?: string;
 }
 export interface Place {
   venue: { name: string; phone: string | null; address: string | null; timeZone: string };
@@ -196,5 +198,4 @@ export type BookingGuests = (
   | Days
   | readonly Time[]
   | null
-  | "pass.invalid"
 >;

@@ -96,6 +96,7 @@ export const BOOKINGS_GUEST_SAVES: BookingGuestSaves = {
             .from(floorZones)
             .where(eq(floorZones.id, wantedZoneId));
     return {
+      departmentId,
       status: booking.status,
       name: booking.contactName,
       party: booking.partySize,
