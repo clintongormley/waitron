@@ -2138,7 +2138,7 @@ it("keeps its native dialog open through repeated Escape while busy without a co
   expect(cancelled).toHaveBeenCalledOnce();
 });
 
-it("sends the list and saved option reviews together and never reads a new option", async () => {
+it.each([true, false])("reviews list and options together (active %s)", async (active) => {
   const getContentTranslationTargets = vi.fn().mockImplementation(async ({ targets: [target] }) => {
     const item = target.id === cooked.id ? cooked : cooked.labels[0]!;
     return {
@@ -2152,7 +2152,8 @@ it("sends the list and saved option reviews together and never reads a new optio
             ...target,
             language,
             field: "name",
-            eligible: true,
+            eligible: active,
+            unavailableReason: active ? null : "inactive",
             expected: "saved",
             text: item.customerName![language],
             inheritedText: null,
@@ -2161,7 +2162,10 @@ it("sends the list and saved option reviews together and never reads a new optio
       ],
     };
   });
-  const { el, host } = await mount({ value: cooked, api: { getContentTranslationTargets } });
+  const { el, host } = await mount({
+    value: { ...cooked, active },
+    api: { getContentTranslationTargets },
+  });
   const bodies: unknown[] = [];
   host.addEventListener("wt-submit", (event) => bodies.push((event as CustomEvent).detail.body));
   expect(getContentTranslationTargets).toHaveBeenCalledOnce();

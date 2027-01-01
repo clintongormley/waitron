@@ -225,7 +225,15 @@ export function productTranslations(
     ? {
         ...saved,
         name: value.name,
-        cells: saved.cells.map((cell) => ({ ...cell, staffText: value.name })),
+        cells: saved.cells.map((cell) => ({
+          ...cell,
+          staffText: value.name,
+          // Inactive lists stay editable in their own form but are excluded from bulk review.
+          ...(cell.unavailableReason === "inactive" &&
+          (kind === "option_list" || kind === "option_label" || kind === "extra_list")
+            ? { eligible: true, unavailableReason: null }
+            : {}),
+        })),
       }
     : {
         ...product,
