@@ -14,7 +14,13 @@ import {
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedTaxpayer, seedVenueSettings } from "@waitron/db/testing/seed.js";
 import { racePair } from "../test/fixtures.js";
-import { createMenu, createProduct, addProductToMenu } from "./operations.js";
+import {
+  createMenu,
+  createProduct,
+  addProductToMenu,
+  listProducts,
+  updateProduct,
+} from "./operations.js";
 import { readProductEditor, saveProductEditor } from "./product-editor.js";
 import {
   listMenuVariants,
@@ -27,7 +33,7 @@ import {
 } from "./variants.js";
 import { staffPresentationName, customerPresentationText } from "@waitron/shared";
 import { createUnit, EACH_UNIT } from "./units.js";
-import { createCategory, setMainReportingCategory } from "./categories.js";
+import { createCategory } from "./categories.js";
 import { libraryImageName, seedLibraryImages } from "../test/library-images.js";
 
 /**
@@ -428,7 +434,7 @@ describe("the product editor", () => {
   });
 });
 
-describe("a variant's id is not a product's id to the product-by-id functions but its own page", () => {
+describe("a variant's id given to functions that take a product's id", () => {
   async function variantOfParent() {
     const f = await fixture();
     const [w125] = await app((tx) =>
@@ -439,7 +445,7 @@ describe("a variant's id is not a product's id to the product-by-id functions bu
   }
   const notFound = (productId: string) => ({ code: "product.not_found", params: { productId } });
 
-  // The editor is the one exception: it is a variant's own page too.
+  // The editor takes a variant's id too: it is a variant's own page.
   it("reads and saves a variant's own editor, and never takes a product's body for it", async () => {
     const f = await variantOfParent();
     const value = await app((tx) => readProductEditor(tx, f.variantId));
@@ -478,16 +484,16 @@ describe("a variant's id is not a product's id to the product-by-id functions bu
     ).resolves.toHaveLength(1);
   });
 
-  it("sets a product's main category, never a variant's own through its routes", async () => {
+  it("updateProduct sets a product's main category, and refuses a variant's id for it", async () => {
     const f = await variantOfParent();
     await expect(
-      app((tx) => setMainReportingCategory(tx, f.variantId, f.categoryId)),
+      app((tx) => updateProduct(tx, f.variantId, { categoryId: f.categoryId })),
     ).rejects.toMatchObject(notFound(f.variantId));
     expect((await storedVariants(f.parentId))[0]).toMatchObject({ category_id: null });
 
-    await expect(
-      app((tx) => setMainReportingCategory(tx, f.parentId, f.categoryId)),
-    ).resolves.toEqual({ categoryId: f.categoryId });
+    await app((tx) => updateProduct(tx, f.parentId, { categoryId: f.categoryId }));
+    const listed = await app((tx) => listProducts(tx, new Date()));
+    expect(listed.find(({ id }) => id === f.parentId)).toMatchObject({ categoryId: f.categoryId });
     // The variant still stores none of its own.
     expect((await storedVariants(f.parentId))[0]).toMatchObject({ category_id: null });
   });

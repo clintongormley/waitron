@@ -19,7 +19,8 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedTaxpayer, seedVenueSettings } from "@waitron/db/testing/seed.js";
 import type { ContentLanguages } from "@waitron/shared";
 import { createCategory } from "./categories.js";
-import { createMenu, createProduct, deactivateMenu, deactivateProduct } from "./operations.js";
+import { deleteProducts } from "./delete.js";
+import { createMenu, createProduct, deactivateMenu } from "./operations.js";
 import { writeContentLanguages } from "./content-languages.js";
 import type { HouseStyleExample, SuggestionItem } from "./content-suggestion-types.js";
 import { addOversizedFamily, missingSent } from "../test/suggestion-fixture.js";
@@ -346,7 +347,7 @@ describe("the house style", () => {
       await product(tx, "Oil", { ca: "  " });
       await product(tx, "Salt", null);
       const flatbread = await product(tx, "Flatbread", { ca: "CLIENT-CA Flatbread" });
-      await deactivateProduct(tx, flatbread);
+      await deleteProducts(tx, [flatbread]);
       const vermouth = await product(tx, "Vermouth", { ca: "CLIENT-CA Vermouth" });
       await variant(tx, vermouth, "Large vermouth", { ca: "CLIENT-CA Large vermouth" });
       await tx.update(products).set({ active: false }).where(eq(products.id, vermouth));

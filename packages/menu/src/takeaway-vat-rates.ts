@@ -561,20 +561,10 @@ export async function takeawayVatRatesToday(
 }
 
 /**
- * The area's dine-in rate in force on the venue's local date at `at`. The venue's date is read only
- * when the list has a dated entry: without one, every date gives the list's one rate, so a broken
- * saved time zone does not refuse it.
+ * The area's dine-in rate in force on the date `today` gives. `today` is called only when the list
+ * has a dated entry: without one, every date gives the list's one rate, so a broken saved time zone
+ * does not refuse it.
  */
-export async function dineInVatRateAt(
-  tx: Transaction,
-  rates: AreaVatRates,
-  at: Date,
-): Promise<string> {
-  return dineInVatRateOn(rates, () => venueDateAt(tx, at));
-}
-
-/** {@link dineInVatRateAt} for a caller that works the venue's date out itself: `today` is called
- * only when the list has a dated entry. */
 export async function dineInVatRateOn(
   rates: AreaVatRates,
   today: () => Promise<string>,

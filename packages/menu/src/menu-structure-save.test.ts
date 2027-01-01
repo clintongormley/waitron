@@ -13,10 +13,10 @@ import { writeContentLanguages } from "./content-languages.js";
 import { saveMenuStructure } from "./index.js";
 import { readMenuHome } from "./menu-home.js";
 import { readMenuStructure } from "./menu-structure.js";
+import { deleteProducts } from "./delete.js";
 import {
   createMenu,
   deactivateMenu,
-  deactivateProduct,
   listMenuOffers,
   menuPrices,
   updateMenuItem,
@@ -119,7 +119,7 @@ it("drops deleted placements and prices, a parent price with variants, and an un
   const set = { id: newId(), kind: "set_menu" as const, menuId: deletedSet.id };
   await app(async (tx) => {
     await deactivateMenu(tx, deletedSet.id);
-    await deactivateProduct(tx, f.soup);
+    await deleteProducts(tx, [f.soup]);
     await deactivateMenu(tx, f.drinksMenu);
   });
   expect(

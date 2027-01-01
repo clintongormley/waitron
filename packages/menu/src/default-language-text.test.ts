@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { defaultLanguageDescriptions, defaultLanguageText } from "./default-language-text.js";
+import { defaultLanguageDescriptions } from "./default-language-text.js";
 
 describe("defaultLanguageDescriptions", () => {
   it("gives every receipt key the default content language's text", () => {
@@ -30,17 +30,5 @@ describe("defaultLanguageDescriptions", () => {
       "ca-ES": "Staff dish",
       "es-ES": "Staff dish",
     });
-  });
-});
-
-describe("defaultLanguageText", () => {
-  it("keeps one entry, under the default content language", () => {
-    expect(defaultLanguageText({ ca: "u.", es: "ud", en: "ea" }, "es", "staff-unit")).toEqual({
-      es: "ud",
-    });
-  });
-
-  it("fills a missing map from the staff value", () => {
-    expect(defaultLanguageText(null, "es", "staff-unit")).toEqual({ es: "staff-unit" });
   });
 });

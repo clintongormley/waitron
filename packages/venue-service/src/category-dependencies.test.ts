@@ -6,7 +6,6 @@ import {
   createProduct,
   createUnit,
   deleteProductItems,
-  deleteCategory,
   readCategory,
   updateProduct,
 } from "@waitron/menu";
@@ -144,7 +143,7 @@ it("an open order keeps its copied category label after the category is deleted"
          200, 200, 'Bakery')
     `);
 
-    await deleteCategory(tx, category.id);
+    await deleteProductItems(tx, { productIds: [], categoryIds: [category.id] }, "move_up");
     // The counts are read back because each is at its own scale and the columns refuse none of
     // the wrong ones: one loaf is 1000 thousandths and 2.00 is 200 cents.
     const snapshot = await tx.execute<{

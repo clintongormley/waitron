@@ -4,7 +4,7 @@ import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import { batches } from "./batches.js";
 import { assertCategoryNamesFree } from "./category-names.js";
 import { foldName } from "./name-uniqueness.js";
-import { isTopLevelProduct, manageableProduct, productWithId } from "./variant-fallback.js";
+import { isTopLevelProduct, manageableProduct } from "./variant-fallback.js";
 import "./errors.js";
 
 export interface Category {
@@ -139,25 +139,4 @@ export async function allTopLevelProducts(
     for (const row of rows) found.add(row.id);
   }
   return found.size === ids.length;
-}
-/**
- * Set a product's main reporting category: any category, or null for Uncategorised. A variant has
- * none of its own (it always reads its parent's), so its id answers as an id that names no product.
- */
-export async function setMainReportingCategory(
-  tx: Transaction,
-  productId: string,
-  categoryId: string | null,
-): Promise<{ categoryId: string | null }> {
-  const [product] = await tx
-    .select({ id: products.id })
-    .from(products)
-    .where(productWithId(productId, "top-level"));
-  if (!product) throw new AppError("product.not_found", { productId });
-  if (categoryId !== null) await readCategory(tx, categoryId);
-  await tx
-    .update(products)
-    .set({ categoryId, updatedAt: now() })
-    .where(eq(products.id, product.id));
-  return { categoryId };
 }

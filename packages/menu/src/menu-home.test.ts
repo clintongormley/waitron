@@ -19,7 +19,8 @@ import { buildMenuDocument } from "./menu-document.js";
 import { membersOf } from "./section-members.js";
 import { removeDraftSection } from "../test/menu-structure-fixture.js";
 import { menuStatus, previewMenu, publishMenu, readLiveDocuments } from "./menu-publication.js";
-import { createMenu, deactivateMenu, deactivateProduct, listMenuOffers } from "./operations.js";
+import { deleteProducts } from "./delete.js";
+import { createMenu, deactivateMenu, listMenuOffers } from "./operations.js";
 import { addMember, createSectionIn, readSection, removeMember } from "./sections.js";
 
 const fx = useMenuDb();
@@ -242,7 +243,7 @@ describe("saveMenuHome", () => {
     const beerId = crypto.randomUUID();
     const drinksId = crypto.randomUUID();
     const lemonadeId = crypto.randomUUID();
-    await app((tx) => deactivateProduct(tx, f.soup));
+    await app((tx) => deleteProducts(tx, [f.soup]));
     await app((tx) => removeDraftSection(tx, f.drinksMenu, f.beer));
     await app((tx) => deactivateMenu(tx, f.drinksMenu));
     const saved = await app((tx) =>
@@ -503,7 +504,7 @@ describe("home tiles", () => {
     const f = await menusFixture(fx.db);
     const home = await homeOf(f.lunch);
     await app((tx) => addShortcut(tx, f.lunch, product(f.soup)));
-    await app((tx) => deactivateProduct(tx, f.soup));
+    await app((tx) => deleteProducts(tx, [f.soup]));
     const { shortcuts } = await app((tx) => readMenuHome(tx, f.lunch));
     expect(shortcuts).toMatchObject([
       { position: 0, ref: { kind: "missing", name: "Soup" }, reachable: false },

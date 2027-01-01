@@ -8,7 +8,7 @@ import {
   withTransaction,
   type SuggestionJobRow,
 } from "@waitron/db";
-import { deactivateProduct } from "./operations.js";
+import { deleteProducts } from "./delete.js";
 import { writeContentLanguages } from "./content-languages.js";
 import { resolveTranslationCells } from "./content-translation-cells.js";
 import { saveContentTranslations } from "./content-translations.js";
@@ -250,7 +250,7 @@ it("drops names in a language the venue disabled during the job, and counts the 
 it("drops everything for a product deleted during the job, and counts it done", async () => {
   const venue = await seedSuggestionVenue(suite.db, { ca: "CLIENT-CA Bread" });
   const job = await runningJob(suite.db);
-  await app((tx) => deactivateProduct(tx, venue.wine));
+  await app((tx) => deleteProducts(tx, [venue.wine]));
   await store(
     job.id,
     done([
@@ -530,7 +530,7 @@ it("ends the run with what it sent when the next job would hold no item", async 
   const job = await runningJob(suite.db);
   await app(async (tx) => {
     // Under 200 languages water has gaps too, and as a product it would come before the variant.
-    await deactivateProduct(tx, venue.water);
+    await deleteProducts(tx, [venue.water]);
     await addOversizedFamily(tx);
   });
   await store(job.id, done(translateAll(job.sent)));
@@ -622,7 +622,7 @@ it("starts no next job after the month's limit stopped one, and the run finishes
 it("puts a placeholder and an internal fix on one row, and drops a placeholder for a deleted product", async () => {
   const venue = await seedSuggestionVenue(suite.db, { ca: "CLIENT-CA Bread" });
   const job = await runningJob(suite.db);
-  await app((tx) => deactivateProduct(tx, venue.wine));
+  await app((tx) => deleteProducts(tx, [venue.wine]));
   await store(
     job.id,
     done([

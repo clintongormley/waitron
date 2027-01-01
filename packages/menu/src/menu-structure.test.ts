@@ -14,12 +14,12 @@ import {
 } from "@waitron/db";
 import { seedTaxpayer, seedVenueSettings } from "@waitron/db/testing/seed.js";
 import { seedLegacySellingUnits, useMenuDb } from "../test/fixtures.js";
+import { deleteProducts } from "./delete.js";
 import {
   addProductToMenu,
   createMenu,
   createProduct,
   deactivateMenu,
-  deactivateProduct,
   listMenuOffers,
   listMenus,
   menuPrices,
@@ -938,7 +938,7 @@ describe("a menu's prices", () => {
     });
     await app(async (tx) => {
       await updateProduct(tx, f.water, { available: false });
-      await deactivateProduct(tx, f.burger);
+      await deleteProducts(tx, [f.burger]);
     });
     const rows = await app((tx) => menuPrices(tx, f.lunch));
     expect(rows.map(({ name, available }) => [name, available])).toEqual([
@@ -1062,7 +1062,7 @@ describe("a menu's prices", () => {
     expect((await app((tx) => menuPrices(tx, f.lunch))).map(({ productId }) => productId)).toEqual([
       f.lemonade,
     ]);
-    await app((tx) => deactivateProduct(tx, f.lemonade));
+    await app((tx) => deleteProducts(tx, [f.lemonade]));
     expect(await app((tx) => menuPrices(tx, f.lunch))).toEqual([]);
   });
 

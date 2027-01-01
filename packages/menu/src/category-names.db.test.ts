@@ -3,7 +3,7 @@ import { categories, withTransaction, type Transaction } from "@waitron/db";
 import { seedTaxpayer } from "@waitron/db/testing/seed.js";
 import { plantStoredSiblingCategory, racePair, useMenuDb } from "../test/fixtures.js";
 import { createCategory, listCategories, readCategory, updateCategory } from "./categories.js";
-import { deleteProductItems, deleteCategory, moveProductItems } from "./product-items.js";
+import { deleteProductItems, moveProductItems } from "./product-items.js";
 
 /** A category's name is unique among the categories with the same parent, the root included. */
 const suite = useMenuDb();
@@ -82,22 +82,19 @@ describe("update", () => {
 });
 
 describe("delete moving the contents up", () => {
-  it("refuses when a child would land beside a same-named sibling, and deletes nothing", async () => {
-    await app((tx) => createCategory(tx, { name: "food", parentId: drinks }));
-    const before = await snapshot();
-    await expect(app((tx) => deleteCategory(tx, drinks))).rejects.toMatchObject(taken("food"));
-    expect(await snapshot()).toEqual(before);
-  });
-  it("refuses through the bulk delete as well", async () => {
-    await app((tx) => createCategory(tx, { name: "Food", parentId: drinks }));
-    const before = await snapshot();
-    await expect(
-      app((tx) => deleteProductItems(tx, { productIds: [], categoryIds: [drinks] }, "move_up")),
-    ).rejects.toMatchObject(taken("Food"));
-    expect(await snapshot()).toEqual(before);
-  });
+  it.each(["food", "Food"])(
+    "refuses when a child named %s would land beside a sibling named Food, and deletes nothing",
+    async (name) => {
+      await app((tx) => createCategory(tx, { name, parentId: drinks }));
+      const before = await snapshot();
+      await expect(
+        app((tx) => deleteProductItems(tx, { productIds: [], categoryIds: [drinks] }, "move_up")),
+      ).rejects.toMatchObject(taken(name));
+      expect(await snapshot()).toEqual(before);
+    },
+  );
   it("lets the children move up when the names differ", async () => {
-    await app((tx) => deleteCategory(tx, drinks));
+    await app((tx) => deleteProductItems(tx, { productIds: [], categoryIds: [drinks] }, "move_up"));
     expect((await app((tx) => readCategory(tx, beer))).parentId).toBeNull();
   });
 });

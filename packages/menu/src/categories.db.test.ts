@@ -3,14 +3,9 @@ import { eq } from "drizzle-orm";
 import { CORE_MIGRATIONS, products, withTransaction, type Transaction } from "@waitron/db";
 import { seedTaxpayer, seedVenueSettings } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import {
-  createCategory,
-  updateCategory,
-  readCategory,
-  setMainReportingCategory,
-} from "./categories.js";
-import { deleteCategory } from "./product-items.js";
-import { createProduct } from "./operations.js";
+import { createCategory, updateCategory, readCategory } from "./categories.js";
+import { deleteProductItems } from "./product-items.js";
+import { createProduct, updateProduct } from "./operations.js";
 import { setProductVariants } from "./variants.js";
 import { plantStoredCategory, racePair, seedLegacySellingUnits } from "../test/fixtures.js";
 
@@ -55,16 +50,25 @@ it.each(["attach", "delete"] as const)(
         unitPrice: "1",
       });
     });
-    const attach = (tx: Transaction) => setMainReportingCategory(tx, product.id, a.id);
-    const remove = (tx: Transaction) => deleteCategory(tx, a.id);
+    const attach = async (tx: Transaction) => {
+      await updateProduct(tx, product.id, { categoryId: a.id });
+      return tx
+        .select({ categoryId: products.categoryId })
+        .from(products)
+        .where(eq(products.id, product.id));
+    };
+    const remove = (tx: Transaction) =>
+      deleteProductItems(tx, { productIds: [], categoryIds: [a.id] }, "move_up");
     const result = await race(
       winner === "attach" ? attach : remove,
       winner === "attach" ? remove : attach,
     );
     expect(result[0]!.status).toBe("fulfilled");
-    if (winner === "attach")
+    if (winner === "attach") {
+      expect(result[0]).toMatchObject({ value: [{ categoryId: a.id }] });
       // The delete serializes behind the attach, then moves the product to A's parent: none.
       expect(result[1]).toMatchObject({ status: "fulfilled" });
+    }
     // The attach serializes behind the delete and cannot reference the gone category.
     else
       expect(result[1]).toMatchObject({
@@ -142,9 +146,7 @@ it("a product's main category may be any category, with no membership", async ()
   const productId = await seedProduct();
   const child = await app((tx) => createCategory(tx, { name: "A1", parentId: a.id }));
   for (const categoryId of [child.id, b.id, a.id, null]) {
-    expect(await app((tx) => setMainReportingCategory(tx, productId, categoryId))).toEqual({
-      categoryId,
-    });
+    await app((tx) => updateProduct(tx, productId, { categoryId }));
     expect(await mainCategoryOf(productId)).toBe(categoryId);
   }
 });
@@ -152,11 +154,13 @@ it("refuses a variant's id as it refuses an id that names no product", async () 
   const { a, b } = await fixture();
   const productId = await seedProduct();
   const variantId = await app(async (tx) => {
-    await setMainReportingCategory(tx, productId, a.id);
+    await updateProduct(tx, productId, { categoryId: a.id });
     const [variant] = await setProductVariants(tx, productId, [unpricedVariant("Half")], "en");
     return variant!.id;
   });
-  await expect(app((tx) => setMainReportingCategory(tx, variantId, b.id))).rejects.toMatchObject({
+  await expect(
+    app((tx) => updateProduct(tx, variantId, { categoryId: b.id })),
+  ).rejects.toMatchObject({
     code: "product.not_found",
     params: { productId: variantId },
   });
@@ -169,18 +173,18 @@ it("deleting a category moves its products to its parent, and clears a variant's
   const product1 = await seedProduct();
   const product2 = await seedProduct("Q");
   const variantId = await app(async (tx) => {
-    await setMainReportingCategory(tx, product1, child.id);
-    await setMainReportingCategory(tx, product2, b.id);
+    await updateProduct(tx, product1, { categoryId: child.id });
+    await updateProduct(tx, product2, { categoryId: b.id });
     const [variant] = await setProductVariants(tx, product2, [unpricedVariant("Half")], "en");
     await plantStoredCategory(tx, variant!.id, child.id);
     return variant!.id;
   });
-  await app((tx) => deleteCategory(tx, child.id));
+  await app((tx) => deleteProductItems(tx, { productIds: [], categoryIds: [child.id] }, "move_up"));
   expect(await mainCategoryOf(product1)).toBe(a.id);
   expect(await mainCategoryOf(variantId)).toBeNull();
   expect(await mainCategoryOf(product2)).toBe(b.id);
   // A top-level category has no parent, so its products become Uncategorised.
-  await app((tx) => deleteCategory(tx, a.id));
+  await app((tx) => deleteProductItems(tx, { productIds: [], categoryIds: [a.id] }, "move_up"));
   expect(await mainCategoryOf(product1)).toBeNull();
   expect(await mainCategoryOf(variantId)).toBeNull();
   expect(await mainCategoryOf(product2)).toBe(b.id);
@@ -197,7 +201,7 @@ it("deleting a category reparents its children to its parent", async () => {
       name: "Eggs",
       parentId: breakfast.id,
     });
-    await deleteCategory(tx, breakfast.id);
+    await deleteProductItems(tx, { productIds: [], categoryIds: [breakfast.id] }, "move_up");
     expect((await readCategory(tx, eggs.id)).parentId).toBe(food.id);
   });
 });
@@ -209,7 +213,7 @@ it("deleting a top-level category makes its children top-level", async () => {
       name: "Eggs",
       parentId: breakfast.id,
     });
-    await deleteCategory(tx, breakfast.id);
+    await deleteProductItems(tx, { productIds: [], categoryIds: [breakfast.id] }, "move_up");
     expect((await readCategory(tx, eggs.id)).parentId).toBeNull();
   });
 });

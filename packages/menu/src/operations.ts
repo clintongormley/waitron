@@ -1119,14 +1119,6 @@ async function patchProduct(
   }
 }
 
-export async function deactivateProduct(
-  tx: Transaction,
-  id: string,
-  personId: string | null = null,
-): Promise<void> {
-  await deleteProducts(tx, [id], personId);
-}
-
 export async function readDefaultMenuId(tx: Transaction): Promise<string | null> {
   const [row] = await tx.select({ id: menus.id }).from(menus).where(eq(menus.isDefault, true));
   return row?.id ?? null;

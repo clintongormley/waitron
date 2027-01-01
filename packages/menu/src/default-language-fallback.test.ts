@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultLanguageDescriptions, defaultLanguageText } from "./default-language-text.js";
+import { defaultLanguageDescriptions } from "./default-language-text.js";
 
 describe("new default-language snapshots", () => {
   it.each<Record<string, string>>([
@@ -23,11 +23,4 @@ describe("new default-language snapshots", () => {
       ),
     ).toEqual({ "es-ES": "Customer dish" });
   });
-
-  it.each<Record<string, string> | null>([null, {}, { fr: "other" }])(
-    "prepares an absent default map %j from staff text",
-    (text) => {
-      expect(defaultLanguageText(text, "en", "staff-unit")).toEqual({ en: "staff-unit" });
-    },
-  );
 });

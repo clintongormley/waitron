@@ -53,12 +53,12 @@ import { BATCH_SIZE } from "./batches.js";
 import { createCategory, updateCategory } from "./categories.js";
 import * as settings from "./settings.js";
 import { writeContentLanguages } from "./content-languages.js";
+import { deleteProducts } from "./delete.js";
 import {
   menuPrices,
   createMenu,
   createProduct,
   deactivateMenu,
-  deactivateProduct,
   updateMenuDetails,
   updateMenuItem,
   updateProduct,
@@ -483,7 +483,7 @@ describe("buildMenuDocument", () => {
 
   it("leaves out an extras item whose product is deleted", async () => {
     const f = await menusFixture(fx.db);
-    await app((tx) => deactivateProduct(tx, f.extraLemon));
+    await app((tx) => deleteProducts(tx, [f.extraLemon]));
     const document = await build(f.lunch);
     const offer = document.offers[await app((tx) => offerOf(tx, f.lunch, f.lemonade))]!;
     expect(offer.offeredModifiers[0]).toMatchObject({
@@ -808,7 +808,7 @@ describe("menuDocumentHash", () => {
       "the extra's image",
       (tx, f) => updateProduct(tx, f.extraLemon, { image: libraryImageName("lemon.jpg") }),
     ],
-    ["the extra's deletion", (tx, f) => deactivateProduct(tx, f.extraLemon)],
+    ["the extra's deletion", (tx, f) => deleteProducts(tx, [f.extraLemon])],
     [
       "the extra's price",
       (tx, f) =>

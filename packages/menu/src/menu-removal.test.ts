@@ -14,11 +14,11 @@ import { menuStatus, previewMenu, publishMenu } from "./menu-publication.js";
 import * as menuRemoval from "./menu-removal.js";
 import { menusHolding, takeOffMenus } from "./menu-removal.js";
 import { readMenuStructure } from "./menu-structure.js";
+import { deleteProducts } from "./delete.js";
 import {
   createMenu,
   createProduct,
   deactivateMenu,
-  deactivateProduct,
   listMenuOffers,
   menuPrices,
   updateMenuItem,
@@ -247,11 +247,11 @@ describe("a product made Inactive comes off every menu", () => {
     await expectOffEveryMenu(r, bread);
   });
 
-  it("through deactivateProduct", async () => {
+  it("through deleteProducts", async () => {
     const r = await removalFixture();
     const bread = await pricedBread(r);
-    await app((tx) => deactivateProduct(tx, r.omelette));
-    await app((tx) => deactivateProduct(tx, bread));
+    await app((tx) => deleteProducts(tx, [r.omelette]));
+    await app((tx) => deleteProducts(tx, [bread]));
     await expectOffEveryMenu(r, r.omelette);
     await expectOffEveryMenu(r, bread);
     await expectStillOnEveryMenu(r, r.croquette);
@@ -396,7 +396,7 @@ describe("an Inactive product cannot be added to a menu list", () => {
         unitPrice: "4.00",
         allergens: {},
       });
-      await deactivateProduct(tx, id);
+      await deleteProducts(tx, [id]);
       return id;
     });
   }

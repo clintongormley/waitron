@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { withTransaction, type Transaction } from "@waitron/db";
 import { seedTaxpayer, seedVenueSettings } from "@waitron/db/testing/seed.js";
 import { seedLegacySellingUnits, useMenuDb } from "../test/fixtures.js";
-import { createProduct } from "./operations.js";
-import { createCategory, setMainReportingCategory, updateCategory } from "./categories.js";
+import { createProduct, updateProduct } from "./operations.js";
+import { createCategory, updateCategory } from "./categories.js";
 import { setProductVariants } from "./variants.js";
 import { writeContentLanguages } from "./content-languages.js";
 import { customItemProduct } from "./custom-item-products.js";
@@ -90,7 +90,7 @@ describe("currentClassifications", () => {
         name: "Soft drinks",
         parentId: f.spirits.id,
       });
-      await setMainReportingCategory(tx, f.water, f.drinks.id);
+      await updateProduct(tx, f.water, { categoryId: f.drinks.id });
     });
 
     const map = await app((tx) => currentClassifications(tx, [f.cola, f.water]));
