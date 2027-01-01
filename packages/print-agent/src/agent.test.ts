@@ -1571,9 +1571,8 @@ describe("createAgent — push and report", () => {
     const sink = new FakeSink();
     const host = fakeHost({ config: CONFIG, token: "a1.s", transport: sink });
     const c = client();
-    const invoiceClaim = { token: "claim" };
     vi.mocked(c.pullJobs).mockResolvedValueOnce(
-      batch(job("ticket"), { ...job("invoice"), invoiceClaim }),
+      batch(job("ticket"), { ...job("invoice"), invoice: true }),
     );
     const lost = failR({ kind: "unreachable", detail: "gone" });
     const reports = vi.mocked(c.report).mockResolvedValueOnce(lost).mockResolvedValueOnce(lost);
@@ -1586,7 +1585,6 @@ describe("createAgent — push and report", () => {
     expect(reports).toHaveBeenNthCalledWith(3, A, "a1.s", "ticket", { status: "done" });
     expect(reports).toHaveBeenNthCalledWith(4, A, "a1.s", "invoice", {
       status: "done",
-      invoiceClaim,
     });
     expect(reports.mock.invocationCallOrder[3]).toBeLessThan(
       vi.mocked(c.pullJobs).mock.invocationCallOrder[1]!,
