@@ -15,16 +15,17 @@
 ## PR 1 · Explain each problem
 
 - [ ] Follow Lane D A2785 and 1 January’s `~/waitron-campaign-shared/openai-read/wording/{owner-answer,backups-fourth}.md`. Parts 1–2 verbatim in English and Spanish, translated into Catalan, Valencian, Galician and Basque. “Scheduled backups will be stopped. Existing backups won't be deleted.” Keep Cloud’s separate version. Update quotations in all five guides.
-- [ ] With `testing/backup-answers-fixture.ts`, fail then pass `backup-faults.test.ts` and `alerts.test.ts` on six-language page and bell wording. Split own, spare and Cloud by reason, including disconnected versus live elsewhere. Show each reason once, including heading-only faults (`backup-front.ts:380–395`). In `backup-screen.archive-destination.test.ts` distinguish listing, upload (folder or off-box), deletion after save and Save’s storage test. Check menu prices and retry labels in `backup-configuration-export.test.ts` and `backup-download.test.ts`. Preserve monthly invoices’ and recovery’s words with backup-specific keys (`tax-office-screen.ts:549`, `recovery-backup-page.ts:113–114`).
-- [ ] Update `CLAUDE.md:204–209` and `conventions-ui.md:10`. Say what happened, why and what to do. Prefer “this backup” and precise verbs. Name only available buttons, never guess or send someone elsewhere. Keep remaining rules. Send corrections to the watcher first, especially §5 disk threshold, §11 Demo, §13 full disk, §16 local folder, §19 settings saved since refusal and §31 Try again.
+- [ ] With `testing/backup-answers-fixture.ts`, fail then pass `backup-faults.test.ts` and `alerts.test.ts` on six-language page and bell wording. Split own, spare and Cloud by reason, including disconnected versus live elsewhere. Keep one heading. Use existing faultLine rows for reasons, joining text in the same message where no row exists. Keep the cause with the remedy on Live backup (stream-settings-panel.test.ts). Match full bell sentences to the page where the facts match, keeping backup-faults.test.ts:889–922. In `backup-screen.archive-destination.test.ts` distinguish listing, upload (folder or off-box), deletion after save and Save’s storage test. Check menu prices and retry labels in `backup-configuration-export.test.ts` and `backup-download.test.ts`. Keep shared download failures and backup.download.leave unchanged. Give Dashboard its own backup.download.page.* catalogue keys (`tax-office-screen.ts:549`, `recovery-backup-page.ts:113–114`).
+- [ ] Update `CLAUDE.md:204–209` and `conventions-ui.md:10–72`, plus `PRODUCT.md:54` subject to watcher clearance. Say what happened, why and what to do. Prefer “this backup” and precise verbs. Name only available buttons, never guess or send someone elsewhere. Keep remaining rules. Settle §§5, 11, 13, 16, 19 and 31 with the watcher before translation. Flag DESIGN.md:1502 and docs/design/{cloud,box}.md for Lane P in the PR’s Design rule change line.
 
 ```
 Land-check:
-product: 720-1100
+product: 900-1500
 tests: 140-280
 files:
 - docs/superpowers/plans/2027-01-01-a2785-backup-messages.md
 - CLAUDE.md
+- PRODUCT.md
 - docs/developers/conventions-ui.md
 - apps/server/src/guide/*/backups.md
 - apps/dashboard/src/i18n/strings.ts
@@ -42,8 +43,8 @@ files:
 ## PR 2 · Offer the existing repair
 
 - [ ] Fail then pass `backup-faults.test.ts` for selection and at most one filled button, `backup-front.test.ts` for clicks and destinations.
-- [ ] **2** Both own-location refusals open Change location (`continuous`, `ask`). Leave Cloud and spare alone. **10** Check again (`payments.check_again`) refreshes `backup_status` through `backup-front.ts:206–207`. Verify a fresh list and zero backup starts. Keep ordinary Back up now separate.
-- [ ] **11** Replace Go to Alerts with outlined Go to Box status. Use `navigation.ts`’s `boxStatusAddress()` for retention and incomplete restore, leaving restart confirmation in `box-shutdown-actions.ts`. For unsaved keys use `boxStatusAddress("disk")` only for `storage.disk_full`. Otherwise explain automatic retry without a button. Give 1, 3–9 and 12–14 one line each in the PR. No other repairs.
+- [ ] **2** Both own-location refusals open Change location (`continuous`, `ask`). Until then use the existing Live backup page’s Change location. Leave Cloud and spare alone. **10** Check again (`payments.check_again`) refreshes `backup_status` through `backup-front.ts:206–207`. Verify a fresh list and zero backup starts. Keep ordinary Back up now separate.
+- [ ] **11** Replace Go to Alerts with outlined Go to Box status. Use `navigation.ts`’s `boxStatusAddress()` for retention and incomplete restore, leaving restart confirmation in `box-shutdown-actions.ts`. Keep the disk target only for the existing low-space action. Unsaved keys retry automatically without a button. dashboard-app.ts:2451–2472 already offers Disk space when stopped. Give 1, 3–9 and 12–14 one line each in the PR. No other repairs.
 
 ```
 Land-check:
