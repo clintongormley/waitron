@@ -42,7 +42,7 @@ there; the list at the top of its Patterns says which file holds which. Who deci
   the Payments card's suggested tips `mockups/2026-12-13-tip-rates/` S1–S3 (spec
   `2026-12-13-a2045-tip-rates-design.md`, #5997): each rate's box has the number at its start and
   "%" at its end, and the box at fault is also outlined in red (watcher, 14 Dec 02:18). With
-  Offer tips at the till on, Suggested tips carries the star. Pressing Save with all three boxes
+  Offer tips before paying on, Suggested tips carries the star. Pressing Save with all three boxes
   empty turns the name and the three boxes red, with nothing written under them, and puts the
   cursor in the first (lane P, 28 Dec 2026, #7694; not an owner decision).
   The Staff hours card («Horas del personal»), between Payments and Privacy:

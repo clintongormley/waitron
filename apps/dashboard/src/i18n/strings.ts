@@ -1907,7 +1907,7 @@ export const en = {
   "venue_settings.tip_count": "{n} people",
   "venue_settings.tip_sharing": "Who gets the tips",
   "venue_settings.no_clock_in": "Nobody has clocked in yet.",
-  "venue_settings.tips_label": "Offer tips at the till",
+  "venue_settings.tips_label": "Offer tips before paying",
   "venue_settings.tip_rates_label": "Suggested tips",
   "venue_settings.tip_rate": "Suggested tip {number}",
   "venue_settings.tip_rate_invalid":
@@ -7552,7 +7552,7 @@ export const es: Record<StringKey, string> = {
   "venue_settings.tip_count": "{n} personas",
   "venue_settings.tip_sharing": "Quién recibe las propinas",
   "venue_settings.no_clock_in": "Nadie ha fichado todavía.",
-  "venue_settings.tips_label": "Ofrecer propina en la caja",
+  "venue_settings.tips_label": "Ofrecer propina antes de pagar",
   "venue_settings.tip_rates_label": "Propinas sugeridas",
   "venue_settings.tip_rate": "Propina sugerida {number}",
   "venue_settings.tip_rate_invalid":

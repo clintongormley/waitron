@@ -19,7 +19,7 @@ Escolle **Todas as categorías** para ver todos os módulos opcionais.
 
 Se configuraches o local desde cero con Pagamentos activado, as propinas están activadas,
 tamén en Demostración. Para cambialo, abre **Axustes do local → Local** e busca **Pagamentos**.
-Cambia **Ofrece propinas no punto de venda** e escolle **Garda**. Coas propinas activadas,
+Cambia **Ofrece propinas antes de pagar** e escolle **Garda**. Coas propinas activadas,
 introduce ata tres porcentaxes en **Propinas suxeridas**. As iniciais son 5 %, 10 % e 15 %.
 Para ofrecer menos, deixa campos baleiros, pero indica polo menos unha porcentaxe.
 O cliente tamén pode escoller **Outro importe**. Se desactivas as propinas, as porcentaxes
