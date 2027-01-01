@@ -765,8 +765,9 @@ Its extras and options
 lists are always its parent's. Its Name, customer-facing name and prep station name are never inherited: a blank customer or
 prep station name falls back to the variant's own staff name (_The three names_, above).
 
-A variant inherits allergens and diet labels separately. When you remove its last diet label
-in the editor, the editor saves `null` and the variant uses its parent's labels again.
+A variant inherits allergens and diet labels separately. An empty allergen map (`{}`) means
+you reviewed the variant and declared no allergens, so it inherits none. When you remove
+its last diet label in the editor, the editor saves `null` and the variant uses its parent's labels again.
 An empty list (`[]`) stored on the variant means it has no labels of its own and inherits none
 (`effectiveProductColumns`, `packages/menu/src/variant-fallback.ts`).
 
