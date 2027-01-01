@@ -173,7 +173,6 @@ async function fullInvoice(nodeId: string): Promise<string> {
   return sale.saleId;
 }
 
-/** Reserves an A4 delivery due before the suite's clock, so a claim at `NOW - 5_000` can take it. */
 async function reserveA4(saleId: string, pagePrinterId: string) {
   const delivery = await withTransaction(suite.db, (tx) =>
     reserveInvoiceDelivery(tx, saleId, {

@@ -577,16 +577,12 @@ describe("invoice delivery claims", () => {
     expect(job.claimTokenHash).not.toBe(held!.token);
   });
 
-  it("keeps a scheduled queue entry reserved without claiming it early", async () => {
+  it("keeps a queued print reserved against another delivery", async () => {
     const { sale, delivery } = await queuedPrint();
-    await suite.db.execute(
-      sql`update print_jobs set created_at = ${expired.toISOString()} where id = ${delivery.printJobId}`,
-    );
-    expect(await claim(delivery.id)).toBeUndefined();
     await expect(
       withTransaction(suite.db, (tx) => reserveInvoiceDelivery(tx, sale.saleId, email())),
     ).rejects.toMatchObject({ code: "invoice_delivery.active" });
-    expect(await claim(delivery.id, "server-one", expired)).toBeDefined();
+    expect(await claim(delivery.id)).toBeDefined();
   });
 
   it.each([false, true])(
@@ -611,19 +607,6 @@ describe("invoice delivery claims", () => {
 
   describe("times stamped ahead of the clock, as after a backward step", () => {
     const ahead = (ms: number) => new Date(start.getTime() + ms);
-    const scheduleAt = (id: string, at: Date) =>
-      suite.db.execute(
-        sql`update print_jobs set created_at = ${at.toISOString()} where id = ${id}`,
-      );
-
-    it("claims a queued entry whose next attempt lies further ahead than the longest retry wait", async () => {
-      const { delivery } = await queuedPrint();
-      await scheduleAt(delivery.printJobId!, ahead(600_000));
-      expect(await claim(delivery.id)).toBeUndefined();
-      await scheduleAt(delivery.printJobId!, ahead(600_001));
-      expect(await claim(delivery.id)).toBeDefined();
-    });
-
     it("expires a claim taken further ahead than its lease", async () => {
       const { delivery } = await queuedPrint();
       expect(await claim(delivery.id)).toBeDefined();
@@ -949,7 +932,7 @@ describe("receipt delivery reservation", () => {
     });
   });
 
-  it("hands the receipt agent a queued copy whose next attempt lies 400 days ahead, as after a backward step", async () => {
+  it("hands the receipt agent a queued copy immediately after a five-minute clock rollback", async () => {
     const sale = await issue();
     const job = await receiptJob(sale.saleId);
     await withTransaction(suite.db, (tx) =>
@@ -959,17 +942,14 @@ describe("receipt delivery reservation", () => {
       .insert(printAgents)
       .values({ name: "Receipt agent", tokenHash: "scrypt$fixture" })
       .returning();
-    const pick = (createdAt: Date) =>
-      withTransaction(suite.db, async (tx) => {
-        await tx
-          .update(printJobs)
-          .set({ createdAt: createdAt.toISOString() })
-          .where(eq(printJobs.id, job.jobId));
-        return claimInvoicePrintJobs(tx, agent!.id, { visibleKeys: [] }, start);
-      });
-    expect(await pick(new Date(start.getTime() + 600_000))).toEqual([]);
-    const [claimed] = await pick(new Date(start.getTime() + 400 * 86_400_000));
-    expect(claimed!.invoiceClaim).toEqual({ token: expect.any(String) });
+    const [claimed] = await withTransaction(suite.db, async (tx) => {
+      await tx
+        .update(printJobs)
+        .set({ createdAt: new Date(start.getTime() + 300_000).toISOString() })
+        .where(eq(printJobs.id, job.jobId));
+      return claimInvoicePrintJobs(tx, agent!.id, { visibleKeys: [] }, start);
+    });
+    expect(claimed?.invoiceClaim).toEqual({ token: expect.any(String) });
   });
 
   it("correlates the existing queued original without another job or handover snapshot", async () => {
@@ -1146,7 +1126,7 @@ describe("receipt delivery reservation", () => {
     return withTransaction(suite.db, (tx) =>
       claimPrintJobs(tx, ctx.agentId, {
         visibleKeys: [],
-        invoiceReceiptsAt: start.toISOString(),
+        includeInvoiceReceipts: true,
       }),
     );
   }
@@ -1187,33 +1167,13 @@ describe("receipt delivery reservation", () => {
     await withTransaction(suite.db, (tx) =>
       claimPrintJobs(tx, ctx.agentId, {
         visibleKeys: [],
-        invoiceReceiptsAt: start.toISOString(),
+        includeInvoiceReceipts: true,
         printerId: job!.printerId,
       }),
     );
     expect(await claimReceipt(ctx)).toBeUndefined();
     await pulled(ctx);
     expect(await claimReceipt(ctx)).toBeDefined();
-  });
-
-  it("does not attach a receipt claim before its delivery is due", async () => {
-    const ctx = await receiptClaimSetup();
-    const dueAt = new Date(start.getTime() + 60_000);
-    await suite.db
-      .update(printJobs)
-      .set({ status: "printing", claimedBy: ctx.agentId, createdAt: dueAt.toISOString() })
-      .where(eq(printJobs.id, ctx.job.jobId));
-    expect(await claimReceipt(ctx)).toBeUndefined();
-    expect((await rows())[0]).toMatchObject({ status: "queued" });
-    expect((await suite.db.select().from(printJobs))[0]).toMatchObject({
-      attempts: 0,
-      claimTokenHash: null,
-    });
-    expect(
-      await withTransaction(suite.db, (tx) =>
-        claimInvoiceReceipt(tx, ctx.job.jobId, ctx.agentId, dueAt),
-      ),
-    ).toEqual({ token: expect.any(String) });
   });
 
   it("requires the same agent's current print claim before assigning an invoice token", async () => {

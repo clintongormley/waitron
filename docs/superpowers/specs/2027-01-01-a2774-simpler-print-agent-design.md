@@ -65,18 +65,19 @@ seconds for these, 120 for an A4 page.
 
 ## 4. Fault: a full invoice waits after the clock is put back
 
-`invoicePrintDue`, `dueA4Print`'s use of it, `invoiceReceiptsAt` and `invoiceReceiptsAheadAt`. Since #3816 (19 November) there is no "try again
-at" time, and the check compares the date the printout was made with now. Nothing in the product dates one ahead, so it only acts after the
-clock is put back, by up to ten minutes.
+**As built, 1 January 2027, [#8239](https://github.com/clintongormley/waitron/pull/8239).**
+After a five-minute step back, the old check skipped a queued full invoice until the clock caught up.
+Receipt rolls and office printers now take queued invoices on the next eligible poll. The creation time
+still orders the jobs. Only the invoice adapter can claim a receipt linked to a queued delivery.
+A claim can still lapse after a clock change. Email keeps its retry schedule.
 
-Run (`probe-invoice-delivery.test.ts`): dated five minutes ahead, a receipt printed at once, a full invoice after five minutes.
+The unclaimed A4 alert uses the same two-minute interval on either side of the request time.
+An alert read can start just before an invoice is saved. A difference of milliseconds must not raise
+a warning. If the timestamp is at least two minutes ahead, the alert uses the current time. As the
+clock catches up the warning can clear and return, without delaying printing.
 
-- Delete the check and its two options. With it gone, 11 existing tests fail: 4 in `invoice-delivery.test.ts`, 3 in
-  `invoice-page-print.test.ts`, 1 in `page-print-api.test.ts` and 3 in `runtime.invoice.test.ts`. By name, each dates a printout ahead
-  by hand. Turn one into "prints at once", and delete what pinned the wait.
-- `alert-sources.ts:639` also uses `latestNextAttempt`, for the "unclaimed" alert. Check whether it still needs it.
-- Keep `claimLapsed`: a claim taken before the clock went back must still end.
-- Update the rows that describe this in `docs/backlog/box.md` and `docs/developers/conventions-data.md`.
+See the rollback cases in `invoice-delivery.test.ts` and `invoice-page-print.test.ts`, the overlapping
+claims in `page-test-page.test.ts` and the two-minute boundaries in `alert-sources.invoice-delivery.test.ts`.
 
 ## 5. Delete the second secret on each invoice
 

@@ -25,9 +25,7 @@ import { isPrintSendFailureCode, type InvoicePrintClaim } from "@waitron/print-a
 import { deliversAsFullInvoice, deliversAsFullInvoiceSql } from "./invoice-selection.js";
 import type { LayOutSaleReceipt } from "./receipt-print.js";
 import {
-  invoicePrintDue,
   expireInvoiceDeliveryClaims,
-  latestNextAttempt,
   reportInvoiceDelivery,
   reserveInvoiceDelivery,
   takeOverReceiptDelivery,
@@ -175,7 +173,6 @@ export async function claimInvoiceReceipt(
         eq(printJobs.status, "printing"),
         eq(printJobs.claimedBy, agentId),
         isNull(printers.deletedAt),
-        invoicePrintDue(now),
       ),
     );
   const [delivery] = await tx
@@ -209,8 +206,7 @@ export async function claimInvoicePrintJobs(
   const jobs = await claimPrintJobs(tx, agentId, {
     skipFinished,
     ...ctx,
-    invoiceReceiptsAt: now.toISOString(),
-    invoiceReceiptsAheadAt: latestNextAttempt(now),
+    includeInvoiceReceipts: true,
   });
   if (jobs.length === 0) return [];
   const deliveries = await tx

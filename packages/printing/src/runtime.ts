@@ -161,10 +161,8 @@ export async function claimPrintJobs(
   ctx: {
     visibleKeys: string[];
     printerId?: string;
-    /** Includes due invoice receipts; the caller must attach their token in this transaction. */
-    invoiceReceiptsAt?: string;
-    /** A receipt queued later than this was queued before the clock stepped back, and is due too. */
-    invoiceReceiptsAheadAt?: string;
+    /** The caller must attach invoice tokens in this transaction. */
+    includeInvoiceReceipts?: boolean;
     skipFinished?: (tx: Transaction, ids: string[]) => Promise<Set<string>>;
   },
 ): Promise<ClaimedJob[]> {
@@ -179,20 +177,9 @@ export async function claimPrintJobs(
     ctx.visibleKeys.length > 0
       ? sql`(p.transport in ('usb','bluetooth') and p.local_key in ${ctx.visibleKeys})`
       : sql`false`;
-  const invoiceDue = (jobId: SQL, createdAt: SQL) => sql`(
-    not exists (select 1 from invoice_deliveries d where d.print_job_id = ${jobId})
-    or ${
-      ctx.invoiceReceiptsAt === undefined
-        ? sql`false`
-        : sql`exists (
-      select 1 from invoice_deliveries d where d.print_job_id = ${jobId}
-        and d.status = 'queued'
-        and (${createdAt} <= ${ctx.invoiceReceiptsAt}${
-          ctx.invoiceReceiptsAheadAt === undefined
-            ? sql``
-            : sql` or ${createdAt} > ${ctx.invoiceReceiptsAheadAt}`
-        }))`
-    }
+  const invoiceEligible = (jobId: SQL) => sql`not exists (
+    select 1 from invoice_deliveries d where d.print_job_id = ${jobId}
+      ${ctx.includeInvoiceReceipts ? sql`and d.status <> 'queued'` : sql``}
   )`;
   // Keep completed history outside the index ranges, including after planner statistics change.
   let claimable = sql`j.id in (
@@ -219,7 +206,7 @@ export async function claimPrintJobs(
               and (b.status = 'printing' or (b.created_at, b.position) < (pending.created_at, pending.rowid))
           ))
       )
-      and ${invoiceDue(sql`j.id`, sql`j.created_at`)}
+      and ${invoiceEligible(sql`j.id`)}
       and (j.kind = 'document' or j.status = 'queued')
       and ${due}
       and (j.kind <> 'document' or not exists (
@@ -229,14 +216,14 @@ export async function claimPrintJobs(
           and w.next_attempt_at > ${claimedAt} and w.next_attempt_at <= ${retryAhead}
           and (w.printout_kind is not 'equipment_label' or j.printout_kind is 'equipment_label')
           and (w.created_at < j.created_at or (w.created_at = j.created_at and w.rowid < j.rowid))
-          and ${invoiceDue(sql`w.id`, sql`w.created_at`)}
+          and ${invoiceEligible(sql`w.id`)}
       ))`;
   const order = sql`j.printout_kind is 'equipment_label', case when j.status = 'failed' or exists (
         select 1 from print_jobs f indexed by print_jobs_pull_idx
         where f.printer_id = j.printer_id and f.kind = 'document'
           and f.status = 'failed' and f.attempts < ${MAX_DELIVERY_ATTEMPTS}
           and (f.created_at < j.created_at or (f.created_at = j.created_at and f.rowid < j.rowid))
-          and ${invoiceDue(sql`f.id`, sql`f.created_at`)}
+          and ${invoiceEligible(sql`f.id`)}
       ) then 1 else 0 end, j.created_at, j.rowid`;
   if (ctx.skipFinished) {
     const ids = tx

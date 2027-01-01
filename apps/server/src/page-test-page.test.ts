@@ -173,8 +173,8 @@ async function printer(
   return printerId;
 }
 
-async function queuedInvoice(v: Venue, pagePrinterId: string): Promise<string> {
-  const sale = await withTransaction(suite.db, (tx) =>
+function invoiceSale(v: Venue) {
+  return withTransaction(suite.db, (tx) =>
     recordSale(tx, v.backend, {
       operationDescription: "Sale on premises",
       origin: jobOrigin("operator_script"),
@@ -200,14 +200,22 @@ async function queuedInvoice(v: Venue, pagePrinterId: string): Promise<string> {
       recipientAddress: "Saved address",
     }),
   );
-  const delivery = await withTransaction(suite.db, (tx) =>
-    reserveInvoiceDelivery(tx, sale.saleId, {
+}
+
+function reservePage(saleId: string, pagePrinterId: string) {
+  return withTransaction(suite.db, (tx) =>
+    reserveInvoiceDelivery(tx, saleId, {
       requestKey: randomUUID(),
       personId: "staff-one",
       medium: "a4",
       pagePrinterId,
     }),
   );
+}
+
+async function queuedInvoice(v: Venue, pagePrinterId: string): Promise<string> {
+  const sale = await invoiceSale(v);
+  const delivery = await reservePage(sale.saleId, pagePrinterId);
   await dateA4Job(suite.db, delivery.printJobId!, at(-1_000));
   return delivery.printJobId!;
 }
@@ -645,12 +653,11 @@ describe("one job per office printer, test pages included", () => {
     expect((await claim(v))?.id).toBe(onX.id);
   });
 
-  it("hands out one job for a printer to two overlapping claims, when only the later finds its invoice due", async () => {
+  it("keeps the printer busy when an invoice queues between two overlapping claims", async () => {
     const v = await venue({ render: async () => Buffer.from("x") });
     const x = await printer(v.agentOne);
     const page = await requested(v, x);
-    const onX = await queuedInvoice(v, x);
-    await dateA4Job(suite.db, onX, at(1_000));
+    const sale = await invoiceSale(v);
     // A fresh sighting spares the agent check its own write, which would wait behind the writer.
     await suite.db.update(printAgents).set({ lastSeenAt: new Date().toISOString() });
 
@@ -681,14 +688,21 @@ describe("one job per office printer, test pages included", () => {
     };
     let early: Promise<Job | undefined>;
     let late: Promise<Job | undefined>;
+    let invoice: ReturnType<typeof reservePage>;
     try {
       early = (await queuedAt(0)).job;
+      invoice = reservePage(sale.saleId, x);
       late = (await queuedAt(2_000)).job;
     } finally {
       release();
       await writer;
     }
-    expect([(await early)?.id, (await late)?.id]).toEqual([page.id, undefined]);
+    const first = await early;
+    expect([first?.id, (await late)?.id]).toEqual([page.id, undefined]);
+    expect(
+      (await agentPost(v, `${page.id}/result`, { ...held(first!), status: "sent" })).status,
+    ).toBe(204);
+    expect((await claim(v))?.id).toBe((await invoice).printJobId);
   });
 
   it("frees a printer whose test page has lapsed on the same call, and hands out its invoice", async () => {

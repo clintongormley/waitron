@@ -61,7 +61,6 @@ import {
   exhaustedReceipt,
 } from "./owed-receipts.js";
 import { emailTransportNow } from "./corrective-delivery.js";
-import { latestNextAttempt } from "./invoice-delivery.js";
 import { listedWithoutOrder } from "./orders-list.js";
 import { correctiveNames, type CorrectiveName } from "./corrective-to-zero.js";
 import type { PageTestPages } from "./page-test-pages.js";
@@ -584,7 +583,6 @@ export function printingAlertSource(nodeId: string): AlertSource {
   };
 }
 
-/** An A4 attempt still queued this long after it was due has been taken by no agent. */
 export const A4_UNCLAIMED_AFTER_MS = 2 * 60_000;
 
 export type UndeliveredInvoice = { since: string } & (
@@ -633,17 +631,15 @@ export function undeliveredInvoice(
     };
   }
   if (current.medium !== "a4" || current.status !== "queued") return null;
-  // A queued A4 delivery reports its due time. One further ahead than the
-  // longest retry wait was stamped before the clock stepped back: it is due now, and when it became
-  // due is unknown.
-  const stampedAhead = Date.parse(current.at!) > Date.parse(latestNextAttempt(now));
-  const due = stampedAhead ? now.toISOString() : current.at!;
-  if (!stampedAhead && now.getTime() - Date.parse(due) < A4_UNCLAIMED_AFTER_MS) return null;
+  const queuedAt = Date.parse(current.at!);
+  const age = now.getTime() - queuedAt;
+  if (Math.abs(age) < A4_UNCLAIMED_AFTER_MS) return null;
+  const since = age < 0 ? now.toISOString() : current.at!;
   const printer = officePrinter();
   const hold = pagePrinterHold(printer.id, context.sendingHolds, context.testPages);
-  if (hold !== null) return { kind: "queued_behind_hold", since: due, printer: printer.name, hold };
+  if (hold !== null) return { kind: "queued_behind_hold", since, printer: printer.name, hold };
   if (context.sendingPrinters.has(printer.id)) return null;
-  return { kind: "office_printer_unclaimed", since: due, printer: printer.name };
+  return { kind: "office_printer_unclaimed", since, printer: printer.name };
 }
 
 async function readUndeliveredContext(
