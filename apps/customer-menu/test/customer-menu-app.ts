@@ -132,7 +132,7 @@ export async function seatedBasket(
   }: { payFirst?: boolean; askGuests: boolean; guests?: number; stayOnMenu?: boolean },
   refusal?: string,
   extras: string[] = [],
-  recheck?: () => Response,
+  recheck?: () => Response | Promise<Response>,
   unanswered = false,
   paid: boolean | "another-open" = false,
 ) {

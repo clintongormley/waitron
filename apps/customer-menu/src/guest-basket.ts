@@ -132,7 +132,6 @@ export class GuestBasket {
   get sending() {
     return this.#collectionAt !== undefined && this.#check?.what === "checking";
   }
-
   focusSend = () => this.refresh(false, "focusSend");
   restoreParty = (body: string, refusal?: string) => this.#party.restore(body, refusal);
 
@@ -759,7 +758,6 @@ export class GuestBasket {
                       }
                       this.#set(line.id, current + draft.count, dish.menuItemId, picks);
                     }
-
                     this.#draft = undefined;
                     close();
                   }}
@@ -955,6 +953,8 @@ export class GuestBasket {
               @click=${(event: MouseEvent) => {
                 this.#removed = false;
                 this.#editing = undefined;
+                if (request && this.#check && this.#check.what !== "checking")
+                  void this.#verify(pass, ids, basket, false, menu.language);
                 openOrder(event);
               }}
               ><span class="order-summary"
