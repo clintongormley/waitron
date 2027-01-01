@@ -1,3 +1,4 @@
+import { cardDeclineKey, KEEP_CARD_REASONS } from "@waitron/ui/src/i18n/card-declines.js";
 import { quietTipBreakdown } from "./quiet-pay.js";
 import { html, nothing, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
@@ -49,43 +50,6 @@ interface TenderPayCardOptions {
   cardVariant: () => "primary" | "secondary";
   quietTap: () => boolean;
 }
-
-const KEEP_CARD_REASONS = new Set(["lost_card", "stolen_card", "pickup_card"]);
-const CARD_FAILURE_MESSAGES = new Map<string, StringKey>([
-  ["insufficient_funds", "card.insufficient_funds"],
-  ["expired_card", "card.expired"],
-  ["incorrect_pin", "card.wrong_pin"],
-  ["invalid_pin", "card.wrong_pin"],
-  ["authentication_required", "card.authentication"],
-  ["authentication_not_handled", "card.authentication"],
-  ["card_velocity_exceeded", "card.limit"],
-  ["withdrawal_count_limit_exceeded", "card.limit"],
-  ["card_not_supported", "card.unsupported_purchase"],
-  ["currency_not_supported", "card.unsupported_currency"],
-  ["duplicate_transaction", "card.duplicate"],
-  ["incorrect_address", "card.wrong_address"],
-  ["incorrect_zip", "card.wrong_address"],
-  ["incorrect_cvc", "card.wrong_cvc"],
-  ["invalid_cvc", "card.wrong_cvc"],
-  ["incorrect_number", "card.wrong_number"],
-  ["invalid_number", "card.wrong_number"],
-  ["invalid_account", "card.invalid_account"],
-  ["new_account_information_available", "card.invalid_account"],
-  ["invalid_amount", "card.invalid_amount"],
-  ["invalid_expiry_month", "card.wrong_expiry"],
-  ["invalid_expiry_year", "card.wrong_expiry"],
-  ["issuer_not_available", "card.bank_no_answer"],
-  ["offline_pin_required", "card.pin_required"],
-  ["online_or_offline_pin_required", "card.pin_required"],
-  ["pin_try_exceeded", "card.pin_limit"],
-  ["processing_error", "card.processing_error"],
-  ["reenter_transaction", "card.processing_error"],
-  ["restricted_card", "card.not_permitted"],
-  ["not_permitted", "card.not_permitted"],
-  ["testmode_decline", "card.test_card"],
-  ["mobile_device_authentication_required", "card.mobile_authentication"],
-  ["customer_canceled", "card.cancelled"],
-]);
 
 export class TenderPayCard {
   readonly #options: TenderPayCardOptions;
@@ -501,7 +465,6 @@ export class TenderPayCard {
         { submissionId: detail.submissionId, applied: detail.owed, tip: detail.tip ?? "0" },
         this.#options.requestCancel,
       );
-    const keepCard = KEEP_CARD_REASONS.has(reason ?? "");
     const message = host.cardOutcome?.noPaymentTaken
       ? t("bill_pay.no_payment_taken")
       : host.cardOutcome?.outcome === "timeout" && host.cardOutcome.pending
@@ -510,9 +473,7 @@ export class TenderPayCard {
             host.cardOutcome?.outcome === "network_unavailable" ||
             reason === "reader_unavailable"
           ? t("card.no_answer")
-          : keepCard
-            ? t("card.keep_card")
-            : t(CARD_FAILURE_MESSAGES.get(reason ?? "") ?? "card.declined");
+          : t(cardDeclineKey(reason ?? "") ?? "card.declined");
     return html`
       <div class="summary card-outcome">
         <p class="prompt" role="status">${message}</p>
@@ -524,7 +485,7 @@ export class TenderPayCard {
       </div>
       <div class="actions">
         ${
-          keepCard
+          KEEP_CARD_REASONS.has(reason ?? "")
             ? nothing
             : html`<wt-button
                 class="retry"

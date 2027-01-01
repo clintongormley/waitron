@@ -20,13 +20,11 @@ export const basqueOrderEntry = {
   "close_paid.invoice_emailing":
     "Faktura zuzendua posta elektronikoz bidaltzen ari da helbide honetara: {email}.",
   "deferred_close.close": "Itxi kontua",
-  "deferred_close.unanswered": "Waitron zerbitzariak ez du erantzun.",
   "document.no_printers_note": "Gailu honek ez du tiket-inprimagailurik erabilgarri.",
   "document.no_receipt_printer_assigned": "Gailu honek ez du tiket-inprimagailurik esleituta.",
   "document.no_receipt_printer_assigned_invoice":
     "Gailu honek ez du faktura inprimatzeko tiket-inprimagailurik esleituta.",
   "invoice.not_delivered": "Faktura osoa entregatu gabe",
-  "paid.receipt_failed": "Ezin izan da tiketa inprimatu",
   "paid.receipts_failed": "Ezin izan dira tiketak inprimatu",
   "payment.receipt_no_way": "Tiketa ezin da inprimatu, ezta e-postaz bidali ere.",
   "payment.invoice_no_way": "Faktura ezin da inprimatu, ezta e-postaz bidali ere.",
