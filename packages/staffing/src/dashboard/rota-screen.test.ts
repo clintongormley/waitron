@@ -36,7 +36,7 @@ async function mount(
   weekRead = rotaWeek,
   locale = "en",
   calendarPainter?: readonly DashboardCalendarPainter[],
-  yearData?: { hasContracts: boolean; required: number; contracted: number },
+  yearData?: { hasContracts: boolean; required: number; contracted: number; partial?: boolean },
   initialTime = now,
   liveData?: LiveData,
 ) {
@@ -74,18 +74,21 @@ async function mount(
         roles: [{ id: "cook", name: "Kitchen" }],
         seasons: [
           {
+            painted: yearData?.required !== 0,
             id: "summer",
             name: "Summer",
             start: "2027-06-01",
             end: "2027-08-31",
-            required: yearData?.required === 0 ? {} : { cook: 600 },
+            required: yearData?.required === 0 ? {} : { cook: 629 },
             contracted: yearData?.contracted === 0 ? {} : { cook: 480 },
           },
           {
+            id: "winter",
+            painted: !yearData?.partial && yearData?.required !== 0,
             name: "Winter",
             start: "2027-09-01",
             end: "2027-12-31",
-            required: yearData?.required === 0 ? {} : { cook: 60 },
+            required: yearData?.required === 0 || yearData?.partial ? {} : { cook: 89 },
             contracted: yearData?.contracted === 0 ? {} : { cook: 240 },
           },
         ],
@@ -1150,6 +1153,7 @@ it.each([
   );
   if (data.link?.startsWith("/rota")) expect(root()!.querySelector("a")!.search).toContain("back=");
   if (data.link) {
+    expect(root()!.textContent).toContain("for these dates.");
     expect(root()!.querySelector("table")!.innerText).toContain("—");
     expect(root()!.textContent).not.toMatch(/short|spare/);
   }
@@ -1218,5 +1222,22 @@ it("shows a wait and then an explanation for a year with no seasons left", async
   } finally {
     finish();
   }
-  await expect.poll(() => year().shadowRoot?.textContent).toContain("No seasons remain in 2026.");
+  await expect
+    .poll(() => year().shadowRoot?.querySelector("wt-card [role=status]")?.textContent)
+    .toContain("No seasons remain in 2026.");
+});
+
+it("leaves Winter and the total open when only Summer has staffing", async () => {
+  const { screen } = await mount("/rota/view/year/year/2027", managers, rotaWeek, "en", undefined, {
+    required: 600,
+    contracted: 480,
+    hasContracts: true,
+    partial: true,
+  });
+  const root = () => screen.renderRoot.querySelector("staffing-year")?.shadowRoot;
+  await expect.poll(() => root()?.querySelector("a")?.pathname).toContain("/season/winter");
+  expect(root()!.textContent).toContain("required in Winter.");
+  expect(root()!.textContent).toContain("2 h short");
+  expect(root()!.textContent).not.toContain("spare");
+  expect(root()!.textContent!.match(/—/g)).toHaveLength(4);
 });

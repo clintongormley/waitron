@@ -1094,6 +1094,7 @@ describe("the staffing year route", () => {
             {
               id: p.seasonId,
               name: "Summer",
+              painted: false,
               start: "2026-12-30",
               end: "2026-12-31",
               required: {},

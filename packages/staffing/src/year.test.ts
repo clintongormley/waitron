@@ -59,6 +59,7 @@ it("splits a season at New Year and changes season on Tuesday 1 June", async () 
     { name: "Winter", start: "2027-11-01", end: "2027-12-31" },
   ]);
   expect((await read(2025)).seasons).toEqual([]);
+  expect((await read(2027)).seasons.map((s) => s.painted)).toEqual([false, false, false]);
 });
 
 it("deducts a break only for the position that continues into the touching block", async () => {
@@ -195,6 +196,7 @@ it("deducts booked days once and puts unbooked leave in the season with more spa
     return { role: staffRoleId, employmentId: job!.id, profileId };
   });
   const result = await read(2027);
+  expect(result.seasons.map((s) => s.painted)).toEqual([false, true]);
   expect(result.seasons.map((s) => s.contracted[role])).toEqual([141 * 240, 212 * 240]);
 
   const later = await read(2029);

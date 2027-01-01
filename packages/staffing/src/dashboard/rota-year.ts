@@ -2,7 +2,8 @@ import { contractsHref } from "@waitron/workforce/dashboard/contracts-address";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { currentLocale, QueryController, readFailure } from "@waitron/dashboard-kit";
-import { formatDateRange, formatDayLength } from "@waitron/shared";
+import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
+import { formatDateRange } from "@waitron/shared";
 import { baseStyles, periodStepper, periodStepperStyles } from "@waitron/ui";
 import { watchFirstRead, type FirstReadView } from "@waitron/ui/src/first-read.js";
 import {
@@ -21,18 +22,27 @@ export class RotaYear extends LitElement {
   static override styles = [
     baseStyles,
     periodStepperStyles,
+    emptyReadMessageStyles,
     firstReadNoticeStyles,
     css`
       :host {
         display: block;
       }
+      :host > h2 {
+        font-size: var(--wt-font-size-lg);
+        margin: var(--wt-space-3) 0 var(--wt-space-2);
+      }
+      :host > .first-read-notice {
+        margin-block: var(--wt-space-3);
+      }
       .stepper {
+        margin-bottom: var(--wt-space-3);
         display: flex;
         align-items: center;
         gap: var(--wt-space-2);
       }
       td {
-        text-wrap: balance;
+        white-space: nowrap;
       }
       .sheet + .sheet {
         margin-top: var(--wt-space-3);
@@ -41,7 +51,7 @@ export class RotaYear extends LitElement {
         overflow: auto;
         background: var(--wt-color-surface);
         border: 1px solid var(--wt-color-border);
-        border-radius: var(--wt-radius-sm);
+        border-radius: var(--wt-radius-md);
       }
       table {
         border-collapse: collapse;
@@ -200,13 +210,18 @@ export class RotaYear extends LitElement {
       ${this.read ? this.table(this.read) : error || this.stage === "quiet" ? nothing : html`<div class="first-content-read">${listReadShapes()}${firstReadNotice(this.stage, readStateCopy(locale))}</div>`}`;
   }
   private table({ seasons, roles, hasContracts }: StaffingYear) {
-    if (!seasons.length) return html`<p>${tf("staffing.year.empty", { year: this.year })}</p>`;
+    if (!seasons.length)
+      return html`<wt-card
+        >${emptyReadMessage(tf("staffing.year.empty", { year: this.year }))}</wt-card
+      >`;
     const locale = currentLocale();
     const total = t("staffing.year.total");
     const all = [...seasons, { name: total, start: seasons[0]!.start, end: seasons.at(-1)!.end }];
-    const hours = (minutes: number) => formatDayLength(minutes, locale);
-    const painted = seasons.some((s) => Object.keys(s.required).length);
-    const compare = painted && hasContracts;
+    const formatter = new Intl.NumberFormat(locale);
+    const hours = (value: number) => formatter.format(value) + " h";
+    const missing = seasons.find((s) => !s.painted);
+    const compare = seasons.some((s) => s.painted) && hasContracts;
+    const painted = (i: number) => seasons[i]?.painted ?? !missing;
     const required = t("staffing.year.required");
     const contracted = html`${t("staffing.year.contracted")}<small
         >${t("staffing.year.less")}</small
@@ -220,7 +235,9 @@ export class RotaYear extends LitElement {
     const rows = [...roles, { id: null, name: total }].map(({ id, name }) => {
       const amounts = (kind: "required" | "contracted") => {
         const values = seasons.map((s) =>
-          id === null ? Object.values(s[kind]).reduce((a, b) => a + b, 0) : (s[kind][id] ?? 0),
+          id === null
+            ? Object.values(s[kind]).reduce((a, b) => a + Math.round(b / 60), 0)
+            : Math.round((s[kind][id] ?? 0) / 60),
         );
         return [...values, values.reduce((a, b) => a + b, 0)];
       };
@@ -229,19 +246,18 @@ export class RotaYear extends LitElement {
       return {
         name,
         cells: need.map((value, i) => ({
-          required: html`<td class=${painted ? "" : "difference"}>
-            ${painted ? hours(value) : "—"}
+          required: html`<td class=${painted(i) ? "" : "difference"}>
+            ${painted(i) ? hours(value) : "—"}
           </td>`,
           contracted: html`<td class=${hasContracts ? "" : "difference"}>
             ${hasContracts ? hours(have[i]!) : "—"}
           </td>`,
-          gap: compare ? difference(value - have[i]!) : nothing,
+          gap: compare && painted(i) ? difference(value - have[i]!) : html`<td></td>`,
         })),
       };
     });
-    const data = { year: this.year };
-    return html` ${painted ? nothing : html`<p>${tf("staffing.year.unpainted", data)} ${this.needsHref ? html`<a href=${this.needsHref(seasons[0]!.id, seasons[0]!.start.slice(0, 7))}>${t("staffing.rota.needs")}</a>` : nothing}</p>`}
-      ${hasContracts ? nothing : html`<p>${tf("staffing.year.missing", data)} <a href=${contractsHref}>${t("staffing.year.contracts")}</a></p>`}
+    return html` ${!missing ? nothing : html`<p>${seasons.some((s) => s.painted) ? tf("staffing.year.partial", { season: missing.name }) : t("staffing.year.unpainted")} ${this.needsHref ? html`<a href=${this.needsHref(missing.id, missing.start.slice(0, 7))}>${t("staffing.rota.needs")}</a>` : nothing}</p>`}
+      ${hasContracts ? nothing : html`<p>${t("staffing.year.missing")} <a href=${contractsHref}>${t("staffing.year.contracts")}</a></p>`}
       <h2>${t("staffing.year.title")}</h2>
       ${
         this.phone
@@ -255,7 +271,7 @@ export class RotaYear extends LitElement {
                         <th></th>
                         <th>${required}</th>
                         <th>${contracted}</th>
-                        ${compare ? html`<th></th>` : nothing}
+                        ${compare && painted(i) ? html`<th></th>` : nothing}
                       </tr>
                     </thead>
                     ${rows.map(
@@ -263,7 +279,7 @@ export class RotaYear extends LitElement {
                         html`<tbody>
                           <tr>
                             <th scope="row">${name}</th>
-                            ${cells[i]!.required}${cells[i]!.contracted}${cells[i]!.gap}
+                            ${cells[i]!.required}${cells[i]!.contracted}${compare && painted(i) ? cells[i]!.gap : nothing}
                           </tr>
                         </tbody>`,
                     )}

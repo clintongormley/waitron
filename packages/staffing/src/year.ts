@@ -9,6 +9,7 @@ import { readBreakRule, readSeasonContracts } from "@waitron/workforce";
 import { plannedMinutes } from "@waitron/workforce/contract-hours";
 
 interface SeasonHours {
+  painted: boolean;
   id: string;
   name: string;
   start: string;
@@ -33,7 +34,12 @@ export async function readStaffingYear(tx: Transaction, year: number, at: Date) 
   if (!days.length) return { seasons, hasContracts: false, roles: [] };
   const calendar = await readSeasons(tx);
   const plan = await readDayPlan(tx, days, calendar);
-  const paint = await resolveStaffing(tx, days, { plan, cutover: clock.dayCutover });
+  const paintedSeasons = new Set<string>();
+  const paint = await resolveStaffing(tx, days, {
+    paintedSeasons,
+    plan,
+    cutover: clock.dayCutover,
+  });
   const rule = await readBreakRule(tx);
   let previous: string | undefined;
   for (const day of days) {
@@ -42,6 +48,7 @@ export async function readStaffingYear(tx: Transaction, year: number, at: Date) 
     if (previous !== id) {
       seasons.push({
         id,
+        painted: paintedSeasons.has(id),
         name: calendar.find((s) => s.id === id)!.name,
         start: day,
         end: day,
