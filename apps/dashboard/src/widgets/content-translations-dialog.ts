@@ -191,6 +191,7 @@ export class ContentTranslationsDialog extends LitElement {
           reader.drafts = new TranslationDrafts(
             reader.page?.config ?? this.config!,
             reader.page?.rows.flatMap((row) => row.cells) ?? [],
+            reader.review?.offersFor(reader.index),
           );
           reader.drafts.suggest(reader.suggestions?.suggestions ?? [], this.#selection());
           this.refused = [];

@@ -43,7 +43,12 @@ export async function openTranslationReview(
     offers = fresh;
   }
   if (refs.length) await loadOffers();
+  function offersFor(index: number) {
+    const target = refs[index];
+    return offers.filter((offer) => offer.kind === target?.kind && offer.itemId === target.id);
+  }
   return {
+    offersFor,
     languages,
     indexOf: (item?: { kind: string; id: string }) =>
       Math.max(
@@ -62,9 +67,7 @@ export async function openTranslationReview(
       const target = refs[index]!;
       const page = await api.getContentTranslationTargets({ languages, targets: [target] });
       const item = page.rows[0]!;
-      const forItem = () =>
-        offers.filter((offer) => offer.kind === target.kind && offer.itemId === target.id);
-      let current = forItem();
+      let current = offersFor(index);
       if (
         current.some(
           (offer) =>
@@ -78,7 +81,7 @@ export async function openTranslationReview(
         )
       ) {
         await loadOffers();
-        current = forItem();
+        current = offersFor(index);
       }
       const drafts = new TranslationDrafts(page.config, item.cells, current);
       return { item, drafts, page };
