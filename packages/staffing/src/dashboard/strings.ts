@@ -124,7 +124,8 @@ const en = {
     "{plannedMinutes} planned on {day}. {source}: at most {maxMinutes}.",
   "staffing.breach.exceeds_weekly_max":
     "{plannedMinutes} planned this week. {source}: at most {maxMinutes}.",
-  "staffing.breach.over": "{over} over",
+  "staffing.breach.over": "{over} over the limit",
+  "staffing.rota.extra_hours": "{extra} extra",
   "staffing.breach.contract": "{over} over. Contract: {contract}.",
   "staffing.breach.contract_extra": "{over} over. Contract: {contract}, and up to {extra} extra.",
   "staffing.breach.custom": "Custom rule",
@@ -521,7 +522,8 @@ const es: Record<keyof typeof en, string> = {
     "{plannedMinutes} previstas el {day}. {source}: como máximo {maxMinutes}.",
   "staffing.breach.exceeds_weekly_max":
     "{plannedMinutes} previstas esta semana. {source}: como máximo {maxMinutes}.",
-  "staffing.breach.over": "{over} de más",
+  "staffing.breach.over": "{over} por encima del límite",
+  "staffing.rota.extra_hours": "{extra} extra",
   "staffing.breach.contract": "{over} de más. Contrato: {contract}.",
   "staffing.breach.contract_extra":
     "{over} de más. Contrato: {contract} y hasta {extra} adicionales.",
@@ -925,7 +927,8 @@ const eu: Record<keyof typeof en, string> = {
     "{day}: {plannedMinutes} aurreikusita. {source}: gehienez {maxMinutes}.",
   "staffing.breach.exceeds_weekly_max":
     "{plannedMinutes} aurreikusita aste honetan. {source}: gehienez {maxMinutes}.",
-  "staffing.breach.over": "{over} soberan",
+  "staffing.breach.over": "{over} mugatik gora",
+  "staffing.rota.extra_hours": "{extra} gehigarri",
   "staffing.breach.contract": "{over} soberan. Kontratua: {contract}.",
   "staffing.breach.contract_extra":
     "{over} soberan. Kontratua: {contract} eta gehienez {extra} gehiago.",
@@ -1323,7 +1326,8 @@ const gl: Record<keyof typeof en, string> = {
     "{plannedMinutes} previstas o {day}. {source}: como máximo {maxMinutes}.",
   "staffing.breach.exceeds_weekly_max":
     "{plannedMinutes} previstas esta semana. {source}: como máximo {maxMinutes}.",
-  "staffing.breach.over": "{over} de máis",
+  "staffing.breach.over": "{over} por riba do límite",
+  "staffing.rota.extra_hours": "{extra} extra",
   "staffing.breach.contract": "{over} de máis. Contrato: {contract}.",
   "staffing.breach.contract_extra": "{over} de máis. Contrato: {contract} e ata {extra} extra.",
   "staffing.breach.custom": "Regra personalizada",
@@ -1720,7 +1724,8 @@ const ca: Record<keyof typeof en, string> = {
     "{plannedMinutes} previstes el {day}. {source}: com a màxim {maxMinutes}.",
   "staffing.breach.exceeds_weekly_max":
     "{plannedMinutes} previstes aquesta setmana. {source}: com a màxim {maxMinutes}.",
-  "staffing.breach.over": "{over} de més",
+  "staffing.breach.over": "{over} per sobre del límit",
+  "staffing.rota.extra_hours": "{extra} extra",
   "staffing.breach.contract": "{over} de més. Contracte: {contract}.",
   "staffing.breach.contract_extra": "{over} de més. Contracte: {contract} i fins a {extra} extra.",
   "staffing.breach.custom": "Regla personalitzada",

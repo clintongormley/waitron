@@ -56,7 +56,7 @@ describe("the slot picker", () => {
     ).toEqual(["marc", "laia", "joan"]);
     expect(r.querySelector("[data-person=marc]")!.textContent).toContain("free");
     expect(r.querySelector("[data-person=laia]")!.textContent).toContain("on leave");
-    expect(r.querySelector("[data-person=joan]")!.textContent).toContain("41 h / 40 h");
+    expect(r.querySelector("[data-person=joan]")!.textContent).toContain("41 / 40 h");
     expect(r.querySelector("[data-test=show-everyone]")!.getAttribute("variant")).toBe("link");
     r.querySelector<HTMLElement>("[data-test=show-everyone]")!.click();
     await el.updateComplete;
@@ -251,7 +251,7 @@ describe("the slot picker", () => {
     expect(painted).toBe(getComputedStyle(probe).color);
     el.pickedSlot = { ...el.pickedSlot, end: el.pickedSlot.start + 60, endsAt: "10:00" };
     await el.updateComplete;
-    expect(r.querySelector("[data-person=marc]")!.textContent).toContain("39 h / 40 h");
+    expect(r.querySelector("[data-person=marc]")!.textContent).toContain("39 / 40 h");
     expect(r.querySelector("[data-person=marc] .over")).toBeNull();
     expect(r.querySelector("[data-person=laia] .over")).toBeNull();
     setLocale("es");
@@ -283,7 +283,7 @@ describe("the slot picker", () => {
     el.week = week;
     el.pickedSlot = slot;
     await el.updateComplete;
-    expect(el.shadowRoot!.querySelector("[data-person=laia]")!.textContent).toContain("8 h / 15 h");
+    expect(el.shadowRoot!.querySelector("[data-person=laia]")!.textContent).toContain("8 / 15 h");
     expect(el.shadowRoot!.querySelector("[data-person=laia] .over")).toBeNull();
   });
   it("names just the area and shows hours and minutes", async () => {

@@ -153,7 +153,7 @@ describe("the Rota by area", () => {
     await vi.waitFor(() => expect(el.shadowRoot!.querySelector("rota-by-person")).toBeTruthy());
     const people = await everyone(el);
     const joan = people.querySelector("[data-person=joan] th")!;
-    expect(joan.textContent).toContain("41 h / 40 h");
+    expect(joan.textContent).toContain("41 / 40 h");
     for (const person of ["joan", "marc"])
       expect(getComputedStyle(people.querySelector(`[data-person=${person}] .hours`)!).color).toBe(
         tokenColour("--wt-color-text-muted"),
@@ -2737,7 +2737,7 @@ it("counts warnings for the people shown and keeps other areas' shifts and hours
   expect(
     [...root.querySelectorAll<HTMLElement>("[data-person]")].map((r) => r.dataset.person),
   ).toEqual(["ana"]);
-  expect(root.querySelector("[data-person=ana] th")!.textContent).toContain("38 h / 40 h");
+  expect(root.querySelector("[data-person=ana] th")!.textContent).toContain("38 / 40 h");
   expect(root.querySelector("[data-shift=filled]")).toBeTruthy();
   expect(root.querySelector("[data-shift=second]")).toBeTruthy();
   const button = q(el, "[data-test=labour-count]")!.closest("button")!;

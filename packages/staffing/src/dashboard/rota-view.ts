@@ -1,3 +1,4 @@
+import { UNCHECKED } from "./rota-cards.js";
 import { RotaCostQuery } from "./rota-cost-query.js";
 import { placeRotaNotice } from "./rota-notice.js";
 import { staffingLink } from "./staffing-link.js";
@@ -77,10 +78,6 @@ const step = (day: string, n: number) =>
 
 type PopupPick = { key: string; grid: string; selector: string; fallback: string };
 type Grid = LitElement & { focusTarget(target: Target): boolean };
-
-/** Handed to the grids and the publication dialog until the warnings load: one array, so a
- *  redraw meanwhile does not hand them a changed property. */
-const NO_BREACHES: Readonly<RotaWarnings["breaches"]> = Object.freeze([]);
 
 @customElement("staffing-rota")
 export class RotaView extends LitElement {
@@ -917,7 +914,7 @@ export class RotaView extends LitElement {
   };
   #grid(read: RotaWeek, show: Show) {
     const editable = this.canWrite && read.version?.status !== "published";
-    const breaches = this.warnings?.breaches ?? NO_BREACHES;
+    const breaches = this.warnings?.breaches ?? UNCHECKED;
     if (this.narrow)
       return html`<rota-day
         .today=${this.today}
@@ -1191,7 +1188,7 @@ export class RotaView extends LitElement {
         .notice=${this.publishing ? notice : nothing}
         .waiting=${!this.#checksReady}
         .week=${read}
-        .breaches=${this.warnings?.breaches ?? NO_BREACHES}
+        .breaches=${this.warnings?.breaches ?? UNCHECKED}
         .busy=${this.busy}
         .error=${this.publishError}
         @back=${() => {

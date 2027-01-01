@@ -107,18 +107,31 @@ export function dailyBreaches(breaches: RosterBreach[], personId: string, busine
       b.kind === "exceeds_daily_max" && b.personId === personId && b.businessDay === businessDay,
   );
 }
-/** A person's warnings about their week. */
+// An empty result allows extra hours. A missing result says nothing about the limit.
+export const UNCHECKED: readonly RosterBreach[] = Object.freeze([]);
+
 export function weekHours(
   label: string | TemplateResult,
   week: RotaWeek,
   breaches: RosterBreach[],
-  personId: string,
+  person: RotaWeek["people"][number],
 ) {
+  const { personId, plannedMinutes, contractedMinutes } = person;
   const weekly = breaches
     .filter((b) => b.personId === personId && "weekStart" in b)
     .sort((a, b) => Number(a.kind === "days_off") - Number(b.kind === "days_off"));
+  const extra =
+    breaches !== UNCHECKED &&
+    contractedMinutes !== null &&
+    contractedMinutes > 0 &&
+    plannedMinutes > contractedMinutes &&
+    !weekly.some((b) => b.kind === "exceeds_weekly_max")
+      ? tf("staffing.rota.extra_hours", {
+          extra: formatDayLength(plannedMinutes - contractedMinutes),
+        })
+      : "";
   return html`<small class="hours"
-    >${label}${weekly.map((b) => html` · <span class="danger" style="display: inline-block">${cardWarning(week, b)}</span>`)}</small
+    >${label}${extra ? ` · ${extra}` : ""}${weekly.map((b) => html` · <span class="danger" style="display: inline-block">${cardWarning(week, b)}</span>`)}</small
   >`;
 }
 function areaNotes(host: CardHost, shiftId: string) {

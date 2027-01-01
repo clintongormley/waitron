@@ -333,6 +333,15 @@ describe("planning request failures", () => {
     await vi.waitFor(() =>
       expect(el.shadowRoot!.textContent).toContain("The warnings could not be loaded."),
     );
+    el.params = { area: "everyone" };
+    await vi.waitFor(() =>
+      expect(
+        el
+          .shadowRoot!.querySelector("rota-by-person")
+          ?.shadowRoot?.querySelector("[data-person=joan] .hours")
+          ?.textContent?.trim(),
+      ).toBe("41 / 40 h"),
+    );
     expect(
       el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=publish-week]")!
         .disabled,
@@ -433,7 +442,7 @@ it("draws a daily warning on that person's cards on that date in the area, and t
       el
         .shadowRoot!.querySelector("rota-by-person")
         ?.shadowRoot?.querySelector("[data-person=joan] th")?.textContent,
-    ).toContain("1 h over"),
+    ).toContain("1 h over the limit"),
   );
 });
 

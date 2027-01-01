@@ -18,7 +18,10 @@ export function hours(
   const { plannedMinutes, contractedMinutes } = person;
   if (!contractedMinutes) return formatDayLength(plannedMinutes);
   return tf("staffing.rota.hours", {
-    planned: formatDayLength(plannedMinutes),
+    planned:
+      plannedMinutes % 60 === 0 && contractedMinutes > 0 && contractedMinutes % 60 === 0
+        ? String(plannedMinutes / 60)
+        : formatDayLength(plannedMinutes),
     contract: formatDayLength(contractedMinutes),
   });
 }
