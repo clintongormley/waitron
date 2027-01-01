@@ -819,7 +819,7 @@ export function holidaySwitch(draft: RuleDraft, edit: (next: RuleDraft) => void)
   </div>`;
 }
 
-export function profileAllowance(draft: RuleDraft, code?: string) {
+export function draftAllowance(draft: RuleDraft, code?: string) {
   const country = getCountryPack(code ?? "")?.work ?? NEUTRAL_WORK_RULES;
   const figures = {
     ...country.profileStart,
@@ -845,7 +845,7 @@ export function percentField(
   edit: (draft: RuleDraft) => void,
   feedback: FormFeedback,
   custom?: string,
-  allowance?: ReturnType<typeof profileAllowance>,
+  allowance?: ReturnType<typeof draftAllowance>,
   countryCode?: string,
 ) {
   const first = key === "yearToleranceBasisPoints";
@@ -858,7 +858,7 @@ export function percentField(
   const change = (patch: Partial<NumericField>) =>
     edit({
       ...draft,
-      ...(short && allowance.canEnable && { allowanceEnabled: false }),
+      ...(short && allowance.byDefault && { allowanceEnabled: false }),
       [key]: { ...field, ...patch },
     });
   const toggle = html`<wt-switch

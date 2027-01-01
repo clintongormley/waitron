@@ -415,7 +415,7 @@ export class RuleProfileWindow extends LitElement {
   private cards(rules: RuleDraft, edit: (rules: RuleDraft) => void, feedback: FormFeedback) {
     const field = (key: Parameters<typeof fields.ruleField>[0], label?: string) =>
       fields.ruleField(key, rules, edit, feedback, undefined, undefined, label);
-    const allowance = fields.profileAllowance(rules, this.countryCode);
+    const allowance = fields.draftAllowance(rules, this.countryCode);
     const hours = allowance.allowanceMinutes / 60;
     const card = (title: string, body: unknown, subtitle?: string) =>
       html`<wt-card raised

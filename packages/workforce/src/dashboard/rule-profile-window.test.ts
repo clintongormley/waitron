@@ -1111,27 +1111,30 @@ it("shows both annual cards and recalculates the full-time allowance in whole ho
   expect(value("maxPaidYearMinutes")).toBe("80");
 });
 
-it("lets a full-time profile opt in to time off without a country pack", async () => {
-  const { root, el, type, save, request } = await show();
-  await type("name", "Floor");
-  root.querySelector("[name=extraHours]")!.shadowRoot!.querySelectorAll("button")[1]!.click();
-  await el.updateComplete;
-  const toggle = root.querySelector<HTMLElementTagNameMap["wt-switch"]>(
-    "wt-switch[name=yearToleranceBasisPoints]",
-  );
-  expect(toggle?.checked).toBe(false);
-  toggle!.shadowRoot!.querySelector("input")!.click();
-  await el.updateComplete;
-  await type("yearToleranceBasisPoints", "10");
-  await save();
-  expect(request.mock.calls[0]).toMatchObject([
-    "/management-api/rule-profiles",
-    "POST",
-    {
-      figures: { allowanceEnabled: true, yearToleranceBasisPoints: 1000 },
-    },
-  ]);
-});
+it.each([true, null])(
+  "saves a shortfall percentage without a pack with time off set to %s",
+  async (allowanceEnabled) => {
+    const { root, el, type, save, request } = await show();
+    await type("name", "Floor");
+    root.querySelector("[name=extraHours]")!.shadowRoot!.querySelectorAll("button")[1]!.click();
+    await el.updateComplete;
+    const toggle = root.querySelector<HTMLElementTagNameMap["wt-switch"]>(
+      "wt-switch[name=yearToleranceBasisPoints]",
+    );
+    expect(toggle?.checked).toBe(false);
+    if (allowanceEnabled) toggle!.shadowRoot!.querySelector("input")!.click();
+    await el.updateComplete;
+    await type("yearToleranceBasisPoints", "10");
+    await save();
+    expect(request.mock.calls[0]).toMatchObject([
+      "/management-api/rule-profiles",
+      "POST",
+      {
+        figures: { allowanceEnabled, yearToleranceBasisPoints: 1000 },
+      },
+    ]);
+  },
+);
 
 it("keeps the shortfall field in place while entering a percentage", async () => {
   const figures = { ...getCountryPack("ES")!.work!.profileStart, yearToleranceBasisPoints: null };
