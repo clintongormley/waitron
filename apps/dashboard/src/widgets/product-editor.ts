@@ -3,6 +3,7 @@ import {
   productTranslations,
   readProductTranslations,
   translationAction,
+  translationsChanged,
   translationActionStyles,
   translatedField,
   type TranslationRead,
@@ -1283,8 +1284,8 @@ export class ProductEditor extends LitElement {
         this.locales.length > 1
           ? translationAction(
               this.translationPage,
-              this.suspended,
-              this.translationsStaged,
+              this.suspended && !this.translationsOpen,
+              this.translationsStaged && translationsChanged(this.draft, this.#baseline),
               () => (this.translationsOpen = true),
               () => this.loadTranslations(),
             )

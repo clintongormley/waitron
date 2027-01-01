@@ -133,6 +133,11 @@ it("undo returns only the dismissal of the waiting offer and no link back into t
   await userEvent.click(
     fields.querySelector("wt-icon-button")!.shadowRoot!.querySelector("button")!,
   );
+  expect(fields.querySelector("a")).toBeNull();
+  expect(page.getByRole("dialog", { name: "Staff cup" }).query()).toBeTruthy();
+  expect(fields.textContent).toContain("Product · Drinks");
+  expect(fields.querySelector("wt-textarea")!.label).toBe("Description");
+  expect(getComputedStyle(fields.querySelector(".row")!).borderBottomWidth).toBe("0px");
   await button.click();
   expect(done).toHaveBeenCalledWith({
     customerName: { en: "Draft cup" },
@@ -151,9 +156,5 @@ it("undo returns only the dismissal of the waiting offer and no link back into t
       ],
     },
   });
-  expect(fields.querySelector("a")).toBeNull();
-  expect(page.getByRole("dialog", { name: "Staff cup" }).query()).toBeTruthy();
-  expect(fields.textContent).toContain("Product · Drinks");
-  expect(fields.querySelector("wt-textarea")!.label).toBe("Description");
-  expect(getComputedStyle(fields.querySelector(".row")!).borderBottomWidth).toBe("0px");
+  expect(page.getByRole("dialog", { name: "Staff cup" }).query()).toBeNull();
 });

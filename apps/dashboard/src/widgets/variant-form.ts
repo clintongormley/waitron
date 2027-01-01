@@ -21,6 +21,7 @@ import {
   readProductTranslations,
   translatedField,
   translationAction,
+  translationsChanged,
   translationActionStyles,
   type TranslationRead,
 } from "./form-translations.js";
@@ -363,7 +364,7 @@ export class VariantForm extends LitElement {
             ? translationAction(
                 this.page,
                 this.busy,
-                this.staged,
+                this.staged && translationsChanged(this.#currentValue(), this.value),
                 () => (this.editing = true),
                 () => this.loadTranslations(),
               )

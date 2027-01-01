@@ -145,6 +145,17 @@ export function translatedField(
   )}${rows.length ? html`<dl class="details ${key}">${rows}</dl>` : nothing}`;
 }
 
+export function translationsChanged(
+  value: FormTranslationValue,
+  saved?: FormTranslationValue | null,
+) {
+  return (
+    !!value.reviewedNames ||
+    !sameValue(translations(value.customerName ?? {}), translations(saved?.customerName ?? {})) ||
+    !sameValue(translations(value.description ?? {}), translations(saved?.description ?? {}))
+  );
+}
+
 export function translationAction(
   read: TranslationRead,
   busy: boolean,
@@ -186,24 +197,31 @@ export function productTranslations(
   cancel: () => void,
 ) {
   const product = { kind: "product", id: "", name: value.name, owners: null } as const;
-  const item: TranslationItem = page?.rows[0] ?? {
-    ...product,
-    cells: languages.map((language) => ({
-      ...product,
-      language,
-      field: "name",
-      eligible: true,
-      text: null,
-      effectiveText: null,
-      defaultText: null,
-      inheritedText: null,
-      effectiveDefaultText: null,
-      inheritedDefaultText: null,
-      staffText: value.name,
-      unavailableReason: null,
-      expected: "",
-    })),
-  };
+  const saved = page?.rows[0];
+  const item: TranslationItem = saved
+    ? {
+        ...saved,
+        name: value.name,
+        cells: saved.cells.map((cell) => ({ ...cell, staffText: value.name })),
+      }
+    : {
+        ...product,
+        cells: languages.map((language) => ({
+          ...product,
+          language,
+          field: "name",
+          eligible: true,
+          text: null,
+          effectiveText: null,
+          defaultText: null,
+          inheritedText: null,
+          effectiveDefaultText: null,
+          inheritedDefaultText: null,
+          staffText: value.name,
+          unavailableReason: null,
+          expected: "",
+        })),
+      };
   return html`<dashboard-form-translations
     .draftParent=${parent}
     .config=${page?.config ?? { languages, defaultLanguage: languages[0] }}
@@ -334,7 +352,10 @@ export class FormTranslations extends LitElement {
         <wt-button
           variant=${action.variant}
           ?disabled=${action.unchanged}
-          @click=${() => this.done(this.#result())}
+          @click=${() => {
+            this.shadowRoot!.querySelector("wt-modal")!.closeAfter("saved");
+            this.done(this.#result());
+          }}
           >${t("action.done")}</wt-button
         >
       </wt-form-actions>

@@ -4826,6 +4826,66 @@ async function typeDescription(fields: ShadowRoot, index: number, text: string) 
   );
 }
 
+it("uses the draft staff name for a saved product with no customer name", async () => {
+  inLocale("en-GB");
+  const el = await mountWithPhoto({
+    value: { ...saved, customerName: null },
+    locales: ["en", "es"],
+    api: {
+      imageLibraryRequest: async () => ({ images: [], total: 0, unusedTotal: 0 }),
+      getContentTranslationTargets: async () => ({
+        rows: [
+          {
+            kind: "product",
+            id: saved.id,
+            name: "Coffee",
+            cells: ["en", "es"].map((language) => ({
+              kind: "product",
+              id: saved.id,
+              language,
+              staffText: "Coffee",
+              field: "name",
+              eligible: true,
+              text: null,
+              inheritedText: null,
+              expected: "saved",
+            })),
+          },
+        ],
+        offers: [],
+        config: { languages: ["en", "es"], defaultLanguage: "en" },
+      }),
+    } as never,
+  });
+  await input(el, "name", "New staff name");
+  const fields = await translationFields(el);
+  expect(fields.querySelector("wt-input")!.inherited?.value).toBe("New staff name");
+});
+
+it("returns focus to Edit translations after Done", async () => {
+  inLocale("en-GB");
+  const el = await mountWithPhoto({ value: saved, locales: ["en", "es"] });
+  await typeDescription(await translationFields(el), 0, "Changed");
+  await page.getByRole("button", { name: t("action.done"), exact: true }).click();
+  const edit = page.getByRole("button", { name: t("content_languages.edit_translations") });
+  await expect.poll(() => edit.element().matches(":focus-within")).toBe(true);
+});
+
+it("clears the unsaved message for a restored description", async () => {
+  inLocale("en-GB");
+  const el = await mountWithPhoto({
+    value: { ...saved, description: { en: "Original" } },
+    locales: ["en", "es"],
+  });
+  for (const text of ["Changed", "Original"]) {
+    await typeDescription(await translationFields(el), 0, text);
+    await page.getByRole("button", { name: t("action.done"), exact: true }).click();
+    await el.updateComplete;
+  }
+  expect(saveButton(el).hasAttribute("disabled")).toBe(true);
+  expect(section(el, "details").textContent).not.toContain("Not saved yet");
+});
+
 it("hints a variant's description with its parent's only while every language is blank", async () => {
   const el = await mountBilingualVariant();
   const fields = await translationFields(el);
