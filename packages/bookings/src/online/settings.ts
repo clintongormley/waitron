@@ -1,12 +1,15 @@
 import {
   defineSettingsDocument,
   readSettings,
+  readVenueClock,
   saveSettings,
   type SettingsChange,
   type SettingsParse,
   type Transaction,
 } from "@waitron/db";
-import { AppError, normalizeOptionalTranslations } from "@waitron/shared";
+import { openDates } from "./opens.js";
+import { onlineAreaSizes } from "./online-areas.js";
+import { AppError, businessDayAt, normalizeOptionalTranslations } from "@waitron/shared";
 import {
   assertDepartment,
   byDepartment,
@@ -107,17 +110,31 @@ export async function readAddressed(tx: Transaction) {
 
 /** What a guest's booking keeps to, also in a deleted department. Null when no department has an
  * address. */
-export async function guestRules(tx: Transaction, departmentId: string) {
+export async function guestRules(
+  tx: Transaction,
+  { departmentId, wantedZoneId }: { departmentId: string; wantedZoneId: string | null },
+  now: Date,
+) {
   const { doc, known } = await readAddressed(tx);
   const own = known.find(({ id }) => id === departmentId);
   const shown = own ?? known[0];
   if (!shown) return null;
-  const { lateMinutes, lastChangeMinutes } = doc[departmentId] ?? standard();
+  const { lateMinutes, lastChangeMinutes, opens } = doc[departmentId] ?? standard();
+  let canChange = !!own;
+  if (own && wantedZoneId !== null) {
+    const clock = await readVenueClock(tx);
+    const size = await onlineAreaSizes(
+      tx,
+      departmentId,
+      businessDayAt(clock, now),
+      openDates(opens, now, clock).furthest,
+    );
+    canChange = size(wantedZoneId) > 0;
+  }
   return {
     address: doc[shown.id]!.address!,
     lateMinutes,
-    // The page at another department's address cannot offer this one's times.
-    lastChangeMinutes: own ? lastChangeMinutes : null,
+    lastChangeMinutes: canChange ? lastChangeMinutes : null,
   };
 }
 

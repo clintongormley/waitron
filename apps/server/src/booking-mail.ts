@@ -141,8 +141,7 @@ export function bookingMails(deps: BookingMailDeps): MailKindOwner<BookingNotice
         return null;
       const venue = await readVenue(tx);
       const { defaultLanguage } = await readContentLanguages(tx, venue.invoiceLocales[0]!);
-      const rules =
-        links && kind !== "booking_missed" ? await guestRules(tx, booking.departmentId) : null;
+      const rules = links && kind !== "booking_missed" ? await guestRules(tx, booking, now) : null;
       const languages = [booking.language ?? defaultLanguage, defaultLanguage];
       return {
         recipient: booking.email,

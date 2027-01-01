@@ -18,7 +18,7 @@ import { asc, eq } from "drizzle-orm";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { getBooking, recordBookingAdvance } from "../bookings.js";
 import { bookings, bookingTables } from "../schema/bookings.js";
-import { paintDay, seedBooking } from "../testing/booking-slot.js";
+import { offerArea, paintDay, seedBooking } from "../testing/booking-slot.js";
 import { fakeCore } from "../testing/fake-core.js";
 import { BOOKINGS_TEST_MIGRATIONS } from "../testing/migrations.js";
 import { at, businessDay, oneTable } from "../testing/one-table.js";
@@ -59,6 +59,7 @@ async function venue(tx: Transaction) {
   await seedVenue(tx, { timeZone: "Europe/Madrid" });
   const fixture = await oneTable(tx);
   const { departmentId } = fixture.ask;
+  await offerArea(tx, departmentId, fixture.zoneId, businessDay);
   const settings = async (doc: Record<string, Partial<OnlineBookingSettings>>) => {
     const { revision: expectedRevision } = await readSettings(tx, ONLINE_BOOKING_SETTINGS);
     const standard: OnlineBookingSettings = {

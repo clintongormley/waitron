@@ -5,6 +5,7 @@ import {
   BOOKINGS_GUEST_SAVES as saves,
   ONLINE_BOOKING_SETTINGS,
 } from "@waitron/bookings";
+import { offerArea } from "@waitron/bookings/testing/booking-slot.js";
 import { at, businessDay, oneTable } from "@waitron/bookings/testing/one-table.js";
 import {
   departments,
@@ -59,6 +60,9 @@ beforeEach(async () => {
     privacyNoticeUrl: "https://example.test/privacy",
   });
   floor = await withTransaction(suite.db, oneTable);
+  await withTransaction(suite.db, (tx) =>
+    offerArea(tx, floor.ask.departmentId, floor.zoneId, businessDay),
+  );
   await storeSettings({
     [floor.ask.departmentId]: {
       enabled: true,

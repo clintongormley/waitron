@@ -174,6 +174,10 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
       if (refreshDays && !turn) {
         const current = await api.place();
         if (version !== revision) return;
+        if (own?.b.zone && !current.zones.some(({ id }) => id === own.b.zone!.id)) {
+          own.b.changeUntil = null;
+          return own.back();
+        }
         const saved =
           own || place || current.state === "off" ? undefined : details.restore(current);
         party =
@@ -561,8 +565,7 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
                               <wt-foot-button-bar
                                 ><span slot="message">
                                   ${own ? t.newTime : nothing} ${date(selected.date)}
-                                  ${selected.time} ·
-                                  ${guests}${area ? " · " + area.name : own?.b.zone ? " · " + t.anywhere : ""}</span
+                                  ${selected.time} · ${guests}${area ? " · " + area.name : ""}</span
                                 >
                                 ${reason ? formMessage(reason, "message") : nothing}
                                 ${

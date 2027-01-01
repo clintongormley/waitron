@@ -1,5 +1,15 @@
 import type { BookingRoom } from "@waitron/module";
-import { departments, seasons, type Database, type Transaction } from "@waitron/db";
+import {
+  departments,
+  floorPlanPlacements,
+  floorPlans,
+  floorPlanSets,
+  floorPlanTables,
+  nowIso,
+  seasons,
+  type Database,
+  type Transaction,
+} from "@waitron/db";
 import { readSeasons, seasonOn, weekdayOf } from "@waitron/venue-service";
 import { eq } from "drizzle-orm";
 import { saveSeasonPaint } from "../online/paint.js";
@@ -82,4 +92,32 @@ export async function seedBooking(tx: Transaction, { tableId, ...values }: Booki
   const bookingId = row!.id;
   if (tableId) await tx.insert(bookingTables).values({ bookingId, tableId, position: 0 });
   return bookingId;
+}
+
+export async function offerArea(
+  tx: Transaction,
+  departmentId: string,
+  zoneId: string,
+  day: string,
+) {
+  const [set] = await tx.insert(floorPlanSets).values({ departmentId, name: "Dinner" }).returning();
+  const [plan] = await tx
+    .insert(floorPlans)
+    .values({ zoneId, setId: set!.id, savedAt: nowIso() })
+    .returning();
+  const [table] = await tx
+    .insert(floorPlanTables)
+    .values({ zoneId, label: "12", seats: 4 })
+    .returning();
+  await tx.insert(floorPlanPlacements).values({
+    planId: plan!.id,
+    planTableId: table!.id,
+    x: 0,
+    y: 0,
+    width: 4,
+    height: 4,
+    shape: "rect",
+    rotation: 0,
+  });
+  await paintDay(tx, departmentId, day, { "13:00-23:30": { name: "Online" } });
 }

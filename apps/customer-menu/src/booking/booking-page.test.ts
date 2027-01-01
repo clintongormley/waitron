@@ -2000,7 +2000,7 @@ it("names the booked department when the only address belongs to another", async
   await expect.poll(() => root.textContent).toContain("Laura");
   expect(root.textContent).toContain("Garden Room");
 });
-it("names Anywhere when the booked area is no longer offered", async () => {
+it("keeps Call and Cancel when the booked area disappears as Change opens", async () => {
   const { root } = fromLink(
     own,
     "#change",
@@ -2008,7 +2008,11 @@ it("names Anywhere when the booked area is no longer offered", async () => {
     { ...place, zones: [place.zones[0]!] },
     () => [{ ...time, zoneIds: ["room"] }],
   );
-  await expect.poll(() => root.textContent).toContain("Dinner");
-  press(root, "21:00");
-  expect(root.querySelector("footer")?.textContent).toContain("Anywhere");
+  await expect
+    .poll(() => root.textContent)
+    .toContain("This booking can no longer be changed online.");
+  expect(root.textContent).not.toContain("Change booking");
+  expect(root.querySelector("footer [href]")?.getAttribute("href")).toBe("tel:+34910000000");
+  press(root, "Cancel booking");
+  expect(root.textContent).toContain("Cancel this booking?");
 });
