@@ -35,6 +35,7 @@ import {
 } from "@waitron/db/testing/seed.js";
 import {
   createPrinter,
+  enqueueA4PrintJob,
   enqueuePrintJob,
   claimPrintJobs,
   endDeletedPrinterJobs,
@@ -549,6 +550,50 @@ async function expire(restart = false) {
 }
 
 describe("invoice delivery claims", () => {
+  it.each(["timeout", "restart"] as const)(
+    "releases a held office test page on %s and leaves ordinary receipts to retry",
+    async (reason) => {
+      await queuedPrint();
+      const { jobId, receiptId } = await withTransaction(suite.db, async (tx) => {
+        const office = await insertA4Printer(tx, { agentId: "server-one" });
+        const { jobId } = await enqueueA4PrintJob(tx, office, null, start.toISOString());
+        const roll = await createPrinter(tx, {
+          name: "Receipt",
+          transport: "network_tcp",
+          host: "printer.test",
+        });
+        const receipt = await enqueuePrintJob(tx, roll.id, new Uint8Array([27, 64]), null);
+        const held = {
+          status: "printing",
+          claimedAt: start.toISOString(),
+          claimedBy: "server-one",
+        } as const;
+        await tx
+          .update(printJobs)
+          .set({ ...held, printerHold: "paper_out" })
+          .where(eq(printJobs.id, jobId));
+        await tx.update(printJobs).set(held).where(eq(printJobs.id, receipt.jobId));
+        return { jobId, receiptId: receipt.jobId };
+      });
+      const sweep = invoiceMail({ db: suite.db, readDocument: documentFor }).sweep!;
+      if (reason === "restart") {
+        expect(await expire(true)).toBe(1);
+      } else {
+        expect(await sweep.due(suite.db, start)).toEqual({ now: false, nextAt: expired });
+        expect(await invoiceDeliveryClaimsDue(suite.db, expired)).toBe(true);
+        await withTransaction(suite.db, (tx) => sweep.run(tx, expired));
+      }
+      const jobs = await suite.db.select().from(printJobs);
+      expect(jobs.find((job) => job.id === jobId)).toMatchObject({
+        status: "failed",
+        lastError: reason,
+        printerHold: "paper_out",
+      });
+      expect(jobs.find((job) => job.id === receiptId)?.status).toBe("printing");
+      expect(await sweep.due(suite.db, expired)).toEqual({ now: false, nextAt: null });
+    },
+  );
+
   it("detects only sending claims outside their lease without changing them", async () => {
     const { delivery } = await queuedPrint();
     const due = (now: Date) =>

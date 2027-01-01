@@ -1,7 +1,7 @@
 import { releaseCollectionNumber } from "./joined-receipt.js";
 import "./errors.js";
 import { createHash, randomUUID } from "node:crypto";
-import { and, desc, eq, inArray, lte, isNull, gt, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, inArray, lte, isNull, gt, or, sql, type SQL } from "drizzle-orm";
 import {
   enqueueMail,
   invoiceDeliveries,
@@ -404,22 +404,23 @@ export async function claimInvoiceDelivery(
   return { deliveryId, generation: delivery.generation, token, holder };
 }
 
-function expiringClaims(now: Date, restart = false) {
-  return and(
-    eq(invoiceDeliveries.status, "sending"),
-    ne(invoiceDeliveries.medium, "email"),
-    restart
-      ? undefined
-      : sql`exists (select 1 from ${printJobs}
-          where ${printJobs.id} = ${invoiceDeliveries.printJobId} and ${claimLapsed(now)})`,
+export function activePrintClaims() {
+  return or(
+    and(
+      eq(printJobs.kind, "a4"),
+      eq(printJobs.status, "printing"),
+      sql`${printJobs.printerId} in (select ${printers.id} from ${printers} where ${isA4Printer()})`,
+    ),
+    sql`${printJobs.id} in (select ${invoiceDeliveries.printJobId} from ${invoiceDeliveries}
+      where ${invoiceDeliveries.medium} = 'receipt' and ${invoiceDeliveries.status} = 'sending')`,
   );
 }
 
 export async function invoiceDeliveryClaimsDue(tx: Transaction, now: Date): Promise<boolean> {
   const [row] = await tx
-    .select({ id: invoiceDeliveries.id })
-    .from(invoiceDeliveries)
-    .where(expiringClaims(now))
+    .select({ id: printJobs.id })
+    .from(printJobs)
+    .where(and(activePrintClaims(), claimLapsed(now)))
     .limit(1);
   return row !== undefined;
 }
@@ -429,26 +430,23 @@ export async function expireInvoiceDeliveryClaims(
   now = new Date(),
   restart = false,
 ): Promise<number> {
+  const reason = restart ? "restart" : "timeout";
   const expired = await tx
+    .select({ id: printJobs.id })
+    .from(printJobs)
+    .where(and(activePrintClaims(), restart ? undefined : claimLapsed(now)));
+  if (expired.length === 0) return 0;
+  const ids = expired.map((job) => job.id);
+  await tx
+    .update(printJobs)
+    .set({ status: "failed", attempts: MAX_DELIVERY_ATTEMPTS, lastError: reason })
+    .where(and(inArray(printJobs.id, ids), notEndedByDelete()));
+  await tx
     .update(invoiceDeliveries)
-    .set({
-      status: "unknown",
-      expiredAt: now.toISOString(),
-      failureCode: restart ? "restart" : "timeout",
-    })
-    .where(expiringClaims(now, restart))
-    .returning({ id: invoiceDeliveries.id, printJobId: invoiceDeliveries.printJobId });
-  const jobIds = expired.flatMap((row) => (row.printJobId === null ? [] : [row.printJobId]));
-  if (jobIds.length > 0) {
-    await tx
-      .update(printJobs)
-      .set({
-        status: "failed",
-        attempts: MAX_DELIVERY_ATTEMPTS,
-        lastError: restart ? "restart" : "timeout",
-      })
-      .where(and(inArray(printJobs.id, jobIds), notEndedByDelete()));
-  }
+    .set({ status: "unknown", expiredAt: now.toISOString(), failureCode: reason })
+    .where(
+      and(eq(invoiceDeliveries.status, "sending"), inArray(invoiceDeliveries.printJobId, ids)),
+    );
   return expired.length;
 }
 
