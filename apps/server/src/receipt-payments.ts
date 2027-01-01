@@ -130,8 +130,8 @@ function billTenderLineOf(row: BillTenderRow, refunds: readonly GivenRefund[]): 
   };
 }
 
-/** An ordinary refund, which no correction names. A late refund is never one: a receipt copy keeps the
- * payment whole until a correction takes the money off. */
+/** An ordinary refund, which no correction names. A late refund is never one: its correction shows that
+ * money going back, not a copy of this receipt. */
 const outsideCorrection = (tx: Transaction) =>
   and(
     isNull(refundRows.lateRefundOf),

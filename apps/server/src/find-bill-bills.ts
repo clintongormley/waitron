@@ -144,7 +144,7 @@ async function findBillsRelation(
   // are each corrective's total with the deductions it reverses taken back out.
   const takenOffBy = deductedBySql;
   const takenOff = takenOffBy(sql`s.id`);
-  // Closing a reopening replaces the original deduction. Until close, the payout alone reduces paid.
+  // Closing a reopening replaces the original deduction.
   const advanceChanges = sql`coalesce((select sum(${takenOffBy(sql`rb.corrective_sale_id`)})
     from bill_reopenings rb where rb.working_order_id = wo.id and rb.corrective_sale_id is not null),0)`;
   const liveTotal = liveTotalSql(off, sql`wo.id`);

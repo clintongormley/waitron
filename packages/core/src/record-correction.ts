@@ -175,8 +175,8 @@ export interface RecordCorrectionInput {
    * (`authorizeReopenedCredit`). A `reopeningId` files the correction closing that open reopening,
    * with nobody signed in (`authorizeReopening`); with `difference` its lines put right what several
    * corrections left filed, naming none of them, so it restates nothing. An `advanceCorrectionId` files on the
-   * approval of the open correction's completed refunds of the named advance payment, whose sum is
-   * exactly what it files; their authorizer needs no separate `sale.rectify` permission
+   * approval of the open correction's completed refunds of the named advance payment; their
+   * authorizer needs no separate `sale.rectify` permission
    * (`authorizeAdvanceRefund`). `asFirstAuthorised`, only beside `repeats`, files for whoever
    * authorised the refused correction, or for nobody when the day close filed it so. */
   authz:

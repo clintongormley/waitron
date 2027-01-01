@@ -455,7 +455,7 @@ for (const [name, bill, ...steps] of CASES)
       else expect(await b.figures()).toEqual(step);
   });
 
-// The stated limit: main does the same, and a right answer here may replace these figures.
+// A limit (A2726, docs/backlog/fiscal.md): a right answer here may replace these figures.
 it("refuses Close, and files 3 too much at the day close, when two deposits gave back 20 of 15", async () => {
   const b = await reopenedBill("two deposits");
   await b.press("cut 3, card 10, cash 10, day close, arrive, reopen");

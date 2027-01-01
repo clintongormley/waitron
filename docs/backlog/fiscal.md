@@ -1414,8 +1414,7 @@ switch, or has no sent time. What is still wrong:
   box the other, 5.00 is due and 0.00 is offered. Find a bill still uses the old sum: it can list a bill with nothing left to give back, or 10.00 where 5.00
   is left.
 - A booking's 10.00 payment that the old box's records show on another bill counts for nothing here once the bill is
-  reopened (A2689), but Find a bill still counts it as paid: a 15.00 bill with 5.00 cash owes 10.00 on its own screen
-  and nothing there. When 5.00 of that payment was given back or kept as a tip before the records came, a bill cut to
+  reopened (A2689). When 5.00 of that payment was given back or kept as a tip before the records came, a bill cut to
   5.00 rightly asks for 10.00; once that is paid it says 5.00 is overpaid and offers it back.
 - The closed bill's figures then do not add up on screen: 35.00 paid less 5.00 back shows a total of 25.00 and nothing
   overpaid, and once reopened a total of 30.00. With a 22.00 deposit on 25.00 the total reads 17.00.
@@ -1611,7 +1610,7 @@ a refund, a full invoice, a change of customer, **Close without paying**, or **C
 - _**A bill with two deposits and every dish taken off may not close by hand** (`bill.overpaid`). It happens
   when staff record a card refund of the first deposit as not refunded, give that money back in cash, and
   the card refund then arrives. The next day close ends the bill, but files 3.00 for a meal of 0.00. The
-  way out (run, 1 January 2027): **Reopen bill**, add a dish, take what the bill says is owed, **Reopen bill**, take the
+  way out (run, 1 January 2027, no test): **Reopen bill**, add a 5.00 dish, take what the bill says is owed, **Reopen bill**, take the
   dish off, give money back from the second deposit first and then the rest, and **Close**; 0.00 is then filed (A2726, a
   limit; the watcher, 31 December 2026; `apps/server/src/late-refund-mixed.test.ts`)._
 - _**Too much stays filed on a closed bill nobody reopens**, when the day close closed it while it was overpaid and
@@ -1621,7 +1620,8 @@ a refund, a full invoice, a change of customer, **Close without paying**, or **C
 - _**After a switch of boxes, one very rare bill asks the guest for a late card refund again.** The refund arrives before
   the switch, the old box stays in use, reopens the bill and corrects it, its records come back, and staff then
   reopen the bill once more: a 5.00 refund shows 5.00 owed that nobody owes, and no way to clear it was found. Until that last
-  **Reopen bill** the bill and what is filed are right (A2726, a limit; run, 1 January 2027)._
+  **Reopen bill** the bill and what is filed are right. After it, **Close** is refused while the false 5.00 shows; if the
+  last dish is then taken off, **Close** works but leaves 5.00 filed for a meal of 0.00 (A2726, a limit; run, 1 January 2027)._
 
 **A finished day's figures stay as written (A2458; owner, 26 December: "each report should be immutable once
 written").** The daily report uses the day a thing is reported, and the bill's own list shows when it happened. The
