@@ -239,16 +239,19 @@ export async function prepareNameReview(
     kind: TranslationCellEdit["kind"];
     id: string | null | undefined;
     customerName?: Record<string, string> | null;
+    abbreviation?: Record<string, string>;
   }[],
 ) {
   if (batch === undefined) return;
   const edits = checkedCells(batch);
   for (const edit of edits) {
     const row = rows.find(({ kind, id }) => kind === edit.kind && id === edit.id);
+    const names = edit.field === "abbreviation" ? row?.abbreviation : row?.customerName;
     if (
       !row ||
+      (row.kind === "unit" && names === undefined) ||
       !config.languages.includes(edit.language) ||
-      (row.customerName?.[edit.language] ?? null) !== edit.text
+      (names?.[edit.language] ?? null) !== edit.text
     )
       throw new AppError("content.translation_invalid", {});
   }

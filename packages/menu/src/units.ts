@@ -1,3 +1,4 @@
+import { prepareNameReview } from "./content-translations.js";
 import { and, asc, count, eq, inArray, isNull } from "drizzle-orm";
 import {
   settings,
@@ -61,6 +62,7 @@ export interface CreateUnitInput {
 }
 
 export interface UpdateUnitInput {
+  reviewedNames?: unknown;
   staffName?: string;
   staffAbbreviation?: string;
   name?: Record<string, string>;
@@ -196,7 +198,12 @@ export async function updateUnit(
   if (patch.staffAbbreviation !== undefined)
     values.staffAbbreviation = unitStaffText(patch.staffAbbreviation, "staffAbbreviation");
   if (patch.precision !== undefined) values.precision = validateUnitPrecision(patch.precision);
-  if (patch.name !== undefined || patch.abbreviation !== undefined) {
+  let settle;
+  if (
+    patch.name !== undefined ||
+    patch.abbreviation !== undefined ||
+    patch.reviewedNames !== undefined
+  ) {
     const [stored] = await tx
       .select({
         unit: UNIT_COLUMNS,
@@ -219,6 +226,9 @@ export async function updateUnit(
         values[field] = mergeOptionalTranslations(stored.unit[field], patch[field], config) ?? {};
       }
     }
+    settle = await prepareNameReview(tx, patch.reviewedNames, config, [
+      { kind: "unit", id: unitId, customerName: values.name, abbreviation: values.abbreviation },
+    ]);
   }
   if (patch.measure !== undefined) values.measure = patch.measure;
   if (values.staffName !== undefined) await requireAvailableUnitName(tx, values.staffName, unitId);
@@ -228,7 +238,9 @@ export async function updateUnit(
     .set(values)
     .where(and(eq(units.id, unitId), isNull(units.hardwareUnit)))
     .returning(SELLABLE_UNIT_COLUMNS);
-  return row === undefined ? requireVenueUnit(tx, unitId) : toSellableUnit(row);
+  if (row === undefined) return requireVenueUnit(tx, unitId);
+  await settle?.();
+  return toSellableUnit(row);
 }
 
 /** Give a product its unit. A variant has none of its own (it always reads its parent's), so its id
