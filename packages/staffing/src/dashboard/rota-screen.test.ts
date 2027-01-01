@@ -7,7 +7,7 @@ import {
   type DashboardRequest,
   type DashboardCalendarPainter,
 } from "@waitron/dashboard-kit";
-import { applyTokens } from "@waitron/ui";
+import { applyTokens, NavigationGuard } from "@waitron/ui";
 import { render } from "lit";
 import { cleanup, host, mount as mountHost } from "@waitron/ui/src/test-helpers.js";
 import { staffingMonth } from "../testing/staffing-month-fixture.js";
@@ -963,6 +963,11 @@ it("reopens sick leave by address and saves the shorter booking from the phone",
   });
   const root = () => screen.shadowRoot!.querySelector("wt-change-leave")?.shadowRoot;
   await expect.poll(() => root()?.querySelector("wt-modal")?.heading).toBe("Change sick leave");
+  const guard = new NavigationGuard(window, {
+    isDirty: () => Boolean(screen.blocksNavigation()),
+    request: async () => "busy",
+  });
+  onTestFinished(() => guard.dispose());
   expect.soft(request.mock.calls.some(([url]) => url.includes("/absences/"))).toBe(false);
   const input = root()!.querySelector("wt-input")!.shadowRoot!.querySelector("input")!;
   input.value = "2026-11-30";

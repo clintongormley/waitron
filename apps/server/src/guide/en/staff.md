@@ -578,11 +578,11 @@ Unused holiday days carry over into the next year. In Spain you can only add the
 
 **Pay or time off?** Choose a person in **Totals** to see what you owe them. **Add to payroll…** puts hours on the payroll for the oldest open month. If the contract has ended, you can also add unused holiday days. Until that month closes, you can use **Remove** to take an entry off the payroll. **Keep as time off** leaves the hours for the person to take as time off.
 
-In **Rota**, choose **Person** and open the menu beside the person’s name in a week that includes the leave. Choose **Change sick leave…** to bring the last day forward or cancel the whole booking. The same menu lets you change a holiday, leave or unpaid leave, even in a published week.
-
 If someone comes back early, choose **Change…** beside the booked holiday. Set **Last day** to their last day off. To cancel the whole holiday, choose the option to cancel all the days and confirm. The person sees the change in **My schedule**. If they need a shift that approval removed, add it back to the rota.
 
 If the balance is wrong, choose **Correct…**, enter the new total and give a reason. To change 9 hours to 12, enter 12. If the contract is still active, set a date for the person to take the extra 3 hours off. For holidays, enter the days left for each year you want to change. The person sees your reason in **My hours**.
+
+In **Rota**, choose **Person** and open the menu beside the person’s name in a week that includes the leave. Choose **Change sick leave…** to bring the last day forward or cancel all the sick leave. The same menu lets you change a holiday, leave or unpaid leave, even in a published week.
 
 ## Download for payroll {#payroll-download}
 

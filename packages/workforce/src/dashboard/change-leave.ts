@@ -286,14 +286,15 @@ export class ChangeLeave extends LitElement {
     try {
       await this.save(edit);
       this.scope?.commit(this.draft.lastDay!);
-      this.dispatchEvent(new CustomEvent("saved", { detail: edit }));
     } catch (error) {
       const code = codeOf(error);
       if (code === "absence.changed" || code === "absence.not_found") this.conflict = true;
       else this.error = codeMessage(code, this.locale);
+      return;
     } finally {
       this.busy = false;
     }
+    this.dispatchEvent(new CustomEvent("saved", { detail: edit }));
   }
 
   override render() {

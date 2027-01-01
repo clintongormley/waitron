@@ -208,7 +208,14 @@ export class RotaScreen extends LitElement {
   }
 
   override updated() {
-    syncPageToast(this.renderRoot.querySelector("wt-toast"));
+    const toast = this.renderRoot.querySelector("wt-toast");
+    if (toast && this.saved) {
+      const foot = this.renderRoot
+        .querySelector("staffing-rota")
+        ?.shadowRoot?.querySelector<HTMLElement>(".foot");
+      toast.style.marginBottom = `${foot?.offsetHeight ?? 0}px`;
+    }
+    syncPageToast(toast);
     if (!this.url.read("shift")) {
       this.refusing = undefined;
       return;
@@ -475,6 +482,7 @@ export class RotaScreen extends LitElement {
               }}
               @week-read=${() => this.requestUpdate()}
               @open-leave=${async ({ detail }: CustomEvent<string>) => {
+                this.saved = "";
                 await this.leaveHistory.writeStep(
                   detail,
                   { view: "week", week, area: this.choice.area, by: "person", month: null },
