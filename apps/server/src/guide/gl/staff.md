@@ -315,6 +315,8 @@ Ao aprobar unha ausencia, tamén se retiran os cambios abertos das quendas que s
 
 Selecciona as cifras de regras incumpridas e preferencias sen respectar para ver que debes revisar de cada persoa. Se o aviso é sobre as horas ou o descanso, fíxate de onde vén o límite. Verás o contrato da persoa, o nome do seu perfil de regras ou **Regra personalizada**.
 
+No móbil, selecciona un día cun punto vermello para revisar as regras incumpridas ou os conflitos. Comproba tamén se falta persoal ese día.
+
 Se alguén remata o domingo ás 23:00 e comeza o luns ás 09:00, descansa 10 horas. Se o seu perfil esixe 12, revisa as dúas semanas antes de mover unha quenda.
 
 Ao publicar, revisa toda a semana aínda que só vexas unha área. Para manter as quendas como están malia o aviso, escolle **Publica de todos os xeitos**.

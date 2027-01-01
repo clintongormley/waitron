@@ -488,6 +488,8 @@ Al aprobar una ausencia, también se retiran los cambios abiertos de los turnos 
 
 Selecciona las cifras de reglas incumplidas y preferencias sin respetar para ver qué debes revisar de cada persona. Si el aviso se refiere a las horas o al descanso, fíjate en el origen del límite. Verás el contrato de la persona, el nombre de su perfil de reglas o **Regla personalizada**.
 
+En el móvil, selecciona un día con un punto rojo para revisar las reglas incumplidas o los conflictos. Comprueba también si falta personal ese día.
+
 Si alguien termina el domingo a las 23:00 y empieza el lunes a las 09:00, descansa 10 horas. Si su perfil exige 12, revisa las dos semanas antes de mover un turno.
 
 Al publicar, revisa toda la semana aunque estés viendo una sola área. Para mantener los turnos tal como están pese al aviso, elige **Publicar de todos modos**.
