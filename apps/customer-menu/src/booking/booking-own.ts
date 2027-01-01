@@ -16,6 +16,7 @@ export type Own = Omit<Confirmation["booking"], "status" | "zone"> & {
   status: string;
   zone: { name: string; id: string } | null;
   address: string;
+  department: string;
   hasPayment: boolean;
 };
 
@@ -159,7 +160,15 @@ export function bookingOwn(main: HTMLElement, front: MenuFront, key: string) {
     main.querySelector("h2")?.focus();
   }
   function summary(b: Own) {
-    const { rows, location: map, deadline, hold, declined, missed } = bookingRows(b, language, t);
+    const {
+      row,
+      rows,
+      location: map,
+      deadline,
+      hold,
+      declined,
+      missed,
+    } = bookingRows(b, language, t);
     const request = b.status === "requested";
     const cancelled = b.status === "cancelled" || b.status === "withdrawn";
     const refused = b.status === "declined" ? declined : b.status === "missed" ? missed : "";
@@ -170,6 +179,7 @@ export function bookingOwn(main: HTMLElement, front: MenuFront, key: string) {
     return html`<h2 tabindex="-1">
         ${refused || (cancelled ? (b.status === "withdrawn" ? t.requestWithdrawn : t.bookingCancelled) : changed ? t.bookingChanged : t.yourBooking)}
       </h2>
+      ${(front.bookingDepartments?.length ?? 0) > 1 ? row(t.bookWhere, b.department) : nothing}
       ${rows()}
       ${
         cancelled

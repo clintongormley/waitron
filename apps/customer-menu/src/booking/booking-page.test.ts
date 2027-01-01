@@ -1505,7 +1505,13 @@ it.each([false, true])(
   },
 );
 
-const own = { ...booked.booking, address: "sol", zone: place.zones[1], hasPayment: false };
+const own = {
+  ...booked.booking,
+  department: "Restaurant",
+  address: "sol",
+  zone: place.zones[1],
+  hasPayment: false,
+};
 const key = "test-private-key-123456";
 function fromLink(
   booking: object,
@@ -1522,6 +1528,7 @@ function fromLink(
     {
       front: {
         ...front,
+        bookingDepartments: venue.departments,
         languages: ["en", "es", "ca", "gl"],
         menus: [{ address: "food", name: "Menu" }],
       },
@@ -1540,6 +1547,20 @@ function fromLink(
   );
   return { root, requests };
 }
+it("names the booking’s own department even when its link uses another department’s address", async () => {
+  const { root } = fromLink(
+    { ...own, department: "Garden Room", changeUntil: null },
+    "",
+    undefined,
+    {
+      ...place,
+      departments: [restaurant, { ...restaurant, name: "Bar", address: "bar" }],
+    },
+  );
+  await expect.poll(() => root.textContent).toContain("Laura");
+  const rows = [...root.querySelectorAll(".book-row")].map((row) => row.textContent);
+  expect(rows).toContain("WhereGarden Room");
+});
 it("reads just the linked booking and asks before cancelling a paid table", async () => {
   const { root, requests } = fromLink({ ...own, hasPayment: true }, "", () =>
     Response.json({ ...own, status: "cancelled", canCancel: false }),
@@ -1557,6 +1578,8 @@ it("reads just the linked booking and asks before cancelling a paid table", asyn
   ]);
   expect(root.textContent).toContain("Your booking");
   expect(root.textContent).toContain("Terrace");
+  expect(root.textContent).not.toContain("Where");
+  expect(root.textContent).not.toContain("Restaurant");
   expect(root.textContent).not.toContain("undefined");
   expect(root.innerHTML).not.toContain("customer@example.com");
   press(root, "Cancel booking");

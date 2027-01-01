@@ -43,6 +43,7 @@ bookOffline|We could not confirm your booking.|No hemos podido confirmar tu rese
 tableBooked|Your table is booked|Tu mesa está reservada|La teva taula està reservada|A túa mesa está reservada
 requestSent|Request sent|Solicitud enviada|Sol·licitud enviada|Solicitude enviada
 bookWhen|When|Cuándo|Quan|Cando
+bookWhere|Where|Dónde|On|Onde
 bookGuests|Guests|Comensales|Comensals|Comensais
 bookArea|Area|Zona|Zona|Zona
 waitStaff|We have received your request but it has not been confirmed yet. We will get back to you as soon as possible.|Hemos recibido tu solicitud, pero aún no está confirmada. Te responderemos lo antes posible.|Hem rebut la teva sol·licitud, però encara no està confirmada. Et respondrem tan aviat com puguem.|Recibimos a túa solicitude, pero aínda non está confirmada. Responderémosche canto antes.
