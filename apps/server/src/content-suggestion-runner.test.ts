@@ -426,7 +426,13 @@ async function stopBetweenPages(f: Fake, beforeResume?: () => void) {
 }
 
 const notices = () =>
-  inTx((tx) => contentSuggestionsAlertSource(context).read({ tx, now: new Date() }));
+  inTx((tx) =>
+    contentSuggestionsAlertSource(context).read({
+      tx,
+      now: new Date(),
+      held: new Set(["menu.manage"]),
+    }),
+  );
 
 const endedByCloud: [string, (f: Fake, jobId: string) => void, string][] = [
   [
