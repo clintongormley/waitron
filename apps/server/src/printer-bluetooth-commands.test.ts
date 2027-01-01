@@ -43,7 +43,7 @@ describe("printer Bluetooth commands", () => {
     });
   });
 
-  it("correlates an expired Unpair until committed acceptance, only for its issuing agent", () => {
+  it("ignores late Forget outcomes even from the issuing agent", () => {
     const { clock, commands } = store();
     commands.enqueue("agent-1", "forget", A);
     clock.now += 120_000;
@@ -53,22 +53,9 @@ describe("printer Bluetooth commands", () => {
     expect(commands.unpaired("agent-2", outcomes)).toEqual([]);
     expect(commands.unpaired("agent-1", [{ id: "unknown", ok: true }])).toEqual([]);
     expect(commands.unpaired("agent-1", [{ id: "c1", ok: false }])).toEqual([]);
-    expect(commands.unpaired("agent-1", outcomes)).toEqual([A]);
-    expect(commands.unpaired("agent-1", outcomes)).toEqual([A]);
-    commands.accept("agent-1", outcomes);
     expect(commands.unpaired("agent-1", outcomes)).toEqual([]);
-  });
-
-  it("bounds expired Unpair identities across all agents, evicting the oldest", () => {
-    const { clock, commands } = store();
-    for (let i = 1; i <= 9; i++) {
-      commands.enqueue(`agent-${i}`, "forget", address(i));
-      clock.now += 120_000;
-      commands.current(`agent-${i}`);
-    }
-    expect(commands.unpaired("agent-1", [{ id: "c1", ok: true }])).toEqual([]);
-    expect(commands.unpaired("agent-2", [{ id: "c2", ok: true }])).toEqual([address(2)]);
-    expect(commands.unpaired("agent-9", [{ id: "c9", ok: true }])).toEqual([address(9)]);
+    commands.accept("agent-1", outcomes);
+    expect(commands.latest("agent-1", A)).toBeUndefined();
   });
 
   it("resends a pending pair with its PIN on every pull until the outcome arrives, then stops", () => {

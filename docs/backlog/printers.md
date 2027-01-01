@@ -299,9 +299,8 @@ around A4 printing).
   and once joined the page answers only its own machine. Revisit only if the page ever asks for a
   password.
 - **Bluetooth command limits (watcher, 2026-11-16 03:02).** One pending operation per agent;
-  exact retries keep their ID and deadline. The server remembers only the last eight expired unpair
-  command IDs across all agents, until accepted or evicted. A late result can clear the discovery
-  pairing report while that command is remembered.
+  exact retries keep their ID and deadline. The box ignores late replies to Forget.
+  A forgotten printer can still appear paired for 15 seconds after its last report, or 45 seconds during a search.
   **Delete** ends waiting jobs immediately. If a printer was unpaired outside Waitron, delete
   it to end its waiting jobs.
   [Plan](https://github.com/clintongormley/waitron/blob/28f9998ef84db3fb671b1e59a7a5916b0d317da4/docs/superpowers/plans/2026-11-16-bluetooth-pairing-commands.md).
