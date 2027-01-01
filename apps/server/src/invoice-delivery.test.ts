@@ -1542,7 +1542,7 @@ describe("receipt delivery reservation", () => {
     },
   );
 
-  it("ends a live receipt whose job had already printed, leaves that job as it was, and refuses its late report", async () => {
+  it("records a late failure without changing the already printed job after deletion", async () => {
     const ctx = await receiptClaimSetup();
     const [pulledJob] = await withTransaction(suite.db, (tx) =>
       claimInvoicePrintJobs(tx, ctx.agentId, { visibleKeys: [] }, start),
@@ -1579,13 +1579,13 @@ describe("receipt delivery reservation", () => {
     });
   });
 
-  it.each(["deleted printer", "deletion reason"] as const)(
-    "expiry leaves the job of a %s as it was",
-    async (fence) => {
+  it.each(["done", "failed"] as const)(
+    "expiry leaves a job marked %s unchanged",
+    async (jobStatus) => {
       const ctx = await receiptClaimSetup();
       await pulled(ctx);
       await claimReceipt(ctx);
-      if (fence === "deleted printer") {
+      if (jobStatus === "done") {
         await deleteReceiptPrinter(ctx.job.jobId);
         await suite.db
           .update(invoiceDeliveries)

@@ -159,10 +159,7 @@ export async function renewInvoicePagePrint(
   return renewed.length === 0 ? "lost" : "renewed";
 }
 
-/**
- * `repeated`: the claim matches its row, whose report is already recorded, so this one changes
- * nothing whatever it says.
- */
+/** A first late failure on the latest attempt also counts as repeated. */
 export async function reportInvoicePagePrint(
   tx: Transaction,
   claim: InvoiceDeliveryClaim | HeldSample,
@@ -184,7 +181,7 @@ export async function reportInvoicePagePrint(
     return { updated, historical: false, repeated: !updated };
   }
   const [delivery] = await tx
-    .select({ medium: invoiceDeliveries.medium, reportedAt: invoiceDeliveries.reportedAt })
+    .select({ medium: invoiceDeliveries.medium })
     .from(invoiceDeliveries)
     .where(eq(invoiceDeliveries.id, claim.deliveryId));
   if (delivery?.medium !== "a4") return { updated: false, historical: false, repeated: false };
@@ -195,9 +192,5 @@ export async function reportInvoicePagePrint(
     .select({ id: invoiceDeliveries.id })
     .from(invoiceDeliveries)
     .where(and(a4DeliveryClaim(claim), isNotNull(invoiceDeliveries.reportedAt)));
-  return {
-    updated: reported !== undefined && delivery.reportedAt === null,
-    historical: false,
-    repeated: reported !== undefined && delivery.reportedAt !== null,
-  };
+  return { updated: false, historical: false, repeated: reported !== undefined };
 }

@@ -5,8 +5,6 @@ import { MAX_DELIVERY_ATTEMPTS } from "./runtime.js";
 /** The `last_error` of a job {@link endDeletedPrinterJobs} ended: a code the dashboard words. */
 export const PRINTER_DELETED = "printer.deleted";
 
-/** Every job of the printer still waiting or out with an agent, whoever claimed it and however
- * long ago: a deleted printer's claim never comes back as an outcome that counts. */
 function printerDeleteJobPredicate(printerId: string): SQL {
   return sql`printer_id = ${printerId} and (
     status in ('queued', 'printing') or

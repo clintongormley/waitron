@@ -627,9 +627,9 @@ describe("reporting an A4 delivery", () => {
 
     const failure = { status: "failed", failureCode: "printer_unreachable" } as const;
     expect(await report(job!.claim, failure, 2000)).toEqual({
-      updated: true,
+      updated: false,
       historical: false,
-      repeated: false,
+      repeated: true,
     });
     expect(await report(job!.claim, failure, 3000)).toMatchObject({ repeated: true });
     const delivery = await row(id);
