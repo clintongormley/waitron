@@ -1,3 +1,4 @@
+import type { TranslationReferenceQuery } from "@waitron/menu/src/content-translation-types.js";
 import type { TranslationBatch } from "@waitron/menu";
 import type { ContentLanguages } from "@waitron/shared";
 import type { ContentSuggestionView } from "@waitron/menu/src/content-suggestion-types.js";
@@ -24,6 +25,7 @@ export async function openTranslationReview(
   config: ContentLanguages,
   selected: string[],
   writer: Pick<DashboardApi, "saveContentTranslations"> = api,
+  filters: Omit<TranslationReferenceQuery, "languages"> = { show: "review" },
 ) {
   const languages = [
     config.defaultLanguage,
@@ -31,7 +33,7 @@ export async function openTranslationReview(
   ];
   const refs = await api.getContentTranslationReferences({
     languages: selected.length ? selected : [config.defaultLanguage],
-    show: "review",
+    ...filters,
   });
   let offers: ContentSuggestionView[] = [];
   async function loadOffers() {

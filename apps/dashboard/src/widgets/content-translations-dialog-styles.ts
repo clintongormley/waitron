@@ -19,6 +19,17 @@ export const translationDialogStyles = css`
     gap: var(--wt-space-2);
     color: var(--wt-color-text-muted);
   }
+  .review-filters {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--wt-space-3);
+    align-items: center;
+  }
+  @media (max-width: 600px) {
+    .review-filters {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
   .filters,
   .counts,
   .pages {

@@ -894,3 +894,36 @@ it.each(["skip", "save"])(
     await vi.waitFor(() => expect(Boolean(review())).toBe(action === "skip"));
   },
 );
+
+it("combines Show, Kind and Search and ends Everything with Save alone", async () => {
+  setLocale("en-GB");
+  const { el, api } = await mount({
+    getContentSuggestions: async () => read({ run: run({ state: "done", waiting: 1 }) }),
+  });
+  const review = () => bar(el).shadowRoot!.querySelector("[data-test=review-suggestions]");
+  await vi.waitFor(() => expect(review()).toBeTruthy());
+  await userEvent.click(review()!);
+  const root = el.shadowRoot!.querySelector("dashboard-content-translations-dialog")!.shadowRoot!;
+  const change = async (name: string, value: string) => {
+    const field = root.querySelector(`[name="${name}"]`);
+    expect(field, name).toBeTruthy();
+    field!.dispatchEvent(new CustomEvent("wt-change", { detail: { value } }));
+    await nextTask();
+  };
+  await vi.waitFor(() => expect(root.querySelector("[data-test=skip]")).toBeTruthy());
+  await change("show", "missing");
+  await change("kind", "product");
+  await change("search", "one");
+  const filter = { languages: ["en", "es"], kind: "product", search: "one" };
+  expect(api.getContentTranslationReferences).toHaveBeenLastCalledWith({
+    ...filter,
+    show: "missing",
+  });
+  await change("show", "everything");
+  expect(api.getContentTranslationReferences).toHaveBeenLastCalledWith({
+    ...filter,
+    show: "everything",
+  });
+  expect(root.querySelector("[data-test=skip]")).toBeNull();
+  expect(root.querySelector("[data-test=save]")?.textContent?.trim()).toBe("Save");
+});

@@ -117,11 +117,11 @@ async function mount() {
   await form.shadowRoot!.querySelector("dashboard-content-translation-window")!.updateComplete;
   return { app, form };
 }
-const field = (form: HTMLElement) =>
+const field = (form: HTMLElement, id = "dish") =>
   form
     .shadowRoot!.querySelector("dashboard-content-translation-window")!
     .shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
-      "[name=translation-product-dish-es-name]",
+      `[name=translation-product-${id}-es-name]`,
     )!;
 async function edit(
   form: HTMLElementTagNameMap["dashboard-content-translations-dialog"],
@@ -657,4 +657,31 @@ it("links the reviewed name and keeps a staff spelling note with its own item", 
   root.querySelector<HTMLElement>("[data-test=skip]")!.click();
   await vi.waitFor(() => expect(link().getAttribute("href")).toBe("/products/product/cake"));
   expect(item().textContent).not.toContain("Soups");
+});
+
+it("restores the search when the translator keeps typing on the current item", async () => {
+  const { app, form } = await mountWith(reviewApi(), true);
+  await edit(form, "My soup");
+  const input = form
+    .shadowRoot!.querySelector('wt-input[name="search"]')!
+    .shadowRoot!.querySelector("input")!;
+  await userEvent.fill(input, "cake");
+  (await question(app)).shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
+  await vi.waitFor(() => expect(input.value).toBe(""));
+  expect(field(form).value).toBe("My soup");
+});
+
+it("keeps the search in place through an empty result and finds the next match", async () => {
+  await page.viewport(1280, 900);
+  const api = reviewApi();
+  api.getContentTranslationReferences = async ({ search }) =>
+    search === "none" ? [] : [{ kind: "product", id: search ? "cake" : "dish" }];
+  const { form } = await mountWith(api, true);
+  const root = form.shadowRoot!;
+  const input = root.querySelector('wt-input[name="search"]')!.shadowRoot!.querySelector("input")!;
+  await userEvent.fill(input, "none");
+  await vi.waitFor(() => expect(root.querySelector("[data-test=complete]")).toBeTruthy());
+  expect(root.querySelector("wt-modal")!.size).toBe("wide");
+  await userEvent.fill(input, "cake");
+  await vi.waitFor(() => expect(field(form, "cake")?.value).toBe("Cake"));
 });
