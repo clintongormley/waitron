@@ -1,3 +1,5 @@
+import { NameTranslations, translationActionStyles } from "./form-translations.js";
+import type { TranslationBatch } from "@waitron/menu";
 import { isUnreachableReadError } from "@waitron/dashboard-kit";
 import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
@@ -45,7 +47,6 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import {
   inheritedValue,
   namesLine,
-  optionalTextFields,
   textField,
   translations,
   wholeWithin,
@@ -62,7 +63,7 @@ const decreaseLabel = (label: string) => fill("action.decrease", { label });
 const increaseLabel = (label: string) => fill("action.increase", { label });
 
 interface ExtraDraft {
-  value: ExtraListInput;
+  value: ExtraListInput & { reviewedNames?: TranslationBatch };
   invalid: Record<string, string>;
 }
 
@@ -86,6 +87,7 @@ interface DraftItem {
 export class ExtraListForm extends LitElement {
   static override styles = [
     baseStyles,
+    translationActionStyles,
     dashboardReadNoticeStyles,
     fieldStyles,
     ReorderController.styles,
@@ -342,9 +344,15 @@ export class ExtraListForm extends LitElement {
       this.shadowRoot!.querySelector<HTMLElement>(".table-wrap")?.focus();
   }
 
+  #translations = new NameTranslations(this, "extra_list");
+  readonly #loadNames = () =>
+    this.#translations.load(this.api, this.languages.languages, this.value?.id);
+
   #reseed(): void {
     this.#baseline = undefined;
     const value = this.value;
+    this.#translations = new NameTranslations(this, "extra_list", value?.customerName);
+    if (this.open) void this.#loadNames();
     this.name = value?.name ?? "";
     this.customerName = { ...value?.customerName };
     this.kitchenName = value?.kitchenName ?? "";
@@ -711,8 +719,9 @@ export class ExtraListForm extends LitElement {
     return this.maxPicks.trim() === "" ? null : wholeWithin(this.maxPicks.trim(), 0);
   }
 
-  #value(): ExtraListInput {
+  #value(): ExtraDraft["value"] {
     return {
+      ...this.#translations.review(this.customerName),
       name: this.name.trim(),
       customerName: translations(this.customerName),
       kitchenName: this.kitchenName.trim() || null,
@@ -763,6 +772,7 @@ export class ExtraListForm extends LitElement {
 
   #restoreDraft(draft: ExtraDraft): void {
     const { value, invalid } = draft;
+    this.#translations.reviewedNames = value.reviewedNames;
     this.name = value.name;
     this.customerName = { ...value.customerName };
     this.kitchenName = value.kitchenName ?? "";
@@ -832,20 +842,14 @@ export class ExtraListForm extends LitElement {
       .hasError=${hasError}
     >
       <div class="names">
-        ${optionalTextFields(
+        ${this.#translations.customerField(
           this.#fields(errors),
           "customer-name",
           t("extras.customer_name"),
-          this.customerName,
-          (customerName) =>
-            this.#edit(
-              () => (this.customerName = customerName),
-              ...locales
-                .filter((locale) => customerName[locale] !== this.customerName[locale])
-                .map((locale) => `customer-name-${locale}`),
-            ),
           this.name,
-          this.languages.defaultLanguage,
+          this.customerName,
+          (names, ...keys) => this.#edit(() => (this.customerName = names), ...keys),
+          this.#loadNames,
         )}
       </div>
     </wt-disclosure>`;
