@@ -1027,3 +1027,12 @@ it("opens from the person menu and shows January's balance in a December week", 
   root()!.querySelector<HTMLElement>("[data-save]")!.click();
   await expect.poll(() => menu.shadowRoot!.activeElement).toBe(trigger);
 });
+
+it("returns a stale leave link to its week and explains the failure", async () => {
+  const { screen } = await mount(leaveUrl);
+  await expect.poll(() => location.pathname).toBe(leaveUrl.split("/leave/")[0]);
+  const banner = screen.shadowRoot!.querySelector("wt-banner")!;
+  await expect.element(page.elementLocator(banner)).toBeVisible();
+  expect(banner.message.trim()).not.toBe("");
+  expect(screen.shadowRoot!.querySelector("wt-change-leave")).toBeNull();
+});
