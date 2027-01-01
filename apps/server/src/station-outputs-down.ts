@@ -1,5 +1,4 @@
 import { and, eq, gte, inArray, isNull, lt, min, ne, gt, or, sql } from "drizzle-orm";
-import { alias } from "drizzle-orm/sqlite-core";
 import {
   deviceProfiles,
   devices,
@@ -15,7 +14,12 @@ import {
   workingOrders,
   type Transaction,
 } from "@waitron/db";
-import { printJobInTrouble, printedOrResent, UNPRINTED_STATUSES } from "./print-job-trouble.js";
+import {
+  noLaterPrintedDocument,
+  printJobInTrouble,
+  printedOrResent,
+  UNPRINTED_STATUSES,
+} from "./print-job-trouble.js";
 import { compareStationNames } from "@waitron/shared";
 import { VENUE_SERVICE } from "./modules.js";
 import { firedPassDishes, passScopeOf, passSees } from "./pass-board.js";
@@ -53,8 +57,6 @@ export interface DarkPass {
 export const SCREEN_DARK_MS = 3 * 60 * 1000;
 export const WAITING_WINDOW_MS = 60 * 60 * 1000;
 
-const laterDocument = alias(printJobs, "d");
-
 export interface PrintersDownOptions {
   withSwitchedOff?: boolean;
 }
@@ -87,11 +89,7 @@ export function stationPrintersDownQuery(
         eq(printers.active, true),
         inArray(printJobs.status, UNPRINTED_STATUSES),
         printJobInTrouble(now),
-        sql`not exists (select 1 from ${printJobs} as ${laterDocument} indexed by print_jobs_pull_idx
-        where ${laterDocument.printerId} = ${printJobs.printerId}
-        and ${laterDocument.kind} = 'document'
-        and ${laterDocument.status} = 'done'
-        and ${laterDocument}.rowid > ${printJobs}.rowid)`,
+        noLaterPrintedDocument,
       ),
     )
     .groupBy(kitchenStations.id, kitchenStations.name, printers.id, printers.name)

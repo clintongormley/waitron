@@ -148,7 +148,9 @@ describe("station output status", () => {
     ).toBe(true);
     expect(
       plans.printer.some(
-        (s) => s.includes("SEARCH d USING INDEX print_jobs_pull_idx") && s.includes("rowid>?"),
+        (s) =>
+          s.includes("SEARCH trouble_later_printed USING INDEX print_jobs_pull_idx") &&
+          s.includes("rowid>?"),
       ),
     ).toBe(true);
     expect(plans.waiting.some((s) => s.includes("ticket_items_waiting_idx"))).toBe(true);
