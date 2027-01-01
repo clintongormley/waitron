@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { describe, expect, it, vi } from "vitest";
+import { seedDevice } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import type { TrustedClock } from "@waitron/fiscal";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -739,6 +740,18 @@ const takenInto = (...amounts: number[]) => {
   };
 };
 
+const drawerName = () =>
+  box.venue.db.get<{ name: string }>(sql`select name from printers where id = ${drawerId}`)!.name;
+
+/** What the Dashboard shows of the drawer for each payment of the bill that names one, by the
+ * payment's id. */
+const drawersShown = async (billId: string) => {
+  const { payments } = (await moneyOf(billId)) as { payments: { id: string; drawer?: unknown }[] };
+  return Object.fromEntries(
+    payments.flatMap(({ id, drawer }) => (drawer === undefined ? [] : [[id, drawer]])),
+  );
+};
+
 describe("Pay with Cash on the Dashboard", () => {
   it("takes a part and then the rest, opening the drawer for each, and closes the bill by itself", async () => {
     const { id } = await reopenedOwing();
@@ -847,6 +860,51 @@ describe("Pay with Cash on the Dashboard", () => {
     });
     expect(papers()).toEqual(before);
     expect(written(id)).toMatchObject({ entries });
+    expect(await drawersShown(id)).toEqual({});
+  });
+
+  it("shows each of two payments on a bill its own drawer and what became of opening it", async () => {
+    const { db } = box.venue;
+    const { id } = await reopenedOwing();
+    const bar = await receiptPrinter(box.venue, true);
+    const { deviceId } = await seedDevice(db, { capabilities: ["open-cash-drawer"] });
+    const assign = (drawer: string | null) =>
+      db.run(sql`update devices set cash_drawer_printer_id = ${drawer} where id = ${deviceId}`);
+    assign(bar.id);
+    try {
+      const first = paymentIdOf(await payCash(id, "0.50"));
+      const second = paymentIdOf(await payCash(id, "1.50", { drawer: bar.id }));
+      const name = drawerName();
+      const waiting = { opening: "waiting" };
+      expect(await drawersShown(id)).toEqual({
+        [first]: { name, ...waiting },
+        [second]: { name: bar.name, ...waiting },
+      });
+      db.run(sql`update print_jobs set status = 'done' where id = ${first}`);
+      db.run(sql`update print_jobs set status = 'failed',
+        last_error = 'print_job.connection_refused' where id = ${second}`);
+      expect(await drawersShown(id)).toEqual({
+        [first]: { name, opening: "done" },
+        [second]: { name: bar.name, opening: "failed" },
+      });
+    } finally {
+      assign(null);
+    }
+  });
+
+  it("shows the drawer of cash taken at a till, with nothing about opening it, and none for a typed card", async () => {
+    const id = await advances.seated("House paella", ["Snack", "2"]);
+    const cash = paymentIdOf(onAdvance.ok(await advances.cash(id, "20.00")));
+    const typed = { method: "card", entry: "manual", tendered: undefined };
+    const card = paymentIdOf(onAdvance.ok(await advances.cash(id, "6.90", typed)));
+    expect(
+      box.venue.db.all(sql`select kind, printer_id as drawer from drawer_entries
+        where bill_payment_id in (${cash}, ${card}) order by sequence`),
+    ).toEqual([
+      { kind: "cash_payment", drawer: drawerId },
+      { kind: "card_payment", drawer: drawerId },
+    ]);
+    expect(await drawersShown(id)).toEqual({ [cash]: { name: drawerName() } });
   });
 
   it("refuses more than is owed, nothing at all, any other way of paying, and a drawer that is no id", async () => {

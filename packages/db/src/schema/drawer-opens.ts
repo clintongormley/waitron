@@ -35,8 +35,10 @@ export const drawerOpens = table(
       "tender_refund",
     ] as const).notNull(),
     saleId: id("sale_id").references(() => sales.id),
-    // Set for every open a bill payment, or a cash refund from one, causes — the payment that issues
-    // the invoice included, because the row is written before the invoice exists.
+    // Set for every open a till's bill payment causes — the payment that issues the invoice
+    // included, because the row is written before the invoice exists — and for a cash refund
+    // recorded against a bill payment. Cash the Dashboard takes for a reopened bill names the
+    // bill's receipt in `saleId` instead.
     billPaymentId: id("bill_payment_id").references(() => billPayments.id),
     tenderRefundId: id("tender_refund_id").references(() => refunds.id),
   },

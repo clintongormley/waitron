@@ -11,20 +11,30 @@ import {
 
 export async function refundDrawers(tx: Transaction, ids: string[], now: number) {
   if (!ids.length) return undefined;
-  const rows = await tx
-    .select({
-      id: drawerEntries.refundId,
-      name: printers.name,
-      ...jobFields,
-    })
+  const rows = await drawerRows(tx, "cash_refund", ids);
+  return new Map(rows.map((row) => [row.id, { name: row.name, opening: opening(row, now) }]));
+}
+
+/** The drawer each cash payment went in. Only the Dashboard's opening takes the payment's own id, so
+ * a till's cash says nothing about opening it. */
+export async function paymentDrawers(tx: Transaction, ids: string[], now: number) {
+  const rows = await drawerRows(tx, "cash_payment", ids);
+  return new Map(
+    rows.map((row) => [
+      row.id,
+      { name: row.name, ...(row.state && { opening: opening(row, now) }) },
+    ]),
+  );
+}
+
+function drawerRows(tx: Transaction, kind: "cash_refund" | "cash_payment", ids: string[]) {
+  const id = kind === "cash_refund" ? drawerEntries.refundId : drawerEntries.billPaymentId;
+  return tx
+    .select({ id, name: printers.name, ...jobFields })
     .from(drawerEntries)
     .innerJoin(printers, and(eq(printers.id, drawerEntries.printerId), isReceiptPrinter()))
-    .leftJoin(
-      printJobs,
-      and(eq(printJobs.id, drawerEntries.refundId), eq(printJobs.kind, "drawer")),
-    )
-    .where(inArray(drawerEntries.refundId, ids));
-  return new Map(rows.map((row) => [row.id, { name: row.name, opening: opening(row, now) }]));
+    .leftJoin(printJobs, and(eq(printJobs.id, id), eq(printJobs.kind, "drawer")))
+    .where(and(inArray(id, ids), eq(drawerEntries.kind, kind)));
 }
 
 const jobFields = {

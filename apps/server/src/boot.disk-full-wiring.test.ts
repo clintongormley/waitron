@@ -14,6 +14,7 @@ import type { Statfs } from "./free-bytes.js";
 import type { StartedServer } from "./boot.js";
 import type { DeviceApiDeps } from "./device-api.js";
 import type { DiskFullState } from "./disk-full-state.js";
+import type { OrdersApiDeps } from "./orders-api.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 import { ephemeralServerFixture } from "./testing/ephemeral-server-fixture.js";
 import { setupVenue } from "./testing/venue-fixtures.js";
@@ -34,6 +35,7 @@ const seen = vi.hoisted(() => ({
   noted: [] as { state: unknown; deps: { dir: string }; notedAfter: boolean; fullAfter: boolean }[],
   tillDeps: [] as unknown[],
   billDeps: [] as unknown[],
+  orderDeps: [] as unknown[],
   deviceDeps: [] as unknown[],
   scheduleDeps: [] as unknown[],
   freers: [] as ((personId: string) => Promise<unknown>)[],
@@ -96,6 +98,16 @@ vi.mock("./bill-payments-api.js", async (importOriginal) => {
     mountBillPaymentsApi: (...args: Parameters<typeof actual.mountBillPaymentsApi>) => {
       seen.billDeps.push(args[1]);
       return actual.mountBillPaymentsApi(...args);
+    },
+  };
+});
+vi.mock("./orders-api.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./orders-api.js")>();
+  return {
+    ...actual,
+    mountOrdersApi: (...args: Parameters<typeof actual.mountOrdersApi>) => {
+      seen.orderDeps.push(args[1]);
+      return actual.mountOrdersApi(...args);
     },
   };
 });
@@ -172,6 +184,7 @@ beforeEach(() => {
   seen.noted.length = 0;
   seen.tillDeps.length = 0;
   seen.billDeps.length = 0;
+  seen.orderDeps.length = 0;
   seen.deviceDeps.length = 0;
   seen.scheduleDeps.length = 0;
   seen.freers.length = 0;
@@ -216,7 +229,7 @@ describe("boot's full-disk stop wiring", () => {
     }
   });
 
-  it("hands the stop to the kitchen screens' and the schedule's routes", async () => {
+  it("hands the stop to the kitchen screens', the schedule's and the Dashboard's Orders routes", async () => {
     beforeServerStarts();
     const scratch = await mkdtemp(join(tmpdir(), "waitron-boot-disk-full-wiring-"));
     let server: StartedServer | undefined;
@@ -229,6 +242,8 @@ describe("boot's full-disk stop wiring", () => {
       expect((seen.deviceDeps[0] as { disk?: DiskFullState }).disk).toBe(state);
       expect(seen.scheduleDeps).toHaveLength(1);
       expect((seen.scheduleDeps[0] as { disk?: DiskFullState }).disk).toBe(state);
+      expect(seen.orderDeps).toHaveLength(1);
+      expect((seen.orderDeps[0] as OrdersApiDeps).money!.disk).toBe(state);
     } finally {
       await server?.close();
       await rm(scratch, { recursive: true, force: true });

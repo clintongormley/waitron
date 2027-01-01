@@ -3,7 +3,7 @@ import { terminalNotice } from "./terminal-refund-notice.js";
 import { readRefundDrawers } from "./drawer-close-reminders.js";
 import type { Hono } from "hono";
 import { and, eq, or } from "drizzle-orm";
-import { advancePlacesOf, refundDrawers } from "./refund-drawers.js";
+import { advancePlacesOf, paymentDrawers, refundDrawers } from "./refund-drawers.js";
 import { billPayments, refunds, tenders, withTransaction } from "@waitron/db";
 import {
   createErrorBoundary,
@@ -89,11 +89,17 @@ export function mountOrderMoneyApi(app: Hono, deps: OrdersApiDeps, log: Logger):
             bill.payments.flatMap((payment) => payment.refunds.map((refund) => refund.id)),
             now.getTime(),
           );
+          const byPayment = await paymentDrawers(
+            tx,
+            bill.payments.map((payment) => payment.id),
+            now.getTime(),
+          );
           return {
             ...bill,
             payments: bill.payments.map((payment) => ({
               ...payment,
               note: payment.saleId && places?.get(payment.saleId)?.note,
+              drawer: byPayment.get(payment.id),
               refunds: payment.refunds.map((refund) => ({
                 ...refund,
                 drawer: byRefund?.get(refund.id),

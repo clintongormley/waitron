@@ -795,7 +795,14 @@ without `drawerPrinter`, or takes cash without `assertTakesCash`, is seen by not
 
 On the Dashboard, recording a booking payment received today in a named drawer queues an
 opening without a device. Earlier payments and Outside Waitron queue none
-(`apps/server/src/booking-drawer.ts`). For a cash refund,
+(`apps/server/src/booking-drawer.ts`). Cash the Dashboard takes for a reopened bill goes in the
+drawer the person names and queues one opening for each payment, recorded against the bill's receipt
+with no device (`openNamedDrawer` in the same file); where a till uses a drawer, a request that names
+none of those drawers is refused, and where none does, nothing is queued.
+`GET /management-api/orders/:id/money` then gives that payment the drawer's name and what became of the
+opening, and cash taken at a till the name only (`paymentDrawers`,
+`apps/server/src/refund-drawers.ts`). See the cash cases in
+`apps/server/src/order-money-api.reopen.test.ts`. For a cash refund,
 `readRefundDrawers` in `apps/server/src/drawer-close-reminders.ts` lists drawers assigned to
 tills whose profiles allow opening them. Recording the refund against one of those drawers
 queues one opening even when several payments cover the refund. **Outside Waitron** leaves the
@@ -3091,8 +3098,8 @@ start report includes the error code, version, time and count. Anyone who can re
   choice precedes profile default, never follows receipt printer; require active printer with drawer
   and profile `open-cash-drawer`. Taking cash separately requires `take-cash` through `assertTakesCash`.
   Manual open needs a signed-in session on an active device and uses that same
-  drawer. Dashboard calibration and cash refunds from a selected drawer can open it without
-  a device. Never manually resend drawer jobs.
+  drawer. Dashboard calibration, cash refunds from a selected drawer, and booking cash or a reopened
+  bill's cash taken into a selected drawer can open it without a device. Never manually resend drawer jobs.
   Guards, weaker than the rule: named drawer/cash/refund/calibration/resend suites only; new routes unguarded. [Detail](conventions-ui.md).
 
 ## Root receipts moved on 2026-11-09
