@@ -2528,6 +2528,11 @@ obre la mateixa divisió, amb la seva propina i quantes persones falten per paga
 nombre i prem **Comença** per canviar-lo també als mòbils. Una part cobrada a la caixa compta com una
 persona que ja ha pagat.
 
+Si es pot pagar amb el mòbil, també pots iniciar la divisió a la caixa. Prem **Comença** per
+compartir el nombre de comensals amb els mòbils. La propina triada a la caixa es queda allà.
+Si acceptes propines, cada client pot triar la seva al mòbil fins que algú en triï una per a la
+taula en un mòbil.
+
 ## Tanca un compte sense res per pagar {#close-paid-bill}
 
 Quan un compte obert amb plats suma 0,00 €, o els clients ja han pagat exactament el que suma,

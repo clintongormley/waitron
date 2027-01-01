@@ -86,13 +86,12 @@ export class SplitOpening {
     return { ...now, keptCount: this.#kept };
   }
 
-  /** Starts among `guests`, once the box has taken a number changed on the phones' split. */
   async start(pay: TillBillPayDialog, guests: number, start: (guests: number) => void) {
     const { byPhone, startCount, paid } = this.now();
-    if (!byPhone || guests === startCount || !pay.changeSplit) return start(guests);
+    if (!pay.changeSplit || (byPhone && guests === startCount)) return start(guests);
     [this.busy, this.refusal] = [true, null];
     pay.requestUpdate();
-    const left = await pay.changeSplit(guests - paid.length, pay.balance!.split!.paid);
+    const left = await pay.changeSplit(guests - paid.length, pay.balance?.split?.paid ?? 0);
     this.busy = false;
     if (typeof left !== "number") this.refusal = left;
     else if (pay.splitShown === this) start(this.now().paid.length + left);

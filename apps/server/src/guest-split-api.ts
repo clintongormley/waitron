@@ -1,11 +1,14 @@
+import { eq } from "drizzle-orm";
 import type { Hono } from "hono";
-import { withTransaction } from "@waitron/db";
+import { withTransaction, workingOrders } from "@waitron/db";
 import { readRawJsonBody } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
 import { invalid } from "./bill-allocation.js";
 import { asObject, requireBillParam } from "./bill-payments-api.js";
 import { takesPayments } from "./device-session.js";
 import { readTillBill, setGuestSplit } from "./guest-split.js";
+import { currentTable } from "./guest-visit.js";
+import { phonePaymentAvailable } from "./table-payment.js";
 import type { Logger } from "./logger.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 import type { Run } from "./till-api-errors.js";
@@ -20,8 +23,6 @@ function wholeNumber(value: unknown, least: number, field: string): number {
 }
 
 export function mountGuestSplitApi(app: Hono, deps: TillApiDeps, log: Logger, run: Run): void {
-  /** Changes how many people are still to pay in the split guests started on their phones, where
-   * there still is one, and answers the bill as it then stands. */
   app.post("/api/working-orders/:id/guest-split", (c) =>
     run(c, log, async () => {
       const session = await requireSession(deps, c, { permission: "payment.take" });
@@ -38,7 +39,21 @@ export function mountGuestSplitApi(app: Hono, deps: TillApiDeps, log: Logger, ru
       return c.json(
         await withTransaction(deps.db, async (tx) => {
           const bill = await readTillBill(tx, deps, billId, now);
-          if (!bill.split) return bill;
+          if (!bill.split) {
+            if (
+              bill.status !== "open" ||
+              bill.saleId ||
+              bill.cancelled ||
+              Number(bill.outstanding) <= 0
+            )
+              return bill;
+            const [order] = await tx
+              .select({ partyId: workingOrders.partyId })
+              .from(workingOrders)
+              .where(eq(workingOrders.id, billId));
+            const table = order?.partyId && (await currentTable(tx, order.partyId));
+            if (!table || !(await phonePaymentAvailable(tx, deps, table.tableId))) return bill;
+          }
           const set = { kind: "change", people, paid } as const;
           await setGuestSplit(tx, { submissionId, billId, set }, null, now, undefined, undefined);
           return readTillBill(tx, deps, billId, now);

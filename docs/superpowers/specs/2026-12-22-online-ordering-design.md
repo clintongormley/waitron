@@ -353,6 +353,9 @@ by 30€, so the next person doesn't take the 20€ of tip and use it to pay the
   own steps do not change otherwise. _2026-12-28: built in A2277. The till opens on the number still to pay and shows the tip chosen on
   the phones without asking; a number changed on the till changes it on the
   phones once **Start** is pressed (not an owner decision)._
+  _2027-01-01, A2787, watcher decision at 21:32. Where guests can pay by phone, **Start** on the till
+  also shares the initial count. A tip chosen on the till stays there. Where tips are enabled, phones
+  ask each guest until someone chooses a tip for the table on a phone. That choice also applies on the till._
 - If money is still owed when nobody is left to pay, the split ends and **Pay** offers the ordinary choices.
 - **No receipt** is available until the last share, when the payer enters an email address for the bill’s receipt.
 
