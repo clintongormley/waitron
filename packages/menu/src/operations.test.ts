@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { eq, sql } from "drizzle-orm";
 import { readMenuStructure } from "./menu-structure.js";
 import { customItemProduct } from "./custom-item-products.js";
-import { listProductVariants, setMenuVariants, setProductVariants } from "./variants.js";
+import { listProductVariants, setProductVariants } from "./variants.js";
 import { applyLiveFields } from "./menu-document.js";
 import { previewMenu, publishMenu, readLiveDocuments } from "./menu-publication.js";
 import { menusFixture } from "../test/menus-fixture.js";
@@ -71,6 +71,7 @@ import {
   useMenuDb,
 } from "../test/fixtures.js";
 import { libraryImageName, seedLibraryImages } from "../test/library-images.js";
+import { writeMenuVariantPrices } from "../test/menu-variant-prices.js";
 
 // The till resolves an AvailableProduct's customer-facing text (customerName, falling back to the
 // staff name) before pricing — the three-name model's seam between a menu read and a sale
@@ -1602,7 +1603,9 @@ describe("menu offers nest a product's variants", () => {
     const [, w175] = await run((tx) =>
       setProductVariants(tx, f.parentId, [wine("125 ml", null), wine("175 ml", "5.50")], "en"),
     );
-    await run((tx) => setMenuVariants(tx, f.offerId, [{ variantId: w175!.id, price: "6.00" }]));
+    await run((tx) =>
+      writeMenuVariantPrices(tx, f.offerId, [{ variantId: w175!.id, price: "6.00" }]),
+    );
     expect((await nested())[1]).toEqual({
       name: "175 ml",
       unitPrice: "6.00",
@@ -1610,7 +1613,9 @@ describe("menu offers nest a product's variants", () => {
       available: true,
     });
 
-    await run((tx) => setMenuVariants(tx, f.offerId, [{ variantId: w175!.id, price: null }]));
+    await run((tx) =>
+      writeMenuVariantPrices(tx, f.offerId, [{ variantId: w175!.id, price: null }]),
+    );
     expect((await nested())[1]).toEqual({
       name: "175 ml",
       unitPrice: "5.50",

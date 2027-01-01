@@ -21,20 +21,23 @@ import {
   listProducts,
   updateProduct,
 } from "./operations.js";
+import { saveMenuStructure } from "./menu-structure-save.js";
 import { readProductEditor, saveProductEditor } from "./product-editor.js";
 import {
-  listMenuVariants,
   listProductVariants,
-  setMenuVariantPrice,
-  setMenuVariants,
   setProductVariants,
   selectMenuVariant,
   type VariantWrite,
 } from "./variants.js";
-import { staffPresentationName, customerPresentationText } from "@waitron/shared";
+import {
+  staffPresentationName,
+  customerPresentationText,
+  type MenuStructurePriceInput,
+} from "@waitron/shared";
 import { createUnit, EACH_UNIT } from "./units.js";
 import { createCategory } from "./categories.js";
 import { libraryImageName, seedLibraryImages } from "../test/library-images.js";
+import { readMenuVariantPrices, writeMenuVariantPrices } from "../test/menu-variant-prices.js";
 
 /**
  * Variants against a real database, plus the pure selection core. A variant is a `products` row
@@ -44,6 +47,9 @@ import { libraryImageName, seedLibraryImages } from "../test/library-images.js";
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
 beforeEach(() => seedLibraryImages(suite.db, "large.jpg"));
 const app = <T>(fn: (tx: Transaction) => Promise<T>): Promise<T> => withTransaction(suite.db, fn);
+
+const pricesOf = (f: { menuId: string; offerId: string }) =>
+  app((tx) => readMenuVariantPrices(tx, f.menuId, f.offerId));
 
 /** Leaves `active` out, as a caller in code may: a new variant is then created Active. */
 const wine = (
@@ -106,6 +112,17 @@ async function fixture() {
     };
   });
 }
+
+/** Saves the menu as the editor does, holding the parent alone with these variant prices. */
+const savePrices = (
+  tx: Transaction,
+  f: { menuId: string; parentId: string },
+  prices: readonly Omit<MenuStructurePriceInput, "productId">[],
+) =>
+  saveMenuStructure(tx, f.menuId, {
+    rows: [{ id: crypto.randomUUID(), kind: "product", productId: f.parentId }],
+    prices: prices.map((price) => ({ productId: f.parentId, ...price })),
+  });
 
 /** The variant rows of `parentId` as the table stores them, flags as the 0/1 this engine keeps. */
 async function storedVariants(parentId: string) {
@@ -189,7 +206,7 @@ describe("setProductVariants stores each variant as a product under its parent",
       setProductVariants(tx, f.parentId, [wine("125 ml", null), wine("175 ml", "5.50")], "en"),
     );
     await app((tx) =>
-      setMenuVariants(tx, f.offerId, [
+      writeMenuVariantPrices(tx, f.offerId, [
         { variantId: w125!.id, price: "4.00" },
         { variantId: w175!.id, price: "6.00" },
       ]),
@@ -534,16 +551,12 @@ describe("a variant's per-menu settings", () => {
     const f = await fixture();
     const [v] = await app((tx) => setProductVariants(tx, f.parentId, [wine("Wine", null)], "en"));
     const stored = () => suite.db.select().from(menuItemVariantOverrides);
-    expect(
-      await app((tx) => setMenuVariants(tx, f.offerId, [{ variantId: v!.id, price: "2.50" }])),
-    ).toEqual([{ variantId: v!.id, price: "2.50" }]);
+    await app((tx) => savePrices(tx, f, [{ variantId: v!.id, price: "2.50" }]));
     expect(await stored()).toEqual([
       { menuItemId: f.offerId, productId: f.parentId, variantId: v!.id, price: 250 },
     ]);
-    expect(await app((tx) => listMenuVariants(tx, f.offerId, f.menuId))).toEqual([
-      { variantId: v!.id, price: "2.50" },
-    ]);
-    await app((tx) => setMenuVariants(tx, f.offerId, [{ variantId: v!.id, price: null }]));
+    expect(await pricesOf(f)).toEqual([{ variantId: v!.id, price: "2.50" }]);
+    await app((tx) => savePrices(tx, f, []));
     expect(await stored()).toEqual([]);
     const error = await captureError(() =>
       suite.db
@@ -566,7 +579,7 @@ describe("a variant's per-menu settings", () => {
       ),
     );
     await app((tx) => setProductVariants(tx, f.parentId, [w125!, w175!], "en"));
-    expect(await app((tx) => listMenuVariants(tx, f.offerId, f.menuId))).toEqual([
+    expect(await pricesOf(f)).toEqual([
       { variantId: w125!.id, price: null },
       { variantId: w175!.id, price: null },
     ]);
@@ -574,16 +587,18 @@ describe("a variant's per-menu settings", () => {
 
   it("lists nothing for an offer whose product has no Active variant", async () => {
     const f = await fixture();
-    expect(await app((tx) => listMenuVariants(tx, f.offerId, f.menuId))).toEqual([]);
+    expect(await pricesOf(f)).toEqual([]);
     const [w125] = await app((tx) =>
       setProductVariants(tx, f.parentId, [wine("125 ml", null)], "en"),
     );
-    await app((tx) => setMenuVariants(tx, f.offerId, [{ variantId: w125!.id, price: "6.00" }]));
+    await app((tx) =>
+      writeMenuVariantPrices(tx, f.offerId, [{ variantId: w125!.id, price: "6.00" }]),
+    );
     await app((tx) => setProductVariants(tx, f.parentId, [], "en"));
-    expect(await app((tx) => listMenuVariants(tx, f.offerId, f.menuId))).toEqual([]);
+    expect(await pricesOf(f)).toEqual([]);
   });
 
-  it("stores a row only while it sets a price, and a null price deletes it", async () => {
+  it("stores a row only for a variant given a price, and a save without that price deletes it", async () => {
     const f = await fixture();
     const [w125, w175] = await app((tx) =>
       setProductVariants(tx, f.parentId, [wine("125 ml", null), wine("175 ml", "5.50")], "en"),
@@ -596,44 +611,22 @@ describe("a variant's per-menu settings", () => {
         })
         .from(menuItemVariantOverrides);
 
-    const priced = await app((tx) =>
-      setMenuVariants(tx, f.offerId, [
-        { variantId: w125!.id, price: null },
-        { variantId: w175!.id, price: "6.00" },
-      ]),
-    );
-    expect(priced).toEqual([
+    await app((tx) => savePrices(tx, f, [{ variantId: w175!.id, price: "6.00" }]));
+    expect(await pricesOf(f)).toEqual([
       { variantId: w125!.id, price: null },
       { variantId: w175!.id, price: "6.00" },
     ]);
     expect(await stored()).toEqual([{ variantId: w175!.id, price: 600 }]);
 
-    await app((tx) => setMenuVariants(tx, f.offerId, [{ variantId: w175!.id, price: null }]));
+    await app((tx) => savePrices(tx, f, []));
     expect(await stored()).toEqual([]);
-    // Saved again with no price for either, nothing keeps or brings back a row.
-    await app((tx) =>
-      setMenuVariants(tx, f.offerId, [
-        { variantId: w125!.id, price: null },
-        { variantId: w175!.id, price: null },
-      ]),
-    );
-    expect(await stored()).toEqual([]);
-  });
-
-  it("treats an override of 0.00 as a price", async () => {
-    const f = await fixture();
-    const [w125] = await app((tx) =>
-      setProductVariants(tx, f.parentId, [wine("125 ml", "5.00")], "en"),
-    );
-    expect(
-      await app((tx) => setMenuVariants(tx, f.offerId, [{ variantId: w125!.id, price: "0.00" }])),
-    ).toEqual([{ variantId: w125!.id, price: "0.00" }]);
   });
 
   it.each([
-    [{ price: "-1.00" }, "price"],
-    [{ price: "1.001" }, "price"],
-    [{ price: 4 }, "price"],
+    [{ price: "-1.00" }, "prices.1.price"],
+    [{ price: "1.001" }, "prices.1.price"],
+    [{ price: "2,50" }, "prices.1.price"],
+    [{ price: 4 }, "prices.1.price"],
   ])("refuses a malformed setting %j, naming %s, and writes nothing", async (setting, field) => {
     const f = await fixture();
     const [w125, w175] = await app((tx) =>
@@ -641,37 +634,12 @@ describe("a variant's per-menu settings", () => {
     );
     await expect(
       app((tx) =>
-        setMenuVariants(tx, f.offerId, [
+        savePrices(tx, f, [
           { variantId: w125!.id, price: "6.00" },
-          { variantId: w175!.id, ...(setting as { price: string | null }) },
+          { variantId: w175!.id, ...(setting as { price: string }) },
         ]),
       ),
     ).rejects.toMatchObject({ code: "product.variant_invalid", params: { field } });
-    expect(await suite.db.select().from(menuItemVariantOverrides)).toEqual([]);
-  });
-
-  it("refuses an Inactive variant, a variant of another product and a repeated one", async () => {
-    const f = await fixture();
-    const [w125, w175] = await app((tx) =>
-      setProductVariants(tx, f.parentId, [wine("125 ml", null), wine("175 ml", "5.50")], "en"),
-    );
-    const [foreign] = await app((tx) =>
-      setProductVariants(tx, f.otherId, [wine("Cider pint", "4.00")], "en"),
-    );
-    await app((tx) => setProductVariants(tx, f.parentId, [w125!], "en"));
-    for (const variantId of [w175!.id, foreign!.id]) {
-      await expect(
-        app((tx) => setMenuVariants(tx, f.offerId, [{ variantId, price: "6.00" }])),
-      ).rejects.toMatchObject({ code: "product.variant_not_found", params: { variantId } });
-    }
-    await expect(
-      app((tx) =>
-        setMenuVariants(tx, f.offerId, [
-          { variantId: w125!.id, price: "6.00" },
-          { variantId: w125!.id, price: null },
-        ]),
-      ),
-    ).rejects.toMatchObject({ code: "product.variant_invalid", params: { field: "variantId" } });
     expect(await suite.db.select().from(menuItemVariantOverrides)).toEqual([]);
   });
 
@@ -680,48 +648,16 @@ describe("a variant's per-menu settings", () => {
     const [w125, w175] = await app((tx) =>
       setProductVariants(tx, f.parentId, [wine("125 ml", null), wine("175 ml", "5.50")], "en"),
     );
-    await app((tx) => setMenuVariants(tx, f.offerId, [{ variantId: w175!.id, price: "6.00" }]));
+    await app((tx) =>
+      writeMenuVariantPrices(tx, f.offerId, [{ variantId: w175!.id, price: "6.00" }]),
+    );
     await app((tx) => setProductVariants(tx, f.parentId, [w125!], "en"));
-    await app((tx) => setMenuVariants(tx, f.offerId, [{ variantId: w125!.id, price: "4.00" }]));
+    await app((tx) => savePrices(tx, f, [{ variantId: w125!.id, price: "4.00" }]));
     expect(
       await suite.db
         .select({ variantId: menuItemVariantOverrides.variantId })
         .from(menuItemVariantOverrides),
     ).toEqual([{ variantId: w125!.id }]);
-  });
-
-  it("refuses an offer on another menu", async () => {
-    const f = await fixture();
-    await expect(app((tx) => listMenuVariants(tx, f.offerId, f.terraceId))).rejects.toMatchObject({
-      code: "menu_item.not_found",
-      params: { menuItemId: f.offerId },
-    });
-    await expect(
-      app((tx) => setMenuVariants(tx, f.offerId, [], f.terraceId)),
-    ).rejects.toMatchObject({ code: "menu_item.not_found", params: { menuItemId: f.offerId } });
-  });
-
-  it("sets or clears one variant's price and leaves its siblings' rows alone", async () => {
-    const f = await fixture();
-    const [w125, w175] = await app((tx) =>
-      setProductVariants(tx, f.parentId, [wine("125 ml", null), wine("175 ml", "5.50")], "en"),
-    );
-    await app((tx) => setMenuVariants(tx, f.offerId, [{ variantId: w175!.id, price: "6.00" }]));
-    await app((tx) => setMenuVariantPrice(tx, f.offerId, w125!.id, "4.20", f.menuId));
-    expect(await app((tx) => listMenuVariants(tx, f.offerId, f.menuId))).toEqual([
-      { variantId: w125!.id, price: "4.20" },
-      { variantId: w175!.id, price: "6.00" },
-    ]);
-    await app((tx) => setMenuVariantPrice(tx, f.offerId, w125!.id, "4.30"));
-    await app((tx) => setMenuVariantPrice(tx, f.offerId, w175!.id, null));
-    expect(
-      await suite.db
-        .select({
-          variantId: menuItemVariantOverrides.variantId,
-          price: menuItemVariantOverrides.price,
-        })
-        .from(menuItemVariantOverrides),
-    ).toEqual([{ variantId: w125!.id, price: 430 }]);
   });
 
   it("refuses an archived variant's price and restoration, keeping its siblings' prices unchanged", async () => {
@@ -730,9 +666,9 @@ describe("a variant's per-menu settings", () => {
       setProductVariants(tx, f.parentId, [wine("125 ml", null), wine("175 ml", "5.50")], "en"),
     );
     await app((tx) => setProductVariants(tx, f.parentId, [w125!], "en"));
-    await expect(
-      app((tx) => setMenuVariantPrice(tx, f.offerId, w175!.id, "6.50")),
-    ).rejects.toMatchObject({ code: "product.variant_not_found", params: { variantId: w175!.id } });
+    expect(await app((tx) => savePrices(tx, f, [{ variantId: w175!.id, price: "6.50" }]))).toEqual({
+      dropped: [{ productId: f.parentId, variantId: w175!.id, reason: "deleted" }],
+    });
     expect(await suite.db.select().from(menuItemVariantOverrides)).toEqual([]);
     await expect(
       app((tx) => setProductVariants(tx, f.parentId, [w125!, { ...w175!, active: true }], "en")),
@@ -740,43 +676,7 @@ describe("a variant's per-menu settings", () => {
       code: "product.deleted",
       params: { productId: w175!.id, field: "variants.1.active" },
     });
-    expect(await app((tx) => listMenuVariants(tx, f.offerId))).toEqual([
-      { variantId: w125!.id, price: null },
-    ]);
-    expect(await suite.db.select().from(menuItemVariantOverrides)).toEqual([]);
-  });
-
-  it.each([["-1.00"], ["1.001"], ["2,50"]])(
-    "refuses the price %s, naming price, and writes nothing",
-    async (price) => {
-      const f = await fixture();
-      const [w125] = await app((tx) =>
-        setProductVariants(tx, f.parentId, [wine("125 ml", null)], "en"),
-      );
-      await expect(
-        app((tx) => setMenuVariantPrice(tx, f.offerId, w125!.id, price)),
-      ).rejects.toMatchObject({ code: "product.variant_invalid", params: { field: "price" } });
-      expect(await suite.db.select().from(menuItemVariantOverrides)).toEqual([]);
-    },
-  );
-
-  it("refuses a variant of another product, and an offer on another menu", async () => {
-    const f = await fixture();
-    const [foreign] = await app((tx) =>
-      setProductVariants(tx, f.otherId, [wine("Cider pint", "4.00")], "en"),
-    );
-    const [w125] = await app((tx) =>
-      setProductVariants(tx, f.parentId, [wine("125 ml", null)], "en"),
-    );
-    await expect(
-      app((tx) => setMenuVariantPrice(tx, f.offerId, foreign!.id, "1.00")),
-    ).rejects.toMatchObject({
-      code: "product.variant_not_found",
-      params: { variantId: foreign!.id },
-    });
-    await expect(
-      app((tx) => setMenuVariantPrice(tx, f.offerId, w125!.id, "1.00", f.terraceId)),
-    ).rejects.toMatchObject({ code: "menu_item.not_found", params: { menuItemId: f.offerId } });
+    expect(await pricesOf(f)).toEqual([{ variantId: w125!.id, price: null }]);
     expect(await suite.db.select().from(menuItemVariantOverrides)).toEqual([]);
   });
 });
@@ -792,7 +692,7 @@ it("a variant removed while its override is being written ends Inactive, the ove
   // not start early. Removing is always allowed, so both succeed.
   const [overriding, removing] = await racePair(
     suite.db,
-    (tx) => setMenuVariants(tx, f.offerId, [{ variantId: w125!.id, price: "4.00" }]),
+    (tx) => savePrices(tx, f, [{ variantId: w125!.id, price: "4.00" }]),
     (tx) => setProductVariants(tx, f.parentId, [], "en"),
   );
 

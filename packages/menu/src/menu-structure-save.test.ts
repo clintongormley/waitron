@@ -22,7 +22,7 @@ import {
   updateMenuItem,
 } from "./operations.js";
 import { addMember, createSectionIn, readSection } from "./sections.js";
-import { setMenuVariantPrice } from "./variants.js";
+import { writeMenuVariantPrices } from "../test/menu-variant-prices.js";
 
 const fx = useMenuDb();
 const app = <T>(fn: (tx: Transaction) => Promise<T>) => withTransaction(fx.db, fn);
@@ -172,7 +172,9 @@ it("recreates missing draft rows, uses draft translations on retained rows, and 
     await updateMenuItem(tx, f.drinksMenu, await offerOf(tx, f.drinksMenu, f.lager), {
       grossPrice: "4.50",
     });
-    await setMenuVariantPrice(tx, await offerOf(tx, f.drinksMenu, f.lemonade), f.large, "3.75");
+    await writeMenuVariantPrices(tx, await offerOf(tx, f.drinksMenu, f.lemonade), [
+      { variantId: f.large, price: "3.75" },
+    ]);
   });
   await expect(app((tx) => readSection(tx, recreated))).rejects.toMatchObject({
     code: "menu_section.not_found",

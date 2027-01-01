@@ -30,7 +30,6 @@ import {
   queueMenuPublication,
   removeMember,
   requireMenuRoot,
-  setMenuVariants,
   setProductVariants,
   updateProduct,
   writeProductModifiers,
@@ -63,6 +62,7 @@ import { KITCHEN_ALLERGY_WORDS, ALLERGEN_NAMES } from "./i18n/kitchen-allergy.js
 import type { TradingContext } from "./trading-context.js";
 import "./errors.js";
 import { systemClock } from "./till-backend.js";
+import { writeMenuVariantPrices } from "@waitron/menu/test/menu-variant-prices.js";
 
 const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 let v: PartyVenue;
@@ -597,7 +597,7 @@ async function doubleBurgerSent() {
       ],
       v.cfg.locale,
     );
-    await setMenuVariants(tx, v.item("Burger"), [{ variantId: double!.id, price: "14.00" }]);
+    await writeMenuVariantPrices(tx, v.item("Burger"), [{ variantId: double!.id, price: "14.00" }]);
     await publishWorkingMenu(tx, v.tables.menuId);
     return double!.id;
   });

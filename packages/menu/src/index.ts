@@ -291,16 +291,12 @@ export { isProductPrice } from "./price-limits.js";
 // Listed rather than `export *`: what a menu sells is decided from the offer (`MenuOffer.variants`),
 // never from `variantsOfProducts`, which reads Inactive variants too.
 export {
-  listMenuVariants,
   listProductVariants,
   parentsWithActiveVariants,
   selectMenuVariant,
-  setMenuVariantPrice,
-  setMenuVariants,
   setProductVariants,
 } from "./variants.js";
 export type {
-  MenuVariant,
   ProductVariant,
   ProductVariantInput,
   VariantWrite,

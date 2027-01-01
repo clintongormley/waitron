@@ -17,7 +17,6 @@ import {
   createProduct,
   deactivateMenu,
   requireMenuRoot,
-  setMenuVariants,
   setProductVariants,
   updateMenuDetails,
 } from "@waitron/menu";
@@ -49,6 +48,7 @@ import { setupSetMenuReaders } from "./testing/set-menu-readers-fixture.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { addExtraList } from "./testing/working-order.test-support.js";
+import { writeMenuVariantPrices } from "@waitron/menu/test/menu-variant-prices.js";
 
 let fixture: Awaited<ReturnType<typeof setupSetMenuReaders>>;
 let special: typeof fixture.copy;
@@ -92,7 +92,7 @@ useVenueDb({
         })),
         venue.cfg.locale,
       );
-      await setMenuVariants(tx, offer.id, [
+      await writeMenuVariantPrices(tx, offer.id, [
         { variantId: large!.id, price: "2.00" },
         { variantId: small!.id, price: "2.00" },
       ]);

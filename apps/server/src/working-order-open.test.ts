@@ -13,13 +13,7 @@ import {
 } from "@waitron/db";
 import { seedVenueSettings, seedActivityActor, seedBusinessDay } from "@waitron/db/testing/seed.js";
 import * as menu from "@waitron/menu";
-import {
-  createProduct,
-  addProductToMenu,
-  setProductVariants,
-  setMenuVariants,
-  createCategory,
-} from "@waitron/menu";
+import { createProduct, addProductToMenu, setProductVariants, createCategory } from "@waitron/menu";
 import {
   setZoneSalePolicyOverride,
   setRoutingCell,
@@ -67,6 +61,7 @@ import {
   byLine,
   addExtra,
 } from "./testing/working-order.test-support.js";
+import { writeMenuVariantPrices } from "@waitron/menu/test/menu-variant-prices.js";
 
 describe("a sold variant line carries its product and relative variant names", () => {
   const STAFF = "Coffee (Large)";
@@ -217,7 +212,7 @@ describe("parkOrder", () => {
         ],
         LOCALE,
       );
-      await setMenuVariants(tx, offer.id, [
+      await writeMenuVariantPrices(tx, offer.id, [
         { variantId: variants[0]!.id, price: "3.20" },
         { variantId: variants[1]!.id, price: "2.20" },
       ]);

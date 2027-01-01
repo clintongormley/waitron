@@ -42,7 +42,7 @@ import {
   rescheduleMenuPublication,
 } from "./menu-schedule.js";
 import { eq } from "drizzle-orm";
-import { listProductVariants, setMenuVariants, setProductVariants } from "./variants.js";
+import { listProductVariants, setProductVariants } from "./variants.js";
 import { readProductEditor, saveProductEditor } from "./product-editor.js";
 import { moveProductItems, deleteProductItems, setProductAvailability } from "./product-items.js";
 import { createExtraList, getExtraList, updateExtraList } from "./extras.js";
@@ -238,11 +238,10 @@ it("keeps a published include of an inactive menu until the parent is republishe
 it("refuses changes to an inactive menu's draft, device home and publications", async () => {
   const f = await menusFixture(fx.db);
   await publish(f.lunch);
-  const { offer, variantOffer } = await app(async (tx) => {
+  const offer = await app(async (tx) => {
     const offer = await offerOf(tx, f.lunch, f.soup);
-    const variantOffer = await offerOf(tx, f.lunch, f.lemonade);
     await addShortcut(tx, f.lunch, product(f.soup));
-    return { offer, variantOffer };
+    return offer;
   });
   const queued = await queue(f.lunch, later);
   await app(async (tx) => {
@@ -251,7 +250,6 @@ it("refuses changes to an inactive menu's draft, device home and publications", 
       () => saveMenuStructure(tx, f.lunch, { rows: [], prices: [] }),
       () => createSectionIn(tx, f.lunchRoot, { internalName: "Desserts" }),
       () => updateMenuItem(tx, f.lunch, offer, { grossPrice: "9.00" }),
-      () => setMenuVariants(tx, variantOffer, [{ variantId: f.large, price: "8.00" }]),
       () => saveMenuHome(tx, f.lunch, { order: "menu_first", shortcuts: [] }),
       () => cancelMenuPublication(tx, f.lunch, queued.versionId, "person-1", T0),
       () => rescheduleMenuPublication(tx, f.lunch, queued.versionId, later, "person-1", { at: T0 }),

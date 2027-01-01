@@ -23,8 +23,6 @@ import {
   saveSetMenuVariantChoices,
 } from "./set-menus.js";
 
-import { listMenuVariants, setMenuVariantPrice, setMenuVariants } from "./variants.js";
-
 const suite = useMenuDb();
 const app = <T>(fn: (tx: Transaction) => Promise<T>) => withTransaction(suite.db, fn);
 const terms = { kind: "set_menu", setPrice: "14.00" } as const;
@@ -427,22 +425,6 @@ it("updates the draft stamp on menu, structure, surcharge, line and variant writ
   vi.setSystemTime(new Date("2030-02-01T00:00:00Z"));
   await reading();
   expect(await stamp()).toEqual(before);
-});
-
-it("refuses ordinary Prices operations on a set-menu dish", async () => {
-  await app((tx) => addProducts(tx, f.root, [f.wine]));
-  const item = (await reading()).dishes[0]!.menuItemId;
-  await app((tx) => choosing(tx, item, false));
-  const refusal = { code: "set_menu.wrong_place", params: { menuId: f.menuId } };
-  await expect(app((tx) => listMenuVariants(tx, item, f.menuId))).rejects.toMatchObject(refusal);
-  await expect(app((tx) => setMenuVariants(tx, item, [], f.menuId))).rejects.toMatchObject(refusal);
-  await expect(
-    app((tx) => setMenuVariantPrice(tx, item, f.bottle, "8", f.menuId)),
-  ).rejects.toMatchObject(refusal);
-  expect((await reading()).dishes[0]!.variants).toMatchObject([
-    { id: f.glass, included: true, surcharge: "1.50" },
-    { id: f.bottle, included: false, surcharge: null },
-  ]);
 });
 
 it("names the missing menu item when a set-menu variant write uses an item from another menu", async () => {

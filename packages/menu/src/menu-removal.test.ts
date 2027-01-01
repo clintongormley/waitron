@@ -26,7 +26,8 @@ import {
 } from "./operations.js";
 import { readProductEditor, saveProductEditor } from "./product-editor.js";
 import { addMember, addProducts, createSectionIn } from "./sections.js";
-import { listProductVariants, setMenuVariantPrice, setProductVariants } from "./variants.js";
+import { listProductVariants, setProductVariants } from "./variants.js";
+import { writeMenuVariantPrices } from "../test/menu-variant-prices.js";
 
 const fx = useMenuDb();
 beforeEach(async () => {
@@ -96,7 +97,7 @@ async function removalFixture() {
         [croquette, croquetteHalf],
       ] as const) {
         const offer = await offerOf(tx, menuId, productId);
-        await setMenuVariantPrice(tx, offer, variantId, "3.00", menuId);
+        await writeMenuVariantPrices(tx, offer, [{ variantId, price: "3.00" }]);
       }
     await addShortcut(tx, tapas, product(croquette));
     await addShortcut(tx, tapas, product(omelette));
@@ -477,7 +478,10 @@ async function variantFixture() {
       )
     )[1]!.id;
     for (const menuId of [r.tapas, r.terrace])
-      await setMenuVariantPrice(tx, await offerOf(tx, menuId, r.omelette), whole, "6.00", menuId);
+      await writeMenuVariantPrices(tx, await offerOf(tx, menuId, r.omelette), [
+        { variantId: r.omeletteHalf, price: "3.00" },
+        { variantId: whole, price: "6.00" },
+      ]);
     return whole;
   });
   return { ...r, omeletteWhole };
@@ -594,18 +598,6 @@ describe("a variant made Inactive loses its price on every menu", () => {
       expect(await variantsPriced(menuId)).toEqual([{ variantId: r.omeletteWhole, price: "6.00" }]);
       expect(await variantsOffered(menuId)).toEqual([{ id: r.omeletteWhole, menuPrice: "6.00" }]);
     }
-  });
-
-  it("cannot be given a menu price by setMenuVariantPrice", async () => {
-    const r = await variantFixture();
-    await app((tx) => updateProduct(tx, r.omeletteHalf, { active: false }));
-    const offer = await app((tx) => offerOf(tx, r.tapas, r.omelette));
-    expect(
-      await codeOf(() =>
-        app((tx) => setMenuVariantPrice(tx, offer, r.omeletteHalf, "3.20", r.tapas)),
-      ),
-    ).toBe("product.variant_not_found");
-    expect(await menusPricing(r.omeletteHalf)).toEqual([]);
   });
 });
 

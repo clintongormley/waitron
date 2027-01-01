@@ -7,7 +7,7 @@ import { kitchenStations, printJobs, withTransaction, workingOrderLines } from "
 import type { Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { setMenuVariants, setProductVariants, updateProduct } from "@waitron/menu";
+import { setProductVariants, updateProduct } from "@waitron/menu";
 import type { DietaryLabel, ProductAllergens } from "@waitron/menu";
 import { createPrinter, readPrintArea } from "@waitron/printing";
 import type { KitchenAllergyBlock } from "@waitron/module";
@@ -44,6 +44,7 @@ import {
   useSplitExtrasDb,
   type ProductLine,
 } from "./testing/split-extras-venue.js";
+import { writeMenuVariantPrices } from "@waitron/menu/test/menu-variant-prices.js";
 
 const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 beforeAll(() => useSplitExtrasDb(suite.db));
@@ -346,7 +347,7 @@ describe("A1517-3 a dish's own allergens on English station paper", () => {
         s.cfg.locale,
       );
       const offers = await offerProducts(tx);
-      await setMenuVariants(tx, offers.offerFor(s.products.burger), [
+      await writeMenuVariantPrices(tx, offers.offerFor(s.products.burger), [
         { variantId: double!.id, price: "2.00" },
       ]);
       await publishWorkingMenu(tx, offers.menuId);

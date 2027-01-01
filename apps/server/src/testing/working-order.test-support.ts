@@ -22,7 +22,6 @@ import {
   assignMenuToVenue,
   addProductToMenu,
   setProductVariants,
-  setMenuVariants,
   listAvailableProducts,
   priceBasket,
 } from "@waitron/menu";
@@ -57,6 +56,7 @@ import type { DeviceRequestConfig } from "../trading-context.js";
 import { fireLines } from "../working-order-kitchen-fire.js";
 import { fireOrderLines } from "../working-order-kitchen-service.js";
 import { parkOrder, createOpenOrder } from "../working-order-open.js";
+import { writeMenuVariantPrices } from "@waitron/menu/test/menu-variant-prices.js";
 
 export const LOCALE = "es-ES";
 /** An ISO timestamp `minutes` in the past, for backdating a `queued_at` that a band assertion reads. */
@@ -424,7 +424,7 @@ export async function seedVariantOffer(
     ],
     LOCALE,
   );
-  await setMenuVariants(tx, offer.id, [
+  await writeMenuVariantPrices(tx, offer.id, [
     { variantId: variants[0]!.id, price: "3.20" },
     { variantId: variants[1]!.id, price: "2.20" },
   ]);

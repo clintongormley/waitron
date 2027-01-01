@@ -19,7 +19,6 @@ import {
   readSection,
   removeMember,
   requireMenuRoot,
-  setMenuVariants,
   setProductVariants,
   updateProduct,
   writeProductModifiers,
@@ -50,6 +49,7 @@ import { createCourse } from "./kitchen.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import { publishWorkingMenu } from "./testing/publish-menu.js";
 import { joinTables } from "./testing/table-action-fixture.js";
+import { writeMenuVariantPrices } from "@waitron/menu/test/menu-variant-prices.js";
 
 let v: PartyVenue;
 useVenueDb({
@@ -189,7 +189,7 @@ async function nutritionProducts() {
       orderStart: "table",
     });
     const menuItemId = offers.offerFor(parent.id);
-    await setMenuVariants(tx, menuItemId, [{ variantId: variant!.id, price: "3.00" }]);
+    await writeMenuVariantPrices(tx, menuItemId, [{ variantId: variant!.id, price: "3.00" }]);
     await publishWorkingMenu(tx, offers.menuId);
     return { parent, egg, unknown, empty, variant: variant!, menuItemId, list, offers };
   });

@@ -68,7 +68,7 @@ import { draftSection, editStructure, saveFolder } from "../test/menu-structure-
 import { setTakeawayVatRate } from "./takeaway-vat-rates.js";
 import { saveMenuStructure } from "./menu-structure-save.js";
 import { readMenuStructure, type MenuStructureNode } from "./menu-structure.js";
-import { setMenuVariants, setProductVariants } from "./variants.js";
+import { setProductVariants } from "./variants.js";
 import { writeProductModifiers } from "./product-modifiers.js";
 import {
   createUnit,
@@ -80,6 +80,7 @@ import {
 import { deleteOptionList } from "./options.js";
 import { createExtraList, deleteExtraList } from "./extras.js";
 import { libraryImageName, seedLibraryImages } from "../test/library-images.js";
+import { writeMenuVariantPrices } from "../test/menu-variant-prices.js";
 
 const fx = useMenuDb();
 beforeEach(() =>
@@ -799,7 +800,7 @@ describe("menuDocumentHash", () => {
     [
       "the variant's menu price",
       async (tx, f) =>
-        setMenuVariants(tx, await offerOf(tx, f.dinner, f.lemonade), [
+        writeMenuVariantPrices(tx, await offerOf(tx, f.dinner, f.lemonade), [
           { variantId: f.large, price: "4.20" },
         ]),
     ],
@@ -1167,7 +1168,7 @@ describe("diffMenuDocuments", () => {
       const f = await menusFixture(fx.db);
       const price = (set: boolean) =>
         app(async (tx) =>
-          setMenuVariants(tx, await offerOf(tx, f.dinner, f.lemonade), [
+          writeMenuVariantPrices(tx, await offerOf(tx, f.dinner, f.lemonade), [
             { variantId: f.large, price: set ? "3.50" : null },
           ]),
         );
@@ -1844,7 +1845,7 @@ describe("diffMenuDocuments", () => {
         allergens: { sulphites: {} },
         dietOverride: { vegan: "yes" },
       });
-      await setMenuVariants(tx, await offerOf(tx, f.dinner, f.lemonade), [
+      await writeMenuVariantPrices(tx, await offerOf(tx, f.dinner, f.lemonade), [
         { variantId: f.large, price: "4.00" },
       ]);
     });

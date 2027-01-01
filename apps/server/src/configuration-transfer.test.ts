@@ -66,7 +66,6 @@ import {
   readSection,
   sectionMembers,
   sections,
-  setMenuVariantPrice,
   setProductVariants,
   updateOptionList,
   writeProductModifiers,
@@ -203,6 +202,7 @@ import { selfEnrolNodeAgent } from "./join-requests.js";
 import { deletePrinter } from "./printer-delete.js";
 import { stageConfigurationImport } from "./configuration-import.js";
 import { useTestProducer } from "./testing/test-producer.js";
+import { writeMenuVariantPrices } from "@waitron/menu/test/menu-variant-prices.js";
 
 useTestProducer();
 
@@ -4891,7 +4891,7 @@ it("refuses an Inactive product in a menu list and a menu price for an Inactive 
       "es",
     );
     const item = await addProductToMenu(tx, { menuId: menu.id, productId: gin.id });
-    await setMenuVariantPrice(tx, item.id, single!.id, "6.00", menu.id);
+    await writeMenuVariantPrices(tx, item.id, [{ variantId: single!.id, price: "6.00" }]);
     return { gin: gin.id, single: single!.id };
   });
   const versions = await schemaVersionsByModule({ venue: suite.db, node: suite.node }, ALL_MODULES);

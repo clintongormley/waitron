@@ -41,7 +41,6 @@ import {
   readContentLanguages,
   removeMember,
   requireMenuRoot,
-  setMenuVariants,
   setProductVariants,
   updateExtraList,
   updateMenuItem,
@@ -94,6 +93,7 @@ import {
 } from "./testing/bill-payment-fixture.js";
 import type { CounterPaymentBasket } from "./bill-payment-types.js";
 import type { HeldOrderMenuLine } from "./working-order-edit-state.js";
+import { writeMenuVariantPrices } from "@waitron/menu/test/menu-variant-prices.js";
 
 // Exercise the sale path and the chained fiscal write end to end: provision a venue, seed a
 // menu, sell, and read the filed record back.
@@ -245,7 +245,7 @@ async function setupVenue(options: { variants?: boolean } = {}): Promise<{
         ],
         LOCALE,
       );
-      await setMenuVariants(tx, offer.id, [
+      await writeMenuVariantPrices(tx, offer.id, [
         { variantId: variants[0]!.id, price: "4.10" },
         { variantId: variants[1]!.id, price: "4.80" },
       ]);
@@ -494,7 +494,7 @@ describe("counter basket payment", () => {
   it("sells a variant this menu sets nothing for at the variant's own price", async () => {
     const { cfg, zoneId, waterOfferId, variantIds } = await setupVenue({ variants: true });
     await withTransaction(suite.db, async (tx) => {
-      await setMenuVariants(tx, waterOfferId, []);
+      await writeMenuVariantPrices(tx, waterOfferId, []);
       await republishMenus(tx);
     });
     const result = await payCounterCash(
@@ -571,7 +571,7 @@ describe("counter basket payment", () => {
     });
     const workingOrderId = randomUUID();
     await withTransaction(suite.db, async (tx) => {
-      await setMenuVariants(tx, waterOfferId, [
+      await writeMenuVariantPrices(tx, waterOfferId, [
         { variantId: variantIds!.double, price: "4.10" },
         { variantId: variantIds!.unavailable, price: "4.80" },
       ]);
@@ -617,7 +617,7 @@ describe("counter basket payment", () => {
         ],
         LOCALE,
       );
-      await setMenuVariants(tx, waterOfferId, [
+      await writeMenuVariantPrices(tx, waterOfferId, [
         { variantId: variantIds!.double, price: "31.00" },
         { variantId: variantIds!.unavailable, price: "41.00" },
       ]);

@@ -54,7 +54,7 @@ import { createExtraList, getExtraList, updateExtraList } from "./extras.js";
 import { createUnit, updateUnit, assignProductUnit } from "./units.js";
 import { draftSection, editStructure, saveFolder } from "../test/menu-structure-fixture.js";
 import { addMember, removeMember } from "./sections.js";
-import { listProductVariants, setProductVariants, setMenuVariants } from "./variants.js";
+import { listProductVariants, setProductVariants } from "./variants.js";
 import { writeContentLanguages } from "./content-languages.js";
 import { resolveTranslationCells } from "./content-translation-cells.js";
 import { saveContentTranslations } from "./content-translations.js";
@@ -71,6 +71,7 @@ import {
 } from "./option-snapshot-labels.js";
 import { NO_ICE } from "../test/menus-fixture.js";
 import { libraryImageName, seedLibraryImages } from "../test/library-images.js";
+import { writeMenuVariantPrices } from "../test/menu-variant-prices.js";
 
 const fx = useMenuDb();
 beforeEach(async () => {
@@ -1328,7 +1329,7 @@ describe("menuStatus", () => {
         ]!.variants.find((variant) => variant.id === f.large)!.unitPrice;
       expect(await charged()).toBe("3.50");
       await app((tx) =>
-        setMenuVariants(tx, lemonadeOffer, [{ variantId: f.large, price: "3.50" }], f.lunch),
+        writeMenuVariantPrices(tx, lemonadeOffer, [{ variantId: f.large, price: "3.50" }]),
       );
       expect(await charged()).toBe("3.50");
       expect(await states(f)).toEqual({ lunch: "changed", dinner: "current" });
@@ -1775,12 +1776,9 @@ describe("previewMenu", () => {
         ],
         "en",
       );
-      await setMenuVariants(
-        tx,
-        await offerOf(tx, f.dinner, f.lemonade),
-        [{ variantId: f.large, price: "4.50" }],
-        f.dinner,
-      );
+      await writeMenuVariantPrices(tx, await offerOf(tx, f.dinner, f.lemonade), [
+        { variantId: f.large, price: "4.50" },
+      ]);
       return small!.id;
     });
     await publish(f.dinner);
@@ -2388,12 +2386,9 @@ describe("a published menu serves each variant as sellable as it is itself", () 
     await app(async (tx) => {
       // Dinner places Lemonade itself and reaches it through Drinks, which prices Large apart.
       await addMember(tx, f.dinnerRoot, product(f.lemonade));
-      await setMenuVariants(
-        tx,
-        await offerOf(tx, f.drinksMenu, f.lemonade),
-        [{ variantId: f.large, price: "4.20" }],
-        f.drinksMenu,
-      );
+      await writeMenuVariantPrices(tx, await offerOf(tx, f.drinksMenu, f.lemonade), [
+        { variantId: f.large, price: "4.20" },
+      ]);
     });
     const preview = await app((tx) => previewMenu(tx, f.dinner));
     expect(
@@ -2424,12 +2419,9 @@ describe("combined menu publication", () => {
         [f.drinksMenu, "4.20"],
         [bar, "6.00"],
       ] as const)
-        await setMenuVariants(
-          tx,
-          await offerOf(tx, menu, f.lemonade),
-          [{ variantId: f.large, price }],
-          menu,
-        );
+        await writeMenuVariantPrices(tx, await offerOf(tx, menu, f.lemonade), [
+          { variantId: f.large, price },
+        ]);
     });
     const change = (await app((tx) => previewMenu(tx, f.dinner))).changes.find(
       ({ kind }) => kind === "price_changed",
@@ -2441,12 +2433,9 @@ describe("combined menu publication", () => {
     });
     for (const menu of [f.lunch, f.dinner, outer]) await publish(menu);
     await app(async (tx) =>
-      setMenuVariants(
-        tx,
-        await offerOf(tx, f.drinksMenu, f.lemonade),
-        [{ variantId: f.large, price: null }],
-        f.drinksMenu,
-      ),
+      writeMenuVariantPrices(tx, await offerOf(tx, f.drinksMenu, f.lemonade), [
+        { variantId: f.large, price: null },
+      ]),
     );
     const cleared = (await app((tx) => previewMenu(tx, f.dinner))).changes.find(
       ({ kind }) => kind === "price_changed",
@@ -2491,12 +2480,9 @@ describe("combined menu publication", () => {
   it("refuses to publish a variant price clash, writing nothing", async () => {
     const f = await menusFixture(fx.db);
     await app(async (tx) => {
-      await setMenuVariants(
-        tx,
-        await offerOf(tx, f.drinksMenu, f.lemonade),
-        [{ variantId: f.large, price: "4.20" }],
-        f.drinksMenu,
-      );
+      await writeMenuVariantPrices(tx, await offerOf(tx, f.drinksMenu, f.lemonade), [
+        { variantId: f.large, price: "4.20" },
+      ]);
     });
     await publish(f.dinner);
     await app((tx) => addMember(tx, f.dinnerRoot, product(f.lemonade)));
@@ -2603,12 +2589,9 @@ it.each([false, true])(
     if (followsProduct) await app((tx) => updateProduct(tx, f.large, { unitPrice: null }));
     await publish(menuId);
     await app(async (tx) =>
-      setMenuVariants(
-        tx,
-        await offerOf(tx, f.drinksMenu, f.lemonade),
-        [{ variantId: f.large, price: "4.20" }],
-        f.drinksMenu,
-      ),
+      writeMenuVariantPrices(tx, await offerOf(tx, f.drinksMenu, f.lemonade), [
+        { variantId: f.large, price: "4.20" },
+      ]),
     );
     const changes = (await app((tx) => previewMenu(tx, menuId))).changes;
     expect(changes).toContainEqual(
@@ -2818,19 +2801,13 @@ describe("review regressions", () => {
       });
       await publish(f.dinner);
       await app(async (tx) => {
-        await setMenuVariants(
-          tx,
-          await offerOf(tx, f.drinksMenu, f.lemonade),
-          [{ variantId: f.large, price: "4.20" }],
-          f.drinksMenu,
-        );
+        await writeMenuVariantPrices(tx, await offerOf(tx, f.drinksMenu, f.lemonade), [
+          { variantId: f.large, price: "4.20" },
+        ]);
         if (otherSource === "own")
-          await setMenuVariants(
-            tx,
-            await offerOf(tx, f.dinner, f.lemonade),
-            [{ variantId: small, price: "2.50" }],
-            f.dinner,
-          );
+          await writeMenuVariantPrices(tx, await offerOf(tx, f.dinner, f.lemonade), [
+            { variantId: small, price: "2.50" },
+          ]);
         else
           await setProductVariants(
             tx,
@@ -2927,18 +2904,12 @@ it("retains two direct included sources for independent variant edits", async ()
   });
   await publish(f.dinner);
   await app(async (tx) => {
-    await setMenuVariants(
-      tx,
-      await offerOf(tx, f.drinksMenu, f.lemonade),
-      [{ variantId: setup.large, price: "4.20" }],
-      f.drinksMenu,
-    );
-    await setMenuVariants(
-      tx,
-      await offerOf(tx, setup.second, f.lemonade),
-      [{ variantId: setup.small, price: "2.20" }],
-      setup.second,
-    );
+    await writeMenuVariantPrices(tx, await offerOf(tx, f.drinksMenu, f.lemonade), [
+      { variantId: setup.large, price: "4.20" },
+    ]);
+    await writeMenuVariantPrices(tx, await offerOf(tx, setup.second, f.lemonade), [
+      { variantId: setup.small, price: "2.20" },
+    ]);
   });
   const preview = await app((tx) => previewMenu(tx, f.dinner));
   expect(preview.clashes).toEqual([]);

@@ -14,12 +14,11 @@ import {
   listProductVariants,
   setProductVariants,
   variantsOfProducts,
-  listMenuVariants,
-  setMenuVariants,
   parentsWithActiveVariants,
 } from "./variants.js";
 import { createUnit } from "./units.js";
 import { useMenuDb } from "../test/fixtures.js";
+import { readMenuVariantPrices, writeMenuVariantPrices } from "../test/menu-variant-prices.js";
 
 // Aggregate round-trips. The cases with two transactions started together are in
 // variants.db.test.ts.
@@ -36,6 +35,8 @@ const variant = (name: string, unitPrice: string) => ({
   available: true,
 });
 const run = <T>(fn: (tx: Transaction) => Promise<T>) => withTransaction(fx.db, fn);
+
+const offerPrices = () => run((tx) => readMenuVariantPrices(tx, menuId, offerId));
 
 beforeEach(async () => {
   await seedTaxpayer(fx.db);
@@ -189,12 +190,12 @@ describe("product variants", () => {
     const variants = await run((tx) =>
       setProductVariants(tx, productId, [variant("Small", "2.00"), variant("Large", "3.00")], "en"),
     );
-    expect(await run((tx) => listMenuVariants(tx, offerId))).toEqual([
+    expect(await offerPrices()).toEqual([
       { variantId: variants[0]!.id, price: null },
       { variantId: variants[1]!.id, price: null },
     ]);
     await run((tx) =>
-      setMenuVariants(tx, offerId, [{ variantId: variants[0]!.id, price: "4.00" }]),
+      writeMenuVariantPrices(tx, offerId, [{ variantId: variants[0]!.id, price: "4.00" }]),
     );
     await run((tx) =>
       setProductVariants(
@@ -204,7 +205,7 @@ describe("product variants", () => {
         "en",
       ),
     );
-    const overrides = await run((tx) => listMenuVariants(tx, offerId));
+    const overrides = await offerPrices();
     expect(overrides).toEqual([
       { variantId: variants[0]!.id, price: "4.00" },
       { variantId: variants[1]!.id, price: null },
@@ -269,46 +270,6 @@ describe("product variants", () => {
     ).toEqual([
       { id: variants[1]!.id, active: true },
       { id: variants[0]!.id, active: false },
-    ]);
-  });
-
-  it("refuses to override a variant belonging to another product and stores no override", async () => {
-    const [foreign] = await run(async (tx) => {
-      const unit = await createUnit(
-        tx,
-        {
-          staffName: "Plate",
-          staffAbbreviation: "su",
-          name: { en: "plate" },
-          precision: 0,
-          abbreviation: { en: "pl" },
-        },
-        "en",
-      );
-      const other = await createProduct(tx, {
-        categoryId: null,
-        name: "Bravas",
-        unitId: unit.id,
-        unitPrice: "6.00",
-      });
-      return setProductVariants(tx, other.id, [variant("Half portion", "4.00")], "en");
-    });
-    const [own] = await run((tx) =>
-      setProductVariants(tx, productId, [variant("Small", "2.00")], "en"),
-    );
-    await expect(
-      run((tx) =>
-        setMenuVariants(tx, offerId, [
-          { variantId: own!.id, price: "4.00" },
-          { variantId: foreign!.id, price: "5.00" },
-        ]),
-      ),
-    ).rejects.toMatchObject({
-      code: "product.variant_not_found",
-      params: { variantId: foreign!.id },
-    });
-    expect(await run((tx) => listMenuVariants(tx, offerId))).toEqual([
-      { variantId: own!.id, price: null },
     ]);
   });
 
