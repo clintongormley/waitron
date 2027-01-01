@@ -450,11 +450,13 @@ describe("complete backup verification", () => {
       }
       f.entries[1] = { name: "db.dump", bytes: await readFile(f.databasePath) };
       await seal(f);
+      const place = vi.spyOn(placement, "placeBackupDatabase");
       expect(await verify(f)).toMatchObject({
         status: "invalid",
         reason: "sqlite_integrity",
         modules: [],
       });
+      expect(place).not.toHaveBeenCalled();
     });
     it("checks the placed copy independently", async () => {
       const f = await fixture();
