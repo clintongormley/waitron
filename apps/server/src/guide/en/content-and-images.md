@@ -110,6 +110,7 @@ to replace existing translations or correct names in your main language.
 
 For one product or variant, choose **Edit translations** in its form, then **Translate**.
 You can keep typing while you wait. Choose **Done** to return to the form.
+If you choose **Done** before suggestions arrive, any names you haven’t filled in stay blank.
 
 Choose **Review** to check one item at a time. Use **Languages** to choose which translations
 to see alongside your main language. Edit a purple suggestion or use its arrow to restore the

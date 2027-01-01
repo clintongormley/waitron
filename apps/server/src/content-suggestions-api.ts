@@ -114,7 +114,12 @@ export function mountContentSuggestionsApi(
       });
       const reply = runner!.draft(JSON.stringify(job), c.req.raw.signal);
       deps.wake();
-      return c.json(await reply);
+      try {
+        return c.json(await reply);
+      } catch (error) {
+        if (c.req.raw.signal.aborted) return c.body(null, 204);
+        throw error;
+      }
     }),
   );
 

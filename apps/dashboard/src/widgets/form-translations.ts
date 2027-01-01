@@ -13,6 +13,7 @@ import type { ContentSuggestionView } from "@waitron/menu/src/content-suggestion
 import { isUnreachableReadError } from "@waitron/dashboard-kit";
 import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
+import { codeMessage, codeOf, paramsOf } from "../i18n/codes.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { keepName, TranslationDrafts } from "./content-translations-model.js";
 import type { TranslationWindowChange } from "./content-translations-window.js";
@@ -145,7 +146,13 @@ export function translatedField(
                     size="sm"
                     aria-label=${[t("translations.keep_as_is"), formLanguageName(language)].join(", ")}
                     ?disabled=${context.busy}
-                    @click=${() => keep({ edits: [...(reviewed?.edits ?? []), keepName(saved)] })}
+                    @click=${(event: Event) => {
+                      const root = (event.currentTarget as HTMLElement).getRootNode() as ShadowRoot;
+                      keep({ edits: [...(reviewed?.edits ?? []), keepName(saved)] });
+                      queueMicrotask(() =>
+                        root.querySelector<HTMLElement>(".translation-action wt-button")?.focus(),
+                      );
+                    }}
                     >${t("translations.keep_as_is")}</wt-button
                   >`
                 : nothing
@@ -538,12 +545,16 @@ export class FormTranslations extends LitElement {
       );
       if (request.signal.aborted) return;
       this.#drafts.unnamed = reply.placeholder;
-      for (const cell of this.item.cells) {
-        const text = reply.names[cell.language];
-        if (this.#pending?.has(cell.language) && text) this.#drafts.suggestBlank(cell, text);
-      }
-    } catch {
-      if (!request.signal.aborted) this.#error = t("suggestions.load_error");
+      const window = this.shadowRoot!.querySelector("dashboard-content-translation-window")!;
+      const focus = this.shadowRoot!.activeElement?.parentElement === window;
+      const filled = this.item.cells.filter(
+        (cell) => this.#pending?.has(cell.language) && reply.names[cell.language],
+      );
+      for (const cell of filled) this.#drafts.suggestBlank(cell, reply.names[cell.language]!);
+      if (focus && filled[0]) void window.focusCell(filled[0]);
+    } catch (error) {
+      if (!request.signal.aborted)
+        this.#error = codeMessage(codeOf(error), currentLocale(), paramsOf(error));
     } finally {
       this.#pending = undefined;
       this.#request = undefined;
@@ -579,7 +590,7 @@ export class FormTranslations extends LitElement {
           if (event.key === "Enter") event.stopPropagation();
         }}
         .rows=${[this.item]}
-        .contextName=${this.item.kind === "product" ? this.category : undefined}
+        .contextName=${this.item.kind === "product" ? this.category : this.parentName}
         .languages=${this.config.languages}
         .drafts=${this.#drafts}
         .width=${phone ? "phone" : "desktop"}
@@ -588,6 +599,7 @@ export class FormTranslations extends LitElement {
         .parentDescriptions=${this.parentDescriptions}
         .translating=${this.#pending}
         @translation-change=${(event: CustomEvent<TranslationWindowChange>) => {
+          this.#error = "";
           if (this.#pending) {
             this.#pending = new Set(this.#pending);
             this.#pending.delete(event.detail.cell.language);
@@ -595,6 +607,7 @@ export class FormTranslations extends LitElement {
           this.#change();
         }}
         @description-change=${(event: CustomEvent<Texts>) => {
+          this.#error = "";
           this.#descriptions = event.detail;
           this.#change();
         }}
@@ -627,7 +640,6 @@ export class FormTranslations extends LitElement {
           ?disabled=${action.unchanged}
           @click=${() => {
             this.shadowRoot!.querySelector("wt-modal")!.closeAfter("saved");
-            this.#request?.abort();
             this.done(this.#result());
           }}
           >${t("action.done")}</wt-button

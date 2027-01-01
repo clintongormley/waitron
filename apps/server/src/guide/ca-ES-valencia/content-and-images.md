@@ -113,6 +113,7 @@ corresponga si també vols substituir traduccions o corregir noms en l’idioma 
 
 Per a un sol producte o variant, tria **Edita les traduccions** al formulari i després **Traduïx**.
 Pots continuar escrivint mentres esperes. Prem **Fet** per a tornar al formulari.
+Si prems **Fet** abans de rebre els suggeriments, els noms que no hages escrit quedaran en blanc.
 
 Tria **Revisa** per veure un element cada vegada. A **Idiomes**, tria quines traduccions vols
 veure al costat de l’idioma principal. Edita el suggeriment de color morat o prem la fletxa per

@@ -693,3 +693,30 @@ it("keeps an outside draft request open through polling and refuses a competing 
     await f.close();
   }
 });
+
+it("ends a cancelled item request without an internal error", async () => {
+  const f = await connected();
+  try {
+    await bread();
+    const http = new Hono();
+    const log = vi.fn();
+    mountContentSuggestionsApi(
+      http,
+      { db: suite.db, connection: f.client, context, isPrimary: () => true, wake },
+      log,
+    );
+    const client = new AbortController();
+    const reply = http.request(ITEM, {
+      method: "POST",
+      headers: { cookie: managerCookie, origin: ORIGIN, "content-type": "application/json" },
+      body: draft,
+      signal: client.signal,
+    });
+    await vi.waitFor(() => expect(wake).toHaveBeenCalledOnce());
+    client.abort();
+    expect((await reply).status).toBe(204);
+    expect(log).not.toHaveBeenCalledWith("error", "menu.failed", expect.anything());
+  } finally {
+    await f.close();
+  }
+});

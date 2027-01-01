@@ -175,7 +175,9 @@ If a name marked **Out of date** still fits, choose **Keep as it is** beside it.
 Save the product to clear the warning for that language.
 
 If your venue has Translate all switched on in Waitron Cloud, choose **Translate** to fill blank
-names, even before you save a new product or variant. You can undo each suggestion separately.
+names, even before you save a new product or variant.
+Name the product first. For a variant, name both the product and the variant.
+You can undo each suggestion separately.
 Type descriptions yourself.
 
 ## Give the product a main category {#category}

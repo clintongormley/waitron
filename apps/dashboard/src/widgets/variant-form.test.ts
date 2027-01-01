@@ -651,6 +651,10 @@ it("stages an unchanged variant name for its parent on Save", async () => {
     .getByRole("button", { name: new RegExp(t("translations.keep_as_is")) })
     .click({ timeout: 2000 });
   expect(el.shadowRoot!.textContent).toContain(t("translations.not_saved"));
+  const editButton = el.shadowRoot!.querySelector(".translation-action wt-button")!;
+  expect(editButton.shadowRoot!.activeElement).toBe(
+    page.getByRole("button", { name: t("content_languages.edit_translations") }).element(),
+  );
   await click(el, "variant-save");
   expect(submit.mock.calls[0]![0].detail.value.reviewedNames).toEqual({ edits: [edit] });
 });
@@ -671,6 +675,7 @@ it("sends the draft variant with its parent and stages the translated name", asy
   await page
     .getByRole("button", { name: t("suggestions.translate"), exact: true })
     .click({ timeout: 2000 });
+  await expect.element(page.getByText("· Soup", { exact: false })).toBeVisible();
   expect(suggestDraftNames).toHaveBeenCalledWith(
     {
       kind: "variant",

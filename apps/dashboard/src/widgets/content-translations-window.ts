@@ -185,6 +185,10 @@ export class ContentTranslationWindow extends LitElement {
         justify-content: space-between;
         gap: var(--wt-space-2);
       }
+      .item-details.form {
+        grid-column: 1 / -1;
+        min-block-size: var(--wt-space-6);
+      }
       .item-details span {
         font-size: var(--wt-font-size-sm);
       }
@@ -459,9 +463,10 @@ export class ContentTranslationWindow extends LitElement {
           }
           ${
             this.drafts.reviewing
-              ? html`<div class="item-details">
+              ? html`<div class=${this.fieldsOnly ? "item-details form" : "item-details"}>
                   <span class="image-file"
-                    >${t(`content_gaps.kind_${row.kind}`)}${this.contextName ? ` · ${this.contextName}` : row.parent && row.parent.name !== row.name ? ` · ${row.parent.name}` : nothing}</span
+                    ><span>${t(`content_gaps.kind_${row.kind}`)}</span
+                    >${this.contextName ? ` · ${this.contextName}` : this.contextName === undefined && row.parent && row.parent.name !== row.name ? ` · ${row.parent.name}` : nothing}</span
                   >
                   <slot></slot>
                 </div>`

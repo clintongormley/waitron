@@ -75,7 +75,7 @@ async function open(saved = true, api = {}, languages = ["en", "fr"]) {
   await expect.element(button).toBeVisible();
   const fields = el.shadowRoot!.querySelector("dashboard-content-translation-window")!.shadowRoot!;
   const area = fields.querySelectorAll("wt-textarea")[1]!.shadowRoot!.querySelector("textarea")!;
-  return { button, fields, area, done, cancel, value };
+  return { el, button, fields, area, done, cancel, value };
 }
 
 it("returns the waiting name and typed description together only on Done", async () => {
@@ -197,6 +197,9 @@ it("asks only on Translate and lets staff undo a private name before Done", asyn
   reply.resolve({ names: { fr: "Cup suggestion" } });
   await vi.waitFor(() => expect(input.value).toBe("Cup suggestion"));
   expect(input.suggestion).toBeTruthy();
+  await vi.waitFor(() =>
+    expect(input.shadowRoot!.activeElement).toBe(input.shadowRoot!.querySelector("input")),
+  );
   expect(fields.querySelector("wt-spinner")).toBeNull();
   await expect.element(button).toBeEnabled();
   expect(translate().query()).toBeNull();
@@ -263,10 +266,9 @@ it("shows a failed request above the buttons and still accepts a typed name", as
   const { input, button, reply, done } = await paid();
   await translate().click();
   reply.reject(new Error("offline"));
-  await expect
-    .element(page.getByText("Translation suggestions could not be loaded."))
-    .toBeVisible();
+  await expect.element(page.getByText("Request unsuccessful, please try again.")).toBeVisible();
   await userEvent.fill(input.shadowRoot!.querySelector("input")!, "Mine");
+  expect(page.getByText("Request unsuccessful, please try again.").query()).toBeNull();
   await button.click();
   expect(done.mock.calls[0]![0].customerName.fr).toBe("Mine");
 });
@@ -312,8 +314,10 @@ it("keeps regional names editable without asking for them", async () => {
 it("keeps Undo after typing over a private suggestion", async () => {
   const { input, reply, button } = await paid();
   await translate().click();
+  const top = input.getBoundingClientRect().top;
   reply.resolve({ names: { fr: "Cup" } });
   await vi.waitFor(() => expect(input.value).toBe("Cup"));
+  expect(input.getBoundingClientRect().top).toBe(top);
   await userEvent.fill(input.shadowRoot!.querySelector("input")!, "Mug");
   expect(input.suggestion).toBeFalsy();
   await page.getByRole("button", { name: "Undo suggestion" }).click({ timeout: 1500 });
@@ -336,4 +340,22 @@ it("explains a blank when Cloud cannot identify the item", async () => {
   await expect
     .element(page.getByText("This name doesn't say what it is, so there is no suggestion."))
     .toBeVisible();
+});
+
+it("shows the refusal from the translation service", async () => {
+  const { reply, input } = await paid();
+  await translate().click();
+  reply.reject({ code: "content.suggestion_limit_reached", params: { fits: 0 } });
+  await expect.element(page.getByText("This month's translation limit is reached.")).toBeVisible();
+  await userEvent.fill(input.shadowRoot!.querySelector("input")!, "Typed");
+  expect(page.getByText("This month's translation limit is reached.").query()).toBeNull();
+});
+
+it("leaves a cleared category out of the item details", async () => {
+  const { el, fields } = await open(false);
+  el.category = null;
+  await el.updateComplete;
+  await vi.waitFor(() =>
+    expect(fields.querySelector(".item-details")?.textContent).not.toContain("Drinks"),
+  );
 });

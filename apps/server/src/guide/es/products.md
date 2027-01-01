@@ -184,7 +184,9 @@ Si un nombre marcado como **Sin actualizar** sigue siendo correcto, elige **Deja
 Guarda el producto para quitar el aviso de ese idioma.
 
 Si tu local tiene Traducir todo activado en Waitron Cloud, pulsa **Traducir** para rellenar los
-nombres en blanco, incluso antes de guardar un producto o una variante nueva. Puedes deshacer cada
+nombres en blanco, incluso antes de guardar un producto o una variante nueva.
+Ponle nombre al producto primero. Para una variante, ponles nombre al producto y a la variante.
+Puedes deshacer cada
 sugerencia por separado. Escribe las descripciones a mano.
 
 ## Da al producto una categoría principal {#category}

@@ -118,6 +118,7 @@ nombres en el idioma principal.
 
 Para un solo producto o variante, elige **Editar traducciones** en el formulario y luego **Traducir**.
 Puedes seguir escribiendo mientras esperas. Pulsa **Listo** para volver al formulario.
+Si pulsas **Listo** antes de recibir las sugerencias, los nombres que no hayas escrito quedarán en blanco.
 
 Elige **Revisar** para ver un elemento cada vez. En **Idiomas**, elige qué traducciones quieres
 ver junto al idioma principal. Puedes editar una sugerencia en morado o pulsar su flecha para

@@ -173,7 +173,9 @@ Se un nome marcado como **Sen actualizar** segue a ser correcto, escolle **Déix
 Garda o produto para quitar o aviso dese idioma.
 
 Se tes activada a opción Traduce todo en Waitron Cloud, preme **Traduce** para cubrir os nomes en
-branco, mesmo antes de gardar un produto ou unha variante nova. Podes desfacer cada suxestión por
+branco, mesmo antes de gardar un produto ou unha variante nova.
+Ponlle nome ao produto primeiro. Para unha variante, ponlles nome ao produto e á variante.
+Podes desfacer cada suxestión por
 separado. Escribe as descricións á man.
 
 ## Asígnalle unha categoría principal {#category}

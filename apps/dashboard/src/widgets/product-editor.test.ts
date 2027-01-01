@@ -8456,6 +8456,9 @@ it("keeps only the chosen out-of-date name on the product's Save", async () => {
 });
 
 it("sends the draft staff name and category from the product editor", async () => {
+  const size = [globalThis.innerWidth, globalThis.innerHeight] as const;
+  onTestFinished(() => page.viewport(...size));
+  await page.viewport(1280, 850);
   const suggestDraftNames = vi.fn().mockResolvedValue({ names: { fr: "House blend" } });
   const el = await mountWithPhoto({
     value: { ...product, categoryId: "snacks", customerName: { en: "Coffee" } },
@@ -8470,6 +8473,11 @@ it("sends the draft staff name and category from the product editor", async () =
   await input(el, "name", "New coffee");
   const fields = await translationFields(el);
   expect(fields.querySelector(".item-details")?.textContent).toContain("Appetisers");
+  const button = fields.querySelector("slot")!.assignedElements()[0]!;
+  expect(button.getBoundingClientRect().right).toBeCloseTo(
+    fields.querySelector(".fields")!.getBoundingClientRect().right,
+    0,
+  );
   await page
     .getByRole("button", { name: t("suggestions.translate"), exact: true })
     .click({ timeout: 2000 });

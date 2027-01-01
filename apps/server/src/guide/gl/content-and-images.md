@@ -115,6 +115,7 @@ corresponda se tamén queres substituír traducións ou corrixir nomes no idioma
 
 Para un só produto ou variante, escolle **Edita as traducións** no formulario e logo **Traduce**.
 Podes seguir escribindo mentres agardas. Preme **Feito** para volver ao formulario.
+Se premes **Feito** antes de recibir as suxestións, os nomes que non escribises quedarán en branco.
 
 Escolle **Revisa** para ver un elemento de cada vez. En **Idiomas**, escolle que traducións
 queres ver xunto ao idioma principal. Edita a suxestión en morado ou preme a frecha para

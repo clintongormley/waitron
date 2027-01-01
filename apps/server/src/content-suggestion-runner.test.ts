@@ -1563,3 +1563,24 @@ it("abandons a running draft on disconnect and releases a failed job before serv
     await f.close();
   }
 });
+
+it.each([
+  ["capStop", "content.suggestion_limit_reached"],
+  ["consentWithdrawn", "content.suggestion_consent_required"],
+  ["providerDown", "content.suggestion_service_unavailable"],
+] as const)("returns the draft refusal after release for %s", async (failure, code) => {
+  const f = await connected();
+  try {
+    await venue([]);
+    f[failure](true);
+    const runner = createContentSuggestionRunner(deps(f));
+    const reply = expect(
+      runner.draft(OTHER_BODY, new AbortController().signal),
+    ).rejects.toMatchObject({ code });
+    await runToIdle(runner);
+    await reply;
+    expect(actions(f).at(-1)).toBe(RELEASE);
+  } finally {
+    await f.close();
+  }
+});

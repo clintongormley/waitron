@@ -175,7 +175,9 @@ Si un nom marcat com a **Sense actualitzar** encara és correcte, tria **Deixa-h
 Guarda el producte per llevar l’avís d’eixe idioma.
 
 Si tens activat Traduïx-ho tot a Waitron Cloud, prem **Traduïx** per a omplir els noms en blanc,
-fins i tot abans de guardar un producte o una variant nova. Pots desfer cada suggeriment per
+fins i tot abans de guardar un producte o una variant nova.
+Posa nom al producte primer. Per a una variant, posa nom al producte i a la variant.
+Pots desfer cada suggeriment per
 separat. Escriu les descripcions a mà.
 
 ## Dona una categoria principal al producte {#category}

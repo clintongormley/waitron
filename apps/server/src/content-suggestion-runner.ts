@@ -205,13 +205,17 @@ export function createContentSuggestionRunner(deps: ContentSuggestionRunnerDeps)
             jobId = (await translation.submit(id, body, signal)).jobId;
             return "again";
           }
-          const { state } = await translation.status(jobId, signal);
+          const { state, reason } = await translation.status(jobId, signal);
           if (state === "queued" || state === "running") return "wait";
           const page = state === "done" ? await translation.collect(jobId, 0, signal) : null;
           await translation.release(jobId, signal);
           finished = true;
           const result = page?.results[0];
-          if (!result) throw new AppError("cloud.request_unavailable", {});
+          if (!result && reason === "limit_reached")
+            throw new AppError("content.suggestion_limit_reached", { fits: 0 });
+          if (!result && reason === "consent_required")
+            throw new AppError("content.suggestion_consent_required", {});
+          if (!result) throw new AppError("content.suggestion_service_unavailable", {});
           resolve({ names: result.names, placeholder: result.placeholder });
         } catch (error) {
           if (started && !finished && !submitRefusal(error))
