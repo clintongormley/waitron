@@ -352,7 +352,7 @@ it("offers to create a Cloud account when the venue is not connected", async () 
   await document.fonts.ready;
   const primary = connect.getBoundingClientRect();
   const signup = link.getBoundingClientRect();
-  expect(signup.top).toBeGreaterThan(primary.bottom);
+  expect(primary.top).toBeGreaterThan(signup.bottom);
   expect(signup.width).toBe(primary.width);
   expect(signup.height).toBe(primary.height);
   expect(getComputedStyle(link).borderTopStyle).toBe("solid");

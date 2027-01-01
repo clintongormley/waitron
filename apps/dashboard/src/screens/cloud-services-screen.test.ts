@@ -356,6 +356,12 @@ it("offers restored server reconnection and a synchronous busy guard", async () 
   expect(warning.getBoundingClientRect().bottom).toBeLessThan(
     el.shadowRoot!.querySelector("#connect")!.getBoundingClientRect().top,
   );
+  el.style.width = "704px";
+  const request = el.shadowRoot!.querySelector("#request-reconnection")!;
+  expect(request.previousElementSibling?.id).toBe("connect");
+  expect(request.getBoundingClientRect().right).toBe(
+    request.parentElement!.getBoundingClientRect().right,
+  );
   click(el, "request-reconnection");
   click(el, "request-reconnection");
   expect(calls.filter((url) => url.endsWith("/replacement/prepare"))).toHaveLength(1);
