@@ -198,6 +198,12 @@ there; the list at the top of its Patterns says which file holds which. Who deci
     never the removed table's name. Until it is answered, a guest's request shows both warnings as a
     Booked booking does, and counts as the other party in "booked twice". It has the status
     "Requested" («Solicitada») and no button or ⋮.
+  - **Email not delivered (built; no booking has an email address yet, so none shows it):** a booking
+    whose last email could not be delivered says "Email not delivered" («Correo no entregado») in the
+    warning lozenge, on its own line under the name, after the note and before the payments, 4 px
+    from the lines above and below, whatever its status. It goes when a later email is sent, or when
+    the address that refused it is changed. A reminder that was too late to send does not show it.
+    Find a customer and the till do not show it.
   - **Its actions (built):** on a wide screen Seat, or Complete once seated, is the row's only button,
     outlined, in the ⋮ column; on a phone it is first in ⋮. It reads "Seat…" when it asks for a table.
     Seat shows only on the booking's own business day, also on Find a customer. The ⋮ has Record a
