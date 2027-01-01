@@ -1,5 +1,6 @@
 import {
   readTaxpayer,
+  readVenue,
   readVenueStaffLanguage,
   saveVenueFields,
   venueCredentials,
@@ -10,6 +11,7 @@ import {
 import type { WaitronModule } from "@waitron/module";
 import { AppError } from "@waitron/shared";
 import {
+  assertImportedDayStart,
   buildConfigurationBundle,
   restrictedPermissions,
   importConfigurationTables,
@@ -33,8 +35,6 @@ export interface GoLiveParts {
   readonly modules: readonly WaitronModule[];
   readonly documents: readonly GoLiveDocument[];
   readonly versions: Record<string, number>;
-  /** Moves the opening hours to live's start of day. */
-  readonly moveHours?: (bundle: BoxBundle) => BoxBundle;
 }
 
 const scopeOf = (copy: GoLiveCopy, sameTaxpayer: boolean, parts: GoLiveParts) =>
@@ -75,7 +75,7 @@ export async function boxBundle(
     parts.versions,
     restrictedPermissions(modules),
   );
-  const box: BoxBundle = {
+  return {
     ...bundle,
     ...(parts.preparation && { preparation: await parts.preparation(source) }),
     settings: changedSettings(bundle.settings, copy, sameTaxpayer, parts.documents),
@@ -92,7 +92,6 @@ export async function boxBundle(
     },
     neverAFile: true,
   };
-  return parts.moveHours?.(box) ?? box;
 }
 
 /** Copies practice's setup, sign-ins and pairings into live, inside the transaction that makes live. */
@@ -116,6 +115,7 @@ export async function copyVenue(
       staffLanguage: await readVenueStaffLanguage(tx),
     };
   });
+  assertImportedDayStart(bundle, (await readVenue(target)).dayCutover);
   await importConfigurationTables(
     target,
     bundle,

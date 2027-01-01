@@ -38,7 +38,7 @@ import { copyMigrationsRoot } from "./testing/boot-harness.js";
 import { connectedStart } from "./testing/connected-start.js";
 import { fullPractice, ring, SESSIONS } from "./testing/full-practice.js";
 import { agency, CERTIFICATE, saveCertificate } from "./testing/go-live-agency.js";
-import { confirmMasterKey, diskHost, nightHours, sell } from "./testing/go-live.js";
+import { confirmMasterKey, diskHost, sell } from "./testing/go-live.js";
 import { createHourTestClock } from "./testing/hour-test-clock.js";
 import { rowsIn } from "./testing/missing-ids.js";
 import { confineTo } from "./testing/session-holding.js";
@@ -336,20 +336,17 @@ const steps: [string, string, boolean, (box: Box) => unknown][] = [
   ),
   [
     "the copy",
-    "setup.import_hours",
+    "setup.request_invalid",
     true,
     (box) => {
       // Live takes practice's start of day, so only a change after the second look can differ.
-      box.request.before.venue.dayCutover = "03:00:00";
-      box.at.wait = () => dayStartsAt("03:00:00");
       box.at.look = async () => {
         const read = source.db.withReadTransaction;
         const reads = vi.spyOn(source.db, "withReadTransaction");
         onTestFinished(() => reads.mockRestore());
         reads.mockImplementationOnce(async (body) => {
           const looked = await read(body);
-          await dayStartsAt("06:00:00");
-          await nightHours(source.db, "2035-12-31");
+          await dayStartsAt("03:00:00");
           return looked;
         });
       };

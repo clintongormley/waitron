@@ -130,8 +130,10 @@ export const venueGl: Record<keyof typeof venueEn, string> = {
   "venue.hint.city": "Poboa ou cidade",
   "venue.help.province":
     "A provincia debe corresponder ao código postal. Determina o territorio fiscal e o fuso horario.",
+  "venue.hint.imported_day_start":
+    "Podes cambiar esta hora en Axustes do local despois da configuración.",
   "venue.help.day_cutover":
-    "As vendas anteriores a esta hora pertencen ao día comercial anterior. Escolle unha hora en que o local estea pechado. As contas de mesa que sigan abertas entón reciben o seu tícket, sen imprimilo.",
+    "As vendas anteriores a esta hora pertencen ao día comercial anterior. O local debería estar pechado a esa hora. As contas de mesa que sigan abertas entón reciben o seu tícket, sen imprimilo.",
   "venue.error.invoice_locales": "Escolle o idioma predeterminado do recibo.",
   "venue.error.tax_id":
     "Introduce un número de identificación fiscal válido para o país escollido.",

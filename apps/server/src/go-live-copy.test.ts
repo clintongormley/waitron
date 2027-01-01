@@ -201,17 +201,22 @@ it.each([
   expect(live!.bucket).toEqual({ ...practice!.bucket, prefix: `${root}${live!.streamId}` });
 });
 
-it.each([
-  ["another start of day converts the opening hours", "03:00", ["5 20:00 03:00", "6 03:00 05:00"]],
-  ["the same start of day leaves them as they are", "06:00", ["5 20:00 05:00"]],
-])("%s", async (_name, dayCutover, expected) => {
+it("refuses a different start even when the hours could split", async () => {
   const { administrator } = await practiceVenue(source);
   await nightHours(source.db);
-  await copyPractice(source, target, administrator, { ...today, dayCutover });
+  await expect(
+    copyPractice(source, target, administrator, { ...today, dayCutover: "03:00" }),
+  ).rejects.toMatchObject({ code: "setup.request_invalid", params: { field: "dayCutover" } });
+});
+
+it("keeps overnight hours on their original day", async () => {
+  const { administrator } = await practiceVenue(source);
+  await nightHours(source.db);
+  await goLive(administrator);
   const nights = rowsIn(target.db, "opening_hours").filter(({ kind }) => kind === "closed");
   const time = (value: unknown) => String(value).slice(0, 5);
   const read = nights.map((n) => `${n.weekday} ${time(n.starts_at)} ${time(n.ends_at)}`);
-  expect([...new Set(read)].sort()).toEqual(expected);
+  expect([...new Set(read)].sort()).toEqual(["5 20:00 05:00"]);
 });
 
 const switchedOff = { overrides: new Map(OFF.map((name) => [name, false])) };

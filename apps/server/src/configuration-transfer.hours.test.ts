@@ -25,7 +25,7 @@ const source = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null
 const target = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 
 it.each(["08:00", "12:00"])(
-  "keeps staff, guests and pickup hours at a %s start",
+  "refuses a %s start and keeps staff, guests and pickup hours at the original start",
   async (dayCutover) => {
     const practice = await practiceVenue(source);
     const whole = dayCutover === "08:00";
@@ -78,7 +78,13 @@ it.each(["08:00", "12:00"])(
       });
     await check(source);
     const bundle = await practice.exported();
-    const venue = { ...practiceRequest(), dayCutover };
+    const venue = practiceRequest();
+    await expect(
+      configurationImport({ bundle }, { venue: target.db, node: target.node }, ALL_MODULES, {
+        venue: { ...venue, dayCutover },
+        environment: "preproduction",
+      }),
+    ).rejects.toMatchObject({ code: "setup.request_invalid", params: { field: "dayCutover" } });
     const deps = await configurationImport(
       { bundle },
       { venue: target.db, node: target.node },

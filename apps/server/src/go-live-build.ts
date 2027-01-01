@@ -34,7 +34,7 @@ import { createFiscalReadinessChecks } from "./fiscal-readiness-checks.js";
 import { sampleSeriesCode } from "./fiscal-readiness-runner.js";
 import { carriedSettings } from "./go-live-carried.js";
 import { checkLive } from "./go-live-check.js";
-import { assertHoursMove, copyVenueForGoLive } from "./go-live-copy.js";
+import { copyVenueForGoLive } from "./go-live-copy.js";
 import { keepOnlySlot, WORK_FOLDER, type PracticeSlotDeps } from "./go-live-discard.js";
 import { practiceMasterKey } from "./go-live-master-key.js";
 import { personGoingLive, stripeOn } from "./go-live-refusals.js";
@@ -319,8 +319,6 @@ export async function prepareLive(
     }));
     const early = await firstFiscalPayload(host, state, saved);
     const { contribution, aeatCert } = early;
-    const copy = copyOf(deps, nodeId, request.sessionId, provision.venue.timeZone);
-    await assertHoursMove(practice, copy, provision.venue.dayCutover);
     const sample = {
       ...provision,
       venue: { ...provision.venue, seriesCode: sampleSeriesCode() },

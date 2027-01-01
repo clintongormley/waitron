@@ -312,7 +312,7 @@ import { recordUnconfirmedStart, recordUnexpectedStop } from "./stop-alert.js";
 import { hasReplacementMark, writeReplacementMark, writeRestartMark } from "./stop-mark.js";
 import { startupSources, type Replacement } from "./cloud-startup.js";
 import { mountReplacementHold, replacementStop } from "./replacement-hold.js";
-import { freezeImportedHours } from "./configuration-transfer.js";
+import { freezeConfigurationImport } from "./configuration-transfer.js";
 import { readStagedConfigurationImport } from "./configuration-import.js";
 import { registerBookingRoom } from "./booking-room-job.js";
 import { bookingAdvanceServices } from "./booking-advance.js";
@@ -703,7 +703,7 @@ async function bootServer(
         throw new AppError("setup.request_invalid", { field: "configurationImport" });
       if (newTaxpayer && staged.bundle.venue.taxId === request.taxId)
         throw new AppError("setup.request_invalid", { field: "taxId" });
-      return freezeImportedHours(staged, request.dayCutover, newTaxpayer);
+      return freezeConfigurationImport(staged, request.dayCutover, newTaxpayer);
     },
     assertClaimAllowed: async () => {
       if ((await readTaxpayerIdentities(db)).length > 0 || (await hasOperationalVenue(db)))

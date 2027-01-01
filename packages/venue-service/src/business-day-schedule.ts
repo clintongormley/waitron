@@ -46,10 +46,7 @@ interface Placement {
   endsAt: string;
 }
 
-export function scheduleDay(
-  { weekday, date }: Pick<Placement, "weekday" | "date">,
-  seasonName?: string,
-) {
+function scheduleDay({ weekday, date }: Pick<Placement, "weekday" | "date">, seasonName?: string) {
   return {
     ...(weekday === null ? {} : { weekday }),
     ...(date === null ? {} : { date }),

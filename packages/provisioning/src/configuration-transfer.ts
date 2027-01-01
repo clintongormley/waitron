@@ -73,6 +73,7 @@ import {
 import { packArchive, unpackArchive } from "./backup-archive.js";
 import "./errors.js";
 import { assertImportedStationTimings } from "./kitchen-timing.js";
+import { normalizeDayCutover } from "./venue-plan.js";
 import { venueFiscalSelection } from "./venue-fiscal.js";
 import {
   privacyContactChecked,
@@ -228,6 +229,11 @@ export interface ConfigurationBundle {
   modules: Record<string, number>;
   tables: Record<string, Array<Record<string, unknown>>>;
   reconnect: string[];
+}
+
+export function assertImportedDayStart(bundle: ConfigurationBundle, cutover: string): void {
+  if (normalizeDayCutover(bundle.venue.dayCutover) !== normalizeDayCutover(cutover))
+    throw new AppError("setup.request_invalid", { field: "dayCutover" });
 }
 
 export function restrictedPermissions(modules: readonly WaitronModule[]): Set<string> {

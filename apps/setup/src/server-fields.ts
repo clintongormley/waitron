@@ -2,16 +2,10 @@
  * VENUE_SERVER_FIELDS adds setup API paths for the shell and venue form.
  */
 
-import {
-  DEFAULT_SERIES_CODES,
-  formatDayAndMonth,
-  formatWeekday,
-  formatWeekdayDate,
-} from "@waitron/shared";
+import { DEFAULT_SERIES_CODES } from "@waitron/shared";
 import { say, sayWith, type Message } from "./restore-refusal.js";
 import type { StringKey } from "./i18n/strings.js";
-import { importHoursDay } from "./i18n/strings/shell.js";
-import { currentLocale, t } from "./i18n/t.js";
+import { t } from "./i18n/t.js";
 
 export type ServerFieldKey =
   "taxId" | "legalName" | "taxpayerDomicile" | "staffLanguage" | "dayCutover";
@@ -73,30 +67,6 @@ const VENUE_ERROR_MESSAGES: Record<string, StringKey> = {
 export function venueRefusal(error: unknown): { field: string } | { message: Message } | undefined {
   const { code, params } = (error ?? {}) as { code?: unknown; params?: Record<string, unknown> };
   if (typeof code !== "string") return undefined;
-  if (code === "setup.import_hours" && params) {
-    return {
-      message: () => {
-        if (typeof params.date === "string") {
-          const day = (params.repeats ? formatDayAndMonth : formatWeekdayDate)(
-            params.date,
-            currentLocale(),
-          );
-          return sayWith("shell.venue_error.import_hours", {
-            day: importHoursDay(day, currentLocale()),
-          })();
-        }
-        const weekday = formatWeekday(
-          new Date(Date.UTC(2023, 0, 1 + Number(params.weekday))),
-          currentLocale(),
-          "long",
-        );
-        return sayWith("shell.venue_error.import_week", {
-          weekday,
-          season: String(params.seasonName),
-        })();
-      },
-    };
-  }
   const field = typeof params?.field === "string" ? params.field : undefined;
   if (field !== undefined && Object.hasOwn(DEFAULT_SERIES_CODES, field))
     return { message: say("shell.review.request_invalid") };
