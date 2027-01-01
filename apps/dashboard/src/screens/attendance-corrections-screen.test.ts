@@ -1979,6 +1979,7 @@ async function openBalance(options: Parameters<typeof mount>[0], side = "time") 
 it("shows the increase but saves the new total with a date and a required reason", async () => {
   const { edits, panel, change, save, dialog } = await openBalance({ owedMinutes: 540 });
   expect(panel.heading).toBe("Correct time off owed");
+  expect(panel.textContent).not.toMatch(/Change\s*0 min/);
   expect(panel.querySelector("wt-input[type=date]")).toBeNull();
   change(panel.querySelector("wt-number-stepper")!, "12");
   await expect.poll(() => panel.textContent).toContain("+3 h");
@@ -2101,6 +2102,14 @@ it("corrects carried and current holidays together for a leaver", async () => {
         { side: "holidays", holidayYear: 2026, to: 35 },
       ],
     });
+});
+
+it("shows the increase in days left when the previous year becomes known", async () => {
+  const { panel, change } = await openBalance({ unknownYear: 2025 }, "holidays");
+  change(panel.querySelector("wt-number-stepper")!, "3");
+  await new Promise(requestAnimationFrame);
+  expect(panel.textContent).toMatch(/Change\s*\+3 days/);
+  expect(panel.textContent).not.toMatch(/Change\s*0 days/);
 });
 
 it("leaves an unknown previous year empty and sends only the year confirmed", async () => {

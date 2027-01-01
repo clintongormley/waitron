@@ -384,6 +384,7 @@ it("does not mark casual staff over a zero-hour contract", async () => {
   });
   const row = root.querySelector("[data-person=joan] th")!;
   expect(row.textContent).toContain("41 h");
+  expect(row.textContent).not.toContain("/ 0 min");
   expect(row.querySelector(".danger")).toBeNull();
 });
 it("keeps hours plain when the rules allow extra time", async () => {

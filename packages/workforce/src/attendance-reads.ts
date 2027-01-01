@@ -1,4 +1,9 @@
-import { approvalTimes, comparisonsForPerson, requestDay } from "./attendance-comparison.js";
+import {
+  approvalTimes,
+  comparisonsForPerson,
+  indexedDays,
+  requestDay,
+} from "./attendance-comparison.js";
 import { approvalsForPerson } from "./day-approvals.js";
 import type { PaidBreakPolicy } from "./ruleset.js";
 import { and, eq, getTableColumns, inArray, isNull, sql } from "drizzle-orm";
@@ -204,18 +209,34 @@ export async function readAttendanceDay(
   const dayPolicy = breakPolicyForDate(record.closures, policy)(scope.date);
   const finished = approvalsForPerson(record.entries.map(({ entry }) => entry)).get(scope.date);
   const approval = finished?.approval;
-  record.entries = record.entries.filter(({ entry }) => entry.entryKind !== "day_approval");
+  // Period records include events by calendar date. The day editor owns a shift on its start date.
+  const {
+    source: { byId },
+    days,
+  } = indexedDays(entries);
+  const shiftDates = new Map<string, string>();
+  for (const [date, times] of days)
+    for (const time of times) shiftDates.set(recordRoot(time, byId).entryId, date);
+  const corrections = projectCorrectionItems(
+    entries.filter((entry) => entry.entryKind !== "day_approval"),
+    commands,
+  );
+  // An approved arrival can precede the rota day the worker was asked about.
+  const items = corrections.filter((item) => {
+    const roots = item.history.map((entry) => recordRoot(entry, byId).entryId);
+    const date =
+      roots.map((id) => shiftDates.get(id)).find((day) => day !== undefined) ?? requestDay(item);
+    for (const id of roots) if (!shiftDates.has(id)) shiftDates.set(id, date);
+    return date === scope.date;
+  });
+  record.entries = record.entries.filter(
+    ({ entry }) =>
+      entry.entryKind !== "day_approval" &&
+      (shiftDates.get(recordRoot(entry, byId).entryId) ?? scope.date) === scope.date,
+  );
   const shown = new Set(record.entries.map((e) => e.entry.entryId));
   const clockOutPreviewEntries = openShiftEntriesAfterDay(entries, scope.date, shown);
   const nextIn = nextClockInAfter(entries, shown);
-  const items = projectCorrectionItems(
-    entries.filter((entry) => entry.entryKind !== "day_approval"),
-    commands,
-  ).filter(
-    // An item's date is the day the manager's queue opens it on; a request touching only an open
-    // shift's after-midnight times touches nothing shown here.
-    (item) => item.date === scope.date || item.history.some((e) => shown.has(e.entryId)),
-  );
   const managers = items.flatMap((item) =>
     item.status === "withdrawn" ? item.requestedByPersonId : (item.keptByPersonId ?? []),
   );

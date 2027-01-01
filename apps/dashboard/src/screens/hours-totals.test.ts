@@ -1,6 +1,6 @@
 import { deferred } from "../../test/manager-hours-fixtures.js";
 import { applyTokens } from "@waitron/ui";
-import { tableSearchInput } from "@waitron/ui/src/test-helpers.js";
+import { tableSearchInput, PHONE_FONT, loadPhoneFont } from "@waitron/ui/src/test-helpers.js";
 import { userEvent } from "vitest/browser";
 import { render } from "lit";
 import { beforeEach, expect, it } from "vitest";
@@ -388,6 +388,53 @@ it("links the selected month to a person and restores focus without filtering Da
   expect(location.pathname).toBe(list);
 });
 
+it("fits tips and holidays beside a closed month's full figures at desktop width", async ({
+  onTestFinished,
+}) => {
+  const host = document.createElement("div");
+  applyTokens(host);
+  host.style.width = "900px";
+  document.body.append(host);
+  onTestFinished(() => host.remove());
+  const font = await loadPhoneFont();
+  onTestFinished(() => {
+    document.fonts.delete(font);
+  });
+  host.style.setProperty("--wt-font-family", PHONE_FONT);
+  const people = [
+    {
+      ...person,
+      name: "Alice Henderson",
+      differenceMinutes: -9829,
+      contractMinutes: 9829,
+      tips: 123456,
+      balance: {
+        ...balance,
+        totalMinutes: -9589,
+        yearMinutes: -6234,
+        holidays: {
+          year: 2027,
+          left: 35,
+          by: "2027-12-31",
+          earlier: [{ year: 2026, days: 5 }],
+          unknown: null,
+        },
+      },
+    },
+  ];
+  render(
+    totalsTable({ today: "2027-02-04", people }, "2027-01", () => undefined),
+    host,
+  );
+  const table = host.querySelector("wt-data-table")!;
+  await table.updateComplete;
+  const scroll = table.shadowRoot!.querySelector(".scroll")!;
+  expect(scroll.textContent).toContain("€1,234.56");
+  const cell = scroll.querySelector("tbody td")!;
+  expect(parseFloat(getComputedStyle(cell).paddingInlineStart)).toBeGreaterThanOrEqual(8);
+  expect(scroll.scrollWidth).toBeLessThanOrEqual(scroll.clientWidth);
+});
+
 it("keeps deadlines, carried days and contract status together beside the sidebar", async ({
   onTestFinished,
 }) => {
@@ -431,15 +478,9 @@ it("keeps deadlines, carried days and contract status together beside the sideba
   await table.updateComplete;
   const root = table.shadowRoot!;
   const body = root.querySelector("tbody")!;
-  expect.soft(body.textContent).toContain("6\u00a0h\u00a0to\u00a0make\u00a0up");
+  expect.soft(body.textContent).toContain("6\u00a0h to make up");
   expect.soft(body.textContent).toContain("by\u00a031\u00a0Dec\u00a02026");
-  for (const phrase of [
-    "No contract",
-    "6 h to make up",
-    "by 31 Dec 2026",
-    "by 15 Jan 2027",
-    "3 from 2025",
-  ]) {
+  for (const phrase of ["No contract", "6 h", "by 31 Dec 2026", "by 15 Jan 2027", "3 from 2025"]) {
     const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
     let node;
     while ((node = walker.nextNode())) {

@@ -763,7 +763,7 @@ export class HoursDayDialog extends LitElement {
           ? this.#t(item.noHours ? "attendance.counted_none" : "attendance.kept_by", {
               manager: item.keptByName,
             })
-          : this.#t(attendanceStatusKey(item.status))
+          : this.#t(attendanceStatusKey(item.status, !this.manager))
       }
       ${item.selfApproved ? html` · ${this.#t("attendance.self_approved")}` : nothing}
       ${item.keptByName && item.status === "overtaken" ? html` ${this.#t(attendanceStatusKey(item.status))}` : nothing}

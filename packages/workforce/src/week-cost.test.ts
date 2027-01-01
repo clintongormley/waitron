@@ -108,6 +108,13 @@ function amounts(row: Cost, total: number, ...lines: number[]) {
   expect(row.totalCents).toBe(total);
   expect(row.lines.map((line) => line.cents)).toEqual(lines);
 }
+it("makes the displayed daily costs add up to the week rounded once", () => {
+  const { week, days } = cost([shift(monday, 1), shift(tuesday, 1)]);
+  expect(days[monday]!.totalCents).toBe(1817);
+  expect(days[tuesday]!.totalCents).toBe(1818);
+  expect(Object.values(days).reduce((sum, day) => sum + day.totalCents, 0)).toBe(week.totalCents);
+});
+
 it("charges the last four hours as extra and puts the rounding cent on social security", () => {
   const { week, people } = cost();
   expect(week).toEqual({
@@ -244,7 +251,7 @@ it("caps night work at paid minutes and adds both premiums on a holiday", () => 
 it("uses the starting business day on both sides of a midnight holiday boundary", () => {
   const shifts = [tuesday, wednesday].map((day) => shift(day, 6, "ana", "20:00"));
   const { days } = cost(shifts, undefined, undefined, [wednesday]);
-  expect(days[tuesday]).toEqual(cost(shifts).days[wednesday]);
+  expect(days[tuesday]).toEqual(cost([shifts[0]!]).week);
   expect(days[tuesday]!.lines[2]).toMatchObject({ kind: "night", minutes: 240 });
   expect(days[wednesday]!.lines[3]).toMatchObject({
     kind: "public_holiday",

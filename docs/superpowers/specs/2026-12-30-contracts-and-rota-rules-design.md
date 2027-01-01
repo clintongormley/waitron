@@ -363,6 +363,8 @@ An hour of work costs more than the hourly wage, because the person is also paid
 
 A shift uses the terms of its own day. Amounts are added up unrounded, and rounded once for each figure shown. This is an estimate for planning. It is not stored and is not an accounting figure.
 
+**1 January 2027, A2752 (watcher, 01:38).** On the Rota the week is rounded once. The last day with a cost takes the rounding difference so the days add up to the week. See [week-cost.ts](../../../packages/workforce/src/week-cost.ts).
+
 **Example.** Ana earns €12.00 an hour and €15.00 for a paid extra hour. She has 34 planned hours on a 30-hour contract, 4 of them at night with 25% extra. Her profile gives 30 days of holiday a year.
 
 | | |

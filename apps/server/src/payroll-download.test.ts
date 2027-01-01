@@ -192,6 +192,37 @@ it("keeps a leaver's hours and holiday days separate from a new contract without
   }
 });
 
+it("names the unknown holiday year beside the current allowance in the accountant's payroll sheet", async () => {
+  now = new Date("2027-01-20T12:00:00Z");
+  const [job] = await suite.db
+    .insert(employments)
+    .values({ personId: venue.personId, startDate: "2026-01-01" })
+    .returning();
+  await suite.db.insert(employmentTerms).values({
+    employmentId: job!.id,
+    startsOn: "2026-01-01",
+    fullTime: true,
+    minutesPerWeek: 2400,
+  });
+  await suite.db.insert(beforeWaitron).values({
+    employmentId: job!.id,
+    countFrom: "2026-11-01",
+    createdAt: "2026-11-01T10:00:00.000Z",
+  });
+  mountReportApi(
+    app,
+    { db: suite.db, cfg: venue.cfg, venueLocale: "en-GB", workforceEnabled: true, now: () => now },
+    () => {},
+  );
+  const { cookie } = await sessionHolding(suite.db, ["report.export", "schedule.manage"]);
+  const response = await app.request(
+    "/management-api/reports/accountant-export?from=2027-01-01&to=2027-01-20",
+    { method: "POST", headers: { cookie } },
+  );
+  const sheet = sheetNamed(unzipSync(new Uint8Array(await response.arrayBuffer())), "Payroll");
+  expect(worksheetRows(sheet!)[1]![13]).toBe("30 · Days left of 2026 not known");
+});
+
 it("includes each month touched by the accountant range only for a Totals reader", async () => {
   mountReportApi(
     app,

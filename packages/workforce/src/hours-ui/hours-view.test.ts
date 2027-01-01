@@ -35,6 +35,15 @@ async function mountOnPhone(props: Partial<HoursView> = {}) {
 function expectPhoneFont(element: Element): void {
   expect(getComputedStyle(element).fontFamily).toBe(PHONE_FONT);
 }
+it("addresses the worker who must answer a proposed change", async () => {
+  const view = hoursView();
+  view.pending.items = [attendanceItem({ date: "2026-01-06", status: "waiting-worker" })];
+  const { el } = await mount({ view });
+  expect(el.shadowRoot!.querySelector('[data-day="2026-01-06"]')!.textContent).toContain(
+    "Waiting for you",
+  );
+});
+
 it("marks only the day of a pending retime while the recorded total still counts", async () => {
   const view = hoursView();
   view.pending.items = [attendanceItem({ date: "2026-01-06", status: "waiting-manager" })];

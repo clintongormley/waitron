@@ -46,6 +46,19 @@ function payrollRows(data: Totals, language: OutputLanguage, forecast: boolean) 
   const { today, showTips, names, tips } = data;
   const w = payrollWords[language];
   const days = (value: number): Cell => ({ number: decimal(String(value)), places: 0 });
+  function holidaysLeft({
+    left,
+    unknown,
+    year,
+  }: {
+    left: number;
+    unknown: number | null;
+    year: number;
+  }): Cell {
+    if (unknown === null) return days(left);
+    const note = w.unknown.replace("{year}", String(unknown));
+    return unknown === year ? note : left + " · " + note;
+  }
   const day = formatAbsoluteDate(today, language);
   const heading = [
     w.name,
@@ -90,7 +103,7 @@ function payrollRows(data: Totals, language: OutputLanguage, forecast: boolean) 
         run ? days(run.payrollHolidayDays) : null,
         balance > 0 ? hours(balance) : null,
         balance < 0 ? hours(-balance) : null,
-        run && run.holidays.unknown === null ? days(run.holidays.left) : null,
+        run ? holidaysLeft(run.holidays) : null,
         first ? hours(figures.nightWorkedMinutes) : null,
         first ? hours(figures.publicHolidayWorkedMinutes) : null,
         ...(showTips && first ? [numeric(centsToDecimal(tips.get(personId) ?? 0))] : []),

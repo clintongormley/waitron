@@ -29,7 +29,7 @@ export function requestDay(item: CorrectionItem) {
   return item.date ?? entryDate({ eventAt: first.at, offsetMinutes: first.offsetMinutes });
 }
 
-function indexedDays(entries: TimeEntryRecord[]) {
+export function indexedDays(entries: TimeEntryRecord[]) {
   const source = previewSource(entries);
   const days = new Map<string, TimeEntryRecord[]>();
   let open: string | undefined;

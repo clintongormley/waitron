@@ -364,7 +364,9 @@ export function yearCard(
       value: time(countedRota),
     });
   lines.push({
-    label: t("hours.year_contract", { days: days(y.contractHolidayDays) }),
+    label: !y.contractHolidayDays
+      ? t("hours.year_without_public")
+      : t("hours.year_contract", { days: days(y.contractHolidayDays) }),
     value: time(-y.contractMinutes),
   });
   const balance = y.workedMinutes - y.withoutHoursMinutes + countedRota - y.contractMinutes;

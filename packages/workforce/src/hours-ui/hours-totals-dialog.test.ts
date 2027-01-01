@@ -550,6 +550,12 @@ async function annual(changes: Partial<YearHours> = {}, locale = "en-GB") {
   };
 }
 
+it("omits a holiday deduction of zero days from the contract label", async () => {
+  const { figures } = await annual({ contractHolidayDays: 0 });
+  expect(figures).toContain("Contract, without public holidays");
+  expect(figures.join(" ")).not.toContain("0 days of holiday");
+});
+
 it("keeps work and shifts at zero weekly hours out of the annual balance", async () => {
   const { figures, notes } = await annual({
     workedMinutes: 56 * 60,
