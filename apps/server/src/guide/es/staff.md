@@ -124,7 +124,7 @@ Compara los valores iniciales del perfil con tu convenio. Si alguien pasa de 30 
 
 Si alguien ya trabajaba aquí cuando empezaste a usar Waitron, abre **Antes de Waitron** en su contrato. Elige desde qué día quieres contar las horas. Si ves los campos de horas trabajadas y vacaciones tomadas, cuenta solo las horas y los días desde el inicio de ese año hasta el día anterior a la fecha elegida. Si en esa fecha le debías tiempo libre, indica las horas y los minutos y, en **Para librar hasta el**, el último día en que puede librar.
 
-En **Jornada completa, al año**, fija el porcentaje de horas que se devuelven en descanso. Comprueba las horas que aparecen al lado cuando cambies la jornada anual. Fija por separado el límite de horas extra pagadas. Para quienes trabajan a tiempo parcial, fija el porcentaje en **Jornada parcial, al año**.
+En **Jornada completa, al año**, fija el porcentaje de horas que se devuelven en descanso. Comprueba las horas que aparecen al lado cuando cambies la jornada anual. Fija por separado el límite de horas extra pagadas. Para quienes trabajan a tiempo parcial, fija el porcentaje en **Tiempo parcial, al año**.
 
 En el perfil de reglas, activa **Los festivos gastan días de vacaciones** si quieres que los festivos que caen en vacaciones cuenten como días de vacaciones. Puedes cambiarlo para una persona en **Reglas propias**.
 

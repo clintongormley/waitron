@@ -57,3 +57,7 @@ it("starts a Spanish profile with a zero extra-hour limit and gives time off, un
     timeOffMonths: 4,
   });
 });
+
+it("names the part-time yearly limit separately from other extra hours", () => {
+  expect(SPAIN.additionalYearLabel?.es).toBe("Máximo de horas complementarias");
+});

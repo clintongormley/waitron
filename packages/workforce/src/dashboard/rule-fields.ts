@@ -80,6 +80,7 @@ export type RuleDraft = Record<NumberKey, NumericField> &
     holidayExtraBasisPointsInput?: string | undefined;
     yearInput?: string | undefined;
     daysInput?: string | undefined;
+    lastPercentage?: NumericField | undefined;
     monthsInput?: string | undefined;
     backHours?: string | undefined;
     allowed: boolean;
@@ -827,6 +828,12 @@ export function profileAllowance(draft: RuleDraft, code?: string) {
     country,
   );
 }
+export function settledPercentage(draft: RuleDraft) {
+  const field = draft.yearToleranceBasisPoints;
+  return numberValue(field, "yearToleranceBasisPoints") === undefined
+    ? (draft.lastPercentage ?? { on: false, value: "" })
+    : field;
+}
 export function percentField(
   key: "yearToleranceBasisPoints" | "maxAdditionalYearBasisPoints",
   draft: RuleDraft,
@@ -834,16 +841,26 @@ export function percentField(
   feedback: FormFeedback,
   custom?: string,
   allowance?: ReturnType<typeof profileAllowance>,
+  countryCode?: string,
 ) {
   const first = key === "yearToleranceBasisPoints";
   const field = draft[key];
-  const label = t(first && !custom ? "firstBack" : labels[key]);
+  const local = !first && !custom && getCountryPack(countryCode ?? "")?.additionalYearLabel;
+  const label = local ? pickLocale(local) : t(first && !custom ? "firstBack" : labels[key]);
   const hours = (allowance?.allowanceMinutes ?? 0) / 60;
   const on = allowance
     ? allowance.inScope && draft.allowanceEnabled !== false && field.on
     : field.on;
-  const change = (patch: Partial<NumericField>) =>
-    edit({ ...draft, [key]: { ...field, ...patch } });
+  const change = (patch: Partial<NumericField>) => {
+    const next = { ...field, ...patch };
+    if (first && !custom && numberValue(next, key) === undefined) {
+      edit({
+        ...draft,
+        lastPercentage: numberValue(field, key) === undefined ? draft.lastPercentage : field,
+        yearToleranceBasisPoints: next,
+      });
+    } else edit({ ...draft, [key]: next });
+  };
   return html`<div class="rule">
     <wt-switch
       name=${key}
@@ -857,10 +874,7 @@ export function percentField(
           edit({
             ...draft,
             allowanceEnabled: checked,
-            yearToleranceBasisPoints: {
-              ...field,
-              on: checked || (field.on && numberValue(field, key) !== undefined),
-            },
+            yearToleranceBasisPoints: checked ? { ...field, on: true } : settledPercentage(draft),
           });
         else change({ on: checked });
       }}

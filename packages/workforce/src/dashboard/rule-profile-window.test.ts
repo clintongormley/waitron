@@ -1210,3 +1210,59 @@ it("turns off time back without losing the percentage for hours short", async ()
     },
   ]);
 });
+
+it.each(["paid", "off"])(
+  "discards an unfinished allowance percentage when hidden by %s",
+  async (hide) => {
+    const figures = getCountryPack("ES")!.work!.profileStart;
+    const { el, root, type, save, request } = await show("light", undefined, {
+      ...kitchen,
+      versions: [{ ...first, figures }],
+    });
+    el.countryCode = "ES";
+    await el.updateComplete;
+    await type("yearToleranceBasisPoints", "8");
+    await type("yearToleranceBasisPoints", "");
+    const selector =
+      hide === "paid" ? "[name=extraHours]" : "wt-switch[name=yearToleranceBasisPoints]";
+    root
+      .querySelector(selector)!
+      .shadowRoot!.querySelector<HTMLElement>(hide === "paid" ? "button" : "input")!
+      .click();
+    await el.updateComplete;
+    await save();
+    expect(root.querySelectorAll("wt-modal")).toHaveLength(2);
+    await applyDate(root);
+    expect(request.mock.calls[0]).toMatchObject([
+      "/management-api/rule-profiles/k",
+      "PUT",
+      {
+        versions: [
+          { ...first, figures },
+          {
+            figures: {
+              yearToleranceBasisPoints: 800,
+              allowanceEnabled: hide === "paid" ? null : false,
+            },
+          },
+        ],
+      },
+    ]);
+  },
+);
+
+it("uses the pack’s part-time term only for a venue with that pack", async () => {
+  const { el, root } = await show();
+  setLocale("es");
+  el.countryCode = "ES";
+  await el.updateComplete;
+  const label = () =>
+    root.querySelector<HTMLElementTagNameMap["wt-switch"]>(
+      "wt-switch[name=maxAdditionalYearBasisPoints]",
+    )!.label;
+  const spanish = label();
+  expect(spanish).toBe(getCountryPack("ES")!.additionalYearLabel?.es);
+  el.countryCode = "";
+  await el.updateComplete;
+  expect(label()).not.toBe(spanish);
+});

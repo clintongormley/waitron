@@ -419,6 +419,12 @@ export class RuleProfileWindow extends LitElement {
       fields.ruleField(key, rules, edit, feedback);
     const allowance = fields.profileAllowance(rules, this.countryCode);
     const hours = allowance.allowanceMinutes / 60;
+    const changeExtra = (next: RuleDraft) =>
+      edit(
+        fields.profileAllowance(next, this.countryCode).inScope
+          ? next
+          : { ...next, yearToleranceBasisPoints: fields.settledPercentage(next) },
+      );
     const card = (title: string, body: unknown, subtitle?: string) =>
       html`<wt-card raised
         ><div class="fields">
@@ -430,9 +436,9 @@ export class RuleProfileWindow extends LitElement {
         </div></wt-card
       >`;
     return html`${card(t("hours"), html`${field("maxDayMinutes")}${field("maxWeekMinutes")}${fields.annualField("fullTimeYearMinutes", rules, edit, feedback, this.countryCode)}`)}
-      ${card(t("extraTitle"), html`${field("maxExtraWeekMinutes")}${fields.extraFields(rules, edit, feedback)}`, hours ? t("afterYear").replace("{h}", String(hours)) : undefined)}
+      ${card(t("extraTitle"), html`${field("maxExtraWeekMinutes")}${fields.extraFields(rules, changeExtra, feedback)}`, hours ? t("afterYear").replace("{h}", String(hours)) : undefined)}
       ${card(t("fullYear"), html`${fields.percentField("yearToleranceBasisPoints", rules, edit, feedback, undefined, allowance)}${field("makeUpMonths")}${field("maxPaidYearMinutes")}`)}
-      ${card(t("partYear"), field("maxAdditionalYearBasisPoints"))}
+      ${card(t("partYear"), fields.percentField("maxAdditionalYearBasisPoints", rules, edit, feedback, undefined, undefined, this.countryCode))}
       ${card(t("restTitle"), html`${field("minRestMinutes")}${field("daysOff")}${fields.annualField("holidayDays", rules, edit, feedback, this.countryCode)}${fields.holidaySwitch(rules, edit)}${field("maxDaysInRow")}${field("maxStretchMinutes")}`)}
       ${fields.splitCard(rules, edit, feedback)}
       <wt-disclosure card heading=${t("nightTitle")}>
