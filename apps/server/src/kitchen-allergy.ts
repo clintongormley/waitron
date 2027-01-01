@@ -483,7 +483,7 @@ async function enqueueKitchenAllergyUpdates(
       row.firedQuantity ?? row.quantity,
       serviceQuantities(row.quantity, row.served, cancelled.get(row.lineId) ?? 0).remaining,
     );
-    // Copy presence identifies the exact HOLD recipient; the group's stamp alone does not.
+    // The ticket's HOLD mark also counts after its group fires to a station waiting for the pass.
     const exposed =
       row.firedAt !== null ||
       hasUngroupedHoldPaper(row) ||
