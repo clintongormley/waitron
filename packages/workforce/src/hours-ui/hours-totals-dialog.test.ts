@@ -4,6 +4,7 @@ import { afterEach, expect, it } from "vitest";
 import type { PersonMonth, RunHolidays } from "../hours-totals-types.js";
 import {
   holidayPreview,
+  paidHoursWarning,
   owedCard,
   holidayCard,
   monthCard,
@@ -366,12 +367,24 @@ async function month(changes: Partial<PersonMonth>, locale = "en-GB", tips?: num
   };
 }
 
+it("names each kind of paid hour in a month with both contracts", async () => {
+  const { notes } = await month({ payrollMinutes: 90, partTimePayrollMinutes: 60 }, "es-ES");
+  expect(notes).toContain(hoursText("es-ES", "hours.extra_payroll") + " 30 min");
+  expect(notes).toContain(hoursText("es-ES", "hours.part_payroll") + " 1 h");
+});
+
 it("uses the singular for one day of holiday in Spanish", async () => {
   const { figures } = await month({ leave: [{ kind: "holiday", days: 1, minutes: 343 }] }, "es-ES");
   expect(figures).toContain(
     hoursText("es-ES", "hours.pay_holiday", {
       days: hoursText("es-ES", "hours.one_day", { n: "1" }),
     }),
+  );
+});
+
+it("shows the eligible half year even when the shortfall limit covers twelve months", async () => {
+  expect((await annual({ allowanceMinutes: 5460 })).notes).toContain(
+    "Most extra hours from 2026 to give back, 10% 91 h",
   );
 });
 
@@ -509,7 +522,23 @@ it("shows no difference for zero contract hours and distinguishes zero tips from
   expect(result.notes).toMatch(/0,00\s*€/);
 });
 
-async function annual(changes: Partial<YearHours> = {}, locale = "en-GB") {
+it.each([
+  [true, "Custom rule"],
+  [false, "Full time"],
+] as const)("names the limit without a profile, custom=%s", async (custom, source) => {
+  const card = await mount("<div></div>");
+  render(
+    paidHoursWarning({ year: 2026, minutes: 4920, limitMinutes: 4800, custom }, "en-GB", 0),
+    card,
+  );
+  expect(card.textContent.replace(/\s+/g, " ")).toContain(source + ": up to 80 h.");
+});
+
+async function annual(
+  changes: Partial<YearHours> = {},
+  locale = "en-GB",
+  paidYear?: { year: number; minutes: number; limitMinutes: number },
+) {
   const card = await mount("<div></div>");
   render(
     yearCard(
@@ -528,7 +557,8 @@ async function annual(changes: Partial<YearHours> = {}, locale = "en-GB") {
         yearClosed: { month: "2026-11", minutes: 540 },
         yearOpenMonths: [{ month: "2026-12", minutes: 740 }],
         toleranceBasisPoints: 1000,
-        mostMinutes: 10926,
+        mostMinutes: 10920,
+        allowanceMinutes: 10920,
         past: false,
         holidayBalanceKnown: true,
         contractHolidayDays: 30,
@@ -539,6 +569,8 @@ async function annual(changes: Partial<YearHours> = {}, locale = "en-GB") {
       "2026",
       "2026-11-01",
       locale,
+      false,
+      paidYear,
     ),
     card,
   );
@@ -554,6 +586,22 @@ it("omits a holiday deduction of zero days from the contract label", async () =>
   const { figures } = await annual({ contractHolidayDays: 0 });
   expect(figures).toContain("Contract, without public holidays");
   expect(figures.join(" ")).not.toContain("0 days of holiday");
+});
+
+it("shows the paid hours warning only on the matching year's card", async () => {
+  const paid = { year: 2026, minutes: 4320, limitMinutes: 4800 };
+  expect((await annual({}, "en-GB", paid)).notes).toMatch(
+    /December, still open.*Paid extra hours in 2026 72 \/ 80 h.*Most extra hours from 2026/,
+  );
+  expect((await annual({}, "en-GB", { ...paid, year: 2027 })).notes).not.toContain(
+    "Paid extra hours",
+  );
+  expect((await annual({ paid }, "en-GB", { ...paid, year: 2027, minutes: 0 })).notes).toContain(
+    "Paid extra hours in 2026 72 / 80 h",
+  );
+  expect((await annual({}, "en-GB", { ...paid, minutes: 4801 })).notes).toContain(
+    "Paid extra hours in 2026 80 h 1 min / 80 h",
+  );
 });
 
 it("keeps work and shifts at zero weekly hours out of the annual balance", async () => {
@@ -595,7 +643,7 @@ it("shows Diego's whole year even from November, including the open December", a
   expect(notes).toMatch(
     /Hours in 2026\s*Until 30 Nov\s*\+9 h\s*December, still open\s*\+12 h 20 min/,
   );
-  expect(notes).toContain("Most over or under in a year, 10% 182 h 6 min");
+  expect(notes).toContain("Most extra hours from 2026 to give back, 10% 182 h");
 });
 
 it("separates earlier hours, both open months and the known holiday in hours left", async () => {
@@ -620,7 +668,7 @@ it("separates earlier hours, both open months and the known holiday in hours lef
     /Before 1 Nov 2026\s*−1 h\s*November, still open\s*−2 h\s*December, still open\s*\+30 min/,
   );
   expect(notes).toContain("Of which 5 days of holiday, 28 h 34 min");
-  expect(notes).not.toContain("Most over");
+  expect(notes).not.toContain("Most extra hours");
   expect((await annual({ ...input, holidayBalanceKnown: false })).notes).not.toContain("Of which");
 });
 
@@ -636,6 +684,7 @@ it("shows Marta's remaining hours and the exact allowance in Spanish", async () 
       yearOpenMonths: [{ month: "2026-12", minutes: 29 }],
       toleranceBasisPoints: 1025,
       mostMinutes: 11098,
+      allowanceMinutes: 0,
     },
     locale,
   );

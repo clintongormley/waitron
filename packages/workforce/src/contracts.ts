@@ -207,9 +207,11 @@ function claim<T extends { id: string }>(
 const byId = <T extends { id: string }>(rows: readonly T[]) =>
   new Map(rows.map((row) => [row.id, row]));
 
-const shown = new Set<string>(SHOWN_RULES);
-const pick = (differences: RuleDifferences, displayed: boolean): RuleDifferences =>
-  Object.fromEntries(Object.entries(differences).filter(([key]) => shown.has(key) === displayed));
+const personalRules = new Set<string>([...SHOWN_RULES, "allowanceEnabled"]);
+const pick = (differences: RuleDifferences, personal: boolean): RuleDifferences =>
+  Object.fromEntries(
+    Object.entries(differences).filter(([key]) => personalRules.has(key) === personal),
+  );
 
 function parseTerms(
   input: unknown,

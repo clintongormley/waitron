@@ -584,13 +584,15 @@ A Espanya, pensa en un novembre amb dos festius i sense absències. Per a una jo
 
 Perquè algú faci festa, assigna-li menys hores. No cal marcar res. Si el mes reduirà les hores de festa pendents, veuràs quantes en quedaran quan publiquis el quadrant fins a final de mes.
 
-Si en tancar falten hores, es descompten primer de les hores de festa pendents més antigues. Si li deus 4 hores i en treballa 6 menys de les acordades, li’n queden 2 per recuperar. Les hores de més serveixen primer per recuperar-les. Obre el saldo per consultar la data límit. Amb 12 mesos de termini, té fins a finals del novembre vinent per recuperar les de novembre. Les que quedin caduquen llavors o quan acaba el contracte. Waitron no descompta res del sou.
+Si en tancar falten hores, es descompten primer de les hores de festa que cal fer abans. Si li deus 4 hores i en treballa 6 menys de les acordades, li’n queden 2 per recuperar. Les hores de més serveixen primer per recuperar-les. Obre el saldo per consultar la data límit. Amb 12 mesos de termini, té fins a finals del novembre vinent per recuperar les de novembre. Les que quedin caduquen llavors o quan acaba el contracte. Waitron no descompta res del sou.
 
 Les vacances pendents passen a l’any següent. A Espanya només les pots afegir a la nòmina quan acaba el contracte.
 
 **Pagar o compensar amb temps lliure?** Tria una persona a **Totals** per veure què li deus. Amb **Afegeix a la nòmina…** inclous les hores a la nòmina del mes més antic que encara és obert. Si el contracte ha acabat, també hi pots afegir els dies de vacances pendents. Pots fer servir **Treu** fins que es tanqui el mes. Amb **Deixa per compensar amb temps lliure** la persona conserva les hores per gaudir-ne més endavant.
 
 Si algú torna abans del previst, tria **Canvia…** al costat de les vacances reservades. A **Últim dia**, indica el darrer dia de vacances. Per cancel·lar totes les vacances, tria l’opció de cancel·lar tots els dies i confirma-ho. La persona veurà el canvi a **El meu horari**. Si necessita un torn que es va treure en aprovar les vacances, torna’l a afegir al quadrant.
+
+Comprova cada data abans de planificar els descansos. Les hores de més d’un mateix mes poden tenir terminis diferents. Abans de desar, un avís ambre indica que amb aquest pagament les hores extres pagades d’una persona a jornada completa arriben com a mínim al 90 % del límit anual. En vermell, el superen. Pots desar igualment.
 
 Si el saldo és incorrecte, tria **Corregeix…**, escriu el nou total i indica el motiu. Per passar de 9 hores a 12, escriu 12. Si el contracte continua vigent, indica fins quan es poden gaudir les 3 hores de més. Per a les vacances, escriu els dies pendents de cada any que vulguis corregir. La persona veu el motiu a **Les meves hores**.
 

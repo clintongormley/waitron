@@ -4,12 +4,16 @@ const noProfile: CountryWorkRules["noProfile"] = {
   extraHours: { kind: "paid", backMinutesPerHour: 60, months: 4 },
   makeUpMonths: 12,
   yearToleranceBasisPoints: 1000,
+  allowanceEnabled: null,
+  maxPaidYearMinutes: 4800,
+  maxAdditionalYearBasisPoints: 3000,
   holidayDays: 30,
   publicHolidaysUseLeave: true,
 };
 
 export const SPAIN_WORK_RULES: CountryWorkRules = {
   noProfile,
+  allowanceDefault: { partTime: false, fullTime: true, paid: false },
   profileStart: {
     ...noProfile,
     maxDayMinutes: 540,

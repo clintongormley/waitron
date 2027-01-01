@@ -98,6 +98,7 @@ const CLASSIFIED: Record<string, Classification> = {
       "employment_id",
       "month",
       "closure_id",
+      "allowance_by_date",
       "extra_part_time_minutes",
       "extra_full_time_minutes",
       "changes_part_time_minutes",

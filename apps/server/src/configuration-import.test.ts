@@ -48,7 +48,7 @@ afterEach(async () => {
 });
 
 const bundle: ConfigurationBundle = {
-  version: 83,
+  version: 84,
   contentLanguages: null,
   holidayArea: null,
   bankAccount: null,
@@ -214,6 +214,7 @@ describe("staged configuration import", () => {
     ["export whose choices of printer stayed behind", { version: 72 }],
     ["export whose published menus stayed behind", { version: 73 }],
     ["export before dated pay", { version: 81 }],
+    ["export before yearly work limits", { version: 83 }],
     ["future version", { version: bundle.version + 1 }],
     ["format-9 export", { version: 9, venue: bundle.venue }],
   ])("refuses %s through setup before replacing staged files", async (_label, change) => {

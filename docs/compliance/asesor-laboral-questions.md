@@ -295,6 +295,11 @@ decided meanwhile: twelve months for the 182 hours, four for extra hours given b
 > un tope semanal o un recargo?
 >
 > **(i)** ¿Son correctos estos supuestos provisionales? En el mes en curso contamos los días trabajados o planificados (el borrador sustituye al cuadrante publicado), descontamos todas las vacaciones al calcular la base del 10 %, compensamos primero las horas de menos y prorrateamos las 80 horas por meses de contrato, incluida la parte proporcional de cada mes incompleto.
+>
+> **(j)** Cuatro horas extraordinarias de agosto de 2026 siguen pendientes al vencer el plazo el 31 de diciembre.
+> ¿Cuentan para 2026 si se compensan con descanso en enero, pero solo para 2027 si se pagan en la nómina de enero?
+>
+> **(k)** ¿Se prorratean por meses de contrato ambos límites, de horas de más y de menos (91 h desde el 1 de julio), por separado si hay una interrupción?
 
 **What we found on 2026-12-31.** Articles 34 and 35 were read in the
 [BOE's consolidated text](https://www.boe.es/buscar/act.php?id=BOE-A-2015-11430).

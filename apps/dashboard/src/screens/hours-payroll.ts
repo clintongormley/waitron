@@ -1,7 +1,12 @@
 import { html, nothing, type LitElement, type TemplateResult } from "lit";
 import { EMPTY_REQUIRED, FormFeedback, draftScopeFor, type LeaveReason } from "@waitron/ui";
 import type { PersonHoursTotals } from "@waitron/dashboard-modules";
-import { hoursText, owedToday, payrollTimeOff } from "@waitron/dashboard-modules/hours-ui";
+import {
+  hoursText,
+  owedToday,
+  paidHoursWarning,
+  payrollPreview,
+} from "@waitron/dashboard-modules/hours-ui";
 import {
   formatDateRange,
   formatDayLength,
@@ -19,7 +24,10 @@ import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-sum-lines.js";
 
 type Totals = PersonHoursTotals["runs"][number];
-type Run = Pick<Totals, "employmentIds" | "prices" | "countFrom"> & {
+type Run = Pick<
+  Totals,
+  "employmentIds" | "prices" | "countFrom" | "paidYear" | "payrollFullTime"
+> & {
   holidays: Pick<Totals["holidays"], "year" | "left" | "unknown">;
   owed: Pick<Totals["owed"], "totalMinutes" | "monthEnd"> & {
     question: { minutes: number } | null;
@@ -114,10 +122,16 @@ export class PayrollWindow {
       (workedMinutes > 0 || (!this.answersQuestion && holidayDays > 0)) &&
       workedMinutes <= max;
     const valid = !this.stale && validDays && validHours;
-    const removed =
-      validHours && workedMinutes && owed.forPayroll.entries
-        ? payrollTimeOff(owed.forPayroll.entries, workedMinutes, this.answersQuestion)
-        : workedMinutes;
+    const { paidYear, payrollFullTime } = this.run;
+    const hoursLabel = payrollFullTime === false ? "hours.pay_part" : "hours.pay_hours";
+    const { removed, added, fullTimeMinutes } = payrollPreview(
+      owed.forPayroll.entries,
+      validHours ? workedMinutes : 0,
+      this.answersQuestion,
+      paidYear?.year,
+    );
+    const warning =
+      paidYear && fullTimeMinutes > 0 ? paidHoursWarning(paidYear, locale, added) : nothing;
     const rate = prices?.extraHourCents;
     const beforeClose = async (reason: LeaveReason) =>
       !busy &&
@@ -138,7 +152,7 @@ export class PayrollWindow {
             });
     const field = (key: "hours" | "minutes" | "days") =>
       html`<wt-number-stepper
-        .label=${text(key === "days" ? "hours.pay_days" : key === "hours" ? "hours.pay_hours" : "hours.pay_minutes")}
+        .label=${text(key === "days" ? "hours.pay_days" : key === "hours" ? hoursLabel : "hours.pay_minutes")}
         .decreaseLabel=${(label: string) => fill("action.decrease", { label })}
         .increaseLabel=${(label: string) => fill("action.increase", { label })}
         .error=${!this.feedback.attempted ? "" : key === "days" ? dayError : !validHours && key === (Number(this.hours) > Math.floor(max / 60) || !wholeHours ? "hours" : "minutes") ? text("hours.pay_range", { time: time(max) }) : ""}
@@ -198,7 +212,7 @@ export class PayrollWindow {
       workedMinutes && rate === null
         ? "hours.pay_days"
         : holidayDays && dayRate === null
-          ? "hours.pay_hours"
+          ? hoursLabel
           : "hours.pay_gross",
     );
     return html`<wt-modal
@@ -237,12 +251,11 @@ export class PayrollWindow {
                   .totalLabel=${totalLabel}
                   .total=${money(gross)}
                 ></wt-sum-lines>
+                ${warning}
                 <div class="muted">
                   ${text("hours.pay_estimate")}${this.period.ended ? ". " + text("hours.settlement") : ""}
                 </div>`
-            : this.period.ended
-              ? html`<div class="muted">${text("hours.settlement")}</div>`
-              : nothing
+            : html`${warning}${this.period.ended ? html`<div class="muted">${text("hours.settlement")}</div>` : nothing}`
         }
       </div>
       <wt-form-actions slot="footer" .error=${error ?? ""}>

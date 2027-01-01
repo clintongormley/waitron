@@ -37,7 +37,15 @@ export async function recordPayrollMonth(
   const rowsBefore = await tx.select().from(payrollMonths);
   const now = new Date(closure.closedAt);
   const today = businessDayAt(closure.clock, now);
+  const allowances = new Map<string, Record<string, number>>();
   const people = await readHoursTotals(tx, {
+    onClosingParts(parts) {
+      for (const { employmentId, from, allowanceMinutes } of parts) {
+        const dates = allowances.get(employmentId) ?? {};
+        dates[from] = allowanceMinutes ?? 0;
+        allowances.set(employmentId, dates);
+      }
+    },
     month,
     personIds: [...new Set(contracts.map(({ personId }) => personId))],
     now,
@@ -62,7 +70,13 @@ export async function recordPayrollMonth(
         inMonth.has(employmentId) || Object.values(minutes).some((figure) => figure !== 0);
       const isLast = employmentId === run.employmentIds.at(-1);
       if (isNeeded || (isLast && rowsOfRun.length === 0 && hasToSettle(run, today)))
-        rowsOfRun.push({ employmentId, month: start, closureId: closure.id, ...minutes });
+        rowsOfRun.push({
+          employmentId,
+          month: start,
+          closureId: closure.id,
+          allowanceByDate: allowances.get(employmentId) ?? {},
+          ...minutes,
+        });
     }
     rows.push(...rowsOfRun);
   }

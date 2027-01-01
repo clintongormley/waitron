@@ -1,10 +1,71 @@
+import { hoursInYear } from "./work-cost.js";
+import type { RulesOn } from "./work-rules.js";
 import type { CountryWorkRules } from "@waitron/country";
 import { calendarDays, countDays, earliest, unroundedMinutes } from "./contract-hours.js";
 import type { ContractPart, LeaveDay } from "./contract-hours.js";
 import { difference, lastDay } from "./hours-owed.js";
 import type { MonthPart, OwedMonth } from "./hours-owed.js";
 
+/** A partial month contributes the fraction of its calendar days under contract. */
+export function monthsInYear(year: number, from: string, before: string | null) {
+  const offset = (day: string) => {
+    if (day < year + "-01-01") return 0;
+    if (day >= year + 1 + "-01-01") return 12;
+    const days = Number(lastDay(day.slice(0, 7)).slice(8));
+    return Number(day.slice(5, 7)) - 1 + (Number(day.slice(8)) - 1) / days;
+  };
+  return (before === null ? 12 : offset(before)) - offset(from);
+}
+
+export function hasAllowance(rules: RulesOn, country: CountryWorkRules) {
+  const { allowanceEnabled, extraHours, yearToleranceBasisPoints } =
+    rules.figures ?? country.noProfile;
+  const scope = country.allowanceDefault;
+  const inScope =
+    (rules.fullTime ? scope.fullTime : scope.partTime) &&
+    (extraHours.kind !== "paid" || scope.paid);
+  const profileCanEnable = rules.fullTime && extraHours.kind !== "paid";
+  return (
+    yearToleranceBasisPoints !== null &&
+    allowanceEnabled !== false &&
+    (inScope ||
+      (allowanceEnabled === true &&
+        (profileCanEnable || rules.source("allowanceEnabled").kind === "person")))
+  );
+}
+
+export function yearLimits(
+  rules: RulesOn,
+  country: CountryWorkRules,
+  contractMonths = 12,
+  allowanceMonths = contractMonths,
+) {
+  const { yearToleranceBasisPoints } = rules.figures ?? country.noProfile;
+  const minutes = hoursInYear(rules, country);
+  if (minutes === null || yearToleranceBasisPoints === null)
+    return { allowanceMinutes: 0, shortfallMinutes: null };
+  const share = (months: number) => {
+    const hours = (minutes * yearToleranceBasisPoints * months) / (600_000 * 12);
+    // A fractional month can put an exact hour just below its boundary.
+    return Math.floor(Number(hours.toPrecision(14))) * 60;
+  };
+  return {
+    allowanceMinutes: hasAllowance(rules, country) ? share(allowanceMonths) : 0,
+    shortfallMinutes: share(contractMonths),
+  };
+}
+
+export interface PaidYear {
+  profile?: string;
+  custom?: boolean;
+  year: number;
+  minutes: number;
+  limitMinutes: number;
+}
+
 export interface YearHours {
+  /** The year on screen when the open payroll belongs to another year. */
+  paid?: PaidYear;
   /** The day the year starts on when it leaves out an earlier part whose hours nobody typed. */
   since: string | null;
   workedMinutes: number;
@@ -27,6 +88,7 @@ export interface YearHours {
   holidayDays: number;
   /** Of the contract's hours, those that holiday still to take will take off. */
   holidayLeftMinutes: number;
+  allowanceMinutes?: number;
   /** `null` when the rule is off. */
   mostMinutes: number | null;
   past: boolean;
@@ -75,6 +137,8 @@ export function earlierPart(input: {
 }
 
 export function yearHours(input: {
+  contractMonths: number;
+  allowanceMonths?: number;
   year: number;
   /** The month on screen, "2026-12". */
   until: string;
@@ -88,10 +152,10 @@ export function yearHours(input: {
   later: readonly MonthPart[];
   holidays: HolidayYear;
   countedHolidayDays: number;
-  toleranceBasisPoints: number | null;
+  rules: RulesOn | null;
   country: CountryWorkRules;
 }): YearHours {
-  const { year, until, countFrom, months, later, holidays, toleranceBasisPoints } = input;
+  const { year, until, countFrom, months, later, holidays, rules, country } = input;
   const isPartYear = countFrom.startsWith(`${year}-`) && countFrom !== `${year}-01-01`;
   const before = isPartYear ? input.before : null;
   const typedMinutes = before?.workedMinutes ?? null;
@@ -121,12 +185,19 @@ export function yearHours(input: {
   const differenceMinutes =
     (beforeMinutes ?? 0) + closedMinutes + sum(openMonths, ({ minutes }) => minutes);
 
+  const eligibleMinutes =
+    (beforeMinutes ?? 0) +
+    sum(months, ({ month, parts }) =>
+      month > until
+        ? 0
+        : sum(parts, (part) => (part.allowanceMinutes === 0 ? 0 : difference(part))),
+    );
+
   const holidayDays = Math.max(0, holidays.left);
   const minutesPerWeek = (parts.at(-1) ?? later[0])?.minutesPerWeek ?? 0;
-  const mostMinutes =
-    toleranceBasisPoints === null
-      ? null
-      : Math.round((contractMinutes * toleranceBasisPoints) / 10_000);
+  const toleranceBasisPoints = (rules?.figures ?? country.noProfile).yearToleranceBasisPoints;
+  const limits = rules && yearLimits(rules, country, input.contractMonths, input.allowanceMonths);
+  const mostMinutes = limits && limits.shortfallMinutes;
   return {
     since: before !== null && typedMinutes === null ? countFrom : null,
     workedMinutes: earlier.workedMinutes + sum(parts, (part) => part.workedMinutes),
@@ -149,8 +220,12 @@ export function yearHours(input: {
         : holidays.taken + holidays.booked,
     holidayDays,
     holidayLeftMinutes: Math.round(unroundedMinutes(minutesPerWeek, holidayDays, 0, input.country)),
+    allowanceMinutes: limits?.allowanceMinutes,
     mostMinutes,
-    past: mostMinutes !== null && Math.abs(differenceMinutes) > mostMinutes,
+    past:
+      mostMinutes !== null &&
+      (-differenceMinutes > mostMinutes ||
+        (!!limits?.allowanceMinutes && eligibleMinutes > limits.allowanceMinutes)),
   };
 }
 

@@ -132,6 +132,7 @@ const month = (name: string, part: MonthPart, closed = true): OwedMonth => ({
 const year = (input: Partial<Year>) =>
   yearHours({
     year: 2026,
+    contractMonths: 12,
     until: "2026-12",
     rotaUntil: null,
     before: null,
@@ -140,7 +141,7 @@ const year = (input: Partial<Year>) =>
     later: [],
     holidays: HOLIDAYS,
     countedHolidayDays: 0,
-    toleranceBasisPoints: 1000,
+    rules: part("2026-12-01", "2026-12-31").rules,
     country,
     ...input,
   });
@@ -176,7 +177,7 @@ describe("yearHours", () => {
   const december = (week = 40, last = "2026-12-31") => part("2026-12-01", last, week);
   const DIEGO = pieces(january, december(), [27, 3], mins(9), [mins(136, 20), mins(16)]);
 
-  it.each<[string, OwedMonth[], Record<string, number>, number]>([
+  it.each<[string, OwedMonth[], Record<string, number>, number, number?]>([
     [
       "Diego",
       DIEGO,
@@ -192,7 +193,7 @@ describe("yearHours", () => {
         rotaMinutes: mins(10),
         differenceMinutes: -mins(5, 31),
       },
-      180,
+      136,
     ],
     [
       "Hugo",
@@ -201,18 +202,23 @@ describe("yearHours", () => {
         0,
       ]),
       { contractMinutes: mins(1040), differenceMinutes: mins(2, 30) },
-      104,
+      100,
+      6 + 20 / 31,
     ],
     [
       "Javier",
       pieces(january, december(), [25, 0], mins(3, 30), [mins(139, 45), mins(16)]),
       { contractMinutes: mins(1849, 32), differenceMinutes: mins(2, 6) },
-      185,
+      182,
     ],
-  ])("gives %s's 2026", (_name, months, expected, mostHours) => {
-    const result = year({ months });
+  ])("gives %s's 2026", (_name, months, expected, mostHours, contractMonths = 12) => {
+    const result = year({
+      months,
+      contractMonths,
+      rules: december(months.at(-1)!.parts[0]!.minutesPerWeek / 60).rules,
+    });
     expect(result).toMatchObject({ ...expected, since: null, beforeMinutes: null, past: false });
-    expect(Math.round(result.mostMinutes! / 60)).toBe(mostHours);
+    expect(result.mostMinutes).toBe(mins(mostHours));
     const open = result.openMonths.reduce((total, { minutes }) => total + minutes, 0);
     expect(result.closedMinutes + open).toBe(result.differenceMinutes);
   });
@@ -259,7 +265,8 @@ describe("yearHours", () => {
       contractHolidayDays: 25,
       holidayDays: 5,
       holidayLeftMinutes: mins(28, 34),
-      mostMinutes: mins(177, 51),
+      allowanceMinutes: mins(182),
+      mostMinutes: mins(182),
       past: false,
     });
   });
@@ -299,22 +306,77 @@ describe("yearHours", () => {
   });
 
   it.each([
-    [10_925, 1000, 10_925, false],
-    [-10_925, 1000, 10_925, false],
-    [10_926, 1000, 10_925, true],
-    [-10_926, 1000, 10_925, true],
+    [10_920, 1000, 10_920, false],
+    [-10_920, 1000, 10_920, false],
+    [10_921, 1000, 10_920, true],
+    [-10_921, 1000, 10_920, true],
     [50_000, null, null, false],
   ])("with a difference of %i at %s", (difference, toleranceBasisPoints, mostMinutes, past) => {
     const months = [
       month("2026-12", monthPart(109_250, { workedMinutes: 109_250 + difference }), false),
     ];
-    expect(year({ months, toleranceBasisPoints })).toMatchObject({ mostMinutes, past });
+    const { rules } = part("2026-12-01", "2026-12-31", 40, {
+      yearToleranceBasisPoints: toleranceBasisPoints,
+    });
+    expect(year({ months, rules })).toMatchObject({ mostMinutes, past });
   });
 
-  it("keeps the exact rule when two percentages round to the same minutes", () => {
+  it("checks six eligible months of extra hours but twelve months of shortfall", () => {
+    const past = (difference: number) =>
+      year({
+        allowanceMonths: 6,
+        months: [month("2026-12", monthPart(20000, { workedMinutes: 20000 + difference }))],
+      }).past;
+    expect(past(5461)).toBe(true);
+    expect(past(-5461)).toBe(false);
+  });
+
+  it("counts only eligible periods for extra hours and the whole year for shortfalls", () => {
+    const mixed = (first: number, second: number) =>
+      year({
+        allowanceMonths: 6,
+        months: [
+          month(
+            "2026-06",
+            monthPart(20000, {
+              fullTime: false,
+              minutesPerWeek: mins(30),
+              allowanceMinutes: 0,
+              workedMinutes: 20000 + first,
+            }),
+          ),
+          month(
+            "2026-07",
+            monthPart(20000, {
+              allowanceMinutes: mins(91),
+              workedMinutes: 20000 + second,
+            }),
+            false,
+          ),
+        ],
+      });
+    expect(mixed(mins(95), 0)).toMatchObject({ differenceMinutes: mins(95), past: false });
+    expect(mixed(-mins(1), mins(91, 1)).past).toBe(true);
+    expect(mixed(-mins(183), 0).past).toBe(true);
+  });
+
+  it("checks only shortfalls when there is no allowance", () => {
+    const { rules } = part("2026-12-01", "2026-12-31", 30);
+    const check = (workedMinutes: number) =>
+      year({
+        months: [month("2026-12", monthPart(20000, { workedMinutes }), false)],
+        rules,
+      }).past;
+    expect(check(40000)).toBe(false);
+    expect(check(0)).toBe(true);
+  });
+
+  it("keeps the exact percentage alongside the whole-hour limit", () => {
     const later = [monthPart(30)];
-    expect(year({ later, toleranceBasisPoints: 1100 })).toMatchObject({
-      mostMinutes: 3,
+    const { rules } = part("2026-12-01", "2026-12-31", 40, { yearToleranceBasisPoints: 1100 });
+    expect(year({ later, rules })).toMatchObject({
+      mostMinutes: mins(200),
+      allowanceMinutes: mins(200),
       toleranceBasisPoints: 1100,
     });
   });

@@ -32,6 +32,7 @@ export const DEMO_WORK: DemoWork = {
         profile: 0,
         fullTime: true,
         balance: 210,
+        differences: { allowanceEnabled: false },
         pay: { unit: "hour", amountCents: 1100 },
       },
     },

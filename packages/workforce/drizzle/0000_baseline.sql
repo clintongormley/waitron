@@ -243,6 +243,7 @@ CREATE TABLE `payroll_months` (
 	`employment_id` text NOT NULL,
 	`month` text NOT NULL,
 	`closure_id` text NOT NULL,
+	`allowance_by_date` text NOT NULL,
 	`extra_part_time_minutes` integer NOT NULL,
 	`extra_full_time_minutes` integer NOT NULL,
 	`changes_part_time_minutes` integer NOT NULL,

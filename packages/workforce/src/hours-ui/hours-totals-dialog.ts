@@ -1,7 +1,7 @@
 import type { YearHours } from "../hours-year.js";
 import { lastDay } from "../hours-owed.js";
 import { css, html, nothing, type TemplateResult } from "lit";
-import type { PersonMonth, RunHolidays } from "../hours-totals-types.js";
+import type { PersonMonth, RunHolidays, RunTotals } from "../hours-totals-types.js";
 import {
   addDay,
   capitaliseFirst,
@@ -285,6 +285,9 @@ export function monthCard(
 ) {
   const t = hoursText.bind(null, locale);
   const title = formatMonthTitle(m.month, locale);
+  const part =
+    t("hours.part_payroll") === t("hours.extra_payroll") ? 0 : (m.partTimePayrollMinutes ?? 0);
+  const extra = m.payrollMinutes - part;
   const days = (n: number) => t(n === 1 ? "hours.one_day" : "hours.many_days", { n: String(n) });
   const time = (n: number, signed = false) =>
     (signed && n > 0 ? "+" : "") + formatDayLength(n, locale);
@@ -328,10 +331,57 @@ export function monthCard(
           ></wt-sum-lines>`
     }
     ${excludedRotaMinutes ? figure(t("hours.excluded_shifts"), time(excludedRotaMinutes)) : nothing}
-    ${m.payrollMinutes ? figure(t("hours.extra_payroll"), time(m.payrollMinutes)) : nothing}
+    ${extra ? figure(t("hours.extra_payroll"), time(extra)) : nothing}
+    ${part ? figure(t("hours.part_payroll"), time(part)) : nothing}
     ${m.payrollDays ? figure(t("hours.days_payroll"), days(m.payrollDays)) : nothing}
     ${tips === undefined ? nothing : figure(t("hours.tips"), formatMoney(centsToDecimal(tips), locale))}
   </wt-card>`;
+}
+
+function paidHours(paidYear: NonNullable<RunTotals["paidYear"]>, locale: string, added = 0) {
+  const time = (n: number) => formatDayLength(n, locale).replaceAll(" ", "\u00a0");
+  const { limitMinutes } = paidYear;
+  const total = paidYear.minutes + added;
+  const used =
+    total % 60 === 0 && limitMinutes % 60 === 0 ? time(total).replace(/\sh$/, "") : time(total);
+  const limit = time(limitMinutes);
+  const color =
+    total > limitMinutes
+      ? "var(--wt-color-danger)"
+      : total * 10 >= limitMinutes * 9
+        ? "var(--wt-color-warning)"
+        : "";
+  return {
+    color,
+    over: total > limitMinutes,
+    ratio: used + " / " + limit,
+    time: time(total),
+    limit,
+  };
+}
+
+export function paidHoursWarning(
+  paidYear: NonNullable<RunTotals["paidYear"]>,
+  locale: string,
+  added: number,
+) {
+  const { color, over, ratio, time, limit } = paidHours(paidYear, locale, added);
+  if (!color) return nothing;
+  const year = String(paidYear.year);
+  const text = hoursText.bind(null, locale);
+  return html`<div style="color: ${color}">
+    ${
+      over
+        ? text("hours.pay_over", {
+            time,
+            year,
+            limit,
+            source:
+              paidYear.profile ?? text(paidYear.custom ? "hours.custom_rule" : "hours.full_time"),
+          })
+        : text("hours.pay_near", { ratio, year })
+    }
+  </div>`;
 }
 
 export function yearCard(
@@ -340,8 +390,11 @@ export function yearCard(
   countFrom: string,
   locale: string,
   ended = false,
+  paidYear?: RunTotals["paidYear"],
 ) {
   const t = hoursText.bind(null, locale);
+  const shown = y.paid ?? paidYear;
+  const paid = shown?.year === Number(year) && shown.minutes ? paidHours(shown, locale) : null;
   const title = t("hours.year_title", { year });
   const time = (n: number) => formatDayLength(n, locale);
   const signed = (n: number) => (n > 0 ? "+" : "") + time(n);
@@ -385,7 +438,10 @@ export function yearCard(
       ${y.beforeMinutes === null ? nothing : figure(t("hours.before_date", { date: formatDateRange(countFrom, countFrom, locale) }), signed(y.beforeMinutes))}
       ${y.yearClosed ? figure(t("hours.year_until", { date: until(y.yearClosed.month) }), signed(y.yearClosed.minutes)) : nothing}
       ${y.yearOpenMonths.map(({ month, minutes }) => figure(t("hours.year_open", { month: capitaliseFirst(formatMonthName(Number(month.slice(5)), locale), locale) }), signed(minutes)))}
-      ${y.mostMinutes === null || y.toleranceBasisPoints === null ? nothing : figure(t("hours.year_limit", { percent: formatPercent(y.toleranceBasisPoints / 100, locale) }), time(y.mostMinutes))}
+    </div>
+    ${paid ? html`<div class="figure">${t("hours.year_paid", { year })} <span style="color: ${paid.color}">${paid.ratio}</span></div>` : nothing}
+    <div class="muted">
+      ${y.mostMinutes === null || y.toleranceBasisPoints === null ? nothing : figure(t(y.allowanceMinutes ? "hours.year_back" : "hours.year_limit", { year, percent: formatPercent(y.toleranceBasisPoints / 100, locale) }), time(y.allowanceMinutes || y.mostMinutes))}
     </div>
   </wt-card>`;
 }
@@ -607,7 +663,7 @@ export function totalsContent(
             (run) => html`
               ${owedCard(run.owed, run.countFrom, today, locale, actions ? payrollChoice(run, actions, locale) : nothing, actions && run.owed.forPayroll.canAddSeparately ? addButton(run, actions, locale, false) : nothing, !own && choice ? { run, choice } : undefined, run.corrections)}
               ${holidayCard(run.holidays, run.countFrom, today, locale, !!run.ending && run.ending < today, !own && choice ? { run, choice } : undefined, run.corrections, own ? undefined : choice?.changeLeave)}
-              ${countsInYear(run) ? yearCard(run.year, year, run.countFrom, locale, year < today.slice(0, 4) || (!!run.ending && run.ending < today)) : nothing}
+              ${countsInYear(run) ? yearCard(run.year, year, run.countFrom, locale, year < today.slice(0, 4) || (!!run.ending && run.ending < today), run.paidYear) : nothing}
             `,
           )
         : nothing

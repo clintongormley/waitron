@@ -7,6 +7,7 @@ import {
   enumType,
   flag,
   id,
+  json,
   label,
   newId,
   table,
@@ -164,6 +165,7 @@ export const payrollMonths = table(
     closureId: id("closure_id")
       .notNull()
       .references(() => payPeriodClosures.id, { onDelete: "restrict" }),
+    allowanceByDate: json<Record<string, number>>("allowance_by_date").notNull(),
     extraPartTimeMinutes: count("extra_part_time_minutes").notNull(),
     extraFullTimeMinutes: count("extra_full_time_minutes").notNull(),
     changesPartTimeMinutes: count("changes_part_time_minutes").notNull(),

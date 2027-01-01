@@ -423,6 +423,7 @@ it("keeps custom pay rules until the contract returns to the profile", async () 
   const { start, save, read } = await manager();
   const differences = {
     fullTimeYearMinutes: null,
+    allowanceEnabled: false,
     holidayDays: 23,
     publicHolidaysUseLeave: true,
     extraHours: { kind: "time_off", backMinutesPerHour: 90, months: 4 },

@@ -28,7 +28,12 @@ const figures: RuleFigures = {
   maxExtraWeekMinutes: 0,
   maxDaysInRow: null,
 };
-const differences = { noticeDays: 5, holidayExtraBasisPoints: 0, makeUpMonths: null };
+const differences = {
+  allowanceEnabled: true,
+  noticeDays: 5,
+  holidayExtraBasisPoints: 0,
+  makeUpMonths: null,
+};
 
 /** A practice venue with one profile of two versions, and a contract of two terms for Ana and one
  * for the administrator, who is the person exporting. */
@@ -186,6 +191,7 @@ it("brings profiles, their versions, contracts, their terms and limits, and not 
   const terms = (await target.db.select().from(employmentTerms)).sort(byDay);
   expect(terms).toEqual(unnamed(from.terms.slice(0, 2)));
   expect(terms[0]!.differences).toEqual({
+    allowanceEnabled: true,
     noticeDays: 5,
     holidayExtraBasisPoints: 0,
     makeUpMonths: null,

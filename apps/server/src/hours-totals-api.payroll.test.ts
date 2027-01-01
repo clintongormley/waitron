@@ -55,7 +55,12 @@ function keep(cookie: string, personId: string, employmentId: string, months = [
 
 async function novemberOvertime() {
   const person = await seedPerson(suite.db, "Javier");
-  const employmentId = await hire(person, { from: "2026-11-01", hours: "40", extra: "either" });
+  const employmentId = await hire(person, {
+    from: "2026-11-01",
+    hours: "40",
+    extra: "either",
+    figures: { allowanceEnabled: false },
+  });
   await work(person, "2026-11-01", "168:16");
   await close("2026-11");
   return { person, employmentId };
@@ -96,6 +101,7 @@ it("keeps a future renewal out of payroll and time-off choices until it starts",
     to: "2026-12-31",
     hours: "40",
     extra: "either",
+    figures: { allowanceEnabled: false },
   });
   const renewal = await hire(person, { from: "2027-01-01", hours: "30" });
   await work(person, "2026-11-01", "168:16");
@@ -186,7 +192,7 @@ it("puts a leaver's hours and days on the oldest open payroll once, even after a
     to: "2026-12-20",
     hours: "40",
     extra: "either",
-    figures: { holidayDays: 22 },
+    figures: { holidayDays: 22, allowanceEnabled: false },
   });
   const manager = await sessionHolding(suite.db, ["schedule.manage"]);
   await work(person, "2026-11-01", "167:16");
@@ -319,8 +325,8 @@ it("offers December payroll on 4 January until December closes, only to schedule
   await work(person, "2026-12-01", "155:45");
   const manager = await sessionHolding(suite.db, ["schedule.manage"]);
   const reader = await sessionHolding(suite.db, ["workforce.correct"]);
-  const read = async (cookie: string, route = "attendance/totals/" + person) => {
-    const response = await app.request("/management-api/" + route + "?month=2027-01", {
+  const read = async (cookie: string, route = "attendance/totals/" + person, month = "2027-01") => {
+    const response = await app.request("/management-api/" + route + "?month=" + month, {
       headers: { cookie },
     });
     expect(response.status).toBe(200);
@@ -348,14 +354,30 @@ it("offers December payroll on 4 January until December closes, only to schedule
   expect(await suite.db.select().from(payrollAdditions)).toMatchObject([
     { id, month: "2026-12-01" },
   ]);
+  expect(await read(manager.cookie)).toMatchObject({
+    runs: [{ paidYear: { year: 2026, minutes: 60, limitMinutes: 800 } }],
+  });
   expect(await read(reader.cookie)).not.toHaveProperty("runs.0.removable");
-  await close("2026-12");
+  await closeMonth("2026-12", { afterClose: recordPayrollMonth });
+  expect((await totals(person, "2026-12", now)).month.payrollMinutes).toBe(60);
   expect((await add(manager.cookie, person, body)).status).toBe(204);
   const late = await add(manager.cookie, person, { ...body, id: crypto.randomUUID() });
   expect(await late.json()).toMatchObject({ error: { code: "hours_owed.month_closed" } });
   expect(late.status).toBe(409);
   expect(await read(manager.cookie)).not.toHaveProperty("runs.0.removable");
-  expect(await read(manager.cookie)).toMatchObject({ payroll: { month: "2027-01" } });
+  expect(await read(manager.cookie)).toMatchObject({
+    payroll: { month: "2027-01" },
+    runs: [{ paidYear: { year: 2027, minutes: 0, limitMinutes: 4800 } }],
+  });
+  expect(await read(manager.cookie, undefined, "2026-12")).toMatchObject({
+    payroll: { month: "2027-01" },
+    runs: [
+      {
+        paidYear: { year: 2027, minutes: 0 },
+        year: { paid: { year: 2026, minutes: 60, limitMinutes: 800 } },
+      },
+    ],
+  });
 });
 
 it("shows only pay managers the last terms of an ended contract separately from today's pay", async () => {
@@ -729,3 +751,38 @@ it("shows a later contract's booked holiday on its own card in today's totals", 
     ],
   });
 });
+
+it.each([
+  ["2026-01-01", "37:30", true, 4800, 4800],
+  ["2026-07-01", "40", true, 4800, 2400],
+  ["2026-07-16", "40", true, 4800, 2206],
+  ["2026-07-01", "40", true, 3600, 1800],
+  ["2026-01-01", "40", true, null, null],
+  ["2026-01-01", "30", false, 4800, null],
+] as const)(
+  "shares the paid limit from %s at %s fullTime=%s limit=%s",
+  async (from, hours, fullTime, maxPaidYearMinutes, limitMinutes) => {
+    const { personId, employmentId } = await counted({
+      from,
+      hours,
+      figures: { maxPaidYearMinutes },
+    });
+    await suite.db
+      .update(employmentTerms)
+      .set({ fullTime })
+      .where(eq(employmentTerms.employmentId, employmentId));
+    const { cookie } = await sessionHolding(suite.db, ["schedule.manage"]);
+    const response = await app.request(
+      "/management-api/attendance/totals/" + personId + "?month=2026-12",
+      { headers: { cookie } },
+    );
+    expect(response.status).toBe(200);
+    const { runs } = (await response.json()) as import("@waitron/workforce").PersonHoursTotals;
+    expect(runs[0]?.payrollFullTime).toBe(fullTime);
+    expect(runs[0]?.paidYear ?? null).toEqual(
+      limitMinutes === null
+        ? null
+        : { year: 2026, limitMinutes, minutes: 0, profile: expect.stringMatching(/^Profile /) },
+    );
+  },
+);

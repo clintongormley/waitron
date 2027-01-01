@@ -176,7 +176,7 @@ Amber and red as described below. On a phone each person is a card with these fo
 | A limit on hours above the contract: how much (hours, or a share of the contract), in which period, for full time, part time or both, and which hours count | Three of them: 10% a year unpaid and 80 h a year paid for full time; 30% a year for part time |
 | Hours above the contract can be given back by a date, in months | 12 months inside the 10%, 4 months beyond it |
 | Part-time hours that reach a full-timer's | That this warns, and the month as the period |
-| Whether a limit shrinks for part of a year, and which hours it leaves out | The 80 h shrink; hours given back within four months are left out |
+| Whether a limit shrinks for part of a year, and which hours it leaves out | Both the 80 h and the 182 h shrink; hours given back within four months are left out |
 | The Year, targets, the planner, prices, ways out, cleanup time | The names of the kinds of hours, such as «horas complementarias», and every sentence that names a law |
 | A page that says how the rota is planned | That staff must be told in writing, and the text about it |
 

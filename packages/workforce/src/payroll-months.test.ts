@@ -108,7 +108,12 @@ async function shorten(day: string, minutes: number): Promise<void> {
 // November, and for 100:57 of the 1st to the 20th of December.
 describe("what a closing gave payroll", () => {
   async function septemberHoliday(extra: "paid" | "time_off") {
-    const contract = await hire(ana, { from: "2026-09-01", hours: "40", extra });
+    const contract = await hire(ana, {
+      from: "2026-09-01",
+      hours: "40",
+      extra,
+      figures: { allowanceEnabled: false },
+    });
     await work(ana, "2026-09-01", "128");
     await work(ana, "2026-09-24", "7:26");
     const id = await insertAbsence(suite.db, {
@@ -143,8 +148,38 @@ describe("what a closing gave payroll", () => {
     expect(await owed()).toEqual(["4:00 by 2027-01-31"]);
   });
 
+  it("keeps June pay when a six-month contract is extended to December", async () => {
+    const id = await hire(ana, {
+      from: "2026-01-01",
+      to: "2026-06-30",
+      hours: "40",
+      extra: "paid",
+      figures: { yearToleranceBasisPoints: 100 },
+    });
+    await suite.db
+      .update(api.employmentTerms)
+      .set({ differences: { allowanceEnabled: true } })
+      .where(eq(api.employmentTerms.employmentId, id));
+    await work(ana, "2026-06-02", "184:43");
+    await give("2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06");
+    expect((await saved(id))["2026-06"]).toBe("extra 0:00 10:00, changes 0:00 0:00");
+    await suite.db
+      .update(api.employments)
+      .set({ endDate: "2026-12-31" })
+      .where(eq(api.employments.id, id));
+    const july = await totals(ana, "2026-07", at("2026-07-10"));
+    expect(payrollOf(july)).toBe(NOTHING);
+    expect(july.runs[0]!.owed.totalMinutes).toBe(540);
+    await work(ana, "2026-06-01", "8:00");
+    expect(await payroll(ana, "2026-07", "2026-07-10")).toBe("extra 0:00 0:00, changes 0:00 2:17");
+  });
+
   it("is kept, and a later correction goes on the oldest open month alone", async () => {
     const contract = await hire(ana, { from: "2026-11-01", hours: "40", extra: "paid" });
+    await suite.db
+      .update(api.employmentTerms)
+      .set({ differences: { maxPaidYearMinutes: 3600 } })
+      .where(eq(api.employmentTerms.employmentId, contract));
     const ben = await seedPerson(suite.db, "Ben");
     const bens = await hire(ben, { from: "2026-11-01", hours: "40", extra: "paid" });
     await work(ana, "2026-11-01", "168:46");
@@ -157,6 +192,20 @@ describe("what a closing gave payroll", () => {
     await work(ana, "2026-11-30", "0:30");
     const closed = await totals(ana, "2026-11", at("2026-12-09"));
     expect(closed.month.payrollMinutes).toBe(240);
+    const [person] = await run((tx) =>
+      api.readHoursTotals(tx, {
+        personIds: [ana],
+        month: "2026-12",
+        paidYearMonth: "2026-12",
+        now: at("2026-12-09"),
+        policy: null,
+      }),
+    );
+    expect(person!.runs[0]!.paidYear).toMatchObject({
+      custom: true,
+      minutes: 270,
+      limitMinutes: 600,
+    });
     const december = "extra 0:00 0:00, changes 0:00 0:30";
     expect(await payroll(ana, "2026-11", "2026-12-09")).toBe(november);
     expect(await payroll(ana, "2026-12", "2026-12-09")).toBe(december);
@@ -193,7 +242,7 @@ describe("what a closing gave payroll", () => {
     const extraHours = { ...profile!.figures.extraHours, kind: "time_off" as const };
     await suite.db
       .update(api.ruleProfileVersions)
-      .set({ figures: { ...profile!.figures, extraHours } });
+      .set({ figures: { ...profile!.figures, extraHours, allowanceEnabled: false } });
     const less = "extra 0:00 0:00, changes 0:00 -4:00";
     const person = await totals(ana, "2026-12", at("2026-12-09"));
     expect(payrollOf(person)).toBe(less);

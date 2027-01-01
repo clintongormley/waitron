@@ -384,13 +384,15 @@ En España, pensa nun novembro con dous festivos e sen ausencias. Para unha xorn
 
 Para que alguén libre, asígnalle menos horas. Non tes que marcar nada. Se o mes vai reducir as horas pendentes de librar, verás cantas quedarán cando publiques o cadro de quendas ata a fin do mes.
 
-Se ao peche faltan horas, descóntanse primeiro das horas pendentes de librar máis antigas. Se lle debes 4 horas e traballa 6 menos das acordadas, quédanlle 2 por recuperar. As horas de máis serven primeiro para recuperalas. Abre o saldo para consultar a data límite. Con 12 meses de prazo, ten ata finais do vindeiro novembro para recuperar as de novembro. As que queden caducan daquela ou cando remata o contrato. Waitron non desconta nada do soldo.
+Se ao peche faltan horas, descóntanse primeiro das horas que antes hai que librar. Se lle debes 4 horas e traballa 6 menos das acordadas, quédanlle 2 por recuperar. As horas de máis serven primeiro para recuperalas. Abre o saldo para consultar a data límite. Con 12 meses de prazo, ten ata finais do vindeiro novembro para recuperar as de novembro. As que queden caducan daquela ou cando remata o contrato. Waitron non desconta nada do soldo.
 
 As vacacións pendentes pasan ao ano seguinte. En España só podes engadilas á nómina cando remata o contrato.
 
 **Pagar ou librar?** Escolle unha persoa en **Totais** para ver que lle debes. Con **Engade á nómina…** inclúes as horas na nómina do mes máis antigo que segue aberto. Se o contrato rematou, tamén podes engadir os días de vacacións pendentes. Podes usar **Quita** ata que peche ese mes. Con **Deixa para librar** a persoa conserva as horas para librar.
 
 Se alguén volve antes do previsto, escolle **Cambiar…** a carón das vacacións reservadas. En **Último día**, indica o último día de vacacións. Para cancelar as vacacións completas, escolle a opción de cancelar todos os días e confirma. A persoa verá o cambio en **O meu horario**. Se precisa unha quenda que se retirou ao aprobar as vacacións, volve engadila ao cuadrante.
+
+Comproba cada data antes de planificar os descansos. As horas de máis dun mesmo mes poden ter prazos distintos. Antes de gardar, un aviso ámbar indica que con ese pagamento as horas extra pagadas dunha persoa a xornada completa acadan polo menos o 90 % do límite anual. En vermello, supérano. Podes gardar igualmente.
 
 Se o saldo é incorrecto, escolle **Corrixe…**, escribe o novo total e indica o motivo. Para pasar de 9 horas a 12, escribe 12. Se o contrato segue en vigor, indica ata cando se poden librar as 3 horas de máis. Para as vacacións, escribe os días pendentes de cada ano que queiras corrixir. A persoa ve o motivo en **As miñas horas**.
 
