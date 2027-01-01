@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { listAdjustmentReasons } from "@waitron/adjustments";
 import { decimal } from "@waitron/shared";
 import {
@@ -25,6 +25,8 @@ import { paidUncorrected } from "./day-close-reopened.js";
 import { readFindBill, readFindBills } from "./find-bill-bills.js";
 import { parseBillsQuery } from "./find-bill-query.js";
 import { storeFoundRefunds } from "./found-refunds.js";
+import { VENUE_SERVICE } from "./modules.js";
+import * as reopenedMoney from "./reopened-bill-money.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import { attestTenderRefund } from "./tender-refund-sends.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
@@ -534,6 +536,23 @@ it("filters and sorts the Bills list by what a late refund leaves a reopened bil
   };
   expect.soft(await list({ sort: "paid", direction: "ascending" })).toEqual([other, b.id]);
   expect.soft(await list({ owed: "true" })).toEqual([]);
+});
+
+it("works out a reopened bill's money only for a Bills list whose zones show it", async () => {
+  const b = await reopenedBill("plates");
+  const read = vi.spyOn(reopenedMoney, "reopenedBillMoney");
+  onTestFinished(() => read.mockRestore());
+  const list = async (zone: string) => {
+    read.mockClear();
+    const { rows } = await inTx(at.venue, (tx) =>
+      readFindBills(tx, parseBillsQuery(new URLSearchParams()), (id) =>
+        VENUE_SERVICE.orderInZones(id, [zone]),
+      ),
+    );
+    return [rows.map((row) => row.workingOrderId), read.mock.calls.map(([, ids]) => ids)];
+  };
+  expect(await list(at.venue.zoneId)).toEqual([[b.id], [[b.id]]]);
+  expect(await list(randomUUID())).toEqual([[], [[]]]);
 });
 
 /** The card payment the receipt `id` lists when opened, and the paper Print again prints. */

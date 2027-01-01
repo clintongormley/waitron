@@ -84,11 +84,17 @@ const liveTotalSql = (off: PendingOff, bill: SQL) =>
 
 /** What Pay says each reopened bill comes to and owes ({@link reopenedBillMoney}), in cents, as JSON
  * by bill. */
-async function reopenedMoney(tx: Transaction, off: PendingOff, workingOrderId?: string) {
+async function reopenedMoney(
+  tx: Transaction,
+  off: PendingOff,
+  inZones?: OrderZoneCondition,
+  workingOrderId?: string,
+) {
   const bill = sql`br.working_order_id`;
   const { rows } = await tx.execute<{ id: string; total: number }>(
     sql`select ${bill} as id, ${liveTotalSql(off, bill)} as total from bill_reopenings br
-      where br.closed_at is null and ${workingOrderId === undefined ? sql`1` : sql`${bill} = ${workingOrderId}`}`,
+      where br.closed_at is null and ${workingOrderId === undefined ? sql`1` : sql`${bill} = ${workingOrderId}`}
+        and (${inZones?.(bill) ?? sql`1`})`,
   );
   const live = new Map(rows.map(({ id, total }) => [id, centsToDecimal(total)]));
   const money = await reopenedBillMoney(tx, [...live.keys()], live);
@@ -149,7 +155,7 @@ async function findBillsRelation(
             or (bp.state = 'received' and f.collection_candidate = 'waiting_for_payment')))`;
   return sql`with reopened_money as materialized (
     select key as id, value ->> 'total' as total, value ->> 'owed' as owed
-    from json_each(${await reopenedMoney(tx, off, workingOrderId)})
+    from json_each(${await reopenedMoney(tx, off, inZones, workingOrderId)})
   ), facts as (
     select wo.id, (wo.reopened_from is not null or ${reopened}) as reopened, wo.collected_at, cs.cancelled_at as collection_cancelled_at, cs.wanted_at, cs.name as guest_name, wo.trusted_opened_at, case when wo.source = 'customer' and s.id is null and not ${fromTable} then wo.revision end as copy_revision, wo.opened_at, wo.order_number, wo.bill_number, wo.party_id, p.state as party_state, p.bill_requested_at,
       case when ud.id is null then wo.bill_name else coalesce(wo.bill_name, wo.label) end as bill_name,
