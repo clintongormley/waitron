@@ -11,6 +11,7 @@ import type {
 import { sql } from "drizzle-orm";
 import { TRANSLATION_GAP_KINDS as KIND_ORDER } from "@waitron/shared";
 import { translationGapsQuery } from "./content-translation-candidates.js";
+import { outOfDateItems } from "./content-translation-sources.js";
 export type {
   LanguageTranslationGaps,
   LanguageTranslationGapCount,
@@ -70,12 +71,14 @@ export async function listTranslationGapCounts(
   const result = await tx.execute<{
     language: string;
     count: number;
-  }>(sql`${translationGapsQuery(config, kinds, contributions)}
-    select enabled.value as language, count(gaps.id) as count
+    outOfDate: number;
+  }>(sql`${translationGapsQuery(config, kinds, contributions)}, old as (${outOfDateItems(config)})
+    select enabled.value as language, count(gaps.id) as count,
+      (select count(*) from old where old.language = enabled.value) as outOfDate
     from json_each(${JSON.stringify(config.languages)}) as enabled
       left join gaps on gaps.language = enabled.value
     group by enabled.key order by enabled.key`);
-  return result.rows;
+  return result.rows.map(({ outOfDate, ...row }) => (outOfDate ? { ...row, outOfDate } : row));
 }
 
 function compare(a: string, b: string): number {

@@ -1,15 +1,28 @@
-import { asc, sql } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+  kitchenCourses,
+  products,
+  sectionMembers,
   translationSources,
   withTransaction,
   type Transaction,
   type TranslationSourceRow,
 } from "@waitron/db";
 import { seedTaxpayer, seedVenueSettings } from "@waitron/db/testing/seed.js";
-import type { MenuStructureMemberInput, ProductEditorSaveBody } from "@waitron/shared";
+import type {
+  MenuStructureMemberInput,
+  ProductEditorSaveBody,
+  TranslationGapKind,
+} from "@waitron/shared";
 import { useMenuDb } from "../test/fixtures.js";
 import { writeContentLanguages } from "./content-languages.js";
+import { pruneSuggestions } from "./content-suggestion-collect.js";
+import { resolveTranslationCells } from "./content-translation-cells.js";
+import { listTranslationGapCounts } from "./content-translation-report.js";
+import { clearSavedSources } from "./content-translation-sources.js";
+import type { TranslationCellEdit, TranslationField } from "./content-translation-types.js";
+import { saveContentTranslations } from "./content-translations.js";
 import { createExtraList, deleteExtraList, updateExtraList } from "./extras.js";
 import { saveMenuStructure } from "./menu-structure-save.js";
 import { requireMenuRoot } from "./menu-structure.js";
@@ -191,9 +204,23 @@ async function extraListItem(names: Names): Promise<Item> {
   return { id, save: (next) => app((tx) => updateExtraList(tx, id, body(next), "es")) };
 }
 
-async function menuItem(names: Names): Promise<Item> {
+async function courseItem(names: Names): Promise<Item> {
+  const [row] = await fx.db
+    .insert(kitchenCourses)
+    .values({ name: "STAFF course", customerNames: names })
+    .returning();
+  const save = (customerNames: Names) =>
+    fx.db.update(kitchenCourses).set({ customerNames }).where(eq(kitchenCourses.id, row!.id));
+  return { id: row!.id, save };
+}
+
+const setMenuItem = (names: Names) => menuItem(names, { kind: "set_menu", setPrice: "14.00" });
+async function menuItem(
+  names: Names,
+  terms: { kind: "menu" } | { kind: "set_menu"; setPrice: string } = { kind: "menu" },
+): Promise<Item> {
   const { menu, root } = await app(async (tx) => {
-    const menu = await createMenu(tx, { name: "STAFF menu", names });
+    const menu = await createMenu(tx, { name: "STAFF menu", names, ...terms });
     return { menu, root: await requireMenuRoot(tx, menu.id) };
   });
   return { id: root, save: (next) => app((tx) => updateMenuDetails(tx, menu.id, { names: next })) };
@@ -224,11 +251,11 @@ async function sectionItem(names: Names): Promise<Item & { menuId: string }> {
 }
 
 async function includedMenuItem(names: Names): Promise<Item> {
-  const { holder, child } = await app(async (tx) => ({
-    holder: await createMenu(tx, { name: "STAFF holder" }),
-    child: await createMenu(tx, { name: "STAFF child", names: { es: "ES child" } }),
-  }));
   const id = newId();
+  const { holder, child } = await app(async (tx) => ({
+    holder: await createMenu(tx, { name: `STAFF holder ${id}` }),
+    child: await createMenu(tx, { name: `STAFF child ${id}`, names: { es: "ES child" } }),
+  }));
   const save = (next: Names) =>
     structure(holder.id, [
       {
@@ -499,4 +526,193 @@ it("leaves another item's rows alone when a name changes", async () => {
   expect((await stored()).filter((row) => row.language === "en")).toMatchObject([
     { itemId: first.id, madeFrom: { es: "ES one", en: "EN one" } },
   ]);
+});
+
+const context = { fallbackLanguage: "es", required: ["es"] };
+const languages = { defaultLanguage: "es", languages: ["es", "en", "fr"] };
+const one = { es: "ES one", en: "EN one" };
+const two = { es: "ES two", en: "EN one" };
+
+async function cell(
+  kind: TranslationGapKind,
+  id: string,
+  language = "en",
+  field: TranslationField = "name",
+) {
+  const page = await app((tx) =>
+    resolveTranslationCells(tx, [{ kind, id, language, field }], context),
+  );
+  return page.cells[0]!;
+}
+const unitWas = async (id: string, language = "en") => (await cell("unit", id, language)).was;
+const outOfDate = async (kinds?: TranslationGapKind[]) =>
+  Object.fromEntries(
+    (await app((tx) => listTranslationGapCounts(tx, languages, kinds))).map((row) => [
+      row.language,
+      "outOfDate" in row ? row.outOfDate : "absent",
+    ]),
+  );
+
+describe("the old main text an out-of-date translation is read with", () => {
+  it.each([
+    ["product", "name", productItem],
+    ["variant", "name", variantItem],
+    ["option_list", "name", optionListItem],
+    ["option_label", "name", optionLabelItem],
+    ["extra_list", "name", extraListItem],
+    ["menu", "name", menuItem],
+    ["set_menu", "name", setMenuItem],
+    ["section", "name", sectionItem],
+    ["included_menu", "name", includedMenuItem],
+    ["unit", "name", unitItem],
+    ["unit", "abbreviation", abbreviationItem],
+    ["course", "name", courseItem],
+  ] as const)("comes with a %s's %s, and with its count", async (kind, field, make) => {
+    const item = await make(one);
+    expect(await cell(kind, item.id, "en", field)).not.toHaveProperty("was");
+    await item.save(two);
+    expect(await cell(kind, item.id, "en", field)).toMatchObject({ text: "EN one", was: "ES one" });
+    expect(await cell(kind, item.id, "es", field)).not.toHaveProperty("was");
+    expect(await outOfDate([kind])).toEqual({ es: "absent", en: 1, fr: "absent" });
+  });
+
+  it("is never part of the text a save is checked against", async () => {
+    const item = await unitItem(one);
+    await item.save(two);
+    const noted = await cell("unit", item.id);
+    expect(noted.was).toBe("ES one");
+    await fx.db.delete(translationSources);
+    const { was: _, ...plain } = noted;
+    expect(await cell("unit", item.id)).toEqual(plain);
+  });
+
+  it.each<[string, Names]>([
+    ["the main text is put back", one],
+    ["the main text is emptied", { en: "EN one" }],
+    ["the translation is removed", { es: "ES two" }],
+    ["the translation is redone", { es: "ES three", en: "EN two" }],
+  ])("goes when %s", async (_, next) => {
+    const item = await unitItem(one);
+    await item.save(two);
+    expect(await unitWas(item.id)).toBe("ES one");
+    await item.save(next);
+    expect(await cell("unit", item.id)).not.toHaveProperty("was");
+    expect((await outOfDate()).en).toBe("absent");
+  });
+
+  it("is absent when the main text was blank before", async () => {
+    const item = await rawUnitItem({ es: "  ", en: "EN one" });
+    await item.save({ es: "ES one", en: "EN one" });
+    await item.save({ es: " ", en: "EN one" });
+    expect(await unitWas(item.id)).toBeUndefined();
+    await fx.db.run(sql`update translation_sources set made_from = '{"es":" ","en":"EN one"}'`);
+    await item.save({ es: "ES two", en: "EN one" });
+    expect(await unitWas(item.id)).toBeUndefined();
+    expect((await outOfDate()).en).toBe("absent");
+  });
+
+  it("stays away from an included menu saved unchanged, or with no main text of its own", async () => {
+    const same = await includedMenuItem(one);
+    await same.save(one);
+    expect(await cell("included_menu", same.id)).not.toHaveProperty("was");
+    const inheriting = await includedMenuItem({ en: "EN one" });
+    await inheriting.save({ en: "EN one" });
+    await fx.db.run(sql`update sections set names = '{"es":"ES other"}'`);
+    expect(await cell("included_menu", inheriting.id)).not.toHaveProperty("was");
+    expect((await outOfDate()).en).toBe("absent");
+  });
+
+  it("counts a unit once for its name and abbreviation, and a deleted product never", async () => {
+    const unit = await unitItem(one);
+    const both = (es: string) =>
+      app((tx) =>
+        updateUnit(tx, unit.id, { name: { ...one, es }, abbreviation: { es, en: "en" } }, "es"),
+      );
+    await both("ES one");
+    await both("ES two");
+    expect((await stored()).filter((row) => row.itemId === unit.id)).toHaveLength(2);
+    const product = await productItem(one);
+    await product.save(two);
+    expect((await outOfDate()).en).toBe(2);
+    await fx.db.update(products).set({ active: false }).where(eq(products.id, product.id));
+    expect((await outOfDate()).en).toBe(1);
+  });
+});
+
+describe("a save in the translations window", () => {
+  const edit = async (id: string, text: string, language = "en"): Promise<TranslationCellEdit> => ({
+    kind: "unit",
+    id,
+    language,
+    field: "name",
+    expected: (await cell("unit", id, language)).expected,
+    text,
+  });
+  const save = (edits: TranslationCellEdit[]) =>
+    app((tx) => saveContentTranslations(tx, { edits }, context));
+  async function outOfDateUnit() {
+    const item = await unitItem({ ...one, fr: "FR one" });
+    await item.save({ ...two, fr: "FR one" });
+    return item.id;
+  }
+
+  it("keeps a translation as it is when the same text is saved again", async () => {
+    const id = await outOfDateUnit();
+    const { saved } = await save([await edit(id, "EN one")]);
+    expect(saved[0]).toMatchObject({ text: "EN one" });
+    expect(saved[0]).not.toHaveProperty("was");
+    expect(await unitWas(id)).toBeUndefined();
+    expect(await unitWas(id, "fr")).toBe("ES one");
+  });
+
+  it("keeps a translation saved unchanged together with a new main text", async () => {
+    const id = await outOfDateUnit();
+    const { saved } = await save([await edit(id, "ES three", "es"), await edit(id, "EN one")]);
+    expect(saved[1]).not.toHaveProperty("was");
+    expect(await unitWas(id)).toBeUndefined();
+    expect(await unitWas(id, "fr")).toBe("ES one");
+  });
+
+  it("marks the other languages when only the main text is saved", async () => {
+    const { id } = await unitItem(one);
+    await save([await edit(id, "ES two", "es")]);
+    expect(await unitWas(id)).toBe("ES one");
+  });
+
+  it("leaves the row for an unchanged text with a suggestion, and clears it for a changed one", async () => {
+    const id = await outOfDateUnit();
+    const before = [await cell("unit", id)];
+    const undo = { ...(await edit(id, "EN one")), suggestionId: "suggestion" };
+    await app((tx) => clearSavedSources(tx, [undo], before));
+    expect(await unitWas(id)).toBe("ES one");
+    await app((tx) => clearSavedSources(tx, [{ ...undo, text: "EN two" }], before));
+    expect((await notes()).en).toBeUndefined();
+  });
+});
+
+describe("another main language", () => {
+  const switchTo = (defaultLanguage: string) =>
+    app((tx) => writeContentLanguages(tx, { ...languages, defaultLanguage }));
+
+  it("takes the old main language's rows and leaves the others", async () => {
+    const item = await unitItem({ ...one, fr: "FR one" });
+    await item.save({ ...two, fr: "FR one" });
+    await item.save({ es: "ES two", en: "EN two", fr: "FR one" });
+    await switchTo("es");
+    expect(Object.keys(await notes())).toEqual(["es", "fr"]);
+    await switchTo("en");
+    expect(await unitWas(item.id, "es")).toBeUndefined();
+    expect(await unitWas(item.id, "fr")).toBe("EN one");
+  });
+});
+
+it("forgets an included menu taken out of its menu when the suggestions are tidied", async () => {
+  const gone = await includedMenuItem(one);
+  await gone.save(one);
+  const kept = await includedMenuItem(one);
+  await kept.save(one);
+  await fx.db.delete(sectionMembers).where(eq(sectionMembers.id, gone.id));
+  expect(await stored()).toHaveLength(4);
+  await app((tx) => pruneSuggestions(tx, context));
+  expect((await stored()).map((row) => row.itemId)).toEqual([kept.id, kept.id]);
 });

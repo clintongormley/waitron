@@ -38,4 +38,6 @@ export interface LanguageTranslationGaps {
 export interface LanguageTranslationGapCount {
   language: string;
   count: number;
+  /** Items whose main-language text changed after this translation was made; absent at zero. */
+  outOfDate?: number;
 }

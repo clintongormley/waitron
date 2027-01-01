@@ -22,6 +22,7 @@ import {
   type TranslationRow,
   type TranslationSettings,
 } from "./content-translation-targets.js";
+import { pruneRemovedFolderSources } from "./content-translation-sources.js";
 import type { TranslationRef } from "./content-translation-types.js";
 import type { HouseStyleExample, SuggestionItem } from "./content-suggestion-types.js";
 import { menuRoots } from "./menu-structure.js";
@@ -481,6 +482,7 @@ export async function pruneSuggestions(
   context: TranslationContext,
   read?: SuggestionGaps,
 ): Promise<void> {
+  await pruneRemovedFolderSources(tx);
   const gaps = read ?? (await readSuggestionGaps(tx, context));
   const rows = await tx
     .select({

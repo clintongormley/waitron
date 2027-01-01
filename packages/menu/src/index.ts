@@ -344,6 +344,7 @@ export { listTranslationItems, listTranslationReferences } from "./content-trans
 export * from "./content-translation-writes.js";
 
 export * from "./content-translations.js";
+export { clearOldMainLanguageSources } from "./content-translation-sources.js";
 export * from "./content-suggestion-collect.js";
 export * from "./content-suggestion-jobs.js";
 export * from "./content-suggestion-store.js";
