@@ -723,7 +723,10 @@ it("files nothing while a card waits or after a crash, and once when two people 
     await pressClose(box.venue, cookie, billId),
     await on(box).settled.leaveUnpaid(on(box).partyOf(billId), billId),
   ];
-  expect(waiting.map(({ status }) => status)).toEqual([409, 409]);
+  expect(waiting).toMatchObject([
+    { status: 409, json: { code: "order.payment_in_flight" } },
+    { status: 409, json: { code: "bill.reopened" } },
+  ]);
   expect(isOpen(box, billId)).toBe(true);
   expect(filedHere(box)).toEqual([]);
   db.run(sql`update bill_payments set state = 'failed', failed_at = created_at where id = ${card}`);

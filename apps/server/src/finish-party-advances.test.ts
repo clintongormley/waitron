@@ -1106,7 +1106,7 @@ describe("a refund of a booking's payment", () => {
       );
       expect(await steps.leaveUnpaid(partyId, billId)).toMatchObject({
         status: 409,
-        json: { code: "unpaid_departure.nothing_outstanding" },
+        json: { code: "bill.nothing_outstanding", params: { workingOrderId: billId } },
       });
       expect(await steps.departuresOf(billId)).toEqual([]);
       await closedHolding(billId, 1650);

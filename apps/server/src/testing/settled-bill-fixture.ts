@@ -5,6 +5,7 @@ import { expect } from "vitest";
 import { tenders, unpaidDepartures, workingOrders } from "@waitron/db";
 import { readBillEditState } from "../bill-editing.js";
 import { REASONS } from "./adjustment-venue.js";
+import { leaveUnpaidOnTill } from "./cancel-bill.js";
 import { reasonIdOf } from "./cancel-line.js";
 import { billRevisionOf, dishesOf, reopenInPlace } from "./split-after-print-fixture.js";
 import {
@@ -154,22 +155,9 @@ export function settledBillSteps(venueOf: () => BillVenue) {
       )
     )[0]!;
 
-  /** Records the bill left unpaid, sending the party's bills' edit states as they stand unless
-   * `body` names others. */
-  async function leaveUnpaid(
-    partyId: string,
-    billId: string,
-    app = venueOf().app,
-    body: Record<string, unknown> = {},
-  ) {
-    return send(app, venueOf().cookie, "POST", `/api/parties/${partyId}/unpaid-departure`, {
-      billId,
-      expectedPartyRevision: await partyRevisionOf(venueOf(), billId),
-      reason: "Guest left without paying",
-      override: ADMIN_PIN(),
-      ...body,
-    });
-  }
+  /** Records the bill left unpaid, charging the dishes served. */
+  const leaveUnpaid = (_partyId: string, billId: string) =>
+    leaveUnpaidOnTill(venueOf(), billId, { override: ADMIN_PIN() });
 
   const departuresOf = (billId: string) =>
     inTx(venueOf(), (tx) =>

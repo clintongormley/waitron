@@ -4,9 +4,8 @@ import { describe, expect, it } from "vitest";
 import { printJobs, refunds, taxpayer } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { readBillEditState } from "./bill-editing.js";
 import { billRefundFields, seedPendingCardPayment } from "./testing/bill-payment-fixture.js";
-import { inTx, partyRevisionOf, send, statusOf } from "./testing/bill-venue.js";
+import { inTx, send, statusOf } from "./testing/bill-venue.js";
 import { changeThenPress } from "./testing/exactly-paid-fixture.js";
 import {
   adminTillCookie,
@@ -42,15 +41,8 @@ useVenueDb({
 });
 
 const venue = () => v.venue;
-const {
-  pay,
-  settledCardBill,
-  closeReopenedByPrint,
-  discountDish,
-  reopenedWithDiscount,
-  leaveUnpaid,
-  departuresOf,
-} = settledBillSteps(venue);
+const { pay, settledCardBill, closeReopenedByPrint, discountDish, reopenedWithDiscount } =
+  settledBillSteps(venue);
 const { ok, draft, sendDish, ownSale, correctivesOf, reopeningsOf, printersOf, email, emailedTo } =
   reopenedSettleSteps(() => v);
 
@@ -345,7 +337,6 @@ describe("closing a reopened bill first", () => {
     // The dish's own waiter, who is editing the bill.
     expect(await preview(saleId, venue().cookie)).toEqual(refusal);
     expect(await writeFullInvoice(saleId, venue().cookie)).toEqual(refusal);
-    expect(await leaveUnpaid(partyId, tabId)).toEqual(refusal);
     expect(filed().length).toBe(before);
     expect(await reopeningsOf(tabId)).toEqual([{ closedHow: null, correctiveSaleId: null }]);
   });
@@ -377,10 +368,8 @@ describe("closing a reopened bill first", () => {
 
     expect(await preview(saleId)).toEqual(refusal);
     expect(await writeFullInvoice(saleId)).toEqual(refusal);
-    expect(await leaveUnpaid(partyId, tabId)).toEqual(refusal);
     expect(filed().length).toBe(before);
     expect(await reopeningsOf(tabId)).toEqual([{ closedHow: null, correctiveSaleId: null }]);
-    expect(await departuresOf(tabId)).toEqual([]);
   });
 
   it("refuses Change customer with order.payment_in_flight while a card payment is pending, writing nothing", async () => {
@@ -397,7 +386,7 @@ describe("closing a reopened bill first", () => {
     expect(await reopeningsOf(billId)).toEqual([{ closedHow: null, correctiveSaleId: null }]);
   });
 
-  it("refuses bill.refund_in_progress while a card refund is pending, in the full invoice's preview and write and the walk-out, writing nothing", async () => {
+  it("refuses bill.refund_in_progress while a card refund is pending, in the full invoice's preview and write, writing nothing", async () => {
     const { tabId, partyId, cardId } = await settledCardBill();
     const saleId = await ownSale(tabId);
     ok(await reopenInPlace(venue(), tabId));
@@ -425,43 +414,7 @@ describe("closing a reopened bill first", () => {
 
     expect(await preview(saleId)).toEqual(refusal);
     expect(await writeFullInvoice(saleId)).toEqual(refusal);
-    expect(await leaveUnpaid(partyId, tabId)).toEqual(refusal);
     expect(filed().length).toBe(before);
     expect(await reopeningsOf(tabId)).toEqual([{ closedHow: null, correctiveSaleId: null }]);
-  });
-
-  it("refuses a walk-out whose bill edit is not the one the till showed before closing, writing nothing", async () => {
-    const { tabId, partyId } = await settledCardBill();
-    const saleId = await ownSale(tabId);
-    ok(await reopenInPlace(venue(), tabId));
-    await sendDish(partyId, tabId);
-    const shown = await inTx(venue(), (tx) => readBillEditState(tx, tabId));
-    const before = filed().length;
-
-    const answer = await leaveUnpaid(partyId, tabId, venue().app, {
-      expectedEdits: [{ ...shown, editorVersion: shown.editorVersion + 1 }],
-    });
-
-    expect(answer).toMatchObject({ status: 409, json: { code: "draft.out_of_date" } });
-    expect(filed().length).toBe(before);
-    expect(correctivesOf(saleId)).toEqual([]);
-    expect(await reopeningsOf(tabId)).toEqual([{ closedHow: null, correctiveSaleId: null }]);
-    expect(await departuresOf(tabId)).toEqual([]);
-  });
-
-  it("refuses a walk-out sent with a stale party revision, party.out_of_date, writing nothing", async () => {
-    const { tabId, partyId } = await settledCardBill();
-    ok(await reopenInPlace(venue(), tabId));
-    await sendDish(partyId, tabId);
-    const before = filed().length;
-
-    const answer = await leaveUnpaid(partyId, tabId, venue().app, {
-      expectedPartyRevision: (await partyRevisionOf(venue(), tabId)) - 1,
-    });
-
-    expect(answer).toMatchObject({ status: 409, json: { code: "party.out_of_date" } });
-    expect(filed().length).toBe(before);
-    expect(await reopeningsOf(tabId)).toEqual([{ closedHow: null, correctiveSaleId: null }]);
-    expect(await departuresOf(tabId)).toEqual([]);
   });
 });

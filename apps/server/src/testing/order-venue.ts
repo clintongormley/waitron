@@ -30,6 +30,8 @@ import {
   type Answer,
   type BillVenue,
 } from "./bill-venue.js";
+import { leaveUnpaidOnTill } from "./cancel-bill.js";
+import { serveSent } from "./serve-line.js";
 import { offerProducts } from "./zone-offers.js";
 import { issueOrderInvoice } from "./issue-order.js";
 import { fixturePinHash } from "./known-secret-hashes.js";
@@ -191,20 +193,11 @@ export async function parkedBy(
   return id;
 }
 
-/** A party seated with the named dishes that then left without paying. */
+/** A party seated with the named dishes, all served, that then left without paying. */
 export async function departed(venue: OrderVenue, ...names: string[]) {
   const party = await seatedWith(venue, ...names);
-  const answer = await send(
-    venue.app,
-    venue.supervisorTill,
-    "POST",
-    `/api/parties/${party.partyId}/unpaid-departure`,
-    {
-      billId: party.tabId,
-      expectedPartyRevision: party.revision,
-      reason: "Se marcharon sin pagar",
-    },
-  );
+  serveSent(venue, party.tabId);
+  const answer = await leaveUnpaidOnTill({ ...venue, cookie: venue.supervisorTill }, party.tabId);
   if (answer.status !== 200) throw new Error(`departed: answered ${answer.status}`);
   return party;
 }

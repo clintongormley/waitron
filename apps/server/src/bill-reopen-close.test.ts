@@ -54,7 +54,7 @@ import {
 } from "./testing/cancel-line.js";
 import { printedLines, withoutRules } from "./testing/decode-ticket.js";
 import { changeThenPress } from "./testing/exactly-paid-fixture.js";
-import { serveLine, splitPartyBill } from "./testing/serve-line.js";
+import { serveLine, serveSent, splitPartyBill } from "./testing/serve-line.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import { saveDraftForTest as saveDraft } from "./testing/draft-command-fixture.js";
 import {
@@ -1637,6 +1637,7 @@ describe("A reopened bill closed with more paid than its new total", () => {
     ok(await settled.discountDish(tabId, "Octopus", "5.00"));
     ok(await close(tabId, "print"));
 
+    serveSent(venue, other);
     const left = await settled.leaveUnpaid(partyId, other);
 
     ok(left);

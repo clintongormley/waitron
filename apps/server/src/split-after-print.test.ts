@@ -65,6 +65,7 @@ import {
   cancelBillOnTill,
   cancelBillRequest,
   closeWithoutPayingPath,
+  leaveUnpaidOnTill,
 } from "./testing/cancel-bill.js";
 import { setStationsWaitForPass } from "./testing/pass-waiting.js";
 import { setStationPrinting } from "./testing/station-printing.js";
@@ -97,6 +98,7 @@ import {
   provisionOrderVenue,
   type OrderVenue,
 } from "./testing/order-venue.js";
+import { serveSent } from "./testing/serve-line.js";
 import * as fixture from "./testing/split-after-print-fixture.js";
 import { markDelivered, setReceiptContact } from "./testing/full-invoice-give-back.js";
 import { letTheTillPrintReceipts, takeTheTillsPrinter } from "./testing/receipt-printing-till.js";
@@ -1945,15 +1947,10 @@ describe("Reopen bill stopping the dishes that never came", () => {
 });
 
 describe("Reopen bill on a bill its party left unpaid", () => {
-  /** Records that the guests of the party's bill `billId` left without paying. */
-  async function leaveUnpaid(partyId: string, billId: string) {
-    const left = await send(
-      venue.app,
-      venue.supervisorTill,
-      "POST",
-      `/api/parties/${partyId}/unpaid-departure`,
-      { billId, expectedPartyRevision: revisionOf(partyId), reason: "Se marcharon sin pagar" },
-    );
+  /** Serves the bill's dishes, then records that its guests left without paying. */
+  async function leaveUnpaid(billId: string) {
+    serveSent(venue, billId);
+    const left = await leaveUnpaidOnTill({ ...venue, cookie: venue.supervisorTill }, billId);
     expect(left.status, JSON.stringify(left.json)).toBe(200);
   }
 
@@ -2040,7 +2037,7 @@ describe("Reopen bill on a bill its party left unpaid", () => {
   it("reopens a departed bill while its party is open, at its own table", async () => {
     const party = await seat("Red wine bottle", TORTE);
     const second = await moveToNewBill(party, party.tabId, TORTE);
-    await leaveUnpaid(party.partyId, party.tabId);
+    await leaveUnpaid(party.tabId);
     expect(partyOfBill(second).state).toBe("open");
     const receipt = await invoiceOf(party.tabId);
 
@@ -2057,11 +2054,11 @@ describe("Reopen bill on a bill its party left unpaid", () => {
   it("Find a bill says a bill was left unpaid while its party is open and once it has closed", async () => {
     const party = await seat("Red wine bottle", TORTE);
     const second = await moveToNewBill(party, party.tabId, TORTE);
-    await leaveUnpaid(party.partyId, party.tabId);
+    await leaveUnpaid(party.tabId);
     const read = () => send(venue.app, venue.cookie, "GET", `/api/bills/${party.tabId}`);
 
     const open = await read();
-    await leaveUnpaid(party.partyId, second);
+    await leaveUnpaid(second);
     const closed = await read();
 
     const left = { collectionStatus: "left_without_paying", onceLeftUnpaid: true };
@@ -2078,7 +2075,7 @@ describe("Reopen bill on a bill its party left unpaid", () => {
     expect(holderOfTable(party.tableId)).toEqual([]);
     const receipt = await invoiceOf(party.tabId);
     const sent = kitchenSent();
-    // The order and the departure's cancellation reached Torte's printer, so a job would show.
+    // The order reached Torte's printer, so a job would show.
     expect(sent.printJobs).toBeGreaterThan(unsent.printJobs);
 
     const answer = await reopenAt(party.tabId, party.tableId);
@@ -2226,7 +2223,7 @@ describe("Reopen bill on a bill its party left unpaid", () => {
     const ordinary = await printed(TORTE);
     const stillSeated = await seat("Red wine bottle", TORTE);
     await moveToNewBill(stillSeated, stillSeated.tabId, TORTE);
-    await leaveUnpaid(stillSeated.partyId, stillSeated.tabId);
+    await leaveUnpaid(stillSeated.tabId);
 
     const refusals = [];
     for (const party of [ordinary, stillSeated])
@@ -2271,7 +2268,7 @@ describe("Reopen bill on a bill its party left unpaid", () => {
     const ordinary = await printed(TORTE);
     const stillSeated = await seat("Red wine bottle", TORTE);
     await moveToNewBill(stillSeated, stillSeated.tabId, TORTE);
-    await leaveUnpaid(stillSeated.partyId, stillSeated.tabId);
+    await leaveUnpaid(stillSeated.tabId);
     expect(partyOfBill(stillSeated.tabId).state).toBe("open");
 
     const refusals = [];
@@ -2336,7 +2333,7 @@ describe("Reopen bill on a bill its party left unpaid", () => {
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     const reopened = answer.json.billId as string;
 
-    await leaveUnpaid(partyOfBill(reopened).partyId, reopened);
+    await leaveUnpaid(reopened);
 
     expect(departures([party.tabId, reopened])).toEqual([party.tabId, reopened].sort());
     expect(await statusOf(venue, reopened)).toBe("placed");
@@ -2344,9 +2341,21 @@ describe("Reopen bill on a bill its party left unpaid", () => {
 });
 
 describe("servedOrCharged", () => {
+  /** A printed bill left unpaid with its beer served and its Torte stopped. */
+  async function leftWithTorteStopped() {
+    const party = await seat(TORTE, "Small beer");
+    for (const answer of [
+      await serve(party, party.tabId, "Small beer"),
+      await printBill(party, party.tabId, true),
+      await leaveUnpaidOnTill({ ...venue, cookie: venue.supervisorTill }, party.tabId),
+    ])
+      expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    return party;
+  }
+
   it("leaves out the rows an unpaid departure wrote for the dishes it stopped", async () => {
-    const party = await departed(venue, TORTE);
-    const [torte] = await dishesOf(party.tabId);
+    const party = await leftWithTorteStopped();
+    const [torte, beer] = await dishesOf(party.tabId);
     expect(
       await inTx(venue, (tx) =>
         tx
@@ -2356,12 +2365,15 @@ describe("servedOrCharged", () => {
       ),
     ).toEqual([{ quantity: 1000 }]);
 
-    expect(await inTx(venue, (tx) => servedOrCharged(tx, party.tabId))).toEqual([]);
+    expect(await inTx(venue, (tx) => servedOrCharged(tx, party.tabId))).toEqual([
+      { lineId: beer!.id, dishName: "Small beer", quantity: "1.000" },
+    ]);
   });
 
   it("leaves out a departure's row written at its very time, and counts one kept before it", async () => {
-    const party = await departed(venue, TORTE);
-    const [torte] = await dishesOf(party.tabId);
+    const party = await leftWithTorteStopped();
+    const [torte, beer] = await dishesOf(party.tabId);
+    const served = { lineId: beer!.id, dishName: "Small beer", quantity: "1.000" };
     const keptAt = (at: SQL) =>
       venue.db.run(
         sql`update line_service_cancellations set cancelled_at = ${at} where line_id = ${torte!.id}`,
@@ -2370,10 +2382,11 @@ describe("servedOrCharged", () => {
     keptAt(
       sql`(select recorded_at from unpaid_departures where working_order_id = ${party.tabId})`,
     );
-    expect(await inTx(venue, (tx) => servedOrCharged(tx, party.tabId))).toEqual([]);
+    expect(await inTx(venue, (tx) => servedOrCharged(tx, party.tabId))).toEqual([served]);
     keptAt(sql`${"2000-01-01T00:00:00.000Z"}`);
     expect(await inTx(venue, (tx) => servedOrCharged(tx, party.tabId))).toEqual([
       { lineId: torte!.id, dishName: "Torte", quantity: "1.000" },
+      served,
     ]);
   });
 

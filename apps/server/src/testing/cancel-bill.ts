@@ -74,12 +74,26 @@ export async function pressCancelOnTill(
   return send(app, cookie, "POST", closeWithoutPayingPath(billId), request);
 }
 
+/** Records over Close without paying that the bill's guests left without paying. Sent even when the
+ * read before it is refused, so that a refusal is the request's own. */
+export async function leaveUnpaidOnTill(
+  { app, cookie, db }: { app: Hono; cookie: string; db: Database },
+  billId: string,
+  { override, ...more }: { override?: Override } & Record<string, unknown> = {},
+): Promise<Answer> {
+  const path = closeWithoutPayingPath(billId);
+  const { shown = "" } = (await send(app, cookie, "GET", path)).json;
+  const request = await cancelBillRequest(db, billId, shown, override);
+  return send(app, cookie, "POST", path, { ...request, ending: "unpaid", ...more });
+}
+
 /** For suites without a till app. Skips the route's zone check and PIN precheck. */
 export async function cancelBillDirectly(
   deps: CloseDeps,
   cfg: DeviceRequestConfig,
   billId: string,
   operator: { personId: string; sessionId: string; attempts: PinAttempts },
+  ending: "cancel" | "unpaid" = "cancel",
 ) {
   const { db } = deps;
   const { view } = await withTransactionUndone(db, (tx) =>
@@ -87,6 +101,14 @@ export async function cancelBillDirectly(
   );
   const request = await cancelBillRequest(db, billId, view.shown);
   return withIssuanceTransaction(db, (tx) =>
-    closeWithoutPaying(tx, deps, cfg, billId, { ...request, shown: view.shown }, operator, "en-GB"),
+    closeWithoutPaying(
+      tx,
+      deps,
+      cfg,
+      billId,
+      { ...request, ending, shown: view.shown },
+      operator,
+      "en-GB",
+    ),
   );
 }

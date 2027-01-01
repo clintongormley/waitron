@@ -39,6 +39,7 @@ import { CANCEL_REASON, cancelItemHttp, reasonIdOf } from "./testing/cancel-line
 import { priceSetMenuDish, setMenuOnFullMenu } from "./testing/set-menu-bill-fixture.js";
 import { changeThenPress, pressClose } from "./testing/exactly-paid-fixture.js";
 import { CUSTOMER_TAX_ID, setReceiptContact } from "./testing/full-invoice-give-back.js";
+import { serveSent } from "./testing/serve-line.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import {
   billRevisionOf,
@@ -224,6 +225,7 @@ describe("GET /api/working-orders/:id/reopening on a closed bill", () => {
 
   it("offers a bill left unpaid", async () => {
     const party = await seatedWith(venue, TORTE);
+    serveSent(venue, party.tabId);
     ok(await steps.leaveUnpaid(party.partyId, party.tabId));
     expect(ok(await reopening(party.tabId))).toMatchObject({ mayReopen: true });
   });
