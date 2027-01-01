@@ -929,6 +929,7 @@ describe("the staff notice strip on a signed-in till or handheld", () => {
     await userEvent.click(strip(el).drawn!.querySelector<HTMLElement>("[data-open-drawer]")!);
     await vi.waitFor(() => expect(openDrawer).toHaveBeenCalledWith());
     expect(openDrawer).toHaveBeenCalledTimes(1);
+    expect(el.shadowRoot!.querySelector("till-supervisor-override-dialog")).toBeNull();
     await vi.waitFor(() => expect(strip(el).drawn).toBeNull());
   });
 
@@ -1106,49 +1107,6 @@ describe("the staff notice strip on a signed-in till or handheld", () => {
 
     await vi.waitFor(() => expect(strip(el).drawn!.querySelector("[data-open-drawer]")).toBeNull());
     expect(strip(el).words).toContain("Drawer didn’t open");
-  });
-
-  it("offers the existing supervisor override when the drawer notice action is refused", async () => {
-    const openDrawer = vi
-      .fn()
-      .mockRejectedValueOnce({ code: "authorization.not_permitted" })
-      .mockResolvedValueOnce(undefined);
-    const { el } = await mountEquipmentApp({
-      getTill: vi
-        .fn()
-        .mockResolvedValue({ ...till, capabilities: [...till.capabilities, "open-cash-drawer"] }),
-      getDeviceEquipment: vi.fn().mockResolvedValue(
-        withDrawerNotices([
-          {
-            owner: "drawers",
-            key: "one",
-            code: "print_job.drawer_expired",
-            severity: "warning",
-            params: {},
-          },
-        ]),
-      ),
-      openDrawer,
-      listDrawerAuthorizers: vi
-        .fn()
-        .mockResolvedValue([{ personId: "supervisor", displayName: "Supervisor" }]),
-    });
-    await signIn(el);
-    await vi.waitFor(() => expect(strip(el).words).toContain("Drawer didn’t open"));
-    await userEvent.click(strip(el).drawn!.querySelector<HTMLElement>("[data-open-drawer]")!);
-    await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("till-supervisor-override-dialog")).not.toBeNull(),
-    );
-    emit(el.shadowRoot!.querySelector("till-supervisor-override-dialog")!, "override-confirm", {
-      personId: "supervisor",
-      pin: "4321",
-    });
-    await vi.waitFor(() =>
-      expect(openDrawer).toHaveBeenNthCalledWith(2, { personId: "supervisor", pin: "4321" }),
-    );
-    await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("till-supervisor-override-dialog")).toBeNull(),
-    );
   });
 
   it("covers a signed-in till with the disk warning until space is freed", async () => {

@@ -1,5 +1,4 @@
 import { WaiterFloatApi } from "./waiter-float-api.js";
-import type { StaffMember } from "./device-session-api.js";
 import type { TillRequest, ReadOptions } from "./till-request.js";
 
 type DrawerCount = {
@@ -55,21 +54,8 @@ export class DrawerApi extends WaiterFloatApi {
     super(request);
     this.#request = request;
   }
-  /**
-   * Open the cash drawer with no sale → `POST /api/drawer/open`. Authorized and audited server-side; the
-   * device's drawer is resolved there. A cash-entry form can supply its expected printer id.
-   *
-   * An operator whose role lacks `cash.drawer` is refused
-   * `authorization.not_permitted` (403); the caller then fetches {@link listDrawerAuthorizers} and
-   * retries with `override: { personId, pin }` for the authorizing supervisor. The override travels
-   * ONLY in this request's body, never a URL, and only when supplied. A wrong PIN rejects `pin.invalid`
-   * (401); a device with no drawer `drawer.no_printer` (400).
-   */
-  async openDrawer(
-    override?: { personId: string; pin: string },
-    expectedPrinterId?: string,
-  ): Promise<void> {
-    await this.#request<void>("/api/drawer/open", "POST", { override, expectedPrinterId });
+  async openDrawer(expectedPrinterId?: string): Promise<void> {
+    await this.#request<void>("/api/drawer/open", "POST", { expectedPrinterId });
   }
   saveDrawerEntry(body: DrawerEntryRequest): Promise<{ id: string; printerId: string }> {
     return this.#request("/api/drawer/entries", "POST", body);
@@ -104,17 +90,5 @@ export class DrawerApi extends WaiterFloatApi {
     body: { amountLeft: string; confirmSequence: number },
   ): Promise<FinishedDrawerClose> {
     return this.#request(`/api/drawer/close/${firstCountId}/finish`, "POST", body);
-  }
-  /**
-   * The eligible authorizers for a manual drawer open → `GET /api/drawer/authorizers`: the active persons
-   * whose role holds `cash.drawer`, with no secrets.
-   */
-  listDrawerAuthorizers(options: ReadOptions = {}): Promise<StaffMember[]> {
-    return this.#request<StaffMember[]>(
-      "/api/drawer/authorizers",
-      "GET",
-      undefined,
-      options.signal,
-    );
   }
 }

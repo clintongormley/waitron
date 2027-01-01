@@ -283,9 +283,6 @@ export function stubApi(overrides: Record<string, unknown> = {}): TillApi {
     reprint: vi.fn().mockResolvedValue(undefined),
     printReceipt: vi.fn().mockResolvedValue(undefined),
     openDrawer: vi.fn().mockResolvedValue(undefined),
-    listDrawerAuthorizers: vi
-      .fn()
-      .mockResolvedValue([{ personId: "sup-1", displayName: "Responsable" }]),
     listStations: vi.fn().mockResolvedValue([defaultStation]),
     getStationQueue: vi.fn().mockResolvedValue({ items: [], notices: [] }),
     advanceTicketItem: vi.fn().mockResolvedValue(undefined),

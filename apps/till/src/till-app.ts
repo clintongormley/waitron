@@ -5274,7 +5274,6 @@ export class TillApp extends TillStartup {
     this.checkTimeOffered = false;
     this.boxTimeOpen = false;
     this.drawerDialog = null;
-    this.#manualDrawer.closeOverride();
     this.paymentsPausedOpen = false;
     this.#paymentsWait = false;
     this.#menuPoll.stop();
@@ -6257,8 +6256,6 @@ export class TillApp extends TillStartup {
         @find-bill-open-pay=${(event: CustomEvent<{ workingOrderId: string; check?: boolean }>) => this.#opening.openFoundPay(event.detail.workingOrderId, event.detail.check)}
         @find-bill-reopen=${(event: CustomEvent) => this.#foundReopen.onWindow(event)}
         @find-bill-close=${(event: CustomEvent<FindBillCloseDetail | null>) => this.#opening.closeWindow(event.detail)}
-        @override-confirm=${(event: Event) => void this.#manualDrawer.confirmOverride(event)}
-        @override-cancel=${() => this.#manualDrawer.closeOverride()}
         @show-schedule=${() => {
           if (this.drill?.kind === "schedule") return;
           this.#requestLeave(() => this.#onShowSchedule());
@@ -6486,9 +6483,8 @@ export class TillApp extends TillStartup {
                 },
               })
         }
-        ${this.#box.renderCloud()} ${this.#manualDrawer.renderOverride()}
-        ${leavingSheet(this.#renderCancelItem())} ${this.#finishTable.render()}
-        ${leavingSheet(this.#tillAdjustments.render())}
+        ${this.#box.renderCloud()} ${leavingSheet(this.#renderCancelItem())}
+        ${this.#finishTable.render()} ${leavingSheet(this.#tillAdjustments.render())}
         ${discountsCheck(this.adjusting === null ? this.#billDiscounts.check : null)}
         ${changedDishQuestion(this.#changedDish.view)} ${discountApproval(this.#billDiscounts)}
         ${this.#payViews.renderBillPaying()} ${this.#deferredClose.render()}
