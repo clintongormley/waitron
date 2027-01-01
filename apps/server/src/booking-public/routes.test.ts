@@ -176,7 +176,7 @@ it("accepts 31 inclusive dates, refuses unknown departments and serves only GET"
   for (const path of [
     "/book/other",
     "/_book/b/short",
-    "/_book/api/booking",
+    "/_book/api/bookings",
     "/_book/sol-",
     "/_book/api/place/other",
   ]) {

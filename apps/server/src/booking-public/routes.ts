@@ -37,6 +37,11 @@ function parse(url: URL, page?: { language?: string; address?: string }): Bookin
     return { kind: api[1] as BookingRead["kind"], address: api[2] };
   return;
 }
+/** The key a request carries, if it has the form of one. */
+export function readKey(c: Context) {
+  const key = /^Bearer (.+)$/i.exec(c.req.header("authorization") ?? "")?.[1];
+  return key !== undefined && link.test(key) ? key : undefined;
+}
 export async function bookingReply(
   c: Context,
   view: BookingView,
@@ -83,10 +88,9 @@ export async function bookingReply(
         if (query.to < query.from || Date.parse(query.to) - Date.parse(query.from) > 30 * 86400000)
           return invalid("to");
       }
-      const auth = c.req.header("authorization");
-      if (auth !== undefined) {
-        const key = /^Bearer (.+)$/i.exec(auth)?.[1];
-        if (!key || !link.test(key)) return denied();
+      if (c.req.header("authorization") !== undefined) {
+        const key = readKey(c);
+        if (!key) return denied();
         query.key = key;
       }
     }
