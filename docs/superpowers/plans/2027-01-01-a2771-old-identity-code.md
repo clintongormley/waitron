@@ -26,12 +26,13 @@ What does the job now: `hour-configuration.ts`, unchanged.
 - Tests of only that design: `emergency-preparation.test.ts`, `emergency-attempts.test.ts`, `emergency-attempt-crash.test.ts`, `emergency-handover.test.ts`.
 - `initial-cloud-setup.test.ts`: the `emergencyDirectory` value and `/outside/incidents` in the expected list below it. `scripts/durable-writes.test.ts:47`: its line.
 - Two mentions of the deleted printout: `setup/box-word.browser.test.ts:12` (", or the emergency record's printout") and `docs/developers/conventions-ui.md:1998` ("or the emergency record's").
-- `docs/backlog/replication-cloud.md:93`: the gap is still open at `cloud-preparation.ts:131-132`, so the line names that instead. `:1055` is an owner decision of 3 November and stays: it says that the first of the two ways went with A2771 and that the Cloud check still refuses `event_mismatch`.
+- `docs/backlog/replication-cloud.md:93`: the gap is still open at `cloud-preparation.ts:131-132`, so the line names that instead. `:1055` is an owner decision of 3 November and stays: it says that one of the two ways went with A2771 and that the Cloud check still refuses `event_mismatch`.
+- A dated note where the old design is described or listed: `docs/developers/emergency-recovery.md`, `docs/developers/offline-fiscal-restore.md`, `docs/developers/paper-custodian.md`, `docs/operations/a679-changed-checks.md`. `docs/operations/hour-recovery.md` says in its text that the collector is deleted.
 
 ## What stays
 
 - `backup-verification-history.ts` and the type in `allocation-types.ts`, which judge and describe stored rows marked `source: "emergency"`.
-- The drawing and checking code for such a name in `allocation-envelope.ts`, `allocation-operation.ts` and `allocation-identity.ts`. After this only tests reach it. It stays because tests in two packages use it and entry 1 did not count it.
+- The code that draws such a name and accepts it at activation: `drawEmergencyIdentity` and the emergency branches in `allocation-envelope.ts` and `allocation-operation.ts`, and `encodeEmergencyIdentity` in `allocation-identity.ts`. After this only tests reach it. It stays because tests in two packages use it and entry 1 did not count it. The backlog entry "Retire the historical allocation formats from `fiscal-verifactu`" now lists it as still to remove. The checksum functions in `allocation-identity.ts` are not part of it: `backup-verification-history.ts` uses them on stored rows.
 - `restore-emergency*.test.ts` in `apps/server`: they test today's restore.
 - The rest of `allocation-configuration.ts`, which other tests still use.
 - The golden huella test and `inmutabilidad`, unedited.
@@ -63,5 +64,11 @@ files:
 - packages/fiscal-verifactu/src/*
 - scripts/durable-writes.test.ts
 - docs/developers/conventions-ui.md
+- docs/developers/emergency-recovery.md
+- docs/developers/offline-fiscal-restore.md
+- docs/developers/paper-custodian.md
+- docs/operations/a679-changed-checks.md
+- docs/operations/hour-recovery.md
 - docs/backlog/replication-cloud.md
+- docs/backlog/fiscal.md
 - docs/superpowers/plans/2027-01-01-a2771-old-identity-code.md

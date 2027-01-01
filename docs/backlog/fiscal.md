@@ -2734,6 +2734,10 @@ formats changes activation and the remaining assertions of several tests (among 
 `paper-register-history.test.ts`, and the server's `retired-first-setup-routes.test.ts` and
 `hour-restore-retired-inputs.test.ts`), so it is its own fiscal change for the owner to land. Left
 by A1189 (2026-10-29), which removed the server's unused registry client and report journal.
+A2771 (2027-01-01) deleted the code that prepared an emergency name. Only tests now draw one:
+`drawEmergencyIdentity`, `encodeEmergencyIdentity` and the emergency branches in
+`allocation-envelope.ts` and `allocation-operation.ts` are still to remove.
+`backup-verification-history.ts` still checks stored rows that carry such a name.
 
 ## Rename the `hour-*` names to minute names
 

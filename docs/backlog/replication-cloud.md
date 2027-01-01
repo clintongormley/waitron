@@ -1051,11 +1051,12 @@ against this box's own key and that pinned key (`assertHeldDocumentTrusted`,
 `apps/server/src/membership-trust.ts`). Its limits are A1275 and A1276.
 
 - **A stray "relinquished" fact outside a promotion is left as it is** (owner, 2026-11-03,
-  answer (a) to Slice 5a's choice between two ways of handling it). The first way, which dropped
-  the fact and stored an ordinary version 1 approval, went with A2771. For a binding that carries
-  `oldMachineRelinquished`, the cloud restore check
-  (`packages/fiscal-verifactu/src/cloud-preparation.ts`) still keeps it and refuses the request
-  `event_mismatch`. It writes no version 2 row, and no product code sends such a binding.
+  answer (a) to Slice 5a's choice: both ways the code then handled it stayed). One of them, in the
+  emergency context builder, dropped the fact and stored an ordinary version 1 approval; A2771
+  deleted that builder. The other remains: for a binding that carries `oldMachineRelinquished`,
+  the cloud restore check (`packages/fiscal-verifactu/src/cloud-preparation.ts`) keeps it and
+  refuses the request `event_mismatch`. It writes no version 2 row, and no product code sends such
+  a binding.
 - **Translate all keeps the suggestion routes’ existing primary checks** (owner, 2026-10-15,
   lane B question 3, answer (a)). Do not add a separate primary check to discarding a suggestion;
   follow the sibling translation-save route and the shared read-only guard for writes.

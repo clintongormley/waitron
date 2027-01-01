@@ -144,14 +144,14 @@ describe("a cancellation's time zone", () => {
 });
 
 it("an active hour identity uses the caller's issue instant rather than allocation time", async () => {
-  const [freshNode] = await suite.db.insert(nodes).values({ name: "Emergency node" }).returning();
+  const [freshNode] = await suite.db.insert(nodes).values({ name: "Hour node" }).returning();
   const node = { nodeId: nodeId(freshNode!.id) };
   await suite.db.insert(invoiceSeries).values({ nodeId: node.nodeId, code: "A" });
   await suite.db.insert(deployment).values({ id: 1, environment: "preproduction" });
   const binding = {
     module: "fiscal-verifactu",
     action: "restore",
-    eventId: "clock-emergency",
+    eventId: "clock-hour",
     sourceId: "archive-clock",
     targetNodeId: node.nodeId,
   };
@@ -171,7 +171,7 @@ it("an active hour identity uses the caller's issue instant rather than allocati
     oldMachineAbsent: false,
     noParallelRecovery: true,
     confirmedAt: "2026-10-13T10:00:00.000Z",
-    incidentEvidence: "fixture/emergency-clock",
+    incidentEvidence: "fixture/hour-clock",
   };
   const current = await withTransaction(suite.db, (tx) => fiscal.currentSif(tx, seededNode.nodeId));
   const identity = encodeMinuteIdentity(Date.parse(approval.confirmedAt));
