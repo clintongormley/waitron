@@ -72,10 +72,10 @@ async function heldProducts(tx: Transaction, input: MenuStructureSaveInput) {
     ids.add(productId);
     if (variantId !== undefined) ids.add(variantId);
   }
-  const held = new Map<string, { active: boolean }>();
+  const held = new Map<string, { active: boolean; parentId: string | null }>();
   for (const batch of batches([...ids]))
     for (const row of await tx
-      .select({ id: products.id, active: products.active })
+      .select({ id: products.id, active: products.active, parentId: products.parentId })
       .from(products)
       .where(and(inArray(products.id, batch), manageableProduct)))
       held.set(row.id, row);
@@ -98,17 +98,23 @@ async function writePrices(
   const offers = await menuItemIds(tx, menuId);
   const parents = new Map<string, number>();
   const variants: (typeof menuItemVariantOverrides.$inferInsert)[] = [];
+  const seen = new Set<string>();
   for (const [index, { productId, variantId, price }] of prices.entries()) {
     const path = "prices." + index;
+    const key = productId + ":" + variantId;
+    if (seen.has(key)) throw new AppError("product.invalid", { field: path + ".price" });
+    seen.add(key);
     if (variantId === undefined && !isProductPrice(price))
       throw new AppError("product.invalid", { field: path + ".price" });
     const cents =
       variantId === undefined
         ? stringToCents(price)
         : decimalToCents(validatePrice(price, path + ".price")!);
+    const variant = variantId === undefined ? undefined : catalogue.get(variantId);
+    if (variantId !== undefined && variant?.active && variant.parentId !== productId)
+      throw new AppError("product.variant_not_found", { variantId, field: path + ".variantId" });
     const reason =
-      !catalogue.get(productId)?.active ||
-      (variantId !== undefined && !catalogue.get(variantId)?.active)
+      !catalogue.get(productId)?.active || (variantId !== undefined && !variant?.active)
         ? "deleted"
         : variantId === undefined && hasVariants.has(productId)
           ? "has_variants"
@@ -152,6 +158,7 @@ export async function saveMenuStructure(
   const root = roots.get(menuId);
   if (target === undefined || root === undefined) throw new AppError("menu.not_found", { menuId });
   if (!target.active) throw new AppError("menu.deleted", { menuId });
+  if (target.kind === "set_menu") throw new AppError("set_menu.wrong_place", { menuId });
   const owned = await tx
     .select({ id: sections.id })
     .from(sections)
@@ -183,19 +190,30 @@ export async function saveMenuStructure(
             childSectionId,
             field: path,
           });
+        const role = before.role(childSectionId);
+        if (role !== undefined && !oldLists.has(childSectionId))
+          throw new AppError("menu_section.wrong_role", {
+            sectionId: childSectionId,
+            role,
+            field: path + ".sectionId",
+          });
         const values = await atField(path, "names", () => sectionPatchValues(tx, row));
         checkedSections.set(childSectionId, { ...values, id: childSectionId, ownerMenuId: menuId });
         await visit(childSectionId, row.rows, path + ".rows");
         ref = storedRef = { kind: "section", sectionId: childSectionId };
       } else if (row.kind === "product") {
-        if (!catalogue.get(row.productId)?.active) {
+        const held = catalogue.get(row.productId);
+        if (!held?.active) {
           dropped.push({ memberId: id, reason: "deleted" });
           continue;
         }
+        if (held.parentId !== null)
+          throw new AppError("menu_section.membership_invalid", { field: path + ".productId" });
         ref = storedRef = { kind: "product", productId: row.productId };
       } else {
         const childSectionId = roots.get(row.menuId);
-        if (!childSectionId || !before.menu(row.menuId)?.active) {
+        const menu = before.menu(row.menuId);
+        if (!childSectionId || !menu?.active) {
           dropped.push({ memberId: id, reason: "deleted" });
           continue;
         }
@@ -205,6 +223,11 @@ export async function saveMenuStructure(
             childSectionId,
             field: path,
           });
+        if ((row.kind === "set_menu") !== (menu.kind === "set_menu"))
+          throw new AppError(
+            row.kind === "set_menu" ? "set_menu.not_found" : "set_menu.wrong_place",
+            { menuId: row.menuId, field: path + ".menuId" },
+          );
         storedRef = { kind: "section", sectionId: childSectionId };
         ref = row.kind === "include" ? storedRef : { kind: "set_menu", menuId: row.menuId };
       }

@@ -104,3 +104,5 @@ export const runBodyProduct = runBodyIds("product.not_found");
 export const runFolder = runBodyIds("category.not_found", "product.not_found");
 export const runBodySection = runBodyIds("menu_section.not_found", "menu_section.wrong_role");
 export const runBodySetMenu = runBodyIds("set_menu.not_found");
+// A structure save names its sections and set menus in the body.
+export const runStructureSave = runBodyIds("menu_section.wrong_role", "set_menu.not_found");
