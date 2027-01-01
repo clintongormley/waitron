@@ -11,7 +11,7 @@ import {
 } from "@waitron/db";
 import { compareNamedLabels, AppError, type BusinessDayClock } from "@waitron/shared";
 import { resolveZoneContext } from "./operations.js";
-import { parseClosedRanges, type ClosedRange, rangeSpanInDay } from "./service-day.js";
+import { parseClosedRanges, type ClosedRange, rangeInForce } from "./service-day.js";
 import {
   momentAt,
   readDayPlan,
@@ -204,14 +204,10 @@ export function closedZoneIdsIn(days: ZoneClosureDays): ReadonlySet<string> {
 
 function activeClosure(days: ZoneClosureDays, closure: ZoneClosure): ClosedRange | undefined {
   if (days.moment === null) return undefined;
-  const {
-    moment: { minute },
-    dayContext,
-  } = days;
-  return closure.ranges.find((range) => {
-    const { start, end } = rangeSpanInDay(range, dayContext);
-    return start <= minute && minute < end;
-  });
+  const { moment, dayContext } = days;
+  return (
+    rangeInForce(closure.ranges, moment.minute, dayContext.dayCutover, dayContext) ?? undefined
+  );
 }
 
 export async function closedZoneIdsAt(

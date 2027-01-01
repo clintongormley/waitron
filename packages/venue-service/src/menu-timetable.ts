@@ -59,6 +59,7 @@ import {
   type DayPlan,
 } from "./day-resolver.js";
 import {
+  joinTouching,
   readDepartmentSeasonWeeks,
   seasonWeekList,
   stageWeek,
@@ -218,14 +219,7 @@ export async function departmentDay(
 }
 
 export function serviceRuns(ranges: readonly ServiceRange[]): ServiceRange[] {
-  const runs: ServiceRange[] = [];
-  for (const range of ranges) {
-    const last = runs.at(-1);
-    if (last?.periodId === range.periodId && last.endsAt === range.startsAt)
-      last.endsAt = range.endsAt;
-    else runs.push({ ...range });
-  }
-  return runs;
+  return joinTouching(ranges, (a, b) => a.periodId === b.periodId);
 }
 
 function keepOpenSubject(

@@ -26,7 +26,7 @@ import {
   readDayPlan,
   resolveZoneClosedDays,
   serviceMomentAt,
-  rangeSpanInDay,
+  rangeInForce,
   isLocalDate,
   localTimeOccurrences,
   addDays,
@@ -242,10 +242,7 @@ async function reader(
       if (
         !diary &&
         minute !== undefined &&
-        closed.some((range) => {
-          const { start, end } = rangeSpanInDay(range, context);
-          return start <= minute && minute < end;
-        })
+        rangeInForce(closed, minute, context.dayCutover, context) !== null
       ) {
         shut.push({ id: zoneId, name: area.name });
         return [];
