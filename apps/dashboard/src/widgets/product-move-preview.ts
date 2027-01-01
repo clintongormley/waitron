@@ -6,7 +6,6 @@ import {
 import type { ProductItemsRoutingPreview } from "@waitron/venue-service/routing";
 import { css, html, nothing, type LitElement } from "lit";
 import type { DashboardApi } from "../api/client.js";
-import { DashboardQueries } from "../api/query-controller.js";
 import { codeOf } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
 import { dashboardReadNotice, dashboardReadNoticeStyles } from "./dashboard-read-notice.js";
@@ -35,23 +34,14 @@ export class ProductMovePreview {
   refusal = "";
   #busy = false;
   #failure: { error: unknown } | null = null;
-  readonly #queries: DashboardQueries;
+  #reads = 0;
   readonly #firstRead: FirstListRead;
 
   constructor(
     private readonly host: LitElement,
-    api: () => DashboardApi,
+    private readonly api: () => DashboardApi,
     private readonly change: () => ProductItemsChange | null,
   ) {
-    this.#queries = new DashboardQueries(host, api, (error) => {
-      this.preview = null;
-      const code = codeOf(error, "");
-      if (REFUSALS.includes(code))
-        this.refusal = refusalText(code, (error as { params?: unknown }).params);
-      else this.#failure = { error };
-      this.#busy = false;
-      host.requestUpdate();
-    });
     this.#firstRead = new FirstListRead(host, () => this.#busy);
   }
 
@@ -60,35 +50,34 @@ export class ProductMovePreview {
   }
 
   async read(): Promise<void> {
+    const read = ++this.#reads;
     const change = this.change();
+    // A read for another destination must not show the previous destination's table meanwhile.
     if (change === null || change.to !== this.#previewTo) this.preview = null;
-    if (change === null) {
-      this.#queries.release("previewProductItemsRouting");
-      this.#busy = false;
-      this.refusal = "";
-      this.#failure = null;
-      this.host.requestUpdate();
-      return;
+    this.refusal = "";
+    this.#failure = null;
+    this.#busy = change !== null;
+    this.host.requestUpdate();
+    if (change === null) return;
+    try {
+      const preview = await this.api().previewProductItemsRouting(change);
+      if (read === this.#reads) {
+        this.preview = preview;
+        this.#previewTo = change.to;
+      }
+    } catch (error) {
+      if (read !== this.#reads) return;
+      this.preview = null;
+      const code = codeOf(error, "");
+      if (REFUSALS.includes(code))
+        this.refusal = refusalText(code, (error as { params?: unknown }).params);
+      else this.#failure = { error };
+    } finally {
+      if (read === this.#reads) {
+        this.#busy = false;
+        this.host.requestUpdate();
+      }
     }
-    await this.#queries
-      .watchSent(
-        "previewProductItemsRouting",
-        [change],
-        (send) => {
-          this.#busy = true;
-          this.refusal = "";
-          this.#failure = null;
-          this.host.requestUpdate();
-          return send();
-        },
-        (preview) => {
-          this.preview = preview;
-          this.#previewTo = change.to;
-          this.#busy = false;
-          this.host.requestUpdate();
-        },
-      )
-      .catch(() => undefined);
   }
 
   render() {

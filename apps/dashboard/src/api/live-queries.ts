@@ -403,17 +403,6 @@ export const QUERY_DEPENDENCIES = {
     // table, so neither is named here.
     "product_modifiers",
   ],
-  previewProductItemsRouting: [
-    "categories",
-    "routing_cells",
-    "routing_cell_periods",
-    "kitchen_stations",
-    "products",
-    "floor_zones",
-    "settings.business_day",
-    "settings.venue",
-    "day_cutover_changes",
-  ],
   // The extras and options lists: the list table, then its children (`listOptionLists` and
   // `getOptionList` in packages/menu/src/options.ts, `listExtraLists` and `getExtraList` in
   // extras.ts). The two list reads also count what carries each list: `product_modifiers` for

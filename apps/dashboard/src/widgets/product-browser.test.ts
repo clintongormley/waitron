@@ -2776,7 +2776,6 @@ export async function destination(el: ProductBrowser, value: string) {
     new CustomEvent("wt-change", { detail: { value } }),
   );
   await el.updateComplete;
-  await new Promise(requestAnimationFrame);
 }
 it("selects folders and products but never variants", async () => {
   const el = await mountBrowser({
@@ -6206,7 +6205,8 @@ it("previews the current folder move, ignores replaced reads and waits before co
   expect(preview.textContent).toContain("Patio");
   expect(preview.textContent).toContain("Bar");
   expect(preview.textContent).toContain("Kitchen");
-  liveData.invalidate([{ type: "routing_cells" }]);
+  expect(liveData.interests).not.toContainEqual({ type: "routing_cells" });
+  el.categories = [...el.categories];
   await vi.waitFor(() => expect(reads).toHaveLength(3));
   expect(confirm().disabled).toBe(true);
   expect(el.shadowRoot!.querySelector("wt-modal")!.getAttribute("size")).toBe("wide");
@@ -6493,7 +6493,15 @@ it("retries a failed folder preview without saving and lets a refused destinatio
   expect(el.shadowRoot!.querySelector('[data-test="routing-preview-table"]')).toBeNull();
   expect(el.shadowRoot!.querySelector("wt-combobox")!.disabled).toBe(false);
   expect(failed()).toBeNull();
+  let resolvePreview!: (
+    preview: Awaited<ReturnType<DashboardApi["previewProductItemsRouting"]>>,
+  ) => void;
+  vi.mocked(el.api.previewProductItemsRouting).mockReturnValueOnce(
+    new Promise((resolve) => (resolvePreview = resolve)),
+  );
   await destination(el, "f");
+  expect(el.shadowRoot!.textContent).not.toContain(codeMessage("category.name_taken"));
+  resolvePreview({ moves: [], stations: [], periods: [] });
   await vi.waitFor(() => expect(operationConfirm(el)!.disabled).toBe(false));
 });
 

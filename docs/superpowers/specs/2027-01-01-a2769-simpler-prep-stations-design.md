@@ -170,19 +170,21 @@ Put its merged commit in the watcher's done note. The logic map counts code as s
 
 **Reuse search.** Searching for `getFolderRouting` and `folderMadeAt` in the Dashboard found
 both the category warning and a refresh of the Move preview. Keep the existing preview request.
-Use `DashboardQueries.watchSent` to refresh it while a destination is selected and release it
-when Move closes (watcher, Lane G, 1 January 14:35).
+Refresh it when the destination, products or categories change. For a route change alone,
+cancel and reopen Move (watcher, Lane G, 1 January 15:11).
 
 **Current design.** Keep the Products tree in DESIGN.md, List rows (#6505, December 2026).
 Remove its routing star and the failed-read notice under the owner's 1 January decision in §1.
 **Pieces used.** Keep the category counts in `product-list.ts` and the existing Move window
-in `product-browser.ts`. Check that a route change keeps Move disabled until its preview returns.
+in `product-browser.ts`. Check that a category refresh keeps Move disabled until its preview returns.
 
 The plain routing response goes with its last caller (watcher, Lane G, 1 January 15:02).
-The Routes grid keeps the full period list.
+The Routes grid keeps the full period list. Lane P reviewed the rows at 96b6298b7b.
+The dated A655 correction in menu.md addresses its required fix. The watcher confirmed
+at 15:11 that no second picture read is needed for these fixes.
 
 Land-check:
-product: 45-90
+product: 15-35
 tests: 45-100
 files:
 - apps/dashboard/src/api/catalog-api.ts
@@ -197,7 +199,8 @@ files:
 - apps/dashboard/src/widgets/product-browser*.ts
 - apps/dashboard/src/widgets/product-editor.unsaved.test.ts
 - apps/dashboard/src/widgets/product-list*.ts
-- apps/dashboard/src/widgets/product-move-preview.ts
+- apps/dashboard/test-durations.json
+- scripts/dashboard-client-split.json
 - apps/server/scripts/a1308/time-today-wake.ts
 - apps/server/src/guide/*/products.md
 - docs/backlog/menu.md

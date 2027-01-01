@@ -6806,7 +6806,6 @@ describe("stable column inputs", () => {
 it("keeps columns while add permission changes", async () => {
   const { el, table, root } = await mountTree({ canAddProduct: true });
   const columns = table.columns;
-  expect(root.querySelector('[data-test="unrouted-folder"]')).toBeNull();
   const add = root.querySelector<HTMLElementTagNameMap["wt-button"]>(
     `[data-test="add-product-${ROOT_KEY}"]`,
   )!;

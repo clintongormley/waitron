@@ -232,18 +232,7 @@ try {
     managementRoutes.push(
       ...stations.map((station) => `/management-api/stations/${station.id}/printers`),
     );
-    const previewPath = "/management-api/venue-service/routing/product-items-preview";
-    const [category] = await store.venue
-      .select({ id: db.categories.id })
-      .from(db.categories)
-      .limit(1);
-    const preview = JSON.stringify({
-      kind: "move",
-      selection: { categoryIds: [category!.id], productIds: [] },
-      to: null,
-    });
     const routes = [
-      { path: previewPath, headers: managerHeaders },
       ...managementRoutes.map((path) => ({ path, headers: managerHeaders })),
       ...[
         `/api/menu-state?zoneId=${zone!.id}`,
@@ -321,7 +310,6 @@ try {
     const readerRoutes: Record<string, string[]> = {
       "dashboard:listOrdersPage": [managementRoutes[0]!],
       "dashboard:getOrder": [managementRoutes[1]!],
-      "dashboard:previewProductItemsRouting": [previewPath, ...companions],
       "dashboard:getProfileScopeChoices": [managementRoutes[3]!],
       "dashboard:listProfileKitchenScreens": [managementRoutes[4]!],
       "dashboard:listDevices": [managementRoutes[5]!],
@@ -366,18 +354,16 @@ try {
         const move = route.path.endsWith("/today/move");
         const init: RequestInit = {
           headers: route.headers,
-          ...(route.path === previewPath
-            ? { method: "POST", body: preview }
-            : move
-              ? {
-                  method: "POST",
-                  body: JSON.stringify({
-                    zoneRevision: revision,
-                    x: (x = x === 10 ? 11 : 10),
-                    y: 10,
-                  }),
-                }
-              : {}),
+          ...(move
+            ? {
+                method: "POST",
+                body: JSON.stringify({
+                  zoneRevision: revision,
+                  x: (x = x === 10 ? 11 : 10),
+                  y: 10,
+                }),
+              }
+            : {}),
         };
         const start = performance.now();
         const body = await answer(route.path, init);

@@ -341,7 +341,6 @@
   "src/widgets/extra-list-form.a11y.test.ts": 3.4,
   "src/widgets/extra-list-form.save-state.test.ts": 3.5,
   "src/widgets/extra-list-form.test.ts": 6,
-  "src/widgets/folder-made-at.test.ts": 0.2,
   "src/widgets/form-fields.test.ts": 0.5,
   "src/widgets/fresh-sign-in-dialog.a11y.test.ts": 1.2,
   "src/widgets/fresh-sign-in-dialog.test.ts": 1.2,

@@ -293,7 +293,6 @@ describe.each(["light", "dark"] as const)("menu browser (%s)", (theme) => {
     await table.updateComplete;
     const beer = table.shadowRoot!.querySelector('tr[data-row-key="folder:b"]');
     expect(beer).not.toBeNull();
-    expect(beer!.querySelector('[part~="unrouted-folder"]')).toBeNull();
     await expectNoA11yViolations(host);
   });
 
