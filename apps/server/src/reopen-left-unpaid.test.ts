@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { readVenueClock } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -10,7 +10,7 @@ import { correctReceiptsTakingOffTooMuch } from "./copied-bill-return.js";
 import { listOrders } from "./orders-list.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
 import { cashPayment, inTx, seatedWith, send, takeContribution } from "./testing/bill-venue.js";
-import { money, papersOut, print, reopen, steps, type Step } from "./testing/bill-steps.js";
+import { add, money, papersOut, print, reopen, steps, type Step } from "./testing/bill-steps.js";
 import { REASONS } from "./testing/adjustment-venue.js";
 import { cancelBillOnTill } from "./testing/cancel-bill.js";
 import { cancelItemHttp, reasonIdOf } from "./testing/cancel-line.js";
@@ -151,41 +151,104 @@ it("on a box that never switched, left unpaid, reopened unchanged and closed aga
   });
 });
 
-it("nothing served, left unpaid, reopened and a dish taken off with its charge kept: the bill still owes it, and Cancel bill is neither offered nor taken", async () => {
-  const box = await provisionOldBox(main.db);
-  const { venue } = box;
-  const { tabId: billId } = await on(box).printedUnpaid("unserved");
-  await night(box, 1);
-  const cancellable = async () =>
-    "cancellable" in (await send(venue.app, venue.cookie, "GET", `/api/bills/${billId}`)).json;
-  expect(await cancellable()).toBe(true);
-  await reopen(box, billId);
-  const { lineNo } = (await dishesOf(venue, billId)).find(({ name }) => name === "Croquettes")!;
-  const override = { personId: venue.adminId, pin: "1234" };
-  on(box).ok(
-    await cancelItemHttp(venue.db, venue.app, venue.cookie, billId, lineNo, undefined, {
-      outcome: "keep_charge",
-      preparationStarted: true,
-      reasonId: await inTx(venue, (tx) => reasonIdOf(tx, REASONS.houseVoid)),
-      approver: override,
-    }),
-  );
-  await night(box, 2);
+const cancellable = async ({ venue }: AdvanceVenue, billId: string) =>
+  "cancellable" in (await send(venue.app, venue.cookie, "GET", `/api/bills/${billId}`)).json;
 
-  expect(await cancellable()).toBe(false);
+const keepCharge =
+  (dish: string): Step =>
+  async ({ venue }, billId) => {
+    const { lineNo } = (await dishesOf(venue, billId)).find(({ name }) => name === dish)!;
+    const answer = await cancelItemHttp(
+      venue.db,
+      venue.app,
+      venue.cookie,
+      billId,
+      lineNo,
+      undefined,
+      {
+        outcome: "keep_charge",
+        preparationStarted: true,
+        reasonId: await inTx(venue, (tx) => reasonIdOf(tx, REASONS.houseVoid)),
+        approver: { personId: venue.adminId, pin: "1234" },
+      },
+    );
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+  };
+
+/** Reopens the bill while the clock reads `seconds` late, or early when negative. */
+const reopenWithClock =
+  (seconds: number): Step =>
+  async (box, billId) => {
+    vi.setSystemTime(Date.now() + seconds * 1000);
+    try {
+      await reopen(box, billId);
+    } finally {
+      vi.useRealTimers();
+    }
+  };
+
+/** Cancel bill is neither offered nor taken. */
+async function expectNoCancel(box: AdvanceVenue, billId: string) {
+  const { venue } = box;
+  expect(await cancellable(box, billId)).toBe(false);
+  const override = { personId: venue.adminId, pin: "1234" };
   expect(await cancelBillOnTill(venue, billId, { override })).toMatchObject({
     status: 409,
     json: { code: "bill.nothing_outstanding" },
   });
-  expect(await stands(box, billId)).toEqual({
-    held: "30.00",
-    pay: "placed 30.00, 30.00 owed, 0.00 over",
-    left: true,
-    times: 2,
-    unpaidList: 1,
-    nightList: 1,
-  });
-});
+}
+
+it.each([
+  ["", reopen],
+  [" while the clock had stepped back", reopenWithClock(-10)],
+])(
+  "nothing served, left unpaid, reopened%s and a dish taken off with its charge kept: the bill still owes it, and Cancel bill is neither offered nor taken",
+  async (_when, reopening) => {
+    const box = await provisionOldBox(main.db);
+    const { tabId: billId } = await on(box).printedUnpaid("unserved");
+    await night(box, 1);
+    expect(await cancellable(box, billId)).toBe(true);
+    await reopening(box, billId);
+    await keepCharge("Croquettes")(box, billId);
+    await night(box, 2);
+
+    await expectNoCancel(box, billId);
+    expect(await stands(box, billId)).toEqual({
+      held: "30.00",
+      pay: "placed 30.00, 30.00 owed, 0.00 over",
+      left: true,
+      times: 2,
+      unpaidList: 1,
+      nightList: 1,
+    });
+  },
+);
+
+it.each([
+  ["", reopen],
+  [" before the clock steps back", reopenWithClock(10)],
+  [" while the clock had stepped back", reopenWithClock(-10)],
+])(
+  "left unpaid by a person, reopened by them%s and a dish they add taken off with its charge kept: no Cancel bill after the night",
+  async (_when, reopening) => {
+    const box = await provisionOldBox(main.db);
+    const { venue } = box;
+    const { tabId: billId } = await seatedWith(venue, "Octopus", "Croquettes", "Small beer");
+    await on(box).moveToNewBill(billId, 3);
+    await KINDS["a table with another bill open"]!.leave(box, billId);
+    await reopening(box, billId);
+    await add("Small plate")(box, billId);
+    await keepCharge("Small plate")(box, billId);
+    expect(
+      venue.db.all(sql`select distinct d.recorded_by = c.actor_id as same
+        from unpaid_departures d join working_order_lines l on l.working_order_id = d.working_order_id
+        join line_service_cancellations c on c.line_id = l.id where l.working_order_id = ${billId}`),
+    ).toEqual([{ same: 1 }]);
+    await night(box, 2);
+
+    await expectNoCancel(box, billId);
+  },
+);
 
 it("Bills offers to reopen a bill left unpaid, of a table or of the Counter, and still offers Cancel bill after a second night", async () => {
   const box = await provisionOldBox(main.db);

@@ -141,6 +141,7 @@ export async function writeServiceCancellations(
   families: readonly Family[],
   operatorId: string | undefined,
   started: boolean,
+  cancelledAt = nowIso(),
 ): Promise<void> {
   for (const { family } of families) {
     for (const { row, remaining } of family) {
@@ -166,7 +167,7 @@ export async function writeServiceCancellations(
   for (const { dish, prior, quantity } of families) {
     const values = {
       quantity,
-      cancelledAt: nowIso(),
+      cancelledAt,
       wasStarted: prior?.wasStarted === true || started,
       actorId: operatorId,
     };

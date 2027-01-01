@@ -16,19 +16,18 @@ export interface ServedBillDish {
   quantity: string;
 }
 
-/** The bill's first departure, which stamped `collected_at`: compared with a later one, every dish
- * would count as served. */
+/** The bill's first departure. Leaving may have stamped collected_at then: compared with a later one,
+ * every dish would count as served. */
 const FIRST_DEPARTURE = sql`${unpaidDepartures}.reopenings = (select min(earliest.reopenings)
   from unpaid_departures earliest
   where earliest.working_order_id = ${unpaidDepartures}.working_order_id)`;
 
+/** The dishes a departure stops carry its own time and person (`stopDepartureKitchen`). Only an equal
+ * time counts: a clock can step back, and a charge kept after a reopening must not read as stopped. */
 const STOPPED_BY_LEAVING = sql<number>`exists (select 1 from unpaid_departures ud
   where ud.working_order_id = ${workingOrderLines.workingOrderId}
-    and ud.recorded_at <= ${lineServiceCancellations.cancelledAt}
-    and not exists (select 1 from bill_reopenings br
-      where br.working_order_id = ud.working_order_id and br.reopened_by_close = 0
-        and br.reopened_at > ud.recorded_at
-        and br.reopened_at <= ${lineServiceCancellations.cancelledAt}))`;
+    and ud.recorded_by = ${lineServiceCancellations.actorId}
+    and ud.recorded_at = ${lineServiceCancellations.cancelledAt})`;
 
 /**
  * Whether the bill was handed over. Leaving a bill unpaid (`leaveUnpaid`) also stamps
@@ -50,9 +49,8 @@ export async function handedOver(tx: Transaction, billId: string): Promise<boole
 /**
  * Every row of the bill served, and every dish (not its extras) taken off service with its charge
  * kept; every row of a bill {@link handedOver}. `leaveUnpaid` writes service cancellations for
- * the dishes it stops, at or after its `recorded_at` and before a person reopens the bill; those were
- * never served nor charged here, so they do not count. A set menu's price row is written served, so
- * it never counts: its dishes do.
+ * the dishes it stops; those were never served nor charged here, so they do not count. A set menu's
+ * price row is written served, so it never counts: its dishes do.
  */
 export async function servedOrCharged(tx: Transaction, billId: string): Promise<ServedBillDish[]> {
   const whole = await handedOver(tx, billId);
