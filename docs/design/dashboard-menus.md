@@ -441,6 +441,14 @@ there; the list at the top of its Patterns says which file holds which. Who deci
   window it replaces; not an owner decision). (The label built in #6977; the page's first part in
   #7114; the device and the cutting lines in #7295; Off and On in #7529; choosing the tables to replace, and the two headings, in #7331; phone payment for zones
   paid before sending in #7635; the line about the web address in #7697.)
+- **Review translations (built):** `mockups/2026-12-31-translations/pictures/` `03`, `03b` and `06`.
+  Spec: `2026-12-31-a2736-translations-one-at-a-time-design.md`. Approved 31 Dec 2026. One item at a
+  time, in a wide window 740 px high on a computer. Languages stands under the title. On a computer
+  one row holds the item's name as a link, its kind in grey, and ‹ with "12 of 149" at the right; on
+  a phone the name has its own line above the other two. Blocks stand two to a row, one on a phone,
+  with no line under them. Save and next is the main button, with Skip beside it and Close at the
+  left. After the last item a compact window says "Nothing left to review", with Close alone and no
+  Languages.
 - **Ways to order:** the list and Collection's window are gone; each department's Online collection
   and Online table orders tabs replace them (A2523, #7726, #7729), and with them
   `mockups/2026-12-22-online-ordering/` `b6` (top half) and `d1`. The period editor's Online
