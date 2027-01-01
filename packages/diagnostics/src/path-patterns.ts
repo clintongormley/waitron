@@ -168,7 +168,6 @@ export const PATH_PATTERNS = [
   "/management-api/products/:id/editor",
   "/management-api/products/:id/takeaway-vat-changes/:id",
   "/management-api/products/:id/extra-usage",
-  "/management-api/products/:id/course",
   "/management-api/products/:id/recipe",
   "/api/box/status",
   "/api/node",

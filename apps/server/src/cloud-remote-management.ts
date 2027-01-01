@@ -157,7 +157,7 @@ menus/:id/customer-settings menus/:id/customer-style menus/:id/home
 menus/:id/set-menu/items/:itemId/variants menus/:id/set-menu/lines menus/:id/structure
 modules/:id/state payments/device-profiles/:id/readers payments/devices/:id/reader
 payments/other-card-machines payments/providers/:id/state payments/readers/:id/profiles
-payments/settings payments/tip-sharing products/:id/course products/:id/editor
+payments/settings payments/tip-sharing products/:id/editor
 products/availability products/takeaway-vat
 session/me/locale session/me/password session/me/pin
 session/me/profile staff/:id

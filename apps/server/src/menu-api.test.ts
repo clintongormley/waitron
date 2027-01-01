@@ -1885,6 +1885,29 @@ describe("mountMenuApi — labels", () => {
   });
 });
 
+it("accepts remote course changes through the product editor only", () => {
+  const product = `/management-api/products/${crypto.randomUUID()}`;
+  expect(outsideManagement("PUT", `${product}/editor`)).toBe(true);
+  expect(outsideManagement("PUT", `${product}/course`)).toBe(false);
+});
+
+it("requires menu management permission to change a product's course in the editor", async () => {
+  const app = mountApp();
+  const id = await createNamedProductVia(app, "Soup");
+  const path = `/management-api/products/${id}/editor`;
+  const value = (await (await send(app, "GET", path)).json()) as Record<string, unknown>;
+  const body = { ...value, ...(await seedRouting()) };
+  for (const [cookie, status, code] of [
+    [null, 401, "management_session.required"],
+    [staffCookie, 403, "authorization.not_permitted"],
+  ] as const) {
+    const response = await send(app, "PUT", path, { cookie, body });
+    expect(response.status).toBe(status);
+    expect(await response.json()).toMatchObject({ error: { code } });
+  }
+  expect((await send(app, "PUT", path, { body })).status).toBe(200);
+});
+
 describe("dashboard product availability", () => {
   const path = "/management-api/products/availability";
   const productId = crypto.randomUUID();

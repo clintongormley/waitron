@@ -26,6 +26,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { hashPassword, hashPin, registerModulePermissions } from "@waitron/identity";
 import { createCategory, createProduct, readContentLanguages } from "@waitron/menu";
+import { setProductCourse } from "./kitchen.js";
 import { stationStates } from "@waitron/venue-service";
 import { provisionTestVenue } from "./testing/provision-test-venue.js";
 import type { VenueResult } from "@waitron/provisioning";
@@ -2642,7 +2643,7 @@ describe("/management-api/stations (KDS-1 config)", () => {
   });
 });
 
-describe("/management-api/courses + product course + fire-control (KDS-2 config)", () => {
+describe("/management-api/courses + fire-control (KDS-2 config)", () => {
   it("A773 waiter authority: fire-control is retired without changing stored settings", async () => {
     const before = await suite.db.select().from(settings).orderBy(settings.module);
     for (const cookie of [managerCookie, supervisorCookie, staffCookie, undefined]) {
@@ -2927,14 +2928,9 @@ describe("/management-api/courses + product course + fire-control (KDS-2 config)
         pricingUnit: "each",
         unitPrice: "1.50",
       });
+      await setProductCourse(tx, product.id, used);
       return product.id;
     });
-    const put = await req(
-      `/products/${productId}/course`,
-      { method: "PUT", body: JSON.stringify({ courseId: used }) },
-      managerCookie,
-    );
-    expect(put.status).toBe(204);
     expect((await listCourses()).every((c) => !("inUse" in c))).toBe(true);
     const listed = (await (
       await req("/courses?includeDisabled=true", { method: "GET" }, managerCookie)
@@ -3062,146 +3058,7 @@ describe("/management-api/courses + product course + fire-control (KDS-2 config)
     }
   });
 
-  it("PUT /products/:id/course sets + clears the product's default course; bad body → 400; a bad/retired course → 400; a malformed product → 404 product.not_found", async () => {
-    const courseId = await createCourse(unique("Course"));
-    const { productId } = await withTransaction(suite.db, async (tx) => {
-      const category = await createCategory(tx, {
-        name: unique("Cat"),
-      });
-      const product = await createProduct(tx, {
-        categoryId: category.id,
-        name: unique("Prod"),
-        pricingUnit: "each",
-        unitPrice: "1.50",
-      });
-      return { productId: product.id };
-    });
-
-    const courseOf = async (id: string): Promise<string | null> => {
-      const r = await suite.db.execute<{ course_id: string | null }>(
-        sql`select course_id from products where id = ${id}`,
-      );
-      return r.rows[0]!.course_id;
-    };
-    const put = (body: unknown, id = productId) =>
-      req(`/products/${id}/course`, { method: "PUT", body: JSON.stringify(body) }, managerCookie);
-
-    expect((await put({ courseId })).status).toBe(204);
-    expect(await courseOf(productId)).toBe(courseId);
-    expect((await put({ courseId: null })).status).toBe(204);
-    expect(await courseOf(productId)).toBeNull();
-    const badType = await put({ courseId: 5 });
-    expect(badType.status).toBe(400);
-    expect(await badType.json()).toMatchObject({
-      error: { code: "management.request_invalid", params: { field: "courseId" } },
-    });
-    const badCourse = await put({ courseId: "not-a-uuid" });
-    expect(badCourse.status).toBe(400);
-    expect(await badCourse.json()).toMatchObject({
-      error: { code: "course.not_found", params: { courseId: "not-a-uuid" } },
-    });
-    const missingId = randomUUID();
-    const missingCourse = await put({ courseId: missingId });
-    expect(missingCourse.status).toBe(400);
-    expect(await missingCourse.json()).toMatchObject({
-      error: { code: "course.not_found", params: { courseId: missingId } },
-    });
-    const retiredId = await createCourse(unique("Retired"));
-    await suite.db
-      .update(kitchenCourses)
-      .set({ active: false })
-      .where(eq(kitchenCourses.id, retiredId));
-    const retiredCourse = await put({ courseId: retiredId });
-    expect(retiredCourse.status).toBe(400);
-    expect(await retiredCourse.json()).toMatchObject({
-      error: { code: "course.not_found", params: { courseId: retiredId } },
-    });
-    const malformed = await put({ courseId }, "not-a-uuid");
-    expect(malformed.status).toBe(404);
-    expect(await malformed.json()).toMatchObject({
-      error: { code: "product.not_found", params: { productId: "not-a-uuid" } },
-    });
-  });
-
-  it("PUT /products/:id/course on an unknown or a variant's :id → 404 product.not_found", async () => {
-    const courseId = await createCourse(unique("Course"));
-    const { variantId } = await withTransaction(suite.db, async (tx) => {
-      const product = await createProduct(tx, {
-        categoryId: null,
-        name: unique("Prod"),
-        pricingUnit: "each",
-        unitPrice: "1.50",
-      });
-      const [variant] = await tx
-        .insert(products)
-        .values({ parentId: product.id, name: unique("Variant") })
-        .returning({ id: products.id });
-      return { variantId: variant!.id };
-    });
-    const put = (id: string, body: unknown) =>
-      req(`/products/${id}/course`, { method: "PUT", body: JSON.stringify(body) }, managerCookie);
-    for (const id of [randomUUID(), variantId]) {
-      const res = await put(id, { courseId });
-      expect(res.status).toBe(404);
-      expect(await res.json()).toMatchObject({
-        error: { code: "product.not_found", params: { productId: id } },
-      });
-    }
-  });
-
-  it("PUT /products/:id/course refuses an archived product with 409 product.deleted and retains its course", async () => {
-    const courseId = await createCourse(unique("Archive course"));
-    const productId = await withTransaction(suite.db, async (tx) => {
-      const product = await createProduct(tx, {
-        categoryId: null,
-        name: unique("Archived dish"),
-        pricingUnit: "each",
-        unitPrice: "1.50",
-      });
-      await tx.update(products).set({ active: false, courseId }).where(eq(products.id, product.id));
-      return product.id;
-    });
-    for (const next of [null, randomUUID()]) {
-      const response = await req(
-        `/products/${productId}/course`,
-        {
-          method: "PUT",
-          body: JSON.stringify({ courseId: next }),
-        },
-        managerCookie,
-      );
-      expect(response.status).toBe(409);
-      expect(await response.json()).toEqual({
-        error: { code: "product.deleted", params: { productId } },
-      });
-      expect(
-        await suite.db
-          .select({ courseId: products.courseId })
-          .from(products)
-          .where(eq(products.id, productId)),
-      ).toEqual([{ courseId }]);
-    }
-  });
-
-  it("PUT /products/:id/course names the product before the course", async () => {
-    const unknown = randomUUID();
-    for (const [id, courseId] of [
-      ["not-a-uuid", "not-a-uuid"],
-      [unknown, randomUUID()],
-    ] as const) {
-      const res = await req(
-        `/products/${id}/course`,
-        { method: "PUT", body: JSON.stringify({ courseId }) },
-        managerCookie,
-      );
-      expect(res.status).toBe(404);
-      expect(await res.json()).toMatchObject({
-        error: { code: "product.not_found", params: { productId: id } },
-      });
-    }
-  });
-
-  it("a STAFF session is refused on every retained course/product-course route (403 authorization.not_permitted)", async () => {
+  it("a STAFF session is refused on every retained course route (403 authorization.not_permitted)", async () => {
     const someId = randomUUID();
     // A staff person can log in but holds no `venue.configure`.
     const cases = [
@@ -3218,11 +3075,6 @@ describe("/management-api/courses + product course + fire-control (KDS-2 config)
         { method: "PUT", body: JSON.stringify({ to: 0 }) },
         staffCookie,
       ),
-      req(
-        `/products/${someId}/course`,
-        { method: "PUT", body: JSON.stringify({ courseId: null }) },
-        staffCookie,
-      ),
     ];
     for (const res of await Promise.all(cases)) {
       expect(res.status).toBe(403);
@@ -3230,7 +3082,7 @@ describe("/management-api/courses + product course + fire-control (KDS-2 config)
     }
   });
 
-  it("no session → 401 management_session.required on every retained course/product-course route", async () => {
+  it("no session → 401 management_session.required on every retained course route", async () => {
     const someId = randomUUID();
     const cases = [
       req("/courses", { method: "GET" }, undefined),
@@ -3244,11 +3096,6 @@ describe("/management-api/courses + product course + fire-control (KDS-2 config)
       req(
         `/courses/${someId}/position`,
         { method: "PUT", body: JSON.stringify({ to: 0 }) },
-        undefined,
-      ),
-      req(
-        `/products/${someId}/course`,
-        { method: "PUT", body: JSON.stringify({ courseId: null }) },
         undefined,
       ),
     ];
