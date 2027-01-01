@@ -12,7 +12,6 @@ const todayReaders = [
   "dashboard:getDepartmentDeleteImpact",
   "dashboard:getSalesOverview",
   "dashboard:getOverdueOrders",
-  "dashboard:getStationDeleteImpact",
   "venue-service:zone-delete-impact",
   "venue-service:department-delete-impact",
   "venue-service:station-delete-impact",

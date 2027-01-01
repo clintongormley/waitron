@@ -1,5 +1,4 @@
 import type { HomeOrder, TranslationQuery } from "./client.js";
-import type { DeleteImpact } from "@waitron/shared";
 import { expect, it, vi } from "vitest";
 import { DEFAULT_ORDERS_FILTER } from "../screens/orders-filter.js";
 import { venueDetailsFixture } from "../testing/venue-details-fixture.js";
@@ -15,7 +14,7 @@ it("quiets only the audited database queries while connected", () => {
     getDrawerCloses getReportPrinters getOrderPrinters listOrderStaff listStaff listStaffPage getStaffRoster getProfile
     listPendingAbsences listPendingSwaps getRoster listMySwaps listMyAbsences listDeviceProfiles
     getDeviceProfile listProfileKitchenScreens getProfileScopeChoices listDevices listStations
-    listCourses listZones getFloorPlan getStationDeleteImpact getCourseDeleteImpact
+    listCourses listZones getFloorPlan getCourseDeleteImpact
     getVenueLanguages getVenueDefaults getVenuePrivacy listPurchaseInvoices
     getContentLanguages getContentTranslationGaps getContentTranslationTargets getContentTranslationCells
     getGoogleConfig getLocales getDepartmentReceipt getReceiptPaperWidths pairingMode
@@ -1093,62 +1092,32 @@ it("department receipt, policy, content and address refresh through the departme
   }
 });
 
-it.each(["Course", "Station"] as const)(
-  "kitchen delete %s reads impact passively and deletes actively without a body",
-  async (kind) => {
-    const impact = { target: { id: "a/b", name: "Kitchen" }, refusals: [], ends: [], removes: [] };
-    const fetchImpl = vi.fn<(path: string, init: RequestInit) => Promise<Response>>(
-      async () => new Response(JSON.stringify(impact), { status: 200 }),
-    );
-    const active = vi.fn();
-    const api = new DashboardApi("", fetchImpl, undefined, active);
-    const query = dashboardQuery(
-      api,
-      kind === "Course" ? "getCourseDeleteImpact" : "getStationDeleteImpact",
-      ["a/b"],
-    );
-    expect(await query.read()).toEqual(impact);
-    expect(await query.read()).toEqual(impact);
-    const path = `/management-api/${kind === "Course" ? "courses" : "stations"}/a%2Fb`;
-    expect(fetchImpl.mock.calls[1]![0]).toBe(`${path}/delete-impact`);
-    expect(fetchImpl.mock.calls[1]![1].method).toBe("GET");
-    expect(new Headers(fetchImpl.mock.calls[1]![1].headers).get("x-waitron-live")).toBe("1");
-    expect(active).toHaveBeenCalledOnce();
-    expect(await (kind === "Course" ? api.deleteCourse("a/b") : api.deleteStation("a/b"))).toEqual(
-      impact,
-    );
-    expect(fetchImpl.mock.calls[2]![0]).toBe(path);
-    expect(fetchImpl.mock.calls[2]![1].method).toBe("DELETE");
-    expect(fetchImpl.mock.calls[2]![1].body).toBeUndefined();
-    expect(new Headers(fetchImpl.mock.calls[2]![1].headers).has("x-waitron-live")).toBe(false);
-    expect(active).toHaveBeenCalledTimes(2);
-    await (kind === "Course"
-      ? api.background.deleteCourse("a/b")
-      : api.background.deleteStation("a/b"));
-    expect(new Headers(fetchImpl.mock.calls[3]![1].headers).has("x-waitron-live")).toBe(false);
-    expect(fetchImpl.mock.calls[3]![1].body).toBeUndefined();
-  },
-);
+it("course delete reads impact passively and deletes actively without a body", async () => {
+  const impact = { target: { id: "a/b", name: "Kitchen" }, refusals: [], ends: [], removes: [] };
+  const fetchImpl = vi.fn<(path: string, init: RequestInit) => Promise<Response>>(
+    async () => new Response(JSON.stringify(impact), { status: 200 }),
+  );
+  const active = vi.fn();
+  const api = new DashboardApi("", fetchImpl, undefined, active);
+  const query = dashboardQuery(api, "getCourseDeleteImpact", ["a/b"]);
+  expect(await query.read()).toEqual(impact);
+  expect(await query.read()).toEqual(impact);
+  const path = "/management-api/courses/a%2Fb";
+  expect(fetchImpl.mock.calls[1]![0]).toBe(`${path}/delete-impact`);
+  expect(fetchImpl.mock.calls[1]![1].method).toBe("GET");
+  expect(new Headers(fetchImpl.mock.calls[1]![1].headers).get("x-waitron-live")).toBe("1");
+  expect(active).toHaveBeenCalledOnce();
+  expect(await api.deleteCourse("a/b")).toEqual(impact);
+  expect(fetchImpl.mock.calls[2]![0]).toBe(path);
+  expect(fetchImpl.mock.calls[2]![1].method).toBe("DELETE");
+  expect(fetchImpl.mock.calls[2]![1].body).toBeUndefined();
+  expect(new Headers(fetchImpl.mock.calls[2]![1].headers).has("x-waitron-live")).toBe(false);
+  expect(active).toHaveBeenCalledTimes(2);
+  await api.background.deleteCourse("a/b");
+  expect(new Headers(fetchImpl.mock.calls[3]![1].headers).has("x-waitron-live")).toBe(false);
+  expect(fetchImpl.mock.calls[3]![1].body).toBeUndefined();
+});
 
-const stationDeleteReads = [
-  "ticket_items",
-  "working_order_lines",
-  "working_orders",
-  "dining_tables",
-  "dining_tables.today",
-  "party_tables",
-  "parties",
-  "order_drafts",
-  "order_draft_lines",
-  "kitchen_stations",
-  "printers",
-  "devices",
-  "device_profiles",
-  "routing_cells",
-  "routing_cell_periods",
-  "floor_zones",
-  "table_merges",
-] as const;
 it("refreshes the unit count and delete impact when either source changes", () => {
   const api = new DashboardApi();
   for (const query of [
@@ -1159,68 +1128,13 @@ it("refreshes the unit count and delete impact when either source changes", () =
   }
 });
 
-it("kitchen delete impact subscribes to every refusal, setting and naming source", () => {
+it("course delete impact follows courses and products", () => {
   const api = new DashboardApi("", vi.fn());
-  expect(dashboardQuery(api, "getStationDeleteImpact", ["station"]).dependencies).toEqual(
-    stationDeleteReads.map((type) => ({ type })),
-  );
   expect(dashboardQuery(api, "getCourseDeleteImpact", ["course"]).dependencies).toEqual([
     { type: "kitchen_courses" },
     { type: "products" },
   ]);
 });
-it("kitchen delete receives an arriving blocker and removed binding through passive rereads", async () => {
-  const before = {
-    target: { id: "grill", name: "Grill" },
-    refusals: [],
-    ends: [],
-    removes: [{ key: "station_made_here", count: 1, targets: [{ id: "till", name: "Till" }] }],
-  };
-  const blocked = {
-    ...before,
-    refusals: [
-      {
-        code: "station.work_in_progress",
-        params: { stationId: "grill", count: 1 },
-        targets: [{ id: "order", name: "Table 8" }],
-      },
-    ],
-  };
-  const cleared = { ...blocked, removes: [] };
-  let model: DeleteImpact = before;
-  const fetchImpl = vi.fn<(path: string, init: RequestInit) => Promise<Response>>(
-    async () => new Response(JSON.stringify(model), { status: 200 }),
-  );
-  const active = vi.fn();
-  const api = new DashboardApi("", fetchImpl, undefined, active);
-  const observed = api.liveData.observe(
-    dashboardQuery(api, "getStationDeleteImpact", ["grill"]),
-    () => {},
-  );
-  try {
-    await vi.waitFor(() => expect(observed.snapshot.value).toEqual(before));
-    model = blocked;
-    api.liveData.invalidate([{ type: "ticket_items", id: "new-ticket" }]);
-    await vi.waitFor(() => expect(observed.snapshot.value).toEqual(blocked));
-    model = cleared;
-    api.liveData.invalidate([{ type: "devices", id: "till-1" }]);
-    await vi.waitFor(() => expect(observed.snapshot.value).toEqual(cleared));
-    expect(fetchImpl.mock.calls).toHaveLength(3);
-    expect(
-      fetchImpl.mock.calls
-        .slice(1)
-        .every(
-          ([path, init]) =>
-            path === "/management-api/stations/grill/delete-impact" &&
-            new Headers(init.headers).get("x-waitron-live") === "1",
-        ),
-    ).toBe(true);
-    expect(active).toHaveBeenCalledOnce();
-  } finally {
-    observed.unsubscribe();
-  }
-});
-
 it.each(["Zone", "Department"] as const)(
   "hierarchy %s query refreshes every dependency passively and disposes its interests",
   async (kind) => {
