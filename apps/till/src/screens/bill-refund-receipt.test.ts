@@ -1499,22 +1499,42 @@ it("says and opens nothing for the next person while a refund's receipt is being
 it.each([
   ["the same person", done],
   ["the next person", ""],
+  ["the receipt's window alone", ""],
 ])("once a refund's payments window has closed, tells %s: %j", async (who, says) => {
   const bills = deferred<object[]>();
-  const { el } = await openApp({
-    ...listedReads(),
-    getPartyBills: vi.fn(async () => (sent.length ? bills.promise : [overpaidBill()])),
-    refundBillPayment: answering(undefined),
-  });
+  const opens = who.includes("window");
+  const takenOff = {
+    ...booking,
+    takenOffBy: { saleId: "sale-1", invoiceNumber: "A/45" },
+    refundable: { applied: "10.00", tip: "0.00" },
+  };
+  const { el } = await openApp(
+    {
+      ...listedReads(),
+      ...(opens && {
+        getBillBalance: answers({
+          ...over([], [cashOffer({ paymentId: booking.id })]),
+          payments: [takenOff, cashPaid],
+        }),
+      }),
+      getPartyBills: vi.fn(async () => (sent.length ? bills.promise : [overpaidBill()])),
+      // The answer finds the bill closed elsewhere, so the box corrects the booking's receipt now.
+      refundBillPayment: answering(opens ? listed : undefined),
+    },
+    opens ? cashRefunds : undefined,
+  );
   emit(tableOrder(el), "table-give-back", { excess: null });
   await refundFromPayments(el);
   await refundAndClose(el);
+  expect(sent.map(({ paymentId }) => paymentId)).toEqual([opens ? booking.id : cashPaid.id]);
   expect(dialog(el)).not.toBeNull();
   if (who === "the next person") await changePerson(el);
+  if (opens) emit(dialog(el)!, "bill-pay-close");
   await expect.poll(() => dialog(el) === null).toBe(who !== "the same person");
-  bills.resolve([overpaidBill("wo-5", 2)]);
+  bills.resolve([opens ? overpaidBill() : overpaidBill("wo-5", 2)]);
   await expect.poll(() => dialog(el)).toBeNull();
   await flush(el, 6);
+  if (opens) await expect.poll(() => outcome(el)).toBe(done);
   expect(toast(el)).toBe(says);
 });
 
