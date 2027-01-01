@@ -1,16 +1,26 @@
 import { and, asc, eq } from "drizzle-orm";
-import { bookings, bookingTables, readRetainedOnlineBookingSettings } from "@waitron/bookings";
+import {
+  bookings,
+  bookingTables,
+  changeableUntil,
+  guestRules,
+  readRetainedOnlineBookingSettings,
+} from "@waitron/bookings";
+import type { KeyRing } from "@waitron/credentials";
 import {
   bookingMailKinds,
   diningTables,
   floorZones,
   readVenue,
+  withTransaction,
   type BookingMailKind,
+  type Database,
   type Transaction,
 } from "@waitron/db";
 import { readContentLanguages } from "@waitron/menu";
 import { cutWhole, matchLocale } from "@waitron/shared";
 import { bookingEmail, type BookingEmail } from "@waitron/ui-core/email";
+import { createBookingKey } from "./booking-public/key.js";
 import type { Logger } from "./logger.js";
 import type { MailLogo } from "./mail-brand.js";
 import type { ClaimedMail, MailKindOwner } from "./mail-sender.js";
@@ -37,6 +47,37 @@ const NAME_MAX = 100;
 interface BookingNotice {
   email: Omit<BookingEmail, "class" | "logo">;
   logo: MailLogo | null;
+  link: { address: string; changeUntil: string | null } | null;
+}
+
+interface BookingMailDeps {
+  db: Database;
+  log?: Logger;
+  /** Absent while the box does not serve the booking pages. */
+  links?: { ring: KeyRing; origin(): Promise<string | undefined> };
+}
+
+async function linkFacts(
+  { db, log, links }: BookingMailDeps,
+  link: BookingNotice["link"],
+  kind: BookingMailKind,
+  bookingId: string,
+): Promise<Partial<BookingEmail["facts"]>> {
+  if (!links || !link) return {};
+  const again = kind === "booking_cancelled" || kind === "booking_declined";
+  try {
+    const page = again
+      ? link.address
+      : `b/${await withTransaction(db, (tx) => createBookingKey(tx, links.ring, bookingId))}`;
+    const origin = await links.origin();
+    if (!origin) return {};
+    const url = `${origin}/_book/${page}`;
+    if (again) return { bookAgainUrl: url };
+    return { bookingUrl: url, ...(link.changeUntil && { changeUntil: link.changeUntil }) };
+  } catch {
+    log?.("warn", "booking_email.link_unavailable");
+    return {};
+  }
 }
 
 async function readFacts(
@@ -44,7 +85,6 @@ async function readFacts(
   booking: Booking,
   venue: Awaited<ReturnType<typeof readVenue>>,
   { params }: ClaimedMail,
-  now: Date,
 ): Promise<BookingEmail["facts"]> {
   const { departmentId, wantedZoneId, chosenBy, contactName } = booking;
   const { doc: rules } = await readRetainedOnlineBookingSettings(tx, departmentId);
@@ -69,7 +109,6 @@ async function readFacts(
         .from(floorZones)
         .where(and(eq(floorZones.id, zoneId), eq(floorZones.active, true)))
     : [];
-  const changeUntil = new Date(Date.parse(booking.arrivesAt) - rules.lastChangeMinutes * 60_000);
   return {
     businessDay: booking.businessDay,
     arrival: booking.arrivesAt,
@@ -80,13 +119,13 @@ async function readFacts(
     ...(zone && { area: zone.name }),
     venueAddress: addressLines(venue).join(", "),
     venuePhone: phone ?? "",
-    ...(changeUntil > now && { changeUntil: changeUntil.toISOString() }),
     ...(typeof params.message === "string" && { message: params.message }),
   };
 }
 
 /** The sender's owner of each email a booking's guest gets. */
-export function bookingMails(log?: Logger): MailKindOwner<BookingNotice>[] {
+export function bookingMails(deps: BookingMailDeps): MailKindOwner<BookingNotice>[] {
+  const { log, links } = deps;
   return bookingMailKinds.map((kind) => ({
     kind,
     deliveryRule: "invoice",
@@ -102,6 +141,8 @@ export function bookingMails(log?: Logger): MailKindOwner<BookingNotice>[] {
         return null;
       const venue = await readVenue(tx);
       const { defaultLanguage } = await readContentLanguages(tx, venue.invoiceLocales[0]!);
+      const rules =
+        links && kind !== "booking_missed" ? await guestRules(tx, booking.departmentId) : null;
       const languages = [booking.language ?? defaultLanguage, defaultLanguage];
       return {
         recipient: booking.email,
@@ -114,14 +155,20 @@ export function bookingMails(log?: Logger): MailKindOwner<BookingNotice>[] {
               "en",
             ),
             timeZone: venue.timeZone,
-            facts: await readFacts(tx, booking, venue, mail, now),
+            facts: await readFacts(tx, booking, venue, mail),
           },
           logo: await readNoticeLogo(tx, log),
+          link: rules && {
+            address: rules.address,
+            changeUntil: changeableUntil(booking, now, rules.lastChangeMinutes),
+          },
         },
       };
     },
-    async compose({ email, logo }, mail) {
+    async compose({ email: { facts, ...rest }, logo, link }, mail) {
       const image = await noticeImage(logo, log);
+      const found = await linkFacts(deps, link, kind, mail.subjectId!);
+      const email = { ...rest, facts: { ...facts, ...found } };
       return {
         ...bookingEmail(SERVER_THEME_DEFAULTS, {
           ...email,
