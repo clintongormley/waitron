@@ -1,3 +1,4 @@
+import { editorDefaults } from "./testing/product-editor.js";
 import { outsideManagement } from "./cloud-remote-management.js";
 import { holdChartNamingMainBox, signedMembershipDoc } from "./testing/membership-doc-fixture.js";
 import { outsideCookie } from "./testing/fresh-management-sign-in.js";
@@ -137,11 +138,11 @@ describe("folder selection routes", () => {
       const withActive = await plantFolder("Mains");
       const withInactive = await plantFolder("Mains");
       const make = async (name: string, categoryId: string) => {
-        const created = await send(app, "POST", "/management-api/products", {
+        const created = await send(app, "POST", "/management-api/products/editor", {
           body: {
+            ...editorDefaults,
             categoryId,
             name,
-            pricingUnit: "each",
             unitPrice: "2",
           },
         });
@@ -222,11 +223,11 @@ describe("folder selection routes", () => {
       ownRoutes,
     });
     async function addProduct(app: Hono, categoryId: string, name: string) {
-      const created = await send(app, "POST", "/management-api/products", {
+      const created = await send(app, "POST", "/management-api/products/editor", {
         body: {
+          ...editorDefaults,
           categoryId,
           name,
-          pricingUnit: "each",
           unitPrice: "2",
         },
       });
@@ -354,11 +355,11 @@ describe("folder selection routes", () => {
     const app = mountApp();
     const parent = await folder(app, "Drinks");
     const child = await folder(app, "Beer", parent);
-    const created = await send(app, "POST", "/management-api/products", {
+    const created = await send(app, "POST", "/management-api/products/editor", {
       body: {
+        ...editorDefaults,
         categoryId: parent,
         name: "Cola",
-        pricingUnit: "each",
         unitPrice: "2",
       },
     });
@@ -834,13 +835,12 @@ describe("content-language configuration", () => {
 
   it("switches the default over a partial customer name without copying staff or kitchen text", async () => {
     const app = mountWithVenueDefaults("en-GB");
-    const created = await send(app, "POST", "/management-api/products", {
+    const created = await send(app, "POST", "/management-api/products/editor", {
       body: {
-        categoryId: null,
+        ...editorDefaults,
         name: "ES potatoes",
         kitchenName: "KITCHEN POTATOES",
         customerName: { en: "Potatoes" },
-        pricingUnit: "each",
         unitPrice: "2.00",
       },
     });
@@ -924,13 +924,12 @@ describe("content-language configuration", () => {
   it("saves a new product without customer text in the configured default", async () => {
     const app = mountApp("en-GB");
     const product = {
-      categoryId: null,
+      ...editorDefaults,
       name: "Bread roll",
       customerName: { fr: "Pain" },
-      pricingUnit: "each",
       unitPrice: "2.00",
     };
-    const missing = await send(app, "POST", "/management-api/products", { body: product });
+    const missing = await send(app, "POST", "/management-api/products/editor", { body: product });
     expect(missing.status).toBe(201);
     const saved = (await missing.json()) as { id: string; customerName: unknown };
     expect(saved.customerName).toEqual({ fr: "Pain" });
@@ -939,7 +938,7 @@ describe("content-language configuration", () => {
     expect(((await read.json()) as { customerName: unknown }).customerName).toEqual({ fr: "Pain" });
     expect(
       (
-        await send(app, "POST", "/management-api/products", {
+        await send(app, "POST", "/management-api/products/editor", {
           body: { ...product, name: "Bread roll with English text", customerName: { en: "Bread" } },
         })
       ).status,
@@ -952,7 +951,7 @@ describe("content-language configuration", () => {
     [null, null],
     [{ fr: "FR potatoes" }, { fr: "FR potatoes" }],
   ])(
-    "creates optional customer maps through the direct product API: %j",
+    "creates optional customer maps through the product editor: %j",
     async (customerName, expected) => {
       const app = mountWithVenueDefaults("es-ES");
       const configured = await saveContentLanguages(app, {
@@ -960,12 +959,11 @@ describe("content-language configuration", () => {
         languages: ["es", "en"],
       });
       expect(configured.status).toBe(200);
-      const response = await send(app, "POST", "/management-api/products", {
+      const response = await send(app, "POST", "/management-api/products/editor", {
         body: {
-          categoryId: null,
+          ...editorDefaults,
           name: "ES potatoes",
           customerName,
-          pricingUnit: "each",
           unitPrice: "2.00",
         },
       });
@@ -984,16 +982,15 @@ describe("content-language configuration", () => {
   );
 
   it.each([{ EN: "Potatoes" }, { en: "é".repeat(2049) }])(
-    "refuses malformed or oversized direct product maps atomically",
+    "refuses malformed or oversized product editor maps atomically",
     async (customerName) => {
       const app = mountApp("en-GB");
       const before = (await suite.db.execute(sql`select * from products`)).rows;
-      const response = await send(app, "POST", "/management-api/products", {
+      const response = await send(app, "POST", "/management-api/products/editor", {
         body: {
-          categoryId: null,
+          ...editorDefaults,
           name: "ES potatoes",
           customerName,
-          pricingUnit: "each",
           unitPrice: "2.00",
         },
       });
@@ -1079,13 +1076,12 @@ describe("the missing-translations report", () => {
       language: string;
       count: number;
     }[];
-    const created = await send(app, "POST", "/management-api/products", {
+    const created = await send(app, "POST", "/management-api/products/editor", {
       body: {
-        categoryId: null,
+        ...editorDefaults,
         name: "STAFF Bread gap report",
         customerName: { es: "CLIENT-ES Tomato bread" },
         kitchenName: "KITCHEN Bread",
-        pricingUnit: "each",
         unitPrice: "3",
       },
     });
@@ -1230,16 +1226,22 @@ async function createCategoryVia(app: Hono, name: string): Promise<string> {
 }
 
 async function createNamedProductVia(app: Hono, name: string): Promise<string> {
-  const res = await send(app, "POST", "/management-api/products", {
+  const res = await send(app, "POST", "/management-api/products/editor", {
     body: {
-      categoryId: null,
-      name: name,
-      pricingUnit: "each",
+      ...editorDefaults,
+      name,
       unitPrice: "1.00",
     },
   });
   expect(res.status).toBe(201);
   return ((await res.json()) as { id: string }).id;
+}
+
+async function deleteThroughFolders(app: Hono, productId: string) {
+  const response = await send(app, "POST", "/management-api/folders/delete", {
+    body: { productIds: [productId], categoryIds: [], contents: "delete" },
+  });
+  expect(response.status).toBe(204);
 }
 
 describe("product deletion route boundaries", () => {
@@ -1248,13 +1250,6 @@ describe("product deletion route boundaries", () => {
       sql`update settings set doc = json_set(doc, '$.contentLanguages', null, '$.defaultContentLanguage', null) where module = 'venue'`,
     );
   });
-
-  async function deleteThroughFolders(app: Hono, productId: string) {
-    const response = await send(app, "POST", "/management-api/folders/delete", {
-      body: { productIds: [productId], categoryIds: [], contents: "delete" },
-    });
-    expect(response.status).toBe(204);
-  }
 
   async function publishedProduct(app: Hono) {
     const name = `Archive dish ${crypto.randomUUID()}`;
@@ -1768,15 +1763,16 @@ describe("unique category and product names", () => {
   it("refuses duplicate Active product names on create and rename, and refuses reactivation of an archived duplicate", async () => {
     const app = mountApp();
     const name = `ES coffee ${tag()}`;
+    const inactiveId = await createNamedProductVia(app, name.toLowerCase());
+    await deleteThroughFolders(app, inactiveId);
     await createNamedProductVia(app, name);
     const body = {
-      categoryId: null,
+      ...editorDefaults,
       name: name.toLowerCase(),
-      pricingUnit: "each",
       unitPrice: "1.00",
     };
     await refused(
-      await send(app, "POST", "/management-api/products", { body }),
+      await send(app, "POST", "/management-api/products/editor", { body }),
       "product.name_taken",
       { field: "name", name: name.toLowerCase() },
     );
@@ -1785,11 +1781,6 @@ describe("unique category and product names", () => {
       field: "name",
       name,
     });
-    const inactive = await send(app, "POST", "/management-api/products", {
-      body: { ...body, active: false },
-    });
-    expect(inactive.status).toBe(201);
-    const inactiveId = ((await inactive.json()) as { id: string }).id;
     const restore = await saveEditorFixture(app, inactiveId, { active: true });
     expect(restore.status).toBe(409);
     expect(await restore.json()).toEqual({
@@ -1891,6 +1882,21 @@ it.each(["categories", "modifiers/options", "modifiers/extras"])(
     expect(outsideManagement("GET", `${collection}/${crypto.randomUUID()}`)).toBe(false);
   },
 );
+
+it("requires a session to create a product in the editor", async () => {
+  const response = await send(mountApp(), "POST", "/management-api/products/editor", {
+    cookie: null,
+    body: { ...editorDefaults, name: "Soup", unitPrice: "1.00" },
+  });
+  expect(response.status).toBe(401);
+  expect(await response.json()).toMatchObject({ error: { code: "management_session.required" } });
+});
+
+it("accepts remote product creation through the editor only", () => {
+  expect(outsideManagement("POST", "/management-api/products/editor")).toBe(true);
+  expect(outsideManagement("POST", "/management-api/products")).toBe(false);
+  expect(outsideManagement("GET", "/management-api/products")).toBe(true);
+});
 
 it("accepts remote course changes through the product editor only", () => {
   const product = `/management-api/products/${crypto.randomUUID()}`;
@@ -2018,12 +2024,11 @@ describe("mountMenuApi — products", () => {
     const app = mountApp();
     const upstairsMenuId = await createMenuVia(app, "Upstairs drinks");
     const downstairsMenuId = await createMenuVia(app, "Downstairs drinks");
-    const createdProduct = await send(app, "POST", "/management-api/products", {
+    const createdProduct = await send(app, "POST", "/management-api/products/editor", {
       body: {
-        categoryId: null,
+        ...editorDefaults,
         name: "Negroni",
         customerName: { en: "Negroni", es: "Negroni" },
-        pricingUnit: "each",
         unitPrice: "0.00",
       },
     });
@@ -2094,12 +2099,11 @@ describe("mountMenuApi — products", () => {
     expect(res.status).toBe(404);
   });
 
-  it("POST /management-api/products creates a product without a menu", async () => {
-    const res = await send(mountApp(), "POST", "/management-api/products", {
+  it("POST /management-api/products/editor creates a product without a menu", async () => {
+    const res = await send(mountApp(), "POST", "/management-api/products/editor", {
       body: {
-        categoryId: null,
+        ...editorDefaults,
         name: "Stray",
-        pricingUnit: "each",
         unitPrice: "3",
       },
     });
@@ -2107,14 +2111,14 @@ describe("mountMenuApi — products", () => {
     expect(await res.json()).toMatchObject({ name: "Stray", unitPrice: "3.00" });
   });
 
-  it("POST /management-api/products naming a category that does not exist → 400 category.not_found", async () => {
+  it("POST /management-api/products/editor naming a category that does not exist → 400 category.not_found", async () => {
     const app = mountApp();
     const missing = crypto.randomUUID();
-    const res = await send(app, "POST", "/management-api/products", {
+    const res = await send(app, "POST", "/management-api/products/editor", {
       body: {
+        ...editorDefaults,
         categoryId: missing,
         name: "Stray",
-        pricingUnit: "each",
         unitPrice: "3",
       },
     });
@@ -2129,7 +2133,7 @@ describe("mountMenuApi — products", () => {
     expect(res.status).toBe(404);
   });
 
-  it("POST /management-api/products creates one and lists it back (201 → the Product shape)", async () => {
+  it("POST /management-api/products/editor creates one and lists it back (201 → the editor value)", async () => {
     const app = mountApp();
     await seedLibraryImages(suite.db, "abc.png");
     const catRes = await send(app, "POST", "/management-api/categories", {
@@ -2137,12 +2141,12 @@ describe("mountMenuApi — products", () => {
     });
     const categoryId = ((await catRes.json()) as { id: string }).id;
 
-    const res = await send(app, "POST", "/management-api/products", {
+    const res = await send(app, "POST", "/management-api/products/editor", {
       body: {
+        ...editorDefaults,
         categoryId,
         name: "ES black coffee",
         customerName: { es: "ES milky coffee" },
-        pricingUnit: "each",
         unitPrice: "1.20",
         allergens: { milk: {} },
         image: libraryImageName("abc.png"),
@@ -2155,7 +2159,7 @@ describe("mountMenuApi — products", () => {
       name: string;
       customerName: Record<string, string> | null;
       unitPrice: string;
-      pricingUnit: string;
+      unitId: string | null;
       active: boolean;
       allergens: unknown;
       image: string | null;
@@ -2166,7 +2170,7 @@ describe("mountMenuApi — products", () => {
       name: "ES black coffee",
       customerName: { es: "ES milky coffee" },
       unitPrice: "1.20",
-      pricingUnit: "each",
+      unitId: null,
       active: true,
       allergens: { milk: {} },
       image: libraryImageName("abc.png"),
@@ -2176,7 +2180,7 @@ describe("mountMenuApi — products", () => {
     expect(list.status).toBe(200);
     const rows = (await list.json()) as { id: string }[];
     const listed = rows.find((r) => r.id === product.id);
-    expect(listed).toMatchObject({ categoryId });
+    expect(listed).toMatchObject({ categoryId, pricingUnit: "each" });
     expect(listed).not.toHaveProperty("primaryCategoryId");
   });
 
@@ -2462,22 +2466,11 @@ describe("mountMenuApi — products", () => {
     ).rows[0]!.id;
     void app;
     return {
+      ...editorDefaults,
       name: "Routed dish",
-      customerName: null,
-      description: null,
-      kitchenName: null,
-      image: null,
+      takeawayVatRate: "21.00",
       unitId,
       unitPrice: "2.00",
-      active: true,
-      available: true,
-      ordering: "public",
-      takeawayVatRate: "21.00",
-      variants: [],
-      categoryId: null,
-      modifiers: [],
-      allergens: null,
-      dietaryDeclarations: [],
       ...extra,
     };
   }
@@ -3364,28 +3357,12 @@ describe("mountMenuApi — products", () => {
     }
   });
 
-  it("POST /management-api/products with active:false → 201 and the created product is inactive", async () => {
+  it("POST /management-api/products/editor with available:false → 201, a sold-out product that stays active", async () => {
     const app = mountApp();
-    const res = await send(app, "POST", "/management-api/products", {
+    const res = await send(app, "POST", "/management-api/products/editor", {
       body: {
-        categoryId: null,
-        name: "No sellable yet",
-        pricingUnit: "each",
-        unitPrice: "1.00",
-        active: false,
-      },
-    });
-    expect(res.status).toBe(201);
-    expect((await res.json()) as { active: boolean }).toMatchObject({ active: false });
-  });
-
-  it("POST /management-api/products with available:false → 201, a sold-out product that stays active", async () => {
-    const app = mountApp();
-    const res = await send(app, "POST", "/management-api/products", {
-      body: {
-        categoryId: null,
+        ...editorDefaults,
         name: "Sold out",
-        pricingUnit: "each",
         unitPrice: "1.00",
         available: false,
       },
@@ -3394,13 +3371,12 @@ describe("mountMenuApi — products", () => {
     expect(await res.json()).toMatchObject({ active: true, available: false });
   });
 
-  it("POST /management-api/products stores a takeaway rate and lists it back", async () => {
+  it("POST /management-api/products/editor stores a takeaway rate and lists it back", async () => {
     const app = mountApp();
-    const res = await send(app, "POST", "/management-api/products", {
+    const res = await send(app, "POST", "/management-api/products/editor", {
       body: {
-        categoryId: null,
+        ...editorDefaults,
         name: "Cola",
-        pricingUnit: "each",
         unitPrice: "1.50",
         takeawayVatRate: "21.00",
       },
@@ -3419,13 +3395,12 @@ describe("mountMenuApi — products", () => {
     expect(listed.find((row) => row.id === product.id)!.takeawayVatRate).toBe("21.00");
   });
 
-  it("POST /management-api/products refuses a takeaway rate the area does not offer", async () => {
+  it("POST /management-api/products/editor refuses a takeaway rate the area does not offer", async () => {
     const app = mountApp();
-    const res = await send(app, "POST", "/management-api/products", {
+    const res = await send(app, "POST", "/management-api/products/editor", {
       body: {
-        categoryId: null,
+        ...editorDefaults,
         name: "Cola",
-        pricingUnit: "each",
         unitPrice: "1.50",
         takeawayVatRate: "5.00",
       },
@@ -3436,38 +3411,36 @@ describe("mountMenuApi — products", () => {
     });
   });
 
-  it("POST /management-api/products refuses the retired takeaway class", async () => {
+  it("POST /management-api/products/editor refuses the retired takeaway class", async () => {
     const app = mountApp();
-    const res = await send(app, "POST", "/management-api/products", {
+    const res = await send(app, "POST", "/management-api/products/editor", {
       body: {
-        categoryId: null,
+        ...editorDefaults,
         name: "Cola",
-        pricingUnit: "each",
         unitPrice: "1.50",
         takeawayVatClass: "general",
       },
     });
     expect(res.status).toBe(400);
     expect(await res.json()).toMatchObject({
-      error: { code: "management.request_invalid", params: { field: "takeawayVatClass" } },
+      error: { code: "product.invalid", params: { field: "takeawayVatClass" } },
     });
   });
 
-  it("POST /management-api/products refuses the retired eat-in class and saves nothing", async () => {
+  it("POST /management-api/products/editor refuses the retired eat-in class and saves nothing", async () => {
     const app = mountApp();
     const name = `Retired class ${crypto.randomUUID()}`;
-    const res = await send(app, "POST", "/management-api/products", {
+    const res = await send(app, "POST", "/management-api/products/editor", {
       body: {
-        categoryId: null,
+        ...editorDefaults,
         name,
-        pricingUnit: "each",
         unitPrice: "1.50",
         vatClass: "reduced",
       },
     });
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({
-      error: { code: "management.request_invalid", params: { field: "vatClass" } },
+      error: { code: "product.invalid", params: { field: "vatClass" } },
     });
     const stored = await suite.db.execute(sql`select id from products where name = ${name}`);
     expect(stored.rows).toEqual([]);
@@ -3517,39 +3490,26 @@ describe("mountMenuApi — products", () => {
     },
   );
 
-  it("POST /management-api/products with active:true (and with it omitted) → an active product", async () => {
+  it("POST /management-api/products/editor with active:true → an active product", async () => {
     const app = mountApp();
-    const explicit = await send(app, "POST", "/management-api/products", {
+    const explicit = await send(app, "POST", "/management-api/products/editor", {
       body: {
-        categoryId: null,
+        ...editorDefaults,
         name: "Explicitly active",
-        pricingUnit: "each",
         unitPrice: "1.00",
         active: true,
       },
     });
     expect(explicit.status).toBe(201);
     expect((await explicit.json()) as { active: boolean }).toMatchObject({ active: true });
-    // Omitting `active` creates an active product.
-    const omitted = await send(app, "POST", "/management-api/products", {
-      body: {
-        categoryId: null,
-        name: "Active by default",
-        pricingUnit: "each",
-        unitPrice: "1.00",
-      },
-    });
-    expect(omitted.status).toBe(201);
-    expect((await omitted.json()) as { active: boolean }).toMatchObject({ active: true });
   });
 
-  it("POST /management-api/products carries ordering, defaulting to public", async () => {
+  it("POST /management-api/products/editor carries ordering", async () => {
     const app = mountApp();
-    const referenced = await send(app, "POST", "/management-api/products", {
+    const referenced = await send(app, "POST", "/management-api/products/editor", {
       body: {
-        categoryId: null,
+        ...editorDefaults,
         name: "Ingredient only",
-        pricingUnit: "each",
         unitPrice: "1.00",
         ordering: "not_sold_separately",
       },
@@ -3557,90 +3517,58 @@ describe("mountMenuApi — products", () => {
     expect(referenced.status).toBe(201);
     const referencedBody = (await referenced.json()) as { id: string; ordering: string };
     expect(referencedBody).toMatchObject({ ordering: "not_sold_separately" });
-    // Omitting ordering preserves the column default.
-    const omitted = await send(app, "POST", "/management-api/products", {
-      body: {
-        categoryId: null,
-        name: "Sellable by default",
-        pricingUnit: "each",
-        unitPrice: "1.00",
-      },
-    });
-    expect(omitted.status).toBe(201);
-    expect((await omitted.json()) as { ordering: string }).toMatchObject({ ordering: "public" });
   });
 
-  describe.each([["POST", "/management-api/products"]] as const)(
-    "%s /management-api/products",
-    (method, template) => {
-      async function sendOrdering(fields: Record<string, unknown>) {
-        const app = mountApp();
-        const created = await send(app, "POST", "/management-api/products", {
-          body: {
-            categoryId: null,
-            name: "Base",
-            pricingUnit: "each",
-            unitPrice: "1.00",
-          },
+  describe("POST /management-api/products/editor", () => {
+    async function sendOrdering(fields: Record<string, unknown>) {
+      const app = mountApp();
+      const productId = await createNamedProductVia(app, "Base");
+      const before = await (await send(app, "GET", "/management-api/products")).json();
+      expect(before).toContainEqual(
+        expect.objectContaining({ id: productId, name: "Base", ordering: "public" }),
+      );
+      const res = await send(app, "POST", "/management-api/products/editor", {
+        body: { ...editorDefaults, name: "Malformed", unitPrice: "1.00", ...fields },
+      });
+      const list = await send(app, "GET", "/management-api/products");
+      return { res, products: await list.json(), before };
+    }
+
+    it.each(["secret", "Public", "", true, null, 1])(
+      "rejects the ordering %j → product.invalid 400, writing nothing",
+      async (ordering) => {
+        const { res, products, before } = await sendOrdering({ ordering });
+        expect(res.status).toBe(400);
+        expect(
+          (await res.json()) as { error: { code: string; params: { field: string } } },
+        ).toMatchObject({
+          error: { code: "product.invalid", params: { field: "ordering" } },
         });
-        const productId = ((await created.json()) as { id: string }).id;
-        const path = template.replace(":id", productId);
-        const body =
-          method === "POST"
-            ? {
-                categoryId: null,
-                name: "Malformed",
-                pricingUnit: "each",
-                unitPrice: "1.00",
-                ...fields,
-              }
-            : fields;
-        const before = await (await send(app, "GET", "/management-api/products")).json();
-        expect(before).toContainEqual(
-          expect.objectContaining({ id: productId, name: "Base", ordering: "public" }),
-        );
-        const res = await send(app, method, path, { body });
-        const list = await send(app, "GET", "/management-api/products");
-        return { res, products: await list.json(), before };
-      }
+        expect(products).toEqual(before);
+      },
+    );
 
-      it.each(["secret", "Public", "", true, null, 1])(
-        "rejects the ordering %j → management.request_invalid 400, writing nothing",
-        async (ordering) => {
-          const { res, products, before } = await sendOrdering({ ordering });
-          expect(res.status).toBe(400);
-          expect(
-            (await res.json()) as { error: { code: string; params: { field: string } } },
-          ).toMatchObject({
-            error: { code: "management.request_invalid", params: { field: "ordering" } },
-          });
-          expect(products).toEqual(before);
-        },
-      );
+    // `ordering` replaced it; ignoring it would tell a caller still sending it that it was saved.
+    it.each([true, false])(
+      "rejects the retired soldAlone (%j) → product.invalid 400",
+      async (soldAlone) => {
+        const { res } = await sendOrdering({ soldAlone });
+        expect(res.status).toBe(400);
+        expect(
+          (await res.json()) as { error: { code: string; params: { field: string } } },
+        ).toMatchObject({
+          error: { code: "product.invalid", params: { field: "soldAlone" } },
+        });
+      },
+    );
+  });
 
-      // `ordering` replaced it; ignoring it would tell a caller still sending it that it was saved.
-      it.each([true, false])(
-        "rejects the retired soldAlone (%j) → management.request_invalid 400",
-        async (soldAlone) => {
-          const { res } = await sendOrdering({ soldAlone });
-          expect(res.status).toBe(400);
-          expect(
-            (await res.json()) as { error: { code: string; params: { field: string } } },
-          ).toMatchObject({
-            error: { code: "management.request_invalid", params: { field: "soldAlone" } },
-          });
-        },
-      );
-    },
-  );
-
-  it("POST /management-api/products with a missing required field → management.request_invalid 400", async () => {
+  it("POST /management-api/products/editor with a missing required field → product.invalid 400", async () => {
     const app = mountApp();
-    const res = await send(app, "POST", "/management-api/products", {
+    const res = await send(app, "POST", "/management-api/products/editor", {
       body: {
-        categoryId: null,
+        ...editorDefaults,
         name: "No price",
-        pricingUnit: "each",
         // unitPrice omitted
       },
     });
@@ -3648,24 +3576,23 @@ describe("mountMenuApi — products", () => {
     expect(
       (await res.json()) as { error: { code: string; params: { field: string } } },
     ).toMatchObject({
-      error: { code: "management.request_invalid", params: { field: "unitPrice" } },
+      error: { code: "product.invalid", params: { field: "unitPrice" } },
     });
   });
 
   it.each([
-    ["explicit_null", null, "allergen.invalid_code"],
+    ["array", [], "allergen.invalid_code"],
     ["invalid_code", { notacode: { presence: "contains" } }, "allergen.invalid_code"],
     ["kinds_required", { gluten: {} }, "allergen.kinds_required"],
     ["invalid_kind", { nuts: { kinds: ["wheat"] } }, "allergen.invalid_kind"],
   ])(
-    "POST /management-api/products with a bad allergen (%s) → %s 400",
+    "POST /management-api/products/editor with a bad allergen (%s) → %s 400",
     async (_label, allergens, code) => {
       const app = mountApp();
-      const res = await send(app, "POST", "/management-api/products", {
+      const res = await send(app, "POST", "/management-api/products/editor", {
         body: {
-          categoryId: null,
+          ...editorDefaults,
           name: "Bad allergen",
-          pricingUnit: "each",
           unitPrice: "1.00",
           allergens,
         },
@@ -3676,82 +3603,12 @@ describe("mountMenuApi — products", () => {
       });
     },
   );
-
-  it("POST /management-api/products with a valid dietOverride → 201", async () => {
-    const app = mountApp();
-    const res = await send(app, "POST", "/management-api/products", {
-      body: {
-        categoryId: null,
-        name: "Falafel",
-        pricingUnit: "each",
-        unitPrice: "5.00",
-        dietOverride: { vegan: "no", halal: "yes", addContains: ["meat"] },
-      },
-    });
-    expect(res.status).toBe(201);
-    // The management product read exposes the staff override distinctly (the diet twin of
-    const list = await send(app, "GET", `/management-api/products`);
-    const { id } = await res.json();
-    const products = (await list.json()) as { id: string; dietOverride: unknown }[];
-    expect(products.find((product) => product.id === id)!.dietOverride).toEqual({
-      vegan: "no",
-      halal: "yes",
-      addContains: ["meat"],
-    });
-  });
-
-  it.each([
-    ["a bad label", { vegan: "maybe" }, "diet.invalid_label"],
-    ["a non-contains-tag addContains", { addContains: ["plant"] }, "diet.invalid_contains_tag"],
-    ["an unknown addContains", { addContains: ["wombat"] }, "diet.invalid_contains_tag"],
-    [
-      "a conflicting overlay",
-      { addContains: ["meat"], removeContains: ["meat"] },
-      "diet.add_remove_conflict",
-    ],
-  ])(
-    "POST /management-api/products with %s in dietOverride → %s 400",
-    async (_label, dietOverride, code) => {
-      const app = mountApp();
-      const res = await send(app, "POST", "/management-api/products", {
-        body: {
-          categoryId: null,
-          name: "x",
-          pricingUnit: "each",
-          unitPrice: "1.00",
-          dietOverride,
-        },
-      });
-      expect(res.status).toBe(400);
-      expect((await res.json()) as { error: { code: string } }).toMatchObject({ error: { code } });
-    },
-  );
-
-  it("POST /management-api/products with a non-object dietOverride → management.request_invalid 400", async () => {
-    const app = mountApp();
-    const res = await send(app, "POST", "/management-api/products", {
-      body: {
-        categoryId: null,
-        name: "x",
-        pricingUnit: "each",
-        unitPrice: "1.00",
-        dietOverride: "nope",
-      },
-    });
-    expect(res.status).toBe(400);
-    expect(
-      (await res.json()) as { error: { code: string; params: { field: string } } },
-    ).toMatchObject({
-      error: { code: "management.request_invalid", params: { field: "dietOverride" } },
-    });
-  });
 });
 
 describe("mountMenuApi — product request-shape screens", () => {
   const productBase = {
-    categoryId: null,
+    ...editorDefaults,
     name: "x",
-    pricingUnit: "each",
     unitPrice: "1.00",
   };
 
@@ -3762,33 +3619,20 @@ describe("mountMenuApi — product request-shape screens", () => {
     ["customerName", { ...productBase, customerName: "nope" }],
     ["customerName", { ...productBase, customerName: ["arr"] }],
     ["customerName", { ...productBase, customerName: { es: 5 } }],
-    ["pricingUnit", { ...productBase, pricingUnit: 5 }],
     ["vatClass", { ...productBase, vatClass: 5 }],
     ["image", { ...productBase, image: 5 }],
     ["active", { ...productBase, active: "nope" }],
     ["available", { ...productBase, available: "nope" }],
   ])(
-    "POST /products rejects a wrong-typed %s → management.request_invalid 400",
+    "POST /products/editor rejects a wrong-typed %s → product.invalid 400",
     async (field, body) => {
-      const res = await send(mountApp(), "POST", "/management-api/products", { body });
+      const res = await send(mountApp(), "POST", "/management-api/products/editor", { body });
       expect(res.status).toBe(400);
       expect(
         (await res.json()) as { error: { code: string; params: { field: string } } },
-      ).toMatchObject({ error: { code: "management.request_invalid", params: { field } } });
+      ).toMatchObject({ error: { code: "product.invalid", params: { field } } });
     },
   );
-
-  it("POST /products rejects an unknown legacy pricingUnit", async () => {
-    const res = await send(mountApp(), "POST", "/management-api/products", {
-      body: { ...productBase, pricingUnit: "portion" },
-    });
-    expect(res.status).toBe(400);
-    // The unknown-legacy-value rejection is `createProduct`'s own domain check (`operations.ts`), so it
-    // throws the menu-owned `product.invalid`, not the route screen's `management.request_invalid`.
-    expect(await res.json()).toMatchObject({
-      error: { code: "product.invalid", params: { field: "pricingUnit" } },
-    });
-  });
 });
 
 describe("mountMenuApi — null request bodies map to the route's own 4xx, never a 500", () => {
@@ -3805,23 +3649,23 @@ describe("mountMenuApi — null request bodies map to the route's own 4xx, never
     expect(res.status).toBe(400);
   });
 
-  it("POST /products null body → 400 management.request_invalid", async () => {
-    const res = await send(mountApp(), "POST", "/management-api/products", { body: null });
+  it("POST /products/editor null body → 400 product.invalid", async () => {
+    const res = await send(mountApp(), "POST", "/management-api/products/editor", { body: null });
     expect(res.status).toBe(400);
     expect(
       (await res.json()) as { error: { code: string; params: { field: string } } },
     ).toMatchObject({
-      error: { code: "management.request_invalid", params: { field: "categoryId" } },
+      error: { code: "product.invalid", params: { field: "name" } },
     });
   });
 
   // `readJsonBody` coerces a malformed body to `{}` too. Sent raw — `send` would JSON.stringify a
   // valid body.
-  it("POST /products with a malformed body → 400 (never a 500)", async () => {
+  it("POST /products/editor with a malformed body → 400 (never a 500)", async () => {
     const app = mountApp();
     const headers = { "content-type": "application/json", cookie: managerCookie };
 
-    const post = await app.request("/management-api/products", {
+    const post = await app.request("/management-api/products/editor", {
       method: "POST",
       headers,
       body: "{ not json",
@@ -3830,7 +3674,7 @@ describe("mountMenuApi — null request bodies map to the route's own 4xx, never
     expect(
       (await post.json()) as { error: { code: string; params: { field: string } } },
     ).toMatchObject({
-      error: { code: "management.request_invalid", params: { field: "categoryId" } },
+      error: { code: "product.invalid", params: { field: "name" } },
     });
   });
 });
@@ -3844,11 +3688,10 @@ async function saveEditorFixture(app: Hono, productId: string, changes: Record<s
 }
 
 async function createProductVia(app: Hono): Promise<string> {
-  const res = await send(app, "POST", "/management-api/products", {
+  const res = await send(app, "POST", "/management-api/products/editor", {
     body: {
-      categoryId: null,
+      ...editorDefaults,
       name: "Dish with lists",
-      pricingUnit: "each",
       unitPrice: "5.00",
     },
   });
@@ -3898,11 +3741,10 @@ describe("mountMenuApi — attaching extras and options lists to products", () =
       { kind: "options", id: options.id },
       { kind: "extras", id: extras.id },
     ];
-    const createRes = await send(app, "POST", "/management-api/products", {
+    const createRes = await send(app, "POST", "/management-api/products/editor", {
       body: {
-        categoryId: null,
+        ...editorDefaults,
         name: "Sirloin",
-        pricingUnit: "each",
         unitPrice: "18.00",
         modifiers,
       },
@@ -3923,11 +3765,10 @@ describe("mountMenuApi — attaching extras and options lists to products", () =
       labels: [{ name: "Rare" }],
     });
     const sent = [{ kind: "options", id: options.id.toUpperCase() }];
-    const createRes = await send(app, "POST", "/management-api/products", {
+    const createRes = await send(app, "POST", "/management-api/products/editor", {
       body: {
-        categoryId: null,
+        ...editorDefaults,
         name: "Fillet steak",
-        pricingUnit: "each",
         unitPrice: "21.00",
         modifiers: sent,
       },
@@ -3939,13 +3780,12 @@ describe("mountMenuApi — attaching extras and options lists to products", () =
     expect(await readModifiers(app, created.id)).toEqual(created.modifiers);
   });
 
-  it("POST /products refuses an attachment naming no stored list", async () => {
+  it("POST /products/editor refuses an attachment naming no stored list", async () => {
     const app = mountApp();
-    const res = await send(app, "POST", "/management-api/products", {
+    const res = await send(app, "POST", "/management-api/products/editor", {
       body: {
-        categoryId: null,
+        ...editorDefaults,
         name: "x",
-        pricingUnit: "each",
         unitPrice: "1.00",
         modifiers: [{ kind: "extras", id: "11111111-1111-4111-8111-111111111111" }],
       },
@@ -3957,23 +3797,27 @@ describe("mountMenuApi — attaching extras and options lists to products", () =
   });
 
   it.each([
-    ["not an array", { modifiers: "list" }],
-    ["a non-object element", { modifiers: [123] }],
-    ["an element with no kind", { modifiers: [{ id: "11111111-1111-4111-8111-111111111111" }] }],
+    ["not an array", "modifiers", { modifiers: "list" }],
+    ["a non-object element", "modifiers.0", { modifiers: [123] }],
+    [
+      "an element with no kind",
+      "modifiers.0.kind",
+      { modifiers: [{ id: "11111111-1111-4111-8111-111111111111" }] },
+    ],
     [
       "an element with an unknown kind",
+      "modifiers.0.kind",
       { modifiers: [{ kind: "sauces", id: "11111111-1111-4111-8111-111111111111" }] },
     ],
-    ["an element with no id", { modifiers: [{ kind: "extras" }] }],
+    ["an element with no id", "modifiers.0.id", { modifiers: [{ kind: "extras" }] }],
   ])(
-    "POST /products rejects %s → management.request_invalid 400 naming modifiers",
-    async (_label, extra) => {
+    "POST /products/editor rejects %s → product.invalid 400 naming modifiers",
+    async (_label, field, extra) => {
       const app = mountApp();
-      const res = await send(app, "POST", "/management-api/products", {
+      const res = await send(app, "POST", "/management-api/products/editor", {
         body: {
-          categoryId: null,
+          ...editorDefaults,
           name: "x",
-          pricingUnit: "each",
           unitPrice: "1.00",
           ...extra,
         },
@@ -3982,49 +3826,46 @@ describe("mountMenuApi — attaching extras and options lists to products", () =
       expect(
         (await res.json()) as { error: { code: string; params: { field: string } } },
       ).toMatchObject({
-        error: { code: "management.request_invalid", params: { field: "modifiers" } },
+        error: { code: "product.invalid", params: { field } },
       });
     },
   );
 
-  it.each(["modifierIds", "optionGroupIds", "menuId"])(
-    "POST /products refuses the legacy %s field, naming it",
+  it.each(["modifierIds", "optionGroupIds"])(
+    "POST /products/editor refuses the legacy %s field, naming it",
     async (legacy) => {
       // Naming the legacy field, not `modifiers`: a caller still on the old contract needs to be told
       // which of its fields is the one that went away.
       const app = mountApp();
-      const res = await send(app, "POST", "/management-api/products", {
+      const res = await send(app, "POST", "/management-api/products/editor", {
         body: {
-          categoryId: null,
+          ...editorDefaults,
           name: "x",
-          pricingUnit: "each",
           unitPrice: "1.00",
           [legacy]: [],
         },
       });
       expect(res.status).toBe(400);
       expect(await res.json()).toMatchObject({
-        error: { code: "management.request_invalid", params: { field: legacy } },
+        error: { code: "product.invalid", params: { field: legacy } },
       });
     },
   );
 
-  it("POST /products rejects a malformed uuid in modifiers → shared.invalid_id 400", async () => {
-    // Same treatment `requireUuidParam` gives a path id.
+  it("POST /products/editor rejects a malformed uuid in modifiers → product.invalid 400", async () => {
     const app = mountApp();
     const modifiers = [{ kind: "extras", id: "not-a-uuid" }];
-    const res = await send(app, "POST", "/management-api/products", {
+    const res = await send(app, "POST", "/management-api/products/editor", {
       body: {
-        categoryId: null,
+        ...editorDefaults,
         name: "x",
-        pricingUnit: "each",
         unitPrice: "1.00",
         modifiers,
       },
     });
     expect(res.status).toBe(400);
     expect((await res.json()) as { error: { code: string } }).toMatchObject({
-      error: { code: "shared.invalid_id" },
+      error: { code: "product.invalid", params: { field: "modifiers.0.id" } },
     });
   });
 });
@@ -4421,8 +4262,15 @@ describe("mountMenuApi — extras lists", () => {
 
   it("disables an extras list and preserves a held portion after the product becomes Each", async () => {
     const app = mountApp();
-    const weighed = await send(app, "POST", "/management-api/products", {
-      body: { categoryId: null, name: "Weighed extra", pricingUnit: "weight", unitPrice: "8.00" },
+    const weighed = await send(app, "POST", "/management-api/products/editor", {
+      body: {
+        ...editorDefaults,
+        name: "Weighed extra",
+        unitId: (
+          await suite.db.execute<{ id: string }>(sql`select id from units where seed_key = 'kg'`)
+        ).rows[0]!.id,
+        unitPrice: "8.00",
+      },
     });
     expect(weighed.status).toBe(201);
     const { id } = (await weighed.json()) as { id: string };
@@ -4915,12 +4763,11 @@ describe("a menu's prices", () => {
     const app = mountApp();
     const menuId = await createMenuVia(app, "Priced menu");
     const name = `Offered ${crypto.randomUUID()}`;
-    const product = await send(app, "POST", "/management-api/products", {
+    const product = await send(app, "POST", "/management-api/products/editor", {
       body: {
-        categoryId: null,
+        ...editorDefaults,
         name,
         customerName: { en: `${name} (customer)`, es: `${name} (ES customer)` },
-        pricingUnit: "each",
         unitPrice: "1.00",
       },
     });
@@ -5661,12 +5508,11 @@ it("authors a hierarchy and requires a session to read it", async () => {
   const cycle = await send(app, "PATCH", path, { body: { parentId: category.id } });
   expect(cycle.status).toBe(409);
   expect(await cycle.json()).toMatchObject({ error: { code: "category.parent_cycle" } });
-  const response = await send(app, "POST", "/management-api/products", {
+  const response = await send(app, "POST", "/management-api/products/editor", {
     body: {
-      categoryId: null,
+      ...editorDefaults,
       name: "Toast",
       unitPrice: "2",
-      pricingUnit: "each",
     },
   });
   expect(response.status).toBe(201);
@@ -5703,17 +5549,16 @@ it("creates a category holding its colour, and refuses a colour of the wrong typ
 describe("a menu price outside the product editor's rule is refused at the request boundary", () => {
   const refusedPrices = ["-1.00", "1.999", "12345678901", "007", "-0.00", "1,00"];
   const productBody = {
-    categoryId: null,
+    ...editorDefaults,
     name: "Priced product",
-    pricingUnit: "each",
   };
 
   it.each(refusedPrices)(
-    "POST /management-api/products refuses unitPrice %s and stores no row",
+    "POST /management-api/products/editor refuses unitPrice %s and stores no row",
     async (unitPrice) => {
       const app = mountApp();
       const before = await (await send(app, "GET", "/management-api/products")).json();
-      const res = await send(app, "POST", "/management-api/products", {
+      const res = await send(app, "POST", "/management-api/products/editor", {
         body: { ...productBody, unitPrice },
       });
       expect(res.status).toBe(400);
@@ -5728,14 +5573,17 @@ describe("a menu price outside the product editor's rule is refused at the reque
     ["0", "0.00"],
     ["0.5", "0.50"],
     ["9999999999.99", "9999999999.99"],
-  ])("POST /management-api/products still saves unitPrice %s, as %s", async (unitPrice, stored) => {
-    const app = mountApp();
-    const res = await send(app, "POST", "/management-api/products", {
-      body: { ...productBody, name: `Edge ${unitPrice}`, unitPrice },
-    });
-    expect(res.status).toBe(201);
-    expect(await res.json()).toMatchObject({ unitPrice: stored });
-  });
+  ])(
+    "POST /management-api/products/editor still saves unitPrice %s, as %s",
+    async (unitPrice, stored) => {
+      const app = mountApp();
+      const res = await send(app, "POST", "/management-api/products/editor", {
+        body: { ...productBody, name: `Edge ${unitPrice}`, unitPrice },
+      });
+      expect(res.status).toBe(201);
+      expect(await res.json()).toMatchObject({ unitPrice: stored });
+    },
+  );
 
   it.each(refusedPrices)(
     "the menu-item write refuses grossPrice %s and keeps the stored price",
@@ -6775,12 +6623,13 @@ describe("menu settings routes", () => {
       expect(saved.status).toBe(200);
       expect((await saved.json()).defaultTakeawayVatRate).toBe("4.00");
       const loaded = await send(app, "GET", "/management-api/menu-settings");
-      expect((await loaded.json()).defaultTakeawayVatRate).toBe("4.00");
-      const created = await send(app, "POST", "/management-api/products", {
+      const { defaultTakeawayVatRate } = await loaded.json();
+      expect(defaultTakeawayVatRate).toBe("4.00");
+      const created = await send(app, "POST", "/management-api/products/editor", {
         body: {
-          categoryId: null,
+          ...editorDefaults,
+          takeawayVatRate: defaultTakeawayVatRate,
           name: "Cheese",
-          pricingUnit: "each",
           unitPrice: "6",
         },
       });

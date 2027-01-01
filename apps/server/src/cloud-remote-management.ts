@@ -119,7 +119,7 @@ print-agents/:id/revoke print-jobs/:id/resend print-jobs/move-stuck printers
 printers/:id/equipment-label printers/:id/print-test-page printers/:id/sample-receipt
 printers/:id/test-drawer printers/:id/test-print printers/:pid/stations problem-reports
 problem-reports/:id/send problem-reports/descriptions/:id/discard
-problem-reports/descriptions/:id/send problem-reports/saved/:id/delete products
+problem-reports/descriptions/:id/send problem-reports/saved/:id/delete
 products/:id/live-declarations products/editor products/menus purchase-invoices receipt-preview
 reports/accountant-export reports/categories/print reports/drawer-closes/:closeId/print roster
 roster/:versionId/publish roster/:versionId/shifts

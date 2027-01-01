@@ -96,8 +96,6 @@ const runBodyIds = (...codes: string[]) =>
     { ...STATUS, ...Object.fromEntries(codes.map((code) => [code, 400] as const)) },
     "menu.failed",
   );
-// A product create names its menu and its category in the body.
-export const runCreateProduct = runBodyIds("menu.not_found", "category.not_found");
 export const runBodyMenu = runBodyIds("menu.not_found");
 export const runBodyCategory = runBodyIds("category.not_found");
 export const runBodyProduct = runBodyIds("product.not_found");

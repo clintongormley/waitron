@@ -86,7 +86,7 @@ one list (`extra_list_items_list_product_uq`).
 
 ### Attaching a list to a dish
 
-A product POST or PATCH carries one ordered `modifiers` list, each entry
+The product editor sends one ordered `modifiers` list, each entry
 `{ "kind": "extras" | "options", "id": "<list id>" }`. Product reads and the editor read return the
 same shape in the same order. A body that sends the retired `modifierIds` or `optionGroupIds` is
 refused, naming that field.

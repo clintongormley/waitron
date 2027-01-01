@@ -1,0 +1,16 @@
+export const editorDefaults = {
+  customerName: null,
+  description: null,
+  kitchenName: null,
+  image: null,
+  unitId: null,
+  active: true,
+  available: true,
+  ordering: "public",
+  takeawayVatRate: "10.00",
+  variants: [],
+  categoryId: null,
+  modifiers: [],
+  allergens: null,
+  dietaryDeclarations: [],
+} as const;
