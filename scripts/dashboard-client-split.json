@@ -463,11 +463,6 @@
           ],
           "KitchenApi": [
             "listStations",
-            "createStation",
-            "updateStation",
-            "getStationDeleteImpact",
-            "deleteStation",
-            "setDefaultStation",
             "listCourses",
             "getCourseDeleteImpact",
             "deleteCourse",
