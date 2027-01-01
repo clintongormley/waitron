@@ -53,8 +53,8 @@ els filtres**. Si una categoria buida nova desapareix mentre filtres a Arbre, tr
 **Filtres**.
 
 Si algú elimina una foto o una llista mentre edites, treu-la del producte o tria’n una altra abans
-de desar. Si elimina una variant, anota els canvis abans de tancar l’editor. Torna a obrir el
-producte per veure les variants actuals i aplicar els canvis.
+de desar. Si algú elimina una variant, tria **Elimina** en aquella fila i desa el producte per
+conservar la resta dels canvis.
 
 ## Com es cobra l’IVA {#vat}
 

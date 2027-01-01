@@ -209,6 +209,8 @@ describe("a deletion while editing a product", () => {
     );
     const root = editor.shadowRoot!;
     const row = () => root.querySelector('[data-modifier="options:two"]')!;
+    expect(root.activeElement).toBe(row().querySelector('[data-test="modifier-name"]'));
+    expect(await bottomOf(editor)).toBe("");
     expect(row().textContent).toContain("This list was deleted.");
     expect(root.querySelector('[data-modifier="extras:one"]')!.textContent).not.toContain(
       "deleted",

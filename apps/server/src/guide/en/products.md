@@ -53,8 +53,8 @@ filters**. If a new empty category disappears while you filter in Tree, choose *
 **Filters**.
 
 If someone deletes a photo or list while you edit, remove it from the product or choose another
-before saving. If they delete a variant, note your changes before you close the editor. Reopen the
-product to see the current variants and apply your changes.
+before saving. If someone deletes a variant, choose **Delete** on that row, then save the product
+to keep your other changes.
 
 ## How VAT is charged {#vat}
 

@@ -55,8 +55,8 @@ Se non hai coincidencias ou non ves o produto que acabas de gardar, escolle **Bo
 Se unha categoría nova e baleira desaparece ao filtrar en Árbore, escolle **Borra todos os filtros** en **Filtros**.
 
 Se alguén elimina unha foto ou unha lista mentres editas, quítaa do produto ou escolle outra antes
-de gardar. Se elimina unha variante, anota os cambios antes de pechar o editor. Volve abrir o
-produto para ver as variantes actuais e aplicar os cambios.
+de gardar. Se alguén elimina unha variante, escolle **Elimina** nesa fila e garda o produto para
+conservar os demais cambios.
 
 ## Como se aplica o IVE {#vat}
 

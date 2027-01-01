@@ -926,6 +926,19 @@ describe("a removed variant in the parent's editor", () => {
     ]);
   });
 
+  it("keeps other edits when a deleted row still names a missing photo", async () => {
+    const saved = await save(null, input);
+    const [small, large] = saved.variants;
+    const variants = [small!, { ...large!, active: false }];
+    await save(saved.id, { ...saved, variants });
+    await save(saved.id, {
+      ...saved,
+      name: "House coffee",
+      variants: [small!, { ...large!, active: false, image: libraryImageName("gone.webp") }],
+    });
+    expect((await read(saved.id)).name).toBe("House coffee");
+  });
+
   it("refuses a body whose variant leaves out active, naming that variant's field", async () => {
     const noActive: Record<string, unknown> = { ...input.variants[1]! };
     delete noActive.active;

@@ -167,7 +167,7 @@ export const basqueProducts = {
   "editor.per_unit": "{unit} bakoitzeko",
   "editor.summary_course": "Plater-taldea",
   "editor.photo_deleted": "Argazki hau ezabatu da. Kendu edo aukeratu beste bat.",
-  "editor.variant_deleted": "Aldaera hau ezabatu da. Ireki berriro produktua.",
+  "editor.variant_deleted": "Aldaera hau ezabatu da. Kendu zure aldaketetatik.",
   "editor.list_deleted": "Zerrenda hau ezabatu da. Kendu produktutik.",
   "editor.field_rejected": "Waitron zerbitzariak balio hau baztertu du.",
   "editor.clock_unconfirmed": "Ez da gorde. Waitron zerbitzaria ordua berresteko zain dago.",
