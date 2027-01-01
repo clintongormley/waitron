@@ -1,3 +1,4 @@
+import { clockMinutes } from "./service-range.js";
 import type { BusinessDayScheduleStatus } from "./service-day-context.js";
 import { asc, eq, sql } from "drizzle-orm";
 import {
@@ -26,7 +27,7 @@ import { parseClosedRanges, rangeSpan } from "./service-day.js";
 import "./errors.js";
 
 export type { BusinessDayClockConflict } from "@waitron/module";
-const minutes = (time: string): number => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+
 interface Placement {
   departmentId: string;
   departmentName: string;
@@ -180,8 +181,8 @@ export async function businessDayClockConflicts(
     for (const [rangeIndex, p] of placements.entries()) {
       const startsAt = p.startsAt.slice(0, 5),
         endsAt = p.endsAt.slice(0, 5);
-      const low = Math.min(minutes(oldCutover), minutes(newCutover));
-      const high = Math.max(minutes(oldCutover), minutes(newCutover));
+      const low = Math.min(clockMinutes(oldCutover), clockMinutes(newCutover));
+      const high = Math.max(clockMinutes(oldCutover), clockMinutes(newCutover));
       const inStrip = (minute: number) => low <= minute && minute < high;
       const ownership = (time: string, cutover: string, end: boolean) =>
         Number(time < cutover || (end && time === cutover));
@@ -193,7 +194,7 @@ export async function businessDayClockConflicts(
         reason =
           span.start > span.end
             ? "range"
-            : inStrip(minutes(startsAt)) || inStrip(minutes(endsAt))
+            : inStrip(clockMinutes(startsAt)) || inStrip(clockMinutes(endsAt))
               ? "transition_strip"
               : "overlap";
       } else if (
@@ -201,7 +202,7 @@ export async function businessDayClockConflicts(
         ownership(endsAt, oldCutover, true) !== ownership(endsAt, newCutover, true)
       )
         reason = "endpoint_day";
-      else if (inStrip(minutes(endsAt))) reason = "transition_strip";
+      else if (inStrip(clockMinutes(endsAt))) reason = "transition_strip";
       const seasonName = seasonById.get(p.seasonId)?.name;
       if (reason !== null)
         conflicts.push({

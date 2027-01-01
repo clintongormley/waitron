@@ -16,7 +16,7 @@ import {
 } from "@waitron/ui";
 import { positionAnchoredPopup, showAnchoredPopup } from "@waitron/ui/src/popup-helpers.js";
 import { t } from "./strings.js";
-import { clockAt } from "../day-paint.js";
+import { clockAt, clockMinutes } from "../service-range.js";
 import { stepMinuteAt } from "../paint-model.js";
 
 /** A grid host: a Lit element whose shadow root draws the `.scroll`, `.heading` and `.day`
@@ -42,10 +42,6 @@ const MAX_SCROLL_STEP = 12;
 /** How long a drag rests still inside an edge band before it scrolls, so a short or slow stroke
  *  near an edge paints only what was dragged. */
 const BAND_DWELL_MS = 350;
-
-function clockMinutes(time: string): number {
-  return Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
-}
 
 /** The minutes from the changeover at which each clock hour falls. */
 export function hourMarks(cutover: string): number[] {

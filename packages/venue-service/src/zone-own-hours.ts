@@ -1,4 +1,4 @@
-// Browser-safe: the dashboard's Month loads this, so it imports types only.
+import { clockMinutes } from "./service-range.js";
 import type { ClosedRange, ServiceRange } from "./service-day.js";
 
 /** Where a range falls on its business day, in minutes after the day's changeover. */
@@ -23,9 +23,8 @@ const DAY = 1440;
  *  day's start, not its end; an end at or before the start falls a day later; and an end past the
  *  day's is cut to it. */
 export function placeOnDay({ dayCutover, endMinute }: { dayCutover: string; endMinute: number }) {
-  const clock = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
-  const cutover = clock(dayCutover);
-  const minute = (time: string) => (clock(time) - cutover + DAY) % DAY;
+  const cutover = clockMinutes(dayCutover);
+  const minute = (time: string) => (clockMinutes(time) - cutover + DAY) % DAY;
   return ({ startsAt, endsAt }: ClosedRange): Piece => {
     const start = minute(startsAt);
     const end = minute(endsAt) + (minute(endsAt) <= start ? DAY : 0);

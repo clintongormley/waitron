@@ -1,3 +1,9 @@
+import {
+  clockMinutes,
+  minuteOfServiceDay,
+  rangeSpan as blockSpan,
+} from "@waitron/venue-service/service-range";
+export { minuteOfServiceDay, blockSpan };
 import type { ShiftWork } from "@waitron/workforce/contract-hours";
 export type { ShiftWork };
 export type AreaKind = "department" | "station";
@@ -76,22 +82,6 @@ export interface AreaDayMatch {
   closedRoleIds?: string[];
   slots: { slot: Slot; status: SlotStatus }[];
   over: string[];
-}
-
-const clockMinutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
-
-export function minuteOfServiceDay(time: string, cutover: string): number {
-  return (clockMinutes(time) - clockMinutes(cutover) + 1440) % 1440;
-}
-
-export function blockSpan(
-  block: Pick<StaffingBlock, "startsAt" | "endsAt">,
-  cutover: string,
-): { start: number; end: number } {
-  return {
-    start: minuteOfServiceDay(block.startsAt, cutover),
-    end: minuteOfServiceDay(block.endsAt, cutover) || 1440,
-  };
 }
 
 export function blockFitsDay(block: StaffingBlock, cutover: string): boolean {

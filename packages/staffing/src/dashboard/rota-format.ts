@@ -12,10 +12,7 @@ export function shiftTime(s: RotaWeek["shifts"][number]): string {
     shortAttendanceLabel(end, s.businessDay),
   );
 }
-export function minuteTime(minute: number, cutover: string): string {
-  const n = (minute + Number(cutover.slice(0, 2)) * 60 + Number(cutover.slice(3))) % 1440;
-  return `${String(Math.floor(n / 60)).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}`;
-}
+export { clockAt as minuteTime } from "@waitron/venue-service/service-range";
 export function hours(
   person: Pick<RotaWeek["people"][number], "plannedMinutes" | "contractedMinutes">,
 ): string {

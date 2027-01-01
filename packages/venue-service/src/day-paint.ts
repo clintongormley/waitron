@@ -1,3 +1,5 @@
+import { clockAt, rangeSpan } from "./service-range.js";
+export { clockAt };
 import type { ClosedRange, ServiceRange } from "./service-day.js";
 
 /** A painted stretch of a special date; `periodId: null` is Closed. */
@@ -13,27 +15,12 @@ export interface ZonePaint {
   endsAt: string;
 }
 
-// Kept free of runtime imports so the dashboard can load it: the arithmetic mirrors
-// `rangeSpan` (service-day.ts) and the join mirrors `joinTouching` (season-weeks.ts).
 // Minute by minute: a changeover or a range time may fall on any minute.
 const STEPS = 1440;
 
-function clockMinutes(time: string): number {
-  return Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
-}
-
 export function stepSpan(range: ClosedRange, cutover: string): [number, number] {
-  const from = clockMinutes(cutover);
-  const start = (clockMinutes(range.startsAt) - from + 1440) % 1440;
-  // The changeover is the exclusive end, allowing one range to fill the whole day.
-  const end = (clockMinutes(range.endsAt) - from + 1440) % 1440 || 1440;
+  const { start, end } = rangeSpan(range, cutover);
   return [start, end];
-}
-
-export function clockAt(step: number, cutover: string): string {
-  const minute = (clockMinutes(cutover) + step) % 1440;
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${pad(Math.floor(minute / 60))}:${pad(minute % 60)}`;
 }
 
 function paintSteps<T, R extends ClosedRange>(
