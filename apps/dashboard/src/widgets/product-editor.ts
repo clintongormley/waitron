@@ -178,7 +178,7 @@ const SERVER_FIELDS: Record<string, string> = {
 };
 
 export function productEditorField(field: string, defaultLanguage: string): string | null {
-  const variant = /^variants\.(\d+)\.(name|unitPrice|active)$/.exec(field);
+  const variant = /^variants\.(\d+)\.(name|unitPrice|active|image)$/.exec(field);
   if (variant) return `variant-${variant[1]}-${variant[2] === "unitPrice" ? "price" : variant[2]}`;
   // Attached rows have no input of their own.
   if (/^modifiers\.\d+\.id$/.test(field)) return "modifier";
@@ -187,7 +187,7 @@ export function productEditorField(field: string, defaultLanguage: string): stri
   return mapped.endsWith("-") ? `${mapped}${defaultLanguage}` : mapped;
 }
 
-const VARIANT_KEY = /^variant-(\d+)-(?:name|price|active)$/;
+const VARIANT_KEY = /^variant-(\d+)-(?:name|price|active|image)$/;
 
 const DRAFT_ERROR_KEYS: Partial<Record<keyof ProductEditorDraft, string>> = {
   name: "name",
@@ -663,6 +663,7 @@ export class ProductEditor extends LitElement {
     if (this.takeawayVat) keys.push("takeaway-tax");
     if (this.inherited === null)
       keys.push("primary", "product-color", "unit", "ordering", "modifier");
+    keys.push(...this.draft.modifiers.map((ref) => `modifier-${modifierKey(ref)}`));
     return new Set(keys);
   }
   /** Refusals not yet dismissed, over the form's own checks for everything but a variant row. A
@@ -1710,9 +1711,10 @@ export class ProductEditor extends LitElement {
     const kind = t(KIND_TITLE[ref.kind]);
     const href = modifierListPath(ref.kind, ref.id);
     const edit = `edit-modifier-${key}`;
+    const error = this.error(`modifier-${key}`);
     return html`<tr data-test="attached-modifier" data-modifier=${key}>
       <td>${this.#reorder.handle(key, name)}</td>
-      <td data-test="modifier-name">
+      <td data-test="modifier-name" name=${`modifier-${key}`} tabindex="-1">
         ${rowActivate({
           label: `${t("action.edit")}: ${name}${SUMMARY_SEPARATOR}${kind}`,
           href,
@@ -1721,6 +1723,7 @@ export class ProductEditor extends LitElement {
           disabled: this.suspended,
           test: `open-modifier-${key}`,
         })}${name}
+        ${error ? html`<p class="error">${error}</p>` : nothing}
       </td>
       <td data-test="modifier-kind">${kind}</td>
       <td>
@@ -1747,6 +1750,7 @@ export class ProductEditor extends LitElement {
               @click=${(event: Event) => {
                 event.stopPropagation();
                 if (this.suspended) return;
+                this.feedback.dismiss(`modifier-${key}`);
                 this.change(
                   "modifiers",
                   this.draft.modifiers.filter((entry) => modifierKey(entry) !== key),

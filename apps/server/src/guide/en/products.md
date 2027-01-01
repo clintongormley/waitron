@@ -52,6 +52,10 @@ If no products match or your choices hide a product you just saved, choose **Cle
 filters**. If a new empty category disappears while you filter in Tree, choose **Clear all** in
 **Filters**.
 
+If someone deletes a photo or list while you edit, remove it from the product or choose another
+before saving. If they delete a variant, note your changes before you close the editor. Reopen the
+product to see the current variants and apply your changes.
+
 ## How VAT is charged {#vat}
 
 Everything eaten or drunk here is charged at one rate, shown in the product editor

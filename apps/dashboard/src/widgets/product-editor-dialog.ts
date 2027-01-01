@@ -29,7 +29,7 @@ import { categoryRefusalErrors } from "./category-form.js";
 import { refusalText } from "./delete-refusal.js";
 import { missingChoiceField } from "./product-editor-missing-choice.js";
 import { productEditorField, type ProductEditor } from "./product-editor.js";
-import type { ProductEditorDraft } from "./product-editor-model.js";
+import { modifierKey, type ProductEditorDraft } from "./product-editor-model.js";
 import type { CourseList } from "./course-list.js";
 import { unitRefusalErrors, type UnitFormErrors } from "./unit-form.js";
 import type { LiveDeclarationQuestion } from "./live-declarations-dialog.js";
@@ -382,7 +382,7 @@ export class ProductEditorDialog implements ReactiveController {
   #rejectedField(error: unknown, submitted: ProductEditorInput): Record<string, string> {
     if (codeOf(error) === "allergen.kinds_required" || codeOf(error) === "allergen.invalid_kind")
       return { allergens: allergenRefusalText(error) };
-    const params = (error as { params?: { field?: unknown } }).params ?? {};
+    const params = (error as { params?: { field?: unknown; reason?: unknown } }).params ?? {};
     if (typeof params.field === "string") {
       const name = productEditorField(
         params.field,
@@ -390,6 +390,12 @@ export class ProductEditorDialog implements ReactiveController {
       );
       if (name === null) return {};
       const code = codeOf(error);
+      if (code === "product.invalid" && params.reason === "image.not_found")
+        return { [name]: t("editor.photo_deleted") };
+      if (code === "product.invalid" && params.reason === "list.not_found") {
+        const ref = submitted.modifiers[Number(params.field.split(".")[1])];
+        if (ref) return { [`modifier-${modifierKey(ref)}`]: t("editor.list_deleted") };
+      }
       return {
         [name]: OWN_WORDS.has(code)
           ? productSaveRefusalText(code, params)
@@ -705,6 +711,7 @@ export class ProductEditorDialog implements ReactiveController {
 
 /** Field refusals worded by their code rather than as a rejected value. */
 const OWN_WORDS = new Set([
+  "product.deleted",
   "product.offered_as_extra",
   "product.name_taken",
   "product.takeaway_vat_changed",
@@ -718,6 +725,11 @@ const TAKEAWAY_VAT_REFUSALS = new Set([
 
 /** A refused product save in words: a wait for the box's time says the product was not saved. */
 export function productSaveRefusalText(code: string, params: unknown): string {
+  if (
+    code === "product.deleted" &&
+    (params as { field?: string } | undefined)?.field?.startsWith("variants.")
+  )
+    return t("editor.variant_deleted");
   if (code === "clock.unconfirmed") return t("editor.clock_unconfirmed");
   if (TAKEAWAY_VAT_REFUSALS.has(code))
     return codeMessage(code, undefined, params as Parameters<typeof codeMessage>[2]);

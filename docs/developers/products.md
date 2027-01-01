@@ -1054,6 +1054,13 @@ photo that exists was accepted.
 
 ## The editor form
 
+If someone deletes a photo or an attached list while you edit, the product editor shows the
+problem beside the photo or on the affected row. The save returns `product.invalid` with
+`reason` set to `image.not_found` or `list.not_found`. A duplicate list has no such reason.
+The editor uses the submitted list’s kind and id to keep the message on the right row.
+A deleted variant has its own message on the row named by `product.deleted`.
+The variant’s **Open** action uses the same unsaved changes as **Save**.
+
 `dashboard-product-editor` (`apps/dashboard/src/widgets/product-editor.ts`) is one form on a grey
 dialog (`--wt-dialog-surface: var(--wt-color-bg)`) holding three raised cards, the pattern
 [the design system](design-system.md) describes under "Lay out a long form in a dialog as cards".

@@ -147,6 +147,82 @@ afterEach(() => {
   cleanupWidgets();
 });
 
+describe("a deletion while editing a product", () => {
+  async function refused(value: ProductEditorValue, field: string, reason?: string) {
+    const { el, editor } = await mountDialog(value, {
+      code: reason ? "product.invalid" : "product.deleted",
+      params: { field, reason },
+      status: reason ? 400 : 409,
+    });
+    await chooseOption(takeaway(editor), "4.00");
+    await editor.updateComplete;
+    await save(el, editor);
+    return editor;
+  }
+
+  it("explains the missing photo at the photo picker", async () => {
+    const editor = await refused({ ...product, image: "gone.webp" }, "image", "image.not_found");
+    expect(editor.shadowRoot!.querySelector("[data-test=image-error]")?.textContent).toContain(
+      "This photo was deleted.",
+    );
+  });
+
+  it.each([
+    ["active", undefined, "This variant was deleted."],
+    ["image", "image.not_found", "This photo was deleted."],
+  ] as const)("names the deletion on the variant row for %s", async (field, reason, message) => {
+    const editor = await refused(
+      {
+        ...product,
+        variants: [
+          {
+            id: "v1",
+            name: "Large",
+            active: true,
+            available: true,
+            unitPrice: null,
+            customerName: null,
+            kitchenName: null,
+            image: field === "image" ? "gone.webp" : null,
+          },
+        ],
+      },
+      `variants.0.${field}`,
+      reason,
+    );
+    const table = editor.shadowRoot!.querySelector("dashboard-variant-table")!;
+    await table.updateComplete;
+    expect(table.shadowRoot!.querySelector("[data-test=error-0]")?.textContent).toContain(message);
+  });
+
+  it("keeps the message on the missing list until that row is removed", async () => {
+    const editor = await refused(
+      {
+        ...product,
+        modifiers: [
+          { kind: "extras", id: "one" },
+          { kind: "options", id: "two" },
+        ],
+      },
+      "modifiers.1.id",
+      "list.not_found",
+    );
+    const root = editor.shadowRoot!;
+    const row = () => root.querySelector('[data-modifier="options:two"]')!;
+    expect(row().textContent).toContain("This list was deleted.");
+    expect(root.querySelector('[data-modifier="extras:one"]')!.textContent).not.toContain(
+      "deleted",
+    );
+    for (const key of ["extras:one", "options:two"]) {
+      expect(row().textContent).toContain("This list was deleted.");
+      root.querySelector<HTMLElement>(`[data-test="remove-modifier-${key}"]`)!.click();
+      await editor.updateComplete;
+    }
+    expect(row()).toBeNull();
+    expect(await bottomOf(editor)).not.toContain("deleted");
+  });
+});
+
 describe("a takeaway rate that changed while the editor was open", () => {
   const refusal = {
     code: "product.takeaway_vat_changed",
