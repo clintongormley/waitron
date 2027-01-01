@@ -18,7 +18,7 @@ Run new cases failing then passing. Keep incoming checks and unaffected assertio
 
 The watcher cleared 6 first on 1 January at 19:53 for one core rebuild. Removing approval columns earlier would lose the approver still written by `receipt-print.ts` and read by `personal-data-actions.ts`. Share the reset with A2774/A2775 if ready. Do not wait. Name each new column’s use and flag the reset and older backup loss in the PR.
 
-For 1, index `drawer_entries.first_count_id` and both `waiter_float_id` columns. For 4, add nullable `waiter_floats.counted_by` referencing persons. Classify it in `personal-data-actions.coverage.test.ts`. DB `waiter-floats.test.ts` checks the trigger permits later recounts but protects the first count and settled rows.
+For 1, index `drawer_entries.first_count_id` and both `waiter_float_id` columns. For 4, add nullable `waiter_floats.counted_by` referencing persons. Classify it in `personal-data-actions.coverage.test.ts`. DB `schema/bill-payments.test.ts` checks the trigger permits later recounts but protects the first count and settled rows.
 
 Remove `cash.drawer`, drawer PIN, `/api/drawer/authorizers` and three permission messages with Log out. Reset covers stored roles. Reuse `/api/adjustment-approvers` for refund, unpaid departure and service day (watcher, 1 January 21:37). Remove the three separate addresses. Add only `venue.configure` to the allowed permissions. Keep the tests for anonymous requests, unknown permissions and each list of people. Remove both fields from `receipt-print.ts`, `print-printers-routes.ts` and `personal-data-actions.ts` with the columns and approver key. Keep who opened and when, refund approval on refunds and Cash from.
 
@@ -33,7 +33,7 @@ files:
 - packages/db/src/schema/drawer-entries.ts
 - packages/db/src/schema/bill-payments.ts
 - packages/db/src/schema/waiter-floats.ts
-- packages/db/src/waiter-floats.test.ts
+- packages/db/src/schema/bill-payments.test.ts
 - packages/db/triggers/core.sql
 - packages/identity/src/permissions*.ts
 - packages/identity/src/staff.list-active-with-permission.test.ts
@@ -62,10 +62,18 @@ files:
 - apps/server/src/booking-advance-outcome.ts
 - apps/server/src/invoice-correction-cash.ts
 - apps/server/src/adjustments-api.ts
+- apps/server/src/bill-discounts-api.ts
+- apps/server/src/line-cancel-input.ts
+- apps/server/src/put-back-api.ts
+- apps/server/src/till-request-fields.ts
+- apps/server/src/till-table-routes.ts
+- apps/server/src/i18n/personal-data-readme.ts
+- apps/server/src/i18n/personal-data-readme-gl.ts
 - apps/till/src/api/payments-api.ts
 - apps/till/src/api/kitchen-api.ts
 - apps/till/src/widgets/station-today.test.ts
 - apps/till/src/screens/till-find-bill-screen.test.ts
+- apps/till/src/screens/close-without-paying.ts
 - apps/server/src/bill-payments-api.ts
 - apps/server/src/unpaid-departure-api.ts
 - apps/server/src/station-today-api.ts
@@ -80,6 +88,11 @@ files:
 - apps/till/src/state/late-send.test.ts
 - apps/till/test/till-app-fixture.ts
 - apps/till/src/i18n/strings*
+- docs/backlog.md
+- docs/backlog/fiscal.md
+- docs/developers/conventions-data.md
+- docs/developers/design-system.md
+- docs/superpowers/plans/2026-11-27-a1628-cash-in-or-out.md
 - docs/backlog/printers.md
 - docs/backlog/till.md
 - docs/developers/conventions-ui.md
