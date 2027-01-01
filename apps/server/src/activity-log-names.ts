@@ -1,3 +1,4 @@
+import { alias } from "drizzle-orm/sqlite-core";
 import { eq, inArray } from "drizzle-orm";
 import {
   menus,
@@ -13,7 +14,7 @@ import {
   type ActivityEntry,
   type Transaction,
 } from "@waitron/db";
-import { partyTablesName } from "@waitron/shared";
+import { partyTablesName, staffPresentationName } from "@waitron/shared";
 import { readPartyTables } from "./orders-list.js";
 
 export async function activityNames(tx: Transaction, entries: readonly ActivityEntry[]) {
@@ -47,7 +48,7 @@ export async function activityNames(tx: Transaction, entries: readonly ActivityE
   }
 
   async function names(
-    table: typeof products | typeof floorZones | typeof kitchenStations | typeof persons,
+    table: typeof floorZones | typeof kitchenStations | typeof persons,
     ids: Set<string>,
   ) {
     const result = new Map<string, string>();
@@ -62,6 +63,29 @@ export async function activityNames(tx: Transaction, entries: readonly ActivityE
     return result;
   }
 
+  const productNames = new Map<string, { name: string; active: boolean }>();
+  const parent = alias(products, "parent");
+  for (const ids of statementChunks(products, [...productIds])) {
+    const rows = await tx
+      .select({
+        id: products.id,
+        name: products.name,
+        parent: parent.name,
+        active: products.active,
+      })
+      .from(products)
+      .leftJoin(parent, eq(parent.id, products.parentId))
+      .where(inArray(products.id, ids));
+    for (const row of rows) {
+      productNames.set(row.id, {
+        name: staffPresentationName({
+          name: row.parent ?? row.name,
+          variantName: row.parent === null ? null : row.name,
+        }),
+        active: row.active,
+      });
+    }
+  }
   const editions = new Map<string, string>();
   for (const ids of statementChunks(menuVersions, [...versions])) {
     const rows = await tx
@@ -104,7 +128,7 @@ export async function activityNames(tx: Transaction, entries: readonly ActivityE
     : [];
   return {
     editions,
-    products: await names(products, productIds),
+    products: productNames,
     accessRoles,
     tables,
     orders,

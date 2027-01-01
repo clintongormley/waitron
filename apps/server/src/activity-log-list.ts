@@ -58,7 +58,8 @@ export async function listActivity(
       continue;
     rows.push({ entry, who, sentence, detail });
   }
-  const offset = query.page * 50;
+  const pageNumber = Math.min(query.page, Math.max(0, Math.ceil(rows.length / 50) - 1));
+  const offset = pageNumber * 50;
   const page = rows.slice(offset, offset + 50);
   const orderIds = new Set<string>();
   const roleIds = new Set<string>();
@@ -95,7 +96,11 @@ export async function listActivity(
   function target(entry: (typeof entries)[number]) {
     const id = entry.subjectId;
     if (visibleOrders.has(id)) return { kind: "working_order", id };
-    if (entry.kind === "product.takeaway_vat_corrected" && names.products.has(id))
+    if (
+      entry.kind === "product.takeaway_vat_corrected" &&
+      holds(authority, "menu.manage") &&
+      names.products.get(id)?.active
+    )
       return { kind: "product", id };
     if (entry.subjectKind === "access_role" && names.accessRoles.some((role) => role.id === id))
       return { kind: "access_role", id };
@@ -113,6 +118,7 @@ export async function listActivity(
   return {
     people: Array.from(people, ([id, name]) => ({ id, name })),
     total: rows.length,
+    page: pageNumber,
     rows: page.map(({ entry, ...row }) => ({
       id: entry.id,
       at: entry.at,

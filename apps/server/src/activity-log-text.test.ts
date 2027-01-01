@@ -98,6 +98,10 @@ it("shows only the named settings group and omits automatic and internal saves",
   expect(activityText({ ...saved, subjectId: "collection_pause" }, "en-GB", "UTC")?.sentence).toBe(
     "Paused or resumed collection orders",
   );
+  expect(activityText({ ...saved, subjectId: "online_booking_pause" }, "en-GB", "UTC")).toEqual({
+    group: "settings",
+    sentence: "Paused or resumed online bookings",
+  });
   for (const subjectId of ["equipment_not_needed", "still_to_do", "backup_watch", "unknown"]) {
     expect(activityText({ ...saved, subjectId }, "en-GB", "UTC")).toBeUndefined();
   }
@@ -187,7 +191,7 @@ it("does not credit a station actor twice even when they approved another change
   } as const;
   const names = {
     editions: new Map<string, string>(),
-    products: new Map<string, string>(),
+    products: new Map<string, { name: string; active: boolean }>(),
     accessRoles: [],
     tables: new Map<string, string>(),
     orders: new Map<string, number>(),

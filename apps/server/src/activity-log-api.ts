@@ -1,5 +1,5 @@
-import { withTransaction, type Database } from "@waitron/db";
-import { authorizeManager } from "@waitron/identity";
+import type { Database } from "@waitron/db";
+import { authorizeManager, withManagementRead } from "@waitron/identity";
 import { requireEnum, requireManagementSession, type Logger } from "@waitron/server-kit";
 import { AppError, isUuid, SUPPORTED_LOCALE_CODES } from "@waitron/shared";
 import type { Hono } from "hono";
@@ -52,11 +52,10 @@ export function mountActivityLogApi(app: Hono, deps: { db: Database }, log: Logg
   app.get("/management-api/activity-log", (c) =>
     run(c, log, async () => {
       const managementSessionId = requireManagementSession(c);
-      const result = await withTransaction(deps.db, async (tx) => {
+      const result = await withManagementRead(deps.db, async (tx) => {
         const { authority } = await authorizeManager(tx, {
           managementSessionId,
           permission: "person.admin",
-          touch: false,
         });
         return listActivity(tx, authority, query(new URL(c.req.url).searchParams));
       });

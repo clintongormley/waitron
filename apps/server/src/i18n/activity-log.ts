@@ -1,5 +1,9 @@
 import type { SupportedLocale } from "@waitron/shared";
 
+function galicianConnection(service: string): string {
+  return service.startsWith("o ") ? "c" + service : "con " + service;
+}
+
 const catalanStaffAndProducts = {
   reason: "Motiu: ",
   giver: "Donat per ",
@@ -12,12 +16,10 @@ const catalanStaffAndProducts = {
   customItem: (value: string) => `Article fora de carta afegit, ${value}`,
   "bill.overpaid_kept_as_tip": (value: string) => `${value} pagats de més guardats com a propina`,
   "bill.tip_used": (value: string) => `${value} de la propina utilitzats per pagar el compte`,
-  product: "un producte",
-  menu: "una carta",
-  vat: (name: string, rate: string, date: string) =>
-    `IVA per emportar de ${name} corregit al ${rate} des del ${date}`,
-  moved: (name: string, from: string, to: string) =>
-    `Inici de ${name} canviat del ${from} al ${to}`,
+  vat: (name: string | undefined, rate: string, date: string) =>
+    `IVA per emportar ${name ? "de " + name : "d’un producte"} corregit al ${rate} des del ${date}`,
+  moved: (name: string | undefined, from: string, to: string) =>
+    `Inici ${name ? "de " + name : "d’una carta"} canviat del ${from} al ${to}`,
   staffMember: "una persona",
   emailChanged: (who: string) => `Correu de ${who} canviat`,
   "access_role.created": (role: string) => `Rol ${role} creat`,
@@ -52,12 +54,10 @@ export const activityWords = {
     customItem: (value: string) => `Added an item not on the menu, ${value}`,
     "bill.overpaid_kept_as_tip": (value: string) => `Kept ${value} overpaid as tip`,
     "bill.tip_used": (value: string) => `Used ${value} of the tip to pay the bill`,
-    product: "a product",
-    menu: "a menu",
-    vat: (name: string, rate: string, date: string) =>
-      `Corrected the takeaway VAT of ${name} to ${rate} from ${date}`,
-    moved: (name: string, from: string, to: string) =>
-      `Moved the start of ${name} from ${from} to ${to}`,
+    vat: (name: string | undefined, rate: string, date: string) =>
+      `Corrected the takeaway VAT of ${name ?? "a product"} to ${rate} from ${date}`,
+    moved: (name: string | undefined, from: string, to: string) =>
+      `Moved the start of ${name ?? "a menu"} from ${from} to ${to}`,
     staffMember: "a staff member",
     emailChanged: (who: string) => `Changed ${who}'s email`,
     "access_role.created": (role: string) => `Created the role ${role}`,
@@ -130,6 +130,7 @@ export const activityWords = {
     },
     saved: "Saved settings",
     pause: "Paused or resumed collection orders",
+    bookingPause: "Paused or resumed online bookings",
     bank: "Changed the bank account",
     address: "Changed the business address",
     taxId: "Changed the tax number",
@@ -164,12 +165,10 @@ export const activityWords = {
     "bill.overpaid_kept_as_tip": (value: string) =>
       `${value} pagados de más guardados como propina`,
     "bill.tip_used": (value: string) => `${value} de la propina usados para pagar la cuenta`,
-    product: "un producto",
-    menu: "una carta",
-    vat: (name: string, rate: string, date: string) =>
-      `IVA para llevar de ${name} corregido al ${rate} desde el ${date}`,
-    moved: (name: string, from: string, to: string) =>
-      `Inicio de ${name} cambiado del ${from} al ${to}`,
+    vat: (name: string | undefined, rate: string, date: string) =>
+      `IVA para llevar de ${name ?? "un producto"} corregido al ${rate} desde el ${date}`,
+    moved: (name: string | undefined, from: string, to: string) =>
+      `Inicio de ${name ?? "una carta"} cambiado del ${from} al ${to}`,
     staffMember: "una persona",
     emailChanged: (who: string) => `Correo de ${who} cambiado`,
     "access_role.created": (role: string) => `Rol ${role} creado`,
@@ -213,7 +212,7 @@ export const activityWords = {
     checked: (date: string) => `Clave maestra comprobada con la copia del ${date}`,
     allow: (version: string) => `Instalación de la versión ${version} permitida`,
     withdraw: (version: string) => `Versión ${version} retirada`,
-    live: "Paso a En servizo",
+    live: "Paso a En vivo",
     removed: "Servidor quitado",
     cleared: "Plaza de un servidor quitado liberada",
     abandoned: "Espera al servidor anterior abandonada",
@@ -240,6 +239,7 @@ export const activityWords = {
     },
     saved: "Ajustes guardados",
     pause: "Pedidos para recoger pausados o reanudados",
+    bookingPause: "Reservas en línea pausadas o reanudadas",
     bank: "Cuenta bancaria cambiada",
     address: "Domicilio del negocio cambiado",
     taxId: "NIF cambiado",
@@ -296,7 +296,7 @@ export const activityWords = {
     confirmed: "Restabliment confirmat pel servidor anterior",
     settings: {
       venue: "Local",
-      business_day: "Dia de treball",
+      business_day: "Jornada",
       payments: "Pagaments",
       menu: "Productes nous",
       modules: "Mòduls",
@@ -308,13 +308,14 @@ export const activityWords = {
       backup: "Còpies de seguretat",
       mail: "Servidor de correu",
       guest_mail: "Correus als clients",
-      daily_report_mail: "Correu diari de Vendes i recaptació",
+      daily_report_mail: "Correu diari de Vendes i cobraments",
       recovery_pack: "Paquet de recuperació",
-      cloud_error_reports: "Informes automàtics d’errors",
+      cloud_error_reports: "Informes d’errors automàtics",
       workforce: "Hores del personal",
     },
     saved: "Configuració desada",
     pause: "Comandes per recollir aturades o represes",
+    bookingPause: "Reserves en línia aturades o represes",
     bank: "Compte bancari canviat",
     address: "Domicili del negoci canviat",
     taxId: "NIF canviat",
@@ -371,7 +372,7 @@ export const activityWords = {
     confirmed: "Restabliment confirmat pel servidor anterior",
     settings: {
       venue: "Local",
-      business_day: "Dia de treball",
+      business_day: "Jornada",
       payments: "Pagaments",
       menu: "Productes nous",
       modules: "Mòduls",
@@ -383,13 +384,14 @@ export const activityWords = {
       backup: "Còpies de seguretat",
       mail: "Servidor de correu",
       guest_mail: "Correus als clients",
-      daily_report_mail: "Correu diari de Vendes i recaptació",
+      daily_report_mail: "Correu diari de Vendes i cobraments",
       recovery_pack: "Paquet de recuperació",
-      cloud_error_reports: "Informes automàtics d’errors",
+      cloud_error_reports: "Informes d’errors automàtics",
       workforce: "Hores del personal",
     },
     saved: "Configuració guardada",
     pause: "Comandes per a recollir aturades o represes",
+    bookingPause: "Reserves en línia aturades o represes",
     bank: "Compte bancari canviat",
     address: "Domicili del negoci canviat",
     taxId: "NIF canviat",
@@ -424,12 +426,10 @@ export const activityWords = {
     "bill.overpaid_kept_as_tip": (value: string) =>
       `${value} pagados de máis gardados como propina`,
     "bill.tip_used": (value: string) => `${value} da propina usados para pagar a conta`,
-    product: "un produto",
-    menu: "unha carta",
-    vat: (name: string, rate: string, date: string) =>
-      `IVE para levar de ${name} corrixido ao ${rate} desde o ${date}`,
-    moved: (name: string, from: string, to: string) =>
-      `Inicio de ${name} cambiado do ${from} ao ${to}`,
+    vat: (name: string | undefined, rate: string, date: string) =>
+      `IVE para levar ${name ? "de " + name : "dun produto"} corrixido ao ${rate} desde o ${date}`,
+    moved: (name: string | undefined, from: string, to: string) =>
+      `Inicio ${name ? "de " + name : "dunha carta"} cambiado do ${from} ao ${to}`,
     staffMember: "unha persoa",
     emailChanged: (who: string) => `Correo de ${who} cambiado`,
     "access_role.created": (role: string) => `Rol ${role} creado`,
@@ -482,7 +482,7 @@ export const activityWords = {
     confirmed: "Restablecemento confirmado polo servidor anterior",
     settings: {
       venue: "Local",
-      business_day: "Día de traballo",
+      business_day: "Xornada comercial",
       payments: "Pagamentos",
       menu: "Produtos novos",
       modules: "Módulos",
@@ -494,21 +494,22 @@ export const activityWords = {
       backup: "Copias de seguridade",
       mail: "Servidor de correo",
       guest_mail: "Correos á clientela",
-      daily_report_mail: "Correo diario de Vendas e recadación",
+      daily_report_mail: "Correo diario de Vendas e cobramentos",
       recovery_pack: "Paquete de recuperación",
       cloud_error_reports: "Informes automáticos de erros",
       workforce: "Horas do persoal",
     },
     saved: "Axustes gardados",
     pause: "Pedidos para recoller pausados ou retomados",
+    bookingPause: "Reservas en liña pausadas ou retomadas",
     bank: "Conta bancaria cambiada",
     address: "Domicilio do negocio cambiado",
     taxId: "NIF cambiado",
     business: (from: string, to: string) => `Nome do negocio cambiado de ${from} a ${to}`,
     install: "Certificado da AEAT instalado",
     uninstall: "Certificado da AEAT eliminado",
-    connect: (service: string) => `Conexión con ${service} gardada`,
-    disconnect: (service: string) => `Conexión con ${service} eliminada`,
+    connect: (service: string) => `Conexión ${galicianConnection(service)} gardada`,
+    disconnect: (service: string) => `Conexión ${galicianConnection(service)} eliminada`,
     mail: "o servidor de correo",
     storage: "o almacenamento de copias",
     payroll: "Ficheiro de nóminas descargado",

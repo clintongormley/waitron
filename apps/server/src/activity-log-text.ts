@@ -30,18 +30,12 @@ export function activityText(
     case "order.custom_item_added": {
       const number = names?.orders.get(entry.subjectId);
       const order = number === undefined ? "" : words.order + " " + number;
-      const row = (
-        action: string,
-        approver?: string | null,
-        note?: string,
-        item?: string | null,
-      ) => {
+      const row = (action: string, approver?: string | null, note?: string) => {
         const name = approver && names?.approvers.get(approver);
         const detail = [note, name && words.approved(name)].filter(Boolean).join(" · ");
-        const target = [item, order].filter(Boolean).join(", ");
         return {
           group: "orders",
-          sentence: target ? action + ": " + target : action,
+          sentence: order ? action + ": " + order : action,
           detail: detail || undefined,
         };
       };
@@ -58,14 +52,9 @@ export function activityText(
           entry.data.approvedBy,
           entry.personName ? words.giver + entry.personName : undefined,
         );
-      const { action, amount, percentBp, on, approvedBy } = entry.data;
+      const { action, amount, percentBp, approvedBy } = entry.data;
       if (entry.kind === "discount.removed" && entry.data.left !== null)
-        return row(
-          words.lowered(formatMoney(entry.data.left, locale)),
-          approvedBy,
-          undefined,
-          on.targetName,
-        );
+        return row(words.lowered(formatMoney(entry.data.left, locale)), approvedBy);
       const value =
         action === "comp"
           ? ""
@@ -76,14 +65,13 @@ export function activityText(
         words[entry.kind](value, action === "discount_percent"),
         approvedBy,
         entry.kind === "discount.given" ? words.reason + entry.data.reasonName : undefined,
-        on.targetName,
       );
     }
     case "product.takeaway_vat_corrected":
       return {
         group: "products",
         sentence: words.vat(
-          names?.products.get(entry.subjectId) ?? words.product,
+          names?.products.get(entry.subjectId)?.name,
           formatPercent(Number(entry.data.rate), locale),
           formatAbsoluteDate(entry.data.from, locale),
         ),
@@ -92,7 +80,7 @@ export function activityText(
       return {
         group: "products",
         sentence: words.moved(
-          names?.editions.get(entry.subjectId) ?? words.menu,
+          names?.editions.get(entry.subjectId),
           formatAbsoluteTime(entry.data.from, locale, { timeZone }),
           formatAbsoluteTime(entry.data.to, locale, { timeZone }),
         ),
@@ -247,6 +235,8 @@ export function activityText(
       if (!entry.personId) break;
       if (entry.subjectId === "collection_pause")
         return { group: "settings", sentence: words.pause };
+      if (entry.subjectId === "online_booking_pause")
+        return { group: "settings", sentence: words.bookingPause };
       const settings: Readonly<Record<string, string>> = words.settings;
       if (Object.hasOwn(settings, entry.subjectId))
         return { group: "settings", sentence: words.saved + ": " + settings[entry.subjectId] };

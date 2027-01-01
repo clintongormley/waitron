@@ -21,7 +21,7 @@ import {
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { BUILT_IN_LABEL, PERSON_ROLE_NAMES } from "@waitron/shared";
-import { ensureBuiltInRoles } from "@waitron/identity";
+import { ensureBuiltInRoles, withPassiveManagementRead } from "@waitron/identity";
 import { openManagementSession } from "@waitron/identity/test/fixtures.js";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
@@ -71,6 +71,21 @@ it("requires a session and Manage staff permissions even for a report reader", a
   });
 });
 
+it("extends the session on searches but not automatic refreshes", async ({ onTestFinished }) => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  const { get } = await fixture();
+  const start = Date.now();
+  vi.setSystemTime(start + 20 * 60000);
+  expect((await get("search=Ana")).status).toBe(200);
+  vi.setSystemTime(start + 35 * 60000);
+  expect((await withPassiveManagementRead(() => get())).status).toBe(200);
+  vi.setSystemTime(start + 51 * 60000);
+  expect((await get()).status).toBe(401);
+});
+
 it("allows person.admin alone and neither sends nor searches private download fields", async () => {
   const { get, personId } = await fixture();
   const entry = await withTransaction(suite.db, (tx) =>
@@ -84,6 +99,7 @@ it("allows person.admin alone and neither sends nor searches private download fi
   const response = await get("group=downloads");
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual({
+    page: 0,
     total: 1,
     people: [{ id: personId, name: "Ana Ruiz" }],
     rows: [
@@ -142,9 +158,10 @@ it("searches Spanish words before paging, with newest insert first on ties and a
   expect(first.total).toBe(51);
   expect(first.rows).toHaveLength(50);
   expect(first.rows[0]).toMatchObject({ id: ids[51], sentence: "Copia de seguridad descargada" });
-  expect((await (await get(query + "&page=1")).json()).rows).toEqual([
-    expect.objectContaining({ id: ids[1] }),
-  ]);
+  const last = await (await get(query + "&page=1")).json();
+  expect(await (await get(query + "&page=2")).json()).toEqual(last);
+  expect(last.page).toBe(1);
+  expect(last.rows).toEqual([expect.objectContaining({ id: ids[1] })]);
   expect((await (await get("locale=en-GB&search=copia")).json()).total).toBe(0);
 });
 
@@ -237,6 +254,7 @@ it("shows backup settings and removal separately, excluding archive saves and un
   });
   const result = await (await get("group=settings")).json();
   expect(result).toEqual({
+    page: 0,
     total: 2,
     people: [{ id: personId, name: "Ana Ruiz" }],
     rows: [
@@ -272,7 +290,9 @@ it("searches the displayed login method and names the person signed out by the b
     { who: "Ana Ruiz", sentence: "Logged in to the Dashboard", detail: "With a password" },
   ]);
   await suite.db.update(persons).set({ displayName: "Anonymous" }).where(eq(persons.id, personId));
-  expect((await (await get("who=box&search=anonymous")).json()).rows).toMatchObject([
+  const filtered = await (await get("who=box&search=anonymous")).json();
+  expect(filtered.people).toContainEqual({ id: personId, name: "Anonymous" });
+  expect(filtered.rows).toMatchObject([
     { who: "The box", sentence: "Logged Anonymous out of the Dashboard" },
   ]);
   expect((await (await get("search=Ruiz")).json()).total).toBe(0);
@@ -431,7 +451,7 @@ it("finds added and removed permissions by the label staff see, never by the sto
 });
 
 it("shows staff product names and both menu start times in the venue time zone", async () => {
-  const { get, personId } = await fixture();
+  const { get, personId, manager } = await fixture();
   const id = await withTransaction(suite.db, async (tx) => {
     const [product] = await tx
       .insert(products)
@@ -460,7 +480,17 @@ it("shows staff product names and both menu start times in the venue time zone",
     return product!.id;
   });
   const result = await (await get("group=products")).json();
-  expect(result.rows[1].target).toEqual({ kind: "product", id });
+  expect(result.rows[1]).not.toHaveProperty("target");
+  await suite.db
+    .update(roles)
+    .set({ permissions: ["person.admin", "menu.manage"] })
+    .where(eq(roles.id, manager));
+  const read = async () => (await get("group=products&search=lemonade")).json();
+  expect((await read()).rows[0].target).toEqual({ kind: "product", id });
+  await suite.db.update(products).set({ active: false }).where(eq(products.id, id));
+  const deleted = (await read()).rows[0];
+  expect(deleted.sentence).toBe(result.rows[1].sentence);
+  expect(deleted).not.toHaveProperty("target");
   expect(result).toMatchObject({
     total: 2,
     rows: [
@@ -468,6 +498,52 @@ it("shows staff product names and both menu start times in the venue time zone",
       { sentence: "Corrected the takeaway VAT of Lemonade to 10% from 1 Dec 2026" },
     ],
   });
+});
+
+it("finds a size by its parent product's staff name", async () => {
+  const { get, personId } = await fixture();
+  await withTransaction(suite.db, async (tx) => {
+    const [parent] = await tx
+      .insert(products)
+      .values({ name: "Lemonade", unitPrice: 100 })
+      .returning();
+    const [size] = await tx
+      .insert(products)
+      .values({ name: "Large", parentId: parent!.id, unitPrice: 200 })
+      .returning();
+    await recordActivity(tx, {
+      kind: "product.takeaway_vat_corrected",
+      personId,
+      subjectId: size!.id,
+      data: { from: "2026-12-01", rate: "10.00", recordingId: "private" },
+    });
+  });
+  expect((await (await get("search=lemonade")).json()).rows).toMatchObject([
+    { sentence: "Corrected the takeaway VAT of Lemonade (Large) to 10% from 1 Dec 2026" },
+  ]);
+});
+
+it("links a previous day's closed order only for a report reader", async () => {
+  const { get, personId, manager } = await fixture();
+  const openedAt = new Date(Date.now() - 3 * 86400000).toISOString();
+  const { id } = await seedWorkingOrder(suite.db, {
+    openedAt,
+    settledAt: openedAt,
+    status: "settled",
+  });
+  await withTransaction(suite.db, (tx) =>
+    recordActivity(tx, {
+      kind: "bill.tip_used",
+      personId,
+      subjectId: id,
+      data: { amount: "2.00", payments: [] },
+    }),
+  );
+  const row = async () => (await (await get("group=orders")).json()).rows[0];
+  expect(await row()).not.toHaveProperty("target");
+  const permissions = ["person.admin", "report.view"];
+  await suite.db.update(roles).set({ permissions }).where(eq(roles.id, manager));
+  expect((await row()).target).toEqual({ kind: "working_order", id });
 });
 
 it("names the giver in the detail without attributing the invoice to them or the box", async () => {
@@ -493,7 +569,10 @@ it("names the giver in the detail without attributing the invoice to them or the
     for (const event of [
       { kind: "discount.written_as_it_stood", data: { ...given, why: "cut_down" } },
       { kind: "discount.given", data: { ...given, replaces: null } },
-      { kind: "discount.removed", data: { ...discount, left: null } },
+      {
+        kind: "discount.removed",
+        data: { ...discount, on: { kind: "dish", targetName: "Cake for Morgan" }, left: null },
+      },
       {
         kind: "discount.removed",
         data: {
@@ -501,6 +580,7 @@ it("names the giver in the detail without attributing the invoice to them or the
           action: "discount_amount",
           amount: "5.00",
           percentBp: null,
+          on: { kind: "dish", targetName: "Cake for Morgan" },
           left: "2.00",
         },
       },
@@ -526,7 +606,7 @@ it("names the giver in the detail without attributing the invoice to them or the
           percentBp: null,
           amount: "5.00",
           replaces: null,
-          on: { kind: "dish", targetName: "Ribeye" },
+          on: { kind: "dish", targetName: "Cake for Morgan" },
         },
       },
       { kind: "bill.tip_used", data: { amount: "2.00", payments: [] } },
@@ -535,13 +615,14 @@ it("names the giver in the detail without attributing the invoice to them or the
       await recordActivity(tx, { ...event, personId, subjectId });
   });
   const list = async (filters: string) => (await get("group=orders&" + filters)).json();
+  expect((await list("search=Morgan")).total).toBe(0);
   const result = await list("search=order+214");
   expect(result.rows[0].target).toEqual({ kind: "working_order", id: subjectId });
   expect(result.rows).toMatchObject([
     { sentence: "Kept €3.00 overpaid as tip: order 214" },
     { sentence: "Used €2.00 of the tip to pay the bill: order 214" },
-    { sentence: "Gave a €5.00 discount: Ribeye, order 214" },
-    { sentence: "Gave for free: Coffee, order 214" },
+    { sentence: "Gave a €5.00 discount: order 214" },
+    { sentence: "Gave for free: order 214" },
     { sentence: "Added an item not on the menu, €12.00: order 214", detail: "Approved by Jo" },
     { sentence: "Lowered a discount to €2.00: order 214" },
     { sentence: "Removed a 10% discount: order 214", detail: "Approved by Jo" },
