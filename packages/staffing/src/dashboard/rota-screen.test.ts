@@ -1541,10 +1541,8 @@ it("keeps each person's booked and carried holidays in past years on desktop and
     expect(color("27 h to make up")).toBe("rgb(80, 85, 90)");
     expect(color("9 / 10 h")).toBe("rgb(180, 95, 10)");
     expect(color("11 / 10 h")).toBe("rgb(165, 20, 35)");
-    expect(color("10 h 1 min / 10 h")).toBe("rgb(165, 20, 35)");
-    expect(color("Part time, but 177 h 10 min in August. Full time is 177 h 9 min.")).toBe(
-      "rgb(165, 20, 35)",
-    );
+    expect(color("10 / 10 h")).toBe("rgb(165, 20, 35)");
+    expect(color("Part time, but 177 h in August. Full time is 177 h.")).toBe("rgb(165, 20, 35)");
   };
   checkWarnings(Array.from(table()!.querySelectorAll("td span, td small")));
   screen.style.width = "390px";
