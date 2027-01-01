@@ -167,16 +167,28 @@ files:
 - docs/developers/conventions-ui.md
 ```
 
-## 3 and 4 · Your float
+## 4 · Settle a float
 
-DB `waiter-floats.test.ts` checks `settleWaiterFloat` saves `settlement_drawer_id` and `counted_by` with every count, preserves the first, blocks Add and accepts a third count after €5 arrives. Changing drawers restarts blind. Only the last counted drawer can finish. Server `waiter-float-api.test.ts` checks both mismatches on Finish and retry, one deposit and clock checks only on fresh Take/Add, Count and Finish. Drop Start, its ID, separate recount and original-drawer refusal.
+On 1 January 2027 the owner said “don't list all the staff with floats in the menu - choose the person from a drop down”. The watcher recorded this at 20:14 and the owner’s “Yes, build it as drawn (Recommended)” at 21:48 in Lane H’s questions. Lane P’s drawing A2780-2 replaces the list in the spec’s §4.
 
-Browser `till-waiter-float.test.ts` keeps “You should hold” in More on phones even during a clock stop. Show Take and Settle like Close (`drawerPrinterId != null`). Settle reads then opens. Show the key message if opening fails or the printer is off. Keep Take’s audited opening when on. Count blind, offer Count again until Finish, refresh changed figures and close on success without another screen.
+Reuse `floorMoreRow` in the Cash menu, `packages/ui/src/components/wt-combobox.ts` for the person, `packages/ui/src/empty-read-message.ts` for an empty list and the existing Settle page for everyone.
+
+**More → Cash.** Browser `till-waiter-float.test.ts` and `till-shell.device-zones.test.ts` check one **Settle a float** row last, even with no open floats. The menu makes no new read. Show Take and Settle like Close (`drawerPrinterId != null`). Keep your own float’s box on More’s first page, including “You should hold” on phones during a clock stop, Add and Settle. Hide Take while yours is open. Keep Take’s audited opening when the printer is on.
+
+**Step 1.** Both Settle entries open `till-waiter-float`. Start with **Whose float**, a required boxed `wt-combobox` with `label-above` and `search="never"`. List open floats by display name, yours included and preselected if open. Otherwise show only the drop-down until you choose. Check the loading shape, `firstReadNotice` and Try again, and “Nobody has a float open.” alone for an empty list.
+
+Read the chosen float before using Close’s ordinary Open drawer, once per page. Show the key note if opening fails or the printer is off. Show the note, amount, keypad and Save the count under the drop-down. Changing person clears the amount without reopening the drawer. A count saved at this drawer resumes at step 2 without opening it. Another drawer starts blind at step 1.
+
+**Step 2.** After saving, hide the drop-down and show the name in the wrapping title, cash taken, guests’ cash, expected cash, count and difference. Keep the personal wording for your own float. Count again returns to step 1 with the drop-down until Finish. Refresh changed figures before confirming again. If another till counted or settled the float first, keep the page and show the drawing’s refusal above the button. Keep `waiter_float.changed` for Take/Add. At €0 say that nothing goes into the drawer. Omit the difference sentence when the count matches. Close on success without another screen. Show the owner named and zero counts at phone and till widths, long names and the sideways layouts at 844 and 640 px.
+
+**Server.** `waiter-float-api.test.ts` checks only signed-in staff with an allowed assigned drawer can list and settle others’ floats. Return only open float IDs and display names, including your own. Blind responses omit expected cash. Take/Add stay personal. Keep clock checks on fresh Take/Add, Count and Finish, after replay. Check both displayed amounts on Finish and retry as in §3, including €50 replaced by €0 with unchanged expected cash. A repeated Finish returns the same answer with one deposit. Drop Start, its press ID, separate recount and the original-drawer refusal.
+
+**Database.** `waiter-floats.test.ts` checks `settleWaiterFloat` saves `settlement_drawer_id` and `counted_by` with every count, preserves the first count, blocks Add and accepts a third count after €5 arrives. Only the last counted drawer can finish. Record the difference against the waiter and keep who counted. At €0 record the full shortage, deposit nothing and leave bills paid.
 
 ```
 Land-check:
-product: 120-265
-tests: 175-375
+product: 195-440
+tests: 270-590
 files:
 - packages/db/src/waiter-floats*.ts
 - packages/db/src/errors.ts
@@ -187,47 +199,22 @@ files:
 - apps/server/src/till-api-errors.ts
 - apps/server/src/till-api.profile-*.test.ts
 - apps/server/src/till-api.session-person.test.ts
+- apps/server/src/daily-report-mail.test.ts
 - apps/till/src/api/waiter-float-api.ts
 - apps/till/src/api/client.waiter-float.test.ts
 - apps/till/src/screens/drawer-dialog*.ts
 - apps/till/src/screens/till-waiter-float*.ts
 - apps/till/src/till-app.ts
+- apps/till/src/widgets/floor-menu-layers.ts
 - apps/till/src/widgets/till-waiter-float-menu.ts
+- apps/till/src/widgets/till-shell-menus.ts
+- apps/till/src/widgets/till-shell.device-zones.test.ts
 - apps/till/src/i18n/codes*.ts
 - apps/till/src/i18n/strings*
 - apps/till/test/till-app-fixture.ts
 - apps/server/src/guide/*/table-service.md
 - docs/developers/conventions-ui.md
 - docs/superpowers/plans/2026-11-28-i-a240-waiter-float.md
-```
-
-## 4 · Somebody else's float
-
-**Wait for lane P’s drawing and the owner’s yes before building.** Include list, named Settle and zero at phone and till widths. Browser `till-waiter-float.test.ts` opens the same Settle beside Close in More → Cash. Server `waiter-float-api.test.ts` checks only signed-in staff with an allowed assigned drawer can list and settle others’ floats. List only open float IDs and names, excluding your own. Blind responses omit expected cash. Take/Add stay personal. DB `waiter-floats.test.ts` checks zero saves who counted, records the full shortage against the waiter, deposits nothing and leaves bills paid.
-
-```
-Land-check:
-product: 75-175
-tests: 95-215
-files:
-- packages/db/src/waiter-floats*.ts
-- packages/db/src/index.ts
-- apps/server/src/drawer-api.ts
-- apps/server/src/waiter-float-api.test.ts
-- apps/server/src/till-api.profile-*.test.ts
-- apps/server/src/till-api.session-person.test.ts
-- apps/server/src/daily-report-mail.test.ts
-- apps/till/src/api/waiter-float-api.ts
-- apps/till/src/api/client.waiter-float.test.ts
-- apps/till/src/widgets/till-waiter-float-menu.ts
-- apps/till/src/widgets/till-shell-menus.ts
-- apps/till/src/widgets/till-shell.device-zones.test.ts
-- apps/till/src/screens/drawer-dialog*.ts
-- apps/till/src/screens/till-waiter-float*.ts
-- apps/till/src/i18n/strings*
-- apps/till/test/till-app-fixture.ts
-- apps/server/src/guide/*/table-service.md
-- docs/developers/conventions-ui.md
 ```
 
 ## 8 · One set of controls
