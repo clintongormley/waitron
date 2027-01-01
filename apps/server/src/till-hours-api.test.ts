@@ -1,7 +1,13 @@
 import { seedEmployment } from "@waitron/workforce/test/fixtures.js";
 import { beforeEach, expect, it, vi } from "vitest";
 import { eq, sql } from "drizzle-orm";
-import { deviceProfiles, devices, withTransaction, withFoldedPersonChanges } from "@waitron/db";
+import {
+  departments,
+  deviceProfiles,
+  devices,
+  withTransaction,
+  withFoldedPersonChanges,
+} from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import {
@@ -11,8 +17,9 @@ import {
   registerModulePermissions,
   tillSessions,
 } from "@waitron/identity";
-import { WorkforceBackend, timeEntries, closePayPeriod } from "@waitron/workforce";
-import { deviceOrigin } from "@waitron/shared";
+import { saveTipChoice, WorkforceBackend, timeEntries, closePayPeriod } from "@waitron/workforce";
+import { seedBillPayment, seedOpenOrder } from "@waitron/reporting/test/fixtures.js";
+import { deviceId, deviceOrigin } from "@waitron/shared";
 import type { PersonHours } from "@waitron/workforce/attendance-contract";
 import { ALL_MODULES } from "./modules.js";
 import { createClockVenue, type ClockVenue } from "./testing/clock-venue.js";
@@ -90,6 +97,35 @@ it("keeps a manager on their own figures even with another person's ID", async (
     .from(persons)
     .where(eq(persons.email, "owner@example.test"));
   const contract = await seedEmployment(suite.db, { personId: owner!.id });
+  const day = "2026-01-05";
+  const [dept] = await suite.db.select().from(departments).where(eq(departments.active, true));
+  await withTransaction(suite.db, (tx) =>
+    saveTipChoice(tx, dept!.id, day, {
+      method: "equal",
+      from: day,
+      personIds: [venue.personId],
+    }),
+  );
+  const device = deviceId(venue.deviceId);
+  const { orderId } = await seedOpenOrder(
+    suite.db,
+    { deviceId: device, nodeId: venue.cfg.nodeId },
+    1,
+  );
+  await seedBillPayment(
+    suite.db,
+    { workingOrderId: orderId, deviceId: device },
+    {
+      method: "card",
+      applied: "10.00",
+      tip: "6.00",
+      state: "received",
+      at: day + "T12:00:00Z",
+    },
+  );
+  expect(await (await read()).json()).toMatchObject({
+    totals: { personId: venue.personId, tips: 600 },
+  });
   const session = await withTransaction(suite.db, (tx) =>
     loginWithPin(tx, { deviceId: venue.deviceId, personId: owner!.id, pin: "1234" }),
   );
@@ -100,7 +136,7 @@ it("keeps a manager on their own figures even with another person's ID", async (
   const body = await response.json();
   expect(body).toMatchObject({
     personId: owner!.id,
-    totals: { personId: owner!.id, canOpenContract: false, month: { workedMinutes: 0 } },
+    totals: { personId: owner!.id, tips: 0, canOpenContract: false, month: { workedMinutes: 0 } },
   });
   expect(body).toMatchObject({
     totals: {
