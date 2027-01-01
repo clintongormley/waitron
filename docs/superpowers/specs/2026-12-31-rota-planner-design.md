@@ -341,6 +341,7 @@ The planner fills a place by breaking a rule when it must. **Broken rules and em
 
 - **A broken rule** is the Rota's own red warning on the shift, and is counted. Its window has **Alternatives…** too.
 - **An empty place** is the Rota's own dashed card. It stays empty only when nobody with that role is free, because everybody is on leave or already at work, or when a person decided it: a wish switched on, "Leave it empty", or a deleted shift. The line says which, "Empty, so that Diego Molina has Sunday free". Fill opens the ways out, above the usual list of people.
+- **The Rota's own list, "2 rules broken · 1 wish not kept":** pressing a line opens its shift, in every venue, with or without the planner (A2784). A venue with the planner has more on those lines: a broken rule has **Alternatives…**, and a wish has its switch, which makes it count as a rule. Pressing either plans the week again. A venue without the planner never sees a control that needs it. (Owner, 1 January 2027: "it would be good to have the option next to each line to say "no, this rule/wish must be applied, we can't ignore it"", then "go to the shift now, switch later. also, we will need both options for those on free or paid accounts".)
 
 ```
 Kitchen, Thu 12:00–16:00
