@@ -39,6 +39,15 @@ export function warningList(
   if (show.kind === "everyone")
     for (const shift of week.shifts)
       if (shift.inactiveName) shown.set(shift.personId, shift.inactiveName);
+  // The list combines identical limits, but each affected day needs its own dot.
+  const brokenDays = new Set<string>();
+  for (const breach of breaches)
+    if (
+      "businessDay" in breach &&
+      breachTone(breach) === "danger" &&
+      (show.kind === "everyone" || shown.has(breach.personId))
+    )
+      brokenDays.add(breach.businessDay);
   let count = 0;
   let wishes = 0;
   const groups = new Map<
@@ -119,5 +128,5 @@ export function warningList(
       </div>
     `,
   );
-  return { count, list, shown, wishes };
+  return { count, list, shown, wishes, brokenDays };
 }

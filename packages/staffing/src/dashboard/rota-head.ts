@@ -32,7 +32,7 @@ export const rotaHeadStyles = css`
 `;
 
 export function warningSummary(read: RotaWeek, show: Show, warnings: RotaWarnings) {
-  const { count, list, shown, wishes } = warningList(read, warnings.breaches, show);
+  const { count, list, shown, wishes, brokenDays } = warningList(read, warnings.breaches, show);
   if (!count) {
     const shifts = read.shifts.filter((s) => shown.has(s.personId));
     const checked =
@@ -48,7 +48,7 @@ export function warningSummary(read: RotaWeek, show: Show, warnings: RotaWarning
               (!untilDate || businessDay <= untilDate),
           ),
       );
-    if (!checked) return { count, list, title: "" };
+    if (!checked) return { count, list, brokenDays, title: "" };
   }
   const broken = count - wishes;
   const rules = !broken
@@ -61,7 +61,16 @@ export function warningSummary(read: RotaWeek, show: Show, warnings: RotaWarning
     : wishes === 1
       ? t("staffing.rota.missed_one")
       : tf("staffing.rota.missed_count", { count: String(wishes) });
-  return { count, list, title: rules + " · " + preferences, broken, wishes, rules, preferences };
+  return {
+    count,
+    list,
+    brokenDays,
+    title: rules + " · " + preferences,
+    broken,
+    wishes,
+    rules,
+    preferences,
+  };
 }
 
 function labour(

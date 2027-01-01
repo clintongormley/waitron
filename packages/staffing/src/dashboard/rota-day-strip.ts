@@ -58,4 +58,7 @@ export const dayStripStyles = css`
     border-radius: var(--wt-radius-full);
     background: var(--wt-color-warning);
   }
+  .strip [data-broken] .dot {
+    background: var(--wt-color-danger);
+  }
 `;

@@ -2297,6 +2297,26 @@ describe.each(["light", "dark"] as const)("the Rota's warning colours (%s)", (th
 });
 
 describe("the phone's day strip", () => {
+  it("marks broken rules red even with a staffing gap, and a gap alone amber", async () => {
+    const el = await mount(
+      withWarnings(undefined, workRules(), [
+        rest,
+        { ...rest, personId: "marc", shiftId: "outside", businessDay: "2026-12-02" },
+      ]).api,
+      "390px",
+    );
+    const dot = (day: string) => q(el, `[data-test=strip] [data-day="${day}"] .dot`);
+    expect(getComputedStyle(dot("2026-12-04")!).backgroundColor).toBe(
+      tokenColour("--wt-color-warning"),
+    );
+    expect(getComputedStyle(dot("2026-12-01")!).backgroundColor).toBe(
+      tokenColour("--wt-color-danger"),
+    );
+    expect(dot("2026-12-02")).toBeTruthy();
+    expect(getComputedStyle(dot("2026-12-02")!).backgroundColor).toBe(
+      tokenColour("--wt-color-danger"),
+    );
+  });
   it("a day's attention dot sits clear of its weekday, for every weekday in English and Spanish", async () => {
     await useViewport(390, 844);
     const el = await mount(
