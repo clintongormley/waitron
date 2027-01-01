@@ -27,7 +27,16 @@ export const translationDialogStyles = css`
   }
   @media (max-width: 600px) {
     .review-filters {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: repeat(10, minmax(0, 1fr));
+    }
+    .review-filters > * {
+      grid-column: span 5;
+    }
+    .review-filters > :first-child {
+      grid-column: span 4;
+    }
+    .review-filters > :nth-child(2) {
+      grid-column: span 6;
     }
   }
   .review {
