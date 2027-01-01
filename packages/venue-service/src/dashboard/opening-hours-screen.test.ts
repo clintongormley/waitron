@@ -1253,7 +1253,7 @@ describe("Year view", () => {
     await expect.poll(() => dayBox(el)?.failure?.message).toBe(t("opening.load_error"));
     expect(dayBox(el)!.loading).toBe(false);
     expect(dayBox(el)!.line).toBe("Anniversary");
-    expect(boxButtons(el)).toEqual(["Edit Anniversary", "Open this week"]);
+    expect(boxButtons(el)).toEqual(["Open this week", "Edit Anniversary"]);
     offline = true;
     el.api.rereadWatches();
     await expect.poll(() => view()?.readFailed).toBe(true);
@@ -1399,11 +1399,11 @@ describe("Year view", () => {
     await expect.poll(() => boxOpen(el)).toBe(true);
     expect(dayBox(el)!.loading).toBe(true);
     expect(dayBox(el)!.line).toBe("Anniversary");
-    expect(boxButtons(el)).toEqual(["View All year's standard week", "Open this week"]);
+    expect(boxButtons(el)).toEqual(["Open this week", "View All year's standard week"]);
     await expect.poll(() => held.length).toBe(2);
     for (const read of held) read.release(await redated("2026-10"));
     await expect.poll(() => dayBox(el)?.line).not.toBe("");
-    expect(boxButtons(el)).toEqual(["View Winter's standard week", "Open this week"]);
+    expect(boxButtons(el)).toEqual(["Open this week", "View Winter's standard week"]);
     expect(boxButton(el, "special-edit")).toBeNull();
     expect(boxButton(el, "special-add")).toBeNull();
   });
@@ -1952,9 +1952,9 @@ describe("Month view", () => {
     expect(box.line).toBe("Winter's standard hours");
     expect(boxButton(el, "special-add")!.slot).toBe("");
     expect(boxButtons(el)).toEqual([
-      "Edit Winter's standard week",
       "Make a special day",
       "Open this week",
+      "Edit Winter's standard week",
     ]);
   });
 
@@ -2024,7 +2024,7 @@ describe("Month view", () => {
   it("a special date's box offers Edit special day, which opens its painter over the month", async () => {
     const { el, view } = await monthMount("/opening-hours/view/month/month/2026-12");
     await openBox(el, await shown(view), "2026-12-14");
-    expect(boxButtons(el)[0]).toBe("Edit Company dinners");
+    expect(boxButtons(el).at(-1)).toBe("Edit Company dinners");
     boxButton(el, "special-edit")!.click();
     const form = await specialPainter(el);
     expect(form.specialDayId).toBe("company");
@@ -2076,7 +2076,7 @@ describe("Month view", () => {
       withWinter,
     );
     await openBox(el, await shown(view));
-    expect(boxButtons(el)).toEqual(["View Winter's standard week", "Open this week"]);
+    expect(boxButtons(el)).toEqual(["Open this week", "View Winter's standard week"]);
     boxButton(el, "edit-week")!.click();
     await expect
       .poll(() => el.shadowRoot!.querySelector("season-painter")?.seasonId)
