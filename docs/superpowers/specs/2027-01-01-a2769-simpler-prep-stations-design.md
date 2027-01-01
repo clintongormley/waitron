@@ -55,18 +55,44 @@ again, and drops a finding that turns out to differ, saying so in the pull reque
 ## 1. Delete the question about dishes with nowhere to go
 
 `routing[0]`, `routing[2]`, `printing[14]`. Before sending, charging or moving an order the till asks the box whether any dish has no
-station, and has three windows for choosing one. It can't happen: venue setup makes an active default station, the
-default can't be closed or deleted, an import refuses switched-off stations, and every chain ends at the default.
+station, and has three windows for choosing one. Venue setup makes an active default station. Staff cannot close or delete the default.
+A hand-edited import can leave the venue without one. Send then refuses dishes with no station.
+Make default restores the fallback.
 
 Run on 2027-01-01 (`probe-nowhere-to-go.test.ts` in the folder above; copy it into `apps/server/src`): 1,500 random station and route
-changes and 21,000 dish checks never left a dish without a station. Taking the default away by hand, which no request can do,
+changes and 21,000 dish checks never left a dish without a station. Taking the default away by hand
 failed six of seven dishes at once.
 
 - Delete the draft and order questions, `findDeadEnds`, the three till windows, the automatic check, the stored-order check and
-  their words. Rename what is left of the sale question for what it still answers.
-- **Keep one refusal when a dish is sent**, if it ever has no station, so that it can't be lost.
+  their words. Remove the stored dish's Make at request with its last caller. Rename what is left of the sale question for what it still answers.
+- **Keep one refusal when a dish is sent**, if it ever has no station, naming the dishes in order.
+  Keep reporting missed menu dishes after payment, including paid collections. Keep the existing refusal
+  for a handwritten line with no chosen or default station, including which dishes it names.
 - Keep choosing a station by hand for a custom item, and everything Last orders uses.
 - Delete the star on the Products page for a category with no station, and the routing read it needs.
+
+### Part 1a. One refusal at Send
+
+Reuse the missing-default refusal and its staff dish names. Keep the existing payment and collection alerts.
+Remove duplicate checks on the active stations returned by `stationStates` (printing[14]).
+Expect about 10 product and 15 test lines added. Check a mixed round, closed stations, paid orders and collections.
+
+Land-check:
+product: 1-20
+tests: 5-30
+files:
+- apps/server/src/working-order-kitchen-fire.ts
+- apps/server/src/errors.ts
+- apps/server/src/station-move.ts
+- apps/server/src/pass-board.ts
+- apps/server/src/dead-ends.ts
+- apps/server/src/working-order-open.test.ts
+- apps/server/src/working-order-kitchen-fire.test.ts
+- apps/server/src/working-order.late-send.test.ts
+- apps/server/src/split-off-extras.send.test.ts
+- apps/server/src/till-api.drafts.test.ts
+- apps/server/src/till-api.unroutable-dish.test.ts
+- docs/superpowers/specs/2027-01-01-a2769-simpler-prep-stations-design.md
 
 ## 2. One rule for a closed station
 

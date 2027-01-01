@@ -905,7 +905,7 @@ describe("sending split-off extras", () => {
       await setStationToday(tx, grill.id, "closed", new Date(), await seedActivityActor(tx));
       await expect(
         fireLines(tx, cfg, orderId, await unsentDishLines(tx, orderId)),
-      ).rejects.toMatchObject({ code: "station.no_replacement" });
+      ).rejects.toMatchObject({ code: "station.no_default", params: { dishes: "Burger" } });
       expect(await recordsFor(tx, orderId)).toEqual([]);
     });
   });

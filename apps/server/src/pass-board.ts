@@ -141,7 +141,7 @@ async function readCardRows(
         stationWaitsNow: rowPhase === "held" && waits.has(row.stationId),
         stationClosed:
           rowPhase === "requested" &&
-          (!state || !state.active || !state.open) &&
+          !state?.open &&
           unchosenAtClosedStation(
             {
               stationChosenAt,
