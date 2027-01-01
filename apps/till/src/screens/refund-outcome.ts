@@ -13,7 +13,6 @@ import { moneyPlus, type RefundSubmission } from "../state/bill-payment.js";
 import { overpaidOf, refundNeed, type RefundRight } from "../state/bill-state.js";
 import { NO_WAY, UNSENT, documentOf } from "../state/close-paid-bill.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
-import { readPendingTicket } from "../state/items-paid.js";
 import type { BillPaying, PayingOrder } from "../state/table-pay-quote.js";
 import type { BillRefunding } from "../state/till-app-types.js";
 import {
@@ -81,7 +80,7 @@ const printerFault = (equipment: DeviceEquipment | null, full: boolean) =>
     full ? "document.no_receipt_printer_assigned_invoice" : "document.no_receipt_printer_assigned",
   );
 
-/** Prints what the refund leaves due and the box did not. */
+/** Asks for the receipt still owed when the bill was closed while this refund was being sent. */
 export function deliverAfterRefund(
   open: BillRefunding,
   prior: BillBalance | null | undefined,
@@ -89,8 +88,8 @@ export function deliverAfterRefund(
   { documentDelivery }: Pick<RefundHost, "documentDelivery">,
   { mayPrintReceipt }: RefundActions,
 ): void {
-  if (open.receipt || did) documentDelivery.payEmail.clear(open.billId);
   const settled = prior && prior.status !== "settled" && balance.status === "settled";
+  if (open.receipt || did || settled) documentDelivery.payEmail.clear(open.billId);
   const windowSays = did && tellsUndelivered(open, mayPrintReceipt);
   if (settled) void documentDelivery.printOwedReceipt(open.billId, true, { says: !windowSays });
 }
@@ -155,7 +154,6 @@ function undeliveredText(
 /** For a document still listed, what opens it, or only why it did not go when it cannot be shown. */
 export async function undeliveredDocument(
   open: BillRefunding,
-  prior: BillBalance | null | undefined,
   did: BillRefundResult["receipt"],
   refunded: string,
   app: RefundHost,
@@ -163,15 +161,12 @@ export async function undeliveredDocument(
 ) {
   const { api, operatorSession, mayPrintReceipt: mayPrint } = actions;
   if (!did || !tellsUndelivered(open, mayPrint)) return {};
-  const bookingSaleId = !prior?.saleId && did.saleId;
-  const ticket = bookingSaleId
-    ? await api.getTransactionReceipt(bookingSaleId).catch(() => null)
-    : await readPendingTicket(api, open.billId);
+  const { saleId } = did;
+  const ticket = await api.getTransactionReceipt(saleId).catch(() => null);
   if (api !== actions.api || operatorSession !== actions.operatorSession) return {};
   const why = undeliveredText(open, ticket, mayPrint, app.equipment());
   const moved = open.surface === "table" && !open.found && actions.activeTabId !== open.billId;
   if (ticket === null || moved) return { why, moved };
-  const saleId = did.saleId;
   const printer = app.equipment()?.roles.find(({ role }) => role === "receipt")?.resolved;
   const print = printer?.available && {
     print: {
@@ -184,7 +179,7 @@ export async function undeliveredDocument(
       surface: open.surface,
       cashChange: null,
       returnTo: open.billId,
-      undelivered: { refunded, why, ...print, ...(bookingSaleId && { bookingSaleId }) },
+      undelivered: { refunded, why, ...print, bookingSaleId: saleId },
       ...(open.surface === "counter" && !startsSale && { keepsBasket: true as const }),
     });
   return { show };
@@ -210,8 +205,8 @@ export function orderRefundOutcome(
   return outcome?.current() ? refundLeftToSay(outcome.notice, balance) : undefined;
 }
 
-/** The refund `balance` lists under `submissionId`. Unlike the box's own answer, it does not say
- * what became of the receipt. */
+/** The refund `balance` lists under `submissionId`. Unlike the box's own answer, it does not
+ * name a booking's correction that was not delivered. */
 export function refundIn(
   balance: BillBalance | undefined,
   submissionId: string,

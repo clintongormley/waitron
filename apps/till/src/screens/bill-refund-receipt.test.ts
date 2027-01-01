@@ -232,23 +232,6 @@ it("sends the address with an approver's PIN", async () => {
     .toMatchObject([{ receipt: toEva, override: { personId: "m-1", pin: "1234" } }]);
 });
 
-it("sends after a separate terminal's refund only the choice staff saw (late)", async () => {
-  const options = deferred<typeof known>();
-  const { el } = await openApp({
-    getTill: answers({ ...orderTakingTill, capabilities: ["print-receipt", "take-orders"] }),
-    getBillBalance: answers(over([keyed], [cardOffer])),
-    getInvoiceDeliveryOptions: vi.fn(() => options.promise),
-  });
-  await openRefund(el);
-  await pressRefund(el);
-  expect(sent).toEqual([]);
-  options.resolve(known);
-  await flush(el);
-  await pressRefund(el, "[data-refund-terminal-done]");
-  expect(sent.map(({ request }) => request)).toMatchObject([{ manualConfirmed: true }]);
-  expect(receipts()).toEqual([undefined]);
-});
-
 it("says what SumUp already refunded when the box refuses Cash for it", async () => {
   const { el } = await openApp({
     refundBillPayment: () => {
@@ -810,18 +793,12 @@ it.each(["another bill", "sign-out"])(
 
 const listed = { way: "listed", saleId: "sale-corrected" } as const;
 it.each([
-  { when: "the till knows it corrects a receipt", booked: true, options: known, emailed: 0 },
-  {
-    when: "only the box's answer says so",
-    booked: true,
-    options: null,
-    receipt: listed,
-    emailed: 0,
-  },
-  { when: "it corrects nothing", booked: false, options: due(), emailed: 1 },
+  { when: "the till knows it corrects a receipt", booked: true, options: known },
+  { when: "only the box's answer says so", booked: true, options: null, receipt: listed },
+  { when: "it corrects nothing", booked: false, options: due() },
 ])(
-  "emails an address Pay still held $emailed times after a refund when $when",
-  async ({ booked, options, receipt, emailed }) => {
+  "prints what a bill closed elsewhere still owes, not emailing the address Pay held, when $when",
+  async ({ booked, options, receipt }) => {
     const requestEmailDelivery = answers({});
     const printReceipt = answers(undefined);
     const { el } = await (booked ? openBooking : openApp)({
@@ -845,9 +822,8 @@ it.each([
     await pressRefund(el);
     expect(sent.map(({ request }) => "receipt" in request)).toEqual([asks]);
     await expect
-      .poll(() => requestEmailDelivery.mock.calls.length + printReceipt.mock.calls.length)
-      .toBe(1);
-    expect(requestEmailDelivery).toHaveBeenCalledTimes(emailed);
+      .poll(() => [requestEmailDelivery.mock.calls, printReceipt.mock.calls])
+      .toEqual([[], [["wo-4", OWED_PRINT]]]);
   },
 );
 
@@ -1429,6 +1405,20 @@ it.each([
   expect(counter(el).refundOutcome ?? "").toBe(says);
 });
 
+it("keeps the address Pay held when the refund leaves the bill open", async () => {
+  const { el, api } = await openApp({
+    refundBillPayment: staysOpen,
+    requestEmailDelivery: answers({ status: "queued" }),
+  });
+  holdFromPay(el);
+  await openRefund(el);
+  await refundAndClose(el);
+  expect(emailed(api)).toEqual([]);
+  const { viewOptions } = el as unknown as { viewOptions: TillApp["viewOptions"] };
+  await viewOptions.documentDelivery().printOwedReceipt("wo-4");
+  expect(emailed(api)).toEqual([["wo-4", ana]]);
+});
+
 it.each(["cash", "card"] as const)(
   "keeps the Counter order open without offering the booking address for a €10 guest %s refund",
   async (method) => {
@@ -1764,6 +1754,48 @@ it.each([undefined, "R4" as const])("prints a refund's listed correction (%s)", 
   await expect.poll(() => said(el)).toBe("");
   expect(vi.mocked(api.reprintTransaction).mock.calls).toEqual([onBar]);
 });
+
+it.each(["print", "email"])(
+  "shows a booking's listed correction, not the receipt its bill already has, and sends it by %s",
+  async (way) => {
+    const reads = listedReads();
+    const { el, api } = await openBooking({
+      ...bookingReads(listed),
+      ...reads,
+      ...given(),
+      getBillBalance: answers({ ...bookingOverpaid(), saleId: "sale-1" }),
+      getInvoiceDeliveryOptions: answers(due()),
+      getTransactionReceipt: answers({
+        ...invoiceOf("-10.00"),
+        invoiceNumber: "R/0004",
+        deliveryTracked: true,
+      }),
+      requestEmailDelivery: answers({}),
+    });
+    await openRefund(el);
+    await refundAndClose(el);
+    await expect.poll(() => text(printOn(el))).toBe("Print on Barra");
+    expect(documentWindow(el)!.result!.invoiceNumber).toBe("R/0004");
+    if (way === "print") printOn(el)!.click();
+    else {
+      inWindow(el, '[data-test="email-invoice"]')!.click();
+      await expect.poll(() => inWindow(el, "wt-invoice-email-dialog")).not.toBeNull();
+      emit(documentWindow(el)!, "invoice-email-send", { recipient: ana });
+    }
+    await expect
+      .poll(() => [
+        vi.mocked(api.reprintTransaction).mock.calls,
+        reads.emailTransactionInvoice.mock.calls,
+      ])
+      .toEqual(
+        way === "print" ? [[onBar], []] : [[], [["sale-corrected", ana, expect.any(String)]]],
+      );
+    expect(emailed(api)).toEqual([]);
+    inWindow(el, "[data-settlement-done]")!.click();
+    await expect.poll(() => documentWindow(el)).toBeNull();
+    expect(tableOrder(el).orderId).toBe("wo-4");
+  },
+);
 
 it.each([
   ["with its printer switched off", given({ available: false })],

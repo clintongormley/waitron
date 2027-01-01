@@ -2607,7 +2607,9 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
             };
             refunds.push(refund);
             if (!state) over.set(id, over.get(id)! - Math.round(Number(ask.appliedAmount) * 100));
-            const receipt = box.after === "listed" && { receipt: { way: "listed" } };
+            const receipt = box.after === "listed" && {
+              receipt: { way: "listed", saleId: "sale-corrected" },
+            };
             return { balance: balance(id), refund, ...receipt };
           },
         ),
@@ -2786,19 +2788,19 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     });
 
     it.each([
-      ["opens the corrected receipt that went no way, while the order stays open", false],
       [
-        "opens the corrected receipt that went no way before moving to the next changed bill",
+        "opens a booking's correction that went no way before moving to the next changed bill",
         false,
-        true,
       ],
-      ["says at the top that the receipt went no way once another table is open", true],
-    ])("%s", async (_, another, next = false) => {
+      ["says at the top that a booking's correction went no way once another table is open", true],
+    ])("%s", async (_, another) => {
       let read!: () => void;
-      const getFiledTicket = () => new Promise((resolve) => (read = () => resolve(saleResult)));
-      const bills = oneBill();
-      if (next) bills.push({ id: "wo-check", pays: [{ id: "other", cents: 600 }], extra: 300 });
-      const { el } = await finished(bills, { after: "listed", getFiledTicket });
+      const getTransactionReceipt = () =>
+        new Promise((resolve) => (read = () => resolve(saleResult)));
+      const bills = oneBill([{ id: "booking", cents: 1000, own: true, booking: true }], 800);
+      if (!another) bills.push({ id: "wo-check", pays: [rest], extra: 200 });
+      const rights = ["payment.take", "sale.refund"];
+      const { el } = await finished(bills, { after: "listed", rights, getTransactionReceipt });
       await refundFromOrder(el);
       await giveBackOverpaid(el);
       if (another) {
@@ -2815,10 +2817,11 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
           .shadowRoot!.querySelector("till-settlement-document-dialog")
           ?.shadowRoot!.querySelector("[data-refund-outcome]:has(+ [data-undelivered])")
           ?.textContent!.trim();
-      const did = "Refunded €7.80 in cash.";
+      const did = "Refunded €8.00 outside Waitron.";
       const shown = another ? [undefined, `${did} Receipt could not print`] : [did, ""];
       await expect.poll(() => [said(), atTheTop(el)]).toEqual(shown);
-      if (next) {
+      if (!another) {
+        expect(tableOrder(el)?.orderId).toBe("wo-4");
         emit(el.shadowRoot!.querySelector("till-settlement-document-dialog")!, "settlement-close");
         await expect.poll(() => tableOrder(el)?.orderId).toBe("wo-check");
       }

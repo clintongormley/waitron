@@ -853,8 +853,7 @@ export class BillRefunds {
     if (refunded.state === "completed")
       refunded.repaid = [...(open.live?.repaid ?? []), ...repaidParts(open)];
     const did = refundedText(refunded);
-    const unsent = () =>
-      undeliveredDocument(open, prior, result.receipt, did, this.app, this.actions);
+    const unsent = () => undeliveredDocument(open, result.receipt, did, this.app, this.actions);
     const current = open.live?.current ?? paying?.openingRefund;
     if (paying !== null && !paying.openingRefund)
       this.app.billPaying = { ...paying, balance: result.balance, taken: null, refunded };
