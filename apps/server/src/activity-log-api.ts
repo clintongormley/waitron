@@ -53,12 +53,12 @@ export function mountActivityLogApi(app: Hono, deps: { db: Database }, log: Logg
     run(c, log, async () => {
       const managementSessionId = requireManagementSession(c);
       const result = await withTransaction(deps.db, async (tx) => {
-        await authorizeManager(tx, {
+        const { authority } = await authorizeManager(tx, {
           managementSessionId,
           permission: "person.admin",
           touch: false,
         });
-        return listActivity(tx, query(new URL(c.req.url).searchParams));
+        return listActivity(tx, authority, query(new URL(c.req.url).searchParams));
       });
       return c.json(result);
     }),

@@ -10,6 +10,7 @@ import {
 import {
   CORE_MIGRATIONS,
   activityLog,
+  staffRoles,
   products,
   parties,
   partyTables,
@@ -57,7 +58,7 @@ async function fixture(permission: "person.admin" | "report.view" = "person.admi
     app.request("/management-api/activity-log?" + query, {
       headers: signedIn ? { cookie: `waitron_management_session=${token}` } : {},
     });
-  return { get, personId };
+  return { get, personId, manager };
 }
 
 it("requires a session and Manage staff permissions even for a report reader", async () => {
@@ -217,14 +218,22 @@ it("shows backup settings and removal separately, excluding archive saves and un
       personId,
       data: { keyVersion: 7 },
     });
-    await tx.insert(activityLog).values({
-      at: new Date(),
-      kind: "future.private",
-      subjectKind: "settings",
-      subjectId: "backup",
-      personId: null,
-      data: { secret: "private" },
-    });
+    const omitted = [
+      "future.private",
+      "menu.deleted",
+      "photo.deleted",
+      "product.deleted",
+      "handover.old_box_data_downloaded",
+    ];
+    for (const kind of omitted)
+      await tx.insert(activityLog).values({
+        at: new Date(),
+        kind,
+        subjectKind: "settings",
+        subjectId: "backup",
+        personId: null,
+        data: { secret: "private" },
+      });
   });
   const result = await (await get("group=settings")).json();
   expect(result).toEqual({
@@ -359,13 +368,15 @@ it("separates guest phone answers from staff and shows only counts and table or 
   expect((await (await get("search=Private")).json()).total).toBe(0);
 });
 
-it("distinguishes a built-in role from a venue role with the same translated name", async () => {
-  const { get, personId } = await fixture();
+it("distinguishes translated roles and links only subjects the reader may open", async () => {
+  const { get, personId, manager } = await fixture();
+  const data = { name: "Chef" };
+  const [role] = await suite.db.insert(staffRoles).values(data).returning();
   const name = PERSON_ROLE_NAMES.manager["ca-ES"];
   const qualifier = BUILT_IN_LABEL["ca-ES"].toLowerCase();
   await suite.db.insert(roles).values({ name, nameFolded: name.toLowerCase() });
   await withTransaction(suite.db, async (tx) => {
-    const { manager } = await ensureBuiltInRoles(tx);
+    await recordActivity(tx, { kind: "job_role.created", personId, subjectId: role!.id, data });
     await recordActivity(tx, {
       kind: "access_role.member_added",
       personId,
@@ -373,15 +384,28 @@ it("distinguishes a built-in role from a venue role with the same translated nam
       data: { roleId: manager, builtInKey: "manager", name: null },
     });
   });
+  const targets = async () => {
+    const { rows } = await (await get("group=staff")).json();
+    return rows.map((row: { target?: unknown }) => row.target);
+  };
+  expect(await targets()).toEqual([undefined, undefined]);
+  const permissions = ["person.admin", "person.manage", "schedule.manage"];
+  await suite.db.update(roles).set({ permissions }).where(eq(roles.id, manager));
+  expect(await targets()).toEqual([
+    { kind: "person", id: personId },
+    { kind: "job_role", id: role!.id },
+  ]);
+  const hiddenAt = new Date().toISOString();
+  await suite.db.update(staffRoles).set({ hiddenAt }).where(eq(staffRoles.id, role!.id));
+  expect((await targets())[1]).toBeUndefined();
   expect(await (await get("locale=ca-ES&group=staff&search=" + qualifier)).json()).toMatchObject({
     rows: [{ sentence: expect.stringContaining(name + " (" + qualifier + ")") }],
   });
 });
 
 it("finds added and removed permissions by the label staff see, never by the stored key", async () => {
-  const { get, personId } = await fixture();
+  const { get, personId, manager } = await fixture();
   await withTransaction(suite.db, async (tx) => {
-    const { manager } = await ensureBuiltInRoles(tx);
     for (const kind of [
       "access_role.permission_added",
       "access_role.permission_removed",
@@ -396,7 +420,11 @@ it("finds added and removed permissions by the label staff see, never by the sto
   });
   const sentence = "Changed the role Manager";
   expect((await (await get("group=staff&search=refunds")).json()).rows).toMatchObject([
-    { sentence, detail: "Removed: Give cash refunds" },
+    {
+      sentence,
+      detail: "Removed: Give cash refunds",
+      target: { kind: "access_role", id: manager },
+    },
     { sentence, detail: "Added: Give cash refunds" },
   ]);
   expect((await (await get("search=sale.refund")).json()).total).toBe(0);
@@ -404,7 +432,7 @@ it("finds added and removed permissions by the label staff see, never by the sto
 
 it("shows staff product names and both menu start times in the venue time zone", async () => {
   const { get, personId } = await fixture();
-  await withTransaction(suite.db, async (tx) => {
+  const id = await withTransaction(suite.db, async (tx) => {
     const [product] = await tx
       .insert(products)
       .values({
@@ -429,8 +457,11 @@ it("shows staff product names and both menu start times in the venue time zone",
       subjectId: version,
       data: { from: "2027-01-02T07:00:00Z", to: "2027-01-03T07:00:00Z" },
     });
+    return product!.id;
   });
-  expect(await (await get("group=products")).json()).toMatchObject({
+  const result = await (await get("group=products")).json();
+  expect(result.rows[1].target).toEqual({ kind: "product", id });
+  expect(result).toMatchObject({
     total: 2,
     rows: [
       { sentence: "Moved the start of Winter menu from 2 Jan 2027 08:00 to 3 Jan 2027 08:00" },
@@ -505,6 +536,7 @@ it("names the giver in the detail without attributing the invoice to them or the
   });
   const list = async (filters: string) => (await get("group=orders&" + filters)).json();
   const result = await list("search=order+214");
+  expect(result.rows[0].target).toEqual({ kind: "working_order", id: subjectId });
   expect(result.rows).toMatchObject([
     { sentence: "Kept €3.00 overpaid as tip: order 214" },
     { sentence: "Used €2.00 of the tip to pay the bill: order 214" },

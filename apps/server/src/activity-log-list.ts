@@ -1,4 +1,9 @@
-import { readVenueClock, readActivityInRange, type Transaction } from "@waitron/db";
+import { and, inArray, isNull } from "drizzle-orm";
+import { holds, type PersonAuthority } from "@waitron/identity";
+import { isEnabled } from "@waitron/module";
+import { readModuleConfig } from "./module-config.js";
+import { listOrders, orderScope } from "./orders-list.js";
+import { staffRoles, readVenueClock, readActivityInRange, type Transaction } from "@waitron/db";
 import {
   businessDayAt,
   businessDayBounds,
@@ -12,6 +17,7 @@ import { activityWords } from "./i18n/activity-log.js";
 
 export async function listActivity(
   tx: Transaction,
+  authority: PersonAuthority,
   query: {
     dates: "today" | { from: string; to: string } | null;
     locale: SupportedLocale;
@@ -50,12 +56,68 @@ export async function listActivity(
     const { sentence, detail } = text;
     if (search && search.rank([who, sentence, detail ?? ""].map(foldForSearch)) === undefined)
       continue;
-    rows.push({ id: entry.id, at: entry.at, who, sentence, detail });
+    rows.push({ entry, who, sentence, detail });
   }
   const offset = query.page * 50;
+  const page = rows.slice(offset, offset + 50);
+  const orderIds = new Set<string>();
+  const roleIds = new Set<string>();
+  for (const { entry } of page) {
+    if (names.orders.has(entry.subjectId)) orderIds.add(entry.subjectId);
+    if (entry.subjectKind === "job_role") roleIds.add(entry.subjectId);
+  }
+  const visibleOrders = new Set<string>();
+  if (orderIds.size) {
+    const orders = await listOrders(tx, {
+      status: "all",
+      dates: "any",
+      credited: false,
+      ids: [...orderIds],
+      limit: orderIds.size,
+      scope: orderScope(authority, clock),
+      displayOrderTotal: true,
+    });
+    for (const order of orders.rows) visibleOrders.add(order.id);
+  }
+  const visibleRoles = new Set<string>();
+  if (
+    roleIds.size &&
+    holds(authority, "schedule.manage") &&
+    isEnabled(await readModuleConfig(tx), "staffing")
+  ) {
+    const roles = await tx
+      .select({ id: staffRoles.id })
+      .from(staffRoles)
+      .where(and(inArray(staffRoles.id, [...roleIds]), isNull(staffRoles.hiddenAt)));
+    for (const role of roles) visibleRoles.add(role.id);
+  }
+
+  function target(entry: (typeof entries)[number]) {
+    const id = entry.subjectId;
+    if (visibleOrders.has(id)) return { kind: "working_order", id };
+    if (entry.kind === "product.takeaway_vat_corrected" && names.products.has(id))
+      return { kind: "product", id };
+    if (entry.subjectKind === "access_role" && names.accessRoles.some((role) => role.id === id))
+      return { kind: "access_role", id };
+    if (entry.subjectKind === "job_role" && visibleRoles.has(id)) return { kind: "job_role", id };
+    if (
+      entry.subjectPersonName !== null &&
+      holds(authority, "person.manage") &&
+      (entry.kind === "person.email_changed" ||
+        entry.kind.endsWith(".member_added") ||
+        entry.kind.endsWith(".member_removed"))
+    )
+      return { kind: "person", id };
+    return undefined;
+  }
   return {
     people: Array.from(people, ([id, name]) => ({ id, name })),
     total: rows.length,
-    rows: rows.slice(offset, offset + 50),
+    rows: page.map(({ entry, ...row }) => ({
+      id: entry.id,
+      at: entry.at,
+      ...row,
+      target: target(entry),
+    })),
   };
 }
