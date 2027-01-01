@@ -1,6 +1,6 @@
 import type { ClosedZoneConfirmation } from "@waitron/module";
 import { inForceClock, serviceDayContext } from "./service-day-context.js";
-import { writeHours, sameScheduleRanges } from "./business-day-schedule.js";
+import { writeHours } from "./business-day-schedule.js";
 import { and, eq, inArray } from "drizzle-orm";
 import {
   departments,
@@ -21,10 +21,9 @@ import {
 } from "./day-resolver.js";
 import { closuresInHours } from "./zone-own-hours.js";
 import {
-  joinTouching,
   readZoneSeasonWeeks,
   seasonWeekList,
-  seasonsHolding,
+  stageWeek,
   targetSeasons,
   writeZoneSeasonWeeks,
 } from "./season-weeks.js";
@@ -85,38 +84,13 @@ export async function stageZoneClosedWeek(
     week.set(weekday, parseClosedRanges(ranges, `days.${index}.ranges`, clock.dayCutover));
   }
   const targets = typeof season === "object" ? [season] : await targetSeasons(tx, season);
-  const seasonWeek = [0, 1, 2, 3, 4, 5, 6].map((weekday) =>
-    joinTouching(week.get(weekday)!, () => true),
+  const stored = seasonWeeks ?? (await readZoneSeasonWeeks(tx, [zoneId], clock.dayCutover));
+  return stageWeek(
+    targets,
+    stored.get(zoneId),
+    [0, 1, 2, 3, 4, 5, 6].map((weekday) => week.get(weekday)!),
+    (ids, days) => writeZoneSeasonWeeks(tx, zoneId, ids, days),
   );
-  const seasonsNow = (
-    seasonWeeks ?? (await readZoneSeasonWeeks(tx, [zoneId], clock.dayCutover))
-  ).get(zoneId);
-  const changed = targets.some((season) =>
-    seasonWeek.some(
-      (ranges, weekday) =>
-        !sameScheduleRanges(
-          joinTouching(seasonsNow?.get(season.id)?.[weekday] ?? [], () => true),
-          ranges,
-        ),
-    ),
-  );
-  const holding = seasonsHolding(
-    seasonsNow,
-    targets.map((season) => season.id),
-    seasonWeek,
-  );
-  if (seasonWeek.every((ranges) => ranges.length === 0))
-    for (const { id } of targets) if (!seasonsNow?.has(id)) holding.add(id);
-  return {
-    changed,
-    write: () =>
-      writeZoneSeasonWeeks(
-        tx,
-        zoneId,
-        targets.flatMap((season) => (holding.has(season.id) ? [] : [season.id])),
-        seasonWeek,
-      ),
-  };
 }
 
 /** The venue's active zones that serve an active department. */

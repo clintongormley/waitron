@@ -4,7 +4,6 @@ import { collectionDepartments } from "./collection-management.js";
 import { compareNamedLabels, firstUnusedCalendarColour } from "@waitron/shared";
 import {
   writeHours,
-  sameScheduleRanges,
   readBusinessDayScheduleRevision,
   readBusinessDayScheduleStatus,
 } from "./business-day-schedule.js";
@@ -60,10 +59,9 @@ import {
   type DayPlan,
 } from "./day-resolver.js";
 import {
-  joinTouching,
   readDepartmentSeasonWeeks,
   seasonWeekList,
-  seasonsHolding,
+  stageWeek,
   targetSeasons,
   writeDepartmentSeasonWeeks,
 } from "./season-weeks.js";
@@ -821,33 +819,9 @@ export async function stageMenuWeek(
     week.slots.map((slots, weekday) => ({ field: `days.${week.indexOf[weekday]}.slots`, slots })),
   );
   const targets = typeof season === "object" ? [season] : await targetSeasons(tx, season);
-  const samePeriod = (a: ServiceRange, b: ServiceRange) => a.periodId === b.periodId;
-  const seasonWeek = week.slots.map((slots) => joinTouching(slots, samePeriod));
-  const seasonsNow = known.seasonWeeks.get(departmentId);
-  const changed = targets.some((season) =>
-    seasonWeek.some(
-      (ranges, weekday) =>
-        !sameScheduleRanges(
-          joinTouching(seasonsNow?.get(season.id)?.[weekday] ?? [], samePeriod),
-          ranges,
-        ),
-    ),
+  return stageWeek(targets, known.seasonWeeks.get(departmentId), week.slots, (ids, days) =>
+    writeDepartmentSeasonWeeks(tx, departmentId, ids, days),
   );
-  const holding = seasonsHolding(
-    seasonsNow,
-    targets.map((season) => season.id),
-    seasonWeek,
-  );
-  return {
-    changed,
-    write: () =>
-      writeDepartmentSeasonWeeks(
-        tx,
-        departmentId,
-        targets.flatMap((season) => (holding.has(season.id) ? [] : [season.id])),
-        seasonWeek,
-      ),
-  };
 }
 
 /** The venue's active departments, the default first. */

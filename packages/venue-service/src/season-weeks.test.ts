@@ -735,6 +735,9 @@ describe("week writes", () => {
     expect({ ...after, Winter: [] }).toEqual({ ...first, Winter: [] });
     expect(after.Winter).not.toEqual(winter);
     expect(await departmentTuesdays(v)).toEqual(everySeason([lunch]));
+    expect(zoneWrites(await save([]))).toEqual({ deletes: 1, inserts: 0 });
+    expect(zoneWrites(await save([]))).toEqual(NO_WRITE);
+    expect(await departmentTuesdays(v)).toEqual(everySeason([]));
   });
 
   it("writes every season's zone week in one delete and one insert, and leaves a season already holding the week alone", async () => {

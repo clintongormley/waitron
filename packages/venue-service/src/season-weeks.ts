@@ -65,21 +65,24 @@ function assertWeek(week: readonly unknown[]): void {
   if (week.length !== 7) throw new Error("a season week has seven days");
 }
 
-/** Season weeks already holding `week`, so a rewrite changes no answer. */
-export function seasonsHolding<T extends { startsAt: string; endsAt: string; periodId?: string }>(
-  stored: ReadonlyMap<string, readonly (readonly T[])[]> | undefined,
-  seasonIds: readonly string[],
-  week: readonly (readonly T[])[],
-): Set<string> {
-  return new Set(
-    seasonIds.filter((seasonId) => {
-      const held = stored?.get(seasonId);
-      return (
-        held !== undefined &&
-        week.every((ranges, weekday) => sameScheduleRanges(held[weekday] ?? [], ranges))
-      );
-    }),
-  );
+export function stageWeek<T extends ClosedRange & { periodId?: string }>(
+  targets: readonly Season[],
+  stored: ReadonlyMap<string, T[][]> | undefined,
+  days: readonly T[][],
+  write: (ids: string[], week: T[][]) => Promise<void>,
+) {
+  const join = (ranges: T[]) => joinTouching(ranges, (a, b) => a.periodId === b.periodId);
+  const week = days.map(join);
+  const ids: string[] = [];
+  let changed = false;
+  for (const { id } of targets) {
+    const held = stored?.get(id);
+    if (week.every((ranges, day) => sameScheduleRanges(held?.[day] ?? [], ranges))) continue;
+    ids.push(id);
+    // Joining adjacent stored ranges can change the rows without changing the hours.
+    changed ||= week.some((ranges, day) => !sameScheduleRanges(join(held?.[day] ?? []), ranges));
+  }
+  return { changed, write: () => write(ids, week) };
 }
 
 export async function writeDepartmentSeasonWeeks(
