@@ -1,3 +1,4 @@
+import jsQR from "jsqr";
 import "./components/wt-row-actions.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { cleanup, mount } from "./test-helpers.js";
@@ -136,7 +137,18 @@ it("shows only the box origin beside the code when a short address is requested"
   const dialog = document.querySelector("[data-phone-dialog]")!;
   expect(dialog.querySelector("p")!.textContent).toBe("https://box.example.org");
   expect(dialog.textContent).toContain(phone.network);
-  expect(dialog.querySelector('[role="img"] svg')).toBeTruthy();
+  const image = new Image();
+  const svg = dialog.querySelector('[role="img"] svg')!;
+  image.src = "data:image/svg+xml," + encodeURIComponent(svg.outerHTML);
+  await image.decode();
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 320;
+  const context = canvas.getContext("2d")!;
+  context.drawImage(image, 0, 0, 320, 320);
+  const pixels = context.getImageData(0, 0, 320, 320);
+  expect(jsQR(pixels.data, pixels.width, pixels.height)?.data).toBe(
+    "https://box.example.org/join?code=123",
+  );
   await dialog.querySelector("wt-dialog")!.updateComplete;
   dialog.querySelector("wt-button")!.click();
   await vi.waitFor(() => expect(onClose).toHaveBeenCalledOnce());

@@ -100,6 +100,12 @@ it("keeps the reason beside the warning, and never says a returned refund was no
 
 it("distinguishes a staff record from a provider confirmation and keeps the original note", () => {
   const recorded = { ...sent, recordedBy: "Pat", recordedAt: "2026-10-01T10:02:00Z" };
+  expect(refundOutcome({ ...recorded, state: "completed" }, "en-GB", zone).note).toBe(
+    "Recorded by Pat\u00a0·\u00a012:02",
+  );
+  expect(refundOutcome({ ...sent, state: "completed" }, "en-GB", zone).note).toBe(
+    "Confirmed by SumUp",
+  );
   expect(refundOutcome({ ...recorded, state: "completed" }, "en-GB", zone, "Returned")).toEqual({
     at: sent.createdAt,
     note: "Recorded by Pat\u00a0·\u00a012:02\nReturned",
