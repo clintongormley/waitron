@@ -840,7 +840,11 @@ it("Open totals and Back keep my week across New Year", async () => {
   held.resolve({ ...week, totals: { ...week.totals, tips: 600 } });
   await expect.poll(() => card()!.shadowRoot!.textContent).toContain("€6.00");
   expect(card()!.shadowRoot!.textContent).not.toMatch(/Add to payroll|Correct/);
+  const closed = new Promise<void>((resolve) => {
+    card()!.addEventListener("wt-close", () => resolve(), { once: true });
+  });
   await pressBack(f.el);
+  await closed;
   await settledAt(index, parent);
   expect(dialogOpenUnder(card()!)).toBe(false);
   const el = screen(f.el)!;
