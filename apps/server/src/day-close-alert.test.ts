@@ -5,7 +5,6 @@ import { readVenueClock } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { addDay, businessDayAt, businessDayBounds } from "@waitron/shared";
-import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { readOrderDetail } from "./orders-detail.js";
 import { keptClosedByBox } from "./closed-by-box.js";
 import { listOrdersTablePage, type OrderListFilter } from "./orders-list.js";
@@ -21,7 +20,7 @@ import {
   takeContribution,
 } from "./testing/bill-venue.js";
 import { cancelBillOnTill } from "./testing/cancel-bill.js";
-import { newDayCloseJob } from "./testing/day-close-job.js";
+import { keepFromNextDayClose, newDayCloseJob } from "./testing/day-close-job.js";
 import {
   dayCloseReopenedSteps,
   provisionDayCloseVenue,
@@ -53,8 +52,7 @@ describe("the bills the day close closed", () => {
 
   // Each test closes nights no other test does.
   beforeEach(() => void (nights += 3));
-  // The day close passes over a bill a restore marked, so no test's bill reaches the next test's pass.
-  afterEach(() => inTx(venue(), (tx) => leaveOpenBillsForStaffTx(tx, "restore")));
+  afterEach(() => keepFromNextDayClose(venue()));
 
   const clock = () => inTx(venue(), readVenueClock);
 

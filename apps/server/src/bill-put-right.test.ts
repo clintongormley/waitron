@@ -334,13 +334,21 @@ const otherSales: Step = async (old) => {
     await on(old).advances.payRest(other, "4.00");
   }
 };
-/** The day close leaves to staff a reopened bill whose receipt another box issued. */
+/** The day close closes the bill, names it under **Closed by the box** with no dish taken off, and
+ * frees its table. */
 const dayEnds: Step = async (box, workingOrderId) => {
   papersOut(box);
-  const job = newDayCloseJob(box.venue, { at: (await on(box).nextDayClose()).at });
+  const partyId = on(box).partyOf(workingOrderId);
+  const stuckBills = { current: [] };
+  const job = newDayCloseJob(box.venue, { at: (await on(box).nextDayClose()).at, stuckBills });
   expect(await job.pass()).toBe(null);
-  const fields = { workingOrderId, reason: "reopened" };
-  expect(job.logged).toEqual([{ event: "close_of_day.left_open", fields }]);
+  expect(job.logged).toEqual([
+    { event: "close_of_day.reopened_closed", fields: { workingOrderId } },
+    { event: "close_of_day.table_freed", fields: { partyId } },
+  ]);
+  expect(stuckBills.current).toEqual([]);
+  expect(on(box).reopeningOf(workingOrderId).how).toBe("day_close");
+  expect(on(box).closedByBox(workingOrderId)).toEqual([[]]);
 };
 const pressCloseOnly: Step = async (box, billId) =>
   on(box).ok(await pressClose(box.venue, box.venue.cookie, billId));
@@ -365,7 +373,7 @@ const foundEarly = ({ there = print, ...bill }: Partial<Parameters<typeof switch
 it.each<[string, Parameters<typeof foundEarly>[0], Step, Record<string, number>]>([
   ["Print", lateWine, print, { "10.00": 2000 }],
   ["Close", lateWine, pressCloseOnly, { "10.00": 2000 }],
-  ["Print once the day has ended", lateWine, steps(dayEnds, print), { "10.00": 2000 }],
+  ["the day's end", lateWine, dayEnds, { "10.00": 2000 }],
   ["records in parts", { ...lateWine, there: steps(otherSales, print) }, print, { "10.00": 2000 }],
   [
     "a full invoice before",

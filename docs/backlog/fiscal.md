@@ -1319,6 +1319,10 @@ switch, or has no sent time. What is still wrong:
     only 10.00 is filed until staff reopen it and press **Print**, which files the other 10.00.
     Reopened before that 10.00 is paid, Pay asks 20.00 where 10.00 is right. Pressing **Print** first files the other
     10.00 and Pay then asks the right 10.00; taking 10.00 first and then pressing **Print** ends the same.
+  - In the eight bills run for A2766 the closed bill's figure was right, and seven asked too much once reopened. Example:
+    the closed bill says 5.00 is owed and, reopened, Pay asks 15.00. Staff take 5.00 and press **Close**, or **Print** where **Close** is refused, and the right 20.00 is
+    filed. If they took 15.00, no screen says so, and refunding 10.00 puts it right (run; the watcher
+    accepted it on 1 January 2027).
   - Once that 20.00 bill is closed, 4.00 for a snack taken off afterwards should show as 4.00 over. It shows 0.00, and
     giving it back as paid too much is refused (`bill.overpaid_changed`); an ordinary refund of 4.00 works.
   - If staff here also gave that 10.00 back in cash, the bill files the deposit's return twice. Giving the whole 20.00
@@ -1460,7 +1464,7 @@ expensive." A853 would have let the box make a seal's private key and the reques
 files with its customer's representative certificate; a cloud box would later file with Waitron's
 own certificate instead ([later.md](later.md#waitron-files-with-its-own-certificate-for-cloud-failover-customers)).
 
-**When a table's ticket is issued (owner, 2026-11-17 and 2026-11-19).** Moved here from the deleted MEAL-END-TICKET and ADVISER-CLOSE-OF-DAY-TICKET plans. Print the bill issues the ticket, paid or not. Dishes not yet served do not hold it back: "Warn, let staff print". "once a bill is printed (its invoice issued), neither invoice switch may happen". A bill still open when the business day ends is issued then: D1 "Calendar day it ended (Recommended)" for its date, D2 "New: close of business day (Recommended)" for what the record names as having issued it, and D3–D6 "Accept all four (Recommended)": nothing prints at the close, a bill with dishes the kitchen is not making is left open, table bills only, and bills a restored box found open are left for staff to review, never issued automatically (since A1620, 2026-11-28, so are the bills an emergency switch's copy held; since A1660 piece 2a, 2026-11-30, a bill answered `normal` loses its mark, and the close of day then treats it like any other bill, except a printed or reopened one whose receipt was issued before the switch or restore, which stays open: see below). (2026-11-19, while building: D3 went back to the owner, because a bill then recorded as a walkout gets no printed ticket. 2026-12-12, A2011: the close still prints nothing and now lists its bill as not delivered; an unpaid departure prints a receipt it issues, or a paid bill's receipt not yet queued, emailed or printed as a copy, on the device that recorded it, or lists it. 2026-12-22, A2011: both now print a receipt on the department's receipt printer, a departure only when its own device cannot, and list it when there is none; a full invoice set for A4 or email goes that way, and day end lists one it cannot queue; the owner, relayed by the watcher: "a per department main printer which inherits from the venue main printer".) The adviser's confirmation is still awaited ([the 19 November sheet](../compliance/2026-11-19-adviser-meeting.md)). (2026-12-24, A2369: wider than "table bills only" above; cleared by the watcher, for the owner to confirm at landing. The day close already issued an overpaid Counter order (A2209). It now also issues one its payments cover exactly, one at 0.00 that an advance covers and, since 2026-12-26, any other at 0.00 that was sent, a free one or one whose money was all given back included (owner, 2026-12-25, for a free one: "Yes, same as a table"). One that still owes is left open, and so is a free one never sent.) (2026-12-24, A2369: a bill paid exactly, table or Counter, now gets its receipt at the day close although a dish was never sent to the kitchen, and that dish is listed under Alerts; the owner, asked whether the receipt should go out when a guest has paid the whole bill but one dish was never made: "Issue it, add an alert (Recommended)". A bill its advances cover whole counts as paid too, though its own invoice comes to 0.00. For all these bills this replaces D3–D6's "left open". One that owes, is overpaid, or comes to 0.00 with no advance taken off it, is still left open with such a dish.) (2026-12-26, A2397: the two A2369 notes above no longer describe the day close, which leaves none of these bills open; see the next entry.)
+**When a table's ticket is issued (owner, 2026-11-17 and 2026-11-19).** Moved here from the deleted MEAL-END-TICKET and ADVISER-CLOSE-OF-DAY-TICKET plans. Print the bill issues the ticket, paid or not. Dishes not yet served do not hold it back: "Warn, let staff print". "once a bill is printed (its invoice issued), neither invoice switch may happen". A bill still open when the business day ends is issued then: D1 "Calendar day it ended (Recommended)" for its date, D2 "New: close of business day (Recommended)" for what the record names as having issued it, and D3–D6 "Accept all four (Recommended)": nothing prints at the close, a bill with dishes the kitchen is not making is left open, table bills only, and bills a restored box found open are left for staff to review, never issued automatically (since A1620, 2026-11-28, so are the bills an emergency switch's copy held; since A1660 piece 2a, 2026-11-30, a bill answered `normal` loses its mark, and the close of day then treats it like any other bill, and since A2474, 2027-01-01, one whose receipt was issued before the switch or restore closes too, answered or not: see below). (2026-11-19, while building: D3 went back to the owner, because a bill then recorded as a walkout gets no printed ticket. 2026-12-12, A2011: the close still prints nothing and now lists its bill as not delivered; an unpaid departure prints a receipt it issues, or a paid bill's receipt not yet queued, emailed or printed as a copy, on the device that recorded it, or lists it. 2026-12-22, A2011: both now print a receipt on the department's receipt printer, a departure only when its own device cannot, and list it when there is none; a full invoice set for A4 or email goes that way, and day end lists one it cannot queue; the owner, relayed by the watcher: "a per department main printer which inherits from the venue main printer".) The adviser's confirmation is still awaited ([the 19 November sheet](../compliance/2026-11-19-adviser-meeting.md)). (2026-12-24, A2369: wider than "table bills only" above; cleared by the watcher, for the owner to confirm at landing. The day close already issued an overpaid Counter order (A2209). It now also issues one its payments cover exactly, one at 0.00 that an advance covers and, since 2026-12-26, any other at 0.00 that was sent, a free one or one whose money was all given back included (owner, 2026-12-25, for a free one: "Yes, same as a table"). One that still owes is left open, and so is a free one never sent.) (2026-12-24, A2369: a bill paid exactly, table or Counter, now gets its receipt at the day close although a dish was never sent to the kitchen, and that dish is listed under Alerts; the owner, asked whether the receipt should go out when a guest has paid the whole bill but one dish was never made: "Issue it, add an alert (Recommended)". A bill its advances cover whole counts as paid too, though its own invoice comes to 0.00. For all these bills this replaces D3–D6's "left open". One that owes, is overpaid, or comes to 0.00 with no advance taken off it, is still left open with such a dish.) (2026-12-26, A2397: the two A2369 notes above no longer describe the day close, which leaves none of these bills open; see the next entry.)
 
 **The day close closes every bill (owner, 2026-12-24 and 2026-12-25; A2397, fiscal, for the owner to confirm at landing).**
 The [plan](../superpowers/plans/2026-12-25-a2397-day-end-closes-every-bill.md) has a table of the cases as first planned; its note of
@@ -1473,7 +1477,7 @@ The [plan](../superpowers/plans/2026-12-25-a2397-day-end-closes-every-bill.md) h
 - On a bill printed, reopened or holding money (an advance counts), a dish never sent to the kitchen comes off, on a bill paid in full too: the owner, 25 December, 14:48, "Take it off".
   Also so when a till took the full amount and issued the receipt: the receipt is corrected and what was paid over is listed
   the same morning. The dish stays on when staff corrected that receipt to give money back, unless it was all for
-  other dishes, or while such a correction is unfinished. It also stays on when the receipt is from before a restore, a
+  other dishes, or while such a correction is unfinished. On a paid bill that is closed when the day ends, it also stays on when the receipt is from before a restore, a
   takeover by the spare or a change of producer: after an emergency switch or a restore the old box may have filed the
   same correction, and the same check catches the others. Such a bill counts in the night's alert and is under
   **Closed by the box**, but nothing there says that the dish stayed on. With all the money given back by correcting the
@@ -1515,7 +1519,7 @@ The [plan](../superpowers/plans/2026-12-25-a2397-day-end-closes-every-bill.md) h
 - A bill from an earlier day takes no more dishes: the table's Send, a held dish, the Counter's send and the guest's phone
   answer `bill.reopened_away`. An online order counts on the day it is wanted. While the box's time is not confirmed the
   dish is still sent, so that orders reach the kitchen.
-- Still left open: an online order wanted today or later, a bill waiting for **Has this table paid?**, and one with a
+- Still left open: an online order wanted today or later, a bill with no receipt waiting for **Has this table paid?**, and one with a
   payment, a refund or an advance's correction under way. The last is looked at again each minute, and holds
   back the daily report for up to an hour (A2418, below).
 - A paid bill reopened after the day began, given a sent dish, and closed first because an older reopened bill holds one
@@ -1543,10 +1547,9 @@ That is a bill with a payment, a refund or an advance's correction under way, or
   under way is named once every look for an hour has found the same payment, refund or correction under way: about a
   minute after the report, or an hour after the box starts again. The wait is there because a box that starts the next day
   can find a guest in the middle of an ordinary card payment.
-- Bills left open on purpose do not hold back the report, and only one kind is named: a reopened bill whose receipt
-  another installation issued, changed here and owing nothing (below) (A2397, A2369). They are an online order wanted today or later,
-  a bill waiting for **Has this table paid?**, and one printed or reopened whose receipt another installation issued (below,
-  with one exception).
+- Bills left open on purpose do not hold back the report, and none is named (A2397). They are an online
+  order wanted today or later, a bill with no receipt waiting for **Has this table paid?**, and one whose receipt came
+  back with the old box's records (above).
 - A bill that waits for one of these because a dish on it came from there is named under Alerts and holds back the
   report like a refused one, whether it has no receipt yet or is itself reopened; one that waits for money under way
   on a reopened one is named like a bill with money under way. The email names it only if it has no receipt.
@@ -1555,19 +1558,49 @@ _2026-12-25 (A1950 PR 2b-ii; fiscal, for the owner to confirm at landing): the d
 bill left reopened since before the business day began, at a table or the Counter. It discards the unsent
 basket, files what changed as one correction, naming nobody as the closer, and emails or prints the
 corrected receipt, or lists it as not delivered. An unchanged bill closes and files nothing. It leaves
-open one a restore marked and staff have not answered for, and one with a card payment or refund under
-way, which it looks at again each minute. A held dish comes off (A2397, above). It also leaves open a bill, reopened or
-printed and not paid, whose first receipt was issued before a switch to another box (planned or emergency), a restore or a change of
-producer, whatever staff answered about it: after an emergency switch the old box may have filed the same
-correction, and the same check catches the others. One exception: it corrects the receipt of a printed, unpaid bill that
-takes off a booking payment the old box gave back or kept, once all that box's records are here, and the bill stays unpaid (A2652, above). While that correction is refused, or a payment on the bill is under way, it
-holds back the report for up to an hour, and Alerts then names the bill (run). Any other such bill does not hold back the report, even with a
-payment under way. It has no alert, unless it now owes nothing and staff changed it here without sending the corrected
-receipt: Alerts then names it from an hour after the day ends, and the day close still files nothing (A2369). The other ways to close it, such as a payment,
-a refund, a full invoice, a change of customer, **Close without paying**, or **Close** on a changed reopened bill, have no such check: before the old box's records are back they can file the correction a second time, and after they are back, see A2463 above._
+open one with a card payment or refund under way, which it looks at again each minute. A held dish comes off
+(A2397, above). While a payment on the bill is under way, or its close is refused, it holds back the report for up to
+an hour, and Alerts then names the bill._
 
-- _**A ticket from the old box counts even after a full invoice from this one.** A reopened bill whose ticket the
-  old box issued stays open although this box has since made it a full invoice: the check reads the ticket._
+**The day close also closes the old box's bills that have a receipt (A2474; the owner, 26 December 2026: "no exception
+for reopened bills from the old box, close them and flag them in a report").** That holds after an emergency switch (run), and after
+a planned one, a restore or a change of producer (read: the tests only retire the invoice series or set the restore's mark), whether or not somebody answered **Has this table paid?**. The day
+close files through the same close as **Print**, and all stand under **Closed by the box**. A bill that still owes is left unpaid; one
+nobody answered for also keeps the question and its table. A bill with no receipt that nobody answered for stays open: the old box may have sold it, and
+a second receipt would file the meal twice. What to know (run):
+
+- **A held dish on the receipt stays while nobody has answered**, as the old box may have served it and been paid for it
+  (the watcher, 27 December; for the owner to confirm at landing). Added after the receipt, it comes off. After **Not
+  paid** it comes off. A paid bill that is closed when the day ends keeps it either way, also when staff
+  reopened it and closed it again (A2397).
+- **The same 10.00 dish taken off a 30.00 bill on both boxes, the old box's records back after the night:** the agency holds 10.00
+  where 20.00 is right, and `bill.corrected_twice` names the receipt. **Reopen bill**, then **Print**, makes it 20.00,
+  also on a bill never paid. Back before the night, nothing is filed twice. After a restore the lost box's
+  records never come back, so nothing warns (not run).
+- **The dish was paid with a card deposit that went back by card, and this box found that refund before the night:** a
+  30.00 bill, its 10.00 wine taken off and the 10.00 deposit refunded on the old box, whose records come back after the
+  night. 10.00 is filed where 20.00 is right, and `bill.corrected_twice` names the receipt. **Reopen bill**, then **Print**,
+  is refused here, because Pay asks for 10.00 the guest does not owe. What puts it right: **Reopen bill**, take 10.00
+  in cash, which closes the bill at 20.00, then refund that 10.00. The closed bill then shows 10.00 owed that nobody owes. The same
+  steps work when the old box gave the deposit back in cash as well as by card (both run on the box, not on a till).
+  Records back before the night: 20.00 stays filed and staff have nothing to do.
+- **The same story when the dish was added or taken off before the switch** is not put right that way. A 6.00 side added to a
+  paid 35.00 bill, which both boxes then close: 47.00 is filed where 41.00 is right, Pay asks 12.00 where 6.00 is, and
+  **Reopen bill**, then **Print**, files nothing. Alerts names the receipt. What does put it right: **Reopen bill**, discount
+  the side in full, **Print**; then **Reopen bill** again, remove that discount and take the 6.00.
+  For a 10.00 dish taken off a paid 30.00 bill, 10.00 is filed where 20.00 is right: **Reopen bill**, take 1.00 off any dish,
+  **Print**; then **Reopen bill** again, remove that discount and **Print**. Removing the discount before the first **Print**
+  files nothing (run). If the old box also took another dish off after its last copy, take that dish off here too and press
+  **Print** (run). Before A2474 the night left such a bill open, at the right 41.00 or 20.00.
+- **A held dish moved to another printed bill before the switch** counts as on a receipt: a 10.00 dish moved from a 30.00 bill
+  to a 10.00 one stays there while nobody has answered, and 40.00 is filed for the two. Staff answer **Not paid**, take it
+  off and print.
+- **A bill reopened here while the old box's records say it was paid there still asks for its money, with no alert:** 30.00
+  owed on a 30.00 bill, and the agency holds the right 30.00. The night then leaves it unpaid. It ends as paid on the old box only if
+  those records arrive again. Not reopened, it ends by itself when they arrive, asking for nothing.
+- **A paid bill that keeps a held dish can show two closing lines in its history for one night**, one for the bill and one for its table.
+  The list and the alert count it once.
+
 - _**One refund corrected on both boxes, on `main` too (A2469).** Finish table leaves a 25.00 bill open for a 20.00
   card refund, still unanswered at the spare's last copy. The old box then completes it, corrects the bill and
   dies; the spare completes it too, and corrects the bill again once staff answer "Has this table paid?". When the old box's

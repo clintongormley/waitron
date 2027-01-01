@@ -375,7 +375,7 @@ it.each([
   ["nothing", "confirmed", "abandoned", []],
   ["a 5.00 card that goes through", "clash", "settled", ["handover.payment_difference"]],
   ["a 5.00 card that is refused", "confirmed", "abandoned", []],
-  ["a day close", "confirmed", "abandoned", []],
+  ["a day close", "confirmed", "abandoned", ["bill.closed_at_day_end"]],
 ])("files 15.00 once, %s coming between the two batches", async (between, answer, ...sees) => {
   let card: string | undefined;
   const { box, billId, rest } = await givenBackHalfHeard(async ({ venue }, id) => {

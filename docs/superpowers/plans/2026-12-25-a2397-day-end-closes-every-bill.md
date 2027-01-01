@@ -61,7 +61,8 @@ A wait is a refusal that undoes everything (finding 7). *Ran:* once a card faile
 
 **What stays open, rightly:**
 - an online order wanted today or later;
-- a bill a restore or an emergency switch marked, until staff answer **Has this table paid?**;
+- a bill a restore or an emergency switch marked, until staff answer **Has this table paid?**
+  _(1 January 2027, A2474: only one with no receipt; see [the backlog](../../backlog/fiscal.md).)_;
 - everything, while the box's time is not confirmed or it is not the main box;
 - a bill whose filing fails, which it keeps trying (*read*).
 

@@ -7,11 +7,10 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { decimalToCents } from "@waitron/shared";
 import { readBillAdvances } from "./bill-advances.js";
 import { readBillEditState } from "./bill-editing.js";
-import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, send } from "./testing/bill-venue.js";
 import { bookedParty } from "./testing/booked-party.js";
-import { newDayCloseJob } from "./testing/day-close-job.js";
+import { keepFromNextDayClose, newDayCloseJob } from "./testing/day-close-job.js";
 import { pressClose } from "./testing/exactly-paid-fixture.js";
 import {
   dayCloseReopenedSteps,
@@ -35,7 +34,7 @@ const { settled, onAdvance, ok, billOf } = dayCloseReopenedSteps(() => advanceVe
 const noon = (day: number) => vi.setSystemTime(new Date(`2027-01-${day}T12:00:00.000Z`));
 beforeEach(() => noon(12));
 afterEach(async () => {
-  await inTx(venue(), (tx) => leaveOpenBillsForStaffTx(tx, "restore"));
+  await keepFromNextDayClose(venue());
   vi.useRealTimers();
 });
 

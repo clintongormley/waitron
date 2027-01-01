@@ -16,7 +16,6 @@ import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { listAccountantExport } from "./accountant-export.js";
 import { readDailyTips } from "./tip-shares.js";
 import type { BillBalance } from "./bill-balance.js";
-import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { holdCorrectionFiling } from "./correction-filing-hold.js";
 import { mountOrdersApi } from "./orders-api.js";
 import type { OrderDetail } from "./orders-detail.js";
@@ -28,7 +27,7 @@ import { listOpenInvoiceCorrections } from "./invoice-corrections.js";
 import { inTx, send } from "./testing/bill-venue.js";
 import { ACME, bookedParty } from "./testing/booked-party.js";
 import { pressClose } from "./testing/exactly-paid-fixture.js";
-import { newDayCloseJob } from "./testing/day-close-job.js";
+import { keepFromNextDayClose, newDayCloseJob } from "./testing/day-close-job.js";
 import {
   dayCloseReopenedSteps,
   provisionDayCloseVenue,
@@ -80,7 +79,7 @@ afterEach(async () => {
   beforeFiling = undefined;
   emailOn = false;
   await chooseVenuePrinters(venue(), { receiptPrinterId: null, invoicePrinterId: null });
-  await inTx(venue(), (tx) => leaveOpenBillsForStaffTx(tx, "restore"));
+  await keepFromNextDayClose(venue());
   vi.useRealTimers();
 });
 

@@ -8,7 +8,6 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { payments, recordedRefundRefs } from "@waitron/payments";
 import { decimal } from "@waitron/shared";
 import { getBillBalance } from "./bill-balance.js";
-import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { storeFoundRefunds } from "./found-refunds.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
 import { fiscalRecordCount, inTx, seatedWith, takeContribution } from "./testing/bill-venue.js";
@@ -16,7 +15,7 @@ import { bookedParty } from "./testing/booked-party.js";
 import { bookingPaymentCredit } from "./testing/booking-payment-credit.js";
 import { cancelBillOnTill } from "./testing/cancel-bill.js";
 import { cancelItemHttp, cancelReasonId } from "./testing/cancel-line.js";
-import { newDayCloseJob } from "./testing/day-close-job.js";
+import { keepFromNextDayClose, newDayCloseJob } from "./testing/day-close-job.js";
 import {
   dayCloseReopenedSteps,
   provisionDayCloseVenue,
@@ -50,7 +49,7 @@ beforeEach(() => {
   venue().db.update(incidents).set({ acknowledgedAt: new Date().toISOString() }).run();
 });
 afterEach(async () => {
-  await inTx(venue(), (tx) => leaveOpenBillsForStaffTx(tx, "restore"));
+  await keepFromNextDayClose(venue());
   await venue().db.delete(dayReports);
   vi.useRealTimers();
 });

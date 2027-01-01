@@ -1495,8 +1495,9 @@ comandes del Taulell. Els plats que cobra depenen del compte:
 - **Imprès, reobert o amb diners cobrats:** hi queden tots els plats enviats a la cuina. Un plat que no s’ha
   enviat, com ara un en espera, es treu, encara que en una caixa ja s’hagi cobrat tot l’import: en aquest cas, el
   tiquet es corregeix. El plat continua al compte si has corregit aquell tiquet per tornar diners, tret que
-  fossin tots per altres plats. També hi continua si vas deixar aquesta correcció sense acabar o si, després
-  d’emetre el tiquet, el local va passar a un altre servidor o es va fer una restauració.
+  fossin tots per altres plats. També hi continua si vas deixar aquesta correcció sense acabar. En un compte
+  pagat que està tancat quan acaba la jornada, també hi continua si, després d’emetre el tiquet, el local va passar a un altre
+  servidor o es va fer una restauració.
 
 Abans d’aquella hora, marca els plats que has servit i envia els que encara vulguis servir: a un compte d’un dia
 anterior no s’hi poden afegir més plats.
@@ -1527,11 +1528,11 @@ Waitron també cancel·la els plats que queden a la cistella d’un compte. Una 
 oberta. També continua obert un compte amb un cobrament o una devolució en curs, fins que s’acaba.
 Més o menys una hora després del final de la jornada, **Avisos** indica el compte
 que no es pot tancar per un error, o per un cobrament o una devolució encara en curs.
-Un compte que aquest servidor ha trobat obert després d’un canvi d’emergència o d’una restauració
-continua obert fins que hi [responguis **La taula ja ha pagat?**](table-service.md#copied-bill). Després d’un
-canvi d’emergència, també es pot tancar tot sol quan torna l’antic servidor. Si el tiquet es va emetre abans del
-canvi o de la restauració, el compte i la taula continuen oberts encara que hi responguis, fins que tanquis el compte
-o torni l’antic servidor i els seus registres mostrin que s’hi va pagar.
+Un compte que aquest servidor ha trobat obert després d’un canvi d’emergència o d’una restauració també es
+tanca si ja té tiquet, encara que ningú hagi [respost **La taula ja ha pagat?**](table-service.md#copied-bill). Si
+encara queden diners per cobrar, la taula continua ocupada fins que algú respongui. Si ningú no ha respost, un plat
+en espera continua al compte quan ja constava al tiquet. Un compte sense tiquet continua obert fins que algú
+respongui. Després d’un canvi d’emergència, tots dos també es poden tancar sols quan torna l’antic servidor.
 
 Si el servidor emet un tiquet al tancament de la jornada sense el nom de ningú del personal, **Mostra els detalls**, a **Comandes**, mostra **El servidor, al tancament de la jornada** al costat del tiquet.
 
@@ -1686,8 +1687,7 @@ sense respondre. La caixa la torna a fer la pròxima vegada que obris el compte.
 En un compte reobert, **Retorna** pregunta **Ja s’ha retornat?**, perquè és possible que els diners es retornessin al servidor anterior. Tria **Ves a la devolució** per continuar. Si l’import pagat de més ja s’hi va retornar, tria **Fora de Waitron** a la finestra de devolució per registrar-lo. **Conserva com a propina** fa la mateixa pregunta: tria **No s’ha retornat** i torna a triar **Conserva com a propina**, o torna al compte i tria **Retorna** si els diners ja es van retornar.
 
 - **No ha pagat: compte normal** el torna a deixar com un compte ordinari. Cobra amb **Cobra** com
-  sempre. Si el compte és d’un dia anterior i el tiquet no es va emetre abans del canvi o de la
-  restauració, cobra’l de seguida: Waitron el pot tancar tot sol en qualsevol moment. Si no s’ha imprès, no té
+  sempre. Si el compte és d’un dia anterior, cobra’l de seguida: Waitron el pot tancar tot sol en qualsevol moment. Si no s’ha imprès, no té
   diners cobrats i cap dels seus plats es va marcar com a servit, Waitron el cancel·la.
   Si el servidor anterior torna i els seus registres mostren que va emetre el tiquet d’aquest compte i el va cobrar, i
   aquest servidor no n’ha emès cap, Waitron el tanca com a pagat al servidor anterior, tret que des
@@ -1707,6 +1707,12 @@ Cobra la resta com sempre.
 Si la caixa indica que un compte que ja conté un pagament no es pot tancar com a pagat a l’antic servidor,
 tria **Enrere** i després **No ha pagat**, i registra de la mateixa manera el que els clients van pagar a l’antic servidor.
 No tornis a cobrar l’import, perquè cobraries dues vegades.
+
+Si **Avisos** diu que una venda s’ha corregit en més d’un servidor, compara el compte amb el que van prendre els clients.
+Si l’import no és correcte, tria **Reobre el compte** i després **Tanca**. Si en lloc d’això la caixa ofereix **Cobra**, per
+uns diners que els clients no deuen, registra’ls com a **Efectiu** sense cobrar-los. Després obre el compte tancat a
+**Comptes** i fes servir **Retorna** per retornar aquest import en efectiu. El compte el continuarà mostrant com a pendent:
+no el cobris. Si l’import encara no és correcte, revisa’l amb el teu assessor.
 
 ## Comandes en línia per recollir {#copied-collection}
 

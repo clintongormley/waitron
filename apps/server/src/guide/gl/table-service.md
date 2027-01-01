@@ -1605,8 +1605,8 @@ pedidos de Mostrador. Os pratos que cobra dependen da conta:
 - **Impresa, reaberta ou con diñeiro cobrado:** quedan todos os pratos enviados á cociña. Un prato que non se
   enviou, como un en espera, retírase, aínda que nunha caixa xa se cobrase todo o importe: nese caso, o
   tícket corríxese. O prato segue na conta se corrixiches ese tícket para devolver diñeiro, agás que fose todo por
-  outros pratos. Tamén segue se deixaches esa corrección sen rematar ou se, despois de emitir o tícket, o local
-  pasou a outro servidor ou se fixo unha restauración.
+  outros pratos. Tamén segue se deixaches esa corrección sen rematar. Nunha conta pagada que está pechada ao
+  rematar a xornada, tamén segue se, despois de emitir o tícket, o local pasou a outro servidor ou se fixo unha restauración.
 
 Antes desa hora, marca os pratos que serviches e envía os que aínda queiras servir: a unha conta dun día anterior
 non se lle poden engadir máis.
@@ -1637,12 +1637,11 @@ Waitron tamén cancela os pratos que quedan na cesta dunha conta. Un pedido en l
 aberto. Tamén segue aberta unha conta cun cobro ou unha devolución en curso, ata que remate.
 Máis ou menos unha hora despois de rematar a xornada, **Avisos** indica a conta
 que non se pode pechar por un erro, ou por un cobro ou unha devolución aínda en curso.
-Se o servidor atopou a
-conta aberta tras un cambio de emerxencia ou unha restauración, seguirá aberta ata que
-[respondas a **Pagou esta mesa?**](table-service.md#copied-bill). Tras un cambio de emerxencia,
-tamén pode pecharse soa cando volva o servidor anterior. Se o seu tícket se emitiu antes do cambio ou da
-restauración, a conta e a mesa seguen abertas aínda que respondas, ata que peches a conta ou
-volva o servidor anterior e os seus rexistros mostren que se pagou alí.
+Unha conta que este servidor atopou aberta tras un cambio de emerxencia ou unha restauración tamén se pecha
+se xa ten tícket, aínda que ninguén [respondese a **Pagou esta mesa?**](table-service.md#copied-bill). Se aínda queda
+diñeiro por cobrar, a mesa segue ocupada ata que alguén responda. Se ninguén respondeu, un prato en espera segue na
+conta cando xa figuraba no tícket. Unha conta sen tícket segue aberta ata que alguén responda. Tras un cambio de
+emerxencia, as dúas tamén poden pecharse soas cando volva o servidor anterior.
 
 Se o servidor emite un tícket ao peche da xornada sen o nome de ninguén do persoal, **Amosa os detalles**, en **Pedidos**, mostra **O servidor, ao peche da xornada** a carón do tícket.
 
@@ -1800,9 +1799,8 @@ con esa conta.
 Nunha conta reaberta, **Devolve** pregunta **Xa se devolveu?**, porque pode que os cartos se devolvesen no servidor anterior. Escolle **Vai á devolución** para continuar. Se o pagado de máis xa se devolveu alí, escolle **Fóra de Waitron** na xanela de devolución para rexistralo. **Deixa 5,00 € de propina** fai a mesma pregunta: escolle **Non se devolveu** e volve escoller **Deixa 5,00 € de propina**, ou volve á conta e escolle **Devolve** se os cartos xa se devolveron.
 
 - **Sen pagar: conta normal** volve deixar a conta coma calquera outra. Cobra con **Cobra** como
-  de costume. Se a conta é dun día anterior e o seu tícket non se emitiu antes do cambio ou da restauración,
-  cóbraa axiña: Waitron pode pechala pola súa conta en calquera momento. Se non se imprimiu, non ten diñeiro
-  cobrado e ningún dos seus pratos se marcou como servido, Waitron cancélaa.
+  de costume. Se a conta é dun día anterior, cóbraa axiña: Waitron pode pechala pola súa conta en calquera momento.
+  Se non se imprimiu, non ten diñeiro cobrado e ningún dos seus pratos se marcou como servido, Waitron cancélaa.
   Se o servidor anterior volve e os seus rexistros mostran que emitiu o tícket desta conta e a cobrou, e este
   servidor non emitiu ningún, Waitron péchaa como pagada no servidor anterior, agás que desde entón
   cambiases os seus pratos ou cobrases algo aquí.
@@ -1821,6 +1819,12 @@ noutro punto de venda. Cobra o resto como de costume.
 Se o punto de venda avisa de que non podes pechar como pagada no servidor anterior unha conta
 que xa ten un pagamento, escolle **Atrás** e logo **Sen pagar: conta normal**. Anota do mesmo
 xeito o que pagaron no servidor anterior. Non volvas cobralo porque pagarían dúas veces.
+
+Se **Avisos** di que unha venda se corrixiu en máis dun servidor, compara a conta co que tomaron os clientes. Se o
+importe non é correcto, escolle **Reabre a conta** e logo **Pecha**. Se no seu lugar o punto de venda ofrece **Cobra**, por
+un diñeiro que os clientes non deben, anótao como **Efectivo** sen cobrarllelo. Despois abre a conta pechada en **Contas** e
+usa **Devolve** para devolver ese importe en efectivo. A conta seguirá mostrándoo como pendente: non o cobres. Se o importe
+segue sen ser correcto, revísao coa túa asesoría.
 
 ## Pedidos en liña para recoller {#copied-collection}
 

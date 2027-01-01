@@ -1494,8 +1494,8 @@ Counter orders. The dishes it charges for depend on the bill:
 - **Printed, reopened, or with a payment on it:** every dish sent to the kitchen stays. A dish never sent, such
   as one on hold, comes off, even if a till has already taken the full amount: that receipt is then corrected.
   The dish stays on if you have corrected that receipt to give money back, unless it was all for other
-  dishes. It also stays on if you left that correction unfinished, or if the venue moved to another box or was
-  restored after the receipt was issued.
+  dishes. It also stays on if you left that correction unfinished. On a paid bill that is closed when the day ends, it
+  also stays on if the venue moved to another box or was restored after the receipt was issued.
 
 Before then, mark the dishes you have served and send any you still want: a bill from an earlier day takes no
 more dishes.
@@ -1525,11 +1525,11 @@ Waitron also cancels any dishes left in a bill's basket. An online order for a l
 So does a bill with a payment or refund under way, until it finishes.
 About an hour after the day ends, **Alerts** names a bill
 that cannot close because of an error, or a payment or refund still under way.
-A bill this box found open after an emergency switch or a restore
-stays open until you [answer **Has this table paid?**](table-service.md#copied-bill) for it. After an
-emergency switch, it can also close by itself when the old box returns. If its receipt was issued before the
-switch or restore, the bill and its table stay open even after you answer, until you close the bill or the old
-box returns and its records show it was paid there.
+A bill this box found open after an emergency switch or a restore closes too if it already has a receipt,
+even if nobody has [answered **Has this table paid?**](table-service.md#copied-bill). If money is still owed on it,
+its table stays taken until someone answers. If nobody has answered, a dish on hold stays on the bill when it was
+already on the receipt. A bill with no receipt stays open until someone answers. After an emergency switch,
+either kind can also close by itself when the old box returns.
 
 If the box issues a receipt at day end without a staff name, **View details** in **Orders** shows **The box, at the day close** beside it.
 
@@ -1683,7 +1683,7 @@ unanswered. The till asks again the next time you work on the bill.
 On a reopened bill, **Refund** asks **Already refunded?** instead, because the money may have been refunded on the old box. Choose **Go to Refund** to continue. If the overpaid amount was already refunded there, choose **Outside Waitron** in the refund window to record it. **Keep as tip** asks the same question: choose **Not refunded** and then **Keep as tip** again, or go back to the bill and choose **Refund** if the money was already refunded.
 
 - **Not paid: treat as a normal bill** makes it an ordinary bill again. Take payment with **Pay** as
-  usual. If the bill is from an earlier day and its receipt was not issued before the switch or restore, do it
+  usual. If the bill is from an earlier day, do it
   straight away: Waitron can close it by itself at any time. If it was never printed, has no money on it and none
   of its dishes was marked as served, Waitron cancels it. If the old box returns and its records show it issued
   this bill's receipt and took the payment, and this box has issued none, Waitron closes it as
@@ -1703,6 +1703,12 @@ Take the rest as usual.
 If the till says a bill that already holds a payment cannot be closed as paid on the old box,
 choose **Back**, then **Not paid**, and record what the guests paid on the old box the same way.
 Do not take it again: that charges them twice.
+
+If **Alerts** says that a sale was corrected on more than one box, compare the bill with what the guests had. If
+its amount is wrong, choose **Reopen bill**, then **Close**. If the till offers **Pay** instead, for money the guests do
+not owe, record it as **Cash** without taking it from them. Then open the closed bill in **Bills** and use **Refund** to
+give that amount back in cash. The bill goes on showing it as owed: do not collect it. If the amount is still wrong,
+check it with your adviser.
 
 ## Online orders for collection {#copied-collection}
 

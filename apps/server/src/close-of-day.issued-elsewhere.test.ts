@@ -6,13 +6,14 @@ import { insertAttempting } from "@waitron/payments";
 import { decimal, workingOrderId as brandWorkingOrderId } from "@waitron/shared";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { DAILY_REPORT_MAIL_SETTINGS } from "./daily-report-mail-settings.js";
-import { overpaidBillAlertSource } from "./overpaid-bill-alert.js";
+import { raiseCorrectedTwice } from "./bill-refund-alerts.js";
 import { addDish, seatedWithOneHeld } from "./testing/added-dish.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, seatedWith, statusOf, strandedPending } from "./testing/bill-venue.js";
+import { print, reopen, steps } from "./testing/bill-steps.js";
 import { newDayCloseJob } from "./testing/day-close-job.js";
 import { dayCloseReopenedSteps } from "./testing/day-close-reopened-steps.js";
-import { printBill } from "./testing/split-after-print-fixture.js";
+import { payInCash, printBill } from "./testing/split-after-print-fixture.js";
 import {
   answerNotPaid,
   comesBack,
@@ -73,11 +74,6 @@ async function closeDay(box: AdvanceVenue) {
   return { ...job, stuckBills, nextMinute: () => job.pass(new Date(at.getTime() + 60_000)) };
 }
 
-const leftOpen = (workingOrderId: string) => ({
-  event: "close_of_day.left_open",
-  fields: { workingOrderId, reason: "reopened" },
-});
-
 const filedFor = ({ venue }: AdvanceVenue, saleId: string) =>
   venue.db
     .all<{ total: number }>(
@@ -86,37 +82,42 @@ const filedFor = ({ venue }: AdvanceVenue, saleId: string) =>
     )
     .map(({ total }) => total);
 
+/** How many receipts the alert for two boxes' corrections or receipts names. */
+async function saidTwice({ venue: { db } }: AdvanceVenue) {
+  await raiseCorrectedTwice(db, new Date());
+  return db.all(sql`select id from incidents where code = 'bill.corrected_twice'`).length;
+}
+
+const REOPENED = {
+  "printed, all sent": printedThenReopened,
+  "paid, a dish on hold": paidOneHeldThenReopened,
+};
+
 it.each([
-  ["printed and all sent", "nothing", "before", printedThenReopened, [3000], "30.00"],
-  ["printed and all sent", "a dish off", "before", printedThenReopened, [3000, -1000], "20.00"],
-  ["printed and all sent", "a dish off", "after", printedThenReopened, [3000, -1000], "20.00"],
-  ["paid with a dish on hold", "nothing", "before", paidOneHeldThenReopened, [3000], "30.00"],
-  [
-    "paid with a dish on hold",
-    "a dish off",
-    "before",
-    paidOneHeldThenReopened,
-    [3000, -1000],
-    "20.00",
-  ],
-  [
-    "paid with a dish on hold",
-    "a dish off",
-    "after",
-    paidOneHeldThenReopened,
-    [3000, -1000],
-    "20.00",
-  ],
+  ["answered", "printed, all sent", "nothing", "before", [3000], "30.00", 0],
+  ["answered", "printed, all sent", "a dish off", "before", [3000, -1000], "20.00", 0],
+  ["answered", "printed, all sent", "a dish off", "after", [3000, -1000], "20.00", 0],
+  ["answered", "paid, a dish on hold", "nothing", "before", [3000, -1000], "20.00", 0],
+  ["answered", "paid, a dish on hold", "a dish off", "before", [3000, -1000], "20.00", 0],
+  ["answered", "paid, a dish on hold", "a dish off", "after", [3000, -1000, -1000], "10.00", 1],
+  ["not answered", "printed, all sent", "nothing", "before", [3000], "30.00", 0],
+  ["not answered", "printed, all sent", "a dish off", "before", [3000, -1000], "20.00", 0],
+  ["not answered", "printed, all sent", "a dish off", "after", [3000, -1000], "20.00", 0],
+  // Its dish on hold stays, as the old box may have served and charged it.
+  ["not answered", "paid, a dish on hold", "nothing", "before", [3000], "30.00", 0],
+  ["not answered", "paid, a dish on hold", "a dish off", "before", [3000, -1000], "20.00", 0],
+  ["not answered", "paid, a dish on hold", "a dish off", "after", [3000, -1000], "20.00", 0],
 ] as const)(
-  "leaves open a bill reopened on the box it took over from, %s, with %s after the last copy, its records back %s the close",
-  async (_, taken, returned, setUp, filed, agencyHolds) => {
+  "closes a bill reopened on the box it took over from, %s, %s, with %s after the last copy, its records back %s the close",
+  async (answered, state, taken, returned, filed, agencyHolds, alerts) => {
     const old = await provisionOldBox(main.db);
-    const billId = await setUp(old);
+    const billId = await REOPENED[state](old);
     const saleId = await on(old).receipts.ownSale(billId);
     const { tabId: another } = await seatedWith(old.venue, "Octopus");
     const now = await takeOverOnCopy(old);
     if (taken !== "nothing") await takeOffCroquettes(old, billId);
-    for (const id of [billId, another]) await answerNotPaid(now, id);
+    await answerNotPaid(now, another);
+    if (answered === "answered") await answerNotPaid(now, billId);
     if (returned === "before") await comesBack(old, now);
     const reports = await dailyReports(now);
     const job = await closeDay(now);
@@ -127,18 +128,102 @@ it.each([
     expect(await statusOf(now.venue, another)).toBe("placed");
     if (returned === "after") await comesBack(old, now);
     expect(await job.nextMinute()).toBeNull();
-    expect(job.logged.filter(({ event }) => event.endsWith("left_open"))).toEqual([
-      leftOpen(billId),
-    ]);
-    expect(await statusOf(now.venue, billId)).toBe("open");
-    expect(on(now).reopeningOf(billId).how).toBeNull();
+    expect(job.logged.filter(({ event }) => event.endsWith("left_open"))).toEqual([]);
+    expect(await statusOf(now.venue, billId)).toBe(state.startsWith("paid") ? "settled" : "placed");
+    expect(on(now).reopeningOf(billId).how).toBe("day_close");
+    expect(on(now).closedByBox(billId)).not.toEqual([]);
     expect(filedFor(now, saleId)).toEqual(filed);
+    expect(await saidTwice(now)).toBe(alerts);
     const agency = standInAgency();
     await agency.file(now);
     // The other bill's 20.00 is this box's own.
     expect(agency.holds(now)).toBe((Number(agencyHolds) + 20).toFixed(2));
   },
 );
+
+it.each([
+  ["paid", "the same dish", "Croquettes", "before", [3000, -1000], "20.00", 0],
+  ["paid", "the other dish", "Octopus", "before", [3000, -1000, -1000], "10.00", 1],
+  ["paid", "the same dish", "Croquettes", "after", [3000, -1000, -1000], "10.00", 1],
+  ["never paid", "the same dish", "Croquettes", "before", [3000, -1000], "20.00", 0],
+  ["never paid", "the same dish", "Croquettes", "after", [3000, -1000, -1000], "10.00", 1],
+] as const)(
+  "closes a bill %s, the Croquettes off on the old box and %s off here (%s), records back %s the close",
+  async (state, _, dish, returned, filed, agencyHolds, alerts) => {
+    const old = await provisionOldBox(main.db);
+    const { tabId: billId } = await on(old).printedUnpaid("unserved");
+    if (state === "paid") await payInCash(old.venue, billId, "30.00");
+    await reopen(old, billId);
+    const saleId = await on(old).receipts.ownSale(billId);
+    const now = await takeOverOnCopy(old);
+    await takeOffCroquettes(old, billId);
+    await answerNotPaid(now, billId);
+    await on(now).onAdvance.cancel(billId, dish);
+    if (returned === "before") await comesBack(old, now);
+    const job = await closeDay(now);
+
+    expect(await job.pass()).toBeNull();
+    if (returned === "after") await comesBack(old, now);
+
+    expect(job.stuckBills.current).toEqual([]);
+    expect(on(now).closedByBox(billId)).toHaveLength(1);
+    expect(filedFor(now, saleId)).toEqual(filed);
+    expect(await saidTwice(now)).toBe(alerts);
+    const agency = standInAgency();
+    await agency.file(now);
+    expect(agency.holds(now)).toBe(agencyHolds);
+
+    if (returned === "before") return;
+    await steps(reopen, print)(now, billId);
+    await agency.file(now);
+    expect(filedFor(now, saleId)).toEqual([...filed, 1000]);
+    expect(agency.holds(now)).toBe("20.00");
+  },
+);
+
+it("takes a dish on hold added after the receipt off a reopened bill nobody answered for, filing nothing", async () => {
+  const old = await provisionOldBox(main.db);
+  const billId = await printedThenReopened(old);
+  const party = { partyId: on(old).partyOf(billId), tabId: billId };
+  await addDish(old.venue, party, old.venue.offerFor("Croquettes"), "hold");
+  const now = await takeOverOnCopy(old);
+
+  expect(await (await closeDay(now)).pass()).toBeNull();
+
+  expect(filedHereFor(now, billId)).toEqual([3000]);
+  expect(on(now).closedByBox(billId)).toEqual([["Croquettes"]]);
+});
+
+it("settles a printed bill nobody answered for, whose payment covers what is left on it", async () => {
+  const old = await provisionOldBox(main.db);
+  const { tabId: billId } = await on(old).printedUnpaid("unserved");
+  await payInCash(old.venue, billId, "20.00");
+  await reopen(old, billId);
+  const now = await takeOverOnCopy(old);
+  await on(now).onAdvance.cancel(billId, "Croquettes");
+
+  expect(await (await closeDay(now)).pass()).toBeNull();
+
+  expect(filedHereFor(now, billId)).toEqual([3000, -1000]);
+  expect(await statusOf(now.venue, billId)).toBe("settled");
+});
+
+it("leaves open a bill with no receipt that nobody answered for, its receipt then back from the old box", async () => {
+  const old = await provisionOldBox(main.db);
+  const party = await seatedWith(old.venue, "Octopus", "Croquettes");
+  const { tabId: billId } = party;
+  const now = await takeOverOnCopy(old);
+  await on(old).settled.pay(billId, "cash", "30.00");
+  const job = await closeDay(now);
+
+  expect(await job.pass()).toBeNull();
+
+  expect(job.stuckBills.current).toEqual([]);
+  expect(await statusOf(now.venue, billId)).toBe("open");
+  await comesBack(old, now);
+  expect(filedHereFor(now, billId)).toEqual([]);
+  expect(await agencyHolds(now)).toBe("30.00");
+});
 
 /** A table's 30.00 bill printed and not paid, its Croquettes on hold when `held`. */
 async function printedNotPaid(box: AdvanceVenue, held: boolean) {
@@ -149,15 +234,20 @@ async function printedNotPaid(box: AdvanceVenue, held: boolean) {
 }
 
 it.each([
-  ["with a dish on hold", "nothing", "before", true, [3000], "30.00"],
-  ["with a dish on hold", "a dish off", "before", true, [3000, -1000], "20.00"],
-  ["with a dish on hold", "a dish off", "after", true, [3000, -1000], "20.00"],
-  ["all sent", "nothing", "before", false, [3000], "30.00"],
-  ["all sent", "a dish off", "before", false, [3000, -1000], "20.00"],
-  ["all sent", "a dish off", "after", false, [3000, -1000], "20.00"],
+  ["with a dish on hold", "nothing", "before", "answered", [3000, -1000], 2000, "20.00"],
+  ["with a dish on hold", "a dish off", "before", "answered", [3000, -1000], 2000, "20.00"],
+  ["with a dish on hold", "a dish off", "after", "answered", [3000, -1000, -1000], 2000, "10.00"],
+  ["all sent", "nothing", "before", "answered", [3000], 3000, "30.00"],
+  ["all sent", "a dish off", "before", "answered", [3000, -1000], 2000, "20.00"],
+  ["all sent", "a dish off", "after", "answered", [3000, -1000], 3000, "20.00"],
+  ["with a dish on hold", "nothing", "before", "not answered", [3000], 3000, "30.00"],
+  ["with a dish on hold", "a dish off", "before", "not answered", [3000, -1000], 2000, "20.00"],
+  ["with a dish on hold", "a dish off", "after", "not answered", [3000, -1000], 3000, "20.00"],
+  ["all sent", "nothing", "before", "not answered", [3000], 3000, "30.00"],
 ] as const)(
-  "leaves an unpaid bill printed on the box it took over from, %s, with %s after the last copy, its records back %s the close",
-  async (_, taken, returned, held, filed, agencyHolds) => {
+  "leaves unpaid a bill printed on the box it took over from, %s, with %s after the last copy, its records back %s the close, %s",
+  async (dishes, taken, returned, answered, filed, owing, agencyHolds) => {
+    const held = dishes !== "all sent";
     const old = await provisionOldBox(main.db);
     const { tabId: billId, partyId } = await printedNotPaid(old, held);
     const saleId = await on(old).receipts.ownSale(billId);
@@ -167,7 +257,8 @@ it.each([
       await on(old).reopen(billId);
       await takeOffCroquettes(old, billId);
     }
-    for (const id of [billId, another]) await answerNotPaid(now, id);
+    await answerNotPaid(now, another);
+    if (answered === "answered") await answerNotPaid(now, billId);
     if (returned === "before") await comesBack(old, now);
     const reports = await dailyReports(now);
     const job = await closeDay(now);
@@ -181,10 +272,11 @@ it.each([
     expect(await statusOf(now.venue, billId)).toBe("placed");
     expect(
       now.venue.db.get(sql`select state,
-        (select count(*) from unpaid_departures where working_order_id = ${billId}) as leftUnpaid
+        (select amount from unpaid_departures where working_order_id = ${billId}) as leftUnpaid
         from parties where id = ${partyId}`),
-    ).toEqual({ state: "open", leftUnpaid: 0 });
-
+      // The table waits for staff to answer.
+    ).toEqual({ state: answered === "answered" ? "closed" : "open", leftUnpaid: owing });
+    expect(on(now).closedByBox(billId)).toHaveLength(1);
     expect(filedFor(now, saleId)).toEqual(filed);
     const agency = standInAgency();
     await agency.file(now);
@@ -203,11 +295,16 @@ async function cardUnderWay({ venue }: AdvanceVenue) {
 }
 
 it.each([
-  ["left exactly paid", (box: AdvanceVenue) => on(box).settled.owingTen(), ["Croquettes"]],
-  ["emptied", (box: AdvanceVenue) => on(box).printedUnpaid("unserved"), ["Croquettes", "Octopus"]],
+  ["left exactly paid", (box: AdvanceVenue) => on(box).settled.owingTen(), ["Croquettes"], -1000],
+  [
+    "emptied",
+    (box: AdvanceVenue) => on(box).printedUnpaid("unserved"),
+    ["Croquettes", "Octopus"],
+    -3000,
+  ],
 ] as const)(
-  "names under Alerts a bill from the box it took over from, %s by a change here, and files nothing",
-  async (_, setUp, cancelled) => {
+  "closes a bill from the box it took over from, %s by a change here, and names it under no alert",
+  async (_, setUp, cancelled, filed) => {
     const old = await provisionOldBox(main.db);
     const { tabId: billId } = await setUp(old);
     const saleId = await on(old).receipts.ownSale(billId);
@@ -224,14 +321,10 @@ it.each([
     expect(await job.nextMinute()).toBeNull();
 
     expect(await reports()).toBe(1);
-    expect(job.logged).toEqual([leftOpen(billId)]);
-    expect(await statusOf(now.venue, billId)).toBe("open");
-    expect(filedFor(now, saleId)).toEqual([3000]);
-    const at = (await on(now).nextDayClose()).at;
-    const alerts = await inTx(now.venue, (tx) =>
-      overpaidBillAlertSource(job.stuckBills).read({ tx, now: at }),
-    );
-    expect(alerts.map(({ key }) => key)).toEqual([`bill.day_close_stuck:${billId}`]);
+    expect(on(now).reopeningOf(billId).how).toBe("day_close");
+    expect(await statusOf(now.venue, billId)).toBe("settled");
+    expect(filedFor(now, saleId)).toEqual([3000, filed]);
+    expect(job.stuckBills.current).toEqual([]);
   },
 );
 
@@ -252,7 +345,7 @@ it("still closes an unpaid bill this box printed after taking over", async () =>
   ).toEqual({ state: "closed", leftUnpaid: 2000 });
 });
 
-it("leaves open a new bill whose dish came off such a bill, files nothing, and names the new bill", async () => {
+it("corrects such a bill, then issues the new bill its dish went to, stopping at neither", async () => {
   const old = await provisionOldBox(main.db);
   const billId = await printedThenReopened(old);
   const saleId = await on(old).receipts.ownSale(billId);
@@ -263,13 +356,14 @@ it("leaves open a new bill whose dish came off such a bill, files nothing, and n
 
   expect(await job.pass()).toBeNull();
 
-  expect(job.stuckBills.current).toEqual([second]);
-  expect(job.logged).toEqual([leftOpen(billId)]);
-  expect(await statusOf(now.venue, second)).toBe("open");
-  expect(filedFor(now, saleId)).toEqual([3000]);
+  expect(job.stuckBills.current).toEqual([]);
+  for (const id of [billId, second]) expect(await statusOf(now.venue, id)).toBe("placed");
+  expect(filedFor(now, saleId)).toEqual([3000, -1000]);
+  expect(filedHereFor(now, second)).toEqual([1000]);
+  expect(await agencyHolds(now)).toBe("30.00");
 });
 
-it("leaves open a bill whose receipt's series was retired, as a restore or a change of producer does", async () => {
+it("closes a reopened bill whose receipt's series was retired, as a restore or a change of producer does", async () => {
   const box = await provisionOldBox(main.db);
   const billId = await printedThenReopened(box);
   const saleId = await on(box).receipts.ownSale(billId);
@@ -279,31 +373,9 @@ it("leaves open a bill whose receipt's series was retired, as a restore or a cha
   expect(await job.pass()).toBeNull();
 
   expect(job.stuckBills.current).toEqual([]);
-  expect(job.logged).toEqual([leftOpen(billId)]);
-  expect(await statusOf(box.venue, billId)).toBe("open");
+  expect(on(box).reopeningOf(billId).how).toBe("day_close");
+  expect(on(box).closedByBox(billId)).toHaveLength(1);
   expect(filedFor(box, saleId)).toEqual([3000]);
-});
-
-it("logs a bill again in the same business day when it is left open for another reason, and once for each", async () => {
-  const box = await provisionOldBox(main.db);
-  const billId = await printedThenReopened(box);
-  // The new bill, still to be issued, makes the day close look again each minute.
-  await on(box).moveToNewBill(billId);
-  const copied = (mark: number) =>
-    main.db.run(sql`update working_orders set before_restore = ${mark} where id = ${billId}`);
-  const job = await closeDay(box);
-
-  copied(1);
-  for (let look = 0; look < 2; look++) expect(await job.pass()).toBeNull();
-  copied(0);
-  await main.db.update(invoiceSeries).set({ retiredAt: new Date() });
-  for (let look = 0; look < 2; look++) expect(await job.pass()).toBeNull();
-
-  const first = { workingOrderId: billId, reason: "copied_bill_unanswered" };
-  expect(job.logged).toEqual([
-    { event: "close_of_day.left_open", fields: first },
-    leftOpen(billId),
-  ]);
 });
 
 it("still closes a bill reopened on the box that issued its receipt after taking over", async () => {

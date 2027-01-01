@@ -6,14 +6,13 @@ import * as aeat from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
 import { loginWithPin } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { computeDailyClose } from "@waitron/reporting";
-import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { keptClosedByBox } from "./closed-by-box.js";
 import { listOrders } from "./orders-list.js";
 import { seatedWithOneHeld } from "./testing/added-dish.js";
 import { provisionAdvanceVenue, type AdvanceVenue } from "./testing/advance-bills.js";
 import * as venues from "./testing/bill-venue.js";
 import * as cancels from "./testing/cancel-bill.js";
-import { newDayCloseJob } from "./testing/day-close-job.js";
+import { keepFromNextDayClose, newDayCloseJob } from "./testing/day-close-job.js";
 import { sentCounterOrder, storeCash } from "./testing/exactly-paid-fixture.js";
 import { issueOrderInvoice } from "./testing/issue-order.js";
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
@@ -43,7 +42,7 @@ const v = () => av.venue;
 const inTx = <T>(work: Parameters<typeof venues.inTx<T>>[1]) => venues.inTx(v(), work);
 const settled = settledBillSteps(v);
 afterEach(async () => {
-  await inTx((tx) => leaveOpenBillsForStaffTx(tx, "restore"));
+  await keepFromNextDayClose(v());
   vi.useRealTimers();
 });
 

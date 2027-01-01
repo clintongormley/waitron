@@ -1550,8 +1550,8 @@ con los pedidos de mostrador. Los platos que cobra dependen de la cuenta:
 - **Impresa, reabierta o con dinero cobrado:** quedan todos los platos enviados a la cocina. Un plato que no se
   envió, como uno en espera, se quita, aunque en una caja ya se haya cobrado todo el importe: en ese caso, el
   ticket se corrige. El plato sigue en la cuenta si corregiste ese ticket para devolver dinero, salvo que fuera
-  todo por otros platos. También sigue si dejaste esa corrección sin terminar o si, después de emitir el
-  ticket, el local pasó a otro servidor o se hizo una restauración.
+  todo por otros platos. También sigue si dejaste esa corrección sin terminar. En una cuenta pagada que está
+  cerrada al terminar el día, también sigue si, después de emitir el ticket, el local pasó a otro servidor o se hizo una restauración.
 
 Antes de esa hora, marca los platos que has servido y envía los que aún quieras servir: a una cuenta de un día
 anterior no se le pueden añadir más.
@@ -1582,12 +1582,11 @@ Waitron también cancela los platos que quedan en la cesta de una cuenta. Un ped
 abierto. También sigue abierta una cuenta con un cobro o una devolución en curso, hasta que termine.
 Más o menos una hora después de terminar el día, **Avisos** indica la cuenta
 que no se puede cerrar por un error, o por un cobro o una devolución aún en curso.
-Una cuenta que este servidor
-encontró abierta tras un traspaso de emergencia o una restauración sigue abierta hasta que
-[respondas **¿Ha pagado esta mesa?**](table-service.md#copied-bill) para ella. Tras un traspaso de
-emergencia, también puede cerrarse sola al volver el servidor anterior. Si su ticket se emitió antes del
-traspaso o de la restauración, la cuenta y su mesa siguen abiertas aunque respondas, hasta que cierres la cuenta o
-el servidor anterior vuelva y sus registros muestren que se pagó allí.
+Una cuenta que este servidor encontró abierta tras un traspaso de emergencia o una restauración también se
+cierra si ya tiene ticket, aunque nadie haya [respondido **¿Ha pagado esta mesa?**](table-service.md#copied-bill).
+Si aún queda dinero por cobrar, su mesa sigue ocupada hasta que alguien responda. Si nadie ha respondido, un plato
+en espera sigue en la cuenta cuando ya figuraba en el ticket. Una cuenta sin ticket sigue abierta hasta que alguien
+responda. Tras un traspaso de emergencia, las dos también pueden cerrarse solas al volver el servidor anterior.
 
 Si el servidor emite un ticket al cierre del día sin el nombre de nadie del personal, **Ver detalle**, en **Pedidos**, muestra **El servidor, al cierre del día** junto al ticket.
 
@@ -1743,8 +1742,7 @@ fuera del panel. La caja vuelve a preguntar la próxima vez que trabajes con esa
 En una cuenta reabierta, **Devolver** pregunta **¿Ya se ha devuelto?**, porque puede que el dinero se haya devuelto en el servidor anterior. Elige **Ir a la devolución** para continuar. Si lo pagado de más ya se devolvió allí, elige **Fuera de Waitron** en la ventana de devolución para registrarlo. **Dejar de propina** hace la misma pregunta: elige **No se ha devuelto** y vuelve a elegir **Dejar de propina**, o vuelve a la cuenta y elige **Devolver** si el dinero ya se devolvió.
 
 - **No ha pagado: cuenta normal** la convierte de nuevo en una cuenta normal. Cóbrala
-  con **Cobrar** como siempre. Si la cuenta es de un día anterior y su ticket no se emitió antes del
-  traspaso o de la restauración, cóbrala enseguida: Waitron puede cerrarla por su cuenta en cualquier momento.
+  con **Cobrar** como siempre. Si la cuenta es de un día anterior, cóbrala enseguida: Waitron puede cerrarla por su cuenta en cualquier momento.
   Si no se ha impreso, no tiene dinero cobrado y ninguno de sus platos se marcó como servido, Waitron la cancela.
   Si el servidor anterior vuelve y sus registros muestran que emitió el ticket de esta cuenta y la cobró, y este
   servidor no ha emitido ninguno, Waitron la cierra como pagada en el servidor anterior, salvo que desde entonces
@@ -1764,6 +1762,12 @@ regístralo en otra caja. Cobra el resto como siempre.
 Si la caja dice que una cuenta que ya tiene un pago no se puede cerrar como pagada en el servidor
 anterior, elige **Atrás** y después **No ha pagado**, y registra del mismo modo lo que los clientes
 pagaron en el servidor anterior. No lo cobres otra vez: pagarían dos veces.
+
+Si **Avisos** dice que una venta se corrigió en más de un servidor, compara la cuenta con lo que tomaron los clientes.
+Si el importe no es correcto, elige **Reabrir cuenta** y después **Cerrar**. Si en su lugar la caja ofrece **Cobrar**, por
+un dinero que los clientes no deben, regístralo como **Efectivo** sin cobrárselo. Después abre la cuenta cerrada en
+**Cuentas** y usa **Devolver** para devolver ese importe en efectivo. La cuenta seguirá mostrándolo como pendiente: no lo
+cobres. Si el importe sigue sin ser correcto, revísalo con tu asesor.
 
 ## Pedidos en línea para recoger {#copied-collection}
 

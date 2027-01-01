@@ -82,7 +82,6 @@ import {
   dueReopenings,
   notForLaterDay,
   openedOrPaidSql,
-  paidUncorrected,
   readyForDayClose,
   refuseMoneyMoving,
   setAside,
@@ -117,9 +116,6 @@ function moneyMovingOn(error: unknown): string | undefined {
 function leftOpenBy(error: unknown): { workingOrderId: string; reason: string } | undefined {
   if (!isAppError(error)) return undefined;
   if (hasCode(error, "bill.dish_not_made")) return { ...error.params, reason: "dish_not_made" };
-  if (hasCode(error, "bill.reopened")) return { ...error.params, reason: "reopened" };
-  if (hasCode(error, "copied_bill.unanswered"))
-    return { ...error.params, reason: "copied_bill_unanswered" };
   return undefined;
 }
 
@@ -549,7 +545,7 @@ export const STUCK_AFTER_MS = 3_600_000;
 export interface CloseOfDayJobDeps extends CloseOfDayDeps {
   /** Set by each look that tries every bill: the ids of those whose close failed, that wait on
    * another left open, or where one payment, refund or correction was moving for `STUCK_AFTER_MS`,
-   * of tables it did not free, and of those left open {@link paidUncorrected}. */
+   * and of tables it did not free. */
   stuckBills: { current: readonly string[] };
   cfg: TradingContext;
   log: Logger;
@@ -586,8 +582,6 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
   /** Since when each look has found a payment, refund or correction under way, by its own id: a bill
    * may take one ordinary payment after another. */
   let movingSince = new Map<string, number>();
-  /** The bills the last full look left open for another box's receipt, {@link paidUncorrected}. */
-  let uncorrected: string[] = [];
   // What was logged as left open since `leftOpenDay` began: a look may repeat each minute.
   let leftOpenDay = 0;
   const leftOpenLogged = new Set<string>();
@@ -623,7 +617,7 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
     });
     // Read without the write lock: each is checked again in its own transaction.
     for (const billId of billsTakingOffTooMuch(deps.db)) yield { billId, finish: correctAtClose };
-    for (const { id } of await dueUnpaid(deps.db, rule, cfg.nodeId))
+    for (const { id } of await dueUnpaid(deps.db, rule))
       yield { billId: id, finish: closePrintedAtClose };
     for (const id of dueTables(deps.db, rule)) yield { billId: id, finish: freeTableAtClose };
   }
@@ -653,7 +647,6 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
     const stuck: string[] = [];
     const unfinished: string[] = [];
     const moving = new Map<string, number>();
-    const correctionDue = cardsOnly ? uncorrected : [];
     const closeFailed = (billId: string, error: unknown, named: string) => {
       deps.log("warn", "close_of_day.issue_failed", { [named]: billId, errorCode: codeOf(error) });
       unfinished.push(billId);
@@ -665,7 +658,7 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
       moving.set(id, since);
       if (at - since >= STUCK_AFTER_MS) stuck.push(billId);
     };
-    // A copied bill needs the same hour of checks but never holds up a report.
+    // Most copied bills are not due below, but their cards need the same hour of checks.
     for (const { billId, id } of copied) observe(billId, id);
     const waitForMoney = (billId: string, moneyOn: string, named: string) => {
       let underWay: string[];
@@ -719,12 +712,6 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
             unfinished.push(billId);
             stuck.push(billId);
             queryAgain = true;
-          } else if (left.reason === "reopened") {
-            try {
-              if (await paidUncorrected(deps, cfg, billId)) correctionDue.push(billId);
-            } catch (error) {
-              closeFailed(billId, error, named);
-            }
           }
           continue;
         }
@@ -747,8 +734,7 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
     }
     if (failures.length > 0) queryAgain = true;
     movingSince = moving;
-    uncorrected = correctionDue;
-    deps.stuckBills.current = [...stuck, ...correctionDue];
+    deps.stuckBills.current = stuck;
     return { failures, unfinished, cutShort: false };
   }
 

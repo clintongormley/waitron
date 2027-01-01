@@ -132,8 +132,8 @@ export interface SourceClosing {
  * owes nothing settles.
  * `unchanged` refuses `bill.changed_since_last_close` when there is something to file; every other
  * `how` files what there is, or nothing. A `closing` function is asked before anything is filed.
- * A bill whose copied-bill question is unanswered is refused (`copied_bill.unanswered`), and so is
- * one whose dishes come to less than its advances (`bill.overpaid`), except at the day close or once {@link anotherBoxFiled}. A bill holding no dish files
+ * A bill whose copied-bill question is unanswered is refused (`copied_bill.unanswered`), except
+ * when the box closes it as `business_day_close`, and so is one whose dishes come to less than its advances (`bill.overpaid`), except at the day close or once {@link anotherBoxFiled}. A bill holding no dish files
  * a whole credit of its invoice. A customer waiting on it counts as something to file, and is filed
  * last ({@link fileWaitingCustomer}); a correction naming them is not filed again there, and the answer's `correctiveSaleId` is null. Every other reopened bill {@link nextSource} finds closes first
  * ({@link closeReopenedSourcesFirst}), but those in `closingAbove`.
@@ -159,7 +159,7 @@ export async function closeReopenedBill(
   await requireEconomicWrite(tx, cfg, deps.admission);
   await deps.backend.refuseUntilRecordable(tx, reading);
   const reopening = await openReopeningOf(tx, billId);
-  await refuseUnansweredCopiedBill(tx, [billId]);
+  if (cfg.origin.source !== "business_day_close") await refuseUnansweredCopiedBill(tx, [billId]);
   await closeReopenedSourcesFirst(
     tx,
     deps,
@@ -718,7 +718,7 @@ async function holdsADish(tx: Transaction, billId: string): Promise<boolean> {
  * each ready ({@link readySourceForDayClose}), closes it naming nobody, writing a discount that no
  * longer holds as it stands, records that the box closed it, and marks one whose day has ended left unpaid if it owes
  * ({@link leaveOwing}). Refuses `bill.reopened` for such a bill when `cfg` is neither a
- * device's nor the day close's, or when the day close may not close it.
+ * device's nor the day close's.
  */
 export async function closeReopenedSourcesFirst(
   tx: Transaction,

@@ -24,7 +24,6 @@ import { saleId as brandSaleId } from "@waitron/shared";
 import { readBillEditState } from "./bill-editing.js";
 import { refuseSourcesNotClosing } from "./bill-reopen-close.js";
 import { readBillsToCorrect } from "./bill-reopen-state.js";
-import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { reprintJobOn } from "./print-job-reprint.js";
 import { readClosingCorrection } from "./refund-receipt-way.js";
 import { paidUncorrected } from "./day-close-reopened.js";
@@ -39,7 +38,7 @@ import {
   type Answer,
 } from "./testing/bill-venue.js";
 import { cancelItemHttp } from "./testing/cancel-line.js";
-import { newDayCloseJob } from "./testing/day-close-job.js";
+import { keepFromNextDayClose, newDayCloseJob } from "./testing/day-close-job.js";
 import { dayCloseReopenedSteps } from "./testing/day-close-reopened-steps.js";
 import { pressClose } from "./testing/exactly-paid-fixture.js";
 import {
@@ -79,8 +78,7 @@ useVenueDb({
   },
 });
 
-// The day close passes over a bill a restore marked, so no test's bill reaches the next test's.
-afterEach(() => inTx(main.venue, (tx) => leaveOpenBillsForStaffTx(tx, "restore")));
+afterEach(() => keepFromNextDayClose(main.venue));
 
 const on = (box: AdvanceVenue) => dayCloseReopenedSteps(() => box);
 const venue = () => main.venue;
@@ -1308,20 +1306,17 @@ it("drops the waiting customer at the day close of a bill worth less than its pa
   expect(await statusOf(venue(), tabId)).toBe("settled");
 });
 
-it("is left by the day close of a box that took over, whose button files it once", async () => {
+it("is filed by the day close of a box that took over, once", async () => {
   const { tabId } = await waitingOn("customer A to B");
   const box = await takeOverOnCopy(main);
   await answerNotPaid(box, tabId);
   const { nodeId } = box.venue.cfg;
   await box.venue.db.insert(invoiceSeries).values({ nodeId, code: "NI", purpose: "full" });
 
-  expect(await filedBy(() => dayClose(tabId, box), box)).toEqual([]);
-  expect(await waitingFor(tabId, box)).toEqual(LIGHTHOUSE);
-
-  expect(await filedBy(() => okd(press(tabId, {}, box)), box)).toEqual(
+  expect(await filedBy(() => dayClose(tabId, box), box)).toEqual(
     customerDocuments("customer A to B", 3000),
   );
-  expect(await filedBy(() => okd(press(tabId, {}, box)), box)).toEqual([]);
+  expect(await filedBy(() => dayClose(tabId, box), box)).toEqual([]);
   expect(await waitingFor(tabId, box)).toBeNull();
 });
 
