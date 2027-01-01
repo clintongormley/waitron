@@ -5,6 +5,7 @@ CREATE TABLE `absences` (
 	`starts_on` text NOT NULL,
 	`ends_on` text NOT NULL,
 	`status` text DEFAULT 'requested' NOT NULL,
+	`changes` text DEFAULT '[]' NOT NULL,
 	`note` text,
 	`decided_by_person_id` text,
 	`decline_reason` text,
@@ -14,7 +15,7 @@ CREATE TABLE `absences` (
 	FOREIGN KEY (`decided_by_person_id`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
 	CONSTRAINT "absences_range_ck" CHECK("absences"."ends_on" >= "absences"."starts_on"),
 	CONSTRAINT "absences_absence_kind_ck" CHECK("absences"."absence_kind" in ('holiday', 'sick_leave', 'leave', 'unpaid')),
-	CONSTRAINT "absences_status_ck" CHECK("absences"."status" in ('requested', 'approved', 'rejected'))
+	CONSTRAINT "absences_status_ck" CHECK("absences"."status" in ('requested', 'approved', 'rejected', 'cancelled'))
 );
 --> statement-breakpoint
 CREATE INDEX `absences_person_idx` ON `absences` (`person_id`,`starts_on`);--> statement-breakpoint

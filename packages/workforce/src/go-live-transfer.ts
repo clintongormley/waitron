@@ -21,7 +21,11 @@ export const WORKFORCE_BOX_TRANSFER = {
       onlyWhere: ({ today }) => coming(today),
       clears: { station_id: PLACE, department_id: PLACE },
     },
-    { name: "absences", onlyWhere: ({ today }) => `ends_on >= '${today}'` },
+    {
+      name: "absences",
+      jsonReferences: [{ column: "changes", paths: [["*", "changedByPersonId"]] }],
+      onlyWhere: ({ today }) => `ends_on >= '${today}'`,
+    },
     {
       name: "shift_swaps",
       references: [

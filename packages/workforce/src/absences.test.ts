@@ -4,7 +4,14 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { AppError } from "@waitron/shared";
 import { sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
-import { createAbsence, listPendingAbsences, setAbsenceStatus } from "./absences.js";
+import {
+  changeApprovedLeave,
+  createAbsence,
+  listPendingAbsences,
+  setAbsenceStatus,
+  saveLeaveChange,
+} from "./absences.js";
+import { listAbsencesForPerson } from "./schedule-reads.js";
 import { WORKFORCE_MIGRATIONS } from "./migrations.js";
 import {
   insertAbsence,
@@ -87,6 +94,62 @@ describe("createAbsence", () => {
       ),
     );
     expect(code).toBe("absence.overlaps");
+  });
+
+  it("lets a person rebook the entire cancelled range", async () => {
+    const p = await seedPerson(suite.db, crypto.randomUUID());
+    const dates = { startsOn: "2026-02-10", endsOn: "2026-02-15" };
+    const id = await insertAbsence(suite.db, { personId: p, ...dates, status: "approved" });
+    await run((tx) =>
+      saveLeaveChange(tx, id, {
+        ...dates,
+        lastDay: null,
+        changeId: crypto.randomUUID(),
+        changedByPersonId: personId,
+      }),
+    );
+    const replacement = await run((tx) =>
+      createAbsence(tx, { ...dates, personId: p, kind: "holiday", note: null }),
+    );
+    const rows = await suite.db.execute(
+      sql`select id, status from absences where person_id = ${p} order by status`,
+    );
+    expect(rows.rows).toEqual([
+      { id, status: "cancelled" },
+      { id: replacement, status: "requested" },
+    ]);
+  });
+
+  it("shows staff the end before the latest shortening without exposing editor history", async () => {
+    const p = await seedPerson(suite.db, crypto.randomUUID());
+    const startsOn = "2026-02-01";
+    const id = await insertAbsence(suite.db, {
+      personId: p,
+      startsOn,
+      endsOn: "2026-02-10",
+      status: "approved",
+    });
+    for (const [endsOn, lastDay] of [
+      ["2026-02-10", "2026-02-08"],
+      ["2026-02-08", "2026-02-05"],
+    ] as const)
+      await run((tx) =>
+        saveLeaveChange(tx, id, {
+          startsOn,
+          endsOn,
+          lastDay,
+          changeId: crypto.randomUUID(),
+          changedByPersonId: personId,
+        }),
+      );
+    const [row] = await run((tx) => listAbsencesForPerson(tx, { personId: p }));
+    expect(row).toMatchObject({
+      startsOn,
+      endsOn: "2026-02-05",
+      previousEndsOn: "2026-02-08",
+      status: "approved",
+    });
+    expect(row).not.toHaveProperty("changes");
   });
 
   it("allows an absence that is merely ADJACENT to an existing one (starts the day after it ends)", async () => {
@@ -319,7 +382,95 @@ it("shows local starts once and removes future work from the draft and published
     ]);
     const swaps = await db.execute(sql`select id from shift_swaps where from_shift_id=${future}`);
     expect(swaps.rows).toEqual([{ id: history }]);
+    const published = await ids(rosterVersionId);
+    await run((tx) =>
+      saveLeaveChange(tx, absenceId, {
+        startsOn: "2026-01-05",
+        endsOn: "2026-01-05",
+        lastDay: null,
+        changeId: crypto.randomUUID(),
+        changedByPersonId: colleague,
+      }),
+    );
+    expect(await ids(rosterVersionId)).toEqual(published);
+    expect(await ids(draft)).toEqual([{ id: unpublished }]);
   } finally {
     vi.useRealTimers();
   }
+});
+
+describe("changeApprovedLeave", () => {
+  const holiday = {
+    status: "approved",
+    startsOn: "2027-02-25",
+    endsOn: "2027-03-04",
+    changes: [],
+  } as const;
+  const edit = {
+    startsOn: holiday.startsOn,
+    endsOn: holiday.endsOn,
+    lastDay: "2027-02-28",
+    changeId: "first",
+    changedByPersonId: "manager",
+  };
+  const at = "2026-12-31T12:00:00.000Z";
+  const first = { ...edit, changedAt: at };
+  const next = "2026-12-31T12:15:00.000Z";
+  const shorter = { ...holiday, endsOn: edit.lastDay, changes: [first] };
+  const cancel = {
+    ...edit,
+    endsOn: shorter.endsOn,
+    changeId: "second",
+    changedByPersonId: "other",
+    lastDay: null,
+  };
+
+  it("keeps the dates and editor for each shortening and cancellation", () => {
+    expect(changeApprovedLeave(holiday, edit, at)).toEqual(shorter);
+    expect(changeApprovedLeave(shorter, cancel, next)).toEqual({
+      ...shorter,
+      status: "cancelled",
+      changes: [first, { ...cancel, changedAt: next }],
+    });
+  });
+
+  it("recognises only the original manager's identical retry even after cancellation", () => {
+    const later = "2027-01-01T10:00:00.000Z";
+    const cancelled = {
+      ...shorter,
+      status: "cancelled",
+      changes: [first, { ...cancel, changedAt: next }],
+    } as const;
+    expect(changeApprovedLeave(cancelled, edit, later)).toBe("retry");
+    expect(changeApprovedLeave(cancelled, cancel, later)).toBe("retry");
+    expect(changeApprovedLeave(shorter, { ...cancel, changeId: edit.changeId }, later)).toBe(
+      "conflict",
+    );
+    expect(changeApprovedLeave(shorter, { ...edit, changedByPersonId: "other" }, later)).toBe(
+      "conflict",
+    );
+    expect(changeApprovedLeave(shorter, { ...edit, lastDay: null }, later)).toBe("conflict");
+  });
+
+  it("requires approval and both dates the manager saw", () => {
+    for (const row of [
+      { ...holiday, status: "requested" },
+      { ...holiday, status: "cancelled" },
+      { ...holiday, startsOn: "2027-02-24" },
+      { ...holiday, endsOn: "2027-03-03" },
+    ]) {
+      expect(changeApprovedLeave(row, edit, at)).toBe("conflict");
+    }
+  });
+
+  it("allows one day but refuses an impossible date, no change or an extension", () => {
+    expect(changeApprovedLeave(holiday, { ...edit, lastDay: holiday.startsOn }, at)).toMatchObject({
+      endsOn: holiday.startsOn,
+    });
+    for (const lastDay of ["2027-02-24", "2027-02-29", holiday.endsOn, "2027-03-05"]) {
+      expect(() => changeApprovedLeave(holiday, { ...edit, lastDay }, at)).toThrowError(
+        expect.objectContaining({ code: "absence.invalid" }),
+      );
+    }
+  });
 });

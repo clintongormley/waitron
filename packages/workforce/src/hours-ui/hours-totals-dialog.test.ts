@@ -2,7 +2,14 @@ import type { YearHours } from "../hours-year.js";
 import { render } from "lit";
 import { afterEach, expect, it } from "vitest";
 import type { PersonMonth, RunHolidays } from "../hours-totals-types.js";
-import { owedCard, holidayCard, monthCard, yearCard, totalsStyles } from "./hours-totals-dialog.js";
+import {
+  holidayPreview,
+  owedCard,
+  holidayCard,
+  monthCard,
+  yearCard,
+  totalsStyles,
+} from "./hours-totals-dialog.js";
 
 import { cleanup, mount } from "@waitron/ui/src/test-helpers.js";
 import { hoursText } from "./strings.js";
@@ -15,6 +22,7 @@ async function holidays(
   today = "2027-01-02",
   ended = false,
   corrections?: Parameters<typeof holidayCard>[6],
+  change?: Parameters<typeof holidayCard>[7],
 ) {
   const root = (await mount("<div></div>")).attachShadow({ mode: "open" });
   root.adoptedStyleSheets = [totalsStyles.styleSheet!];
@@ -42,6 +50,7 @@ async function holidays(
       ended,
       undefined,
       corrections,
+      change,
     ),
     card,
   );
@@ -55,6 +64,71 @@ async function holidays(
     notes: card.textContent.replace(/\s+/g, " ").trim(),
   };
 }
+
+const winter = [
+  { year: 2027, from: "2027-12-27", through: "2027-12-31", days: 5, before: 6, after: 11 },
+  { year: 2028, from: "2028-01-01", through: "2028-01-05", days: 5, before: 25, after: 30 },
+];
+
+it("opens the whole booking from either year but deducts only this year's days", async () => {
+  const booking = { absenceId: "winter", startsOn: "2027-12-27", endsOn: "2028-01-05" };
+  const opened: string[] = [];
+  const preview = await mount("<div></div>");
+  const input = {
+    booked: 5,
+    left: 27,
+    bookings: [
+      { ...booking, from: booking.startsOn, through: "2027-12-31", days: 5 },
+      { ...booking, from: "2028-01-01", through: booking.endsOn, days: 5 },
+    ],
+  };
+  const { card, figures } = await holidays(
+    input,
+    "en-GB",
+    "2027-08-04",
+    false,
+    undefined,
+    (id, _opener, cardYear) => {
+      opened.push(id);
+      render(holidayPreview(winter, cardYear, "en-GB", "Holidays left today"), preview);
+    },
+  );
+  expect(figures.slice(-4)).toEqual([
+    "Booked 27 – 31 Dec 2027Change…",
+    "−5 days",
+    "Left",
+    "27 days",
+  ]);
+  const lists = card.querySelectorAll("wt-sum-lines");
+  expect(lists[1]!.label).toBe("Holidays in 2028");
+  expect(lists[1]!.total).toBe("");
+  expect(lists[1]!.lines[0]!.value).toBe("5 days");
+  for (const list of lists) {
+    const button = list.shadowRoot!.querySelector("wt-button")!;
+    expect(button.getAttribute("aria-label")?.replace(/\s/g, " ")).toBe(
+      "Change holiday, 27 Dec 2027 – 5 Jan 2028",
+    );
+    button.click();
+    expect(Array.from(preview.querySelectorAll("wt-sum-lines"), (sum) => sum.total)).toEqual([
+      "11 days",
+      "",
+    ]);
+  }
+  expect(opened).toEqual(["winter", "winter"]);
+  const narrow = await holidays(input, "eu-ES", "2027-08-04", false, undefined, () => {});
+  narrow.card.style.cssText = "width:358px;font-family:var(--wt-font-family)";
+  const nodes = narrow.card
+    .querySelector("wt-sum-lines")!
+    .shadowRoot!.querySelector("dt:has(wt-button)")!.childNodes;
+  const label = Array.from(nodes).find((n) => n.nodeType === Node.TEXT_NODE)!;
+  const range = document.createRange();
+  range.setStart(label, label.textContent!.indexOf("2027"));
+  range.setEnd(label, label.textContent!.length);
+  expect(range.getClientRects()).toHaveLength(1);
+  const own = await holidays(input);
+  expect(own.figures.slice(-4)).toEqual(["Booked", "−5 days", "Left", "27 days"]);
+  expect(own.card.querySelectorAll("wt-sum-lines")).toHaveLength(1);
+});
 
 it("keeps January's opening days in the sum but warns only about days still left", async () => {
   const { figures, notes } = await holidays();
@@ -292,9 +366,13 @@ async function month(changes: Partial<PersonMonth>, locale = "en-GB", tips?: num
   };
 }
 
-it("uses the singular for one day of holiday taken in Spanish", async () => {
+it("uses the singular for one day of holiday in Spanish", async () => {
   const { figures } = await month({ leave: [{ kind: "holiday", days: 1, minutes: 343 }] }, "es-ES");
-  expect(figures).toContain(hoursText("es-ES", "hours.month_holiday_one"));
+  expect(figures).toContain(
+    hoursText("es-ES", "hours.pay_holiday", {
+      days: hoursText("es-ES", "hours.one_day", { n: "1" }),
+    }),
+  );
 });
 
 it("shows Diego's month with leave and tips and Marta's without leave", async () => {
@@ -308,7 +386,7 @@ it("shows Diego's month with leave and tips and Marta's without leave", async ()
     "−177 h 9 min",
     "3 public holidays",
     "+20 h",
-    "3 days of holiday taken",
+    "3 days of holiday",
     "+17 h 9 min",
     "Difference at month end",
     "+12 h 20 min",
@@ -355,7 +433,7 @@ it("shows excluded shifts only under the total, before payroll", async () => {
     "−177 h 9 min",
     "3 public holidays",
     "+20 h",
-    "3 days of holiday taken",
+    "3 days of holiday",
     "+17 h 9 min",
     "Difference at month end",
     "−3 h 40 min",
@@ -767,4 +845,64 @@ it("pairs each time adjustment with its own date, reason and author without a re
     "2 h",
   ]);
   expect(sum.shadowRoot!.querySelector("wt-button")).toBeNull();
+});
+
+it("shows only the card year's balance when cancelling across New Year", async () => {
+  const root = await mount("<div></div>");
+  render(holidayPreview(winter, 2027, "en-GB", "Holidays left today"), root);
+  const figures = await Promise.all(
+    Array.from(root.querySelectorAll("wt-sum-lines"), async (list) => {
+      await list.updateComplete;
+      return Array.from(list.shadowRoot!.querySelectorAll("dt,dd"), (node) =>
+        node.textContent.replace(/\s+/g, " ").trim(),
+      );
+    }),
+  );
+  expect(figures).toEqual([
+    [
+      "Holidays left today",
+      "6 days",
+      "No longer on leave: 27 – 31 Dec 2027",
+      "+5 days",
+      "Holidays left",
+      "11 days",
+    ],
+    ["No longer on leave: 1 – 5 Jan 2028", "5 days"],
+  ]);
+});
+
+it("adds the days carried from December inside the January sum", async () => {
+  const root = await mount("<div></div>");
+  const parts = [winter[0]!, { ...winter[1]!, before: 30, after: 40 }];
+  render(holidayPreview(parts, 2028, "en-GB", "Holidays left today"), root);
+  const sum = Array.from(root.querySelectorAll("wt-sum-lines")).find((x) => x.total === "40 days")!;
+  await sum.updateComplete;
+  expect(sum.lines).toContainEqual({ label: "From 2027", value: "+5 days" });
+});
+
+it("shows the day released even when the remaining holiday is unknown", async () => {
+  const root = await mount("<div></div>");
+  render(
+    holidayPreview(
+      [
+        {
+          year: 2027,
+          from: "2027-08-09",
+          through: "2027-08-09",
+          days: 1,
+          before: null,
+          after: null,
+        },
+      ],
+      2027,
+      "en-GB",
+      "Holidays left today",
+    ),
+    root,
+  );
+  const sum = root.querySelector("wt-sum-lines")!;
+  await sum.updateComplete;
+  expect(
+    Array.from(sum.shadowRoot!.querySelectorAll("dd"), (node) => node.textContent.trim()),
+  ).toEqual(["—", "+1 day", "—"]);
 });

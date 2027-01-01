@@ -108,6 +108,7 @@ const CLASSIFIED: Record<string, Classification> = {
   absences: {
     in: [
       "absence_kind",
+      "changes",
       "starts_on",
       "ends_on",
       "status",

@@ -89,6 +89,7 @@ async function mount(
     canExport?: boolean;
     heldLookups?: Promise<typeof lookups>;
     workerName?: string;
+    booking?: { startsOn: string; endsOn: string };
     carriedDays?: number;
     unknownYear?: number;
     daysOnly?: boolean;
@@ -127,6 +128,21 @@ async function mount(
   let held: { path: string; promise: Promise<unknown> } | null = null;
   const request = createRequest({
     fetchImpl: async (path, init) => {
+      if (options.booking && path.startsWith("/management-api/absences/trip/change")) {
+        if (init.method === "POST") {
+          const { lastDay } = JSON.parse(init.body as string);
+          if (lastDay > "2026-10-16") options.booking.endsOn = lastDay;
+          else delete options.booking;
+          return new Response(null, { status: 204 });
+        }
+        if (held && path.includes(held.path)) return Response.json(await held.promise);
+        return Response.json({
+          ...options.booking,
+          personId: "worker",
+          displayName: "Ana Worker",
+          kind: "holiday",
+        });
+      }
       if (init.method === "DELETE" && options.removed) {
         options.removed.push(path);
         return new Response(null, { status: 204 });
@@ -292,6 +308,15 @@ async function mount(
                   : [],
               },
               holidays: {
+                bookings: options.booking && [
+                  {
+                    ...options.booking,
+                    absenceId: "trip",
+                    from: options.booking.startsOn,
+                    through: options.booking.endsOn,
+                    days: Number(options.booking.endsOn.slice(-2)),
+                  },
+                ],
                 taken: options.removed ? 22 : 0,
                 payroll: leave ? 3 : 0,
                 year: 2026,
@@ -323,7 +348,19 @@ async function mount(
                 mostMinutes: null,
               },
             },
-          ],
+          ].flatMap((run) =>
+            options.booking?.endsOn.startsWith("2027")
+              ? [
+                  run,
+                  {
+                    ...run,
+                    employmentIds: ["next"],
+                    countFrom: "2027-01-01",
+                    holidays: { ...run.holidays, year: 2027 },
+                  },
+                ]
+              : [run],
+          ),
         });
       if (path.includes("/totals?")) return Response.json({ today: "2026-10-16", people: [] });
       if (path.includes("/hours?")) {
@@ -2177,4 +2214,76 @@ it("offers only holiday correction when a leaver has hours to make up", async ()
   const { root } = await mount({ edits: [], owedMinutes: -360, ending: "2026-10-10" });
   await expect.poll(() => root.querySelector('[data-correct="holidays"]')).toBeTruthy();
   expect(root.querySelector('[data-correct="time"]')).toBeNull();
+});
+
+function holidayLink(root: ParentNode, index = 0) {
+  return [...root.querySelectorAll("wt-sum-lines")]
+    .map((sum) => sum.shadowRoot?.querySelector<HTMLElement>('[aria-label^="Change holiday"]'))
+    .filter(Boolean)[index];
+}
+
+it("opens the holiday in the second contract's year", async () => {
+  openWorkerTotals();
+  const { root } = await mount({ booking: { startsOn: "2026-12-30", endsOn: "2027-01-03" } });
+  await expect.poll(() => holidayLink(root, 1)).toBeTruthy();
+  holidayLink(root, 1)!.click();
+  await expect.poll(() => root.querySelector("wt-change-leave")?.cardYear).toBe(2027);
+});
+
+it("changes a booked holiday and returns to the refreshed person totals", async () => {
+  openWorkerTotals();
+  const address = location.pathname;
+  const { root } = await mount({ booking: { startsOn: "2026-12-01", endsOn: "2026-12-10" } });
+  const link = () => holidayLink(root);
+  const label = () => link()?.getAttribute("aria-label")?.replace(/\s/g, " ");
+  await expect.poll(label).toBe("Change holiday, 1 – 10 Dec 2026");
+  link()!.click();
+  await expect.poll(() => location.pathname).toBe(address + "/change-leave/trip");
+  const editor = () => root.querySelector("wt-change-leave")?.shadowRoot;
+  await expect.poll(() => editor()?.querySelector("wt-input")?.value).toBe("2026-12-10");
+  await change(editor()!, "lastDay", "2026-12-08");
+  await expect
+    .poll(() => editor()?.querySelector("wt-button[data-save]:not([disabled])"))
+    .toBeTruthy();
+  await click(editor()!, "[data-save]");
+  await expect.poll(() => location.pathname).toBe(address);
+  await expect.poll(label).toBe("Change holiday, 1 – 8 Dec 2026");
+  expect(editor()).toBeFalsy();
+  expect(link()!.matches(":focus-within")).toBe(true);
+  const toast = root.querySelector<HTMLElementTagNameMap["wt-toast"]>("wt-toast[open]");
+  expect(toast?.message.replace(/\s/g, " ")).toBe("Holiday changed: Ana Worker, 1 – 8 Dec 2026.");
+  link()!.click();
+  await expect.poll(editor).toBeTruthy();
+  await click(editor()!, "[variant=danger]");
+  await expect.poll(() => editor()?.querySelectorAll("wt-modal").length).toBe(2);
+  await click(editor()!, "wt-modal:last-of-type [variant=danger]");
+  await expect.poll(link).toBeFalsy();
+  expect(root.querySelector("[data-person-totals] [slot=cancel]:focus-within")).toBeTruthy();
+});
+
+it("allows another change after Back while the holiday is loading", async () => {
+  openWorkerTotals();
+  const address = location.pathname;
+  const { root, hold } = await mount({ booking: { startsOn: "2026-12-01", endsOn: "2026-12-10" } });
+  const reply = deferred<unknown>();
+  hold("/absences/trip/change", reply.promise);
+  const link = () => holidayLink(root) as HTMLElementTagNameMap["wt-button"] | undefined;
+  await expect.poll(() => link()?.disabled).toBe(false);
+  link()!.click();
+  await expect.poll(() => link()?.disabled).toBe(true);
+  expect(link()?.loading).toBe(true);
+  history.back();
+  await expect.poll(() => location.pathname).toBe(address);
+  reply.resolve({});
+  await expect.poll(() => link()?.disabled).toBe(false);
+});
+
+it("removes a cancelled holiday from the address on refresh", async () => {
+  openWorkerTotals();
+  const address = location.pathname;
+  history.replaceState(null, "", address + "/change-leave/trip");
+  const { root } = await mount();
+  await expect.poll(() => location.pathname).toBe(address);
+  const footer = root.querySelector("[data-person-totals]")?.querySelector("wt-form-actions");
+  expect(footer?.error).toContain("That absence could not be found");
 });

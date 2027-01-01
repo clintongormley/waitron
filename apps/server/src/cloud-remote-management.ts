@@ -12,7 +12,7 @@ allow(
   "GET",
   `
 departments/:id/table-types
-absences access-roles adjustments/reasons adjustments/reasons/:reasonId/delete-impact
+absences absences/:absenceId/change access-roles adjustments/reasons adjustments/reasons/:reasonId/delete-impact
 adjustments/report adjustments/report/entries adjustments/settings alerts alerts/handled approvals/count
 attendance/commands/:commandId attendance/day attendance/export attendance/hours attendance/totals attendance/totals.xlsx
 attendance/lookups attendance/month-close attendance/queue attendance/totals/:personId bookings bookings/:id
@@ -82,7 +82,7 @@ allow(
   "POST",
   `
 departments/:id/table-types
-absences/:absenceId/decide access-roles account-actions/complete address-lookup
+absences/:absenceId/change absences/:absenceId/decide access-roles account-actions/complete address-lookup
 adjustments/reasons alerts/incidents/:id/handled attendance/approve-days attendance/commands
 attendance/totals/:personId/keep
 attendance/totals/:personId/corrections

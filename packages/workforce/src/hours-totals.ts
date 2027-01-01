@@ -5,7 +5,7 @@ import { readHolidays } from "@waitron/venue-service";
 import { and, asc, eq, gte, inArray, sql } from "drizzle-orm";
 import { readContractPay } from "./contract-pay.js";
 import { extraHour, holidayDayPay, roundCents } from "./work-cost.js";
-import { readApprovedLeave } from "./approved-leave.js";
+import { readApprovedLeave, type ApprovedDay } from "./approved-leave.js";
 import {
   contractHours,
   contractParts,
@@ -18,12 +18,18 @@ import {
   runsOf,
   type Run as ContractRun,
 } from "./contract-hours.js";
-import type { ContractHours, LeaveDay } from "./contract-hours.js";
+import type { ContractHours } from "./contract-hours.js";
 import { hoursDifferences } from "./hours-differences.js";
 import { difference, hoursOwed, payrollMonth, totalHours } from "./hours-owed.js";
 import type { GivenMonth, HoursOwed, OwedMonth } from "./hours-owed.js";
-import { dayInRun, holidayBalances, runYear } from "./hours-totals-year.js";
-import type { PersonMonth, PersonTotals, RunTotals } from "./hours-totals-types.js";
+import {
+  dayInRun,
+  holidayBalances,
+  runYear,
+  previewHoliday,
+  type HolidayChange,
+} from "./hours-totals-year.js";
+import type { HolidayBooking, PersonMonth, PersonTotals, RunTotals } from "./hours-totals-types.js";
 import { sum } from "./hours-year.js";
 import { nightMinutes } from "./night-minutes.js";
 import { readClosureDates } from "./pay-period-reads.js";
@@ -67,9 +73,10 @@ export interface Person {
   runs: CountedRun[];
   worked: (DayMinutes & { startedAt: string; night: () => number })[];
   rota: DayMinutes[];
-  leave: LeaveDay[];
+  leave: ApprovedDay[];
 }
 export interface Venue {
+  bookings?: HolidayBooking[];
   data: WorkRulesData;
   country: CountryWorkRules;
   publicHolidays: string[];
@@ -481,6 +488,7 @@ export async function readHoursTotals(
     /** "2026-12" */
     month: string;
     personIds?: readonly string[];
+    bookings?: HolidayBooking[];
     includePayrollPrices?: boolean;
     includeRemovable?: boolean;
     /** A choice on a future renewal would prevent the manager from cancelling it. */
@@ -512,9 +520,19 @@ export async function previewHolidays(
 
 export async function readHoursHistory(
   tx: Transaction,
-  input: Parameters<typeof readHoursTotals>[1] & { fromMonth?: string },
+  input: Parameters<typeof readHoursTotals>[1] & {
+    fromMonth?: string;
+    holidayChange?: HolidayChange;
+  },
 ) {
   return (await totalsData(tx, input)).history;
+}
+
+function hasBooking(run: Run, bookings?: readonly HolidayBooking[]) {
+  return bookings?.some(
+    ({ startsOn, endsOn }) =>
+      endsOn >= run.startsOn && (run.ending === null || startsOn <= run.ending),
+  );
 }
 
 async function totalsData(tx: Transaction, input: Parameters<typeof readHoursHistory>[1]) {
@@ -565,7 +583,12 @@ async function totalsData(tx: Transaction, input: Parameters<typeof readHoursHis
     const first = firstOf(personId);
     const days = worked.get(personId);
     const runs = runsOf(contracts.get(personId) ?? [])
-      .filter(({ startsOn }) => startsOn <= today || startsOn < asked.end)
+      .filter(
+        (run) =>
+          run.startsOn <= today ||
+          run.startsOn < asked.end ||
+          hasBooking(run, input.holidayChange ? [input.holidayChange] : input.bookings),
+      )
       .map((run) => {
         const ids = new Set(run.contracts.map(({ employmentId }) => employmentId));
         const isOwn = (row: { employmentId: string }) => ids.has(row.employmentId);
@@ -615,8 +638,17 @@ async function totalsData(tx: Transaction, input: Parameters<typeof readHoursHis
     runs.map(({ countFrom, before }) => before?.countFrom ?? countFrom),
   );
   const years = {
-    from: Number(earliest(addDay(start, -1), ...starts).slice(0, 4)),
-    to: Number(latest(month, today).slice(0, 4)),
+    from: Number(
+      earliest(addDay(start, -1), input.holidayChange?.startsOn ?? start, ...starts).slice(0, 4),
+    ),
+    to: Number(
+      latest(
+        month,
+        today,
+        input.holidayChange?.endsOn ?? today,
+        ...(input.bookings ?? []).map((row) => row.endsOn),
+      ).slice(0, 4),
+    ),
   };
   const wholeYears = { start: `${years.from}-01-01`, end: `${years.to + 1}-01-01` };
   const leave = await readApprovedLeave(tx, wholeYears, personIds);
@@ -627,6 +659,7 @@ async function totalsData(tx: Transaction, input: Parameters<typeof readHoursHis
     publicHolidays.push(...facts.map(({ date }) => date));
   }
   const venue: Venue = {
+    bookings: input.bookings,
     data,
     country,
     publicHolidays,
@@ -644,6 +677,7 @@ async function totalsData(tx: Transaction, input: Parameters<typeof readHoursHis
     firstMonth,
     closedAt,
     everybody,
+    holidayPreview: input.holidayChange && previewHoliday(venue, persons, input.holidayChange),
     totals: (key: string) => totalsForMonth(venue, persons, key, choices, input, pay),
   };
   return { venue, persons, history };
@@ -663,7 +697,10 @@ function totalsForMonth(
   const year = Number(month.slice(0, 4));
   const people = persons.map((person): PersonTotals => {
     const runs = person.runs
-      .filter(({ startsOn }) => startsOn <= today || startsOn < asked.end)
+      .filter(
+        (run) =>
+          run.startsOn <= today || run.startsOn < asked.end || hasBooking(run, input.bookings),
+      )
       .map((run) => {
         const result = runTotals(venue, person, run, month);
         if (input.omitFutureRenewals)

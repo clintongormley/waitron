@@ -2,7 +2,7 @@ import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { addDay, jobOrigin } from "@waitron/shared";
 import { and, asc, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { seedPerson } from "../test/fixtures.js";
+import { insertAbsence, seedPerson } from "../test/fixtures.js";
 import {
   at,
   close,
@@ -107,6 +107,42 @@ async function shorten(day: string, minutes: number): Promise<void> {
 // A month asks 40 hours a week for 171:26 in September 2026, 170:29 in October and 164:46 in
 // November, and for 100:57 of the 1st to the 20th of December.
 describe("what a closing gave payroll", () => {
+  async function septemberHoliday(extra: "paid" | "time_off") {
+    const contract = await hire(ana, { from: "2026-09-01", hours: "40", extra });
+    await work(ana, "2026-09-01", "128");
+    await work(ana, "2026-09-24", "7:26");
+    const id = await insertAbsence(suite.db, {
+      personId: ana,
+      startsOn: "2026-09-17",
+      endsOn: "2026-09-30",
+      status: "approved",
+    });
+    await give("2026-09");
+    const releaseWeek = () =>
+      suite.db.update(api.absences).set({ endsOn: "2026-09-23" }).where(eq(api.absences.id, id));
+    return { contract, releaseWeek };
+  }
+
+  it("puts the week released from closed September on October payroll once", async () => {
+    const { contract, releaseWeek } = await septemberHoliday("paid");
+    const september = "extra 0:00 44:00, changes 0:00 0:00";
+    expect(await saved(contract)).toEqual({ "2026-09": september });
+    await releaseWeek();
+    const october = "extra 0:00 0:00, changes 0:00 -40:00";
+    expect(await payroll(ana, "2026-10", "2026-10-10")).toBe(october);
+    await give("2026-10");
+    expect(await saved(contract)).toEqual({ "2026-09": september, "2026-10": october });
+    expect(await payroll(ana, "2026-11", "2026-11-10")).toBe(NOTHING);
+  });
+
+  it("reduces September time off without extending its expired deadline", async () => {
+    const { releaseWeek } = await septemberHoliday("time_off");
+    const owed = async () => owedBy(await totals(ana, "2026-09", at("2027-02-10"))).owed;
+    expect(await owed()).toEqual(["44:00 by 2027-01-31"]);
+    await releaseWeek();
+    expect(await owed()).toEqual(["4:00 by 2027-01-31"]);
+  });
+
   it("is kept, and a later correction goes on the oldest open month alone", async () => {
     const contract = await hire(ana, { from: "2026-11-01", hours: "40", extra: "paid" });
     const ben = await seedPerson(suite.db, "Ben");

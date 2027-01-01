@@ -1,3 +1,4 @@
+import "./change-leave.js";
 export { contractQuery, contractTitle, contractUnavailable } from "./contract-query.js";
 import "./contracts-screen.js";
 import { html } from "lit";

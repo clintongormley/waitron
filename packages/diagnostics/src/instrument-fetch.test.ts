@@ -5,6 +5,10 @@ import { createInstrumentedFetch, maskPath } from "./instrument-fetch.js";
 describe("maskPath", () => {
   it.each([
     [
+      "/management-api/absences/private/change?lastDay=2026-08-08",
+      "/management-api/absences/:id/change",
+    ],
+    [
       "/management-api/attendance/totals/private?month=2026-01",
       "/management-api/attendance/totals/:id",
     ],

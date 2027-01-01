@@ -76,7 +76,12 @@ export { shiftSwaps, shiftSwapStatus } from "./schema/shift-swaps.js";
 export type { ShiftSwapStatus } from "./schema/shift-swaps.js";
 // Staffing's tables, which live in workforce's set, listed by hand.
 export { staffingBlocks, staffingDays } from "./schema/index.js";
-export { createAbsence, setAbsenceStatus, listPendingAbsences } from "./absences.js";
+export {
+  saveLeaveChange,
+  createAbsence,
+  setAbsenceStatus,
+  listPendingAbsences,
+} from "./absences.js";
 export type { CreateAbsenceInput, SetAbsenceStatusInput, PendingAbsenceRow } from "./absences.js";
 export { requestSwap, acceptSwap, decideSwap, listPendingSwaps } from "./shift-swaps.js";
 export type {

@@ -1969,6 +1969,40 @@ async function publishShift(startsAt: string, endsAt: string) {
   });
 }
 
+it("shows a missed shift again when leave no longer covers it", async () => {
+  await publishShift("2026-01-06T10:00:00Z", "2026-01-06T13:00:00Z");
+  const read = async () => {
+    const result = await f.run((tx) =>
+      api.readManagerHours(tx, {
+        selection: { kind: "month", date: "2026-01-01" },
+        clock,
+        now,
+        canManageLeave: true,
+      }),
+    );
+    return result.people.find((p) => p.personId === f.personId)!.hours.days[5]!;
+  };
+  const id = await f.run((tx) => insertAbsence(tx, { personId: f.personId, status: "approved" }));
+  const before = await read();
+  expect(before.leave).toEqual({ kind: "holiday", status: "approved" });
+  expect(before.comparison?.shifts[0]?.differences).toEqual([]);
+  await f.run((tx) =>
+    tx.update(api.absences).set({ endsOn: "2026-01-05" }).where(eq(api.absences.id, id)),
+  );
+  const after = await read();
+  expect(after.comparison?.shifts[0]?.differences).toEqual([{ kind: "no-show" }]);
+  expect(after.leave).toBeUndefined();
+  await f.run((tx) =>
+    tx
+      .update(api.absences)
+      .set({ endsOn: "2026-01-08", status: "cancelled" })
+      .where(eq(api.absences.id, id)),
+  );
+  const cancelled = await read();
+  expect(cancelled.comparison?.shifts[0]?.differences).toEqual([{ kind: "no-show" }]);
+  expect(cancelled.leave).toBeUndefined();
+});
+
 it("holds back a no-show when the question belongs to last month's business day", async () => {
   const id = await publishShift("2026-02-01T00:30:00Z", "2026-02-01T03:30:00Z");
   const firstDay = async () =>

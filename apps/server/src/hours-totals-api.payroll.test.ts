@@ -4,6 +4,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { registerModulePermissions } from "@waitron/identity";
 import { eq } from "drizzle-orm";
 import {
+  absences,
   balanceCorrections,
   beforeWaitron,
   employmentTerms,
@@ -671,4 +672,60 @@ it("adds time off after the contract ended without a deadline", async () => {
   });
   expect(response.status).toBe(204);
   expect((await read()).owed.totalMinutes).toBe(120);
+});
+
+it("splits future holiday days by year and gives only rota managers the full booking to change", async () => {
+  const { personId } = await counted({
+    from: "2026-01-01",
+    figures: { publicHolidaysUseLeave: false },
+  });
+  const holiday = { personId, kind: "holiday", status: "approved" } as const;
+  const [across, later] = await suite.db
+    .insert(absences)
+    .values([
+      { ...holiday, startsOn: "2026-12-27", endsOn: "2027-01-03" },
+      { ...holiday, startsOn: "2027-01-11", endsOn: "2027-01-12" },
+      { ...holiday, startsOn: "2026-12-20", endsOn: "2026-12-21" },
+      { ...holiday, status: "requested", startsOn: "2027-01-14", endsOn: "2027-01-15" },
+    ])
+    .returning({ absenceId: absences.id, startsOn: absences.startsOn, endsOn: absences.endsOn });
+  async function read(cookie: string) {
+    const response = await app.request(
+      "/management-api/attendance/totals/" + personId + "?month=2026-12",
+      { headers: { cookie } },
+    );
+    expect(response.status).toBe(200);
+    return ((await response.json()) as import("@waitron/workforce").PersonHoursTotals).runs[0]!
+      .holidays;
+  }
+  const manager = await sessionHolding(suite.db, ["schedule.manage"]);
+  const reader = await sessionHolding(suite.db, ["workforce.correct"]);
+  expect(await read(reader.cookie)).not.toHaveProperty("bookings");
+  const holidays = await read(manager.cookie);
+  expect(holidays.booked).toBe(3);
+  expect(holidays.bookings).toEqual([
+    { ...across, from: "2026-12-29", through: "2026-12-31", days: 3 },
+    { ...across, from: "2027-01-01", through: "2027-01-03", days: 2 },
+    { ...later, from: "2027-01-11", through: "2027-01-12", days: 2 },
+  ]);
+});
+
+it("shows a later contract's booked holiday on its own card in today's totals", async () => {
+  const { personId } = await counted({ from: "2026-01-01", to: "2026-12-31" });
+  await hire(personId, { from: "2027-01-11", hours: "40" });
+  const dates = { startsOn: "2027-01-18", endsOn: "2027-01-20" };
+  await suite.db
+    .insert(absences)
+    .values({ ...dates, personId, kind: "holiday", status: "approved" });
+  const { cookie } = await sessionHolding(suite.db, ["schedule.manage"]);
+  const response = await app.request(
+    "/management-api/attendance/totals/" + personId + "?month=2026-12",
+    { headers: { cookie } },
+  );
+  expect(await response.json()).toMatchObject({
+    runs: [
+      { holidays: { bookings: [] } },
+      { startsOn: "2027-01-11", holidays: { year: 2027, bookings: [{ ...dates, days: 3 }] } },
+    ],
+  });
 });

@@ -13,6 +13,7 @@ export const PATH_PATTERNS = [
   "/management-api/problem-reports/saved/:id",
   "/management-api/problem-reports/saved/:id/delete",
   "/management-api/absences",
+  "/management-api/absences/:id/change",
   "/management-api/attendance/totals/:id",
   "/management-api/attendance/totals/:id/keep",
   "/management-api/attendance/totals/:id/payroll",

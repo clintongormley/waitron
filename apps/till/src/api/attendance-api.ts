@@ -76,7 +76,8 @@ export interface MyAbsence {
   kind: AbsenceKind;
   startsOn: string;
   endsOn: string;
-  status: "requested" | "approved" | "rejected";
+  previousEndsOn?: string;
+  status: "requested" | "approved" | "rejected" | "cancelled";
   note: string | null;
   createdAt: string;
 }

@@ -240,6 +240,11 @@ Source for (i): the Court's press release 165/18 of 6 November 2018
 the provision of adequate information, to take the leave days at issue in good time, which the employer must
 prove he has done." Article 38 was read in the BOE's consolidated text the same day. The judgments were not read.
 
+> **(j)** Si la empresa y la persona trabajadora acuerdan acortar o cancelar unas vacaciones
+> ya aprobadas, ¿cómo deben dejar constancia del acuerdo? ¿Basta con guardar las fechas anteriores,
+> el cambio, quién lo registró y cuándo, o hace falta conservar también la aceptación de la persona?
+> ¿Cambia la respuesta si ya han empezado las vacaciones?
+
 ### L10. Busy and quiet weeks, paid extra hours, and time off: how the three fit together (added 2026-12-31)
 
 **Why it matters.** The rota planner will let somebody work more than their contract in busy months and

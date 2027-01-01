@@ -14,7 +14,7 @@ import {
   ruleProfileVersions,
   shiftSwaps,
 } from "@waitron/workforce";
-import { and, eq, isNotNull, ne, sql } from "drizzle-orm";
+import { and, eq, isNotNull, ne, or, sql } from "drizzle-orm";
 import { byTime, readHistory } from "./personal-data-service-actions.js";
 
 const FILE = "workforce-decisions.json";
@@ -22,10 +22,37 @@ const FILE = "workforce-decisions.json";
 async function workforceDecisions(db: Database, personId: string) {
   const absenceDecisions = await readHistory(db, absences, (range) =>
     db
-      .select({ id: absences.id, outcome: absences.status, at: absences.decidedAt })
+      .select({
+        id: absences.id,
+        status: absences.status,
+        at: absences.decidedAt,
+        approver: absences.decidedByPersonId,
+        changes: absences.changes,
+      })
       .from(absences)
-      .where(and(range, eq(absences.decidedByPersonId, personId), ne(absences.personId, personId)))
-      .all(),
+      .where(
+        and(
+          range,
+          ne(absences.personId, personId),
+          or(
+            eq(absences.decidedByPersonId, personId),
+            sql`exists (select 1 from json_each(${absences.changes}) where value ->> 'changedByPersonId' = ${personId})`,
+          ),
+        ),
+      )
+      .all()
+      .flatMap(({ id, status, at, approver, changes }) => {
+        const decisions = changes
+          .filter((change) => change.changedByPersonId === personId)
+          .map((change) => ({
+            id,
+            outcome: change.lastDay === null ? "cancelled" : "shortened",
+            at: change.changedAt,
+          }));
+        return approver === personId
+          ? [{ id, outcome: status === "cancelled" ? "approved" : status, at }, ...decisions]
+          : decisions;
+      }),
   );
   const swaps = await readHistory(db, shiftSwaps, (range) =>
     db

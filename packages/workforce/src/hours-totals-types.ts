@@ -7,10 +7,17 @@ interface YearDays {
   year: number;
   days: number;
 }
+export interface HolidayBooking {
+  absenceId: string;
+  startsOn: string;
+  endsOn: string;
+}
+
 /** What came in, was corrected since and the year's own lines add up to `left`. */
 export interface RunHolidays extends HolidayYear {
   /** Of each earlier year, as it stood without the corrections made since 1 January. */
   cameIn: YearDays[];
+  bookings?: (HolidayBooking & { from: string; through: string; days: number })[];
   /** What those corrections changed: less than their days where the year had too many taken. */
   correctedSince: YearDays[];
   correctionChanges?: { id: string; days: number }[];

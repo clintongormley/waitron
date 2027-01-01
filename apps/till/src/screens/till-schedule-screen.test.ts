@@ -304,6 +304,26 @@ describe("till-schedule-screen", () => {
     expect(rows[1]!.textContent).toContain("Declined");
   });
 
+  it("shows the former dates of shortened leave and the cancelled booking", async () => {
+    const leave = { ...absences[0]!, startsOn: "2027-08-01", endsOn: "2027-08-08" };
+    const { el } = await mount(
+      stubApi({
+        listMyAbsences: vi.fn().mockResolvedValue([
+          { ...leave, status: "approved", previousEndsOn: "2027-08-10" },
+          { ...leave, id: "a2", status: "cancelled" },
+        ]),
+      }),
+    );
+    await flush(el);
+    const text = (id: string) =>
+      el.shadowRoot!.querySelector("[data-absence=" + id + "]")!.textContent.replace(/\s+/g, " ");
+    expect(text("a1")).toContain("1 – 8 Aug 2027");
+    expect(text("a1")).toContain("Before the change: 1 – 10 Aug 2027");
+    expect(text("a2")).toContain("Cancelled");
+    expect(el.shadowRoot!.querySelector("[data-absence=a2]")!.textContent).not.toContain("– ");
+    expect(text("a2")).not.toContain("Before the change");
+  });
+
   it("shows decline reasons for both directions and leave without offering Accept", async () => {
     const { el } = await mount(
       stubApi({
@@ -344,7 +364,7 @@ describe("till-schedule-screen", () => {
     expect(root(el).querySelectorAll(".absence")).toHaveLength(1);
     expect(root(el).textContent).toContain(t("schedule.kind.holiday"));
     expect(root(el).querySelector('[data-absence="a1"]')?.textContent).toContain(
-      "28\u00a0Dec\u00a02026\u00a0– 3\u00a0Jan\u00a02027",
+      "28\u00a0Dec\u00a02026\u00a0–\u00a03\u00a0Jan\u00a02027",
     );
     expect(root(el).querySelector('[data-absence="a1"] .meta')?.textContent).toBe("Requested");
   });

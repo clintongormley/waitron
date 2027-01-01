@@ -1,8 +1,8 @@
-import { hoursText } from "@waitron/workforce/hours-strings";
+import { bookingDates, hoursText } from "@waitron/workforce/hours-strings";
 import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import { localRefusals, localRefusalStyles, refusalBox } from "../widgets/refusal-box.js";
-import { formatDateRange, keepTimesTogether } from "@waitron/shared";
+import { keepTimesTogether } from "@waitron/shared";
 import {
   formatScheduledShift,
   shiftWorkLines,
@@ -820,9 +820,24 @@ export class TillScheduleScreen extends LitElement {
                     html`<li class="absence" data-absence=${absence.id}>
                       <span
                         >${t(`schedule.kind.${absence.kind}`)} ·
-                        ${formatDateRange(absence.startsOn, absence.endsOn, currentLocale())}</span
+                        ${bookingDates(absence.startsOn, absence.endsOn, currentLocale())}</span
                       >
-                      <span class="meta">${t(`schedule.status.${absence.status}`)}</span>
+                      <span class="meta"
+                        >${absence.status === "cancelled" ? hoursText(currentLocale(), "hours.cancelled_leave") : t(`schedule.status.${absence.status}`)}</span
+                      >
+                      ${
+                        absence.previousEndsOn
+                          ? html`<span class="reason meta"
+                              >${hoursText(currentLocale(), "hours.leave_before", {
+                                dates: bookingDates(
+                                  absence.startsOn,
+                                  absence.previousEndsOn,
+                                  currentLocale(),
+                                ),
+                              })}</span
+                            >`
+                          : nothing
+                      }
                       ${this.#declineReason(absence.declineReason)}
                     </li>`,
                 )}

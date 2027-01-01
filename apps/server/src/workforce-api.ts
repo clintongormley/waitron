@@ -26,7 +26,10 @@ import {
   decideSwap,
   listPendingSwaps,
   setAbsenceStatus,
+  saveLeaveChange,
   listPendingAbsences,
+  absences,
+  readHoursHistory,
   contractParts,
   nightMinutes,
   plannedMinutes,
@@ -85,6 +88,8 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "swap.on_leave": 409,
   "swap.suspended": 409,
   "swap.shift_unavailable": 409,
+  "absence.changed": 409,
+  "absence.invalid": 400,
   "absence.shifts_changed": 409,
   "absence.not_found": 404,
 };
@@ -506,6 +511,70 @@ export function mountWorkforceApi(app: Hono, deps: WorkforceApiDeps, log: Logger
         listPendingAbsences(tx, new Date()),
       );
       return c.json(rows);
+    }),
+  );
+
+  app.get("/management-api/absences/:absenceId/change", (c) =>
+    run(c, log, async () => {
+      const sessionId = requireManagementSession(c);
+      const absenceId = requireUuidParam(c.req.param("absenceId"), "AbsenceId");
+      return c.json(
+        await gated(sessionId, SCHEDULE_PERMISSION, async (tx) => {
+          const [leave] = await tx
+            .select({
+              personId: absences.personId,
+              displayName: persons.displayName,
+              kind: absences.kind,
+              startsOn: absences.startsOn,
+              endsOn: absences.endsOn,
+            })
+            .from(absences)
+            .innerJoin(persons, eq(persons.id, absences.personId))
+            .where(and(eq(absences.id, absenceId), eq(absences.status, "approved")));
+          if (!leave) throw new AppError("absence.not_found", { absenceId });
+          const query = new URL(c.req.url).searchParams;
+          if (!query.size) return leave;
+          const lastDay =
+            query.get("cancel") === "true" ? null : requirePeriod(query.get("lastDay"), "lastDay");
+          if (
+            query.size !== 1 ||
+            (lastDay !== null && (lastDay < leave.startsOn || lastDay >= leave.endsOn))
+          )
+            throw new AppError("management.request_invalid", { field: "lastDay" });
+          if (leave.kind !== "holiday") return leave;
+          const now = new Date();
+          const { holidayPreview } = await readHoursHistory(tx, {
+            month: businessDayAt(await readVenueClock(tx), now).slice(0, 7),
+            now,
+            policy: await readPaidBreakPolicy(tx),
+            personIds: [leave.personId],
+            holidayChange: { absenceId, startsOn: leave.startsOn, endsOn: leave.endsOn, lastDay },
+          });
+          return { ...leave, preview: holidayPreview };
+        }),
+      );
+    }),
+  );
+
+  app.post("/management-api/absences/:absenceId/change", (c) =>
+    run(c, log, async () => {
+      const sessionId = requireManagementSession(c);
+      const absenceId = requireUuidParam(c.req.param("absenceId"), "AbsenceId");
+      const body = await readJsonBody<Record<string, unknown>>(c);
+      await withTransaction(deps.db, async (tx) => {
+        const { authorizedBy } = await authorizeManager(tx, {
+          managementSessionId: sessionId,
+          permission: SCHEDULE_PERMISSION,
+        });
+        await saveLeaveChange(tx, absenceId, {
+          changedByPersonId: authorizedBy,
+          changeId: requireBodyUuid(body.changeId, "changeId"),
+          startsOn: requirePeriod(body.startsOn, "startsOn"),
+          endsOn: requirePeriod(body.endsOn, "endsOn"),
+          lastDay: body.lastDay === null ? null : requirePeriod(body.lastDay, "lastDay"),
+        });
+      });
+      return c.body(null, 204);
     }),
   );
 

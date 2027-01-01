@@ -429,3 +429,50 @@ it("names whoever last changed contract terms or a profile's figures, in both pe
     ruleProfileVersions: [{ id: version.id, at: later }],
   });
 });
+
+it("keeps the original approval separate from both edits in personal exports", async () => {
+  const startsOn = "2026-11-23";
+  const first = {
+    startsOn,
+    endsOn: "2026-11-29",
+    lastDay: "2026-11-27",
+    changedAt: "2026-11-22T10:00:00.000Z",
+  };
+  const last = {
+    startsOn,
+    endsOn: first.lastDay,
+    lastDay: null,
+    changedAt: "2026-11-22T11:00:00.000Z",
+  };
+  await withTransaction(suite.db, async (tx) => {
+    for (const id of ["ana", "bea", "clara", "dina"])
+      await seedPerson(tx, { id, displayName: "Manager " + id });
+    await tx.insert(absences).values({
+      id: "leave",
+      personId: "bea",
+      kind: "holiday",
+      startsOn,
+      endsOn: last.endsOn,
+      status: "cancelled",
+      decidedAt: AT,
+      decidedByPersonId: "ana",
+      changes: [
+        { ...first, changeId: "first", changedByPersonId: "clara" },
+        { ...last, changeId: "last", changedByPersonId: "dina" },
+      ],
+    });
+  });
+  const read = async (id: string, file = FILE) => {
+    const [part] = await (await prepareWorkforceDecisions(id, file))();
+    return (JSON.parse(part!.content as string) as { absences: unknown[] }).absences;
+  };
+  expect(await read("ana")).toEqual([{ id: "leave", outcome: "approved", at: AT }]);
+  expect(await read("clara")).toEqual([{ id: "leave", outcome: "shortened", at: first.changedAt }]);
+  expect(await read("dina")).toEqual([{ id: "leave", outcome: "cancelled", at: last.changedAt }]);
+  const [booking] = await read("bea", "absences.json");
+  expect(booking).toMatchObject({ status: "cancelled", decidedBy: "Manager ana" });
+  expect((booking as { changes: unknown }).changes).toEqual([
+    { ...first, changedBy: "Manager clara" },
+    { ...last, changedBy: "Manager dina" },
+  ]);
+});

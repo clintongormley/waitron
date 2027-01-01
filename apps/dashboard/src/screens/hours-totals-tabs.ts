@@ -11,7 +11,7 @@ import { monthlyClose } from "./attendance-corrections-screen-close.js";
 import { html, nothing, type LitElement, type TemplateResult } from "lit";
 import { QueryController, type LiveData } from "@waitron/dashboard-kit";
 import { codeMessage, codeOf } from "../i18n/codes.js";
-import { totalsContent, hoursText } from "@waitron/dashboard-modules/hours-ui";
+import { bookingDates, totalsContent, hoursText } from "@waitron/dashboard-modules/hours-ui";
 import { contractHref } from "@waitron/dashboard-modules";
 import type { HoursTotals, ManagerHours, PersonHoursTotals } from "@waitron/dashboard-modules";
 import { formatMonthTitle, calendarDateKey, isCalendarDate } from "@waitron/shared";
@@ -67,7 +67,13 @@ export class HoursTabs {
     }
   }
   #payroll?: PayrollWindow | BalanceWindow;
-  navigationScopes() {
+  #leaveEntry: DialogEntryHistory;
+  #leaveOpener?: { button: HTMLElement; year: number };
+  #leave?: { id: string; year: number; booking?: Awaited<ReturnType<HoursApi["readLeave"]>> };
+  #notice = "";
+  navigationScopes(): object[] {
+    const editor = this.host.shadowRoot?.querySelector("wt-change-leave");
+    if (editor) return [editor];
     return this.#payroll ? [this.#payroll] : [];
   }
   #person?: PersonHoursTotals;
@@ -87,6 +93,7 @@ export class HoursTabs {
     private url: UrlStateController,
     private restore: () => void,
   ) {
+    this.#leaveEntry = new DialogEntryHistory(url, "changeLeave");
     this.#totalsEntry = new DialogEntryHistory(url, "totalsPerson");
     host.addEventListener("hours-open-totals", (event) => {
       const { personId, month, opener } = (
@@ -208,7 +215,9 @@ export class HoursTabs {
     const id = this.url.read("totalsPerson");
     const month = this.#personMonth();
     const key = id ? month + "/" + id : "";
-    if (!force && key === this.#personKey) return;
+    if (!force && key === this.#personKey) return this.#syncLeave();
+    this.#leave = undefined;
+    this.#notice = "";
     this.#queries.release("person");
     this.#person = undefined;
     this.#personKey = key;
@@ -223,6 +232,7 @@ export class HoursTabs {
       const focused = this.host.shadowRoot?.activeElement;
       const job = focused?.getAttribute("data-add-payroll");
       this.#person = data;
+      this.#syncLeave();
       this.#payroll?.refresh(data);
       this.host.requestUpdate();
       if (job)
@@ -230,6 +240,86 @@ export class HoursTabs {
           if (!focused?.isConnected) this.#focusPayroll(job);
         });
     });
+  }
+
+  #syncLeave() {
+    const id = this.url.read("changeLeave");
+    if (!id) {
+      if (this.#leave) {
+        this.#choice.busy = false;
+        const opener = this.#leaveOpener?.button;
+        this.#leaveOpener = undefined;
+        if (opener) void this.host.updateComplete.then(() => opener.focus());
+      }
+      this.#leave = undefined;
+      return;
+    }
+    if (!this.#person || this.#leave?.id === id) return;
+    const run = this.#person.runs.find((r) => r.holidays.bookings?.some((b) => b.absenceId === id));
+    if (!run) {
+      this.#choice = { busy: false, error: codeMessage("absence.not_found") };
+      this.#closeLeave(id);
+      return;
+    }
+    const leave = (this.#leave = { id, year: this.#leaveOpener?.year ?? run.holidays.year });
+    this.#choice = { busy: true };
+    void this.#api!.readLeave(id)
+      .then((booking) => {
+        if (this.#leave !== leave) return;
+        this.#leave.booking = booking;
+        this.#choice = { busy: false };
+        this.host.requestUpdate();
+      })
+      .catch((error) => {
+        if (this.#leave !== leave) return;
+        this.#choice = { busy: false, error: codeMessage(codeOf(error)) };
+        this.#closeLeave(id);
+      });
+  }
+
+  #closeLeave(id: string) {
+    void this.#leaveEntry.close(id);
+    if (!navigationGuardFor(window)) this.restore();
+  }
+
+  #editor() {
+    const leave = this.#leave;
+    if (!leave?.booking) return nothing;
+    const { id, booking } = leave;
+    const api = this.#api!;
+    return html`<wt-change-leave
+      .booking=${booking}
+      .locale=${currentLocale()}
+      .cardYear=${leave.year}
+      .todayLabel=${t("hours.holidays_today")}
+      .read=${(day?: string | null) => api.readLeave(id, day)}
+      .save=${(edit: Parameters<HoursApi["changeLeave"]>[1]) => api.changeLeave(id, edit)}
+      @wt-close=${() => this.#closeLeave(id)}
+      @saved=${({ detail }: CustomEvent<Parameters<HoursApi["changeLeave"]>[1]>) => {
+        this.#notice = hoursText(
+          currentLocale(),
+          detail.lastDay ? "hours.leave_changed" : "hours.leave_cancelled",
+          {
+            name: booking.displayName,
+            dates: bookingDates(detail.startsOn, detail.lastDay ?? detail.endsOn, currentLocale()),
+          },
+        );
+        if (
+          this.#leaveOpener &&
+          (!detail.lastDay || (this.#person && detail.lastDay <= this.#person.today))
+        ) {
+          const close = this.host.shadowRoot?.querySelector<HTMLElement>(
+            "[data-person-totals] wt-form-actions > [slot=cancel]",
+          );
+          if (close) this.#leaveOpener.button = close;
+        }
+        this.#closeLeave(id);
+        if (!this.host.liveData) {
+          void this.#readPerson(this.#personMonth(), booking.personId);
+          if (this.active) this.#read();
+        }
+      }}
+    ></wt-change-leave>`;
   }
 
   #focusPayroll(job: string) {
@@ -306,14 +396,27 @@ export class HoursTabs {
       this.#totalsOpener,
       data ? personTotalsTitle(data.displayName) : t("hours.totals"),
       close,
-      html`${pageToast(!!this.#choice.saved, hoursText(currentLocale(), "hours.pay_saved"), () => {
-        this.#choice.saved = false;
-        this.host.requestUpdate();
-      })}${
+      html`${pageToast(
+        !!this.#notice || !!this.#choice.saved,
+        this.#notice || hoursText(currentLocale(), "hours.pay_saved"),
+        () => {
+          this.#notice = "";
+          this.#choice.saved = false;
+          this.host.requestUpdate();
+        },
+      )}${
         (!this.#payroll && failure) ||
         (data
           ? totalsContent(data, currentLocale(), t("hours.total_difference"), false, {
               busy: this.#choice.busy,
+              openingLeave: this.#leave?.booking ? undefined : this.#leave?.id,
+              changeLeave: (absenceId, button, year) => {
+                this.#leaveOpener = { button, year };
+                this.#notice = "";
+                void this.#leaveEntry.push(absenceId).then(() => {
+                  if (!navigationGuardFor(window)) this.restore();
+                });
+              },
               remove: (rowId, job) =>
                 void this.#save(id!, job, "remove", () => this.#api!.removeFromPayroll(id!, rowId)),
               keep: (employmentId, months) =>
@@ -388,7 +491,7 @@ export class HoursTabs {
         ? html`<wt-button href=${contractHref(id)}>${t("person.open_contract")}</wt-button>`
         : nothing,
       this.#payroll ? "" : this.#choice.error,
-    )}${this.#payroll?.render(this.#choice.busy, this.#choice.error, failure || undefined)}`;
+    )}${this.#editor()}${this.#payroll?.render(this.#choice.busy, this.#choice.error, failure || undefined)}`;
   }
 
   #totals() {

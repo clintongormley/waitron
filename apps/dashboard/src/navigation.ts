@@ -291,6 +291,7 @@ export const dashboardPath: UrlPathConfig = {
       month: "month",
       dayPerson: "person",
       totalsPerson: "totals-person",
+      changeLeave: "change-leave",
       day: "day",
       request: "request",
       hoursEdit: "edit",

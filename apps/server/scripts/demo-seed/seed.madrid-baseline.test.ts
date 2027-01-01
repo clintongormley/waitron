@@ -774,6 +774,10 @@ for (const locale of ["en", "es"] as const) {
       Object.keys(workRows).map((name) => [name, canonical.seeded.tables[name]!.rows]),
     );
     const normalizedWork = structuredClone(work);
+    for (const absence of Object.values(normalizedWork.absences!)) {
+      expect(absence.changes).toEqual([]);
+      delete absence.changes;
+    }
     for (const entry of Object.values(normalizedWork.time_entries!)) {
       if (entry.entry_kind === "day_approval") entry.approval_digest = "verified";
       delete entry.entry_hash;
@@ -1107,6 +1111,12 @@ for (const locale of ["en", "es"] as const) {
     };
     for (const phase of ["before", "provisioned", "seeded"] as const) {
       expected[phase] = madridWithRenamedTables(expected[phase], tableRenames);
+      const absenceColumns = expected[phase].tables.absences!.columns;
+      absenceColumns.splice(
+        absenceColumns.findIndex((column) => column.name === "note"),
+        0,
+        { name: "changes", type: "TEXT", notnull: 1, dflt_value: "'[]'", pk: 0 },
+      );
       for (const table of ["absences", "shift_swaps"]) {
         const { columns } = expected[phase].tables[table]!;
         columns.splice(
