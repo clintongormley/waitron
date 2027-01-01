@@ -368,6 +368,11 @@ describe("translation dialog", () => {
         name: "STAFF Drinks",
         parent: { id: "menu-1", name: "Lunch" },
       }),
+      target("starter", {
+        kind: "section",
+        name: "Starters",
+        parent: { id: "special", name: "Special", kind: "set_menu" },
+      }),
       target("member-1", {
         kind: "included_menu",
         name: "STAFF Coffee",
@@ -383,10 +388,11 @@ describe("translation dialog", () => {
       ["Abrir STAFF Bread", "/products/product/prod-1"],
       ["Abrir STAFF Bread › STAFF Small", "/products/product/var-1"],
       ["Abrir STAFF Doneness", "/options/list/list-1"],
-      ["Abrir STAFF Doneness › STAFF Rare", "/options/list/list-1"],
+      ["Abrir STAFF Doneness › STAFF Rare", "/options/list/list-1/edit-option/label-1"],
       ["Abrir STAFF Sides", "/extras/list/extras-1"],
       ["Abrir Lunch", "/menus/menu/menu-1/view/structure"],
-      ["Abrir Lunch › STAFF Drinks", "/menus/menu/menu-1/view/structure"],
+      ["Abrir Lunch › STAFF Drinks", "/menus/menu/menu-1/view/structure/edit-section/section-1"],
+      ["Abrir Special › Starters", "/set-menus/menu/special"],
       ["Abrir Lunch › STAFF Coffee", "/menus/menu/menu-1/view/structure"],
       ["Abrir portion", "/units/unit/unit-1"],
     ]);
