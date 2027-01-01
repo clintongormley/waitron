@@ -57,7 +57,6 @@ function countIds(
       ),
     );
 
-  // A pending count has no report date yet. Seek from each drawer's last close.
   const last = tx
     .select({ sequence: finish.sequence })
     .from(finish)
@@ -96,7 +95,7 @@ async function readRows(tx: Transaction, nodeIds: readonly string[], filter: Fil
   )`;
   const selection =
     "finishId" in filter
-      ? eq(finish.id, filter.finishId)
+      ? and(eq(finish.id, filter.finishId), eq(drawerEntries.id, finish.firstCountId))
       : inArray(drawerEntries.id, countIds(tx, nodeIds, filter));
   return tx
     .select({
