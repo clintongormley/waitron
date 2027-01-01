@@ -173,6 +173,7 @@ This replaces the 1 October and 29 November decisions that a routing change asks
 - One check that a station is still there, for a route and for its period choices.
 - **Keep the refusal for new or changed choices** (watcher, 1 January 2027). If the period's menu sells nothing in
   the row, refuse a new or changed choice but allow a saved choice to stay unchanged.
+  The owner marked this refusal for simplification and was told on 1 January at 15:16 that it stays for new or changed choices only.
 - Delete the three station and printer requests, and the second set of station calls, that nothing uses.
 
 ## 5. Kitchen tickets and the pass
