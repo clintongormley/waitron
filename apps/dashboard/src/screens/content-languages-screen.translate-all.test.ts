@@ -896,6 +896,45 @@ it.each(["skip", "save"])(
   },
 );
 
+it("opens the amber count with Show on Out of date, between To review and Missing", async () => {
+  const url = location.href;
+  const state = history.state;
+  onTestFinished(() => history.replaceState(state, "", url));
+  history.replaceState(null, "", "/translations");
+  setLocale("en-GB");
+  const { el, api } = await mount({
+    getContentTranslationGaps: async () => [{ language: "es", count: 0, outOfDate: 1 }],
+  });
+  const link = () =>
+    el
+      .shadowRoot!.querySelector("wt-data-table")
+      ?.shadowRoot?.querySelector<HTMLElementTagNameMap["wt-button"]>(
+        "[data-test=outdated-translations-es]",
+      );
+  await vi.waitFor(() => expect(link()).toBeTruthy());
+  expect(link()!.href).toBe("/translations/language/es/view/outdated");
+  await userEvent.click(link()!);
+  await vi.waitFor(() =>
+    expect(api.getContentTranslationReferences).toHaveBeenCalledExactlyOnceWith({
+      languages: ["es"],
+      show: "outdated",
+    }),
+  );
+  expect(location.pathname).toBe("/translations/language/es/view/outdated");
+  const dialog = el.shadowRoot!.querySelector("dashboard-content-translations-dialog")!.shadowRoot!;
+  const show =
+    dialog.querySelector<HTMLElementTagNameMap["wt-combobox"]>("wt-combobox[name=show]")!;
+  await vi.waitFor(() =>
+    expect(show.options.map(({ label }) => label)).toEqual([
+      "To review",
+      "Out of date (1)",
+      "Missing",
+      "Everything",
+    ]),
+  );
+  expect(show.value).toBe("outdated");
+});
+
 it("combines Show, Kind and Search and ends Everything with Save alone", async () => {
   setLocale("en-GB");
   const { el, api } = await mount({

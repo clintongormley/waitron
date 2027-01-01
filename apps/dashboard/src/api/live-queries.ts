@@ -121,9 +121,13 @@ export const QUERY_DEPENDENCIES = {
   listThemes: ["custom_themes"],
   // The server works the rules out once at boot, so no table change moves them.
   getContentLanguageRules: [],
-  getContentTranslationGaps: [...TRANSLATION_READS, "content_suggestions"],
+  getContentTranslationGaps: [...TRANSLATION_READS, "content_suggestions", "translation_sources"],
   getContentSuggestions: ["content_suggestions", "content_suggestion_jobs", ...TRANSLATION_READS],
-  getContentTranslationTargets: [...TRANSLATION_READS, "content_suggestions"],
+  getContentTranslationTargets: [
+    ...TRANSLATION_READS,
+    "content_suggestions",
+    "translation_sources",
+  ],
   getContentTranslationCells: TRANSLATION_READS,
   listPrinters: ["printers", "print_jobs"],
   listPrinterProfiles: ["device_profiles", "departments"],

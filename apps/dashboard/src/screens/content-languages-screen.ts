@@ -68,8 +68,9 @@ const baseName = (code: string) =>
 
 const languageName = (code: string) => html`<span part="language-name">${contentName(code)}</span>`;
 
-type InitialShow = "review" | "missing" | "everything";
-type LanguageView = "missing" | "review" | null;
+type CountView = "review" | "missing" | "outdated";
+type InitialShow = CountView | "everything";
+type LanguageView = CountView | null;
 const languageHref = (code: string, view: LanguageView) =>
   `/translations/language/${encodePathSegment(code)}${view ? `/view/${view}` : ""}`;
 
@@ -147,13 +148,13 @@ export class ContentLanguagesScreen extends LitElement {
         gap: var(--wt-space-2);
       }
       wt-data-table::part(missing-count),
-      wt-data-table::part(required-count) {
+      wt-data-table::part(amber-count) {
         white-space: nowrap;
       }
       wt-data-table::part(missing-count) {
         --wt-action-text: var(--wt-color-primary-text);
       }
-      wt-data-table::part(required-count) {
+      wt-data-table::part(amber-count) {
         --wt-action-text: var(--wt-color-warning);
         --wt-action-background: var(--wt-color-notice-warning-tint);
         --wt-action-border-color: var(--wt-color-warning);
@@ -434,7 +435,8 @@ export class ContentLanguagesScreen extends LitElement {
     }
     if (!this.config || !this.rules) return;
     const view = this.#url.read("view");
-    const show = view === "review" || view === "missing" ? view : "everything";
+    const show =
+      view === "review" || view === "missing" || view === "outdated" ? view : "everything";
     if (this.translating && this.initialShow === show && this.translationLanguage === code) return;
     if (!this.config.languages.includes(code)) {
       if (this.loadFailed) return;
@@ -525,14 +527,15 @@ export class ContentLanguagesScreen extends LitElement {
         .columns=${this.#languageColumns(config, rules)}
         .phoneRow=${(code: string) => ({
           title: languageName(code),
-          detail: this.suggestions?.run?.waitingByLanguage?.[code]
-            ? html`<span part="language-detail"
-                >${this.#languageBadge(code, config, rules)}${this.#names(code, rules)}</span
-              >`
-            : phoneRowJoined(
-                [this.#languageBadge(code, config, rules), this.#names(code, rules)],
-                " · ",
-              ),
+          detail:
+            this.suggestions?.run?.waitingByLanguage?.[code] || this.#outOfDate(code)
+              ? html`<span part="language-detail"
+                  >${this.#languageBadge(code, config, rules)}${this.#names(code, rules)}</span
+                >`
+              : phoneRowJoined(
+                  [this.#languageBadge(code, config, rules), this.#names(code, rules)],
+                  " · ",
+                ),
         })}
         .rowKey=${(code: string) => code}
         .rowHref=${(code: string) => languageHref(code, null)}
@@ -584,9 +587,14 @@ export class ContentLanguagesScreen extends LitElement {
     return entry?.missing ?? entry?.count ?? 0;
   }
 
-  #countLink(code: string, view: "missing" | "review", label: string, required = false) {
+  #outOfDate(code: string): number {
+    if (this.gapsFailed) return 0;
+    return this.gaps?.find((entry) => entry.language === code)?.outOfDate ?? 0;
+  }
+
+  #countLink(code: string, view: CountView, label: string, amber = false) {
     return html`<wt-button
-      part=${required ? "required-count" : "missing-count"}
+      part=${amber ? "amber-count" : "missing-count"}
       size="sm"
       data-test=${`${view}-translations-${code}`}
       data-own-click
@@ -603,10 +611,12 @@ export class ContentLanguagesScreen extends LitElement {
 
   #names(code: string, rules: TranslationLanguageRules) {
     const waiting = this.suggestions?.run?.waitingByLanguage?.[code];
-    if (!waiting) return this.#gaps(code, rules);
+    const outOfDate = this.#outOfDate(code);
+    if (!waiting && !outOfDate) return this.#gaps(code, rules);
     return html`<span part="language-counts"
-      >${this.#countLink(code, "review", fill("translations.review_count", { count: formatCount(waiting) }))}
-      ${this.#count(code) || isRegionalContentLanguage(code) ? this.#gaps(code, rules) : nothing}</span
+      >${waiting ? this.#countLink(code, "review", fill("translations.review_count", { count: formatCount(waiting) })) : nothing}
+      ${this.#count(code) || isRegionalContentLanguage(code) ? this.#gaps(code, rules) : nothing}
+      ${outOfDate ? this.#countLink(code, "outdated", fill("translations.outdated_count", { count: formatCount(outOfDate) }), true) : nothing}</span
     >`;
   }
 

@@ -223,6 +223,8 @@ it.each([
   ["getContentTranslationGaps", [], "kitchen_courses"],
   ["getContentTranslationGaps", [], "media_images"],
   ["getContentTranslationGaps", [], "content_suggestions"],
+  ["getContentTranslationGaps", [], "translation_sources"],
+  ["getContentTranslationTargets", [translationQuery], "translation_sources"],
   ["getContentTranslationTargets", [translationQuery], "adjustment_reasons"],
   ["getContentTranslationTargets", [translationQuery], "content_suggestions"],
   [
@@ -532,6 +534,7 @@ it.each([
       "media_images",
       "adjustment_reasons",
       "content_suggestions",
+      "translation_sources",
     ],
   ],
 ] as const)("subscribes %s %j to its live sources", async (name, args, types) => {
@@ -924,6 +927,13 @@ it("subscribes to takeaway rates only from the products route's reads", () => {
       .filter(([, types]) => (types as readonly string[]).includes("product_takeaway_vat_rates"))
       .map(([name]) => name),
   ).toEqual(["listLibraryProducts", "listProducts"]);
+});
+
+it("leaves the alerts alone when a translation goes out of date", () => {
+  const api = new DashboardApi("", async () => new Response("[]"));
+  expect(dashboardQuery(api, "listAlerts", []).dependencies).not.toContainEqual({
+    type: "translation_sources",
+  });
 });
 
 it("subscribes the venue's privacy contact to its venue settings document alone", () => {
