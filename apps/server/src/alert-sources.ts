@@ -583,7 +583,6 @@ export function printingAlertSource(nodeId: string): AlertSource {
   };
 }
 
-/** An A4 attempt still queued this long after it was due has been taken by no agent. */
 export const A4_UNCLAIMED_AFTER_MS = 2 * 60_000;
 
 export type UndeliveredInvoice = { since: string } & (

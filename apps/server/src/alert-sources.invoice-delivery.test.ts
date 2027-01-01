@@ -360,13 +360,12 @@ describe("invoiceDeliveryAlertSource", () => {
     },
   );
 
-  it("raises the unclaimed alert for an A4 still queued two minutes after it was due", async () => {
+  it("raises the unclaimed alert for an A4 still queued two minutes after the request", async () => {
     const v = await venue();
     const sale = await invoice(v);
     await attempt(v, sale.saleId, "a4", "queued");
 
-    // An alert read can start just before the transaction that queues the invoice commits.
-    expect(await alerts(new Date(START.getTime() - 25))).toEqual([]);
+    expect(await alerts(new Date(START.getTime() - 119_999))).toEqual([]);
     expect(await alerts(new Date(START.getTime() + 119_999))).toEqual([]);
     expect(await alerts(new Date(START.getTime() + 120_000))).toEqual([
       {
@@ -386,6 +385,7 @@ describe("invoiceDeliveryAlertSource", () => {
     await attempt(v, sale.saleId, "a4", "queued");
 
     for (const now of [
+      new Date(START.getTime() - 120_000),
       new Date(START.getTime() - 300_000),
       new Date(START.getTime() - 600_001),
       new Date(START.getTime() - 400 * 86_400_000),
