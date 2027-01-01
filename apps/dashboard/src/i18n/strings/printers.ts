@@ -25,7 +25,6 @@ export const catalanPrinters = {
   "printers.view": "Mostra",
   "printers.agent_host": "Ordinador",
   "printers.status": "Estat",
-  "printers.last_seen": "Última connexió",
   "printers.not_reported": "Encara sense dades",
   "printers.actions": "Accions",
   "printers.row_actions": "Accions per a {name}",
@@ -86,7 +85,6 @@ export const catalanPrinters = {
   "printers.list_shown_first": "Apareixen primer.",
   "printers.list_shown_first_one": "Apareix primer.",
   "printers.list_show_attention": "Mostra només aquestes",
-  "printers.enable": "Activa",
   "printers.add_again_hint": "Aquesta impressora està desactivada a Waitron.",
   "printers.use_receipt": "Tiquets",
   "printers.use_payment_slip": "Comprovants de pagament",
@@ -198,8 +196,6 @@ export const catalanPrinters = {
   "printers.port_invalid": "El port ha de ser un nombre enter entre 1 i 65535.",
   "printers.device_required": "Indica l’identificador del dispositiu",
   "printers.poll_required": "Indica l’identificador de consulta al núvol",
-  "printers.poll_hint":
-    "Identifica una impressora connectada al núvol que recull els seus treballs d’impressió.",
   "printers.preview_title": "Vista prèvia del treball d’impressió",
   "printers.preview_previous": "Treball d’impressió anterior",
   "printers.preview_next": "Treball d’impressió següent",
@@ -352,7 +348,6 @@ export const catalanPrinters = {
     "El calaix està desbloquejat. Gira la clau a la posició d’obertura.",
   "printers.drawer_check_save": "Pots desar els canvis. Si no té calaix, marca No.",
   "printers.sample_hint": "Imprimeix un tiquet de mostra amb aquests ajustos.",
-  "printers.drawer_attached": "Calaix de caixa connectat",
   "printers.drawer_test": "Prova d’obrir el calaix",
   "printers.drawer_result": "S’ha obert el calaix?",
   "printers.drawer_opened": "Sí, s’ha obert",
@@ -491,7 +486,6 @@ export const catalanPrinters = {
   "printers.filter_status_all": "Qualsevol estat",
   "printers.no_jobs": "Encara no hi ha cap treball d’impressió.",
   "printers.job_attempts": "Intents fallits",
-  "printers.portable": "Impressora portàtil",
   "printers.pickup_both": "Tiquets i justificants de pagament",
   "printers.pickup_roles": "Quan algú la reculli, fes-la servir per a",
   "printers.pickup_none": "Cap",
@@ -585,8 +579,6 @@ export const valencianPrinters = {
   "printers.probe_missing": "Cap agent d’impressió ha trobat una impressora en esta adreça.",
   "printers.probe_page_printer":
     "S’ha trobat una impressora d’oficina. Apareix en la llista de més avall.",
-  "printers.poll_hint":
-    "Identifica una impressora connectada al núvol que arreplega els seus treballs d’impressió.",
   "printers.preview_empty": "Este treball no té contingut per a imprimir.",
   "printers.add_help":
     "Waitron mostra les impressores que troben els agents d’impressió. Si no hi veus la teua, comprova que estiga encesa. Si és de xarxa, escriu-ne l’adreça en «Comprova una adreça coneguda».",

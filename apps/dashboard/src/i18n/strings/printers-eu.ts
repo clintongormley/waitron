@@ -27,7 +27,6 @@ export const basquePrinters = {
   "printers.name": basqueDevices["devices.name"],
   "printers.not_reported": "Oraindik ez da jakinarazi",
   "printers.status_active": "Aktibo",
-  "printers.last_seen": "Azken aldiz ikusita",
   "printers.last_seen_by": "Azken aldiz ikusi duen agentea",
   "printers.last_seen_never": basqueDevices["devices.last_seen_never"],
   "printers.bluetooth_unavailable": "{agent}: {reason}",
@@ -252,7 +251,6 @@ export const basquePrinters = {
   "printers.ruler_disagrees":
     "Erregelak {ruler} puntu erakusten ditu, baina paper-zabalera eta bereizmen hauekin {setting} puntu inprimatzen dira.",
   "printers.sample_hint": "Inprimatu probako tiket bat ezarpen hauekin.",
-  "printers.drawer_attached": "Diru-tiradera konektatuta",
   "printers.drawer_test": "Probatu tiradera irekitzen",
   "printers.drawer_result": "Ireki da tiradera?",
   "printers.drawer_opened": "Bai, ireki da",
@@ -398,7 +396,6 @@ export const basquePrinters = {
   "printers.drawer_delete_use_till":
     "Gailu hauetan, ireki «Gehiago», aukeratu «Itxi tiradera» eta utzi eskudirua zeroan: {names}.",
   "printers.edit_printer": "Editatu inprimagailua",
-  "printers.enable": "Gaitu",
   "printers.every_station": "Esleitu partida guztiei",
   "printers.every_station_body":
     "Une honetan dituzun sukaldeko partida guztien tiketak inprimatuko ditu. Partida batetik kentzeko, editatu partida hori «Sukaldeko partidak» atalean.",
@@ -481,12 +478,9 @@ export const basquePrinters = {
   "printers.pickup_both": "Tiketak eta ordainagiriak",
   "printers.pickup_none": "Bat ere ez",
   "printers.pickup_roles": "Norbaitek hartzen duenean, zertarako erabiliko den",
-  "printers.poll_hint":
-    "Bere lanak jasotzen dituen hodeira konektatutako inprimagailua identifikatzen du.",
   "printers.poll_required": "Idatzi hodeiko kontsulten IDa",
   "printers.port": "Ataka",
   "printers.port_invalid": "Idatzi 1etik 65535era bitarteko zenbaki oso bat atakarako.",
-  "printers.portable": "Inprimagailu eramangarria",
   "printers.print_test_page": "Inprimatu proba-orria",
   "printers.prints_booking_payments": "Erreserben ordainketak",
   "printers.prints_department_receipts": "Sailetako tiketak",
