@@ -58,7 +58,7 @@ it("retains every base table and zone dependency", () => {
   expect(actual.sort()).toEqual([...todayReaders, ...baseOnlyReaders].sort());
 });
 
-it("routes today-only events to exactly the retained readers across all modules", async () => {
+it("routes quiet events to exactly the retained readers across all modules", async () => {
   const root = join(import.meta.dirname, "..");
   const groups: Record<string, Record<string, readonly string[]>> = { dashboard, till };
   for (const name of readdirSync(join(root, "packages"))) {
@@ -79,6 +79,7 @@ it("routes today-only events to exactly the retained readers across all modules"
         "till:floor",
       ],
     ],
+    ["devices.seen", ["dashboard:listDevices"]],
   ] as const) {
     const actual = Object.entries(groups).flatMap(([group, queries]) =>
       Object.entries(queries)

@@ -390,7 +390,7 @@ it.each([
   ["getMenuHome", ["menu-1"], ["sections", "section_members", "products", "menus"]],
   // `/management-api/printer-profiles` (apps/server/src/print-assignments-routes.ts):
   // the list rows, joined to their profile and the profile’s department. This query omits
-  // `devices`, which a device’s heartbeat changes every minute.
+  // `devices`, whose changes these rows do not show.
   ["listPrinterProfiles", [], ["device_profiles", "departments"]],
   // `/management-api/printer-stations` (apps/server/src/print-assignments-routes.ts):
   // the station rows, joined to their station’s name.
@@ -455,6 +455,7 @@ it.each([
     [],
     [
       "devices",
+      "devices.seen",
       "device_profiles",
       "kitchen_stations",
       "device_approved_profiles",

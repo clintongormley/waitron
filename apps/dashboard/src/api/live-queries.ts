@@ -419,6 +419,7 @@ export const QUERY_DEPENDENCIES = {
   listProfileKitchenScreens: ["device_profiles", "kitchen_stations", "floor_zones"],
   listDevices: [
     "devices",
+    "devices.seen",
     "device_profiles",
     "kitchen_stations",
     "device_approved_profiles",
