@@ -649,7 +649,7 @@ has it.
 While the bill has no invoice, or once its invoice has taken that payment off, **Refund** beside a
 payment that has a receipt or invoice of its own opens [Refund from a receipt](table-service.md#give-money-back)
 on that receipt or invoice instead.
-If you have reopened the bill, **Refund** gives back only that payment's tip, in full or in part.
+If you have reopened the bill and its receipt or invoice still stands, **Refund** gives back only that payment's tip, in full or in part.
 If the bill was already paid in full and now comes to less than was paid, **Refund** gives back the extra from that payment instead.
 
 When you see **Cash from**, choose the drawer you’ll take the money from. It opens once and its
@@ -2595,7 +2595,7 @@ If the guests leave without ordering, choose **Finish table** to refund the paym
 **Refund part of the payment.** When the company paid for more than came to the table, you can
 refund the difference in cash, or choose **Outside Waitron** when you send it back yourself, for example
 by bank transfer. Its receipt or invoice is corrected automatically. Until the bill is
-paid, choose **Refund** beside the payment in **Pay**: it opens the payment's own receipt or invoice
+paid or reopened, choose **Refund** beside the payment in **Pay**: it opens the payment's own receipt or invoice
 ([Refund from a receipt](table-service.md#give-money-back)). Once the bill is paid, use **Finish
 table** to take off the dishes that never came ([Finish a paid table with food still to
 come](table-service.md#finish-paid-table)), and refund the extra. In cash, money the guests paid

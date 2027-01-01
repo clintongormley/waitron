@@ -676,7 +676,7 @@ efectivo** o el PIN de alguien que tenga ese permiso.
 Mientras la cuenta no tenga factura, o cuando su factura ya ha descontado ese pago, **Devolver**
 junto a un pago que tiene su propio ticket o factura abre [Devolución desde un ticket](table-service.md#give-money-back)
 en ese ticket o factura.
-Si has reabierto la cuenta, **Devolver** solo devuelve la propina de ese pago, entera o en parte.
+Si has reabierto la cuenta y su ticket o factura sigue en vigor, **Devolver** solo devuelve la propina de ese pago, entera o en parte.
 Si la cuenta ya se pagó entera y ahora suma menos de lo que se pagó, **Devolver** devuelve de ese pago lo pagado de más.
 
 Si aparece **Origen del efectivo**, elige el cajón del que sacarás el dinero. Se abre una vez y el
@@ -2716,7 +2716,7 @@ Si se van sin pedir, elige **Cerrar mesa** para devolver el pago o dejarlo de pr
 **Devolver parte del pago.** Cuando la empresa pagó más de lo que llegó a la mesa, puedes devolver
 la diferencia en efectivo, o elegir **Fuera de Waitron** si la envías tú, por ejemplo por
 transferencia bancaria. Su ticket o factura se rectifica automáticamente. Mientras la cuenta no
-esté pagada, elige **Devolver** junto al pago en **Cobrar**: se abre el ticket o la factura propios
+esté pagada ni reabierta, elige **Devolver** junto al pago en **Cobrar**: se abre el ticket o la factura propios
 del pago ([Devolución desde un ticket](table-service.md#give-money-back)). Si la cuenta ya está
 pagada, usa **Cerrar mesa** para quitar los platos que no llegaron ([Cerrar una mesa pagada con
 platos aún por llegar](table-service.md#finish-paid-table)) y devuelve lo pagado de más. En efectivo, el

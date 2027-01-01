@@ -645,7 +645,7 @@ d’algú que tingui aquest permís.
 Mentre el compte no té cap factura, o quan la factura ja ha descomptat el pagament, **Fes una devolució** al costat d’un
 pagament amb tiquet o factura propis obre [Retorna diners des d’un tiquet](table-service.md#give-money-back)
 en aquell tiquet o factura.
-Si has reobert el compte, **Fes una devolució** només retorna la propina d’aquest pagament, sencera o en part.
+Si has reobert el compte i el seu tiquet o la seva factura continua vigent, **Fes una devolució** només retorna la propina d’aquest pagament, sencera o en part.
 Si el compte ja s’havia pagat sencer i ara suma menys del que s’ha pagat, **Fes una devolució** retorna d’aquell pagament l’import de més.
 
 Si apareix **Origen de l’efectiu**, tria el calaix d’on trauràs els diners. S’obre una vegada i
@@ -2605,7 +2605,7 @@ Si se’n van sense demanar res, tria **Tanca la taula** per retornar el pagamen
 **Retorna una part del pagament.** Quan l’empresa ha pagat més del que ha arribat a la taula, pots
 retornar la diferència en efectiu, o triar **Fora de Waitron** si l’envies tu, per exemple per
 transferència bancària. El seu tiquet o la seva factura es rectifica automàticament.
-Mentre el compte no estigui pagat, tria **Fes una devolució** al costat del pagament a **Cobra**:
+Mentre el compte no estigui pagat ni reobert, tria **Fes una devolució** al costat del pagament a **Cobra**:
 s’obre el tiquet o la factura propis del pagament ([Retorna diners des d’un
 tiquet](table-service.md#give-money-back)). Si el compte ja està pagat, fes servir **Tanca la
 taula** per treure els plats que no han arribat ([Tanca una taula pagada amb plats

@@ -1,8 +1,8 @@
 # Several payments against one bill — the payment and billing design
 
-> **1 January 2027, A2760:** a refund may give back any part of a tip, after all that is left of the
-> payment's own money (owner). §2.3, §3.5 and §6, which return a tip only with the whole payment,
-> describe the earlier rule.
+> **1 January 2027, A2760:** Refund beside a payment may give back any part of its tip, after all
+> that is left of the payment's own money (owner). §2.3, §3.5 and §6, which return a tip only
+> with the whole payment, describe the earlier rule.
 
 > **2026-12-08, O15-cash:** A bill payment in cash takes no added tip: the box refuses `addedTip`
 > on cash (`management.request_invalid`, field `addedTip`), following the owner's 4 December rule
