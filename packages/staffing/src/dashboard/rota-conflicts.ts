@@ -17,6 +17,12 @@ export function areaName(week: RotaWeek, area: AreaRef | null) {
 export function otherShift(week: RotaWeek, shift: RotaWeek["shifts"][number]) {
   return [shiftTime(shift), areaName(week, shift.area)].join(" · ");
 }
+export function onLeave(week: RotaWeek, personId: string, businessDay: string) {
+  return week.absences.some(
+    (a) => a.personId === personId && a.startsOn <= businessDay && a.endsOn >= businessDay,
+  );
+}
+
 export function conflicts(week: RotaWeek, personId: string, assignment: Assignment) {
   const { businessDay, shiftId } = assignment;
   const cutover =
@@ -24,9 +30,7 @@ export function conflicts(week: RotaWeek, personId: string, assignment: Assignme
   const dayStart = Date.parse(businessDay + "T" + cutover + ":00Z");
   const start = dayStart + assignment.start * 60000;
   const end = dayStart + assignment.end * 60000;
-  const leave = week.absences.some(
-    (a) => a.personId === personId && a.startsOn <= businessDay && a.endsOn >= businessDay,
-  );
+  const leave = onLeave(week, personId, businessDay);
   const overlapping = week.shifts.filter(
     (s) =>
       s.shiftId !== shiftId &&

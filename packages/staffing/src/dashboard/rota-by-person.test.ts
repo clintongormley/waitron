@@ -81,6 +81,21 @@ async function useViewport(width: number, height: number) {
   onTestFinished(() => page.viewport(...before));
 }
 describe("the Rota by person", () => {
+  it.each(["1280px", "390px"])("shows leave on an otherwise empty day at %s", async (width) => {
+    const { root } = await mount(false, width, (week) => {
+      week.absences = [{ personId: "ibra", startsOn: week.week, endsOn: week.week }];
+      return week;
+    });
+    const row = root.querySelector("[data-person=ibra]")!;
+    if (width === "390px") {
+      expect(row.querySelector(".person-label")!.textContent).toContain("On leave");
+    } else {
+      expect(row.querySelector('[data-day="2026-11-30"]')!.textContent).toContain("On leave");
+      expect(row.querySelector('[data-day="2026-12-01"]')!.textContent).not.toContain("On leave");
+    }
+    expect(root.querySelector("[data-person=ana]")!.textContent).not.toContain("On leave");
+  });
+
   it("lists each person with staff roles, contract hours, shifts and business-day overflow", async () => {
     const { root } = await mount();
     expect([...root.querySelectorAll("th[scope=row]")].map((e) => e.textContent)).toHaveLength(5);

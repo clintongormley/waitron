@@ -1,11 +1,11 @@
 import { currentLocale } from "@waitron/dashboard-kit";
 import { shiftWorkLines } from "@waitron/workforce/hours-time";
-import { conflict, keepTimesTogether } from "./rota-conflicts.js";
+import { conflict, keepTimesTogether, onLeave } from "./rota-conflicts.js";
 import { itemEditLink } from "@waitron/ui";
 import { EVERYONE, compareRoleCards, rotaModel, type Show } from "./rota-model.js";
 import { rotaPath } from "./rota-path.js";
 import { plannedMinutes } from "@waitron/workforce/contract-hours";
-import { formatDayLength, formatTimeRange } from "@waitron/shared";
+import { capitaliseFirst, formatDayLength, formatTimeRange } from "@waitron/shared";
 import type { RosterBreach } from "@waitron/workforce/roster-validation";
 import { html, nothing, type TemplateResult } from "lit";
 import { areaKey, type Slot, type SlotStatus } from "../slots.js";
@@ -286,6 +286,12 @@ export function personShiftCard(host: CardHost, shift: Shift): TemplateResult {
 }
 
 /** A person's shifts drawn on a day: those of that business day, and those in no slot there. */
+export function leaveLabel(week: RotaWeek, personId: string, businessDay: string) {
+  return onLeave(week, personId, businessDay)
+    ? html`<small>${capitaliseFirst(t("staffing.rota.leave"), currentLocale())}</small>`
+    : nothing;
+}
+
 export function personDayShifts(week: RotaWeek, personId: string, day: RotaWeek["days"][number]) {
   return week.shifts.filter(
     (s) =>

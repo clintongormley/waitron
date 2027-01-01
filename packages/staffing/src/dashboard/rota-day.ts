@@ -11,6 +11,7 @@ import {
   dailyBreaches,
   notInSlotCard,
   roleCards,
+  leaveLabel,
   personDayShifts,
   personShiftCard,
   warnings,
@@ -163,7 +164,7 @@ export class RotaDay extends LitElement {
         this.canManage,
       );
       const label = html`<span class="person-label"
-        >${p.name}${weekHours(time, this.week, this.breaches, p.personId)}${underName(this.timeOff?.get(p.personId), this.week.week)}</span
+        >${p.name}${weekHours(time, this.week, this.breaches, p.personId)}${underName(this.timeOff?.get(p.personId), this.week.week)}${leaveLabel(this.week, p.personId, day.businessDay)}</span
       >`;
       return html`<section data-person=${p.personId}>
         <div class="person-row">

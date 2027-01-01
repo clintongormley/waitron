@@ -12,6 +12,7 @@ import { dateLabel } from "./format.js";
 import { hours } from "./rota-format.js";
 import {
   dailyBreaches,
+  leaveLabel,
   personDayShifts,
   personShiftCard,
   warnings,
@@ -101,6 +102,7 @@ export class RotaByPerson extends LitElement {
                   const shifts = personDayShifts(this.week, p.personId, day);
                   return html`<td data-day=${day.businessDay}>
                     <div class="cell">
+                      ${leaveLabel(this.week, p.personId, day.businessDay)}
                       ${shifts.map((s) => personShiftCard(this, s))}
                       ${warnings(this.week, dailyBreaches(this.breaches, p.personId, day.businessDay))}
                       ${
