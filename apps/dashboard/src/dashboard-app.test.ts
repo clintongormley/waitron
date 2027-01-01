@@ -14245,6 +14245,12 @@ describe.each(["light", "dark"] as const)("staff zone repair in %s", (theme) => 
           await page.viewport(width, 900);
           await el.updateComplete;
           expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(innerWidth);
+          const logout = el.shadowRoot!.querySelector("[data-test=zone-logout]")!;
+          expect(button!.previousElementSibling).toBe(logout);
+          expect(button!.getBoundingClientRect().right).toBeCloseTo(
+            logout.parentElement!.getBoundingClientRect().right,
+            0,
+          );
           await page.screenshot({
             path: `__screenshots__/a696-sign-in/${locale}-${theme}-${width}.png`,
             fullPage: true,
