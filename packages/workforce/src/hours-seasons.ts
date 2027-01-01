@@ -8,9 +8,10 @@ import {
   unroundedMinutes,
 } from "./contract-hours.js";
 import type { HoursOwed } from "./hours-owed.js";
-import { runTotals, totalsData } from "./hours-totals.js";
+import { runTotals, totalsData, type RosterPlan } from "./hours-totals.js";
 import { holidayCalculation, yearParts } from "./hours-totals-year.js";
 import { fullTimeMonths, hasAllowance, monthsInYear, sum, yearLimits } from "./hours-year.js";
+import { weekStartOf } from "./roster-validation.js";
 import { readPaidBreakPolicy } from "./pay-periods.js";
 import { hoursInYear } from "./work-cost.js";
 
@@ -127,4 +128,80 @@ export async function readSeasonContracts(
     });
   }
   return { contracts, people };
+}
+
+export async function readWeekRules(
+  tx: Transaction,
+  week: string,
+  personIds: string[],
+  now: Date,
+  planning: RosterPlan,
+) {
+  const year = Number(week.slice(0, 4));
+  const month = year + "-12";
+  const { venue, persons } = await totalsData(
+    tx,
+    {
+      month,
+      personIds,
+      now,
+      policy: await readPaidBreakPolicy(tx),
+    },
+    false,
+    planning,
+  );
+  const { data, country, closedAt } = venue;
+  const left: Record<string, number> = {};
+  for (const person of persons) {
+    const { personId, worked, rota } = person;
+    const run = person.runs.find(
+      ({ startsOn, ending }) => startsOn < addDay(week, 7) && (!ending || ending >= week),
+    );
+    if (!run) continue;
+    const terms = { ...data, contracts: run.contracts };
+    const parts = (start: string) =>
+      contractParts(terms, personId, { start, end: addDay(start, 7) });
+    const rules = parts(week).at(-1)?.rules;
+    if (!rules || !hasAllowance(rules, country)) continue;
+    const eligible = yearParts(terms, personId, {
+      start: year + "-01-01",
+      end: year + 1 + "-01-01",
+    });
+    const months = sum(eligible, ({ rules, from, before }) =>
+      hasAllowance(rules, country) ? monthsInYear(year, from, before) : 0,
+    );
+    const { allowanceMinutes } = yearLimits(rules, country, months);
+    const summary = runTotals(venue, person, run, month);
+    let used = Math.max(0, summary.totals.year.beforeMinutes ?? 0);
+    // A finished month already includes the hours that made up an earlier shortfall,
+    // even while its payroll is still open.
+    const finished = (key: string) => closedAt.has(key) || key < venue.today.slice(0, 7);
+    for (const [key, extra] of summary.extraWorked) {
+      if (key.startsWith(year + "-") && finished(key)) used += extra.counted;
+    }
+    // A blank week has no plan yet and cannot offset a busy week.
+    const weeks = new Map<string, number>();
+    for (const { date, minutes } of [...worked, ...rota]) {
+      if (
+        !date.startsWith(year + "-") ||
+        finished(date.slice(0, 7)) ||
+        date < run.countFrom ||
+        (run.ending && date > run.ending)
+      )
+        continue;
+      const monday = weekStartOf(date);
+      if (monday !== week) weeks.set(monday, (weeks.get(monday) ?? 0) + minutes);
+    }
+    const balances = new Map<string, number>();
+    for (const [monday, minutes] of weeks) {
+      const other = parts(monday);
+      if (!other.length || !hasAllowance(other.at(-1)!.rules, country)) continue;
+      const key = monday.slice(0, 7);
+      balances.set(key, (balances.get(key) ?? 0) + minutes - contractedWeekMinutes(other)!);
+    }
+    for (const balance of balances.values()) used += Math.max(0, balance);
+    left[personId] = Math.max(0, allowanceMinutes - used);
+  }
+  if (Object.keys(left).length) data.weekAllowanceMinutes = { [week]: left };
+  return data;
 }

@@ -1463,6 +1463,42 @@ describe("roster warnings while planning", () => {
     ]);
   });
 
+  it("leaves six of eighteen hours for the picker after two 46-hour weeks, using the draft once", async () => {
+    await seedRules({
+      maxExtraWeekMinutes: 0,
+      fullTimeYearMinutes: 1800 * 60,
+      yearToleranceBasisPoints: 100,
+      extraHours: { kind: "time_off", months: 4, backMinutesPerHour: 60 },
+    });
+    const busy = async (monday: string, kind: "published" | "draft") => {
+      const id = await version(monday, kind);
+      for (let day = 0; day < 5; day++) {
+        const date = new Date(Date.parse(monday) + day * 86400000).toISOString().slice(0, 10);
+        await planned(date + "T08:00:00Z", date + "T13:00:00Z", id);
+        await planned(date + "T14:00:00Z", date + (day ? "T18:00:00Z" : "T19:00:00Z"), id);
+      }
+    };
+    await busy("2026-03-02", "published");
+    await busy("2026-03-02", "draft");
+    await busy("2026-03-09", "published");
+    await busy("2026-03-23", "draft");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date("2026-03-01T12:00:00Z"));
+      const session = await withTransaction(suite.db, (tx) =>
+        startManagementSession(tx, { method: "password", personId }),
+      );
+      const response = await read("2026-03-23", `${MANAGEMENT_COOKIE}=${session.token}`);
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({
+        breaches: [],
+        rules: { weekAllowanceMinutes: { "2026-03-23": { [personId]: 360 } } },
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("keeps day/week warnings in the requested week", async () => {
     await seedRules({ maxDayMinutes: 60, maxWeekMinutes: 120 });
     for (const day of ["2026-02-24", "2026-03-03", "2026-03-10"])

@@ -39,6 +39,7 @@ import {
   rulesOn,
   weekCost,
   readWorkRules,
+  readWeekRules,
   rosterVersions,
   validateRoster,
   type RosterBreach,
@@ -174,8 +175,19 @@ async function readRosterBreaches(
   const personIds = [
     ...new Set([...active.map(({ id }) => id), ...shifts.map(({ personId }) => personId)]),
   ];
-  const rules = await readWorkRules(tx, { personIds });
-  const today = businessDayAt(clock, new Date());
+  const now = new Date();
+  const data = await readWorkRules(tx, { personIds });
+  const year = week.slice(0, 4);
+  const { byWeek } = await readRotaRows(
+    tx,
+    weekStartOf(year + "-01-01"),
+    weekStartOf(year + "-12-31"),
+  );
+  const rules = await readWeekRules(tx, week, personIds, now, {
+    data,
+    shifts: [...byWeek.values()].flat().map(({ shiftId: id, ...shift }) => ({ ...shift, id })),
+  });
+  const today = businessDayAt(clock, now);
   return {
     breaches: validateRoster(shifts, { data: rules, weeks: [week], clock, today }),
     rules,

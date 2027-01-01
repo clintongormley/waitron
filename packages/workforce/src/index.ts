@@ -261,7 +261,7 @@ export {
   readHoursHistory,
   readHoursTotals,
 } from "./hours-totals.js";
-export { readSeasonContracts } from "./hours-seasons.js";
+export { readSeasonContracts, readWeekRules } from "./hours-seasons.js";
 export { recordPayrollMonth } from "./payroll-months.js";
 export { prepareWorkedDays } from "./worked-days.js";
 export type {

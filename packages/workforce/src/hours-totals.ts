@@ -20,6 +20,7 @@ import {
 } from "./contract-hours.js";
 import type { ContractHours } from "./contract-hours.js";
 import { closedPayrollTotals, combineChanges, payrollAdjustments } from "./hours-totals-payroll.js";
+import type { RotaShift } from "./attendance-contract.js";
 import { hoursDifferences } from "./hours-differences.js";
 import { difference, hoursOwed, payrollMonth, totalHours } from "./hours-owed.js";
 import type { GivenMonth, HoursOwed, MonthlyExtras, OwedMonth } from "./hours-owed.js";
@@ -228,15 +229,19 @@ async function readRotaUntil(tx: Transaction, today: string): Promise<string | n
   return until;
 }
 
+type PlanningShift = RotaShift & { personId: string; id: string };
+export interface RosterPlan {
+  data: WorkRulesData;
+  shifts: readonly PlanningShift[];
+}
+
 /**
  * What is still on one person's rota, by day. The hours since an open clock-in are not among those
  * worked, so a shift being worked counts here until they clock out, less what was clocked in it before
  * a pause. One they already left counts nothing.
  */
 function rotaLeft(
-  shifts: readonly (Awaited<ReturnType<typeof publishedShifts>>[number]["shift"] & {
-    personId: string;
-  })[],
+  shifts: readonly PlanningShift[],
   worked: WorkedDays | undefined,
   { now, today, breakRule }: { now: Date; today: string } & Pick<WorkRulesData, "breakRule">,
 ): DayMinutes[] {
@@ -690,6 +695,7 @@ export async function totalsData(
   tx: Transaction,
   input: Parameters<typeof readHoursHistory>[1],
   holidaysOnly = false,
+  planning?: RosterPlan,
 ) {
   const { month, personIds, now, policy } = input;
   const clock = await readVenueClock(tx);
@@ -697,7 +703,7 @@ export async function totalsData(
   const at = dayAndInstant(clock);
   const asked = periodOf(month);
 
-  const data = await readWorkRules(tx, { personIds });
+  const data = planning?.data ?? (await readWorkRules(tx, { personIds }));
   const country = await readCountryWork(tx);
   const pay = input.includePayrollPrices ? await readContractPay(tx, { personIds }) : undefined;
   const closures = await readClosureDates(tx);
@@ -709,10 +715,11 @@ export async function totalsData(
     to: addDay(periodOf(latest(month, monthOf(today))).end, 1),
   };
   const shifts = groupByPerson(
-    (await publishedShifts(tx, window, null)).map(({ personId, shift }) => ({
-      ...shift,
-      personId,
-    })),
+    planning?.shifts ??
+      (await publishedShifts(tx, window, null)).map(({ personId, shift }) => ({
+        ...shift,
+        personId,
+      })),
   );
 
   const closedAt = new Map(
