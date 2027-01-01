@@ -51,7 +51,7 @@ reports/copied-bills/download reports/corrections reports/daily-close reports/dr
 reports/handover-intervals reports/handover-warning reports/modelo-303 reports/overdue-orders
 reports/overview reports/period reports/printers reports/returned-invoices reports/wrong-vat-rates
 roster roster/breaches roster/cost roster/time-off rule-profiles session/me session/me/profile staff
-staff-roster staff/:id/personal-data/export staff/page staffing/areas staffing/month staffing/rota
+staff-roster staff/:id/personal-data/export staff/page staffing/areas staffing/month staffing/rota staffing/year
 staffing/seasons/:seasonId staffing/special-days/:specialDayId staffing/staff-roles
 staffing/staff-roles/:staffRoleId/empty-devices stations stations/:id/delete-impact
 stations/:sid/printers stations/pass-coverage still-to-do swaps table-codes/address table-codes/availability

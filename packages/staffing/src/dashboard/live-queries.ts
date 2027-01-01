@@ -14,6 +14,14 @@ export const QUERY_DEPENDENCIES = {
   ],
   /** The painters show no holder names, so a person's change does not concern them. */
   "painter-staff-roles": ["staff_roles", "person_staff_roles"],
+  "staffing-year": [
+    ...HOURS_BALANCE_READS,
+    "staffing_days",
+    "staffing_blocks",
+    "staff_roles",
+    "person_staff_roles",
+    "kitchen_stations",
+  ],
   "staffing-month": [
     "shifts",
     "roster_versions",

@@ -390,6 +390,8 @@ It also returns to sign-in after 30 seconds without a touch or key press.
 
 Open **Team** → **Rota**, or search for **Staffing**. **Week** is where you assign people and publish a rota. Use **Show** to choose **Everyone** or an area. **Month** shows how many people each area needs. Above each week with a rota, check whether it is **Published** or **Draft**. Select a date to see its roles and times, and choose **Rota for this week** to open that week. **Today** returns you to the current week or month.
 
+To see where you’re short of hours, choose **Year**. Compare **Required** with **Contracted** for each role and season. Only the days from today onwards count in the current season. Contracted hours already exclude holidays, even those nobody has booked yet. Use the arrows to check next year and **Today** to come back.
+
 Select the [warning count](staff.md#rota-warnings) to see what needs attention for each person.
 
 A shift shows the length of its break in grey. If the break doesn’t count as work, an 8 h 15 min shift with a 15 min break adds 8 h to the week.

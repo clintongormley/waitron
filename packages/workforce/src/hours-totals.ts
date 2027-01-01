@@ -8,6 +8,8 @@ import { extraHour, holidayDayPay, roundCents } from "./work-cost.js";
 import { readApprovedLeave, type ApprovedDay } from "./approved-leave.js";
 import {
   contractHours,
+  calendarDays,
+  unroundedMinutes,
   contractParts,
   defaultDay,
   earlierFigures,
@@ -24,6 +26,7 @@ import { difference, hoursOwed, payrollMonth, totalHours } from "./hours-owed.js
 import type { GivenMonth, HoursOwed, OwedMonth } from "./hours-owed.js";
 import {
   dayInRun,
+  holidayCalculation,
   holidayBalances,
   runYear,
   previewHoliday,
@@ -532,6 +535,43 @@ function hasBooking(run: Run, bookings?: readonly HolidayBooking[]) {
   return bookings?.some(
     ({ startsOn, endsOn }) =>
       endsOn >= run.startsOn && (run.ending === null || startsOn <= run.ending),
+  );
+}
+
+export async function readSeasonContracts(
+  tx: Transaction,
+  year: number,
+  now: Date,
+  periods: readonly { start: string; end: string }[],
+) {
+  const { venue, persons } = await totalsData(tx, {
+    month: year + "-12",
+    now,
+    policy: await readPaidBreakPolicy(tx),
+  });
+  const { country, publicHolidays, data } = venue;
+  return persons.flatMap((person) =>
+    person.runs.flatMap((run) => {
+      const { personId, leave } = person;
+      const { contracts } = run;
+      const parts = periods.flatMap(({ start, end }) =>
+        contractParts({ ...data, contracts }, personId, { start, end: addDay(end, 1) }),
+      );
+      if (!parts.length) return [];
+      const hours = contractHours({ parts, country, publicHolidays, leave });
+      const { result } = holidayCalculation(venue, person, run, true).holidaysOf(year);
+      const seasons = periods.map(({ start, end }) => {
+        const lines = hours.parts.filter(({ part }) => part.from >= start && part.from <= end);
+        // Until leave has dates, weight each contract by its days in this season.
+        const days = sum(lines, ({ part }) => calendarDays(part));
+        const weekly = sum(lines, ({ part }) => part.minutesPerWeek * calendarDays(part));
+        return {
+          minutes: sum(lines, (line) => line.minutes),
+          perDay: days ? unroundedMinutes(weekly / days, 1, 0, country) : 0,
+        };
+      });
+      return [{ personId, seasons, unbooked: Math.max(0, result.left) }];
+    }),
   );
 }
 

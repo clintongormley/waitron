@@ -20,6 +20,7 @@ const remaining: Record<string, number> = {
   // Rota, scheduling and venue grids.
   "packages/staffing/src/dashboard/rota-by-role.ts": 1,
   "packages/staffing/src/dashboard/rota-by-person.ts": 1,
+  "packages/staffing/src/dashboard/rota-year.ts": 2,
   "packages/staffing/src/dashboard/staffing-month.ts": 1,
   "packages/venue-service/src/dashboard/add-dates-calendar.ts": 1,
   "packages/venue-service/src/dashboard/floor-plans-screen.ts": 1,

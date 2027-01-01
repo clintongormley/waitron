@@ -1,11 +1,12 @@
 import { encodePathSegment } from "@waitron/ui";
 
-export type RotaViewName = "week" | "month";
+export type RotaViewName = "week" | "month" | "year";
 
 export const rotaFields = {
   view: "view",
   week: "week",
   month: "month",
+  year: "year",
   area: "area",
   by: "by",
   shift: "shift",

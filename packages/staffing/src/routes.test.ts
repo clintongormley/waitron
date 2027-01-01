@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { describe, expect, it, vi } from "vitest";
-import { createRequest, QueryController } from "@waitron/dashboard-kit";
+import { createRequest, LiveData, QueryController } from "@waitron/dashboard-kit";
 import { StaffingApi } from "./dashboard/client.js";
 import {
   dayCutoverChanges,
@@ -122,27 +122,33 @@ async function answers(response: Response, status: number, body?: unknown) {
 
 const refusal = (code: string, params: Record<string, unknown>) => ({ error: { code, params } });
 
+function liveClient(r: Awaited<ReturnType<typeof routed>>) {
+  const data = new LiveData();
+  const client = new StaffingApi(
+    createRequest({
+      fetchImpl: ((path: string, init: RequestInit) =>
+        r.app.request(path, {
+          ...init,
+          headers: { ...init.headers, cookie: r.manager },
+        })) as typeof fetch,
+    }),
+  );
+  const queries = new QueryController(
+    { addController: vi.fn(), requestUpdate: vi.fn() } as unknown as ConstructorParameters<
+      typeof QueryController
+    >[0],
+    () => data,
+    vi.fn(),
+  );
+  return { client, queries, data };
+}
+
 describe("the staff-role routes", () => {
   it("feeds painters no holder names while the ordinary feed keeps names", async () => {
     const r = await routed();
     const role = await r.create("Waiter");
     await r.send("PUT", `/${role.id}/holders`, r.manager, { personIds: [r.ana] });
-    const client = new StaffingApi(
-      createRequest({
-        fetchImpl: ((path: string, init: RequestInit) =>
-          r.app.request(path, {
-            ...init,
-            headers: { ...init.headers, cookie: r.manager },
-          })) as typeof fetch,
-      }),
-    );
-    const queries = new QueryController(
-      { addController: vi.fn(), requestUpdate: vi.fn() } as unknown as ConstructorParameters<
-        typeof QueryController
-      >[0],
-      () => undefined,
-      vi.fn(),
-    );
+    const { client, queries } = liveClient(r);
     const ordinary = vi.fn();
     const painter = vi.fn();
     try {
@@ -1048,6 +1054,71 @@ describe("the staffing paint routes", () => {
       }),
     );
     await answers(await p.call("PUT", season, "", { edits: [] }), 401);
+  });
+});
+
+describe("the staffing year route", () => {
+  it("reserves contract hours for rota managers even when a viewer may see the month", async () => {
+    const p = await routed();
+    const url = `${STAFFING}/year?year=2028`;
+    await answers(
+      await p.call("GET", url, p.supervisor),
+      403,
+      refusal("authorization.not_permitted", { permission: "schedule.manage" }),
+    );
+    await answers(await p.call("GET", url, ""), 401);
+  });
+
+  it("refuses a month in place of a year", async () => {
+    const p = await routed();
+    await answers(
+      await p.call("GET", `${STAFFING}/year?year=2028-01`, p.manager),
+      400,
+      refusal("management.request_invalid", { field: "year" }),
+    );
+  });
+
+  it("returns named roles and starts the current season on the venue's today", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date("2026-12-30T12:00:00Z"));
+      const p = await painted();
+      const { client, queries, data } = liveClient(p);
+      const apply = vi.fn();
+      try {
+        await client.watchYear(queries, 2026, apply);
+        expect(apply).toHaveBeenCalledWith({
+          hasContracts: false,
+          roles: [{ id: p.waiter, name: "Waiter" }],
+          seasons: [
+            {
+              id: p.seasonId,
+              name: "Summer",
+              painted: false,
+              start: "2026-12-30",
+              end: "2026-12-31",
+              required: {},
+              contracted: {},
+            },
+          ],
+        });
+        await answers(
+          await p.call("PUT", `${STAFFING}/seasons/${p.seasonId}?month=2026-12`, p.manager, {
+            edits: [{ area: p.grill, weekday: 4, blocks: [p.block()] }],
+          }),
+          204,
+        );
+        data.invalidate([{ type: "staffing_blocks" }]);
+        await data.settled(["staffing:year:2026"]);
+        expect(apply.mock.lastCall?.[0]).toMatchObject({
+          seasons: [{ required: { [p.waiter]: 480 } }],
+        });
+      } finally {
+        queries.hostDisconnected();
+      }
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

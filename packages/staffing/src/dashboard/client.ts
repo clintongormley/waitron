@@ -23,6 +23,8 @@ import type {
 } from "../staffing-types.js";
 import { QUERY_DEPENDENCIES } from "./live-queries.js";
 
+export type StaffingYear = Awaited<ReturnType<typeof import("../year.js").readStaffingYear>>;
+
 export type {
   AreaRef,
   CalendarColour,
@@ -116,6 +118,28 @@ export class StaffingApi extends LeaveApi {
       {
         ...subscription,
         read: () => this.request<StaffRolesList>(BASE, "GET", undefined, { passive: true }),
+      },
+      apply,
+    );
+  }
+
+  watchYear(
+    queries: QueryController,
+    year: number,
+    apply: (read: StaffingYear) => void | Promise<void>,
+  ): Promise<void> {
+    return queries.watch(
+      "staffing-year",
+      {
+        key: `staffing:year:${year}`,
+        dependencies: QUERY_DEPENDENCIES["staffing-year"].map((type) => ({ type })),
+        read: () =>
+          this.request<StaffingYear>(
+            `/management-api/staffing/year?year=${year}`,
+            "GET",
+            undefined,
+            { passive: true },
+          ),
       },
       apply,
     );

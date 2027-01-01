@@ -410,6 +410,8 @@ La caja también vuelve al inicio de sesión tras 30 segundos sin tocar la panta
 
 Abre **Equipo** → **Turnos** o busca **Personal**. En **Semana** asignas personas y publicas los turnos. En **Mostrar**, elige un área o míralas todas. En **Mes** ves cuántas personas necesita cada área. Encima de cada semana con turnos, comprueba si pone **Publicado** o **Borrador**. Elige una fecha para ver los roles y las horas, y selecciona **Turnos de esta semana** para abrir esa semana. **Hoy** te lleva a la semana o al mes actual.
 
+Para ver dónde te faltan horas, elige **Año**. Compara las horas **Necesarias** y **Contratadas** de cada rol y temporada. La temporada actual cuenta desde hoy. Las horas contratadas ya descuentan las vacaciones, incluso las que aún no tienen fecha. Usa las flechas para ver el año que viene y **Hoy** para volver.
+
 Selecciona el [número de avisos](staff.md#rota-warnings) para ver qué debes revisar de cada persona.
 
 El turno muestra la duración del descanso en gris. Si el descanso no cuenta como trabajo, un turno de 8 h 15 min con 15 min de descanso suma 8 h a la semana.

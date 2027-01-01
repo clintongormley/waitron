@@ -79,7 +79,14 @@ export {
 export type * from "./holiday-types.js";
 export { clockChangesBetween, venueLocalMoment, type VenueLocalMoment } from "./hours-clock.js";
 export { localTimeOccurrences, offsetMinutes } from "./hours-occurrences.js";
-export { addDays, isLocalDate, parseCalendarMonth, rangeDates, weekdayOf } from "./hours-rules.js";
+export {
+  addDays,
+  isLocalDate,
+  parseCalendarMonth,
+  parseCalendarYear,
+  rangeDates,
+  weekdayOf,
+} from "./hours-rules.js";
 export type * from "./hours-types.js";
 export { CALENDAR_COLOURS, HOURS_RANGE_MAX_DAYS, WEEK_DISPLAY_ORDER } from "./hours-types.js";
 export * from "./department-transfers.js";

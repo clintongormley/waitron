@@ -494,6 +494,7 @@ export async function saveSpecialDayStaffing(
 /** What a caller has already read for {@link resolveStaffing}: a `plan` covering every business
  *  day, the `listStaffingAreas` answer, and the current `cutover`. */
 export interface ResolveStaffingGiven {
+  paintedSeasons?: Set<string>;
   plan?: DayPlan;
   areas?: readonly StaffingArea[];
   cutover?: string;
@@ -522,6 +523,11 @@ export async function resolveStaffing(
     or(inArray(staffingDays.seasonId, seasonIds), inArray(staffingDays.specialDayDateId, dateIds)),
     () => cutover,
   );
+  if (given.paintedSeasons)
+    for (const id of seasonIds)
+      for (const area of paint.values())
+        if (WEEKDAYS.some((day) => area.get(seasonDayKey(id, day))?.length))
+          given.paintedSeasons.add(id);
   for (const day of businessDays) {
     const special = plan.special.get(day);
     const seasonId = plan.seasonIdOn.get(day);

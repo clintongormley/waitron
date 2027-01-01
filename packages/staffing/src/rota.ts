@@ -14,7 +14,6 @@ import {
   isLocalDate,
   localTimeOccurrences,
   offsetMinutes,
-  serviceMinuteInstant,
   readDayPlan,
   readSeasons,
   readPlannedServiceGuides,
@@ -29,7 +28,7 @@ import {
   staffRoleAreas,
 } from "./paint.js";
 import { parseArea } from "./paint-rules.js";
-import { mondayOf, readRotaRows } from "./rota-data.js";
+import { mondayOf, readRotaRows, serviceMinuteClock } from "./rota-data.js";
 import {
   areaKey,
   blockSpan,
@@ -163,20 +162,7 @@ export async function readRotaWeek(tx: Transaction, week: string): Promise<RotaW
     ),
     days: days.map((businessDay, index) => {
       const special = plan.special.get(businessDay) ?? null;
-      // Fill uses the first occurrence of a repeated hour, as times() does.
-      const before = new Date(Date.parse(businessDay) - 86_400_000);
-      const after = Date.parse(businessDay) + 2 * 86_400_000;
-      const minute =
-        offsetMinutes(before.getTime(), clock.timeZone) === offsetMinutes(after, clock.timeZone)
-          ? undefined
-          : (wall: number) =>
-              serviceMinuteInstant(
-                clock.timeZone,
-                businessDay,
-                cutover(businessDay),
-                wall,
-                before,
-              ).getTime() / 60_000;
+      const minute = serviceMinuteClock(clock.timeZone, businessDay, cutover(businessDay));
       return {
         businessDay,
         cutover: cutover(businessDay),

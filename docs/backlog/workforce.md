@@ -44,8 +44,8 @@ Keep saved periods and snapshots intact. The
 
 ## A2738. The year on the Rota
 
-Year stands beside Week and Month: hours required and contracted for each season ahead, and for each
-person the contract hours worked, extra hours, time off owed and holidays booked. With it come the
+Add each person's contract hours worked, extra hours, time off owed and holidays booked below
+the season comparison. Include the
 yearly allowance of extra hours given back as time off, the limits on paid and part-time extra hours,
 the two dates by which time is given back, "On leave" on the Rota, and the new words for broken rules
 and wishes. It changes what A2691 and A2696 built. Labour questions L10 and L11 do not hold it up.

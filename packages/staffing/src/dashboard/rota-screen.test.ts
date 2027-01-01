@@ -4,6 +4,7 @@ import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
   setLocale,
+  LiveData,
   type DashboardRequest,
   type DashboardCalendarPainter,
 } from "@waitron/dashboard-kit";
@@ -35,11 +36,14 @@ async function mount(
   weekRead = rotaWeek,
   locale = "en",
   calendarPainter?: readonly DashboardCalendarPainter[],
+  yearData?: { hasContracts: boolean; required: number; contracted: number; partial?: boolean },
+  initialTime = now,
+  liveData?: LiveData,
 ) {
   setLocale(locale);
   history.replaceState(null, "", path);
   vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(new Date(now));
+  vi.setSystemTime(new Date(initialTime));
   const request = vi.fn(async (pathname: string) => {
     const url = new URL(pathname, location.origin);
     if (url.pathname.endsWith("/absences/january/change"))
@@ -63,6 +67,31 @@ async function mount(
         businessDayClock: { timeZone: "Europe/Madrid", dayCutover: "06:00", cutoverChanges: [] },
         currentSeasonId: "autumn",
         seasons: [{ id: "autumn", name: "Autumn", startsOn: "09-01", colour: "brown" }],
+      };
+    if (url.pathname.endsWith("/staffing/year"))
+      return {
+        hasContracts: yearData?.hasContracts ?? true,
+        roles: [{ id: "cook", name: "Kitchen" }],
+        seasons: [
+          {
+            painted: yearData?.required !== 0,
+            id: "summer",
+            name: "Summer",
+            start: "2027-06-01",
+            end: "2027-08-31",
+            required: yearData?.required === 0 ? {} : { cook: 629 },
+            contracted: yearData?.contracted === 0 ? {} : { cook: yearData?.contracted ?? 480 },
+          },
+          {
+            id: "winter",
+            painted: !yearData?.partial && yearData?.required !== 0,
+            name: "Winter",
+            start: "2027-09-01",
+            end: "2027-12-31",
+            required: yearData?.required === 0 || yearData?.partial ? {} : { cook: 89 },
+            contracted: yearData?.contracted === 0 ? {} : { cook: 240 },
+          },
+        ],
       };
     if (url.pathname.endsWith("/staffing/month"))
       return staffingMonth(url.searchParams.get("month")!);
@@ -100,6 +129,7 @@ async function mount(
   });
   const handle = STAFFING_DASHBOARD.moreScreens!.find(({ screen }) => screen.id === "rota")!.create(
     {
+      liveData,
       request: request as DashboardRequest,
       calendarPainter,
       permissionContinuation: dashboardPermissions(permissions),
@@ -115,7 +145,7 @@ async function mount(
 const week = (screen: RotaScreen) => screen.shadowRoot!.querySelector<RotaView>("staffing-rota");
 const month = (screen: RotaScreen) => screen.shadowRoot!.querySelector("staffing-month");
 const control = (screen: RotaScreen) => screen.renderRoot.querySelector("wt-segmented-control")!;
-async function choose(screen: RotaScreen, view: "Week" | "Month") {
+async function choose(screen: RotaScreen, view: "Week" | "Month" | "Year") {
   expect(control(screen)).not.toBeNull();
   await page.elementLocator(control(screen)).getByRole("radio", { name: view }).click();
 }
@@ -242,7 +272,9 @@ it.each([
       expect(request.mock.calls.some(([url]) => url.includes("/roster/time-off?"))).toBe(false);
       expect(week(screen)).toBeFalsy();
     }
-    expect(screen.renderRoot.querySelector("wt-segmented-control")).toBeNull();
+    if (permissions.includes("schedule.manage")) {
+      expect(control(screen).options.map((option) => option.value)).toEqual(["week", "year"]);
+    } else expect(control(screen)).toBeNull();
   },
 );
 
@@ -1052,4 +1084,177 @@ it("returns a stale leave link to its week and explains the failure", async () =
   await expect.element(page.elementLocator(banner)).toBeVisible();
   expect(banner.message.trim()).not.toBe("");
   expect(screen.shadowRoot!.querySelector("wt-change-leave")).toBeNull();
+});
+
+it("groups thousands of hours with a space in Galician", async () => {
+  const { screen } = await mount(
+    "/rota/view/year/year/2027",
+    managers,
+    rotaWeek,
+    "gl-ES",
+    undefined,
+    {
+      hasContracts: true,
+      required: 600,
+      contracted: 1183 * 60,
+    },
+  );
+  const root = () => screen.renderRoot.querySelector("staffing-year")?.shadowRoot;
+  await expect.poll(() => root()?.querySelector("table")?.textContent).toContain("1\u00a0183 h");
+});
+
+it("compares seasons and steps by calendar year from Month", async () => {
+  const { screen, request } = await mount("/rota/view/month/month/2027-01");
+  expect(control(screen).options.map((option) => option.value)).toEqual(["week", "month", "year"]);
+  await choose(screen, "Year");
+  const year = () => screen.renderRoot.querySelector("staffing-year")!;
+  await expect
+    .poll(() => request.mock.calls.map(([url]) => url))
+    .toContain("/management-api/staffing/year?year=2027");
+  await expect.element(page.elementLocator(year()).getByText("2 h short").first()).toBeVisible();
+  expect(year().shadowRoot!.textContent).toContain("1 h spare");
+  await page.elementLocator(year()).getByRole("button", { name: "Next year" }).click();
+  await expect.poll(() => location.pathname).toContain("/view/year/year/2028");
+  await page.elementLocator(year()).getByRole("button", { name: "Today" }).click();
+  await expect.poll(() => location.pathname).toContain("/view/year/year/2026");
+  await choose(screen, "Week");
+  await expect.poll(() => week(screen)?.week).toBe("2026-12-14");
+});
+
+it("keeps a Year link on Month for venue readers", async () => {
+  const { screen, request } = await mount("/rota/view/year/year/2027", ["venue.view"]);
+  await expect.poll(() => month(screen)).toBeTruthy();
+  expect(request.mock.calls.some(([url]) => url.includes("/staffing/year"))).toBe(false);
+});
+
+it("gives each season and the total their own table on a phone", async () => {
+  const { screen } = await mount("/rota/view/year/year/2027", ["schedule.manage"]);
+  screen.style.width = "390px";
+  const tables = () =>
+    screen.renderRoot.querySelector("staffing-year")?.shadowRoot?.querySelectorAll("table");
+  await expect.poll(() => tables()?.length).toBe(3);
+  const [summer, winter, total] = Array.from(tables()!);
+  expect(summer!.tHead!.innerText).toContain("Required");
+  expect(summer!.tBodies[0]!.rows[0]!.innerText).toContain("2 h short");
+  expect(summer!.innerText).toContain("2 h short");
+  expect(winter!.innerText).toContain("3 h spare");
+  expect(total!.innerText).toContain("1 h spare");
+  expect(screen.scrollWidth).toBeLessThanOrEqual(390);
+  screen.style.width = "1280px";
+  await expect.poll(() => tables()?.length).toBe(1);
+});
+
+it.each([
+  { hasContracts: false, required: 600, contracted: 0, link: "/contracts", figure: "10 h" },
+  {
+    hasContracts: true,
+    required: 0,
+    contracted: 480,
+    link: "/rota/view/month/month/2027-06/painter/season/season/summer",
+    figure: "8 h",
+  },
+  { hasContracts: true, required: 600, contracted: 0, link: undefined, figure: "10 h short" },
+])("shows the available hours and only the missing setup link for $figure", async (data) => {
+  const { screen } = await mount(
+    "/rota/view/year/year/2027",
+    managers,
+    rotaWeek,
+    "en",
+    undefined,
+    data,
+  );
+  const root = () => screen.renderRoot.querySelector("staffing-year")?.shadowRoot;
+  await expect.poll(() => root()?.querySelector("table")?.innerText).toContain(data.figure);
+  expect(Array.from(root()!.querySelectorAll("a"), (a) => a.pathname)).toEqual(
+    data.link ? [data.link] : [],
+  );
+  if (data.link?.startsWith("/rota")) expect(root()!.querySelector("a")!.search).toContain("back=");
+  if (data.link) {
+    expect(root()!.textContent).toContain("for these dates.");
+    expect(root()!.querySelector("table")!.innerText).toContain("—");
+    expect(root()!.textContent).not.toMatch(/short|spare/);
+  }
+});
+
+it("opens this year from the week that began in December", async () => {
+  const { screen } = await mount(
+    "/rota/view/week/week/2026-12-28",
+    managers,
+    rotaWeek,
+    "en",
+    undefined,
+    undefined,
+    "2027-01-01T12:00:00Z",
+  );
+  await expect
+    .poll(() => screen.renderRoot.querySelector("[data-test=staffing-needs]"))
+    .toBeTruthy();
+  await choose(screen, "Year");
+  await expect.poll(() => location.pathname).toContain("/view/year/year/2027");
+});
+
+it("keeps the comparison beside a failed live refresh", async () => {
+  const live = new LiveData();
+  const { screen, request } = await mount(
+    "/rota/view/year/year/2027",
+    managers,
+    rotaWeek,
+    "en",
+    undefined,
+    undefined,
+    now,
+    live,
+  );
+  const root = () => screen.renderRoot.querySelector("staffing-year")?.shadowRoot;
+  await expect.poll(() => root()?.textContent).toContain("2 h short");
+  request.mockRejectedValueOnce({ code: "unknown" });
+  live.invalidate([{ type: "staffing_blocks" }]);
+  await live.settled(["staffing:year:2027"]);
+  await expect.poll(() => root()?.textContent).toContain("could not be loaded");
+  expect(root()?.textContent).toContain("2 h short");
+  request.mockRejectedValueOnce({ code: "unknown" });
+  const retry = () => root()?.querySelector<HTMLElement>("[data-first-read-retry]");
+  const button = retry()!;
+  button.shadowRoot!.querySelector("button")!.focus();
+  await userEvent.keyboard("{Enter}");
+  await live.settled(["staffing:year:2027"]);
+  await expect.poll(() => root()?.activeElement).toBe(retry());
+});
+
+it("shows a wait and then an explanation for a year with no seasons left", async () => {
+  const { screen, request } = await mount("/rota/view/year/year/2027");
+  const year = () => screen.renderRoot.querySelector("staffing-year")!;
+  await expect.poll(() => year()?.shadowRoot?.textContent).toContain("2 h short");
+  let finish!: () => void;
+  const wait = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  request.mockImplementationOnce(async () => {
+    await wait;
+    return { seasons: [], roles: [], hasContracts: false };
+  });
+  await page.elementLocator(year()).getByRole("button", { name: "Previous year" }).click();
+  try {
+    await expect.poll(() => year().shadowRoot?.querySelector("wt-placeholder")).toBeTruthy();
+  } finally {
+    finish();
+  }
+  await expect
+    .poll(() => year().shadowRoot?.querySelector("wt-card [role=status]")?.textContent)
+    .toContain("No seasons remain in 2026.");
+});
+
+it("leaves Winter and the total open when only Summer has staffing", async () => {
+  const { screen } = await mount("/rota/view/year/year/2027", managers, rotaWeek, "en", undefined, {
+    required: 600,
+    contracted: 480,
+    hasContracts: true,
+    partial: true,
+  });
+  const root = () => screen.renderRoot.querySelector("staffing-year")?.shadowRoot;
+  await expect.poll(() => root()?.querySelector("a")?.pathname).toContain("/season/winter");
+  expect(root()!.textContent).toContain("required in Winter.");
+  expect(root()!.textContent).toContain("2 h short");
+  expect(root()!.textContent).not.toContain("spare");
+  expect(root()!.textContent!.match(/—/g)).toHaveLength(4);
 });

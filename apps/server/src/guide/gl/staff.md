@@ -246,6 +246,8 @@ Para usar a túa conta, escolle **Outra persoa…** na pantalla de inicio de ses
 
 Abre **Equipo** → **Cadro de quendas** ou busca **Plan de persoal**. En **Semana** asignas as persoas e publicas o cadro de quendas. Usa **Amosa** para escoller **Todo o persoal** ou unha área. En **Mes** verás cantas persoas precisa cada área. Enriba de cada semana con quendas, comproba se o cadro figura como **Publicado** ou **Borrador**. Selecciona unha data para ver os roles e as horas e escolle **Cadro de quendas desta semana** para abrir esa semana. **Hoxe** lévate á semana ou ao mes actual.
 
+Para ver onde che faltan horas, escolle **Ano**. Compara as horas **Necesarias** e **Contratadas** de cada rol e tempada. A tempada actual conta desde hoxe. As horas contratadas xa descontan as vacacións, mesmo as que aínda non teñen data. Usa as frechas para ver o ano que vén e **Hoxe** para volver.
+
 Selecciona o [número de avisos](staff.md#rota-warnings) para ver que debes revisar de cada persoa.
 
 A quenda amosa a duración do descanso en gris. Se o descanso non conta como traballo, unha quenda de 8 h 15 min con 15 min de descanso suma 8 h á semana.

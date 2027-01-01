@@ -29,10 +29,11 @@ export function yearParts(
   );
 }
 
-function holidayCalculation(
+export function holidayCalculation(
   { data, country, publicHolidays, today }: Venue,
   { personId, leave }: { personId: string; leave: readonly LeaveDay[] },
   run: CountedRun,
+  forecast = false,
 ) {
   const { contracts, countFrom, before } = run;
   const partsIn = (period: Period) => yearParts({ ...data, contracts }, personId, period);
@@ -51,7 +52,9 @@ function holidayCalculation(
   const holidaysOf = (last: number, corrected = ofHolidays, isAlwaysKnown = false) => {
     const holidayCorrectionDays: Record<number, number> = {};
     let brought: { year: number; days: number | null }[] = [];
-    for (let year = Math.min(first, last); ; year++) {
+    // Future years assume no carry until the year closes, even if today's balance cannot fit.
+    const start = forecast && last > yearOf(today) ? last : Math.min(first, last);
+    for (let year = start; ; year++) {
       const own = corrected.filter((row) => row.holidayYear === year);
       const result = holidayYear({
         year,

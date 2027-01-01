@@ -399,6 +399,8 @@ També torna a l’inici de sessió al cap de 30 segons sense cap toc ni cap tec
 
 Obri **Equip** → **Quadrant**, o busca **Personal**. A **Setmana** és on assignes les persones i publiques el quadrant. Usa **Mostra** per a triar **Tothom** o una àrea. **Mes** mostra quantes persones necessita cada àrea. Damunt de cada setmana amb quadrant, comprova si hi diu **Publicat** o **Esborrany**. Selecciona una data per a vore’n els rols i les hores, i tria **Quadrant d’esta setmana** per a obrir aquella setmana. **Hui** et torna a la setmana o al mes actual.
 
+Per a vore on et falten hores, tria **Any**. Compara les hores **Necessàries** i **Contractades** de cada rol i temporada. La temporada actual compta des de hui. Les hores contractades ja descompten les vacances, fins i tot les que encara no tenen data. Usa les fletxes per a vore l’any que ve i **Hui** per a tornar.
+
 Selecciona el [nombre d’avisos](staff.md#rota-warnings) per a vore què has de revisar de cada persona.
 
 El torn mostra la duració del descans en gris. Si el descans no compta com a treball, un torn de 8 h 15 min amb 15 min de descans suma 8 h a la setmana.

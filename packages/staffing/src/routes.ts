@@ -11,7 +11,8 @@ import {
 } from "@waitron/server-kit";
 import type { Logger } from "@waitron/server-kit";
 import { AppError, normaliseUuid } from "@waitron/shared";
-import { parseCalendarMonth } from "@waitron/venue-service";
+import { readStaffingYear } from "./year.js";
+import { parseCalendarMonth, parseCalendarYear } from "@waitron/venue-service";
 import {
   addRotaShift,
   copyPreviousWeek,
@@ -274,6 +275,15 @@ export const STAFFING_ROUTES: ModuleRoutes = {
         const sessionId = requireManagementSession(c);
         const areas = await gatedBy(VIEW_VENUE, sessionId, (tx) => listStaffingAreas(tx));
         return c.json({ areas });
+      }),
+    );
+
+    app.get(`${ROOT}/year`, (c) =>
+      run(c, log, async () => {
+        const sessionId = requireManagementSession(c);
+        const year = parseCalendarYear(c.req.query("year"));
+        if (year === null) throw new AppError("management.request_invalid", { field: "year" });
+        return c.json(await gated(sessionId, (tx) => readStaffingYear(tx, year, new Date())));
       }),
     );
 
