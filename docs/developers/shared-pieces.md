@@ -7,6 +7,8 @@ see [Primitives](design-system.md#primitives).
 
 ## Actions and choices
 
+- Use [buttonRowStyles](design-system.md#standalone-button-rows) for actions on their own line. Put the main button last so it sits at the right edge.
+
 - Use [buildZoneTabs](../../packages/ui/src/floor.ts) for the till’s zone tabs. Pass the plain names and the translated Closed label separately so closing a room keeps its place.
 - Use [printEquipmentLabel](../../packages/ui/src/print-label.ts) for one QR label, or for an A4 sheet of labels with a cutting line round each. Pass the whole sheet in one call so the browser opens one print dialog.
 - `wt-button` draws a text action with optional icon, a busy state, and an unavailable state that looks disabled but still answers a tap so the screen can say why. Set `href` for navigation and `aria-current="page"` for the current page. Add `target="_blank"` to open a new tab. Style either mode through the `button` part. See **Pay**, **Searching…**, the greyed-out **Pay** and **Charge** beside it, and **Dialog examples**.

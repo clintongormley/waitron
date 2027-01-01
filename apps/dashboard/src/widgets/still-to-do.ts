@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, ListRefusalActions } from "@waitron/ui";
+import { baseStyles, buttonRowStyles, ListRefusalActions } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-button.js";
 import type { DashboardApi } from "../api/client.js";
@@ -57,6 +57,7 @@ const dismissedAs: Partial<Record<Row, DismissibleTask>> = {
 export class StillToDo extends LitElement {
   static override styles = [
     baseStyles,
+    buttonRowStyles,
     ListRefusalActions.styles,
     pageToastStyles,
     css`
@@ -72,16 +73,9 @@ export class StillToDo extends LitElement {
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-md);
       }
-      section,
-      .actions {
-        gap: var(--wt-space-2);
-        align-items: center;
-      }
-      .actions {
-        display: flex;
-        flex-wrap: wrap;
-      }
       section {
+        column-gap: var(--wt-space-2);
+        align-items: center;
         display: grid;
         row-gap: var(--wt-space-1);
         padding-block: var(--wt-space-3);
@@ -104,9 +98,18 @@ export class StillToDo extends LitElement {
         }
       }
       @container (min-width: 46rem) {
+        .actions {
+          grid-column: 3 / -1;
+          display: grid;
+          grid-template-columns: subgrid;
+        }
+        .actions > :last-child {
+          grid-column: -2;
+          margin-inline-start: 0;
+        }
         .rows {
           display: grid;
-          grid-template-columns: 1fr 2fr fit-content(50%);
+          grid-template-columns: 1fr 2fr auto fit-content(50%);
           column-gap: var(--wt-space-2);
         }
         section {
@@ -160,7 +163,7 @@ export class StillToDo extends LitElement {
       this.department = tasks.find((task) => typeof task !== "string")?.department;
       if (lostPack) {
         await this.updateComplete;
-        this.#focus(this.renderRoot.querySelector("section wt-button"));
+        this.#focus(this.renderRoot.querySelector("section wt-button[variant=secondary]"));
       }
     } catch {
       if (read === this.#read) this.rows = [];
@@ -179,15 +182,17 @@ export class StillToDo extends LitElement {
         const index = this.rows.indexOf(task);
         this.rows = this.rows.filter((r) => r !== task);
         await this.updateComplete;
-        const next = this.renderRoot.querySelectorAll<HTMLElement>("section wt-button:first-child")[
-          index
-        ];
+        const next = this.renderRoot.querySelectorAll<HTMLElement>(
+          "section wt-button[variant=secondary]",
+        )[index];
         this.#focus(next);
       } else {
         await this.refresh();
         await this.updateComplete;
         const restored = this.rows.find((r) => titles[r] === titles[task]);
-        this.#focus(this.renderRoot.querySelector(`[data-task="${restored}"] wt-button`));
+        this.#focus(
+          this.renderRoot.querySelector(`[data-task="${restored}"] wt-button[variant=secondary]`),
+        );
       }
     } catch (error) {
       this.failure = codeMessage(codeOf(error, "server.internal"));
@@ -235,9 +240,9 @@ export class StillToDo extends LitElement {
                     html`<section data-task=${row}>
                       <strong>${t(titles[row])}</strong>
                       <p>${fill(`todo.${row}`, { department: this.department?.name ?? "" })}</p>
-                      <div class="actions">
-                        ${this.#action(row)}
+                      <div class="actions button-row">
                         ${!dismissedAs[row] ? nothing : html`<wt-button variant="ghost" data-test="dismiss" aria-label=${t("servers.join_dismiss") + ": " + t(titles[row])} ?disabled=${this.busy} @click=${(event: MouseEvent) => this.#dismiss(event, row)}>${t("servers.join_dismiss")}</wt-button>`}
+                        ${this.#action(row)}
                       </div>
                     </section>`,
                 )}
