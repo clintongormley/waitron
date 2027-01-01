@@ -168,6 +168,7 @@ comproba o idioma en **Ao gardar**. Consulta [o papel das estacións](kitchen-se
 Abre **Biblioteca de imaxes** e preme **Sobe fotos** ou solta ficheiros JPEG, PNG ou WebP na páxina.
 No móbil, preme **Fai unha foto** para usar a cámara. Cada foto nova leva a marca **Nova**.
 Para cambiarlle o nome ou engadir unha tradución, abre o menú **⋮** da foto e escolle **Edita**.
+Para outros idiomas e variantes rexionais, escolle **Edita as traducións**, preme **Feito** e logo **Garda**.
 
 Para saltar os ficheiros que aínda agardan, preme **Detén**. A foto que xa se está a enviar
 remata de subir. Na tarxeta de resultados podes substituír unha foto borrosa, axustar o

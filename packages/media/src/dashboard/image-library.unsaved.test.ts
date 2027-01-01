@@ -22,6 +22,7 @@ const image: LibraryImage = {
   usageCount: 0,
 };
 class ImageLeaveApp extends LitElement {
+  stage!: (text: string) => void;
   readonly leave = new LeaveController(this);
   client = {
     listImages: vi.fn().mockResolvedValue({ images: [image], total: 1 }),
@@ -32,6 +33,14 @@ class ImageLeaveApp extends LitElement {
   };
   override render() {
     return html`<dashboard-image-library
+        .nameTranslations=${() =>
+          ({
+            review: () => ({}),
+            render: (_languages, _name, names, _busy, change) => {
+              this.stage = (fr) => change({ ...names, fr });
+              return html``;
+            },
+          }) satisfies import("@waitron/dashboard-kit").ModuleNameEditor}
         .api=${this.client as unknown as ImageApi}
       ></dashboard-image-library>
       ${this.leave.render({ heading: "Unsaved changes", message: "Discard unsaved changes?", keepLabel: "Keep editing", discardLabel: "Discard changes" })}`;
@@ -222,15 +231,10 @@ it("an image name supplied as a blank optional translation reverts to absent wit
   const library = await mount();
   setContentLanguages({ defaultLanguage: "es", languages: ["es", "en", "fr"] });
   await library.updateComplete;
-  const field = library.shadowRoot!.querySelector("[name=name-fr]")!;
-  field.dispatchEvent(
-    new CustomEvent("wt-change", { detail: { value: "Name" }, bubbles: true, composed: true }),
-  );
+  app.stage("Name");
   await library.updateComplete;
   expect(app.leave.coordinator.isDirty()).toBe(true);
-  field.dispatchEvent(
-    new CustomEvent("wt-change", { detail: { value: " " }, bubbles: true, composed: true }),
-  );
+  app.stage(" ");
   await library.updateComplete;
   expect(app.leave.coordinator.isDirty()).toBe(false);
 });

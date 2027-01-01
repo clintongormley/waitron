@@ -1,3 +1,4 @@
+import { html } from "lit";
 import { EMPTY_REQUIRED } from "@waitron/ui";
 import { mediaTestReference, useMediaPresentations } from "@waitron/ui/src/test-helpers.js";
 import { invalidateMediaImages } from "@waitron/ui/src/live-media-image.js";
@@ -41,10 +42,18 @@ function api() {
     getImage: vi.fn().mockResolvedValue({ image, uses: [] }),
   };
 }
+let stage: (language: string, value: string) => void;
 async function mount(client = api(), picker = false) {
   el = document.createElement("dashboard-image-library");
   el.api = client as unknown as ImageApi;
   el.picker = picker;
+  el.nameTranslations = () => ({
+    review: () => ({}),
+    render(languages, _name, names, _busy, change, error) {
+      stage = (language, value) => change({ ...names, [language]: value });
+      return html`${languages.slice(1).map((code) => html`<span data-language=${code}>${names[code]}${error(code)}</span>`)}`;
+    },
+  });
   document.body.append(el);
   await el.updateComplete;
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-image=one]")).not.toBeNull());
@@ -270,7 +279,7 @@ it("refreshes image ordering passively after content-language settings change", 
   await mount(client);
   click("[data-test=edit-one]");
   await el.updateComplete;
-  field("name-fr", "Draft");
+  stage("fr", "Draft");
   background.listImages.mockResolvedValue({
     images: [{ ...image, id: "two", names: { es: "First" } }, image],
     total: 2,
@@ -282,10 +291,7 @@ it("refreshes image ordering passively after content-language settings change", 
       article.getAttribute("data-image"),
     ),
   ).toEqual(["two", "one"]);
-  expect(
-    (el.shadowRoot!.querySelector("wt-input[name=name-fr]") as HTMLElement & { value: string })
-      .value,
-  ).toBe("Draft");
+  expect(el.shadowRoot!.querySelector("[data-language=fr]")!.textContent).toBe("Draft");
 });
 
 it("clears a failed background read when a later update refreshes the library", async () => {
@@ -764,7 +770,7 @@ it("retains every translation while editing enabled languages and keeps a draft 
     (el.shadowRoot!.querySelector("wt-input[name=name-es]") as HTMLElement & { value: string })
       .value,
   ).toBe("New bread");
-  expect(el.shadowRoot!.querySelector("wt-input[name=name-de]")).not.toBeNull();
+  expect(el.shadowRoot!.querySelector("[data-language=de]")).not.toBeNull();
   click("[data-test=save]");
   await vi.waitFor(() =>
     expect(client.updateImage).toHaveBeenCalledWith("one", {
@@ -942,13 +948,11 @@ it("keeps draft translations under their languages when the default changes live
   const french = el.shadowRoot!.querySelector("wt-input[name=name-fr]") as HTMLElement & {
     value: string;
   };
-  const spanish = el.shadowRoot!.querySelector("wt-input[name=name-es]") as HTMLElement & {
-    value: string;
-  };
+  const spanish = el.shadowRoot!.querySelector("[data-language=es]")!;
   expect(french.value).toBe("");
   expect(french.hasAttribute("required")).toBe(true);
-  expect(spanish.value).toBe("Edited bread");
-  expect(spanish.hasAttribute("required")).toBe(false);
+  expect(spanish.textContent).toBe("Edited bread");
+  expect(nameInput("es")).toBeNull();
   click("[data-test=save]");
   await el.updateComplete;
   expect(client.updateImage).not.toHaveBeenCalled();
@@ -1605,7 +1609,7 @@ it("puts a refused translation under that language's name until the name changes
     ),
   );
 
-  field("name-fr", "Pain");
+  stage("fr", "Pain");
   await el.updateComplete;
   expect(nameInput("es").error).toBe(message);
   expect(saveButton().hasAttribute("disabled")).toBe(false);
@@ -1775,9 +1779,8 @@ it("labels the name fields by language, with the main language required", async 
   expect(new Intl.DisplayNames(["es-ES"], { type: "language" }).of("fr")).toBe("francés");
   expect(nameInput("es").label).toBe(`Español (${ES["image.default"]})`);
   expect(nameInput("es").required).toBe(true);
-  expect(nameInput("fr").label).toBe("Francés");
-  expect(nameInput("fr").required).toBe(false);
-  expect(el.shadowRoot!.querySelectorAll(".fields > wt-input")).toHaveLength(2);
+  expect(el.shadowRoot!.querySelector("[data-language=fr]")).not.toBeNull();
+  expect(el.shadowRoot!.querySelectorAll(".fields > wt-input")).toHaveLength(1);
 });
 
 it("clears a failed load's message once the server answers again", async () => {
@@ -2547,15 +2550,7 @@ it("saves and clears a regional photo name from Edit photo", async () => {
   await mount(client);
   click("[data-test=edit-one]");
   await el.updateComplete;
-  const uk = () => nameInput("en-GB");
-  const input = () => uk().shadowRoot!.querySelector("input")!;
-  expect(uk()?.label).toBe("English (United Kingdom)");
-  expect(uk().required).toBe(false);
-  expect(input().value).toBe("");
-  expect(input().placeholder).toBe("Bread");
-  field("name-en", "");
-  await vi.waitFor(() => expect(input().placeholder).toBe("Pan"));
-  field("name-en", "Bread");
+  const uk = () => el.shadowRoot!.querySelector("[data-language=en-GB]")!.textContent;
 
   const tooLong = " ".repeat(200) + "Bun";
   client.updateImage.mockRejectedValueOnce({
@@ -2563,10 +2558,10 @@ it("saves and clears a regional photo name from Edit photo", async () => {
     params: { language: "en-GB" },
     status: 400,
   });
-  field("name-en-GB", tooLong);
+  stage("en-GB", tooLong);
   await el.updateComplete;
   click("[data-test=save]");
-  await vi.waitFor(() => expect(uk().error).toBe(codeMessage("image.invalid_metadata")));
+  await vi.waitFor(() => expect(uk()).toContain(codeMessage("image.invalid_metadata")));
   expect(client.updateImage.mock.calls[0]?.[1].names["en-GB"]).toBe(tooLong);
   expect(await bottomOf()).toBe("");
   expect(saveButton().hasAttribute("disabled")).toBe(false);
@@ -2575,9 +2570,9 @@ it("saves and clears a regional photo name from Edit photo", async () => {
   const saved = { ...original, names, revision: 2 };
   client.updateImage.mockResolvedValueOnce({ image: saved });
   client.listImages.mockResolvedValue({ images: [saved], total: 1 });
-  field("name-en-GB", "Bun");
+  stage("en-GB", "Bun");
   await el.updateComplete;
-  expect(uk().error).toBe("");
+  expect(uk()).toBe("Bun");
   click("[data-test=save]");
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("[data-image=one] h2")!.textContent).toBe("Bun"),
@@ -2590,10 +2585,10 @@ it("saves and clears a regional photo name from Edit photo", async () => {
 
   click("[data-test=edit-one]");
   await el.updateComplete;
-  expect(input().value).toBe("Bun");
-  field("name-en-GB", "");
+  expect(uk()).toBe("Bun");
+  stage("en-GB", "");
   await el.updateComplete;
-  expect(input().placeholder).toBe("Bread");
+  expect(uk()).toBe("");
   click("[data-test=save]");
   await vi.waitFor(() =>
     expect(client.updateImage).toHaveBeenNthCalledWith(3, "one", {

@@ -163,6 +163,7 @@ change it. See [station paper](kitchen-service.md#paper-language).
 Open **Image library** and choose **Upload photos** or drop JPEG, PNG or WebP files on the page.
 On a phone, choose **Take photo** to use the camera. A new photo has a **New** badge. To rename it
 or add a translation, open its menu **⋮** and choose **Edit**.
+For other languages and regional names, choose **Edit translations**, then **Done** and **Save**.
 
 To skip the files still waiting, choose **Stop**. The upload already sending finishes.
 Use the results card to replace a blurry photo, adjust the framing of a tall or wide photo or try a failed

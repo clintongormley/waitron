@@ -165,6 +165,7 @@ revisa l’idioma a **En desar**. Consulta els [tiquets de les estacions](kitche
 Obre **Biblioteca d’imatges** i tria **Puja fotos** o deixa anar fitxers JPEG, PNG o WebP a la
 pàgina. Al mòbil, tria **Fes una foto** per fer servir la càmera. Les fotos noves porten el
 distintiu **Nova**. Per canviar el nom o afegir una traducció, obre el menú **⋮** i tria **Edita**.
+Per a altres idiomes i variants regionals, tria **Edita les traduccions**, prem **Fet** i després **Desa**.
 
 Tria **Atura** per saltar-te els fitxers pendents. La pujada en curs s’acabarà. A la targeta
 de resultats pots substituir una foto borrosa, ajustar l’enquadrament d’una foto alta o ampla

@@ -21,6 +21,12 @@ export const MEDIA_DASHBOARD: DashboardContribution & DashboardFurtherScreen = {
   strings: MEDIA_STRINGS,
   create(ctx) {
     const api = new ImageApi(ctx.request, ctx.liveData);
-    return { render: () => html`<dashboard-image-library .api=${api}></dashboard-image-library>` };
+    return {
+      render: () =>
+        html`<dashboard-image-library
+          .api=${api}
+          .nameTranslations=${ctx.nameTranslations}
+        ></dashboard-image-library>`,
+    };
   },
 };

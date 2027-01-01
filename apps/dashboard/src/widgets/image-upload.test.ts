@@ -10,6 +10,9 @@ import { focusFirstInvalid, setContentLanguages } from "@waitron/ui";
 import { setLocale, t } from "../i18n/t.js";
 import { es } from "../i18n/strings.js";
 
+// Keep the picker unregistered for the upload control tests. The nested picker case loads it explicitly.
+vi.mock("./form-translations.js", () => ({ moduleNameTranslations: () => undefined }));
+
 afterEach(cleanupWidgets);
 afterEach(() => setLocale("es-ES"));
 function stubApi(): ImageUploader {

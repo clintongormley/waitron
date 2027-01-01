@@ -1,3 +1,5 @@
+import type { ModuleNameTranslations, DashboardRequest } from "@waitron/dashboard-kit";
+import { TranslationsApi } from "../api/translations-api.js";
 import { translationCellKey } from "@waitron/menu/src/content-translation-types.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
@@ -125,15 +127,38 @@ export function translatedField(
   keep?: (batch: TranslationBatch) => void,
   field: "name" | "abbreviation" = "name",
 ) {
-  const [main = "en", ...others] = context.locales;
+  const [main = "en"] = context.locales;
   const parent = typeof fallback === "object" ? fallback : undefined;
   const hint = typeof fallback === "function" ? fallback : descriptionHint(value, parent, main);
+  return html`${optionalTextFields(
+    { ...context, locales: context.locales.slice(0, 1) },
+    key,
+    label,
+    value,
+    change,
+    typeof fallback === "string" ? fallback : hint,
+    main,
+    readDescription ? { textarea: { readValue: readDescription } } : {},
+  )}${translationRows(context.locales, key, value, (language) => context.error(`${key}-${language}`), (readDescription && parent) || typeof fallback === "function" ? hint : undefined, !!readDescription, read, field, context.busy, reviewed, keep)}`;
+}
+
+function translationRows(
+  locales: readonly string[],
+  key: string,
+  value: Texts,
+  fieldError: (language: string) => string,
+  hint: ((language: string) => string) | undefined,
+  description: boolean,
+  read: TranslationRead,
+  field: "name" | "abbreviation",
+  busy?: boolean,
+  reviewed?: TranslationBatch,
+  keep?: (batch: TranslationBatch) => void,
+) {
+  const [main = "en", ...others] = locales;
   const rows = others.flatMap((language) => {
     const text = languageText(value, language).trim();
-    const inherited =
-      (readDescription && parent) || typeof fallback === "function"
-        ? hint(language)
-        : defaultLanguageHint(value, language, undefined);
+    const inherited = hint ? hint(language) : defaultLanguageHint(value, language, undefined);
     const saved = translationData(read)?.rows[0]?.cells.find(
       (cell) => cell.language === language && cell.field === field,
     );
@@ -149,7 +174,7 @@ export function translatedField(
                     variant="secondary"
                     size="sm"
                     aria-label=${[t("translations.keep_as_is"), formLanguageName(language)].join(", ")}
-                    ?disabled=${context.busy}
+                    ?disabled=${busy}
                     @click=${(event: Event) => {
                       const root = (event.currentTarget as HTMLElement).getRootNode() as ShadowRoot;
                       keep({ edits: [...(reviewed?.edits ?? []), keepName(saved)] });
@@ -167,8 +192,8 @@ export function translatedField(
             }
           </div>`
         : nothing;
-    const error = context.error(`${key}-${language}`);
-    if (readDescription && !languageText(value, main).trim() && !text && !inherited && !error)
+    const error = fieldError(language);
+    if (description && !languageText(value, main).trim() && !text && !inherited && !error)
       return [];
     const shown =
       text ||
@@ -184,16 +209,7 @@ export function translatedField(
       ),
     ];
   });
-  return html`${optionalTextFields(
-    { ...context, locales: context.locales.slice(0, 1) },
-    key,
-    label,
-    value,
-    change,
-    typeof fallback === "string" ? fallback : hint,
-    main,
-    readDescription ? { textarea: { readValue: readDescription } } : {},
-  )}${rows.length ? html`<dl class="details ${key}">${rows}</dl>` : nothing}`;
+  return rows.length ? html`<dl class="details ${key}">${rows}</dl>` : nothing;
 }
 
 export function translationsChanged(
@@ -672,4 +688,31 @@ export class FormTranslations extends LitElement {
       </wt-form-actions>
     </wt-modal>`;
   }
+}
+
+export function moduleNameTranslations(request: DashboardRequest): ModuleNameTranslations {
+  return (host, kind, id, original, languages) => {
+    let editor = new NameTranslations(host, kind, original);
+    const api = new TranslationsApi(request);
+    const load = () => editor.load(api, languages, id);
+    void load();
+    return {
+      review: (names) => editor.review(names),
+      render(locales, name, names, busy, change, error) {
+        if (!sameValue(languages, locales)) {
+          languages = locales;
+          const previous = editor;
+          editor = new NameTranslations(host, kind, original);
+          editor.reviewedNames = previous.reviewedNames;
+          void load();
+        }
+
+        return html`<style>
+            ${translationActionStyles.cssText}
+          </style>
+          ${translationRows(locales, "name", names, error, kind === "image" ? (language) => defaultLanguageHint(names, language, locales[0]) : undefined, false, editor.read, "name")}
+          ${editor.actions(locales, name, names, busy, change, load)}`;
+      },
+    };
+  };
 }

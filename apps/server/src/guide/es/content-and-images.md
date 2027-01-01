@@ -170,6 +170,7 @@ reimpresas, y el encabezado de los comprobantes del número de recogida. Comprue
 Abre la **Biblioteca de imágenes** y elige **Subir fotos** o suelta archivos JPEG, PNG o WebP
 en la página. En un móvil, elige **Hacer foto** para usar la cámara. Una foto nueva lleva la
 insignia **Nueva**. Para cambiarle el nombre o añadir una traducción, abre su menú **⋮** y elige **Editar**.
+Para otros idiomas y variantes regionales, elige **Editar traducciones**, pulsa **Listo** y luego **Guardar**.
 
 Para saltarte los archivos que siguen en espera, elige **Detener**. La subida en curso termina.
 Usa la tarjeta de resultados para reemplazar una foto borrosa, ajustar el encuadre de una foto

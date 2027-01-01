@@ -1,3 +1,4 @@
+import { moduleNameTranslations } from "./form-translations.js";
 import { fieldStyles } from "@waitron/ui-core/field-styles";
 import { liveMediaImage } from "@waitron/ui/src/live-media-image.js";
 import { LitElement, css, html, nothing, unsafeCSS, type PropertyValues } from "lit";
@@ -471,6 +472,7 @@ export class ImageUpload extends LitElement {
           if (!this.#writeBusy && this.disabled) this.#setOpen(false);
         }}
         .draftParent=${this}
+        .nameTranslations=${moduleNameTranslations(this.api.imageLibraryRequest)}
         .request=${this.api?.imageLibraryRequest}
         .liveData=${this.api?.liveData}
         @select-image=${(

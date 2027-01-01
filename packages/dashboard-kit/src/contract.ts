@@ -71,8 +71,29 @@ export function signInInPlace(
   return continuation.signIn({ permission, title, signal: new AbortController().signal, handOver });
 }
 
+type Names = Record<string, string>;
+export interface ModuleNameEditor {
+  review(names: Names): { reviewedNames?: unknown };
+  render(
+    languages: string[],
+    name: string,
+    names: Names,
+    busy: boolean,
+    change: (names: Names) => void,
+    error: (language: string) => string,
+  ): TemplateResult;
+}
+export type ModuleNameTranslations = (
+  host: LitElement,
+  kind: "image" | "adjustment_reason",
+  id: string | undefined,
+  original: Names,
+  languages: string[],
+) => ModuleNameEditor;
+
 /** What a contributed screen is handed at construction. */
 export interface DashboardModuleContext {
+  nameTranslations?: ModuleNameTranslations;
   guestBooking?: true;
   taxWindow?(): Promise<TaxWindow>;
   request: DashboardRequest;

@@ -9,6 +9,7 @@ import {
   DEFAULT_CORE_SCREENS,
   type ScreenId,
 } from "./core-screens.js";
+import { moduleNameTranslations } from "./widgets/form-translations.js";
 import { switchHintStyles } from "./widgets/switch-hint.js";
 import type { SafeModePart } from "@waitron/shared";
 import * as restart from "./restart-dialog.js";
@@ -119,8 +120,6 @@ import type { DashboardProblemReport } from "./problem-report.js";
 import "./problem-report.js";
 import { signalAcceptedPasskeys } from "./passkey-signals.js";
 import type { StringKey } from "./i18n/strings.js";
-// Modules are mounted generically from the browser-safe registry, never named here. `tKit` is the
-// kit's untyped resolver: a module's label keys are not in the app's `StringKey` union.
 import {
   CALENDAR_OWN_VIEW_IDS,
   contributedScreens,
@@ -1755,6 +1754,7 @@ export class DashboardApp extends LitElement {
       }
       registerCatalogue(c.strings);
       const ctx = {
+        nameTranslations: moduleNameTranslations(this.request),
         guestBooking,
         request: this.request,
         permissionContinuation: this.#permissionContinuation,
