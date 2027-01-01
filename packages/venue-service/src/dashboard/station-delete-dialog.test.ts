@@ -90,7 +90,7 @@ it("shows the new destination, removed settings, and unsent work before Delete",
   expect(lines[2]).toBe("Devices with the Kitchen profile will stop showing it.");
   expect(lines[3]).toBe(
     "It comes off Made here on Counter till, " +
-      "5 period routing rules, 2 daily station settings and today’s closed-station route from " +
+      "5 period routing rules and today’s closed-station route from " +
       "Terrace station.",
   );
   expect(lines.slice(4)).toEqual([
