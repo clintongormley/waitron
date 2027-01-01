@@ -185,11 +185,25 @@ it("dates a repeated rule and wish once each in the list and at publication", ()
     { ...limit, id: "wish", kind: "prefers_not", weekdays: [2, 3] },
   ];
   const breaches = validateRoster(week.shifts, { data, weeks: [week.week], clock: data.clock });
-  const warnings = warningList(week, breaches);
+  const opened: string[] = [];
+  const actions = {
+    around: [],
+    by: "role" as const,
+    shift: (id: string) => opened.push(id),
+    hours: () => {},
+  };
+  const warnings = warningList(week, breaches, undefined, actions);
   expect(warnings.count).toBe(2);
   for (const list of [warnings.list, publishIssues(week, breaches)]) {
     const host = document.createElement("div");
     render(list, host);
+    const links = host.querySelectorAll("a");
+    expect(links).toHaveLength(list === warnings.list ? 5 : 0);
+    if (list === warnings.list) {
+      expect(links[1]!.pathname).toContain("/shift/2026-12-02");
+      links[1]!.click();
+      expect(opened).toEqual(["2026-12-02"]);
+    }
     expect([...host.querySelectorAll(".person-warnings li")].map((li) => li.textContent)).toEqual([
       "Cannot work Tuesday to Thursday · Tue\u00a01, Wed\u00a02 and Thu\u00a03\u00a0Dec",
       "Prefers not to work on Tuesdays and Wednesdays · Tue\u00a01 and Wed\u00a02\u00a0Dec",

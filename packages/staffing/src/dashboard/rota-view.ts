@@ -12,7 +12,7 @@ import { assignmentQuestion, confirmAssignment, conflict } from "./rota-conflict
 import "./shift-edit-dialog.js";
 import type { ShiftEditDialog } from "./shift-edit-dialog.js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
-import { customElement, property, state } from "lit/decorators.js";
+import { customElement, property, query, state } from "lit/decorators.js";
 import {
   QueryController,
   readFailure,
@@ -59,7 +59,7 @@ import {
   type Target,
 } from "./rota-model.js";
 import { rotaSetupStep, rotaSetupSteps, rotaSetupStyles } from "./rota-setup-steps.js";
-import { missingContracts, missingStyles, weeklyRule } from "./rota-person-menu.js";
+import { personPopup, missingContracts, missingStyles, weeklyRule } from "./rota-person-menu.js";
 import * as weekActions from "./rota-week-actions.js";
 import { t, tf } from "./strings.js";
 import { unpainted, markCountTarget } from "./rota-by-role.js";
@@ -240,6 +240,8 @@ export class RotaView extends LitElement {
     this.rulePerson = undefined;
   };
   @state() private rulePerson?: RotaWeek["people"][number];
+  @query("[data-picker]") private picker?: HTMLElementTagNameMap["rota-popup"];
+  @state() weeklyPerson?: string;
   @state() private showingWarnings = false;
   @state() private publishing = false;
   @state() private publishError = "";
@@ -421,7 +423,7 @@ export class RotaView extends LitElement {
     }
     this.#summary =
       this.read && this.warnings
-        ? warningSummary(this.read, this.#showOf(this.read), this.warnings)
+        ? warningSummary(this.read, this.#showOf(this.read), this.warnings, this)
         : undefined;
     if (this.#summary?.count === 0 || this.warningsError) this.showingWarnings = false;
     if (changed.has("linkedShift") && this.linkedShift) this.actionError = "";
@@ -577,7 +579,7 @@ export class RotaView extends LitElement {
   }
   override updated() {
     this.#placeNotice();
-    const popup = this.renderRoot.querySelector("rota-popup");
+    const popup = this.picker;
     const pick = this.#pick();
     if (!pick) {
       if (this.#shownFor !== undefined) popup?.hide();
@@ -589,7 +591,7 @@ export class RotaView extends LitElement {
       return;
     }
     this.#shownFor = pick.key;
-    void this.renderRoot.querySelector<LitElement>("rota-popup > *")!.updateComplete.then(() => {
+    void popup!.querySelector<LitElement>(":scope > *")!.updateComplete.then(() => {
       if (this.#pick()?.key === pick.key) popup!.show(this.#anchor!);
     });
   }
@@ -601,7 +603,7 @@ export class RotaView extends LitElement {
     const found =
       root.querySelector<HTMLElement>(pick.selector) ??
       root.querySelector<HTMLElement>(pick.fallback);
-    const popup = this.renderRoot.querySelector("rota-popup");
+    const popup = this.picker;
     if (this.#pick()?.key !== pick.key || !found || found === this.#anchor) return;
     this.#anchor = found;
     if (popup?.shown) popup.show(found);
@@ -609,7 +611,7 @@ export class RotaView extends LitElement {
   readonly #popupClosed = () => {
     // A close that arrives while the popup is open again belongs to an earlier showing: leave the
     // pick alone.
-    if (this.renderRoot.querySelector("rota-popup")?.shown) return;
+    if (this.picker?.shown) return;
     this.pendingFill = undefined;
     this.picked = undefined;
     this.openDay = undefined;
@@ -1096,6 +1098,7 @@ export class RotaView extends LitElement {
               ${this.narrow ? this.#cost.weekFigure(read, show!) : nothing}
               ${this.#grid(read, show!)}
               <rota-popup
+                data-picker
                 .heading=${this.picked ? slotHeading(read, this.picked) : this.openDay ? openHeading(read, this.openDay.personId, this.openDay.businessDay) : ""}
                 @rota-popup-close=${this.#popupClosed}
               >
@@ -1156,7 +1159,28 @@ export class RotaView extends LitElement {
                       )
                     : nothing
                 }
-              </rota-popup>`
+              </rota-popup>
+              ${
+                this.weeklyPerson
+                  ? personPopup(
+                      {
+                        week: read,
+                        weeklyPerson: this.weeklyPerson,
+                        canManage: this.canWrite,
+                        canSeePay: this.canSeePay,
+                        rules: this.warnings?.rules,
+                        today: this.today,
+                        timeOff: this.timeOff,
+                        breaches: this.warnings?.breaches ?? [],
+                        peopleCosts: this.#cost.value?.people,
+                        costFailed: this.#cost.failed,
+                      },
+                      () => {
+                        this.weeklyPerson = undefined;
+                      },
+                    )
+                  : nothing
+              }`
           : read || this.loadError
             ? nothing
             : html`<div class="first-content-read">

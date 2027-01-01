@@ -729,6 +729,7 @@ _Formerly A10; part of A9._ Detail: [backlog/workforce.md](backlog/workforce.md)
 
 - **A588. The rota planner, a paid Waitron Cloud feature (owner, 2026-10-22; design approved
   2026-12-31).**
+  Keep the switch to insist on a rule or wish and **Alternatives…** for the planner. Opening a shift from a warning is available on both free and paid accounts.
   [Detail](backlog/workforce.md#a588-the-rota-planner)
 
 ### Purchasing, recipes, stock and reports

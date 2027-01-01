@@ -466,6 +466,8 @@ Approving time off also withdraws open swaps for the shifts it removes. If a col
 
 Select the counts of broken rules and wishes not kept to see what needs attention for each person. A warning about hours or rest tells you where the limit comes from. Look for the person’s contract, the name of their rule profile or **Custom rule**.
 
+In a draft week, select an underlined warning to open the shift or see the person’s hours for the week. If a warning lists several dates, select the date you want to check.
+
 On your phone, a red dot marks a day with a broken rule. Select the counts above the shifts to check the whole week.
 
 If someone finishes at 23:00 on Sunday and starts at 09:00 on Monday, they have 10 hours off. If their profile requires 12, check both weeks before you move a shift.

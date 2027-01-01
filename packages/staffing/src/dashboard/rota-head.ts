@@ -1,8 +1,10 @@
 import { css, html, noChange, nothing, type TemplateResult } from "lit";
 import type { RotaWeek } from "../staffing-types.js";
 import type { RotaWarnings } from "./client.js";
-import { warningList } from "./rota-warning-list.js";
-import type { Show } from "./rota-model.js";
+import { warningList, type WarningActions } from "./rota-warning-list.js";
+import { openPersonWeek } from "./rota-person-menu.js";
+import type { RotaView } from "./rota-view.js";
+import { layoutFor, type Show } from "./rota-model.js";
 import { anyoneUnderContract } from "./rota-warnings.js";
 import { t, tf } from "./strings.js";
 
@@ -31,8 +33,32 @@ export const rotaHeadStyles = css`
   }
 `;
 
-export function warningSummary(read: RotaWeek, show: Show, warnings: RotaWarnings) {
-  const { count, list, shown, wishes, brokenDays } = warningList(read, warnings.breaches, show);
+export function warningSummary(read: RotaWeek, show: Show, warnings: RotaWarnings, view: RotaView) {
+  function afterClose(open: () => void) {
+    const modal =
+      view.renderRoot.querySelector<HTMLElementTagNameMap["wt-modal"]>("[data-test=warnings]")!;
+    modal.addEventListener("wt-close", open, { once: true });
+    modal.open = false;
+  }
+  const actions: WarningActions | undefined =
+    view.canWrite && read.version?.status === "draft"
+      ? {
+          around: warnings.around,
+          by: view.layout ?? layoutFor(show),
+          shift: (id, week, area) => afterClose(() => view.openShift?.(id, week, area)),
+          hours: (person) =>
+            afterClose(() => {
+              const anchor = view.renderRoot.querySelector<HTMLElement>(".labour");
+              if (anchor) void openPersonWeek(view, person, anchor);
+            }),
+        }
+      : undefined;
+  const { count, list, shown, wishes, brokenDays } = warningList(
+    read,
+    warnings.breaches,
+    show,
+    actions,
+  );
   if (!count) {
     const shifts = read.shifts.filter((s) => shown.has(s.personId));
     const checked =
