@@ -24,12 +24,13 @@ import { resumeBillCardRefund, resumeTenderRefund } from "./tender-refund-sends.
 import { refuseUntilRefundable } from "./tender-refund-completion.js";
 import { AppError, decimal, jobOrigin } from "@waitron/shared";
 import { readBillBalance } from "./bill-balance.js";
-import { readBillEditState } from "./bill-editing.js";
+import { parseBillEditExpected, readBillEditState } from "./bill-editing.js";
 import { diskFullBeforePayment } from "./bill-payments.js";
 import { closeReopenedOnDashboard, reopenBillForStaff } from "./bill-reopen-actions.js";
 import { refuseForDiskStop } from "./disk-full-state.js";
 import { mayReopenBill } from "./reopened-bill-read.js";
-import { requireRevision } from "./till-request-fields.js";
+import { takeTipPayment } from "./bill-tip-use.js";
+import { moneyField, requireRevision } from "./till-request-fields.js";
 import type { Logger } from "./logger.js";
 import type { OrdersApiDeps } from "./orders-api.js";
 import { visibleOrderPerson } from "./orders-api-visibility.js";
@@ -143,6 +144,31 @@ export function mountOrderMoneyApi(app: Hono, deps: OrdersApiDeps, log: Logger):
         await closeReopenedOnDashboard(tx, fiscal, cfg, id, expectedRevision, personId);
       });
       return c.body(null, 204);
+    }),
+  );
+  app.post("/management-api/orders/:id/use-tip", (c) =>
+    run(c, log, async () => {
+      const sessionId = requireManagementSession(c);
+      const id = requireBillParam(c.req.param("id").toLowerCase());
+      const body = asObject(await readRawJsonBody<unknown>(c));
+      const tip = {
+        submissionId: submissionIdOf(body),
+        amount: decimal(moneyField(body.amount, "amount")),
+        outstanding: decimal(moneyField(body.outstanding, "outstanding")),
+        expectedEdit: body.expectedEdit == null ? null : parseBillEditExpected(body.expectedEdit),
+      };
+      const personId = await withTransaction(deps.db, (tx) =>
+        visibleOrderPerson(deps.cfg.nodeId, tx, sessionId, id),
+      );
+      return c.json(
+        await takeTipPayment(
+          { ...money, db: deps.db, backend: deps.backend, log },
+          { ...deps.tradingContext, origin: jobOrigin("dashboard") },
+          id,
+          tip,
+          { personId, sessionId },
+        ),
+      );
     }),
   );
   app.post("/management-api/orders/:id/payments/:paymentId/refunds", (c) =>

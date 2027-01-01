@@ -114,6 +114,7 @@ import {
   receiptQr,
 } from "./till-sale.js";
 import { requireEconomicWrite } from "./trading-admission.js";
+import type { ActingConfig } from "./acting-person.js";
 import type { DeviceRequestConfig, TradingContext } from "./trading-context.js";
 import type { TillSaleDeps } from "./working-order-context.js";
 import { bumpRevision } from "./working-order-edit-state.js";
@@ -204,7 +205,7 @@ interface IssueOutcome {
 export async function issueWhenFullyPaid(
   tx: Transaction,
   deps: TillSaleDeps,
-  cfg: DeviceRequestConfig | CustomerPaymentConfig,
+  cfg: ActingConfig | CustomerPaymentConfig,
   workingOrderId: string,
   operatorId: string | undefined,
   options: IssueOptions,
@@ -334,7 +335,7 @@ export { settleEmptyBill } from "./settle-empty-bill.js";
 async function issueOrSettleWhenFullyPaid(
   tx: Transaction,
   deps: TillSaleDeps,
-  cfg: DeviceRequestConfig | CustomerPaymentConfig,
+  cfg: ActingConfig | CustomerPaymentConfig,
   workingOrderId: string,
   operatorId: string | undefined,
   options: IssueOptions,

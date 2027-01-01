@@ -33,7 +33,7 @@ import {
   reopenedBillMoney,
   reopenedMoneyAt,
 } from "./reopened-bill-money.js";
-import type { DeviceRequestConfig } from "./trading-context.js";
+import type { ActingConfig } from "./acting-person.js";
 import type { TillSaleDeps } from "./working-order-context.js";
 import { refusePaymentInFlight } from "./working-order-edit-state.js";
 import "./errors.js";
@@ -82,7 +82,7 @@ async function settledMoney(
 export async function settleReopenedBill(
   tx: Transaction,
   deps: TillSaleDeps,
-  cfg: DeviceRequestConfig,
+  cfg: ActingConfig,
   billId: string,
   operatorId: string | undefined,
   options: {

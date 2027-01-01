@@ -285,7 +285,7 @@ export async function closeReopenedBill(
 export async function closeSettledReopenedBill(
   tx: Transaction,
   deps: TillSaleDeps,
-  cfg: DeviceRequestConfig,
+  cfg: SaleOriginConfig,
   billId: string,
   personId: string | null,
   sources: SourceClosing,
