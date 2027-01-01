@@ -86,7 +86,9 @@ async function dishKeys(
  * { invoiceCorrectionId, reason } unless the correction exists (`not_found`), is open (`not_open`),
  * and (`no_advance_refund`) every refund of it that has not failed is completed and of the
  * advance's payment `billPaymentId`, and they add up, to the cent, to −`total`, whatever the
- * correction first asked for. A single confirmed late refund covers only what remains on the receipt.
+ * correction first asked for. A late card refund counts only while it is confirmed and matches the
+ * failed refund it completes; with one, −`total` is at most what the receipt still holds, and the
+ * one that opened the correction counts for that much when more than that arrived.
  * The caller must check the bill state and mark the correction filed in this transaction.
  */
 export async function authorizeAdvanceRefund(
@@ -109,6 +111,8 @@ export async function authorizeAdvanceRefund(
     });
   const standing = await tx
     .select({
+      id: refunds.id,
+      submissionId: refunds.submissionId,
       authorizedBy: refunds.authorizedBy,
       amount: refunds.appliedAmount,
       lateRefundOf: refunds.lateRefundOf,
@@ -147,31 +151,33 @@ export async function authorizeAdvanceRefund(
     )
     .orderBy(sql`${billKeptTips}.rowid`);
   let back = [...standing, ...kept].reduce((sum, part) => sum + part.amount, 0);
-  const late = standing.find((r) => r.lateRefundOf);
-  if (late) {
+  const arrived = standing.filter((r) => r.lateRefundOf);
+  const holds = arrived.length > 0 ? await standsAtCents(tx, target) : Infinity;
+  for (const late of arrived) {
     const original = tx.select().from(refunds).where(eq(refunds.id, late.lateRefundOf!)).get();
-    const covered = Math.min(back, await standsAtCents(tx, target));
+    const opened = late.submissionId === request.submissionId;
+    const asked = opened ? request.gross : late.amount;
     if (
       original?.appliedAmount !== late.amount ||
       original.authorizedBy !== late.authorizedBy ||
-      standing.length !== 1 ||
-      kept.length ||
+      standing.some(({ id }) => id === original.id) ||
       late.method !== "card" ||
       late.providerStatus !== "completed" ||
       !(late.ref ?? original.providerRefundRef) ||
       late.sale !== request.originalSaleId ||
-      covered !== request.gross ||
-      request.authorizedBy !== late.authorizedBy
+      asked !== Math.min(late.amount, holds) ||
+      (opened && request.authorizedBy !== late.authorizedBy)
     )
       throw new AppError("sale.correction_approval_invalid", {
         invoiceCorrectionId,
         reason: "no_advance_refund",
       });
-    back = covered;
+    back -= late.amount - asked;
   }
   const last = kept.at(-1) ?? standing.at(-1);
   if (
     last === undefined ||
+    back > holds ||
     request.authorizedBy === null ||
     last.authorizedBy === null ||
     standing.some(
