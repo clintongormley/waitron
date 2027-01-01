@@ -10,6 +10,7 @@ import forge from "node-forge";
 import { Agent } from "undici";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { LookupFunction } from "node:net";
+import { FileState } from "./state.js";
 import { createServerTrustingFetch } from "./server-ca.js";
 
 const extraPublicRoots = vi.hoisted((): string[] => []);
@@ -171,6 +172,31 @@ describe("createServerTrustingFetch", () => {
     servers.length = 0;
     for (const dir of stateDirs) await rm(dir, { recursive: true, force: true });
     stateDirs.length = 0;
+  });
+
+  it("uses the saved box for trust and replaces it immediately when setup changes", async () => {
+    const state = new FileState(stateDir);
+    const first = mintCa("localhost", BOX_NAME);
+    const second = mintCa("localhost", "second.local");
+    const firstUrl = await serveByName(first);
+    const secondUrl = (await serveByName(second)).replace(BOX_NAME, "second.local");
+    let pem = first.caPem;
+    const responder = caResponder(() => pem);
+    const trusting = await createServerTrustingFetch({
+      serverUrl: undefined,
+      stateDir,
+      lookup: toThisMachine,
+      caEndpointFetch: responder.fetch,
+    });
+
+    await state.writeConfig({ serverUrl: firstUrl, name: "Kitchen" });
+    expect((await trusting(firstUrl.replace(BOX_NAME, "127.0.0.1"))).status).toBe(200);
+    pem = second.caPem;
+    await state.writeConfig({ serverUrl: secondUrl, name: "Kitchen" });
+    expect((await trusting(secondUrl)).status).toBe(200);
+    await expect(trusting(firstUrl.replace(BOX_NAME, "127.0.0.1"))).rejects.toThrow();
+    expect(responder.calls).toEqual([`http://${BOX_NAME}/ca.crt`, "http://second.local/ca.crt"]);
+    expect(await savedAuthorities()).toEqual([second.caPem.trim()]);
   });
 
   it("without the box CA, a request to the self-signed server fails verification (the bug this fixes)", async () => {

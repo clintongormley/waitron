@@ -1,5 +1,5 @@
 import { getConnInfo } from "@hono/node-server/conninfo";
-import type { AgentSetupSnapshot, AgentStatus } from "@waitron/print-agent";
+import { parseHttpOrigin, type AgentSetupSnapshot, type AgentStatus } from "@waitron/print-agent";
 import { Hono, type Context } from "hono";
 import {
   FALLBACK_LOCALE,
@@ -41,16 +41,6 @@ function escapeHtml(value: string): string {
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&#39;");
-}
-
-function normaliseOrigin(raw: string): string | null {
-  try {
-    const url = new URL(raw);
-    if (url.protocol !== "http:" && url.protocol !== "https:") return null;
-    return url.origin;
-  } catch {
-    return null;
-  }
 }
 
 function peerAddress(c: Context): string | undefined {
@@ -412,8 +402,8 @@ export function createSetupApp(deps: SetupDeps): Hono {
     const form = await c.req.parseBody();
     const rawUrl = typeof form.serverUrl === "string" ? form.serverUrl.trim() : "";
     const rawName = typeof form.name === "string" ? form.name.trim() : "";
-    const origin = normaliseOrigin(rawUrl);
-    if (origin === null) {
+    const origin = parseHttpOrigin(rawUrl);
+    if (origin === undefined) {
       return c.html(
         layout(
           formCard(deps, rawUrl, words, true, "", rawName) +

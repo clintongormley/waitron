@@ -1,3 +1,4 @@
+import { parseHttpOrigin, parseAgentSetupOrigin } from "@waitron/print-agent";
 import { isIPv4 } from "node:net";
 
 /** Env wins over the state directory's `config.json`, so the setup page never overrides a
@@ -39,16 +40,10 @@ export function readEnv(env: NodeJS.ProcessEnv, hostname: string): EnvConfig {
   const rawUrl = value(env.WAITRON_PRINT_AGENT_SERVER_URL);
   let serverUrl: string | undefined;
   if (rawUrl !== undefined) {
-    let parsed: URL | undefined;
-    try {
-      parsed = new URL(rawUrl);
-    } catch {
-      parsed = undefined;
-    }
-    if (parsed === undefined || (parsed.protocol !== "http:" && parsed.protocol !== "https:")) {
+    serverUrl = parseHttpOrigin(rawUrl);
+    if (serverUrl === undefined) {
       throw new Error(`WAITRON_PRINT_AGENT_SERVER_URL is not an http(s) origin: ${rawUrl}`);
     }
-    serverUrl = parsed.origin;
   }
 
   const rawPort = value(env.WAITRON_SETUP_PORT);
@@ -65,25 +60,10 @@ export function readEnv(env: NodeJS.ProcessEnv, hostname: string): EnvConfig {
   const rawAddresses = value(env.WAITRON_BOX_ADDRESSES);
   let setupUrl: string | undefined;
   if (rawSetupUrl !== undefined) {
-    let parsed: URL;
-    try {
-      parsed = new URL(rawSetupUrl);
-    } catch {
+    setupUrl = parseAgentSetupOrigin(rawSetupUrl);
+    if (setupUrl === undefined) {
       throw new Error("WAITRON_PRINT_AGENT_SETUP_URL must be a browser-facing http(s) origin");
     }
-    if (
-      !["http:", "https:"].includes(parsed.protocol) ||
-      parsed.username !== "" ||
-      parsed.password !== "" ||
-      parsed.pathname !== "/" ||
-      parsed.search !== "" ||
-      parsed.hash !== "" ||
-      ["localhost", "0.0.0.0", "[::]", "[::1]"].includes(parsed.hostname) ||
-      parsed.hostname.startsWith("127.")
-    ) {
-      throw new Error("WAITRON_PRINT_AGENT_SETUP_URL must be a browser-facing http(s) origin");
-    }
-    setupUrl = parsed.origin;
   } else if (rawAddresses !== undefined) {
     const addresses = rawAddresses.split(",").map((address) => address.trim());
     if (

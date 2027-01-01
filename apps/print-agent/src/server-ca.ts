@@ -1,10 +1,11 @@
 import { randomBytes, X509Certificate } from "node:crypto";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import type { LookupFunction } from "node:net";
 import { join } from "node:path";
 import { rootCertificates } from "node:tls";
 import { Agent } from "undici";
-import { isLoopbackOrigin } from "@waitron/print-agent";
+import { isLoopbackOrigin, parseHttpUrl } from "@waitron/print-agent";
+import { FileState } from "./state.js";
 import { createLocalNameLookup } from "./local-name-lookup.js";
 
 /** The TLS verification failures a reimaged box (new self-signed CA) produces, as undici surfaces them
@@ -40,13 +41,8 @@ function isVerifyError(error: unknown): boolean {
 
 /** `http://<host>/ca.crt` — the plain-HTTP landing route (port 80), for an https server URL only. */
 function caUrlFor(serverUrl: string): string | undefined {
-  let parsed: URL;
-  try {
-    parsed = new URL(serverUrl);
-  } catch {
-    return undefined;
-  }
-  if (parsed.protocol !== "https:") return undefined;
+  const parsed = parseHttpUrl(serverUrl);
+  if (parsed?.protocol !== "https:") return undefined;
   return `http://${parsed.hostname}/ca.crt`;
 }
 
@@ -84,9 +80,25 @@ export async function createServerTrustingFetch(opts: ServerTrustOptions): Promi
   const log = opts.log ?? ((): void => {});
   const lookup = opts.lookup ?? createLocalNameLookup();
   const caPath = join(opts.stateDir, CA_FILE);
-  const caUrl = opts.serverUrl === undefined ? undefined : caUrlFor(opts.serverUrl);
-
-  if (opts.serverUrl === undefined || caUrl === undefined) return baseFetch;
+  if (opts.serverUrl === undefined) {
+    // The router also contacts peers. Only the address from setup supplies the venue CA.
+    const state = new FileState(opts.stateDir);
+    let active: { url: string; client: Promise<typeof fetch> } | undefined;
+    return (async (input, init) => {
+      const url = (await state.readConfig())?.serverUrl;
+      if (url === undefined) return baseFetch(input, init);
+      if (active?.url !== url) {
+        const reset = active === undefined ? Promise.resolve() : rm(caPath, { force: true });
+        active = {
+          url,
+          client: reset.then(() => createServerTrustingFetch({ ...opts, serverUrl: url })),
+        };
+      }
+      return (await active.client)(input, init);
+    }) as typeof fetch;
+  }
+  const caUrl = caUrlFor(opts.serverUrl);
+  if (caUrl === undefined) return baseFetch;
   /** The box's own agent: its question for the CA never crosses the network. */
   const onThisMachine = isLoopbackOrigin(opts.serverUrl);
 
