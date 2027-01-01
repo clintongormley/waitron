@@ -24,7 +24,6 @@ import { requireAgent } from "./print-agent-session.js";
 import { isUuid } from "./till-session.js";
 import {
   expireInvoiceDeliveryClaims,
-  INVOICE_DELIVERY_LEASE_MS,
   tokenHash,
   type InvoiceDeliveryClaim,
 } from "./invoice-delivery.js";
@@ -140,20 +139,6 @@ function readHold(body: Record<string, unknown>) {
 export function mountPagePrintApi(app: Hono, deps: PagePrintApiDeps, log: Logger): void {
   const render = deps.render ?? renderInvoicePage;
   const now = () => deps.now?.() ?? new Date();
-  // What each claim fixed when it was handed out, so a re-pointed printer cannot change the bytes of
-  // a claim already out. Memory is enough: boot ends every claim a previous process left `sending`
-  // (`expireInvoiceDeliveryClaims` with `restart`, `boot.ts`).
-  const claimed = new Map<
-    string,
-    { format: PageFormat; resolutionDpi: number; touchedAt: number }
-  >();
-  const keyOf = (id: string, token: string) => `${id}:${tokenHash(token)}`;
-  // A record untouched for longer than the lease belongs to a claim the database has also ended.
-  const forgetLapsed = (at: Date) => {
-    for (const [key, record] of claimed) {
-      if (at.getTime() - record.touchedAt > INVOICE_DELIVERY_LEASE_MS) claimed.delete(key);
-    }
-  };
   const claimFrom = async (c: Context) => {
     const { agentId } = await requireAgent({ db: deps.db }, c);
     const id = requireUuidParam(c.req.param("id")!, "PrintJobId");
@@ -165,7 +150,6 @@ export function mountPagePrintApi(app: Hono, deps: PagePrintApiDeps, log: Logger
     run(c, log, async () => {
       const { agentId } = await requireAgent({ db: deps.db }, c);
       const at = now();
-      forgetLapsed(at);
       // The test page is claimed inside the transaction too, so an overlapping claim sees it.
       const job = await withTransaction(deps.db, async (tx) => {
         const { job: invoice, busyPrinterIds } = await claimInvoicePagePrint(
@@ -200,11 +184,6 @@ export function mountPagePrintApi(app: Hono, deps: PagePrintApiDeps, log: Logger
           },
         });
       }
-      claimed.set(keyOf(job.jobId, job.claim.token), {
-        format: job.printer.documentFormat,
-        resolutionDpi: job.printer.resolutionDpi,
-        touchedAt: at.getTime(),
-      });
       return c.json({
         id: job.jobId,
         token: job.claim.token,
@@ -230,15 +209,18 @@ export function mountPagePrintApi(app: Hono, deps: PagePrintApiDeps, log: Logger
         });
       }
       const at = now();
-      forgetLapsed(at);
-      const record = claimed.get(keyOf(claim.id, claim.token));
-      if (record === undefined) throw new AppError("invoice_delivery.claim_lost", {});
       const read = await withTransaction(deps.db, async (tx) => {
         await expireInvoiceDeliveryClaims(tx, at);
         const [current] = await tx
-          .select({ saleId: invoiceDeliveries.saleId, designation: invoiceDeliveries.designation })
+          .select({
+            saleId: invoiceDeliveries.saleId,
+            designation: invoiceDeliveries.designation,
+            format: printers.documentFormat,
+            resolutionDpi: printers.resolutionDpi,
+          })
           .from(invoiceDeliveries)
           .innerJoin(printJobs, eq(printJobs.id, invoiceDeliveries.printJobId))
+          .innerJoin(printers, and(isA4Printer(), eq(printers.id, printJobs.printerId)))
           .where(
             and(
               eq(invoiceDeliveries.medium, "a4"),
@@ -252,6 +234,8 @@ export function mountPagePrintApi(app: Hono, deps: PagePrintApiDeps, log: Logger
           );
         if (current === undefined) return undefined;
         return {
+          format: current.format!,
+          resolutionDpi: current.resolutionDpi!,
           designation: current.designation,
           document: await deps.readInvoiceDocument(tx, current.saleId),
         };
@@ -259,11 +243,11 @@ export function mountPagePrintApi(app: Hono, deps: PagePrintApiDeps, log: Logger
       if (read === undefined) throw new AppError("invoice_delivery.claim_lost", {});
       const bytes = await render(
         { ...read.document, duplicate: read.designation === "duplicate" },
-        record.format,
-        record.resolutionDpi,
+        read.format,
+        read.resolutionDpi,
       );
       return c.body(new Uint8Array(bytes), 200, {
-        "content-type": record.format,
+        "content-type": read.format,
         "cache-control": "no-store",
       });
     }),
@@ -280,10 +264,6 @@ export function mountPagePrintApi(app: Hono, deps: PagePrintApiDeps, log: Logger
         return c.body(null, 204);
       }
       const at = now();
-      // Before the transaction, so a claim poll that runs while this renewal waits for the write
-      // lock does not drop the record of a claim the renewal then keeps.
-      const record = claimed.get(keyOf(claim.id, claim.token));
-      if (record !== undefined) record.touchedAt = at.getTime();
       const renewed = await withTransaction(deps.db, async (tx) =>
         renewInvoicePagePrint(tx, await deliveryClaim(tx, claim), hold, at),
       );
@@ -308,7 +288,6 @@ export function mountPagePrintApi(app: Hono, deps: PagePrintApiDeps, log: Logger
       if (!reported.updated && !reported.historical && !reported.repeated) {
         throw new AppError("invoice_delivery.claim_lost", {});
       }
-      claimed.delete(keyOf(claim.id, claim.token));
       return c.body(null, 204);
     }),
   );

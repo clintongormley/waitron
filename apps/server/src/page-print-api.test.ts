@@ -458,7 +458,7 @@ describe("renewing a page job", () => {
     await lost(await renew(v, randomUUID(), held(job)));
   });
 
-  it("keeps a renewed claim's record when a claim poll runs while the renewal waits to commit", async () => {
+  it("keeps a renewed claim live when a claim poll runs while the renewal waits to commit", async () => {
     const v = await venue();
     const office = await printer(v.agentOne);
     const id = await queueA4(await fullInvoice(v), office);
@@ -1035,7 +1035,7 @@ describe("fetching a page job's document", () => {
     expect(await pdfText(Buffer.from(await res.arrayBuffer()))).toContain("DUPLICADO");
   });
 
-  it("gives a stale, lapsed, reported, historical or unrecorded claim no bytes", async () => {
+  it("renders only live claims, including one made directly in the database", async () => {
     let rendered = 0;
     const v = await venue({
       render: async () => {
@@ -1064,22 +1064,22 @@ describe("fetching a page job's document", () => {
     await lost(await fetchDocument(v, retry, held(fresh)));
 
     const direct = await queueA4(await fullInvoice(v, "Tea"), office, 60_000);
-    const { job: unrecorded } = await withTransaction(suite.db, (tx) =>
+    const { job: directJob } = await withTransaction(suite.db, (tx) =>
       claimInvoicePagePrint(tx, v.agentOne, {}, at(60_000)),
     );
-    expect(unrecorded?.jobId).toBe(direct);
-    await lost(await fetchDocument(v, direct, { token: unrecorded!.claim.token }));
+    expect(directJob?.jobId).toBe(direct);
     expect(rendered).toBe(1);
+    expect((await fetchDocument(v, direct, { token: directJob!.claim.token })).status).toBe(200);
+    expect(rendered).toBe(2);
   });
 
-  it("gives no bytes when the row's claim no longer matches a recorded one", async () => {
+  it("gives no bytes after the stored token or agent changes", async () => {
     const v = await venue({ render: async () => Buffer.from("bytes") });
     const office = await printer(v.agentOne);
     const id = await queueA4(await fullInvoice(v), office);
     const job = (await claim(v))!;
     expect((await fetchDocument(v, id, held(job))).status).toBe(200);
 
-    // A different token or holder invalidates an in-memory render claim.
     const recorded = (await row(id)).claimTokenHash;
     await suite.db
       .update(printJobs)
@@ -1093,7 +1093,7 @@ describe("fetching a page job's document", () => {
     await lost(await fetchDocument(v, id, held(job)));
   });
 
-  it("renders in the claimed format and resolution after a re-point, and the old agent still renews and reports", async () => {
+  it("renders in the current format and resolution after a re-point, and the old agent still renews and reports", async () => {
     const v = await venue();
     const office = await printer(v.agentOne, {
       host: "192.0.2.90",
@@ -1119,10 +1119,10 @@ describe("fetching a page job's document", () => {
               port: 631,
               resourcePath: "/ipp/print",
               printable: true,
-              documentFormat: "application/pdf",
+              documentFormat: "image/urf",
               media: "iso_a4_210x297mm",
               resolutionDpi: 600,
-              supportedFormats: ["application/pdf"],
+              supportedFormats: ["image/urf"],
             },
           },
         },
@@ -1132,16 +1132,16 @@ describe("fetching a page job's document", () => {
     expect(repointed).toEqual({ id: office, outcome: "repointed" });
     expect(
       (await suite.db.select().from(printers).where(eq(printers.id, office)))[0],
-    ).toMatchObject({ agentId: v.agentTwo, documentFormat: "application/pdf", resolutionDpi: 600 });
+    ).toMatchObject({ agentId: v.agentTwo, documentFormat: "image/urf", resolutionDpi: 600 });
 
     v.state.now = at(2_000);
     const res = await fetchDocument(v, id, held(job));
     expect(res.status).toBe(200);
-    expect(res.headers.get("content-type")).toBe("image/pwg-raster");
+    expect(res.headers.get("content-type")).toBe("image/urf");
     const bytes = Buffer.from(await res.arrayBuffer());
     const expected = encodeInvoiceRaster(
-      await renderInvoiceRaster(await documentFor(v, saleId, false), 300),
-      "pwg",
+      await renderInvoiceRaster(await documentFor(v, saleId, false), 600),
+      "apple",
     );
     expect(bytes.equals(expected)).toBe(true);
 
