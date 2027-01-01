@@ -30,15 +30,34 @@ export interface ProbeRound {
   configuredIsSpare?: true;
 }
 
-function parseHttpOrigin(url: string): string | undefined {
-  let parsed: URL;
+export function parseHttpUrl(raw: string): URL | undefined {
   try {
-    parsed = new URL(url);
+    const url = new URL(raw);
+    if (url.protocol === "http:" || url.protocol === "https:") return url;
   } catch {
     return undefined;
   }
-  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return undefined;
-  return parsed.origin;
+  return undefined;
+}
+
+export function parseHttpOrigin(raw: string): string | undefined {
+  return parseHttpUrl(raw)?.origin;
+}
+
+export function parseAgentSetupOrigin(raw: string): string | undefined {
+  const url = parseHttpUrl(raw);
+  if (
+    url === undefined ||
+    url.username !== "" ||
+    url.password !== "" ||
+    url.pathname !== "/" ||
+    url.search !== "" ||
+    url.hash !== "" ||
+    ["localhost", "0.0.0.0", "[::]", "[::1]"].includes(url.hostname) ||
+    url.hostname.startsWith("127.")
+  )
+    return undefined;
+  return url.origin;
 }
 
 /** Whether the address is a loopback one; this machine's own network address or name is not.

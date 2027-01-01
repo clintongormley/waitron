@@ -7,9 +7,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AddressInfo } from "node:net";
 import forge from "node-forge";
-import { Agent } from "undici";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { LookupFunction } from "node:net";
+import { FileState } from "./state.js";
 import { createServerTrustingFetch } from "./server-ca.js";
 
 const extraPublicRoots = vi.hoisted((): string[] => []);
@@ -171,6 +171,37 @@ describe("createServerTrustingFetch", () => {
     servers.length = 0;
     for (const dir of stateDirs) await rm(dir, { recursive: true, force: true });
     stateDirs.length = 0;
+  });
+
+  it("uses the saved box for trust and replaces it immediately when setup changes", async () => {
+    const state = new FileState(stateDir);
+    const first = mintCa("localhost", BOX_NAME);
+    const second = mintCa("localhost", "second.local");
+    const firstUrl = await serveByName(first);
+    const secondUrl = (await serveByName(second)).replace(BOX_NAME, "second.local");
+    let pem = first.caPem;
+    const responder = caResponder(() => pem);
+    const trusting = await createServerTrustingFetch({
+      serverUrl: undefined,
+      stateDir,
+      lookup: toThisMachine,
+      caEndpointFetch: responder.fetch,
+    });
+
+    await state.writeConfig({ serverUrl: firstUrl, name: "Kitchen" });
+    expect((await trusting(firstUrl.replace(BOX_NAME, "127.0.0.1"))).status).toBe(200);
+    const restarted = await createServerTrustingFetch({
+      serverUrl: undefined,
+      stateDir,
+      caEndpointFetch: caResponder("", { status: 503 }).fetch,
+    });
+    expect((await restarted(firstUrl.replace(BOX_NAME, "127.0.0.1"))).status).toBe(200);
+    pem = second.caPem;
+    await state.writeConfig({ serverUrl: secondUrl, name: "Kitchen" });
+    expect((await trusting(secondUrl)).status).toBe(200);
+    await expect(trusting(firstUrl.replace(BOX_NAME, "127.0.0.1"))).rejects.toThrow();
+    expect(responder.calls).toEqual([`http://${BOX_NAME}/ca.crt`, "http://second.local/ca.crt"]);
+    expect(await savedAuthorities()).toEqual([second.caPem.trim()]);
   });
 
   it("without the box CA, a request to the self-signed server fails verification (the bug this fixes)", async () => {
@@ -890,21 +921,23 @@ describe("createServerTrustingFetch", () => {
     const material = mintCa(BOX_NAME, BOX_NAME);
     const origin = await serveByName(material);
     const calls: string[] = [];
-    const responder = (async (input: RequestInfo | URL) => {
-      calls.push(String(input));
-      if (calls.length === 1) return new Response("landing not up yet", { status: 500 });
-      return new Response(material.caPem, { status: 200 });
-    }) as typeof fetch;
-    const byName = new Agent({ connect: { lookup: toThisMachine } });
-    onTestFinished(() => byName.close());
+    const landing = createHttpServer((req, res) => {
+      calls.push(req.url ?? "");
+      if (calls.length === 1) res.writeHead(500).end();
+      else res.end(material.caPem);
+    });
+    await new Promise<void>((resolve) => landing.listen(0, "127.0.0.1", resolve));
+    onTestFinished(() => {
+      landing.closeAllConnections();
+      landing.close();
+    });
+    const port = (landing.address() as AddressInfo).port;
     let clock = 0;
     const trusting = await createServerTrustingFetch({
       serverUrl: origin,
       stateDir,
-      caEndpointFetch: responder,
-      // Before it holds an authority the agent reaches the box by the system's own name lookup.
-      fetch: ((input, init) =>
-        fetch(input, { dispatcher: byName, ...init } as RequestInit)) as typeof fetch,
+      caEndpointFetch: ((input, init) =>
+        fetch(String(input).replace(BOX_NAME, `${BOX_NAME}:${port}`), init)) as typeof fetch,
       lookup: toThisMachine,
       now: () => clock,
     });

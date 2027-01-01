@@ -2,6 +2,7 @@ import { receiptPrintTransport } from "@waitron/db";
 import {
   type OfficePrinterReport,
   isBluetoothAddress,
+  parseAgentSetupOrigin,
   type BluetoothCommandOutcome,
   BLUETOOTH_COMMAND_LIMIT,
   BLUETOOTH_FAILURE_REASONS,
@@ -15,25 +16,11 @@ import type { IppQueue } from "./print-discovery-types.js";
 export function optionalAgentSetupUrl(value: unknown): string | null | undefined {
   if (value === undefined || value === null) return value;
   const raw = requireString(value, "setupUrl");
-  let url: URL;
-  try {
-    url = new URL(raw);
-  } catch {
+  const origin = parseAgentSetupOrigin(raw);
+  if (origin === undefined) {
     throw new AppError("management.request_invalid", { field: "setupUrl" });
   }
-  if (
-    !["http:", "https:"].includes(url.protocol) ||
-    url.username !== "" ||
-    url.password !== "" ||
-    url.pathname !== "/" ||
-    url.search !== "" ||
-    url.hash !== "" ||
-    ["localhost", "0.0.0.0", "[::]", "[::1]"].includes(url.hostname) ||
-    url.hostname.startsWith("127.")
-  ) {
-    throw new AppError("management.request_invalid", { field: "setupUrl" });
-  }
-  return url.origin;
+  return origin;
 }
 export function optionalAgentSetupPort(value: unknown): number | undefined {
   if (value === undefined) return undefined;

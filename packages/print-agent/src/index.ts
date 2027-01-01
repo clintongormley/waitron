@@ -64,7 +64,13 @@ export type {
   ServerEntry,
   WireJob,
 } from "./client.js";
-export { isLoopbackOrigin, Router } from "./router.js";
+export {
+  isLoopbackOrigin,
+  parseHttpOrigin,
+  parseAgentSetupOrigin,
+  parseHttpUrl,
+  Router,
+} from "./router.js";
 export type { ProbeRound, RouterOptions, ServerState, TrackedServer } from "./router.js";
 export {
   DEFAULT_TCP_TIMEOUT_MS,

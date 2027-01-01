@@ -1,6 +1,25 @@
 import { describe, expect, it, vi } from "vitest";
 import type { NodeProbe, Result } from "./client.js";
-import { Router } from "./router.js";
+import { parseAgentSetupOrigin, Router } from "./router.js";
+
+it("accepts a browser-facing setup origin and refuses private details or local-only addresses", () => {
+  expect(parseAgentSetupOrigin("https://printer.test:9110/")).toBe("https://printer.test:9110");
+  for (const address of [
+    "file:///",
+    "http://name@host",
+    "http://:secret@host",
+    "http://host/setup",
+    "http://host/?key=value",
+    "http://host/#part",
+    "http://localhost",
+    "http://0.0.0.0",
+    "http://[::]",
+    "http://[::1]",
+    "http://127.1.2.3",
+  ]) {
+    expect(parseAgentSetupOrigin(address), address).toBeUndefined();
+  }
+});
 
 const A = "http://a.test";
 const B = "http://b.test";
