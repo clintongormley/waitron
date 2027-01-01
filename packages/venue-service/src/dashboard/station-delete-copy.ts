@@ -76,6 +76,7 @@ function workLine(item: DeleteImpactItem) {
 }
 
 const settingKeys = {
+  staff_roles: "venue.delete_item_staff_roles",
   station_printers: "prep.delete_station_printers",
   station_made_here: "prep.delete_station_made_here",
   station_routing_cells: "prep.delete_station_routing_cells",
@@ -136,6 +137,7 @@ export function stationDeleteCopy(
         if (item.key === "station_unsent_lines" || item.key === "station_draft_lines")
           work.push(workLine(item));
         else if (item.key === "station_profile_screens") profiles = settingLine(item);
+        else if (item.key === "staff_roles") paragraphs.push(settingLine(item));
         else settings.push(settingLine(item));
       }
       if (settings.length || profiles) {

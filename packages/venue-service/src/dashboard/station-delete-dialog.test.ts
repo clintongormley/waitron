@@ -516,3 +516,17 @@ it("permanent delete closes after a successful write even when refresh fails", a
     .toContain(readStateCopy("en").unreachable);
   expect(api.deleteStation).toHaveBeenCalledTimes(1);
 });
+
+it("names the staff role losing this assignment before deletion", async () => {
+  const { screen } = await mountDelete({
+    getStationDeleteImpact: vi.fn().mockResolvedValue({
+      ...allowedImpact,
+      removes: [{ key: "staff_roles", count: 1, targets: [{ id: "cook", name: "Chef" }] }],
+    }),
+  });
+  const dialog = await openDelete(screen);
+  await ready(dialog);
+  expect(dialog.shadowRoot!.textContent).toContain(
+    "This place will be removed from the staff role Chef.",
+  );
+});

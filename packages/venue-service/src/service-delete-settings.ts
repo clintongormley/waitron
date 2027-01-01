@@ -1,5 +1,6 @@
 import { and, asc, eq, inArray, isNotNull, or, sql } from "drizzle-orm";
 import {
+  staffRoles,
   readSettings,
   saveSettings,
   floorPlanSets,
@@ -35,6 +36,20 @@ function targets(rows: DeleteTarget[]) {
       ]),
     ).values(),
   ].sort((a, b) => compare(a.name, b.name) || a.id.localeCompare(b.id));
+}
+
+export async function staffRoleRemovals(
+  tx: Transaction,
+  kind: "station" | "department",
+  id: string,
+): Promise<DeleteImpactItem[]> {
+  const column =
+    kind === "station" ? staffRoles.worksInStationIds : staffRoles.worksInDepartmentIds;
+  const roles = await tx
+    .select({ id: staffRoles.id, name: staffRoles.name })
+    .from(staffRoles)
+    .where(sql`exists (select 1 from json_each(${column}) where value = ${id})`);
+  return roles.length ? [{ key: "staff_roles", count: roles.length, targets: targets(roles) }] : [];
 }
 
 async function settings(
@@ -307,6 +322,8 @@ export async function readServiceDeleteSettings(
         targets: targets(affected),
       });
   }
+  if (selected.departmentId !== null)
+    selected.removes.push(...(await staffRoleRemovals(tx, "department", selected.departmentId)));
   return selected.removes;
 }
 

@@ -106,6 +106,7 @@ it.each(["zone-delete-impact", "department-delete-impact"] as const)(
       "department_transfer_destinations",
       "department_transfer_requests",
       "floor_plan_sets",
+      ...(interest === "department-delete-impact" ? ["staff_roles"] : []),
     ]);
   },
 );
@@ -164,4 +165,8 @@ it("refreshes table types when their figures, department or table counts change"
     "departments",
     "floor_plan_tables",
   ]);
+});
+
+it("refreshes the affected staff roles when their assignments change", () => {
+  expect(QUERY_DEPENDENCIES["station-delete-impact"]).toContain("staff_roles");
 });

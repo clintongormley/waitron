@@ -4,6 +4,7 @@ import { codeOf, currentLocale } from "@waitron/dashboard-kit";
 import { format } from "./hours-view.js";
 import { t } from "./strings.js";
 const itemKeys = {
+  staff_roles: ["venue.delete_item_staff_roles", "venue.delete_item_staff_roles_one"],
   tables: ["venue.delete_item_tables", "venue.delete_item_tables_one"],
   saved_tables: ["venue.delete_item_saved_tables", "venue.delete_item_saved_tables_one"],
   zones: ["venue.delete_item_zones", "venue.delete_item_zones_one"],

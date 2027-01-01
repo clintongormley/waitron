@@ -9,6 +9,8 @@ export const CHANGES_LABELS = {
 } as const satisfies Record<ChangesAfterSending, string>;
 
 const en = {
+  "venue.delete_item_staff_roles_one": "This place will be removed from the staff role {names}.",
+  "venue.delete_item_staff_roles": "This place will be removed from the staff roles {names}.",
   "period.not_yet":
     "{name} is not on sale until {date}. Until then nothing can be ordered from this menu.",
   "period.unpublished":
@@ -1091,6 +1093,8 @@ const en = {
 } as const;
 
 const es: Record<keyof typeof en, string> = {
+  "venue.delete_item_staff_roles_one": "Se quitará este lugar del rol de personal {names}.",
+  "venue.delete_item_staff_roles": "Se quitará este lugar de los roles de personal {names}.",
   "period.not_yet":
     "{name} no estará a la venta hasta el {date}. Hasta entonces no se podrá pedir nada de esta carta.",
   "period.unpublished":
@@ -2204,6 +2208,8 @@ const es: Record<keyof typeof en, string> = {
 };
 
 const ca = {
+  "venue.delete_item_staff_roles_one": "Es traurà aquest lloc del rol de personal {names}.",
+  "venue.delete_item_staff_roles": "Es traurà aquest lloc dels rols de personal {names}.",
   "period.not_yet":
     "{name} no estarà a la venda fins al dia {date}. Fins aleshores no es podrà demanar res d’aquesta carta.",
   "period.unpublished":
@@ -3308,6 +3314,8 @@ const ca = {
 } satisfies Partial<Record<keyof typeof en, string>>;
 
 const valencian = {
+  "venue.delete_item_staff_roles_one": "Es llevarà este lloc del rol de personal {names}.",
+  "venue.delete_item_staff_roles": "Es llevarà este lloc dels rols de personal {names}.",
   "period.not_yet":
     "{name} no estarà a la venda fins al dia {date}. Fins aleshores no es podrà demanar res d’esta carta.",
   "period.unpublished":
@@ -3676,6 +3684,8 @@ const valencian = {
 } satisfies Partial<Record<keyof typeof en, string>>;
 
 const gl = {
+  "venue.delete_item_staff_roles_one": "Retirarase este lugar do rol do persoal {names}.",
+  "venue.delete_item_staff_roles": "Retirarase este lugar dos roles do persoal {names}.",
   "period.not_yet":
     "{name} non estará á venda ata o {date}. Ata entón non se poderá pedir nada desta carta.",
   "period.unpublished":
@@ -4769,6 +4779,8 @@ const gl = {
 } satisfies Partial<Record<keyof typeof en, string>>;
 
 const eu = {
+  "venue.delete_item_staff_roles_one": "Leku hau {names} lan-roletik kenduko da.",
+  "venue.delete_item_staff_roles": "Leku hau {names} lan-roletatik kenduko da.",
   "period.not_yet":
     "{name} ez da salgai egongo egun honetara arte: {date}. Ordura arte ezin da ezer eskatu karta honetatik.",
   "period.unpublished":
