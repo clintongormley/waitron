@@ -2,42 +2,20 @@ import { css, html, nothing } from "lit";
 import { t } from "../i18n/t.js";
 
 export const productsAddActionStyles = css`
-  .add-action {
-    display: inline-grid;
-    justify-items: center;
-    gap: var(--wt-space-1);
-  }
-  .add-action wt-button:not([disabled]) {
+  wt-button.add-action:not([disabled]) {
     --wt-action-background: var(--wt-color-palette-teal);
     --wt-action-text: var(--wt-color-on-palette-teal);
     --wt-action-hover: var(--wt-color-palette-teal);
   }
-  .add-action small {
-    color: var(--wt-color-text-muted);
-    font-size: var(--wt-font-size-sm);
-  }
 `;
 
-export function productsAddAction(
-  loaded: boolean,
-  hasLanguages: boolean,
-  hasUnits: boolean,
-  add: () => void,
-) {
-  const reason =
-    !loaded || (hasLanguages && hasUnits)
-      ? ""
-      : t(hasLanguages ? "products.add_needs_unit" : "products.add_needs_language");
-  const ready = loaded && reason === "";
-  return html`<span class="add-action">
-    <wt-button
-      data-test="add-product"
-      variant="primary"
-      .disabled=${!ready}
-      .ariaDescription=${reason || null}
-      @click=${ready ? add : nothing}
-      >${t("products.add_product")}</wt-button
-    >
-    ${reason ? html`<small>${reason}</small>` : nothing}
-  </span>`;
+export function productsAddAction(ready: boolean, add: () => void) {
+  return html`<wt-button
+    class="add-action"
+    data-test="add-product"
+    variant="primary"
+    .disabled=${!ready}
+    @click=${ready ? add : nothing}
+    >${t("products.add_product")}</wt-button
+  >`;
 }

@@ -156,7 +156,7 @@ Show the number of statements before and after. This is the largest part and nob
 
 ## 7. The screens
 
-**Reuse search.** Searching for `openProduct`, `closeProduct` and `writeStep` found DialogEntryHistory in packages/ui. Start a step for each product while keeping the photo field. Searching for `downloadWrongVatRates` found the two callers in product-editor-vat and product-takeaway-vat-actions. Share their button and download.
+**Reuse search.** Searching for `openProduct`, `closeProduct` and `writeStep` found DialogEntryHistory in packages/ui. Start a step for each product while keeping the photo field. Searching for `downloadWrongVatRates` found the two callers in product-editor-vat and product-takeaway-vat-actions. Share their button and download. Searching for `productsAddAction`, `canAddProduct` and `#openLinkedEditor` found the Products page already waits for its initial reads and menu settings. Use that same condition for the heading button, the tree and the new product address. Remove both unused explanations in all six translations.
 
 **Current design.** A2788 §7 (1 January 2027). Keep the existing Edit product window. The Products list (24 November) and allergens strip (31 December) in docs/design/dashboard-menus.md do not change. No new drawing.
 
@@ -168,6 +168,8 @@ tests: 10-100
 files:
 - apps/dashboard/src/screens/*menu*.ts
 - apps/dashboard/src/screens/products*.ts
+- apps/dashboard/src/i18n/strings.ts
+- apps/dashboard/src/i18n/strings/products*.ts
 - apps/dashboard/src/widgets/*product*.ts
 - apps/dashboard/src/widgets/variant*.ts
 - apps/server/src/guide/*/products.md

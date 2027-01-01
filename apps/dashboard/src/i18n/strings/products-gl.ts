@@ -33,8 +33,6 @@ export const galicianProducts = {
   "products.changed_pair": "{names} teñen cambios que aínda non se publicaron.",
   "products.changed_many": "{count} cartas teñen cambios que aínda non se publicaron.",
   "products.add_product": "Engade un produto",
-  "products.add_needs_unit": "Cómpre unha unidade para engadir produtos.",
-  "products.add_needs_language": "Cómpre un idioma principal para engadir produtos.",
   "categories.collapse": "Contrae",
   "categories.expand": "Expande",
   "categories.none": "Sen categoría",

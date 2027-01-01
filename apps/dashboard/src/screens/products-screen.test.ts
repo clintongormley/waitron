@@ -1670,36 +1670,17 @@ describe("menu-screen", () => {
     },
   );
 
-  it.each([
-    { locale: "en-GB", missing: "unit", reason: /unit/i },
-    { locale: "es-ES", missing: "language", reason: /idioma/i },
-  ])(
-    "explains why Add product is disabled without a $missing",
-    async ({ locale, missing, reason }) => {
-      const before = currentLocale();
-      setLocale(locale);
-      onTestFinished(() => setLocale(before));
-      const api = stubApi(
-        missing === "unit"
-          ? { listUnits: vi.fn().mockResolvedValue([]) }
-          : {
-              getContentLanguages: vi
-                .fn()
-                .mockResolvedValue({ defaultLanguage: "es", languages: [] }),
-            },
-      );
-      const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api });
-      await flush(el);
-      const button = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
-        '.heading [data-test="add-product"]',
-      )!;
-      expect(button?.disabled).toBe(true);
-      expect(button.parentElement?.textContent).toMatch(reason);
-      expect(button.shadowRoot!.querySelector("button")?.getAttribute("aria-description")).toMatch(
-        reason,
-      );
-    },
-  );
+  it("opens Add product from its address even with no units", async () => {
+    const before = location.href;
+    onTestFinished(() => history.replaceState(null, "", before));
+    history.replaceState(null, "", "/products/editor/new");
+    const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", {
+      api: stubApi({ listUnits: vi.fn().mockResolvedValue([]) }),
+    });
+    await flush(el);
+    expect(editor(el).open).toBe(true);
+    expect(location.pathname).toBe("/products/editor/new");
+  });
 
   it("opens a category link in Tree and clears its address when the user chooses List", async () => {
     localStorage.setItem("waitron.products.view", "list");
@@ -1764,19 +1745,28 @@ describe("menu-screen", () => {
     expect(editor(el).newCategoryId).toBeNull();
   });
 
-  it("keeps every menu's Add product disabled until the units have loaded", async () => {
-    const api = stubApi({ listUnits: vi.fn().mockResolvedValue([]) });
-    Object.assign(api, { liveData: new LiveData() });
+  it("enables Add product after the lists load even when they are empty", async () => {
+    const pending = deferred<never[]>();
+    const api = stubApi({
+      listUnits: vi.fn(() => pending.promise),
+      getContentLanguages: vi.fn().mockResolvedValue({ defaultLanguage: "es", languages: [] }),
+    });
     const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api });
     await flush(el);
-    const item = async () =>
-      (await productTable(el)).shadowRoot!.querySelector<HTMLElement>(
-        '[data-test="add-product-root"]',
-      )!;
-    expect((await item()).hasAttribute("disabled")).toBe(true);
-    vi.mocked(api.listUnits).mockResolvedValue(units);
-    api.liveData.invalidate([{ type: "units", id: units[0]!.id }]);
-    await vi.waitFor(async () => expect((await item()).hasAttribute("disabled")).toBe(false));
+    const add = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+      '.heading [data-test="add-product"]',
+    )!;
+    expect(add.disabled).toBe(true);
+    pending.resolve([]);
+    await flush(el);
+    expect(add.disabled).toBe(false);
+    const item = (await productTable(el)).shadowRoot!.querySelector<HTMLElement>(
+      '[data-test="add-product-root"]',
+    )!;
+    expect(item.hasAttribute("disabled")).toBe(false);
+    add.click();
+    await el.updateComplete;
+    expect(editor(el).open).toBe(true);
   });
 
   it("returns focus to the ⋮ of the row whose Add product made a product, once the Add to menus step closes", async () => {

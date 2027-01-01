@@ -473,8 +473,7 @@ export class ProductsScreen extends LitElement {
     if (productId === null) {
       if (this.menuSettings === null) return;
       this.#linkedEditor = null;
-      if (this.units.length && this.contentLanguages?.languages.length) this.#editor.openNew(null);
-      else this.#history.close();
+      this.#editor.openNew(null);
     } else {
       this.#linkedEditor = null;
       if (knowsEditorProduct(this.products, productId))
@@ -717,14 +716,11 @@ export class ProductsScreen extends LitElement {
       readError && (!relatedOffline || tableOffline)
         ? dashboardReadNotice(readError.error, retry, t("products.load_error"), this.retrying)
         : relatedNotice;
-    const locales = this.contentLanguages?.languages ?? [];
     const readyToAdd = this.productsLoaded && this.menuSettings !== null;
-    const hasUnits = this.units.length > 0;
-    const hasLanguages = locales.length > 0;
     return html`
       <div class="heading">
         <h1 tabindex="-1">${t("nav.products")}</h1>
-        ${productsAddAction(readyToAdd, hasLanguages, hasUnits, this.#addFromHeading)}
+        ${productsAddAction(readyToAdd, this.#addFromHeading)}
       </div>
       ${
         tableHidden && readError !== null
@@ -767,7 +763,7 @@ export class ProductsScreen extends LitElement {
         .categories=${this.categories}
         .extraLists=${this.extraLists}
         .optionLists=${this.optionLists}
-        .canAddProduct=${readyToAdd && hasLanguages && hasUnits}
+        .canAddProduct=${readyToAdd}
         .defaultColor=${this.menuSettings?.defaultColor ?? null}
         .takeawayVat=${this.menuSettings?.takeawayVat ?? false}
         .vatRates=${this.menuSettings?.vatRates ?? []}
