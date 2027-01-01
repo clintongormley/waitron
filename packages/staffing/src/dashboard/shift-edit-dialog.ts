@@ -78,7 +78,7 @@ export class ShiftEditDialog extends LitElement {
   }
   readonly #feedback = new FormFeedback(this);
   @state() private reloading = false;
-  @state() private conflict = false;
+  @state() private conflict?: "save" | "delete" | "gone";
   @state() private refusal?: { code: string; field?: string };
   @state() private confirmation?: "delete" | "save";
   @state() private deleteError = "";
@@ -155,7 +155,7 @@ export class ShiftEditDialog extends LitElement {
     this.revision = shift?.revision ?? "";
     this.#feedback.reset();
     this.refusal = undefined;
-    this.conflict = false;
+    this.conflict = undefined;
   }
   private ownError(field: Field): string {
     if (!this.draft[field]) return EMPTY_REQUIRED;
@@ -205,9 +205,30 @@ export class ShiftEditDialog extends LitElement {
   }
   private bottom(): string {
     const refusal = this.refusal;
-    if (!refusal || fields.some((field) => field === refusal.field))
-      return this.conflict ? t("staffing.shift.changed") : "";
+    if (!refusal || fields.some((field) => field === refusal.field)) return this.conflictText();
     return codeMessage(refusal.code);
+  }
+  private conflictText(): string {
+    if (!this.conflict) return "";
+    if (this.conflict === "gone") return t("staffing.rota.shift_unavailable");
+    const refused = t(
+      this.conflict === "delete" ? "staffing.shift.delete_changed" : "staffing.shift.changed",
+    );
+    return same(this.draft, this.baseline)
+      ? refused
+      : `${refused} ${t("staffing.shift.changes_kept")}`;
+  }
+  /** Whether the refusal says this window's shift was changed or deleted by somebody else. */
+  private async offersReload(code: string, action: "save" | "delete"): Promise<boolean> {
+    if (code !== "shift.changed" && code !== "shift.not_found") return false;
+    const identity = this.identity;
+    this.conflict = code === "shift.not_found" ? "gone" : action;
+    this.confirmation = undefined;
+    this.busy = false;
+    await this.updateComplete;
+    if (this.open && identity === this.identity)
+      this.shadowRoot!.querySelector<HTMLElement>("[data-reload]")?.focus();
+    return true;
   }
   private change(field: Field, value: string) {
     this.draft = { ...this.draft, [field]: value };
@@ -244,7 +265,9 @@ export class ShiftEditDialog extends LitElement {
     if (accepted) await this.save(true);
     await this.updateComplete;
     if (this.open && identity === this.identity)
-      this.shadowRoot!.querySelector<HTMLElement>("[data-test=save]")?.focus();
+      this.shadowRoot!.querySelector<HTMLElement>(
+        accepted && this.conflict && !this.refusal ? "[data-reload]" : "[data-test=save]",
+      )?.focus();
   }
   private hasSwap(): boolean {
     return this.week.openSwaps.some(
@@ -311,10 +334,7 @@ export class ShiftEditDialog extends LitElement {
     } catch (error) {
       if (identity !== this.identity) return;
       const code = codeOf(error);
-      if (code === "shift.changed") {
-        this.conflict = true;
-        return;
-      }
+      if (await this.offersReload(code, "save")) return;
       const params = (error as { params?: { field?: string; staffRoleId?: string; area?: string } })
         .params;
       const field =
@@ -343,14 +363,7 @@ export class ShiftEditDialog extends LitElement {
     } catch (error) {
       if (identity !== this.identity) return;
       const code = codeOf(error);
-      if (code === "shift.changed") {
-        this.conflict = true;
-        this.confirmation = undefined;
-        this.busy = false;
-        await this.updateComplete;
-        if (this.open && identity === this.identity)
-          this.shadowRoot!.querySelector<HTMLElement>("[data-reload]")?.focus();
-      } else this.deleteError = codeMessage(code);
+      if (!(await this.offersReload(code, "delete"))) this.deleteError = codeMessage(code);
     } finally {
       if (identity === this.identity) this.busy = false;
     }
@@ -505,6 +518,20 @@ export class ShiftEditDialog extends LitElement {
               >${t("staffing.role.cancel")}</wt-button
             >
             ${
+              this.shiftId
+                ? html`<wt-button
+                    slot="cancel"
+                    variant="danger"
+                    data-test="delete"
+                    ?disabled=${this.busy || !!this.confirmation}
+                    @click=${() => {
+                      this.confirmation = "delete";
+                    }}
+                    >${t("staffing.grid.delete")}</wt-button
+                  >`
+                : nothing
+            }
+            ${
               this.conflict
                 ? html`<wt-button
                     data-reload
@@ -514,20 +541,6 @@ export class ShiftEditDialog extends LitElement {
                     ?disabled=${!this.reloading && (this.busy || !!this.confirmation)}
                     @click=${() => void this.reload()}
                     >${contractsText("reload")}</wt-button
-                  >`
-                : nothing
-            }
-            ${
-              this.shiftId
-                ? html`<wt-button
-                    slot="secondary"
-                    variant="danger"
-                    data-test="delete"
-                    ?disabled=${this.busy || !!this.confirmation}
-                    @click=${() => {
-                      this.confirmation = "delete";
-                    }}
-                    >${t("staffing.grid.delete")}</wt-button
                   >`
                 : nothing
             }

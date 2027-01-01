@@ -677,7 +677,7 @@ it("closes a refused delete's question and offers Reload in the shift window", a
   deletePart("delete-confirm").click();
   await expect.poll(deleteDialog).toBeNull();
   expect(el.open).toBe(true);
-  expect(footer().error).toBe(CHANGED);
+  expect(footer().error).toBe(CHANGED.replace("Not saved.", "Not deleted."));
   expect(field("startsAt").value).toBe("08:00");
   reload()!.click();
   await expect.poll(() => reload()).toBeNull();
@@ -715,6 +715,72 @@ it("puts the focus on Reload after a refused delete", async () => {
   expect(deepFocus()?.localName).toBe("button");
   await userEvent.keyboard("{Enter}");
   await expect.poll(() => api.readRota.mock.calls.length).toBe(1);
+});
+
+it("has Cancel, Delete and Reload at the left and Save alone at the right", async () => {
+  const api = await mount();
+  api.removeRotaShift.mockImplementation(refuse as never);
+  await askDelete();
+  deletePart("delete-confirm").click();
+  await expect.poll(reload).toBeTruthy();
+  expect([...footer().children].map((b) => [b.slot, b.textContent!.trim()])).toEqual([
+    ["cancel", "Cancel"],
+    ["cancel", "Delete"],
+    ["cancel", "Reload"],
+    ["", "Save"],
+  ]);
+});
+
+it.each(Object.entries(STAFFING_STRINGS))(
+  "says what was refused, and that changes are kept only while something is typed: %s",
+  async (locale, words) => {
+    const notDeleted = words["staffing.shift.delete_changed"];
+    const notSaved = words["staffing.shift.changed"];
+    const kept = words["staffing.shift.changes_kept"];
+    expect(new Set([notDeleted, notSaved, kept]).size).toBe(3);
+    setLocale(locale);
+    const api = await mount();
+    api.removeRotaShift.mockImplementation(refuse as never);
+    api.updateRotaShift.mockImplementation(refuse as never);
+    await askDelete();
+    deletePart("delete-confirm").click();
+    await expect.poll(() => footer().error).toBe(notDeleted);
+    await change("startsAt", "08:00");
+    expect(footer().error).toBe(`${notDeleted} ${kept}`);
+    button("save").click();
+    await expect.poll(() => footer().error).toBe(`${notSaved} ${kept}`);
+    await change("startsAt", "09:00");
+    expect(footer().error).toBe(notSaved);
+  },
+);
+
+it.each([
+  ["save", "shift.changed", CHANGED],
+  ["save", "shift.not_found", "This shift is no longer available."],
+  ["save after the overlap question", "shift.not_found", "This shift is no longer available."],
+  ["delete", "shift.not_found", "This shift is no longer available."],
+] as const)("offers Reload with the focus on it: %s refused with %s", async (act, code, said) => {
+  const api = await mount();
+  const refused = async () => Promise.reject({ code });
+  api.updateRotaShift.mockImplementation(refused);
+  api.removeRotaShift.mockImplementation(refused);
+  if (act === "save after the overlap question") {
+    await change("personId", "joan");
+    await userEvent.click(button("save"));
+    await userEvent.click(button("confirm"));
+  } else if (act === "save") {
+    await change("startsAt", "08:00");
+    await userEvent.click(button("save"));
+  } else {
+    await askDelete();
+    await userEvent.click(deletePart("delete-confirm"));
+  }
+  await expect.poll(() => footer().error).toBe(said);
+  expect(deleteDialog()).toBeNull();
+  await expect.poll(() => el.shadowRoot!.activeElement === reload()).toBe(true);
+  await new Promise((done) => requestAnimationFrame(done));
+  expect(el.shadowRoot!.activeElement === reload()).toBe(true);
+  expect(reload()!.disabled).toBe(false);
 });
 
 it("keeps what was typed and Reload when the week cannot be read again", async () => {

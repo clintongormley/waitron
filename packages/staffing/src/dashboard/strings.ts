@@ -87,8 +87,10 @@ const en = {
   "staffing.shift.invalid_startsAt": "Choose a valid start time in 15-minute steps",
   "staffing.shift.invalid_endsAt":
     "Choose a later end time in this business day, in 15-minute steps",
-  "staffing.shift.changed":
-    "Not saved. Someone changed this shift while you were editing. Your changes are kept until you reload.",
+  "staffing.shift.changed": "Not saved. Someone changed this shift while you were editing.",
+  "staffing.shift.delete_changed":
+    "Not deleted. Someone changed this shift while you were editing.",
+  "staffing.shift.changes_kept": "Your changes are kept until you reload.",
   "staffing.shift.delete_question": "Delete this shift?",
   "staffing.shift.delete_irreversible": "This can't be undone.",
   "staffing.shift.swap_heading": "Open swap request",
@@ -470,8 +472,10 @@ const es: Record<keyof typeof en, string> = {
   "staffing.shift.invalid_startsAt": "Elige una hora de inicio válida en pasos de 15 minutos",
   "staffing.shift.invalid_endsAt":
     "Elige una hora de fin posterior en este día operativo, en pasos de 15 minutos",
-  "staffing.shift.changed":
-    "No se ha guardado. Alguien cambió este turno mientras editabas. Tus cambios se conservan hasta que recargues.",
+  "staffing.shift.changed": "No se ha guardado. Alguien cambió este turno mientras editabas.",
+  "staffing.shift.delete_changed":
+    "No se ha eliminado. Alguien cambió este turno mientras editabas.",
+  "staffing.shift.changes_kept": "Tus cambios se conservan hasta que recargues.",
   "staffing.shift.delete_question": "¿Eliminar este turno?",
   "staffing.shift.delete_irreversible": "Esta acción no se puede deshacer.",
   "staffing.shift.swap_heading": "Solicitud de cambio abierta",
@@ -859,7 +863,10 @@ const eu: Record<keyof typeof en, string> = {
   "staffing.shift.invalid_endsAt":
     "Aukeratu hasieraren ondorengo amaiera-ordua negozio-egun honetan, 15 minutuko tarteetan",
   "staffing.shift.changed":
-    "Ez da gorde. Norbaitek txanda aldatu du editatzen ari zinen bitartean. Aldaketak berriro kargatu arte gordeko dira.",
+    "Ez da gorde. Norbaitek txanda aldatu du editatzen ari zinen bitartean.",
+  "staffing.shift.delete_changed":
+    "Ez da ezabatu. Norbaitek txanda aldatu du editatzen ari zinen bitartean.",
+  "staffing.shift.changes_kept": "Aldaketak berriro kargatu arte gordeko dira.",
   "staffing.shift.delete_question": "Txanda hau ezabatu?",
   "staffing.shift.delete_irreversible": "Ezin da desegin.",
   "staffing.shift.swap_heading": "Truke-eskaera irekia",
@@ -1243,8 +1250,10 @@ const gl: Record<keyof typeof en, string> = {
     "Escolle unha hora de inicio válida en intervalos de 15 minutos",
   "staffing.shift.invalid_endsAt":
     "Escolle unha hora de fin posterior na mesma xornada, en intervalos de 15 minutos",
-  "staffing.shift.changed":
-    "Non se gardou. Alguén cambiou esta quenda mentres a editabas. Os cambios consérvanse ata que volvas cargar os datos.",
+  "staffing.shift.changed": "Non se gardou. Alguén cambiou esta quenda mentres a editabas.",
+  "staffing.shift.delete_changed":
+    "Non se eliminou. Alguén cambiou esta quenda mentres a editabas.",
+  "staffing.shift.changes_kept": "Os cambios consérvanse ata que volvas cargar os datos.",
   "staffing.shift.delete_question": "Queres eliminar esta quenda?",
   "staffing.shift.delete_irreversible": "Isto non se pode desfacer.",
   "staffing.shift.swap_heading": "Solicitude de cambio pendente",
@@ -1624,8 +1633,10 @@ const ca: Record<keyof typeof en, string> = {
   "staffing.shift.invalid_startsAt": "L’hora d’inici ha de coincidir amb un interval de 15 minuts.",
   "staffing.shift.invalid_endsAt":
     "L’hora de fi ha de ser posterior, dins del mateix dia comercial i en intervals de 15 minuts.",
-  "staffing.shift.changed":
-    "No s’ha desat. Algú ha canviat aquest torn mentre l’editaves. Els canvis es conserven fins que tornis a carregar les dades.",
+  "staffing.shift.changed": "No s’ha desat. Algú ha canviat aquest torn mentre l’editaves.",
+  "staffing.shift.delete_changed":
+    "No s’ha eliminat. Algú ha canviat aquest torn mentre l’editaves.",
+  "staffing.shift.changes_kept": "Els canvis es conserven fins que tornis a carregar les dades.",
   "staffing.shift.delete_question": "Vols eliminar aquest torn?",
   "staffing.shift.delete_irreversible": "Aquesta acció no es pot desfer.",
   "staffing.shift.swap_heading": "Sol·licitud de canvi de torn oberta",
@@ -1940,8 +1951,9 @@ const valencia: Partial<typeof ca> = {
   "staffing.grid.add": "Afig personal",
   "staffing.grid.add_day": "Afig personal el {day}",
   "staffing.shift.add": "Afig un torn",
-  "staffing.shift.changed":
-    "No s’ha guardat. Algú ha canviat este torn mentre l’editaves. Els canvis es conserven fins que tornes a carregar les dades.",
+  "staffing.shift.changed": "No s’ha guardat. Algú ha canviat este torn mentre l’editaves.",
+  "staffing.shift.delete_changed": "No s’ha eliminat. Algú ha canviat este torn mentre l’editaves.",
+  "staffing.shift.changes_kept": "Els canvis es conserven fins que tornes a carregar les dades.",
   "staffing.shift.delete_question": "Vols eliminar este torn?",
   "staffing.shift.delete_irreversible": "Esta acció no es pot desfer.",
   "staffing.shift.swap_changed": "Si guardes este canvi, es retirarà la sol·licitud oberta.",
