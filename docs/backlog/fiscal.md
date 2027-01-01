@@ -1577,6 +1577,13 @@ a second receipt would file the meal twice. What to know (run):
   where 20.00 is right, and `bill.corrected_twice` names the receipt. **Reopen bill**, then **Print**, makes it 20.00,
   also on a bill never paid. Back before the night, nothing is filed twice. After a restore the lost box's
   records never come back, so nothing warns (not run).
+- **The dish was paid with a card deposit that went back by card, and this box found that refund before the night:** a
+  30.00 bill, its 10.00 wine taken off and the 10.00 deposit refunded on the old box, whose records come back after the
+  night. 10.00 is filed where 20.00 is right, and `bill.corrected_twice` names the receipt. **Reopen bill**, then **Print**,
+  is refused here, because Pay asks for 10.00 the guest does not owe. What puts it right: **Reopen bill**, take 10.00
+  in cash, which closes the bill at 20.00, then refund that 10.00. The closed bill then shows 10.00 owed that nobody owes. The same
+  steps work when the old box gave the deposit back in cash as well as by card (both run on the box, not on a till).
+  Records back before the night: 20.00 stays filed and staff have nothing to do.
 - **The same story when the dish was added or taken off before the switch** is not put right that way. A 6.00 side added to a
   paid 35.00 bill, which both boxes then close: 47.00 is filed where 41.00 is right, Pay asks 12.00 where 6.00 is, and
   **Reopen bill**, then **Print**, files nothing. Alerts names the receipt. What does put it right: **Reopen bill**, discount
