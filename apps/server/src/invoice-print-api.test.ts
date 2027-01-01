@@ -296,6 +296,55 @@ describe("invoice receipt API attempt boundary", () => {
     expect((await ctx.pull()).map((j) => j.id)).toEqual([ordinary.jobId]);
     expect(await ctx.jobRow()).toMatchObject({ status: "queued", claimedBy: null });
   });
+  it("requires the office page route to renew an A4 claim", async () => {
+    const ctx = await setup();
+    const { saleId } = await issue();
+    const id = await withTransaction(suite.db, async (tx) => {
+      const delivery = await reserveInvoiceDelivery(tx, saleId, {
+        medium: "a4",
+        pagePrinterId: await insertA4Printer(tx, { agentId: ctx.agentId }),
+        requestKey: randomUUID(),
+        personId: "staff",
+      });
+      const claim = await claimInvoiceDelivery(
+        tx,
+        delivery.id,
+        ctx.agentId,
+        new Date(delivery.createdAt),
+      );
+      expect(claim).toBeDefined();
+      return delivery.printJobId!;
+    });
+    const answer = await ctx.client.renewJob("http://box.test", ctx.token, id);
+    expect(answer).toEqual({ ok: false, failure: { kind: "claim_lost" } });
+  });
+
+  it("keeps a renewed original sending until a minute of silence and accepts its late success", async () => {
+    const ctx = await setup();
+    const invoiceClaim = await held(ctx);
+    const renew = (token = ctx.token, id = ctx.job.jobId) =>
+      ctx.app.request(`/print-api/agent/jobs/${id}/renew`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${token}` },
+      });
+    ctx.advance(40_000);
+    expect((await renew()).status).toBe(204);
+    expect((await renew("invalid")).status).toBe(401);
+    expect((await renew(ctx.token, "bad")).status).toBe(400);
+    expect((await renew(ctx.otherToken)).status).toBe(409);
+    ctx.advance(59_999);
+    expect(await ctx.pull()).toEqual([]);
+    expect((await ctx.row()).status).toBe("sending");
+    ctx.advance(1);
+    const lost = await renew();
+    expect(lost.status).toBe(409);
+    expect(await lost.json()).toMatchObject({ error: { code: "invoice_delivery.claim_lost" } });
+    expect(await ctx.pull()).toEqual([]);
+    expect((await ctx.row()).status).toBe("unknown");
+    expect((await ctx.result({ status: "done", invoiceClaim })).status).toBe(204);
+    expect((await ctx.row()).status).toBe("sent");
+  });
+
   it("expires a lost claim before pull without silently replaying its receipt", async () => {
     const ctx = await setup();
     await held(ctx);

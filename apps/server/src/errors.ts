@@ -87,7 +87,6 @@ declare module "@waitron/shared" {
     "invoice_delivery.corrective_only": Record<string, never>;
     /** Paper instead of A4 would print nowhere: the till resolves no receipt printer. */
     "invoice_delivery.receipt_unavailable": Record<string, never>;
-    /** The agent's A4 claim is no longer the delivery's current one, or this process never handed it out. */
     "invoice_delivery.claim_lost": Record<string, never>;
     /** No page printer with that id, or no discovery entry an agent reported
      * recently enough for the discovered list to show it. */

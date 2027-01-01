@@ -194,6 +194,10 @@ Si la cola indica que se imprimió una factura en A4, **Reimprimir** envía un d
 cualquier impresora de tickets o A4 activa. Si la impresión falló o la cola indica **Puede haberse
 impreso**, revisa la impresora y usa **Pedidos** para volver a enviar la factura.
 
+Mientras el agente de impresión envía una factura completa a una impresora de tickets, no puedes
+volver a imprimirla, reintentar el envío ni enviarla por correo electrónico. Si se acaba el papel,
+pon un rollo nuevo y deja que termine el trabajo.
+
 Si un trabajo en A4 está **En espera** porque falta papel, añade papel y deja que termine.
 En la tabla de la pestaña **Impresoras** en una pantalla ancha, consulta **Último envío** para
 ver cuándo se envió el último trabajo. Abre **Personalizar columnas** y añade **Trabajos pendientes**.

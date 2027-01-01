@@ -215,6 +215,10 @@ una còpia marcada a qualsevol impressora de tiquets o A4 activa. Si la impressi
 ha fallat o hi diu **Pot haver-se imprés**, comprova la impressora i torna a enviar
 la factura des de **Comandes**.
 
+Mentre l’agent d’impressió envia una factura completa a una impressora de tiquets, no pots tornar a
+imprimir-la, reintentar l’enviament ni enviar-la per correu electrònic. Si s’acaba el paper,
+posa-hi un rotlle nou i deixa que acabe el treball.
+
 Si un treball A4 està **En espera** perquè falta paper, posa-n’hi i deixa que acabe.
 A la taula ampla de la pestanya **Impressores**, consulta **Últim enviament** per
 saber quan s’ha enviat l’últim treball. Obri **Personalitza les columnes** per afegir

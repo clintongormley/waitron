@@ -56,7 +56,7 @@ had open, and a lost card part only from the receipt. If a refund's whole reques
 unrecorded.
 
 **A printer took a job and never answered.** List a receipt still marked as printing
-after a day at a switched-on printer; a minute after each claim the box can hand the job out again. A full invoice's claim ends as
+after a day at a switched-on printer; a minute after the last claim or renewal the box can hand the job out again. A full invoice's claim ends as
 unknown after that minute instead (`expireInvoiceDeliveryClaims`). Let staff check the paper and choose **Print
 again** or **Mark handled**. Delivery alerts are ongoing. Only recorded incidents offer **Mark
 handled** (`apps/dashboard/src/widgets/alert-format.ts`, `incidentIdOf`).

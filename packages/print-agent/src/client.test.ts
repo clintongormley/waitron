@@ -840,6 +840,16 @@ describe("createClient — pullJobs body bounds", () => {
 });
 
 describe("createClient — report", () => {
+  it("renews by job id with the agent's credentials", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(reply(204));
+    const client = createClient({ fetch: fetchImpl });
+    expect(await client.renewJob(URL_A, "a1.s", "j1")).toEqual({ ok: true, value: undefined });
+    const [url, init] = fetchImpl.mock.calls[0]!;
+    expect(url).toBe(`${URL_A}/print-api/agent/jobs/j1/renew`);
+    expect(init.method).toBe("POST");
+    expect(init.headers.authorization).toBe("Bearer a1.s");
+  });
+
   it("POSTs the outcome to the job's result route and resolves on 204", async () => {
     const fetchImpl = vi.fn().mockResolvedValue(reply(204));
     const client = createClient({ fetch: fetchImpl });
@@ -1019,6 +1029,7 @@ describe("createClient — page jobs", () => {
     const client = createClient({ fetch: vi.fn(async () => reply(409, CLAIM_LOST)) });
     for (const call of [
       client.fetchPageDocument(URL_A, "a1.s", PAGE_JOB),
+      client.renewJob(URL_A, "a1.s", DELIVERY),
       client.renewPageJob(URL_A, "a1.s", PAGE_JOB, null),
       client.reportPageJob(URL_A, "a1.s", PAGE_JOB, { status: "sent" }),
     ]) {

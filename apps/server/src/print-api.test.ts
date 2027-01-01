@@ -716,6 +716,88 @@ describe("the deleted enrol/codes routes are gone", () => {
 });
 
 describe("remote agents with an aged print queue", () => {
+  it("keeps one USB write open through a missed renewal while the bar prints", async () => {
+    const app = mountApp();
+    app.get("/api/node", (c) =>
+      c.json({ nodeId: cfg.nodeId, term: 1, acceptingSales: true, environment: "preproduction" }),
+    );
+    const { token } = await joinAndAccept(app, "Kitchen");
+    const other = await joinAndAccept(app, "Other");
+    const kitchen = await createUsbPrinter(app, "SN-1");
+    const bar = await createNetworkPrinter(app, "10.0.0.8", 9100, "Bar");
+    const visible = [{ transport: "usb" as const, localKey: "SN-1", name: "Kitchen" }];
+    const start = Date.now();
+    vi.setSystemTime(start);
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const first = await enqueue(kitchen, new Uint8Array([1]));
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const waits: (() => void)[] = [];
+    let writes = 0;
+    let reports = 0;
+    let renewals = 0;
+    const agent = createAgent({
+      host: fakeHost({
+        token,
+        config: { serverUrl: "http://box.test", name: "Kitchen" },
+        visibleDevices: async () => visible,
+        sleep: (ms) =>
+          new Promise<void>((resolve) => {
+            if (ms === 20_000) waits.push(resolve);
+          }),
+        fetch: async (url, init) => {
+          if (String(url).endsWith(first + "/renew") && ++renewals === 2)
+            return new Response(null, { status: 503 });
+          if (String(url).endsWith(first + "/result")) reports++;
+          return app.request(String(url), init);
+        },
+        transport: {
+          send: async () => {
+            writes++;
+            await gate;
+          },
+        },
+      }),
+    });
+    const sending = agent.runOnce();
+    try {
+      await vi.waitFor(() => expect(writes).toBe(1));
+      const ticket = await enqueue(bar, new Uint8Array([2]));
+      expect((await pull(app, other.token, { visible })).jobs).toMatchObject([{ id: ticket }]);
+      expect(
+        (
+          await send(app, "POST", `/print-api/agent/jobs/${ticket}/result`, {
+            bearer: other.token,
+            body: { status: "done" },
+          })
+        ).status,
+      ).toBe(204);
+      for (let seconds = 20; seconds <= 140; seconds += 20) {
+        vi.setSystemTime(start + seconds * 1000);
+        const wake = waits.shift();
+        if (wake) {
+          wake();
+          await vi.waitFor(() => expect(waits).toHaveLength(1));
+        }
+        if (seconds === 80) expect((await pull(app, other.token, { visible })).jobs).toEqual([]);
+      }
+      expect(renewals).toBe(7);
+      const alerts = await withTransaction(suite.db, (tx) =>
+        printingAlertSource("serving-box").read({ tx, now: new Date() }),
+      );
+      expect(alerts.map((a) => a.key)).toContain(`printer.jobs_waiting:${kitchen}`);
+    } finally {
+      release();
+      await sending;
+    }
+    expect((await jobRow(first)).status).toBe("done");
+    expect([writes, reports]).toEqual([1, 1]);
+  });
+
   it("reports the bar ticket while USB is still writing past its lease, then opens the drawer once", async () => {
     const app = mountApp({ bus: new LiveEvents() });
     app.get("/api/node", (c) =>

@@ -241,6 +241,24 @@ export async function claimPrintJobs(
   });
 }
 
+export async function renewPrintJob(
+  tx: Transaction,
+  jobId: string,
+  agentId: string,
+  now: Date,
+): Promise<boolean> {
+  const cutoff = new Date(now.getTime() - PRINT_JOB_LEASE_MS).toISOString();
+  const ahead = new Date(now.getTime() + PRINT_JOB_LEASE_MS).toISOString();
+  return (
+    tx.execute<{ id: string }>(sql`
+    update print_jobs set claimed_at = ${now.toISOString()}
+    where id = ${jobId} and claimed_by = ${agentId}
+      and kind = 'document' and status = 'printing'
+      and claimed_at > ${cutoff} and claimed_at <= ${ahead}
+    returning id`).rows.length > 0
+  );
+}
+
 /** Invoice receipts report through their token-checking adapter. */
 export async function reportPrintJob(
   tx: Transaction,

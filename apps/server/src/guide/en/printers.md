@@ -179,6 +179,9 @@ If the queue shows an A4 invoice printed, **Reprint** sends a marked copy to any
 or A4 printer. If printing failed or the queue says **May have printed**, check the printer and use
 **Orders** to send the invoice again.
 
+While the print agent is sending a full invoice to a receipt printer, you can’t print it again,
+retry or email it. If the printer runs out of paper, load a new roll and let the job finish.
+
 If an A4 job says **Held** because the printer is out of paper, add paper and let the job finish.
 In the wide table on the **Printers** tab, check **Last sent** to see when the last job was
 sent to each printer. Open **Customise columns** to add **Pending jobs**. On a phone, open the printer's
