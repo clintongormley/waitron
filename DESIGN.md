@@ -1461,6 +1461,7 @@ of their screens:
 - [till-staff.md](docs/design/till-staff.md): "PIN and approval steps (till)".
 - [kitchen.md](docs/design/kitchen.md): "The kitchen device header (Station, Pass and Pass display)"; "The kitchen column heading (Station, Pass and Pass display)"; "The kitchen card (Station, Pass and Pass display)"; "The kitchen ticket (paper)".
 - [dashboard-money.md](docs/design/dashboard-money.md): "A booking's payments (Dashboard)"; "A closed bill's money (Dashboard)"; "Fiscal filing (Dashboard)"; "The AEAT certificate (Dashboard)"; "Fiscal filing in Demo and Preparation (Dashboard)".
+- [dashboard-menus.md](docs/design/dashboard-menus.md): "A booking's window (Dashboard)".
 - [dashboard.md](docs/design/dashboard.md): "Signing in for one action, in place (Dashboard)"; "The contract after Add user (Dashboard)"; "The Rota (Dashboard)"; "Custom rules (Contracts)"; "Pay (Contracts)"; "Before Waitron (Contracts)"; "Days off and days in a row"; "One stretch, night hours and contract dates"; "Notice of the rota".
 - [guest-ordering.md](docs/design/guest-ordering.md): "Emails".
 - [box-plain-pages.md](docs/design/box-plain-pages.md): "The box's plain pages".
