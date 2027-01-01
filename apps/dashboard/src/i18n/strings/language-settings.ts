@@ -58,6 +58,7 @@ export const catalanLanguageSettings = {
   "content_languages.edit_translations": "Edita les traduccions",
   "translations.waiting_review": "Suggeriments per revisar",
   "translations.not_saved": "Sense desar",
+  "translations.out_of_date": "No està al dia",
   "content_languages.edit_all": "Edita-ho tot",
   "content_languages.link_unavailable": "Aquest idioma ja no està disponible.",
   "content_languages.names": "Noms",

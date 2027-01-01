@@ -32,16 +32,18 @@ import { sameValue } from "./product-editor-model.js";
 type Texts = Record<string, string>;
 export interface FormTranslationValue {
   customerName: Texts | null;
-  description: Texts | null;
+  description?: Texts | null;
   reviewedNames?: TranslationBatch;
 }
 
 export function readProductTranslations(
-  api: import("../api/client.js").DashboardApi | undefined,
+  api:
+    | Partial<Pick<import("../api/client.js").DashboardApi, "getContentTranslationTargets">>
+    | undefined,
   languages: string[],
   value: { id?: string; inherited?: unknown },
 ) {
-  if (!value.id || !api || languages.length < 2) return;
+  if (!value.id || !api?.getContentTranslationTargets || languages.length < 2) return;
   return api
     .getContentTranslationTargets({
       languages,
@@ -75,6 +77,10 @@ export const translationActionStyles = css`
       margin-block-start: var(--wt-space-2);
     }
   }
+  .translation-warning {
+    color: var(--wt-color-warning);
+    font-size: var(--wt-font-size-sm);
+  }
   .translation-action {
     display: flex;
     flex-wrap: wrap;
@@ -93,6 +99,7 @@ export function translatedField(
   change: (value: Texts) => void,
   fallback: string | null | Texts | undefined,
   readDescription?: () => Texts,
+  read?: TranslationRead,
 ) {
   const [main = "en", ...others] = context.locales;
   const parent = typeof fallback === "string" ? undefined : fallback;
@@ -101,6 +108,14 @@ export function translatedField(
     const text = languageText(value, language).trim();
     const inherited =
       readDescription && parent ? hint(language) : defaultLanguageHint(value, language, undefined);
+    const saved =
+      typeof read === "object"
+        ? read?.rows[0]?.cells.find((cell) => cell.language === language && cell.field === "name")
+        : undefined;
+    const warning =
+      saved?.was !== undefined && saved.text === text
+        ? html`<div class="translation-warning">${t("translations.out_of_date")}</div>`
+        : nothing;
     const error = context.error(`${key}-${language}`);
     if (readDescription && !languageText(value, main).trim() && !text && !inherited && !error)
       return [];
@@ -114,7 +129,7 @@ export function translatedField(
     return [
       detailRow(
         formLanguageName(language),
-        html`${shown}${error ? html`<div class="error">${error}</div>` : nothing}`,
+        html`${shown}${warning}${error ? html`<div class="error">${error}</div>` : nothing}`,
       ),
     ];
   });
@@ -301,7 +316,7 @@ export class FormTranslations extends LitElement {
         .drafts=${this.#drafts}
         .width=${phone ? "phone" : "desktop"}
         .actions=${this.shadowRoot?.querySelector("wt-form-actions")}
-        .descriptions=${this.#descriptions}
+        .descriptions=${this.value.description === undefined ? undefined : this.#descriptions}
         .parentDescriptions=${this.parentDescriptions}
         @translation-change=${this.#change}
         @description-change=${(event: CustomEvent<Texts>) => {

@@ -15,12 +15,19 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "./image-upload.js";
 import type { ImageUploader } from "./image-upload.js";
-import type { ProductEditorVariant } from "../api/client.js";
+import type { EditorVariant as ProductEditorVariant } from "./product-editor-model.js";
+import {
+  productTranslations,
+  readProductTranslations,
+  translatedField,
+  translationAction,
+  translationActionStyles,
+  type TranslationRead,
+} from "./form-translations.js";
 import { t } from "../i18n/t.js";
 import { isProductPrice } from "@waitron/menu/src/price-limits.js";
 import {
   nonBlankNames,
-  optionalTextFields,
   priceField,
   priceLabel,
   switchField,
@@ -37,6 +44,7 @@ import {
 export class VariantForm extends LitElement {
   static override styles = [
     baseStyles,
+    translationActionStyles,
     css`
       :host {
         display: block;
@@ -59,7 +67,24 @@ export class VariantForm extends LitElement {
   @property() basePrice = "";
   /** The product's photo, which a variant with no photo of its own shows. */
   @property({ attribute: false }) inheritedImage: string | null = null;
-  @property({ attribute: false }) api?: ImageUploader;
+  @property({ attribute: false }) api?: ImageUploader &
+    Parameters<typeof readProductTranslations>[0];
+  @state() private page?: TranslationRead;
+  @state() private editing = false;
+  @state() private staged = false;
+  private reviewedNames?: ProductEditorVariant["reviewedNames"];
+
+  private async loadTranslations() {
+    const value = this.value;
+    const pending =
+      this.open &&
+      value &&
+      readProductTranslations(this.api, this.locales, { id: value.id, inherited: true });
+    this.page = pending ? null : undefined;
+    if (!pending) return;
+    const page = await pending;
+    if (this.value === value) this.page = page;
+  }
   readonly #feedback = new FormFeedback(this);
   @state() private name = "";
   @state() private unitPrice = "";
@@ -104,6 +129,10 @@ export class VariantForm extends LitElement {
   override willUpdate(changed: PropertyValues<this>): void {
     if ((changed.has("open") && this.open) || changed.has("value")) {
       const value = this.value;
+      this.reviewedNames = value?.reviewedNames;
+      this.staged = !!this.reviewedNames;
+      this.editing = false;
+      void this.loadTranslations();
       this.#variantId = value?.id;
       this.#active = value?.active ?? true;
       this.name = value?.name ?? "";
@@ -135,6 +164,7 @@ export class VariantForm extends LitElement {
             { ...b, unitPrice: comparablePrice(b.unitPrice) },
           ),
         restore: (value) => {
+          this.reviewedNames = value.reviewedNames;
           this.name = value.name;
           this.unitPrice = value.unitPrice ?? "";
           this.customerName = { ...value.customerName };
@@ -211,6 +241,7 @@ export class VariantForm extends LitElement {
     const customerName = nonBlankNames(this.customerName);
     const value: ProductEditorVariant = {
       ...(this.#variantId === undefined ? {} : { id: this.#variantId }),
+      ...(this.reviewedNames ? { reviewedNames: this.reviewedNames } : {}),
       name: this.name.trim(),
       customerName: Object.keys(customerName).length ? customerName : null,
       kitchenName: this.kitchenName.trim() || null,
@@ -250,7 +281,7 @@ export class VariantForm extends LitElement {
     );
   }
 
-  override render() {
+  #form() {
     const errors = this.#feedback.validation(this.#validate());
     const invalid = Object.keys(errors).length > 0;
     const fields = this.#fields(errors);
@@ -314,7 +345,7 @@ export class VariantForm extends LitElement {
           false,
           this.name,
         )}
-        ${optionalTextFields(
+        ${translatedField(
           fields,
           "customerName",
           t("editor.customer_name"),
@@ -324,8 +355,20 @@ export class VariantForm extends LitElement {
             this.#scope?.changed();
           },
           this.name,
-          this.locales[0],
+          undefined,
+          this.page,
         )}
+        ${
+          this.locales.length > 1
+            ? translationAction(
+                this.page,
+                this.busy,
+                this.staged,
+                () => (this.editing = true),
+                () => this.loadTranslations(),
+              )
+            : nothing
+        }
         ${this.#imageField()}
       </div>
       <wt-form-actions slot="footer"
@@ -345,6 +388,28 @@ export class VariantForm extends LitElement {
         ></wt-form-actions
       ></wt-modal
     >`;
+  }
+
+  override render() {
+    return html`${this.#form()}${
+      this.open && this.editing
+        ? productTranslations(
+            this,
+            this.locales,
+            this.#currentValue(),
+            typeof this.page === "object" ? (this.page ?? undefined) : undefined,
+            undefined,
+            (value) => {
+              this.reviewedNames = value.reviewedNames;
+              this.customerName = { ...value.customerName };
+              this.staged = true;
+              this.editing = false;
+              this.#scope?.changed();
+            },
+            () => (this.editing = false),
+          )
+        : nothing
+    }`;
   }
 }
 

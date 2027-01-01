@@ -152,7 +152,7 @@ Usa el nombre con el que el local llama de verdad al plato.
 
 Dos nombres opcionales están en **Detalles**:
 
-- Un **nombre para el cliente**, en **En la carta**, con un campo por cada idioma. Es lo
+- Un **nombre para el cliente**, en **En la carta**. Es lo
   que lee el comensal: el ticket y la factura. Un ticket y una factura muestran el nombre para el cliente
   del idioma principal sea cual sea el idioma en que se imprimen, o el nombre del personal si
   dejas ese nombre en blanco. Un campo regional como **Inglés (EE. UU.)**
@@ -169,6 +169,12 @@ esté en blanco, su campo muestra el nombre que se usará en su lugar.
 
 Escribe una descripción para el cliente en **En la carta**. Puedes usar más de dos líneas.
 También puedes añadir una foto junto al nombre.
+
+Si usas varios idiomas, escribe aquí el nombre y la descripción en el idioma principal.
+Debajo de cada campo puedes leer las traducciones. Elige **Editar traducciones** para
+cambiarlas. Pulsa **Listo** para volver al formulario con los cambios. Si editas una variante
+dentro de un producto, guarda primero la variante. Pulsa **Guardar** en el producto para
+conservar los cambios.
 
 ## Da al producto una categoría principal {#category}
 

@@ -2676,12 +2676,14 @@ from the name edits in `TranslationDrafts`.
 
 Use `translatedField` from `widgets/form-translations.ts` with `translationActionStyles`
 to edit the first language and list the others under it. Pass the staff name for a
-customer name. For a description, pass the parent’s descriptions (if any) and a
+customer name. Pass the translation read as the last argument to mark names whose
+saved source has changed. For a description, pass the parent’s descriptions (if any) and a
 function that reads the draft’s current descriptions. Give the field context an
 `error` function keyed by field and language, such as `description-en`.
 
 When you open translations from a form, mount `dashboard-form-translations` for that
 opening. Pass the language configuration, item, waiting offers and current form values.
+Omit `description` when the form edits names alone, as in the nested variant editor.
 Use an empty item id for a new product. The dialog uses `fieldsOnly` to omit the link
 back to the editor. On **Done**, put the returned names, descriptions and any
 `reviewedNames` into your draft. Remove the dialog on **Done** or **Cancel**.

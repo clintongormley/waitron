@@ -145,7 +145,7 @@ line list, a retrieved order and your sales reports. Use whatever the venue actu
 
 Two optional names sit in **Details**:
 
-- A **customer-facing name**, under **On the menu**, with one field per language. This is
+- A **customer-facing name**, under **On the menu**. This is
   what a diner reads: the receipt and the invoice. A receipt and an invoice show the main
   language's customer-facing name whatever language they print in, or the staff name when you leave
   that name blank. A regional field such as **English (US)** is optional:
@@ -161,6 +161,11 @@ blank, its field shows the name that will be used instead.
 
 Under **On the menu**, write a customer-facing description. You can use more than two lines.
 You can also add a photo beside the name.
+
+If you use several languages, enter the main name and description here. You can read
+the other languages below each field. Choose **Edit translations** to change them.
+**Done** puts your changes back in the form. If you’re editing a variant inside a product,
+save the variant first. Choose **Save** on the product to keep your changes.
 
 ## Give the product a main category {#category}
 

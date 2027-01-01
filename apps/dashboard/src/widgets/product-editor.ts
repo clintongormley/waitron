@@ -1287,6 +1287,8 @@ export class ProductEditor extends LitElement {
         this.draft.customerName ?? {},
         (value) => this.change("customerName", value),
         this.draft.name,
+        undefined,
+        this.translationPage,
       )}
       ${translatedField(
         this.fields(),
@@ -1985,7 +1987,7 @@ export class ProductEditor extends LitElement {
                 this.translationsStaged = true;
                 if (value.reviewedNames) this.change("reviewedNames", value.reviewedNames);
                 this.change("customerName", value.customerName);
-                this.change("description", value.description);
+                this.change("description", value.description ?? null);
                 this.translationsOpen = false;
               },
               () => (this.translationsOpen = false),

@@ -15,7 +15,9 @@ import type { ProductSaveBody } from "../api/catalog-api.js";
 export type { DietaryLabel };
 
 /** A new variant omits `id`; an edited one carries it. */
-export type EditorVariant = ProductVariantInput;
+export type EditorVariant = ProductVariantInput & {
+  reviewedNames?: import("@waitron/menu").TranslationBatch;
+};
 
 /** Complete editor values, plus an optional `id` for an existing product. `courseId` is re-required here even though the wire body's
  * `ProductRouting` allows omission — it travels in the product's own save, and the form always carries
@@ -37,16 +39,23 @@ export function productEditorSaveBody(
   baseline?: ProductEditorDraft,
 ): ProductSaveBody {
   const { available, variants, ...body } = value;
+  const rows: EditorVariant[] = variants;
+  const edits = [...(body.reviewedNames?.edits ?? [])];
   const byId = new Map(baseline?.variants.map((variant) => [variant.id, variant]));
+  const inputs = rows.map(({ available, reviewedNames, ...variant }) => {
+    if (variant.active) {
+      for (const edit of reviewedNames?.edits ?? [])
+        edits.push({ ...edit, text: variant.customerName?.[edit.language] ?? null });
+    }
+    return variant.id !== undefined && available === byId.get(variant.id)?.available
+      ? variant
+      : { ...variant, available };
+  });
   return {
     ...body,
+    ...(edits.length ? { reviewedNames: { edits } } : {}),
     ...(value.id !== undefined && available === baseline?.available ? {} : { available }),
-    variants: variants.map(({ available, ...variant }) => ({
-      ...variant,
-      ...(variant.id !== undefined && available === byId.get(variant.id)?.available
-        ? {}
-        : { available }),
-    })),
+    variants: inputs,
   };
 }
 

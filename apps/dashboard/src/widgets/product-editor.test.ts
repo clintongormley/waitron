@@ -1309,18 +1309,23 @@ it("the takeaway VAT appears in Details' line, not in the price card", async () 
   expect(section(el, "price").textContent).not.toContain(t("editor.takeaway_vat"));
 });
 
-it.each(["product", "variant"] as const)(
+it.each(["product", "variant", "nested variant"] as const)(
   "sends a waiting name only with the saved %s's own Save",
   async (kind) => {
     inLocale("en-GB");
-    const value = kind === "product" ? saved : glass;
-    const target = { kind, id: value.id };
+    const nested = kind === "nested variant";
+    const value = nested
+      ? { ...saved, variants: [{ ...small, customerName: null }] }
+      : kind === "product"
+        ? saved
+        : glass;
+    const target = nested ? { kind: "variant", id: small.id } : { kind, id: value.id };
     const language = kind === "product" ? "es" : "en";
     let release!: () => void;
     const pending = new Promise<void>((resolve) => (release = resolve));
     const el = await mountWithPhoto({
-      value: { ...value, customerName: null },
-      locales: ["en", "es"],
+      value: { ...value, customerName: kind === "product" ? { fr: "Old coffee" } : null },
+      locales: kind === "product" ? ["en", "es", "fr"] : ["en", "es"],
       api: {
         imageLibraryRequest: async () => ({ images: [], total: 0, unusedTotal: 0 }),
         getContentTranslationTargets: async ({
@@ -1337,7 +1342,7 @@ it.each(["product", "variant"] as const)(
             language,
             expected: "saved",
             eligible: true,
-            text: null,
+            ...(language === "fr" ? { text: "Old coffee", was: "Old source" } : { text: null }),
             inheritedText: null,
           }));
           const cell = cells.find((c) => c.language === language)!;
@@ -1351,25 +1356,66 @@ it.each(["product", "variant"] as const)(
     });
     const submit = vi.fn();
     el.addEventListener("wt-submit", submit);
-    await openSection(el, "details");
+    if (nested) {
+      variantTable(el)!.dispatchEvent(
+        new CustomEvent("wt-edit", { detail: { index: 0, via: "menu" } }),
+      );
+      await el.updateComplete;
+      await variantForm(el).updateComplete;
+    } else await openSection(el, "details");
     const edit = page.getByRole("button", { name: t("content_languages.edit_translations") });
     expect(edit.element().matches(":disabled, [aria-disabled=true], [disabled]")).toBe(true);
     release();
-    await expect.element(page.getByText("Suggestions to review")).toBeVisible();
+    await expect
+      .element(
+        page.elementLocator(nested ? variantForm(el) : el).getByText("Suggestions to review"),
+      )
+      .toBeVisible();
     await edit.click({ timeout: 2000 });
+    const names = () => section(el, "details").querySelectorAll("dl.customer-name dd");
+    if (kind === "product") {
+      expect(names()[0]!.textContent).not.toContain("Out of date");
+      expect(names()[1]!.textContent).toContain("Out of date");
+      const fields = el
+        .shadowRoot!.querySelector("dashboard-form-translations")!
+        .shadowRoot!.querySelector("dashboard-content-translation-window")!.shadowRoot!;
+      await userEvent.fill(
+        fields.querySelectorAll("wt-input")[2]!.shadowRoot!.querySelector("input")!,
+        "New coffee",
+      );
+    }
     await page
       .getByRole("button", { name: t("action.done"), exact: true })
       .click({ timeout: 2000 });
     await el.updateComplete;
     expect(submit).not.toHaveBeenCalled();
-    expect(section(el, "details").textContent).toContain("Not saved yet");
-    expect(section(el, "details").textContent).not.toContain("Suggestions to review");
+    const details = nested ? variantForm(el).shadowRoot! : section(el, "details");
+    expect(details.textContent).toContain("Not saved yet");
+    expect(details.textContent).not.toContain("Suggestions to review");
+    if (kind === "product") {
+      expect(names()[1]!.textContent).toContain("New coffee");
+      expect(names()[1]!.textContent).not.toContain("Out of date");
+    }
     if (kind === "variant") await input(el, "customer-name-en", "Edited coffee");
     const text = kind === "variant" ? "Edited coffee" : "Suggested coffee";
+    if (nested) {
+      variantForm(el).shadowRoot!.querySelector<HTMLElement>("[data-test=variant-save]")!.click();
+      await el.updateComplete;
+      expect(submit).not.toHaveBeenCalled();
+    }
     save(el);
     expect(submit.mock.calls[0]![0].detail.body).toMatchObject({
-      customerName: { [language]: text },
-      reviewedNames: { edits: [{ ...target, language, field: "name", expected: "saved", text }] },
+      ...(nested
+        ? { variants: [{ id: small.id, customerName: { [language]: text } }] }
+        : { customerName: { [language]: text } }),
+      reviewedNames: {
+        edits: [
+          { ...target, language, field: "name", expected: "saved", text },
+          ...(kind === "product"
+            ? [{ ...target, language: "fr", field: "name", expected: "saved", text: "New coffee" }]
+            : []),
+        ],
+      },
     });
   },
 );

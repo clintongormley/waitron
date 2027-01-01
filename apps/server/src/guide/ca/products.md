@@ -145,7 +145,7 @@ d’una taula oberta, una comanda recuperada i els informes de vendes. Fes servi
 
 Hi ha dos noms opcionals a **Detalls**:
 
-- Un **nom per als clients**, a **A la carta**, amb un camp per idioma. És
+- Un **nom per als clients**, a **A la carta**. És
   el que llegeix el comensal: el tiquet i la factura. Un tiquet i una factura mostren el nom per als clients de
   l’idioma principal sigui quin sigui l’idioma en què s’imprimeixen, o el nom per al personal si deixes
   aquest nom en blanc. Un camp regional com **Anglès (EUA)** és opcional:
@@ -161,6 +161,11 @@ l’estació, i omplir un nom per a l’estació de preparació no canvia el que
 
 A **A la carta**, escriu una descripció per als clients. Pots fer servir més de dues línies.
 També hi pots afegir una foto al costat del nom.
+
+Si fas servir diversos idiomes, escriu aquí el nom i la descripció en l’idioma principal.
+Sota cada camp pots llegir les traduccions. Tria **Edita les traduccions** per canviar-les.
+Prem **Fet** per tornar al formulari amb els canvis. Si edites una variant dins d’un producte,
+desa primer la variant. Prem **Desa** al producte per conservar els canvis.
 
 ## Dona una categoria principal al producte {#category}
 
