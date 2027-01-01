@@ -8,10 +8,8 @@ import {
   invoiceSeries,
   nextInvoiceNumberOf,
   readVenueClock,
-  refunds,
   sales,
   tenders,
-  unpaidDepartures,
   withTransaction,
 } from "@waitron/db";
 import { computeDailyClose } from "@waitron/reporting";
@@ -22,7 +20,6 @@ import { readReceiptPayments } from "./receipt-payments.js";
 import {
   fiscalRecordCount,
   inTx,
-  partyRevisionOf,
   provisionBillVenue,
   seatedWith,
   send,
@@ -35,8 +32,8 @@ import { reopenInPlace, revisionOf, serve } from "./testing/split-after-print-fi
 import "./errors.js";
 
 // One refund window (plan Task 4a.2): the bill's refund route gives money back from a payment on a
-// settled bill through the tender it became, and may leave the bill owing (O14); frame 8's Pay and
-// Record unpaid departure then take or record what it owes, filing nothing.
+// settled bill through the tender it became, and may leave the bill owing (O14); Reopen bill and Pay
+// then take what it owes, filing nothing.
 let venue: BillVenue;
 
 useVenueDb({
@@ -49,7 +46,6 @@ useVenueDb({
 });
 
 const {
-  ADMIN_PIN,
   pay,
   refund,
   settledCardBill,
@@ -59,7 +55,6 @@ const {
   closeReopenedByPrint,
   expectHeldOverpaid,
   owingTen,
-  leaveUnpaid,
   departuresOf,
   tenderOf,
   tenderRefundsOf,
@@ -289,13 +284,14 @@ describe("a cash refund through a tender on a reopened bill", () => {
 });
 
 describe("a settled bill a refund left owing", () => {
-  it("takes €10 cash as a received payment with no tender, and then reads paid", async () => {
+  it("takes €10 cash once reopened, as a received payment with no tender, and then reads paid", async () => {
     const { tabId, cardId } = await settledCardBill();
     expect((await refund(tabId, cardId, "10.00")).status).toBe(200);
     const tendersBefore = await tendersOfBill(venue, tabId);
     const filed = fiscalRecordCount(venue);
     const cashBefore = Number((await cashTakenToday()) ?? "0");
 
+    expect((await reopenInPlace(venue, tabId)).status).toBe(200);
     const cashId = await pay(tabId, "cash", "10.00");
 
     const [cash] = venue.db.all<{ state: string }>(
@@ -315,7 +311,7 @@ describe("a settled bill a refund left owing", () => {
     expect(Number(await cashTakenToday())).toBe(cashBefore + 10);
   });
 
-  it("after €10 cash its receipt owes nothing, and €4 of that cash given back leaves it owing €4", async () => {
+  it("reopened and paid €10 cash, its receipt owes nothing, and €4 of that cash given back leaves it owing €4", async () => {
     const { tabId, cardId } = await settledCardBill();
     expect((await refund(tabId, cardId, "10.00")).status).toBe(200);
     const [sale] = await inTx(venue, (tx) =>
@@ -325,6 +321,7 @@ describe("a settled bill a refund left owing", () => {
       (await inTx(venue, (tx) => readReceiptPayments(tx, brandSaleId(sale!.id), tabId, true))).owed;
     expect(await receiptOwed()).toBe("10.00");
 
+    expect((await reopenInPlace(venue, tabId)).status).toBe(200);
     const cashId = await pay(tabId, "cash", "10.00");
     expect(await receiptOwed()).toBeUndefined();
 
@@ -335,41 +332,6 @@ describe("a settled bill a refund left owing", () => {
       balance: { status: "settled", outstanding: "4.00", overpaid: "0.00" },
     });
     expect(await receiptOwed()).toBe("4.00");
-  });
-
-  it("records an unpaid departure for the €10 it owes, filing nothing", async () => {
-    const { tabId, partyId, cardId } = await settledCardBill();
-    expect((await refund(tabId, cardId, "10.00")).status).toBe(200);
-    const filed = fiscalRecordCount(venue);
-    const issued = await salesCount();
-    const refundsBefore = await venue.db.$count(refunds);
-
-    const answer = await send(
-      venue.app,
-      venue.cookie,
-      "POST",
-      `/api/parties/${partyId}/unpaid-departure`,
-      {
-        billId: tabId,
-        expectedPartyRevision: await partyRevisionOf(venue, tabId),
-        expectedEdits: [],
-        reason: "Guest left without paying",
-        override: ADMIN_PIN(),
-      },
-    );
-
-    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
-    expect(answer.json.departures).toEqual([
-      expect.objectContaining({ workingOrderId: tabId, amount: "10.00" }),
-    ]);
-    const recorded = await inTx(venue, (tx) =>
-      tx.select().from(unpaidDepartures).where(eq(unpaidDepartures.workingOrderId, tabId)),
-    );
-    expect(recorded).toMatchObject([{ amount: 1000 }]);
-    expect(fiscalRecordCount(venue)).toBe(filed);
-    expect(await salesCount()).toBe(issued);
-    expect(await venue.db.$count(refunds)).toBe(refundsBefore);
-    expect(await statusOf(venue, tabId)).toBe("settled");
   });
 });
 
@@ -418,15 +380,6 @@ describe("Finish table on a settled bill a refund left owing", () => {
         where working_order_id = ${tabId} and closed_at is null`),
     ).toEqual([]);
     expect(await issuedSoFar()).toEqual(before);
-  });
-
-  it("still finishes after what it owes is recorded unpaid", async () => {
-    const { tabId, partyId } = await owingTen();
-    expect((await serve(venue, { partyId }, tabId)).status).toBe(200);
-
-    expect((await leaveUnpaid(partyId, tabId)).status).toBe(200);
-    expect((await finish(partyId)).status).toBe(200);
-    expect(partyStateOf(partyId)).toBe("closed");
   });
 });
 
@@ -483,18 +436,6 @@ describe("a refund prepared on an open bill that another device's payment settle
     expect((await servedThenFinish(partyId, tabId)).status).toBe(200);
     expect(partyStateOf(partyId)).toBe("closed");
     expect(await departuresOf(tabId)).toEqual([]);
-  });
-
-  it("reads a settled bill whose debt is recorded unpaid as owing nothing, as Finish table does", async () => {
-    const { tabId, partyId } = await owingTen();
-    expect((await partyBillOf(partyId, tabId)).outstanding).toBe("10.00");
-
-    expect((await leaveUnpaid(partyId, tabId)).status).toBe(200);
-
-    expect(await partyBillOf(partyId, tabId)).toMatchObject({
-      leftUnpaid: true,
-      outstanding: "0.00",
-    });
   });
 });
 

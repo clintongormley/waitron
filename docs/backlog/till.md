@@ -438,7 +438,7 @@ cuts the work into pull requests. Every point below is the owner's unless marked
 
 - **Using the tip to pay a bill (A2604, 29 December 2026).**
   - Staff choose **Tip** in **Pay** and can reduce the suggested amount. A last payment closes
-    the bill. Using the tip moves no money.
+    the bill. Using the tip moves no money. A closed bill takes it only after **Reopen bill** (A2759).
   - On an open bill the till can offer Tip even before a refund or reopening. The tip of a payment
     with a receipt of its own, a booking's included, is offered also after another box gave that
     payment back, since using it pays no money out. There is no undo.
@@ -1476,8 +1476,8 @@ payment belongs to the table, so no payment is lost.
     other ways of leaving nothing owed keep the request until staff press Cancel or Finish table
     closes the party. (2026-12-14: no longer only a payment; the callers of
     `clearBillRequestIfPaid` in `apps/server/src` list every way that clears it, among them an
-    unpaid departure, a cancelled bill and, since A1950 PR 4a-i, paying or recording unpaid what a
-    settled bill owes. Since A2759, 1 January 2027, a closed bill that owes again does not keep the request.)
+    unpaid departure and a cancelled bill. Since A2759, 1 January 2027, a closed bill that owes again does
+    not keep the request.)
   - Combining parties keeps the earlier pending bill request from either party and the receiving
     party's name, falling back to the absorbed party's name (owner decision, 2026-11-11 17:12).
   - The long-wait chip counts only dishes sent to the kitchen, not held ones.

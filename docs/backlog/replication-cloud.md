@@ -344,7 +344,8 @@ staff with report access about the outside refund. By default it reads periods s
 the receipt by itself: staff press **Reopen bill** and then **Close**, or leave the reopened bill to the
 night's close ([A2396](../superpowers/plans/2026-12-26-a2396-found-refunds.md)).
 The check does not look for Stripe refunds.
-**Reopen bill**, at its table or on its receipt in Bills, then **Pay**, takes such money again (A2759).
+**Reopen bill**, at its table or on its receipt in Bills, then **Pay**, takes such money again. The box refuses a
+payment on the closed bill (A2759).
 A 5.00 refund made in SumUp's own app on a 10.00 card payment with its own receipt stops **Print** and
 **Close** on a bill never closed, while 5.00 of food is left. The next day close ends it with 10.00 filed;
 **Reopen bill** and then **Close** file 5.00 (A2770). A closed bill nobody reopens stays filed too high. If

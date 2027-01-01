@@ -24,7 +24,6 @@ import { refuseUnansweredCopiedBill } from "./copied-bill-mark.js";
 import { GuestPaymentRefusal } from "./guest-payment.js";
 import { GUEST_SHARE, GUEST_SPLIT } from "./guest-split-kinds.js";
 import { isServiceCommandRecorded, runServiceCommand } from "./parties.js";
-import { payAgainOf } from "./pay-again.js";
 import { phonePaymentAvailable, type TablePaymentDeps } from "./table-payment.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 
@@ -167,7 +166,6 @@ export async function readGuestSplit(tx: Transaction, bill: BillBalance, tipsOff
 type GuestSplit = NonNullable<Awaited<ReturnType<typeof readGuestSplit>>>;
 type TillBill = BillBalance & {
   split?: GuestSplit;
-  payAgain?: Awaited<ReturnType<typeof payAgainOf>>;
 };
 
 export async function readTillBalance(
@@ -183,14 +181,12 @@ export async function readTillBalance(
 /** The bill and its payments as the till's Pay reads them. */
 export async function readTillBill(
   tx: Transaction,
-  deps: Pick<TillApiDeps, "bookingPayments" | "customerBookings" | "cfg">,
+  deps: Pick<TillApiDeps, "bookingPayments" | "customerBookings">,
   id: string,
   now: Date,
 ): Promise<TillBill> {
   const waiting = { seats: deps.bookingPayments ?? [], now, customers: deps.customerBookings };
-  const bill = await readTillBalance(tx, id, { showTimeZone: true, waiting, now });
-  const payAgain = await payAgainOf(tx, bill, deps.cfg.nodeId);
-  return { ...bill, ...(payAgain && { payAgain }) };
+  return readTillBalance(tx, id, { showTimeZone: true, waiting, now });
 }
 
 /** Refuses a payment for `people` that the split, as it stands now, cannot take. */

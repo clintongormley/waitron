@@ -995,9 +995,9 @@ stands at._
     _2026-11-26 (CANCEL-UNSERVED PR 3): the owner chose "Say what was filed" — "The till's message
     is right straight away; your bills rule for the number stays." The answer that said it went with
     the route (2026-12-16)._
-    _2026-12-14 (A1986 pull request 2a): `POST /api/parties/:id/unpaid-departure`, which the till no
-    longer calls, also records unpaid a settled bill that a refund left owing (`leaveSettledUnpaid`,
-    `apps/server/src/settled-departure.ts`, #6076), which Close without paying refuses._
+    _2027-01-01 (A2759): a closed bill that a refund left owing is never recorded as left unpaid by
+    staff. Close without paying refuses it, and so does `POST /api/parties/:id/unpaid-departure`, which
+    the till no longer calls._
   - **Done by B34 (#1077, 2026-10-03; owner, 2026-10-02): a counter order invoiced when it was placed and still
     unpaid can be cancelled with a credit note at the till.**
     _2026-12-16: the box cancels a Counter order through Close without paying

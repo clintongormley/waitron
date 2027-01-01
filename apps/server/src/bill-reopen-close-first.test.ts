@@ -43,6 +43,7 @@ useVenueDb({
 
 const venue = () => v.venue;
 const {
+  pay,
   settledCardBill,
   closeReopenedByPrint,
   discountDish,
@@ -206,78 +207,8 @@ describe("Change customer on a paid full invoice reopened in place", () => {
   });
 });
 
-describe("Record unpaid departure on a bill reopened in place", () => {
-  it("closes it, filing one correction and printing it, then records the €6.50 it owes", async () => {
-    const { tabId, partyId } = await settledCardBill();
-    const saleId = await ownSale(tabId);
-    ok(await reopenInPlace(venue(), tabId));
-    await sendDish(partyId, tabId);
-    const before = filed().length;
-
-    ok(await leaveUnpaid(partyId, tabId));
-
-    const correctives = correctivesOf(saleId);
-    expect(correctives).toEqual([
-      expect.objectContaining({ restatesSaleId: saleId, restated: 3650 }),
-    ]);
-    expect(
-      filed()
-        .slice(before)
-        .map((row) => row.saleId),
-    ).toEqual([correctives[0]!.id]);
-    expect(await reopeningsOf(tabId)).toEqual([
-      { closedHow: "printed", correctiveSaleId: correctives[0]!.id },
-    ]);
-    expect(printersOf(correctives[0]!.id)).toEqual([{ printerId: v.printer1 }]);
-    expect(await departuresOf(tabId)).toMatchObject([{ saleId, amount: 650 }]);
-  });
-});
-
 describe("closing a reopened bill first", () => {
-  it("emails the walk-out's correction where the bill's latest receipt was emailed, its printer switched off", async () => {
-    const { tabId, partyId } = await settledCardBill();
-    const saleId = await ownSale(tabId);
-    await email(saleId, "guest@example.test");
-    ok(await reopenInPlace(venue(), tabId));
-    await sendDish(partyId, tabId);
-
-    const answer = await printerOff(() => leaveUnpaid(partyId, tabId, emailingApp()));
-
-    ok(answer);
-    const [corrective] = correctivesOf(saleId);
-    expect(await reopeningsOf(tabId)).toEqual([
-      { closedHow: "emailed", correctiveSaleId: corrective!.id },
-    ]);
-    expect(await emailedTo(corrective!.id)).toEqual([{ recipient: "guest@example.test" }]);
-    expect(printersOf(corrective!.id)).toEqual([]);
-    expect(await departuresOf(tabId)).toMatchObject([{ saleId }]);
-  });
-
-  it("records a walk-out whose correction can be neither emailed nor printed, listing the correction as not delivered", async () => {
-    const { tabId, partyId } = await settledCardBill();
-    const saleId = await ownSale(tabId);
-    ok(await reopenInPlace(venue(), tabId));
-    await sendDish(partyId, tabId);
-    const before = filed().length;
-
-    ok(await printerOff(() => leaveUnpaid(partyId, tabId, emailingApp())));
-
-    const correctives = correctivesOf(saleId);
-    expect(correctives).toMatchObject([{ restatesSaleId: saleId, restated: 3650 }]);
-    const corrective = correctives[0]!.id;
-    expect(
-      filed()
-        .slice(before)
-        .map((row) => row.saleId),
-    ).toEqual([corrective]);
-    expect(await reopeningsOf(tabId)).toEqual([
-      { closedHow: "printed", correctiveSaleId: corrective },
-    ]);
-    await expectListed(corrective);
-    expect(await departuresOf(tabId)).toMatchObject([{ saleId, amount: 650 }]);
-  });
-
-  it("records a walk-out whose correction's print job cannot be written, listing the correction as not delivered", async () => {
+  it("takes the payment that closes it when its correction's print job cannot be written, listing the correction as not delivered", async () => {
     const { tabId, partyId } = await settledCardBill();
     const saleId = await ownSale(tabId);
     ok(await reopenInPlace(venue(), tabId));
@@ -288,7 +219,7 @@ describe("closing a reopened bill first", () => {
       when new.sale_id in (select id from sales where restates_sale_id is not null)
       begin select raise(abort, 'injected print fault'); end`);
     try {
-      ok(await leaveUnpaid(partyId, tabId));
+      await pay(tabId, "cash", "6.50");
     } finally {
       venue().db.run(sql`drop trigger no_correction_print`);
     }
@@ -303,7 +234,7 @@ describe("closing a reopened bill first", () => {
       { closedHow: "printed", correctiveSaleId: corrective!.id },
     ]);
     await expectListed(corrective!.id);
-    expect(await departuresOf(tabId)).toMatchObject([{ saleId, amount: 650 }]);
+    expect(await statusOf(venue(), tabId)).toBe("settled");
   });
 
   it("makes it a full invoice, preview and write, on a till whose profile may not print receipts when the correction cannot be emailed, listing the correction until a till with a printer prints it", async () => {

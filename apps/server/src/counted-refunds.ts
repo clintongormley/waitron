@@ -3,8 +3,7 @@ import type { RefundLookup } from "@waitron/payments";
 import { raiseRefundFound, refundAmountOf } from "./bill-refund-alerts.js";
 import { and, eq, sql, type SQL } from "drizzle-orm";
 import { billPayments, refunds, type Transaction } from "@waitron/db";
-import { AppError } from "@waitron/shared";
-import { closedAndOwing } from "./pay-again.js";
+import { AppError, compareDecimal } from "@waitron/shared";
 import { readBillBalance } from "./bill-balance.js";
 import type { TenderRefundDeps } from "./tender-refunds.js";
 import { checkCountedRefund } from "./tender-refund-sends.js";
@@ -262,8 +261,10 @@ export async function alertLateRefund(tx: Transaction, row: Row, now: Date, prov
   const own = tx.get<{ bill: string | null }>(
     sql`select ${parent(sql`m`)} as bill from refunds m where m.id=${row.id}`,
   )?.bill;
-  if (row.failedAt && own && !late.some((l) => l.id === row.id))
-    if (closedAndOwing(await readBillBalance(tx, own, { now }))) {
+  if (row.failedAt && own && !late.some((l) => l.id === row.id)) {
+    const bill = await readBillBalance(tx, own, { now });
+    // `received`, unlike `outstanding`, counts a card with no answer yet as still owed.
+    if (bill.status === "settled" && compareDecimal(bill.received, bill.total) < 0) {
       const person = row.attestedBy;
       const countedBy = person && (await billStaffNames(tx, [person])).get(person);
       await raiseRefundFound(
@@ -275,4 +276,5 @@ export async function alertLateRefund(tx: Transaction, row: Row, now: Date, prov
         countedBy ? { countedBy } : undefined,
       );
     }
+  }
 }

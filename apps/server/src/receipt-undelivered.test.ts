@@ -37,12 +37,7 @@ import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { closeOfDayConfig, issueBillAtClose } from "./close-of-day.js";
 import { closePrintedAtClose } from "./day-close-finish.js";
 import type { CloseDeferredRequest } from "./deferred-close-types.js";
-import {
-  departureOwesReceipt,
-  givenUpOriginals,
-  printOwedTickets,
-  startFreshRounds,
-} from "./owed-receipts.js";
+import { givenUpOriginals, printOwedTickets, startFreshRounds } from "./owed-receipts.js";
 import {
   abandonInvoiceEmail,
   reserveInvoiceDelivery,
@@ -57,7 +52,6 @@ import {
   inTx,
   partyRevisionOf,
   refundAsManager,
-  refundCashAsManager,
   seatedWith,
   send,
   tabWith,
@@ -88,11 +82,6 @@ import { drawerJobs, useDepartmentPrinters } from "./testing/venue-printing.js";
 import { alertsOf } from "./testing/undelivered-alerts.js";
 import { serveSent } from "./testing/serve-line.js";
 import "./errors.js";
-
-vi.mock("./owed-receipts.js", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("./owed-receipts.js")>();
-  return { ...actual, departureOwesReceipt: vi.fn(actual.departureOwesReceipt) };
-});
 
 /** Everything here is done on the venue's first till, unless it says otherwise. */
 let venue: OrderVenue;
@@ -1879,141 +1868,6 @@ describe("a table gone without paying", () => {
         venue.operatorId,
       ),
     );
-
-    expect(await receiptsOf(sale.id)).toEqual([]);
-    expect(await deliveriesOf(sale.id)).toEqual([]);
-  });
-
-  /** Pays the bill in full and gives 5.00 back, so that the closed bill owes it. */
-  async function paidThenOwing(billId: string) {
-    const paymentId = await payPart(venue, billId, { cash: "12.00" });
-    await refundCashAsManager(venue, billId, paymentId!, "5.00");
-  }
-
-  it("prints once a paid bill's receipt, not queued yet when a refund left it owing", async () => {
-    const { sale } = await depart(paidThenOwing);
-
-    expect(await receiptsOf(sale.id)).toMatchObject([{ printerId, copy: false }]);
-    expect(await alertsOf(venue, sale.id)).toEqual([]);
-    expect((await owedPass()).queued).not.toContain(sale.id);
-  });
-
-  it("lists that receipt once when the till has lost its printer since the payment", async () => {
-    const { sale } = await depart(async (billId) => {
-      await paidThenOwing(billId);
-      await withPrinter(false);
-    });
-
-    expect(await receiptsOf(sale.id)).toEqual([]);
-    expect(await deliveriesOf(sale.id)).toEqual([notDelivered()]);
-    expect(await alertsOf(venue, sale.id)).toEqual(["failed"]);
-  });
-
-  it("prints nothing more for a paid bill whose receipt was queued before", async () => {
-    const { sale } = await depart(async (billId) => {
-      await paidThenOwing(billId);
-      expect((await owedPass()).queued).toContain((await saleOf(billId))!.id);
-    });
-
-    expect(await receiptsOf(sale.id)).toHaveLength(1);
-    expect(await deliveriesOf(sale.id)).toEqual([]);
-  });
-
-  it("prints once the receipt of a bill paid more than a day before", async () => {
-    const now = Date.now();
-    const yesterday = vi.spyOn(Date, "now").mockReturnValue(now - 25 * 60 * 60_000);
-    onTestFinished(() => yesterday.mockRestore());
-    const { sale } = await depart(async (billId) => {
-      await paidThenOwing(billId);
-      yesterday.mockRestore();
-    });
-
-    expect(now - Date.parse(sale.issuedAt)).toBeGreaterThan(24 * 60 * 60_000);
-    expect(await receiptsOf(sale.id)).toMatchObject([{ printerId, copy: false }]);
-    expect(await alertsOf(venue, sale.id)).toEqual([]);
-  });
-
-  it.each([
-    ["prints", true, [{ copy: false }], []],
-    ["lists", false, [], ["failed"]],
-  ])(
-    "is still recorded, and %s a paid bill's receipt, when checking for one fails",
-    async (_does, printer, receipts, alerts) => {
-      const failed = failedDocuments();
-      const { sale } = await depart(async (billId) => {
-        await paidThenOwing(billId);
-        await withPrinter(printer);
-        vi.mocked(departureOwesReceipt).mockRejectedValueOnce(new Error("the lookup failed"));
-      });
-
-      expect(failed()).toMatchObject([
-        [expect.anything(), { operation: "enqueueDepartureReceipt", saleId: sale.id }],
-      ]);
-      expect(
-        await venue.db.select().from(unpaidDepartures).where(eq(unpaidDepartures.saleId, sale.id)),
-      ).toHaveLength(1);
-      expect(await receiptsOf(sale.id)).toMatchObject(receipts);
-      expect(await alertsOf(venue, sale.id)).toEqual(alerts);
-    },
-  );
-
-  it("prints nothing more for a paid bill once a copy from Orders has printed", async () => {
-    const { sale } = await depart(async (billId) => {
-      await paidThenOwing(billId);
-      await jobPrinted(await copyFromOrders((await saleOf(billId))!));
-    });
-
-    expect(await receiptsOf(sale.id)).toMatchObject([{ copy: true }]);
-    expect(await deliveriesOf(sale.id)).toEqual([]);
-    expect(await alertsOf(venue, sale.id)).toEqual([]);
-  });
-
-  it("prints a paid bill's receipt while a copy from Orders waits", async () => {
-    const { sale } = await depart(async (billId) => {
-      await paidThenOwing(billId);
-      await copyFromOrders((await saleOf(billId))!);
-    });
-
-    expect(await receiptsOf(sale.id)).toMatchObject([{ copy: true }, { printerId, copy: false }]);
-    expect(await alertsOf(venue, sale.id)).toEqual([]);
-  });
-
-  it("prints a paid bill's full invoice, though a copy has printed", async () => {
-    const { sale } = await depart(async (billId) => {
-      await chooseFullInvoice(venue, billId);
-      await paidThenOwing(billId);
-      const saleId = (await saleOf(billId))!.id;
-      // Queued directly: Orders refuses a copy of a full invoice whose original has not gone out.
-      const copy = await inTx(venue, (tx) =>
-        enqueuePrintJob(tx, printerId, new Uint8Array([27, 64]), null, {
-          saleId,
-          receiptCopy: true,
-        }),
-      );
-      await jobPrinted(copy.jobId);
-    });
-
-    expect(await receiptsOf(sale.id)).toMatchObject([{ copy: true }, { printerId, copy: false }]);
-  });
-
-  it("lists once a paid bill's receipt whose print had given up", async () => {
-    const { sale } = await depart(async (billId) => {
-      await paidThenOwing(billId);
-      await owedPass();
-      await jobGaveUp((await receiptsOf((await saleOf(billId))!.id))[0]!.id);
-    });
-
-    expect(await receiptsOf(sale.id)).toHaveLength(1);
-    expect(await deliveriesOf(sale.id)).toEqual([]);
-    expect(await alertsOf(venue, sale.id)).toEqual(["failed"]);
-  });
-
-  it("prints nothing for a paid bill's receipt since made a full invoice", async () => {
-    const { sale } = await depart(async (billId) => {
-      await paidThenOwing(billId);
-      const cookie = await inTx(venue, (tx) => adminTillCookie(tx, venue));
-      await makeFullInvoice(venue.app, cookie, (await saleOf(billId))!.id);
-    });
 
     expect(await receiptsOf(sale.id)).toEqual([]);
     expect(await deliveriesOf(sale.id)).toEqual([]);

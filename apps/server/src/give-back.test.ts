@@ -5218,6 +5218,9 @@ describe("POST …/give-back from two windows on one receipt (A2349)", () => {
         ).toEqual([{ amount: 2000 }]);
       }
       if (kind === "settle") {
+        expect(await reopenInPlace(venue, b.billId, { cookie: adminCookie })).toMatchObject({
+          status: 200,
+        });
         await pay(b, [{ cash: "20.00" }]);
         expect(await balance()).toMatchObject({ total, received: "14.00", outstanding: "0.00" });
         expect(effects().sales).toBe(before.sales);

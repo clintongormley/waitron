@@ -17,17 +17,9 @@ import { parseBillsQuery } from "./find-bill-query.js";
 import { readBillEditState } from "./bill-editing.js";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { advanceBills, provisionAdvanceVenue } from "./testing/advance-bills.js";
-import {
-  inTx,
-  partyRevisionOf,
-  seatedWith,
-  send,
-  tabWith,
-  type BillVenue,
-} from "./testing/bill-venue.js";
+import { inTx, seatedWith, send, tabWith, type BillVenue } from "./testing/bill-venue.js";
 import { refundAsManager } from "./testing/bill-venue.js";
 import { clearOldActivityLog } from "./housekeeping.js";
-import { closingEditsForTest } from "./testing/party-close-fixture.js";
 import { lineIdOf } from "./testing/adjustment-venue.js";
 import { holdDiscount, holdTenPercent } from "./testing/bill-discounts.js";
 import * as cancel from "./testing/cancel-line.js";
@@ -236,24 +228,10 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
       .all<{ copy: number }>(sql`select receipt_copy as copy from print_jobs where sale_id = ${id}`)
       .map(({ copy }) => copy);
 
-  /** The old box took money for its last correction that this box never heard of. */
-  async function leaveUnpaid(box: BillVenue, billId: string) {
-    const { partyId } = partyOf(box, billId);
-    ok(
-      await send(box.app, box.cookie, "POST", `/api/parties/${partyId}/unpaid-departure`, {
-        billId,
-        expectedPartyRevision: await partyRevisionOf(box, billId),
-        expectedEdits: await inTx(box, (tx) => closingEditsForTest(tx, partyId)),
-        reason: "Paid on the old box",
-        override: manager(box),
-      }),
-    );
-  }
-  /** Frees the table of a closed bill, by the way staff have for what it says is owed. */
+  /** Frees the table of a closed bill, giving back what it was paid over. */
   async function freeTable(box: BillVenue, bill: Bill) {
-    const [, , , outstanding, overpaid] = (await money(box, bill.billId)).split(" ");
+    const [, , , , overpaid] = (await money(box, bill.billId)).split(" ");
     if (Number(overpaid) > 0) await giveBack({ ...bill, venue: box }, overpaid);
-    if (Number(outstanding) > 0) await leaveUnpaid(box, bill.billId);
     await finishTable(box, partyOf(box, bill.billId));
     const table = sql`select state from parties where id =
       (select party_id from working_orders where id = ${bill.billId})`;

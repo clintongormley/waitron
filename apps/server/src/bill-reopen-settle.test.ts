@@ -2,7 +2,7 @@ import { seedUnserved } from "./testing/kept-cancelled-dish.js";
 import { randomUUID } from "node:crypto";
 import { sql, type SQL } from "drizzle-orm";
 import type { Hono } from "hono";
-import { describe, expect, it, onTestFinished } from "vitest";
+import { describe, expect, it } from "vitest";
 import { IssuanceRefusal } from "@waitron/core";
 import { taxpayer, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -29,15 +29,8 @@ import {
 } from "./testing/bill-venue.js";
 import { readyList } from "./testing/customer-search.js";
 import { changeThenPress, pressClose } from "./testing/exactly-paid-fixture.js";
-import { REASONS } from "./testing/adjustment-venue.js";
 import { observedBillActionBody } from "./testing/bill-action-fixture.js";
-import {
-  adminTillCookie,
-  ask,
-  chooseFullInvoice,
-  madeFullInvoiceOf,
-  giveBackBody,
-} from "./testing/full-invoice-give-back.js";
+import { chooseFullInvoice, madeFullInvoiceOf } from "./testing/full-invoice-give-back.js";
 import {
   refuseCorrectionEmails,
   sentHow,
@@ -45,7 +38,7 @@ import {
 } from "./testing/receipt-printing-till.js";
 import { alertsOf } from "./testing/undelivered-alerts.js";
 import { clockAt } from "./testing/deferred-close-fixture.js";
-import { cancelItemHttp, cancelReasonId, reasonIdOf } from "./testing/cancel-line.js";
+import { cancelItemHttp, cancelReasonId } from "./testing/cancel-line.js";
 import {
   provisionReopenedSettleVenue,
   reopenedSettleSteps,
@@ -84,8 +77,6 @@ const {
   reopenedWithDiscount,
   discountDish,
   tenderRefundsOf,
-  leaveUnpaid,
-  departuresOf,
   billDiscount,
 } = settledBillSteps(venue);
 const {
@@ -952,102 +943,6 @@ describe("where a settle close sends the corrected receipt", () => {
     expect(paymentState(id)).toBe("received");
     expect(await statusOf(venue(), tabId)).toBe("settled");
   });
-});
-
-/** Gives the venue's first till its receipt printer, or takes it away. */
-const firstTillPrints = (on: boolean) =>
-  venue().db.run(sql`update devices set receipt_printer_id = ${on ? v.printer1 : null}
-    where id = ${venue().deviceId}`);
-
-/** The documents queued for the bill's own sale and its corrections, and the drawer jobs. */
-const jobsNow = (billId: string) => ({
-  printed: printedFor(billId),
-  drawers: venue().db.all(sql`select id from print_jobs where kind = 'drawer' order by rowid`),
-});
-
-/** How the first receipt stood before its correction: whether the till had a printer when the bill
- * was paid, and what Alerts then says. */
-const FIRST_RECEIPTS: [string, boolean, string[]][] = [
-  ["was listed as not delivered", false, ["failed"]],
-  ["was never queued", true, []],
-];
-
-describe("a bill reopened and closed again, then refunded and recorded as left unpaid", () => {
-  it.each(FIRST_RECEIPTS)(
-    "prints no first receipt that a correction replaced, when it %s",
-    async (_first, printerAtPayment, listed) => {
-      onTestFinished(() => void firstTillPrints(true));
-      firstTillPrints(printerAtPayment);
-      const { tabId, partyId, cardId } = await settledCardBill();
-      const saleId = await ownSale(tabId);
-      expect(await alertsOf(venue(), saleId)).toEqual(listed);
-      firstTillPrints(true);
-      ok(await reopenInPlace(venue(), tabId));
-      await sendDish(partyId, tabId);
-      await pay(tabId, "cash", "6.50");
-      const [correction] = correctivesOf(saleId);
-      ok(await refund(tabId, cardId, "5.00"));
-      const before = jobsNow(tabId);
-      expect(before.printed).toEqual([correction!.id]);
-      const filed = fiscalRecordCount(venue());
-
-      ok(await leaveUnpaid(partyId, tabId));
-
-      expect(jobsNow(tabId)).toEqual(before);
-      expect(await departuresOf(tabId)).toMatchObject([{ saleId, amount: 500 }]);
-      expect(fiscalRecordCount(venue())).toBe(filed);
-    },
-  );
-
-  it("prints its first receipt once when it closed unchanged", async () => {
-    const { tabId, partyId, cardId } = await settledCardBill();
-    const saleId = await ownSale(tabId);
-    ok(await refund(tabId, cardId, "6.50"));
-    ok(await reopenInPlace(venue(), tabId));
-    await pay(tabId, "cash", "6.50");
-    expect(await reopeningsOf(tabId)).toEqual([{ closedHow: "unchanged", correctiveSaleId: null }]);
-    ok(await refund(tabId, cardId, "5.00"));
-    expect(printedFor(tabId)).toEqual([]);
-
-    ok(await leaveUnpaid(partyId, tabId));
-
-    expect(printedFor(tabId)).toEqual([saleId]);
-    expect(printersOf(saleId)).toEqual([{ printerId: v.printer1 }]);
-    expect(await departuresOf(tabId)).toMatchObject([{ saleId, amount: 500 }]);
-  });
-});
-
-describe("a paid bill never reopened, corrected by money given back, then refunded and recorded as left unpaid", () => {
-  it.each(FIRST_RECEIPTS)(
-    "prints no first receipt that the correction replaced, when it %s",
-    async (_first, printerAtPayment, listed) => {
-      onTestFinished(() => void firstTillPrints(true));
-      firstTillPrints(printerAtPayment);
-      const { partyId, tabId } = await seatedWith(venue(), "Octopus", "Croquettes");
-      await pay(tabId, "cash", "10.00");
-      const cardId = await pay(tabId, "card", "20.00");
-      const saleId = await ownSale(tabId);
-      expect(await alertsOf(venue(), saleId)).toEqual(listed);
-      firstTillPrints(true);
-      const cookie = await inTx(venue(), (tx) => adminTillCookie(tx, venue()));
-      const reasonId = await inTx(venue(), (tx) => reasonIdOf(tx, REASONS.house));
-      const body = await giveBackBody(venue(), cookie, saleId, ask("goodwill", "2.00"), reasonId);
-      ok(await send(venue().app, cookie, "POST", `/api/transactions/${saleId}/give-back`, body));
-      const [correction] = correctivesOf(saleId);
-      expect(correction).toMatchObject({ restatesSaleId: saleId, restated: 2800 });
-      ok(await refund(tabId, cardId, "5.00"));
-      const before = jobsNow(tabId);
-      expect(before.printed).toEqual([correction!.id]);
-      const filed = fiscalRecordCount(venue());
-
-      ok(await leaveUnpaid(partyId, tabId));
-
-      expect(await reopeningsOf(tabId)).toEqual([]);
-      expect(jobsNow(tabId)).toEqual(before);
-      expect(await departuresOf(tabId)).toMatchObject([{ saleId, amount: 500 }]);
-      expect(fiscalRecordCount(venue())).toBe(filed);
-    },
-  );
 });
 
 describe("a card payment completing on a reopened bill", () => {

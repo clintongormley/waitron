@@ -526,6 +526,7 @@ describe("closing a reopened full invoice another document replaced", () => {
     ok(await reopenInPlace(venue, party.tabId));
     await order(party, "Octopus");
     ok(await closeReopened(party.tabId));
+    ok(await reopenInPlace(venue, party.tabId));
     await payInCash(venue, party.tabId, "20.00");
     const invoiceId = await fixture.madeFullInvoiceOf(venue, party.tabId);
     ok(await reopenInPlace(venue, party.tabId));

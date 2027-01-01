@@ -1237,11 +1237,7 @@ describe("a closed bill's receipt in Bills", () => {
         getRefundableTenders: vi.fn().mockResolvedValue([]),
         previewFullInvoice: vi.fn().mockResolvedValue({}),
         getBillBalance: vi.fn().mockResolvedValue(waiting),
-        // The box still sends this field until the rest of A2759 lands.
-        checkBillRefund: vi.fn().mockResolvedValue({
-          ...owing,
-          payAgain: { edit: null, invoice: { invoiceType: "F2", recipient: null } },
-        }),
+        checkBillRefund: vi.fn().mockResolvedValue(owing),
       });
       const { el } = await mountWidget<TillApp>("till-app", { api });
       await openTable(el, ["payment.take"]);

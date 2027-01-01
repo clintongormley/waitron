@@ -1,3 +1,5 @@
+// First, so that it loads with the replaced modules below.
+import { closeOfDayJob } from "./close-of-day.js";
 import { keepFromNextDayClose } from "./testing/day-close-job.js";
 import { answerNotPaid } from "./testing/taken-over-box.js";
 import { randomUUID } from "node:crypto";
@@ -18,7 +20,6 @@ import {
 import { dailyReportMail } from "./daily-report-mail.js";
 import { regionalWarnings } from "./testing/i18n/report-mail-expected-words.js";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
-import { closeOfDayJob } from "./close-of-day.js";
 import { DAILY_REPORT_MAIL_SETTINGS } from "./daily-report-mail-settings.js";
 import { overpaidBillAlertSource } from "./overpaid-bill-alert.js";
 import { lineIdOf } from "./testing/adjustment-venue.js";

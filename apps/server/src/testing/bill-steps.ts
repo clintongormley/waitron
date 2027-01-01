@@ -78,8 +78,6 @@ const email: Step = async (box, billId) => {
   const url = `/api/working-orders/${billId}/close-reopened`;
   on(box).ok(await send(app, venue.cookie, "POST", url, body));
 };
-const leaveUnpaid: Step = async (box, billId) =>
-  on(box).ok(await on(box).settled.leaveUnpaid(on(box).partyOf(billId), billId));
 const payAll: Step = async (box, billId) => payInCash(box.venue, billId, await owedOn(box, billId));
 /** The money is stored before Close is pressed, or taking it would close the bill. */
 export const close: Step = async (box, billId) => {
@@ -94,5 +92,4 @@ export const WAYS_TO_CLOSE: [string, Step][] = [
   ["Close", close],
   ["Print", print],
   ["Email", email],
-  ["Leave unpaid", leaveUnpaid],
 ];

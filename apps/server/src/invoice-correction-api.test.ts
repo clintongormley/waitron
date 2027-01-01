@@ -1,3 +1,5 @@
+// First, so that it loads with the replaced module below.
+import "./partial-corrective.js";
 import { randomUUID } from "node:crypto";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { eq, sql } from "drizzle-orm";

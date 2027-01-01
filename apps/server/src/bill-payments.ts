@@ -51,7 +51,6 @@ import type { TillSaleResult } from "./till-sale.js";
 import { billPaymentFingerprint } from "./bill-payment-fingerprint.js";
 import { parseSetMenuWireLines } from "./set-menu-wire-lines.js";
 import { paymentInvoiceColumns } from "./bill-payment-invoice.js";
-import { closedAndOwing } from "./pay-again.js";
 import { refuseUnavailableFullInvoice } from "./working-order-invoice.js";
 import { saveHeldOrderIn } from "./working-order-held-write.js";
 import { refusePaymentInFlight, refuseRefundInProgress } from "./working-order-edit-state.js";
@@ -83,11 +82,7 @@ import {
   HOLDING_STATES,
 } from "./bill-payment-rows.js";
 import { type BillBalance, readBillBalance } from "./bill-balance.js";
-import {
-  payableFunds,
-  settledBillOwing,
-  tenderRefundBySubmission,
-} from "./settled-bill-payable.js";
+import { payableFunds, tenderRefundBySubmission } from "./settled-bill-payable.js";
 import type {
   SettledBill,
   ZeroClose,
@@ -148,16 +143,15 @@ export async function requireRefundableBill(
 
 interface PayableBill {
   partyId: string | null;
-  status: "open" | "placed" | "settled";
+  status: "open" | "placed";
   dining: Dining;
   revision: number;
   receiptLocale: string | null;
   held?: HeldMoney;
   invoiced?: true;
   reopened?: true;
-  /** A settled or reopened bill's cents still to pay (frame 8), none or less when it owes nothing:
-   * money taken on it is received, never tendered. {@link checkBillPayable} adds a reopened
-   * bill's, from its figures. */
+  /** A reopened bill's cents still to pay, none or less when it owes nothing: money taken on it is
+   * received, never tendered. {@link checkBillPayable} adds it, from the bill's figures. */
   owed?: number;
 }
 
@@ -173,9 +167,7 @@ export async function requirePayableBill(
       revision: workingOrders.revision,
       receiptLocale: workingOrders.receiptLocale,
       beforeRestore: workingOrders.beforeRestore,
-      cancelled: sql`(${CANCELLED} or (${workingOrders.status} = 'settled' and exists (select 1
-        from collection_schedule o where o.order_id = ${workingOrders}.id
-          and o.cancelled_at is not null)))`.mapWith(Boolean),
+      cancelled: CANCELLED,
       reopened: reopenedColumn,
     })
     .from(workingOrders)
@@ -184,8 +176,7 @@ export async function requirePayableBill(
   const { beforeRestore, cancelled, reopened, ...order } = row;
   if (isUnansweredCopy({ beforeRestore, status: order.status }))
     throw new AppError("copied_bill.unanswered", { workingOrderId });
-  const owed = order.status === "settled" ? await settledBillOwing(tx, workingOrderId) : undefined;
-  if (order.status !== "open" && order.status !== "placed" && owed === undefined)
+  if (order.status !== "open" && order.status !== "placed")
     throw new AppError("working_order.not_open", { workingOrderId });
   if (cancelled) throw new AppError("bill.nothing_outstanding", { workingOrderId });
   if (order.status === "open") {
@@ -193,10 +184,6 @@ export async function requirePayableBill(
     // The database refuses a tender on a reopened bill's sale, so its payment stays received.
     const held = await readHeld(tx, [workingOrderId]);
     return { ...order, status: "open", held, invoiced: true, reopened: true };
-  }
-  if (owed !== undefined) {
-    const held = await readHeld(tx, [workingOrderId]);
-    return { ...order, status: "settled", held, invoiced: true, owed };
   }
   if (!(await hasInvoice(tx, workingOrderId))) return { ...order, status: "placed" };
   const held = await readHeld(tx, [workingOrderId]);
@@ -263,11 +250,9 @@ export async function resultOf(
 ): Promise<BillPaymentResult> {
   const balance = await readTillBalance(tx, payment.workingOrderId, { total, now });
   const view = balance.payments.find((candidate) => candidate.id === payment.id)!;
-  // The till shows Paid for an answer with a ticket, so a closed bill that still owes gets none.
   const ticket =
     invoice ??
     (balance.status === "settled" &&
-    !closedAndOwing(balance) &&
     (compareDecimal(balance.total, ZERO) !== 0 || (await hasInvoice(tx, payment.workingOrderId)))
       ? await readBillTicket(deps.backend, tx, cfg, payment.workingOrderId)
       : null);

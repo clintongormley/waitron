@@ -222,7 +222,7 @@ it("does not offer an extra back on the later card after cancelling its dish", a
   });
 });
 
-it("rejects a stale cash refund after replacing a returned payment without reopening", async () => {
+it("rejects a stale cash refund after replacing a returned payment", async () => {
   const bill = await meal();
   await reader(bill, "38.50");
   const till = { app: corrected.app, cookie: corrected.cookie, adminId: corrected.ownerId };
@@ -230,6 +230,7 @@ it("rejects a stale cash refund after replacing a returned payment without reope
   const outside = { outside: true, outsideNote: "TX1" } as const;
   const returned = await refundAsManager(till, bill.tabId, paid[0]!.id, "10.00", outside);
   expect(returned.status).toBe(200);
+  await steps.reopen(bill);
   expect(await steps.payRest(bill)).toBe("10.00");
   const cash = (await balanceOf(bill.tabId)).payments.at(-1)!;
   const body = await refundBody(saleId!, ask("goodwill", "3.00"));
@@ -785,7 +786,10 @@ it.each([true, false])(
       { outside: true, outsideNote: "TX1" },
     );
     expect(back.status, JSON.stringify(back.json)).toBe(200);
-    if (repaid) expect(await steps.payRest(bill)).toBe("10.00");
+    if (repaid) {
+      await steps.reopen(bill);
+      expect(await steps.payRest(bill)).toBe("10.00");
+    }
     const { ways, refundDestinations } = await refundView(saleId!);
     expect(refundDestinations).toMatchObject({
       goodwill: [{ maximum: repaid ? "38.50" : "37.50" }, expect.anything()],

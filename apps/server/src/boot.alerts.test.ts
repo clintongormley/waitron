@@ -1,3 +1,5 @@
+// First, so that it loads with the replaced module below.
+import "./close-of-day.js";
 import { reserveInvoiceDelivery } from "./invoice-delivery.js";
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import { FISCAL_SLOT } from "@waitron/fiscal-verifactu";

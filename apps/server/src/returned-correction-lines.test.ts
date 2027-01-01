@@ -290,8 +290,6 @@ describe("a bill the old box corrected on another document (A2635, A2638)", () =
   const close = ({ venue }: AdvanceVenue, billId: string) =>
     pressClose(venue, venue.cookie, billId);
   const print: Edit = async (box, billId) => on(box).ok(await printReopened(box.venue, billId));
-  const leaveUnpaid: Edit = async (box, billId) =>
-    on(box).ok(await on(box).settled.leaveUnpaid(on(box).partyOf(billId), billId));
 
   /** What Alerts says once the payment check has run. */
   async function alerts({ venue }: AdvanceVenue) {
@@ -407,7 +405,6 @@ describe("a bill the old box corrected on another document (A2635, A2638)", () =
   it.each<[string, Edit, Edit]>([
     ["Print", paySide, print],
     ["Close", paySide, closed],
-    ["Leave unpaid", print, leaveUnpaid],
   ])(
     "files nothing when %s closes an unchanged bill given money back here: 33.00 stays 33.00",
     async (_how, firstClose, finish) => {
@@ -683,7 +680,6 @@ describe("a bill the old box corrected on another document (A2635, A2638)", () =
       [`paid whole by ${how}`, take(by, "4.00")],
       [`paid in parts by ${how}`, take(by, "1.00", "3.00")],
     ]),
-    ["left unpaid", leaveUnpaid],
   ])(
     "closes a snack sold here after the old box's full invoice, %s, and raises an alert",
     async (_how, finish) => {
@@ -733,13 +729,6 @@ describe("a bill the old box corrected on another document (A2635, A2638)", () =
     const charged = readerOn(now);
     on(now).ok(await contribute(now, billId, "14.00", WAYS[2]![1]));
     expect(charged).toHaveBeenCalledOnce();
-    await closedAt34(bill);
-  });
-
-  it("closes by Leave unpaid once a part is paid (A2638)", async () => {
-    const bill = await snackAfterGiveBack();
-    await take(WAYS[0]![1], "1.00")(bill.now, bill.billId);
-    await leaveUnpaid(bill.now, bill.billId);
     await closedAt34(bill);
   });
 

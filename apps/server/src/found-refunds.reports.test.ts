@@ -12,6 +12,7 @@ import { advanceBills, provisionAdvanceVenue } from "./testing/advance-bills.js"
 import { inTx, statusOf } from "./testing/bill-venue.js";
 import { compWholeBill } from "./testing/cancel-line.js";
 import { newDayCloseJob } from "./testing/day-close-job.js";
+import { reopenInPlace } from "./testing/split-after-print-fixture.js";
 
 const suite = useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
@@ -75,6 +76,8 @@ it("counts a refund made on 31 December and found on 1 January in January alone"
   expect(january.vat.grossTotal).toBe("0.00");
   expect(january.workbook.refundsWithoutCorrective).toMatchObject([{ amount: "26.70" }]);
 
+  const approver = { personId: venue.adminId, pin: "1234" };
+  expect((await reopenInPlace(venue, billId, { approver })).status).toBe(200);
   expect((await cash(billId, "26.70")).status).toBe(200);
   expect(await december()).toEqual(before);
   expect((await day("2027-01-01")).cash).toMatchObject({ tenderTotal: "0.00", tipTotal: "0.00" });

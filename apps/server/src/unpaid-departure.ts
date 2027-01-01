@@ -54,8 +54,6 @@ import { readInvoiceNumbers } from "./stored-order-lines.js";
 import { ordersWithUnfiredDish } from "./working-order-serving.js";
 import { refuseChangedInvoice, type InvoiceIdentity } from "./merge-invoice.js";
 import "./errors.js";
-import { leaveSettledUnpaid } from "./settled-departure.js";
-import { settledBillOwing } from "./settled-bill-payable.js";
 import { dishKitchenItems } from "./dish-kitchen.js";
 import { isStarted } from "./kitchen-ticket-state.js";
 import {
@@ -122,24 +120,9 @@ export async function recordUnpaidDeparture(
     await closeReopenedBillFirst(tx, deps, cfg, req.billId, operator.personId);
     expectedPartyRevision = await partyRevision(tx, partyId);
   }
-  const [target] = await tx
-    .select({ status: workingOrders.status })
-    .from(workingOrders)
-    .where(eq(workingOrders.id, req.billId));
-  if (target?.status === "settled" && (await settledBillOwing(tx, req.billId)) !== undefined)
-    return leaveSettledUnpaid(
-      tx,
-      deps.backend,
-      cfg,
-      partyId,
-      { ...req, expectedPartyRevision },
-      { operatorId: operator.personId, authorizedBy },
-      deps.log,
-    );
   await checkPartyRevision(tx, partyId, expectedPartyRevision, "open");
   const bills = (await readBillsOfParties(tx, [partyId])).get(partyId)!;
   const bill = bills.find((row) => row.workingOrderId === req.billId);
-  // A settled bill that owes was recorded by leaveSettledUnpaid above.
   if (bill === undefined || !(await owesBeforeSettlement(tx, req.billId, bill)))
     throw new AppError("unpaid_departure.nothing_outstanding", { partyId });
   await refuseChangedInvoice(tx, req.billId, req.shownInvoice);

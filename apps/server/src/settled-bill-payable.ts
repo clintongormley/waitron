@@ -30,7 +30,7 @@ export async function settledBillOwing(
   return owed > 0 ? owed : undefined;
 }
 
-/** {@link fundsOf}, except that a settled bill owing `owed` cents counts as received all but that:
+/** {@link fundsOf}, except that a reopened bill owing `owed` cents counts as received all but that:
  * its payments' tenders and their refunds are what it has kept, not the payments' own figures. */
 export function payableFunds(
   workingOrderId: string,

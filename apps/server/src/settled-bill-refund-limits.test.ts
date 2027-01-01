@@ -16,6 +16,7 @@ import {
   send,
   statusOf,
   tabWith,
+  takeContribution,
   type BillVenue,
 } from "./testing/bill-venue.js";
 import { cancelItemHttp } from "./testing/cancel-line.js";
@@ -38,17 +39,8 @@ useVenueDb({
   },
 });
 
-const {
-  pay,
-  refund,
-  settledCardBill,
-  settledTwoCardBill,
-  owingTen,
-  tenderOf,
-  leaveUnpaid,
-  departuresOf,
-  tenderRefundsOf,
-} = settledBillSteps(() => venue);
+const { pay, refund, settledCardBill, settledTwoCardBill, owingTen, tenderOf, tenderRefundsOf } =
+  settledBillSteps(() => venue);
 
 /** A €30.00 card bill settled, reopened, a €10.00 dish cancelled and closed again, so it is
  * overpaid €10.00. */
@@ -237,61 +229,9 @@ describe("a refund of a settled bill while money on it is moving", () => {
     expect(tenderRefundsOf(tabId)).toHaveLength(1);
   });
 
-  it("refuses recording it unpaid while a refund of its card is still pending", async () => {
-    const { tabId, partyId, cardId } = await owingTen();
-    venue.card.scriptNextRefund({ made: "pending", answer: "made" });
-    expect(await refund(tabId, cardId, "5.00")).toMatchObject({
-      status: 200,
-      json: { refund: { state: "pending" } },
-    });
-
-    expect(await leaveUnpaid(partyId, tabId)).toEqual({
-      status: 409,
-      json: { code: "bill.refund_in_progress", params: { workingOrderId: tabId } },
-    });
-    expect(await departuresOf(tabId)).toEqual([]);
-  });
-
-  it("refuses Pay, and its preview, while a refund of its card is still pending", async () => {
+  it("refuses a refund while a card taking what it owes, once reopened, is pending", async () => {
     const { tabId, cardId } = await owingTen();
-    venue.card.scriptNextRefund({ made: "pending", answer: "made" });
-    expect(await refund(tabId, cardId, "5.00")).toMatchObject({
-      status: 200,
-      json: { refund: { state: "pending" } },
-    });
-    const paymentsBefore = venue.db.all(
-      sql`select id from bill_payments where working_order_id = ${tabId}`,
-    );
-    const ask = { kind: "contribution", amount: "10.00", method: "cash", tendered: "10.00" };
-    const refusal = {
-      status: 409,
-      json: { code: "bill.refund_in_progress", params: { workingOrderId: tabId } },
-    };
-
-    expect(
-      await send(
-        venue.app,
-        venue.cookie,
-        "POST",
-        `/api/working-orders/${tabId}/payments/preview`,
-        ask,
-      ),
-    ).toEqual(refusal);
-    expect(
-      await send(venue.app, venue.cookie, "POST", `/api/working-orders/${tabId}/payments`, {
-        ...ask,
-        submissionId: randomUUID(),
-        applied: "10.00",
-        tip: "0.00",
-      }),
-    ).toEqual(refusal);
-    expect(
-      venue.db.all(sql`select id from bill_payments where working_order_id = ${tabId}`),
-    ).toEqual(paymentsBefore);
-  });
-
-  it("refuses a refund, and recording it unpaid, while a card taking what it owes is pending", async () => {
-    const { tabId, partyId, cardId } = await owingTen();
+    expect((await reopenInPlace(venue, tabId)).status).toBe(200);
     venue.card.stallNextCollect();
     expect(
       (
@@ -309,43 +249,78 @@ describe("a refund of a settled bill while money on it is moving", () => {
     const refusal = { code: "order.payment_in_flight", params: { workingOrderId: tabId } };
 
     expect(await refund(tabId, cardId, "5.00")).toEqual({ status: 409, json: refusal });
-    expect(await leaveUnpaid(partyId, tabId)).toEqual({ status: 409, json: refusal });
     expect(tenderRefundsOf(tabId)).toHaveLength(1);
-    expect(await departuresOf(tabId)).toEqual([]);
   });
 });
 
-describe("Pay on a settled bill a refund left owing €10", () => {
-  it("refuses €10.01 and takes exactly €10.00", async () => {
-    const { tabId } = await owingTen();
-    const paymentsBefore = venue.db.all(
-      sql`select id from bill_payments where working_order_id = ${tabId}`,
-    );
-    const take = (amount: string) =>
-      send(venue.app, venue.cookie, "POST", `/api/working-orders/${tabId}/payments`, {
-        submissionId: randomUUID(),
-        kind: "contribution",
-        amount,
-        method: "cash",
-        tendered: amount,
-        applied: amount,
-        tip: "0.00",
-      });
+describe("money on a closed bill a refund left owing €10", () => {
+  const post = (tabId: string, path: string, body: object) =>
+    send(venue.app, venue.cookie, "POST", `/api/working-orders/${tabId}/${path}`, body);
+  const paymentsOf = (tabId: string) =>
+    venue.db.all(sql`select * from bill_payments where working_order_id = ${tabId} order by id`);
 
-    expect(await take("10.01")).toMatchObject({
+  it("refuses cash, a card, their previews and Tip, taking nothing", async () => {
+    const { tabId } = await seatedWith(venue, "Octopus", "Croquettes");
+    const cardId = await takeContribution(venue, tabId, "30.00", { method: "card", tip: "10.00" });
+    expect(await refund(tabId, cardId, "10.00")).toMatchObject({
+      status: 200,
+      json: { balance: { status: "settled", outstanding: "10.00" } },
+    });
+    const before = [paymentsOf(tabId), tenderRefundsOf(tabId), venue.card.collectCalls.length];
+    const refusal = {
       status: 409,
+      json: { code: "working_order.not_open", params: { workingOrderId: tabId } },
+    };
+    const asked = { kind: "contribution", amount: "10.00" };
+
+    for (const how of [
+      { method: "cash", tendered: "10.00" },
+      { method: "card", entry: "reader" },
+      { method: "card", entry: "manual" },
+    ]) {
+      const ask = { ...asked, ...how };
+      expect(await post(tabId, "payments/preview", ask)).toEqual(refusal);
+      const sent = { ...ask, submissionId: randomUUID(), applied: "10.00", tip: "0.00" };
+      expect(await post(tabId, "payments", sent)).toEqual(refusal);
+    }
+    const tip = { submissionId: randomUUID(), amount: "10.00", outstanding: "10.00" };
+    const expectedEdit = await inTx(venue, (tx) => readBillEditState(tx, tabId));
+    expect(await post(tabId, "use-tip", { ...tip, expectedEdit, shownInvoice: null })).toEqual(
+      refusal,
+    );
+
+    expect([paymentsOf(tabId), tenderRefundsOf(tabId), venue.card.collectCalls.length]).toEqual(
+      before,
+    );
+  });
+
+  it("answers the payment that closed it, sent again, with that payment, taking nothing", async () => {
+    const { tabId } = await seatedWith(venue, "Octopus", "Croquettes");
+    const sent = {
+      submissionId: randomUUID(),
+      kind: "contribution",
+      amount: "30.00",
+      method: "card",
+      entry: "reader",
+      applied: "30.00",
+      tip: "0.00",
+    };
+    const first = await post(tabId, "payments", sent);
+    expect(first).toMatchObject({ status: 200, json: { balance: { status: "settled" } } });
+    const { id } = first.json.payment as { id: string };
+    expect((await refund(tabId, id, "10.00")).status).toBe(200);
+    const before = [paymentsOf(tabId), venue.card.collectCalls.length];
+
+    expect(await post(tabId, "payments", sent)).toMatchObject({
+      status: 200,
       json: {
-        code: "bill.allocation_changed",
-        params: { workingOrderId: tabId, preview: { applied: "10.00", change: "0.01" } },
+        outcome: "received",
+        payment: { id },
+        balance: { status: "settled", outstanding: "10.00" },
       },
     });
-    expect(
-      venue.db.all(sql`select id from bill_payments where working_order_id = ${tabId}`),
-    ).toEqual(paymentsBefore);
-    expect(await take("10.00")).toMatchObject({
-      status: 200,
-      json: { balance: { status: "settled", outstanding: "0.00", overpaid: "0.00" } },
-    });
+
+    expect([paymentsOf(tabId), venue.card.collectCalls.length]).toEqual(before);
   });
 });
 
