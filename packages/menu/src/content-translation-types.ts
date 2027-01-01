@@ -41,7 +41,7 @@ export interface TranslationItem extends TranslationRef {
 export type MissingIn = { mode: "any" } | { mode: "language"; language: string } | { mode: "all" };
 export interface TranslationReferenceQuery {
   languages: string[];
-  show: "review" | "missing" | "everything";
+  show: "review" | "outdated" | "missing" | "everything";
   kind?: TranslationGapKind;
   search?: string;
 }

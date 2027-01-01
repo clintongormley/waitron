@@ -1068,9 +1068,62 @@ describe.each([1280, 390])("a language row at %i px", (width) => {
   });
 });
 
+it("counts each language's out-of-date names in amber beside what is missing", async () => {
+  setLocale("en-GB");
+  const counts = [
+    { language: "en", count: 0 },
+    { language: "ca", count: 1, outOfDate: 2 },
+    { language: "de", count: 1, missing: 0, outOfDate: 1 },
+    { language: "en-GB", count: 0, outOfDate: 3 },
+    { language: "fr", count: 1 },
+  ];
+  const languages = counts.map(({ language }) => language);
+  const liveData = new LiveData();
+  const client = api({
+    liveData,
+    getContentLanguages: vi.fn().mockResolvedValue({ defaultLanguage: "en", languages }),
+    getContentTranslationGaps: vi.fn().mockResolvedValue(counts),
+  });
+  const el = await mount(client);
+  const names = (code: string) =>
+    q(el, `tr[data-row-key="${code}"]`)!
+      .querySelector("td:nth-child(2)")!
+      .textContent!.replace(/\s+/g, " ")
+      .trim();
+  expect(Object.fromEntries(languages.map((code) => [code, names(code)]))).toEqual({
+    en: "Nothing missing",
+    ca: "1 missing 2 out of date",
+    de: "1 out of date",
+    "en-GB": "Blank names use English 3 out of date",
+    fr: "1 missing",
+  });
+  const amber = q(el, "[data-test=outdated-translations-ca]")!;
+  const warning = document.createElement("span");
+  warning.style.color = "var(--wt-color-warning)";
+  el.shadowRoot!.append(warning);
+  const colour = (element: Element) => getComputedStyle(element).color;
+  expect(colour(amber.shadowRoot!.querySelector("a")!)).toBe(colour(warning));
+  expect(amber.shadowRoot!.querySelector("a")!.getAttribute("aria-label")).toBe(
+    "Catalan, 2 out of date",
+  );
+  const middle = (selector: string) => {
+    const range = document.createRange();
+    range.selectNodeContents(q(el, `tr[data-row-key="en-GB"] ${selector}`)!);
+    const { top, height } = range.getBoundingClientRect();
+    return top + height / 2;
+  };
+  expect(middle('[part="language-meta"]')).toBeCloseTo(middle("wt-button"), 0);
+  vi.mocked(client.getContentTranslationGaps).mockRejectedValue(new Error("offline"));
+  liveData.invalidate([{ type: "products" }]);
+  await vi.waitFor(() => expect(q(el, "[data-test=gaps-error]")).not.toBeNull());
+  expect(q(el, "[data-test^=outdated-translations-]")).toBeNull();
+  expect(names("en-GB")).toBe("Blank names use English");
+});
+
 it.each([
   ["/translations/language/en", "everything"],
   ["/translations/language/en/view/missing", "missing"],
+  ["/translations/language/en/view/outdated", "outdated"],
 ])("opens a copied address %s and clears it on close", async (path, show) => {
   history.replaceState(null, "", path);
   const client = api();

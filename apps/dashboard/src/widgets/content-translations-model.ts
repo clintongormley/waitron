@@ -402,6 +402,18 @@ export class TranslationDrafts {
     );
     return batch;
   }
+  keepSubmission(languages: readonly string[]): Batch {
+    const outdated = [...this.#current.values()].filter(
+      (cell) => cell.was && cell.eligible && languages.includes(cell.language),
+    );
+    return {
+      edits: outdated.map((cell) => ({
+        ...reference(cell),
+        expected: cell.expected,
+        text: cell.text,
+      })),
+    };
+  }
   personalSubmission(): Batch {
     return this.submission((_, origin) =>
       this.#reviewing ? origin === "personal" : origin !== "suggested",

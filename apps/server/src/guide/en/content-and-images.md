@@ -77,8 +77,14 @@ for Cancellations and discounts. To edit courses, you need **Change venue settin
 reasons, you need **Manage discounts**. Find unnamed images by their file names
 and enter a name in the main language. The editor shows your main-language names beside the
 language you chose.
-Choose **Missing** to fill gaps or **Everything** to check existing names too.
+Choose **Missing** to fill gaps, **Out of date** to check translations whose main-language name has
+changed, or **Everything** to check existing names too.
 Use **Languages** to add another language alongside the main one.
+
+When a main-language name changes, its translations stay as they are. The Translations page counts
+them in amber for each language. Choose that count to see the old name under each translation.
+**Keep as it is** keeps the translations shown and clears their amber notes. If you type a new one, **Save and next** saves it and
+leaves the others out of date.
 
 An arrow marks a name you can inherit.
 Leave the field blank to use it.
@@ -104,7 +110,7 @@ to replace existing translations or correct names in your main language.
 
 Choose **Review** to check one item at a time. Use **Languages** to choose which translations
 to see alongside your main language. Edit a purple suggestion or use its arrow to restore the
-previous name. **Save and next** saves this item in the languages shown. **Skip** leaves its
+previous name. **Save and next** saves the suggestions shown and anything you typed. **Skip** leaves its
 suggestions waiting. To correct a staff name, open the item from its name.
 
 When Translate all stops, even part-way through,

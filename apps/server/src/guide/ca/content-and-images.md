@@ -49,7 +49,7 @@ fila de l’idioma per incloure els que ja tenen text o editar una variant regio
 o el recompte en una pestanya nova per conservar la llista a la primera. Pots editar els noms
 regionals de productes, variants, opcions, extres, cartes, menús, seccions, carpetes incloses,
 les teves pròpies unitats, passos del menú, fotos i motius de cancel·lació i de descompte. Les variants regionals
-queden fora dels recomptes i de **Tradueix-ho tot**.
+queden fora dels recomptes de noms sense traduir i de **Tradueix-ho tot**.
 
 Per conservar l’esborrany, obre l’enllaç de l’element en una pestanya nova.
 
@@ -80,8 +80,14 @@ textos d’un menú, **Pas del menú** per als passos, **Imatge** per a la bibli
 local** i per editar els motius cal **Gestiona els descomptes**. Cerca les imatges sense nom
 pel nom del fitxer i posa’ls un nom en l’idioma principal. L’editor mostra els noms de l’idioma
 principal al costat dels de l’idioma triat.
-Tria **Sense traduir** per completar els noms que falten o **Tot** per revisar també els que ja tens.
+Tria **Sense traduir** per completar els noms que falten, **Sense actualitzar** per revisar les
+traduccions amb un nom en l’idioma principal que ha canviat o **Tot** per revisar també els que ja tens.
 A **Idiomes**, tria quins idiomes vols veure al costat del principal.
+
+Quan canvia un nom en l’idioma principal, les seves traduccions es queden com estan. La pàgina
+**Traduccions** les compta en ambre a cada idioma. Prem aquest nombre per veure el nom anterior a
+sota de cada traducció. **Deixa-ho com està** conserva les traduccions que es mostren i en treu els avisos en ambre. Si n’escrius
+una de nova, **Desa i següent** la desa i deixa les altres sense actualitzar.
 
 Una fletxa indica un nom heretat.
 Deixa el camp en blanc per fer-lo servir.
@@ -107,7 +113,7 @@ correspongui si també vols substituir traduccions o corregir noms en l’idioma
 
 Tria **Revisa** per veure un element cada vegada. A **Idiomes**, tria quines traduccions vols
 veure al costat de l’idioma principal. Edita el suggeriment de color morat o prem la fletxa per
-recuperar el nom anterior. **Desa i següent** desa els noms de l’element en els idiomes visibles.
+recuperar el nom anterior. **Desa i següent** desa els suggeriments visibles i el que hagis escrit.
 **Omet** deixa els suggeriments pendents. Per corregir un nom del personal, prem el nom de
 l’element per obrir-lo.
 

@@ -43,7 +43,7 @@ export function translationFilters(
       name="show"
       label=${t("translations.show")}
       .value=${show}
-      .options=${(["review", "missing", "everything"] as const).map((value) => ({
+      .options=${(["review", "outdated", "missing", "everything"] as const).map((value) => ({
         value,
         label:
           t(`translations.filter_${value}`) +

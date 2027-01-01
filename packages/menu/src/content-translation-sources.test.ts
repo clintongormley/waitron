@@ -10,14 +10,16 @@ import {
   type TranslationSourceRow,
 } from "@waitron/db";
 import { seedTaxpayer, seedVenueSettings } from "@waitron/db/testing/seed.js";
-import type {
-  MenuStructureMemberInput,
-  ProductEditorSaveBody,
-  TranslationGapKind,
+import {
+  TRANSLATION_GAP_KINDS,
+  type MenuStructureMemberInput,
+  type ProductEditorSaveBody,
+  type TranslationGapKind,
 } from "@waitron/shared";
 import { useMenuDb } from "../test/fixtures.js";
 import { writeContentLanguages } from "./content-languages.js";
 import { resolveTranslationCells } from "./content-translation-cells.js";
+import { listTranslationReferences } from "./content-translation-pages.js";
 import { listTranslationGapCounts } from "./content-translation-report.js";
 import { clearOldMainLanguageSources } from "./content-translation-sources.js";
 import type { TranslationCellEdit, TranslationField } from "./content-translation-types.js";
@@ -603,6 +605,52 @@ describe("the old main text an out-of-date translation is read with", () => {
     expect((await outOfDate()).en).toBe(2);
     await fx.db.update(products).set({ active: false }).where(eq(products.id, product.id));
     expect((await outOfDate()).en).toBe(1);
+  });
+
+  it("lists under Out of date exactly the items the counts count", async () => {
+    const config = { defaultLanguage: "es", languages: ["es", "en", "fr", "en-GB"] };
+    await app((tx) => writeContentLanguages(tx, config));
+    const words = (es: string) => ({ es, en: "EN one", fr: "FR one" });
+    const unit = await unitItem({}, "STAFF both");
+    const saveUnit = (es: string) =>
+      app((tx) =>
+        updateUnit(tx, unit.id, { name: words(es), abbreviation: { es, en: "e", fr: "f" } }, "es"),
+      );
+    await saveUnit("ES one");
+    await saveUnit("ES two");
+    const deleted = await productItem(words("ES one"));
+    await deleted.save(words("ES two"));
+    await fx.db.update(products).set({ active: false }).where(eq(products.id, deleted.id));
+    const french = await productItem({ es: "ES one", fr: "FR one" });
+    await french.save({ es: "ES two", fr: "FR one" });
+    const regional = await rawUnitItem({ es: "ES one", "en-GB": "GB one" });
+    await regional.save({ es: "ES two", "en-GB": "GB one" });
+    await unitItem(one, "STAFF current");
+
+    const list = (...chosen: string[]) =>
+      app((tx) =>
+        listTranslationReferences(tx, { languages: chosen, show: "outdated" }, context, [
+          ...TRANSLATION_GAP_KINDS,
+        ]),
+      );
+    const unitRef = { kind: "unit", id: unit.id };
+    const regionalRef = { kind: "unit", id: regional.id };
+    const frenchRef = { kind: "product", id: french.id };
+    const english = await list("en");
+    const inFrench = await list("fr");
+    const british = await list("en-GB");
+    expect(english).toEqual([unitRef]);
+    expect(inFrench).toEqual([frenchRef, unitRef]);
+    expect(british).toEqual([regionalRef]);
+    expect(await list("en", "fr")).toEqual([frenchRef, unitRef]);
+    expect(await list("es")).toEqual([]);
+    const counts = await app((tx) => listTranslationGapCounts(tx, config));
+    expect(Object.fromEntries(counts.map((row) => [row.language, row.outOfDate]))).toEqual({
+      es: undefined,
+      en: english.length,
+      fr: inFrench.length,
+      "en-GB": british.length,
+    });
   });
 });
 

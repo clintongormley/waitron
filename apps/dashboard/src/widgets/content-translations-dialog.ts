@@ -350,6 +350,11 @@ export class ContentTranslationsDialog extends LitElement {
       savableAtOpen: this.#count() > 0 || this.uncertain !== null,
     });
   }
+  #keep(): Batch | null {
+    if (this.uncertain || this.#count()) return null;
+    const batch = this.reader?.drafts.keepSubmission(this.reader.review.languages);
+    return batch?.edits.length ? batch : null;
+  }
   #faults(): Refusal[] {
     return [
       ...this.refused,
@@ -362,13 +367,14 @@ export class ContentTranslationsDialog extends LitElement {
   }
   async #save(): Promise<void> {
     const reader = this.reader;
+    const keep = this.#keep();
     if (
       !reader ||
       this.busy ||
       this.loading ||
       this.reading ||
       this.batchReview.length > 0 ||
-      this.#state().unchanged ||
+      (!keep && this.#state().unchanged) ||
       this.#window()?.hasRejectedEdits
     )
       return;
@@ -378,7 +384,7 @@ export class ContentTranslationsDialog extends LitElement {
       await this.#reveal(invalid.cell);
       return;
     }
-    const submitted = this.uncertain ?? reader.drafts.submission();
+    const submitted = keep ?? this.uncertain ?? reader.drafts.submission();
     if (!submitted.edits.length) return;
     const generation = this.#generation;
     this.busy = true;
@@ -416,11 +422,10 @@ export class ContentTranslationsDialog extends LitElement {
       if (generation !== this.#generation || !this.open || !this.isConnected) return;
       const params = (error as { params?: Record<string, unknown> } | null)?.params ?? {};
       const code = (error as { code?: unknown } | null)?.code;
-      this.uncertain =
-        typeof code !== "string" || code.startsWith("connection.") || code === "server.internal"
-          ? submitted
-          : null;
-      const message = this.uncertain
+      const unconfirmed =
+        typeof code !== "string" || code.startsWith("connection.") || code === "server.internal";
+      this.uncertain = unconfirmed && !keep ? submitted : null;
+      const message = unconfirmed
         ? t("translations.uncertain")
         : codeMessage(typeof params.causeCode === "string" ? params.causeCode : codeOf(error));
       const cell = submitted.edits.find(
@@ -430,7 +435,7 @@ export class ContentTranslationsDialog extends LitElement {
           edit.language === params.language &&
           edit.field === params.field,
       );
-      if (code === "content.translation_stale") {
+      if (code === "content.translation_stale" || (keep && unconfirmed)) {
         await this.#read(() => reader.refresh());
         if (
           generation === this.#generation &&
@@ -564,7 +569,9 @@ export class ContentTranslationsDialog extends LitElement {
     const reader = this.reader,
       draft = reader?.drafts;
     const config = reader?.page?.config ?? this.config;
-    const action = this.#state();
+    const opening = this.#show === "outdated" && (this.loading || this.reading);
+    const keep = this.#keep() !== null || (opening && !this.uncertain && !this.#count());
+    const action = keep ? { variant: "secondary" as const, unchanged: false } : this.#state();
     const faults = this.#faults();
     const locked = this.busy || this.uncertain !== null;
     const review = reader?.review;
@@ -624,7 +631,7 @@ export class ContentTranslationsDialog extends LitElement {
                 search: this.#pendingSearch ?? this.search,
               },
               this.#kinds,
-              finished && review.total ? undefined : review?.total,
+              this.width === "phone" || (finished && review.total) ? undefined : review?.total,
               locked,
               (code) => this.#name(code),
               (update) => {
@@ -695,8 +702,10 @@ export class ContentTranslationsDialog extends LitElement {
                 variant=${action.variant}
                 ?loading=${this.busy}
                 ?disabled=${action.unchanged || this.loading || this.reading || this.batchReview.length > 0 || Boolean(this.#window()?.hasRejectedEdits) || (!this.uncertain && this.attempted && faults.some((fault) => !this.refused.includes(fault)))}
-                @click=${() => void this.#save()}
-                >${t(this.uncertain ? "translations.retry_batch" : last ? "action.save" : "translations.save_next")}</wt-button
+                @click=${(event: MouseEvent) => {
+                  if (event.detail <= 1) void this.#save();
+                }}
+                >${t(keep ? "translations.keep_as_is" : this.uncertain ? "translations.retry_batch" : last ? "action.save" : "translations.save_next")}</wt-button
               >`
         }
       </wt-form-actions>
