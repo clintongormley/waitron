@@ -8,6 +8,7 @@ import type { DashboardApi } from "../api/client.js";
 import type {
   TranslationCell,
   TranslationCellRef,
+  TranslationRef,
   TranslationCellEdit,
   TranslationItem,
   TranslationItemPage,
@@ -128,6 +129,26 @@ async function mount(
   await vi.waitFor(() => expect(q(mounted.el, "[data-test=loading]")).toBeNull());
   await settled(mounted.el);
   return { ...mounted, api };
+}
+async function itemLinks(rows: TranslationItem[]) {
+  const api = {
+    getContentTranslationReferences: async () => rows.map(({ kind, id }) => ({ kind, id })),
+    getContentSuggestions: async () => suggestions(),
+    getContentTranslationTargets: async ({ targets }: { targets: TranslationRef[] }) => ({
+      ...result(rows.filter((row) => row.id === targets[0]!.id)),
+    }),
+  } as unknown as DashboardApi;
+  const { el } = await mountWidget<ContentTranslationsDialog>(
+    "dashboard-content-translations-dialog",
+    { open: true, reviewNames: true, initialShow: "everything", config, api },
+  );
+  const links: HTMLAnchorElement[] = [];
+  for (const [index, row] of rows.entries()) {
+    if (index) await click(el, "skip");
+    await vi.waitFor(() => expect(q(el, "a.item-link")?.textContent).toBe(row.name));
+    links.push(q<HTMLAnchorElement>(el, "a.item-link")!);
+  }
+  return { el, links };
 }
 const windowFor = (el: ContentTranslationsDialog) =>
   el.shadowRoot!.querySelector("dashboard-content-translation-window");
@@ -419,6 +440,7 @@ describe("staged translation dialog", () => {
     await vi.waitFor(() => expect(el.open).toBe(false));
   });
   it("retains every editor address, context label and localized kind option", async () => {
+    setLocale("es-ES");
     const rows = [
       target("prod-1", { name: "STAFF Bread" }),
       target("var-1", {
@@ -447,8 +469,7 @@ describe("staged translation dialog", () => {
       target("unit-1", { kind: "unit", name: "portion" }),
     ];
     for (const row of rows) row.cells = row.cells.map((c) => ({ ...c, kind: row.kind }));
-    const { el } = await mount(rows);
-    const links = [...windowFor(el)!.shadowRoot!.querySelectorAll("a")];
+    const { el, links } = await itemLinks(rows);
     expect(
       links.map((link) => [link.getAttribute("aria-label"), link.getAttribute("href")]),
     ).toEqual([
@@ -485,16 +506,7 @@ describe("staged translation dialog", () => {
     expect([kinds.searchPlaceholder, kinds.noResultsLabel]).toEqual(["Buscar", "Sin resultados"]);
   });
   it("opens product and variant editors inside the dashboard while modifier and modified links retain browser handling", async () => {
-    const { el } = await mount([
-      target(),
-      target("variant", { kind: "variant" }),
-      target("list", { kind: "option_list" }),
-    ]);
-    const links = [...windowFor(el)!.shadowRoot!.querySelectorAll("a")];
     const asked: string[] = [];
-    el.addEventListener("wt-edit-product", (event) =>
-      asked.push((event as CustomEvent<{ productId: string }>).detail.productId),
-    );
     const prevented = (link: Element, held: MouseEventInit) => {
       let result = false;
       const guard = (event: Event) => {
@@ -511,11 +523,20 @@ describe("staged translation dialog", () => {
       }
       return result;
     };
-    expect(prevented(links[0]!, {})).toBe(true);
-    expect(prevented(links[1]!, {})).toBe(true);
-    expect(prevented(links[2]!, {})).toBe(false);
-    expect(prevented(links[0]!, { ctrlKey: true })).toBe(false);
-    expect(prevented(links[0]!, { metaKey: true })).toBe(false);
+    for (const row of [
+      target(),
+      target("variant", { kind: "variant" }),
+      target("list", { kind: "option_list" }),
+    ]) {
+      const { el, links } = await itemLinks([row]);
+      el.addEventListener("wt-edit-product", (event) =>
+        asked.push((event as CustomEvent<{ productId: string }>).detail.productId),
+      );
+      const link = links[0]!;
+      expect(prevented(link, { ctrlKey: true })).toBe(false);
+      expect(prevented(link, { metaKey: true })).toBe(false);
+      expect(prevented(link, {})).toBe(row.kind !== "option_list");
+    }
     expect(asked).toEqual(["one", "variant"]);
   });
   it("keeps Missing in and kind before search, sends each selected kind and displays the returned empty page", async () => {

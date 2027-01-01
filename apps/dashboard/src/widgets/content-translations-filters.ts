@@ -57,6 +57,8 @@ export function translationFilters(
     ></wt-combobox>
     <wt-combobox
       name="kind"
+      searchPlaceholder=${t("categories.combobox_search")}
+      noResultsLabel=${t("categories.combobox_no_results")}
       label=${t("content_gaps.kind")}
       .value=${kind ?? ""}
       show-empty-option
