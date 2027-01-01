@@ -326,7 +326,7 @@ handover on the spare.
 Keep this box running while it returns its invoice records and working hours to the main box. Filing with the tax
 agency continues on the main box.
 
-Before the main box wipes this box, open **Download invoices and
+Before the main box wipes this box, use **Download invoices and
 working hours**. Enter the
 email and password of an administrator, or of an account with **Manage boxes**, as they were when
 this box last ran the venue, and the authenticator code if the account uses one, then choose

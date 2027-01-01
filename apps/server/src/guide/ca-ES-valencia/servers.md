@@ -360,7 +360,7 @@ pendent, tria l’enllaç de progrés quan aparega per acabar-lo al servidor de 
 Deixa el servidor encès mentre retorna els registres de facturació i les hores treballades al
 principal. El principal continua enviant registres a Hisenda.
 
-Abans que el principal esborre este servidor, obri **Descarrega les factures i la
+Abans que el principal esborre este servidor, fes servir **Descarrega les factures i la
 jornada laboral**. Escriu l’adreça electrònica i la contrasenya d’un administrador o d’un compte amb **Gestiona els servidors**
 que foren vigents quan este servidor gestionava el local. Afig el codi d’autenticació si el
 compte en fa servir i tria **Descarrega**. També pots iniciar sessió amb una clau d’accés que

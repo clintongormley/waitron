@@ -358,7 +358,7 @@ Mantén este servidor encendido mientras devuelve sus registros de facturación 
 servidor principal.
 El envío a Hacienda continúa en el principal.
 
-Antes de que el servidor principal borre este servidor, abre **Descargar facturas y
+Antes de que el servidor principal borre este servidor, usa **Descargar facturas y
 horas de trabajo**. Introduce el correo electrónico y la contraseña de un administrador, o de una
 cuenta con **Gestionar servidores**, tal como estaban la última vez que este servidor llevó el local,
 y el código del autenticador si la cuenta lo usa, y elige **Descargar**. También puedes elegir
