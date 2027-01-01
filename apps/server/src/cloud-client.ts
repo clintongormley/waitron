@@ -632,8 +632,7 @@ export function createCloudConnection(input: CloudConnectionOptions) {
         )
           throw new AppError("cloud.not_configured", {});
         await authorize();
-        state.remoteAccessEnabled = enabled;
-        await save(state);
+        await services.saveRemoteAccess(state, enabled);
         try {
           await writeTunnelConfiguration(options.tunnelDir, state);
         } catch (error) {

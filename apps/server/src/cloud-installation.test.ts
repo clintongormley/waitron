@@ -379,6 +379,70 @@ it("names a spare source unless access was turned on and later off, and forgets 
   }
 });
 
+it("tells Cloud at once, without waiting for it, that turning access off withdraws the spare", async () => {
+  const f = await installationFixture(undefined, {
+    remoteAccess: () => ({ state: "ready", configuration: {} }),
+  });
+  const path = join(f.stateDir, "cloud/connection.json");
+  const key = generateKeyPairSync("ed25519").publicKey.export({ format: "der", type: "spki" });
+  const emergencySpare = {
+    sourceNodeId: randomUUID(),
+    nodeId: randomUUID(),
+    localPublicKey: key.toString("base64"),
+    cloudPublicKey: key.toString("base64url"),
+    tunnelPublicKey: randomBytes(32).toString("base64"),
+  };
+  const client = createCloudConnection({
+    ...f.options,
+    nodeId: emergencySpare.sourceNodeId,
+    validateEmergencySpare: async () => true,
+  });
+  const saved = async () => JSON.parse(await readFile(path, "utf8"));
+  const sent = () => f.requests.map((request) => [request[2], request[7]]);
+  const named = ["renew", JSON.stringify({ emergencySpare })];
+  const withdrawn = ["renew", "{}"];
+  const idle = () =>
+    vi.waitFor(async () => expect((await saved()).lifecycle).not.toHaveProperty("pending"));
+  try {
+    await f.client.refresh();
+    const state = await saved();
+    delete state.lifecycle.lease;
+    await writeFile(path, JSON.stringify({ ...state, emergencySpare }));
+    f.requests.length = 0;
+    await client.refresh();
+    expect(sent().filter(([action]) => action === "renew")).toEqual([named]);
+    f.requests.length = 0;
+
+    await client.setRemoteAccess(true, async () => {});
+    await client.setOutsideDashboard(false, async () => {});
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    f.delay(() => held);
+    await client.setRemoteAccess(false, async () => {});
+    expect(await saved()).toMatchObject({ remoteAccessEnabled: false });
+    await vi.waitFor(() => expect(sent()).toEqual([withdrawn]));
+    answer();
+    await idle();
+
+    await client.setRemoteAccess(false, async () => {});
+    await client.setRemoteAccess(true, async () => {});
+    expect(sent()).toEqual([withdrawn]);
+
+    f.offline();
+    await client.setRemoteAccess(false, async () => {});
+    await vi.waitFor(async () => expect((await saved()).lifecycle.unavailable).toBe(true));
+    expect(sent()).toEqual([withdrawn, withdrawn]);
+    f.online();
+    await client.refresh(new AbortController().signal);
+    expect(sent().slice(0, 3)).toEqual([withdrawn, withdrawn, withdrawn]);
+    await idle();
+  } finally {
+    await f.close();
+  }
+});
+
 it("aborts an in-flight exchange while keeping its durable intent for retry", async () => {
   const f = await installationFixture();
   let release = () => {};

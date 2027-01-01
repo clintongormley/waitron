@@ -29,7 +29,8 @@ Line numbers and trial patches: lane O, `receipts/a2771/entry6-lines.txt`.
   then never asks for a move. Steps 1 and 2 include these restaurants: the connection, backups and
   emails move, without an address. Cloud lists such a box's access as `unconfigured`, and B reads that,
   so the boxes send each other nothing new. A restaurant that turned access on and later off does not
-  move in a planned change, nor in an emergency once A has renewed: **Connect to Cloud** there.
+  move in a planned change, nor in an emergency once A has renewed: **Connect to Cloud** there. Turning
+  access off sends that renewal at once; if Cloud cannot be reached, the next renewal tells it.
 
 ## How Cloud knows the switch is genuine
 
@@ -93,6 +94,7 @@ files:
 - apps/server/src/boot.handover-destination.test.ts
 - apps/server/src/cloud-boot-connection.ts
 - apps/server/src/cloud-client.ts
+- apps/server/src/cloud-client-services.ts
 - apps/server/src/cloud-emergency-spare.ts
 - apps/server/src/cloud-emergency-stop.test.ts
 - apps/server/src/cloud-handover-box.ts

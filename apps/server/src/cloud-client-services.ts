@@ -16,7 +16,12 @@ import {
   type CloudEmailGrant,
   type PaidMailRetryOutcome,
 } from "./cloud-email.js";
-import { hasLiveLease, installationClient } from "./cloud-installation.js";
+import {
+  canHandOver,
+  hasLiveLease,
+  installationClient,
+  pendingRequest,
+} from "./cloud-installation.js";
 import { fetchOwnerRecovery, ownerRecoveryBinding } from "./cloud-owner-recovery.js";
 import { refreshStaffCertificate } from "./cloud-staff-certificate.js";
 import {
@@ -206,6 +211,18 @@ export function createCloudClientServices({
 
   return {
     runSwitch,
+    /** Until a renewal names no spare, Cloud would open the address again on a spare that takes over. */
+    async saveRemoteAccess(state: SavedCloudState, enabled: boolean) {
+      const named = state.emergencySpare && canHandOver(state);
+      state.remoteAccessEnabled = enabled;
+      const withdrawn = named && !canHandOver(state);
+      if (withdrawn)
+        (state.lifecycle ??= { unavailable: false, revoked: false }).pending =
+          pendingRequest("renew");
+      await save(state);
+      // Not awaited: the switch never waits for Cloud. The connection job sends a failed one again.
+      if (withdrawn) void leaseState().catch(() => {});
+    },
     leaseState,
     recordRefusal,
     async sameTaxId(taxId: string, letters?: string, signal?: AbortSignal) {
