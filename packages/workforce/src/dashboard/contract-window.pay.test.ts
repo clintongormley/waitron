@@ -33,7 +33,11 @@ it.each([true, false])(
     expect(!!root.querySelector('wt-price-input[name="rate"]')).toBe(allowed);
     expect(!!root.querySelector("wt-sum-lines")).toBe(allowed);
     const changes = [...root.querySelectorAll("wt-menu-row")].map((row) => row.description);
-    expect(changes).toContain(allowed ? "36 h · Floor · €12.50 an hour" : "36 h · Floor");
+    expect(changes).toContain(
+      allowed
+        ? "36 h · Floor · €12.50 an hour\nRest between working days: 10 h → 12 h"
+        : "36 h · Floor\nRest between working days: 10 h → 12 h",
+    );
     expect(changes).toContain(allowed ? "40 h · Floor · €11.00 an hour" : "40 h · Floor");
     await type("hours", "20");
     await save();
@@ -79,7 +83,7 @@ it("shows the planned raise on a later hours change before saving both contracts
   await apply();
   expect([...root.querySelectorAll("wt-menu-row")].map((row) => row.description)).toEqual([
     "22 h · Floor · €12.50 an hour",
-    "36 h · Floor · €12.50 an hour",
+    "36 h · Floor · €12.50 an hour\nRest between working days: 10 h → 12 h",
     "40 h · Floor · €11.00 an hour",
   ]);
 });
