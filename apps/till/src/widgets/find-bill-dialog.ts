@@ -497,11 +497,10 @@ export class TillFindBillDialog extends LitElement {
                       data-reopen-bill
                       size="row"
                       check-position="none"
-                      chevron
                       .label=${t("split.action")}
                       .disabled=${this.busy || this.paymentSending || this.unconfirmed || this.cardUnanswered}
                       @click=${() => this.#reopen()}
-                      ><wt-icon slot="leading" name="menu-map"></wt-icon
+                      ><wt-icon slot="leading" name="menu-undo"></wt-icon
                     ></wt-choice-tile>`
               }
               ${
