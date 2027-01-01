@@ -49,18 +49,18 @@ the same reason; it is stated at both sites. The till's Payments are paused dial
 (`apps/till/src/widgets/payments-paused-dialog.ts`) shows the strip's own words, hint included, and
 points at the strip's statement.
 
-_2027-01-01, A2785. The low-space refusal in the bell now tells you to free disk space and
-says when scheduled backups restart. The email still gives the two sizes without a next step
-(`apps/dashboard/src/i18n/alert-messages.ts`, `backup.run_stopped`, and
-`packages/ui-core/src/email/i18n/box-emails.ts`, `BACKUP_REFUSED_EMAIL_WORDS`)._
-
 A third exception, the owner's of 2026-10-28 (A1167 slice 1): the two backup-room alerts originally named no
-next step. They are «Low disk space: the box deleted its oldest backup ({date}).» (or its {count}
+next step. The original messages were «Low disk space: the box deleted its oldest backup ({date}).» (or its {count}
 oldest backups), with «({date} to {lastDate})» when they were taken on different days and «Backup not made: it needs {needed} free and the disk has {available}.», on the
 bell and in their emails (`backup.archives_deleted` and the `spaceLow` variant of
 `backup.run_stopped` in `apps/dashboard/src/i18n/alert-messages.ts`; `BACKUP_DELETED_EMAIL_WORDS`
 and `BACKUP_REFUSED_EMAIL_WORDS` in `apps/server/src/i18n/box-emails.ts`). The owner's reason: “the
 more you say, the less people will read”, so no tips and no rule explanations in the alerts.
+
+_2027-01-01, A2785. Only the low-space refusal in the bell changed. It tells you to free disk space and
+says when scheduled backups restart. The email still gives the two sizes without a next step
+(`apps/dashboard/src/i18n/alert-messages.ts`, `backup.run_stopped`, and
+`packages/ui-core/src/email/i18n/box-emails.ts`, `BACKUP_REFUSED_EMAIL_WORDS`)._
 
 A fourth exception, the owner's of 2026-11-10 (A405 PR 4, #2678): when a print-queue Reprint has
 nowhere to go because its printer is disabled, the dialog says only that

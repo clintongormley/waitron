@@ -320,7 +320,7 @@ describe("each block's first line and its button", () => {
       stream: stream({ state: "off", reason: "start_failed", stateSince: BEFORE, toCloud: true }),
     });
     expect(failed.copy?.button?.action).toBe("restart_copy");
-    expect(failed.continuous?.reason).toContain("Waitron Cloud");
+    expect(failed.continuous?.reason).toContain("Waitron Cloud.");
   });
 
   it("gives the cause without repeating the failed start", () => {
@@ -985,7 +985,7 @@ it.each([...LANGUAGES, "eu-ES"])(
       const bell = alertMessage("backup.stream_refused", params, locale);
       expect(bell).toBe(`${found.copy?.line}. ${found.continuous?.reason}`);
       expect(bell).toContain(t("backup.front.change_location", locale));
-      expect(bell).toContain(t("stream.status.state", locale));
+      expect(bell.split(". ").at(-1)).toContain(t("stream.status.state", locale));
       expect(bell.includes("Waitron Cloud")).toBe(!!params.toCloud);
     }
   },
@@ -1051,6 +1051,7 @@ it.each([...LANGUAGES, "eu-ES"])(
       const bell = alertMessage(code, params, locale);
       expect(bell).toBe(`${found.copy?.line}. ${found.continuous?.reason}`);
       expect(bell).toContain(t("backup.front.change_location", locale));
+      expect(bell.split(". ").at(-1)).toContain(t("stream.status.state", locale));
     }
     const code = "backup.stream_settings_unusable";
     for (const params of [{ toCloud: true }, { toSpare: true }]) {

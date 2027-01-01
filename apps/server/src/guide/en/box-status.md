@@ -275,7 +275,7 @@ not one its time service made.
 
 This page cannot remove other files or move your data to a larger disk.
 
-When the bell says the last backup failed because the disk is too full, open **Box status → Box** and check **Disk space**. Use **Free**
+When the bell says the last backup wasn’t saved because the disk is too full, open **Box status → Box** and check **Disk space**. Use **Free**
 if it is available, or leave without pressing it to skip cleanup. Freeing space does not start a
 backup. If the cleanup is not enough, **Free** cannot remove other files for you; keep your
 database, backup encryption key and saved backups.
