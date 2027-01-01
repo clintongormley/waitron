@@ -340,7 +340,7 @@ it("offers Recount again when later cash makes the latest count stale", async ()
 });
 
 it.each(["read", "finish"] as const)(
-  "offers another sign-in when the %s is refused for its drawer grant",
+  "keeps the operator signed in when the %s is refused",
   async (stage) => {
     setLocale("en-GB");
     const requests = api();
@@ -355,16 +355,16 @@ it.each(["read", "finish"] as const)(
       printerId: "bar",
     });
     if (stage === "finish") await press(el, "finish");
-    await vi.waitFor(() =>
-      expect(footerError(el)).toBe(
-        "Closing this drawer requires the Open cash drawers permission.",
-      ),
-    );
-    const signingOut = vi.fn();
-    el.addEventListener("logout", signingOut);
-    expect(action(el, "sign-in")?.textContent?.trim()).toBe("Log out");
-    await press(el, "sign-in");
-    expect(signingOut).toHaveBeenCalledOnce();
+    if (stage === "read") {
+      await vi.waitFor(() =>
+        expect(el.shadowRoot!.querySelector("[data-first-read-retry]")).toBeTruthy(),
+      );
+    } else {
+      await vi.waitFor(() =>
+        expect(footerError(el)).toBe(codeMessage("authorization.not_permitted", currentLocale())),
+      );
+    }
+    expect(action(el, "sign-in")).toBeNull();
     expect(requests.openDrawer).not.toHaveBeenCalled();
   },
 );

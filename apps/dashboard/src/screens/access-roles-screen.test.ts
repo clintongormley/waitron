@@ -37,6 +37,7 @@ it.each(["en-GB", "es-ES"])("offers permission help and guide links (%s)", async
   );
   q(el, "create").click();
   await el.updateComplete;
+  expect(q(el, "permission-cash.drawer")).toBeNull();
   expect
     .soft(
       ["apply", "approve", "manage"].map((action) =>

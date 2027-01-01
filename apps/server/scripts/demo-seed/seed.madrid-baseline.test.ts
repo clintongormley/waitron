@@ -1528,7 +1528,7 @@ for (const locale of ["en", "es"] as const) {
       };
       const roleDefaults = {
         admin: [],
-        staff: ["payment.take", "cash.drawer", "adjustment.apply"],
+        staff: ["payment.take", "adjustment.apply"],
         supervisor: [
           "payment.take",
           "sale.void",
@@ -1537,7 +1537,6 @@ for (const locale of ["en", "es"] as const) {
           "order.custom_item",
           "venue.view",
           "report.view",
-          "cash.drawer",
           "workforce.correct",
           "adjustment.apply",
           "adjustment.approve",
@@ -1559,7 +1558,6 @@ for (const locale of ["en", "es"] as const) {
           "report.export",
           "report.view",
           "hardware.manage",
-          "cash.drawer",
           "fiscal.view",
           "invoice.inspect",
           "workforce.correct",

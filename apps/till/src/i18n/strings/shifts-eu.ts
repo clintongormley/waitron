@@ -167,10 +167,7 @@ export const basqueShifts = {
   "drawer_entry.opens_drawer": " · tiradera irekiko da",
   "drawer_entry.reopen": "Tiradera aldatu da.",
   "drawer_entry.reused": "Mugimendu hau beste datu batzuekin bidali da dagoeneko.",
-  "drawer_entry.permission":
-    "Tiradera honetan eskudirua erregistratzeko «Ireki diru-tiraderak» baimena behar da.",
   "drawer_close.heading": "Itxi tiradera",
-  "drawer_close.permission": "Tiradera hau ixteko «Ireki diru-tiraderak» baimena behar da.",
   "drawer_close.use_key": "Ireki tiradera giltzarekin.",
   "drawer_close.key_if_needed": "Tiradera itxita geratzen bada, erabili giltza.",
   "drawer_close.step_one": "1/2 urratsa",

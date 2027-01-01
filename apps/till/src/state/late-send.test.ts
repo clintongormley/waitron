@@ -423,7 +423,7 @@ describe("isLateSendManagerRefusal", () => {
   });
 
   it.each([
-    ["another permission", { code: "authorization.not_permitted", permission: "cash.drawer" }],
+    ["another permission", { code: "authorization.not_permitted", permission: "payment.take" }],
     ["no permission", { code: "authorization.not_permitted" }],
     ["another code", { code: "pin.invalid", permission: "venue.configure" }],
     ["no object", undefined],

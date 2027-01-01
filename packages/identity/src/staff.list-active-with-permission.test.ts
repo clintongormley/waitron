@@ -37,7 +37,7 @@ describe("listActivePersonsWithPermission", () => {
     await seedPerson(suite.db, "Fina", "supervisor", "pending");
 
     const rows = await withTransaction(suite.db, (tx) =>
-      listActivePersonsWithPermission(tx, "cash.drawer"),
+      listActivePersonsWithPermission(tx, "payment.take"),
     );
 
     expect(rows).toEqual([

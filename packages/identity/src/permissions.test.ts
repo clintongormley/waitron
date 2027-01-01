@@ -29,6 +29,7 @@ describe("approved permission names preserve default holders", () => {
 
   it("retires the replaced identifiers from every role", () => {
     for (const permission of [
+      "cash.drawer",
       "sale.take_payment",
       "device.manage",
       "printer.manage",
@@ -60,9 +61,9 @@ describe("approved permission names preserve default holders", () => {
 });
 
 describe("roleHasPermission", () => {
-  it("gives staff only the core permissions to take a payment and use the drawer", () => {
+  it("gives staff only the core permission to take a payment", () => {
     for (const p of PERMISSIONS) {
-      if (p === "payment.take" || p === "cash.drawer") continue;
+      if (p === "payment.take") continue;
       expect(roleHasPermission("staff", p)).toBe(false);
     }
   });
@@ -170,12 +171,6 @@ describe("roleHasPermission", () => {
     expect(roleHasPermission("staff", "hardware.manage")).toBe(false);
     expect(roleHasPermission("supervisor", "hardware.manage")).toBe(false);
   });
-  it("grants cash.drawer to staff, supervisors, managers and admins (cash-drawer authorization)", () => {
-    expect(roleHasPermission("supervisor", "cash.drawer")).toBe(true);
-    expect(roleHasPermission("manager", "cash.drawer")).toBe(true);
-    expect(roleHasPermission("admin", "cash.drawer")).toBe(true);
-    expect(roleHasPermission("staff", "cash.drawer")).toBe(true);
-  });
   it("grants hardware.manage to manager and admin only (printing subsystem central management)", () => {
     expect(roleHasPermission("manager", "hardware.manage")).toBe(true);
     expect(roleHasPermission("admin", "hardware.manage")).toBe(true);
@@ -244,7 +239,7 @@ describe("permissionsForRole", () => {
   it("spans core + module permissions from explicit declarations", () => {
     // Registered here too so this test does not depend on the order it runs in.
     registerModulePermissions([{ permission: "booking.manage", defaultHolders: ["manager"] }]);
-    expect(permissionsForRole("staff")).toEqual(["payment.take", "cash.drawer"]);
+    expect(permissionsForRole("staff")).toEqual(["payment.take"]);
     expect(permissionsForRole("supervisor")).toContain("report.view");
     expect(permissionsForRole("supervisor")).not.toContain("booking.manage");
     expect(permissionsForRole("manager")).toContain("booking.manage");
@@ -276,7 +271,6 @@ describe("explicit permission declarations", () => {
       "sale.refund": supervisors,
       "sale.rectify": supervisors,
       "order.custom_item": supervisors,
-      "cash.drawer": all,
       "report.view": supervisors,
       "venue.view": supervisors,
       "person.manage": ["manager"],
@@ -294,8 +288,9 @@ describe("explicit permission declarations", () => {
       "personal_data.export": [],
       "node.manage": [],
     });
-    expect(defaultPermissionsFor("staff")).toEqual(["payment.take", "cash.drawer"]);
+    expect(defaultPermissionsFor("staff")).toEqual(["payment.take"]);
     expect(isDeclaredPermission("payment.take")).toBe(true);
+    expect(isDeclaredPermission("cash.drawer")).toBe(false);
   });
   it("Admin holds a permission registered after start", () => {
     registerModulePermissions([{ permission: "synthetic.later", defaultHolders: [] }]);

@@ -33,14 +33,14 @@ describe("overrideToCheck", () => {
   it("names the override of an operator who lacks the permission", async () => {
     const session = await sessionOf("staff");
     await withTransaction(suite.db, (tx) =>
-      removeBuiltInPermissionForTest(tx, "staff", "cash.drawer"),
+      removeBuiltInPermissionForTest(tx, "staff", "payment.take"),
     );
     const override = { personId: await seedPerson(suite.db, "supervisor"), pin: "1234" };
 
     expect(
       await overrideToCheck(
         suite.db,
-        { sessionId: session.id, permission: "cash.drawer" },
+        { sessionId: session.id, permission: "payment.take" },
         override,
       ),
     ).toBe(override);
@@ -49,7 +49,7 @@ describe("overrideToCheck", () => {
   it("names none for an operator who holds the permission, unless it is checked anyway", async () => {
     const session = await sessionOf("supervisor");
     const override = { personId: await seedPerson(suite.db, "supervisor"), pin: "1234" };
-    const authz = { sessionId: session.id, permission: "cash.drawer" as const };
+    const authz = { sessionId: session.id, permission: "payment.take" as const };
 
     expect(await overrideToCheck(suite.db, authz, override)).toBeUndefined();
     expect(await overrideToCheck(suite.db, authz, override, true)).toBe(override);
@@ -61,7 +61,7 @@ describe("overrideToCheck", () => {
 
     const toCheck = await overrideToCheck(
       suite.db,
-      { sessionId: session.id, permission: "cash.drawer" },
+      { sessionId: session.id, permission: "payment.take" },
       { personId: await seedPerson(suite.db, "supervisor"), pin: "1234" },
     );
 

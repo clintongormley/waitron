@@ -478,9 +478,8 @@ around A4 printing).
   normalises and deduplicates its bounded list of eight).
 
 - The dashboard's "Test open drawer" calibration
-  (`POST /management-api/printers/:id/test-drawer`) opens any active printer's drawer for a
-  manager holding both `hardware.manage` and `cash.drawer`, with no per-till check — left as it
-  is (owner, 2026-10-02).
+  (`POST /management-api/printers/:id/test-drawer`) opens any active printer's drawer with
+  `hardware.manage` (A2780, 2027-01-01). There is no per-till check (owner, 2026-10-02).
 
 - **A receipt prints in one language; the venue's is the default, and staff may choose another
   at the till (C113, owner 2026-09-30, #1014; amended by A497, owner 2026-10-11).** The venue's

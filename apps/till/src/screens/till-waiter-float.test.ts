@@ -19,6 +19,7 @@ import {
   resetPage,
   tokenColour,
 } from "../widgets/test-helpers.js";
+import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import type { TillShell } from "../widgets/till-shell.js";
 import "../till-app.js";
@@ -454,7 +455,12 @@ it("locks the amount while a withdrawal is sent and resends the same submission 
   expect(tiles().some((tile) => tile.disabled)).toBe(false);
 
   await userEvent.click(page.getByRole("button", { name: /^Take €50\.00/ }));
-  await expect.element(page.getByRole("button", { name: "Log out" })).toBeVisible();
+  await expect
+    .element(
+      page.getByText(codeMessage("authorization.not_permitted", currentLocale()), { exact: true }),
+    )
+    .toBeVisible();
+  expect(el.shadowRoot!.textContent).not.toContain(t("action.logout"));
   await userEvent.click(page.getByRole("button", { name: /^Take €50\.00/ }));
   await vi.waitFor(() => expect(closed).toHaveBeenCalledOnce());
   const sent = api.withdrawWaiterFloat.mock.calls.map(([body]) => body);
@@ -550,19 +556,6 @@ it("keeps a typed amount to cents and shows nothing to take once it is cleared",
   await userEvent.keyboard("{Enter}");
   await el.updateComplete;
   expect(api.withdrawWaiterFloat).not.toHaveBeenCalled();
-});
-
-it("offers Log out when the signed-in person may not take a float", async () => {
-  setLocale("en-GB");
-  const api = floatApi({
-    withdrawWaiterFloat: vi.fn().mockRejectedValue({ code: "authorization.not_permitted" }),
-  });
-  const { el } = await mountFloat(api, "withdraw");
-  const logout = vi.fn();
-  el.addEventListener("logout", logout);
-  await userEvent.keyboard("{Enter}");
-  await userEvent.click(page.getByRole("button", { name: "Log out" }));
-  expect(logout).toHaveBeenCalledOnce();
 });
 
 it.each([

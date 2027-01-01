@@ -140,7 +140,6 @@ export class TillDrawerCash extends LitElement {
   @property({ type: Boolean }) opensDrawer = false;
   @state() private draft = { kind: "" as Direction, amount: "", reason: "" };
   @state() private busy = false;
-  @state() private switchOperator = false;
   @state() private refusals: Partial<Record<Field | "request", string>> = {};
   readonly #feedback = new AmountFeedback(this);
   #leave?: ReturnType<typeof draftScopeFor<typeof this.draft>>;
@@ -192,11 +191,9 @@ export class TillDrawerCash extends LitElement {
       };
       void this.#feedback.focus(this.renderRoot);
     } else {
-      this.switchOperator = code === "authorization.not_permitted";
       this.refusals = {
-        request: this.switchOperator
-          ? t("drawer_entry.permission")
-          : code === "drawer.assignment_changed" || code === "drawer.no_printer"
+        request:
+          code === "drawer.assignment_changed" || code === "drawer.no_printer"
             ? t("drawer_entry.reopen")
             : code === "submission.id_reused"
               ? t("drawer_entry.reused")
@@ -230,7 +227,6 @@ export class TillDrawerCash extends LitElement {
     if (this.busy || saveActionState(this.#leave?.scope).unchanged) return;
     this.#feedback.press();
     this.refusals = {};
-    this.switchOperator = false;
     const { amount, reason, errors } = this.#checks();
     if (!kind || amount === null || errors.reason) {
       await this.#feedback.focus(this.renderRoot);
@@ -387,15 +383,6 @@ export class TillDrawerCash extends LitElement {
           </form>
           <wt-foot-button-bar slot="footer">
             ${formMessage(this.#feedback.message(errors, fields), "message")}
-            ${
-              this.switchOperator
-                ? html`<wt-button
-                    variant="secondary"
-                    @click=${() => this.dispatchEvent(new CustomEvent("logout", { bubbles: true, composed: true }))}
-                    >${t("action.logout")}</wt-button
-                  >`
-                : nothing
-            }
             <wt-button
               data-cash-action="save"
               variant="primary"

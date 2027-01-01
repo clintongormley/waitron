@@ -707,7 +707,7 @@ signed-in operator; cancelling a bill (**Close without paying**) needs `sale.voi
 receipt or the cancel files a cancellation of the receipt (no payment, no
 customer named, no corrective or replacement; CANCEL-UNSERVED, 2026-11-26) and `sale.rectify` (C126) when it files
 a corrective, neither of which staff hold, from the operator or from someone
-holding it who enters their PIN, as an unpaid departure, a bill refund and opening the drawer accept (B33);
+holding it who enters their PIN, as unpaid departures and bill refunds accept (B33);
 collecting, like every route that takes
 a payment, and Reopen bill need `payment.take` (C128; Reopen bill, A1887, owner 2026-12-06), which
 every built-in role holds by default. Closing a bill with nothing left to pay takes no
@@ -755,8 +755,8 @@ was (W100).
   Delete answers `device.unauthorized` (`requireSession`,
   `apps/server/src/till-session.ts`). A profile without
   `open-cash-drawer` is refused `device.forbidden_action` (`assertDeviceCapability`,
-  `apps/server/src/device-session.ts`); the operator always needs
-  `cash.drawer` or the PIN of someone holding it; then the device's drawer must resolve, through
+  `apps/server/src/device-session.ts`). Inside the transaction, `assertStillSignedIn` checks the
+  session again. The device's drawer must resolve, through
   `resolveDrawerPrinter`, to an active printer (`drawer.no_printer`) that has a drawer
   (`drawer.not_attached`). The till shows the button only where the device equipment answer's
   `opensDrawer` is true (`deviceOpensDrawer`: the same `drawerPrinter` check, the profile's
@@ -795,9 +795,8 @@ it entered a drawer or a waiter’s float. See the dashboard cases in
 
 The dashboard's "Test open drawer" calibration,
 `POST /management-api/printers/:id/test-drawer` (`apps/server/src/print-printers-routes.ts`), opens any
-active printer's drawer for a manager holding both `hardware.manage` and `cash.drawer`, with no
-device behind it: its audit row names the printer and the manager and no device. The owner chose to
-leave it as it is (2026-10-02, B29).
+active printer's drawer with `hardware.manage` (A2780, section 6). The audit row names the
+printer and the person who opened the drawer. It has no device.
 
 Printing never opens the cash drawer. A cash payment taken for a drawer, or a card hand-keyed on a machine Waitron does
 not talk to (its slip is kept in the drawer, owner 2026-10-01), enqueues a separate audited `drawer`
@@ -1186,7 +1185,7 @@ for the authenticator code, after a right password), `google.second_factor_requi
 Google sign-in) and `authorization.not_permitted` (403 from handover preparation and activation, emergency switch, the waiting
 box's carry-on (`apps/server/src/carry-on.ts`) and `GET /management-api/membership` when the password and code are right but the person lacks the
 permission, from the box-join Check and approve routes
-(`apps/server/src/box-join-api.ts`) when a signed-in person lacks `node.manage`, and from the drawer, refund, unpaid-departure, close-without-paying, cancel and late-send overrides (`authorize`,
+(`apps/server/src/box-join-api.ts`) when a signed-in person lacks `node.manage`, and from the refund, unpaid-departure, close-without-paying, cancel and late-send overrides (`authorize`,
 `packages/identity/src/authorize.ts`) when the PIN is right but the
 person lacks the permission). The adjustment approver answers `adjustment.approval_required` for a
 right PIN that the approval does not admit (`apps/server/src/adjustments-apply.ts`). Guards: the one-answer cases in `packages/identity/src/manager-login.test.ts` and
@@ -2959,8 +2958,8 @@ profile's default drawer, not by following its receipt printer, and only when it
 `open-cash-drawer` and that printer is active and has a drawer (`drawerPrinter` and
 `resolveDrawerPrinter`, `apps/server/src/receipt-print.ts`). `take-cash` decides whether a device
 takes cash at all (`assertTakesCash`, `apps/server/src/device-session.ts`, refusing
-`device.cash_not_allowed`). The manual open needs a session on an active device, the profile's
-`open-cash-drawer`, and always `cash.drawer` or the PIN of someone holding it, and opens the same
+`device.cash_not_allowed`). The manual open needs a session on an active device with
+`open-cash-drawer` in its profile. It opens the same
 drawer the automatic paths would; the one exception is the dashboard's "Test open drawer"
 calibration. Drawer jobs cannot be manually resent. Guards, weaker than the rule: the drawer, cash, refund, calibration and resend suites
 listed in the detail cover only named routes or functions; nothing stops a new route queuing a
@@ -3081,7 +3080,7 @@ start report includes the error code, version, time and count. Anyone who can re
   jobs; documents contain no drawer commands and connected-card payments open nothing.** Device drawer
   choice precedes profile default, never follows receipt printer; require active printer with drawer
   and profile `open-cash-drawer`. Taking cash separately requires `take-cash` through `assertTakesCash`.
-  Manual open needs an active device/session plus `cash.drawer` or the PIN of someone holding it and uses that same
+  Manual open needs a signed-in session on an active device and uses that same
   drawer. Dashboard calibration and cash refunds from a selected drawer can open it without
   a device. Never manually resend drawer jobs.
   Guards, weaker than the rule: named drawer/cash/refund/calibration/resend suites only; new routes unguarded. [Detail](conventions-ui.md).

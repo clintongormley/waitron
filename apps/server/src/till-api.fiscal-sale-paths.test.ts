@@ -3406,7 +3406,7 @@ describe("a hand-keyed card payment opens the drawer of the device that took it,
         pinHash: hashPin("5555"),
         role: "supervisor",
       });
-      expect(permissionsForRole("supervisor")).toContain("cash.drawer");
+      expect(permissionsForRole("supervisor")).not.toContain("cash.drawer");
       const profileId = await seedProfileFF("pos", [
         "open-cash-drawer",
         "print-receipt",

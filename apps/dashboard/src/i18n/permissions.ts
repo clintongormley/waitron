@@ -40,11 +40,6 @@ export const PERMISSION_TEXT: Readonly<Record<string, PermissionText>> = {
     label: "permission.order.custom_item",
     help: "permission.order.custom_item.help",
   },
-  "cash.drawer": {
-    area: "sales",
-    label: "permission.cash.drawer",
-    help: "permission.cash.drawer.help",
-  },
   "adjustment.apply": {
     area: "sales",
     label: "permission.adjustment.apply",
