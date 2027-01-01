@@ -299,6 +299,8 @@ La pàgina no té els grups **Variants** ni **Extres i opcions**, perquè una va
 i d’opcions del seu producte. **Obri** apareix quan la variant s’ha guardat, i espera mentres el producte
 té canvis sense guardar, perquè eixir del producte els perdria: guarda primer el producte.
 
+Si algú afig una variant mentre tens el producte obert, en guardar es conserven la variant i els preus de les cartes.
+
 Tria **Elimina** en una variant guardada per marcar-la com a **S’eliminarà en guardar**. Tria **Conserva** per
 desfer l’elecció abans de guardar. **Trau** descarta una variant que encara no has guardat.
 Revisa les llistes d’extres que s’indiquen abans de guardar. En guardar, la variant es trau d’estes llistes.

@@ -265,8 +265,8 @@ describe("variant save", () => {
   });
   it("allows a new variant to take the name of one the save removes", async () => {
     const lemonade = await make("Lemonade");
-    await variants(lemonade, [variant("Small")]);
-    await variants(lemonade, [variant("Small")]);
+    const [old] = await variants(lemonade, [variant("Small")]);
+    await variants(lemonade, [variant("Small"), { ...old!, active: false }]);
     const listed = await app((tx) => listProductVariants(tx, lemonade));
     expect(listed.map((v) => [v.name, v.active])).toEqual([
       ["Small", true],
@@ -373,7 +373,13 @@ describe("product editor save", () => {
   });
   it("lets a new variant take the name of one the save removes", async () => {
     const saved = await save(null, body("Lemonade", [editorVariant("Small")]));
-    const after = await save(saved.id, body("Lemonade", [editorVariant("Small")]));
+    const after = await save(
+      saved.id,
+      body("Lemonade", [
+        editorVariant("Small"),
+        { ...editorVariant("Small", saved.variants[0]!.id), active: false },
+      ]),
+    );
     expect(after.variants.map((v) => [v.name, v.active])).toEqual([
       ["Small", true],
       ["Small", false],

@@ -300,6 +300,8 @@ The page has no **Variants** or **Extras and options** group, because a variant 
 and options lists. **Open** appears once the variant has been saved, and it waits while the product
 has unsaved changes, because leaving the product would lose them: save the product first.
 
+If someone adds a variant while you have the product open, saving keeps that variant and its menu prices.
+
 Choose **Delete** on a saved variant to mark it **Deleted when saved**. Choose **Keep** to
 undo the choice before saving. **Remove** drops a variant you have yet to save.
 Check any extras lists named before you save. Saving removes the variant from those lists.

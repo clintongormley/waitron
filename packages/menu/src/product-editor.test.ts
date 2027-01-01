@@ -153,7 +153,7 @@ describe("one save builds one query on the content-language setting", () => {
 
   it("by a variant save of three named variants", async () => {
     const reads = await withTransaction(fx.db, async (tx) => {
-      const { id } = await saveProductEditor(tx, null, input, "en");
+      const { id } = await saveProductEditor(tx, null, { ...input, variants: [] }, "en");
       const counting = countingSettingsReads(tx);
       await setProductVariants(
         counting.tx,
@@ -890,8 +890,10 @@ describe("a removed variant in the parent's editor", () => {
 
   it("reads back with active false, and saving the read value back keeps it Inactive", async () => {
     const saved = await save(null, input);
-    // Large is left out of the body, which is how a variant is removed.
-    await save(saved.id, { ...saved, variants: [saved.variants[0]!] });
+    await save(saved.id, {
+      ...saved,
+      variants: [saved.variants[0]!, { ...saved.variants[1]!, active: false }],
+    });
     const value = await read(saved.id);
     expect(flags(value)).toEqual([
       { name: "Small", active: true },
@@ -1068,7 +1070,7 @@ it("round-trips real category, extras and options associations in the order they
       tx,
       saved.id,
       {
-        ...input,
+        ...reread,
         categoryId: associations.category.id,
         modifiers: [sent[1]!],
       },
@@ -1864,7 +1866,7 @@ it("stores repeated allergen kinds once through create and update", async () => 
   );
   expect(created.allergens).toEqual(wanted);
   const updated = await withTransaction(fx.db, (tx) =>
-    saveProductEditor(tx, created.id, { ...input, allergens: repeated }, "en"),
+    saveProductEditor(tx, created.id, { ...created, allergens: repeated }, "en"),
   );
   expect(updated.allergens).toEqual(wanted);
 });

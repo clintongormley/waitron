@@ -319,6 +319,8 @@ los grupos **Variantes** ni **Extras y opciones**, porque una variante siempre u
 producto. **Abrir** aparece cuando la variante se ha guardado, y espera mientras el producto tiene
 cambios sin guardar, porque salir del producto los perdería: guarda primero el producto.
 
+Si alguien añade una variante mientras tienes el producto abierto, al guardar se conservan esa variante y sus precios en las cartas.
+
 Elige **Eliminar** en una variante guardada para marcarla como **Se elimina al guardar**.
 Elige **Conservar** para deshacer la elección antes de guardar. En una variante sin guardar,
 **Eliminar** la quita de la lista directamente.
