@@ -1655,6 +1655,34 @@ describe("ordered translation references", () => {
     expect(await (await read(both)).json()).toEqual([]);
   });
 
+  it("finds out-of-date items by kind, search and permission", async () => {
+    const refs = await many(3);
+    const course = { kind: "course", id: "first" };
+    await suite.db
+      .insert(kitchenCourses)
+      .values({ id: course.id, name: "Staff course", customerNames: { es: "One", en: "First" } });
+    for (const ref of refs)
+      await suite.db
+        .update(units)
+        .set({ name: { es: "One", en: "Piece" } })
+        .where(eq(units.id, ref.id));
+    const old = refs.slice(0, 2).sort((a, b) => (a.id < b.id ? -1 : 1));
+    for (const ref of old)
+      await suite.db
+        .update(units)
+        .set({ name: { es: ref === refs[0] ? "Two" : "Three", en: "Piece" } })
+        .where(eq(units.id, ref.id));
+    await suite.db.update(kitchenCourses).set({ customerNames: { es: "Two", en: "First" } });
+    const found = async (query = "") =>
+      (await read("show=outdated&language=en&language=ca" + query)).json();
+    expect(await found()).toEqual([...old, course]);
+    expect(await found("&kind=unit")).toEqual(old);
+    expect(await found("&search=Two&kind=unit")).toEqual([refs[0]]);
+    expect(await (await read("show=outdated&language=ca")).json()).toEqual([]);
+    await app((tx) => removeBuiltInPermissionForTest(tx, "manager", "venue.configure"));
+    expect(await found()).toEqual(old);
+  });
+
   it.each([
     "show=other&language=en",
     "show=review&language=fr",

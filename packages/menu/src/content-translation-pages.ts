@@ -33,6 +33,7 @@ import type {
 } from "./content-translation-types.js";
 import { offeredSuggestions, missingWithoutSuggestion } from "./content-suggestion-store.js";
 import { suggestionRef } from "./content-suggestion-collect.js";
+import { outOfDateItems } from "./content-translation-sources.js";
 import "./errors.js";
 
 function keys(
@@ -160,7 +161,12 @@ function filtered(
   kinds: readonly TranslationRef["kind"][],
   missingLanguages = mainContentLanguages(settings.config.languages),
   withoutSuggestion = sql`1`,
+  outdatedIn?: readonly string[],
 ): SQL {
+  const outdated = outdatedIn
+    ? sql`(kind, id) in (select kind, id from (${outOfDateItems(settings.config)})
+        where language in (select value from json_each(${JSON.stringify(outdatedIn)})))`
+    : sql`1`;
   const missingIn =
     filter.missing.mode === "all"
       ? sql`1`
@@ -181,7 +187,7 @@ function filtered(
   return sql`with candidates as (${namedRows(undefined, filter.kind ? kinds.filter((kind) => kind === filter.kind) : kinds, settings)}), filtered as (
     select kind, id, name, owner, owner_name, owner_kind, ${POSITION} as position from candidates
     where ${LIVE_CANDIDATE} and (kind <> 'included_menu' or exists (select 1 from json_each(names)))
-      and ${missingIn} and ${search}
+      and ${missingIn} and ${outdated} and ${search}
   )`;
 }
 type ItemRow = Pick<NamedRow, "kind" | "id" | "name" | "owner" | "owner_name" | "owner_kind">;
@@ -285,7 +291,7 @@ export async function listTranslationReferences(
 ): Promise<TranslationRef[]> {
   const settings = await readTranslationEditorSettings(tx, context);
   const { show, ...selection } = query;
-  if (!["review", "missing", "everything"].includes(show)) invalid();
+  if (!["review", "outdated", "missing", "everything"].includes(show)) invalid();
   const checked = checkedQuery(
     { ...selection, missing: { mode: show === "missing" ? "any" : "all" } },
     settings,
@@ -305,6 +311,7 @@ export async function listTranslationReferences(
     show === "missing"
       ? await missingWithoutSuggestion(tx, settings, kinds, sql`language.value`, sql`candidates.id`)
       : undefined,
+    show === "outdated" ? filter.languages : undefined,
   );
   const { rows } = await tx.execute<Pick<ItemRow, "kind" | "id">>(
     sql`${source} select kind, id from filtered order by position, id`,
