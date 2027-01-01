@@ -153,11 +153,11 @@ export function mountPrintApi(app: Hono, deps: PrintApiDeps, log: Logger): void 
   const waitForJobs = async (
     agentId: string,
     visibleKeys: string[],
-    initial: Awaited<ReturnType<typeof claimInvoicePrintJobs>>,
+    firstClaim: () => ReturnType<typeof claimInvoicePrintJobs>,
     wait: number,
     signal: AbortSignal,
-  ): Promise<typeof initial> => {
-    if (wait === 0 || !deps.bus || initial.length > 0) return initial;
+  ): ReturnType<typeof claimInvoicePrintJobs> => {
+    if (wait === 0 || !deps.bus) return firstClaim();
     let notify = (): void => {};
     let changed = false;
     let reply = false;
@@ -176,6 +176,7 @@ export function mountPrintApi(app: Hono, deps: PrintApiDeps, log: Logger): void 
         wake();
       }
     };
+    // Listen before the first claim so a change during it cannot leave the agent waiting.
     const unsubscribe = deps.bus.subscribe((event) => {
       if (event.kind === "close") {
         end();
@@ -194,7 +195,7 @@ export function mountPrintApi(app: Hono, deps: PrintApiDeps, log: Logger): void 
     pullWakes.add(wakeAgent);
     signal.addEventListener("abort", end, { once: true });
     deps.stopping?.addEventListener("abort", end, { once: true });
-    let lastClaimAt: number;
+    let lastClaimAt = Date.now();
     const claim = () => {
       lastClaimAt = Date.now();
       return withTransaction(deps.db, (tx) =>
@@ -204,8 +205,7 @@ export function mountPrintApi(app: Hono, deps: PrintApiDeps, log: Logger): void 
       );
     };
     try {
-      // Subscribe before rechecking so work arriving after the first claim cannot be missed.
-      let claimed = await claim();
+      let claimed = await firstClaim();
       // Leave a normal retry interval before the inventory's freshness expires.
       const deadline = performance.now() + Math.min(wait * 1_000, DISCOVERED_TTL_MS - 2_000);
       while (claimed.length === 0 && !ended && !reply) {
@@ -217,8 +217,8 @@ export function mountPrintApi(app: Hono, deps: PrintApiDeps, log: Logger): void 
         let remaining = deadline - performance.now();
         if (remaining <= 0) break;
         // A retry can become due between the last claim and this read.
-        const lastClaim = new Date(lastClaimAt!).toISOString();
-        const retryAhead = new Date(lastClaimAt! + PRINT_RETRY_MAX_WAIT_MS).toISOString();
+        const lastClaim = new Date(lastClaimAt).toISOString();
+        const retryAhead = new Date(lastClaimAt + PRINT_RETRY_MAX_WAIT_MS).toISOString();
         const pending = await deps.db
           .select({
             status: printJobs.status,

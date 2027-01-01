@@ -1,3 +1,4 @@
+import * as invoicePrint from "./invoice-print.js";
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
 import { removeBuiltInPermissionForTest, seedPersons } from "@waitron/identity/test/person-rows.js";
 import { readSettings, BUSINESS_DAY_SETTINGS } from "@waitron/db";
@@ -7152,12 +7153,35 @@ describe("held print pulls", () => {
     expect((await (await pending).json()).jobs).toMatchObject([{ id }]);
   });
 
+  it("answers a printer change during the first claim without waiting for the deadline", async () => {
+    const r = await rig();
+    const claim = invoicePrint.claimInvoicePrintJobs;
+    const claims = vi
+      .spyOn(invoicePrint, "claimInvoicePrintJobs")
+      .mockImplementationOnce((...args) => {
+        r.bus.publish({ resources: [{ type: "printers" }] });
+        return claim(...args);
+      });
+    onTestFinished(() => {
+      claims.mockRestore();
+    });
+    const response = await r.request("1");
+    expect((await response.json()).jobs).toEqual([]);
+    expect(claims).toHaveBeenCalledTimes(1);
+  });
+
   it("answers empty at the requested deadline", async () => {
     const r = await rig();
+    const claims = vi.spyOn(invoicePrint, "claimInvoicePrintJobs");
+    onTestFinished(() => {
+      claims.mockRestore();
+    });
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const pending = r.request("1");
     await held(r.bus);
+    expect(claims).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(1_000);
+    expect(claims).toHaveBeenCalledTimes(2);
     expect((await (await pending).json()).jobs).toEqual([]);
     expect(r.bus.subscriberCount).toBe(0);
   });

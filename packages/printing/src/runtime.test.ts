@@ -1,3 +1,4 @@
+import { runAgentOnce } from "./testing/run-agent-once.js";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { CORE_MIGRATIONS, printAgents, printJobs, withTransaction } from "@waitron/db";
@@ -10,7 +11,6 @@ import {
   MAX_DELIVERY_ATTEMPTS,
   PRINT_JOB_LEASE_MS,
   reportPrintJob,
-  runAgentOnce,
 } from "./runtime.js";
 import { createPrinter } from "./printers.js";
 import { enqueuePrintJob } from "./outbox.js";

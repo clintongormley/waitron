@@ -2365,8 +2365,7 @@ with an explicit unknown outcome. Neither can be resent or reclaimed; attempts a
 are retained, and a late result is ignored once the claim has ended. These checks run on the next
 claim pass, not on queue reads, and cannot recall a payload already handed to an agent. A failed
 drawer report retains its actual failed-attempt count. If another opening is needed, request it
-through the normal permission and audit path. The claim must commit before transport; `runAgentOnce`'s caller-owned transaction
-cannot provide that guarantee and has no production caller (the separate backlog item remains).
+through the normal permission and audit path. The claim must commit before transport.
 
 D1's 2026-11-08 notice uses the latest drawer job for the device's assigned drawer, through the
 equipment read. It hides while the printer is inactive or no longer has a drawer. Its manual-open

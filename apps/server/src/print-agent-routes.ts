@@ -67,7 +67,7 @@ export function mountPrintAgentRoutes(
   waitForJobs: (
     agentId: string,
     visibleKeys: string[],
-    initial: Awaited<ReturnType<typeof claimInvoicePrintJobs>>,
+    firstClaim: () => ReturnType<typeof claimInvoicePrintJobs>,
     wait: number,
     signal: AbortSignal,
   ) => ReturnType<typeof claimInvoicePrintJobs>,
@@ -249,39 +249,35 @@ export function mountPrintAgentRoutes(
 
       // The claim commits within this request: no transaction is held across the agent's socket write,
       // and the agent reports the outcome in a separate request.
-      let claimed = await withTransaction(deps.db, async (tx) => {
-        if (host !== undefined || setupUrl !== undefined || setupPort !== undefined) {
-          await tx
-            .update(printAgents)
-            .set({ host, setupUrl, setupPort })
-            .where(
-              and(
-                eq(printAgents.id, agentId),
-                or(
-                  host === undefined
-                    ? undefined
-                    : sql`${printAgents.host} is distinct from ${host}`,
-                  setupUrl === undefined
-                    ? undefined
-                    : sql`${printAgents.setupUrl} is distinct from ${setupUrl}`,
-                  setupPort === undefined
-                    ? undefined
-                    : sql`${printAgents.setupPort} is distinct from ${setupPort}`,
+      const firstClaim = async () => {
+        const jobs = await withTransaction(deps.db, async (tx) => {
+          if (host !== undefined || setupUrl !== undefined || setupPort !== undefined) {
+            await tx
+              .update(printAgents)
+              .set({ host, setupUrl, setupPort })
+              .where(
+                and(
+                  eq(printAgents.id, agentId),
+                  or(
+                    host === undefined
+                      ? undefined
+                      : sql`${printAgents.host} is distinct from ${host}`,
+                    setupUrl === undefined
+                      ? undefined
+                      : sql`${printAgents.setupUrl} is distinct from ${setupUrl}`,
+                    setupPort === undefined
+                      ? undefined
+                      : sql`${printAgents.setupPort} is distinct from ${setupPort}`,
+                  ),
                 ),
-              ),
-            );
-        }
-        return claimInvoicePrintJobs(
-          tx,
-          agentId,
-          {
-            visibleKeys,
-          },
-          deps.now?.(),
-        );
-      });
-      bluetoothCommands.accept(agentId, bluetoothOutcomes);
-      claimed = await waitForJobs(agentId, visibleKeys, claimed, wait, c.req.raw.signal);
+              );
+          }
+          return claimInvoicePrintJobs(tx, agentId, { visibleKeys }, deps.now?.());
+        });
+        bluetoothCommands.accept(agentId, bluetoothOutcomes);
+        return jobs;
+      };
+      const claimed = await waitForJobs(agentId, visibleKeys, firstClaim, wait, c.req.raw.signal);
       // `servers` lets the agent follow the primary across a failover, as the till's pull does.
       const held = await deps.readMembership();
       const networkProbes = printerProbes.current();

@@ -1,3 +1,4 @@
+import { runAgentOnce } from "@waitron/printing/src/testing/run-agent-once.js";
 import { setMadeHere } from "./testing/made-here-fixture.js";
 import { ticketItemsWithBill } from "./testing/ticket-items-with-bill.js";
 import { randomUUID } from "node:crypto";
@@ -20,7 +21,7 @@ import {
   workingOrders,
 } from "@waitron/db";
 import { adjustments, adjustmentReasons, deleteAdjustmentReason } from "@waitron/adjustments";
-import { createPrinter, runAgentOnce } from "@waitron/printing";
+import { createPrinter } from "@waitron/printing";
 import { NetworkTcpTransport } from "@waitron/print-agent";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
