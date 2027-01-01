@@ -1668,8 +1668,7 @@ async function paper(press: Press, billId: string, saleId: string) {
   expect(job.status).toBe("queued");
   expect(decodeTicket(job.payload!).includes("DUPLICADO")).toBe(job.copy);
   const listed = eq(receiptReprints.printJobId, job.id);
-  if (!job.copy && press !== BUTTONS["Print in Orders"])
-    expect(await venue.db.select().from(receiptReprints).where(listed)).toEqual([]);
+  if (!job.copy) expect(await venue.db.select().from(receiptReprints).where(listed)).toEqual([]);
   await jobPrinted(job.id);
   return job.copy;
 }

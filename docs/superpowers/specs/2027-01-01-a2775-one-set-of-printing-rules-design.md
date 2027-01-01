@@ -56,7 +56,8 @@ No real printer was used. What a printer does with an empty roll is read from th
 
 - **First paper marked DUPLICADO** (corrections F0, PROBE4). "Went out no way" is written under six kinds of request key, and `owesFirstPaper` looks for
   one. Recognise the mark by what it is: a receipt-medium row that failed and names no print job. The special branches in
-  `/api/transactions/:saleId/reprint` should then go.
+  `/api/transactions/:saleId/reprint` should then go. _2027-01-01, as built: the three branches stay. Each still answers a case `owesFirstPaper` does
+  not. They go in part 6._
 - **An older failed email hides a newer print** (screens F2, server D2). `deliveryStatus` always lists an untracked print last. Put prints and emails in one
   list, newest first, with the print job's id as the entry's id.
 

@@ -21,8 +21,8 @@ import { readCorrectionRow } from "./invoice-correction-legs.js";
 import { correctiveRequestKey } from "./corrective-delivery.js";
 import { invalid } from "./bill-allocation.js";
 import { readOrderInvoice } from "./cancel-credit.js";
-import { UNDELIVERED_KEY } from "./owed-receipts.js";
 import { firstDeliveredUnder, newestDocumentsOf } from "./receipt-version.js";
+import { UNDELIVERED_KEY } from "./receipt-undelivered.js";
 import type { RequestEffects } from "./trading-context.js";
 import "./errors.js";
 

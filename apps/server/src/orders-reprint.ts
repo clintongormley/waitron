@@ -50,7 +50,8 @@ export async function reprintOrderReceipt(
       personId,
     );
     if (made === undefined) throw new Error("Cannot build a receipt without the taxpayer");
-    await tx.insert(receiptReprints).values({ saleId, printJobId: made.jobId, personId });
+    if (made.receiptCopy)
+      await tx.insert(receiptReprints).values({ saleId, printJobId: made.jobId, personId });
     return { jobId: made.jobId, invoiceNumber: ticket.invoiceNumber };
   };
   const copies = [];
