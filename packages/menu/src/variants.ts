@@ -1,21 +1,11 @@
-import { assertMenuWritable } from "./delete.js";
-import { and, asc, eq, inArray, notInArray } from "drizzle-orm";
-import {
-  extraListItems,
-  extraLists,
-  menuItems,
-  menuItemVariantOverrides,
-  now,
-  products,
-  type Transaction,
-} from "@waitron/db";
+import { and, asc, eq, inArray } from "drizzle-orm";
+import { extraListItems, extraLists, now, products, type Transaction } from "@waitron/db";
 import { AppError, decimal, decimalToCents, toScale } from "@waitron/shared";
 import type {
   ContentLanguages,
   Decimal,
   ProductPresentation,
   MenuOffer,
-  MenuVariant,
   ProductVariant,
   ProductVariantInput,
 } from "@waitron/shared";
@@ -24,13 +14,10 @@ import {
   mergeOptionalTranslations,
   validateOptionalTranslations,
 } from "./optional-translations.js";
-import { reachableMenuItem } from "./menu-structure.js";
-import { refuseSetMenu } from "./set-menus.js";
 import { dropMenuPrices, dropProductMenuPrices } from "./menu-removal.js";
 import { assertOffPublishedMenus, removeFromExtraLists } from "./delete.js";
 import { isProductPrice } from "./price-limits.js";
 import { priceOrNull } from "./offer-price.js";
-export type { MenuVariant } from "@waitron/shared";
 import { INHERITED_KEYS, productWithId } from "./variant-fallback.js";
 import { assertFamilyNamesFree } from "./product-names.js";
 import "./errors.js";
@@ -313,138 +300,6 @@ async function writeProductVariants(
   // An ordinary menu never prices a product sold through its variants (`menu_item.has_variants`).
   if (firstActive !== -1) await dropProductMenuPrices(tx, [productId]);
   return listProductVariants(tx, productId);
-}
-
-/** The offer's product, checked to be on `menuId` when one is given, and to be reached by its
- * menu's structure. */
-async function offerProduct(
-  tx: Transaction,
-  menuItemId: string,
-  menuId: string | undefined,
-  writing = false,
-): Promise<string> {
-  const offer = await reachableMenuItem(tx, menuItemId, menuId);
-  if (!offer) throw new AppError("menu_item.not_found", { menuItemId });
-  await refuseSetMenu(tx, offer.menuId);
-  if (writing) await assertMenuWritable(tx, offer.menuId);
-  return offer.productId;
-}
-
-async function activeVariants(tx: Transaction, productId: string): Promise<ProductVariant[]> {
-  return (await listProductVariants(tx, productId)).filter((variant) => variant.active);
-}
-
-/** Every Active variant of the offer's product, with what this menu overrides for it. */
-export async function listMenuVariants(
-  tx: Transaction,
-  menuItemId: string,
-  menuId?: string,
-): Promise<MenuVariant[]> {
-  await offerProduct(tx, menuItemId, menuId);
-  return menuVariantsOf(tx, menuItemId);
-}
-
-async function menuVariantsOf(tx: Transaction, menuItemId: string): Promise<MenuVariant[]> {
-  const rows = await tx
-    .select({ variantId: products.id, price: menuItemVariantOverrides.price })
-    .from(menuItems)
-    .innerJoin(products, eq(products.parentId, menuItems.productId))
-    .leftJoin(
-      menuItemVariantOverrides,
-      and(
-        eq(menuItemVariantOverrides.menuItemId, menuItems.id),
-        eq(menuItemVariantOverrides.variantId, products.id),
-      ),
-    )
-    .where(and(eq(menuItems.id, menuItemId), eq(products.active, true)))
-    .orderBy(products.variantOrder, products.id);
-  return rows.map(({ variantId, price }) => ({ variantId, price: priceOrNull(price) }));
-}
-
-/**
- * Save this menu's prices for the Active variants of the offer's product. An entry with no price
- * stores no row, and so does an Active variant the input leaves out. An Inactive variant holds no
- * row: making it Inactive deleted them.
- */
-export async function setMenuVariants(
-  tx: Transaction,
-  menuItemId: string,
-  inputs: readonly MenuVariant[],
-  menuId?: string,
-): Promise<MenuVariant[]> {
-  const productId = await offerProduct(tx, menuItemId, menuId, true);
-  const ids = new Set((await activeVariants(tx, productId)).map((variant) => variant.id));
-  const seen = new Set<string>();
-  const rows = [];
-  for (const input of inputs) {
-    if (seen.has(input.variantId))
-      throw new AppError("product.variant_invalid", { field: "variantId" });
-    if (!ids.has(input.variantId))
-      throw new AppError("product.variant_not_found", { variantId: input.variantId });
-    seen.add(input.variantId);
-    const price = validatePrice(input.price, "price");
-    if (price !== null)
-      rows.push({
-        menuItemId,
-        productId,
-        variantId: input.variantId,
-        price: decimalToCents(price),
-      });
-  }
-  const kept = rows.map((row) => row.variantId);
-  if (ids.size > 0)
-    await tx
-      .delete(menuItemVariantOverrides)
-      .where(
-        and(
-          eq(menuItemVariantOverrides.menuItemId, menuItemId),
-          inArray(menuItemVariantOverrides.variantId, [...ids]),
-          ...(kept.length ? [notInArray(menuItemVariantOverrides.variantId, kept)] : []),
-        ),
-      );
-  for (const row of rows) {
-    await tx
-      .insert(menuItemVariantOverrides)
-      .values(row)
-      .onConflictDoUpdate({
-        target: [menuItemVariantOverrides.menuItemId, menuItemVariantOverrides.variantId],
-        set: { price: row.price },
-      });
-  }
-  return menuVariantsOf(tx, menuItemId);
-}
-
-/**
- * Sets or clears this menu's price for one Active variant of the offer's product, and leaves every
- * other variant's row as it is.
- */
-export async function setMenuVariantPrice(
-  tx: Transaction,
-  menuItemId: string,
-  variantId: string,
-  price: string | null,
-  menuId?: string,
-): Promise<void> {
-  const productId = await offerProduct(tx, menuItemId, menuId, true);
-  if (!(await activeVariants(tx, productId)).some(({ id }) => id === variantId))
-    throw new AppError("product.variant_not_found", { variantId });
-  const value = validatePrice(price, "price");
-  const row = and(
-    eq(menuItemVariantOverrides.menuItemId, menuItemId),
-    eq(menuItemVariantOverrides.variantId, variantId),
-  );
-  if (value === null) {
-    await tx.delete(menuItemVariantOverrides).where(row);
-    return;
-  }
-  const cents = decimalToCents(value);
-  await tx
-    .insert(menuItemVariantOverrides)
-    .values({ menuItemId, productId, variantId, price: cents })
-    .onConflictDoUpdate({
-      target: [menuItemVariantOverrides.menuItemId, menuItemVariantOverrides.variantId],
-      set: { price: cents },
-    });
 }
 
 /**

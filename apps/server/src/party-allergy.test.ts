@@ -19,11 +19,11 @@ import {
   readSection,
   removeMember,
   requireMenuRoot,
-  setMenuVariants,
   setProductVariants,
   updateProduct,
   writeProductModifiers,
 } from "@waitron/menu";
+import { writeMenuVariantPrices } from "@waitron/menu/test/menu-variant-prices.js";
 import type { AllergyDish, AllergySendTarget } from "@waitron/module";
 import {
   allergyTargets,
@@ -189,7 +189,7 @@ async function nutritionProducts() {
       orderStart: "table",
     });
     const menuItemId = offers.offerFor(parent.id);
-    await setMenuVariants(tx, menuItemId, [{ variantId: variant!.id, price: "3.00" }]);
+    await writeMenuVariantPrices(tx, menuItemId, [{ variantId: variant!.id, price: "3.00" }]);
     await publishWorkingMenu(tx, offers.menuId);
     return { parent, egg, unknown, empty, variant: variant!, menuItemId, list, offers };
   });

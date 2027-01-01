@@ -232,7 +232,8 @@ export async function saveMenuStructure(
         storedRef = { kind: "section", sectionId: childSectionId };
         ref = row.kind === "include" ? storedRef : { kind: "set_menu", menuId: row.menuId };
       }
-      if (rowIds.has(id))
+      const heldIn = before.sectionOfRow(id);
+      if (rowIds.has(id) || (heldIn !== undefined && !oldLists.has(heldIn)))
         throw new AppError("menu_section.membership_invalid", { field: path + ".id" });
       rowIds.add(id);
       const key = refKey(ref);

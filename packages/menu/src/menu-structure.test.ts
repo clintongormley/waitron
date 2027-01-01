@@ -35,8 +35,10 @@ import * as sectionGraph from "./section-graph.js";
 import { readMenuStructure, syncMenuOffers } from "./menu-structure.js";
 import { createCategory } from "./categories.js";
 import { SECTION_NAME, addMember, createSectionIn, removeMember } from "./sections.js";
-import { listMenuVariants, setMenuVariants, setProductVariants } from "./variants.js";
+import { setProductVariants } from "./variants.js";
+import { saveMenuStructure } from "./menu-structure-save.js";
 import type { MemberRef } from "@waitron/shared";
+import { writeMenuVariantPrices } from "../test/menu-variant-prices.js";
 
 // A menu's structure and the settings rows it keeps in step with it.
 const fx = useMenuDb();
@@ -407,8 +409,8 @@ describe("a product that leaves a menu starts fresh there", () => {
       await addMember(tx, f.dinnerRoot, product(f.juice));
       const lunchItem = (await menuItemRow(tx, f.lunch, f.lemonade))!;
       const dinnerItem = (await menuItemRow(tx, f.dinner, f.lemonade))!;
-      await setMenuVariants(tx, lunchItem.id, [{ variantId: f.large, price: "3.00" }]);
-      await setMenuVariants(tx, dinnerItem.id, [{ variantId: f.large, price: "3.25" }]);
+      await writeMenuVariantPrices(tx, lunchItem.id, [{ variantId: f.large, price: "3.00" }]);
+      await writeMenuVariantPrices(tx, dinnerItem.id, [{ variantId: f.large, price: "3.25" }]);
       const juiceLunch = (await menuItemRow(tx, f.lunch, f.juice))!;
       const juiceDinner = (await menuItemRow(tx, f.dinner, f.juice))!;
       await updateMenuItem(tx, f.lunch, juiceLunch.id, { grossPrice: "2.50" });
@@ -607,7 +609,7 @@ describe("a product that leaves a menu starts fresh there", () => {
       await addMember(tx, f.lunchRoot, product(f.burger));
       await addMember(tx, f.lunchRoot, section(f.drinks));
       const item = (await menuItemRow(tx, f.lunch, f.lemonade))!;
-      await setMenuVariants(tx, item.id, [{ variantId: f.large, price: "3.00" }]);
+      await writeMenuVariantPrices(tx, item.id, [{ variantId: f.large, price: "3.00" }]);
       const juice = (await menuItemRow(tx, f.lunch, f.juice))!;
       await updateMenuItem(tx, f.lunch, juice.id, { grossPrice: "2.50" });
       return settingsOf(tx, f.lunch, f.lemonade);
@@ -639,7 +641,7 @@ describe("a product that leaves a menu starts fresh there", () => {
       await addMember(tx, f.drinks, product(f.juice));
       await addMember(tx, f.lunchRoot, section(f.drinks));
       const item = (await menuItemRow(tx, f.lunch, f.lemonade))!;
-      await setMenuVariants(tx, item.id, [{ variantId: f.large, price: "3.00" }]);
+      await writeMenuVariantPrices(tx, item.id, [{ variantId: f.large, price: "3.00" }]);
       const juice = (await menuItemRow(tx, f.lunch, f.juice))!;
       await updateMenuItem(tx, f.lunch, juice.id, { grossPrice: "2.50" });
     });
@@ -661,7 +663,7 @@ describe("a product that leaves a menu starts fresh there", () => {
 });
 
 describe("a menu's settings for a product it no longer reaches", () => {
-  it("refuses a setting for a product the menu no longer reaches", async () => {
+  it("takes no setting for a product the menu no longer reaches", async () => {
     const f = await fixture();
     await app((tx) => addMember(tx, f.lunchRoot, product(f.lemonade)));
     const item = (await app((tx) => menuItemRow(tx, f.lunch, f.lemonade)))!;
@@ -671,9 +673,14 @@ describe("a menu's settings for a product it no longer reaches", () => {
       (tx: Transaction): Promise<unknown> =>
         updateMenuItem(tx, f.lunch, item.id, { grossPrice: "1.00" }),
       (tx: Transaction) => updateMenuItem(tx, f.dinner, item.id, { grossPrice: "1.00" }),
-      (tx: Transaction) => setMenuVariants(tx, item.id, [{ variantId: f.large, price: "1.00" }]),
     ])
       await expect(app(write)).rejects.toMatchObject({ code: "menu_item.not_found" });
+    const price = { productId: f.lemonade, variantId: f.large };
+    expect(
+      await app((tx) =>
+        saveMenuStructure(tx, f.lunch, { rows: [], prices: [{ ...price, price: "1.00" }] }),
+      ),
+    ).toEqual({ dropped: [{ ...price, reason: "unreachable" }] });
     expect(await app((tx) => settingsOf(tx, f.lunch, f.lemonade))).toMatchObject({
       grossPrice: null,
       variantOverrides: [],
@@ -1034,16 +1041,15 @@ describe("a menu's prices", () => {
       };
     });
     const lunchItem = await itemOf(f.lunch, f.lemonade);
-    await app((tx) => setMenuVariants(tx, lunchItem, [{ variantId: f.large, price: "3.25" }]));
+    await app((tx) =>
+      writeMenuVariantPrices(tx, lunchItem, [{ variantId: f.large, price: "3.25" }]),
+    );
     const [lunchRow] = await app((tx) => menuPrices(tx, f.lunch));
     const [dinnerRow] = await app((tx) => menuPrices(tx, f.dinner));
     expect(lunchRow!.variants).toEqual([
       { variantId: f.large, price: "3.25", available: true },
       { variantId: small, price: null, available: true },
     ]);
-    expect(lunchRow!.variants.map(({ variantId, price }) => ({ variantId, price }))).toEqual(
-      await app((tx) => listMenuVariants(tx, lunchItem)),
-    );
     expect(lunchRow!.combined.variants.map(({ variantId }) => variantId)).toEqual([f.large, small]);
     expect(dinnerRow!.combined.variants.map(({ variantId }) => variantId)).toEqual([
       f.large,

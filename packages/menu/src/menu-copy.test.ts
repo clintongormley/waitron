@@ -25,7 +25,8 @@ import { editStructure, saveFolder } from "../test/menu-structure-fixture.js";
 import { addMember, createSectionIn, removeMember } from "./sections.js";
 import { membersOf } from "./section-members.js";
 import { DEFAULT_CUSTOMER_MENU_PRINT, type MemberRef, type TileRef } from "@waitron/shared";
-import { setMenuVariants, setProductVariants } from "./variants.js";
+import { setProductVariants } from "./variants.js";
+import { writeMenuVariantPrices } from "../test/menu-variant-prices.js";
 
 const fx = useMenuDb();
 beforeEach(async () => {
@@ -130,7 +131,7 @@ async function fixture(): Promise<Fixture> {
     const burgerItem = await itemOf(tx, lunch, burger);
     await updateMenuItem(tx, lunch, burgerItem, { grossPrice: "11.50" });
     const lemonadeItem = await itemOf(tx, lunch, lemonade);
-    await setMenuVariants(tx, lemonadeItem, [{ variantId: large!.id, price: "3.20" }], lunch);
+    await writeMenuVariantPrices(tx, lemonadeItem, [{ variantId: large!.id, price: "3.20" }]);
     return {
       lunch,
       desserts,

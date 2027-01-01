@@ -17,10 +17,10 @@ import {
   createProduct,
   deactivateMenu,
   requireMenuRoot,
-  setMenuVariants,
   setProductVariants,
   updateMenuDetails,
 } from "@waitron/menu";
+import { writeMenuVariantPrices } from "@waitron/menu/test/menu-variant-prices.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import type { ExtraSelection } from "@waitron/shared";
 import {
@@ -92,7 +92,7 @@ useVenueDb({
         })),
         venue.cfg.locale,
       );
-      await setMenuVariants(tx, offer.id, [
+      await writeMenuVariantPrices(tx, offer.id, [
         { variantId: large!.id, price: "2.00" },
         { variantId: small!.id, price: "2.00" },
       ]);

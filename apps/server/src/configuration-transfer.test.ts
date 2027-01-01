@@ -3,6 +3,7 @@ import { bookingSlot, seedBooking } from "@waitron/bookings/testing/booking-slot
 import { GUEST_MAIL_SETTINGS } from "@waitron/venue-service";
 import { customerMenuTestFont } from "./testing/customer-menu-font.js";
 import { addShortcut } from "@waitron/menu/test/menu-home-fixture.js";
+import { writeMenuVariantPrices } from "@waitron/menu/test/menu-variant-prices.js";
 import { fixturePasswordHash, fixturePinHash } from "./testing/known-secret-hashes.js";
 import {
   readPrinterHoldsForTest,
@@ -66,7 +67,6 @@ import {
   readSection,
   sectionMembers,
   sections,
-  setMenuVariantPrice,
   setProductVariants,
   updateOptionList,
   writeProductModifiers,
@@ -4891,7 +4891,7 @@ it("refuses an Inactive product in a menu list and a menu price for an Inactive 
       "es",
     );
     const item = await addProductToMenu(tx, { menuId: menu.id, productId: gin.id });
-    await setMenuVariantPrice(tx, item.id, single!.id, "6.00", menu.id);
+    await writeMenuVariantPrices(tx, item.id, [{ variantId: single!.id, price: "6.00" }]);
     return { gin: gin.id, single: single!.id };
   });
   const versions = await schemaVersionsByModule({ venue: suite.db, node: suite.node }, ALL_MODULES);

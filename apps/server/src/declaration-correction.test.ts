@@ -30,12 +30,12 @@ import {
   queueMenuPublication,
   removeMember,
   requireMenuRoot,
-  setMenuVariants,
   setProductVariants,
   updateProduct,
   writeProductModifiers,
   type LiveMenu,
 } from "@waitron/menu";
+import { writeMenuVariantPrices } from "@waitron/menu/test/menu-variant-prices.js";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import type { AllergyPatch, KitchenAllergyBlock } from "@waitron/module";
 import { mountMenuApi } from "./menu-api.js";
@@ -597,7 +597,7 @@ async function doubleBurgerSent() {
       ],
       v.cfg.locale,
     );
-    await setMenuVariants(tx, v.item("Burger"), [{ variantId: double!.id, price: "14.00" }]);
+    await writeMenuVariantPrices(tx, v.item("Burger"), [{ variantId: double!.id, price: "14.00" }]);
     await publishWorkingMenu(tx, v.tables.menuId);
     return double!.id;
   });

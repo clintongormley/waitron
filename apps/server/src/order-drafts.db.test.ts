@@ -55,13 +55,13 @@ import {
   createOptionList,
   createProduct,
   createUnit,
-  setMenuVariants,
   setProductVariants,
   updateMenuItem,
   updateProduct,
   units,
   writeProductModifiers,
 } from "@waitron/menu";
+import { writeMenuVariantPrices } from "@waitron/menu/test/menu-variant-prices.js";
 import { persons } from "@waitron/identity";
 import { nodeId as brandNodeId, jobOrigin } from "@waitron/shared";
 import type { OptionSelection } from "@waitron/shared";
@@ -237,7 +237,7 @@ async function setupVenue(): Promise<Venue> {
     );
     await assignMenuToVenue(tx, menu.id);
     const offers = await offerProducts(tx, { zone: "tables" });
-    await setMenuVariants(tx, offers.offerFor(productId.wine), [
+    await writeMenuVariantPrices(tx, offers.offerFor(productId.wine), [
       { variantId: glass!.id, price: "4.00" },
       { variantId: bottle!.id, price: "18.00" },
     ]);

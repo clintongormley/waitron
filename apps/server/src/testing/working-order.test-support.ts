@@ -22,10 +22,10 @@ import {
   assignMenuToVenue,
   addProductToMenu,
   setProductVariants,
-  setMenuVariants,
   listAvailableProducts,
   priceBasket,
 } from "@waitron/menu";
+import { writeMenuVariantPrices } from "@waitron/menu/test/menu-variant-prices.js";
 import { migrationOptionsFor, manifestSets } from "@waitron/migrations";
 import { createPrinter } from "@waitron/printing";
 import {
@@ -424,7 +424,7 @@ export async function seedVariantOffer(
     ],
     LOCALE,
   );
-  await setMenuVariants(tx, offer.id, [
+  await writeMenuVariantPrices(tx, offer.id, [
     { variantId: variants[0]!.id, price: "3.20" },
     { variantId: variants[1]!.id, price: "2.20" },
   ]);

@@ -4,6 +4,7 @@ import { outsideCookie } from "./testing/fresh-management-sign-in.js";
 import { createServer } from "node:http";
 import { getRequestListener } from "@hono/node-server";
 import { storedMenuParts } from "@waitron/menu/test/menu-parts.js";
+import { writeMenuVariantPrices } from "@waitron/menu/test/menu-variant-prices.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { Hono } from "hono";
 import { eq, sql } from "drizzle-orm";
@@ -33,7 +34,6 @@ import {
   menuVersions,
   readTakeawayVatSchedules,
   sectionMembers,
-  setMenuVariants,
   setProductVariants,
 } from "@waitron/menu";
 import type { MenuPreview, MenuStatus } from "@waitron/menu";
@@ -2213,7 +2213,7 @@ describe("mountMenuApi — products", () => {
     expect(await read.json()).toEqual({ ...saved, declarationMenus: [] });
     const offerId = await offerVia(app, menuId, saved.id);
     await withTransaction(suite.db, (tx) =>
-      setMenuVariants(tx, offerId, [{ variantId: saved.variants[0]!.id, price: "4.10" }], menuId),
+      writeMenuVariantPrices(tx, offerId, [{ variantId: saved.variants[0]!.id, price: "4.10" }]),
     );
     // A variant follows its parent onto the menu; it is never put there on its own.
     const rootSectionId = await menuRootVia(app, menuId);
@@ -2235,7 +2235,7 @@ describe("mountMenuApi — products", () => {
       expect.objectContaining({ id: saved.variants[0]!.id, unitPrice: "4.10", menuPrice: "4.10" }),
       expect.objectContaining({ id: saved.variants[1]!.id, unitPrice: "2.00", menuPrice: null }),
     ]);
-    await withTransaction(suite.db, (tx) => setMenuVariants(tx, offerId, [], menuId));
+    await withTransaction(suite.db, (tx) => writeMenuVariantPrices(tx, offerId, []));
     const updated = await send(app, "PUT", `/management-api/products/${saved.id}/editor`, {
       body: { ...value, available: false, kitchenName: null, variants: [] },
     });

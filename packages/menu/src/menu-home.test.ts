@@ -272,6 +272,7 @@ describe("saveMenuHome", () => {
     const f = await menusFixture(fx.db);
     const soup = await app((tx) => addShortcut(tx, f.lunch, product(f.soup)));
     const foreign = await app((tx) => addShortcut(tx, f.dinner, product(f.lager)));
+    const root = await app((tx) => readSection(tx, f.lunchRoot));
     const before = await app((tx) => readMenuHome(tx, f.lunch));
     const another = crypto.randomUUID();
     const lager = { memberId: another, ref: product(f.lager) };
@@ -279,6 +280,7 @@ describe("saveMenuHome", () => {
       [{ ...lager, memberId: soup.id }, "menu_section.membership_invalid"],
       [{ ...lager, ref: product(f.soup) }, "menu_section.member_duplicate"],
       [{ ...lager, memberId: foreign.id }, "menu_section.membership_invalid"],
+      [{ ...lager, memberId: root.members[0]!.id }, "menu_section.membership_invalid"],
       [{ ...lager, ref: product(f.burger) }, "menu.shortcut_unreachable"],
       [{ ...lager, ref: product(f.large) }, "menu_section.membership_invalid"],
     ] as const) {

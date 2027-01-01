@@ -195,25 +195,21 @@ export async function readMenuStructures(
 }
 
 /**
- * The menu item, when its menu's structure reaches its product; a row the structure no longer
- * reaches has been reset and takes no settings until the product is back.
+ * The product of this menu's item, when the menu's structure reaches it; undefined for another
+ * menu's item. A row the structure no longer reaches has been reset and takes no settings until the
+ * product is back.
  */
 export async function reachableMenuItem(
   tx: Transaction,
   menuItemId: string,
-  menuId?: string,
-): Promise<{ menuId: string; productId: string } | undefined> {
+  menuId: string,
+): Promise<{ productId: string } | undefined> {
   const [row] = await tx
-    .select({ menuId: menuItems.menuId, productId: menuItems.productId })
+    .select({ productId: menuItems.productId })
     .from(menuItems)
-    .where(
-      and(
-        eq(menuItems.id, menuItemId),
-        ...(menuId === undefined ? [] : [eq(menuItems.menuId, menuId)]),
-      ),
-    );
+    .where(and(eq(menuItems.id, menuItemId), eq(menuItems.menuId, menuId)));
   if (row === undefined) return undefined;
-  const rootSectionId = await menuRoot(tx, row.menuId);
+  const rootSectionId = await menuRoot(tx, menuId);
   if (rootSectionId === undefined) return undefined;
   const graph = await loadSectionGraph(tx);
   return reachableProducts(graph, rootSectionId).includes(row.productId) ? row : undefined;

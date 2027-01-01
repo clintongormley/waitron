@@ -1,5 +1,5 @@
 import { productNamesById } from "./product-names.js";
-import { and, eq, inArray, ne } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { menus, products, sectionMembers, type Transaction } from "@waitron/db";
 import { AppError } from "@waitron/shared";
 import { batches } from "./batches.js";
@@ -99,16 +99,6 @@ export async function saveMenuHome(
     throw new AppError("set_menu.wrong_place", { menuId });
   const reaches = structuralReach(graph, rootSectionId);
   const held = new Map(graph.tiles(homeSectionId).map(({ id, ref }) => [id, ref]));
-  const newIds = input.shortcuts
-    .filter(({ memberId }) => !held.has(memberId))
-    .map(({ memberId }) => memberId);
-  const foreign = new Set<string>();
-  for (const ids of batches(newIds))
-    for (const row of await tx
-      .select({ id: sectionMembers.id })
-      .from(sectionMembers)
-      .where(and(inArray(sectionMembers.id, ids), ne(sectionMembers.sectionId, homeSectionId))))
-      foreign.add(row.id);
   const productIds = input.shortcuts.flatMap(({ memberId, ref }) =>
     !held.has(memberId) && ref.kind === "product" ? [ref.productId] : [],
   );
@@ -126,7 +116,8 @@ export async function saveMenuHome(
   const dropped: MenuHomeSaveResult["dropped"] = [];
   for (const [index, { memberId, ref: requested }] of input.shortcuts.entries()) {
     const path = "shortcuts." + index;
-    if (seenIds.has(memberId) || foreign.has(memberId))
+    const heldIn = graph.sectionOfRow(memberId);
+    if (seenIds.has(memberId) || (heldIn !== undefined && heldIn !== homeSectionId))
       throw new AppError("menu_section.membership_invalid", { field: path + ".memberId" });
     seenIds.add(memberId);
     const stored = held.get(memberId);

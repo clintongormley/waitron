@@ -136,9 +136,8 @@ declare module "@waitron/shared" {
     "menu_patch.not_published": { menuId: string };
     /** A Device Home Page shortcut names a product or section the menu's working structure does not reach. */
     "menu.shortcut_unreachable": { ref: MemberRef; field?: string };
-    /** A menu offer operation names no item the menu's structure reaches; menuId is present when
-     * the route supplies it. */
-    "menu_item.not_found": { menuId?: string; menuItemId: string };
+    /** A menu offer operation names no item the menu's structure reaches. */
+    "menu_item.not_found": { menuId: string; menuItemId: string };
     /** A variant follows its parent onto every menu and is never offered on its
      * own. */
     "menu_item.variant_not_allowed": { productId: string };
@@ -146,8 +145,8 @@ declare module "@waitron/shared" {
     "menu_item.has_variants": { menuItemId: string; productId: string };
     /** A variant field is malformed or a submitted variant identity is duplicated. */
     "product.variant_invalid": { field: string };
-    /** A submitted variant identity is not a variant of the product or, in a menu's variant prices,
-     * not an Active one. */
+    /** A submitted variant identity is not a variant of the product or, in a set menu's variant
+     * choices, not an Active one. */
     "product.variant_not_found": { variantId: string; field?: string };
     /** A product is Inactive or Unavailable, or its menu path is disabled. */
     "product.unavailable": { productId: string };
