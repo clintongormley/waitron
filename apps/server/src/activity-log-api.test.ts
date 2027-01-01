@@ -19,6 +19,7 @@ import { TOTP_KEY_RING } from "./testing/authenticator.js";
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
 
 async function fixture(permission: "person.admin" | "report.view" = "person.admin") {
+  await seedVenue(suite.db, { timeZone: "Europe/Madrid", dayCutover: "06:00:00" });
   const { personId, token } = await openManagementSession(suite.db);
   const { manager } = await withTransaction(suite.db, ensureBuiltInRoles);
   await suite.db
@@ -141,7 +142,6 @@ it("uses the venue cutover for today and both ends of a range, within retention"
     vi.useRealTimers();
   });
   vi.setSystemTime(new Date("2027-01-03T02:00:00Z"));
-  await seedVenue(suite.db, { timeZone: "Europe/Madrid", dayCutover: "06:00:00" });
   const { get, personId } = await fixture();
   const ids = await withTransaction(suite.db, async (tx) => {
     const ids: string[] = [];
@@ -234,4 +234,24 @@ it("shows backup settings and removal separately, excluding archive saves and un
   });
   expect((await (await get("search=private")).json()).total).toBe(0);
   expect((await (await get("who=box")).json()).total).toBe(0);
+});
+
+it("searches the displayed login method and names the person signed out by the box", async () => {
+  const { get, personId } = await fixture();
+  await withTransaction(suite.db, (tx) =>
+    recordActivity(tx, {
+      kind: "dashboard.signed_out",
+      subjectId: personId,
+      personId: null,
+      data: { reason: "break_glass" },
+    }),
+  );
+  expect((await (await get("group=logins&search=password")).json()).rows).toMatchObject([
+    { who: "Ana Ruiz", sentence: "Logged in to the Dashboard", detail: "With a password" },
+  ]);
+  await suite.db.update(persons).set({ displayName: "Anonymous" }).where(eq(persons.id, personId));
+  expect((await (await get("who=box&search=anonymous")).json()).rows).toMatchObject([
+    { who: "The box", sentence: "Logged Anonymous out of the Dashboard" },
+  ]);
+  expect((await (await get("search=Ruiz")).json()).total).toBe(0);
 });

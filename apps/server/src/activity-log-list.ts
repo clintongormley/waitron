@@ -23,8 +23,8 @@ export async function listActivity(
   const now = Date.now();
   let start = now - 30 * 86400000;
   let end = now + 1;
+  const clock = await readVenueClock(tx);
   if (query.dates) {
-    const clock = await readVenueClock(tx);
     const today = businessDayAt(clock, new Date(now));
     const { from, to } = query.dates === "today" ? { from: today, to: today } : query.dates;
     start = Math.max(start, Date.parse(businessDayBounds(clock, from).startAt));
@@ -36,16 +36,17 @@ export async function listActivity(
   const people = new Map<string, string>();
   const rows = [];
   for (const entry of entries) {
-    const text = activityText(entry, query.locale);
+    const text = activityText(entry, query.locale, clock.timeZone);
     if (!text) continue;
     const actor = entry.personId ?? "box";
     const who = entry.personName ?? words.box;
     people.set(actor, who);
     if (query.who !== null && actor !== query.who) continue;
     if (query.group !== null && query.group !== text.group) continue;
-    const { sentence } = text;
-    if (search && search.rank([who, sentence].map(foldForSearch)) === undefined) continue;
-    rows.push({ id: entry.id, at: entry.at, who, sentence });
+    const { sentence, detail } = text;
+    if (search && search.rank([who, sentence, detail ?? ""].map(foldForSearch)) === undefined)
+      continue;
+    rows.push({ id: entry.id, at: entry.at, who, sentence, detail });
   }
   const offset = query.page * 50;
   return {
