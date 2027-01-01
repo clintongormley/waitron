@@ -1,3 +1,4 @@
+import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import { settings } from "@waitron/db";
 import { seedPerson } from "@waitron/db/testing/seed.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
@@ -2459,6 +2460,17 @@ describe("/management-api/stations (KDS-1 config)", () => {
       } finally {
         printerGate.deny = false;
       }
+    });
+
+    it("refuses an office printer in the station's printer list", async () => {
+      const id = await createStation(unique("Grill"));
+      const printerId = await withTransaction(suite.db, insertA4Printer);
+      const res = await patch(id, { printerIds: [printerId] });
+      expect(res.status).toBe(400);
+      expect(await res.json()).toMatchObject({
+        error: { code: "printer.not_found", params: { id: printerId } },
+      });
+      expect(await printersOf(id)).toEqual([]);
     });
 
     it("a switched-off printer is refused printer.not_found and the old name is kept", async () => {

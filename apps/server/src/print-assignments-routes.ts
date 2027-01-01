@@ -13,12 +13,7 @@ import type { Hono } from "hono";
 import { VENUE_SERVICE } from "./modules.js";
 import type { PrintPermissionGate } from "./print-api-deps.js";
 import { run } from "./print-api-errors.js";
-import {
-  attachPrinterToStation,
-  detachPrinterFromStation,
-  listStationPrinters,
-  putPrinterOnEveryStation,
-} from "./station-printers.js";
+import { listStationPrinters, putPrinterOnEveryStation } from "./station-printers.js";
 
 const PROFILE_PRINTER_ROLE_ORDER = [
   "receipt",
@@ -92,40 +87,11 @@ export function mountPrintAssignmentRoutes(
   gated: PrintPermissionGate,
   log: Logger,
 ): void {
-  app.post("/management-api/stations/:sid/printers/:pid", (c) =>
-    run(c, log, async () => {
-      const sessionId = requireManagementSession(c);
-      const stationId = requireUuidParam(c.req.param("sid"), "StationId");
-      const printerId = requireUuidParam(c.req.param("pid"), "PrinterId");
-      await gated(sessionId, (tx) => attachPrinterToStation(tx, { stationId, printerId }));
-      return c.body(null, 204);
-    }),
-  );
-
-  app.delete("/management-api/stations/:sid/printers/:pid", (c) =>
-    run(c, log, async () => {
-      const sessionId = requireManagementSession(c);
-      const stationId = requireUuidParam(c.req.param("sid"), "StationId");
-      const printerId = requireUuidParam(c.req.param("pid"), "PrinterId");
-      await gated(sessionId, (tx) => detachPrinterFromStation(tx, { stationId, printerId }));
-      return c.body(null, 204);
-    }),
-  );
-
   app.get("/management-api/stations/:sid/printers", (c) =>
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
       const stationId = requireUuidParam(c.req.param("sid"), "StationId");
       const rows = await gated(sessionId, (tx) => listStationPrinters(tx, { stationId }));
-      return c.json(rows);
-    }),
-  );
-
-  app.get("/management-api/printers/:pid/stations", (c) =>
-    run(c, log, async () => {
-      const sessionId = requireManagementSession(c);
-      const printerId = requireUuidParam(c.req.param("pid"), "PrinterId");
-      const rows = await gated(sessionId, (tx) => listStationPrinters(tx, { printerId }));
       return c.json(rows);
     }),
   );

@@ -359,11 +359,6 @@ export interface PrintQueueMoveOffer {
   ownOnlyCount: number;
 }
 
-export interface StationPrinter {
-  stationId: string;
-  printerId: string;
-}
-
 export class PrintingApi extends BackupApi {
   readonly #request: DashboardRequest;
   constructor(request: DashboardRequest) {
@@ -555,24 +550,6 @@ export class PrintingApi extends BackupApi {
       `/management-api/printers/${printerId}/sample-receipt`,
       "POST",
       settings,
-    );
-  }
-  // ── Station↔printer mapping ────────────────────────────────────────────────────────────────────
-  // Attach and detach are both idempotent on the server.
-
-  listPrinterStations(printerId: string): Promise<StationPrinter[]> {
-    return this.#request<StationPrinter[]>(`/management-api/printers/${printerId}/stations`, "GET");
-  }
-  attachPrinterToStation(stationId: string, printerId: string): Promise<void> {
-    return this.#request<void>(
-      `/management-api/stations/${stationId}/printers/${printerId}`,
-      "POST",
-    );
-  }
-  detachPrinterFromStation(stationId: string, printerId: string): Promise<void> {
-    return this.#request<void>(
-      `/management-api/stations/${stationId}/printers/${printerId}`,
-      "DELETE",
     );
   }
   putPrinterOnEveryStation(printerId: string): Promise<void> {
