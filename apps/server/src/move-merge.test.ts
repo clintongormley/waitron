@@ -1277,7 +1277,7 @@ describe("A803 split: what the kitchen is told", () => {
     });
   });
 
-  it("a loose source's staying dish is told once when its name has gone, and the dish that left once, on the new bill", async () => {
+  it("prints once for the staying dish and once for the dish on the new bill", async () => {
     const { v, grill, stay, leave, partyId, tabId } = await twoTables(51, 52);
     await group(v, "Terrace", [stay, leave]);
     await order(v, tabId, "Burger", "Flan");
@@ -1316,7 +1316,7 @@ describe("A803 split: what the kitchen is told", () => {
     expect(await noticesOf([tabId])).toEqual([]);
   });
 
-  it("a loose source left with no dish, whose name has gone, tells only the dish that left", async () => {
+  it("prints only for the departing dish when it empties the source bill", async () => {
     const { v, grill, stay, leave, partyId, tabId } = await twoTables(51, 52);
     await group(v, "Terrace", [stay, leave]);
     await order(v, tabId, "Burger");
@@ -1337,7 +1337,7 @@ describe("A803 split: what the kitchen is told", () => {
     ]);
   });
 
-  it("a loose source whose name has gone, left with only the person's own unsent dish, tells only the dish that left", async () => {
+  it("leaves the unsent draft off the slip when the last sent dish leaves", async () => {
     const { v, grill, stay, leave, partyId, tabId } = await twoTables(51, 52);
     await group(v, "Terrace", [stay, leave]);
     await order(v, tabId, "Burger");
@@ -1377,7 +1377,7 @@ describe("A803 split: what the kitchen is told", () => {
       return { v, grill, first: firstTable, ...anna };
     }
 
-    it("a dish sent before a table joined is told when the only table on its ticket leaves", async () => {
+    it("sends the dish to the later table when the original table leaves", async () => {
       const { v, grill, first, partyId, tabId } = await oneTable(201);
       await orderForParty(v, partyId, ["Burger"], tabId);
       const second = await v.table("Table 202");
@@ -1400,7 +1400,7 @@ describe("A803 split: what the kitchen is told", () => {
       ]);
     });
 
-    it("a dish sent before a table joined is told beside a bill leaving whole with the table on its ticket", async () => {
+    it("updates the staying dish alongside the departing whole bill", async () => {
       const { v, grill, first, partyId, tabId } = await oneTable(205);
       await order(v, tabId, "Burger", "Flan");
       const flans = await split(v, partyId, tabId, [2]);
@@ -1446,7 +1446,7 @@ describe("A803 split: what the kitchen is told", () => {
       ]);
     });
 
-    it("updates the destination after a move and a split at the same clock reading", async () => {
+    it("updates the destination when a table rejoins after a move and the other leaves", async () => {
       const { v, grill, first, partyId, tabId } = await oneTable(209);
       await orderForParty(v, partyId, ["Burger"], tabId);
       const second = await v.table("Table 210");
@@ -1629,7 +1629,7 @@ describe("A803 split: what the kitchen is told", () => {
         ]);
       });
 
-      it("is told again when the table the slip named leaves", async () => {
+      it("names the new table when the previous destination leaves", async () => {
         const { v, grill, partyId, tabId, kept, before } = await toldOnce(217);
 
         await splitPicked(v, partyId, kept, { wholeBillIds: [], loose: [] });
@@ -1966,7 +1966,7 @@ describe("A803 split: what the kitchen is told", () => {
         ]);
       });
 
-      it("the table on the ticket stays when the other party leaves", async () => {
+      it("keeps the original destination when the receiving party gives up its table", async () => {
         const { v, grill, first, partyId: from, tabId } = await oneTable(563);
         const ticketed = await v.table("Table 564");
         await join(v, from, ticketed);
