@@ -1,11 +1,5 @@
 import type { PrintJobDocument } from "./print-job-document.js";
-import {
-  type Transaction,
-  workingOrderLines,
-  ticketItems,
-  workingOrders,
-  readVenueClock,
-} from "@waitron/db";
+import { type Transaction, workingOrderLines, ticketItems, readVenueClock } from "@waitron/db";
 import { enqueuePrintJob } from "@waitron/printing";
 import { partyTablesName } from "@waitron/shared";
 import { eq, inArray, and } from "drizzle-orm";
