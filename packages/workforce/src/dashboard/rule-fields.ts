@@ -409,17 +409,20 @@ export function ruleField(
   feedback?: FormFeedback,
   switchLabel?: string,
   fieldLabel?: string,
+  labelOverride?: string,
 ) {
   const field = draft[key];
   if (key === "yearToleranceBasisPoints" || key === "maxAdditionalYearBasisPoints")
     return percentField(key, draft, edit, feedback!, switchLabel);
-  const label = t(
-    key === "maxExtraWeekMinutes" && !switchLabel
-      ? "weeklyExtra"
-      : key === "daysOff"
-        ? key
-        : labels[key],
-  );
+  const label =
+    labelOverride ??
+    t(
+      key === "maxExtraWeekMinutes" && !switchLabel
+        ? "weeklyExtra"
+        : key === "daysOff"
+          ? key
+          : labels[key],
+    );
   const stretch = key === "maxStretchMinutes";
   const notice = key === "noticeDays";
   const days = notice || key === "maxDaysInRow";
@@ -825,10 +828,14 @@ export function profileAllowance(draft: RuleDraft, code?: string) {
     yearToleranceBasisPoints:
       numberValue(draft.yearToleranceBasisPoints, "yearToleranceBasisPoints") ?? null,
   };
-  return profileYearLimits(
+  const limits = profileYearLimits(
     { fullTime: true, minutesPerWeek: country.fullTimeWeekMinutes, figures },
     country,
   );
+  return {
+    ...limits,
+    on: limits.inScope && draft.allowanceEnabled !== false && draft.yearToleranceBasisPoints.on,
+  };
 }
 export function settledPercentage(draft: RuleDraft) {
   const field = draft.yearToleranceBasisPoints;
@@ -850,9 +857,7 @@ export function percentField(
   const local = !first && !custom && getCountryPack(countryCode ?? "")?.additionalYearLabel;
   const label = local ? pickLocale(local) : t(first && !custom ? "firstBack" : labels[key]);
   const hours = (allowance?.shortfallMinutes ?? 0) / 60;
-  const on = allowance
-    ? allowance.inScope && draft.allowanceEnabled !== false && field.on
-    : field.on;
+  const on = allowance?.on ?? field.on;
   const short = allowance && !on;
   const change = (patch: Partial<NumericField>) => {
     const next = { ...field, ...patch };

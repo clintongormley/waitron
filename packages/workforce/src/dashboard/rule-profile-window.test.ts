@@ -1067,6 +1067,9 @@ it("shows both annual cards and recalculates the full-time allowance in whole ho
   expect(value("maxExtraWeekMinutes")).toBe("0");
   expect(value("yearToleranceBasisPoints")).toBe("10");
   expect(value("makeUpMonths")).toBe("12");
+  expect(root.querySelector("wt-switch[name=makeUpMonths]")?.getAttribute("label")).toBe(
+    "Given back within",
+  );
   expect(value("months")).toBe("4");
   expect(value("maxPaidYearMinutes")).toBe("80");
   expect(value("maxAdditionalYearBasisPoints")).toBe("30");
@@ -1085,6 +1088,9 @@ it("shows both annual cards and recalculates the full-time allowance in whole ho
   expect(allowance).toBeNull();
   expect(value("yearToleranceBasisPoints")).toBe("12.5");
   expect(root.textContent).toContain("Most to make up");
+  expect(root.querySelector("wt-switch[name=makeUpMonths]")?.getAttribute("label")).toBe(
+    "Made up within",
+  );
   expect(root.textContent).toContain("224 h");
   await type("yearToleranceBasisPoints", "5");
   expect(root.textContent).toContain("89 h");
@@ -1209,6 +1215,9 @@ it("turns off time back without losing the percentage for hours short", async ()
   await el.updateComplete;
   expect(root.textContent).not.toContain("182 h a year");
   expect(root.textContent).toContain("Most to make up");
+  expect(root.querySelector("wt-switch[name=makeUpMonths]")?.getAttribute("label")).toBe(
+    "Made up within",
+  );
   expect(root.querySelector("wt-price-input[name=yearToleranceBasisPoints]")).toBeTruthy();
   await save();
   await applyDate(root);

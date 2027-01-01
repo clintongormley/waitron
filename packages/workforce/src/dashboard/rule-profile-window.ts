@@ -413,8 +413,8 @@ export class RuleProfileWindow extends LitElement {
     return fields.ruleDraft(inForce(this.draft.versions, this.openedDay)!.figures, this.start);
   }
   private cards(rules: RuleDraft, edit: (rules: RuleDraft) => void, feedback: FormFeedback) {
-    const field = (key: Parameters<typeof fields.ruleField>[0]) =>
-      fields.ruleField(key, rules, edit, feedback);
+    const field = (key: Parameters<typeof fields.ruleField>[0], label?: string) =>
+      fields.ruleField(key, rules, edit, feedback, undefined, undefined, label);
     const allowance = fields.profileAllowance(rules, this.countryCode);
     const hours = allowance.allowanceMinutes / 60;
     const changeExtra = (next: RuleDraft) =>
@@ -435,7 +435,7 @@ export class RuleProfileWindow extends LitElement {
       >`;
     return html`${card(t("hours"), html`${field("maxDayMinutes")}${field("maxWeekMinutes")}${fields.annualField("fullTimeYearMinutes", rules, edit, feedback, this.countryCode)}`)}
       ${card(t("extraTitle"), html`${field("maxExtraWeekMinutes")}${fields.extraFields(rules, changeExtra, feedback)}`, hours ? t("afterYear").replace("{h}", String(hours)) : undefined)}
-      ${card(t("fullYear"), html`${fields.percentField("yearToleranceBasisPoints", rules, edit, feedback, undefined, allowance)}${field("makeUpMonths")}${field("maxPaidYearMinutes")}`)}
+      ${card(t("fullYear"), html`${fields.percentField("yearToleranceBasisPoints", rules, edit, feedback, undefined, allowance)}${field("makeUpMonths", allowance.on ? undefined : t("madeWithin"))}${field("maxPaidYearMinutes")}`)}
       ${card(t("partYear"), fields.percentField("maxAdditionalYearBasisPoints", rules, edit, feedback, undefined, undefined, this.countryCode))}
       ${card(t("restTitle"), html`${field("minRestMinutes")}${field("daysOff")}${fields.annualField("holidayDays", rules, edit, feedback, this.countryCode)}${fields.holidaySwitch(rules, edit)}${field("maxDaysInRow")}${field("maxStretchMinutes")}`)}
       ${fields.splitCard(rules, edit, feedback)}

@@ -51,6 +51,13 @@ const words = {
     "gl-ES": "do contrato",
     "eu-ES": "kontratuarena",
   },
+  madeWithin: {
+    en: "Made up within",
+    es: "Se recuperan en un plazo de",
+    "ca-ES": "Es recuperen en",
+    "gl-ES": "Recupéranse en",
+    "eu-ES": "Berreskuratzeko epea",
+  },
   givenWithin: {
     en: "Given back within",
     es: "Se devuelven en un plazo de",

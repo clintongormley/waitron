@@ -81,9 +81,9 @@ Compara os valores iniciais do perfil co teu convenio. Se alguén pasa de 30 a 4
 
 Se alguén xa traballaba aquí cando empezaches a usar Waitron, abre **Antes de Waitron** no seu contrato. Escolle desde que día queres contar as horas. Se ves os campos de horas traballadas e vacacións gozadas, conta só as horas e os días desde o inicio dese ano ata o día anterior á data escollida. Se nesa data lle debías tempo libre, indica as horas e os minutos e, en **Para librar ata o**, o último día en que pode librar.
 
-En **Xornada completa, ao ano**, indica cantas horas de máis se compensan primeiro con descanso, como porcentaxe da xornada anual. Ao lado ves cantas horas son. **Devólvense en** fixa o prazo. A mesma porcentaxe e o mesmo prazo valen para as horas que alguén teña que recuperar. Se desactivas o descanso ou escolles pagar as horas, aínda podes fixar o **Máximo por recuperar**.
+En **Xornada completa, ao ano**, indica cantas horas de máis se compensan primeiro con descanso, como porcentaxe da xornada anual. Ao lado ves cantas horas son. **Devólvense en** fixa o prazo. A mesma porcentaxe e o mesmo prazo valen para as horas que alguén teña que recuperar. Se desactivas o descanso ou escolles pagar as horas, aínda podes fixar o **Máximo por recuperar** e **Recupéranse en**.
 
-Para as horas que superen ese límite, escolle como compensalas en **Horas de máis**. **Gózanse en** fixa o prazo para gozar dese descanso. **Máximo de horas extra pagadas** é un límite á parte. En **Xornada parcial, ao ano**, fixa o límite como porcentaxe das horas do contrato. Para cambiar o descanso dunha soa persoa, engade unha regra personalizada no seu contrato.
+Para as horas que superen ese límite, escolle como compensalas en **Horas de máis**. **Gózanse en** fixa o prazo para gozar dese descanso. **Máximo de horas extra pagadas** é un límite á parte. En **Xornada parcial, ao ano**, fixa o límite como porcentaxe das horas do contrato. Para cambiar o descanso dunha soa persoa, escolle **Regras propias → Engade unha regra** no seu contrato.
 
 No perfil de regras, activa **Os festivos descontan días de vacacións** se queres que os festivos que caen nas vacacións conten como días de vacacións. Podes cambialo para unha persoa en **Regras propias**.
 
