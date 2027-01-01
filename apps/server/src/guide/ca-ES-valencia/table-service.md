@@ -2679,10 +2679,10 @@ o se’n va, o la propina de la taula està malament, prem **Canvia la divisió*
 falten per pagar. Canvia-hi el nombre i prem **Comença** per a canviar-lo també en els mòbils.
 Una part cobrada en la caixa compta com una persona que ja ha pagat.
 
-Si es pot pagar amb el mòbil, també pots iniciar la divisió en la caixa. Prem **Comença** per a
-compartir el nombre de comensals amb els mòbils. La propina triada en la caixa es queda allí.
-Si acceptes propines, cada client pot triar la seua en el mòbil fins que algú en trie una per a la
-taula en un mòbil.
+També pots iniciar la divisió en la caixa. Si es pot pagar amb el mòbil, quan prems **Comença**
+els mòbils mostren quantes persones falten per pagar. La propina triada en la caixa no apareix
+en els mòbils. Si acceptes propines, es pregunta a cada client per la seua, llevat que algú en
+pose una per a la taula amb **Canvia la divisió**.
 
 ## Tanca un compte sense res per pagar {#close-paid-bill}
 

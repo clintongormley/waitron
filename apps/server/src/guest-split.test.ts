@@ -1003,6 +1003,16 @@ it.each([
   expect(await tableSnapshot(db)).toEqual(before);
 });
 
+it("refuses a till split and payment alike until staff answer a copied bill", async () => {
+  const { venue, billId, count, rows } = await table("Octopus");
+  venue.app = venue.appWith({ invoiceEmailAvailable: async () => true });
+  await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx, "emergency_switch"));
+  const unanswered = { status: 409, json: { code: "copied_bill.unanswered" } };
+  expect(await cashPayment(venue, venue.cookie, billId, "20.00")).toMatchObject(unanswered);
+  expect(await count(2)).toMatchObject(unanswered);
+  expect(await rows()).toEqual([]);
+});
+
 it("keeps a till split local when the room does not take phone payments", async () => {
   const { db, venue, count, rows } = await table("Octopus");
   venue.app = venue.appWith({ invoiceEmailAvailable: async () => true });
