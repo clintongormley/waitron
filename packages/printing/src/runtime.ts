@@ -136,7 +136,7 @@ export async function claimPrintJobs(
     visibleKeys: string[];
     printerId?: string;
     busyPrinterIds?: string[];
-    /** The caller must attach invoice tokens in this transaction. */
+    /** The caller must claim the matching deliveries in this transaction. */
     includeInvoiceReceipts?: boolean;
     skipFinished?: (tx: Transaction, ids: string[]) => Promise<Set<string>>;
   },

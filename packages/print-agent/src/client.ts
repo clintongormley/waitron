@@ -104,8 +104,6 @@ export interface JoinReply {
   verificationNumber: string;
 }
 
-export type InvoicePrintClaim = { token: string };
-
 export interface WireJob {
   id: string;
   printerId: string;
@@ -115,7 +113,7 @@ export interface WireJob {
   /** USB serial or Bluetooth MAC; the host resolves it to a device path. */
   localKey: string | null;
   payload: Uint8Array;
-  invoiceClaim?: InvoicePrintClaim;
+  invoice?: true;
 }
 
 export interface PullReply {
@@ -127,11 +125,8 @@ export interface PullReply {
   bluetoothCommands?: BluetoothCommand[];
 }
 
-export type JobOutcome = (
-  { status: "done" } | { status: "failed"; error: string; diagnostic?: string }
-) & {
-  invoiceClaim?: InvoicePrintClaim;
-};
+export type JobOutcome =
+  { status: "done" } | { status: "failed"; error: string; diagnostic?: string };
 
 /** The server's `printerDocumentFormat` and `printerMedia` (`packages/db`); a server-side case in
  * `apps/server/src/page-print-api.test.ts` holds them equal. */
@@ -356,23 +351,7 @@ async function parsePullReply(response: Response): Promise<PullReply | undefined
     ) {
       return undefined;
     }
-    let invoiceClaim: InvoicePrintClaim | undefined;
-    if (e.invoiceClaim !== undefined) {
-      if (
-        typeof e.invoiceClaim !== "object" ||
-        e.invoiceClaim === null ||
-        Array.isArray(e.invoiceClaim)
-      )
-        return undefined;
-      const claim = e.invoiceClaim as Record<string, unknown>;
-      if (
-        typeof claim.token !== "string" ||
-        !UUID.test(claim.token) ||
-        Object.keys(claim).length !== 1
-      )
-        return undefined;
-      invoiceClaim = { token: claim.token };
-    }
+    if (e.invoice !== undefined && e.invoice !== true) return undefined;
     jobs.push({
       id: e.id,
       printerId: e.printerId,
@@ -381,7 +360,7 @@ async function parsePullReply(response: Response): Promise<PullReply | undefined
       port: typeof e.port === "number" ? e.port : null,
       localKey: typeof e.localKey === "string" ? e.localKey : null,
       payload: new Uint8Array(Buffer.from(e.payload, "base64")),
-      ...(invoiceClaim === undefined ? {} : { invoiceClaim }),
+      ...(e.invoice === true ? { invoice: true } : {}),
     });
   }
   const discoveryExpiresInMs =

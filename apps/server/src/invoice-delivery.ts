@@ -314,7 +314,7 @@ export type InvoiceDeliveryClaim = {
   token: string;
   holder: string;
 };
-type InvoiceReceiptClaim = { printJobId: string; token: string; holder: string };
+type InvoiceReceiptClaim = { printJobId: string; holder: string };
 
 export type InvoiceDeliveryOutcome =
   | { status: "sent" }
@@ -523,14 +523,13 @@ export async function reportInvoiceDelivery(
   outcome: InvoiceDeliveryOutcome,
   now = new Date(),
 ): Promise<{ updated: boolean; historical: boolean }> {
-  const hash = tokenHash(claim.token);
   const identity =
     "printJobId" in claim
       ? and(
           eq(invoiceDeliveries.medium, "receipt"),
           eq(invoiceDeliveries.printJobId, claim.printJobId),
           sql`exists (select 1 from ${printJobs} where ${printJobs.id} = ${claim.printJobId}
-            and ${printJobs.claimedBy} = ${claim.holder} and ${printJobs.claimTokenHash} = ${hash})`,
+            and ${printJobs.claimedBy} = ${claim.holder})`,
         )
       : a4DeliveryClaim(claim);
   const [delivery] = await tx

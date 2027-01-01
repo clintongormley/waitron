@@ -945,12 +945,12 @@ describe("receipt delivery reservation", () => {
     const [claimed] = await withTransaction(suite.db, (tx) =>
       claimInvoicePrintJobs(tx, agent!.id, { visibleKeys: [] }, now),
     );
-    expect(claimed!.invoiceClaim).toEqual({ token: expect.any(String) });
+    expect(claimed!.invoice).toBe(true);
     await withTransaction(suite.db, (tx) =>
       reportInvoicePrintJob(
         tx,
         {
-          agentId: agent!.id,
+          agentId: randomUUID(),
           jobId: job.jobId,
           outcome: { status: "done" },
         },
@@ -964,7 +964,6 @@ describe("receipt delivery reservation", () => {
         {
           agentId: agent!.id,
           jobId: job.jobId,
-          invoiceClaim: claimed!.invoiceClaim,
           outcome: { status: "done" },
         },
         now,
@@ -994,7 +993,7 @@ describe("receipt delivery reservation", () => {
         .where(eq(printJobs.id, job.jobId));
       return claimInvoicePrintJobs(tx, agent!.id, { visibleKeys: [] }, start);
     });
-    expect(claimed?.invoiceClaim).toEqual({ token: expect.any(String) });
+    expect(claimed?.invoice).toBe(true);
   });
 
   it("correlates the existing queued original without another job or handover snapshot", async () => {
@@ -1179,7 +1178,7 @@ describe("receipt delivery reservation", () => {
   function claimReceipt(ctx: Awaited<ReturnType<typeof receiptClaimSetup>>, holder = ctx.agentId) {
     return withTransaction(suite.db, async (tx) => {
       const claim = await claimInvoiceReceipt(tx, ctx.job.jobId, holder, start);
-      return claim === undefined ? undefined : { ...claim, holder, printJobId: ctx.job.jobId };
+      return claim;
     });
   }
 
@@ -1221,7 +1220,7 @@ describe("receipt delivery reservation", () => {
     expect(await claimReceipt(ctx)).toBeDefined();
   });
 
-  it("requires the same agent's current print claim before assigning an invoice token", async () => {
+  it("requires the same agent's current print claim before starting an invoice delivery", async () => {
     const ctx = await receiptClaimSetup();
     expect(await claimReceipt(ctx)).toBeUndefined();
     expect(await pulled(ctx)).toHaveLength(1);
@@ -1358,13 +1357,13 @@ describe("receipt delivery reservation", () => {
     },
   );
 
-  it("keeps the receipt job unchanged for an unauthenticated token or job", async () => {
+  it("keeps the receipt job unchanged for a different agent or job", async () => {
     const ctx = await receiptClaimSetup();
     await pulled(ctx);
     const held = (await claimReceipt(ctx))!;
     const before = (await suite.db.select().from(printJobs))[0];
     for (const bad of [
-      { ...held, token: "wrong" },
+      { ...held, holder: randomUUID() },
       { ...held, printJobId: randomUUID() },
     ]) {
       expect(
@@ -1442,7 +1441,7 @@ describe("receipt delivery reservation", () => {
     expect(await suite.db.select().from(printJobs)).toEqual(jobsBefore);
   });
 
-  it("gives no invoice token for a deleted printer's receipt, even with its job seeded back to printing", async () => {
+  it("does not claim a deleted printer's receipt, even with its job seeded back to printing", async () => {
     const ctx = await receiptClaimSetup();
     await pulled(ctx);
     await deleteReceiptPrinter(ctx.job.jobId);
@@ -1471,7 +1470,7 @@ describe("receipt delivery reservation", () => {
       const [pulledJob] = await withTransaction(suite.db, (tx) =>
         claimInvoicePrintJobs(tx, ctx.agentId, { visibleKeys: [] }, start),
       );
-      const held = { ...pulledJob!.invoiceClaim!, holder: ctx.agentId, printJobId: ctx.job.jobId };
+      const held = { holder: ctx.agentId, printJobId: pulledJob!.id };
       await deleteReceiptPrinter(ctx.job.jobId);
       const ended = await jobById(ctx.job.jobId);
       expect(ended).toMatchObject({
@@ -1530,7 +1529,7 @@ describe("receipt delivery reservation", () => {
     const [pulledJob] = await withTransaction(suite.db, (tx) =>
       claimInvoicePrintJobs(tx, ctx.agentId, { visibleKeys: [] }, start),
     );
-    const held = { ...pulledJob!.invoiceClaim!, holder: ctx.agentId, printJobId: ctx.job.jobId };
+    const held = { holder: ctx.agentId, printJobId: pulledJob!.id };
     // A job finished while its receipt still says sending: not a state the routes leave, which is
     // why only the retained printer, not the job, can fence its late report.
     await suite.db
@@ -1766,7 +1765,7 @@ describe("invoice email automatic retries", () => {
     await withTransaction(suite.db, (tx) =>
       reportInvoiceDelivery(
         tx,
-        { ...claim!, holder: agent!.id, printJobId },
+        claim!,
         { status: "failed", failureCode: "transport_failed" },
         new Date("2026-12-01T00:00:01.000Z"),
       ),

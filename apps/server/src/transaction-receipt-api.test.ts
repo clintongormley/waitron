@@ -2279,7 +2279,6 @@ async function waitingReceiptOriginal(emailUnknown: boolean) {
         reportInvoicePrintJob(tx, {
           agentId: agent.id,
           jobId: row.id,
-          invoiceClaim: row.invoiceClaim,
           outcome: { status: "done" },
         }),
       );

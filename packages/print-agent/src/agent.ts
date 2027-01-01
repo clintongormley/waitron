@@ -277,7 +277,7 @@ export function createAgent(opts: AgentOptions): Agent {
       if (reportServer?.token === token) status = { ...status, lastJobAt: host.now() };
     } catch (error) {
       const reason = printSendFailureCode(error);
-      const diagnostic = job.invoiceClaim === undefined ? describeRejection(error) : undefined;
+      const diagnostic = job.invoice ? undefined : describeRejection(error);
       outcome = {
         status: "failed",
         error: reason,
@@ -289,7 +289,6 @@ export function createAgent(opts: AgentOptions): Agent {
     } finally {
       await finish();
     }
-    if (job.invoiceClaim !== undefined) outcome = { ...outcome, invoiceClaim: job.invoiceClaim };
     await sendReport(current, token, { page: false, id: job.id, outcome, aliveAt: held.aliveAt });
     return failed;
   }

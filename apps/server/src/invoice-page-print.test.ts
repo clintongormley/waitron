@@ -465,12 +465,12 @@ describe("renewing an A4 claim", () => {
         .update(printJobs)
         .set({ status: "printing", claimedBy: v.agentOne })
         .where(eq(printJobs.id, jobId));
-      const claim = await claimInvoiceReceipt(tx, jobId, v.agentOne, at(0));
+      expect(await claimInvoiceReceipt(tx, jobId, v.agentOne, at(0))).toBeDefined();
       return {
         deliveryId: delivery.id,
         generation: delivery.generation,
         holder: v.agentOne,
-        token: claim!.token,
+        token: randomUUID(),
       };
     });
     const before = await row(held.deliveryId);

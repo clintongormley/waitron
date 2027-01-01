@@ -1,7 +1,6 @@
 import { withCollectionNumber } from "./joined-receipt.js";
 import "./errors.js";
 import { skipFinished } from "./kitchen-ticket-claim.js";
-import { randomUUID } from "node:crypto";
 import { and, eq, exists, inArray, isNull, not, or, sql, type SQLWrapper } from "drizzle-orm";
 import {
   invoiceDeliveries,
@@ -21,7 +20,7 @@ import {
   type ClaimedJob,
   type JobOutcome,
 } from "@waitron/printing";
-import { isPrintSendFailureCode, type InvoicePrintClaim } from "@waitron/print-agent";
+import { isPrintSendFailureCode } from "@waitron/print-agent";
 import { deliversAsFullInvoice, deliversAsFullInvoiceSql } from "./invoice-selection.js";
 import type { LayOutSaleReceipt } from "./receipt-print.js";
 import {
@@ -29,10 +28,9 @@ import {
   reportInvoiceDelivery,
   reserveInvoiceDelivery,
   takeOverReceiptDelivery,
-  tokenHash,
 } from "./invoice-delivery.js";
 
-export type InvoicePrintJob = ClaimedJob & { invoiceClaim?: InvoicePrintClaim };
+export type InvoicePrintJob = ClaimedJob & { invoice?: true };
 
 export function assertPrintPayload(
   job: Pick<typeof printJobs.$inferSelect, "id" | "kind" | "saleId" | "payload">,
@@ -162,7 +160,7 @@ export async function claimInvoiceReceipt(
   printJobId: string,
   agentId: string,
   now: Date,
-): Promise<InvoicePrintClaim | undefined> {
+) {
   const claimedJob = tx
     .select({ id: printJobs.id })
     .from(printJobs)
@@ -188,12 +186,11 @@ export async function claimInvoiceReceipt(
     )
     .returning({ id: invoiceDeliveries.id });
   if (delivery === undefined) return undefined;
-  const token = randomUUID();
   await tx
     .update(printJobs)
-    .set({ claimTokenHash: tokenHash(token), claimedAt: now.toISOString() })
+    .set({ claimedAt: now.toISOString() })
     .where(eq(printJobs.id, printJobId));
-  return { token };
+  return { printJobId, holder: agentId };
 }
 
 export async function claimInvoicePrintJobs(
@@ -203,53 +200,39 @@ export async function claimInvoicePrintJobs(
   now = new Date(),
 ): Promise<InvoicePrintJob[]> {
   await expireInvoiceDeliveryClaims(tx, now);
-  const jobs = await claimPrintJobs(tx, agentId, {
+  const [job] = await claimPrintJobs(tx, agentId, {
     skipFinished,
     ...ctx,
     includeInvoiceReceipts: true,
   });
-  if (jobs.length === 0) return [];
-  const deliveries = await tx
-    .select({ printJobId: invoiceDeliveries.printJobId })
+  if (!job) return [];
+  const [delivery] = await tx
+    .select({ id: invoiceDeliveries.id })
     .from(invoiceDeliveries)
-    .where(
-      inArray(
-        invoiceDeliveries.printJobId,
-        jobs.map((job) => job.id),
-      ),
-    );
-  const out: InvoicePrintJob[] = [];
-  for (const job of jobs) {
-    const delivery = deliveries.find((row) => row.printJobId === job.id);
-    if (delivery === undefined) {
-      out.push(job);
-      continue;
-    }
-    const claim = await claimInvoiceReceipt(tx, job.id, agentId, now);
-    // The print claim and its token must commit together; a refused token rolls the batch back.
-    if (claim === undefined) throw new AppError("invoice_delivery.receipt_invalid", {});
-    out.push({ ...job, invoiceClaim: claim });
-  }
-  return out;
+    .where(eq(invoiceDeliveries.printJobId, job.id));
+  if (!delivery) return [job];
+  // Refusing the delivery must roll back the print claim too.
+  if (!(await claimInvoiceReceipt(tx, job.id, agentId, now)))
+    throw new AppError("invoice_delivery.receipt_invalid", {});
+  return [{ ...job, invoice: true }];
 }
 
 export async function reportInvoicePrintJob(
   tx: Transaction,
-  input: { agentId: string; jobId: string; outcome: JobOutcome; invoiceClaim?: InvoicePrintClaim },
+  input: { agentId: string; jobId: string; outcome: JobOutcome },
   now = new Date(),
-): Promise<boolean> {
+) {
   const [delivery] = await tx
     .select({ id: invoiceDeliveries.id })
     .from(invoiceDeliveries)
     .where(eq(invoiceDeliveries.printJobId, input.jobId));
   if (delivery === undefined) {
-    return input.invoiceClaim === undefined && (await reportPrintJob(tx, input)).updated;
+    return { updated: (await reportPrintJob(tx, input)).updated, invoice: false };
   }
-  if (input.invoiceClaim === undefined) return false;
   await expireInvoiceDeliveryClaims(tx, now);
   const result = await reportInvoiceDelivery(
     tx,
-    { printJobId: input.jobId, token: input.invoiceClaim.token, holder: input.agentId },
+    { printJobId: input.jobId, holder: input.agentId },
     input.outcome.status === "done"
       ? { status: "sent" }
       : {
@@ -261,7 +244,7 @@ export async function reportInvoicePrintJob(
         },
     now,
   );
-  return result.updated;
+  return { updated: result.updated, invoice: true };
 }
 
 export async function endInvoicePrintDeliveries(

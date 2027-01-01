@@ -2,7 +2,7 @@ import { runAgentOnce } from "@waitron/printing/src/testing/run-agent-once.js";
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
 import { readSettings, VENUE_SETTINGS } from "@waitron/db";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
@@ -34,7 +34,7 @@ import {
 } from "@waitron/printing";
 import { hashDeviceToken, persons, startManagementSession } from "@waitron/identity";
 import { MANAGEMENT_COOKIE, type Logger } from "@waitron/server-kit";
-import { createClient, createAgent, FakeSink, type InvoicePrintClaim } from "@waitron/print-agent";
+import { createClient, createAgent, FakeSink } from "@waitron/print-agent";
 import { fakeHost } from "@waitron/print-agent/testing/fake-host.js";
 import { recordSale } from "@waitron/core";
 import { enabledModules, fiscalSlot, parseModuleConfig } from "@waitron/module";
@@ -240,6 +240,7 @@ async function setup(bluetooth = false, log: Logger = () => {}) {
     job,
     delivery,
     agentId: agent!.id,
+    otherId: other!.id,
     otherToken: `${other!.id}.${secret}`,
     token,
     client,
@@ -259,26 +260,25 @@ async function held(ctx: Awaited<ReturnType<typeof setup>>) {
   const [job] = await withTransaction(suite.db, (tx) =>
     claimInvoicePrintJobs(tx, ctx.agentId, { visibleKeys: [] }, ctx.now()),
   );
-  return job!.invoiceClaim!;
+  expect(job!.id).toBe(ctx.job.jobId);
 }
 describe("invoice receipt API attempt boundary", () => {
   it("round-trips a fresh claim through the real client and commits completion", async () => {
     const ctx = await setup();
     const jobs = await ctx.pull();
     expect(jobs).toHaveLength(1);
-    const invoiceClaim = jobs[0]!.invoiceClaim!;
+    expect(jobs[0]).toMatchObject({ id: ctx.job.jobId, invoice: true });
+    expect(jobs[0]).not.toHaveProperty("invoiceClaim");
     expect(await ctx.jobRow()).toMatchObject({
       claimedBy: ctx.agentId,
-      claimTokenHash: createHash("sha256").update(invoiceClaim.token).digest("hex"),
       claimedAt: ctx.now().toISOString(),
       attempts: 0,
     });
     expect(await ctx.row()).toMatchObject({ status: "sending" });
-    expect(invoiceClaim).toEqual({ token: expect.any(String) });
+
     expect(
       await ctx.client.report("http://box.test", ctx.token, ctx.job.jobId, {
         status: "done",
-        invoiceClaim,
       }),
     ).toEqual({ ok: true, value: undefined });
     expect(await ctx.row()).toMatchObject({ status: "sent", reportedOutcome: "sent" });
@@ -374,17 +374,29 @@ describe("invoice receipt API attempt boundary", () => {
       expect(await invoiceDeliveryClaimsDue(suite.db, ctx.now())).toBe(false);
     },
   );
+  it("omits a raw invoice failure from the box log even without a diagnostic", async () => {
+    const log = vi.fn<Logger>();
+    const ctx = await setup(false, log);
+    await held(ctx);
+    expect((await ctx.result({ status: "failed", error: "private receipt detail" })).status).toBe(
+      204,
+    );
+    expect(await ctx.jobRow()).toMatchObject({
+      status: "failed",
+      lastError: "print_job.delivery_failed",
+    });
+    expect(log).not.toHaveBeenCalled();
+  });
   it("keeps the typed receipt print reason separate from the invoice delivery code", async () => {
     const log = vi.fn<Logger>();
     const ctx = await setup(false, log);
-    const invoiceClaim = await held(ctx);
+    await held(ctx);
     expect(
       (
         await ctx.result({
           status: "failed",
           error: "print_job.connection_refused",
           diagnostic: "private receipt transport detail",
-          invoiceClaim,
         })
       ).status,
     ).toBe(204);
@@ -428,12 +440,11 @@ describe("invoice receipt API attempt boundary", () => {
     expect(jobs).toContainEqual(expect.objectContaining({ id: ctx.job.jobId }));
     expect(jobs).not.toContainEqual(expect.objectContaining({ id: skipped!.id }));
   });
-  it("blocks a generic result from completing a correlated receipt", async () => {
+  it("ignores a report before the agent claims the receipt", async () => {
     const ctx = await setup();
-    await held(ctx);
     expect((await ctx.result({ status: "done" })).status).toBe(204);
-    expect(await ctx.jobRow()).toMatchObject({ status: "printing" });
-    expect(await ctx.row()).toMatchObject({ status: "sending", reportedOutcome: null });
+    expect(await ctx.jobRow()).toMatchObject({ status: "queued" });
+    expect(await ctx.row()).toMatchObject({ status: "queued", reportedOutcome: null });
   });
   it("blocks the direct generic reporter from completing a correlated receipt", async () => {
     const ctx = await setup();
@@ -476,40 +487,20 @@ describe("invoice receipt API attempt boundary", () => {
     expect(await ctx.row()).toMatchObject({ status: "sent" });
     expect(await ctx.jobRow()).toMatchObject({ status: "done", claimedBy: ctx.agentId });
   });
-  it.each([
-    null,
-    [],
-    1,
-    {},
-    { token: "bad" },
-    { token: null },
-    { deliveryId: randomUUID(), generation: 1, token: randomUUID() },
-  ])("refuses a malformed invoice claim without changing delivery (%j)", async (invoiceClaim) => {
-    const ctx = await setup();
-    await held(ctx);
-    const response = await ctx.result({ status: "done", invoiceClaim });
-    expect(response.status).toBe(400);
-    expect(await response.json()).toMatchObject({
-      error: { code: "management.request_invalid", params: { field: "invoiceClaim" } },
-    });
-    expect(await ctx.row()).toMatchObject({ status: "sending", reportedOutcome: null });
-    expect(await ctx.jobRow()).toMatchObject({ status: "printing" });
-  });
-  it.each(["token", "agent", "job"] as const)(
-    "ignores another attempt's %s and accepts the authenticated current result",
+  it.each(["agent", "job"] as const)(
+    "ignores another %s and accepts the authenticated current result",
     async (wrong) => {
       const ctx = await setup();
-      const original = await held(ctx);
-      const claim = { ...original };
-      if (wrong === "token") claim.token = randomUUID();
+      await held(ctx);
       const other = await withTransaction(suite.db, (tx) =>
         enqueuePrintJob(tx, ctx.printer.id, new Uint8Array([2]), null),
       );
-      await withTransaction(suite.db, (tx) => claimPrintJobs(tx, ctx.agentId, { visibleKeys: [] }));
+
+      await withTransaction(suite.db, (tx) => claimPrintJobs(tx, ctx.otherId, { visibleKeys: [] }));
       expect(
         (
           await ctx.result(
-            { status: "done", invoiceClaim: claim },
+            { status: "done" },
             wrong === "job" ? other.jobId : ctx.job.jobId,
             wrong === "agent" ? ctx.otherToken : ctx.token,
           )
@@ -520,7 +511,7 @@ describe("invoice receipt API attempt boundary", () => {
       expect(
         (await suite.db.select().from(printJobs).where(eq(printJobs.id, other.jobId)))[0]!.status,
       ).toBe("printing");
-      expect((await ctx.result({ status: "done", invoiceClaim: original })).status).toBe(204);
+      expect((await ctx.result({ status: "done" })).status).toBe(204);
       expect(await ctx.row()).toMatchObject({ status: "sent" });
     },
   );
@@ -528,9 +519,9 @@ describe("invoice receipt API attempt boundary", () => {
     "a latest expired %s report updates only the matching original",
     async (status) => {
       const ctx = await setup();
-      const invoiceClaim = await held(ctx);
+      await held(ctx);
       ctx.advance(60000);
-      expect((await ctx.result({ status, error: "unsafe", invoiceClaim })).status).toBe(204);
+      expect((await ctx.result({ status, error: "unsafe" })).status).toBe(204);
       expect(await ctx.row()).toMatchObject({
         status: status === "done" ? "sent" : "unknown",
         reportedOutcome: status === "done" ? "sent" : "failed",
@@ -552,7 +543,7 @@ describe("invoice receipt API attempt boundary", () => {
     "an old same-agent result leaves the %s retry and both receipt jobs unchanged (%s)",
     async (stage, oldStatus) => {
       const ctx = await setup();
-      const old = await held(ctx);
+      await held(ctx);
       ctx.advance(60000);
       await withTransaction(suite.db, (tx) => expireInvoiceDeliveryClaims(tx, ctx.now()));
       const retryJob = await withTransaction(suite.db, (tx) => resendPrintJob(tx, ctx.job.jobId));
@@ -564,13 +555,12 @@ describe("invoice receipt API attempt boundary", () => {
           printJobId: retryJob.jobId,
         }),
       );
-      let retryClaim: InvoicePrintClaim | undefined;
+
       if (stage !== "queued") {
         const jobs = await ctx.pull();
         expect(jobs).toHaveLength(1);
         expect(jobs[0]!.id).toBe(retryJob.jobId);
-        retryClaim = jobs[0]!.invoiceClaim;
-        expect(retryClaim).toEqual({ token: expect.any(String) });
+        expect(jobs[0]!.invoice).toBe(true);
         if (stage === "failed" || stage === "sent")
           expect(
             (
@@ -578,7 +568,6 @@ describe("invoice receipt API attempt boundary", () => {
                 {
                   status: stage === "sent" ? "done" : "failed",
                   error: "unsafe",
-                  invoiceClaim: retryClaim,
                 },
                 retryJob.jobId,
               )
@@ -589,9 +578,7 @@ describe("invoice receipt API attempt boundary", () => {
       const retryBefore = (
         await suite.db.select().from(invoiceDeliveries).where(eq(invoiceDeliveries.id, retry.id))
       )[0]!;
-      expect(
-        (await ctx.result({ status: oldStatus, error: "unsafe", invoiceClaim: old })).status,
-      ).toBe(204);
+      expect((await ctx.result({ status: oldStatus, error: "unsafe" })).status).toBe(204);
       expect(await suite.db.select().from(printJobs)).toEqual(before);
       expect(
         (
@@ -606,7 +593,7 @@ describe("invoice receipt API attempt boundary", () => {
     },
   );
   it.each([false, true])(
-    "the real agent returns the pulled attempt identity on a transport failure=%s",
+    "the real agent reports the claimed job on a transport failure=%s",
     async (fails) => {
       const ctx = await setup();
       ctx.app.get("/api/node", (c) =>
@@ -660,7 +647,7 @@ describe("invoice receipt API attempt boundary", () => {
       "private customer transport detail",
     );
   });
-  it("reports an ordinary drawer without an invoice token and does not retry it", async () => {
+  it("reports an ordinary drawer without an invoice flag and does not retry it", async () => {
     const ctx = await setup();
     const ordinary = await withTransaction(suite.db, (tx) =>
       enqueuePrintJob(tx, ctx.printer.id, new Uint8Array([1]), null, { kind: "drawer" }),
@@ -671,7 +658,7 @@ describe("invoice receipt API attempt boundary", () => {
     expect(second.map((job) => job.id)).toEqual([ordinary.jobId]);
     const jobs = [...first, ...second];
     expect(jobs.map((job) => job.id)).toEqual([ctx.job.jobId, ordinary.jobId]);
-    expect(jobs.find((job) => job.id === ordinary.jobId)).not.toHaveProperty("invoiceClaim");
+    expect(jobs.find((job) => job.id === ordinary.jobId)).not.toHaveProperty("invoice");
     expect(
       (await ctx.result({ status: "failed", error: "ordinary connection detail" }, ordinary.jobId))
         .status,
@@ -687,7 +674,7 @@ describe("invoice receipt API attempt boundary", () => {
     ).toMatchObject({ status: "failed", attempts: 1, lastError: "print_job.delivery_failed" });
     expect(await ctx.row()).toMatchObject({ status: "sending", reportedOutcome: null });
   });
-  it("retries and completes an ordinary document without an invoice token", async () => {
+  it("retries and completes an ordinary document without an invoice flag", async () => {
     const ctx = await setup();
     const ordinary = await withTransaction(suite.db, (tx) =>
       enqueuePrintJob(tx, ctx.printer.id, new Uint8Array([3]), null),
@@ -695,7 +682,7 @@ describe("invoice receipt API attempt boundary", () => {
     expect((await ctx.pull()).map((job) => job.id)).toEqual([ctx.job.jobId]);
     const pulled = await ctx.pull();
     expect(pulled.map((job) => job.id)).toEqual([ordinary.jobId]);
-    expect(pulled[0]).not.toHaveProperty("invoiceClaim");
+    expect(pulled[0]).not.toHaveProperty("invoice");
     vi.useFakeTimers({ toFake: ["Date"] });
     onTestFinished(() => {
       vi.useRealTimers();
@@ -709,7 +696,7 @@ describe("invoice receipt API attempt boundary", () => {
     vi.setSystemTime(Date.now() + 5_000);
     const retry = await ctx.pull();
     expect(retry.map((job) => job.id)).toEqual([ordinary.jobId]);
-    expect(retry[0]).not.toHaveProperty("invoiceClaim");
+    expect(retry[0]).not.toHaveProperty("invoice");
     expect((await ctx.result({ status: "done" }, ordinary.jobId)).status).toBe(204);
     expect(
       (await suite.db.select().from(printJobs).where(eq(printJobs.id, ordinary.jobId)))[0],
@@ -717,7 +704,7 @@ describe("invoice receipt API attempt boundary", () => {
     expect(await ctx.row()).toMatchObject({ status: "sending", reportedOutcome: null });
   });
 
-  it("rolls back the print claim if its invoice token cannot be attached", async () => {
+  it("rolls back the print claim if the delivery cannot be claimed", async () => {
     const ctx = await setup();
     await suite.db.execute(
       sql`create trigger test_refuse_invoice_claim after update of status on print_jobs when NEW.status = 'printing' begin update print_jobs set claimed_by = null where id = NEW.id; end`,
@@ -735,7 +722,6 @@ describe("invoice receipt API attempt boundary", () => {
       status: "queued",
       claimedBy: null,
       claimedAt: null,
-      claimTokenHash: null,
     });
     expect(await ctx.row()).toMatchObject({ status: "queued" });
     await suite.db.execute(sql`drop trigger test_refuse_invoice_claim`);
@@ -743,20 +729,17 @@ describe("invoice receipt API attempt boundary", () => {
     expect(await ctx.jobRow()).toMatchObject({
       status: "printing",
       claimedBy: ctx.agentId,
-      claimTokenHash: expect.any(String),
     });
     expect(await ctx.row()).toMatchObject({ status: "sending" });
   });
   it("a repeated invoice result does not rewrite the completion time", async () => {
     const ctx = await setup();
-    const invoiceClaim = await held(ctx);
-    expect((await ctx.result({ status: "done", invoiceClaim })).status).toBe(204);
+    await held(ctx);
+    expect((await ctx.result({ status: "done" })).status).toBe(204);
     const delivery = await ctx.row(),
       job = await ctx.jobRow();
     ctx.advance(30000);
-    expect((await ctx.result({ status: "failed", error: "unsafe", invoiceClaim })).status).toBe(
-      204,
-    );
+    expect((await ctx.result({ status: "failed", error: "unsafe" })).status).toBe(204);
     expect(await ctx.row()).toEqual(delivery);
     expect(await ctx.jobRow()).toEqual(job);
   });
@@ -999,8 +982,8 @@ describe("management invoice receipt resends", () => {
 
   it("resends a marked copy laid out again after the original completes", async () => {
     const ctx = await setup();
-    const original = await held(ctx);
-    await ctx.result({ status: "done", invoiceClaim: original });
+    await held(ctx);
+    await ctx.result({ status: "done" });
     const copy = await withTransaction(suite.db, async (tx) => {
       const job = await enqueuePrintJob(tx, ctx.printer.id, new Uint8Array([68, 85, 80]), null, {
         saleId: ctx.sale.saleId,
@@ -1028,8 +1011,8 @@ describe("management invoice receipt resends", () => {
 
   it("rolls back a receipt resend when its metadata insert is refused", async () => {
     const ctx = await setup();
-    const claim = await held(ctx);
-    await ctx.result({ status: "failed", error: "unsafe", invoiceClaim: claim });
+    await held(ctx);
+    await ctx.result({ status: "failed", error: "unsafe" });
     await suite.db.execute(
       sql`create trigger refuse_retry_metadata before insert on invoice_deliveries begin select raise(abort, 'synthetic refusal'); end`,
     );
@@ -1050,9 +1033,8 @@ describe("management invoice receipt resends", () => {
     "enrolls a %s original retry laid out again with a new authenticated claim",
     async (status) => {
       const ctx = await setup();
-      const originalClaim = await held(ctx);
-      if (status === "failed")
-        await ctx.result({ status: "failed", error: "unsafe", invoiceClaim: originalClaim });
+      await held(ctx);
+      if (status === "failed") await ctx.result({ status: "failed", error: "unsafe" });
       else ctx.advance(60000);
       const command = await manager(ctx);
       const response = await command(`/management-api/print-jobs/${ctx.job.jobId}/resend`, {});
@@ -1087,24 +1069,19 @@ describe("management invoice receipt resends", () => {
       const pulled = await ctx.pull();
       expect(pulled).toHaveLength(1);
       expect(pulled[0]!.id).toBe(jobId);
-      const retryClaim = pulled[0]!.invoiceClaim!;
-      expect(retryClaim).toEqual({ token: expect.any(String) });
-      expect(retryClaim.token).not.toBe(originalClaim.token);
+      expect(pulled[0]!.invoice).toBe(true);
+      expect(jobId).not.toBe(ctx.job.jobId);
       const before = (
         await suite.db.select().from(invoiceDeliveries).where(eq(invoiceDeliveries.id, retry!.id))
       )[0];
-      expect(
-        (await ctx.result({ status: "done", invoiceClaim: originalClaim }, jobId)).status,
-      ).toBe(204);
-      await ctx.result({ status: "done", invoiceClaim: originalClaim });
+
+      await ctx.result({ status: "done" });
       expect(
         (
           await suite.db.select().from(invoiceDeliveries).where(eq(invoiceDeliveries.id, retry!.id))
         )[0],
       ).toEqual(before);
-      expect((await ctx.result({ status: "done", invoiceClaim: retryClaim }, jobId)).status).toBe(
-        204,
-      );
+      expect((await ctx.result({ status: "done" }, jobId)).status).toBe(204);
       expect(
         (
           await suite.db.select().from(invoiceDeliveries).where(eq(invoiceDeliveries.id, retry!.id))
@@ -1115,7 +1092,8 @@ describe("management invoice receipt resends", () => {
 
   it("reserves a full invoice's delivery for its receipt laid out on another printer", async () => {
     const ctx = await setup();
-    await ctx.result({ status: "failed", error: "unsafe", invoiceClaim: await held(ctx) });
+    await held(ctx);
+    await ctx.result({ status: "failed", error: "unsafe" });
     const other = await withTransaction(suite.db, (tx) =>
       createPrinter(tx, { name: "Bar", transport: "network_tcp", host: "bar.test" }),
     );
@@ -1181,8 +1159,8 @@ describe("management invoice receipt resends", () => {
 
   it("reprints a completed thermal invoice as an audited duplicate and keeps its history", async () => {
     const ctx = await setup();
-    const invoiceClaim = await held(ctx);
-    await ctx.result({ status: "done", invoiceClaim });
+    await held(ctx);
+    await ctx.result({ status: "done" });
     const [original] = await suite.db
       .select()
       .from(printJobs)
@@ -1230,8 +1208,8 @@ describe("management invoice receipt resends", () => {
       .update(printJobs)
       .set({ pageLanguage: "ca-ES" })
       .where(eq(printJobs.id, ctx.job.jobId));
-    const invoiceClaim = await held(ctx);
-    await ctx.result({ status: "done", invoiceClaim });
+    await held(ctx);
+    await ctx.result({ status: "done" });
     const command = await manager(ctx);
 
     const response = await command(`/management-api/print-jobs/${ctx.job.jobId}/resend`, {});
@@ -1252,8 +1230,8 @@ describe("management invoice receipt resends", () => {
 
   it("reports an outstanding invoice delivery when a completed original is reprinted", async () => {
     const ctx = await setup();
-    const claim = await held(ctx);
-    await ctx.result({ status: "done", invoiceClaim: claim });
+    await held(ctx);
+    await ctx.result({ status: "done" });
     await emailRetry(ctx);
     const jobs = await suite.db.select().from(printJobs);
     const deliveries = await suite.db.select().from(invoiceDeliveries);
@@ -1268,8 +1246,8 @@ describe("management invoice receipt resends", () => {
 
   it("rolls back a resend while another medium holds the invoice", async () => {
     const ctx = await setup();
-    const invoiceClaim = await held(ctx);
-    await ctx.result({ status: "failed", error: "unsafe", invoiceClaim });
+    await held(ctx);
+    await ctx.result({ status: "failed", error: "unsafe" });
     await emailRetry(ctx);
     const jobs = await suite.db.select().from(printJobs);
     const deliveries = await suite.db.select().from(invoiceDeliveries);
@@ -1291,7 +1269,7 @@ async function bluetoothPull(
     body: JSON.stringify({ pairedBluetooth: [{ localKey: MAC }], ...extra }),
   });
   expect(response.status).toBe(200);
-  return (await response.json()) as { jobs: { id: string; invoiceClaim?: InvoicePrintClaim }[] };
+  return (await response.json()) as { jobs: { id: string; invoice?: true }[] };
 }
 async function emailRetry(ctx: Awaited<ReturnType<typeof setup>>) {
   return withTransaction(suite.db, (tx) =>
@@ -1347,14 +1325,13 @@ describe("invoice receipt terminal Bluetooth endings", () => {
       visible: [{ transport: "bluetooth", localKey: MAC }],
     });
     expect(pulled.jobs).toHaveLength(1);
-    const acceptedClaim = (await ctx.jobRow()).claimTokenHash;
-    expect(acceptedClaim).not.toBeNull();
+    expect(pulled.jobs[0]).toMatchObject({ invoice: true, id: ctx.job.jobId });
+    expect(pulled.jobs[0]).not.toHaveProperty("invoiceClaim");
     expect(
       (
         await ctx.result({
           status: "failed",
           error: "Bluetooth send failed",
-          invoiceClaim: pulled.jobs[0]!.invoiceClaim,
         })
       ).status,
     ).toBe(204);
@@ -1370,7 +1347,6 @@ describe("invoice receipt terminal Bluetooth endings", () => {
       status: "failed",
       lastError: "print_job.delivery_failed",
       attempts: MAX_DELIVERY_ATTEMPTS,
-      claimTokenHash: acceptedClaim,
     });
     expect(await ctx.row()).toMatchObject({
       status: "failed",
@@ -1417,14 +1393,12 @@ describe("invoice receipt printer deletion", () => {
     "keeps a pulled receipt unknown and its job ended after a late %s result (newer attempt first: %s)",
     async (status, newerFirst) => {
       const ctx = await setup();
-      const claim = (await ctx.pull())[0]!.invoiceClaim!;
-      const tokenHash = (await ctx.jobRow()).claimTokenHash;
+      expect((await ctx.pull())[0]!.invoice).toBe(true);
       await deletePrinterNow(ctx, await manager(ctx));
       const endedJob = await ctx.jobRow();
       expect(endedJob).toMatchObject({
         ...DELETED_JOB,
         claimedBy: ctx.agentId,
-        claimTokenHash: tokenHash,
       });
       const ended = await ctx.row();
       expect(ended).toMatchObject({
@@ -1436,15 +1410,10 @@ describe("invoice receipt printer deletion", () => {
       });
       const retry = newerFirst ? await emailRetry(ctx) : undefined;
       ctx.advance(1000);
-      const body =
-        status === "done"
-          ? { status, invoiceClaim: claim }
-          : { status, error: "paper", invoiceClaim: claim };
+      const body = status === "done" ? { status } : { status, error: "paper" };
 
       for (const [bad, jobId, bearer] of [
-        [{ ...body, invoiceClaim: { ...claim, token: randomUUID() } }, undefined, undefined],
         [body, randomUUID(), undefined],
-        [{ ...body, invoiceClaim: undefined }, undefined, undefined],
         [body, undefined, ctx.otherToken],
       ] as const) {
         expect((await ctx.result(bad, jobId, bearer)).status).toBe(204);
@@ -1496,7 +1465,6 @@ describe("invoice receipt printer deletion", () => {
     expect(await ctx.jobRow()).toMatchObject({
       ...DELETED_JOB,
       claimedBy: null,
-      claimTokenHash: null,
     });
     const removal = bluetoothUnpair!.commands[0]!.command;
     expect(
@@ -1524,8 +1492,8 @@ describe("invoice receipt printer deletion", () => {
 
   it("leaves a printed receipt and its job as they were", async () => {
     const ctx = await setup();
-    const claim = (await ctx.pull())[0]!.invoiceClaim!;
-    expect((await ctx.result({ status: "done", invoiceClaim: claim })).status).toBe(204);
+    expect((await ctx.pull())[0]!.invoice).toBe(true);
+    expect((await ctx.result({ status: "done" })).status).toBe(204);
     const sent = await ctx.row();
     const job = await ctx.jobRow();
     await deletePrinterNow(ctx, await manager(ctx));
@@ -1539,8 +1507,8 @@ describe("invoice receipt printer deletion", () => {
     async (state) => {
       const ctx = await setup();
       if (state === "printed") {
-        const claim = (await ctx.pull())[0]!.invoiceClaim!;
-        await ctx.result({ status: "done", invoiceClaim: claim });
+        expect((await ctx.pull())[0]!.invoice).toBe(true);
+        await ctx.result({ status: "done" });
       }
       const command = await manager(ctx);
       await deletePrinterNow(ctx, command);

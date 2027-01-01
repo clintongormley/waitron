@@ -74,12 +74,12 @@ export async function printNextJob(
 ): Promise<string> {
   const jobs = await claimJobs(venue, agentId, printerId);
   expect(jobs).toHaveLength(1);
-  const { id: jobId, invoiceClaim } = jobs[0]!;
+  const { id: jobId } = jobs[0]!;
   expect(
     await withTransaction(venue.db, (tx) =>
-      reportInvoicePrintJob(tx, { agentId, jobId, invoiceClaim, outcome: outcomeOf(jobId) }),
+      reportInvoicePrintJob(tx, { agentId, jobId, outcome: outcomeOf(jobId) }),
     ),
-  ).toBe(true);
+  ).toMatchObject({ updated: true });
   return jobId;
 }
 

@@ -196,7 +196,7 @@ async function fixture(environment: "preproduction" | "production" = "preproduct
       new Date(Date.now() + 1000),
     ),
   );
-  expect(job!.invoiceClaim).toBeDefined();
+  expect(job!.invoice).toBe(true);
   const { rows: files } = await suite.db.execute<{ name: string; file: string }>(
     sql`pragma database_list`,
   );
@@ -222,7 +222,7 @@ async function fixture(environment: "preproduction" | "production" = "preproduct
     identity,
     env,
     node,
-    claim: { ...job!.invoiceClaim!, holder: identity.agentId, printJobId: jobId },
+    claim: { holder: identity.agentId, printJobId: jobId },
   };
 }
 

@@ -50,7 +50,6 @@ export type {
   BluetoothUnavailableReason,
   Failure,
   JobOutcome,
-  InvoicePrintClaim,
   JoinReply,
   JoinStatus,
   NodeProbe,
