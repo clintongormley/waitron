@@ -601,11 +601,10 @@ _Formerly A3, A8 and B6; part of A9._ Detail: [backlog/printers.md](backlog/prin
   secret on each invoice, make an A4 test page an ordinary printout, and remove about 1,000 lines (an estimate from reading).
   [Design](superpowers/specs/2027-01-01-a2774-simpler-print-agent-design.md)
 
-- **A2775. One set of rules for receipts and full invoices (owner, 2027-01-01; to be traced before a design).** A full invoice has a second record of
-  how it reached the customer, and gives up after one failed connection. A printed receipt has no such record, and tries five times.
-  The owner chose one record and one set of rules: try again when the printer can't be reached, and **print again when the agent says
-  nothing for a minute**, for both. Told that this can print a second original of an invoice, the owner answered "i'm ok with that".
-  When a printer stops halfway, the page said staff decide; confirm that after the trace. Comes after A2774.
+- **A2775. One set of rules for everything that prints (owner, 2027-01-01).** For receipts, full invoices and kitchen paper alike: if the box can't connect, it keeps
+  trying; if it was sent and nothing confirms that it printed, it stops, and staff print it again. The five tries and the restarts for a day go. One record
+  for each paper, one Print button, **Mark printed**, and alerts within minutes. Ten parts, in the
+  [design](superpowers/specs/2027-01-01-a2775-one-set-of-printing-rules-design.md). This replaces "print again when the agent says nothing for a minute".
 
 - **A4 receipt copies.** When adding A4 receipt printing, have the copy-audit writer require a
   receipt-page job. Test that it accepts a receipt page and refuses an A4 invoice page.
