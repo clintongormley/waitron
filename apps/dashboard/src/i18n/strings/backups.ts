@@ -213,14 +213,10 @@ export const catalanBackups = {
     "El paquet de recuperació no s’ha descarregat, imprès ni copiat. El necessites per obrir les còpies de seguretat.",
   "backup.fault.pack_not_received.first":
     "El paquet de recuperació no s’ha descarregat, imprès ni copiat",
-  "backup.fault.sealed_state.first":
-    "El servidor no ha pogut actualitzar la còpia xifrada de les seves claus i ajustos que desa amb les teves dades",
   "backup.fault.old_copies_kept.first":
     "No s’esborren les còpies antigues de la ubicació de la còpia de seguretat",
   "backup.fault.old_copies_kept_spare.first":
     "No s’esborren les còpies antigues del servidor de reserva",
-  "backup.fault.first_start_failed.first":
-    "Aquest servidor no s’ha pogut acabar de configurar després de la restauració",
   "backup.schedule.title": "Quan",
   "backup.schedule.days": "Dies",
   "backup.schedule.days_daily": "Cada dia",
@@ -468,10 +464,6 @@ export const valencianBackups = {
     "El paquet de recuperació no s’ha descarregat, imprés ni copiat. El necessites per a obrir les còpies de seguretat.",
   "backup.fault.pack_not_received.first":
     "El paquet de recuperació no s’ha descarregat, imprés ni copiat",
-  "backup.fault.sealed_state.first":
-    "El servidor no ha pogut actualitzar la còpia xifrada de les seues claus i ajustos que guarda amb les teues dades",
-  "backup.fault.first_start_failed.first":
-    "Este servidor no s’ha pogut acabar de configurar després de la restauració",
   "backup.schedule.time_auto": "Després del tancament",
   "backup.schedule.invalid_time": "Introduïx una hora vàlida.",
   "backup.retention.count": "Guarda com a màxim (còpies)",

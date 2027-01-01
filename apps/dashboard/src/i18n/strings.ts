@@ -3436,12 +3436,8 @@ export const en = {
     "The recovery pack has not been downloaded, printed or copied. You need it to open your backups.",
   "backup.fault.pack_not_received.first":
     "The recovery pack hasn't been downloaded, printed or copied",
-  "backup.fault.sealed_state.first":
-    "The box could not update the locked copy of its own keys and settings that it keeps with your data",
   "backup.fault.old_copies_kept.first": "Your backup location is not being tidied",
   "backup.fault.old_copies_kept_spare.first": "Old copies on the spare box are not being tidied",
-  "backup.fault.first_start_failed.first":
-    "This box could not finish setting itself up after the restore",
   "backup.schedule.title": "When",
   "backup.schedule.days": "Days",
   "backup.schedule.days_daily": "Every day",
@@ -9206,14 +9202,10 @@ export const es: Record<StringKey, string> = {
     "El paquete de recuperación no se ha descargado, impreso ni copiado. Lo necesitas para abrir tus copias de seguridad.",
   "backup.fault.pack_not_received.first":
     "El paquete de recuperación no se ha descargado, impreso ni copiado",
-  "backup.fault.sealed_state.first":
-    "El servidor no ha podido actualizar la copia cifrada de sus propias claves y ajustes que guarda junto con tus datos",
   "backup.fault.old_copies_kept.first":
     "No se está limpiando la ubicación de la copia de seguridad",
   "backup.fault.old_copies_kept_spare.first":
     "No se están limpiando las copias antiguas del servidor de reserva",
-  "backup.fault.first_start_failed.first":
-    "Este servidor no ha podido terminar de configurarse después de la restauración",
   "backup.schedule.title": "Cuándo",
   "backup.schedule.days": "Días",
   "backup.schedule.days_daily": "Todos los días",

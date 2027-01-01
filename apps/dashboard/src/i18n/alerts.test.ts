@@ -1312,9 +1312,9 @@ describe("a backup that stopped before reaching any destination", () => {
 
 describe("a box that could not update the locked copy of its own keys and settings", () => {
   const LEAD_EN =
-    "The box could not update the locked copy of its own keys and settings that it keeps with your data. A box rebuilt from your backup location might come back with out-of-date keys and settings, or without them if none were ever saved.";
+    "This box couldn't save its latest keys and settings in the live backup. A box restored from the live backup may get old keys and settings. This box will try again automatically.";
   const LEAD_ES =
-    "El servidor no ha podido actualizar la copia cifrada de sus propias claves y ajustes que guarda junto con tus datos. Un servidor reconstruido desde tu ubicación de la copia de seguridad podría volver con claves y ajustes desactualizados, o sin ellos si nunca se llegaron a guardar.";
+    "Este servidor no ha podido guardar sus claves y ajustes más recientes en la copia en directo. Un servidor restaurado con la copia en directo podría tener claves y ajustes antiguos. Este servidor lo volverá a intentar automáticamente.";
   const say = (errorCode: string, lang: "en" | "es") =>
     alertMessage("backup.sealed_state_failed", { errorCode }, lang);
 
@@ -1325,18 +1325,16 @@ describe("a box that could not update the locked copy of its own keys and settin
 
   it("says files the copy must include are missing, and that this is a fault", () => {
     expect(say("recovery.state_incomplete", "en")).toBe(
-      `${LEAD_EN} Sales continue. Some of the box's own files that the copy must include are missing. This is a fault in Waitron or this box's disk, or a program other than Waitron removed them.`,
+      `${LEAD_EN} Some of the box's own files that the copy must include are missing. This is a fault in Waitron or this box's disk, or a program other than Waitron removed them.`,
     );
     expect(say("recovery.state_incomplete", "es")).toBe(
-      `${LEAD_ES} Las ventas continúan. Faltan algunos archivos propios del servidor que la copia debe incluir. Es un fallo de Waitron o del disco de este servidor, o un programa que no es Waitron los ha quitado.`,
+      `${LEAD_ES} Faltan algunos archivos propios del servidor que la copia debe incluir. Es un fallo de Waitron o del disco de este servidor, o un programa que no es Waitron los ha quitado.`,
     );
   });
 
-  it("says each start tries again for any other cause, never showing the raw code", () => {
-    expect(say("unknown", "en")).toBe(`${LEAD_EN} Sales continue. Each start tries again.`);
-    expect(say("unknown", "es")).toBe(
-      `${LEAD_ES} Las ventas continúan. Cada arranque lo vuelve a intentar.`,
-    );
+  it("says the box retries automatically for other causes without showing the raw code", () => {
+    expect(say("unknown", "en")).toBe(LEAD_EN);
+    expect(say("unknown", "es")).toBe(LEAD_ES);
   });
 });
 
@@ -1935,7 +1933,11 @@ describe("regional backup and box alerts", () => {
     ["backup.run_stopped", {}, /Esta còpia no s’ha guardat en cap destinació/],
     ["backup.disabled", {}, /No es guarda cap còpia de les teues dades/],
     ["backup.disabled", { toSpare: true }, /No es guarda cap còpia al dia de les teues dades/],
-    ["backup.sealed_state_failed", {}, /que guarda amb les teues dades.*no s’han guardat mai/],
+    [
+      "backup.sealed_state_failed",
+      {},
+      /Este servidor no ha pogut guardar les seues claus.*automàticament/,
+    ],
     ["storage.space_low", { freeBytes: 500_000_000 }, /no es podrà guardar res/],
     ["storage.disk_full", {}, /no es pot guardar res/],
     ["backup.stream_refused", { reason: "pointer_changed" }, /pot estar guardant la còpia/],
@@ -2051,11 +2053,11 @@ describe("refusals that name a way out the product already has", () => {
   it.each([
     [
       "en",
-      "This box could not finish setting itself up after the restore. Sales continue, but it will not copy to your backup location until it does. Each start tries again.",
+      "Live backups haven't started because this box didn't finish its setup after the restore. You can keep selling. Restart this box from Box status to try again.",
     ],
     [
       "es",
-      "Este servidor no ha podido terminar de configurarse después de la restauración. Las ventas continúan, pero no copiará a la ubicación de la copia de seguridad hasta que lo consiga. Cada arranque lo vuelve a intentar.",
+      "Las copias en directo no se han iniciado porque este servidor no ha terminado su configuración después de la restauración. Puedes seguir vendiendo. Reinicia este servidor desde Estado del servidor para volver a intentarlo.",
     ],
   ] as const)("says what a failed start after a restore affects in %s", (lang, message) => {
     expect(alertMessage("restore.first_start_failed", {}, lang)).toBe(message);

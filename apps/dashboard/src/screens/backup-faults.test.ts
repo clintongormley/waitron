@@ -152,7 +152,7 @@ describe("each block's first line and its button", () => {
       "alert-no-row",
       "copy",
       "danger",
-      "The box could not update the locked copy of its own keys and settings that it keeps with your data",
+      "This box couldn't save its latest keys and settings in the live backup. A box restored from the live backup may get old keys and settings. This box will try again automatically. The box's disk is full.",
       "open_alerts",
     ],
     [
@@ -180,7 +180,7 @@ describe("each block's first line and its button", () => {
       "a failed first start",
       "copy",
       "warning",
-      "This box could not finish setting itself up after the restore",
+      "Live backups haven't started because this box didn't finish its setup after the restore. You can keep selling. Restart this box from Box status to try again.",
       "open_alerts",
     ],
     [

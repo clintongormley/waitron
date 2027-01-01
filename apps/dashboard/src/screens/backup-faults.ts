@@ -524,21 +524,15 @@ function keyFaults(pack: RecoveryPackStatus, noKey: string | null): Fault[] {
   ];
 }
 
-const OTHER_ALERTS: Partial<Record<string, "sealed_state" | "first_start_failed">> = {
-  "backup.sealed_state_failed": "sealed_state",
-  "restore.first_start_failed": "first_start_failed",
-};
-/** An alert no row on this page is about. Those `name` finds are the continuous copy's. */
 function otherAlert({ code, params, severity }: Told): Fault {
-  const name =
-    code === "backup.stream_retention_blocked"
-      ? (`old_copies_kept${spareOf(params)}` as const)
-      : OTHER_ALERTS[code];
   const tell = severity === "error" ? red : amber;
   // The alerts screen only leads back here.
   if (code === "backup.recovery_pack_not_received")
     return tell(`${first("pack_not_received")}. ${why("pack_not_received")}`, "make_master_key");
-  if (name) return ofCopy(tell(first(name), "open_alerts"));
+  if (code === "restore.first_start_failed" || code === "backup.sealed_state_failed")
+    return ofCopy(tell(alertMessage(code, params, currentLocale()), "open_alerts"));
+  if (code === "backup.stream_retention_blocked")
+    return ofCopy(tell(first(`old_copies_kept${spareOf(params)}`), "open_alerts"));
   return tell(withoutStop(alertMessage(code, params, currentLocale())), "open_alerts");
 }
 

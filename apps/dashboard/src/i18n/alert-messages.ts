@@ -752,16 +752,16 @@ export const ALERT_MESSAGES: Readonly<
     },
   },
   "backup.sealed_state_failed": {
-    en: "The box could not update the locked copy of its own keys and settings that it keeps with your data. A box rebuilt from your backup location might come back with out-of-date keys and settings, or without them if none were ever saved. {errorCode:sealed_state}",
-    es: "El servidor no ha podido actualizar la copia cifrada de sus propias claves y ajustes que guarda junto con tus datos. Un servidor reconstruido desde tu ubicación de la copia de seguridad podría volver con claves y ajustes desactualizados, o sin ellos si nunca se llegaron a guardar. {errorCode:sealed_state}",
+    en: "This box couldn't save its latest keys and settings in the live backup. A box restored from the live backup may get old keys and settings. This box will try again automatically.{errorCode:sealed_state}",
+    es: "Este servidor no ha podido guardar sus claves y ajustes más recientes en la copia en directo. Un servidor restaurado con la copia en directo podría tener claves y ajustes antiguos. Este servidor lo volverá a intentar automáticamente.{errorCode:sealed_state}",
     "eu-ES":
-      "Waitron zerbitzariak ezin izan du zure datuekin batera gordetzen duen gakoen eta ezarpenen kopia babestua eguneratu. Segurtasun-kopien kokapenetik leheneratuz gero, baliteke zerbitzariak gako eta ezarpen zaharrak izatea edo, inoiz gorde ez badira, halakorik ez izatea. {errorCode:sealed_state}",
+      "Waitron zerbitzari honek ezin izan ditu azken gakoak eta ezarpenak zuzeneko kopian gorde. Zuzeneko kopiatik leheneratutako zerbitzari batek gako eta ezarpen zaharrak izan ditzake. Zerbitzari hau automatikoki saiatuko da berriro.{errorCode:sealed_state}",
     "gl-ES":
-      "O servidor non puido actualizar a copia cifrada das súas chaves e dos seus axustes que garda cos teus datos. Un servidor reconstruído desde a localización das copias de seguridade podería quedar con chaves e axustes antigos ou sen eles, se nunca se gardaron. {errorCode:sealed_state}",
+      "Este servidor non puido gardar as súas chaves e axustes máis recentes na copia en directo. Un servidor restaurado desde a copia en directo pode ter chaves e axustes antigos. Este servidor volverá tentalo automaticamente.{errorCode:sealed_state}",
     "ca-ES":
-      "El servidor no ha pogut actualitzar la còpia xifrada de les seves claus i ajustos que desa amb les teves dades. Un servidor reconstruït des de la ubicació de la còpia de seguretat podria tornar amb claus i ajustos desactualitzats, o sense si no s’han desat mai. {errorCode:sealed_state}",
+      "Aquest servidor no ha pogut desar les seves claus i ajustos més recents a la còpia en directe. Un servidor restaurat des de la còpia en directe podria tenir claus i ajustos antics. Aquest servidor ho tornarà a provar automàticament.{errorCode:sealed_state}",
     "ca-ES-valencia":
-      "El servidor no ha pogut actualitzar la còpia xifrada de les seues claus i ajustos que guarda amb les teues dades. Un servidor reconstruït des de la ubicació de la còpia de seguretat podria tornar amb claus i ajustos desactualitzats, o sense si no s’han guardat mai. {errorCode:sealed_state}",
+      "Este servidor no ha pogut guardar les seues claus i ajustos més recents en la còpia en directe. Un servidor restaurat des de la còpia en directe podria tindre claus i ajustos antics. Este servidor ho tornarà a intentar automàticament.{errorCode:sealed_state}",
   },
   "backup.recovery_pack_not_received": {
     en: "The recovery pack hasn't been downloaded, printed or copied. You need the recovery pack to open your backups on another box. Download a new recovery pack from Overview.",
@@ -814,16 +814,16 @@ export const ALERT_MESSAGES: Readonly<
       "Waitron comprobou os rexistros de facturación recuperados na restauración e atopou un problema.",
   },
   "restore.first_start_failed": {
-    en: "This box could not finish setting itself up after the restore. Sales continue, but it will not copy to your backup location until it does. Each start tries again.",
-    es: "Este servidor no ha podido terminar de configurarse después de la restauración. Las ventas continúan, pero no copiará a la ubicación de la copia de seguridad hasta que lo consiga. Cada arranque lo vuelve a intentar.",
+    en: "Live backups haven't started because this box didn't finish its setup after the restore. You can keep selling. Restart this box from Box status to try again.",
+    es: "Las copias en directo no se han iniciado porque este servidor no ha terminado su configuración después de la restauración. Puedes seguir vendiendo. Reinicia este servidor desde Estado del servidor para volver a intentarlo.",
     "eu-ES":
-      "Waitron zerbitzariak ezin izan du konfigurazioa amaitu datuak leheneratu ondoren. Salmentek aurrera jarraitzen dute, baina konfigurazioa amaitu arte ez da kopiarik bidaliko segurtasun-kopien kokapenera. Abiatzen den bakoitzean saiatuko da berriro.",
+      "Zuzeneko kopiak ez dira hasi, Waitron zerbitzari honek ez baitu konfigurazioa amaitu datuak leheneratu ondoren. Saltzen jarrai dezakezu. Berrabiarazi zerbitzari hau «Waitron zerbitzariaren egoera» ataletik berriro saiatzeko.",
     "gl-ES":
-      "Este servidor non puido acabar de se configurar despois da restauración. As vendas continúan, pero non se copiará nada á localización das copias de seguridade ata que remate. O servidor volve tentalo cada vez que arranca.",
+      "As copias en directo non se iniciaron porque este servidor non rematou a súa configuración despois da restauración. Podes seguir vendendo. Reinicia este servidor desde Estado do servidor para volver tentalo.",
     "ca-ES":
-      "Aquest servidor no s’ha pogut acabar de configurar després de la restauració. Les vendes continuen, però el servidor no copiarà a la ubicació de la còpia de seguretat fins que no estigui configurat. Ho torna a provar cada cop que s’engega.",
+      "Les còpies en directe no s’han iniciat perquè aquest servidor no ha acabat de configurar-se després de la restauració. Pots continuar venent. Reinicia aquest servidor des d’Estat del servidor per tornar-ho a provar.",
     "ca-ES-valencia":
-      "Este servidor no s’ha pogut acabar de configurar després de la restauració. Les vendes continuen, però el servidor no copiarà a la ubicació de la còpia de seguretat fins que no estiga configurat. Ho torna a provar cada vegada que arranca.",
+      "Les còpies en directe no s’han iniciat perquè este servidor no ha acabat de configurar-se després de la restauració. Pots continuar venent. Reinicia este servidor des d’Estat del servidor per a tornar-ho a provar.",
   },
   "chain.verification_failed": {
     en: "When an invoice record was written, Waitron's check of the previous invoice record found a problem. The new record was still written, and sales and sending to the tax agency (AEAT) carry on. Keep the box running and note when this appeared.",
@@ -3112,35 +3112,27 @@ export const ALERT_WORDS: Readonly<
   sealed_state: {
     words: {
       "storage.disk_full": {
-        en: "The box's disk is full.",
-        es: "El disco del servidor está lleno.",
-        "eu-ES": "Waitron zerbitzariaren diskoa beteta dago.",
-        "gl-ES": "O disco do servidor está cheo.",
-        "ca-ES": "El disc del servidor és ple.",
-        "ca-ES-valencia": "El disc del servidor està ple.",
+        en: " The box's disk is full.",
+        es: " El disco del servidor está lleno.",
+        "eu-ES": " Waitron zerbitzariaren diskoa beteta dago.",
+        "gl-ES": " O disco do servidor está cheo.",
+        "ca-ES": " El disc del servidor és ple.",
+        "ca-ES-valencia": " El disc del servidor està ple.",
       },
       "recovery.state_incomplete": {
-        en: "Sales continue. Some of the box's own files that the copy must include are missing. This is a fault in Waitron or this box's disk, or a program other than Waitron removed them.",
-        es: "Las ventas continúan. Faltan algunos archivos propios del servidor que la copia debe incluir. Es un fallo de Waitron o del disco de este servidor, o un programa que no es Waitron los ha quitado.",
+        en: " Some of the box's own files that the copy must include are missing. This is a fault in Waitron or this box's disk, or a program other than Waitron removed them.",
+        es: " Faltan algunos archivos propios del servidor que la copia debe incluir. Es un fallo de Waitron o del disco de este servidor, o un programa que no es Waitron los ha quitado.",
         "eu-ES":
-          "Salmentek aurrera jarraitzen dute. Kopian sartu beharreko Waitron zerbitzariaren fitxategi batzuk falta dira. Akatsa Waitronen edo zerbitzariaren diskoan dago, edo beste programa batek ezabatu ditu.",
+          " Kopian sartu beharreko Waitron zerbitzariaren fitxategi batzuk falta dira. Akatsa Waitronen edo zerbitzariaren diskoan dago, edo beste programa batek ezabatu ditu.",
         "gl-ES":
-          "As vendas continúan. Faltan ficheiros do servidor que deben incluírse na copia. É un fallo de Waitron ou do disco deste servidor, ou ben os eliminou outro programa.",
+          " Faltan ficheiros do servidor que deben incluírse na copia. É un fallo de Waitron ou do disco deste servidor, ou ben os eliminou outro programa.",
         "ca-ES":
-          "Les vendes continuen. Falten fitxers del servidor que la còpia ha d’incloure. És una fallada de Waitron o del disc d’aquest servidor, o bé els ha eliminat un altre programa.",
+          " Falten fitxers del servidor que la còpia ha d’incloure. És una fallada de Waitron o del disc d’aquest servidor, o bé els ha eliminat un altre programa.",
         "ca-ES-valencia":
-          "Les vendes continuen. Falten fitxers del servidor que la còpia ha d’incloure. És una fallada de Waitron o del disc d’este servidor, o bé els ha eliminat un altre programa.",
+          " Falten fitxers del servidor que la còpia ha d’incloure. És una fallada de Waitron o del disc d’este servidor, o bé els ha eliminat un altre programa.",
       },
     },
-    otherwise: {
-      en: "Sales continue. Each start tries again.",
-      es: "Las ventas continúan. Cada arranque lo vuelve a intentar.",
-      "eu-ES": "Salmentek aurrera jarraitzen dute. Abiatzen den bakoitzean saiatuko da berriro.",
-      "gl-ES": "As vendas continúan. O servidor volve tentalo cada vez que arranca.",
-      "ca-ES": "Les vendes continuen. El servidor ho torna a provar cada cop que s’engega.",
-      "ca-ES-valencia":
-        "Les vendes continuen. El servidor ho torna a provar cada vegada que arranca.",
-    },
+    otherwise: { en: "", es: "", "eu-ES": "", "gl-ES": "" },
   },
   // Why the box's time service is not keeping its clock right, by the `reason` param of
   // `clock.sync_off`. `unreachable` names no install step: the person reading it has no terminal.
