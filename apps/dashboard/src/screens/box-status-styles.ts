@@ -1,7 +1,8 @@
 import { css } from "lit";
-import { visuallyHiddenStyles } from "@waitron/ui";
+import { buttonRowStyles, visuallyHiddenStyles } from "@waitron/ui";
 
 export const boxStatusStyles = css`
+  ${buttonRowStyles}
   :host {
     display: block;
     container-type: inline-size;
@@ -117,17 +118,8 @@ export const boxStatusStyles = css`
   }
   .actions {
     grid-area: actions;
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--wt-space-2);
-    align-items: center;
-    justify-content: flex-end;
   }
   @container (min-width: 601px) and (max-width: 1100px) {
-    .rows > li:has(.clock-check-action) .actions,
-    :is(.box-restart, [data-test="row-upgrade"]) .actions:has(wt-button ~ wt-button) {
-      justify-content: flex-start;
-    }
     .rows > li:has(.clock-check-action),
     .rows > li:has([data-test="clock-confirm"]),
     :is(.box-restart[data-stopping], [data-test="row-upgrade"]):has(
@@ -137,9 +129,6 @@ export const boxStatusStyles = css`
     }
   }
   @container (min-width: 601px) and (max-width: 880px) {
-    .actions {
-      justify-content: flex-start;
-    }
     :is(.rows > li, .box-network, .box-restart[data-stopping]):has(.actions > *) {
       grid-template-areas: "dot name words words" ". . actions actions";
     }
@@ -156,7 +145,6 @@ export const boxStatusStyles = css`
       row-gap: var(--wt-space-1);
     }
     .actions {
-      justify-content: flex-start;
       margin-top: var(--wt-space-1);
     }
   }
@@ -213,25 +201,24 @@ export const boxStatusStyles = css`
     margin-bottom: var(--wt-space-4);
   }
   .power {
-    align-items: center;
     margin-block-end: var(--wt-space-4);
-    display: flex;
-    flex-wrap: wrap;
+  }
+  .power:not(.button-row) {
+    display: grid;
     gap: var(--wt-space-2);
+    justify-items: start;
+  }
+  .power .box-upgrades {
+    margin: 0;
+  }
+  .power .button-row {
+    justify-self: stretch;
   }
   .power h2 {
     ${visuallyHiddenStyles}
   }
-  .power :is(.box-restart, .actions, .box-upgrades) {
+  .power .box-restart {
     display: contents;
-  }
-  .power .actions > :first-child:not(wt-button) {
-    order: -1;
-    flex-basis: 100%;
-    margin: 0 0 var(--wt-space-1);
-  }
-  .power a {
-    white-space: nowrap;
   }
   .spinner {
     grid-area: dot;
@@ -243,17 +230,12 @@ export const boxStatusStyles = css`
   .box-restart [role="status"] {
     margin: 0;
   }
-  @container (min-width: 881px) {
-    .power a {
-      margin-inline-start: calc(-1 * var(--wt-space-1));
-    }
-  }
   :is(.wifi-action, .restart-action) wt-help-tooltip {
     inset-inline-end: var(--wt-space-1);
   }
 
   .box-restart[data-stopping] .actions > [role="alert"] {
-    margin: 0 0 var(--wt-space-1);
+    margin: 0 0 var(--wt-space-3);
   }
   .words a,
   .box-restart a {

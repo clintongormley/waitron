@@ -442,6 +442,9 @@ it("offers Keep waiting while an upload is stalled", async () => {
   const action = q(el, '[data-test="box-shutdown-keep-waiting"]');
   expect(action).not.toBeNull();
   expect(text(action)).toBe("Keep waiting");
+  expect(
+    qa(el, ".box-restart[data-stopping] wt-button").map((b) => b.getAttribute("data-test")),
+  ).toEqual(["box-shutdown-cancel", "box-shutdown-anyway", "box-shutdown-keep-waiting"]);
   expect(q(el, '[data-test="box-shutdown-retry"]')).toBeNull();
   expect(q(el, '[data-test="box-shutdown-cancel"]')).not.toBeNull();
   expect(q(el, '[data-test="box-shutdown-anyway"]')).not.toBeNull();
@@ -4340,7 +4343,7 @@ it("aligns both power buttons and wraps the paired link on an English phone", as
     stop = rect("shutdown"),
     link = rect("shutdown-handover");
   expect(stop.top).toBe(restart.top);
-  expect(stop.left - restart.right).toBeCloseTo(8);
+  expect(stop.right).toBeCloseTo(host.getBoundingClientRect().right);
   expect(link.top - stop.bottom).toBeCloseTo(8);
   expect(link.left).toBe(restart.left);
 });
@@ -4358,7 +4361,9 @@ it("places a refused shutdown check above its buttons", async () => {
   await userEvent.click(retry);
   await flush(el);
   const error = q(el, ".box-restart [role=alert]")!;
-  expect(retry.getBoundingClientRect().top - error.getBoundingClientRect().bottom).toBeCloseTo(12);
+  const cancel = q(el, "[data-test=box-shutdown-cancel]")!.getBoundingClientRect();
+  expect(cancel.top - error.getBoundingClientRect().bottom).toBeCloseTo(12);
+  expect(retry.getBoundingClientRect().top).toBeGreaterThanOrEqual(cancel.top);
 });
 
 it("reports a checked backup without asking a manager to download it", async () => {

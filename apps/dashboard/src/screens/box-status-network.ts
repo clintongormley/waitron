@@ -49,7 +49,7 @@ export function networkRow(
     </div>
     ${
       network && !stopped
-        ? html`<div class="actions">
+        ? html`<div class="actions button-row">
             <span class="wifi-action"
               ><wt-button data-test="wifi-scan" variant="secondary" ?disabled=${busy} @click=${scan}
                 >${t("box_status.network.scan")}</wt-button
