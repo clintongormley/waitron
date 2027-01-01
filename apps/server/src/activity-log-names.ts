@@ -1,17 +1,24 @@
+import { inArray } from "drizzle-orm";
 import {
+  parties,
+  statementChunks,
+  workingOrders,
   floorZones,
   kitchenStations,
   persons,
   type ActivityEntry,
   type Transaction,
 } from "@waitron/db";
-import { inArray } from "drizzle-orm";
+import { partyTablesName } from "@waitron/shared";
+import { readPartyTables } from "./orders-list.js";
 
 export async function activityNames(tx: Transaction, entries: readonly ActivityEntry[]) {
+  const answers = new Set<string>();
   const stations = new Set<string>();
   const zones = new Set<string>();
   const approvers = new Set<string>();
   for (const entry of entries) {
+    if (entry.kind === "party.allergy_answered") answers.add(entry.subjectId);
     if (entry.kind === "zone.closed_action_confirmed") zones.add(entry.subjectId);
     if (entry.kind === "station.closed_for_day" || entry.kind === "station.reopened") {
       stations.add(entry.subjectId);
@@ -33,7 +40,32 @@ export async function activityNames(tx: Transaction, entries: readonly ActivityE
     return new Map(rows.map((row) => [row.id, row.name]));
   }
 
+  const tables = new Map<string, string>();
+  const orders = new Map<string, number>();
+  for (const ids of statementChunks(parties, [...answers])) {
+    const seated = await tx
+      .select({ id: parties.id, labels: parties.tableNames })
+      .from(parties)
+      .where(inArray(parties.id, ids));
+    const live = await readPartyTables(
+      tx,
+      seated.filter((row) => !row.labels).map((row) => row.id),
+    );
+    for (const { id, labels } of seated) {
+      tables.set(id, partyTablesName(labels ?? live.get(id) ?? []));
+      answers.delete(id);
+    }
+  }
+  for (const ids of statementChunks(workingOrders, [...answers])) {
+    const rows = await tx
+      .select({ id: workingOrders.id, number: workingOrders.orderNumber })
+      .from(workingOrders)
+      .where(inArray(workingOrders.id, ids));
+    for (const row of rows) orders.set(row.id, row.number);
+  }
   return {
+    tables,
+    orders,
     stations: await names(kitchenStations, stations),
     zones: await names(floorZones, zones),
     approvers: await names(persons, approvers),

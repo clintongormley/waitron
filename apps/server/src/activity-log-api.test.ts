@@ -1,7 +1,15 @@
-import { seedKitchenStation, seedPerson, seedVenue, seedZone } from "@waitron/db/testing/seed.js";
+import {
+  seedKitchenStation,
+  seedPerson,
+  seedVenue,
+  seedWorkingOrder,
+  seedZone,
+} from "@waitron/db/testing/seed.js";
 import {
   CORE_MIGRATIONS,
   activityLog,
+  parties,
+  partyTables,
   persons,
   recordActivity,
   roles,
@@ -13,6 +21,7 @@ import { openManagementSession } from "@waitron/identity/test/fixtures.js";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { expect, it, vi } from "vitest";
+import { createTable } from "./testing/live-table.js";
 import { mountManagementApi } from "./management-api.js";
 import { TOTP_KEY_RING } from "./testing/authenticator.js";
 
@@ -305,4 +314,43 @@ it("searches current service names and credits only a separate approver", async 
     total: 1,
     rows: [{ detail: "Its tickets go to Kitchen · Approved by Anonymous" }],
   });
+});
+
+it("separates guest phone answers from staff and shows only counts and table or counter order", async () => {
+  const { get, personId } = await fixture();
+  const zone = await seedZone(suite.db, { name: "Garden" });
+  const partyId = crypto.randomUUID();
+  await withTransaction(suite.db, async (tx) => {
+    const table = await createTable(tx, { zoneId: zone.id, label: "Table 5" });
+    await tx.insert(parties).values({ id: partyId, openedBy: personId, name: "Private" });
+    await tx.insert(partyTables).values({ partyId, tableId: table.id });
+    const order = await seedWorkingOrder(tx, { orderNumber: 214 });
+    const kind = "party.allergy_answered";
+    await recordActivity(tx, {
+      kind,
+      personId: null,
+      subjectId: partyId,
+      data: { customer: true, answer: "allergies", guestCount: 1 },
+    });
+    await recordActivity(tx, {
+      kind,
+      personId,
+      subjectId: order.id,
+      data: { answer: "none", guestCount: 0 },
+    });
+  });
+  const guest = await (await get("group=service&who=guest")).json();
+  expect(guest.rows).toMatchObject([
+    {
+      who: "Guest",
+      sentence: "Recorded allergies for 1 guest: Table 5",
+      detail: "On their own phone",
+    },
+  ]);
+  expect(guest.people).toContainEqual({ id: "guest", name: "Guest" });
+  expect((await (await get("who=box")).json()).total).toBe(0);
+  expect((await (await get("group=service&who=" + personId)).json()).rows).toMatchObject([
+    { who: "Ana Ruiz", sentence: "Recorded no allergies: order 214" },
+  ]);
+  expect((await (await get("search=Private")).json()).total).toBe(0);
 });

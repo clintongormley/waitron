@@ -186,6 +186,8 @@ it("does not credit a station actor twice even when they approved another change
     data: { businessDay: "2027-01-01", sendsTo: null, authorizedBy: entry.personId },
   } as const;
   const names = {
+    tables: new Map<string, string>(),
+    orders: new Map<string, number>(),
     stations: new Map<string, string>(),
     zones: new Map<string, string>(),
     approvers: new Map([[entry.personId, "Sam"]]),

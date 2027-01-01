@@ -2,6 +2,12 @@ import type { SupportedLocale } from "@waitron/shared";
 
 export const activityWords = {
   "en-GB": {
+    guest: "Guest",
+    phone: "On their own phone",
+    order: "order",
+    none: "Recorded no allergies",
+    allergies: (count: number) =>
+      `Recorded allergies for ${count} ${count === 1 ? "guest" : "guests"}`,
     station: "the station",
     zone: "the zone",
     closed: (name: string) => `Closed ${name} for the day`,
@@ -69,6 +75,12 @@ export const activityWords = {
     download: "Downloaded a backup",
   },
   "es-ES": {
+    guest: "Cliente",
+    phone: "Desde su móvil",
+    order: "pedido",
+    none: "Sin alergias",
+    allergies: (count: number) =>
+      `Alergias anotadas de ${count} ${count === 1 ? "comensal" : "comensales"}`,
     station: "la estación",
     zone: "la zona",
     closed: (name: string) => `${name} cerrada por hoy`,
@@ -136,6 +148,12 @@ export const activityWords = {
     download: "Copia de seguridad descargada",
   },
   "ca-ES": {
+    guest: "Client",
+    phone: "Des del seu mòbil",
+    order: "comanda",
+    none: "Sense al·lèrgies",
+    allergies: (count: number) =>
+      `Al·lèrgies anotades de ${count} ${count === 1 ? "comensal" : "comensals"}`,
     station: "l’estació",
     zone: "la zona",
     closed: (name: string) => `${name} tancada per avui`,
@@ -204,6 +222,12 @@ export const activityWords = {
     download: "Còpia de seguretat baixada",
   },
   "ca-ES-valencia": {
+    guest: "Client",
+    phone: "Des del seu mòbil",
+    order: "comanda",
+    none: "Sense al·lèrgies",
+    allergies: (count: number) =>
+      `Al·lèrgies anotades de ${count} ${count === 1 ? "comensal" : "comensals"}`,
     station: "l’estació",
     zone: "la zona",
     closed: (name: string) => `${name} tancada per hui`,
@@ -272,6 +296,12 @@ export const activityWords = {
     download: "Còpia de seguretat baixada",
   },
   "gl-ES": {
+    guest: "Cliente",
+    phone: "Desde o seu móbil",
+    order: "pedido",
+    none: "Sen alerxias",
+    allergies: (count: number) =>
+      `Alerxias anotadas de ${count} ${count === 1 ? "comensal" : "comensais"}`,
     station: "a estación",
     zone: "a zona",
     closed: (name: string) => `${name} pechada por hoxe`,

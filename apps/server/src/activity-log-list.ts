@@ -40,8 +40,9 @@ export async function listActivity(
   for (const entry of entries) {
     const text = activityText(entry, query.locale, clock.timeZone, names);
     if (!text) continue;
-    const actor = entry.personId ?? "box";
-    const who = entry.personName ?? words.box;
+    const guest = entry.kind === "party.allergy_answered" && entry.data.customer;
+    const actor = guest ? "guest" : (entry.personId ?? "box");
+    const who = guest ? words.guest : (entry.personName ?? words.box);
     people.set(actor, who);
     if (query.who !== null && actor !== query.who) continue;
     if (query.group !== null && query.group !== text.group) continue;

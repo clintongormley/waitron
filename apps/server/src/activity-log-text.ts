@@ -16,6 +16,18 @@ export function activityText(
 ) {
   const words = activityWords[locale];
   switch (entry.kind) {
+    case "party.allergy_answered": {
+      const { answer, guestCount, customer } = entry.data;
+      const number = names?.orders.get(entry.subjectId);
+      const place =
+        number === undefined ? names?.tables.get(entry.subjectId) : words.order + " " + number;
+      const label = answer === "none" ? words.none : words.allergies(guestCount);
+      return {
+        group: "service",
+        sentence: place ? label + ": " + place : label,
+        detail: customer ? words.phone : undefined,
+      };
+    }
     case "zone.closed_action_confirmed":
       return {
         group: "service",
