@@ -41,11 +41,13 @@ import type { EquipmentQrLabel } from "../widgets/equipment-qr-label.js";
 beforeEach(() => setLocale("en"));
 // The readers table draws phone rows at 48 rem wide or less; the browser opens narrower than that.
 beforeEach(() => page.viewport(1280, 900));
+const clearReaderView = () => sessionStorage.removeItem("waitron.payments.readers.table");
 beforeEach(() => {
   localStorage.removeItem("waitron.payments.readers.table:columns");
-  sessionStorage.removeItem("waitron.payments.readers.table");
+  clearReaderView();
 });
 afterEach(cleanupWidgets);
+afterEach(clearReaderView);
 
 registerCatalogue({
   en: { "test.acme.name": "Acme Pay", "test.zeta.name": "Zeta Pay", "test.pattern.name": "Pay $&" },
