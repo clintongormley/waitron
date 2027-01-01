@@ -48,13 +48,11 @@ it("unwraps the option- and extras-list envelopes and sends the authoring bodies
   const fetchImpl = vi
     .fn()
     .mockResolvedValueOnce(new Response(JSON.stringify({ optionLists: [optionList] })))
-    .mockResolvedValueOnce(new Response(JSON.stringify({ optionList })))
     .mockResolvedValueOnce(new Response(JSON.stringify({ optionList }), { status: 201 }))
     .mockResolvedValueOnce(new Response(JSON.stringify({ optionList })))
     .mockResolvedValueOnce(new Response(JSON.stringify({ ok: true })))
     .mockResolvedValueOnce(new Response(JSON.stringify({ dependants: optionDependants })))
     .mockResolvedValueOnce(new Response(JSON.stringify({ extraLists: [extraList] })))
-    .mockResolvedValueOnce(new Response(JSON.stringify({ extraList })))
     .mockResolvedValueOnce(new Response(JSON.stringify({ extraList }), { status: 201 }))
     .mockResolvedValueOnce(new Response(JSON.stringify({ extraList })))
     .mockResolvedValueOnce(new Response(JSON.stringify({ ok: true })))
@@ -62,14 +60,12 @@ it("unwraps the option- and extras-list envelopes and sends the authoring bodies
   const api = new DashboardApi("", fetchImpl);
 
   expect(await api.listOptionLists()).toEqual([optionList]);
-  expect(await api.getOptionList("o1")).toEqual(optionList);
   expect(await api.createOptionList(optionInput)).toEqual(optionList);
   expect(await api.updateOptionList("o1", optionInput)).toEqual(optionList);
   expect(await api.deleteOptionList("o1")).toBeUndefined();
   expect(await api.getOptionListDependants("o1")).toEqual(optionDependants);
 
   expect(await api.listExtraLists()).toEqual([extraList]);
-  expect(await api.getExtraList("e1")).toEqual(extraList);
   expect(await api.createExtraList(extraInput)).toEqual(extraList);
   expect(await api.updateExtraList("e1", extraInput)).toEqual(extraList);
   expect(await api.deleteExtraList("e1")).toBeUndefined();
@@ -77,13 +73,11 @@ it("unwraps the option- and extras-list envelopes and sends the authoring bodies
 
   expect(fetchImpl.mock.calls.map(([url, init]) => [url, init.method, init.body])).toEqual([
     ["/management-api/modifiers/options", "GET", undefined],
-    ["/management-api/modifiers/options/o1", "GET", undefined],
     ["/management-api/modifiers/options", "POST", JSON.stringify(optionInput)],
     ["/management-api/modifiers/options/o1", "PATCH", JSON.stringify(optionInput)],
     ["/management-api/modifiers/options/o1", "DELETE", undefined],
     ["/management-api/modifiers/options/o1/dependants", "GET", undefined],
     ["/management-api/modifiers/extras", "GET", undefined],
-    ["/management-api/modifiers/extras/e1", "GET", undefined],
     ["/management-api/modifiers/extras", "POST", JSON.stringify(extraInput)],
     ["/management-api/modifiers/extras/e1", "PATCH", JSON.stringify(extraInput)],
     ["/management-api/modifiers/extras/e1", "DELETE", undefined],

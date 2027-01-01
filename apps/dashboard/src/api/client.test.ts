@@ -633,7 +633,7 @@ describe("DashboardApi", () => {
     });
   });
 
-  it("reads and updates a category and lists the library products", async () => {
+  it("updates a category and lists the library products", async () => {
     const category = { id: "cat1", name: "Starters", parentId: null };
     const product = {
       id: "p1",
@@ -652,18 +652,15 @@ describe("DashboardApi", () => {
     };
     const fetchImpl = vi
       .fn()
-      .mockResolvedValueOnce(jsonResponse(category))
       .mockResolvedValueOnce(jsonResponse({ ...category, name: "Food" }))
       .mockResolvedValueOnce(jsonResponse([product]));
     const api = new DashboardApi("", fetchImpl);
-    expect(await api.getCategory("cat1")).toEqual(category);
     expect(await api.updateCategory("cat1", { name: "Food" })).toEqual({
       ...category,
       name: "Food",
     });
     expect(await api.listLibraryProducts()).toEqual([product]);
     expect(fetchImpl.mock.calls.map(([path, init]) => [path, init.method, init.body])).toEqual([
-      ["/management-api/categories/cat1", "GET", undefined],
       ["/management-api/categories/cat1", "PATCH", JSON.stringify({ name: "Food" })],
       ["/management-api/products", "GET", undefined],
     ]);

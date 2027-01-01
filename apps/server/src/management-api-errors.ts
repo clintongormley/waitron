@@ -90,8 +90,6 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "device_profile.admission_invalid": 400,
   "printer.not_found": 404,
   "menu.not_found": 404,
-  "product.not_found": 404,
-  "product.deleted": 409,
 };
 export const run = createErrorBoundary(STATUS, "management.failed");
 /** For a route where these codes can only name an id the request body sent, never its path
@@ -104,8 +102,6 @@ const runBodyIds = (...codes: string[]) =>
 // A device profile's create, copy and save, and a station's create and save, name their printers
 // only in the body.
 export const runBodyPrinters = runBodyIds("printer.not_found");
-// A product's course is named by the body's `courseId`.
-export const runProductCourse = runBodyIds("course.not_found");
 // A floor-plan save and a replacement of table codes name their tables only in the body.
 export const runBodyTables = runBodyIds("table.not_found", "table_type.not_found");
 // Printing table codes names its printer and tables only in the body.

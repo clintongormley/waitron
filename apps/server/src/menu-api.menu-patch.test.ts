@@ -1,3 +1,4 @@
+import { editorDefaults } from "./testing/product-editor.js";
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
 import { seedPhotoMetadata } from "@waitron/db/testing/seed.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
@@ -114,10 +115,9 @@ async function created(app: Hono, path: string, body: unknown): Promise<string> 
 /** A menu "Lunch" offering a product "Soup", not yet published. */
 async function lunchWithSoup(app: Hono): Promise<{ menuId: string; itemId: string }> {
   const menuId = await created(app, "/management-api/menus", { name: "Lunch" });
-  const productId = await created(app, "/management-api/products", {
-    categoryId: null,
+  const productId = await created(app, "/management-api/products/editor", {
+    ...editorDefaults,
     name: "Soup",
-    pricingUnit: "each",
     unitPrice: "4.00",
   });
   await json(

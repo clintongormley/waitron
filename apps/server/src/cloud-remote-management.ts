@@ -18,8 +18,7 @@ attendance/commands/:commandId attendance/day attendance/export attendance/hours
 attendance/lookups attendance/month-close attendance/queue attendance/totals/:personId bookings bookings/:id
 bookings/:id/payment-delivery bookings/departments/:departmentId/paint/seasons/:id bookings/departments/:departmentId/paint/special-days/:id
 bookings/departments/:departmentId/profiles bookings/departments/:departmentId/settings bookings/pauses
-categories
-categories/:id cloud/billing cloud/customer-menu cloud/emergency cloud/emergency/people
+categories cloud/billing cloud/customer-menu cloud/emergency cloud/emergency/people
 cloud/outside-dashboard/mail cloud/status content-language-rules content-languages content-suggestions content-translation-gaps
 content-translations content-translations/cells content-translations/references contracts contracts/:personId
 courses courses/:id/delete-impact
@@ -33,8 +32,8 @@ me/personal-data/export me/schedule/absences me/schedule/shifts me/schedule/swap
 media/fonts/:file menu-settings menus menus/:id/customer-preview menus/:id/customer-settings
 menus/:id/customer-style menus/:id/delete-impact menus/:id/home menus/:id/live menus/:id/preview
 menus/:id/publications menus/:id/read menus/:id/set-menu menus/:id/status menus/:id/structure
-menus/status menus/structures modifiers/extras modifiers/extras/:id
-modifiers/extras/:id/dependants modifiers/options modifiers/options/:id
+menus/status menus/structures modifiers/extras
+modifiers/extras/:id/dependants modifiers/options
 modifiers/options/:id/dependants modules orders orders/:id orders/:id/money orders/printers
 orders/staff page-printers page-printers/:id/delete-impact page-printers/:id/test-page
 passkey/signals payments/abandoned-refunds payments/backup-audit payments/bill-payments
@@ -120,7 +119,7 @@ print-agents/:id/revoke print-jobs/:id/resend print-jobs/move-stuck printers
 printers/:id/equipment-label printers/:id/print-test-page printers/:id/sample-receipt
 printers/:id/test-drawer printers/:id/test-print printers/:pid/stations problem-reports
 problem-reports/:id/send problem-reports/descriptions/:id/discard
-problem-reports/descriptions/:id/send problem-reports/saved/:id/delete products
+problem-reports/descriptions/:id/send problem-reports/saved/:id/delete
 products/:id/live-declarations products/editor products/menus purchase-invoices receipt-preview
 reports/accountant-export reports/categories/print reports/drawer-closes/:closeId/print roster
 roster/:versionId/publish roster/:versionId/shifts
@@ -157,7 +156,7 @@ menus/:id/customer-settings menus/:id/customer-style menus/:id/home
 menus/:id/set-menu/items/:itemId/variants menus/:id/set-menu/lines menus/:id/structure
 modules/:id/state payments/device-profiles/:id/readers payments/devices/:id/reader
 payments/other-card-machines payments/providers/:id/state payments/readers/:id/profiles
-payments/settings payments/tip-sharing products/:id/course products/:id/editor
+payments/settings payments/tip-sharing products/:id/editor
 products/availability products/takeaway-vat
 session/me/locale session/me/password session/me/pin
 session/me/profile staff/:id

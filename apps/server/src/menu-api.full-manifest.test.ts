@@ -1,3 +1,4 @@
+import { editorDefaults } from "./testing/product-editor.js";
 import { fixturePasswordHash, fixturePinHash } from "./testing/known-secret-hashes.js";
 import { seedZone as seedFloorZone } from "@waitron/db/testing/seed.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
@@ -271,10 +272,9 @@ async function createCategory(app: Hono, cookie: string, name: string): Promise<
 }
 
 async function createProduct(app: Hono, cookie: string, name: string): Promise<string> {
-  const res = await send(app, "POST", "/management-api/products", cookie, {
-    categoryId: null,
+  const res = await send(app, "POST", "/management-api/products/editor", cookie, {
+    ...editorDefaults,
     name,
-    pricingUnit: "each",
     unitPrice: "1.00",
   });
   expect(res.status).toBe(201);
@@ -299,10 +299,9 @@ describe("Menu API — option groups, gates, by-id FKs", () => {
       await send(app, "POST", "/management-api/menus", staffCookie, { name: "Refused" }),
     );
     await expect403(
-      await send(app, "POST", "/management-api/products", staffCookie, {
-        categoryId: null,
+      await send(app, "POST", "/management-api/products/editor", staffCookie, {
+        ...editorDefaults,
         name: "Refused",
-        pricingUnit: "each",
         unitPrice: "1.00",
       }),
     );
@@ -370,10 +369,9 @@ it("accepts an ordered modifiers list in the product contract and reads it back"
     return ids;
   });
   const modifiers = listIds.map((id) => ({ kind: "options", id }));
-  const create = await send(app, "POST", "/management-api/products", cookie, {
-    categoryId: null,
+  const create = await send(app, "POST", "/management-api/products/editor", cookie, {
+    ...editorDefaults,
     name: "Dish",
-    pricingUnit: "each",
     unitPrice: "5.00",
     modifiers,
   });

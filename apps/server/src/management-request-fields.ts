@@ -1,7 +1,5 @@
 import { type Transaction, withTransaction } from "@waitron/db";
 import { authorizeManager } from "@waitron/identity";
-// Error declaration for the `product.not_found` code in `requireProductId`.
-import "@waitron/menu";
 import { isUuid, AppError, int4InRange } from "@waitron/shared";
 import type { ManagementApiDeps } from "./management-api-deps.js";
 import type { TradingContext } from "./trading-context.js";
@@ -12,10 +10,6 @@ import type { TradingContext } from "./trading-context.js";
  */
 export function requireStationId(id: string): string {
   if (!isUuid(id)) throw new AppError("station.not_found", { stationId: id });
-  return id;
-}
-export function requireProductId(id: string): string {
-  if (!isUuid(id)) throw new AppError("product.not_found", { productId: id });
   return id;
 }
 export function requireVenueCfg(deps: ManagementApiDeps): TradingContext {

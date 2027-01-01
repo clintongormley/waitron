@@ -4,20 +4,13 @@ import type { Hono } from "hono";
 // Error declaration for `course.not_found` in the route and path id check.
 import "@waitron/venue-service";
 import { readCourseDeleteImpact, deleteCourse } from "./course-delete.js";
-import {
-  createCourse,
-  listCourses,
-  updateCourse,
-  moveCourse,
-  setProductCourse,
-} from "./kitchen.js";
+import { createCourse, listCourses, updateCourse, moveCourse } from "./kitchen.js";
 import type { ManagementApiDeps } from "./management-api-deps.js";
-import { run, runProductCourse } from "./management-api-errors.js";
+import { run } from "./management-api-errors.js";
 import {
   parseDisplayOrder,
   withVenueAuth,
   withVenueReadAuth,
-  requireProductId,
 } from "./management-request-fields.js";
 
 function requireCourseId(id: string): string {
@@ -159,24 +152,6 @@ export function mountManagementCourseRoutes(app: Hono, deps: ManagementApiDeps, 
         throw new AppError("management.request_invalid", { field: "to" });
       }
       return c.json(await withVenueAuth(deps, sessionId, (tx) => moveCourse(tx, id, to)));
-    }),
-  );
-
-  // `null` clears the product's course.
-  app.put("/management-api/products/:id/course", (c) =>
-    runProductCourse(c, log, async () => {
-      const sessionId = requireManagementSession(c);
-      const id = requireProductId(c.req.param("id"));
-      const body = await readJsonBody<{ courseId?: unknown }>(c);
-      if (typeof body.courseId !== "string" && body.courseId !== null) {
-        throw new AppError("management.request_invalid", { field: "courseId" });
-      }
-      const courseId = body.courseId;
-      if (courseId !== null && !isUuid(courseId)) {
-        throw new AppError("course.not_found", { courseId });
-      }
-      await withVenueAuth(deps, sessionId, (tx) => setProductCourse(tx, id, courseId));
-      return c.body(null, 204);
     }),
   );
 }

@@ -446,7 +446,6 @@ send `null` to clear it. A configuration import with an invalid category colour 
 | --- | --- |
 | `GET /management-api/categories` | 200, category array |
 | `POST /management-api/categories` | `{ name, parentId?, color? }`; 201, saved category |
-| `GET /management-api/categories/:id` | 200, category |
 | `PATCH /management-api/categories/:id` | supplied name, parent or colour fields; 200, saved category |
 | `POST /management-api/folders/move` | `{ productIds, categoryIds, to }`; 204 |
 | `POST /management-api/folders/delete` | `{ productIds, categoryIds, contents, shown }`; 204 |
