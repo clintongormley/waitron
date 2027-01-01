@@ -316,7 +316,7 @@ describe("the full invoice's delivery status", () => {
         }),
         invoiceRecipientEmail: "guest@example.test",
       },
-      attempt({ id: null, medium: "receipt", status: "sent", personId: null, personName: null }),
+      attempt({ id: "job-1", medium: "receipt", status: "sent", personId: null, personName: null }),
     ];
     const el = await open(
       stubApi(

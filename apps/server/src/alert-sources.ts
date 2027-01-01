@@ -606,7 +606,7 @@ export function undeliveredInvoice(
 ): UndeliveredInvoice | null {
   const current = status.current;
   if (status.originalCompleted || current === null) return null;
-  const officePrinter = () => context.officePrinters.get(current.id!)!;
+  const officePrinter = () => context.officePrinters.get(current.id)!;
   if (current.status === "failed" || current.status === "unknown") {
     const since = current.at ?? current.requestedAt;
     if (current.status === "failed") {
@@ -726,7 +726,6 @@ async function undeliveredCandidates(tx: Transaction, now: Date, emailAvailable:
         noCompletedOriginal(tx),
       ),
     );
-  // A receipt original no delivery row tracks is the current attempt only while the sale has none.
   const untracked = await tx
     .selectDistinct(invoice)
     .from(printers)

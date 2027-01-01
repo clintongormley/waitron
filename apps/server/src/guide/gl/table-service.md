@@ -511,7 +511,7 @@ Preme **Imprime en {printer}**. Co botón ou xesto de retroceso do navegador pec
 deixas o tícket aberto. O que escollas só vale para esa impresión. A impresora do dispositivo
 segue a ser a mesma. No caso dun tícket, imprímese o orixinal se non consta que se imprimise ningún enteiro e é
 seguro que non chegou por correo; se non, sae unha copia marcada. Tamén pode saír unha copia marcada
-se a conta segue sen pagar ou o orixinal aínda está pendente de imprimir.
+se a conta segue sen pagar ou, no tícket propio dun comensal ou nunha corrección dun tícket, mentres o orixinal aínda está pendente de imprimir.
 O tícket orixinal dunha conta normalmente só se imprime na impresora de tíckets
 deste dispositivo. Se **Contas** mostra **Non se entregou.** ou **Non se puido imprimir.** nun
 tícket, a ficha mostra as impresoras de tíckets activas que pode usar este dispositivo. Se o que
@@ -585,8 +585,9 @@ punto de venda, se se ofrece, ou escoller **Imprime noutra impresora** na
 
 Os avisos de corrección dun tícket, de corrección dun tícket substitutivo, de tícket de anulación
 ou de abono dun tícket non teñen botón. Abre o documento en **Contas**
-nun punto de venda para imprimilo ou envialo por correo. Cada aviso desaparece cando o documento se imprime
-ou se envía por correo ou, se agardaba por unha impresora desactivada, cando volves activala ou o envías a outra.
+nun punto de venda para imprimilo ou envialo por correo. Cada aviso desaparece cando envías o documento a imprimir
+ou por correo, e volve se iso falla. Se sae unha copia marcada, desaparece cando se imprimiu a copia.
+Se agardaba por unha impresora desactivada, desaparece cando volves activala ou o envías a outra.
 
 Tamén recibes un aviso se un día despois de emitir un tícket aínda non se pode imprimir ou se
 a súa impresora está desactivada ou se eliminou.
@@ -994,7 +995,7 @@ de factura, un tícket de anulación ou unha factura de anulación non se imprim
 podes imprimilo desde **Contas**.
 Se o punto de venda non ten ningunha impresora de tíckets que poida usar, unha corrección de tícket ou un
 tícket de anulación envíase ao enderezo de correo ao que se enviou o tícket, se o servidor pode enviar correo. Se non pode saír de ningunha das
-dúas formas, aparece en **Avisos** do panel de control ata que se imprime ou se envía por correo desde **Contas**.
+dúas formas, aparece en **Avisos** do panel de control: imprímeo ou envíao por correo desde **Contas**.
 
 Se pechas a xanela antes de devolver todo o diñeiro, busca o tícket en **Contas → Abertas**. Se non está, a devolución queda pendente
 neste dispositivo. Volve abrir **Devolución** no tícket para continuar. Se está na lista, escólleo

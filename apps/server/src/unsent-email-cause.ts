@@ -21,7 +21,7 @@ export async function withEmailFailure(
   saleId: string,
   sent: InvoiceDeliveryAttempt | null,
 ): Promise<(InvoiceDeliveryAttempt & { emailFailure?: EmailFailure }) | null> {
-  if (sent?.medium !== "email" || sent.id === null) return sent;
+  if (sent?.medium !== "email") return sent;
   if (sent.status !== "failed" && sent.status !== "unknown") return sent;
   const [mail] = await tx
     .select({ status: outgoingMail.status, failureCode: outgoingMail.failureCode })

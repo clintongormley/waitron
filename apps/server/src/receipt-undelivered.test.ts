@@ -650,15 +650,23 @@ describe("a bill that closes", () => {
     expect(await receiptsOf(sale.id)).toMatchObject([{ copy: false }]);
   });
 
-  it("is still listed, and not printed again by a till given a printer, while a print from Orders waits", async () => {
+  it("leaves the list while a print from Orders waits, and is not printed again by a till given a printer", async () => {
     const sale = await closedBy(closings["a discount"]!, () => withPrinter(false));
 
     await copyFromOrders(sale);
-    expect(await alertsOf(venue, sale.id)).toEqual(["failed"]);
+    expect(await alertsOf(venue, sale.id)).toEqual([]);
 
     await withPrinter(true);
     expect((await owedPass()).queued).not.toContain(sale.id);
     expect(await receiptsOf(sale.id)).toMatchObject([{ printerId, copy: false }]);
+  });
+
+  it("is listed again once the print from Orders gives up", async () => {
+    const sale = await closedBy(closings["a discount"]!, () => withPrinter(false));
+
+    await jobGaveUp(await copyFromOrders(sale));
+
+    expect(await alertsOf(venue, sale.id)).toEqual(["failed"]);
   });
 
   it("as a full invoice is still listed, and printed, after a copy has printed", async () => {
@@ -716,6 +724,36 @@ describe("a bill's receipt emailed at payment", () => {
       expect(decodeTicket(printed!.payload!).includes("DUPLICADO")).toBe(copy);
     },
   );
+
+  it("that failed is followed by its print, and alerted again only if that gives up", async () => {
+    const { tabId, saleId } = await emailedBill("failed");
+    expect(await alertsOf(venue, saleId)).toEqual(["failed"]);
+
+    ok(await post(`/api/sales/${tabId}/receipt`, {}));
+    const [printed] = await receiptsOf(saleId);
+    const read = await send(
+      venue.app,
+      venue.cookie,
+      "GET",
+      `/api/sales/${tabId}/deliveries?medium=email`,
+    );
+    expect(read.json).toMatchObject({
+      current: { id: printed!.id, medium: "receipt", status: "queued" },
+      history: [{ medium: "receipt" }, { medium: "email", status: "failed" }],
+    });
+    expect(await alertsOf(venue, saleId)).toEqual([]);
+
+    await jobGaveUp(printed!.id);
+    expect(await alertsOf(venue, saleId)).toEqual(["failed"]);
+  });
+
+  it("that failed keeps its alert while its print waits at a printer switched off", async () => {
+    const { tabId, saleId } = await emailedBill("failed");
+    ok(await post(`/api/sales/${tabId}/receipt`, {}));
+    await printerSwitched(false);
+
+    expect(await alertsOf(venue, saleId)).toEqual(["failed"]);
+  });
 
   it("that may have arrived is not printed when the till asks for what is owed, and its copy ends the alert", async () => {
     const { tabId, saleId } = await emailedBill("unknown");

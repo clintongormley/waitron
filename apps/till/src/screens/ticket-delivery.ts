@@ -189,7 +189,7 @@ export function invoicePrintDestination(
   return chosenPrinterId === undefined || printer?.id === chosenPrinterId ? printer : undefined;
 }
 
-/** Whether any delivery is queued or sending: a listed receipt's print waits only in the history. */
+/** Whether any delivery is queued or sending. */
 export function deliveryUnderWay(delivery: InvoiceDeliveryStatus | null | undefined): boolean {
   const attempts = [delivery?.current, ...(delivery?.history ?? [])];
   return attempts.some((each) => each?.status === "queued" || each?.status === "sending");

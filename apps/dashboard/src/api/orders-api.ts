@@ -284,8 +284,7 @@ export interface OrderDetailDto {
 }
 /** One attempt to deliver a full invoice (`readInvoiceDeliveries`, `apps/server/src/invoice-delivery-status.ts`). */
 export interface OrderDeliveryAttempt {
-  /** Null for a receipt original that no delivery row tracks. */
-  id: string | null;
+  id: string;
   medium: "email" | "a4" | "receipt";
   designation: "original" | "duplicate";
   status: "queued" | "sending" | "sent" | "failed" | "unknown";

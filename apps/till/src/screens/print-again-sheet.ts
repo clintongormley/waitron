@@ -112,13 +112,7 @@ export function foundPrintAgainView(
   const choosesPrinter = ticket.invoicePrintersEnabled && ticket.canPrintReceipt;
   const role = ticket.receiptEquipment ?? ticket.deviceReceiptRole;
   const stuck = ticket.deliveries?.stuckPrinterId;
-  // A listing stays the current attempt while its original waits to print, or to be tried again.
-  const listedWaits =
-    choosesPrinter &&
-    !ticket.receiptCopiesOnly &&
-    ticket.deliveries?.current?.medium === "receipt" &&
-    ticket.deliveries.history.some(({ status }) => status === "queued");
-  const designation = stuck !== undefined ? "original" : listedWaits ? null : offered;
+  const designation = stuck !== undefined ? "original" : offered;
   // One listed as not delivered goes by the copies' route, which prints its original on any printer.
   const first = offered === "original" && !ticket.deliveries?.undelivered;
   // A bill's original receipt goes by a route that takes no printer: only the device's own prints it.
@@ -135,7 +129,7 @@ export function foundPrintAgainView(
     ? !receiptOffered && !ticket.invoicePrinterLoading && !ticket.invoicePrinterReadFailed
     : designation === null &&
       !deliversAsFullInvoice(ticket.result) &&
-      (delivery === "queued" || delivery === "sending" || listedWaits);
+      (delivery === "queued" || delivery === "sending");
   return {
     hint: (printers[0] ?? (stuck || receiptWaiting ? undefined : role?.resolved))?.name ?? "",
     printers,

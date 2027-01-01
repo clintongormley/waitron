@@ -461,7 +461,7 @@ Prem **Imprimeix a {printer}**. El botó o el gest de tornar enrere del navegado
 i deixa el tiquet obert. Les opcions s’apliquen a aquesta impressió. La impressora del dispositiu
 es manté. En el cas d’un tiquet, s’imprimeix l’original si no consta que se n’hagi imprès cap de sencer i és
 segur que no ha arribat per correu; si no, surt una còpia marcada. També pot sortir una còpia marcada
-si el compte encara no s’ha pagat o l’original encara està pendent d’imprimir.
+si el compte encara no s’ha pagat o, en el tiquet propi d’un comensal o en un tiquet rectificatiu, mentre l’original encara està pendent d’imprimir.
 El tiquet original d’un compte normalment només s’imprimeix a la impressora de
 tiquets d’aquest dispositiu. Si **Comptes** mostra **No s’ha lliurat.** o
 **No s’ha pogut imprimir.** en un tiquet, la finestra mostra les impressores de tiquets actives que
@@ -520,8 +520,9 @@ que sigui una factura completa que encara espera la seva impressora. Una factura
 rectificació, que espera una impressora de tiquets desactivada s’imprimeix quan la tornes a activar. També
 la pots enviar per correu des de **Comptes** en una caixa, si s’ofereix, o triar **Imprimeix en una altra impressora** a la [Cua d’impressió](printers.md#print-queue).
 Si l’avís és d’un tiquet rectificatiu, un tiquet
-rectificatiu per substitució, un tiquet d’anul·lació o un abonament d’un tiquet, no hi ha cap botó. Obre el document a **Comptes** en una caixa per imprimir-lo o enviar-lo per correu. Cada avís desapareix quan el document s’imprimeix
-o s’envia per correu o, si esperava una impressora desactivada, quan la tornes a activar o l’envies a una altra.
+rectificatiu per substitució, un tiquet d’anul·lació o un abonament d’un tiquet, no hi ha cap botó. Obre el document a **Comptes** en una caixa per imprimir-lo o enviar-lo per correu. Cada avís desapareix quan envies el document a imprimir
+o per correu, i torna si això falla. Si surt una còpia marcada, desapareix quan s’ha imprès la còpia.
+Si esperava una impressora desactivada, desapareix quan la tornes a activar o l’envies a una altra.
 
 També reps un avís si un dia després d’emetre un tiquet encara no es pot imprimir o si la
 seva impressora està desactivada o s’ha eliminat.
@@ -908,7 +909,7 @@ tries **Comprova-ho de nou** o automàticament), o si acabes la devolució des d
 des de **Comptes**.
 Si la caixa no té cap impressora de tiquets que pugui fer servir, un tiquet rectificatiu o d’anul·lació s’envia a
 l’adreça electrònica a què es va enviar el tiquet, sempre que el servidor pugui enviar correu. Si no pot sortir de cap de les dues maneres, surt a **Avisos** al
-tauler fins que s’imprimeix o s’envia per correu des de **Comptes**.
+tauler: imprimeix-lo o envia’l per correu des de **Comptes**.
 
 Si tanques la finestra abans de retornar tots els diners, cerca el tiquet a **Comptes → Oberts**. Si no hi és, la devolució està pendent en aquest dispositiu. Torna a obrir
 **Devolució** al tiquet per continuar. Si hi és, tria’l a **Comptes** per

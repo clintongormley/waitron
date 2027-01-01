@@ -520,10 +520,11 @@ describe("the order detail's delivery status", () => {
         saleId,
       ),
     );
+    const [job] = await venue.db.select().from(printJobs).where(eq(printJobs.saleId, saleId));
     expect((await detailOf(venue.adminDashboard, billId)).json).toMatchObject({
       deliveries: {
-        current: { id: null, medium: "receipt", personId: null, personName: null },
-        history: [{ id: null, medium: "receipt", personId: null, personName: null }],
+        current: { id: job!.id, medium: "receipt", personId: null, personName: null },
+        history: [{ id: job!.id, medium: "receipt", personId: null, personName: null }],
       },
     });
   });

@@ -1,4 +1,4 @@
-import { dateA4Job, readDeliveryAndClaim } from "./testing/a4-print-job.js";
+import { dateA4Job, printingSample, readDeliveryAndClaim } from "./testing/a4-print-job.js";
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
@@ -37,6 +37,7 @@ import {
   startInvoiceEmail,
   expireInvoiceDeliveryClaims,
   reportInvoiceDelivery,
+  recordUnsentInvoiceDelivery,
   reserveInvoiceDelivery,
   type InvoiceDelivery,
   type InvoiceDeliveryOutcome,
@@ -504,7 +505,11 @@ describe("readInvoiceDeliveries", () => {
       const v = await venue();
       const saleId = await invoice(v.nodeId);
       const office = await pagePrinter();
-      await receiptJob(saleId, { status: "failed", attempts: MAX_DELIVERY_ATTEMPTS });
+      await receiptJob(saleId, {
+        status: "failed",
+        attempts: MAX_DELIVERY_ATTEMPTS,
+        createdAt: START.toISOString(),
+      });
       await heldA4(v, saleId, "sending", office);
 
       const result = await read(saleId);
@@ -904,7 +909,7 @@ describe("readInvoiceDeliveries", () => {
       const result = await read(saleId);
 
       const current = {
-        id: null,
+        id: jobId,
         medium: "receipt",
         designation: "original",
         status: "sent",
@@ -933,14 +938,17 @@ describe("readInvoiceDeliveries", () => {
       const v = await venue();
       const saleId = await invoice(v.nodeId);
       const office = await pagePrinter();
-      await receiptJob(saleId, { status: "done" });
+      const jobId = await receiptJob(saleId, {
+        status: "done",
+        createdAt: START.toISOString(),
+      });
       const duplicate = await attempt(v, saleId, "a4", "sent", office);
 
       const result = await read(saleId);
 
       expect(result!.history.map((entry) => [entry.id, entry.medium, entry.designation])).toEqual([
         [duplicate.id, "a4", "duplicate"],
-        [null, "receipt", "original"],
+        [jobId, "receipt", "original"],
       ]);
     });
 
@@ -952,11 +960,11 @@ describe("readInvoiceDeliveries", () => {
       const v = await venue();
       const saleId = await invoice(v.nodeId);
       await pagePrinter();
-      await receiptJob(saleId, set);
+      const jobId = await receiptJob(saleId, set);
 
       const result = await read(saleId);
 
-      expect(result!.current).toMatchObject({ id: null, status, at: null });
+      expect(result!.current).toMatchObject({ id: jobId, status, at: null });
       expect(result!.actions).toEqual({
         retryOriginal: null,
         print: null,
@@ -968,11 +976,14 @@ describe("readInvoiceDeliveries", () => {
     it("offers a receipt retry for an exhausted one", async () => {
       const v = await venue();
       const saleId = await invoice(v.nodeId);
-      await receiptJob(saleId, { status: "failed", attempts: MAX_DELIVERY_ATTEMPTS });
+      const jobId = await receiptJob(saleId, {
+        status: "failed",
+        attempts: MAX_DELIVERY_ATTEMPTS,
+      });
 
       const result = await read(saleId);
 
-      expect(result!.current).toMatchObject({ id: null, status: "failed", failureCode: null });
+      expect(result!.current).toMatchObject({ id: jobId, status: "failed", failureCode: null });
       expect(result!.actions).toEqual({
         retryOriginal: { medium: "receipt" },
         print: null,
@@ -986,16 +997,107 @@ describe("readInvoiceDeliveries", () => {
       const saleId = await invoice(v.nodeId);
       const office = await pagePrinter();
       await attempt(v, saleId, "a4", "failed", office);
-      await receiptJob(saleId);
+      const jobId = await receiptJob(saleId);
 
       const result = await read(saleId);
 
-      expect(result!.current).toMatchObject({ medium: "a4", status: "failed" });
+      expect(result!.current).toMatchObject({ id: jobId, medium: "receipt", status: "queued" });
       expect(result!.actions).toEqual({
         retryOriginal: null,
         print: null,
         receiptInstead: null,
         email: null,
+      });
+    });
+
+    describe("beside deliveries", () => {
+      const at = (minutes: number) => new Date(START.getTime() + minutes * 60_000).toISOString();
+      const gaveUp = { status: "failed", attempts: MAX_DELIVERY_ATTEMPTS } as const;
+
+      async function emailsAndPrint(
+        emailedAt: number[],
+        printedAt: number,
+        job: Partial<typeof printJobs.$inferInsert>,
+      ) {
+        const v = await venue();
+        const saleId = await invoice(v.nodeId);
+        const names = new Map<string, string>();
+        for (const [index, minutes] of emailedAt.entries()) {
+          const email = await attempt(v, saleId, "email", "failed");
+          await suite.db
+            .update(invoiceDeliveries)
+            .set({ createdAt: at(minutes) })
+            .where(eq(invoiceDeliveries.id, email.id));
+          names.set(email.id, `email ${index + 1}`);
+        }
+        const jobId = await receiptJob(saleId, { ...job, createdAt: at(printedAt) });
+        names.set(jobId, "print");
+        const result = (await read(saleId))!;
+        return {
+          result,
+          order: result.history.map(({ id }) => names.get(id)),
+          printerId: await jobPrinter(jobId),
+        };
+      }
+
+      it.each([
+        ["waits", { status: "queued" }, "queued"],
+        ["printed", { status: "done", deliveredAt: at(2) }, "sent"],
+        ["gave up", gaveUp, "failed"],
+      ] as const)("is current once it %s after an email failed", async (_, job, status) => {
+        const { result, order, printerId } = await emailsAndPrint([0], 1, job);
+
+        expect(order).toEqual(["print", "email 1"]);
+        expect(result.current).toMatchObject({ medium: "receipt", status });
+        expect(result.originalPrinterId).toBe(printerId);
+      });
+
+      it.each([
+        ["before the email", [1], 0, ["email 1", "print"]],
+        ["at the same time as the email", [0], 0, ["email 1", "print"]],
+        ["between two emails", [0, 2], 1, ["email 2", "print", "email 1"]],
+        ["between two emails the clock went back for", [2, 0], 1, ["print", "email 2", "email 1"]],
+      ])("is placed by when it was asked for: %s", async (_, emailedAt, printedAt, expected) => {
+        const { result, order, printerId } = await emailsAndPrint(emailedAt, printedAt, gaveUp);
+
+        expect(order).toEqual(expected);
+        expect(result.originalPrinterId).toBe(expected[0] === "print" ? printerId : null);
+      });
+
+      it("is current after the original was recorded as not delivered", async () => {
+        const v = await venue();
+        const saleId = await invoice(v.nodeId);
+        await withTransaction(suite.db, (tx) =>
+          recordUnsentInvoiceDelivery(tx, saleId, {
+            requestKey: randomUUID(),
+            failureCode: null,
+            medium: "receipt",
+            personId: null,
+          }),
+        );
+        await suite.db
+          .update(invoiceDeliveries)
+          .set({ createdAt: at(0) })
+          .where(eq(invoiceDeliveries.saleId, saleId));
+        const jobId = await receiptJob(saleId, { createdAt: at(1) });
+
+        expect((await read(saleId))!.current).toMatchObject({ id: jobId, status: "queued" });
+      });
+
+      it("leaves what the office printer waits for on the A4, though the print is dated later", async () => {
+        const v = await venue();
+        const saleId = await invoice(v.nodeId);
+        const jobId = await receiptJob(saleId, { ...gaveUp, createdAt: at(1) });
+        const office = await pagePrinter();
+        const a4Waiting = await attempt(v, saleId, "a4", "queued", office);
+        await printingSample(suite.db, office, v.agentId, START, "paper_out");
+
+        const result = await read(saleId);
+
+        expect(result!.history.map(({ id, printerHold }) => [id, printerHold])).toEqual([
+          [jobId, null],
+          [a4Waiting.id, "paper_out"],
+        ]);
       });
     });
 

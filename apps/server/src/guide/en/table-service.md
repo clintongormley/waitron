@@ -467,7 +467,8 @@ Press **Print on {printer}**. Your browser's Back button or gesture closes the s
 and keeps the receipt open. Your choices apply to that print only: this device's
 printer stays the same. For a receipt, the original prints if
 the box has no record of a complete print of it and no email of it may have arrived; otherwise a marked copy prints. A
-marked copy can also print if the bill is still unpaid or the original is still waiting to print.
+marked copy can also print if the bill is still unpaid or, for a guest's own receipt or a receipt correction,
+while the original is still waiting to print.
 A bill's original receipt normally prints only on this
 device's receipt printer. If **Bills** says **Not delivered.** or **Printing failed.** on a receipt,
 the sheet lists the receipt printers this device can use that are switched on. After a failed email,
@@ -525,9 +526,10 @@ waiting for its printer. A full invoice, or its correction, that is waiting for 
 printer prints once you switch that printer back on. You can also email it from **Bills** on a till, if that is offered, or choose
 **Print on another printer** in [Print queue](printers.md#print-queue).
 An alert for a receipt correction, a replacement
-receipt correction, a cancellation receipt or a credit of a receipt has no button: open it in **Bills** on a till to print or email it. Each alert goes once its document
-is printed or emailed or, if it was waiting for a switched-off printer, once you switch that printer back on or move the
-print to another printer.
+receipt correction, a cancellation receipt or a credit of a receipt has no button: open it in **Bills** on a till to print or email it. Each alert goes once you send its document
+to print or by email, and comes back if that fails. If a marked copy prints, the alert goes once that copy has printed.
+If it was waiting for a switched-off printer, it goes once you switch that
+printer back on or move the print to another printer.
 
 You also get an alert if a receipt still fails to print a day after issue, or if its printer
 is switched off or has been deleted.
@@ -909,8 +911,8 @@ to another printer or email address, choose **Change** before you refund the mon
 choose **Check again**, or by itself), or you finish the refund from **Bills**, it still goes the way set when you refunded the money. If that printer or email is no longer available by then, nothing is sent and the dashboard shows the invoice as not delivered: open it in **Bills** to print it or send it by email. When the card company answers by itself, a receipt correction or cancellation receipt goes by email to the address the receipt was emailed to, when the box can send email, instead of printing. Give the customer what prints. A receipt correction, invoice correction, cancellation receipt or cancellation invoice that does not print by itself can be printed
 from **Bills**.
 If the till has no receipt printer it can use, a receipt correction or cancellation receipt goes by email to
-the address the receipt was emailed to, when the box can send email. If it can go neither way, **Alerts** on the dashboard lists it until it is
-printed or emailed from **Bills**.
+the address the receipt was emailed to, when the box can send email. If it can go neither way, **Alerts** on the dashboard lists it: print it or
+send it by email from **Bills**.
 
 If you close the window before all the money is refunded, look for the receipt under **Open** in **Bills**. If it is not there, the refund is waiting on this device: open
 **Refund** on the receipt again to carry on. If it is there, choose it in **Bills** to carry

@@ -1571,7 +1571,7 @@ describe("A737 Find a bill page", () => {
         t("paid.receipt_emailed"),
       );
     });
-    const waitingPrint = { ...wentNoWay, id: null, status: "queued", at: null };
+    const waitingPrint = { ...wentNoWay, id: "j1", status: "queued", at: null };
     const printedLate = { ...wentNoWay, lateSuccess: true };
     const no = "invoice.delivery_failed";
     const doubt = "invoice.delivery_unknown";
@@ -1590,11 +1590,12 @@ describe("A737 Find a bill page", () => {
       own: typeof BAR_PRINTER | null = BAR_PRINTER,
     ) => {
       const attempt = print === printing ? "sending" : print === gaveUp ? "failed" : "queued";
+      // The box puts the later print first, queued while it has tries left.
+      const printed = { ...waitingPrint, status: attempt };
       const status = {
         ...delivery(current, email),
-        // The box adds the print as the oldest attempt, queued while it has tries left.
         ...(current !== waitingPrint && print !== notQueued
-          ? { history: [current, { ...waitingPrint, status: attempt }] }
+          ? { current: printed, history: [printed, current] }
           : {}),
         originalCompleted: false,
         ...(undelivered ? { undelivered } : {}),
@@ -1715,6 +1716,9 @@ describe("A737 Find a bill page", () => {
       ["a receipt queued seconds ago", "bill-7", false, [patio]],
       ["a listed receipt queued seconds ago", "bill-7", false, [patio], wentNoWay],
       ["a listed receipt between tries", "bill-7", false, [patio], wentNoWay, failedOnce],
+      ["a receipt queued after a failed email", "bill-7", false, [], refusedEmail],
+      ["a listed receipt being printed", "bill-7", false, [], wentNoWay, printing],
+      ["a guest's own listed and queued receipt", payersOwn, false, [], wentNoWay],
     ] as const)("offers no copy of %s whose first paper still waits", async (...sent) => {
       const [, bill, stuck, others, current = waitingPrint, print = queued] = sent;
       const opened = await openUndelivered(bill, current, print, false, stuck, [...others]);
@@ -1732,19 +1736,17 @@ describe("A737 Find a bill page", () => {
         1,
       );
     });
-    it.each([
-      ["queued after a failed email", refusedEmail, queued],
-      ["listed and being printed", wentNoWay, printing],
-      ["listed whose print gave up", wentNoWay, gaveUp],
-      ["of a guest's own, listed and queued", wentNoWay, queued, payersOwn],
-    ] as const)("still offers this printer for a receipt %s", async (...sent) => {
-      const [, current, print, bill = "bill-7"] = sent;
-      const { el, root } = await openUndelivered(bill, current, print, false, print === gaveUp);
-      await userEvent.click(root.querySelector("[data-test=reprint]")!);
-      await flush(el);
-      const box = root.querySelector<WtCombobox>("wt-combobox[name=printerId]");
-      expect(box?.options.map(({ label }) => label)).toEqual([BAR_PRINTER.name]);
-    });
+    it.each([["listed whose print gave up", wentNoWay, gaveUp]] as const)(
+      "still offers this printer for a receipt %s",
+      async (...sent) => {
+        const [, current, print] = sent;
+        const { el, root } = await openUndelivered("bill-7", current, print, false, true);
+        await userEvent.click(root.querySelector("[data-test=reprint]")!);
+        await flush(el);
+        const box = root.querySelector<WtCombobox>("wt-combobox[name=printerId]");
+        expect(box?.options.map(({ label }) => label)).toEqual([BAR_PRINTER.name]);
+      },
+    );
     it.each([
       ["a bill's receipt", "bill-7", waitingPrint, [], BAR_PRINTER, false],
       ["a payer's own receipt", payersOwn, waitingPrint, [], BAR_PRINTER, false],

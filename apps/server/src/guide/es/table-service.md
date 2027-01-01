@@ -484,7 +484,7 @@ navegador cierra la hoja y deja el ticket abierto. Lo que eliges vale solo
 para esa impresión: la impresora de este dispositivo no cambia. En el caso de
 un ticket, se imprime el original si no consta que se haya impreso ninguno entero y es seguro que no ha llegado por
 correo; si no, sale una copia marcada. También puede salir una copia marcada si la cuenta sigue sin
-pagar o el original sigue pendiente de imprimirse.
+pagar o, en el ticket propio de un comensal o en una corrección de ticket, mientras el original sigue pendiente de imprimirse.
 El ticket original de una cuenta normalmente solo se imprime en la impresora de tickets de este
 dispositivo. Si **Cuentas** muestra **No se ha entregado.** o **La impresión falló.** en un ticket,
 la hoja muestra las impresoras de tickets activas que puede usar este dispositivo. Si lo que falló
@@ -549,8 +549,9 @@ espera a una impresora de tickets desactivada se imprime cuando vuelves a activa
 por correo desde **Cuentas** en una caja, si se ofrece, o elegir **Imprimir en otra impresora** en la [Cola de impresión](printers.md#print-queue).
 El aviso de una corrección de ticket, una corrección de ticket por sustitución, un ticket de anulación o
 un abono de un ticket no tiene botón: abre el documento en **Cuentas** en una caja para
-imprimirlo o enviarlo por correo. Cada aviso desaparece cuando su documento se imprime o se envía por correo o, si esperaba a una impresora
-desactivada, cuando vuelves a activarla o lo envías a otra.
+imprimirlo o enviarlo por correo. Cada aviso desaparece cuando envías su documento a imprimir o por correo,
+y vuelve si eso falla. Si sale una copia marcada, desaparece cuando se ha impreso la copia.
+Si esperaba a una impresora desactivada, desaparece cuando vuelves a activarla o lo envías a otra.
 
 También recibes un aviso si un ticket sigue sin poder imprimirse un día después de su emisión
 o si su impresora está desactivada o se ha eliminado.
@@ -942,7 +943,7 @@ imprima. Una corrección de ticket, corrección de factura, ticket de anulación
 anulación que no se imprime sola se puede imprimir desde **Cuentas**.
 Si la caja no tiene una impresora de tickets que pueda usar, una corrección de ticket o un ticket de
 anulación se envía por correo a la dirección a la que se envió el ticket, si el servidor puede enviar correo. Si no puede salir de ninguna de las dos
-formas, aparece en **Avisos** del panel hasta que se imprime o se envía por correo desde **Cuentas**.
+formas, aparece en **Avisos** del panel: imprímelo o envíalo por correo desde **Cuentas**.
 
 Si cierras la ventana antes de que se devuelva todo el dinero, busca el ticket en **Cuentas → Abiertas**. Si no está, la devolución espera en este dispositivo: vuelve a abrir
 **Devolución** en el ticket para continuar. Si está, elígelo en **Cuentas** para continuar:
