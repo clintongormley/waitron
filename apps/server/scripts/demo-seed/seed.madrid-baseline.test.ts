@@ -792,6 +792,11 @@ for (const locale of ["en", "es"] as const) {
         4800,
         3000,
       ]);
+      const profile = normalizedWork.rule_profiles![String(row.profile_id)]!;
+      if (profile.name === CASA_DELGADO_ES.work!.profiles[0]!.name[locale]) {
+        expect(original.maxWeekMinutes).toBeNull();
+        original.maxWeekMinutes = 2400;
+      }
       row.figures = original;
     }
     for (const entry of Object.values(normalizedWork.time_entries!)) {
