@@ -1109,12 +1109,18 @@ it("moves nothing for a sent draft dish that no guest was assigned to", async ()
       { guestId: state.guests[0]!.id, draftLineId: ticked },
     ]),
   );
-  await tx((t) =>
-    allergy.moveAllergyDraftTicks(t, partyId, [
-      { draftLineId: unticked, workingLineId: otherWorkingLineId },
-      { draftLineId: ticked, workingLineId },
-    ]),
-  );
+  await tx(async (t) => {
+    const reads = vi.spyOn(t, "select");
+    try {
+      await allergy.moveAllergyDraftTicks(t, partyId, [
+        { draftLineId: unticked, workingLineId: otherWorkingLineId },
+        { draftLineId: ticked, workingLineId },
+      ]);
+      expect(reads).toHaveBeenCalledTimes(1);
+    } finally {
+      reads.mockRestore();
+    }
+  });
   expect((await read()).ticks).toEqual([
     { guestId: state.guests[0]!.id, draftLineId: null, workingLineId },
   ]);

@@ -372,22 +372,28 @@ export async function moveAllergyDraftTicks(
   partyId: string,
   lines: readonly { draftLineId: string; workingLineId: string }[],
 ): Promise<void> {
-  for (const line of lines) {
-    const [tick] = await tx
-      .select({ id: allergyLineTicks.id })
-      .from(allergyLineTicks)
-      .innerJoin(partyAllergyGuests, eq(partyAllergyGuests.id, allergyLineTicks.guestId))
-      .where(
-        and(
-          eq(allergyLineTicks.draftLineId, line.draftLineId),
-          eq(partyAllergyGuests.partyId, partyId),
+  if (!lines.length) return;
+  const ticks = await tx
+    .select({ id: allergyLineTicks.id, draftLineId: allergyLineTicks.draftLineId })
+    .from(allergyLineTicks)
+    .innerJoin(partyAllergyGuests, eq(partyAllergyGuests.id, allergyLineTicks.guestId))
+    .where(
+      and(
+        inArray(
+          allergyLineTicks.draftLineId,
+          sql`(select value from json_each(${JSON.stringify(lines.map((line) => line.draftLineId))}))`,
         ),
-      );
-    if (tick !== undefined)
-      await tx
-        .update(allergyLineTicks)
-        .set({ draftLineId: null, workingLineId: line.workingLineId })
-        .where(eq(allergyLineTicks.id, tick.id));
+        eq(partyAllergyGuests.partyId, partyId),
+      ),
+    );
+  const byDraft = new Map(ticks.map((tick) => [tick.draftLineId, tick.id]));
+  for (const line of lines) {
+    const id = byDraft.get(line.draftLineId);
+    if (id === undefined) continue;
+    await tx
+      .update(allergyLineTicks)
+      .set({ draftLineId: null, workingLineId: line.workingLineId })
+      .where(eq(allergyLineTicks.id, id));
   }
 }
 
