@@ -232,9 +232,10 @@ export async function readWeekRules(
     );
     const { allowanceMinutes } = yearLimits(rules, country, months);
     const summary = runTotals(venue, person, run, month);
-    const paid = checkPaid
+    const payroll = rules.fullTime
       ? paidYear(venue, run, summary.totals.owed, month, rules, summary.totals.payroll)
       : undefined;
+    const paid = checkPaid ? payroll : undefined;
     let projectedPaid = 0;
     let used = Math.max(0, summary.totals.year.beforeMinutes ?? 0);
     // A finished month already includes the hours that made up an earlier shortfall,
@@ -302,6 +303,13 @@ export async function readWeekRules(
       };
     }
     const limit = checkPartTime ? annualContract(eligible, country, year).limit : null;
+    (data.yearExtra ??= {})[personId] = {
+      usedMinutes: used + projectedPaid,
+      limitMinutes: allowance ? allowanceMinutes : limit === null ? null : Math.round(limit),
+      ...(payroll?.minutes && {
+        paid: { minutes: payroll.minutes, limitMinutes: payroll.limitMinutes },
+      }),
+    };
     if (limit !== null) {
       (data.partTimeYear ??= {})[personId] = {
         weekStart: week,

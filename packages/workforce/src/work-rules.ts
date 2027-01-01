@@ -14,6 +14,15 @@ export type RuleSource =
 export interface WorkRulesData {
   /** Yearly allowance left before counting the selected week, by Monday and person. */
   weekAllowanceMinutes?: Record<string, Record<string, number>>;
+  /** Extra minutes outside the selected week. Payroll already includes every week. */
+  yearExtra?: Record<
+    string,
+    {
+      usedMinutes: number;
+      limitMinutes: number | null;
+      paid?: { minutes: number; limitMinutes: number };
+    }
+  >;
   paidYear?: WorkRulesData["partTimeYear"];
   partTimeYear?: Record<
     string,

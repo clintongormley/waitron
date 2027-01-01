@@ -177,6 +177,16 @@ it.each([true, false])(
         source: { kind: "contract" },
       },
     ];
+    grid.rules = {
+      ...workRules({}, { ana: 1800 }),
+      yearExtra: {
+        ana: {
+          usedMinutes: 178 * 60,
+          limitMinutes: 182 * 60,
+          paid: { minutes: 74 * 60, limitMinutes: 80 * 60 },
+        },
+      },
+    };
     grid.today = "2026-12-29";
     grid.timeOff = new Map([
       [
@@ -209,7 +219,12 @@ it.each([true, false])(
     expect(content.person?.plannedMinutes).toBe(
       grid.week.people.find((p) => p.personId === "ana")!.plannedMinutes,
     );
-    const [, owed, cost] = content.shadowRoot!.querySelectorAll("wt-sum-lines");
+    const [, year, owed, cost] = content.shadowRoot!.querySelectorAll("wt-sum-lines");
+    expect(year?.label).toBe("Extra hours this year");
+    expect(year?.lines).toEqual([
+      { label: "Worked and planned", value: "188 / 182 h", tone: "danger" },
+      { label: "Paid", value: "74 / 80 h", tone: "warning" },
+    ]);
     expect(owed?.total).toBe("206\u00a0h");
     expect(cost?.total).toBe(pay ? "€711.85" : undefined);
     expect(content.shadowRoot!.querySelector("wt-sum-lines")!.lines.at(-1)).toEqual({

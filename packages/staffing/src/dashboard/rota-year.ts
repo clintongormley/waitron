@@ -1,4 +1,4 @@
-import { fullMonthText } from "./rota-format.js";
+import { fullMonthText, yearHours, yearTone } from "./rota-format.js";
 import { hoursText } from "@waitron/workforce/hours-strings";
 import { contractsHref } from "@waitron/workforce/dashboard/contracts-address";
 import { LitElement, css, html, nothing } from "lit";
@@ -287,9 +287,6 @@ export class RotaYear extends LitElement {
         }),
       };
     };
-    const hours = (minutes: number) => format(Math.round(minutes / 60));
-    const used = (minutes: number, limit: number | null) =>
-      hours(minutes) + (limit === null ? "" : " / " + hours(limit)) + " h";
     type Figure = Omit<SumLine, "label">;
     const timeOff = ({ balance }: Person): Figure => {
       if (!balance) return { value: "—", tone: "muted" };
@@ -320,7 +317,7 @@ export class RotaYear extends LitElement {
         key: "worked",
         label: t("staffing.year.worked"),
         line: (p) => ({
-          value: used(p.ordinaryMinutes, p.contractMinutes),
+          value: yearHours(p.ordinaryMinutes, p.contractMinutes),
           detail: p.since
             ? hoursText(currentLocale(), "hours.year_since", { date: date(p.since) })
             : undefined,
@@ -333,15 +330,8 @@ export class RotaYear extends LitElement {
           detail: this.phone ? monthWarning(fullTimeMonths) : undefined,
           detailAlign: "start",
           detailTone: "danger",
-          value: used(extraMinutes, limitMinutes),
-          tone:
-            limitMinutes === null
-              ? undefined
-              : extraMinutes > limitMinutes
-                ? "danger"
-                : limitMinutes > 0 && extraMinutes >= limitMinutes * 0.9
-                  ? "warning"
-                  : undefined,
+          value: yearHours(extraMinutes, limitMinutes),
+          tone: yearTone(extraMinutes, limitMinutes),
         }),
       },
       { key: "owed", label: t("staffing.off.title"), line: timeOff },

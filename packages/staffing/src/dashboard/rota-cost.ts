@@ -1,3 +1,5 @@
+import type { WorkRulesData } from "@waitron/workforce/work-rules";
+import { yearHours, yearTone } from "./rota-format.js";
 import { weeklyBalance, type Balance } from "./rota-time-off.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
@@ -91,6 +93,33 @@ export class RotaCost extends LitElement {
   @property({ attribute: false }) contractExtra?: number | null;
   @property({ attribute: false }) extra?: { over: boolean; time: string };
 
+  @property({ attribute: false }) yearExtra?: NonNullable<WorkRulesData["yearExtra"]>[string];
+
+  private year() {
+    if (!this.yearExtra || !this.person) return nothing;
+    const { usedMinutes, limitMinutes, paid } = this.yearExtra;
+    const { plannedMinutes, contractedMinutes } = this.person;
+    const minutes =
+      usedMinutes + Math.max(0, plannedMinutes - (contractedMinutes ?? plannedMinutes));
+    if (!minutes && !paid) return nothing;
+    const label = t("staffing.cost.year");
+    const lines: SumLine[] = [];
+    if (minutes)
+      lines.push({
+        label: t("staffing.cost.worked_planned"),
+        value: yearHours(minutes, limitMinutes),
+        tone: yearTone(minutes, limitMinutes),
+      });
+    if (paid)
+      lines.push({
+        label: t("staffing.cost.year_paid"),
+        value: yearHours(paid.minutes, paid.limitMinutes),
+        tone: yearTone(paid.minutes, paid.limitMinutes),
+      });
+    return html`<h3>${label}</h3>
+      <wt-sum-lines label=${label} .lines=${lines}></wt-sum-lines>`;
+  }
+
   private hours() {
     if (!this.person) return nothing;
     const { plannedMinutes, contractedMinutes } = this.person;
@@ -121,7 +150,7 @@ export class RotaCost extends LitElement {
   }
 
   override render() {
-    return html`${this.hours()}${weeklyBalance(this.today, this.timeOff)}${
+    return html`${this.hours()}${this.year()}${weeklyBalance(this.today, this.timeOff)}${
       this.cost
         ? html`${
             this.cost.totalCents

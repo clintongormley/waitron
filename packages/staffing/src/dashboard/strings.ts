@@ -6,6 +6,9 @@ import type { RegionalStaffText } from "@waitron/shared";
 const en = {
   "staffing.cost.week_hours": "Hours this week…",
   "staffing.cost.week_both": "Hours and cost this week…",
+  "staffing.cost.year": "Extra hours this year",
+  "staffing.cost.worked_planned": "Worked and planned",
+  "staffing.cost.year_paid": "Paid",
   "staffing.cost.this_week": "This week",
   "staffing.cost.planned": "Planned",
   "staffing.cost.contract": "Contract",
@@ -413,6 +416,9 @@ const en = {
 const es: Record<keyof typeof en, string> = {
   "staffing.cost.week_hours": "Horas de esta semana…",
   "staffing.cost.week_both": "Horas y coste de esta semana…",
+  "staffing.cost.year": "Horas de más este año",
+  "staffing.cost.worked_planned": "Trabajadas y previstas",
+  "staffing.cost.year_paid": "Pagadas",
   "staffing.cost.this_week": "Esta semana",
   "staffing.cost.planned": "Previstas",
   "staffing.cost.contract": "Contrato",
@@ -827,6 +833,9 @@ const es: Record<keyof typeof en, string> = {
 const eu: Record<keyof typeof en, string> = {
   "staffing.cost.week_hours": "Aste honetako orduak…",
   "staffing.cost.week_both": "Aste honetako orduak eta kostua…",
+  "staffing.cost.year": "Aurtengo ordu gehigarriak",
+  "staffing.cost.worked_planned": "Egindakoak eta aurreikusitakoak",
+  "staffing.cost.year_paid": "Ordaindutakoak",
   "staffing.cost.this_week": "Aste honetan",
   "staffing.cost.planned": "Aurreikusitakoak",
   "staffing.cost.contract": "Kontratua",
@@ -1240,6 +1249,9 @@ const eu: Record<keyof typeof en, string> = {
 const gl: Record<keyof typeof en, string> = {
   "staffing.cost.week_hours": "Horas desta semana…",
   "staffing.cost.week_both": "Horas e custo desta semana…",
+  "staffing.cost.year": "Horas de máis este ano",
+  "staffing.cost.worked_planned": "Traballadas e previstas",
+  "staffing.cost.year_paid": "Pagadas",
   "staffing.cost.this_week": "Esta semana",
   "staffing.cost.planned": "Previstas",
   "staffing.cost.contract": "Contrato",
@@ -1649,6 +1661,9 @@ const gl: Record<keyof typeof en, string> = {
 const ca: Record<keyof typeof en, string> = {
   "staffing.cost.week_hours": "Hores d’aquesta setmana…",
   "staffing.cost.week_both": "Hores i cost d’aquesta setmana…",
+  "staffing.cost.year": "Hores de més aquest any",
+  "staffing.cost.worked_planned": "Treballades i previstes",
+  "staffing.cost.year_paid": "Pagades",
   "staffing.cost.this_week": "Aquesta setmana",
   "staffing.cost.planned": "Previstes",
   "staffing.cost.contract": "Contracte",
@@ -2059,6 +2074,9 @@ const ca: Record<keyof typeof en, string> = {
 };
 
 const valencia: Partial<typeof ca> = {
+  "staffing.cost.year": "Hores de més enguany",
+  "staffing.cost.worked_planned": "Treballades i previstes",
+  "staffing.cost.year_paid": "Pagades",
   "staffing.cost.this_week": "Esta setmana",
   "staffing.cost.over": "Extres, per damunt del límit",
   "staffing.cost.week_cost": "Cost d’esta setmana",
