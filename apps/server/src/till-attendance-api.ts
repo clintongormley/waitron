@@ -115,7 +115,10 @@ export function mountTillAttendanceApi(app: Hono, deps: TillAttendanceApiDeps, l
         passive: true,
         allowVisit: true,
       });
-      const scope = parseHoursQuery(new URL(c.req.url).searchParams, "own");
+      const query = new URL(c.req.url).searchParams;
+      const tips = query.getAll("tips").length === 1 && query.get("tips") === "1";
+      if (tips) query.delete("tips");
+      const scope = parseHoursQuery(query, "own");
       return c.json(
         await withTransaction(deps.db, async (tx) => {
           await admit(tx, session);
@@ -135,6 +138,7 @@ export function mountTillAttendanceApi(app: Hono, deps: TillAttendanceApiDeps, l
             clock,
             policy,
             null,
+            tips,
           );
           return { ...hours, totals };
         }),

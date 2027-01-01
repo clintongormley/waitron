@@ -767,11 +767,10 @@ export class HoursDayDialog extends LitElement {
               manager: item.keptByName,
             })
           : this.#t(attendanceStatusKey(item.status, !this.manager))
-      }
-      ${item.status === "waiting-worker" ? html` · ${requestedTimes(item, this.locale)}` : nothing}
+      }${item.status === "waiting-worker" ? html`&nbsp;· ${requestedTimes(item, this.locale)}` : nothing}
       ${item.selfApproved ? html` · ${this.#t("attendance.self_approved")}` : nothing}
       ${item.keptByName && item.status === "overtaken" ? html` ${this.#t(attendanceStatusKey(item.status))}` : nothing}
-      ${!item.keptByName && item.reason ? html` · ${item.reason}` : nothing}
+      ${!item.keptByName && item.reason ? html`&nbsp;· ${item.status === "waiting-worker" ? this.#t("hours.quoted_reason", { reason: item.reason }) : item.reason}` : nothing}
     </small>`;
   }
 

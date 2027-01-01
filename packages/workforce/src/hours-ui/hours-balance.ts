@@ -26,19 +26,21 @@ export function holidayCarry(
 
 export function balanceCard(data: PersonHoursTotals, locale: string, action: TemplateResult) {
   const words = hoursText.bind(null, locale);
-  const length = (n: number) => formatDayLength(Math.abs(n), locale);
+  const runs = data.runs.filter((run) => run.startsOn <= data.today);
+  const length = (n: number) => formatDayLength(Math.abs(n), locale).replaceAll(" ", "\u00a0");
+  const dateLabel = (day: string) => formatAbsoluteDate(day, locale).replaceAll(" ", "\u00a0");
   return settingsCard({
     id: "balance",
     heading: words("hours.balance_title"),
     action,
     editing: false,
-    body: html`${data.runs.length ? nothing : words("hours.no_contract")}${data.runs.map(
-      ({ owed, holidays }) => {
+    body: html`${runs.length ? nothing : words("hours.no_contract")}${runs.map(
+      ({ owed, holidays, ending }) => {
         const { totalMinutes } = owed;
         const first = owed.owed[0];
         let time = length(totalMinutes);
         if (first?.by && totalMinutes > 0) {
-          const date = formatAbsoluteDate(first.by, locale);
+          const date = dateLabel(first.by);
           const minutes = owed.owed.reduce(
             (sum, row) => (row.by === first.by ? sum + row.minutes : sum),
             0,
@@ -54,21 +56,26 @@ export function balanceCard(data: PersonHoursTotals, locale: string, action: Tem
         const days = words(forYear === 1 ? "hours.day" : "hours.days", {
           count: String(forYear),
         });
-        const remaining = words("hours.days_remaining", { left: String(own), days });
+        const remaining = words("hours.days_remaining", {
+          left: String(own).replace("-", "−"),
+          days,
+        });
         const note = unknown === null ? "" : words("hours.days_unknown", { year: String(unknown) });
-        return settingsRows([
-          {
-            label: totalMinutes < 0 ? words("hours.make_up_today") : words("hours.off_today"),
-            dataTest: "off",
-            value: time,
-          },
-          {
-            label: words("hours.holidays_today"),
-            dataTest: "holidays",
-            value: html`${unknown === year ? note : [remaining, note].filter(Boolean).join(" · ")}
-            ${carry}`,
-          },
-        ]);
+        return html`${ending && ending < data.today ? html`<div style="color: var(--wt-color-warning)">${words("hours.ended_date", { date: dateLabel(ending) })}</div>` : nothing}${settingsRows(
+          [
+            {
+              label: totalMinutes < 0 ? words("hours.make_up_today") : words("hours.off_today"),
+              dataTest: "off",
+              value: time,
+            },
+            {
+              label: words("hours.holidays_today"),
+              dataTest: "holidays",
+              value: html`${unknown === year ? note : [remaining, note].filter(Boolean).join(" · ")}
+              ${carry}`,
+            },
+          ],
+        )}`;
       },
     )}`,
   });

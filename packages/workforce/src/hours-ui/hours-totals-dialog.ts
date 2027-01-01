@@ -505,7 +505,7 @@ export function owedToday(
   return amounts.length ? conjunctionList(amounts, locale) : "";
 }
 
-function endedCard(run: Run, choice: Choice, locale: string) {
+function endedCard(run: Run, choice: Choice | undefined, locale: string) {
   const { ending, holidays: h, owed, countFrom } = run;
   const t = hoursText.bind(null, locale);
   const amount = owedToday(owed.totalMinutes, h, locale);
@@ -516,11 +516,11 @@ function endedCard(run: Run, choice: Choice, locale: string) {
       <div>
         <div class="warning">
           ${t("hours.ended_on", { date: formatDateRange(ending, ending, locale) })}
-          ${amount ? t("hours.still_owed", { amount }) : nothing}
+          ${choice && amount ? t("hours.still_owed", { amount }) : nothing}
         </div>
         ${unknownDays(h, countFrom, locale)}
       </div>
-      ${addButton(run, choice, locale, false)}
+      ${choice ? addButton(run, choice, locale, false) : nothing}
     </div>
   </wt-card>`;
 }
@@ -661,7 +661,7 @@ export function totalsContent(
       ? hoursText(locale, "hours.month_difference")
       : pastDifference;
   return html`<div class="person-totals">
-    ${actions ? runs.map((run) => (run.ending && run.ending < today ? endedCard(run, actions, locale) : nothing)) : nothing}
+    ${own || actions ? runs.map((run) => (run.ending && run.ending < today ? endedCard(run, actions, locale) : nothing)) : nothing}
     ${runs.length || own ? monthCard(month, runs[0]?.countFrom ?? month.month + "-01", locale, tips, difference) : nothing}
     ${
       runs.length

@@ -1218,7 +1218,7 @@ it("shows the proposed times once while waiting for you without counting them as
   const { el } = await mount({ view, dashboard: true });
   const text = el.shadowRoot!.textContent!;
   expect(text).toContain("Waiting for you");
-  expect(text).toContain("Late finish");
+  expect(text).toContain("“Late finish”");
   expect(text).toContain("0 min");
   expect(text.match(/10:00–19:00/g)).toEqual(["10:00–19:00"]);
 });
@@ -1257,5 +1257,7 @@ it("distinguishes a proposed break from a second shift and shows the proposal on
   const { el } = await mount({ view, dashboard: true });
   const text = el.shadowRoot!.textContent!;
   expect(text.match(/Waiting for you/g)).toEqual(["Waiting for you"]);
-  expect(text).toMatch(/10:00.*Break start 12:00.*Break end 12:30.*19:00/s);
+  expect(text).toMatch(
+    /10:00.*Break\sstart\u00a012:00.*Break\send\u00a012:30.*Clock-out\u00a019:00/s,
+  );
 });

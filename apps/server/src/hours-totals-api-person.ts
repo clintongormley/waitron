@@ -49,6 +49,7 @@ export async function readPersonTotals(
   clock: Awaited<ReturnType<typeof readVenueClock>>,
   policy: Awaited<ReturnType<typeof readPaidBreakPolicy>>,
   authority: PersonAuthority | null,
+  includeTips = true,
 ): Promise<PersonHoursTotals> {
   const businessDay = requirePeriod(month + "-01", "month");
   const [person] = await tx
@@ -169,6 +170,7 @@ export async function readPersonTotals(
       };
     }
   }
+  if (!includeTips) return result;
   if (
     authority !== null &&
     (!holds(authority, "report.view") || !holds(authority, "report.export"))

@@ -29,6 +29,11 @@ export class HoursController {
   #personId: string | null = null;
   #selection: HoursSelection = { kind: "week" };
   #version = 0;
+  #totalsOpen = false;
+  setTotalsOpen(open: boolean) {
+    this.#totalsOpen = open;
+    if (open) void this.refresh();
+  }
   #request?: AbortController;
   constructor(
     private readonly api: HoursReader,
@@ -42,6 +47,7 @@ export class HoursController {
     this.#request?.abort();
     this.#request = undefined;
     this.#personId = null;
+    this.#totalsOpen = false;
     this.#snapshot = empty();
     this.#publish();
   }
@@ -51,7 +57,10 @@ export class HoursController {
     await this.select(selection);
   }
   async select(selection: HoursSelection): Promise<void> {
-    if (!sameSelection(selection, this.#selection)) this.#snapshot = empty();
+    if (!sameSelection(selection, this.#selection)) {
+      this.#totalsOpen = false;
+      this.#snapshot = empty();
+    }
     this.#selection = { ...selection };
     await this.refresh();
   }
@@ -64,8 +73,13 @@ export class HoursController {
     const request = new AbortController();
     this.#request = request;
     const current = () => version === this.#version;
-    const { view: previous, shifts } = this.#snapshot;
-    this.#snapshot = { view: previous, ...(shifts && { shifts }), readError: null, reading: true };
+    const { view: previous, shifts, readError: failed } = this.#snapshot;
+    this.#snapshot = {
+      view: failed ? null : previous,
+      ...(shifts && { shifts }),
+      readError: null,
+      reading: true,
+    };
     this.#publish();
     if (!current()) return;
     let abort!: () => void;
@@ -83,7 +97,10 @@ export class HoursController {
     const timer = setTimeout(() => request.abort(), READ_LIMIT_MS);
     try {
       const view = await Promise.race([
-        this.api.getHours(selection, { signal: request.signal }),
+        this.api.getHours(selection, {
+          signal: request.signal,
+          ...(this.#totalsOpen && { tips: true }),
+        }),
         aborted,
       ]);
       if (!current()) return;
@@ -104,6 +121,7 @@ export class HoursController {
       };
     } catch (error) {
       if (!current()) return;
+      this.#totalsOpen = false;
       this.#snapshot = {
         view: previous,
         ...(shifts && { shifts }),

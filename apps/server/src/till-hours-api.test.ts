@@ -1,3 +1,4 @@
+import * as shares from "./tip-shares.js";
 import { seedEmployment } from "@waitron/workforce/test/fixtures.js";
 import { beforeEach, expect, it, vi } from "vitest";
 import { eq, sql } from "drizzle-orm";
@@ -123,14 +124,17 @@ it("keeps a manager on their own figures even with another person's ID", async (
       at: day + "T12:00:00Z",
     },
   );
-  expect(await (await read()).json()).toMatchObject({
+  const daily = vi.spyOn(shares, "readDailyTips");
+  expect(await (await read()).json()).not.toHaveProperty("totals.tips");
+  expect(daily).not.toHaveBeenCalled();
+  const query = "kind=month&date=2026-01-05&tips=1";
+  expect(await (await read(query)).json()).toMatchObject({
     totals: { personId: venue.personId, tips: 600 },
   });
   const session = await withTransaction(suite.db, (tx) =>
     loginWithPin(tx, { deviceId: venue.deviceId, personId: owner!.id, pin: "1234" }),
   );
   const cookie = venue.cookie.replace(/=[^;]+;/, "=" + session.token + ";");
-  const query = "kind=month&date=2026-01-05";
   const response = await read(query, cookie);
   expect(response.status).toBe(200);
   const body = await response.json();

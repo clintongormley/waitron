@@ -99,10 +99,14 @@ export class AttendanceApi extends DepartmentTransfersApi {
   getAttendanceInbox(options: ReadOptions = {}): Promise<AttendanceInbox> {
     return this.#request("/api/attendance/inbox", "GET", undefined, options.signal);
   }
-  getHours(selection: HoursSelection, options: ReadOptions = {}): Promise<PersonHours> {
+  getHours(
+    selection: HoursSelection,
+    options: ReadOptions & { tips?: boolean } = {},
+  ): Promise<PersonHours> {
     const query = new URLSearchParams({
       kind: selection.kind,
       ...(selection.date === undefined ? {} : { date: selection.date }),
+      ...(options.tips && { tips: "1" }),
     });
     return this.#request(`/api/attendance/hours?${query}`, "GET", undefined, options.signal);
   }

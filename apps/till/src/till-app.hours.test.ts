@@ -819,13 +819,15 @@ it("Open totals and Back keep my week across New Year", async () => {
   const f = await clockApp({ state: clockState("working", "in") });
   await signIn(f.el);
   await working(f.el);
-  f.api.getHours.mockResolvedValueOnce(
-    hoursView({
-      selection: { kind: "week" },
-      businessDay: "2026-01-01",
-      period: { start: "2025-12-29", end: "2026-01-05" },
-    }),
-  );
+  const week = hoursView({
+    selection: { kind: "week" },
+    businessDay: "2026-01-01",
+    period: { start: "2025-12-29", end: "2026-01-05" },
+  });
+  delete week.totals.tips;
+  f.api.getHours
+    .mockResolvedValueOnce(week)
+    .mockResolvedValue({ ...week, totals: { ...week.totals, tips: 600 } });
   await open(f.el);
   const { index, pathname: parent } = await pageEntry(/\/view\/hours$/);
   const card = () => screen(f.el)?.querySelector("till-hours-balance");
@@ -833,6 +835,11 @@ it("Open totals and Back keep my week across New Year", async () => {
   await userEvent.click(card()!.shadowRoot!.querySelector("wt-button")!);
   await expect.poll(() => location.pathname).toBe(parent + "/window/1");
   expect(dialogOpenUnder(card()!)).toBe(true);
+  expect(f.api.getHours).toHaveBeenLastCalledWith(
+    { kind: "week" },
+    expect.objectContaining({ tips: true }),
+  );
+  await expect.poll(() => card()!.shadowRoot!.textContent).toContain("€6.00");
   expect(card()!.shadowRoot!.textContent).not.toMatch(/Add to payroll|Correct/);
   await pressBack(f.el);
   await settledAt(index, parent);
@@ -856,7 +863,12 @@ it("hides stale balances after a failed refresh until Retry succeeds", async () 
     return button!;
   });
   expect(card()).toBeNull();
+  const held = deferred<PersonHours>();
+  f.api.getHours.mockReturnValueOnce(held.promise);
   await userEvent.click(retry);
+  await el.updateComplete;
+  expect(card()).toBeNull();
+  held.resolve(hoursView({ selection: { kind: "week" } }));
   await vi.waitFor(() => expect(card()).not.toBeNull());
 });
 

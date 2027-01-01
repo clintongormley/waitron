@@ -162,10 +162,10 @@ export function requestedTimes(item: CorrectionItem, locale?: string) {
     .map((label, index) => {
       const kind = changeKind(item, item.changes[index]!);
       return kind === "in" || kind === "out" || kind === "break_start" || kind === "break_end"
-        ? hoursText(locale, `hours.time_${kind}`) + " " + label
+        ? (hoursText(locale, `hours.time_${kind}`) + " " + label).replaceAll(" ", "\u00a0")
         : label;
     })
-    .join(" · ");
+    .join("\u00a0· ");
 }
 
 /** Everything a request's card shows, the worker's time included. */

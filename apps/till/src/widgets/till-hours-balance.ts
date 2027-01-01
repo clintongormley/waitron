@@ -1,4 +1,4 @@
-import { LitElement, html, nothing } from "lit";
+import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, settingsCardStyles } from "@waitron/ui";
 import { balanceCard, totalsModal, totalsContent, totalsStyles } from "@waitron/workforce/hours-ui";
@@ -8,9 +8,20 @@ import { trackDialog } from "./track-dialog.js";
 
 @customElement("till-hours-balance")
 export class TillHoursBalance extends LitElement {
-  static override styles = [totalsStyles, baseStyles, settingsCardStyles];
+  static override styles = [
+    totalsStyles,
+    baseStyles,
+    settingsCardStyles,
+    css`
+      :host {
+        display: block;
+        padding-block-start: var(--wt-space-2);
+      }
+    `,
+  ];
   @property({ attribute: false }) view!: PersonHours;
   @property() locale = "";
+  @property({ attribute: false }) setOpen!: (open: boolean) => void;
   @state() private opener: HTMLElement | null = null;
 
   override render() {
@@ -24,6 +35,7 @@ export class TillHoursBalance extends LitElement {
       variant="secondary"
       @click=${(event: MouseEvent) => {
         this.opener = event.currentTarget as HTMLElement;
+        this.setOpen(true);
       }}
       >${words("hours.open_totals")}</wt-button
     >`;
@@ -34,8 +46,13 @@ export class TillHoursBalance extends LitElement {
       words("hours.my_totals"),
       () => {
         this.opener = null;
+        this.setOpen(false);
       },
-      opener ? totalsContent(totals, locale, words("hours.total_difference"), true) : nothing,
+      !opener
+        ? nothing
+        : totals.tips === undefined
+          ? html`<wt-placeholder></wt-placeholder>`
+          : totalsContent(totals, locale, words("hours.total_difference"), true),
       nothing,
       "",
       trackDialog(),
