@@ -92,6 +92,7 @@ export type {
 } from "./shift-swaps.js";
 export {
   listShiftsForPerson,
+  listOwnShifts,
   listSwapsForPerson,
   listAbsencesForPerson,
 } from "./schedule-reads.js";

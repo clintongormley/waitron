@@ -1,4 +1,7 @@
-import type { ShiftWork } from "./contract-hours.js";
+import { addDay } from "@waitron/shared";
+import { plannedMinutes, type ShiftWork } from "./contract-hours.js";
+import { readBreakRule } from "./pay-periods.js";
+import { entryDate } from "./record-period.js";
 import { desc, eq, or, sql } from "drizzle-orm";
 import { BUSINESS_DAY_SETTINGS, readSettings, type Transaction } from "@waitron/db";
 import type { AbsenceKind, AbsenceStatus } from "./schema/absences.js";
@@ -81,6 +84,27 @@ export async function listShiftsForPerson(
     }
   }
   return shifts;
+}
+
+/** `listShiftsForPerson`, each with its minutes of work: a break that does not count is left out. */
+export async function listOwnShifts(
+  tx: Transaction,
+  { personId, from, to }: ListShiftsForPersonInput,
+): Promise<(PersonShiftRow & { plannedMinutes: number })[]> {
+  // One break covers touching shifts, also when the period's edge falls between them.
+  const around = await listShiftsForPerson(tx, {
+    personId,
+    from: addDay(from, -1),
+    to: addDay(to, 1),
+  });
+  const minutes = plannedMinutes(
+    around.map(({ id, startsAt, endsAt }) => ({ shiftId: id, personId, startsAt, endsAt })),
+    await readBreakRule(tx),
+  );
+  return around.flatMap((shift) => {
+    const date = entryDate({ eventAt: shift.startsAt, offsetMinutes: shift.startsOffsetMinutes });
+    return from <= date && date < to ? [{ ...shift, plannedMinutes: minutes.get(shift.id)! }] : [];
+  });
 }
 
 export async function publishedShifts(

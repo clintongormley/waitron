@@ -296,12 +296,13 @@ it("shows recorded and rota totals while keeping split and overnight time ranges
         endsOffsetMinutes: 60,
         description: null,
         rosterVersionId: "published",
+        plannedMinutes: 315,
       },
     ],
   });
   await el.updateComplete;
   const root = el.shadowRoot!;
-  expect(root.querySelector("[data-rota-total]")?.textContent ?? "").toContain("5 h 30 min");
+  expect(root.querySelector("[data-rota-total]")?.textContent ?? "").toContain("5 h 15 min");
   expect(root.querySelector("[data-total]")?.textContent?.trim()).toBe("10 h");
   const monday = root.querySelector('[data-day="2026-01-05"]')!;
   expect([...monday.querySelectorAll("time")].map((time) => time.textContent?.trim())).toEqual([

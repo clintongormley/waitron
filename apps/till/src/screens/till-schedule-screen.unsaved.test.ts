@@ -37,6 +37,7 @@ const shift: MyShift = {
   endsOffsetMinutes: 0,
   description: "bar",
   rosterVersionId: "rota-week",
+  plannedMinutes: 480,
 };
 async function mount(overrides: Record<string, unknown> = {}, theme?: "light" | "dark") {
   const api = {

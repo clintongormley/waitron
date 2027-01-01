@@ -39,6 +39,7 @@ const shift: MyShift = {
   endsOffsetMinutes: 0,
   description: "bar",
   rosterVersionId: "rota-week",
+  plannedMinutes: 480,
 };
 function deferred<T>() {
   let resolve!: (value: T) => void;

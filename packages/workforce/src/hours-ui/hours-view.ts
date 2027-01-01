@@ -48,7 +48,6 @@ import "@waitron/ui/src/components/wt-segmented-control.js";
 const filteredShift = Symbol("filtered shift");
 
 type StringKey = keyof typeof hoursViewEnglish;
-type RotaShift = { startsAt: string; endsAt: string };
 
 function changedWorkDate(
   view: PersonHours,
@@ -382,7 +381,7 @@ export class HoursView extends LitElement {
     href: (personId: string, date: string) => string;
   };
   @property({ attribute: false }) view: PersonHours | null = null;
-  @property({ attribute: false }) shifts?: readonly RotaShift[];
+  @property({ attribute: false }) shifts?: readonly { plannedMinutes: number }[];
   /** Makes each day a link to the address it returns. */
   @property({ attribute: false }) dayHref?: (date: string) => string;
   @property() locale = "en-GB";
@@ -756,10 +755,7 @@ export class HoursView extends LitElement {
       }
       days.sort((a, b) => b.date.localeCompare(a.date));
     }
-    const rotaMinutes = this.shifts?.reduce(
-      (sum, shift) => sum + (Date.parse(shift.endsAt) - Date.parse(shift.startsAt)) / 60_000,
-      0,
-    );
+    const rotaMinutes = this.shifts?.reduce((sum, shift) => sum + shift.plannedMinutes, 0);
     const label =
       view && inPeriod(view.businessDay, view.period)
         ? this.selection.kind === "month"

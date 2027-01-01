@@ -198,6 +198,7 @@ const shift: MyShift = {
   endsOffsetMinutes: 60,
   description: null,
   rosterVersionId: "published",
+  plannedMinutes: 210,
 };
 
 it("shows recorded hours while reading rota shifts for the returned period", async () => {

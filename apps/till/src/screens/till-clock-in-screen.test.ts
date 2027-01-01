@@ -21,6 +21,7 @@ const shift = (id: string, start: Date, end: Date, description: string): MyShift
   endsOffsetMinutes: -end.getTimezoneOffset(),
   description,
   rosterVersionId: "published",
+  plannedMinutes: (end.getTime() - start.getTime()) / 60_000,
 });
 const at = (day: number, hour: number, minute = 0) => new Date(2026, 10, day, hour, minute);
 describe("first-sign-in clock page", () => {

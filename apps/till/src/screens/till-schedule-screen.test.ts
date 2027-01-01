@@ -22,6 +22,7 @@ const shifts: MyShift[] = [
     endsOffsetMinutes: 0,
     description: "bar",
     rosterVersionId: "rota-week",
+    plannedMinutes: 480,
   },
 ];
 

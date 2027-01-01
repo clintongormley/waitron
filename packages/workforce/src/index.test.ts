@@ -121,6 +121,7 @@ describe("the public surface", () => {
         "decideSwap",
         "listPendingSwaps",
         "listShiftsForPerson",
+        "listOwnShifts",
         "listSwapsForPerson",
         "listAbsencesForPerson",
         "appendToChain",

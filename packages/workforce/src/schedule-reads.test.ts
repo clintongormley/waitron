@@ -6,10 +6,12 @@ import { seedTaxpayer } from "@waitron/db/testing/seed.js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   listAbsencesForPerson,
+  listOwnShifts,
   listShiftsForPerson,
   listSwapsForPerson,
   publishedShifts,
 } from "./schedule-reads.js";
+import { setBreakRule } from "./pay-periods.js";
 import { WORKFORCE_MIGRATIONS } from "./migrations.js";
 import { WorkforceBackend } from "./clocking.js";
 import { listPendingSwaps } from "./shift-swaps.js";
@@ -40,6 +42,84 @@ const suite = useVenueDb({
 function run<T>(fn: (tx: Transaction) => Promise<T>): Promise<T> {
   return withTransaction(suite.db, fn);
 }
+
+describe("listOwnShifts", () => {
+  const rule = (counts = false) =>
+    run((tx) => setBreakRule(tx, { minutes: 15, overMinutes: 360, counts }));
+  const own = async (times: [string, string][], from: string, to: string) => {
+    const personId = await seedPerson(suite.db, crypto.randomUUID());
+    for (const [startsAt, endsAt] of times)
+      await insertDraftShift(suite.db, {
+        personId,
+        rosterVersionId: publishedVersionId,
+        startsAt,
+        endsAt,
+      });
+    return (await run((tx) => listOwnShifts(tx, { personId, from, to }))).map(
+      ({ startsAt, plannedMinutes }) => [startsAt, plannedMinutes],
+    );
+  };
+  const touching: [string, string][] = [
+    ["2026-01-05T17:00:00Z", "2026-01-05T23:00:00Z"],
+    ["2026-01-05T23:00:00Z", "2026-01-06T00:00:00Z"],
+    ["2026-01-06T00:00:00Z", "2026-01-06T03:00:00Z"],
+  ];
+
+  it("takes one unpaid break from a day cut in two touching shifts, and one from each of two apart", async () => {
+    await rule();
+    expect(
+      await own(
+        [
+          ["2026-01-05T09:00:00Z", "2026-01-05T13:00:00Z"],
+          ["2026-01-05T13:00:00Z", "2026-01-05T17:15:00Z"],
+          ["2026-01-06T00:00:00Z", "2026-01-06T07:00:00Z"],
+          ["2026-01-06T08:00:00Z", "2026-01-06T15:00:00Z"],
+        ],
+        "2026-01-05",
+        "2026-01-07",
+      ),
+    ).toEqual([
+      ["2026-01-05T09:00:00Z", 240],
+      ["2026-01-05T13:00:00Z", 240],
+      ["2026-01-06T00:00:00Z", 405],
+      ["2026-01-06T08:00:00Z", 405],
+    ]);
+  });
+
+  it("counts shifts touching across either edge of the period together, and lists only the period's own", async () => {
+    await rule();
+    expect(await own(touching, "2026-01-06", "2026-01-07")).toEqual([
+      ["2026-01-06T00:00:00Z", 165],
+    ]);
+    expect(await own(touching, "2026-01-05", "2026-01-06")).toEqual([
+      ["2026-01-05T17:00:00Z", 360],
+      ["2026-01-05T23:00:00Z", 60],
+    ]);
+  });
+
+  it("keeps the whole length when breaks count as work", async () => {
+    await rule(true);
+    expect(
+      await own([["2026-01-05T09:00:00Z", "2026-01-05T17:15:00Z"]], "2026-01-05", "2026-01-06"),
+    ).toEqual([["2026-01-05T09:00:00Z", 495]]);
+  });
+
+  it("decides the period by the shift's local date", async () => {
+    const personId = await seedPerson(suite.db, crypto.randomUUID());
+    const id = await insertDraftShift(suite.db, {
+      personId,
+      rosterVersionId: publishedVersionId,
+      startsAt: "2026-01-05T23:30:00Z",
+      startsOffsetMinutes: 60,
+      endsAt: "2026-01-06T03:30:00Z",
+      endsOffsetMinutes: 60,
+    });
+    const ids = async (from: string, to: string) =>
+      (await run((tx) => listOwnShifts(tx, { personId, from, to }))).map((row) => row.id);
+    expect(await ids("2026-01-05", "2026-01-06")).toEqual([]);
+    expect(await ids("2026-01-06", "2026-01-07")).toEqual([id]);
+  });
+});
 
 describe("listShiftsForPerson", () => {
   it("shows only published shifts while drafts and superseded shifts stay hidden", async () => {

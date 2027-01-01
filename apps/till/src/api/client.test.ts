@@ -4031,6 +4031,7 @@ describe("TillApi", () => {
         endsOffsetMinutes: 0,
         description: "bar",
         rosterVersionId: "rota-week",
+        plannedMinutes: 480,
       },
     ];
     const fetchStub = vi.fn().mockResolvedValue(jsonResponse(shifts));
