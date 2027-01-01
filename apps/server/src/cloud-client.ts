@@ -264,7 +264,7 @@ export function createCloudConnection(input: CloudConnectionOptions) {
           typeof value.remoteAccessEnabled !== "boolean") ||
         !uuid(value.requestId) ||
         (value.signedIn === true
-          ? value.code !== "" || options.environment !== "test"
+          ? value.code !== ""
           : value.signedIn !== undefined ||
             typeof value.code !== "string" ||
             !/^\d{8}$/.test(value.code))

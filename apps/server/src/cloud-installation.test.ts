@@ -695,6 +695,7 @@ it("keeps the existing local connection when successor renewal refuses or return
     ) as Record<string, unknown> & { leaseExpiresAt: string };
     const credentials = {
       origin: f.options.origin,
+      environment: f.options.environment,
       privateKey: keys.privateKey,
       publicKey: keys.publicKey,
     };

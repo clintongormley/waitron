@@ -1,11 +1,12 @@
 import { generateKeyPairSync, randomBytes, randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
 import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createServer as createHttpServer } from "node:http";
 import { createServer as createHttpsServer } from "node:https";
 import { getRequestListener } from "@hono/node-server";
-import { verifyMachine } from "@waitron/contract";
+import { encodePlannedHandoverConfirmation, verifyMachine } from "@waitron/contract";
 import { loadKeyRing, nodeSigningPublicKey } from "@waitron/credentials";
 import { CORE_MIGRATIONS, withNodeTransaction, writeNodeMembership } from "@waitron/db";
 import { seedNode } from "@waitron/db/testing/seed.js";
@@ -63,6 +64,7 @@ async function setup({
   chartPost = Promise.resolve(),
   emergency = false,
   independentlyPaired = false,
+  remoteAccess = true,
   adopt,
   onEligibility = () => {},
 }: {
@@ -82,6 +84,7 @@ async function setup({
   onEligibility?: () => void;
   emergency?: boolean;
   independentlyPaired?: boolean;
+  remoteAccess?: boolean;
   adopt?: CloudConnection["adoptPlannedHandover"];
 } = {}) {
   const stateDir = await mkdtemp(join(tmpdir(), "waitron-box-move-"));
@@ -104,6 +107,7 @@ async function setup({
   const cloudKeys = await keepCloudHandoverKeys(operationDir, {
     sourceInstallationId,
     successorTunnelPublicKey,
+    ...(!remoteAccess && { remoteAccess }),
   });
   const binding = {
     operationId,
@@ -187,15 +191,17 @@ async function setup({
     });
   }
   await holdChart();
-  const cloud = createCloudConnection({
+  const cloudOptions: Parameters<typeof createCloudConnection>[0] = {
     stateDir,
-    environment: "test",
+    tunnelDir,
+    environment: environment === "production" ? "production" : "test",
     origin,
     readVenueId: async () => venueId,
     readVenueName: async () => "Test venue",
     recordVenueId: async () => {},
     forgetVenueId: async () => {},
-  });
+  };
+  const cloud = createCloudConnection(cloudOptions);
   if (emergency) {
     const { cloudPrivateKey } = JSON.parse(
       await readFile(join(operationDir, "cloud-keys.json"), "utf8"),
@@ -228,7 +234,11 @@ async function setup({
       JSON.parse(String(init?.body)),
       cloudKeys.successorCloudPublicKey,
       origin,
-      emergency ? "emergency-handover" : "planned-handover",
+      String(url).endsWith("/renew")
+        ? "renew"
+        : emergency
+          ? "emergency-handover"
+          : "planned-handover",
       Date.now(),
     );
     requests.push({
@@ -243,7 +253,7 @@ async function setup({
     cloudMove(
       { db, node, nodeId, ring },
       {
-        config: { stateDir, tunnelControlDir: tunnelDir, environment },
+        config: { stateDir, tunnelControlDir: tunnelDir },
         chartPost: { settled: chartPost },
         log,
         cloudConnection: {
@@ -258,7 +268,7 @@ async function setup({
       },
     );
   const pass = makePass();
-  async function openSource(pinned: boolean, protocol: "https" | "http") {
+  async function openSource(pinned: boolean, protocol: "https" | "http", confirms = false) {
     const mint = () =>
       mintSelfSignedServerCert({
         hostnames: ["localhost"],
@@ -272,7 +282,20 @@ async function setup({
       queries.push(
         verifyEnvelope(await c.req.json(), "query", () => nodeSigningPublicKey(privateKey)),
       );
-      return c.body(null, 403);
+      if (!confirms) return c.body(null, 403);
+      const payload = encodePlannedHandoverConfirmation({
+        origin,
+        venueId,
+        sourceInstallationId,
+        operationId,
+        successorNodeId: nodeId,
+        challengeNonce: nonce,
+        ...cloudKeys,
+      });
+      return c.json({
+        payload: payload.toString("base64url"),
+        signature: randomBytes(64).toString("base64url"),
+      });
     });
     const handle = getRequestListener(app.fetch);
     const server =
@@ -300,6 +323,8 @@ async function setup({
     successorTunnelPublicKey,
     readNomination: () => readFile(join(stateDir, CLOUD_EMERGENCY_SPARE_FILE), "utf8"),
     stateDir,
+    cloudOptions,
+    cloudPublicKey: cloudKeys.successorCloudPublicKey,
     sourceInstallationId,
     operationId,
     venueId,
@@ -355,7 +380,6 @@ it.each([
       }),
     },
   ],
-  ["a production box", { environment: "production" }],
 ] as const)("leaves Cloud untouched for %s", async (_reason, options) => {
   const box = await setup(options);
   await box.run();
@@ -364,19 +388,111 @@ it.each([
 });
 
 it.each([
-  ["https", true, true],
-  ["https", false, false],
-  ["http", true, false],
+  ["https", true, true, "preproduction"],
+  ["https", true, true, "production"],
+  ["https", false, false, "preproduction"],
+  ["http", true, false, "preproduction"],
 ] as const)(
-  "asks the former box over %s with the expected authority (%s)",
-  async (protocol, pinned, reachesPeer) => {
-    const box = await setup();
+  "asks the former box over %s with the expected authority (%s, %s, %s)",
+  async (protocol, pinned, reachesPeer, environment) => {
+    const box = await setup({ environment });
     const queries = await box.openSource(pinned, protocol);
     await box.run();
     expect(box.requests).toEqual([box.expectedChallenge]);
     expect((await box.readAttempt()).attempted).toBe(true);
     if (reachesPeer) expect(queries).toMatchObject([box.expectedQuery]);
     else expect(queries).toEqual([]);
+  },
+);
+
+it.each([
+  ["production", true],
+  ["production", false],
+  ["preproduction", true],
+  ["preproduction", false],
+] as const)(
+  "stays connected after a planned move and a restart (%s, access from outside %s)",
+  async (environment, remoteAccess) => {
+    const box = await setup({ environment, remoteAccess });
+    await box.openSource(true, "https", true);
+    const installationId = randomUUID();
+    const { venueId, cloudOptions } = box;
+    const placement = {
+      version: 1,
+      installationId,
+      venueId,
+      address: "10.77.1.2",
+      port: 443,
+      endpoint: "gw.example.test:51820",
+      peerPublicKey: box.successorTunnelPublicKey,
+      gatewayPublicKey: randomBytes(32).toString("base64"),
+    };
+    // Cloud leaves the address out of its answer when the former box never had one.
+    box.reply.mockReturnValueOnce(
+      Response.json({ installationId, venueId, ...(remoteAccess && { placement }) }),
+    );
+    const expires = Date.now() + 3_600_000;
+    const lease = [
+      "waitron-cloud-access-v1",
+      origin,
+      randomBytes(32).toString("base64url"),
+      randomUUID(),
+      installationId,
+      venueId,
+      cloudOptions.environment,
+      box.cloudPublicKey,
+      expires - 3_600_000,
+      expires,
+      "control",
+    ];
+    box.reply.mockReturnValueOnce(
+      Response.json({
+        installationId,
+        venueId,
+        organisationId: randomUUID(),
+        legalBusinessId: randomUUID(),
+        environment: cloudOptions.environment,
+        revision: 0,
+        revokedAt: null,
+        lastContactAt: null,
+        leaseExpiresAt: new Date(expires).toISOString(),
+        services: ["continuous_backup", "remote_access", "retained_snapshots"].map((service) => {
+          const placed = service === "remote_access" && remoteAccess;
+          return {
+            service,
+            state: placed ? "provisioning" : "unconfigured",
+            configuration: placed ? placement : {},
+            health: "unknown",
+            failure: null,
+            observedAt: null,
+          };
+        }),
+        lease: {
+          payload: Buffer.from(JSON.stringify(lease)).toString("base64url"),
+          signature: randomBytes(64).toString("base64url"),
+        },
+      }),
+    );
+
+    await box.run();
+
+    expect(box.log.mock.calls).toEqual([]);
+    const restarted = createCloudConnection(cloudOptions);
+    expect(await restarted.status()).toMatchObject({
+      state: "complete",
+      environment: cloudOptions.environment,
+      registration: { installationId, venueId },
+      installation: { state: "active" },
+      remoteAccessEnabled: remoteAccess,
+    });
+    await restarted.syncTunnel();
+    expect(existsSync(join(box.stateDir, "tunnel", "peer.json"))).toBe(remoteAccess);
+    await box.restart();
+    expect(box.requests.map(({ url }) => url.split("/installations/")[1])).toEqual([
+      "planned-handover/challenge",
+      "planned-handover",
+      "renew",
+    ]);
   },
 );
 

@@ -351,7 +351,10 @@ export async function readInstallationReply(response: Response): Promise<unknown
   );
 }
 export async function renewCloudHandover(
-  credentials: Pick<CloudInstallationCredentials, "origin" | "privateKey" | "publicKey">,
+  credentials: Pick<
+    CloudInstallationCredentials,
+    "origin" | "environment" | "privateKey" | "publicKey"
+  >,
   binding: Pick<CloudRegistration, "installationId" | "venueId">,
   signal: AbortSignal,
 ) {
@@ -377,7 +380,7 @@ export async function renewCloudHandover(
       organisationId: value.organisationId as string,
       legalBusinessId: value.legalBusinessId as string,
     };
-    const state = { ...credentials, environment: "test" as const, view: { registration } };
+    const state = { ...credentials, view: { registration } };
     const view = readView(value, state),
       lease = readLease(value.lease, state);
     if (

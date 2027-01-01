@@ -34,6 +34,8 @@ export function readCloudHandoverKeys(value: unknown): CloudHandoverKeys | undef
 export interface CloudHandoverTarget {
   sourceInstallationId: string;
   successorTunnelPublicKey: string;
+  /** Present only when the former box had access from outside off. */
+  remoteAccess?: false;
 }
 
 export function newCloudHandoverKeys() {
