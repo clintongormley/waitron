@@ -1,5 +1,6 @@
 import { setImmediate } from "node:timers/promises";
 import { isDeepStrictEqual } from "node:util";
+import type { AcceptedCorrection } from "./content-translation-sources.js";
 import type { TranslationTarget } from "./content-translation-targets.js";
 import { and, asc, eq, inArray, isNotNull, or, sql, type SQL } from "drizzle-orm";
 import type { Transaction } from "@waitron/db";
@@ -556,9 +557,10 @@ export async function advanceCorrectionSources(
   tx: Transaction,
   edits: readonly TranslationCellEdit[],
   settings: TranslationSettings,
-): Promise<void> {
+): Promise<AcceptedCorrection[]> {
+  const accepted: AcceptedCorrection[] = [];
   const names = edits.filter((edit) => edit.field === "name" && edit.text !== null);
-  if (!names.length) return;
+  if (!names.length) return accepted;
   const s = contentSuggestions;
   const fixes = await tx
     .select()
@@ -569,7 +571,7 @@ export async function advanceCorrectionSources(
         storedIn(names.map(({ kind, id, language }) => [kind, id, language] as const)),
       ),
     );
-  if (!fixes.length) return;
+  if (!fixes.length) return accepted;
   for (const view of await projectSuggestions(tx, fixes, settings)) {
     if (!view.offered || !view.fix) continue;
     const corrected = view.fix.right.trim();
@@ -583,6 +585,13 @@ export async function advanceCorrectionSources(
       )
     )
       continue;
+    accepted.push({
+      kind: view.kind,
+      id: view.itemId,
+      language: view.language!,
+      wrong: view.fix.wrong,
+      right: corrected,
+    });
     const folders = tx
       .select({ id: sectionMembers.id })
       .from(sectionMembers)
@@ -611,6 +620,7 @@ export async function advanceCorrectionSources(
         ),
       );
   }
+  return accepted;
 }
 
 export async function deleteSavedCellSuggestions(

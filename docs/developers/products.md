@@ -468,8 +468,10 @@ for its internal callers, with the same discovery rules.
 A translation is out of date when the main-language text it was made from has changed and it has
 not. Its `TranslationCell` then carries that old text as `was`; the save's `expected` value never
 includes it. An included-menu folder compares its own main text only, never the one it inherits.
-Saving a translation through `saveContentTranslations`, the same text too, settles it. The old names
-come from [`translation_sources`](conventions-data.md#old-names-are-kept-by-triggers-not-by-the-forms).
+Saving a translation through `saveContentTranslations`, the same text too, settles it, unless the
+unchanged text carries a `suggestionId`, which only dismisses that suggestion. Accepting an offered
+spelling correction of the main-language name there makes no translation out of date, and leaves one
+that already was. The old names come from [`translation_sources`](conventions-data.md#old-names-are-kept-by-triggers-not-by-the-forms).
 
 Media and Adjustments contribute their name queries, writers, permissions and editor links through
 `WaitronModule.contentTranslations`. The server supplies the active contributions when it assembles

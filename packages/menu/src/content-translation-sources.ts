@@ -2,11 +2,7 @@ import { translationSources, type Transaction, type TranslationSourceRow } from 
 import type { ContentLanguages, TranslationGapKind } from "@waitron/shared";
 import { and, eq, sql, type SQL } from "drizzle-orm";
 import { blankTranslationSql, LIVE_CANDIDATE } from "./content-translation-candidates.js";
-import type {
-  TranslationCell,
-  TranslationCellEdit,
-  TranslationCellRef,
-} from "./content-translation-types.js";
+import type { TranslationCellEdit, TranslationCellRef } from "./content-translation-types.js";
 
 const STORED_KINDS: Partial<Record<TranslationGapKind, TranslationSourceRow["kind"]>> = {
   variant: "product",
@@ -52,17 +48,48 @@ export function outOfDateItems({ defaultLanguage }: ContentLanguages): SQL {
 
 /**
  * A saved translation is right beside today's main text, also when it was saved unchanged. An
- * unchanged text with a suggestion's id only dismisses that suggestion, so its row stays.
+ * edit that still has a suggestion's id only dismisses that suggestion, so its row stays.
  */
 export async function clearSavedSources(
   tx: Transaction,
-  edits: readonly (TranslationCellEdit & { suggestionId?: string })[],
-  before: readonly TranslationCell[],
+  edits: readonly TranslationCellEdit[],
 ): Promise<void> {
-  const settled = edits.filter(
-    (edit, i) => edit.suggestionId === undefined || edit.text !== before[i]!.text,
-  );
+  const settled = edits.filter((edit) => edit.suggestionId === undefined);
   if (settled.length) await tx.delete(translationSources).where(storedFor(settled));
+}
+
+export interface AcceptedCorrection {
+  kind: TranslationGapKind;
+  id: string;
+  language: string;
+  wrong: string;
+  right: string;
+}
+
+/** Runs after the corrected names are written, because that write makes the rows. */
+export async function advanceCorrectedSources(
+  tx: Transaction,
+  corrections: readonly AcceptedCorrection[],
+): Promise<void> {
+  if (!corrections.length) return;
+  const { kind, itemId, field, madeFrom } = translationSources;
+  const fixes = sql`json_each(${JSON.stringify(
+    corrections.map((fix) => ({ ...fix, kind: STORED_KINDS[fix.kind] ?? fix.kind })),
+  )})`;
+  await tx
+    .update(translationSources)
+    .set({
+      madeFrom: sql`json_patch(${madeFrom}, (
+        select json_group_object(value ->> 'language', value ->> 'right') from ${fixes}
+        where value ->> 'kind' = ${kind} and value ->> 'id' = ${itemId}
+          and json_extract(${madeFrom}, '$."' || (value ->> 'language') || '"') = value ->> 'wrong'))`,
+    })
+    .where(
+      and(
+        eq(field, "name"),
+        sql`(${kind}, ${itemId}) in (select value ->> 'kind', value ->> 'id' from ${fixes})`,
+      ),
+    );
 }
 
 /** The old main language was nobody's translation, so its rows would mark it out of date wrongly. */

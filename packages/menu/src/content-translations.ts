@@ -18,7 +18,7 @@ import {
   advanceCorrectionSources,
   deleteSavedCellSuggestions,
 } from "./content-suggestion-store.js";
-import { clearSavedSources } from "./content-translation-sources.js";
+import { advanceCorrectedSources, clearSavedSources } from "./content-translation-sources.js";
 import { canonicalTranslationLanguage, readTranslationCells } from "./content-translation-cells.js";
 import { validateOptionalTranslations } from "./optional-translations.js";
 import { namedRows, type NamedRow } from "./content-translation-candidates.js";
@@ -187,7 +187,7 @@ export async function saveContentTranslations(
     const replacements = edits.filter(
       (edit, i) => current[i]!.text !== null && current[i]!.text !== edit.text,
     );
-    await advanceCorrectionSources(tx, replacements, settings);
+    const corrections = await advanceCorrectionSources(tx, replacements, settings);
     for (const { item, maps } of groups.values()) {
       const contribution = settings.contributions?.find(({ kind }) => kind === item.kind);
       if (!contribution) {
@@ -207,11 +207,12 @@ export async function saveContentTranslations(
         });
       }
     }
+    await advanceCorrectedSources(tx, corrections);
   }
   for (const [i, edit] of edits.entries()) {
     if (edit.text !== current[i]!.text) delete edit.suggestionId;
   }
-  await clearSavedSources(tx, edits, current);
+  await clearSavedSources(tx, edits);
   await deleteSavedCellSuggestions(tx, edits);
   return { saved: await readTranslationCells(tx, edits.map(cellRef), settings) };
 }

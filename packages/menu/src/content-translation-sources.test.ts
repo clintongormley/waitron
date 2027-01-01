@@ -1,6 +1,7 @@
 import { asc, eq, sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+  contentSuggestions,
   kitchenCourses,
   products,
   sectionMembers,
@@ -20,7 +21,6 @@ import { writeContentLanguages } from "./content-languages.js";
 import { pruneSuggestions } from "./content-suggestion-collect.js";
 import { resolveTranslationCells } from "./content-translation-cells.js";
 import { listTranslationGapCounts } from "./content-translation-report.js";
-import { clearSavedSources } from "./content-translation-sources.js";
 import type { TranslationCellEdit, TranslationField } from "./content-translation-types.js";
 import { saveContentTranslations } from "./content-translations.js";
 import { createExtraList, deleteExtraList, updateExtraList } from "./extras.js";
@@ -681,14 +681,88 @@ describe("a save in the translations window", () => {
     expect(await unitWas(id)).toBe("ES one");
   });
 
-  it("leaves the row for an unchanged text with a suggestion, and clears it for a changed one", async () => {
+  const undo = async (id: string, text: string) =>
+    save([{ ...(await edit(id, text)), suggestionId: "suggestion" }]);
+
+  it("still says a translation is out of date when its suggestion is undone", async () => {
     const id = await outOfDateUnit();
-    const before = [await cell("unit", id)];
-    const undo = { ...(await edit(id, "EN one")), suggestionId: "suggestion" };
-    await app((tx) => clearSavedSources(tx, [undo], before));
-    expect(await unitWas(id)).toBe("ES one");
-    await app((tx) => clearSavedSources(tx, [{ ...undo, text: "EN two" }], before));
-    expect((await notes()).en).toBeUndefined();
+    const { saved } = await undo(id, "EN one");
+    expect(saved[0]).toMatchObject({ text: "EN one", was: "ES one" });
+    await save([await edit(id, "EN one")]);
+    expect(await unitWas(id)).toBeUndefined();
+  });
+
+  it("starts again for a changed text, also one sent with a suggestion", async () => {
+    await undo(await outOfDateUnit(), "EN two");
+    expect(Object.keys(await notes())).toEqual(["es", "fr"]);
+  });
+
+  describe("an AI spelling correction", () => {
+    const wrong = { es: "Gmabas", en: "Prawns", fr: "Crevettes" };
+    async function offerFix(kind: TranslationGapKind, id: string, language = "es") {
+      const { expected, text } = await cell(kind, id, language);
+      await fx.db.insert(contentSuggestions).values({
+        kind,
+        itemId: id,
+        language,
+        expected,
+        fixField: language,
+        fixWrong: text,
+        fixRight: `${text} fixed`,
+      });
+      return { kind, id, language, field: "name" as const, expected, text: `${text} fixed` };
+    }
+
+    it.each([
+      ["unit", unitItem],
+      ["variant", variantItem],
+      ["menu", menuItem],
+      ["included_menu", includedMenuItem],
+    ] as const)("keeps a %s's translations up to date when accepted", async (kind, make) => {
+      const { id, save: saveForm } = await make(wrong);
+      await save([await offerFix(kind, id)]);
+      expect(await cell(kind, id)).not.toHaveProperty("was");
+      expect((await outOfDate([kind])).fr).toBe("absent");
+      await saveForm({ ...wrong, es: "Langostinos" });
+      expect(await cell(kind, id)).toMatchObject({ was: "Gmabas fixed" });
+    });
+
+    it("leaves a translation that was out of date before it, and other items, as they were", async () => {
+      const item = await unitItem({ es: "ES old", en: "Prawns", fr: "FR old" });
+      await item.save({ ...wrong, en: "Prawns" });
+      const other = await productItem(wrong);
+      await other.save({ ...wrong, es: "Langostinos" });
+      await save([await offerFix("unit", item.id)]);
+      expect(await unitWas(item.id)).toBe("ES old");
+      expect(await unitWas(item.id, "fr")).toBeUndefined();
+      expect((await cell("product", other.id)).was).toBe("Gmabas");
+    });
+
+    it("marks the translations when a person's own text is saved instead", async () => {
+      const { id } = await unitItem(wrong);
+      await save([{ ...(await offerFix("unit", id)), text: "Langostinos" }]);
+      expect(await unitWas(id)).toBe("Gmabas");
+    });
+
+    it("leaves the same spelling of an abbreviation alone", async () => {
+      const { id } = await unitItem(wrong);
+      const abbreviate = (es: string) =>
+        app((tx) => updateUnit(tx, id, { abbreviation: { es, en: "pr" } }, "es"));
+      await abbreviate("Gmabas");
+      await abbreviate("gb");
+      await save([await offerFix("unit", id)]);
+      expect((await cell("unit", id, "en", "abbreviation")).was).toBe("Gmabas");
+    });
+
+    it("moves on two corrected languages of one item", async () => {
+      const { id } = await unitItem(wrong);
+      await save([await offerFix("unit", id), await offerFix("unit", id, "en")]);
+      expect((await notes()).fr).toEqual({
+        es: "Gmabas fixed",
+        en: "Prawns fixed",
+        fr: "Crevettes",
+      });
+    });
   });
 });
 
