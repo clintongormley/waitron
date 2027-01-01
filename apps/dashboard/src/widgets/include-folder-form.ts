@@ -41,11 +41,20 @@ import {
   menuColourUsedByLabel,
   menuSectionColourUsers,
 } from "./menu-colour-choices.js";
-import { optionalTextFields } from "./form-fields.js";
+import {
+  NameTranslations,
+  translatedField,
+  translationActionStyles,
+  type TranslationApi,
+} from "./form-translations.js";
 import type { ImageUploader } from "./image-upload.js";
 import { fill, t } from "../i18n/t.js";
 import type { MenuStructure, MenuStructureNode } from "../api/menu-api.js";
 import { ownPresentation } from "./menu-structure-table.js";
+
+type FolderDraft = IncludeFolderInput & {
+  reviewedNames?: import("@waitron/menu").TranslationBatch;
+};
 
 const FOLLOW_MENU_COLOUR = "follow";
 
@@ -61,6 +70,7 @@ export class IncludeFolderForm extends LitElement {
   static override styles = [
     baseStyles,
     fieldFeedbackStyles,
+    translationActionStyles,
     css`
       .fields {
         display: grid;
@@ -101,7 +111,8 @@ export class IncludeFolderForm extends LitElement {
   @property({ type: Boolean }) open = false;
   @property({ attribute: false }) placementId?: string;
   @property({ type: Boolean }) busy = false;
-  @property({ attribute: false }) api?: ImageUploader;
+  @property({ attribute: false }) api?: ImageUploader & TranslationApi;
+  @property({ attribute: false }) reviewedNames?: FolderDraft["reviewedNames"];
   @property({ attribute: false }) languages: ContentLanguages = {
     defaultLanguage: "en",
     languages: ["en"],
@@ -121,7 +132,23 @@ export class IncludeFolderForm extends LitElement {
   @state() private imageReleased = false;
   readonly #feedback = new FormFeedback(this);
   @state() private pickerOpen = false;
-  #scope?: DraftScope<IncludeFolderInput>;
+  @property({ type: Boolean }) unsaved = false;
+  #translations = new NameTranslations(this, "included_menu");
+  readonly #load = () =>
+    this.#translations.load(
+      this.api,
+      this.languages.languages,
+      this.unsaved ? undefined : this.placementId,
+    );
+  readonly #change = (names: Record<string, string>) => {
+    const changed = this.languages.languages.filter(
+      (language) => names[language] !== this.names[language],
+    );
+    this.names = names;
+    this.#scope?.changed();
+    this.#feedback.dismiss("names", ...changed.map((language) => `names-${language}`));
+  };
+  #scope?: DraftScope<FolderDraft>;
   #baseline?: IncludeFolderInput;
   #leave?: LeaveCoordinator;
   readonly #beforeClose = async (reason: LeaveReason): Promise<boolean> =>
@@ -151,8 +178,7 @@ export class IncludeFolderForm extends LitElement {
   #show(showAsFolder: boolean, overrides: IncludeFolderOverrides): void {
     const shown = folderPresentation(this.#loaded.own, { showAsFolder: true, overrides });
     this.showAsFolder = showAsFolder;
-    this.names = { ...shown.names };
-    for (const locale of this.languages.languages) this.names[locale] ??= "";
+    this.names = { ...overrides.names };
     this.image = shown.image;
     this.color = overrides.color;
     this.imageReleased =
@@ -166,6 +192,14 @@ export class IncludeFolderForm extends LitElement {
       this.#baseline = undefined;
       this.#loaded = structuredClone({ own: this.own, stored: this.value ?? FOLLOWING_FOLDER });
       this.#show(this.#loaded.stored.showAsFolder, this.#loaded.stored.overrides);
+      this.#translations = new NameTranslations(
+        this,
+        "included_menu",
+        this.names,
+        this.#loaded.own.names,
+      );
+      this.#translations.reviewedNames = this.reviewedNames;
+      void this.#load();
       this.#feedback.newRefusal();
     }
     if (changes.has("fieldErrors")) this.#feedback.newRefusal();
@@ -175,17 +209,19 @@ export class IncludeFolderForm extends LitElement {
       this.#leave = undefined;
     } else if (!this.#scope && this.isConnected) {
       this.#baseline ??= structuredClone(this.#submissionValue());
-      const { coordinator, scope } = draftScopeFor<IncludeFolderInput>(this, {
+      const { coordinator, scope } = draftScopeFor<FolderDraft>(this, {
         id: this,
         parent: this.draftParent,
         current: () => this.#submissionValue(),
         snapshot: (value) => structuredClone(value),
         equal: sameValue,
-        restore: (value) =>
+        restore: (value) => {
+          this.#translations.reviewedNames = value.reviewedNames;
           this.#show(
             value.showAsFolder,
             value.showAsFolder ? value.overrides! : this.#loaded.stored.overrides,
-          ),
+          );
+        },
       });
       this.#leave = coordinator;
       this.#scope = scope;
@@ -248,14 +284,19 @@ export class IncludeFolderForm extends LitElement {
   #overrides(): IncludeFolderOverrides {
     const stored = { ...this.#loaded.stored.overrides };
     if (this.imageReleased) delete stored.image;
+    const names = { ...this.#loaded.own.names };
+    for (const language of this.languages.languages) {
+      if (this.names[language]?.trim() || stored.names?.[language] !== undefined)
+        names[language] = this.names[language] ?? "";
+    }
     return folderOverridesFrom(
       this.#loaded.own,
-      { names: this.names, image: this.image, color: this.color },
+      { names, image: this.image, color: this.color },
       this.languages.languages,
       stored,
     );
   }
-  #submissionValue(): IncludeFolderInput {
+  #submissionValue(): FolderDraft {
     if (!this.showAsFolder) {
       const names = Object.fromEntries(
         Object.entries(this.#loaded.stored.overrides.names ?? {}).filter(
@@ -267,7 +308,8 @@ export class IncludeFolderForm extends LitElement {
         ...(Object.keys(names).length ? { overrides: { names } } : {}),
       };
     }
-    return { showAsFolder: true, overrides: this.#overrides() };
+    const overrides = this.#overrides();
+    return { showAsFolder: true, overrides, ...this.#translations.review(overrides.names ?? {}) };
   }
   commitSaved(submitted: IncludeFolderInput): void {
     this.#baseline = structuredClone(submitted);
@@ -337,21 +379,8 @@ export class IncludeFolderForm extends LitElement {
         <legend class="group-label" data-test="customer-names-heading">
           ${t("sections.customer_names")}
         </legend>
-        ${optionalTextFields(
-          context,
-          "names",
-          t("sections.customer_name"),
-          this.names,
-          (names) => {
-            const changed = Object.keys(names).filter(
-              (language) => names[language] !== this.names[language],
-            );
-            this.names = names;
-            this.#scope?.changed();
-            this.#feedback.dismiss("names", ...changed.map((language) => `names-${language}`));
-          },
-          this.#placeholderFor(overrides),
-        )}
+        ${translatedField({ ...context, fallbackAsInherited: true }, "names", t("sections.customer_name"), this.names, this.#change, this.#placeholderFor(overrides), undefined, this.#translations.read)}
+        ${this.#translations.actions(this.languages.languages, this.menuName, this.names, this.busy, this.#change, this.#load)}
         ${errors.names ? html`<p class="error">${errors.names}</p>` : nothing}
       </fieldset>
       <wt-colour-chooser
@@ -464,7 +493,8 @@ declare global {
 }
 
 export function renderIncludeEditor(options: {
-  node?: MenuStructureNode;
+  node?: MenuStructureNode & Pick<FolderDraft, "reviewedNames">;
+  unsaved: boolean;
   structure: MenuStructure | null;
   menuId: string | null;
   menuName: string;
@@ -478,7 +508,9 @@ export function renderIncludeEditor(options: {
   return html`<dashboard-include-folder-form
     data-test="include-folder-form"
     .open=${node !== undefined}
+    .unsaved=${options.unsaved}
     .placementId=${node?.memberId}
+    .reviewedNames=${node?.reviewedNames}
     .busy=${busy}
     .api=${api}
     .languages=${currentContentLanguages()}

@@ -85,9 +85,14 @@ export class SectionDetailsForm extends LitElement {
   @property({ attribute: false }) validateName?: (name: string) => string;
   @property({ attribute: false }) api?: ImageUploader & TranslationApi;
   @property() kind: "menu" | "section" = "section";
+  @property({ type: Boolean }) unsaved = false;
   #translations = new NameTranslations(this, "section");
   readonly #load = () =>
-    this.#translations.load(this.api, this.languages.languages, this.value?.id);
+    this.#translations.load(
+      this.api,
+      this.languages.languages,
+      this.unsaved ? undefined : this.value?.id,
+    );
   readonly #change = (names: Record<string, string>) => {
     const changed = this.languages.languages.filter(
       (language) => names[language] !== this.names[language],

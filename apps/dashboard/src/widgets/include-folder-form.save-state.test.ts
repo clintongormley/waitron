@@ -76,9 +76,9 @@ it("turning the switch off makes Save ready, and back on makes it quiet", async 
 
 it("goes quiet again when a typed name is typed back", async () => {
   const el = await mount();
-  type(el, "names-es", "Bar de copas");
+  type(el, "names-en", "Bar de copas");
   await expectReady(el);
-  type(el, "names-es", "Barra");
+  type(el, "names-en", "Bar");
   await expectQuiet(el);
 });
 
@@ -101,7 +101,7 @@ it.each([
 
 it("keeps a changed busy form primary and disables it, then allows retry", async () => {
   const el = await mount();
-  type(el, "names-es", "Bar de copas");
+  type(el, "names-en", "Bar de copas");
   await expectReady(el);
   el.busy = true;
   await el.updateComplete;
@@ -125,7 +125,7 @@ it("on an untouched form neither a press nor Enter in a name field sends anythin
   const submitted = vi.fn();
   el.addEventListener("wt-submit", submitted);
   save(el).click();
-  (await nameInput(el, "names-es")).focus();
+  (await nameInput(el, "names-en")).focus();
   await userEvent.keyboard("{Enter}");
   await el.updateComplete;
   expect(submitted).not.toHaveBeenCalled();
@@ -136,9 +136,9 @@ it("Enter in a name field sends a changed form", async () => {
   const el = await mount();
   const submitted = vi.fn();
   el.addEventListener("wt-submit", submitted);
-  type(el, "names-es", "Bar de copas");
+  type(el, "names-en", "Bar de copas");
   await expectReady(el);
-  (await nameInput(el, "names-es")).focus();
+  (await nameInput(el, "names-en")).focus();
   await userEvent.keyboard("{Enter}");
   expect(submitted).toHaveBeenCalledOnce();
 });
@@ -147,7 +147,7 @@ it("keeps Save ready after a refusal that follows a changed press", async () => 
   const el = await mount();
   const submitted = vi.fn();
   el.addEventListener("wt-submit", submitted);
-  type(el, "names-es", "Bar de copas");
+  type(el, "names-en", "Bar de copas");
   await el.updateComplete;
   save(el).click();
   expect(submitted).toHaveBeenCalledOnce();
@@ -162,7 +162,7 @@ it("goes quiet when a save is committed with the form still open", async () => {
   el.addEventListener("wt-submit", (event) =>
     submitted.push((event as CustomEvent<IncludeFolderInput>).detail),
   );
-  type(el, "names-es", "Bar de copas");
+  type(el, "names-en", "Bar de copas");
   await el.updateComplete;
   save(el).click();
   el.commitSaved(submitted[0]!);

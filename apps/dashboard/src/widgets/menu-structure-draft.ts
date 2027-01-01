@@ -223,12 +223,14 @@ export class MenuStructureDraft {
     this.structure = { ...this.structure, nodes: visit(this.structure.nodes) };
   }
 
-  editFolder(listId: string, memberId: string, input: IncludeFolderInput): void {
+  editFolder(listId: string, memberId: string, input: IncludeFolderInput & Review): void {
     if (!this.structure) return;
     this.clearRemoval();
     const folder = { showAsFolder: input.showAsFolder, overrides: input.overrides ?? {} };
     this.structure = editList(this.structure, listId, (nodes) =>
-      nodes.map((node) => (node.memberId === memberId ? { ...node, folder } : node)),
+      nodes.map((node) =>
+        node.memberId === memberId ? { ...node, folder, reviewedNames: input.reviewedNames } : node,
+      ),
     );
   }
 

@@ -23,7 +23,7 @@ describe.each(["light", "dark"] as const)("include folder (%s)", (theme) => {
         theme,
       );
       if (state === "changed") {
-        el.shadowRoot!.querySelector("[name=names-es]")!.dispatchEvent(
+        el.shadowRoot!.querySelector("[name=names-en]")!.dispatchEvent(
           new CustomEvent("wt-change", {
             detail: { value: "Barra" },
             bubbles: true,

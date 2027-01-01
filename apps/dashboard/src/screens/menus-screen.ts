@@ -1501,9 +1501,7 @@ export class MenusScreen extends LitElement {
       this.busy = false;
       return;
     }
-    this.shadowRoot!.querySelector<HTMLElementTagNameMap["dashboard-section-details-form"]>(
-      '[data-test="menu-form"]',
-    )!.closeSaved(input);
+    this.#sectionForm("menu-form").closeSaved(input);
     const opener = form.id === null ? this.#addOpener : null;
     this.busy = false;
     this.#closeMenuForm();
@@ -1706,9 +1704,9 @@ export class MenusScreen extends LitElement {
     this.#structureSave.changed();
   }
 
-  #sectionForm(): HTMLElementTagNameMap["dashboard-section-details-form"] {
+  #sectionForm(name = "section-form") {
     return this.shadowRoot!.querySelector<HTMLElementTagNameMap["dashboard-section-details-form"]>(
-      '[data-test="section-form"]',
+      `[data-test="${name}"]`,
     )!;
   }
 
@@ -1717,9 +1715,7 @@ export class MenusScreen extends LitElement {
     const placement = this.editingInclude && draft.includePlacement(this.editingInclude.memberId);
     if (this.busy || this.#structureSave.saving || !placement) return;
     draft.editFolder(placement.listId, placement.node.memberId, input);
-    this.shadowRoot!.querySelector<HTMLElementTagNameMap["dashboard-include-folder-form"]>(
-      '[data-test="include-folder-form"]',
-    )!.closeSaved(input);
+    this.renderRoot.querySelector("dashboard-include-folder-form")!.closeSaved(input);
     void this.#closeIncludeEditor();
     this.#structureSave.changed();
   }
@@ -3065,6 +3061,7 @@ export class MenusScreen extends LitElement {
         .busy=${this.busy}
         .api=${this.api}
         .languages=${currentContentLanguages()}
+        .unsaved=${this.editingSection !== null && !this.#structureSave.draft.hasSavedSection(this.editingSection.id)}
         .value=${this.editingSection}
         .startColor=${this.#newSectionColor()}
         .colourUsers=${this.creatingSection || this.editingSection ? menuSectionColourUsers(this.structure, this.menuId, this.editingSection?.id) : []}
@@ -3474,6 +3471,9 @@ export class MenusScreen extends LitElement {
       ${this.#renderNewSection()}
       ${renderIncludeEditor({
         node: this.editingInclude ?? undefined,
+        unsaved:
+          this.editingInclude !== null &&
+          !this.#structureSave.draft.hasSavedPlacement(this.editingInclude.memberId),
         structure: this.structure,
         menuId: this.menuId,
         menuName: this.editingInclude ? this.#nodeName(this.editingInclude) : "",

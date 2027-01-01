@@ -102,18 +102,18 @@ export function translatedField(
   label: string,
   value: Texts,
   change: (value: Texts) => void,
-  fallback: string | null | Texts | undefined,
+  fallback: string | null | Texts | undefined | ((language: string) => string),
   readDescription?: () => Texts,
   read?: TranslationRead,
   inheritMain = false,
 ) {
   const [main = "en", ...others] = context.locales;
-  const parent = typeof fallback === "string" ? undefined : fallback;
-  const hint = descriptionHint(value, parent, main);
+  const parent = typeof fallback === "object" ? fallback : undefined;
+  const hint = typeof fallback === "function" ? fallback : descriptionHint(value, parent, main);
   const rows = others.flatMap((language) => {
     const text = languageText(value, language).trim();
     const inherited =
-      readDescription && parent
+      (readDescription && parent) || typeof fallback === "function"
         ? hint(language)
         : defaultLanguageHint(value, language, inheritMain ? main : undefined) ||
           (inheritMain && typeof fallback === "string" ? fallback : "");
@@ -217,6 +217,7 @@ export function productTranslations(
   parentDescriptions: Texts | null | undefined,
   done: (value: FormTranslationValue) => void,
   cancel: () => void,
+  inheritedNames?: Texts,
 ) {
   const product = { kind, id: "", name: value.name, owners: null } as const;
   const saved = page?.rows[0];
@@ -236,7 +237,7 @@ export function productTranslations(
           text: null,
           effectiveText: null,
           defaultText: null,
-          inheritedText: null,
+          inheritedText: inheritedNames?.[language] ?? null,
           effectiveDefaultText: null,
           inheritedDefaultText: null,
           staffText: value.name,
@@ -268,6 +269,7 @@ export class NameTranslations {
     private host: LitElement,
     private kind: TranslationRef["kind"],
     private original?: Texts | null,
+    private inheritedNames?: Texts,
   ) {}
 
   async load(api: TranslationApi, languages: string[], id?: string) {
@@ -326,6 +328,7 @@ export class NameTranslations {
               toggle(false);
             },
             () => toggle(false),
+            this.inheritedNames,
           )
         : nothing
     }`;

@@ -364,27 +364,38 @@ it("keeps a rounded-away increase inherited and counts only the price that rose"
   ]);
 });
 
-it("sends a section's review once even if Undo left the names unchanged", () => {
-  const draft = new MenuStructureDraft();
-  const details = { internalName: "Sides", names: {}, color: null, image: null };
-  draft.accept(tree({ ...details, memberId: "row", ref: { kind: "section", sectionId: "s" } }), []);
-  const reviewedNames = {
-    edits: [
-      {
-        kind: "section" as const,
-        id: "s",
-        language: "es",
-        field: "name" as const,
-        expected: "saved",
-        text: null,
-        suggestionId: "offer",
-      },
-    ],
-  };
-  draft.editSection("s", { ...details, reviewedNames });
-  expect(draft.dirty).toBe(true);
-  expect(draft.input()).toMatchObject({ reviewedNames });
-  draft.commit();
-  expect(draft.dirty).toBe(false);
-  expect(draft.input()).not.toHaveProperty("reviewedNames");
-});
+it.each(["section", "included_menu"] as const)(
+  "sends a %s review once even if Undo left the names unchanged",
+  (kind) => {
+    const draft = new MenuStructureDraft();
+    const details = { internalName: "Sides", names: {}, color: null, image: null };
+    draft.accept(
+      tree(
+        kind === "included_menu"
+          ? included
+          : { ...details, memberId: "row", ref: { kind: "section", sectionId: "s" } },
+      ),
+      [],
+    );
+    const reviewedNames = {
+      edits: [
+        {
+          kind,
+          id: kind === "section" ? "s" : "include",
+          language: "es",
+          field: "name" as const,
+          expected: "saved",
+          text: null,
+          suggestionId: "offer",
+        },
+      ],
+    };
+    if (kind === "section") draft.editSection("s", { ...details, reviewedNames });
+    else draft.editFolder("root", "include", { showAsFolder: true, reviewedNames });
+    expect(draft.dirty).toBe(true);
+    expect(draft.input()).toMatchObject({ reviewedNames });
+    draft.commit();
+    expect(draft.dirty).toBe(false);
+    expect(draft.input()).not.toHaveProperty("reviewedNames");
+  },
+);

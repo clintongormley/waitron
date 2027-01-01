@@ -1,3 +1,4 @@
+import { editSecondName } from "./form-translations.test-fixture.js";
 import { chooseMenuColour } from "./test-helpers.js";
 import { afterEach, expect, it } from "vitest";
 import { LitElement, html } from "lit";
@@ -56,6 +57,7 @@ async function mount(value: IncludeFolder | null = stored) {
 }
 type Form = HTMLElementTagNameMap["dashboard-include-folder-form"];
 async function edit(form: Form, name: string, value: string) {
+  if (name === "names-es") return editSecondName(form, value);
   const field = form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
     `[name="${name}"]`,
   )!;
@@ -88,7 +90,9 @@ function unload() {
   return event.defaultPrevented;
 }
 const nameValue = (form: Form, name: string) =>
-  form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(`[name=${name}]`)?.value;
+  name === "names-es"
+    ? form.shadowRoot!.querySelector("dl.names dd")?.textContent?.trim()
+    : form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(`[name=${name}]`)?.value;
 
 it("closing with a change asks to discard, keeps the edit through Keep, and cancels once after Discard", async () => {
   const { app, form } = await mount();
