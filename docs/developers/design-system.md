@@ -868,8 +868,10 @@ Done go in the foot, and the stepper goes beside the dish name and price in a ri
 (`formatMoney`, `formatDayLength`) and the total already added up. It fires no events. A long label
 wraps and a figure never does. To change the lines, assign a new array. For the Rota’s hours list,
 omit both `total-label` and `total` to leave out the total and its line.
-Use `detail` for a note below the label. Set `tone` on the figure or `detailTone` on the note to
-`warning` (amber) or `danger` (red). Set `tone` to `muted` for a secondary figure.
+Use `detail` for a note below the label. Set `detailAlign` to `start` for a full-width message
+or `end` for a small note aligned under the figure. Set `tone` to `warning` (amber) or
+`danger` (red) to colour the label and emphasise the figure. Use `muted` for a secondary
+figure alone. Set `detailTone` to `warning` or `danger` to colour the note separately.
 For a row action, pass a Lit template in `action` with a link-style `wt-button` whose spoken name
 identifies the row.
 

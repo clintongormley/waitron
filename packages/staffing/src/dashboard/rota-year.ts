@@ -270,7 +270,7 @@ export class RotaYear extends LitElement {
     };
     type Figure = Omit<SumLine, "label">;
     const timeOff = ({ balance }: Person): Figure => {
-      if (!balance) return { value: "—" };
+      if (!balance) return { value: "—", tone: "muted" };
       const time = balance.totalMinutes ? formatDayLength(Math.abs(balance.totalMinutes)) : "0 h";
       if (balance.totalMinutes < 0)
         return { tone: "muted", value: tf("staffing.off.make_up", { time }) };
@@ -279,6 +279,7 @@ export class RotaYear extends LitElement {
       const late = first.by < today;
       return {
         value: time,
+        detailAlign: "end",
         detailTone: late ? "danger" : first.by <= addDay(today, 28) ? "warning" : undefined,
         detail: tf(late ? "staffing.year.late" : "staffing.year.by", {
           time: first.time,
@@ -314,6 +315,7 @@ export class RotaYear extends LitElement {
         label: t("staffing.year.extra"),
         line: ({ extraMinutes, limitMinutes, fullTimeMonths }) => ({
           detail: this.phone ? monthWarning(fullTimeMonths) : undefined,
+          detailAlign: "start",
           detailTone: "danger",
           value: used(extraMinutes, limitMinutes),
           tone:
@@ -332,7 +334,7 @@ export class RotaYear extends LitElement {
     const columns: DataTableColumn<Person>[] = [
       {
         key: "name",
-        label: t("staffing.role.column.name"),
+        label: t("staffing.shift.personId"),
         cell: (p) => {
           const warning = monthWarning(p.fullTimeMonths);
           return warning

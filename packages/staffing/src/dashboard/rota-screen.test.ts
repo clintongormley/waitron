@@ -1510,6 +1510,7 @@ it("keeps each person's booked and carried holidays in past years on desktop and
   const root = year().shadowRoot!;
   const table = () => root.querySelector("wt-data-table")?.shadowRoot;
   await expect.poll(() => table()?.textContent ?? "").toContain("18 / 30 + 4 days");
+  expect.soft(table()!.textContent).toContain("Person");
   expect(table()!.textContent).toContain("10 / 24 days");
   const owed = Array.from(table()!.querySelectorAll("td")).find((cell) =>
     cell.textContent.includes("44 h"),
@@ -1551,9 +1552,25 @@ it("keeps each person's booked and carried holidays in past years on desktop and
   await expect.poll(() => cards().length).toBe(7);
   checkWarnings(
     Array.from(cards()).flatMap((card) =>
-      Array.from(card.shadowRoot!.querySelectorAll("dd, small")),
+      Array.from(card.shadowRoot!.querySelectorAll("dd:not(:has(small)), small")),
     ),
   );
+  const first = cards()[0]!.shadowRoot!;
+  const deadline = first.querySelector("small")!;
+  expect.soft(getComputedStyle(deadline).textAlign).toBe("end");
+  const samCard = cards()[1]!.shadowRoot!;
+  expect
+    .soft(samCard.querySelector("small")!.clientWidth)
+    .toBe(samCard.querySelector("dl")!.clientWidth);
+  const dash = Array.from(samCard.querySelectorAll("dd")).find(
+    (cell) => cell.textContent.trim() === "—",
+  )!;
+  expect.soft(getComputedStyle(dash).color).toBe("rgb(80, 85, 90)");
+  const over = cards()[5]!.shadowRoot!;
+  expect.soft(getComputedStyle(over.querySelectorAll("dt")[1]!).color).toBe("rgb(165, 20, 35)");
+  expect
+    .soft(Number(getComputedStyle(over.querySelectorAll("dd")[1]!).fontWeight))
+    .toBeGreaterThan(400);
   expect(cards()[2]!.shadowRoot!.querySelectorAll("dd")[2]!.textContent).toBe("0 h");
   expect(cards()[3]!.shadowRoot!.textContent).toContain("27 h to make up");
   expect(cards()[0]!.shadowRoot!.textContent).toContain("18 / 30 + 4 days");

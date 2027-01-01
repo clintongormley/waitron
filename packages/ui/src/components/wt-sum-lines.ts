@@ -6,6 +6,7 @@ export interface SumLine {
   label: string;
   value: string;
   tone?: "muted" | "warning" | "danger" | undefined;
+  detailAlign?: "start" | "end" | undefined;
   detailTone?: "warning" | "danger" | undefined;
   action?: TemplateResult | undefined;
   detail?: string | undefined;
@@ -77,6 +78,21 @@ export class WtSumLines extends LitElement {
       .danger {
         color: var(--wt-color-danger);
       }
+      dd.warning,
+      dd.danger {
+        font-weight: var(--wt-font-weight-medium);
+      }
+      dd.note {
+        grid-column: 1 / -1;
+        text-wrap: wrap;
+        overflow-wrap: anywhere;
+      }
+      dd.start {
+        text-align: start;
+      }
+      dd.start small {
+        font-size: inherit;
+      }
       .total {
         padding-block-start: var(--wt-space-2);
         border-block-start: 1px solid var(--wt-color-text);
@@ -93,13 +109,16 @@ export class WtSumLines extends LitElement {
 
   override render() {
     return html`<dl aria-label=${this.label || nothing}>
-      ${this.lines.map(
-        ({ label, value, detail, action, tone, detailTone }) =>
-          html`<dt>
-              ${label}${action ?? " "}${detail ? html`<small class=${detailTone ?? nothing}>${detail}</small>` : nothing}
-            </dt>
-            <dd class=${tone ?? nothing}>${value}</dd>`,
-      )}
+      ${this.lines.map(({ label, value, detail, action, tone, detailTone, detailAlign }) => {
+        const note = detail
+          ? html`<small class=${detailTone ?? nothing}>${detail}</small>`
+          : nothing;
+        return html`<dt class=${tone === "muted" ? nothing : (tone ?? nothing)}>
+            ${label}${action ?? " "}${detailAlign ? nothing : note}
+          </dt>
+          <dd class=${tone ?? nothing}>${value}</dd>
+          ${detail && detailAlign ? html`<dd class="note ${detailAlign}">${note}</dd>` : nothing}`;
+      })}
       ${
         this.total
           ? html`<dt class="total">${this.totalLabel}</dt>

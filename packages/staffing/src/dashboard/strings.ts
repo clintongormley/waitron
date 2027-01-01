@@ -550,11 +550,11 @@ const es: Record<keyof typeof en, string> = {
   "staffing.year.people": "El año de cada persona",
   "staffing.year.holidays": "Vacaciones reservadas",
   "staffing.year.worked": "Horas de contrato trabajadas",
-  "staffing.year.extra": "Horas extra",
+  "staffing.year.extra": "Horas de más",
   "staffing.year.by": "{time} hasta el {date}",
   "staffing.year.full_month":
     "Jornada parcial, pero {time} en {month}. La jornada completa es de {full}.",
-  "staffing.year.late": "{time} vencieron el {date}",
+  "staffing.year.late": "{time} tenían que librarse hasta el {date}",
   "staffing.year.days": "{days} días",
   "staffing.year.required": "Necesarias",
   "staffing.year.contracted": "Contratadas",
