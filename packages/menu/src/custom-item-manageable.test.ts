@@ -12,19 +12,12 @@ import {
 } from "@waitron/db";
 import { seedTaxpayer, seedVenueSettings } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { setMainReportingCategory } from "./categories.js";
 import { customItemProduct } from "./custom-item-products.js";
 import { correctMenuDeclarations } from "./declaration-correction.js";
 import { deleteProducts } from "./delete.js";
 import { createExtraList } from "./extras.js";
 import { saveMenuHome } from "./menu-home.js";
-import {
-  addProductToMenu,
-  createMenu,
-  createProduct,
-  deactivateProduct,
-  updateProduct,
-} from "./operations.js";
+import { addProductToMenu, createMenu, createProduct, updateProduct } from "./operations.js";
 import {
   followParentTakeawayVatRate,
   insertFirstTakeawayVatRate,
@@ -114,7 +107,7 @@ const writes: [string, Write, boolean?, Control?][] = [
     true,
     soupVariant,
   ],
-  ["sets its main reporting category", (tx, id) => setMainReportingCategory(tx, id, null)],
+  ["sets its main reporting category", (tx, id) => updateProduct(tx, id, { categoryId: null })],
   [
     "gives it variants",
     (tx, id) =>
@@ -157,7 +150,6 @@ const writes: [string, Write, boolean?, Control?][] = [
     false,
   ],
   ["deletes it", (tx, id) => deleteProducts(tx, [id])],
-  ["deactivates it", (tx, id) => deactivateProduct(tx, id)],
 ];
 
 describe("a write naming a hidden product by id", () => {

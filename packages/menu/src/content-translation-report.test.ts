@@ -27,7 +27,8 @@ import {
   listTranslationGapCounts,
   listTranslationGapReport,
 } from "./content-translation-report.js";
-import { createMenu, createProduct, deactivateMenu, deactivateProduct } from "./operations.js";
+import { deleteProducts } from "./delete.js";
+import { createMenu, createProduct, deactivateMenu } from "./operations.js";
 import { saveFolder } from "../test/menu-structure-fixture.js";
 import { addMember, createSectionIn } from "./sections.js";
 import { setProductVariants } from "./variants.js";
@@ -441,7 +442,7 @@ describe("the missing-translations report", () => {
       await withTransaction(suite.db, async (tx) => {
         const product = await bread(tx);
         expect((await report(tx))("ca")).toHaveLength(1);
-        await deactivateProduct(tx, product.id);
+        await deleteProducts(tx, [product.id]);
         expect((await report(tx))("ca")).toEqual([]);
         expect(await listContentTranslationGaps(tx, "ca")).toEqual([]);
         await writeContentLanguages(tx, CATALAN_DEFAULT);
@@ -469,7 +470,7 @@ describe("the missing-translations report", () => {
           "es",
         );
         expect((await report(tx))("ca")).toHaveLength(2);
-        await deactivateProduct(tx, product.id);
+        await deleteProducts(tx, [product.id]);
         expect((await report(tx))("ca")).toEqual([]);
         expect(await listContentTranslationGaps(tx, "ca")).toEqual([]);
         await writeContentLanguages(tx, CATALAN_DEFAULT);

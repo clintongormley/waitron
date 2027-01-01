@@ -4,7 +4,8 @@ import { products, withTransaction, type Transaction } from "@waitron/db";
 import { seedTaxpayer, seedVenueSettings } from "@waitron/db/testing/seed.js";
 import { plantStoredCategory, seedLegacySellingUnits, useMenuDb } from "../test/fixtures.js";
 import { createCategory, listCategories, readCategory } from "./categories.js";
-import { createMenu, createProduct, deactivateProduct } from "./operations.js";
+import { deleteProducts } from "./delete.js";
+import { createMenu, createProduct } from "./operations.js";
 import { setProductVariants } from "./variants.js";
 import {
   deleteProductItems,
@@ -325,7 +326,7 @@ describe("deleteProductItems with the counts the client read before deleting", (
       const shown = await shownFor([empty]);
       const added = await app(async (tx) => {
         const created = await addProduct(tx, empty);
-        await deactivateProduct(tx, created.id);
+        await deleteProducts(tx, [created.id]);
         return created.id;
       });
       await expect(
@@ -411,7 +412,7 @@ describe("deleteProductItems with the counts the client read before deleting", (
 
 describe("summariseFolders", () => {
   it("counts descendants and active or inactive top-level products in request order", async () => {
-    await app((tx) => deactivateProduct(tx, lager));
+    await app((tx) => deleteProducts(tx, [lager]));
     await app((tx) => plantStoredCategory(tx, variant, b));
     expect(await app((tx) => summariseFolders(tx, [f, d, b]))).toEqual([
       { id: f, folders: 0, products: 1, activeProducts: 1, routes: 0, ownRoutes: 0 },
@@ -428,7 +429,7 @@ describe("summariseFolders", () => {
         pricingUnit: "each",
         unitPrice: "3",
       });
-      await deactivateProduct(tx, id);
+      await deleteProducts(tx, [id]);
     });
     expect(await app((tx) => summariseFolders(tx, [d, b]))).toEqual([
       { id: d, folders: 2, products: 3, activeProducts: 2, routes: 0, ownRoutes: 0 },
@@ -453,7 +454,7 @@ describe("summariseFolders", () => {
 
 describe("folder routing projection", () => {
   it("projects mixed nested moves without changing storage, including an inactive product", async () => {
-    await app((tx) => deactivateProduct(tx, lager));
+    await app((tx) => deleteProducts(tx, [lager]));
     const before = await app(listCategories);
     const selection = { productIds: [cola], categoryIds: [d, b] };
     const projected = await app((tx) =>

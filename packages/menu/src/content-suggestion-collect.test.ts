@@ -19,7 +19,8 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedTaxpayer, seedVenueSettings } from "@waitron/db/testing/seed.js";
 import type { ContentLanguages } from "@waitron/shared";
 import { createCategory } from "./categories.js";
-import { createMenu, createProduct, deactivateMenu, deactivateProduct } from "./operations.js";
+import { deleteProducts } from "./delete.js";
+import { createMenu, createProduct, deactivateMenu } from "./operations.js";
 import { writeContentLanguages } from "./content-languages.js";
 import {
   listAbsentTranslationRefs,
@@ -229,7 +230,7 @@ describe("what counts as still there", () => {
       await tx.update(sections).set({ names: {} }).where(eq(sections.id, barRoot));
       const dishes = await section(tx, lunch.menuId, "Dishes", {});
       const flatbread = await product(tx, "Flatbread", null);
-      await deactivateProduct(tx, flatbread);
+      await deleteProducts(tx, [flatbread]);
       const vermouth = await product(tx, "Vermouth", { ca: "CLIENT-CA Vermouth" });
       await variant(tx, vermouth, "Large vermouth", null);
       await tx.update(products).set({ active: false }).where(eq(products.id, vermouth));
@@ -262,7 +263,7 @@ describe("what counts as still there", () => {
     await inVenue(THREE, async (tx, lunch) => {
       const breadId = await product(tx, "Bread", null);
       const flatbread = await product(tx, "Flatbread", null);
-      await deactivateProduct(tx, flatbread);
+      await deleteProducts(tx, [flatbread]);
       const vermouth = await product(tx, "Vermouth", null);
       const largeId = await variant(tx, vermouth, "Large vermouth", null);
       await tx.update(products).set({ active: false }).where(eq(products.id, vermouth));
@@ -347,7 +348,7 @@ describe("the gaps a run starts from", () => {
       const nameless = await product(tx, "Flatbread", null);
       const empty = await product(tx, "Cheese", {});
       const gone = await product(tx, "Vermouth", null);
-      await deactivateProduct(tx, gone);
+      await deleteProducts(tx, [gone]);
       const glass = await variant(tx, noEn, "Large bread", { en: "CLIENT-EN Big bread" });
       const doneness = await optionList(tx, "Doneness", null);
       const rare = await optionLabel(tx, doneness, "Rare", { ca: "CLIENT-CA Rare" });
@@ -834,7 +835,7 @@ describe("collecting what is missing", () => {
         const live = await product(tx, "Bread", null);
         const gone = await product(tx, "Flatbread", null);
         await variant(tx, gone, "Small flatbread", null);
-        await deactivateProduct(tx, gone);
+        await deleteProducts(tx, [gone]);
         const closed = await product(tx, "Vermouth", { ca: "CLIENT-CA Vermouth" });
         await variant(tx, closed, "Large vermouth", null);
         // The variant row stays active: only its product's flag says the family is gone.

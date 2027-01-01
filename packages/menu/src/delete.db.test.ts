@@ -47,15 +47,9 @@ import { readProductEditor, saveProductEditor } from "./product-editor.js";
 import { moveProductItems, deleteProductItems, setProductAvailability } from "./product-items.js";
 import { createExtraList, getExtraList, updateExtraList } from "./extras.js";
 import { offerOf } from "../test/menus-fixture.js";
-import {
-  createMenu,
-  deactivateMenu,
-  deactivateProduct,
-  updateMenuItem,
-  updateProduct,
-} from "./operations.js";
+import { createMenu, deactivateMenu, updateMenuItem, updateProduct } from "./operations.js";
 
-import { createCategory, setMainReportingCategory } from "./categories.js";
+import { createCategory } from "./categories.js";
 import { saveMenuHome } from "./menu-home.js";
 
 const fx = useMenuDb();
@@ -478,7 +472,7 @@ describe("deleting products", () => {
         tx.select().from(extraListItems).where(eq(extraListItems.productId, f.extraLemon)),
       ),
     ).toHaveLength(1);
-    await app((tx) => deactivateProduct(tx, f.extraLemon));
+    await app((tx) => deleteProducts(tx, [f.extraLemon]));
     expect((await row(f.extraLemon))!.active).toBe(false);
     expect(
       await app((tx) =>
@@ -917,10 +911,13 @@ it.each(["create", "update"] as const)(
   },
 );
 
-it("keeps reporting-category and single-selection folder moves available after Archive", async () => {
+it("still moves a deleted product into a folder and out of it", async () => {
   const f = await menusFixture(fx.db);
+  await app((tx) => updateProduct(tx, f.burger, { categoryId: null }));
   await app((tx) => deleteProducts(tx, [f.burger]));
-  await app((tx) => setMainReportingCategory(tx, f.burger, f.softDrinks));
+  await app((tx) =>
+    moveProductItems(tx, { productIds: [f.burger], categoryIds: [] }, f.softDrinks),
+  );
   expect(await row(f.burger)).toMatchObject({ active: false, categoryId: f.softDrinks });
   await app((tx) => moveProductItems(tx, { productIds: [f.burger], categoryIds: [] }, null));
   expect(await row(f.burger)).toMatchObject({ active: false, categoryId: null });

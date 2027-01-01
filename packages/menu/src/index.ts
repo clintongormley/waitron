@@ -6,7 +6,6 @@ export * from "./units.js";
 export { customItemProduct, UNCHOSEN_KEY } from "./custom-item-products.js";
 export {
   correctTakeawayVatRate,
-  dineInVatRateAt,
   dineInVatRateOn,
   followParentTakeawayVatRate,
   readTakeawayVatSchedules,
@@ -28,7 +27,6 @@ export {
   createMenu,
   createProduct,
   deactivateMenu,
-  deactivateProduct,
   listAvailableProducts,
   listMenus,
   listMenuOffers,

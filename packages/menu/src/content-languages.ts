@@ -14,26 +14,10 @@ import { liveTranslationRows } from "./content-translation-candidates.js";
 import "./errors.js";
 
 /**
- * Validate several translated maps against the venue's content languages in one pass, reading the
- * configuration ONCE however many maps are handed in. Returns the INDEX of the first map with no
- * text in the default language, with that language, or null when every map is satisfied — so a
- * caller with several fields can name which one is missing. A key that is not a language code, or a
- * value that is not text, is still refused outright.
- *
- * The single read is safe because nothing else can write the configuration while this transaction
- * runs: `withTransaction` (`packages/db/src/tenancy.ts`) opens its body inside the venue file's
- * write queue, which admits one write transaction at a time
- * (`packages/store/src/write-queue.ts`).
+ * The index of the first map with no text in the default language, with that language, or null when
+ * every map has it. A key that is not a language code, or a value that is not text, is refused
+ * outright.
  */
-export async function findContentTranslationGap(
-  tx: Transaction,
-  maps: readonly Readonly<Record<string, string>>[],
-  fallbackLanguage: string,
-): Promise<{ index: number; language: string } | null> {
-  return contentTranslationGap(maps, await readContentLanguages(tx, fallbackLanguage));
-}
-
-/** {@link findContentTranslationGap} over a setting the caller has already read. */
 export function contentTranslationGap(
   maps: readonly Readonly<Record<string, string>>[],
   config: ContentLanguages,

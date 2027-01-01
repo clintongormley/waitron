@@ -23,7 +23,7 @@ import {
   readContentLanguages,
   writeContentLanguages,
   validateContentTranslations,
-  findContentTranslationGap,
+  contentTranslationGap,
   listContentTranslationGaps,
 } from "./content-languages.js";
 import { saveSingleInclude } from "../test/menu-structure-fixture.js";
@@ -238,14 +238,18 @@ describe("site content languages", () => {
     await withTransaction(suite.db, async (tx) => {
       await writeContentLanguages(tx, { defaultLanguage: "en", languages: ["en", "fr"] });
 
-      expect(await findContentTranslationGap(tx, [{ en: "One" }, { en: "Two" }], "en")).toBeNull();
+      const config = await readContentLanguages(tx, "en");
+      expect(contentTranslationGap([{ en: "One" }, { en: "Two" }], config)).toBeNull();
       expect(
-        await findContentTranslationGap(tx, [{ en: "One" }, { fr: "Deux" }, { fr: "Trois" }], "en"),
+        contentTranslationGap([{ en: "One" }, { fr: "Deux" }, { fr: "Trois" }], config),
       ).toEqual({ index: 1, language: "en" });
-      expect(await findContentTranslationGap(tx, [], "en")).toBeNull();
-      await expect(
-        findContentTranslationGap(tx, [{ en: 7 as unknown as string }], "en"),
-      ).rejects.toMatchObject({ code: "content.translation_invalid" });
+      expect(contentTranslationGap([], config)).toBeNull();
+      expect(() => contentTranslationGap([{ en: 7 as unknown as string }], config)).toThrow(
+        expect.objectContaining({ code: "content.translation_invalid" }),
+      );
+      expect(() => contentTranslationGap([{ en: "One", zz: "Two" }], config)).toThrow(
+        expect.objectContaining({ code: "content.language_invalid" }),
+      );
     });
   });
 
@@ -717,7 +721,8 @@ it("keeps canonical regional versions beside their main language", async () => {
 it("does not count a regional override as a main-language translation", async () => {
   await withTransaction(suite.db, async (tx) => {
     await writeContentLanguages(tx, { defaultLanguage: "en", languages: ["en", "es"] });
-    await expect(findContentTranslationGap(tx, [{ "en-US": "fries" }], "en")).resolves.toEqual({
+    const config = await readContentLanguages(tx, "en");
+    expect(contentTranslationGap([{ "en-US": "fries" }], config)).toEqual({
       index: 0,
       language: "en",
     });

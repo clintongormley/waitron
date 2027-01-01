@@ -20,7 +20,7 @@ import {
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   correctTakeawayVatRate,
-  dineInVatRateAt,
+  dineInVatRateOn,
   followParentTakeawayVatRate,
   readOwnTakeawayVatSchedules,
   readTakeawayVatSchedules,
@@ -30,6 +30,7 @@ import {
   scheduleTakeawayVatRates,
   setTakeawayVatRate,
   setTakeawayVatRateFrom,
+  venueDateAt,
 } from "./takeaway-vat-rates.js";
 import { batches } from "./batches.js";
 import { readTakeawayVatRatesOf } from "./product-editor.js";
@@ -94,11 +95,13 @@ describe("readVenueVatRates", () => {
   });
 });
 
-describe("dineInVatRateAt", () => {
+describe("dineInVatRateOn, given the day venueDateAt reads", () => {
   it("gives the dine-in rate in force on the venue's date, at two places", async () => {
     await seedVenue(suite.db);
     const area = vatRatesFor("ES", "ES-common")!;
-    expect(await app((tx) => dineInVatRateAt(tx, area, new Date()))).toBe("10.00");
+    expect(await app((tx) => dineInVatRateOn(area, () => venueDateAt(tx, new Date())))).toBe(
+      "10.00",
+    );
     const dated = {
       ...area,
       dineIn: [
@@ -107,7 +110,9 @@ describe("dineInVatRateAt", () => {
         { from: "9999-01-01", rate: "21.00" },
       ],
     };
-    expect(await app((tx) => dineInVatRateAt(tx, dated, new Date()))).toBe("7.50");
+    expect(await app((tx) => dineInVatRateOn(dated, () => venueDateAt(tx, new Date())))).toBe(
+      "7.50",
+    );
   });
 
   it("reads the venue's date at the instant given, in the venue's zone, not at the process's Date", async () => {
@@ -122,7 +127,7 @@ describe("dineInVatRateAt", () => {
     };
     // Still 2030 in UTC, already 2031 in Madrid.
     const at = new Date("2030-12-31T23:30:00.000Z");
-    expect(await app((tx) => dineInVatRateAt(tx, dated, at))).toBe("4.00");
+    expect(await app((tx) => dineInVatRateOn(dated, () => venueDateAt(tx, at)))).toBe("4.00");
   });
 
   it("reads the venue's date only for a dated list, so a broken saved zone refuses only that", async () => {
@@ -131,7 +136,9 @@ describe("dineInVatRateAt", () => {
       sql`update settings set doc = json_set(doc, '$.timeZone', ${"Invalid/Zone"}) where module = 'business_day'`,
     );
     const area = vatRatesFor("ES", "ES-common")!;
-    expect(await app((tx) => dineInVatRateAt(tx, area, new Date()))).toBe("10.00");
+    expect(await app((tx) => dineInVatRateOn(area, () => venueDateAt(tx, new Date())))).toBe(
+      "10.00",
+    );
     const dated = {
       ...area,
       dineIn: [
@@ -139,7 +146,9 @@ describe("dineInVatRateAt", () => {
         { from: "2000-01-01", rate: "7.5" },
       ],
     };
-    await expect(app((tx) => dineInVatRateAt(tx, dated, new Date()))).rejects.toMatchObject({
+    await expect(
+      app((tx) => dineInVatRateOn(dated, () => venueDateAt(tx, new Date()))),
+    ).rejects.toMatchObject({
       code: "venue.time_zone_invalid",
     });
   });

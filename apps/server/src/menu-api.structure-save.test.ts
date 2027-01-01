@@ -9,7 +9,7 @@ import {
   addMember,
   createMenu,
   createProduct,
-  deactivateProduct,
+  deleteProductItems,
   requireMenuRoot,
   menuPrices,
   setProductVariants,
@@ -135,7 +135,9 @@ it("requires rows for sections and folders for included menus before replacing L
 
 it("returns the drops and advances the same revision used by the structure read", async () => {
   const f = await fixture();
-  await withTransaction(suite.db, (tx) => deactivateProduct(tx, f.soup.id));
+  await withTransaction(suite.db, (tx) =>
+    deleteProductItems(tx, { productIds: [f.soup.id], categoryIds: [] }, "delete"),
+  );
   const before = await f.send("GET", f.lunch.id);
   const response = await f.send("PUT", f.lunch.id, {
     ...empty,

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { contributedImages } from "../test/contributed-images.js";
 import { contentSuggestions, optionLabels, optionLists, products } from "@waitron/db";
-import { deactivateProduct } from "./operations.js";
+import { deleteProducts } from "./delete.js";
 import { writeContentLanguages } from "./content-languages.js";
 import {
   resolveTranslationTargets,
@@ -334,7 +334,7 @@ it("marks a suggestion stale once that item's text in that language changes, and
 
 it("a suggestion for a deleted product is neither listed nor kept by the next run", async () => {
   const venue = await storedVenue();
-  await app((tx) => deactivateProduct(tx, venue.wine));
+  await app((tx) => deleteProducts(tx, [venue.wine]));
   const listed = (await page()).suggestions.map((view) => view.itemId);
   expect(listed).not.toContain(venue.wine);
   expect(listed).toContain(venue.bread);

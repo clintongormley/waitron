@@ -13,17 +13,3 @@ export function defaultLanguageDescriptions(
   });
   return Object.fromEntries(keys.map((key) => [key, frozen]));
 }
-
-/** One entry, under the default content language. */
-export function defaultLanguageText(
-  text: Readonly<Record<string, string>> | null,
-  defaultLanguage: string,
-  staffName: string,
-): Record<string, string> {
-  return {
-    [defaultLanguage]: newCustomerText(text, staffName.trim(), defaultLanguage, {
-      defaultLanguage,
-      languages: [defaultLanguage],
-    }),
-  };
-}

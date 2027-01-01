@@ -244,11 +244,6 @@ async function assertContentsAsShown(
   }
 }
 
-/** Deletes one category, moving its products and the categories under it up to its parent. */
-export async function deleteCategory(tx: Transaction, id: string): Promise<void> {
-  await deleteProductItems(tx, { productIds: [], categoryIds: [id] }, "move_up");
-}
-
 /**
  * Deletes `id`, moving what it holds up to `parent`, its parent now: the deletions above run
  * deepest first, so a folder's parent is still in place when the folder goes.

@@ -35,6 +35,7 @@ import {
   type DatedRate,
 } from "@waitron/shared";
 import { effectiveProductColumns, parentJoin, parentProducts } from "./variant-fallback.js";
+import { deleteProducts } from "./delete.js";
 import { readDefaultMenuId } from "./operations.js";
 import { readTakeawayVatSchedules } from "./takeaway-vat-rates.js";
 import {
@@ -45,7 +46,6 @@ import {
   addProductToMenu,
   createProduct,
   deactivateMenu,
-  deactivateProduct,
   listAvailableProducts,
   listMenus,
   listCategories,
@@ -1143,7 +1143,7 @@ describe("menu operations", () => {
         unitId: eachUnitId,
         unitPrice: "1.50",
       });
-      await deactivateProduct(tx, p2.id);
+      await deleteProducts(tx, [p2.id]);
       await assignMenuToVenue(tx, cat.id);
       const { products: available } = await listAvailableProducts(tx);
       expect(available.map((p) => p.id)).toEqual([p1.id]);
