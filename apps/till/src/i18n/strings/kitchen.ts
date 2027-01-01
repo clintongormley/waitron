@@ -153,7 +153,7 @@ export const catalanKitchen = {
   "station.state.queued": "En cua",
   "pass.card_fired": "{card} en marxa",
   "pass.undo_fire_printer":
-    "No s’ha pogut desfer l’enviament perquè una impressora que ha rebut la comanda està desactivada o eliminada.",
+    "No s’ha pogut desfer l’enviament perquè s’ha eliminat una impressora que ha rebut la comanda.",
   "station.card_moved": "{card} ha passat a {state}",
   "station.order_changed": "La comanda ha canviat.",
   "station.state.ready": "A punt",
@@ -429,7 +429,7 @@ export const galicianKitchen = {
   "station.state.queued": "Na cola",
   "pass.card_fired": "{card} en marcha",
   "pass.undo_fire_printer":
-    "Non se puido desfacer o envío porque unha impresora que recibiu a comanda está desactivada ou eliminada.",
+    "Non se puido desfacer o envío porque se eliminou unha impresora que recibiu a comanda.",
   "station.card_moved": "{card} pasou a {state}",
   "station.order_changed": "O pedido cambiou.",
   "station.state.ready": "Listo",
@@ -647,7 +647,7 @@ export const basqueKitchen = {
   "station.state.queued": "Ilaran",
   "pass.card_fired": "{card} martxan",
   "pass.undo_fire_printer":
-    "Ezin izan da «Bidali orain» ekintza desegin, eskaera jaso duen inprimagailu bat desaktibatuta edo ezabatuta dagoelako.",
+    "Ezin izan da «Bidali orain» ekintza desegin, eskaera jaso duen inprimagailu bat ezabatu delako.",
   "station.card_moved": "{card} egoera honetara aldatu da: {state}",
   "station.order_changed": "Eskaera hau aldatu da.",
   "station.state.ready": "Prest",

@@ -360,13 +360,11 @@ export const catalanPay = {
   "paid.own_invoice_goes_to": "La factura separada s’envia a {printer}",
   "paid.own_invoice_no_printer":
     "Factura separada sense imprimir: el dispositiu no té cap impressora de tiquets assignada",
-  "paid.own_invoice_printer_off": "Factura separada sense imprimir: {printer} està apagada",
   "paid.own_invoice_sent": "Factura separada enviada a {printer}",
   "paid.own_receipt_after_card":
     "El tiquet separat s’imprimeix quan s’accepta el pagament amb targeta",
   "paid.own_receipt_no_printer":
     "Tiquet separat sense imprimir: el dispositiu no té cap impressora de tiquets assignada",
-  "paid.own_receipt_printer_off": "Tiquet separat sense imprimir: {printer} està apagada",
   "paid.own_receipt_sent": "Tiquet separat enviat a {printer}",
   "paid.pay_bill": "Cobra {bill}",
   "paid.pay_the_rest": "Cobra la resta\u00a0· {amount}",
@@ -396,8 +394,6 @@ export const catalanPay = {
   "pay_equipment.printer_none":
     "El tiquet no s’imprimirà ara perquè no hi ha cap impressora de tiquets assignada.",
   "pay_equipment.printer_placeholder": "Tria una impressora",
-  "pay_equipment.printer_switched_off":
-    "{item} està desactivada. El tiquet s’imprimirà quan la impressora es torni a activar.",
   "pay_equipment.qr": "QR",
   "pay_equipment.reader_gone": "{item} ja no està disponible",
   "pay_equipment.reader_placeholder": "Tria el lector que tens a la mà",
@@ -583,8 +579,6 @@ export const valencianPay = {
   "paid.receipt_printed": "Tiquet imprés a {printer}",
   "paid.receipt_printed_unnamed": "Tiquet imprés",
   "pay_equipment.not_saved": "No s’ha pogut guardar",
-  "pay_equipment.printer_switched_off":
-    "{item} està desactivada. El tiquet s’imprimirà quan la impressora es torne a activar.",
   "pay_equipment.saving": "S’està guardant…",
   "payment_slip.reader_prints": "El lector de targetes imprimix el comprovant",
   "payment_slip.request": "Imprimix el comprovant de pagament",

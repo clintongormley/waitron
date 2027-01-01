@@ -288,7 +288,6 @@ export const galicianOrderEntry = {
   "service.open": "Aberto",
   "service.open_until": "Aberto · ata as {time}",
   "service.printer_none": "Sen impresora de tíckets",
-  "service.printer_unavailable": "Impresora de tíckets non dispoñible: {name}",
   "service.printer_unknown": "Non se coñece o estado da impresora de tíckets",
   "set_menu.bill_not_cheapest":
     "Con tantos pratos non se puideron comprobar todas as combinacións. Pode haber unha máis económica.",

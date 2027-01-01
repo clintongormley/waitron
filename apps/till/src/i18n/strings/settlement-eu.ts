@@ -91,8 +91,6 @@ export const basqueSettlement = {
   "settlement.closing_prints":
     "Ixtean tiketa inprimatuko da, posta elektronikoz bidaltzen ez baduzu.",
   "settlement.closing_prints_no_email": "Ixtean tiketa inprimatuko da.",
-  "settlement.closing_switched_off":
-    "{printer} desaktibatuta dago. Berriro aktibatzean inprimatuko da tiketa.",
   "settlement.closing_no_printer":
     "Gailu honek ez du tiket-inprimagailurik. Egun bateko epean bat esleitzen bazaio, tiketa inprimatuko da.",
   "settlement.closing_not_allowed":
@@ -103,12 +101,6 @@ export const basqueSettlement = {
   "document.taken_off_by": "{number} zenbakiko agirian aplikatuta",
   "document.printer_read_failed": "Ezin izan dira tiket-inprimagailuak kargatu.",
   "document.no_printers": "Ez dago tiket-inprimagailurik erabilgarri.",
-  "document.no_receipt_printer":
-    "Gailu honek ez du tiket-inprimagailurik esleituta eta aktibatuta.",
-  "document.printer_off_no_other":
-    "{item} desaktibatuta dago eta gailu honek ez du beste tiket-inprimagailurik.",
-  "document.printer_off_choose_other":
-    "{item} desaktibatuta dago. Desaktibatuta dagoen bitartean ezin da bertan tiketa inprimatu.",
   "document.no_receipt_printer_assigned_copy":
     "Gailu honek ez du tiket-inprimagailurik esleituta kopia inprimatzeko.",
   "invoice.retry_original": "Saiatu berriro jatorrizkoa inprimatzen",

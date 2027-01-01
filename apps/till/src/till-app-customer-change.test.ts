@@ -625,7 +625,7 @@ describe("Change customer from Find a bill", () => {
 
     await vi.waitFor(() =>
       expect(redLines(el)).toEqual([
-        "No receipt printer is assigned and switched on for this device to print the invoice on.",
+        "No receipt printer is assigned to this device to print the invoice on.",
       ]),
     );
     await vi.waitFor(() => expect(ticket().shadowRoot!.activeElement).toBe(control("print")));

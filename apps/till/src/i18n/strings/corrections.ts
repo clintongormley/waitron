@@ -9,8 +9,6 @@ export const catalanCorrections = {
   "settlement.done": "Fet",
   "settlement.closing_prints": "En tancar, s’imprimeix el tiquet si no l’envies per correu.",
   "settlement.closing_prints_no_email": "En tancar, s’imprimeix el tiquet.",
-  "settlement.closing_switched_off":
-    "{printer} està apagada. El tiquet s’imprimirà quan es torni a encendre.",
   "settlement.closing_no_printer":
     "Aquest dispositiu no té impressora de tiquets. El tiquet s’imprimirà si en té una en el termini d’un dia.",
   "settlement.closing_not_allowed":
@@ -488,8 +486,6 @@ export const valencianCorrections = {
   "give_back.preview_failed":
     "No s’ha pogut contactar amb el servidor per a comprovar la devolució. No s’ha retornat res.",
   "invoice.retry_original_on": "Torna a provar d’imprimir l’original en {printer}",
-  "settlement.closing_switched_off":
-    "{printer} està apagada. El tiquet s’imprimirà quan es torne a encendre.",
   "settlement.closing_no_printer":
     "Este dispositiu no té impressora de tiquets. El tiquet s’imprimirà si en té una en el termini d’un dia.",
   "settlement.closing_not_allowed":

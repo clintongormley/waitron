@@ -140,13 +140,7 @@ export const catalanFindBill = {
   "document.taken_off_by": "Descomptat al document {number}",
   "document.printer_read_failed": "No s’han pogut carregar les impressores de tiquets.",
   "document.no_printers": "No hi ha impressores de tiquets disponibles.",
-  "document.no_receipt_printer":
-    "Aquest dispositiu no té cap impressora de tiquets assignada i encesa.",
   "document.no_printers_note": "Aquest dispositiu no té cap impressora de tiquets disponible.",
-  "document.printer_off_no_other":
-    "{item} està apagada i aquest dispositiu no té cap altra impressora de tiquets.",
-  "document.printer_off_choose_other":
-    "{item} està apagada. No pot imprimir el tiquet mentre estigui apagada.",
   "document.no_receipt_printer_assigned":
     "Aquest dispositiu no té cap impressora de tiquets assignada.",
   "document.no_receipt_printer_assigned_copy":
@@ -227,13 +221,7 @@ export const valencianFindBill = {
   "cancel_credit.refused_payment_in_flight":
     "Hi ha un pagament amb targeta pendent en este compte.",
   "document.print": "Imprimix o reimprimix",
-  "document.no_receipt_printer":
-    "Este dispositiu no té cap impressora de tiquets assignada i encesa.",
   "document.no_printers_note": "Este dispositiu no té cap impressora de tiquets disponible.",
-  "document.printer_off_no_other":
-    "{item} està apagada i este dispositiu no té cap altra impressora de tiquets.",
-  "document.printer_off_choose_other":
-    "{item} està apagada. No pot imprimir el tiquet mentre estiga apagada.",
   "document.no_receipt_printer_assigned":
     "Este dispositiu no té cap impressora de tiquets assignada.",
   "document.no_receipt_printer_assigned_copy":

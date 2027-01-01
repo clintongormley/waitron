@@ -336,12 +336,10 @@ export const basquePay = {
   "paid.own_invoice_goes_to": "Faktura bereizia hona bidaliko da: {printer}",
   "paid.own_invoice_no_printer":
     "Ez da faktura bereizia inprimatu. Gailu honek ez du tiket-inprimagailurik esleituta",
-  "paid.own_invoice_printer_off": "Ez da faktura bereizia inprimatu. {printer} desaktibatuta dago",
   "paid.own_invoice_sent": "Faktura bereizia hona bidali da: {printer}",
   "paid.own_receipt_after_card": "Tiket bereizia txartela onartzean inprimatuko da",
   "paid.own_receipt_no_printer":
     "Ez da tiket bereizia inprimatu. Gailu honek ez du tiket-inprimagailurik esleituta",
-  "paid.own_receipt_printer_off": "Ez da tiket bereizia inprimatu. {printer} desaktibatuta dago",
   "paid.own_receipt_sent": "Tiket bereizia hona bidali da: {printer}",
   "paid.pay_bill": "Kobratu {bill}",
   "paid.pay_the_rest": "Kobratu gainerakoa · {amount}",
@@ -365,8 +363,6 @@ export const basquePay = {
   "pay_equipment.not_saved": "Ezin izan da gorde",
   "pay_equipment.printer_none": "Ez dago tiket-inprimagailurik. Tiketa ez da orain inprimatuko.",
   "pay_equipment.printer_placeholder": "Aukeratu inprimagailua",
-  "pay_equipment.printer_switched_off":
-    "{item} desaktibatuta dago. Berriro aktibatzean inprimatuko da tiketa.",
   "pay_equipment.qr": "QR",
   "pay_equipment.reader_gone": "{item} jada ez dago erabilgarri",
   "pay_equipment.reader_placeholder": "Aukeratu eskuan duzun irakurgailua",

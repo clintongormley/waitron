@@ -946,12 +946,12 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Este pagamento non pode emitir unha factura completa.",
   },
   "receipt.no_printer": {
-    "eu-ES": "Gailu honek ez du tiket-inprimagailurik esleituta eta aktibatuta.",
-    en: "No receipt printer is assigned and switched on for this device.",
-    es: "Este dispositivo no tiene ninguna impresora de tickets asignada y activada.",
-    "ca-ES": "Aquest dispositiu no té cap impressora de tiquets assignada i encesa.",
-    "ca-ES-valencia": "Este dispositiu no té cap impressora de tiquets assignada i encesa.",
-    "gl-ES": "Este dispositivo non ten ningunha impresora de tíckets asignada e activada.",
+    "eu-ES": "Gailu honek ez du tiket-inprimagailurik esleituta.",
+    en: "No receipt printer is assigned to this device.",
+    es: "Este dispositivo no tiene ninguna impresora de tickets asignada.",
+    "ca-ES": "Aquest dispositiu no té cap impressora de tiquets assignada.",
+    "ca-ES-valencia": "Este dispositiu no té cap impressora de tiquets assignada.",
+    "gl-ES": "Este dispositivo non ten ningunha impresora de tíckets asignada.",
   },
   "receipt.printer_unavailable": {
     "eu-ES": "Tiket-inprimagailu hori ez dago erabilgarri.",
@@ -1022,16 +1022,14 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Non se pode enviar esta factura por correo electrónico desde «Contas».",
   },
   "invoice_delivery.receipt_unavailable": {
-    "eu-ES":
-      "Gailu honek ez du faktura inprimatzeko tiket-inprimagailurik esleituta eta aktibatuta.",
-    en: "No receipt printer is assigned and switched on for this device to print the invoice on.",
-    es: "Este dispositivo no tiene ninguna impresora de tickets asignada y activada para imprimir la factura.",
-    "ca-ES":
-      "El dispositiu no té cap impressora de tiquets assignada i encesa per imprimir la factura.",
+    "eu-ES": "Gailu honek ez du faktura inprimatzeko tiket-inprimagailurik esleituta.",
+    en: "No receipt printer is assigned to this device to print the invoice on.",
+    es: "Este dispositivo no tiene ninguna impresora de tickets asignada para imprimir la factura.",
+    "ca-ES": "El dispositiu no té cap impressora de tiquets assignada per imprimir la factura.",
     "ca-ES-valencia":
-      "El dispositiu no té cap impressora de tiquets assignada i encesa per a imprimir la factura.",
+      "El dispositiu no té cap impressora de tiquets assignada per a imprimir la factura.",
     "gl-ES":
-      "Este dispositivo non ten ningunha impresora de tíckets asignada e activada para imprimir a factura.",
+      "Este dispositivo non ten ningunha impresora de tíckets asignada para imprimir a factura.",
   },
   "print_job.sale_payload_expired": {
     "eu-ES": "Tiket edo faktura hau inprimatzeko gordetako datuak astebete igarota ezabatu ziren.",

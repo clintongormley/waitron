@@ -124,7 +124,6 @@ export const en = {
   "service.open_until": "Open · until {time}",
   "service.printer_unknown": "Receipt printer status unknown",
   "service.printer_none": "No receipt printer",
-  "service.printer_unavailable": "Receipt printer unavailable: {name}",
 
   "allergy.invalid": "The allergy details or dish assignments could not be accepted.",
   "allergy.title": "Allergies",
@@ -689,8 +688,6 @@ export const en = {
   "paid.receipt_read_failed": "Could not check the receipt’s delivery.",
   "settlement.closing_prints": "Closing prints the receipt unless you email it.",
   "settlement.closing_prints_no_email": "Closing prints the receipt.",
-  "settlement.closing_switched_off":
-    "{printer} is switched off. The receipt will print when it is switched back on.",
   "settlement.closing_no_printer":
     "This device has no receipt printer. The receipt will print if it gets one within a day.",
   "settlement.closing_not_allowed": "This device may not print or email receipts.",
@@ -700,12 +697,7 @@ export const en = {
   "document.taken_off_by": "Taken off by {number}",
   "document.printer_read_failed": "The receipt printers could not be loaded.",
   "document.no_printers": "No receipt printers are available.",
-  "document.no_receipt_printer": "No receipt printer is assigned and switched on for this device.",
   "document.no_printers_note": "No receipt printer is available to this device.",
-  "document.printer_off_no_other":
-    "{item} is switched off, and this device has no other receipt printer.",
-  "document.printer_off_choose_other":
-    "{item} is switched off. The receipt cannot print on this printer while it is off.",
   "document.no_receipt_printer_assigned": "No receipt printer is assigned to this device.",
   "document.no_receipt_printer_assigned_copy":
     "This device has no receipt printer assigned to print the copy.",
@@ -1235,7 +1227,7 @@ export const en = {
   "station.state.preparing": "Preparing",
   "pass.card_fired": "{card} fired",
   "pass.undo_fire_printer":
-    "Fire was not undone because a printer that received the ticket is switched off or deleted.",
+    "Fire was not undone because a printer that received the ticket has been deleted.",
   "station.card_moved": "{card} moved to {state}",
   "station.order_changed": "This order changed.",
   "station.state.ready": "Ready",
@@ -1447,8 +1439,6 @@ export const en = {
   "pay_equipment.take_back": "Close",
   "pay_equipment.reader_gone": "{item} is no longer available",
   "pay_equipment.choose_reader_in_use": "Choose the reader you are using.",
-  "pay_equipment.printer_switched_off":
-    "{item} is switched off. The receipt will print when it is switched back on.",
   "pay_equipment.printer_none": "No receipt printer. The receipt will not print now.",
   "product_info.add": "Add to order",
   "product_info.dietary": "Dietary",
@@ -2762,7 +2752,6 @@ export const en = {
   "paid.own_receipt_sent": "Separate receipt sent to {printer}",
   "paid.own_receipt_no_printer":
     "Separate receipt not printed: no receipt printer is assigned to this device",
-  "paid.own_receipt_printer_off": "Separate receipt not printed: {printer} is switched off",
   "paid.own_receipt_after_card": "Separate receipt prints when the card goes through",
   "paid.own_invoice_sent": "Separate invoice sent to {printer}",
   "paid.own_invoice_goes_to": "Separate invoice goes to {printer}",
@@ -2771,7 +2760,6 @@ export const en = {
   "paid.own_invoice_after_card": "Separate invoice is sent when the card goes through",
   "paid.own_invoice_no_printer":
     "Separate invoice not printed: no receipt printer is assigned to this device",
-  "paid.own_invoice_printer_off": "Separate invoice not printed: {printer} is switched off",
   "bill_pay.unconfirmed": "This payment could not be confirmed. It may have gone through.",
   "bill_pay.unconfirmed_elsewhere": "A payment on this bill could not be confirmed.",
   "bill_pay.unconfirmed_elsewhere_handheld": "A payment on this bill could not be confirmed.",
@@ -3255,7 +3243,6 @@ export const es: Record<StringKey, string> = {
   "service.open_until": "Abierto · hasta las {time}",
   "service.printer_unknown": "Estado de la impresora de tickets desconocido",
   "service.printer_none": "Sin impresora de tickets",
-  "service.printer_unavailable": "Impresora de tickets no disponible: {name}",
 
   "allergy.invalid": "No se pudieron aceptar los datos de las alergias o los platos asignados.",
   "allergy.title": "Alergias",
@@ -3828,8 +3815,6 @@ export const es: Record<StringKey, string> = {
   "settlement.closing_prints":
     "Al cerrar se imprime el ticket, salvo que lo envíes por correo electrónico.",
   "settlement.closing_prints_no_email": "Al cerrar se imprime el ticket.",
-  "settlement.closing_switched_off":
-    "{printer} está desactivada. El ticket se imprimirá cuando vuelva a activarse.",
   "settlement.closing_no_printer":
     "Este dispositivo no tiene impresora de tickets. El ticket se imprimirá si este dispositivo pasa a tener una en el plazo de un día.",
   "settlement.closing_not_allowed": "Este dispositivo no puede imprimir ni enviar tickets.",
@@ -3840,13 +3825,7 @@ export const es: Record<StringKey, string> = {
   "document.taken_off_by": "Descontado en {number}",
   "document.printer_read_failed": "No se pudieron cargar las impresoras de tickets.",
   "document.no_printers": "No hay impresoras de tickets disponibles.",
-  "document.no_receipt_printer":
-    "Este dispositivo no tiene ninguna impresora de tickets asignada y activada.",
   "document.no_printers_note": "Este dispositivo no tiene ninguna impresora de tickets disponible.",
-  "document.printer_off_no_other":
-    "{item} está desactivada y este dispositivo no tiene otra impresora de tickets.",
-  "document.printer_off_choose_other":
-    "{item} está desactivada. El ticket no se puede imprimir en esta impresora mientras esté desactivada.",
   "document.no_receipt_printer_assigned":
     "Este dispositivo no tiene ninguna impresora de tickets asignada.",
   "document.no_receipt_printer_assigned_copy":
@@ -4376,7 +4355,7 @@ export const es: Record<StringKey, string> = {
   "station.state.preparing": "Preparando",
   "pass.card_fired": "{card} en marcha",
   "pass.undo_fire_printer":
-    "No se ha deshecho Marchar porque una impresora que recibió el pedido está desactivada o eliminada.",
+    "No se ha deshecho Marchar porque se ha eliminado una impresora que recibió el pedido.",
   "station.card_moved": "{card} ha pasado a {state}",
   "station.order_changed": "El pedido ha cambiado.",
   "station.state.ready": "Listo",
@@ -4579,8 +4558,6 @@ export const es: Record<StringKey, string> = {
   "pay_equipment.take_back": "Cerrar",
   "pay_equipment.reader_gone": "{item} ya no está disponible",
   "pay_equipment.choose_reader_in_use": "Elige el lector que vas a usar.",
-  "pay_equipment.printer_switched_off":
-    "{item} está desactivada. El ticket se imprimirá cuando vuelva a activarse.",
   "pay_equipment.printer_none": "No hay impresora de tickets. El ticket no se imprimirá ahora.",
   "product_info.add": "Añadir al pedido",
   "product_info.dietary": "Dieta",
@@ -5891,7 +5868,6 @@ export const es: Record<StringKey, string> = {
   "paid.own_receipt_sent": "Ticket propio enviado a {printer}",
   "paid.own_receipt_no_printer":
     "Ticket propio sin imprimir: este dispositivo no tiene ninguna impresora de tickets asignada",
-  "paid.own_receipt_printer_off": "Ticket propio sin imprimir: {printer} está desactivada",
   "paid.own_receipt_after_card": "El ticket propio se imprime cuando se acepte la tarjeta",
   "paid.own_invoice_sent": "Factura propia enviada a {printer}",
   "paid.own_invoice_goes_to": "La factura propia va a {printer}",
@@ -5900,7 +5876,6 @@ export const es: Record<StringKey, string> = {
   "paid.own_invoice_after_card": "La factura propia se envía cuando se acepte la tarjeta",
   "paid.own_invoice_no_printer":
     "Factura propia sin imprimir: este dispositivo no tiene ninguna impresora de tickets asignada",
-  "paid.own_invoice_printer_off": "Factura propia sin imprimir: {printer} está desactivada",
   "bill_pay.unconfirmed": "No se pudo confirmar este pago. Es posible que se haya completado.",
   "bill_pay.unconfirmed_elsewhere": "Un pago de esta cuenta no se ha podido confirmar.",
   "bill_pay.unconfirmed_elsewhere_handheld": "Un pago de esta cuenta no se ha podido confirmar.",

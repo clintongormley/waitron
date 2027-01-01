@@ -450,8 +450,6 @@ export const galicianCorrections = {
     "Este dispositivo non pode imprimir nin enviar tíckets por correo.",
   "settlement.closing_prints": "Ao pechar, imprímese o tícket se non o envías por correo.",
   "settlement.closing_prints_no_email": "Ao pechar, imprímese o tícket.",
-  "settlement.closing_switched_off":
-    "{printer} está desactivada. O tícket imprimirase cando se reactive.",
   "settlement.document": "Documento para o cliente",
   "settlement.done": "Feito",
   "settlement.full_invoice": "Factura completa",
