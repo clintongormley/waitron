@@ -48,6 +48,7 @@ export function bookingOwn(main: HTMLElement, front: MenuFront, key: string) {
   let stage: FirstReadStage | undefined;
   let expired = false;
   function edit(b: Own) {
+    changed = false;
     const panel = doc.createElement("div");
     render(panel, main);
     bookingPage(panel, { ...front, language: locale }, b.address, {
@@ -182,9 +183,9 @@ export function bookingOwn(main: HTMLElement, front: MenuFront, key: string) {
       ${(front.bookingDepartments?.length ?? 0) > 1 ? row(t.bookWhere, b.department) : nothing}
       ${rows()}
       ${
-        cancelled
+        b.status === "cancelled"
           ? html`<p class="book-message">${t.bookingEmailNotice}</p>`
-          : refused
+          : cancelled || refused
             ? nothing
             : html`${changed ? html`<p class="book-message">${t.bookingEmailNotice} ${hold}</p>` : nothing}
                 <p class=${request || locked || finished ? "book-message" : "book-deadline"}>
@@ -235,6 +236,8 @@ export function bookingOwn(main: HTMLElement, front: MenuFront, key: string) {
     render(
       html`<article
         class="menu-front booking"
+        data-wt-theme-root
+        data-theme=${appearance?.scheme ?? "light"}
         lang=${language}
         style=${styleMap(appearance?.tokens ?? {})}
       >

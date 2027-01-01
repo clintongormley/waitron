@@ -391,11 +391,12 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
       selected.time === own.b.time &&
       party === own.b.party &&
       zone === (own.b.zone?.id ?? "");
-    const reason = staff
-      ? t["booking.asks_staff"]
-      : refusal
-        ? bookingRefusal(refusal, t, unavailable)
-        : "";
+    const reason =
+      staff && !same
+        ? t["booking.asks_staff"]
+        : refusal
+          ? bookingRefusal(refusal, t, unavailable)
+          : "";
     const options = matching();
     function alternative(label: string, items: Time[], id: string) {
       return html`<wt-menu-row
@@ -622,7 +623,7 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
               ? choices()
               : notice()
         }
-        ${own && (month || !place || busy || failed || (place.state !== "off" && !tooMany && matching().length && !selected)) ? html`<footer><wt-foot-button-bar>${back()}</wt-foot-button-bar></footer>` : nothing}
+        ${own && (!place || (!turning && (busy || failed)) || (place.state !== "off" && !tooMany && matching().length && (month || !selected))) ? html`<footer><wt-foot-button-bar>${back()}</wt-foot-button-bar></footer>` : nothing}
       </article>`,
       main,
     );

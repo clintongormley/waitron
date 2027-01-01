@@ -1589,6 +1589,7 @@ it("reads just the linked booking and asks before cancelling a paid table", asyn
   press(root, "Cancel booking");
   press(root, "Yes, cancel booking");
   await expect.poll(() => root.textContent).toContain("Booking cancelled");
+  expect(root.textContent).toContain("You will receive confirmation by email.");
   expect(requests[1]).toMatchObject({
     url: "/_book/api/booking/cancel",
     options: { method: "POST", body: "{}", headers: { Authorization: "Bearer " + key } },
@@ -1607,6 +1608,7 @@ it("withdraws a request only after confirmation, even from the cancel link", asy
   expect(requests).toHaveLength(1);
   press(root, "Yes, withdraw request");
   await expect.poll(() => root.textContent).toContain("Request withdrawn");
+  expect(root.textContent).not.toContain("You will receive confirmation by email.");
   expect(requests[1]?.url).toBe("/_book/api/booking/cancel");
 });
 it("keeps Cancel and Call after the change deadline", async () => {
@@ -1651,6 +1653,10 @@ it("counts the guest’s own table as free and replaces the booking only on Save
     time: "20:30",
   });
   expect(root.innerHTML).not.toContain("customer@example.com");
+  press(root, "Change booking");
+  await expect.poll(() => root.textContent).toContain("Dinner");
+  press(root, "Back to your booking");
+  expect(root.querySelector("h2")?.textContent.trim()).toBe("Your booking");
 });
 it("leaves the old table when staff would have to accept a change", async () => {
   const { root } = fromLink(own, "", () =>
@@ -1758,9 +1764,11 @@ it("keeps changes in the booking column on a computer", async () => {
   const { root } = fromLink(own);
   await expect.poll(() => root.textContent).toContain("Laura");
   const width = root.querySelector(".book-row")!.clientWidth;
+  const theme = root.querySelector("[data-wt-theme-root]")?.getAttribute("data-theme");
   press(root, "Change booking");
   await expect.poll(() => root.textContent).toContain("Dinner");
   expect(root.querySelector(".book-columns")!.clientWidth).toBe(width);
+  expect(theme).toBe(root.querySelector("[data-wt-theme-root]")?.getAttribute("data-theme"));
   expect(root.querySelector(".booking-days")).toBeTruthy();
 });
 it.each(["change", "cancel"])(
@@ -1822,12 +1830,13 @@ it("stops offering a refused cancellation", async () => {
 });
 it("offers Call for a request time and skips Save for the existing table", async () => {
   const { root } = fromLink(own, "#change", undefined, place, () => [
-    time,
+    { ...time, asks: "always" },
     { ...time, time: "20:30", asks: "always" },
   ]);
   await expect.poll(() => root.textContent).toContain("Dinner");
   expect(location.hash).toBe("");
   press(root, "21:00");
+  expect(root.textContent).not.toContain("Staff would have to confirm");
   expect(root.textContent).not.toContain("Save change");
   press(root, "20:30");
   expect(root.textContent).toContain("Staff would have to confirm");
@@ -1948,4 +1957,27 @@ it("keeps Valencian on both private links", async () => {
   press(root, guestMenuWords(language, "en").text.bookNow!);
   const links = () => root.querySelectorAll('[href^="/_book/b/private?lang=ca-ES-valencia#"]');
   await expect.poll(() => links().length).toBe(2);
+});
+
+it("keeps one Back button beside Call when the month opens without times", async () => {
+  const { root } = fromLink(own, "#change", undefined, place, () => []);
+  await expect.poll(() => root.querySelector('footer [href^="tel:"]')).toBeTruthy();
+  press(root, "More…");
+  expect(root.querySelector(".booking-calendar")).toBeTruthy();
+  expect(root.querySelectorAll("footer")).toHaveLength(1);
+  press(root, "Back to your booking");
+  expect(root.textContent).toContain("Cancel booking");
+});
+
+it("checks the area after losing the reply to an area-only change", async () => {
+  const { root } = fromLink(own, "#change", () => {
+    throw new TypeError("offline");
+  });
+  await expect.poll(() => root.textContent).toContain("Dinner");
+  press(root, "Dining room");
+  await expect.poll(() => root.textContent).toContain("Dinner");
+  press(root, "21:00");
+  press(root, "Save change");
+  await expect.poll(() => root.textContent).toContain("Request unsuccessful");
+  expect(root.textContent).not.toContain("Your booking has changed");
 });
