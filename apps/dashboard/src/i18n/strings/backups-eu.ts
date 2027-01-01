@@ -223,14 +223,15 @@ export const basqueBackups = {
     "Waitron zerbitzari hau ezin da ordezkoarekin konektatu edo ordezkoak sarbidea ukatzen dio.",
   "backup.fault.stream_paused.first": "Zuzeneko kopia etenda dago",
   "backup.fault.stream_paused.reason":
-    "Waitron zerbitzariak denbora luzea eman du zure segurtasun-kopien kokapenarekin konektatu ezinik eta kopiatzeari utzi dio diskoa babesteko.",
+    "Zuzeneko kopiak eten dira zerbitzari honen diskoa bete ez dadin. Egiaztatu zerbitzari hau eta segurtasun-kopien kokapena linean daudela. Zuzeneko kopiak automatikoki berrabiaraziko dira.",
   "backup.fault.stream_paused_cloud.reason":
-    "Waitron zerbitzariak denbora gehiegi eman du Waitron Cloud zerbitzura konektatu ezinik eta kopia eten du diskoa babesteko.",
+    "Waitron Cloudeko zuzeneko kopiak eten dira zerbitzari honen diskoa bete ez dadin. Egiaztatu zerbitzari hau linean dagoela. Zuzeneko kopiak automatikoki berrabiaraziko dira.",
   "backup.fault.stream_paused_spare.first": "Ordezko Waitron zerbitzarirako kopia etenda dago",
   "backup.fault.stream_paused_spare.reason":
-    "Waitron zerbitzari honek denbora luzea eman du ordezkoarekin konektatu ezinik eta kopiatzeari utzi dio diskoa babesteko.",
+    "Kopiatzea eten da zerbitzari honen diskoa bete ez dadin. Egiaztatu bi zerbitzariak piztuta eta sarera konektatuta daudela. Kopiatzea automatikoki berrabiaraziko da.",
   "backup.fault.stream_behind.first": "Zuzeneko kopiak {minutes} minutuko atzerapena du",
-  "backup.fault.stream_behind.reason": "Azken salmentak ez daude oraindik kopian.",
+  "backup.fault.stream_behind.reason":
+    "Baliteke zerbitzari honetako azken aldaketak, salmentak barne, oraindik zuzeneko kopian ez egotea. Zuzeneko kopia automatikoki eguneratuko da. Atzerapena handitzen jarraitzen badu, egiaztatu zerbitzari honen Interneteko konexioa.",
   "backup.fault.stream_behind_spare.first":
     "Ordezko Waitron zerbitzariko kopiak {seconds} segundoko atzerapena du",
   "backup.fault.older_key.first":

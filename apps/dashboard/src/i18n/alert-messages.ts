@@ -516,14 +516,16 @@ export const ALERT_MESSAGES: Readonly<
       "Programatutako segurtasun-kopiak desaktibatuta daude zerbitzari honek ezin izan dituelako gordetako ezarpenak erabili. Lehendik dituzun segurtasun-kopiek ez dute aldaketarik izan. Egiaztatu programatutako kopien ezarpenak eta aktibatu berriro kopiak.",
   },
   "backup.stream_behind": {
-    en: "The live backup is {minutes} minutes behind: your most recent sales are not in it yet. Sales continue.",
-    es: "La copia en directo lleva {minutes} minutos de retraso: tus ventas más recientes aún no están en ella. Las ventas continúan.",
+    en: "The live backup is {minutes} minutes behind. The latest changes on this box, including sales, may not be in the live backup yet. The live backup will catch up automatically. If the delay keeps growing, check this box's internet connection.",
+    es: "La copia en directo lleva {minutes} minutos de retraso. Puede que los últimos cambios de este servidor, ventas incluidas, aún no estén en la copia en directo. La copia en directo se pondrá al día automáticamente. Si el retraso sigue creciendo, comprueba la conexión a internet de este servidor.",
     "eu-ES":
-      "Zuzeneko kopiak {minutes} minutuko atzerapena du. Azken salmentak oraindik ez daude bertan. Salmentek aurrera jarraitzen dute.",
+      "Zuzeneko kopiak {minutes} minutuko atzerapena du. Baliteke zerbitzari honetako azken aldaketak, salmentak barne, oraindik zuzeneko kopian ez egotea. Zuzeneko kopia automatikoki eguneratuko da. Atzerapena handitzen jarraitzen badu, egiaztatu zerbitzari honen Interneteko konexioa.",
     "gl-ES":
-      "A copia en directo leva {minutes} minutos de atraso e aínda non inclúe as vendas máis recentes. As vendas continúan.",
+      "A copia en directo leva {minutes} minutos de atraso. Pode que os últimos cambios deste servidor, incluídas as vendas, aínda non estean na copia en directo. A copia en directo poñerase ao día automaticamente. Se o atraso segue a medrar, comproba a conexión a internet deste servidor.",
     "ca-ES":
-      "La còpia en directe porta {minutes} minuts de retard: encara no inclou les vendes més recents. Les vendes continuen.",
+      "La còpia en directe porta {minutes} minuts de retard. Pot ser que els últims canvis d’aquest servidor, incloses les vendes, encara no siguin a la còpia en directe. La còpia en directe es posarà al dia automàticament. Si el retard continua augmentant, comprova la connexió a internet d’aquest servidor.",
+    "ca-ES-valencia":
+      "La còpia en directe porta {minutes} minuts de retard. Pot ser que els últims canvis d’este servidor, incloses les vendes, encara no estiguen en la còpia en directe. La còpia en directe es posarà al dia automàticament. Si el retard continua augmentant, comprova la connexió a internet d’este servidor.",
     variants: {
       toSpare: {
         mode: "replace",
@@ -590,38 +592,42 @@ export const ALERT_MESSAGES: Readonly<
     },
   },
   "backup.stream_paused": {
-    en: "The live backup is paused: your backup location could not be reached for so long that the box stopped copying to protect its disk. Sales continue.",
-    es: "La copia en directo está en pausa: no se ha podido contactar con la ubicación de la copia de seguridad durante tanto tiempo que el servidor ha dejado de copiar para proteger su disco. Las ventas continúan.",
+    en: "The live backup is paused. Live backups have been paused to prevent this box's disk from filling up. Ensure that both this box and the backup location are online. Live backups will restart automatically.",
+    es: "La copia en directo está en pausa. Las copias en directo se han pausado para evitar que se llene el disco de este servidor. Comprueba que tanto este servidor como la ubicación estén en línea. Las copias en directo se reanudarán automáticamente.",
     "eu-ES":
-      "Zuzeneko kopia eten da. Waitron zerbitzariak denbora gehiegi eman du segurtasun-kopien kokapenera konektatu ezinik eta kopia eten du diskoa babesteko. Salmentek aurrera jarraitzen dute.",
+      "Zuzeneko kopia etenda dago. Zuzeneko kopiak eten dira zerbitzari honen diskoa bete ez dadin. Egiaztatu zerbitzari hau eta segurtasun-kopien kokapena linean daudela. Zuzeneko kopiak automatikoki berrabiaraziko dira.",
     "gl-ES":
-      "A copia en directo está en pausa. O servidor leva tanto tempo sen poder acceder á localización das copias de seguridade que deixou de copiar para protexer o seu disco. As vendas continúan.",
+      "A copia en directo está en pausa. As copias en directo puxéronse en pausa para evitar que se encha o disco deste servidor. Comproba que tanto este servidor como a localización das copias de seguridade estean en liña. As copias en directo retomaranse automaticamente.",
     "ca-ES":
-      "La còpia en directe està en pausa: ha passat tant de temps sense poder accedir a la ubicació de la còpia de seguretat que el servidor ha deixat de copiar per protegir el disc. Les vendes continuen.",
+      "La còpia en directe està en pausa. Les còpies en directe s’han posat en pausa per evitar que s’ompli el disc d’aquest servidor. Comprova que tant aquest servidor com la ubicació de la còpia de seguretat estiguin en línia. Les còpies en directe es reprendran automàticament.",
+    "ca-ES-valencia":
+      "La còpia en directe està en pausa. Les còpies en directe s’han posat en pausa per a evitar que s’òmpliga el disc d’este servidor. Comprova que tant este servidor com la ubicació de la còpia de seguretat estiguen en línia. Les còpies en directe es reprendran automàticament.",
     variants: {
       toCloud: {
         mode: "replace",
-        en: "The live backup is paused. Waitron Cloud could not be reached for so long that the box stopped copying to protect its disk. Sales continue.",
-        es: "La copia en directo está en pausa. No se ha podido contactar con Waitron Cloud durante tanto tiempo que el servidor ha dejado de copiar para proteger su disco. Las ventas continúan.",
+        en: "The live backup is paused. Live backups to Waitron Cloud have been paused to prevent this box's disk from filling up. Ensure that this box is online. Live backups will restart automatically.",
+        es: "La copia en directo está en pausa. Las copias en directo en Waitron Cloud se han pausado para evitar que se llene el disco de este servidor. Comprueba que este servidor esté en línea. Las copias en directo se reanudarán automáticamente.",
         "eu-ES":
-          "Zuzeneko kopia eten da. Waitron zerbitzariak denbora gehiegi eman du Waitron Cloud zerbitzura konektatu ezinik eta kopia eten du diskoa babesteko. Salmentek aurrera jarraitzen dute.",
+          "Zuzeneko kopia etenda dago. Waitron Cloudeko zuzeneko kopiak eten dira zerbitzari honen diskoa bete ez dadin. Egiaztatu zerbitzari hau linean dagoela. Zuzeneko kopiak automatikoki berrabiaraziko dira.",
         "gl-ES":
-          "A copia en directo está en pausa. O servidor leva tanto tempo sen poder acceder a Waitron Cloud que deixou de copiar para protexer o seu disco. As vendas continúan.",
+          "A copia en directo está en pausa. As copias en directo en Waitron Cloud puxéronse en pausa para evitar que se encha o disco deste servidor. Comproba que este servidor estea en liña. As copias en directo retomaranse automaticamente.",
         "ca-ES":
-          "La còpia en directe està en pausa. Ha passat tant de temps sense poder accedir a Waitron Cloud que el servidor ha deixat de copiar per protegir el disc. Les vendes continuen.",
+          "La còpia en directe està en pausa. Les còpies en directe a Waitron Cloud s’han posat en pausa per evitar que s’ompli el disc d’aquest servidor. Comprova que aquest servidor estigui en línia. Les còpies en directe es reprendran automàticament.",
+        "ca-ES-valencia":
+          "La còpia en directe està en pausa. Les còpies en directe en Waitron Cloud s’han posat en pausa per a evitar que s’òmpliga el disc d’este servidor. Comprova que este servidor estiga en línia. Les còpies en directe es reprendran automàticament.",
       },
       toSpare: {
         mode: "replace",
-        en: "The copy to the spare box is paused: this box could not reach the spare for so long that it stopped copying to protect its disk. Sales continue.",
-        es: "La copia en el servidor de reserva está en pausa: este servidor no ha podido contactar con él durante tanto tiempo que ha dejado de copiar para proteger su disco. Las ventas continúan.",
+        en: "The copy to the spare box is paused. Copying has been paused to prevent this box's disk from filling up. Ensure that both boxes are on and connected to the network. Copying will restart automatically.",
+        es: "La copia en el servidor de reserva está en pausa. La copia se ha pausado para evitar que se llene el disco de este servidor. Comprueba que los dos servidores estén encendidos y conectados a la red. La copia se reanudará automáticamente.",
         "eu-ES":
-          "Ordezko Waitron zerbitzarirako kopia eten da. Zerbitzari honek denbora gehiegi eman du ordezkoarekin konektatu ezinik eta kopia eten du diskoa babesteko. Salmentek aurrera jarraitzen dute.",
+          "Ordezko Waitron zerbitzarirako kopia etenda dago. Kopiatzea eten da zerbitzari honen diskoa bete ez dadin. Egiaztatu bi zerbitzariak piztuta eta sarera konektatuta daudela. Kopiatzea automatikoki berrabiaraziko da.",
         "gl-ES":
-          "A copia no servidor de reserva está en pausa. Este servidor leva tanto tempo sen poder contactar co de reserva que deixou de copiar para protexer o seu disco. As vendas continúan.",
+          "A copia no servidor de reserva está en pausa. A copia púxose en pausa para evitar que se encha o disco deste servidor. Comproba que os dous servidores estean acendidos e conectados á rede. A copia retomarase automaticamente.",
         "ca-ES":
-          "La còpia al servidor de reserva està en pausa: ha passat tant de temps sense que aquest servidor hi pogués contactar que ha deixat de copiar per protegir el disc. Les vendes continuen.",
+          "La còpia al servidor de reserva està en pausa. La còpia s’ha posat en pausa per evitar que s’ompli el disc d’aquest servidor. Comprova que tots dos servidors estiguin encesos i connectats a la xarxa. La còpia es reprendrà automàticament.",
         "ca-ES-valencia":
-          "La còpia al servidor de reserva està en pausa: ha passat tant de temps sense que este servidor hi poguera contactar que ha deixat de copiar per protegir el disc. Les vendes continuen.",
+          "La còpia al servidor de reserva està en pausa. La còpia s’ha posat en pausa per a evitar que s’òmpliga el disc d’este servidor. Comprova que els dos servidors estiguen encesos i connectats a la xarxa. La còpia es reprendrà automàticament.",
       },
     },
   },

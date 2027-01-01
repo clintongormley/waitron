@@ -215,14 +215,15 @@ export const galicianBackups = {
     "Este servidor non pode contactar con el, ou o servidor de reserva rexeita este servidor.",
   "backup.fault.stream_paused.first": "A copia en directo está en pausa",
   "backup.fault.stream_paused.reason":
-    "O servidor leva tanto tempo sen poder acceder á localización das copias de seguridade que deixou de copiar para protexer o seu disco.",
+    "As copias en directo puxéronse en pausa para evitar que se encha o disco deste servidor. Comproba que tanto este servidor como a localización das copias de seguridade estean en liña. As copias en directo retomaranse automaticamente.",
   "backup.fault.stream_paused_cloud.reason":
-    "O servidor leva tanto tempo sen poder acceder a Waitron Cloud que deixou de copiar para protexer o seu disco.",
+    "As copias en directo en Waitron Cloud puxéronse en pausa para evitar que se encha o disco deste servidor. Comproba que este servidor estea en liña. As copias en directo retomaranse automaticamente.",
   "backup.fault.stream_paused_spare.first": "A copia no servidor de reserva está en pausa",
   "backup.fault.stream_paused_spare.reason":
-    "Este servidor leva tanto tempo sen poder contactar co de reserva que deixou de copiar para protexer o seu disco.",
+    "A copia púxose en pausa para evitar que se encha o disco deste servidor. Comproba que os dous servidores estean acendidos e conectados á rede. A copia retomarase automaticamente.",
   "backup.fault.stream_behind.first": "A copia en directo leva {minutes} minutos de atraso",
-  "backup.fault.stream_behind.reason": "Aínda non inclúe as vendas máis recentes.",
+  "backup.fault.stream_behind.reason":
+    "Pode que os últimos cambios deste servidor, incluídas as vendas, aínda non estean na copia en directo. A copia en directo poñerase ao día automaticamente. Se o atraso segue a medrar, comproba a conexión a internet deste servidor.",
   "backup.fault.stream_behind_spare.first":
     "A copia no servidor de reserva leva {seconds} segundos de atraso",
   "backup.fault.older_key.first":

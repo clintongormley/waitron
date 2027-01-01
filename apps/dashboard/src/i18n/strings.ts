@@ -3416,14 +3416,15 @@ export const en = {
     "This box cannot reach it, or the spare is refusing this box.",
   "backup.fault.stream_paused.first": "The live backup is paused",
   "backup.fault.stream_paused.reason":
-    "Your backup location could not be reached for so long that the box stopped copying to protect its disk.",
+    "Live backups have been paused to prevent this box's disk from filling up. Ensure that both this box and the backup location are online. Live backups will restart automatically.",
   "backup.fault.stream_paused_cloud.reason":
-    "Waitron Cloud could not be reached for so long that the box stopped copying to protect its disk.",
+    "Live backups to Waitron Cloud have been paused to prevent this box's disk from filling up. Ensure that this box is online. Live backups will restart automatically.",
   "backup.fault.stream_paused_spare.first": "The copy to the spare box is paused",
   "backup.fault.stream_paused_spare.reason":
-    "This box could not reach the spare for so long that it stopped copying to protect its disk.",
+    "Copying has been paused to prevent this box's disk from filling up. Ensure that both boxes are on and connected to the network. Copying will restart automatically.",
   "backup.fault.stream_behind.first": "The live backup is {minutes} minutes behind",
-  "backup.fault.stream_behind.reason": "Your most recent sales are not in it yet.",
+  "backup.fault.stream_behind.reason":
+    "The latest changes on this box, including sales, may not be in the live backup yet. The live backup will catch up automatically. If the delay keeps growing, check this box's internet connection.",
   "backup.fault.stream_behind_spare.first": "The copy on the spare box is {seconds} seconds behind",
   "backup.fault.older_key.first":
     "Backups still use the old backup key because this box couldn't load the new one",
@@ -9186,14 +9187,15 @@ export const es: Record<StringKey, string> = {
     "Este servidor no consigue contactar con él, o el servidor de reserva está rechazando este servidor.",
   "backup.fault.stream_paused.first": "La copia en directo está en pausa",
   "backup.fault.stream_paused.reason":
-    "No se ha podido contactar con la ubicación de la copia de seguridad durante tanto tiempo que el servidor ha dejado de copiar para proteger su disco.",
+    "Las copias en directo se han pausado para evitar que se llene el disco de este servidor. Comprueba que tanto este servidor como la ubicación estén en línea. Las copias en directo se reanudarán automáticamente.",
   "backup.fault.stream_paused_cloud.reason":
-    "No se ha podido contactar con Waitron Cloud durante tanto tiempo que el servidor ha dejado de copiar para proteger su disco.",
+    "Las copias en directo en Waitron Cloud se han pausado para evitar que se llene el disco de este servidor. Comprueba que este servidor esté en línea. Las copias en directo se reanudarán automáticamente.",
   "backup.fault.stream_paused_spare.first": "La copia en el servidor de reserva está en pausa",
   "backup.fault.stream_paused_spare.reason":
-    "Este servidor no ha podido contactar con él durante tanto tiempo que ha dejado de copiar para proteger su disco.",
+    "La copia se ha pausado para evitar que se llene el disco de este servidor. Comprueba que los dos servidores estén encendidos y conectados a la red. La copia se reanudará automáticamente.",
   "backup.fault.stream_behind.first": "La copia en directo lleva {minutes} minutos de retraso",
-  "backup.fault.stream_behind.reason": "Tus ventas más recientes aún no están en ella.",
+  "backup.fault.stream_behind.reason":
+    "Puede que los últimos cambios de este servidor, ventas incluidas, aún no estén en la copia en directo. La copia en directo se pondrá al día automáticamente. Si el retraso sigue creciendo, comprueba la conexión a internet de este servidor.",
   "backup.fault.stream_behind_spare.first":
     "La copia en el servidor de reserva lleva {seconds} segundos de retraso",
   "backup.fault.older_key.first":

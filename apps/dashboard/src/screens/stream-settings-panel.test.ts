@@ -858,7 +858,7 @@ describe("stream-settings-panel: once set up", () => {
     );
     expect(text(el, "wt-lozenge")).toBe("Paused");
     expect(text(el, "[data-test=stream-last] [slot=below]")).toBe(
-      t("backup.fault.stream_paused.reason"),
+      "Live backups have been paused to prevent this box's disk from filling up. Ensure that both this box and the backup location are online. Live backups will restart automatically.",
     );
     expect(q(el, "[data-test=stream-lag]")).not.toBeNull();
   });

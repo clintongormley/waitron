@@ -934,8 +934,8 @@ describe("the copy when it goes to the spare box, not the owner's bucket", () =>
     [
       "backup.stream_paused",
       {},
-      "The copy to the spare box is paused: this box could not reach the spare for so long that it stopped copying to protect its disk. Sales continue.",
-      "La copia en el servidor de reserva está en pausa: este servidor no ha podido contactar con él durante tanto tiempo que ha dejado de copiar para proteger su disco. Las ventas continúan.",
+      "The copy to the spare box is paused. Copying has been paused to prevent this box's disk from filling up. Ensure that both boxes are on and connected to the network. Copying will restart automatically.",
+      "La copia en el servidor de reserva está en pausa. La copia se ha pausado para evitar que se llene el disco de este servidor. Comprueba que los dos servidores estén encendidos y conectados a la red. La copia se reanudará automáticamente.",
     ],
     [
       "backup.stream_bucket_unusable",
@@ -1112,10 +1112,10 @@ describe("the copy when it goes to the spare box, not the owner's bucket", () =>
 
   it("keeps the backup location wording when the copy goes to a bucket", () => {
     expect(alertMessage("backup.stream_behind", { minutes: 20 }, "en")).toBe(
-      "The live backup is 20 minutes behind: your most recent sales are not in it yet. Sales continue.",
+      "The live backup is 20 minutes behind. The latest changes on this box, including sales, may not be in the live backup yet. The live backup will catch up automatically. If the delay keeps growing, check this box's internet connection.",
     );
     for (const [code, wording] of [
-      ["backup.stream_paused", /your backup location/],
+      ["backup.stream_paused", /both this box and the backup location are online/],
       ["backup.stream_bucket_unusable", /^Your backup location/],
       ["backup.disabled", /the live backup/],
     ] as const) {

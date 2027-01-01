@@ -298,14 +298,20 @@ describe("each block's first line and its button", () => {
     );
   });
 
-  it.each(LANGUAGES)("names Cloud when paused in %s", (locale) => {
+  it.each([...LANGUAGES, "eu-ES"])("names Cloud when paused in %s", (locale) => {
     setLocale(locale);
     const paused = stream({
       ...running({ toCloud: true }),
       state: "paused",
       reason: "side_file_limit",
     });
-    expect(front({ stream: paused }).continuous?.reason).toContain("Waitron Cloud");
+    const reason = front({ stream: paused }).continuous?.reason;
+    expect(reason).toContain("Waitron Cloud");
+    expect(alertMessage("backup.stream_paused", { toCloud: true }, locale)).toContain(reason);
+    if (locale === "en-GB")
+      expect(reason).toBe(
+        "Live backups to Waitron Cloud have been paused to prevent this box's disk from filling up. Ensure that this box is online. Live backups will restart automatically.",
+      );
   });
 
   it.each(["es-ES", "gl-ES"])("keeps a failed Cloud start retryable in %s", (locale) => {

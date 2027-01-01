@@ -193,14 +193,15 @@ export const catalanBackups = {
     "Aquest servidor no hi pot contactar o el servidor de reserva el rebutja.",
   "backup.fault.stream_paused.first": "La còpia en directe està en pausa",
   "backup.fault.stream_paused.reason":
-    "Ha passat tant de temps sense poder accedir a la ubicació de la còpia de seguretat que el servidor ha deixat de copiar per protegir el disc.",
+    "Les còpies en directe s’han posat en pausa per evitar que s’ompli el disc d’aquest servidor. Comprova que tant aquest servidor com la ubicació de la còpia de seguretat estiguin en línia. Les còpies en directe es reprendran automàticament.",
   "backup.fault.stream_paused_cloud.reason":
-    "Ha passat tant de temps sense poder accedir a Waitron Cloud que el servidor ha deixat de copiar per protegir el disc.",
+    "Les còpies en directe a Waitron Cloud s’han posat en pausa per evitar que s’ompli el disc d’aquest servidor. Comprova que aquest servidor estigui en línia. Les còpies en directe es reprendran automàticament.",
   "backup.fault.stream_paused_spare.first": "La còpia al servidor de reserva està en pausa",
   "backup.fault.stream_paused_spare.reason":
-    "Ha passat tant de temps sense que aquest servidor hi pogués contactar que ha deixat de copiar per protegir el disc.",
+    "La còpia s’ha posat en pausa per evitar que s’ompli el disc d’aquest servidor. Comprova que tots dos servidors estiguin encesos i connectats a la xarxa. La còpia es reprendrà automàticament.",
   "backup.fault.stream_behind.first": "La còpia en directe porta {minutes} minuts de retard",
-  "backup.fault.stream_behind.reason": "Encara no inclou les vendes més recents.",
+  "backup.fault.stream_behind.reason":
+    "Pot ser que els últims canvis d’aquest servidor, incloses les vendes, encara no siguin a la còpia en directe. La còpia en directe es posarà al dia automàticament. Si el retard continua augmentant, comprova la connexió a internet d’aquest servidor.",
   "backup.fault.stream_behind_spare.first":
     "La còpia al servidor de reserva porta {seconds} segons de retard",
   "backup.fault.older_key.first":
@@ -351,6 +352,12 @@ export const catalanBackups = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianBackups = {
+  "backup.fault.stream_paused_cloud.reason":
+    "Les còpies en directe en Waitron Cloud s’han posat en pausa per a evitar que s’òmpliga el disc d’este servidor. Comprova que este servidor estiga en línia. Les còpies en directe es reprendran automàticament.",
+  "backup.fault.stream_paused.reason":
+    "Les còpies en directe s’han posat en pausa per a evitar que s’òmpliga el disc d’este servidor. Comprova que tant este servidor com la ubicació de la còpia de seguretat estiguen en línia. Les còpies en directe es reprendran automàticament.",
+  "backup.fault.stream_behind.reason":
+    "Pot ser que els últims canvis d’este servidor, incloses les vendes, encara no estiguen en la còpia en directe. La còpia en directe es posarà al dia automàticament. Si el retard continua augmentant, comprova la connexió a internet d’este servidor.",
   "backup.configuration.too_large":
     "No es pot descarregar esta exportació de la configuració perquè el fitxer supera els 64 MB, el màxim que pot carregar un servidor.",
   "backup.configuration.request_error":
@@ -456,7 +463,7 @@ export const valencianBackups = {
   "backup.fault.location_refused_spare.reason":
     "Este servidor no hi pot contactar o el servidor de reserva el rebutja.",
   "backup.fault.stream_paused_spare.reason":
-    "Ha passat tant de temps sense que este servidor hi poguera contactar que ha deixat de copiar per protegir el disc.",
+    "La còpia s’ha posat en pausa per a evitar que s’òmpliga el disc d’este servidor. Comprova que els dos servidors estiguen encesos i connectats a la xarxa. La còpia es reprendrà automàticament.",
   "backup.fault.pack_copies.reason":
     "Les ubicacions de les còpies han canviat des que es va generar este paquet de recuperació. Este paquet encara obre les teues còpies, però pot ser que no indique les ubicacions actuals. Imprimix un paquet de recuperació actualitzat.",
   "backup.fault.pack_unreadable.reason":
