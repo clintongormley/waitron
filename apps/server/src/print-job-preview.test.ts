@@ -238,7 +238,9 @@ describe("text", () => {
     for (let i = 0; i < 1935; i++) builder.line(`Line ${i}`);
     const payload = builder.bytes();
     expect(payload.length).toBeGreaterThan(4_194_304);
-    expect(previewPrintJob(payload).truncated).toBe(true);
+    const result = previewPrintJob(payload);
+    expect(result.truncated).toBe(true);
+    expect(result.blocks).toHaveLength(1934);
   });
 
   it("stops at a byte outside printable ASCII sent as text", () => {

@@ -216,12 +216,6 @@ venue at commit `30c1c1c564` with 250 bills a day and seed 1.
   Reading one paper's cached dots took a median of 0.65 ms (95th percentile 1.41 ms), over 50 runs
   per path. Move the printed dots to the photo library so themes using the same image share a copy.
 
-## Loose ends left by #367
-
-- Follow-up (ruling C): the preview no longer shows the QR link as text for a raster receipt. A
-  possible fix is to carry the link alongside the print job so the preview can still show it as
-  text.
-
 ## Bundle: One session at the real box: printers, paper, tax QR, the drawer
 
 Hardware checks to complete with the owner. The owner walked most of the list on 20 and 25 November 2026;
@@ -247,8 +241,6 @@ around A4 printing).
 - **What the AppArmor profile (A129, #862; A134, #887) left open:** **`trust` is still refused.** [Detail](printers.md#what-the-apparmor-profile-a129-862-a134-887-left-open)
 - **Loose ends left by C107 (#974).**
   [Detail](printers.md#loose-ends-left-by-c107-974)
-- **Loose ends left by #367.**
-  [Detail](printers.md#loose-ends-left-by-367)
 - **Shared office-printer queues need physical qualification after A576.** From the shipped
   print-agent container, discover two queues on one computer, add both and print distinguishable
   pages to each. [Detail](printers.md#shared-office-printer-queues)
