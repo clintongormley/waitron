@@ -624,7 +624,7 @@ export async function tipUseRefusal(
     return new AppError("bill.refund_in_progress", { workingOrderId });
   if (payments.some((payment) => payment.state === "pending"))
     return new AppError("order.payment_in_flight", { workingOrderId });
-  // A kept tip may leave its payment's own receipt while that receipt's correction is open
+  // A tip used to pay may leave its payment's own receipt while that receipt's correction is open
   // (`reserveTenderRefund`).
   const ids = tips.filter(({ hasTicket }) => !hasTicket).map(({ id }) => id);
   for (const { saleId } of await tendersOfPayments(tx, ids)) {

@@ -554,14 +554,14 @@ describe.each(kinds)("a tip kept from a %s, on one box", (each) => {
 });
 
 describe("a tip added when paying by card for a separate receipt", () => {
-  /** A €5.00 dish and a €10.00 wine: €10.00 and a €3.00 tip by card, then €`cash` in cash. */
-  async function tipped(cash: string) {
+  /** A €5.00 dish and a €10.00 wine: €10.00 and a €3.00 tip by card, then another guest's €`rest`. */
+  async function tipped(rest: string, pay = {}) {
     const box = await provisionOldBox(main.db);
     const { advances, ok } = on(box);
     const billId = await advances.seatedTakeaway("Small plate", "Wine");
     const tip = { tip: "3.00", addedTip: "3.00" };
     ok(await advances.cash(billId, "10.00", { ...READER, ...tip, ownReceipt: true }));
-    ok(await advances.cash(billId, cash));
+    ok(await advances.cash(billId, rest, pay));
     return { box, billId, receipt: (await advances.advancesOf(billId))[0]! };
   }
 
@@ -573,16 +573,17 @@ describe("a tip added when paying by card for a separate receipt", () => {
     ]);
   });
 
-  it("is used on a reopened bill while that receipt is being corrected", async () => {
-    const { box, billId, receipt } = await tipped("5.00");
+  it("is used with another guest's card tip on a reopened bill while that receipt is being corrected", async () => {
+    const ordinary = { ...READER, tip: "2.00", addedTip: "2.00" };
+    const { box, billId, receipt } = await tipped("5.00", ordinary);
     await on(box).reopen(billId);
     await on(box).onAdvance.cancel(billId, "Wine");
     await post(box, `/api/working-orders/${billId}/overpaid/keep-as-tip`, { overpaid: "10.00" });
-    await add(box, billId, "Soup bowl");
+    await add(box, billId, "Burger");
     expect(await inTx(box.venue, (tx) => openCorrectionOf(tx, receipt))).toBeDefined();
-    // €5.00 was kept on the card, so €8.00 takes its €3.00 tip as well.
-    await payTip(box, billId, "8.00");
-    expect(await balance(box, billId)).toMatchObject({ outstanding: "1.00", tips: "5.00" });
+    // All of it: €10.00 kept, and the tips of €3.00 and €2.00.
+    await payTip(box, billId, "15.00");
+    expect(await balance(box, billId)).toMatchObject({ outstanding: "1.50", tips: "0.00" });
   });
 });
 
