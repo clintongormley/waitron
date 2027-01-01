@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { page } from "vitest/browser";
 import type { WtToast } from "@waitron/ui";
 import {
@@ -143,6 +143,11 @@ it.each([
 it.each(["en-GB", "es-ES"] as const)(
   "never splits a written time across two lines in the alert pop-up (%s)",
   async (locale) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    vi.setSystemTime(new Date("2026-11-20T12:00:00Z"));
     const { el, api, listAlerts } = await mountShell(locale, []);
     await expect.poll(() => listAlerts.mock.calls.length).toBeGreaterThan(0);
     listAlerts.mockResolvedValue({ visible: true, alerts: [clock] });
