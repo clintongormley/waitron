@@ -1506,3 +1506,60 @@ it("a step that fails because it was stopped ends the loop without reporting an 
     await f.close();
   }
 });
+
+it("waits for bulk release and returns drafts privately in order, skipping a cancelled request", async () => {
+  const f = await connected();
+  try {
+    await venue(["STAFF Bread"]);
+    await inTx((tx) => startSuggestionRun(tx, context));
+    const runner = createContentSuggestionRunner(deps(f));
+    const cancelled = new AbortController();
+    const served: string[] = [];
+    const first = runner
+      .draft(OTHER_BODY, new AbortController().signal)
+      .then((names) => served.push(names.en!));
+    const dropped = runner.draft(OTHER_BODY, cancelled.signal);
+    cancelled.abort();
+    await expect(dropped).rejects.toMatchObject({ name: "AbortError" });
+    const last = runner
+      .draft(OTHER_BODY.replace("STAFF Other", "STAFF Soup"), new AbortController().signal)
+      .then((names) => served.push(names.en!));
+    expect(runner.hasDrafts()).toBe(true);
+    await runToIdle(runner);
+    await Promise.all([first, last]);
+    expect(served).toEqual(["EN STAFF Other", "EN STAFF Soup"]);
+    const job = [SUBMIT, STATUS, STATUS, COLLECT, RELEASE];
+    expect(actions(f)).toEqual([...job, ...job, ...job]);
+    expect(await suggestions()).toMatchObject([{ text: "EN STAFF Bread" }]);
+    expect(await inTx((tx) => tx.select().from(contentSuggestionJobs))).toHaveLength(1);
+    expect(runner.hasDrafts()).toBe(false);
+  } finally {
+    await f.close();
+  }
+});
+
+it("abandons a running draft on disconnect and releases a failed job before serving the next request", async () => {
+  const f = await connected();
+  try {
+    await venue([]);
+    const runner = createContentSuggestionRunner(deps(f));
+    const client = new AbortController();
+    const active = runner.draft(OTHER_BODY, client.signal);
+    await runner.step();
+    client.abort();
+    await expect(active).rejects.toMatchObject({ name: "AbortError" });
+    await runToIdle(runner);
+    expect(actions(f)).toEqual([SUBMIT, ABANDON]);
+    f.providerDown(true);
+    const failed = expect(runner.draft(OTHER_BODY, new AbortController().signal)).rejects.toThrow();
+    await runToIdle(runner);
+    await failed;
+    expect(actions(f).at(-1)).toBe(RELEASE);
+    f.providerDown(false);
+    const next = runner.draft(OTHER_BODY, new AbortController().signal);
+    await runToIdle(runner);
+    expect(await next).toEqual({ en: "EN STAFF Other" });
+  } finally {
+    await f.close();
+  }
+});

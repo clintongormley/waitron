@@ -1,6 +1,7 @@
+import { randomUUID } from "node:crypto";
 import type { JobDefinition } from "./job-runner.js";
 import { withTransaction, type Database, type Transaction } from "@waitron/db";
-import { hasCode, isAppError, type ErrorCode } from "@waitron/shared";
+import { AppError, hasCode, isAppError, type ErrorCode } from "@waitron/shared";
 import {
   readActiveSuggestionJob,
   recordSuggestionJobEnded,
@@ -177,10 +178,56 @@ export function createContentSuggestionRunner(deps: ContentSuggestionRunnerDeps)
     }
   }
 
+  const drafts = new Set<(signal?: AbortSignal) => Promise<RunnerStep>>();
+
+  function draft(body: string, client: AbortSignal): Promise<Record<string, string>> {
+    return new Promise((resolve, reject) => {
+      client.throwIfAborted();
+      const id = randomUUID();
+      let started = false;
+      let jobId: string | undefined;
+      function cancel() {
+        if (!started) drafts.delete(advance);
+        reject(client.reason);
+      }
+      async function advance(signal?: AbortSignal): Promise<RunnerStep> {
+        let finished = false;
+        try {
+          client.throwIfAborted();
+          if (!jobId) {
+            if ((await deps.connection.translationService()) !== "on")
+              throw new AppError("cloud.not_configured", {});
+            client.throwIfAborted();
+            started = true;
+            jobId = (await translation.submit(id, body, signal)).jobId;
+            return "again";
+          }
+          const { state } = await translation.status(jobId, signal);
+          if (state === "queued" || state === "running") return "wait";
+          const page = state === "done" ? await translation.collect(jobId, 0, signal) : null;
+          await translation.release(jobId, signal);
+          finished = true;
+          const result = page?.results[0];
+          if (!result) throw new AppError("cloud.request_unavailable", {});
+          resolve(result.names);
+        } catch (error) {
+          if (started && !finished && !submitRefusal(error))
+            await translation.abandon(id, signal).catch(() => undefined);
+          reject(error);
+        }
+        client.removeEventListener("abort", cancel);
+        drafts.delete(advance);
+        return "again";
+      }
+      client.addEventListener("abort", cancel, { once: true });
+      drafts.add(advance);
+    });
+  }
+
   async function step(signal?: AbortSignal): Promise<RunnerStep> {
     if (!deps.isPrimary()) return "idle";
     const job = await withTransaction(deps.db, (tx) => readActiveSuggestionJob(tx));
-    if (!job) return "idle";
+    if (!job) return drafts.values().next().value?.(signal) ?? "idle";
     // A refusal that keeps coming back would otherwise hold the run open, refusing every new one. A
     // job made more than its lifetime ahead of now was made before the clock stepped back.
     const age = now().getTime() - Date.parse(job.createdAt);
@@ -203,7 +250,7 @@ export function createContentSuggestionRunner(deps: ContentSuggestionRunnerDeps)
       : release(job, job.cloudJobId, signal);
   }
 
-  return { step };
+  return { step, draft, hasDrafts: () => drafts.size > 0 };
 }
 
 export type ContentSuggestionRunner = ReturnType<typeof createContentSuggestionRunner>;

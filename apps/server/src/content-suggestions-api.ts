@@ -9,6 +9,7 @@ import {
   requireManagementSession,
 } from "@waitron/server-kit";
 import {
+  buildDraftSuggestionJob,
   countOfferedSuggestions,
   readTranslationEditorSettings,
   discardContentSuggestion,
@@ -89,6 +90,34 @@ export function mountContentSuggestionsApi(
   const service = async () =>
     deps.connection ? deps.connection.translationService() : ("not_connected" as const);
 
+  const connection = deps.connection;
+  const runner = connection?.translation
+    ? createContentSuggestionRunner({
+        ...deps,
+        connection: {
+          translation: connection.translation,
+          translationService: connection.translationService,
+        },
+      })
+    : undefined;
+
+  app.post(`${PATH}/item`, (c) =>
+    run(c, log, async () => {
+      const sessionId = requireManagementSession(c);
+      const body = await readRawJsonBody<unknown>(c);
+      const available = await service();
+      const job = await withTransaction(deps.db, async (tx) => {
+        await authorize(tx, sessionId);
+        if (!deps.isPrimary()) throw new AppError("cloud.not_primary", {});
+        if (available !== "on" || !runner) throw new AppError("cloud.not_configured", {});
+        return buildDraftSuggestionJob(tx, deps.context, body);
+      });
+      const reply = runner!.draft(JSON.stringify(job), c.req.raw.signal);
+      deps.wake();
+      return c.json({ names: await reply });
+    }),
+  );
+
   app.post(
     `${PATH}/jobs`,
     bodyLimit({
@@ -106,6 +135,7 @@ export function mountContentSuggestionsApi(
           const { authority } = await authorize(tx, sessionId);
           if (available !== "on") throw new AppError("cloud.not_configured", {});
           if (!deps.isPrimary()) throw new AppError("cloud.not_primary", {});
+          if (runner?.hasDrafts()) throw new AppError("content.suggestion_job_running", {});
           const kinds = translationKindsFor(authority, deps.context);
           const run = await startSuggestionRun(tx, deps.context, undefined, kinds);
           if (!run) return null;
@@ -152,13 +182,5 @@ export function mountContentSuggestionsApi(
     }),
   );
 
-  const connection = deps.connection;
-  if (!connection?.translation) return;
-  return createContentSuggestionRunner({
-    ...deps,
-    connection: {
-      translation: connection.translation,
-      translationService: connection.translationService,
-    },
-  });
+  return runner;
 }
