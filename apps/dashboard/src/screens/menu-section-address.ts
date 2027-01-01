@@ -79,7 +79,7 @@ export function placesOf(structure: MenuStructure | null, listId: string): MenuS
   return found ? [found] : [];
 }
 
-function structurePath(
+export function structurePath(
   menu: string,
   section: string | null,
   filter: "clashes" | null,

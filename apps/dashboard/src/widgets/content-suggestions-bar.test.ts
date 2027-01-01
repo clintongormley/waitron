@@ -233,9 +233,13 @@ it.each([
   ["a run was refused", { run: run({ state: "refused", code: CONSENT }) }, false, "primary", false],
   ["its own request is being sent", { busy: true }, true, "primary", true],
   ["a refusal is shown", { error: "Refused." }, false, "primary", false],
-] as const)("draws the button when %s", async (_name, props, disabled, variant, loading) => {
+] as const)("draws the button when %s", async (_name, props, inactive, variant, loading) => {
   const { el } = await mount(props as Partial<ContentSuggestionsBar>);
-  expect(button(el).disabled).toBe(disabled);
+  const native = button(el).shadowRoot!.querySelector("button")!;
+  expect(native.disabled).toBe(el.service !== "on");
+  expect(native.getAttribute("aria-disabled")).toBe(
+    inactive && el.service === "on" ? "true" : null,
+  );
   expect(button(el).getAttribute("variant")).toBe(variant);
   expect(button(el).loading).toBe(loading);
 });
@@ -257,8 +261,10 @@ it("asks nothing when its button is clicked while it cannot act", async () => {
   const { el } = await mount({ run: RUNNING });
   const asked = vi.fn();
   el.addEventListener("translate-all", asked);
-  // A click on the host reaches the bar's listener even though the inner button is disabled.
-  button(el).click();
+  const native = button(el).shadowRoot!.querySelector("button")!;
+  native.focus();
+  expect(native.matches(":focus")).toBe(true);
+  native.click();
   await el.updateComplete;
   expect(asked).not.toHaveBeenCalled();
 });

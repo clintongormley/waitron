@@ -192,7 +192,8 @@ export class ContentSuggestionsBar extends LitElement {
               class="start"
               data-test="translate-all"
               variant=${!this.page && (ready || this.busy) ? "primary" : "secondary"}
-              ?disabled=${!ready}
+              ?disabled=${this.service !== "on"}
+              ?unavailable=${this.service === "on" && runActive(this.run)}
               ?loading=${this.busy}
               @click=${this.#press}
               >${t("suggestions.translate_all")}</wt-button

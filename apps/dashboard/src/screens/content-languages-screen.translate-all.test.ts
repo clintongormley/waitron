@@ -176,12 +176,16 @@ describe("Translate all on the Translations page", () => {
     const { el } = await mount({ startContentSuggestions });
     await vi.waitFor(() => expect(bar(el).service).toBe("on"));
     await drawn(el);
-    await userEvent.click(button(el));
+    const native = button(el).shadowRoot!.querySelector("button")!;
+    native.focus();
+    await userEvent.keyboard("{Enter}");
     await drawn(el);
     expect(startContentSuggestions).toHaveBeenCalledOnce();
     expect(startContentSuggestions).toHaveBeenCalledWith();
     expect(bar(el).busy).toBe(true);
     expect(button(el).loading).toBe(true);
+    expect(native.matches(":focus")).toBe(true);
+    expect(native.getAttribute("aria-disabled")).toBe("true");
     expect(button(el).getAttribute("variant")).toBe("secondary");
     bar(el).dispatchEvent(new CustomEvent("translate-all", { bubbles: true, composed: true }));
     expect(startContentSuggestions).toHaveBeenCalledOnce();
@@ -189,7 +193,8 @@ describe("Translate all on the Translations page", () => {
     await vi.waitFor(() => expect(bar(el).busy).toBe(false));
     await drawn(el);
     expect(bar(el).run?.state).toBe("sending");
-    expect(button(el).disabled).toBe(true);
+    expect(native.matches(":focus")).toBe(true);
+    expect(native.getAttribute("aria-disabled")).toBe("true");
     expect(button(el).getAttribute("variant")).toBe("secondary");
   });
 

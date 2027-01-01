@@ -22,7 +22,8 @@ import {
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-button.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
-import { leftToBrowser, setMenuAddress } from "../navigation.js";
+import { leftToBrowser, optionEditorPath, setMenuAddress } from "../navigation.js";
+import { structurePath } from "../screens/menu-section-address.js";
 import { descriptionHint, inheritedValue, optionalTextFields } from "./form-fields.js";
 import type { TranslationDrafts } from "./content-translations-model.js";
 
@@ -68,14 +69,14 @@ export function translationEditorHref(
     case "option_list":
       return `/options/list/${encodePathSegment(row.id)}`;
     case "option_label":
-      return `/options/list/${encodePathSegment(row.parent?.id ?? "")}`;
+      return optionEditorPath(row.parent?.id ?? "", row.id);
     case "extra_list":
       return `/extras/list/${encodePathSegment(row.id)}`;
     case "set_menu":
       return setMenuAddress(row.parent?.id ?? "");
     case "section":
       if (row.parent?.kind === "set_menu") return setMenuAddress(row.parent.id);
-      return `/menus/menu/${parent}/view/structure`;
+      return structurePath(row.parent?.id ?? "", null, null, { key: "edit-section", id: row.id });
     case "menu":
     case "included_menu":
       return `/menus/menu/${parent}/view/structure`;
