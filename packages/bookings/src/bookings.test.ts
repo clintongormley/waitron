@@ -1,5 +1,5 @@
 import { bookingsOnDay, listBookings } from "./booking-list.js";
-import { bookingSlot, keptFor, paintDay } from "./testing/booking-slot.js";
+import { bookingSlot, keptFor, paintDay, sittings } from "./testing/booking-slot.js";
 import { seedPerson } from "@waitron/db/testing/seed.js";
 import { bookingTableNames, decimal } from "@waitron/shared";
 import { randomUUID } from "node:crypto";
@@ -679,17 +679,19 @@ describe("a booking's end where its hours are painted", () => {
   const until = async (id: string) =>
     (await scoped((tx) => getBooking(tx, id)))!.untilAt.slice(11, 16);
 
-  async function paintedRooms() {
+  async function paintedRooms(
+    hours: Parameters<typeof paintDay>[3] = {
+      "13:00-16:00": keptFor(90),
+      "20:00-23:00": keptFor(150),
+    },
+  ) {
     const { createdBy } = await setupVenue();
     const [first, second] = await scoped(async (tx) => {
       const rooms = await tx
         .insert(departments)
         .values(["Room", "Roof"].map((name) => ({ name, tradingName: name })))
         .returning();
-      await paintDay(tx, rooms[0]!.id, DAY, {
-        "13:00-16:00": keptFor(90),
-        "20:00-23:00": keptFor(150),
-      });
+      await paintDay(tx, rooms[0]!.id, DAY, hours);
       await paintDay(tx, rooms[1]!.id, DAY, { "13:00-23:00": keptFor(180) });
       return rooms.map(({ id }) => id);
     });
@@ -709,7 +711,7 @@ describe("a booking's end where its hours are painted", () => {
     };
     const change = (id: string, patch: Parameters<typeof updateBooking>[2]) =>
       scoped((tx) => updateBooking(tx, id, patch));
-    return { book, change, second };
+    return { book, change, first, second };
   }
 
   it("is the painted stay, again at a new time, unless staff set it", async () => {
@@ -749,6 +751,40 @@ describe("a booking's end where its hours are painted", () => {
     expect(await end(sent)).toEqual(["15:30", true]);
     await change(sent, { bookingTime: "20:00" });
     expect(await end(sent)).toEqual(["22:30", false]);
+  });
+
+  describe("at the day's last sitting", () => {
+    const lastAt14 = { "13:00-16:00": sittings("13:00", "14:00") };
+    const openEnded = async (id: string) =>
+      (await scoped((tx) => tx.select().from(bookings).where(eq(bookings.id, id))))[0]!.openEnded;
+
+    it("is stored as open, unless staff set it", async () => {
+      const { book } = await paintedRooms(lastAt14);
+      expect(await openEnded(await book())).toBe(true);
+      expect(await openEnded(await book("15:30"))).toBe(false);
+    });
+
+    it("is stored as open when the booking moves there, until staff set it", async () => {
+      const { book, change } = await paintedRooms(lastAt14);
+      const id = await book();
+      await change(id, { bookingTime: "13:00" });
+      expect(await openEnded(id)).toBe(false);
+      await change(id, { bookingTime: "14:00" });
+      expect(await openEnded(id)).toBe(true);
+      await change(id, { partySize: 3 });
+      expect(await openEnded(id)).toBe(true);
+      await change(id, { until: "15:30" });
+      expect(await openEnded(id)).toBe(false);
+    });
+
+    it("follows a change of department alone", async () => {
+      const { book, change, first, second } = await paintedRooms(lastAt14);
+      const id = await book();
+      await change(id, { departmentId: second });
+      expect(await openEnded(id)).toBe(false);
+      await change(id, { departmentId: first });
+      expect(await openEnded(id)).toBe(true);
+    });
   });
 });
 

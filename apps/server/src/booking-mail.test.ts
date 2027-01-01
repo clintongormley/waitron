@@ -1,15 +1,20 @@
 import { randomUUID } from "node:crypto";
 import { asc, eq } from "drizzle-orm";
+import { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   bookings,
+  BOOKINGS_PERMISSIONS,
+  BOOKINGS_ROUTES,
   bookingTables,
   ONLINE_BOOKING_SETTINGS,
   queueBookingEmail,
 } from "@waitron/bookings";
 import {
   bookingSlot,
+  paintDay,
   seedBooking,
+  sittings,
   type BookingSeed,
 } from "@waitron/bookings/testing/booking-slot.js";
 import {
@@ -25,15 +30,21 @@ import {
 } from "@waitron/db";
 import { seedPerson, seedVenue, seedVenueSettings, seedZone } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { registerModulePermissions, startManagementSession } from "@waitron/identity";
+import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import * as media from "@waitron/media";
+import type { CoreServices } from "@waitron/module";
+import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { writeDepartmentReceipt } from "@waitron/venue-service";
 import { bookingMails } from "./booking-mail.js";
+import { bookingRoom } from "./booking-room.js";
 import type { CloudEmailGrant } from "./cloud-email.js";
 import { abandonMailClaims, runMailPass, type MailSenderDeps } from "./mail-sender.js";
 import { setMailLogo } from "./testing/mail-logo.js";
 
 vi.mock("@waitron/media", { spy: true });
+registerModulePermissions(BOOKINGS_PERMISSIONS);
 
 const suite = useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
@@ -94,6 +105,32 @@ const queue = (id: string, kind: Exclude<BookingMailKind, "booking_reminder">, m
   scoped((tx) => queueBookingEmail(tx, id, kind, { now: new Date(), message }));
 const update = (id: string, values: Partial<typeof bookings.$inferInsert>) =>
   suite.db.update(bookings).set(values).where(eq(bookings.id, id));
+
+/** Staff save a booking for the evening of 12 January, with the box's own room. */
+async function staffBook(slot: { bookingTime: string; until?: string }) {
+  const { token } = await scoped(async (tx) => {
+    const [manager] = await seedPersons(tx, { displayName: "The Manager", role: "manager" });
+    return startManagementSession(tx, { method: "password", personId: manager!.id });
+  });
+  const app = new Hono();
+  const core = { bookingRoom, bookingTableOffLayout: async () => undefined };
+  BOOKINGS_ROUTES.mount(app, { db: suite.db, cfg: {}, core: core as unknown as CoreServices }, log);
+  const ask = async (method: string, path: string, body: object, status: number) => {
+    const headers = {
+      cookie: `${MANAGEMENT_COOKIE}=${token}`,
+      "content-type": "application/json",
+    };
+    const url = `/management-api/bookings${path}`;
+    const res = await app.request(url, { method, headers, body: JSON.stringify(body) });
+    const text = await res.text();
+    expect(res.status, text).toBe(status);
+    return text;
+  };
+  const guest = { bookingDate: "2027-01-12", partySize: 4, contactName: "Laura Vega" };
+  const { id } = JSON.parse(await ask("POST", "", { ...guest, ...slot }, 201)) as { id: string };
+  await update(id, { email: PRIVATE[0], language: "en" });
+  return { id, change: (patch: object) => ask("PATCH", `/${id}`, patch, 204) };
+}
 
 const deps = (extra: Partial<MailSenderDeps> = {}): MailSenderDeps => ({
   db: suite.db,
@@ -238,6 +275,33 @@ describe("a booking guest's emails", () => {
         "You can change this booking until 22:15 on Sat 16 Jan. If you’re late, we hold your table for 15 minutes.",
         "When  Saturday night, 00:15 (Sun\u00a017\u00a0Jan)",
       ]),
+    );
+  });
+
+  it("shows no end for staff's booking at the last sitting, until they set one", async () => {
+    await scoped((tx) =>
+      paintDay(tx, departmentId, "2027-01-12", { "19:00-23:00": sittings("19:00", "21:00") }),
+    );
+    const { id, change } = await staffBook({ bookingTime: "21:00" });
+    await queue(id, "booking_confirmed");
+    await sendAt(NOW);
+    await change({ until: "22:30" });
+    await sendAt(NOW);
+    expect(sent().map(({ text }) => /^When {2}(.*)$/m.exec(String(text))![1])).toEqual([
+      "Tue 12 Jan 2027 21:00",
+      "Tue 12 Jan 2027 21:00\u2060–\u206022:30",
+    ]);
+  });
+
+  it("tells the guest of a new time when the end staff set stays the same", async () => {
+    const { id, change } = await staffBook({ bookingTime: "21:00", until: "22:30" });
+    const ends = () => suite.db.select({ until: bookings.untilAt }).from(bookings);
+    const before = await ends();
+    await change({ bookingTime: "21:30" });
+    expect(before).toEqual([{ until: "2027-01-12T21:30:00.000Z" }]);
+    expect(await ends()).toEqual(before);
+    expect(await suite.db.select().from(outgoingMail)).toContainEqual(
+      expect.objectContaining({ kind: "booking_changed", subjectId: id, status: "pending" }),
     );
   });
 

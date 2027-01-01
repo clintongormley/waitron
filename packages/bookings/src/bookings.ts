@@ -3,7 +3,7 @@ import "./errors.js";
 import { bookingsWhere, heldTables, insertTables } from "./booking-rows.js";
 export { bookingsWhere, heldTables };
 import { SAVE_STEPS, settleRoom } from "./settle-room.js";
-import { usualStay, usualStayAt } from "./stay.js";
+import { stayOn, usualStayAt } from "./stay.js";
 import { venueWallClockAt } from "./wall-clock.js";
 import { queueBookingEmail } from "./online/guest-mail.js";
 import { createHash } from "node:crypto";
@@ -236,12 +236,14 @@ async function stayFrom(
   const { businessDay, instant, time } = arrival;
   const usual = () =>
     departmentId === null
-      ? usualStay(instant)
+      ? stayOn(null, time, instant)
       : usualStayAt(tx, { departmentId, businessDay, time, arrival: instant });
+  const end =
+    arrival.untilAt === null ? await usual() : { untilAt: arrival.untilAt, openEnded: false };
   return {
     businessDay,
     arrivesAt: instant.toISOString(),
-    untilAt: arrival.untilAt ?? (await usual()).untilAt,
+    ...end,
     untilSet: arrival.untilAt !== null,
   };
 }
@@ -502,8 +504,7 @@ async function editedStay(
     return { stay: undefined, lostUntil: null };
   const arrival = new Date(arrivesAt);
   const at = { departmentId, businessDay, time: bookingTime, arrival };
-  const { untilAt } = await usualStayAt(tx, at);
-  return { stay: { businessDay, arrivesAt, untilAt }, lostUntil: null };
+  return { stay: { businessDay, arrivesAt, ...(await usualStayAt(tx, at)) }, lostUntil: null };
 }
 
 /** The stay a new or edited booking gets at a date and time, before anything else is known. */
