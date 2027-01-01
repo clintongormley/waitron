@@ -46,6 +46,7 @@ beforeEach(() => {
   sessionStorage.removeItem("waitron.payments.readers.table");
 });
 afterEach(cleanupWidgets);
+afterAll(() => sessionStorage.removeItem("waitron.payments.readers.table"));
 
 registerCatalogue({
   en: { "test.acme.name": "Acme Pay", "test.zeta.name": "Zeta Pay", "test.pattern.name": "Pay $&" },
