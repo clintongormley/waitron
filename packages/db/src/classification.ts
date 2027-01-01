@@ -487,49 +487,50 @@ const RELATED: Record<string, ChangeSource["related"]> = {
   party_tables: [{ type: "parties", column: "party_id" }],
 };
 
+const QUIET: Record<string, ChangeSource["quiet"]> = {
+  dining_tables: {
+    type: "dining_tables.today",
+    columns: [
+      "on_floor",
+      "today_seats",
+      "today_fixed",
+      "today_x",
+      "today_y",
+      "today_width",
+      "today_height",
+      "today_shape",
+      "today_rotation",
+      "taken_off",
+      "taken_off_at",
+      "today_name",
+      "merge_id",
+      "merge_before_x",
+      "merge_before_y",
+      "merge_before_rotation",
+    ],
+  },
+  floor_zones: {
+    type: "floor_zones.today",
+    columns: [
+      "today_business_day",
+      "today_revision",
+      "today_set_id",
+      "today_layout_revision",
+      "today_occurrence",
+    ],
+  },
+  devices: {
+    type: "devices.seen",
+    columns: ["last_seen_at", "battery_level", "battery_charging", "battery_reported_at"],
+  },
+};
+
 export const CORE_CHANGE_SOURCES: readonly ChangeSource[] = CORE_OWN_CLASSIFICATION.filter(
   ({ table }) => !NOT_CHANGE_SOURCES.has(table),
 ).map(({ table }) => ({
   table,
   type: table === "settings" ? SETTINGS_CHANGE_TYPE : table,
   ...(table === "settings" ? { typeSuffixColumn: "module" } : {}),
-  ...(table === "dining_tables"
-    ? {
-        quiet: {
-          type: "dining_tables.today",
-          columns: [
-            "on_floor",
-            "today_seats",
-            "today_fixed",
-            "today_x",
-            "today_y",
-            "today_width",
-            "today_height",
-            "today_shape",
-            "today_rotation",
-            "taken_off",
-            "taken_off_at",
-            "today_name",
-            "merge_id",
-            "merge_before_x",
-            "merge_before_y",
-            "merge_before_rotation",
-          ],
-        },
-      }
-    : table === "floor_zones"
-      ? {
-          quiet: {
-            type: "floor_zones.today",
-            columns: [
-              "today_business_day",
-              "today_revision",
-              "today_set_id",
-              "today_layout_revision",
-              "today_occurrence",
-            ],
-          },
-        }
-      : {}),
+  ...(QUIET[table] ? { quiet: QUIET[table] } : {}),
   related: RELATED[table] ?? [],
 }));

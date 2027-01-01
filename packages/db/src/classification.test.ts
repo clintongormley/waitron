@@ -71,6 +71,12 @@ describe("CORE_CHANGE_SOURCES", () => {
       ],
     });
   });
+  it("declares exactly the columns a device's check-in writes as quiet", () => {
+    expect(CORE_CHANGE_SOURCES.find((source) => source.table === "devices")?.quiet).toEqual({
+      type: "devices.seen",
+      columns: ["last_seen_at", "battery_level", "battery_charging", "battery_reported_at"],
+    });
+  });
   it("declares settings changes by module", () => {
     expect(CORE_CHANGE_SOURCES).toContainEqual({
       table: "settings",

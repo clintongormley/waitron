@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import { eq } from "drizzle-orm";
+import { devices } from "./schema/devices.js";
 import { menus } from "./schema/menus.js";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ResourceChange } from "@waitron/shared";
@@ -8,6 +10,7 @@ import { CORE_CHANGE_SOURCES } from "./classification.js";
 import { CORE_MIGRATIONS } from "./migrations.js";
 import { withTransaction } from "./tenancy.js";
 import type { Transaction } from "./client.js";
+import { seedDevice, seedTaxpayer, seedVenue } from "./testing/seed.js";
 import { useVenueDb } from "./testing/venue-db.js";
 
 async function insertMenu(tx: Transaction): Promise<string> {
@@ -80,5 +83,31 @@ describe("the change log", () => {
     // `seen` is the control: the change WAS delivered, to the listener still registered.
     expect(seen).toHaveLength(1);
     expect(dropped).toEqual([]);
+  });
+
+  it.each([
+    ["last seen", { lastSeenAt: "2027-01-02T10:00:00.000Z" }, "devices.seen"],
+    [
+      "battery",
+      { batteryLevel: 40, batteryCharging: true, batteryReportedAt: "2027-01-02T10:00:00.000Z" },
+      "devices.seen",
+    ],
+    ["name", { label: "Bar till" }, "devices"],
+    [
+      "name and last seen together",
+      { label: "Bar till", lastSeenAt: "2027-01-02T10:00:00.000Z" },
+      "devices",
+    ],
+    ["active mark", { active: false }, "devices"],
+  ])("publishes the right type when a device's %s is written", async (_what, values, type) => {
+    await seedTaxpayer(suite.db);
+    await seedVenue(suite.db);
+    const { deviceId } = await withTransaction(suite.db, (tx) => seedDevice(tx));
+    const seen = collect();
+    await withTransaction(suite.db, async (tx) => {
+      await tx.update(devices).set(values).where(eq(devices.id, deviceId));
+    });
+    const notice = { resources: [{ type, id: deviceId }] };
+    expect(seen).toEqual([notice, notice]); // An update announces the old row, then the new one.
   });
 });
