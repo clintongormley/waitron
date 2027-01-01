@@ -21,7 +21,7 @@ import {
   type Run as ContractRun,
 } from "./contract-hours.js";
 import type { ContractHours } from "./contract-hours.js";
-import { combineChanges, payrollAdjustments } from "./hours-totals-payroll.js";
+import { closedPayrollTotals, combineChanges, payrollAdjustments } from "./hours-totals-payroll.js";
 import { hoursDifferences } from "./hours-differences.js";
 import { difference, hoursOwed, payrollMonth, totalHours } from "./hours-owed.js";
 import type { GivenMonth, HoursOwed, OwedMonth } from "./hours-owed.js";
@@ -650,16 +650,8 @@ export async function previewHolidays(
 ) {
   const month = monthOf(latest(today, ...requests.map((row) => row.endsOn)));
   const personIds = [...new Set(requests.map((row) => row.personId))];
-  const { venue, persons } = await totalsData(
-    tx,
-    {
-      month,
-      personIds,
-      now,
-      policy: await readPaidBreakPolicy(tx),
-    },
-    true,
-  );
+  const policy = await readPaidBreakPolicy(tx);
+  const { venue, persons } = await totalsData(tx, { month, personIds, now, policy }, true);
   const byId = new Map(persons.map((person) => [person.personId, person]));
   return requests.map((request) => holidayBalances(venue, byId.get(request.personId)!, request));
 }
@@ -963,40 +955,10 @@ function totalsForMonth(
       runs: runs.map(({ totals }) => totals),
     };
   });
-  if (saved) {
-    const selected = new Map(saved.people.map((row) => [row.personId, row]));
-    return people
-      .filter((person) => personIds || selected.has(person.personId))
-      .map((person) => {
-        const frozen = selected.get(person.personId);
-        if (!frozen)
-          return {
-            ...person,
-            hasContract: false,
-            month: personMonth(
-              venue,
-              { personId: person.personId, worked: [], rota: [] },
-              month,
-              [],
-            ),
-          };
-        for (const run of person.runs) {
-          const original = frozen.runs.find((r) =>
-            r.employmentIds.some((id) => run.employmentIds.includes(id)),
-          );
-          if (original) {
-            run.payroll = original.payroll;
-            run.payrollHolidayDays = original.payrollHolidayDays;
-            if (original.payrollChanges) run.payrollChanges = original.payrollChanges;
-          }
-        }
-        return {
-          ...person,
-          month: frozen.month,
-          hasContract: frozen.hasContract,
-        };
-      });
-  }
+  if (saved)
+    return closedPayrollTotals(people, saved, personIds, (personId) =>
+      personMonth(venue, { personId, worked: [], rota: [] }, month, []),
+    );
   if (personIds !== undefined) return people;
   if (venue.closing) {
     const { rows } = venue.closing;

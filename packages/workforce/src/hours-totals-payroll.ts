@@ -1,5 +1,6 @@
 import type { GivenMonth, HoursOwed } from "./hours-owed.js";
-import type { RunTotals } from "./hours-totals-types.js";
+import type { SavedPayroll } from "./payroll-months.js";
+import type { PersonMonth, PersonTotals, RunTotals } from "./hours-totals-types.js";
 import { sum } from "./hours-year.js";
 
 type Changes = NonNullable<RunTotals["payrollChanges"]>;
@@ -38,4 +39,39 @@ export function payrollAdjustments(
   }
   for (const row of carried) lines.push({ ...row, minutes: -row.minutes });
   return combineChanges(lines);
+}
+
+export function closedPayrollTotals(
+  people: PersonTotals[],
+  saved: SavedPayroll,
+  personIds: readonly string[] | undefined,
+  emptyMonth: (personId: string) => PersonMonth,
+) {
+  const selected = new Map(saved.people.map((row) => [row.personId, row]));
+  return people
+    .filter((person) => personIds || selected.has(person.personId))
+    .map((person) => {
+      const frozen = selected.get(person.personId);
+      if (!frozen)
+        return {
+          ...person,
+          hasContract: false,
+          month: emptyMonth(person.personId),
+        };
+      for (const run of person.runs) {
+        const original = frozen.runs.find((r) =>
+          r.employmentIds.some((id) => run.employmentIds.includes(id)),
+        );
+        if (original) {
+          run.payroll = original.payroll;
+          run.payrollHolidayDays = original.payrollHolidayDays;
+          if (original.payrollChanges) run.payrollChanges = original.payrollChanges;
+        }
+      }
+      return {
+        ...person,
+        month: frozen.month,
+        hasContract: frozen.hasContract,
+      };
+    });
 }
