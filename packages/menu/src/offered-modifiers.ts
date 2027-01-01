@@ -54,6 +54,14 @@ async function walkAttachedModifiers(
   const attachments = await readProductModifiers(tx, productIds);
 
   const extrasByProduct = await readProductExtras(tx, productIds, attachments);
+  const optionsByProduct = await optionsForAttachments(tx, attachments);
+  return { attachments, extrasByProduct, optionsByProduct };
+}
+
+export async function optionsForAttachments(
+  tx: Transaction,
+  attachments: ReadonlyMap<string, ProductModifierRef[]>,
+): Promise<Map<string, OptionList[]>> {
   const optionLists = new Map(
     (
       await readOptionListsByIds(tx, [
@@ -65,7 +73,7 @@ async function walkAttachedModifiers(
       ])
     ).map((list) => [list.id, list]),
   );
-  const optionsByProduct = new Map(
+  return new Map(
     [...attachments].map(([productId, refs]): [string, OptionList[]] => [
       productId,
       refs.flatMap((ref) => {
@@ -74,7 +82,6 @@ async function walkAttachedModifiers(
       }),
     ]),
   );
-  return { attachments, extrasByProduct, optionsByProduct };
 }
 
 /** The `products` columns an offered extras item borrows — everything its own row deliberately does

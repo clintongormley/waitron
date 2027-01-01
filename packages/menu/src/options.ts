@@ -1,12 +1,6 @@
 import { alias } from "drizzle-orm/sqlite-core";
-import { and, eq, inArray, isNotNull, notInArray, sql } from "drizzle-orm";
-import {
-  optionLabels,
-  optionLists,
-  productModifiers,
-  products,
-  type Transaction,
-} from "@waitron/db";
+import { and, eq, inArray, notInArray } from "drizzle-orm";
+import { optionLabels, optionLists, productModifiers, type Transaction } from "@waitron/db";
 import { AppError, newRowId, type ContentLanguages } from "@waitron/shared";
 import {
   parseOptionListInput,
@@ -20,6 +14,7 @@ import {
   mergeOptionalTranslations,
   validateOptionalTranslations,
 } from "./optional-translations.js";
+import { modifierProductCounts, productsWithModifier } from "./product-modifiers.js";
 import "./errors.js";
 
 // A LIST's `sort` is never written from a body (`parseOptionListInput` does not accept it), so the
@@ -80,15 +75,7 @@ export async function listOptionLists(tx: Transaction): Promise<OptionListRow[]>
     )
     .orderBy(optionLists.sort, optionLists.id);
   const withAll = await withLabels(tx, lists);
-  const productCounts = await tx
-    .select({
-      listId: productModifiers.optionListId,
-      count: sql<number>`count(distinct ${productModifiers.productId})`,
-    })
-    .from(productModifiers)
-    .where(isNotNull(productModifiers.optionListId))
-    .groupBy(productModifiers.optionListId);
-  const byProducts = new Map(productCounts.map((row) => [row.listId, row.count]));
+  const byProducts = await modifierProductCounts(tx, productModifiers.optionListId);
   return withAll.map((list) => ({ ...list, usage: { products: byProducts.get(list.id) ?? 0 } }));
 }
 
@@ -290,11 +277,5 @@ export async function optionListDependants(
   optionListId: string,
 ): Promise<OptionListDependants> {
   await assertOptionList(tx, optionListId);
-  const carrying = await tx
-    .select({ id: products.id, name: products.name })
-    .from(productModifiers)
-    .innerJoin(products, eq(products.id, productModifiers.productId))
-    .where(eq(productModifiers.optionListId, optionListId))
-    .orderBy(products.name, products.id);
-  return { products: carrying };
+  return { products: await productsWithModifier(tx, productModifiers.optionListId, optionListId) };
 }

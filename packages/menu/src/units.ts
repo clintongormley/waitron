@@ -13,7 +13,7 @@ import type { ProductUsingUnit } from "./unit-types.js";
 
 export type { ProductUsingUnit };
 import { AppError, isBuiltInUnit } from "@waitron/shared";
-import { contentLanguagesOr } from "./content-languages.js";
+import { contentLanguagesOr, savedContentLanguagesIn } from "./content-languages.js";
 import {
   mergeOptionalTranslations,
   validateOptionalTranslations,
@@ -28,7 +28,7 @@ export {
   validateUnitPrecision,
 } from "./unit-validation.js";
 import "./errors.js";
-import type { HardwareUnit, Unit, SellableUnit } from "@waitron/shared";
+import type { Unit, SellableUnit } from "@waitron/shared";
 export type { Unit, SellableUnit } from "@waitron/shared";
 
 /** The unit a product reads as when it has NO stored unit. It is NEVER written to `units` or
@@ -87,19 +87,13 @@ const UNIT_COLUMNS = {
 function toUnit({ measure, ...row }: { measure: boolean } & Omit<Unit, "measure">): Unit {
   return { ...row, ...unitMeasure(measure) };
 }
-const SELLABLE_UNIT_COLUMNS = { ...UNIT_COLUMNS, hardwareUnit: units.hardwareUnit };
+export const SELLABLE_UNIT_COLUMNS = { ...UNIT_COLUMNS, hardwareUnit: units.hardwareUnit };
 const activeUnitProduct = and(isTopLevelProduct, eq(products.active, true));
 
-function toSellableUnit(row: {
-  id: string;
-  name: Record<string, string>;
-  precision: number;
-  abbreviation: Record<string, string>;
-  hardwareUnit: HardwareUnit | null;
-  staffName: string;
-  staffAbbreviation: string;
-  measure: boolean;
-}): SellableUnit {
+export type StoredUnit = Pick<typeof units.$inferSelect, keyof typeof SELLABLE_UNIT_COLUMNS>;
+
+export function toSellableUnit(row: StoredUnit | null): SellableUnit {
+  if (row === null) return EACH_UNIT;
   return { ...toUnit(row), hardwareUnit: row.hardwareUnit };
 }
 
@@ -179,13 +173,6 @@ export async function requireVenueUnit(tx: Transaction, unitId: string): Promise
   return unit;
 }
 
-/** Sale-facing read; the unit's code is stored data and is never inferred from editable text. */
-export async function getSellableUnit(tx: Transaction, unitId: string): Promise<SellableUnit> {
-  const [row] = await tx.select(SELLABLE_UNIT_COLUMNS).from(units).where(eq(units.id, unitId));
-  if (row === undefined) throw new AppError("unit.not_found", { unitId });
-  return toSellableUnit(row);
-}
-
 /** Resolve a legacy product choice to the retained seed unit, never to a made-up identifier. */
 export async function getSeededUnit(
   tx: Transaction,
@@ -225,12 +212,7 @@ export async function updateUnit(
       .where(eq(units.id, unitId));
     if (stored === undefined) throw new AppError("unit.not_found", { unitId });
     const { doc } = decodeSettingsRow(stored.config ?? undefined, VENUE_SETTINGS);
-    const config = contentLanguagesOr(
-      doc.contentLanguages === null
-        ? undefined
-        : { defaultLanguage: doc.defaultContentLanguage!, languages: doc.contentLanguages },
-      fallbackLanguage,
-    );
+    const config = contentLanguagesOr(savedContentLanguagesIn(doc), fallbackLanguage);
     for (const field of ["name", "abbreviation"] as const) {
       if (patch[field] !== undefined) {
         validateOptionalTranslations(patch[field]);

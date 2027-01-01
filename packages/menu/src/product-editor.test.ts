@@ -1665,6 +1665,23 @@ describe("optional product customer translations", () => {
     );
   });
 
+  it("opens an oversized description and accepts a correction to 4096 bytes", async () => {
+    const saved = await save(null, { ...input, variants: [] });
+    const limit = "é".repeat(2048);
+    const description = { en: limit + "a" };
+    await withTransaction(fx.db, (tx) =>
+      tx.update(products).set({ description }).where(eq(products.id, saved.id)),
+    );
+    const opened = await read(saved.id);
+    expect(opened.description).toEqual(description);
+    await expect(save(saved.id, opened)).rejects.toMatchObject({
+      code: "product.invalid",
+      params: { field: "description" },
+    });
+    const corrected = await save(saved.id, { ...opened, description: { en: limit } });
+    expect(corrected.description).toEqual({ en: limit });
+  });
+
   it.each([null, {}, { en: " Potatoes " }])(
     "saves Spanish blank with distinct staff and kitchen names: %j",
     async (customerName) => {

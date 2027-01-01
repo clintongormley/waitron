@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import {
   extraListItems,
   extraLists,
@@ -39,6 +39,7 @@ import {
 import { assertQuantityPrecision, EACH_UNIT_ID } from "./unit-validation.js";
 import { isEachUnit } from "./units.js";
 import { priceForExtraPortion } from "./extra-contract.js";
+import { modifierProductCounts, productsWithModifier } from "./product-modifiers.js";
 import "./errors.js";
 
 export function resolveExtraPrice(
@@ -107,15 +108,7 @@ export async function listExtraLists(tx: Transaction): Promise<ExtraListRow[]> {
     .from(extraLists)
     .orderBy(extraLists.sort, extraLists.id);
   const withAll = await withItems(tx, lists);
-  const productCounts = await tx
-    .select({
-      listId: productModifiers.extraListId,
-      count: sql<number>`count(distinct ${productModifiers.productId})`,
-    })
-    .from(productModifiers)
-    .where(isNotNull(productModifiers.extraListId))
-    .groupBy(productModifiers.extraListId);
-  const byProducts = new Map(productCounts.map((row) => [row.listId, row.count]));
+  const byProducts = await modifierProductCounts(tx, productModifiers.extraListId);
   return withAll.map((list) => ({
     ...list,
     usage: { products: byProducts.get(list.id) ?? 0 },
@@ -142,19 +135,7 @@ export async function getExtraList(tx: Transaction, extraListId: string): Promis
   return list;
 }
 
-/** The list exists — the preview path's half of the pair below. */
-async function assertExtraList(tx: Transaction, extraListId: string): Promise<void> {
-  const [list] = await tx
-    .select({ id: extraLists.id })
-    .from(extraLists)
-    .where(eq(extraLists.id, extraListId));
-  if (!list) throw new AppError("extras.not_found", { extraListId });
-}
-
 /**
- * The list exists. The write paths' half of the pair above, kept apart so a caller says which one it
- * is making.
- *
  * ## Why this stopped being a lock — the pattern for every `select … for update` in this package
  *
  * `withTransaction` (`packages/db/src/tenancy.ts`) runs its body inside the venue file's write
@@ -389,13 +370,6 @@ export async function extraListDependants(
   tx: Transaction,
   extraListId: string,
 ): Promise<ExtraListDependants> {
-  await assertExtraList(tx, extraListId);
-  // Awaited in turn, never Promise.all: they share one transaction (CLAUDE.md §3).
-  const carrying = await tx
-    .select({ id: products.id, name: products.name })
-    .from(productModifiers)
-    .innerJoin(products, eq(products.id, productModifiers.productId))
-    .where(eq(productModifiers.extraListId, extraListId))
-    .orderBy(products.name, products.id);
-  return { products: carrying };
+  await assertExtraListForWrite(tx, extraListId);
+  return { products: await productsWithModifier(tx, productModifiers.extraListId, extraListId) };
 }

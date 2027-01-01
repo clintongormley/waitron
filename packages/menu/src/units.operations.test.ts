@@ -20,13 +20,13 @@ import {
   assignProductUnit,
   createUnit,
   deleteUnit,
-  getSellableUnit,
   getUnit,
   listUnits,
   productsUsingUnit,
   reassignProductsToUnit,
   updateUnit,
 } from "./units.js";
+import { createProduct } from "./operations.js";
 import { assertQuantityPrecision } from "./units.js";
 
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
@@ -530,10 +530,11 @@ describe("unit operations", () => {
 describe("what a unit operation refuses for an id that names nothing", () => {
   const MISSING = "00000000-0000-4000-8000-0000000000bb";
 
-  it("refuses to read, sell by, update or delete a unit no row holds", async () => {
+  it("refuses to read, create a product with, update or delete a unit no row holds", async () => {
     const attempts: ((tx: Transaction) => Promise<unknown>)[] = [
       (tx) => getUnit(tx, MISSING),
-      (tx) => getSellableUnit(tx, MISSING),
+      (tx) =>
+        createProduct(tx, { name: "Tea", categoryId: null, unitPrice: "2.00", unitId: MISSING }),
       (tx) => updateUnit(tx, MISSING, { precision: 1 }, "en"),
       (tx) => updateUnit(tx, MISSING, {}, "en"),
       (tx) => deleteUnit(tx, MISSING),

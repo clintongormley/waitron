@@ -1,7 +1,7 @@
-import { eq, inArray } from "drizzle-orm";
+import { countDistinct, eq, inArray, isNotNull } from "drizzle-orm";
 import type { Transaction } from "@waitron/db";
 import { AppError, newRowId } from "@waitron/shared";
-import { extraLists, optionLists, productModifiers } from "@waitron/db";
+import { extraLists, optionLists, productModifiers, products } from "@waitron/db";
 import type { ProductModifierRef } from "@waitron/shared";
 import "./errors.js";
 
@@ -62,6 +62,26 @@ export async function readProductModifiers(
     attachments.set(row.productId, held);
   }
   return attachments;
+}
+
+type ListColumn = typeof productModifiers.extraListId | typeof productModifiers.optionListId;
+
+export async function modifierProductCounts(tx: Transaction, listId: ListColumn) {
+  const rows = await tx
+    .select({ listId, count: countDistinct(productModifiers.productId) })
+    .from(productModifiers)
+    .where(isNotNull(listId))
+    .groupBy(listId);
+  return new Map(rows.map((row) => [row.listId, row.count]));
+}
+
+export function productsWithModifier(tx: Transaction, column: ListColumn, listId: string) {
+  return tx
+    .select({ id: products.id, name: products.name })
+    .from(productModifiers)
+    .innerJoin(products, eq(products.id, productModifiers.productId))
+    .where(eq(column, listId))
+    .orderBy(products.name, products.id);
 }
 
 /** A kind-and-id pair as one key, joined by a byte no uuid can contain. */
