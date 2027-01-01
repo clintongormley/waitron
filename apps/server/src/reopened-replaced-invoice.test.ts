@@ -175,12 +175,7 @@ async function owedOn(party: Party): Promise<string> {
   return (balance.json as { outstanding: string }).outstanding;
 }
 
-async function closeUnchanged(party: Party): Promise<Answer> {
-  return post(`/api/working-orders/${party.tabId}/close-reopened`, {
-    how: "unchanged",
-    expectedRevision: await fixture.billRevisionOf(venue, party.tabId),
-  });
-}
+const closeUnchanged = (party: Party) => fixture.closeUnchanged(venue, party.tabId);
 
 const SOUP_ALONE = [{ total: -600, lines: [["Soup", -1000, -600]] }];
 

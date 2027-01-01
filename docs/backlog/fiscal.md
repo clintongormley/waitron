@@ -206,8 +206,9 @@ alike (`apps/server/src/advance-reopening.ts`,
 [plan](../superpowers/plans/2026-12-24-c-a2327-correct-both-receipts.md)). Once that ticket is paid,
 or while its bill is left unpaid, Refund there gives back only the tip and refuses the rest with
 `advance.taken_off_final_invoice` (decision DA6 under _Decisions and deliberate limits_). A plain
-refund, or a bill refund of its payment, is refused with that code from the moment a ticket took the
-advance off (`refuseAdvanceRefund`). The till says only what
+refund, or a bill refund of its payment's meal money that is not overpaid, is refused with that code
+from the moment a ticket took the advance off (`refuseAdvanceRefund`); a bill refund of its tip alone
+is accepted. The till says only what
 failed: the bill took the advance off, or is not fully paid yet (decision D3). A placed
 Counter order cannot be cancelled while a deposit its ticket took off still holds money
 (`bill.payments_received`, `apps/server/src/advance-taken-off.test.ts`). Category sales count an advance's own corrective

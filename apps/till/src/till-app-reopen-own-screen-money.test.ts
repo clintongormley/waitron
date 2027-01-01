@@ -1345,4 +1345,11 @@ describe("a guest's own receipt with a tip, taken off the bill's receipt", () =>
     const open = { balance: printed, printed: true } as unknown as BillPaying;
     expect(refundReceiptOf(open, paid)).toBe("own-sale");
   });
+
+  it("still opens the guest's own receipt for the tip left on an open bill never printed", () => {
+    const tipLeft = { ...paid, takenOffBy: undefined, left: "0.00", tipLeft: "3.00" };
+    const unprinted = { ...balance, status: "open", overpaid: "0.00", payments: [tipLeft] };
+    const open = { balance: unprinted, printed: false } as unknown as BillPaying;
+    expect(refundReceiptOf(open, tipLeft)).toBe("own-sale");
+  });
 });

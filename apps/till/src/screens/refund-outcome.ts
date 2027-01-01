@@ -56,13 +56,15 @@ export function billRefunding(
 }
 
 export function refundReceiptOf(open: BillPaying, payment: BillPaymentView): string | undefined {
-  const { hasTicket, takenOffBy, saleId } = payment;
+  const { hasTicket, saleId } = payment;
+  const takenOff = payment.takenOffBy !== undefined;
   // Only a reopened bill holds too much, and its payments' own receipts refuse a refund.
-  const reopened = takenOffBy !== undefined && overpaidOf(open.balance) !== null;
+  const reopened = takenOff && overpaidOf(open.balance) !== null;
   const tipAlone =
+    takenOff &&
     open.balance?.status === "open" &&
     isZeroDecimal(decimal(refundableOnReopened(payment).applied));
-  const own = open.printed === true ? takenOffBy !== undefined : hasTicket === true;
+  const own = open.printed === true ? takenOff : hasTicket === true;
   if (saleId !== undefined && own && !reopened && !tipAlone)
     return payment.fullInvoiceSaleId ?? saleId;
 }

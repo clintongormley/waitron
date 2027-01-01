@@ -639,7 +639,7 @@ En la finestra de pagaments del compte, tria **Fes una devolució** al costat de
 finestra **Retorna un pagament** et demana quant vols retornar i per què. El camp
 **Import per retornar** ja mostra l’import complet.
 Si ja s’ha retornat part del pagament, la finestra mostra cada devolució amb la data i l’hora. Per a retornar menys, escriu l’import en el teclat numèric. La
-propina només es pot retornar amb el pagament sencer. Tria el **Motiu** de la llista. Un motiu que necessita
+propina només es retorna si retornes l’import complet. Tria el **Motiu** de la llista. Un motiu que necessita
 una nota et demana que l’escrigues, i la nota queda registrada com a motiu.
 
 Si està disponible, **Efectiu** ja està seleccionat. Per a retornar els diners a la targeta, tria-la.
@@ -651,6 +651,7 @@ d’algú que tinga este permís.
 Mentre el compte no té factura, o una vegada que la seua factura ha utilitzat eixe pagament,
 **Fes una devolució** al costat d’un pagament que té el seu propi tiquet o factura obri
 [Retorna diners des d’un tiquet](table-service.md#give-money-back) en eixe tiquet o factura.
+Si has reobert el compte i eixe pagament encara té propina, **Fes una devolució** retorna la propina.
 Si el compte ja s’havia pagat sencer i ara suma menys del que s’ha pagat, **Fes una devolució** retorna d’eixe pagament l’import de més.
 
 Si apareix **Origen de l’efectiu**, tria el calaix d’on trauràs els diners. S’obri una vegada i
@@ -1691,6 +1692,8 @@ Cobra amb **Cobra** com sempre, d’una vegada o per parts.
 Per a una taula que ja ha acabat o una comanda de taulell ja cobrada, busca el compte en
 [**Comptes**](table-service.md#find-a-bill). Obri el seu tiquet i tria **Reobri el compte**. Necessites els
 mateixos permisos. En les comandes per recollir, l’opció apareix després del lliurament.
+Mentre el compte està reobert, la comanda no apareix en la llista del taulell: tanca el compte abans
+d’entregar-la.
 
 - Per a descomptar diners, toca un plat i tria **Aplica un descompte…**, o tria **⋮** → **Aplica un descompte al compte**.
   Toca la **×** al costat d’un descompte per a llevar-lo. Si queda res per cobrar, tria **Cobra**.

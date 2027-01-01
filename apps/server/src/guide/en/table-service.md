@@ -636,7 +636,7 @@ available to refund.
 In the bill's payment window, choose **Refund** beside the payment. The **Refund a payment**
 window asks how much to refund and why. The **Amount to refund** already holds the full amount.
 If part of the payment has already been refunded, the window shows each refund with its time. To
-refund less, type the amount on the keypad. A tip is refunded only with the whole payment. Choose
+refund less, type the amount on the keypad. The tip goes back only if you refund the full amount. Choose
 the **Reason** from the list. A reason that needs a note, such as **Other**, asks you to type one,
 and the note is recorded as the reason.
 
@@ -649,6 +649,7 @@ has it.
 While the bill has no invoice, or once its invoice has taken that payment off, **Refund** beside a
 payment that has a receipt or invoice of its own opens [Refund from a receipt](table-service.md#give-money-back)
 on that receipt or invoice instead.
+If you have reopened the bill and that payment still holds a tip, **Refund** gives back the tip instead.
 If the bill was already paid in full and now comes to less than was paid, **Refund** gives back the extra from that payment instead.
 
 When you see **Cash from**, choose the drawer you’ll take the money from. It opens once and its
@@ -1623,7 +1624,8 @@ Take payment with **Pay** as usual, in one go or in parts.
 
 For a finished table or a paid Counter order, find the bill in [**Bills**](table-service.md#find-a-bill).
 Open its receipt and choose **Reopen bill**. You need the same permissions. For a collection order,
-**Reopen bill** is available after handover.
+**Reopen bill** is available after handover. While the bill is reopened, the order is not in
+the Counter's list: close the bill before you hand the order over.
 
 - To take money off, tap a dish and choose **Discount…**, or choose **⋮** → **Discount the bill**.
   Tap **×** beside a discount to remove it. If the guests now owe more, choose **Pay**.

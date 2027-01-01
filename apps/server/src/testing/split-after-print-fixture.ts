@@ -168,6 +168,14 @@ export async function printReopened(venue: BillVenue, billId: string): Promise<A
   });
 }
 
+/** Closes the bill's open reopening with nothing changed. */
+export async function closeUnchanged(venue: BillVenue, billId: string): Promise<Answer> {
+  return send(venue.app, venue.cookie, "POST", `/api/working-orders/${billId}/close-reopened`, {
+    how: "unchanged",
+    expectedRevision: await billRevisionOf(venue, billId),
+  });
+}
+
 /** Closes the bill's open reopening as a close writes it: the reopening's row first, then the
  * bill back to the status and settled time it had. */
 export function closeReopening(venue: BillVenue, billId: string): void {

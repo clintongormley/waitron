@@ -705,7 +705,7 @@ Na xanela de pagamento da conta, escolle **Devolve** a carón do pagamento. A xa
 pagamento** pregúntache canto queres devolver e por que. O campo **Importe que se devolve** xa
 mostra o importe completo.
 Se xa se devolveu parte do pagamento, a xanela mostra cada devolución coa data e a hora. Para devolver menos, introduce o importe co teclado. A propina só se
-devolve co pagamento enteiro. Escolle o **Motivo** na lista. Se o motivo precisa unha
+devolve se devolves o importe completo. Escolle o **Motivo** na lista. Se o motivo precisa unha
 nota, como no caso de **Outro**, pedirache que a escribas. A nota queda rexistrada como motivo.
 
 Se está dispoñible, **Efectivo** xa está seleccionado. Para devolver os cartos á tarxeta, escóllea.
@@ -717,6 +717,7 @@ quen teña ese permiso.
 Se o pagamento ten un tícket ou unha factura de seu, **Devolve** a carón do pagamento abre
 [Devolver diñeiro desde un tícket](table-service.md#give-money-back) nese documento mentres a
 conta non teña factura ou unha vez que a factura da conta desconte ese pagamento.
+Se reabriches a conta e ese pagamento aínda ten propina, **Devolve** devolve a propina.
 Se a conta xa se pagou enteira e agora suma menos do que se pagou, **Devolve** devolve dese pagamento o que se pagou de máis.
 
 Se aparece **Orixe do efectivo**, escolle o caixón do que sacarás os cartos. Ábrese unha vez e o
@@ -1739,6 +1740,8 @@ Cobra con **Cobra** como de costume, dunha vez ou por partes.
 Para unha mesa que xa rematou ou un pedido de mostrador xa cobrado, busca a conta en
 [**Contas**](table-service.md#find-a-bill). Abre o seu tícket e escolle **Reabre a conta**. Precisas os mesmos
 permisos. Nos pedidos para recoller, **Reabre a conta** aparece despois da entrega.
+Mentres a conta está reaberta, o pedido non aparece na lista do mostrador: pecha a conta antes de
+entregalo.
 
 - Para descontar cartos, toca un prato e escolle **Aplica un desconto…**, ou escolle **⋮** → **Desconto na conta**.
   Toca o **×** a carón dun desconto para retiralo. Se queda algo por cobrar, escolle **Cobra**.

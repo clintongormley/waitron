@@ -569,7 +569,7 @@ export class TillBillRefundDialog extends LitElement {
     return refundAmount(this.#amountShown(), this.#most());
   }
 
-  /** What the amount shown gives back: a tip only with all that is left of the payment. */
+  /** What the amount shown gives back: a tip only with all that this window offers. */
   #giving(): { applied: string; tip: string; error: string } {
     const amount = this.#ways.partAmount();
     if (amount === null) return { applied: "0.00", tip: "0.00", error: this.#amountInvalid() };

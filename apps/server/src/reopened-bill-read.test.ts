@@ -9,7 +9,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { handOverOrder } from "./working-order-counter.js";
 import { guestOf } from "./testing/customer-search.js";
-import { setRoutingCell, setProfileServiceAccess } from "@waitron/venue-service";
+import { setProfileServiceAccess } from "@waitron/venue-service";
 import { readBillEditState } from "./bill-editing.js";
 import {
   fiscalRecordCount,
@@ -36,6 +36,7 @@ import { CUSTOMER_TAX_ID, setReceiptContact } from "./testing/full-invoice-give-
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import {
   billRevisionOf,
+  closeUnchanged,
   finishTable,
   payInCash,
   printed,
@@ -106,13 +107,6 @@ const saleOf = (billId: string) =>
 const nameOf = (tableId: string) =>
   venue.db.get<{ label: string }>(sql`select label from dining_tables where id = ${tableId}`)!
     .label;
-
-async function closeUnchanged(billId: string) {
-  return send(venue.app, venue.cookie, "POST", `/api/working-orders/${billId}/close-reopened`, {
-    how: "unchanged",
-    expectedRevision: await billRevisionOf(venue, billId),
-  });
-}
 
 /** What a till showing the bill now sends with its ×, whenever staff press it. */
 const seenNow = async (billId: string) => ({
@@ -205,18 +199,7 @@ describe("GET /api/working-orders/:id/reopening on a closed bill", () => {
     expect(ok(await reopening(counter))).toMatchObject({ mayReopen: true });
   });
 
-  it("offers a paid order without a kitchen ticket unless a collection is scheduled", async () => {
-    await inTx(venue, async (tx) => {
-      const [item] = await tx
-        .select()
-        .from(menuItems)
-        .where(eq(menuItems.id, venue.offerFor("Small beer")));
-      await setRoutingCell(
-        tx,
-        { row: { kind: "product", productId: item!.productId! }, zoneId: null },
-        { kind: "no_preparation" },
-      );
-    });
+  it("offers a paid order unless a collection is scheduled", async () => {
     const counter = await placedIssuedBill(venue, "Small beer");
     await payInCash(venue, counter, "3.00");
     expect(ok(await reopening(counter))).toMatchObject({ mayReopen: true });
@@ -634,7 +617,7 @@ describe("the receipt GET /api/working-orders/:id/reopening names", () => {
     });
     await reopen(bill.tabId);
     expect(await receipt()).toEqual(corrected);
-    ok(await closeUnchanged(bill.tabId));
+    ok(await closeUnchanged(venue, bill.tabId));
     expect(await receipt()).toEqual(corrected);
     const latest = venue.db.get<{ closedAt: string }>(sql`
       select closed_at as closedAt from bill_reopenings
@@ -657,7 +640,7 @@ describe("a finished table's reopened bill", () => {
     const [discount] = ok(await reopening(bill.tabId)).removable as string[];
 
     ok(await removeDiscount(bill.tabId, discount!));
-    ok(await closeUnchanged(bill.tabId));
+    ok(await closeUnchanged(venue, bill.tabId));
 
     expect(await statusOf(venue, bill.tabId)).toBe("settled");
     expect(fiscalRecordCount(venue)).toBe(before);
@@ -733,7 +716,7 @@ describe("a finished table's reopened bill", () => {
     expect(ok(await reopening(bill.tabId)).bill).toMatchObject({ stillOwed: "10.00" });
     const before = fiscalRecordCount(venue);
 
-    ok(await closeUnchanged(bill.tabId));
+    ok(await closeUnchanged(venue, bill.tabId));
 
     expect(fiscalRecordCount(venue)).toBe(before);
     expect(corrections(bill.tabId)).toEqual([]);

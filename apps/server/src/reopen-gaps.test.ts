@@ -3,13 +3,13 @@ import { sql } from "drizzle-orm";
 import { expect, it } from "vitest";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { listAdjustmentReasons } from "@waitron/adjustments";
 import { readBillBalance } from "./bill-balance.js";
+import { advanceBills } from "./testing/advance-bills.js";
 import * as bills from "./testing/bill-venue.js";
-import { ask, giveBackBody, tenderOf } from "./testing/full-invoice-give-back.js";
+import { tenderOf } from "./testing/full-invoice-give-back.js";
 import * as orders from "./testing/order-venue.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
-import { billRevisionOf, reopenInPlace } from "./testing/split-after-print-fixture.js";
+import { closeUnchanged, reopenInPlace } from "./testing/split-after-print-fixture.js";
 import { listCounterWaiting } from "./working-order-counter.js";
 import "./errors.js";
 
@@ -25,6 +25,7 @@ useVenueDb({
 });
 
 const { discountDish, refund, closeReopenedByPrint } = settledBillSteps(() => venue);
+const { giveBack } = advanceBills(() => ({ venue, offerFor: venue.offerFor }));
 const ok = (answer: bills.Answer) => {
   expect(answer.status, JSON.stringify(answer.json)).toBe(200);
   return answer.json;
@@ -35,11 +36,6 @@ const mayReopen = async (billId: string) =>
   ok(await bills.send(venue.app, venue.cookie, "GET", `/api/working-orders/${billId}/reopening`))
     .mayReopen;
 const reopen = async (billId: string) => ok(await reopenInPlace(venue, billId));
-const closeUnchanged = async (billId: string) =>
-  post(`working-orders/${billId}/close-reopened`, {
-    how: "unchanged",
-    expectedRevision: await billRevisionOf(venue, billId),
-  });
 const receiptOf = (billId: string) =>
   venue.db.get<{ id: string }>(sql`select id from sales where working_order_id = ${billId}`)?.id;
 /** The bill's money, the corrections of its receipt, and how many records the venue has filed. */
@@ -59,12 +55,7 @@ const paidExactly = { status: "settled", outstanding: "0.00", overpaid: "0.00" }
 /** Refunds a whole €20.00 meal from its receipt. */
 async function refundFromReceipt(billId: string) {
   const saleId = receiptOf(billId)!;
-  const [reason] = await bills.inTx(venue, (tx) => listAdjustmentReasons(tx));
-  const asked = ask("goodwill", "20.00", { way: tenderOf(venue, saleId, "card") });
-  await post(`transactions/${saleId}/give-back`, {
-    ...(await giveBackBody(venue, venue.cookie, saleId, asked, reason!.id)),
-    override: { personId: venue.adminId, pin: "1234" },
-  });
+  await giveBack(saleId, "20.00", tenderOf(venue, saleId, "card"));
 }
 
 async function refundOnReopenedBill(billId: string, paymentId: string) {
@@ -96,7 +87,7 @@ it.each([
     await reopen(tabId);
     expect(await read(tabId)).toMatchObject({ outstanding: "0.00", overpaid: "0.00" });
     ok(await refund(tabId, paymentId, "0.00", { tip: "3.00" }));
-    await closeUnchanged(tabId);
+    ok(await closeUnchanged(venue, tabId));
 
     expect(await read(tabId)).toEqual({ ...closed, tips: "0.00" });
     expect(await mayReopen(tabId)).toBe(false);
@@ -132,7 +123,7 @@ it("gives back the tip alone of a guest's own receipt, before the bill is paid a
   expect(await read(tabId)).toEqual(reopened);
 
   ok(await refund(tabId, ownId, "0.00", { tip: "27.00" }));
-  await closeUnchanged(tabId);
+  ok(await closeUnchanged(venue, tabId));
   expect(await read(tabId)).toEqual({ ...closed, tips: "0.00" });
 });
 

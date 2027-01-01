@@ -249,8 +249,8 @@ async function refuseUnlessClosed(tx: Transaction, billId: string): Promise<Clos
   return { ...rest, status, sale };
 }
 
-/** Refuses a bill corrected to 0.00, unless `mayHoldTip` and it still holds a tip. A cancelled bill
- * is always refused: its own refund gives the tip back. */
+/** Refuses a bill corrected to 0.00, unless `mayHoldTip` and it still holds a tip. A cancelled
+ * bill's tip does not count: its own refund gives it back. */
 export async function refuseClosedAtZero(
   tx: Transaction,
   billId: string,

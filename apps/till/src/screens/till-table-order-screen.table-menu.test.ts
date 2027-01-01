@@ -1885,28 +1885,35 @@ describe("Table and bill actions", () => {
     });
 
     // A refund leaves the bill's own total and `holdsMoney` as they were.
-    it.each<[string, boolean, Partial<PartyBill>, Partial<BillPaymentView>[] | null]>([
+    it.each<[string, boolean, Partial<PartyBill>, Partial<BillPaymentView>[] | null, string?]>([
       ["refunded to 0.00", false, {}, [{}]],
       ["refunded to 0.00, its payments not read yet", true, {}, null],
       ["corrected to 0.00 with no payment", false, { hasPayments: false }, null],
       ["corrected to 0.00 with no dish left to charge", false, { total: "0.00" }, null],
       ["with a payment on account left", true, {}, [{ hasTicket: true, left: "18.90" }]],
       ["with its payment on account given back", false, {}, [{ hasTicket: true, left: "0.00" }]],
+      ["refunded to 0.00 but for its tip", true, {}, [{}], "3.00"],
+      ["wholly discounted that still holds a tip", true, { total: "0.00" }, [{}], "3.00"],
+      ["cancelled that still holds a tip", false, { cancelled: true }, [{}], "3.00"],
       ["corrected in part", true, { amountDue: "8.00" }, [{}]],
       ["that came to 0.00 uncorrected", true, { correctives: [], total: "0.00" }, null],
-    ])("a paid bill %s offers Reopen bill: %s", async (_, offered, over, payments) => {
-      const zero = { correctives: ["R/1"], amountDue: "0.00", holdsMoney: true as const };
-      const bill = { ...paid, ...zero, ...over };
-      const el = await mountScreen({ bills: [bill] });
-      el.billBalance = payments && {
-        ...footerBalance,
-        workingOrderId: "wo-2",
-        payments: payments.map((over) => ({ ...pendingCard, state: "received", ...over })),
-      };
-      await el.updateComplete;
+    ])(
+      "a paid bill %s offers Reopen bill: %s",
+      async (_, offered, over, payments, tips = "0.00") => {
+        const zero = { correctives: ["R/1"], amountDue: "0.00", holdsMoney: true as const };
+        const bill = { ...paid, ...zero, ...over };
+        const el = await mountScreen({ bills: [bill] });
+        el.billBalance = payments && {
+          ...footerBalance,
+          workingOrderId: "wo-2",
+          tips,
+          payments: payments.map((over) => ({ ...pendingCard, state: "received", ...over })),
+        };
+        await el.updateComplete;
 
-      expect(billActionsOf(el).items.includes("Reopen bill")).toBe(offered);
-    });
+        expect(billActionsOf(el).items.includes("Reopen bill")).toBe(offered);
+      },
+    );
 
     it.each([
       ["a paid bill of someone who takes no payments", paid, false],

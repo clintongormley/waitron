@@ -430,8 +430,8 @@ export function allLeft(payment: BillPaymentView, of = refundableOf): string {
   return moneyPlus(left.applied, left.tip);
 }
 
-/** The most Refund offers of a payment: all that is left of it, and on an overpaid bill never more
- * than the excess the box says it can give back. */
+/** The most Refund offers of a payment: on an overpaid bill, no more than the excess the box says it
+ * can give back; on any other open bill, {@link refundableOnReopened}; otherwise all that is left. */
 export function mostToRefund(payment: BillPaymentView, balance: BillBalance): string {
   const excess = overpaidOf(balance);
   if (excess === null && balance.status === "open") return allLeft(payment, refundableOnReopened);
