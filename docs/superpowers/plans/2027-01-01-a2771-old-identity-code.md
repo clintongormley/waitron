@@ -28,6 +28,7 @@ What does the job now: `hour-configuration.ts`, unchanged.
 - Two mentions of the deleted printout: `setup/box-word.browser.test.ts:12` (", or the emergency record's printout") and `docs/developers/conventions-ui.md:1998` ("or the emergency record's").
 - `docs/backlog/replication-cloud.md:93`: the gap is still open at `cloud-preparation.ts:131-132`, so the line names that instead. `:1055` is an owner decision of 3 November and stays: it says that one of the two ways went with A2771 and that the Cloud check still refuses `event_mismatch`.
 - A dated note where the old design is described or listed: `docs/developers/emergency-recovery.md`, `docs/developers/offline-fiscal-restore.md`, `docs/developers/paper-custodian.md`, `docs/operations/a679-changed-checks.md`. `docs/operations/hour-recovery.md` says in its text that the collector is deleted.
+- `deploy/README.md`: the restore step for a filing box pointed at the old guide; it now points at `docs/operations/hour-recovery.md` (lane L's read).
 
 ## What stays
 
@@ -69,6 +70,7 @@ files:
 - docs/developers/paper-custodian.md
 - docs/operations/a679-changed-checks.md
 - docs/operations/hour-recovery.md
+- deploy/README.md
 - docs/backlog/replication-cloud.md
 - docs/backlog/fiscal.md
 - docs/superpowers/plans/2027-01-01-a2771-old-identity-code.md
