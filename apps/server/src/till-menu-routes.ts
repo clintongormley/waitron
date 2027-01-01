@@ -1,7 +1,7 @@
 import { parseClosedZoneConfirmation } from "./till-request-fields.js";
 import { pricedDishUnit } from "./staff-unit-names.js";
 import { counterMenuDishes } from "./party-allergy.js";
-import type { AllergyDish, MakerResolver } from "@waitron/module";
+import type { AllergyDish, MakerResolver, ClosedOrderOptions } from "@waitron/module";
 import {
   withTransaction,
   workingOrders,
@@ -61,25 +61,13 @@ import type { Logger } from "./logger.js";
 import "./errors.js";
 
 export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): void {
-  const previous: NonNullable<Parameters<typeof VENUE_SERVICE.closedOrderMenus>[3]> = new Map();
+  const closedOrders: ClosedOrderOptions = { previous: new Map() };
   async function withPublicationStatus<
-    T extends {
-      menus: readonly ({ id: string } | { menuId: string })[];
-      service: MenuState["service"];
-    },
-  >(tx: Transaction, zoneId: string, result: T, at: Date) {
-    if (!result.menus.length) {
-      const hasPublishedMenu = (await liveVersions(tx, undefined, "metadata", at)).size > 0;
-      return { ...result, service: { ...result.service, hasPublishedMenu } };
-    }
-    if (result.service.open || !result.service.zoneOpen) return result;
-    const run = await VENUE_SERVICE.closedOrderMenus(tx, zoneId, at, previous);
-    if (!run) return result;
-    const published = new Set(result.menus.map((menu) => ("id" in menu ? menu.id : menu.menuId)));
-    const menuIds = run.menuIds.filter((id) => published.has(id));
-    if (!menuIds.length) return result;
-    const closedOrder = { occurrenceKey: run.occurrenceKey, mainMenuId: run.menuIds[0]!, menuIds };
-    return { ...result, service: { ...result.service, closedOrder } };
+    T extends { menus: readonly unknown[]; service: MenuState["service"] },
+  >(tx: Transaction, result: T, at: Date) {
+    if (result.menus.length) return result;
+    const hasPublishedMenu = (await liveVersions(tx, undefined, "metadata", at)).size > 0;
+    return { ...result, service: { ...result.service, hasPublishedMenu } };
   }
   app.get("/api/default-service-zone/offers", (c) =>
     run(c, log, async () => {
@@ -118,8 +106,7 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
           ),
           ...(await withPublicationStatus(
             tx,
-            context.zoneId,
-            await VENUE_SERVICE.listZoneOffers(tx, context.zoneId, { at }),
+            await VENUE_SERVICE.listZoneOffers(tx, context.zoneId, { at, closedOrders }),
             at,
           )),
         };
@@ -149,8 +136,7 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
           },
           ...(await withPublicationStatus(
             tx,
-            zoneId,
-            await VENUE_SERVICE.listZoneOffers(tx, zoneId, { at }),
+            await VENUE_SERVICE.listZoneOffers(tx, zoneId, { at, closedOrders }),
             at,
           )),
         };
@@ -177,8 +163,7 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
         const at = new Date();
         const menuState = await withPublicationStatus(
           tx,
-          zone,
-          await VENUE_SERVICE.menuState(tx, zone, at),
+          await VENUE_SERVICE.menuState(tx, zone, at, closedOrders),
           at,
         );
         const setupRead = await readTillSetup(tx, deps, device);

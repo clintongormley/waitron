@@ -21,7 +21,12 @@ export interface ServiceZoneOffers extends ZoneOffers {
 export async function publishedOffers(
   tx: Transaction,
   published: readonly { menuId: string; versionId: string; document: MenuDocument }[],
-  state: { service: DepartmentService; zoneOpen: boolean; closedZoneName: string | null } | null,
+  state: {
+    closedOrder?: ZoneOffers["service"]["closedOrder"];
+    service: DepartmentService;
+    zoneOpen: boolean;
+    closedZoneName: string | null;
+  } | null,
   membership?: readonly { menuId: string; periodId: string; audience: "customer" | "staff" }[],
   menuItemIds?: Set<string>,
 ): Promise<ServiceZoneOffers> {
@@ -69,6 +74,7 @@ export async function publishedOffers(
   return {
     defaultMenuId,
     service: {
+      ...(state?.closedOrder && { closedOrder: state.closedOrder }),
       open: service?.open ?? true,
       zoneOpen: state?.zoneOpen ?? true,
       periodName: service?.periodName ?? null,

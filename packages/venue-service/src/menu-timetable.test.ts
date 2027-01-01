@@ -1197,9 +1197,12 @@ describe("the menu a zone starts on", () => {
 
   it("refreshes the last service a minute after a day-off poll", async () => {
     const v = await timed();
-    const previous = new Map();
+    const closedOrders = { previous: new Map() };
     const read = (time: string) =>
-      scoped((tx) => VENUE_SERVICE.closedOrderMenus(tx, v.bar, madrid(MONDAY, time), previous));
+      scoped(
+        async (tx) =>
+          (await menuState(tx, v.bar, madrid(MONDAY, time), closedOrders)).service.closedOrder,
+      );
     const change = (start: string) =>
       scoped((tx) =>
         replaceMenuWeek(
@@ -1231,9 +1234,12 @@ describe("the menu a zone starts on", () => {
       ),
     );
     const days = vi.spyOn(calendar, "resolveDepartmentDays");
-    const previous = new Map();
+    const closedOrders = { previous: new Map() };
     const read = (zone: string, date: string) =>
-      scoped((tx) => VENUE_SERVICE.closedOrderMenus(tx, zone, madrid(date, "10:00"), previous));
+      scoped(
+        async (tx) =>
+          (await menuState(tx, zone, madrid(date, "10:00"), closedOrders)).service.closedOrder,
+      );
     const searches = () => days.mock.calls.filter(([, , dates]) => dates.length > 1).length;
     expect(await read(v.bar, MONDAY)).toBeUndefined();
     const first = searches();
@@ -2422,6 +2428,29 @@ describe("statements", () => {
     expect(
       statements.filter((text) => /from "opening_hours".*"department_id" is not null/.test(text)),
     ).toHaveLength(1);
+  });
+
+  it("offers Dinner between meals from the same hours read as the poll or offers", async () => {
+    const v = await timed({ unpublished: ["Drinks"] });
+    await scoped((tx) =>
+      updateMenuPeriod(tx, v.periods.supper, { staffMenuIds: [v.menus.Drinks] }),
+    );
+    const at = madrid(MONDAY, "16:00");
+    const closedOrders = { previous: new Map() };
+    for (const read of [
+      (tx: Transaction) => menuState(tx, v.bar, at, closedOrders),
+      (tx: Transaction) => listZoneOffers(tx, v.bar, { at, closedOrders }),
+    ]) {
+      const statements = await statementsOf(async (tx) => {
+        expect((await read(tx)).service).toMatchObject({
+          open: false,
+          closedOrder: { mainMenuId: v.menus.Dinner, menuIds: [v.menus.Dinner] },
+        });
+      });
+      expect(
+        statements.filter((text) => /from "opening_hours".*"department_id" is not null/.test(text)),
+      ).toHaveLength(1);
+    }
   });
 
   it("reads the live versions for a day of collection menus together", async () => {

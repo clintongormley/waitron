@@ -9,6 +9,7 @@ export { effectiveTableOrdering } from "./operations-service-zones.js";
 import { activeServiceZones, applyCounterService } from "./operations-service-zones.js";
 import { rangeSpanInDay } from "./service-day.js";
 import { stopInstant } from "./last-orders.js";
+import { closedOrderForDay } from "./closed-order-menus.js";
 import { readServiceDay, serviceDayOf } from "./day-resolver.js";
 import { specialDayReadiness } from "./special-days.js";
 import type { LocalDate } from "./hours-types.js";
@@ -54,6 +55,7 @@ import type {
   LineContextInput,
   OrderServiceContext,
   PreparedServiceDay,
+  ClosedOrderOptions,
   ServiceMode,
   ZoneMenuState,
   ZoneOffers,
@@ -71,6 +73,7 @@ import {
   servedDefault,
   collectionPeriods,
   departmentDay,
+  departmentServiceDay,
   periodMainMenus,
   serviceRuns,
   serviceForDay,
@@ -984,6 +987,7 @@ export async function listZoneOffers(
     includeProductMatches?: boolean;
     at?: Date;
     withDefault?: false;
+    closedOrders?: ClosedOrderOptions;
   } = {},
 ): Promise<ServiceZoneOffers> {
   const context = await resolveZoneContext(tx, zoneId);
@@ -1001,6 +1005,8 @@ export async function listZoneOffers(
           context.departmentId,
           at,
           context.serviceMode === "table_tab" ? "table" : "counter",
+          options.closedOrders,
+          published,
         );
   const requested = options.menuItemIds === undefined ? undefined : new Set(options.menuItemIds);
   if (requested && options.includeProductMatches) {
@@ -1134,6 +1140,7 @@ export async function menuState(
   tx: Transaction,
   zoneId: string,
   at: Date = new Date(),
+  closedOrders?: ClosedOrderOptions,
 ): Promise<ZoneMenuState> {
   const [zone] = await tx
     .select({
@@ -1160,14 +1167,16 @@ export async function menuState(
       liveFields: NO_LIVE_FIELDS,
       lastOrdersRevision: await lastOrdersRevision(tx, undefined),
     };
-  const { service, zoneOpen, closedZoneName } = await zoneServiceState(
+  const published = await zoneLiveDocuments(tx, zoneId);
+  const { service, zoneOpen, closedZoneName, closedOrder } = await zoneServiceState(
     tx,
     zoneId,
     zone.departmentId,
     at,
     zone.zoneStart ?? "table",
+    closedOrders,
+    published,
   );
-  const published = await zoneLiveDocuments(tx, zoneId);
   const ended = new Map(service.endedMenus.map((menu) => [menu.menuId, menu]));
   const live = await readLiveState(
     tx,
@@ -1183,6 +1192,7 @@ export async function menuState(
       nextPeriod: service.nextPeriod,
       keepOpen: service.keepOpen,
       closedZoneName,
+      ...(closedOrder && { closedOrder }),
     },
     defaultMenuId: servedDefault(
       service,
@@ -1681,19 +1691,31 @@ async function zoneServiceState(
   departmentId: string,
   at: Date,
   mode: OrderStart | "collection",
+  closedOrders?: ClosedOrderOptions,
+  published: readonly { menuId: string }[] = [],
 ) {
   const prepared = await readServiceDay(tx, at);
-  const service = await resolveDepartmentService(tx, departmentId, at, {
+  await assertDepartment(tx, departmentId);
+  const zone = { zoneId, counter: mode === "counter" };
+  const today = await departmentServiceDay(tx, departmentId, at, {
     ...prepared,
-    ...(mode === "collection"
-      ? { collection: true }
-      : { zone: { zoneId, counter: mode === "counter" } }),
+    ...(mode === "collection" ? { collection: true } : { zone }),
   });
   const zoneDay = await zoneClosureDays(tx, [zoneId], at, prepared);
   const zoneOpen = !closedZoneIdsIn(zoneDay).has(zoneId);
-  return {
-    service,
+  const state = {
+    service: today.service,
     zoneOpen,
     closedZoneName: zoneOpen ? null : zoneDay.zones.get(zoneId)!.name,
   };
+  if (!closedOrders || !published.length || !zoneOpen || today.service.open)
+    return { ...state, closedOrder: undefined };
+  const run = await closedOrderForDay(tx, at, zone, today, closedOrders.previous);
+  const ids = new Set(published.map((menu) => menu.menuId));
+  const menuIds = run?.menuIds.filter((id) => ids.has(id));
+  const closedOrder =
+    run && menuIds?.length
+      ? { occurrenceKey: run.occurrenceKey, mainMenuId: run.menuIds[0]!, menuIds }
+      : undefined;
+  return { ...state, closedOrder };
 }
