@@ -30,6 +30,8 @@ export type BackupWord = "safe" | "not_configured" | "off" | "not_yet" | "starti
 export type BackupAction =
   | "turn_on"
   | "run_now"
+  | "check_again"
+  | "open_disk"
   | "change_destination"
   | "change_location"
   | "restart_copy"
@@ -121,6 +123,7 @@ const OUTLINED: ReadonlySet<BackupAction> = new Set([
   "open_cloud",
   "open_keys",
   "open_box_status",
+  "open_disk",
   "open_alerts",
 ]);
 const PLACE_ORDER = ["bucket", "cloud", "primary"];
@@ -188,6 +191,7 @@ const STREAM_FAULTS: Readonly<
           "failed",
           first(`stream_refused${spare}`),
           listed(spare ? "standby_copy_refusal" : "bucket_copy_refusal", reason),
+          spare ? null : "change_location",
         ),
   "backup.stream_settings_unusable": ({ reason, toCloud }, spare) =>
     toCloud
@@ -418,7 +422,7 @@ function runStopped({ params }: Pick<Told, "params">): { fault: Fault; reason: s
   const locale = currentLocale();
   if (errorCode === "backup.staging_space_low")
     return {
-      fault: red(first("disk_low"), "open_box_status"),
+      fault: red(first("disk_low"), "open_disk"),
       reason:
         neededBytes === undefined
           ? null
@@ -550,7 +554,8 @@ function otherAlert({ code, params, severity }: Told): Fault {
     code === "backup.stream_retention_blocked"
   ) {
     const [line, ...rest] = alertMessage(code, params, currentLocale()).split(". ");
-    return ofCopy({ ...tell(line!, "open_alerts"), detail: rest.join(". ") });
+    const action = code === "backup.sealed_state_failed" ? null : "open_box_status";
+    return ofCopy({ ...tell(line!, action), detail: rest.join(". ") });
   }
   return tell(withoutStop(alertMessage(code, params, currentLocale())), "open_alerts");
 }
@@ -651,7 +656,7 @@ function orderedFaults(
   ): Fault[] => {
     return places.filter(has).map((place) => {
       const line = first(name, { place: listed("backup_destination", place.id) });
-      return { tone, line, action: placeAction(place) };
+      return { tone, line, action: unread(place) ? "check_again" : placeAction(place) };
     });
   };
   const nothingYet = noContinuous && places.length > 0 && places.every(noneYet);

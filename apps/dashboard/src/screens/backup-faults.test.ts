@@ -91,14 +91,20 @@ describe("each block's first line and its button", () => {
       `Backups to ${OFF_BOX} are overdue`,
       "change_destination",
     ],
-    ["not-checked", "backups", "danger", `Backups to ${OFF_BOX} couldn't be checked`, "run_now"],
+    [
+      "not-checked",
+      "backups",
+      "danger",
+      `Backups to ${OFF_BOX} couldn't be checked`,
+      "check_again",
+    ],
     ["new-storage", "backups", "warning", `No backup to ${OFF_BOX} yet`, "run_now"],
     [
       "disk-low",
       "backups",
       "danger",
       "The last backup wasn't saved because this box's disk is too full",
-      "open_box_status",
+      "open_disk",
     ],
     [
       "a backup stopped for another reason",
@@ -138,7 +144,7 @@ describe("each block's first line and its button", () => {
       "The live backup has not started",
       "change_location",
     ],
-    ["copy refused", "copy", "danger", "This box has stopped its live backup", null],
+    ["copy refused", "copy", "danger", "This box has stopped its live backup", "change_location"],
     [
       "copy needs a new backup key",
       "copy",
@@ -158,7 +164,7 @@ describe("each block's first line and its button", () => {
       "copy",
       "danger",
       "This box couldn't save its latest keys and settings in the live backup",
-      "open_alerts",
+      null,
       "A box restored from the live backup may get old keys and settings. This box will try again automatically. The box's disk is full.",
     ],
     [
@@ -173,7 +179,7 @@ describe("each block's first line and its button", () => {
       "copy",
       "warning",
       "Old live backups couldn't be deleted from the backup location",
-      "open_alerts",
+      "open_box_status",
       "This doesn't stop new backups, and existing backups are safe. This box will try again every day while copying is running. If this message stays, restart this box from Box status.",
     ],
     [
@@ -181,7 +187,7 @@ describe("each block's first line and its button", () => {
       "copy",
       "warning",
       "Old copies couldn't be deleted from the spare box",
-      "open_alerts",
+      "open_box_status",
       "This doesn't stop new backups, and existing backups are safe. This box will try again every day while copying is running. If this message stays, restart this box from Box status.",
     ],
     [
@@ -189,7 +195,7 @@ describe("each block's first line and its button", () => {
       "copy",
       "warning",
       "Live backups haven't started because this box didn't finish its setup after the restore",
-      "open_alerts",
+      "open_box_status",
       "Restart this box from Box status to try again.",
     ],
     [
@@ -501,7 +507,7 @@ describe("which fault the first line names", () => {
       "turn_on",
     ],
     ["paused, then overdue", STATES["continuous-paused"], bad(LATE), "run_now"],
-    ["an alert, then not checked", STATES["alert-no-row"], bad(UNREAD), "run_now"],
+    ["an alert, then not checked", STATES["alert-no-row"], bad(UNREAD), "check_again"],
     ["kept copies, then the pack", STATES["old copies kept"], STATES["pack-never"], "print_pack"],
     ["failed, then the pack", bad(FAILED), STATES["pack-old"], "run_now"],
     ["overdue, then the pack", bad(LATE), STATES["pack-never"], "run_now"],
@@ -526,7 +532,7 @@ describe("which fault the first line names", () => {
     const noMaster = STATES["no-master-key"];
     const cases = [
       [front(STATES["paused-and-pack-old"]), null, null, "print_pack"],
-      [front(both(STATES["alert-no-row"], bad(FAILED))), "open_alerts", "run_now", null],
+      [front(both(STATES["alert-no-row"], bad(FAILED))), null, "run_now", null],
       [
         front({ ...stopped("reseal_required"), ...noMaster, status }),
         "open_keys",
@@ -991,6 +997,7 @@ it.each([...LANGUAGES, "eu-ES"])(
       { reason: "pointer_changed", toCloud: true },
     ]) {
       const found = front({ alerts: [alert("backup.stream_refused", params)] });
+      expect(found.copy?.button?.action).toBe(params.toCloud ? "open_cloud" : "change_location");
       const bell = alertMessage("backup.stream_refused", params, locale);
       expect(bell).toBe(`${found.copy?.line}. ${found.continuous?.reason}`);
       expect(bell).toContain(t("backup.front.change_location", locale));

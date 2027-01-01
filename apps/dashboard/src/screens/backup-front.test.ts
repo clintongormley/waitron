@@ -217,7 +217,11 @@ it.each<[State, string[], string[], string[], (string | null)[]]>([
   ["no-master-key", [], ["Back up now"], ["Make a new master key*"], [MAKE]],
   ["new key not loaded", [], ["Keys and backup check", "Back up now"], [], ["/backup/view/keys"]],
   ["disk-low", [], ["Go to Box status", ...USUAL], [], ["/box-status/view/box/row/disk"]],
-  ["alert-no-row", ["Go to Alerts"], USUAL, [], ["/alerts"]],
+  ["alert-no-row", [], USUAL, [], []],
+  ["old copies kept", ["Go to Box status"], USUAL, [], ["/box-status/view/box"]],
+  ["a failed first start", ["Go to Box status"], USUAL, [], ["/box-status/view/box"]],
+  ["not-checked", [], ["Check again*", ...USUAL], [], [null]],
+  ["copy refused", ["Change location*"], USUAL, [], ["/backup/view/continuous"]],
   ["continuous-stopped", ["Start the copy again*"], USUAL, [], [null]],
   ["scheduled-off", [], ["Turn on backups", "Download"], [], ["/backup/view/scheduled"]],
   ["not-main-box", [], [], [], []],
@@ -642,4 +646,30 @@ it("says under a place that its old backups were not deleted", async () => {
   const { el } = await mount({ status });
   await vi.waitFor(() => expect(first(el)).toBe("Backups up to date"));
   expect(says(el, "scheduled")[2]).toContain("The old backups here couldn't be deleted.");
+});
+
+it("opens the location form for a disputed personal copy", async () => {
+  const { el } = await mountState("copy refused");
+  const opened = vi.fn();
+  el.addEventListener("backup-open", (event) => opened((event as CustomEvent).detail));
+  await page.getByRole("link", { name: "Change location", exact: true }).click();
+  expect(opened).toHaveBeenCalledWith({ page: "continuous", ask: true });
+});
+
+it("opens the Box tab for a failed restore setup", async () => {
+  const { host } = await mountState("a failed first start");
+  const goTo = vi.fn();
+  host.addEventListener("wt-alert-go-to", (event) => goTo((event as CustomEvent).detail));
+  await page.getByRole("link", { name: "Go to Box status", exact: true }).click();
+  expect(goTo).toHaveBeenCalledWith({ screen: "box-status", path: "/box-status/view/box" });
+});
+
+it("checks an unreadable list again without starting a backup", async () => {
+  const runBackupNow = vi.fn();
+  const { el, api } = await mount(STATES["not-checked"], { runBackupNow });
+  await vi.waitFor(() => expect(first(el)).toContain("couldn't be checked"));
+  vi.mocked(api.getBackupStatus).mockResolvedValue(answers().status!);
+  await page.getByRole("button", { name: "Check again", exact: true }).click();
+  await vi.waitFor(() => expect(first(el)).toBe("Backups up to date"));
+  expect(runBackupNow).not.toHaveBeenCalled();
 });
