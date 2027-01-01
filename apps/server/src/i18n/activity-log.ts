@@ -8,8 +8,9 @@ const catalanStaffAndProducts = {
   reason: "Motiu: ",
   giver: "Donat per ",
   mismatch: "Descompte facturat tot i que ja no encaixava amb el compte",
+  free: (value: string) => `Invitació de ${value}`,
   "discount.given": (value: string, percent: boolean) =>
-    value ? `Descompte ${percent ? "del" : "de"} ${value}` : "Gratis",
+    `Descompte ${percent ? "del" : "de"} ${value}`,
   "discount.removed": (value: string, percent: boolean) =>
     value ? `Descompte ${percent ? "del" : "de"} ${value} retirat` : "Invitació retirada",
   lowered: (value: string) => `Descompte rebaixat a ${value}`,
@@ -47,7 +48,8 @@ export const activityWords = {
     reason: "Reason: ",
     giver: "Given by ",
     mismatch: "Discount invoiced although it no longer matched",
-    "discount.given": (value: string) => (value ? `Gave a ${value} discount` : "Gave for free"),
+    free: (value: string) => `Gave ${value} for free`,
+    "discount.given": (value: string) => `Gave a ${value} discount`,
     "discount.removed": (value: string) =>
       value ? `Removed a ${value} discount` : "Removed a free offer",
     lowered: (value: string) => `Lowered a discount to ${value}`,
@@ -156,8 +158,9 @@ export const activityWords = {
     reason: "Motivo: ",
     giver: "Dado por ",
     mismatch: "Descuento facturado aunque ya no encajaba con la cuenta",
+    free: (value: string) => `Invitación de ${value}`,
     "discount.given": (value: string, percent: boolean) =>
-      value ? `Descuento ${percent ? "del" : "de"} ${value}` : "Gratis",
+      `Descuento ${percent ? "del" : "de"} ${value}`,
     "discount.removed": (value: string, percent: boolean) =>
       value ? `Descuento ${percent ? "del" : "de"} ${value} quitado` : "Invitación quitada",
     lowered: (value: string) => `Descuento rebajado a ${value}`,
@@ -417,8 +420,9 @@ export const activityWords = {
     reason: "Motivo: ",
     giver: "Dado por ",
     mismatch: "Desconto facturado aínda que xa non encaixaba coa conta",
+    free: (value: string) => `Invitación de ${value}`,
     "discount.given": (value: string, percent: boolean) =>
-      value ? `Desconto ${percent ? "do" : "de"} ${value}` : "Gratis",
+      `Desconto ${percent ? "do" : "de"} ${value}`,
     "discount.removed": (value: string, percent: boolean) =>
       value ? `Desconto ${percent ? "do" : "de"} ${value} retirado` : "Invitación retirada",
     lowered: (value: string) => `Desconto rebaixado a ${value}`,

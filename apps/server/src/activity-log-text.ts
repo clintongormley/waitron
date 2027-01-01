@@ -62,7 +62,9 @@ export function activityText(
             ? formatPercent(percentBp! / 100, locale)
             : formatMoney(amount!, locale);
       return row(
-        words[entry.kind](value, action === "discount_percent"),
+        entry.kind === "discount.given" && action === "comp"
+          ? words.free(formatMoney(entry.data.takes, locale))
+          : words[entry.kind](value, action === "discount_percent"),
         approvedBy,
         entry.kind === "discount.given" ? words.reason + entry.data.reasonName : undefined,
       );

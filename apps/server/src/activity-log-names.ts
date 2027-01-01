@@ -1,4 +1,5 @@
-import { alias } from "drizzle-orm/sqlite-core";
+import { parentJoin, parentProducts } from "@waitron/menu";
+import { productActive } from "./stored-order-lines.js";
 import { eq, inArray } from "drizzle-orm";
 import {
   menus,
@@ -64,17 +65,16 @@ export async function activityNames(tx: Transaction, entries: readonly ActivityE
   }
 
   const productNames = new Map<string, { name: string; active: boolean }>();
-  const parent = alias(products, "parent");
   for (const ids of statementChunks(products, [...productIds])) {
     const rows = await tx
       .select({
         id: products.id,
         name: products.name,
-        parent: parent.name,
-        active: products.active,
+        parent: parentProducts.name,
+        active: productActive,
       })
       .from(products)
-      .leftJoin(parent, eq(parent.id, products.parentId))
+      .leftJoin(parentProducts, parentJoin)
       .where(inArray(products.id, ids));
     for (const row of rows) {
       productNames.set(row.id, {
@@ -82,7 +82,7 @@ export async function activityNames(tx: Transaction, entries: readonly ActivityE
           name: row.parent ?? row.name,
           variantName: row.parent === null ? null : row.name,
         }),
-        active: row.active,
+        active: Boolean(row.active),
       });
     }
   }

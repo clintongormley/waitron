@@ -501,8 +501,8 @@ it("shows staff product names and both menu start times in the venue time zone",
 });
 
 it("finds a size by its parent product's staff name", async () => {
-  const { get, personId } = await fixture();
-  await withTransaction(suite.db, async (tx) => {
+  const { get, personId, manager } = await fixture();
+  const parentId = await withTransaction(suite.db, async (tx) => {
     const [parent] = await tx
       .insert(products)
       .values({ name: "Lemonade", unitPrice: 100 })
@@ -517,10 +517,17 @@ it("finds a size by its parent product's staff name", async () => {
       subjectId: size!.id,
       data: { from: "2026-12-01", rate: "10.00", recordingId: "private" },
     });
+    return parent!.id;
   });
-  expect((await (await get("search=lemonade")).json()).rows).toMatchObject([
+  const permissions = ["person.admin", "menu.manage"];
+  await suite.db.update(roles).set({ permissions }).where(eq(roles.id, manager));
+  const read = async () => (await (await get("search=lemonade")).json()).rows;
+  expect(await read()).toMatchObject([
     { sentence: "Corrected the takeaway VAT of Lemonade (Large) to 10% from 1 Dec 2026" },
   ]);
+  expect((await read())[0].target.kind).toBe("product");
+  await suite.db.update(products).set({ active: false }).where(eq(products.id, parentId));
+  expect((await read())[0]).not.toHaveProperty("target");
 });
 
 it("links a previous day's closed order only for a report reader", async () => {
@@ -622,7 +629,7 @@ it("names the giver in the detail without attributing the invoice to them or the
     { sentence: "Kept €3.00 overpaid as tip: order 214" },
     { sentence: "Used €2.00 of the tip to pay the bill: order 214" },
     { sentence: "Gave a €5.00 discount: order 214" },
-    { sentence: "Gave for free: order 214" },
+    { sentence: "Gave €3.00 for free: order 214" },
     { sentence: "Added an item not on the menu, €12.00: order 214", detail: "Approved by Jo" },
     { sentence: "Lowered a discount to €2.00: order 214" },
     { sentence: "Removed a 10% discount: order 214", detail: "Approved by Jo" },
