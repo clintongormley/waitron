@@ -95,6 +95,8 @@ describe.each(["light", "dark"] as const)("translation dialog accessibility (%s)
     setLocale(locale);
     cleanupWidgets();
     const api = {
+      getContentTranslationReferences: async () =>
+        state === "empty" ? [] : [{ kind: "product", id: "one" }],
       getContentTranslationTargets: vi.fn(
         state === "loading"
           ? () => new Promise<TranslationItemPage>(() => {})
@@ -120,7 +122,7 @@ describe.each(["light", "dark"] as const)("translation dialog accessibility (%s)
         cells: refs.map((ref) => ({ ...cell(ref.id, ref.language), ...ref })),
       })),
       saveContentTranslations: vi.fn().mockRejectedValue(
-        state === "conflict"
+        state === "conflict" || state === "review"
           ? { code: "content.translation_stale" }
           : state === "uncertain" || state === "batch-review"
             ? { code: "connection.failed" }
@@ -139,7 +141,13 @@ describe.each(["light", "dark"] as const)("translation dialog accessibility (%s)
     };
     const { el, host } = await mountWidget<ContentTranslationsDialog>(
       "dashboard-content-translations-dialog",
-      { api: api as unknown as DashboardApi, config, language: "es", open: true },
+      {
+        api: api as unknown as DashboardApi,
+        config,
+        reviewNames: true,
+        initialShow: "everything",
+        open: true,
+      },
       theme,
     );
     if (state !== "loading")
@@ -170,16 +178,23 @@ describe.each(["light", "dark"] as const)("translation dialog accessibility (%s)
             expected: "current",
           })),
         }));
-        button(el, "review").click();
+        button(el, "save").click();
         await vi.waitFor(() =>
           expect(el.shadowRoot!.querySelector("[data-review]")).not.toBeNull(),
         );
       } else {
+        if (state === "conflict")
+          api.getContentTranslationCells.mockRejectedValueOnce({ code: "connection.failed" });
         button(el, "save").click();
         const actions = el.shadowRoot!.querySelector("wt-form-actions")!;
         if (state === "invalid" || state === "refused") {
           await expect.poll(() => field(el).error).not.toBe("");
           expect(actions.error).toBe("");
+        } else if (state === "conflict") {
+          await vi.waitFor(() =>
+            expect(el.shadowRoot!.querySelector("[data-test=read-error]")).toBeTruthy(),
+          );
+          expect(field(el).value).toBe("Ham croquettes");
         } else {
           await expect.poll(() => actions.error).not.toBe("");
         }
@@ -259,7 +274,7 @@ describe.each(["light", "dark"] as const)(
   "translation dialog suggestion accessibility (%s)",
   (theme) => {
     it.each([390, 1280])(
-      "renders suggested, fix, placeholder and out-of-date rows in both languages at %i px",
+      "renders suggested, fix, placeholder and stale suggestions in both languages at %i px",
       async (width) => {
         await page.viewport(width, 700);
         expect(window.innerWidth).toBe(width);
@@ -304,7 +319,7 @@ describe.each(["light", "dark"] as const)(
               id: "s4",
               itemId: "fixed",
               language: "en",
-              fix: { field: "en", wrong: "Croquetes", right: "Croquettes" },
+              fix: { field: "en", wrong: "CLIENT-en Croquetes", right: "CLIENT-en Croquettes" },
               cell: { kind: "product", id: "fixed", language: "en", field: "name" },
               expected: "baseline-fixed-en",
             }),
@@ -320,7 +335,9 @@ describe.each(["light", "dark"] as const)(
             }),
           ];
           const api = {
-            getContentTranslationTargets: vi.fn(async () => result(rows)),
+            getContentTranslationReferences: async () => rows.map(({ kind, id }) => ({ kind, id })),
+            getContentTranslationTargets: async ({ targets }: { targets: { id: string }[] }) =>
+              result(rows.filter((row) => row.id === targets[0]!.id)),
             getContentSuggestions: vi.fn(async () => suggestions(views)),
             saveContentTranslations: vi.fn(),
             discardContentSuggestion: vi.fn(),
@@ -328,7 +345,7 @@ describe.each(["light", "dark"] as const)(
           } as unknown as DashboardApi;
           const { el, host } = await mountWidget<ContentTranslationsDialog>(
             "dashboard-content-translations-dialog",
-            { api, config, language: "es", open: true },
+            { api, config, reviewNames: true, initialShow: "everything", open: true },
             theme,
           );
           await vi.waitFor(() => expect(windowFor(el)).not.toBeNull());
@@ -337,34 +354,41 @@ describe.each(["light", "dark"] as const)(
           );
           await el.updateComplete;
           await windowFor(el).updateComplete;
-          for (const id of ["s1", "s3", "s4", "s5", "s6"])
-            expect(el.shadowRoot!.querySelector(`[data-suggestion=${id}]`), id).not.toBeNull();
-          expect(el.shadowRoot!.querySelector("[data-suggestion=s1]")!.textContent).toContain(
-            t("suggestions.suggested"),
-          );
-          expect(el.shadowRoot!.querySelector("[data-suggestion=s3]")!.textContent).toContain(
-            "ZURITO",
-          );
-          expect(el.shadowRoot!.querySelector("[data-suggestion=s4]")!.textContent).toContain(
-            "Croquettes",
-          );
-          expect(el.shadowRoot!.querySelector("[data-suggestion=s5]")!.textContent).toContain(
-            t("suggestions.placeholder"),
-          );
-          expect(el.shadowRoot!.querySelector("[data-suggestion=s6]")!.textContent).toContain(
-            t("suggestions.stale"),
-          );
-          const modal = el.shadowRoot!.querySelector("wt-modal")!;
-          await modal.updateComplete;
-          const native = modal.shadowRoot!.querySelector("dialog")!;
-          expect(native.getBoundingClientRect().right).toBeLessThanOrEqual(width);
-          const body = modal.shadowRoot!.querySelector<HTMLElement>(".body")!;
-          expect(body.scrollWidth).toBeLessThanOrEqual(body.clientWidth + 1);
-          await expectNoA11yViolations(host);
-          await page.screenshot({
-            element: native,
-            path: `__screenshots__/look/translate-all-${locale}-${theme}-${width}.png`,
-          });
+          for (const { id } of rows) {
+            await vi.waitFor(() => expect(windowFor(el).rows.map((row) => row.id)).toEqual([id]));
+            const item = windowFor(el).shadowRoot!;
+            const input = (language: string) =>
+              item.querySelector<HTMLElementTagNameMap["wt-input"]>(
+                `[name="translation-product-${id}-${language}-name"]`,
+              )!;
+            if (id === "suggested") {
+              expect(input("es").suggestion).toBe(t("suggestions.suggested"));
+              expect(input("es").value).toBe("CLIENT-es Homemade croquettes");
+              expect(input("en").value).toBe("CLIENT-en Homemade croquettes");
+            } else if (id === "fixed") {
+              expect(item.textContent).toContain("ZURITO");
+              expect(input("en").value).toBe("CLIENT-en Croquettes");
+              expect(item.textContent).toContain("CLIENT-en Croquetes");
+            } else if (id === "placeholder") {
+              expect(item.textContent).toContain(t("suggestions.placeholder"));
+              expect(input("es").value).toBe("");
+            } else {
+              expect(input("es").value).toBe("");
+              expect(button(el, "save").disabled).toBe(true);
+            }
+            const modal = el.shadowRoot!.querySelector("wt-modal")!;
+            await modal.updateComplete;
+            const native = modal.shadowRoot!.querySelector("dialog")!;
+            expect(native.getBoundingClientRect().right).toBeLessThanOrEqual(width);
+            const body = modal.shadowRoot!.querySelector<HTMLElement>(".body")!;
+            expect(body.scrollWidth).toBeLessThanOrEqual(body.clientWidth + 1);
+            await expectNoA11yViolations(host);
+            await page.screenshot({
+              element: native,
+              path: `__screenshots__/look/translate-all-${id}-${locale}-${theme}-${width}.png`,
+            });
+            if (id !== "stale") button(el, "skip").click();
+          }
         }
       },
     );

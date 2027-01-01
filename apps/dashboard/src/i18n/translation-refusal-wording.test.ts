@@ -21,8 +21,6 @@ it.each([
   ["translations.batch_bytes", "es", "Estos cambios superan los 256 KiB."],
   ["translations.capacity", "en", "Your batch exceeds 100 fields."],
   ["translations.capacity", "es", "El lote supera los 100 campos."],
-  ["suggestions.fix_capacity", "en", "Your batch already has 100 fields."],
-  ["suggestions.fix_capacity", "es", "El lote ya tiene 100 campos."],
   ["permission_sign_in.unresolved", "en", "The dashboard account has not been confirmed."],
   ["permission_sign_in.unresolved", "es", "No se ha confirmado la cuenta del panel."],
   ["permission_sign_in.unresolved", "ca-ES", "No s’ha confirmat el compte del tauler."],

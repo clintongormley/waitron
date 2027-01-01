@@ -8,8 +8,6 @@ import { installedContentLanguagePresentation } from "@waitron/country-packs";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { LitElement, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { repeat } from "lit/directives/repeat.js";
-import type { ContentSuggestionView } from "@waitron/menu/src/content-suggestion-types.js";
 import {
   contentLanguageDisplayName,
   isRegionalContentLanguage,
@@ -44,7 +42,7 @@ import {
 import type { DashboardApi } from "../api/client.js";
 import { QUERY_DEPENDENCIES } from "../api/live-queries.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
-import { leftToBrowser, requestProductEdit } from "../navigation.js";
+import { requestProductEdit } from "../navigation.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { sameValue } from "./product-editor-model.js";
 import {
@@ -55,7 +53,6 @@ import {
 import { TranslationPages, type TranslationSelection } from "./content-translations-pages.js";
 import {
   ContentTranslationWindow,
-  translationEditorHref,
   translationColumns,
   type TranslationWindowChange,
 } from "./content-translations-window.js";
@@ -106,10 +103,6 @@ export class ContentTranslationsDialog extends LitElement {
   @state() private width: "phone" | "desktop" = "desktop";
   @state() private uncertain: Batch | null = null;
   @state() private batchReview: readonly TranslationCellRef[] = [];
-  @state() private suggestionAction = "";
-  @state() private staleSuggestions = new Set<string>();
-  readonly #discardedSuggestions = new Set<string>();
-  @state() private suggestionError = "";
   #showChanged = false;
   #generation = 0;
   #readSequence = 0;
@@ -175,8 +168,6 @@ export class ContentTranslationsDialog extends LitElement {
       this.refused = [];
       this.uncertain = null;
       this.batchReview = [];
-      this.suggestionError = "";
-      this.staleSuggestions = new Set();
       this.search = "";
       this.kind = "";
       this.staged = false;
@@ -325,7 +316,6 @@ export class ContentTranslationsDialog extends LitElement {
   }
   #snapshot(): void {
     const reader = this.reader!;
-    for (const id of this.#discardedSuggestions) reader.drafts.discardSuggestion(id);
     this.readError = reader.readError === null ? null : { error: reader.readError };
     this.#notifyDraft();
     this.requestUpdate();
@@ -451,7 +441,6 @@ export class ContentTranslationsDialog extends LitElement {
     if (
       !reader ||
       this.busy ||
-      this.suggestionAction ||
       this.loading ||
       this.reading ||
       this.batchReview.length > 0 ||
@@ -536,7 +525,7 @@ export class ContentTranslationsDialog extends LitElement {
     const reader = this.reader,
       submitted = this.uncertain,
       generation = this.#generation;
-    if (!reader || !submitted || this.busy || this.reading || this.suggestionAction) return;
+    if (!reader || !submitted || this.busy || this.reading) return;
     if (!reader.drafts.beginReview(submitted)) return;
     await this.#read(() => reader.refresh());
     if (generation !== this.#generation || !this.open || !this.isConnected || reader.readError)
@@ -635,191 +624,6 @@ export class ContentTranslationsDialog extends LitElement {
     const proceed = () => requestProductEdit(this, row.id);
     if (this.#leave) void this.#leave.request({ scopes: [this], reason: "navigation", proceed });
     else proceed();
-  }
-  #suggestionCurrent(generation: number, reader: TranslationPages, api: DashboardApi): boolean {
-    return (
-      generation === this.#generation &&
-      this.reader === reader &&
-      this.api === api &&
-      this.open &&
-      this.isConnected
-    );
-  }
-  async #useFix(view: ContentSuggestionView): Promise<void> {
-    const reader = this.reader;
-    if (
-      !reader ||
-      !view.cell ||
-      !view.fix ||
-      view.stale ||
-      this.busy ||
-      this.reading ||
-      this.uncertain ||
-      this.suggestionAction
-    )
-      return;
-    const generation = this.#generation,
-      api = this.api;
-    const current = () => this.#suggestionCurrent(generation, reader, api);
-    const query = reader.suggestionQuery;
-    this.suggestionAction = view.id;
-    this.suggestionError = "";
-    try {
-      const client = api.background ?? api;
-      const page = await client.getContentTranslationCells([view.cell]);
-      if (!current()) return;
-      const latest = await client.getContentSuggestions({
-        ...query,
-        ...(query.after === undefined ? {} : { configuration: page.configuration }),
-      });
-      if (!current()) return;
-      if (reader.page?.configuration !== page.configuration) {
-        await reader.select({});
-        if (!current()) return;
-      }
-      const fresh = page.cells.find(
-        (cell) => translationCellKey(cell) === translationCellKey(view.cell!),
-      );
-      const checked = latest.suggestions.find((suggestion) => suggestion.id === view.id);
-      if (
-        !fresh ||
-        latest.configuration !== page.configuration ||
-        reader.page?.configuration !== page.configuration ||
-        !checked ||
-        !sameValue(checked.fix, view.fix) ||
-        !sameValue(checked.cell, view.cell)
-      ) {
-        this.staleSuggestions = new Set([...this.staleSuggestions, view.id]);
-        return;
-      }
-      reader.receiveCells(page);
-      const outcome = reader.drafts.useFix(checked, fresh);
-      if (
-        outcome === "staged" &&
-        this.languageView &&
-        !this.showEveryLanguage &&
-        fresh.language !== this.anchor
-      )
-        await this.#reveal(fresh);
-      if (outcome === "stale") this.staleSuggestions = new Set([...this.staleSuggestions, view.id]);
-      if (outcome === "full") this.suggestionError = t("suggestions.fix_capacity");
-      this.#notifyDraft();
-      this.requestUpdate();
-    } catch (error) {
-      if (current()) this.suggestionError = codeMessage(codeOf(error));
-    } finally {
-      this.suggestionAction = "";
-    }
-  }
-  async #discardSuggestion(view: ContentSuggestionView): Promise<void> {
-    if (this.busy || this.uncertain || this.suggestionAction) return;
-    const generation = this.#generation,
-      api = this.api;
-    this.suggestionAction = view.id;
-    this.suggestionError = "";
-    try {
-      try {
-        await api.discardContentSuggestion(view.id);
-      } catch (error) {
-        if (codeOf(error) !== "content.suggestion_not_found") throw error;
-      }
-      this.#discardedSuggestions.add(view.id);
-      this.reader?.drafts.discardSuggestion(view.id);
-      this.#notifyDraft();
-      this.requestUpdate();
-    } catch (error) {
-      if (generation === this.#generation && this.open && this.isConnected && this.api === api)
-        this.suggestionError = codeMessage(codeOf(error));
-    } finally {
-      this.suggestionAction = "";
-    }
-  }
-  #suggestionNotes() {
-    const reader = this.reader;
-    if (!reader?.suggestions) return nothing;
-    return repeat(
-      reader.suggestions.suggestions.filter((view) => !this.#discardedSuggestions.has(view.id)),
-      (view) => view.id,
-      (view) => {
-        const row = { kind: view.kind, id: view.itemId, ...view.item };
-        const name = row.name;
-        const origin = view.cell ? reader.drafts.origin(view.cell) : null;
-        const stale =
-          view.stale || this.staleSuggestions.has(view.id) || (!!view.fix && origin === "personal");
-        const canFix =
-          !!view.cell &&
-          !!view.fix &&
-          view.fix.field === view.cell.language &&
-          view.cell.field === "name" &&
-          !!view.expected &&
-          !stale &&
-          origin !== "personal" &&
-          origin !== "fix";
-        const locked = this.busy || this.uncertain !== null || !!this.suggestionAction;
-        return html`<section
-          class="review"
-          data-suggestion=${view.id}
-          role="group"
-          aria-label=${name}
-        >
-          <p>${name}${view.language ? ` · ${this.#name(view.language)}` : ""}</p>
-          ${origin === "suggested" ? html`<p>${t("suggestions.suggested")}</p>` : nothing}
-          ${view.placeholder ? html`<p>${t("suggestions.placeholder")}</p>` : nothing}
-          ${
-            view.fix
-              ? html`<p>
-                  ${
-                    view.fix.field === "internal"
-                      ? fill("suggestions.fix_internal", {
-                          wrong: view.fix.wrong,
-                          right: view.fix.right,
-                        })
-                      : fill("suggestions.fix_language", {
-                          language: this.#name(view.fix.field),
-                          wrong: view.fix.wrong,
-                          right: view.fix.right,
-                        })
-                  }
-                </p>`
-              : nothing
-          }
-          ${stale ? html`<p role="status">${t("suggestions.stale")}</p>` : nothing}
-          <div class="review-actions">
-            ${html`<a
-              href=${translationEditorHref(row)}
-              @click=${(event: MouseEvent) => {
-                if ((row.kind !== "product" && row.kind !== "variant") || leftToBrowser(event))
-                  return;
-                event.preventDefault();
-                this.#openProduct(row);
-              }}
-              >${t("content_gaps.open")}</a
-            >`}
-            ${
-              view.fix && view.cell
-                ? html`<wt-button
-                    data-test="use-fix"
-                    variant=${canFix ? "primary" : "secondary"}
-                    ?disabled=${locked || this.reading || !canFix}
-                    ?loading=${this.suggestionAction === view.id}
-                    @click=${() => void this.#useFix(view)}
-                    >${t("suggestions.use_fix")}</wt-button
-                  >`
-                : nothing
-            }
-            <wt-button
-              data-test="discard-suggestion"
-              variant="secondary"
-              ?disabled=${locked}
-              ?loading=${this.suggestionAction === view.id}
-              aria-label=${fill("suggestions.discard_named", { name })}
-              @click=${() => void this.#discardSuggestion(view)}
-              >${t("suggestions.discard")}</wt-button
-            >
-          </div>
-        </section>`;
-      },
-    );
   }
   #closed(event: Event): void {
     event.stopPropagation();
@@ -974,8 +778,8 @@ export class ContentTranslationsDialog extends LitElement {
           : html` <dashboard-content-suggestions-bar
               reviewOnly
               .run=${reader?.suggestions?.run ?? null}
-              .error=${this.suggestionError || (reader?.suggestionError ? codeMessage(codeOf(reader.suggestionError)) : "")}
-              .reviewDisabled=${locked || this.reading || Boolean(this.suggestionAction)}
+              .error=${reader?.suggestionError ? codeMessage(codeOf(reader.suggestionError)) : ""}
+              .reviewDisabled=${locked || this.reading}
             ></dashboard-content-suggestions-bar>`
       }
       ${
@@ -1172,7 +976,7 @@ export class ContentTranslationsDialog extends LitElement {
                     : nothing
                 }
               </div>
-              ${this.#reviews()} ${this.#suggestionNotes()}
+              ${this.#reviews()}
               ${reader.page?.rows.length === 0 ? html`<div data-test="complete">${emptyReadMessage(this.search.trim() || this.kind || this.staged || !config.languages.includes(this.missing) ? tableNoMatches() : fill("content_gaps.complete", { language: this.#name(this.missing, false) }))}</div>` : nothing}
               ${
                 pageButtons || reader.suggestions?.next
@@ -1211,7 +1015,7 @@ export class ContentTranslationsDialog extends LitElement {
                 data-test="review-batch"
                 slot="secondary"
                 variant="secondary"
-                ?disabled=${this.busy || this.reading || Boolean(this.suggestionAction)}
+                ?disabled=${this.busy || this.reading}
                 @click=${() => void this.#reviewBatch()}
                 >${t("translations.review_batch")}</wt-button
               >`
@@ -1233,7 +1037,7 @@ export class ContentTranslationsDialog extends LitElement {
                 data-test="save"
                 variant=${action.variant}
                 ?loading=${this.reviewNames && this.busy}
-                ?disabled=${action.unchanged || this.loading || (!this.reviewNames && this.busy) || Boolean(this.suggestionAction) || this.reading || this.batchReview.length > 0 || count > 100 || Boolean(this.#window()?.hasRejectedEdits) || (!this.uncertain && this.attempted && faults.some((fault) => !this.refused.includes(fault)))}
+                ?disabled=${action.unchanged || this.loading || (!this.reviewNames && this.busy) || this.reading || this.batchReview.length > 0 || count > 100 || Boolean(this.#window()?.hasRejectedEdits) || (!this.uncertain && this.attempted && faults.some((fault) => !this.refused.includes(fault)))}
                 @click=${() => void this.#save()}
                 >${t(this.uncertain ? "translations.retry_batch" : last ? "action.save" : this.reviewNames ? "translations.save_next" : "translations.save")}</wt-button
               >`

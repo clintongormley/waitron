@@ -174,18 +174,12 @@ export const catalanLanguageSettings = {
   "translations.next": "Següent",
   "translations.page": "Pàgina {page} de {pages}",
 
-  "suggestions.fix_capacity": "Ja hi ha 100 camps editats.",
-  "suggestions.use_fix": "Aplica la correcció",
   "suggestions.suggested": "Suggeriment",
   "suggestions.undo": "Desfés el suggeriment",
   "suggestions.was": "Abans: {name}",
-  "suggestions.discard": "Descarta el suggeriment",
-  "suggestions.discard_named": "Descarta el suggeriment de {name}",
   "suggestions.fix_internal": "Possible correcció ortogràfica: {wrong} → {right}",
-  "suggestions.fix_language": "Possible correcció ortogràfica en {language}: {wrong} → {right}",
   "suggestions.placeholder":
     "El nom no diu què és l’element i no s’ha pogut generar cap suggeriment.",
-  "suggestions.stale": "El nom ha canviat després que es fes el suggeriment.",
   "suggestions.capacity":
     "S’han omplert {shown} camps amb suggeriments. Desa’ls per veure la resta.",
   "suggestions.translate_all": "Tradueix-ho tot",
@@ -277,7 +271,6 @@ export const valencianLanguageSettings = {
   "translations.batch_full": "Estos canvis han arribat al límit de 100 camps.",
   "translations.capacity": "Estos canvis superen els 100 camps.",
   "translations.input_unavailable": "No s’ha pogut preparar este canvi.",
-  "suggestions.stale": "El nom ha canviat després que es fera el suggeriment.",
   "suggestions.capacity":
     "S’han omplit {shown} camps amb suggeriments. Guarda’ls per a vore la resta.",
   "suggestions.translate_all": "Traduïx-ho tot",
