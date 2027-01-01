@@ -398,7 +398,7 @@ To see where you’re short of hours, choose **Year**. Compare **Required** with
 
 Before you assign more shifts, check **Each person’s year**. Extra hours turn amber at 90% of the limit and red above it. If you owe someone time off, the first date shown is the earliest deadline. It turns amber with four weeks left and red once it has passed. If someone on a part-time contract reaches full-time hours in a month, check the month shown in red.
 
-Select the [warning count](staff.md#rota-warnings) to see what needs attention for each person.
+Select the [counts of broken rules and wishes not kept](staff.md#rota-warnings) to see what needs attention for each person.
 
 A shift shows the length of its break in grey. If the break doesn’t count as work, an 8 h 15 min shift with a 15 min break adds 8 h to the week.
 
@@ -464,7 +464,7 @@ Approving time off also withdraws open swaps for the shifts it removes. If a col
 
 ## What a rota warning means {#rota-warnings}
 
-Select the warning count to see what needs attention for each person. A warning about hours or rest tells you where the limit comes from. Look for the person’s contract, the name of their rule profile or **Custom rule**.
+Select the counts of broken rules and wishes not kept to see what needs attention for each person. A warning about hours or rest tells you where the limit comes from. Look for the person’s contract, the name of their rule profile or **Custom rule**.
 
 If someone finishes at 23:00 on Sunday and starts at 09:00 on Monday, they have 10 hours off. If their profile requires 12, check both weeks before you move a shift.
 

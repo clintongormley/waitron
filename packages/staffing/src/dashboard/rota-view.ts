@@ -137,11 +137,10 @@ export class RotaView extends LitElement {
         color: var(--wt-color-success);
         font-weight: var(--wt-font-weight-medium);
       }
-      .labour {
+      .labour .danger {
         color: var(--wt-color-danger);
-        font-weight: var(--wt-font-weight-medium);
       }
-      .labour.preference {
+      .labour .preference {
         color: var(--wt-color-warning);
       }
       .visually-hidden {

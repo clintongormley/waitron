@@ -32,7 +32,7 @@ export const rotaHeadStyles = css`
 `;
 
 export function warningSummary(read: RotaWeek, show: Show, warnings: RotaWarnings) {
-  const { count, list, shown, preferencesOnly } = warningList(read, warnings.breaches, show);
+  const { count, list, shown, wishes } = warningList(read, warnings.breaches, show);
   if (!count) {
     const shifts = read.shifts.filter((s) => shown.has(s.personId));
     const checked =
@@ -48,13 +48,20 @@ export function warningSummary(read: RotaWeek, show: Show, warnings: RotaWarning
               (!untilDate || businessDay <= untilDate),
           ),
       );
-    return { count, list, title: checked ? t("staffing.rota.no_warnings") : "" };
+    if (!checked) return { count, list, title: "" };
   }
-  const title =
-    count === 1
-      ? t("staffing.rota.labour_one")
-      : tf("staffing.rota.labour_count", { count: String(count) });
-  return { count, list, title, preferencesOnly };
+  const broken = count - wishes;
+  const rules = !broken
+    ? t("staffing.rota.no_broken")
+    : broken === 1
+      ? t("staffing.rota.broken_one")
+      : tf("staffing.rota.broken_count", { count: String(broken) });
+  const preferences = !wishes
+    ? t("staffing.rota.all_kept")
+    : wishes === 1
+      ? t("staffing.rota.missed_one")
+      : tf("staffing.rota.missed_count", { count: String(wishes) });
+  return { count, list, title: rules + " · " + preferences, broken, wishes, rules, preferences };
 }
 
 function labour(
@@ -70,11 +77,16 @@ function labour(
       summary
         ? html`<button
             type="button"
-            class=${summary.preferencesOnly ? "labour preference" : "labour"}
+            class="labour"
             aria-haspopup="dialog"
             @click=${() => toggle(true)}
           >
-            <span data-test="labour-count"><span aria-hidden="true">⚠</span> ${summary.title}</span>
+            <span data-test="labour-count" class=${summary.broken ? "danger" : "summary"}
+              >${summary.broken ? html`<span aria-hidden="true">⚠</span> ` : nothing}${summary.rules}
+              <span class="joined ${summary.wishes ? "preference" : "summary"}"
+                >· ${summary.preferences}</span
+              ></span
+            >
           </button>`
         : nothing
     }
@@ -116,7 +128,7 @@ export function rotaHead(
     }
     <span class="attention" data-test="attention">${attention}</span>
     <span class="visually-hidden" role="status" data-test="warning-status"
-      >${summary?.title ?? ""}</span
+      >${summary?.rules ? summary.rules + ", " + summary.preferences : ""}</span
     >
     ${labour(summary, open, toggle)} ${action}
   </div>`;
