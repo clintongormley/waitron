@@ -33,10 +33,10 @@ La confirmación indica dónde se quitará la impresora y qué trabajos de impre
 interrumpirán. Para volver a usarla, elige **Añadir impresora** y después **Añadir** junto a ella. Si se reconoce, conserva su
 nombre y calibración, así que no necesitas repetirlos. Elige qué imprimirá antes de volver a añadirla.
 
-**Eliminar** también pide a cada caja que indica que la impresora Bluetooth está emparejada que la
+**Eliminar** también pide a cada servidor que indica que la impresora Bluetooth está emparejada que la
 desvincule. Para recuperarla, ponla en modo de emparejamiento y elige **Emparejar y añadir**. Si
-Waitron avisa de que la impresora puede seguir vinculada a una caja, comprueba que esa caja esté
-encendida y espera a que termine cualquier solicitud Bluetooth. Después, añade la impresora y
+Waitron avisa de que la impresora puede seguir vinculada a un servidor, comprueba que ese servidor esté
+encendido y espera a que termine cualquier solicitud Bluetooth. Después, añade la impresora y
 vuelve a elegir **Eliminar**.
 
 Para imprimir comandas de estación, elige la impresora en cada estación en **Estaciones de
