@@ -19,7 +19,6 @@ import {
   workingOrderId as brandWorkingOrderId,
 } from "@waitron/shared";
 import { readBillEditState } from "./bill-editing.js";
-import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { readOrderDetail } from "./orders-detail.js";
 import { outstandingBills } from "./overpaid-bills.js";
 import { attachPrinterToStation } from "./station-printers.js";
@@ -37,7 +36,7 @@ import {
   strandedPending,
 } from "./testing/bill-venue.js";
 import { cancelItemForTest, reasonIdOf } from "./testing/cancel-line.js";
-import { newDayCloseJob } from "./testing/day-close-job.js";
+import { keepFromNextDayClose, newDayCloseJob } from "./testing/day-close-job.js";
 import {
   dayCloseReopenedSteps,
   provisionDayCloseVenue,
@@ -106,8 +105,7 @@ describe("the day close on a bill with a dish never sent to the kitchen", () => 
   const steps = dayCloseReopenedSteps(() => advanceVenue);
   const { settled, advances, ok, reopen, partyOf, moveToNewBill } = steps;
 
-  // The day close passes over a bill a restore marked, so no test's bill reaches the next test's pass.
-  afterEach(() => inTx(venue(), (tx) => leaveOpenBillsForStaffTx(tx, "restore")));
+  afterEach(() => keepFromNextDayClose(venue()));
 
   const job = async () => newDayCloseJob(venue(), { at: await nextDayAt(venue().db) });
 

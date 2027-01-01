@@ -1,3 +1,4 @@
+import { keepFromNextDayClose } from "./testing/day-close-job.js";
 import { answerNotPaid } from "./testing/taken-over-box.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
@@ -94,7 +95,7 @@ afterEach(async () => {
   refused.clear();
   await venue.db.delete(settings).where(eq(settings.module, DAILY_REPORT_MAIL_SETTINGS.module));
   await venue.db.delete(outgoingMail).where(eq(outgoingMail.kind, "daily_report"));
-  await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx, "restore"));
+  await keepFromNextDayClose(venue);
 });
 
 let clock: BusinessDayClock;

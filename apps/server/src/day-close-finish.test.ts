@@ -16,7 +16,6 @@ import { AppError, businessDayAt } from "@waitron/shared";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { computeDailyClose } from "@waitron/reporting";
 import { readBillBalance } from "./bill-balance.js";
-import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { closeOfDayConfig } from "./close-of-day.js";
 import { freeTableAtClose } from "./day-close-finish.js";
 import { outstandingBills } from "./overpaid-bills.js";
@@ -31,7 +30,7 @@ import {
   takeContribution,
 } from "./testing/bill-venue.js";
 import { cancelBillOnTill } from "./testing/cancel-bill.js";
-import { newDayCloseJob } from "./testing/day-close-job.js";
+import { keepFromNextDayClose, newDayCloseJob } from "./testing/day-close-job.js";
 import {
   dayCloseReopenedSteps,
   provisionDayCloseVenue,
@@ -77,9 +76,8 @@ const venue = () => advanceVenue.venue;
 const steps = dayCloseReopenedSteps(() => advanceVenue);
 const { settled, receipts, ok, nextDayClose, reopen, reopeningOf, moveToNewBill } = steps;
 
-// The day close passes over a bill a restore marked, so no test's bill reaches the next test's pass.
 afterEach(async () => {
-  await inTx(venue(), (tx) => leaveOpenBillsForStaffTx(tx, "restore"));
+  await keepFromNextDayClose(venue());
   // Each test closes the same day, which a venue reports once.
   await venue().db.delete(dayReports);
 });
@@ -467,6 +465,22 @@ it("writes nothing on a printed bill while the box's time is not confirmed", asy
   expect(leftUnpaid(tabId)).toEqual(LEFT(3000));
 });
 
+it("leaves a printed bill nobody answered for owing the rest, its table taken and its question still asked", async () => {
+  const party = await seatedWith(venue(), "Octopus");
+  const { tabId } = party;
+  ok(await printBill(venue(), party, tabId, true));
+  await payInCash(venue(), tabId, "5.00");
+  venue().db.run(sql`update working_orders set before_restore = 1 where id = ${tabId}`);
+
+  await closeDay();
+
+  expect(await standing(tabId)).toMatchObject({ filed: [2000], left: LEFT(1500) });
+  expect(
+    venue().db.get(sql`select before_restore as asked, status, state from working_orders w
+      join parties p on p.id = w.party_id where w.id = ${tabId}`),
+  ).toEqual({ asked: 1, status: "placed", state: "open" });
+});
+
 it("waits for an advance being given back on a printed bill, writing nothing", async () => {
   const party = await seatedWith(venue(), "Octopus");
   await takeCashContribution(venue(), party.tabId, "5.00", true);
@@ -587,20 +601,6 @@ describe("a printed, unpaid bill the day close leaves alone", () => {
 
     expect(everything()).toEqual(before);
     expect(leftUnpaid(tabId)).toEqual([]);
-  });
-
-  it("is one waiting for staff to say whether it was paid on the old box", async () => {
-    const party = await seatedWith(venue(), "Octopus");
-    const { tabId } = party;
-    ok(await printBill(venue(), party, tabId, true));
-    await payInCash(venue(), tabId, "5.00");
-    venue().db.run(sql`update working_orders set before_restore = 1 where id = ${tabId}`);
-    expect(steps.billOf(tabId).status).toBe("placed");
-    const before = everything();
-
-    await closeDay();
-
-    expect(everything()).toEqual(before);
   });
 
   it("is an online order wanted on a later day, until that day has passed", async () => {

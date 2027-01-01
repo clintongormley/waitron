@@ -1,11 +1,10 @@
-import { and, eq, gt, isNull, lt, not, sql } from "drizzle-orm";
+import { and, eq, gt, isNull, lt, sql } from "drizzle-orm";
 import {
   billPayments,
   billReopenings,
   dayReports,
   parties,
   readVenueClock,
-  sales,
   workingOrders,
   type Transaction,
 } from "@waitron/db";
@@ -28,7 +27,6 @@ import { discardDayCloseDraft } from "./day-close-draft.js";
 import type { CloseOfDayRule } from "./close-of-day.js";
 import { cancelHeldDishes } from "./day-close-held.js";
 import { remainingKeptTip } from "./kept-tip-shares.js";
-import { thisInstallation } from "./owed-receipts.js";
 import { refreshWaitingOriginals } from "./receipt-print.js";
 import { refuseSplitMoney } from "./split-after-print-money.js";
 import { reopenedBillMoney } from "./reopened-bill-money.js";
@@ -46,21 +44,14 @@ export async function refuseMoneyMoving(tx: Transaction, billId: string): Promis
   await refusePendingItemsPayment(tx, [billId]);
 }
 
-/** Makes the reopened bill `billId` ready for the day close to close: refuses `bill.reopened` when
- * another installation issued its receipt ({@link thisInstallation}), and what
+/** Makes the reopened bill `billId` ready for the day close to close: refuses what
  * {@link refuseMoneyMoving} does; then takes its dishes never sent off ({@link cancelHeldDishes}) and
- * discards its unsent basket. After an emergency switch the old box may have filed the same
- * correction; a planned handover, a restore and a change of producer are refused too, though not all
- * carry that risk. Answers the dishes it took off. */
+ * discards its unsent basket. Answers the dishes it took off. */
 export async function readyForDayClose(
   tx: Transaction,
   cfg: SaleOriginConfig,
   billId: string,
 ): Promise<TakenOffDish[]> {
-  if (
-    await tx.$count(sales, and(eq(sales.workingOrderId, billId), not(thisInstallation(cfg.nodeId))))
-  )
-    throw new AppError("bill.reopened", { workingOrderId: billId });
   await refuseMoneyMoving(tx, billId);
   const takenOff = await cancelHeldDishes(tx, cfg, billId);
   return [...takenOff, ...(await discardDayCloseDraft(tx, billId))];
@@ -79,8 +70,8 @@ export const notForLaterDay = (rule: CloseOfDayRule) =>
     where order_id = ${workingOrders.id} and wanted_at >= ${rule.dayStartedAt.toISOString()})`;
 
 /** The bills still reopened that were reopened before the business day began, oldest reopening
- * first, or only `billId`; never one still waiting for staff to answer whether it was paid on the
- * old box, or an online order wanted on this business day or a later one ({@link notForLaterDay}). */
+ * first, or only `billId`; never an online order wanted on this business day or a later one
+ * ({@link notForLaterDay}). */
 export async function dueReopenings(
   tx: Transaction,
   rule: CloseOfDayRule,
@@ -94,7 +85,6 @@ export async function dueReopenings(
       and(
         isNull(billReopenings.closedAt),
         lt(billReopenings.reopenedAt, rule.dayStartedAt.toISOString()),
-        eq(workingOrders.beforeRestore, false),
         notForLaterDay(rule),
         billId === undefined ? undefined : eq(workingOrders.id, billId),
       ),
@@ -198,7 +188,8 @@ export async function settleClosedWithNoTill(
   if (over !== undefined)
     await setAside(tx, await excessPayments(tx, billId, await readHeld(tx, [billId]), over));
   await setTipsAside(tx, billId);
-  const found = await readyToIssue(tx, billId, { closeZero: true, keptAt: during }, false, false);
+  const options = { closeZero: true, keptAt: during, paymentUnderWay: true } as const;
+  const found = await readyToIssue(tx, billId, options, false, false);
   if (!("ready" in found)) return;
   const { received, advancePayments, crediting, held, figures } = found.ready;
   const { saleId } = figures.issued!;

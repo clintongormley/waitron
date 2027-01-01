@@ -6,7 +6,7 @@ import { collectionRefundsOwed } from "./closed-bill-money.js";
 import { STUCK_AFTER_MS } from "./close-of-day.js";
 import { outstandingBills, overpaidWarning } from "./overpaid-bills.js";
 
-/** `stuckBills` is the bills the day close last found stuck or left to correct: each is named from an hour after the end
+/** `stuckBills` is the bills the day close last found stuck: each is named from an hour after the end
  * of the day it was opened or reopened in, while it stays open. */
 export function overpaidBillAlertSource(
   stuckBills: { readonly current: readonly string[] } = { current: [] },

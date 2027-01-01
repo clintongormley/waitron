@@ -1,4 +1,7 @@
+import { sql } from "drizzle-orm";
+import { withTransaction, type Database } from "@waitron/db";
 import { isAppError } from "@waitron/shared";
+import { leaveOpenBillsForStaffTx } from "../bills-left-for-staff.js";
 import { closeOfDayJob } from "../close-of-day.js";
 import type { Logger } from "../logger.js";
 import { gateSeatOnStartClock } from "../start-clock-gate.js";
@@ -8,6 +11,25 @@ import { testTradingAdmission } from "./trading-admission.js";
 export interface Logged {
   event: string;
   fields: Record<string, unknown>;
+}
+
+/** Makes the bill `billId`, or every unfinished one, an online order for a day far ahead, which the
+ * day close leaves alone. */
+export function wantedFarAhead({ db }: { db: Database }, billId?: string) {
+  const at = "2999-01-01T12:00:00.000Z";
+  const which = billId === undefined ? sql`status in ('open', 'placed')` : sql`id = ${billId}`;
+  db.run(sql`insert into collection_schedule
+      (order_id, wanted_at, counted_at, prepare_at, name, email, language)
+    select id, ${at}, ${at}, ${at}, 'Guest', 'guest@example.test', 'en' from working_orders
+      where ${which}
+    on conflict (order_id) do update set wanted_at = excluded.wanted_at`);
+}
+
+/** Keeps the bills one test leaves unfinished out of the next test's day close. Marked too, so their
+ * tables stay taken. */
+export async function keepFromNextDayClose({ db }: { db: Database }) {
+  wantedFarAhead({ db });
+  await withTransaction(db, (tx) => leaveOpenBillsForStaffTx(tx, "restore"));
 }
 
 /** A day close on the venue that has not run before, whose clock reads `at`. `holding` answers

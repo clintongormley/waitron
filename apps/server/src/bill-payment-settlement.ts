@@ -170,7 +170,8 @@ type IssueOptions = {
   moneyMoved?: boolean;
   /** A card payment taken before a switch or restore was received here, so its money has moved:
    * a copied bill still awaiting staff's answer is issued all the same. Passed only where that
-   * payment is received: on its own bill, and on the bill Pay for items held for it. */
+   * payment is received: on its own bill, and on the bill Pay for items held for it; and at the day
+   * close, which waits for no answer. */
   paymentUnderWay?: true;
   /** Nobody is there to answer for a discount that no longer holds, or the money has already gone
    * back in a refund, so it is written as it stands (plan A1621 D6). `moneyMoved` implies it, and

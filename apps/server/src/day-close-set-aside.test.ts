@@ -8,7 +8,6 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { decimalToCents, nodeId as brandNodeId, saleId as brandSaleId } from "@waitron/shared";
 import { readBillBalance } from "./bill-balance.js";
-import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { readDailySalesFigures } from "./daily-sales-figures.js";
 import { outstandingBills } from "./overpaid-bills.js";
 import { readReceiptPayments } from "./receipt-payments.js";
@@ -18,7 +17,7 @@ import { numberBill } from "./testing/bill-identities.js";
 import { inTx, seatedWith, strandedPending, takeContribution } from "./testing/bill-venue.js";
 import { cancelBillOnTill } from "./testing/cancel-bill.js";
 import { cancelItemHttp, cancelReasonId } from "./testing/cancel-line.js";
-import { newDayCloseJob } from "./testing/day-close-job.js";
+import { keepFromNextDayClose, newDayCloseJob } from "./testing/day-close-job.js";
 import {
   dayCloseReopenedSteps,
   provisionDayCloseVenue,
@@ -47,7 +46,7 @@ const { settled, ok, advances, onAdvance, dailyReportEmails } = dayCloseReopened
 const at = (instant: string) => vi.setSystemTime(new Date(instant));
 beforeEach(() => at("2027-01-12T12:00:00.000Z"));
 afterEach(async () => {
-  await inTx(venue(), (tx) => leaveOpenBillsForStaffTx(tx, "restore"));
+  await keepFromNextDayClose(venue());
   await venue().db.delete(dayReports);
   vi.useRealTimers();
 });

@@ -5,6 +5,8 @@ import { voidTargetOf } from "./adjustments-apply.js";
 import { readHeldBillDiscounts, targetOf } from "./bill-discounts-read.js";
 import { BY_DAY_CLOSE } from "./by-day-close.js";
 import type { TakenOffDish } from "./closed-by-box.js";
+import { unansweredCopiedBillRefusal } from "./copied-bill-mark.js";
+import { receiptDishesAmong } from "./kept-cancelled-dishes.js";
 import { unservedDishes } from "./meal-end.js";
 import { withSentOrderOpen } from "./sent-order-open.js";
 import type { ServedBillDish } from "./served-dishes.js";
@@ -12,12 +14,14 @@ import type { SaleOriginConfig } from "./trading-context.js";
 import { removePortions } from "./working-order-removal.js";
 import { unfiredDishes } from "./working-order-serving.js";
 
-/** The bill's dishes nobody sent to the kitchen. One waiting at the pass was sent. */
+/** The bill's dishes nobody sent to the kitchen. One waiting at the pass was sent, and one on the
+ * receipt of a bill nobody has answered for may have been served and charged on the old box. */
 export async function heldDishes(tx: Transaction, billId: string): Promise<Set<string>> {
   const unfired = await unfiredDishes(tx, [billId]);
-  return new Set(
-    unfired.flatMap(({ id, ticketRequestedAt }) => (ticketRequestedAt === null ? [id] : [])),
-  );
+  const held = unfired.flatMap((dish) => (dish.ticketRequestedAt === null ? [dish.id] : []));
+  const unanswered = (await unansweredCopiedBillRefusal(tx, [billId])) !== null;
+  const stay = new Set(unanswered ? await receiptDishesAmong(tx, held) : []);
+  return new Set(held.filter((id) => !stay.has(id)));
 }
 
 /** Takes the bill's {@link heldDishes}, or every unserved dish not among `charged` when given, off it,

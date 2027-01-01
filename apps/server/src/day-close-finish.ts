@@ -73,11 +73,10 @@ async function leaveKitchen(tx: Transaction, billId: string): Promise<void> {
 }
 
 /** The printed bills still waiting for their money, opened before the business day began, or only
- * `billId`; never one left unpaid, or one staff must still say was paid on the old box or not. */
+ * `billId`; never one left unpaid. */
 export async function dueUnpaid(
   tx: Transaction,
   rule: CloseOfDayRule,
-  nodeId: string,
   billId?: string,
 ): Promise<{ id: string; openedAt: string }[]> {
   const rows = await tx
@@ -87,11 +86,9 @@ export async function dueUnpaid(
     .where(
       and(
         eq(workingOrders.status, "placed"),
-        eq(workingOrders.beforeRestore, false),
         lt(workingOrders.trustedOpenedAt, rule.dayStartedAt.toISOString()),
         sql`not exists (select 1 from unpaid_departures ud
           where ${standingDeparture(sql`ud`, workingOrders.id)})`,
-        thisInstallation(nodeId),
         notForLaterDay(rule),
         billId === undefined ? undefined : eq(workingOrders.id, billId),
       ),
@@ -127,7 +124,7 @@ const KEEPS_ITS_DISHES: ReadonlySet<string> = new Set([
 /**
  * {@link correctHeldDishes} for a paid bill, answering no dish when they stay on it: staff gave back
  * some of a held dish's price or are correcting the receipt, or another installation issued it
- * ({@link thisInstallation}), for the reason {@link readyForDayClose} gives. Answers undefined for one
+ * ({@link thisInstallation}), which may have filed the same correction. Answers undefined for one
  * given back in full, which is left as it is.
  */
 async function correctPaidBill(
@@ -172,7 +169,7 @@ export async function closePrintedAtClose(
   billId: string,
   rule: CloseOfDayRule,
 ): Promise<CloseOfDayOutcome> {
-  const [due] = await dueUnpaid(tx, rule, cfg.nodeId, billId);
+  const [due] = await dueUnpaid(tx, rule, billId);
   if (due === undefined) return { kind: "not_due" };
   const reading = deps.clock.now();
   await deps.backend.refuseUntilRecordable(tx, reading);

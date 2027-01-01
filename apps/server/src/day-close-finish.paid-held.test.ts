@@ -10,7 +10,6 @@ import { computeDailyClose } from "@waitron/reporting";
 import { addDay, AppError, businessDayAt, businessDayBounds } from "@waitron/shared";
 import { readBillBalance } from "./bill-balance.js";
 import { readBillEditState } from "./bill-editing.js";
-import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { addDish, seatedWithOneHeld } from "./testing/added-dish.js";
 import { REASONS } from "./testing/adjustment-venue.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
@@ -23,7 +22,7 @@ import {
   takeContribution,
 } from "./testing/bill-venue.js";
 import { reasonIdOf } from "./testing/cancel-line.js";
-import { newDayCloseJob } from "./testing/day-close-job.js";
+import { keepFromNextDayClose, newDayCloseJob } from "./testing/day-close-job.js";
 import {
   dayCloseReopenedSteps,
   provisionDayCloseVenue,
@@ -70,8 +69,7 @@ describe("a dish never sent, on a table's bill a till was paid in full for", () 
   const steps = dayCloseReopenedSteps(() => advanceVenue);
   const { settled, receipts, ok, nextDayClose, reopen, advances, listed, closedByBox } = steps;
 
-  // The day close passes over a bill a restore marked, so no test's bill reaches the next test's pass.
-  afterEach(() => inTx(venue(), (tx) => leaveOpenBillsForStaffTx(tx, "restore")));
+  afterEach(() => keepFromNextDayClose(venue()));
 
   const job = async (options: { holding?: () => boolean } = {}) =>
     newDayCloseJob(venue(), { at: (await nextDayClose()).at, ...options });

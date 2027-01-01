@@ -256,7 +256,7 @@ it("closes a reopened bill at the day's end before it frees the table, once", as
   };
   const due = () =>
     run(async (tx) => ({
-      bills: (await dueUnpaid(tx, rule, at.spec.venue.cfg.nodeId, bill.billId)).map(({ id }) => id),
+      bills: (await dueUnpaid(tx, rule, bill.billId)).map(({ id }) => id),
       tables: dueTables(tx, rule, bill.partyId),
     }));
   await bill.leave("first");
