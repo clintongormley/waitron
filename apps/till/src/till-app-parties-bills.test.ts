@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { type DraftServer } from "./widgets/test-helpers.js";
 import { SUBMIT_RETRY_PAUSE_MS, TillApp } from "./till-app.js";
-import { t } from "./i18n/t.js";
+import { fill, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
 import { WorkingOrderStore } from "./state/working-order.js";
 import { DRAFT_SAVE_DELAY_MS, TABLE_REQUEST_LIMIT_MS } from "./state/draft-sync.js";
@@ -71,7 +71,7 @@ describe("till-app: moving a bill", () => {
         closesAt: "22:00",
       });
     moveBill
-      .mockRejectedValueOnce({ code: "station.no_replacement" })
+      .mockRejectedValueOnce({ code: "station.no_default", status: 409, dishes: "Soup" })
       .mockResolvedValue({ partyId: null, billId: "wo-check" });
     const { el } = await mountApp({ moveBill });
     const order = await openPartyTable(el);
@@ -88,6 +88,9 @@ describe("till-app: moving a bill", () => {
       await flush(el);
     }
     expect(moveBill).toHaveBeenCalledTimes(closed ? 2 : 1);
+    expect(banner(el)!.textContent!.trim()).toBe(
+      fill(t("station.no_default_named"), { dishes: "Soup" }),
+    );
     if (closed) {
       const [first, confirmed] = moveBill.mock.calls;
       expect(confirmed![2]).toEqual({ ...first![2], closedZoneId: zone.id });

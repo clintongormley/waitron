@@ -113,6 +113,8 @@ Land-check:
 product: 30-65
 tests: 45-95
 files:
+- docs/developers/conventions-data.md
+- apps/server/src/dead-ends.ts
 - apps/server/src/attendance-line-service.test.ts
 - apps/server/src/bill-editing.order-writers.test.ts
 - apps/server/src/custom-item-edits.test.ts

@@ -14,13 +14,6 @@ export interface DeadEnd extends Readonly<Partial<StaffUnit>> {
   readonly why: "closed" | "switched_off";
 }
 
-export interface DeadEndAnswer {
-  readonly sends: boolean;
-  readonly deadEnds: readonly DeadEnd[];
-  readonly stations: readonly { id: string; name: string; open: boolean }[];
-  readonly revision?: number;
-}
-
 /** Refuses `route.station_inactive`, naming the first of the stations that is missing, or
  * switched off when only `active` ones are accepted; one query however many are named. */
 export async function requireMakeAtStation(
@@ -46,7 +39,7 @@ export async function requireMakeAtStation(
 export async function availableStations(
   tx: Transaction,
   at: Date,
-): Promise<DeadEndAnswer["stations"]> {
+): Promise<readonly { id: string; name: string; open: boolean }[]> {
   const states = await VENUE_SERVICE.stationStates(tx, at);
   return [...states].map(([id, { name, open }]) => ({ id, name, open }));
 }

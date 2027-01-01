@@ -332,13 +332,8 @@ export class BillPaymentChecks {
           : this.actions.orderVisit === visit &&
             this.host.draftSync === sync &&
             this.actions.billChoiceCurrent(expectedEdit!));
-      if (!current()) {
-        const now = this.actions.billPayingNow(open.id);
-        if (now !== null) this.billPaying = { ...now, busy: false };
-        return;
-      }
       const paidEdit = readCounterEdit ? await counterItemsEditFor(api, open.billId) : expectedEdit;
-      if ((readCounterEdit || counterContext !== undefined) && !current()) {
+      if (!current()) {
         const now = this.actions.billPayingNow(open.id);
         if (now !== null) this.billPaying = { ...now, busy: false };
         return;

@@ -3270,10 +3270,10 @@ describe("the counter's held orders: moving one to a table, and paying a moved b
     expect(currentApi.listWorkingOrders).toHaveBeenCalledTimes(heldReads);
   });
 
-  it("stops a move refused because its station lost its replacement", async () => {
+  it("stops a move refused because no station can make the dish", async () => {
     const moveBill = vi
       .fn()
-      .mockRejectedValueOnce({ code: "station.no_replacement" })
+      .mockRejectedValueOnce({ code: "station.no_default", status: 409, dishes: "Soup" })
       .mockResolvedValue({ partyId: "v-new", billId: "wo-12" });
     const { el, c } = await counterWith({ moveBill });
     emit(c, "move-held-order-open", { orderId: "wo-12" });
@@ -3282,6 +3282,9 @@ describe("the counter's held orders: moving one to a table, and paying a moved b
     await flush(el);
     await answerCounterMoveIfAsked(el);
     expect(currentApi.previewBillMoveAllergy).toHaveBeenCalledOnce();
+    expect(alertShown(el)!.textContent!.trim()).toBe(
+      fill(t("station.no_default_named"), { dishes: "Soup" }),
+    );
     expect(moveBill).toHaveBeenCalledOnce();
   });
 
