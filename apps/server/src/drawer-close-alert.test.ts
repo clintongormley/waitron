@@ -103,31 +103,28 @@ it("links to the first outstanding movement's business day even after another ni
   ]);
 });
 
-it("waits one hour after the last department closes, including an overnight close", async () => {
+it.each(["01:30", "05:30"])("closing at %s cannot advance or delay the reminder", async (end) => {
   await openingHours(5, [
     ["Restaurant", "22:00"],
-    ["Terrace", "01:30"],
+    ["Terrace", end],
   ]);
   await cash(1000);
-  expect(await warnings("2026-11-21T01:29:59.999Z")).toEqual([]);
-  expect(await warnings("2026-11-21T01:30:00.000Z")).toMatchObject([
+  expect(await warnings("2026-11-21T04:59:59.999Z")).toEqual([]);
+  expect(await warnings(saturdayStart)).toMatchObject([
     {
       code: "drawer.close_overdue",
       params: { drawer: "Bar" },
-      since: "2026-11-21T01:30:00.000Z",
+      since: saturdayStart,
       screen: "sales",
     },
   ]);
 });
 
-it("keeps Friday's reminder visible when Saturday's grace hour crosses the day start", async () => {
-  await openingHours(6, [["Restaurant", "05:30"]]);
-  await cash(1000);
-  const fridayReminder = await warnings(saturdayStart);
-  expect(fridayReminder).toMatchObject([{ since: saturdayStart }]);
-  expect(await warnings("2026-11-22T05:10:00.000Z")).toEqual(fridayReminder);
-  expect(await warnings("2026-11-22T05:30:00.000Z")).toMatchObject([
-    { since: "2026-11-22T05:30:00.000Z" },
+it("cash at 06:00 belongs to the new business day", async () => {
+  await cash(1000, saturdayStart);
+  expect(await warnings(saturdayStart)).toEqual([]);
+  expect(await warnings("2026-11-22T05:00:00.000Z")).toMatchObject([
+    { since: "2026-11-22T05:00:00.000Z", params: { businessDay: "2026-11-21" } },
   ]);
 });
 
