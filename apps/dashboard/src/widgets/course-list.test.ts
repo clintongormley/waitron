@@ -2214,13 +2214,19 @@ it("saves and clears a customer translation without sending a staff name change"
     return el.shadowRoot!.querySelector("dashboard-course-names-dialog")!.shadowRoot!;
   };
   const saveSpanish = async (root: ShadowRoot, before: string, value: string) => {
-    const control = root.querySelector<WtInput>('wt-input[name="customerNames-es"]')!;
+    expect(root.querySelectorAll("wt-input")).toHaveLength(1);
+    await page.getByRole("button", { name: t("content_languages.edit_translations") }).click();
+    const control = root
+      .querySelector("dashboard-form-translations")!
+      .shadowRoot!.querySelector("dashboard-content-translation-window")!
+      .shadowRoot!.querySelectorAll("wt-input")[1]!;
     const save = root.querySelector<HTMLElement & { disabled: boolean }>('[data-test="save"]')!;
     expect(save.disabled).toBe(true);
     const input = control.shadowRoot!.querySelector("input")!;
     expect(input.value).toBe(before);
-    input.value = value;
-    input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    await userEvent.fill(input, value);
+    await page.getByRole("button", { name: t("action.done"), exact: true }).click();
+    expect(api.updateCourse).toHaveBeenCalledTimes(before ? 1 : 0);
     await vi.waitFor(() => expect(save.disabled).toBe(false));
     await userEvent.click(save);
     await vi.waitFor(() =>

@@ -18,15 +18,20 @@ import type { DashboardApi } from "../api/client.js";
 import type { Course } from "../api/kitchen-api.js";
 import { codeMessage, codeOf, fieldOf } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
-import { optionalTextFields } from "./form-fields.js";
+import { NameTranslations, translatedField, translationActionStyles } from "./form-translations.js";
 import { sameValue } from "./product-editor-model.js";
 
 type Names = Record<string, string>;
+type CourseDraft = {
+  customerNames: Names;
+  reviewedNames?: import("@waitron/menu").TranslationBatch;
+};
 
 @customElement("dashboard-course-names-dialog")
 export class CourseNamesDialog extends LitElement {
   static override styles = [
     baseStyles,
+    translationActionStyles,
     css`
       fieldset {
         display: grid;
@@ -50,20 +55,24 @@ export class CourseNamesDialog extends LitElement {
   @state() private names: Names = {};
   @state() private saving = false;
   @state() private refusal = "";
-  #scope?: DraftScope<Names>;
+  #translations!: NameTranslations;
+  #scope?: DraftScope<CourseDraft>;
   #saved = false;
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     if (!changed.has("course")) return;
     this.names = { ...this.course.customerNames };
     this.#scope?.dispose();
-    this.#scope = draftScopeFor<Names>(this, {
+    this.#translations = new NameTranslations(this, "course", this.names);
+    void this.#load();
+    this.#scope = draftScopeFor<CourseDraft>(this, {
       id: this,
       current: () => this.#submitted(),
       snapshot: (value) => ({ ...value }),
       equal: sameValue,
       restore: (value) => {
-        this.names = value;
+        this.names = value.customerNames;
+        this.#translations.reviewedNames = value.reviewedNames;
         this.refusal = "";
       },
     }).scope;
@@ -74,12 +83,21 @@ export class CourseNamesDialog extends LitElement {
     super.disconnectedCallback();
   }
 
-  #submitted(): Names {
-    return Object.fromEntries(
+  readonly #load = () =>
+    this.#translations.load(this.api, this.languages.languages, this.course.id);
+  readonly #change = (names: Names) => {
+    this.names = names;
+    this.refusal = "";
+    this.#scope?.changed();
+  };
+
+  #submitted(): CourseDraft {
+    const customerNames = Object.fromEntries(
       Object.entries(this.names)
         .map(([language, name]) => [language, name.trim()])
         .filter(([, name]) => name !== ""),
     );
+    return { customerNames, ...this.#translations.review(customerNames) };
   }
 
   readonly #beforeClose = async (reason: LeaveReason): Promise<boolean> => {
@@ -97,7 +115,7 @@ export class CourseNamesDialog extends LitElement {
     this.saving = true;
     this.refusal = "";
     try {
-      await this.api.updateCourse(this.course.id, { customerNames: submitted });
+      await this.api.updateCourse(this.course.id, submitted);
       this.#scope?.commit(submitted);
       this.#saved = true;
       this.modal.closeAfter("saved");
@@ -134,7 +152,7 @@ export class CourseNamesDialog extends LitElement {
       >
         <fieldset>
           <legend>${t("sections.customer_names")}</legend>
-          ${optionalTextFields(
+          ${translatedField(
             {
               busy: this.saving,
               fallbackAsInherited: true,
@@ -144,13 +162,12 @@ export class CourseNamesDialog extends LitElement {
             "customerNames",
             t("sections.customer_name"),
             this.names,
-            (names) => {
-              this.names = names;
-              this.refusal = "";
-              this.#scope?.changed();
-            },
-            () => this.course.name,
+            this.#change,
+            this.course.name,
+            undefined,
+            this.#translations.read,
           )}
+          ${this.#translations.actions(this.languages.languages, this.course.name, this.names, this.saving, this.#change, this.#load)}
         </fieldset>
       </form>
       <wt-form-actions slot="footer" .error=${this.refusal}>

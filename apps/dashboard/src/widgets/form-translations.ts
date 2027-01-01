@@ -6,6 +6,7 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import type { ContentLanguages } from "@waitron/shared";
 import type {
   TranslationBatch,
+  TranslationRef,
   TranslationItem,
   TranslationItemPage,
 } from "@waitron/menu/src/content-translation-types.js";
@@ -42,12 +43,13 @@ export function readProductTranslations(
     | undefined,
   languages: string[],
   value: { id?: string; inherited?: unknown },
+  kind: TranslationRef["kind"] = value.inherited ? "variant" : "product",
 ) {
   if (!value.id || !api?.getContentTranslationTargets || languages.length < 2) return;
   return api
     .getContentTranslationTargets({
       languages,
-      targets: [{ kind: value.inherited ? "variant" : "product", id: value.id }],
+      targets: [{ kind, id: value.id }],
     })
     .catch((error): "unreachable" | "failed" =>
       isUnreachableReadError(error) ? "unreachable" : "failed",
@@ -204,7 +206,7 @@ export function translationAction(
 
 export function productTranslations(
   parent: object,
-  kind: "product" | "variant",
+  kind: TranslationRef["kind"],
   languages: string[],
   value: FormTranslationValue & { name: string },
   page: TranslationItemPage | undefined,
@@ -248,6 +250,82 @@ export function productTranslations(
     .done=${done}
     .cancel=${cancel}
   ></dashboard-form-translations>`;
+}
+
+export type TranslationApi = Parameters<typeof readProductTranslations>[0];
+
+export class NameTranslations {
+  read?: TranslationRead;
+  reviewedNames?: TranslationBatch;
+  private editing = false;
+  private staged = false;
+
+  constructor(
+    private host: LitElement,
+    private kind: TranslationRef["kind"],
+    private original?: Texts | null,
+  ) {}
+
+  async load(api: TranslationApi, languages: string[], id?: string) {
+    const pending = readProductTranslations(api, languages, { id }, this.kind);
+    if (!pending) return;
+    this.read = null;
+    this.host.requestUpdate();
+    this.read = await pending;
+    this.host.requestUpdate();
+  }
+
+  review(names: Texts): { reviewedNames?: TranslationBatch } {
+    if (!this.reviewedNames) return {};
+    const edits = this.reviewedNames.edits.map((edit) => ({
+      ...edit,
+      text: names[edit.language]?.trim() || null,
+    }));
+    return { reviewedNames: { edits } };
+  }
+
+  actions(
+    languages: string[],
+    name: string,
+    names: Texts,
+    busy: boolean,
+    change: (names: Texts) => void,
+    retry: () => Promise<void>,
+  ) {
+    if (languages.length < 2) return nothing;
+    const value = { name, customerName: names, ...this.review(names) };
+    const toggle = (open: boolean) => {
+      this.editing = open;
+      this.host.requestUpdate();
+    };
+    return html`${translationAction(
+      this.read,
+      value,
+      busy,
+      this.staged && translationsChanged(value, { customerName: this.original ?? null }),
+      () => toggle(true),
+      retry,
+    )}
+    ${
+      this.editing
+        ? productTranslations(
+            this.host,
+            this.kind,
+            languages,
+            value,
+            typeof this.read === "object" ? (this.read ?? undefined) : undefined,
+            undefined,
+            (result) => {
+              this.reviewedNames = result.reviewedNames;
+              this.staged = true;
+              change(result.customerName ?? {});
+              toggle(false);
+            },
+            () => toggle(false),
+          )
+        : nothing
+    }`;
+  }
 }
 
 @customElement("dashboard-form-translations")
