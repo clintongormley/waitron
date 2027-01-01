@@ -850,7 +850,7 @@ describe("createClient — report", () => {
     expect(init.headers.authorization).toBe("Bearer t");
   });
 
-  it("a thrown fetch on report is unreachable (so the loop drops it, the lease reclaims)", async () => {
+  it("a thrown fetch on report is unreachable", async () => {
     const client = createClient({ fetch: vi.fn().mockRejectedValue(new Error("ECONNRESET")) });
     expect(await client.report(URL_A, "t", "j1", { status: "done" })).toMatchObject({
       ok: false,

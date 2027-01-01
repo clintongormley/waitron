@@ -5654,6 +5654,8 @@ is given up (test: `agent.test.ts`, "resends an unsent report across wall-clock 
 gives it up by an injected steady clock", and its twin for the default steady clock). The print agent row below keeps its earlier `host.now`
 wording for that check.
 
+**2027-01-01:** `resendPageReports` is now `resendReports` and applies this limit to receipts, tickets and A4 pages.
+
 **2026-11-24:** the print agent's discovery window, scan and address-check spacing, address and
 result expiry, self-enrol retry, and reset wait now use elapsed time. A wall-clock jump either way
 leaves those waits inside the agent at their elapsed cutoffs. In `agent.test.ts`, see "keeps a
