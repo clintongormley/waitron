@@ -1000,14 +1000,17 @@ async function reviewed(el: ContentTranslationsDialog) {
 }
 
 describe("translation live review", () => {
-  it("keeps the focused personal field through live arrivals and requires Keep for a concurrent fill", async () => {
+  it("keeps the focused personal field through a live change and requires Keep for a concurrent fill", async () => {
     const f = liveFixture(),
-      { el, api } = await mountLive(f);
+      { el, api } = await mount(
+        f.rows,
+        { liveData: f.liveData, getContentTranslationCells: f.cells },
+        { reviewNames: true },
+      );
     await edit(el, "one", "My draft");
     const held = field(el, "one"),
       input = held.shadowRoot!.querySelector("input")!;
     await userEvent.click(input);
-    f.rows = [target("arrival")];
     f.current = cell("one", "es", {
       text: "Their name",
       effectiveText: "Their name",
@@ -1015,7 +1018,6 @@ describe("translation live review", () => {
     });
     f.liveData.invalidate([{ type: "products" }]);
     await vi.waitFor(() => expect(review(el)?.textContent).toContain("Their name"));
-    expect(field(el, "arrival")).not.toBeNull();
     expect(field(el, "one")).toBe(held);
     expect(held.value).toBe("My draft");
     expect(held.shadowRoot!.activeElement).toBe(input);
@@ -1024,7 +1026,7 @@ describe("translation live review", () => {
     expect(review(el)!.textContent).toContain("My draft");
     await decide(el, "keep");
     await click(el, "save");
-    await vi.waitFor(() => expect(el.open).toBe(false));
+    await vi.waitFor(() => expect(q(el, "[data-test=complete]")).toBeTruthy());
     expect(api.saveContentTranslations).toHaveBeenCalledExactlyOnceWith({
       edits: [
         {

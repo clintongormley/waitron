@@ -241,6 +241,7 @@ export class ContentTranslationsDialog extends LitElement {
         if (generation !== this.#generation || !this.open || !this.isConnected) return;
         this.reader = reader;
         await this.#read(() => reader.moveTo(reader.review!.indexOf(this.#reviewTarget)));
+        if (generation === this.#generation && this.open) await this.#watch(reader, generation);
         return;
       }
       this.reader = reader;
@@ -283,6 +284,8 @@ export class ContentTranslationsDialog extends LitElement {
             first = false;
             return;
           }
+          if (reader.review && (this.busy || this.reading || !reader.drafts.staged().length))
+            return;
           const sequence = ++this.#readSequence;
           try {
             await reader.refresh();
@@ -296,6 +299,7 @@ export class ContentTranslationsDialog extends LitElement {
         if (generation === this.#generation && this.open) this.#snapshot();
       },
     );
+    if (reader.review) return;
     let firstSuggestions = true;
     await this.#queries.watch(
       "suggestion-run",

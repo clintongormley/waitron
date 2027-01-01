@@ -294,11 +294,14 @@ export class TranslationPages {
   async refresh(): Promise<void> {
     if (this.review) {
       if (!this.page) return this.moveTo(this.index);
+      const sequence = ++this.#itemSequence;
       try {
-        this.receiveCells(await this.api.cells(this.drafts.staged()));
+        const fresh = await this.api.cells(this.drafts.staged());
+        if (sequence !== this.#itemSequence) return;
+        this.receiveCells(fresh);
         this.readError = null;
       } catch (error) {
-        this.readError = error;
+        if (sequence === this.#itemSequence) this.readError = error;
       }
       return;
     }
