@@ -1,3 +1,4 @@
+import type { CountryWorkRules } from "@waitron/country";
 import type { Transaction } from "@waitron/db";
 import { addDay } from "@waitron/shared";
 import {
@@ -24,6 +25,23 @@ import { rulesOn } from "./work-rules.js";
 import { weekStartOf } from "./roster-validation.js";
 import { readPaidBreakPolicy } from "./pay-periods.js";
 import { hoursInYear } from "./work-cost.js";
+
+function annualContract(
+  annual: ReturnType<typeof yearParts>,
+  country: CountryWorkRules,
+  year: number,
+) {
+  let limit: number | null = null;
+  let runMinutes = 0;
+  for (const { rules, from, before } of annual) {
+    const share = (rules.figures ?? country.noProfile).maxAdditionalYearBasisPoints;
+    const minutes = ((hoursInYear(rules, country) ?? 0) * monthsInYear(year, from, before)) / 12;
+    runMinutes += minutes;
+    if (rules.fullTime || share === null) continue;
+    limit = (limit ?? 0) + (minutes * share) / 10000;
+  }
+  return { limit, runMinutes };
+}
 
 export async function readSeasonContracts(
   tx: Transaction,
@@ -60,18 +78,16 @@ export async function readSeasonContracts(
     for (const run of runs) {
       const terms = { ...data, contracts: run.contracts };
       const annual = yearParts(terms, personId, period);
-      let runMinutes = 0;
-      for (const { from, before, rules } of annual) {
-        const figures = rules.figures ?? country.noProfile;
-        if (figures.extraHours.kind !== "paid" || hasAllowance(rules, country)) paidOnly = false;
-        const months = monthsInYear(year, from, before);
-        const minutes = ((hoursInYear(rules, country) ?? 0) * months) / 12;
-        runMinutes += minutes;
-        if (!rules.fullTime) {
-          const share = figures.maxAdditionalYearBasisPoints;
-          if (share !== null) limitMinutes = (limitMinutes ?? 0) + (minutes * share) / 10000;
-        }
-      }
+      if (
+        annual.some(
+          ({ rules }) =>
+            (rules.figures ?? country.noProfile).extraHours.kind !== "paid" ||
+            hasAllowance(rules, country),
+        )
+      )
+        paidOnly = false;
+      const { limit, runMinutes } = annualContract(annual, country, year);
+      if (limit !== null) limitMinutes = (limitMinutes ?? 0) + limit;
       const summary = runTotals(venue, person, run, year + "-12");
       const { year: annualHours, owed } = summary.totals;
       const before = Math.max(0, annualHours.beforeMinutes ?? 0);
@@ -191,7 +207,11 @@ export async function readWeekRules(
       if (months.length)
         (data.partTimeMonths ??= {})[personId] = months.map((row) => ({ ...row, weekStart: week }));
     }
-    if (!rules || !hasAllowance(rules, country)) continue;
+    if (!rules) continue;
+    const allowance = hasAllowance(rules, country);
+    const checkPartTime =
+      !rules.fullTime && (rules.figures ?? country.noProfile).maxAdditionalYearBasisPoints !== null;
+    if (!allowance && !checkPartTime) continue;
     const eligible = yearParts(terms, personId, {
       start: year + "-01-01",
       end: year + 1 + "-01-01",
@@ -234,7 +254,9 @@ export async function readWeekRules(
           end: earliest(end, addDay(monday, 7)),
         }),
       );
-      if (!covered.length || !hasAllowance(covered.at(-1)!.rules, country)) continue;
+      if (!covered.length) continue;
+      const last = covered.at(-1)!.rules;
+      if (!hasAllowance(last, country) && !(checkPartTime && !last.fullTime)) continue;
       const asked = contractHours({
         parts: covered,
         country,
@@ -243,7 +265,16 @@ export async function readWeekRules(
       });
       used += Math.max(0, minutes - asked.minutes);
     }
-    left[personId] = Math.max(0, allowanceMinutes - used);
+    if (allowance) left[personId] = Math.max(0, allowanceMinutes - used);
+    const limit = checkPartTime ? annualContract(eligible, country, year).limit : null;
+    if (limit !== null) {
+      (data.partTimeYear ??= {})[personId] = {
+        weekStart: week,
+        usedMinutes: used,
+        maxMinutes: Math.round(limit),
+        source: rules.source("maxAdditionalYearBasisPoints"),
+      };
+    }
   }
   if (Object.keys(left).length) data.weekAllowanceMinutes = { [week]: left };
   return data;

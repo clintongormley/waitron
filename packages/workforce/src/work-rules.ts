@@ -14,6 +14,15 @@ export type RuleSource =
 export interface WorkRulesData {
   /** Yearly allowance left before counting the selected week, by Monday and person. */
   weekAllowanceMinutes?: Record<string, Record<string, number>>;
+  partTimeYear?: Record<
+    string,
+    {
+      weekStart: string;
+      usedMinutes: number;
+      maxMinutes: number;
+      source: RuleSource;
+    }
+  >;
   partTimeMonths?: Record<
     string,
     { weekStart: string; month: string; minutes: number; fullTimeMinutes: number }[]

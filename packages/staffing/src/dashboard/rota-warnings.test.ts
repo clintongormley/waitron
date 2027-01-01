@@ -32,6 +32,20 @@ function preview(day: string, startsAt: string, endsAt: string) {
   };
   return { week, slot };
 }
+it("warns only past the part-time yearly limit when previewing extra hours", () => {
+  const { week, slot } = preview("2026-02-20", "09:00", "14:00");
+  const rules = {
+    ...workRules({}, { ana: 180 }),
+    partTimeYear: {
+      ana: { weekStart: week.week, usedMinutes: 1500, maxMinutes: 1560, source: barProfile },
+    },
+  };
+  expect(candidateWarnings(week, { ...slot, endsAt: "13:00" }, "ana", rules)).toEqual([]);
+  const warnings = candidateWarnings(week, slot, "ana", rules);
+  expect(warnings).toMatchObject([{ kind: "part_time_year", extraMinutes: 1620 }]);
+  expect(rotaBreachText(week, warnings[0]!)).toBe("27 h extra this year. Bar: up to 26 h.");
+});
+
 it("warns at exactly a full month for a part-time shift in the picker", () => {
   const { week, slot } = preview("2026-02-20", "09:00", "14:00");
   const rules = {

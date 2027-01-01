@@ -99,6 +99,14 @@ interface ShortNoticeBreach extends DayBreach {
 
 export type RosterBreach =
   | {
+      kind: "part_time_year";
+      personId: string;
+      weekStart: string;
+      extraMinutes: number;
+      maxMinutes: number;
+      source: RuleSource;
+    }
+  | {
       kind: "full_time_month";
       personId: string;
       weekStart: string;
@@ -231,6 +239,7 @@ function weekLimit(
   data: WorkRulesData,
   personId: string,
   weekStart: string,
+  asked: number | null,
 ): Pick<ExceedsWeeklyMaxBreach, "maxMinutes" | "source" | "extraMinutes"> | null {
   let rules: RulesOn | null = null;
   for (let day = DAYS_PER_WEEK - 1; day >= 0 && rules === null; day -= 1) {
@@ -240,11 +249,6 @@ function weekLimit(
   const { figures } = rules;
   const profile = figures?.maxWeekMinutes ?? null;
   const extra = figures === null ? 0 : figures.maxExtraWeekMinutes;
-  const parts = contractParts(data, personId, {
-    start: weekStart,
-    end: addDay(weekStart, DAYS_PER_WEEK),
-  });
-  const asked = contractedWeekMinutes(parts);
   if (extra !== null && asked !== null && rules.minutesPerWeek > 0) {
     const allowed = extra + (data.weekAllowanceMinutes?.[weekStart]?.[personId] ?? 0);
     const maxMinutes = asked + allowed;
@@ -259,7 +263,7 @@ function weekLimit(
   return profile === null ? null : { maxMinutes: profile, source: rules.source("maxWeekMinutes") };
 }
 
-function checkWeek(days: readonly Workday[], data: WorkRulesData): ExceedsWeeklyMaxBreach[] {
+function checkWeek(days: readonly Workday[], data: WorkRulesData): RosterBreach[] {
   const planned = new Map<string, number>();
   for (const { businessDay, plannedMinutes, asked } of days) {
     const weekStart = weekStartOf(businessDay);
@@ -267,10 +271,30 @@ function checkWeek(days: readonly Workday[], data: WorkRulesData): ExceedsWeekly
   }
   const { personId } = days[0]!;
   return [...planned].flatMap(([weekStart, plannedMinutes]) => {
-    const limit = weekLimit(data, personId, weekStart);
-    return limit !== null && plannedMinutes > limit.maxMinutes
-      ? [{ kind: "exceeds_weekly_max", personId, weekStart, plannedMinutes, ...limit }]
-      : [];
+    const parts = contractParts(data, personId, {
+      start: weekStart,
+      end: addDay(weekStart, DAYS_PER_WEEK),
+    });
+    const asked = contractedWeekMinutes(parts);
+    const limit = weekLimit(data, personId, weekStart, asked);
+    const breaches: RosterBreach[] = [];
+    if (limit !== null && plannedMinutes > limit.maxMinutes)
+      breaches.push({ kind: "exceeds_weekly_max", personId, weekStart, plannedMinutes, ...limit });
+    const year = data.partTimeYear?.[personId];
+    if (year?.weekStart === weekStart && asked !== null && plannedMinutes > asked) {
+      const extraMinutes = year.usedMinutes + plannedMinutes - asked;
+      const { maxMinutes, source } = year;
+      if (extraMinutes > maxMinutes)
+        breaches.push({
+          kind: "part_time_year",
+          personId,
+          weekStart,
+          extraMinutes,
+          maxMinutes,
+          source,
+        });
+    }
+    return breaches;
   });
 }
 

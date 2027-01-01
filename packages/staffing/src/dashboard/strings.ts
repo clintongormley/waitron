@@ -128,6 +128,7 @@ const en = {
   "staffing.rota.extra_hours": "{extra} extra",
   "staffing.breach.contract": "{over} over. Contract: {contract}.",
   "staffing.breach.contract_extra": "{over} over. Contract: {contract}, and up to {extra} extra.",
+  "staffing.breach.part_time_year": "{extraMinutes} extra this year. {source}: up to {maxMinutes}.",
   "staffing.breach.custom": "Custom rule",
   "staffing.breach.split_segment_too_short":
     "{plannedMinutes} in one part. {source}: at least {limitMinutes}.",
@@ -527,6 +528,8 @@ const es: Record<keyof typeof en, string> = {
   "staffing.breach.contract": "{over} de más. Contrato: {contract}.",
   "staffing.breach.contract_extra":
     "{over} de más. Contrato: {contract} y hasta {extra} adicionales.",
+  "staffing.breach.part_time_year":
+    "{extraMinutes} complementarias este año. {source}: hasta {maxMinutes}.",
   "staffing.breach.custom": "Regla personalizada",
   "staffing.breach.split_segment_too_short":
     "{plannedMinutes} en una parte. {source}: al menos {limitMinutes}.",
@@ -932,6 +935,8 @@ const eu: Record<keyof typeof en, string> = {
   "staffing.breach.contract": "{over} soberan. Kontratua: {contract}.",
   "staffing.breach.contract_extra":
     "{over} soberan. Kontratua: {contract} eta gehienez {extra} gehiago.",
+  "staffing.breach.part_time_year":
+    "{extraMinutes} osagarri aurten. {source}: gehienez {maxMinutes}.",
   "staffing.breach.custom": "Arau pertsonalizatua",
   "staffing.breach.split_segment_too_short":
     "{plannedMinutes} zati batean. {source}: gutxienez {limitMinutes}.",
@@ -1330,6 +1335,8 @@ const gl: Record<keyof typeof en, string> = {
   "staffing.rota.extra_hours": "{extra} extra",
   "staffing.breach.contract": "{over} de máis. Contrato: {contract}.",
   "staffing.breach.contract_extra": "{over} de máis. Contrato: {contract} e ata {extra} extra.",
+  "staffing.breach.part_time_year":
+    "{extraMinutes} complementarias este ano. {source}: ata {maxMinutes}.",
   "staffing.breach.custom": "Regra personalizada",
   "staffing.breach.split_segment_too_short":
     "{plannedMinutes} nunha parte. {source}: como mínimo {limitMinutes}.",
@@ -1728,6 +1735,8 @@ const ca: Record<keyof typeof en, string> = {
   "staffing.rota.extra_hours": "{extra} extra",
   "staffing.breach.contract": "{over} de més. Contracte: {contract}.",
   "staffing.breach.contract_extra": "{over} de més. Contracte: {contract} i fins a {extra} extra.",
+  "staffing.breach.part_time_year":
+    "{extraMinutes} complementàries enguany. {source}: fins a {maxMinutes}.",
   "staffing.breach.custom": "Regla personalitzada",
   "staffing.breach.split_segment_too_short":
     "{plannedMinutes} en una part. {source}: com a mínim {limitMinutes}.",
