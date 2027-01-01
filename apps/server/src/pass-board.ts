@@ -9,13 +9,14 @@ import {
 } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import type { ResolvedKitchenScreen } from "@waitron/module";
-import { kitchenPhase, requestedItem } from "./kitchen-phase.js";
+import { requestedItem } from "./kitchen-phase.js";
 import { passWaitingStations } from "./kitchen-release.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { unchosenAtClosedStation } from "./station-move.js";
 import { orderWatchZones } from "./watch-zones.js";
 import {
   buildPassBoard,
+  phaseOf,
   type PassBoard,
   type PassBoardOptions,
   type PassRow,
@@ -111,7 +112,7 @@ async function readCardRows(
   nowMs: number,
   known?: { waits: ReadonlySet<string>; zones: ReadonlyMap<string, string | null> },
 ): Promise<PassRow[]> {
-  const read = await readPassRows(tx, and(liveKitchenDish(), cards)!, nowMs, {
+  const read = await readPassRows(tx, cards, nowMs, {
     withShortNames: known !== undefined,
   });
   if (read.length === 0) return [];
@@ -121,20 +122,18 @@ async function readCardRows(
     read.filter((row) => !zones.has(row.orderId)),
   ))
     zones.set(id, zone);
-  const phase = (row: Pick<PassRow, "requestedAt" | "firedAt" | "item">) =>
-    kitchenPhase({ requestedAt: row.requestedAt, firedAt: row.firedAt, state: row.item.state });
   const waits =
     known?.waits ??
     (await passWaitingStations(
       tx,
-      read.filter((row) => phase(row) === "held").map((row) => row.stationId),
+      read.filter((row) => phaseOf(row) === "held").map((row) => row.stationId),
     ));
   const states = await VENUE_SERVICE.stationStates(tx, new Date(nowMs));
   return read.map(
     ({ stationChosenAt, stationRetainedAtRelease, makeAtStationId, deliveryTableId, ...row }) => {
       void deliveryTableId;
       const state = states.get(row.stationId);
-      const rowPhase = phase(row);
+      const rowPhase = phaseOf(row);
       return {
         ...row,
         zoneId: zones.get(row.orderId) ?? null,

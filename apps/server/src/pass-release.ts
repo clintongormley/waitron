@@ -2,7 +2,7 @@ import "./errors.js";
 import { and, eq, inArray, or } from "drizzle-orm";
 import { profileAllows, type FormFactor } from "@waitron/layouts";
 import { AppError, isUuid } from "@waitron/shared";
-import { deviceProfiles, devices, nowIso, serviceCommands, ticketItems } from "@waitron/db";
+import { deviceProfiles, devices, nowIso, ticketItems } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import { captureKitchenActivity } from "./attendance-capture.js";
 import { deviceBindingColumns, deviceProfileJoin, toDeviceBinding } from "./device-session.js";
@@ -18,7 +18,8 @@ import { notifyKitchenAllergyDestination } from "./kitchen-allergy.js";
 import { heldPaperStations } from "./order-group-hold-paper.js";
 import type { TradingContext } from "./trading-context.js";
 import { assertSubjectZones, checkKitchenOrderZone } from "./zone-access.js";
-import { fingerprint, runServiceCommand, type CommandScope } from "./parties.js";
+import { readUndoCommand } from "./pass-undo.js";
+import { runServiceCommand, type CommandScope } from "./parties.js";
 import type { OrderAttendance } from "./working-order-context.js";
 
 export type PassActor =
@@ -101,23 +102,9 @@ export async function releasePassItems(
     undoOf === undefined ? identity : { ...identity, undoOf },
     async () => {
       if (undoOf === undefined) return release(tx, cfg, by, passScope, ask, asked, attendance);
-      const [record] = await tx
-        .select({ result: serviceCommands.result })
-        .from(serviceCommands)
-        .where(
-          and(
-            eq(serviceCommands.scopeKind, scope.kind),
-            eq(
-              serviceCommands.scopeId,
-              scope.kind === "party" ? scope.partyId : scope.workingOrderId,
-            ),
-            eq(serviceCommands.submissionId, undoOf),
-            eq(serviceCommands.kind, "pass.release"),
-            eq(serviceCommands.fingerprint, fingerprint(identity)),
-          ),
-        );
+      const value = await readUndoCommand(tx, scope, undoOf, "pass.release", identity);
       type Fire = Awaited<ReturnType<typeof release>>;
-      const move = (record?.result.value as Fire | undefined)?.move;
+      const move = (value as Fire | undefined)?.move;
       if (!move) throw stale();
       const rows = new Map(
         (await readPassCardRows(tx, ask.target)).map((row) => [row.item.id, row]),

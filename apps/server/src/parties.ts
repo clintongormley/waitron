@@ -933,7 +933,7 @@ export function fingerprint(args: Record<string, unknown>): string {
 const scopeIdOf = (scope: CommandScope) =>
   scope.kind === "guest" ? "guest" : scope.kind === "party" ? scope.partyId : scope.workingOrderId;
 
-const recordedCommand = (scope: CommandScope, submissionId: string) =>
+export const recordedCommand = (scope: CommandScope, submissionId: string) =>
   and(
     eq(serviceCommands.scopeKind, scope.kind),
     eq(serviceCommands.scopeId, scopeIdOf(scope)),

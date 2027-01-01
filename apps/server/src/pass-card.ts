@@ -133,7 +133,7 @@ export function passCardKey(row: PassRow): string {
   return row.group === null ? `bill:${row.orderId}` : `group:${row.group.id}`;
 }
 
-const phaseOf = (row: PassRow): KitchenPhase =>
+export const phaseOf = (row: Pick<PassRow, "requestedAt" | "firedAt" | "item">): KitchenPhase =>
   kitchenPhase({ requestedAt: row.requestedAt, firedAt: row.firedAt, state: row.item.state });
 
 /** A live Requested dish this pass sees and that is pass work: what puts a card in To fire. */
