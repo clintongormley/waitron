@@ -3,6 +3,8 @@ import type {
   TranslationCellRef,
   TranslationCellPage,
   TranslationQuery,
+  TranslationReferenceQuery,
+  TranslationRef,
   TranslationItemPage,
   SuggestionRunView,
   ContentSuggestionQuery,
@@ -49,7 +51,37 @@ export class TranslationsApi extends CatalogApi {
     );
     return this.#request(`/management-api/content-translations/cells?${params}`, "GET");
   }
+  getContentTranslationReferences(query: TranslationReferenceQuery): Promise<TranslationRef[]> {
+    const params = new URLSearchParams();
+    for (const language of query.languages) params.append("language", language);
+    params.set("show", query.show);
+    if (query.kind !== undefined) params.set("kind", query.kind);
+    if (query.search !== undefined) params.set("search", query.search);
+    return this.#request(`/management-api/content-translations/references?${params}`, "GET");
+  }
+  async #readItem(target: TranslationRef, languages: string[]): Promise<TranslationItemPage> {
+    const page = await this.getContentTranslationTargets({
+      targets: [target],
+      languages: languages.slice(0, 8),
+    });
+    const row = page.rows[0];
+    if (!row) return page;
+    const fields =
+      target.kind === "unit" ? (["name", "abbreviation"] as const) : (["name"] as const);
+    const refs = languages
+      .slice(8)
+      .flatMap((language) => fields.map((field) => ({ ...target, language, field })));
+    for (let start = 0; start < refs.length; start += 100) {
+      const extra = await this.getContentTranslationCells(refs.slice(start, start + 100));
+      if (extra.configuration !== page.configuration)
+        throw new Error("Translation cells changed configuration");
+      row.cells.push(...extra.cells);
+    }
+    return page;
+  }
   getContentTranslationTargets(query: TranslationQuery): Promise<TranslationItemPage> {
+    if ("targets" in query && query.targets.length === 1 && query.languages.length > 8)
+      return this.#readItem(query.targets[0]!, query.languages);
     const params = new URLSearchParams();
     for (const code of query.languages) params.append("language", code);
     if ("targets" in query) {

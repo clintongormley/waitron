@@ -15,6 +15,80 @@ const emptyPage: TranslationItemPage = {
 };
 
 describe("multilingual translation transport", () => {
+  it("requests the ordered review for the chosen languages, kind and search", async () => {
+    const calls: string[] = [];
+    const refs = [{ kind: "unit", id: "u" }];
+    const api = new DashboardApi("", async (path) => {
+      calls.push(path);
+      return new Response(JSON.stringify(refs));
+    });
+    expect(
+      await api.background.getContentTranslationReferences({
+        languages: ["en", "gl"],
+        show: "review",
+        kind: "unit",
+        search: "A & B",
+      }),
+    ).toEqual(refs);
+    expect(calls).toEqual([
+      "/management-api/content-translations/references?language=en&language=gl&show=review&kind=unit&search=A+%26+B",
+    ]);
+  });
+
+  it.each([false, true])(
+    "reads nine languages with unit abbreviations, configuration changed %s",
+    async (changed) => {
+      const languages = ["en", "es", "gl", "ca", "de", "fr", "it", "pt", "nl"];
+      const target = { kind: "unit" as const, id: "u" };
+      const api = new DashboardApi("", async (path) => {
+        const url = new URL(path, "https://example.test");
+        const params = url.searchParams;
+        const config = { defaultLanguage: "en", languages };
+        if (url.pathname.endsWith("/cells")) {
+          const cells = params.getAll("cell").map((key) => JSON.parse(key) as string[]);
+          return Response.json({
+            ...emptyPage,
+            config,
+            configuration: changed ? "other" : emptyPage.configuration,
+            cells: cells.map(([kind, id, language, field]) => ({
+              kind,
+              id,
+              language,
+              field,
+              text: language + "-" + field,
+            })),
+          });
+        }
+        const selected = params.getAll("language");
+        if (selected.length > 8) return Response.json({ code: "content.invalid" }, { status: 400 });
+        const cells = selected.flatMap((language) =>
+          ["name", "abbreviation"].map((field) => ({
+            ...target,
+            language,
+            field,
+            text: language + "-" + field,
+          })),
+        );
+        return Response.json({
+          ...emptyPage,
+          config,
+          total: 1,
+          rows: [{ ...target, name: "Weight", cells }],
+        });
+      });
+      const read = api.getContentTranslationTargets({ languages, targets: [target] });
+      if (changed) {
+        await expect(read).rejects.toThrow("Translation cells changed configuration");
+        return;
+      }
+      const page = await read;
+      expect(page.rows[0]?.name).toBe("Weight");
+      expect(page.rows[0]?.cells.map((c) => c.text)).toEqual(
+        languages.flatMap((l) => [l + "-name", l + "-abbreviation"]),
+      );
+    },
+  );
+
   it("encodes the projected languages and every independent listing filter on one read", async () => {
     const calls: { path: string; init: RequestInit }[] = [];
     const response = {

@@ -21,7 +21,7 @@ bookings/departments/:departmentId/profiles bookings/departments/:departmentId/s
 categories
 categories/:id cloud/billing cloud/customer-menu cloud/emergency cloud/emergency/people
 cloud/outside-dashboard/mail cloud/status content-language-rules content-languages content-suggestions content-translation-gaps
-content-translations content-translations/cells contracts contracts/:personId
+content-translations content-translations/cells content-translations/references contracts contracts/:personId
 courses courses/:id/delete-impact
 demo-printer/jobs device-profile-kitchen-screens device-profiles device-profiles/:id devices
 devices/:id/delete-impact diagnostics/recent diagnostics/verbosity disk-stop email email/failures

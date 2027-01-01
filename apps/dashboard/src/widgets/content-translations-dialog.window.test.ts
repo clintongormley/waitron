@@ -226,6 +226,34 @@ describe("bounded multilingual translation editor", () => {
       ],
     });
   });
+  it("keeps an edit in All when moving to the ninth language and saving both", async () => {
+    const settings = {
+      defaultLanguage: "en",
+      languages: ["en", "es", "fr", "it", "gl", "de", "pt", "ca", "nl"],
+    };
+    const { el, api } = await mount(
+      {
+        getContentTranslationTargets: async (query: TranslationQuery) => ({
+          ...result([row("001", query.languages)]),
+          config: settings,
+        }),
+        getContentSuggestions: async () => ({ ...suggestions(), config: settings }),
+      },
+      settings,
+    );
+    await select(el, "missing", "all");
+    await edit(el, "Soup");
+    await select(el, "jump", "nl");
+    await edit(el, "Last name", "001", "nl");
+    button(el, "save").click();
+    await vi.waitFor(() => expect(el.open).toBe(false));
+    expect(api.saveContentTranslations.mock.calls[0]![0].edits).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ language: "es", text: "Soup" }),
+        expect.objectContaining({ language: "nl", text: "Last name" }),
+      ]),
+    );
+  });
   it.each([390, 1280])(
     "windows 200 languages and 101 items at %s pixels without losing a last-language draft",
     async (width) => {

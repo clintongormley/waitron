@@ -486,7 +486,15 @@ language fields through `GET /management-api/content-translations`. Retained edi
 `GET /management-api/content-translations/cells`. These reads replace the old language-in-the-path
 routes. One `PUT /management-api/content-translations` submits the selected fields together, each
 with its item, language, field and saved baseline. Clearing a saved value sends `text: null`;
-unchanged fields are omitted. This keeps a deliberate Save together across languages.
+the editor omits unchanged fields. The route also accepts a name with its unchanged value and
+a `suggestionId` to dismiss that suggestion alongside other edits. A retry with that ID leaves
+a replacement suggestion in the same language waiting.
+
+For the full sequence of items, use `GET /management-api/content-translations/references`.
+It returns the kind and ID of each permitted match in kind order, then by ID. Choose
+`show=review` for items with an offered suggestion in a selected language, `show=missing`
+for gaps in those languages or `show=everything` for all matches. Repeat `language` for
+each selected language. You can also narrow the list by `kind` and `search`.
 
 The editor mounts at most 50 rows and the visible language window; Jump to language changes that
 window without dropping a personal draft. Show, Kind and search select rows separately from
@@ -502,7 +510,11 @@ Translate all at the head of the Translations page asks Waitron Cloud for every 
 language in which an item has no customer-facing text, the default language included. Its
 results are suggestions: they fill empty fields as drafts and reach no diner until someone saves
 them. Translate all asks again for missing names when you change a dish’s staff name
-or a nonblank main name used for the suggestion. That includes spelling corrections.
+or a nonblank main name used for the suggestion. When you save the exact spelling correction
+offered for that main name in Translations, you keep the other languages’ waiting suggestions,
+including those for folders that inherit the name.
+The next run compares their source with the corrected spelling.
+If a translation based on the old spelling arrives after the correction, the next run asks for it again.
 Changing the main language alone leaves the suggestions current. The comparison still uses
 the original language. If its name was blank when sent, neither filling it nor later editing it
 invalidates those suggestions.

@@ -1,7 +1,7 @@
 import { setImmediate } from "node:timers/promises";
 import { isDeepStrictEqual } from "node:util";
 import type { TranslationTarget } from "./content-translation-targets.js";
-import { and, asc, eq, inArray, isNotNull, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, or, sql, type SQL } from "drizzle-orm";
 import type { Transaction } from "@waitron/db";
 import { AppError, TRANSLATION_GAP_KINDS, type TranslationGapKind } from "@waitron/shared";
 import { batches, groupBy } from "./batches.js";
@@ -41,7 +41,6 @@ import {
 } from "./content-translation-targets.js";
 import {
   TRANSLATION_NAME_BYTES,
-  type TranslationCellRef,
   type TranslationRef,
   type TranslationCellEdit,
 } from "./content-translation-types.js";
@@ -52,7 +51,7 @@ import {
   type TranslationBaseline,
 } from "./content-translation-baseline.js";
 import "./errors.js";
-import { contentSuggestionJobs, contentSuggestions } from "@waitron/db";
+import { contentSuggestionJobs, contentSuggestions, sectionMembers } from "@waitron/db";
 
 import { invalidTranslationQuery, translationConfiguration } from "./content-translation-cells.js";
 
@@ -96,7 +95,7 @@ function validFix(fix: Fix, missing: readonly string[], languages: readonly stri
     (fix.field === "internal" || (languages.includes(fix.field) && !missing.includes(fix.field))) &&
     fix.wrong.trim() !== "" &&
     fix.right.trim() !== "" &&
-    fix.wrong !== fix.right
+    fix.wrong !== fix.right.trim()
   );
 }
 
@@ -249,7 +248,7 @@ export async function storeSuggestionPage(
         placeholder: row.placeholder,
         fixField: row.fix?.field ?? null,
         fixWrong: row.fix?.wrong ?? null,
-        fixRight: row.fix?.right ?? null,
+        fixRight: row.fix?.right.trim() ?? null,
         createdAt: now.toISOString(),
       })),
     );
@@ -447,27 +446,36 @@ async function projectSuggestions(
   return suggestions;
 }
 
-export async function countOfferedSuggestions(
+export async function* offeredSuggestions(
   tx: Transaction,
   settings: TranslationSettings,
-  kinds: readonly TranslationGapKind[] = TRANSLATION_GAP_KINDS,
+  kinds: readonly TranslationGapKind[],
 ) {
   const rows = await tx
     .select()
     .from(contentSuggestions)
     .where(and(inArray(contentSuggestions.kind, kinds), isNotNull(contentSuggestions.language)));
-  const items = new Set<string>();
-  const waitingByLanguage: Record<string, number> = {};
   const groups = groupBy(rows, itemKey);
   for (const batch of batches([...groups.values()])) {
-    for (const view of await projectSuggestions(tx, batch.flat(), settings)) {
-      if (!view.offered) continue;
+    yield (await projectSuggestions(tx, batch.flat(), settings)).filter((view) => view.offered);
+    await setImmediate();
+  }
+}
+
+export async function countOfferedSuggestions(
+  tx: Transaction,
+  settings: TranslationSettings,
+  kinds: readonly TranslationGapKind[] = TRANSLATION_GAP_KINDS,
+) {
+  const items = new Set<string>();
+  const waitingByLanguage: Record<string, number> = {};
+  for await (const batch of offeredSuggestions(tx, settings, kinds)) {
+    for (const view of batch) {
       items.add(itemKey(view));
       // The store holds at most one row per item and language.
       const language = view.language!;
       waitingByLanguage[language] = (waitingByLanguage[language] ?? 0) + 1;
     }
-    await setImmediate();
   }
   return { waiting: items.size, waitingByLanguage };
 }
@@ -554,11 +562,89 @@ export async function discardContentSuggestion(
     throw new AppError("content.suggestion_not_found", { suggestionId: id });
 }
 
+// A spelling correction preserves the meaning of translations made from the old spelling.
+// Check the offer against the live names before the save replaces them.
+export async function advanceCorrectionSources(
+  tx: Transaction,
+  edits: readonly TranslationCellEdit[],
+  settings: TranslationSettings,
+): Promise<void> {
+  const names = edits.filter((edit) => edit.field === "name" && edit.text !== null);
+  if (!names.length) return;
+  const s = contentSuggestions;
+  const fixes = await tx
+    .select()
+    .from(s)
+    .where(
+      and(
+        isNotNull(s.fixRight),
+        storedIn(names.map(({ kind, id, language }) => [kind, id, language] as const)),
+      ),
+    );
+  if (!fixes.length) return;
+  for (const view of await projectSuggestions(tx, fixes, settings)) {
+    if (!view.offered || !view.fix) continue;
+    const corrected = view.fix.right.trim();
+    if (
+      !names.some(
+        (edit) =>
+          edit.kind === view.kind &&
+          edit.id === view.itemId &&
+          edit.language === view.language &&
+          edit.text === corrected,
+      )
+    )
+      continue;
+    const folders = tx
+      .select({ id: sectionMembers.id })
+      .from(sectionMembers)
+      .where(
+        and(
+          eq(sectionMembers.childSectionId, view.itemId),
+          sql`json_extract(${sectionMembers.folderNames}, '$."' || ${view.language} || '"') is null`,
+        ),
+      );
+    await tx
+      .update(s)
+      .set({
+        expected: sql`json_set(${s.expected}, '$.effectiveDefaultText', ${corrected})`,
+      })
+      .where(
+        and(
+          or(
+            and(eq(s.kind, view.kind), eq(s.itemId, view.itemId)),
+            view.kind === "menu"
+              ? and(eq(s.kind, "included_menu"), inArray(s.itemId, folders))
+              : undefined,
+          ),
+          isNotNull(s.text),
+          sql`json_extract(${s.expected}, '$.sourceLanguage') = ${view.language}`,
+          sql`json_extract(${s.expected}, '$.effectiveDefaultText') = ${view.fix.wrong}`,
+        ),
+      );
+  }
+}
+
 export async function deleteSavedCellSuggestions(
   tx: Transaction,
-  cells: readonly TranslationCellRef[],
+  cells: readonly TranslationCellEdit[],
 ): Promise<void> {
-  const names = cells.filter((cell) => cell.field === "name");
+  const names = cells.filter((cell) => cell.field === "name" && !cell.suggestionId);
+  // A retry can arrive after another run has filled the same cell.
+  const s = contentSuggestions;
+  for (const cell of cells) {
+    if (!cell.suggestionId) continue;
+    await tx
+      .delete(s)
+      .where(
+        and(
+          eq(s.id, cell.suggestionId),
+          eq(s.kind, cell.kind),
+          eq(s.itemId, cell.id),
+          eq(s.language, cell.language),
+        ),
+      );
+  }
   if (!names.length) return;
   await tx
     .delete(contentSuggestions)

@@ -5,6 +5,7 @@ import { AppError } from "@waitron/shared";
 import { createErrorBoundary, requireManagementSession } from "@waitron/server-kit";
 import {
   listTranslationItems,
+  listTranslationReferences,
   resolveTranslationCells,
   saveContentTranslations,
   type TranslationContext,
@@ -13,6 +14,7 @@ import type {
   TranslationCellEdit,
   TranslationCellRef,
   TranslationQuery,
+  TranslationReferenceQuery,
   TranslationRef,
 } from "@waitron/menu/src/content-translation-types.js";
 import { requireTranslationPermission, translationKindsFor } from "./menu-api-deps.js";
@@ -146,6 +148,36 @@ export function mountContentTranslationsApi(
   context: TranslationContext,
 ): void {
   const path = "/management-api/content-translations";
+  app.get(`${path}/references`, (c) =>
+    run(c, log, async () => {
+      const session = requireManagementSession(c);
+      const params = new URL(c.req.url).searchParams;
+      for (const key of params.keys()) {
+        if (
+          key !== "language" &&
+          (!["show", "kind", "search"].includes(key) || params.getAll(key).length > 1)
+        )
+          invalidQuery();
+      }
+      const input: TranslationReferenceQuery = {
+        languages: params.getAll("language"),
+        show: params.get("show") as TranslationReferenceQuery["show"],
+        ...(params.has("kind") ? { kind: params.get("kind") as TranslationRef["kind"] } : {}),
+        ...(params.has("search") ? { search: params.get("search")! } : {}),
+      };
+      return c.json(
+        await gated(c, session, (tx, _personId, authority) => {
+          requireTranslationPermission(authority, context, [input.kind]);
+          return listTranslationReferences(
+            tx,
+            input,
+            context,
+            translationKindsFor(authority, context),
+          );
+        }),
+      );
+    }),
+  );
   app.get(`${path}/cells`, (c) =>
     run(c, log, async () => {
       const session = requireManagementSession(c);

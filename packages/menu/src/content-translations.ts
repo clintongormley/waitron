@@ -14,7 +14,10 @@ import {
   type TranslationField,
 } from "./content-translation-types.js";
 import { writeTranslationMaps } from "./content-translation-writes.js";
-import { deleteSavedCellSuggestions } from "./content-suggestion-store.js";
+import {
+  advanceCorrectionSources,
+  deleteSavedCellSuggestions,
+} from "./content-suggestion-store.js";
 import { canonicalTranslationLanguage, readTranslationCells } from "./content-translation-cells.js";
 import { validateOptionalTranslations } from "./optional-translations.js";
 import { namedRows, type NamedRow } from "./content-translation-candidates.js";
@@ -54,8 +57,15 @@ function checkedCells(batch: { edits: TranslationCellEdit[] }): TranslationCellE
   if (Buffer.byteLength(serialized, "utf8") > 262144) invalid();
   const seen = new Set<string>();
   return batch.edits.map((value: unknown) => {
+    const fields = ["kind", "id", "language", "field", "expected", "text"];
+    if (value && typeof value === "object" && Object.hasOwn(value, "suggestionId"))
+      fields.push("suggestionId");
     if (
-      !keys(value, ["kind", "id", "language", "field", "expected", "text"]) ||
+      !keys(value, fields) ||
+      ("suggestionId" in value &&
+        (value.field !== "name" ||
+          typeof value.suggestionId !== "string" ||
+          !value.suggestionId.trim())) ||
       typeof value.kind !== "string" ||
       !TRANSLATION_GAP_KINDS.includes(value.kind as TranslationCellEdit["kind"]) ||
       typeof value.id !== "string" ||
@@ -75,6 +85,7 @@ function checkedCells(batch: { edits: TranslationCellEdit[] }): TranslationCellE
       language: value.language,
       field: value.field,
       expected: value.expected,
+      ...(typeof value.suggestionId === "string" ? { suggestionId: value.suggestionId } : {}),
       text: value.text === null ? null : (value.text as string).trim(),
     };
     const key = translationCellKey(edit);
@@ -172,6 +183,10 @@ export async function saveContentTranslations(
     }
   }
   if (!allFinal) {
+    const replacements = edits.filter(
+      (edit, i) => current[i]!.text !== null && current[i]!.text !== edit.text,
+    );
+    await advanceCorrectionSources(tx, replacements, settings);
     for (const { item, maps } of groups.values()) {
       const contribution = settings.contributions?.find(({ kind }) => kind === item.kind);
       if (!contribution) {
@@ -191,6 +206,9 @@ export async function saveContentTranslations(
         });
       }
     }
+  }
+  for (const [i, edit] of edits.entries()) {
+    if (edit.text !== current[i]!.text) delete edit.suggestionId;
   }
   await deleteSavedCellSuggestions(tx, edits);
   return {

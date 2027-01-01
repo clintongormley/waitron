@@ -29,8 +29,11 @@ import type {
   TranslationItem,
   TranslationItemPage,
   TranslationQuery,
+  TranslationReferenceQuery,
   TranslationRef,
 } from "./content-translation-types.js";
+import { offeredSuggestions } from "./content-suggestion-store.js";
+import { suggestionRef } from "./content-suggestion-collect.js";
 import "./errors.js";
 
 function keys(
@@ -72,6 +75,7 @@ interface Filter {
 function checkedQuery(
   query: unknown,
   settings: TranslationSettings,
+  languageLimit = 8,
 ): { languages: string[]; targets: TranslationRef[] } | { filter: Filter; after?: string } {
   if (
     !keys(
@@ -81,7 +85,7 @@ function checkedQuery(
     ) ||
     !Array.isArray(query.languages) ||
     query.languages.length < 1 ||
-    query.languages.length > 8 ||
+    query.languages.length > languageLimit ||
     query.languages.some((l) => !canonicalTranslationLanguage(l)) ||
     new Set(query.languages).size !== query.languages.length
   )
@@ -164,13 +168,14 @@ function filtered(
   filter: Filter,
   settings: TranslationSettings,
   kinds: readonly TranslationRef["kind"][],
+  missingLanguages = mainContentLanguages(settings.config.languages),
 ): SQL {
   const missingIn =
     filter.missing.mode === "all"
       ? sql`1`
       : filter.missing.mode === "language"
         ? blankIn(sql`${`$."${filter.missing.language}"`}`)
-        : sql`exists (select 1 from json_each(${JSON.stringify(mainContentLanguages(settings.config.languages))}) as language where ${blankIn(sql`'$."' || language.value || '"'`)})`;
+        : sql`exists (select 1 from json_each(${JSON.stringify(missingLanguages)}) as language where ${blankIn(sql`'$."' || language.value || '"'`)})`;
   const searchParts: SQL[] = [sql`name`, sql`owner_name`];
   for (const language of filter.languages) {
     const path = `$."${language}"`;
@@ -282,4 +287,39 @@ export async function listTranslationItems(
         ? JSON.stringify({ configuration, filter: checked.filter, last: refs.at(-1) })
         : null,
   };
+}
+
+export async function listTranslationReferences(
+  tx: Transaction,
+  query: TranslationReferenceQuery,
+  context: TranslationContext,
+  kinds: readonly TranslationRef["kind"][],
+): Promise<TranslationRef[]> {
+  const settings = await readTranslationEditorSettings(tx, context);
+  const { show, ...selection } = query;
+  if (!["review", "missing", "everything"].includes(show)) invalid();
+  const checked = checkedQuery(
+    { ...selection, missing: { mode: show === "missing" ? "any" : "all" } },
+    settings,
+    settings.config.languages.length,
+  );
+  if (
+    !("filter" in checked) ||
+    checked.filter.languages.some((l) => !settings.config.languages.includes(l))
+  )
+    invalid();
+  const { filter } = checked;
+  const source = filtered(filter, settings, kinds, filter.languages);
+  const { rows } = await tx.execute<Pick<ItemRow, "kind" | "id">>(
+    sql`${source} select kind, id from filtered order by position, id`,
+  );
+  if (show !== "review") return rows;
+  const waiting = new Set<string>();
+  for await (const batch of offeredSuggestions(tx, settings, kinds)) {
+    for (const view of batch) {
+      if (filter.languages.includes(view.language!))
+        waiting.add(suggestionRef({ kind: view.kind, id: view.itemId }));
+    }
+  }
+  return rows.filter((row) => waiting.has(suggestionRef(row)));
 }
