@@ -58,7 +58,10 @@ export const unpaidDepartures = table(
     }).onDelete("restrict"),
     unique("unpaid_departures_working_order_key").on(t.workingOrderId, t.reopenings),
     check("unpaid_departures_amount_ck", sql`${t.amount} > 0`),
-    check("unpaid_departures_reopenings_ck", sql`${t.reopenings} >= 0`),
+    check(
+      "unpaid_departures_reopenings_ck",
+      sql`typeof(${t.reopenings}) = 'integer' and ${t.reopenings} >= 0`,
+    ),
     check(
       "unpaid_departures_person_ck",
       sql`(${t.recordedBy} is null) = (${t.source} = 'business_day_close')

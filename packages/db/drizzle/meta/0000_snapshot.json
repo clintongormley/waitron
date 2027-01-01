@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "1cc0e64f-808d-4f4c-9a8e-1e2a159c27d6",
+  "id": "831386a0-ed59-4d0c-9f0a-a05b9494e61d",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -12945,7 +12945,7 @@
         },
         "unpaid_departures_reopenings_ck": {
           "name": "unpaid_departures_reopenings_ck",
-          "value": "\"unpaid_departures\".\"reopenings\" >= 0"
+          "value": "typeof(\"unpaid_departures\".\"reopenings\") = 'integer' and \"unpaid_departures\".\"reopenings\" >= 0"
         },
         "unpaid_departures_person_ck": {
           "name": "unpaid_departures_person_ck",

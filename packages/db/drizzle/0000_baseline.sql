@@ -1988,7 +1988,7 @@ CREATE TABLE `unpaid_departures` (
 	FOREIGN KEY (`recorded_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`authorized_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
 	CONSTRAINT "unpaid_departures_amount_ck" CHECK("unpaid_departures"."amount" > 0),
-	CONSTRAINT "unpaid_departures_reopenings_ck" CHECK("unpaid_departures"."reopenings" >= 0),
+	CONSTRAINT "unpaid_departures_reopenings_ck" CHECK(typeof("unpaid_departures"."reopenings") = 'integer' and "unpaid_departures"."reopenings" >= 0),
 	CONSTRAINT "unpaid_departures_person_ck" CHECK(("unpaid_departures"."recorded_by" is null) = ("unpaid_departures"."source" = 'business_day_close')
         and ("unpaid_departures"."authorized_by" is null) = ("unpaid_departures"."source" = 'business_day_close')),
 	CONSTRAINT "unpaid_departures_source_ck" CHECK("unpaid_departures"."source" in ('device', 'dashboard', 'fiscal_filing', 'payment_check', 'kitchen_timer', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close', 'handover_return')),

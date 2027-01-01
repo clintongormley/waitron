@@ -187,6 +187,14 @@ describe("unpaid_departures", () => {
     expect(checkFailed(error, "unpaid_departures_reopenings_ck")).toBe(true);
   });
 
+  it("refuses a departure counting part of a reopening", async () => {
+    const bill = await invoicedBill();
+    const error = await captureError(() =>
+      inTx((tx) => tx.insert(unpaidDepartures).values(departure(bill, { reopenings: 0.5 }))),
+    );
+    expect(checkFailed(error, "unpaid_departures_reopenings_ck")).toBe(true);
+  });
+
   it.each([
     ["party", { partyId: MISSING }],
     ["bill", { workingOrderId: MISSING }],
