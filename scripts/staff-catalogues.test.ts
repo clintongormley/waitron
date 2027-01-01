@@ -2347,8 +2347,6 @@ const topics: {
   {
     name: "Basque dashboard products and options",
     sameAsEnglish: [
-      "diet.halal",
-      "diet.kosher",
       "editor.diet.halal",
       "editor.diet.kosher",
       "product.price_per",
@@ -2545,8 +2543,6 @@ const topics: {
   {
     name: "Galician Dashboard Products",
     sameAsEnglish: [
-      "diet.halal",
-      "diet.kosher",
       "editor.diet.halal",
       "editor.diet.kosher",
       "folders.confirm_move",
