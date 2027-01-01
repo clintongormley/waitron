@@ -277,6 +277,8 @@ describe.each(["light", "dark"] as const)("translation dialog accessibility (%s)
       expect(button(el, "save").textContent!.trim()).toBe(
         t(state === "out-of-date" ? "translations.keep_as_is" : "action.save"),
       );
+      const show = el.shadowRoot!.querySelector<HTMLElement>("[name=show]")!;
+      expect(show.shadowRoot!.textContent!.includes("(1)")).toBe(width === 1280);
     }
     if (state === "uncertain") {
       const review = button(el, "review-batch");
