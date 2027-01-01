@@ -6,6 +6,7 @@ import {
   formatAbsoluteDate,
   formatAbsoluteTime,
   formatPercent,
+  formatMoney,
   formatMonthInSentence,
   formatDateRange,
   type SupportedLocale,
@@ -18,9 +19,66 @@ export function activityText(
   locale: SupportedLocale,
   timeZone: string,
   names?: Awaited<ReturnType<typeof activityNames>>,
-) {
+): { group: string; sentence: string; detail?: string | undefined } | undefined {
   const words = activityWords[locale];
   switch (entry.kind) {
+    case "discount.given":
+    case "discount.removed":
+    case "discount.written_as_it_stood":
+    case "bill.overpaid_kept_as_tip":
+    case "bill.tip_used":
+    case "order.custom_item_added": {
+      const number = names?.orders.get(entry.subjectId);
+      const order = number === undefined ? "" : words.order + " " + number;
+      const row = (
+        action: string,
+        approver?: string | null,
+        note?: string,
+        item?: string | null,
+      ) => {
+        const name = approver && names?.approvers.get(approver);
+        const detail = [note, name && words.approved(name)].filter(Boolean).join(" · ");
+        const target = [item, order].filter(Boolean).join(", ");
+        return {
+          group: "orders",
+          sentence: target ? action + ": " + target : action,
+          detail: detail || undefined,
+        };
+      };
+      if (entry.kind === "bill.tip_used" || entry.kind === "bill.overpaid_kept_as_tip")
+        return row(words[entry.kind](formatMoney(entry.data.amount, locale)));
+      if (entry.kind === "order.custom_item_added")
+        return row(
+          words.customItem(formatMoney(entry.data.unitPriceGross, locale)),
+          entry.data.authorizedBy,
+        );
+      if (entry.kind === "discount.written_as_it_stood")
+        return row(
+          words.mismatch,
+          entry.data.approvedBy,
+          entry.personName ? words.giver + entry.personName : undefined,
+        );
+      const { action, amount, percentBp, on, approvedBy } = entry.data;
+      if (entry.kind === "discount.removed" && entry.data.left !== null)
+        return row(
+          words.lowered(formatMoney(entry.data.left, locale)),
+          approvedBy,
+          undefined,
+          on.targetName,
+        );
+      const value =
+        action === "comp"
+          ? ""
+          : action === "discount_percent"
+            ? formatPercent(percentBp! / 100, locale)
+            : formatMoney(amount!, locale);
+      return row(
+        words[entry.kind](value, action === "discount_percent"),
+        approvedBy,
+        entry.kind === "discount.given" ? words.reason + entry.data.reasonName : undefined,
+        on.targetName,
+      );
+    }
     case "product.takeaway_vat_corrected":
       return {
         group: "products",

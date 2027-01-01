@@ -438,3 +438,89 @@ it("shows staff product names and both menu start times in the venue time zone",
     ],
   });
 });
+
+it("names the giver in the detail without attributing the invoice to them or the box", async () => {
+  const { get, personId } = await fixture();
+  const approvedBy = await seedPerson(suite.db, { displayName: "Jo" });
+  const { id: subjectId } = await seedWorkingOrder(suite.db, { orderNumber: 214 });
+  const discount = {
+    discountId: "discount",
+    on: { kind: "bill", targetName: null },
+    action: "discount_percent",
+    percentBp: 1000,
+    amount: null,
+    approvedBy,
+  } as const;
+  const given = {
+    ...discount,
+    takes: "3.00",
+    requestedBy: personId,
+    reasonId: "wait",
+    reasonName: "Long wait",
+  };
+  await withTransaction(suite.db, async (tx) => {
+    for (const event of [
+      { kind: "discount.written_as_it_stood", data: { ...given, why: "cut_down" } },
+      { kind: "discount.given", data: { ...given, replaces: null } },
+      { kind: "discount.removed", data: { ...discount, left: null } },
+      {
+        kind: "discount.removed",
+        data: {
+          ...discount,
+          action: "discount_amount",
+          amount: "5.00",
+          percentBp: null,
+          left: "2.00",
+        },
+      },
+      {
+        kind: "order.custom_item_added",
+        data: { unitPriceGross: "12.00", authorizedBy: approvedBy, lineId: "line" },
+      },
+      {
+        kind: "discount.given",
+        data: {
+          ...given,
+          action: "comp",
+          percentBp: null,
+          replaces: null,
+          on: { kind: "dish", targetName: "Coffee" },
+        },
+      },
+      {
+        kind: "discount.given",
+        data: {
+          ...given,
+          action: "discount_amount",
+          percentBp: null,
+          amount: "5.00",
+          replaces: null,
+          on: { kind: "dish", targetName: "Ribeye" },
+        },
+      },
+      { kind: "bill.tip_used", data: { amount: "2.00", payments: [] } },
+      { kind: "bill.overpaid_kept_as_tip", data: { amount: "3.00", payments: [] } },
+    ] as const)
+      await recordActivity(tx, { ...event, personId, subjectId });
+  });
+  const list = async (filters: string) => (await get("group=orders&" + filters)).json();
+  const result = await list("search=order+214");
+  expect(result.rows).toMatchObject([
+    { sentence: "Kept €3.00 overpaid as tip: order 214" },
+    { sentence: "Used €2.00 of the tip to pay the bill: order 214" },
+    { sentence: "Gave a €5.00 discount: Ribeye, order 214" },
+    { sentence: "Gave for free: Coffee, order 214" },
+    { sentence: "Added an item not on the menu, €12.00: order 214", detail: "Approved by Jo" },
+    { sentence: "Lowered a discount to €2.00: order 214" },
+    { sentence: "Removed a 10% discount: order 214", detail: "Approved by Jo" },
+    { sentence: "Gave a 10% discount: order 214", detail: "Reason: Long wait · Approved by Jo" },
+    {
+      who: "",
+      sentence: "Discount invoiced although it no longer matched: order 214",
+      detail: "Given by Ana Ruiz · Approved by Jo",
+    },
+  ]);
+  expect(result.people).toEqual([{ id: personId, name: "Ana Ruiz" }]);
+  expect((await list("who=" + personId)).total).toBe(8);
+  expect((await list("search=given+by+ana")).total).toBe(1);
+});

@@ -1,6 +1,17 @@
 import type { SupportedLocale } from "@waitron/shared";
 
 const catalanStaffAndProducts = {
+  reason: "Motiu: ",
+  giver: "Donat per ",
+  mismatch: "Descompte facturat tot i que ja no encaixava amb el compte",
+  "discount.given": (value: string, percent: boolean) =>
+    value ? `Descompte ${percent ? "del" : "de"} ${value}` : "Gratis",
+  "discount.removed": (value: string, percent: boolean) =>
+    value ? `Descompte ${percent ? "del" : "de"} ${value} retirat` : "Invitació retirada",
+  lowered: (value: string) => `Descompte rebaixat a ${value}`,
+  customItem: (value: string) => `Article fora de carta afegit, ${value}`,
+  "bill.overpaid_kept_as_tip": (value: string) => `${value} pagats de més guardats com a propina`,
+  "bill.tip_used": (value: string) => `${value} de la propina utilitzats per pagar el compte`,
   product: "un producte",
   menu: "una carta",
   vat: (name: string, rate: string, date: string) =>
@@ -31,6 +42,16 @@ const catalanStaffAndProducts = {
 
 export const activityWords = {
   "en-GB": {
+    reason: "Reason: ",
+    giver: "Given by ",
+    mismatch: "Discount invoiced although it no longer matched",
+    "discount.given": (value: string) => (value ? `Gave a ${value} discount` : "Gave for free"),
+    "discount.removed": (value: string) =>
+      value ? `Removed a ${value} discount` : "Removed a free offer",
+    lowered: (value: string) => `Lowered a discount to ${value}`,
+    customItem: (value: string) => `Added an item not on the menu, ${value}`,
+    "bill.overpaid_kept_as_tip": (value: string) => `Kept ${value} overpaid as tip`,
+    "bill.tip_used": (value: string) => `Used ${value} of the tip to pay the bill`,
     product: "a product",
     menu: "a menu",
     vat: (name: string, rate: string, date: string) =>
@@ -131,6 +152,18 @@ export const activityWords = {
     download: "Downloaded a backup",
   },
   "es-ES": {
+    reason: "Motivo: ",
+    giver: "Dado por ",
+    mismatch: "Descuento facturado aunque ya no encajaba con la cuenta",
+    "discount.given": (value: string, percent: boolean) =>
+      value ? `Descuento ${percent ? "del" : "de"} ${value}` : "Gratis",
+    "discount.removed": (value: string, percent: boolean) =>
+      value ? `Descuento ${percent ? "del" : "de"} ${value} quitado` : "Invitación quitada",
+    lowered: (value: string) => `Descuento rebajado a ${value}`,
+    customItem: (value: string) => `Artículo fuera de carta añadido, ${value}`,
+    "bill.overpaid_kept_as_tip": (value: string) =>
+      `${value} pagados de más guardados como propina`,
+    "bill.tip_used": (value: string) => `${value} de la propina usados para pagar la cuenta`,
     product: "un producto",
     menu: "una carta",
     vat: (name: string, rate: string, date: string) =>
@@ -379,6 +412,18 @@ export const activityWords = {
     download: "Còpia de seguretat baixada",
   },
   "gl-ES": {
+    reason: "Motivo: ",
+    giver: "Dado por ",
+    mismatch: "Desconto facturado aínda que xa non encaixaba coa conta",
+    "discount.given": (value: string, percent: boolean) =>
+      value ? `Desconto ${percent ? "do" : "de"} ${value}` : "Gratis",
+    "discount.removed": (value: string, percent: boolean) =>
+      value ? `Desconto ${percent ? "do" : "de"} ${value} retirado` : "Invitación retirada",
+    lowered: (value: string) => `Desconto rebaixado a ${value}`,
+    customItem: (value: string) => `Artigo fóra da carta engadido, ${value}`,
+    "bill.overpaid_kept_as_tip": (value: string) =>
+      `${value} pagados de máis gardados como propina`,
+    "bill.tip_used": (value: string) => `${value} da propina usados para pagar a conta`,
     product: "un produto",
     menu: "unha carta",
     vat: (name: string, rate: string, date: string) =>

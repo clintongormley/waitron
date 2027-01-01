@@ -41,9 +41,10 @@ export async function listActivity(
     const text = activityText(entry, query.locale, clock.timeZone, names);
     if (!text) continue;
     const guest = entry.kind === "party.allergy_answered" && entry.data.customer;
-    const actor = guest ? "guest" : (entry.personId ?? "box");
-    const who = guest ? words.guest : (entry.personName ?? words.box);
-    people.set(actor, who);
+    const unknown = entry.kind === "discount.written_as_it_stood";
+    const actor = unknown ? null : guest ? "guest" : (entry.personId ?? "box");
+    const who = unknown ? "" : guest ? words.guest : (entry.personName ?? words.box);
+    if (actor !== null) people.set(actor, who);
     if (query.who !== null && actor !== query.who) continue;
     if (query.group !== null && query.group !== text.group) continue;
     const { sentence, detail } = text;
