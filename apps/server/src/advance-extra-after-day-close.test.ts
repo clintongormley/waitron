@@ -11,7 +11,6 @@ import { computeDailyClose } from "@waitron/reporting";
 import { saleId as brandSaleId } from "@waitron/shared";
 import { readBillAdvances } from "./bill-advances.js";
 import { readBillEditState } from "./bill-editing.js";
-import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { creditToZero } from "./cancel-credit.js";
 import { correctionPaymentSales } from "./correction-payments.js";
 import { parseTransactionsQuery } from "./find-bill-query.js";
@@ -20,7 +19,7 @@ import { outstandingBills } from "./overpaid-bills.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, send } from "./testing/bill-venue.js";
 import { bookedParty, issueBookingPayment } from "./testing/booked-party.js";
-import { newDayCloseJob } from "./testing/day-close-job.js";
+import { keepFromNextDayClose, newDayCloseJob } from "./testing/day-close-job.js";
 import {
   dayCloseReopenedSteps,
   provisionDayCloseVenue,
@@ -58,7 +57,7 @@ const { settled, advances, onAdvance, receipts, ok, billOf, partyOf } = steps;
 const noon = (day: number) => vi.setSystemTime(new Date(`2027-01-${day}T12:00:00.000Z`));
 beforeEach(() => noon(12));
 afterEach(async () => {
-  await inTx(venue(), (tx) => leaveOpenBillsForStaffTx(tx, "restore"));
+  await keepFromNextDayClose(venue());
   vi.useRealTimers();
 });
 
