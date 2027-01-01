@@ -717,8 +717,10 @@ Puedes cerrar la ventana e iniciar una nueva devolución más tarde.
 Tras un traspaso de emergencia, puedes devolver lo que quede de un pago que el servidor anterior había
 devuelto en parte. No puedes devolver aquí más de ese pago si su devolución no está confirmada, si con
 ella se devolvió dinero conservado como propina, si después has conservado aquí ese mismo dinero como
-propina o si los registros del servidor anterior muestran otros pagos para la cuenta. Puedes devolver
-otros pagos de la cuenta.
+propina o si los registros del servidor anterior muestran otros pagos para la cuenta. También puede
+rechazarse la devolución de lo que quede de un pago con ticket o factura propios si su cuenta seguía
+abierta en el traspaso o si el servidor anterior devolvió parte de él después. Puedes devolver otros
+pagos de la cuenta.
 
 Cuando termine la devolución, elige **Ver justificante** junto a ella en los pagos de la cuenta.
 Si lo abriste desde **Cobrar**, la parte de un comensal, la revisión de platos, **¿Cobrar otro?**,
@@ -878,8 +880,10 @@ Para devolver solo la propina pagada con tarjeta, elige **Devolver** junto a **P
 Tras un traspaso de emergencia, puedes devolver lo que quede de un pago que el servidor anterior había
 devuelto en parte. No puedes devolver aquí más de ese pago si su devolución no está confirmada, si con
 ella se devolvió dinero conservado como propina, si después has conservado aquí ese mismo dinero como
-propina o si los registros del servidor anterior muestran otros pagos para la cuenta. Puedes devolver
-otros pagos de la cuenta.
+propina o si los registros del servidor anterior muestran otros pagos para la cuenta. También puede
+rechazarse la devolución de lo que quede de un pago con ticket o factura propios si su cuenta seguía
+abierta en el traspaso o si el servidor anterior devolvió parte de él después. Puedes devolver otros
+pagos de la cuenta.
 
 Si Waitron indica que faltan los artículos del ticket o de la factura, no puede registrar una devolución de platos ni de un importe. No entregues el efectivo.
 

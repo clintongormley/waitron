@@ -418,7 +418,21 @@ the accountant can compare the two outcomes in Payment differences when the invo
 The sixth exception (A2547) is a refund the old box completed: what is left of that payment can be refunded, even if the
 old box never comes back. It still blocks when it gave back a tip staff had kept, when the records back so far show a
 difference in the payments of that receipt, or when more went back than the payment holds beside its tips: 33.00 paid with
-a 3.00 tip, 22.00 refunded there and 10.00 kept here as a tip. A refund the old box made after its last copy is unknown
+a 3.00 tip, 22.00 refunded there and 10.00 kept here as a tip.
+
+A payment with its own receipt (a deposit or a booking's payment) has more limits, all run on 1 January 2027:
+
+- A refund the old box made on a reopened bill it had not printed at the last copy blocks more of that payment here
+  until **Print** has closed the bill. Otherwise the same money could go back twice. When what is left of the payment is
+  more than the dishes, **Print** is refused too (`bill.overpaid`): 28.00 paid, 10.00 back there, the meal now 15.00.
+  **Keep as tip** then **Print** closes it.
+- When the old box refunded part of it after the last copy, more is refused once its records are back
+  (`sale.correction_history_unusable`), though Pay offers it. In the 28.00 example the bill then closes with 18.00
+  filed for a 15.00 meal.
+- When staff here refund part of it before those records are back, on a bill still reopened, no close was found for
+  the bill afterwards: **Print** and **Close** are refused (`sale.correction_history_unusable`).
+
+A refund the old box made after its last copy is unknown
 here until its records are back, so the same money can go back twice; a bill already closed at the switch does not ask
 **Already refunded?** first.
 If the receiving box lacks a refund made before settlement and the payment is refunded twice

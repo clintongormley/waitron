@@ -687,8 +687,10 @@ Pots tancar la finestra i iniciar una devolució nova més tard.
 Després d’un canvi d’emergència, pots retornar el que quedi d’un pagament que el servidor anterior havia
 retornat en part. No pots retornar aquí més d’aquest pagament si la devolució no està confirmada, si va
 retornar diners conservats com a propina, si després has conservat aquí aquests mateixos diners com a
-propina o si els registres del servidor anterior mostren altres pagaments per al compte. Pots retornar
-altres pagaments del compte.
+propina o si els registres del servidor anterior mostren altres pagaments per al compte. També es pot
+rebutjar la devolució del que quedi d’un pagament amb tiquet o factura propis si el seu compte encara
+era obert en el canvi o si el servidor anterior en va retornar una part després. Pots retornar altres
+pagaments del compte.
 
 Quan acabi la devolució, tria **Mostra el justificant** al seu costat a la llista de pagaments del compte.
 Si has obert el justificant des de **Cobra**, la part d’un comensal, la revisió dels plats, **En vols cobrar un altre?**,
@@ -846,8 +848,10 @@ Per retornar només la propina pagada amb targeta, tria **Retorna** al costat de
 Després d’un canvi d’emergència, pots retornar el que quedi d’un pagament que el servidor anterior havia
 retornat en part. No pots retornar aquí més d’aquest pagament si la devolució no està confirmada, si va
 retornar diners conservats com a propina, si després has conservat aquí aquests mateixos diners com a
-propina o si els registres del servidor anterior mostren altres pagaments per al compte. Pots retornar
-altres pagaments del compte.
+propina o si els registres del servidor anterior mostren altres pagaments per al compte. També es pot
+rebutjar la devolució del que quedi d’un pagament amb tiquet o factura propis si el seu compte encara
+era obert en el canvi o si el servidor anterior en va retornar una part després. Pots retornar altres
+pagaments del compte.
 
 Si Waitron indica que falten els articles del tiquet o de la factura, no pot registrar una devolució de plats ni d’un import. No lliuris els diners en efectiu.
 

@@ -757,8 +757,10 @@ diñeiro. Podes pechar a xanela e iniciar outra devolución máis tarde.
 Tras un cambio de emerxencia, podes devolver o que quede dun pagamento que o servidor anterior devolvera
 en parte. Non podes devolver aquí máis dese pagamento se a súa devolución non está confirmada, se con
 ela se devolveron cartos gardados como propina, se despois gardaches aquí eses mesmos cartos como
-propina ou se os rexistros do servidor anterior mostran outros pagamentos para a conta. Podes devolver
-outros pagamentos da conta.
+propina ou se os rexistros do servidor anterior mostran outros pagamentos para a conta. Tamén se pode
+rexeitar a devolución do que quede dun pagamento con tícket ou factura propios se a súa conta seguía
+aberta no cambio ou se o servidor anterior devolveu parte del despois. Podes devolver outros
+pagamentos da conta.
 
 Unha vez feita a devolución, escolle **Mostra o xustificante** ao seu carón nos pagamentos da
 conta. Se abriches o xustificante desde **Cobra**, a parte dun comensal, a revisión de pratos,
@@ -922,8 +924,10 @@ En **Que se devolve?** tes tres opcións.
 Tras un cambio de emerxencia, podes devolver o que quede dun pagamento que o servidor anterior devolvera
 en parte. Non podes devolver aquí máis dese pagamento se a súa devolución non está confirmada, se con
 ela se devolveron cartos gardados como propina, se despois gardaches aquí eses mesmos cartos como
-propina ou se os rexistros do servidor anterior mostran outros pagamentos para a conta. Podes devolver
-outros pagamentos da conta.
+propina ou se os rexistros do servidor anterior mostran outros pagamentos para a conta. Tamén se pode
+rexeitar a devolución do que quede dun pagamento con tícket ou factura propios se a súa conta seguía
+aberta no cambio ou se o servidor anterior devolveu parte del despois. Podes devolver outros
+pagamentos da conta.
 
 Se Waitron indica que faltan os artigos do tícket ou da factura, non pode rexistrar unha devolución de pratos nin dun importe. Non entregues os cartos en efectivo.
 

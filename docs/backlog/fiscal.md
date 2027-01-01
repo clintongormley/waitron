@@ -1584,10 +1584,9 @@ a refund, a full invoice, a change of customer, **Close without paying**, or **C
 - _**A booking's payment refunded on both boxes around an emergency switch (A2546).** A closed bill of 7.00 is
   3.00 over in a booking's payment. The old box gives the 3.00 back, and the new box, which has not seen that
   refund, gives it back again: 4.00 is held and filed for a 7.00 meal, and the venue has lost 3.00. When the new
-  box does see the old box's refund, it can give back what is left of that payment (A2547,
-  `advance-extra-closed-bill.test.ts`). When the records show a difference in its payments, or the old box
-  gave back a tip staff had kept, it gives back nothing more of it, and an extra left there stays on the Overpaid bills
-  list until you keep it as a tip._
+  box's last copy holds the old box's refund, it can give back what is left of that payment (A2547,
+  `advance-extra-closed-bill.test.ts`), with the exceptions in [replication-cloud.md](replication-cloud.md). An
+  extra it cannot give back stays on the Overpaid bills list until you keep it as a tip._
 - _**Which day the correction counts on.** Sales & takings counts it on the day staff reopened the bill. When the
   box itself reopens a printed or paid bill at the day close, to take off a dish never sent, or corrects a receipt because the old box gave a booking payment back or kept it
   (A2652), it counts on the day of the bill's receipt (A2397; the watcher, 27 December), so both are on one day. Once the report of that day

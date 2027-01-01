@@ -693,8 +693,10 @@ diners. Pots tancar la finestra i començar una devolució nova més avant.
 Després d’un canvi d’emergència, pots retornar el que quede d’un pagament que el servidor anterior havia
 retornat en part. No pots retornar ací més d’este pagament si la devolució no està confirmada, si va
 retornar diners conservats com a propina, si després has conservat ací estos mateixos diners com a
-propina o si els registres del servidor anterior mostren altres pagaments per al compte. Pots retornar
-altres pagaments del compte.
+propina o si els registres del servidor anterior mostren altres pagaments per al compte. També es pot
+rebutjar la devolució del que quede d’un pagament amb tiquet o factura propis si el seu compte encara
+estava obert en el canvi o si el servidor anterior en va retornar una part després. Pots retornar altres
+pagaments del compte.
 
 Quan s’haja completat la devolució, tria **Mostra el justificant** al costat d’esta en els pagaments
 del compte.
@@ -856,8 +858,10 @@ Per a retornar només la propina pagada amb targeta, tria **Retorna** al costat 
 Després d’un canvi d’emergència, pots retornar el que quede d’un pagament que el servidor anterior havia
 retornat en part. No pots retornar ací més d’este pagament si la devolució no està confirmada, si va
 retornar diners conservats com a propina, si després has conservat ací estos mateixos diners com a
-propina o si els registres del servidor anterior mostren altres pagaments per al compte. Pots retornar
-altres pagaments del compte.
+propina o si els registres del servidor anterior mostren altres pagaments per al compte. També es pot
+rebutjar la devolució del que quede d’un pagament amb tiquet o factura propis si el seu compte encara
+estava obert en el canvi o si el servidor anterior en va retornar una part després. Pots retornar altres
+pagaments del compte.
 
 Si Waitron indica que falten els articles del tiquet o de la factura, no pot registrar una devolució de plats ni d’un import. No entregues els diners en efectiu.
 
