@@ -26,7 +26,7 @@ import { mountVenueSettingsApi } from "./venue-settings-api.js";
 import { readOrderRevision } from "./working-order-context.js";
 import { REASONS } from "./testing/adjustment-venue.js";
 import { holdDiscount } from "./testing/bill-discounts.js";
-import { inTx, partyRevisionOf, seatedWith, send } from "./testing/bill-venue.js";
+import { inTx, seatedWith, send } from "./testing/bill-venue.js";
 import { correctCustomer } from "./testing/customer-fix.js";
 import { RECIPIENT, deferredCloseVenue } from "./testing/deferred-close-fixture.js";
 import { filedInvoiceTypesOf } from "./testing/fiscal-fixtures.js";
@@ -34,6 +34,8 @@ import { payPart } from "./testing/full-invoice-give-back.js";
 import { printOrderForTest } from "./testing/issue-order.js";
 import { placeOrder, setOrderInvoiceChoice } from "./testing/order-writer-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
+import { leaveUnpaidOnTill } from "./testing/cancel-bill.js";
+import { markServedAtTable } from "./testing/serve-line.js";
 import { readDeferredCloseOffer } from "./deferred-close.js";
 import type { CloseDeferredRequest } from "./deferred-close-types.js";
 import "./errors.js";
@@ -56,20 +58,12 @@ async function allowCloseDeferred(t: Kit): Promise<void> {
 
 type Party = Awaited<ReturnType<typeof seatedWith>>;
 
-/** The party's guests leave without paying the bill, which closes the party. */
+/** The party's guests, served everything, leave without paying the bill, which closes the party. */
 async function departed(t: Kit, party: Party): Promise<void> {
-  const left = await send(
-    t.venue.app,
-    t.venue.cookie,
-    "POST",
-    `/api/parties/${party.partyId}/unpaid-departure`,
-    {
-      billId: party.tabId,
-      expectedPartyRevision: await partyRevisionOf(t.venue, party.tabId),
-      reason: "Left without paying",
-      override: { personId: t.venue.adminId, pin: "1234" },
-    },
-  );
+  markServedAtTable(t.venue, party.tabId);
+  const left = await leaveUnpaidOnTill(t.venue, party.tabId, {
+    override: { personId: t.venue.adminId, pin: "1234" },
+  });
   expect(left.status, JSON.stringify(left.json)).toBe(200);
 }
 

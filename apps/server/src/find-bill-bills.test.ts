@@ -68,6 +68,8 @@ import type { GiveBackPlan, GiveBackRequest } from "./give-back-plan.js";
 import * as splitFixture from "./testing/split-after-print-fixture.js";
 import { REISSUE_CUSTOMER, reissue } from "./testing/reissued-receipt.js";
 import { correctCustomer } from "./testing/customer-fix.js";
+import { leaveUnpaidOnTill } from "./testing/cancel-bill.js";
+import { serveSent } from "./testing/serve-line.js";
 
 const store = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 let venue: OrderVenue;
@@ -880,17 +882,10 @@ describe("Find Bills SQL paging", () => {
       total: 1,
       rows: [{ bill: { partyId: first.partyId, total: "21.00", stillOwed: "21.00" } }],
     });
-    const response = await send(
-      venue.app,
-      venue.supervisorTill,
-      "POST",
-      `/api/parties/${first.partyId}/unpaid-departure`,
-      {
-        billId: first.tabId,
-        expectedPartyRevision: await partyRevision(store.db, first.partyId),
-        expectedEdits: await closingEditsForTest(store.db, first.partyId),
-        reason: "Guest left",
-      },
+    serveSent(venue, first.tabId);
+    const response = await leaveUnpaidOnTill(
+      { ...venue, cookie: venue.supervisorTill },
+      first.tabId,
     );
     expect(response).toMatchObject({ status: 200, json: { state: "open" } });
     const debt = await inTx(venue, (tx) => readFindBill(tx, first.tabId));
@@ -1521,17 +1516,11 @@ describe("Find a bill's owed and counter bills", () => {
   it("owes a bill left unpaid, part-paid or not, and not a seated table's printed bill", async () => {
     const left = await departed(venue, TORTE);
     const partPaid = await seatedWith(venue, "Red wine bottle");
+    serveSent(venue, partPaid.tabId);
     await contribute(partPaid.tabId, "5.00");
-    const departure = await send(
-      venue.app,
-      venue.supervisorTill,
-      "POST",
-      `/api/parties/${partPaid.partyId}/unpaid-departure`,
-      {
-        billId: partPaid.tabId,
-        expectedPartyRevision: await partyRevision(store.db, partPaid.partyId),
-        reason: "Left without paying",
-      },
+    const departure = await leaveUnpaidOnTill(
+      { ...venue, cookie: venue.supervisorTill },
+      partPaid.tabId,
     );
     expect(departure.status, JSON.stringify(departure.json)).toBe(200);
     const printed = await printedAtTable(TORTE);

@@ -42,6 +42,8 @@ import {
   provisionOrderVenue,
   type OrderVenue,
 } from "./testing/order-venue.js";
+import { leaveUnpaidOnTill } from "./testing/cancel-bill.js";
+import { serveSent } from "./testing/serve-line.js";
 
 const store = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 let venue: OrderVenue;
@@ -514,6 +516,7 @@ describe("Find a bill list routes", () => {
   });
   it("lists a part-paid bill left unpaid as part-paid, with its invoice, for collection as left unpaid", async () => {
     const party = await seatedWith(venue, "Red wine bottle");
+    serveSent(venue, party.tabId);
     const paid = await send(
       venue.app,
       venue.cookie,
@@ -530,21 +533,9 @@ describe("Find a bill list routes", () => {
       },
     );
     expect(paid.status, JSON.stringify(paid.json)).toBe(200);
-    const [{ revision }] = venue.db.all<{ revision: number }>(
-      sql`select revision from parties where id = ${party.partyId}`,
-    );
-    const departed = await send(
-      venue.app,
-      venue.cookie,
-      "POST",
-      `/api/parties/${party.partyId}/unpaid-departure`,
-      {
-        billId: party.tabId,
-        expectedPartyRevision: revision,
-        reason: "Se marcharon",
-        override: { personId: venue.adminId, pin: "1234" },
-      },
-    );
+    const departed = await leaveUnpaidOnTill(venue, party.tabId, {
+      override: { personId: venue.adminId, pin: "1234" },
+    });
     expect(departed.status, JSON.stringify(departed.json)).toBe(200);
 
     const listed = await get("/api/bills");

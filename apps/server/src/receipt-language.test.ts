@@ -1,6 +1,8 @@
 import { TORTE } from "./testing/venue-dessert.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
+import { leaveUnpaidOnTill } from "./testing/cancel-bill.js";
 import { cancelItemHttp } from "./testing/cancel-line.js";
+import { serveSent } from "./testing/serve-line.js";
 import { expectClosedByButton } from "./testing/exactly-paid-fixture.js";
 import { readVenueLocale } from "./venue-locale.js";
 import { seedDeviceProfiles, seedVenueSettings } from "@waitron/db/testing/seed.js";
@@ -1739,22 +1741,11 @@ describe("a sale files in the receipt language saved on its order", () => {
       const venue = await barcelonaVenue();
       const party = await seatedWith(venue, TORTE, "Small beer");
       if (stored !== null) await choose(venue, party.tabId, stored);
-      const [row] = venue.db.all<{ revision: number }>(
-        sql`select revision from parties where id = ${party.partyId}`,
-      );
+      serveSent(venue, party.tabId);
 
-      const departed = await send(
-        venue.app,
-        venue.cookie,
-        "POST",
-        `/api/parties/${party.partyId}/unpaid-departure`,
-        {
-          billId: party.tabId,
-          expectedPartyRevision: row!.revision,
-          reason: "Se fueron",
-          override: { personId: venue.adminId, pin: "1234" },
-        },
-      );
+      const departed = await leaveUnpaidOnTill(venue, party.tabId, {
+        override: { personId: venue.adminId, pin: "1234" },
+      });
 
       expect(departed.status).toBe(200);
       expect(await filed(venue, party.tabId)).toEqual(expected);

@@ -20,7 +20,8 @@ import {
   takeCashContribution,
 } from "./testing/bill-venue.js";
 import { departed, provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
-import { partyRevision } from "./testing/party-close-fixture.js";
+import { leaveUnpaidOnTill } from "./testing/cancel-bill.js";
+import { serveSent } from "./testing/serve-line.js";
 
 const DISHES = ["House salad", "Red wine bottle", "Croquettes"];
 
@@ -155,17 +156,11 @@ describe("a reader card on a bill left unpaid", () => {
 
   it("settles a bill part paid in cash before it was left unpaid, filing nothing", async () => {
     const party = await seatedWith(venue, ...DISHES);
+    serveSent(venue, party.tabId);
     await takeCashContribution(venue, party.tabId, "20.00");
-    const departure = await send(
-      venue.app,
-      venue.supervisorTill,
-      "POST",
-      `/api/parties/${party.partyId}/unpaid-departure`,
-      {
-        billId: party.tabId,
-        expectedPartyRevision: await partyRevision(store.db, party.partyId),
-        reason: "Left without paying",
-      },
+    const departure = await leaveUnpaidOnTill(
+      { ...venue, cookie: venue.supervisorTill },
+      party.tabId,
     );
     expect(departure.status, JSON.stringify(departure.json)).toBe(200);
     expect(await inTx(venue, (tx) => readFindBill(tx, party.tabId))).toMatchObject({

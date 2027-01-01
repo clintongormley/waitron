@@ -26,7 +26,6 @@ import { observedTableActionBody } from "./testing/table-action-fixture.js";
 import type { BillDraftSnapshot } from "./order-drafts.js";
 import { readCancellationContext } from "./line-cancel-context.js";
 import { cancelBody, cancelItemsRequest } from "./testing/cancel-line.js";
-import { closingEditsForTest } from "./testing/party-close-fixture.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import {
   provisionBillVenue,
@@ -43,6 +42,8 @@ import {
   filedOf,
   pressClose,
 } from "./testing/exactly-paid-fixture.js";
+import { leaveUnpaidOnTill } from "./testing/cancel-bill.js";
+import { serveSent } from "./testing/serve-line.js";
 
 const fault = vi.hoisted(() => ({ enabled: false, calls: 0, failAt: 1 }));
 vi.mock("@waitron/verifactu", async (importOriginal) => {
@@ -425,26 +426,13 @@ describe("a refused invoice rolls back the request that asked for it", () => {
       offerProducts(tx, { zone: "counter", orderStart: "counter", paidWhen: "prepay" }),
     );
     await placedCounterBillMovedTo(venue, zone.zoneId, party);
-    const [row] = await suite.db.select().from(parties).where(eq(parties.id, party.partyId));
-    const body = {
-      billId: party.tabId,
-      expectedPartyRevision: row!.revision,
-      expectedEdits: await withTransaction(suite.db, (tx) =>
-        closingEditsForTest(tx, party.partyId),
-      ),
-      reason: "Guests left without paying",
-      override: { personId: venue.adminId, pin: "1234" },
-    };
+    serveSent(venue, party.tabId);
     const before = snapshot();
     fault.enabled = true;
     fault.failAt = 1;
-    const answer = await send(
-      venue.app,
-      venue.cookie,
-      "POST",
-      `/api/parties/${party.partyId}/unpaid-departure`,
-      body,
-    );
+    const answer = await leaveUnpaidOnTill(venue, party.tabId, {
+      override: { personId: venue.adminId, pin: "1234" },
+    });
     expect(fault.calls).toBe(1);
     expect(answer).toEqual({
       status: 409,
