@@ -428,8 +428,11 @@ describe("a cancelled bill waiting for its refunds takes nothing new", () => {
       .where(eq(workingOrderLines.workingOrderId, billId))
       .orderBy(workingOrderLines.lineNo);
 
-  it("printed cancellation refuses reopen", async () => {
-    const { bill, saleId } = await waiting({ amount: "5.00" });
+  it.each<[string, Pay]>([
+    ["no tip", { amount: "5.00" }],
+    ["a tip", { amount: "5.00", tip: "1.00", method: "manual" }],
+  ])("printed cancellation refuses reopen while it holds %s", async (_, payment) => {
+    const { bill, saleId } = await waiting(payment);
     expect(await reopenInPlace(venue, bill.tabId)).toMatchObject({
       status: 409,
       json: { code: "bill.closed_at_zero" },

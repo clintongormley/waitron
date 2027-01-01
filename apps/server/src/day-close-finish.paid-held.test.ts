@@ -30,7 +30,7 @@ import {
 } from "./testing/day-close-reopened-steps.js";
 import { deferredCloseKit } from "./testing/deferred-close-fixture.js";
 import { heldCounterOrder } from "./testing/exactly-paid-fixture.js";
-import { chooseFullInvoice } from "./testing/full-invoice-give-back.js";
+import { chooseFullInvoice, tenderOf } from "./testing/full-invoice-give-back.js";
 import { openedCorrection, previewedSplit } from "./testing/invoice-correction.js";
 import { seatWithNoAllergies } from "./testing/party-venue.js";
 import { setStationsWaitForPass } from "./testing/pass-waiting.js";
@@ -505,6 +505,20 @@ describe("a dish never sent, on a table's bill a till was paid in full for", () 
     expect(filed(tabId)).toEqual(before);
     expect(tableOf(partyId)).toBe("closed");
     expect(closedByBox(tabId)).toEqual(byBox);
+  });
+
+  it("stays on when staff gave all of it back but a 3.00 tip, leaving nothing to flag", async () => {
+    const { tabId, partyId } = await held();
+    await card(tabId, "30.00", "3.00");
+    const saleId = await receipts.ownSale(tabId);
+    await advances.giveBack(saleId, "30.00", tenderOf(venue(), saleId, "card"));
+    expect(filed(tabId)).toEqual([3000, -3000]);
+
+    await closeDay();
+
+    expect(filed(tabId)).toEqual([3000, -3000]);
+    expect(tableOf(partyId)).toBe("closed");
+    expect(closedByBox(tabId)).toEqual([]);
   });
 
   it("stays on a receipt from before the box's series were replaced, as by a restore", async () => {

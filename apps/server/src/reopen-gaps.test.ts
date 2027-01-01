@@ -1,0 +1,103 @@
+import { sql } from "drizzle-orm";
+import { expect, it } from "vitest";
+import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { listAdjustmentReasons } from "@waitron/adjustments";
+import { readBillBalance } from "./bill-balance.js";
+import * as bills from "./testing/bill-venue.js";
+import { ask, giveBackBody, tenderOf } from "./testing/full-invoice-give-back.js";
+import * as orders from "./testing/order-venue.js";
+import { settledBillSteps } from "./testing/settled-bill-fixture.js";
+import { billRevisionOf, reopenInPlace } from "./testing/split-after-print-fixture.js";
+import "./errors.js";
+
+let venue: orders.OrderVenue;
+
+useVenueDb({
+  resetPerTest: false,
+  migrations: migrationOptionsFor(manifestSets(), null),
+  timeoutMs: 60_000,
+  setup: async (db) => {
+    venue = await orders.provisionOrderVenue(db);
+  },
+});
+
+const { discountDish, refund, closeReopenedByPrint } = settledBillSteps(() => venue);
+const ok = (answer: bills.Answer) => {
+  expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+  return answer.json;
+};
+const post = async (path: string, body: object) =>
+  ok(await bills.send(venue.app, venue.cookie, "POST", `/api/${path}`, body));
+const mayReopen = async (billId: string) =>
+  ok(await bills.send(venue.app, venue.cookie, "GET", `/api/working-orders/${billId}/reopening`))
+    .mayReopen;
+const reopen = async (billId: string) => ok(await reopenInPlace(venue, billId));
+const closeUnchanged = async (billId: string) =>
+  post(`working-orders/${billId}/close-reopened`, {
+    how: "unchanged",
+    expectedRevision: await billRevisionOf(venue, billId),
+  });
+const receiptOf = (billId: string) =>
+  venue.db.get<{ id: string }>(sql`select id from sales where working_order_id = ${billId}`)?.id;
+/** The bill's money, the corrections of its receipt, and how many records the venue has filed. */
+async function read(billId: string) {
+  const { status, total, outstanding, overpaid, tips } = await bills.inTx(venue, (tx) =>
+    readBillBalance(tx, billId, { now: new Date() }),
+  );
+  const corrections = venue.db.all<{ total: number }>(
+    sql`select total from sales where corrects_sale_id = ${receiptOf(billId) ?? null}`,
+  );
+  const filed = bills.fiscalRecordCount(venue);
+  const corrected = corrections.map((each) => each.total);
+  return { status, total, outstanding, overpaid, tips, corrected, filed };
+}
+const paidExactly = { status: "settled", outstanding: "0.00", overpaid: "0.00" };
+
+/** Refunds a whole €20.00 meal from its receipt. */
+async function refundFromReceipt(billId: string) {
+  const saleId = receiptOf(billId)!;
+  const [reason] = await bills.inTx(venue, (tx) => listAdjustmentReasons(tx));
+  const asked = ask("goodwill", "20.00", { way: tenderOf(venue, saleId, "card") });
+  await post(`transactions/${saleId}/give-back`, {
+    ...(await giveBackBody(venue, venue.cookie, saleId, asked, reason!.id)),
+    override: { personId: venue.adminId, pin: "1234" },
+  });
+}
+
+async function refundOnReopenedBill(billId: string, paymentId: string) {
+  await reopen(billId);
+  ok(await discountDish(billId, "Octopus", "20.00"));
+  ok(await refund(billId, paymentId, "20.00", { overpaid: true }));
+  await closeReopenedByPrint(billId);
+}
+
+it.each([
+  ["from its receipt", refundFromReceipt],
+  ["on the reopened bill", refundOnReopenedBill],
+])(
+  "reopens a bill whose whole meal was refunded %s while it holds a tip, and not once the tip has gone back, filing nothing",
+  async (_, refundMeal) => {
+    const { tabId } = await bills.seatedWith(venue, "Octopus");
+    const how = { method: "card", tip: "3.00" } as const;
+    const paymentId = await bills.takeContribution(venue, tabId, "20.00", how);
+    await refundMeal(tabId, paymentId);
+    const closed = await read(tabId);
+    expect(closed).toMatchObject({
+      ...paidExactly,
+      total: "0.00",
+      tips: "3.00",
+      corrected: [-2000],
+    });
+
+    expect(await mayReopen(tabId)).toBe(true);
+    await reopen(tabId);
+    expect(await read(tabId)).toMatchObject({ outstanding: "0.00", overpaid: "0.00" });
+    ok(await refund(tabId, paymentId, "0.00", { tip: "3.00" }));
+    await closeUnchanged(tabId);
+
+    expect(await read(tabId)).toEqual({ ...closed, tips: "0.00" });
+    expect(await mayReopen(tabId)).toBe(false);
+    expect((await reopenInPlace(venue, tabId)).json.code).toBe("bill.closed_at_zero");
+  },
+);
