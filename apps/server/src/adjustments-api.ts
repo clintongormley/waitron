@@ -26,7 +26,7 @@ import { withCheckUnder, withPinCheckAhead } from "./pin-check-ahead.js";
 import { partyRevisionOfOrder } from "./parties.js";
 import {
   overridePinAttempts,
-  parseDrawerOverride,
+  parsePinOverride,
   requireRevision,
   requireTabParam,
 } from "./till-request-fields.js";
@@ -113,6 +113,7 @@ function requireApproverPermission(
   | "sale.rectify"
   | "sale.void"
   | "node.manage"
+  | "venue.configure"
   | "order.custom_item" {
   if (
     value !== "adjustment.approve" &&
@@ -121,6 +122,7 @@ function requireApproverPermission(
     value !== "sale.rectify" &&
     value !== "sale.void" &&
     value !== "node.manage" &&
+    value !== "venue.configure" &&
     value !== "order.custom_item"
   )
     throw invalid("permission");
@@ -211,7 +213,7 @@ export function mountAdjustmentsApi(
       if (ask.action === "cancel" && (ask.lineId === null || ask.lineIds !== undefined))
         throw invalid("action");
       const submissionId = submissionIdOf(body);
-      const parsedApprover = parseDrawerOverride(
+      const parsedApprover = parsePinOverride(
         body.approver as { personId?: unknown; pin?: unknown } | undefined,
       );
       const attempts = overridePinAttempts(pinThrottle, session.deviceId);

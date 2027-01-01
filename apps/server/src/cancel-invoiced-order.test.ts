@@ -733,7 +733,7 @@ describe("cancelling an invoiced order on a supervisor's PIN", () => {
     expect(await voidsOf(original.id)).toEqual([{ reason: REASON, voidedBy: supervisorId }]);
   });
 
-  it("counts wrong PINs in the till's override bucket: after four even the right one is 429 until the wait is over", async () => {
+  it("blocks cancellation after four wrong PINs until the wait is over", async () => {
     const id = await placed([{ name: "Small beer", quantity: "1" }]);
     const original = await invoiceOf(id);
     const { app, clockAt } = throttledApp();

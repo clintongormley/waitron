@@ -2151,10 +2151,12 @@ for (const locale of ["en", "es"] as const) {
         match: "NONE",
       });
       const drawer = expected[phase].tables.drawer_opens!;
+      drawer.columns = drawer.columns.filter(
+        ({ name }) => name !== "authorized_by" && name !== "via_override",
+      );
       drawer.foreignKeys = [
-        personKey("authorized_by", 0),
-        personKey("person_id", 1),
-        ...drawer.foreignKeys.map((key) => ({ ...key, id: key.id + 2 })),
+        personKey("person_id", 0),
+        ...drawer.foreignKeys.map((key) => ({ ...key, id: key.id + 1 })),
       ];
       for (const name of ["invoice_pdf_downloads", "receipt_reprints"]) {
         const table = expected[phase].tables[name]!;

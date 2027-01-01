@@ -4795,7 +4795,7 @@ describe("the device a bill payment and its refund name", () => {
   });
 });
 
-describe("who can approve a refund (GET /api/refund-authorizers)", () => {
+describe("who can approve a refund (GET /api/adjustment-approvers?permission=sale.refund)", () => {
   async function addPerson(role: "staff" | "supervisor" | "manager", status = "active") {
     const [person] = await inTx((tx) =>
       seedPersons(tx, {
@@ -4816,7 +4816,7 @@ describe("who can approve a refund (GET /api/refund-authorizers)", () => {
     const supervisorId = await addPerson("supervisor");
     const staffId = await addPerson("staff");
 
-    const listed = await request("GET", "/api/refund-authorizers");
+    const listed = await request("GET", "/api/adjustment-approvers?permission=sale.refund");
 
     expect(listed.status).toBe(200);
     expect(idsOf(listed)).toEqual(expect.arrayContaining([venue.adminId, supervisorId]));
@@ -4828,21 +4828,28 @@ describe("who can approve a refund (GET /api/refund-authorizers)", () => {
 
   it("leaves a suspended holder out", async () => {
     const suspendedId = await addPerson("manager", "suspended");
-    const refunds = await request("GET", "/api/refund-authorizers");
+    const refunds = await request("GET", "/api/adjustment-approvers?permission=sale.refund");
     expect(idsOf(refunds)).not.toContain(suspendedId);
   });
 
   it("requires a session and lists the same approvers with a session cookie alone", async () => {
-    const anonymous = await request("GET", "/api/refund-authorizers", undefined, "");
+    const anonymous = await request(
+      "GET",
+      "/api/adjustment-approvers?permission=sale.refund",
+      undefined,
+      "",
+    );
     expect(anonymous).toMatchObject({ status: 401, json: { code: "session.required" } });
     const sessionOnly = await request(
       "GET",
-      "/api/refund-authorizers",
+      "/api/adjustment-approvers?permission=sale.refund",
       undefined,
       venue.sessionCookie,
     );
     expect(sessionOnly.status).toBe(200);
-    expect(sessionOnly.json).toEqual((await request("GET", "/api/refund-authorizers")).json);
+    expect(sessionOnly.json).toEqual(
+      (await request("GET", "/api/adjustment-approvers?permission=sale.refund")).json,
+    );
   });
 });
 

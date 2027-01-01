@@ -508,7 +508,7 @@ describe("the till's station day", () => {
     expect(answer.json).toMatchObject({ code: "authorization.not_permitted" });
     expect(await rows()).toEqual([]);
   });
-  it("counts wrong PINs in the shared device override throttle", async () => {
+  it("blocks a station change after four wrong PINs", async () => {
     for (let i = 0; i < 4; i++) {
       const answer = await call(
         "PUT",
@@ -576,7 +576,12 @@ describe("the till's station day", () => {
         { id: pastry, name: "Pastry", isDefault: false, preferred: false },
       ],
     });
-    const authorizers = await call("GET", "/api/service-day/authorizers", undefined, staffCookie);
+    const authorizers = await call(
+      "GET",
+      "/api/adjustment-approvers?permission=venue.configure",
+      undefined,
+      staffCookie,
+    );
     expect(authorizers.status).toBe(200);
     expect(authorizers.json).toEqual([{ personId: manager, displayName: "Administrator" }]);
   });
@@ -595,7 +600,7 @@ describe("the till's station day", () => {
     });
   });
   it.each([
-    ["GET", "/api/service-day/authorizers"],
+    ["GET", "/api/adjustment-approvers?permission=venue.configure"],
     ["GET", "/api/stations/id/today"],
     ["PUT", "/api/stations/id/today"],
   ])("requires a session for %s %s", async (method, path) => {

@@ -42,8 +42,7 @@ do punto de venda.
 ## Que significa cada aviso {#notices}
 
 **O caixón non abriu** indica que a solicitude caducou antes de poder enviala. Comproba a alimentación
-e a conexión da impresora e, se aínda precisas abrilo, usa **Abre o caixón**. Se cho pide, escolle
-quen poida autorizar a apertura e introduce o seu PIN.
+e a conexión da impresora e, se aínda precisas abrilo, usa **Abre o caixón**.
 
 **Disco cheo. Waitron non pode funcionar.** tapa a pantalla do punto de venda, mesmo a do PIN.
 Segue a indicación **Avisa unha persoa responsable** para que libere espazo en

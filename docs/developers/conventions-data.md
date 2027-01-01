@@ -5546,8 +5546,7 @@ limit, and a reading before 28-10-2024 keeps it open.
   ([above](#every-start-confirms-the-boxs-time-before-it-trades)). The confirm carries the till's own clock, never a typed time, and the box takes its
   time at the round trip's midpoint. A till within a minute, uncertainty included, confirms a
   waiting start with no step and is otherwise refused `not_stopped`, and `stale` when the clock
-  stepped while it waited; a till that differs sets the clock through the correction. An administrator is checked
-  as the drawer route checks its override and is not bounded by the window.
+  stepped while it waited; a till that differs sets the clock through the correction. The window does not apply to an administrator.
 
 Limits, stated, not fixed: a node promoted while running has no window until it restarts; while
 every read of the stop fails, the window stays as it was.

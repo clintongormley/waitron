@@ -1,5 +1,7 @@
 # A240 · Take and settle a waiter's float
 
+> 1 January 2027: [A2780 §6](../specs/2027-01-01-a2780-simpler-drawer-and-floats-design.md#6-the-permission-goes) removes the drawer permission and its PIN.
+
 > 11 December 2026: [A2004](2026-12-11-f-a2004-daily-report-download.md) moves the list of open floats to the full report linked in the email.
 
 Staff can take and add to a float from an assigned till drawer, see their cash from guests on any

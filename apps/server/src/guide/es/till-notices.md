@@ -40,8 +40,7 @@ el servidor deja de responder. La lista de avisos para el personal está en los 
 ## Qué significa cada aviso {#notices}
 
 **El cajón no se abrió** significa que la solicitud caducó antes de poder enviarse. Comprueba la
-alimentación y la conexión de la impresora y pulsa **Abrir cajón** si aún necesitas abrirlo. Si
-se te pide, elige a alguien que pueda autorizar la apertura e introduce su PIN.
+alimentación y la conexión de la impresora y pulsa **Abrir cajón** si aún necesitas abrirlo.
 
 **Disco lleno. Waitron no puede funcionar.** cubre tu dispositivo TPV, incluida la
 pantalla del PIN. Sigue **Avisa al encargado** para que libere espacio en la

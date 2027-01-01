@@ -968,14 +968,14 @@ describe("TillApi", () => {
     },
   );
 
-  it("listRefundAuthorizers GETs who may approve a bill refund from /api/refund-authorizers", async () => {
+  it("listRefundAuthorizers GETs who may approve a bill refund from /api/adjustment-approvers?permission=sale.refund", async () => {
     const roster = [{ personId: "sup-1", displayName: "Responsable" }];
     const fetchStub = vi.fn().mockResolvedValue(jsonResponse(roster));
 
     const r = await new TillApi("", fetchStub).listRefundAuthorizers();
 
     expect(fetchStub).toHaveBeenCalledWith(
-      "/api/refund-authorizers",
+      "/api/adjustment-approvers?permission=sale.refund",
       expect.objectContaining({ method: "GET", credentials: "include" }),
     );
     expect(r).toEqual(roster);
@@ -2965,9 +2965,9 @@ describe("TillApi", () => {
     await api.stationToday("st 1", { signal });
 
     expect(fetchStub.mock.calls.map(([url, init]) => [url, init?.signal])).toEqual([
-      ["/api/refund-authorizers", signal],
       ["/api/adjustment-approvers?permission=sale.refund", signal],
-      ["/api/service-day/authorizers", signal],
+      ["/api/adjustment-approvers?permission=sale.refund", signal],
+      ["/api/adjustment-approvers?permission=venue.configure", signal],
       ["/api/device/stations/st%201/today", signal],
       ["/api/stations/st%201/today", signal],
     ]);

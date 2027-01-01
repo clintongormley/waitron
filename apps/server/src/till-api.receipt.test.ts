@@ -17,6 +17,7 @@ import { and, eq, sql, isNull } from "drizzle-orm";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   devices,
+  drawerEntries,
   drawerOpens,
   printAgents,
   printers,
@@ -1667,42 +1668,54 @@ describe("POST /api/drawer/open (manual, audited cash-drawer open over HTTP)", (
     expect(res.status).toBe(401);
   });
 
-  it("queues no command and records no opening when sign-out wins the write lock", async () => {
-    const { cfg, supervisorId } = await setupVenue();
-    await configureReceipt({ printerId: await makePrinter() });
-    const app = new Hono();
-    mountTillApi(app, apiDeps(cfg), noopLog);
-    const cookie = await loginAtTill(app, cfg, supervisorId);
+  it.each(["open", "entries"])(
+    "saves nothing when sign-out wins the write lock on /api/drawer/%s",
+    async (route) => {
+      const { cfg, supervisorId } = await setupVenue();
+      const printerId = await makePrinter();
+      await configureReceipt({ printerId });
+      const submissionId = randomUUID();
+      const payload =
+        route === "open"
+          ? {}
+          : { printerId, submissionId, kind: "cash_out", amount: "1.00", reason: "Change" };
+      const app = new Hono();
+      mountTillApi(app, apiDeps(cfg), noopLog);
+      const cookie = await loginAtTill(app, cfg, supervisorId);
 
-    // Reading the body follows the initial session check and precedes the drawer write.
-    const body = new ReadableStream<Uint8Array>(
-      {
-        async pull(controller) {
-          const logout = await app.request("/api/session", {
-            method: "DELETE",
-            headers: { cookie },
-          });
-          expect(logout.status).toBe(200);
-          controller.enqueue(new TextEncoder().encode("{}"));
-          controller.close();
+      // Reading the body follows the initial session check and precedes the drawer write.
+      const body = new ReadableStream<Uint8Array>(
+        {
+          async pull(controller) {
+            const logout = await app.request("/api/session", {
+              method: "DELETE",
+              headers: { cookie },
+            });
+            expect(logout.status).toBe(200);
+            controller.enqueue(new TextEncoder().encode(JSON.stringify(payload)));
+            controller.close();
+          },
         },
-      },
-      { highWaterMark: 0 },
-    );
-    const res = await app.request(
-      new Request("http://localhost/api/drawer/open", {
-        method: "POST",
-        headers: { cookie, "content-type": "application/json" },
-        body,
-        duplex: "half",
-      } as RequestInit & { duplex: string }),
-    );
+        { highWaterMark: 0 },
+      );
+      const res = await app.request(
+        new Request(`http://localhost/api/drawer/${route}`, {
+          method: "POST",
+          headers: { cookie, "content-type": "application/json" },
+          body,
+          duplex: "half",
+        } as RequestInit & { duplex: string }),
+      );
 
-    expect(await printJobsFor()).toEqual([]);
-    expect(await drawerOpensFor()).toEqual([]);
-    expect(res.status).toBe(401);
-    expect(await res.json()).toMatchObject({ error: { code: "session.required" } });
-  });
+      expect(await printJobsFor()).toEqual([]);
+      expect(await drawerOpensFor()).toEqual([]);
+      expect(
+        await suite.db.select().from(drawerEntries).where(eq(drawerEntries.id, submissionId)),
+      ).toEqual([]);
+      expect(res.status).toBe(401);
+      expect(await res.json()).toMatchObject({ error: { code: "session.required" } });
+    },
+  );
 
   it("refuses an operator session whose device has been revoked with device.unauthorized, writing nothing", async () => {
     const { cfg, operatorId } = await setupVenue();

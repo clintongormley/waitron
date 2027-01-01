@@ -49,7 +49,6 @@ import { buildCadena } from "@waitron/verifactu";
 import type { FiscalBackend, TrustedClock } from "@waitron/fiscal";
 import { BILL_CANCELLED_REASON } from "@waitron/adjustments";
 import { hashPassword, hashPin, loginWithPin, readPersonAuthority } from "@waitron/identity";
-import { permissionsForRole } from "@waitron/identity/src/permissions.js";
 import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/testing/allocated-venue";
 import { planVenue } from "@waitron/provisioning";
 import type { VenueResult } from "@waitron/provisioning";
@@ -3406,7 +3405,6 @@ describe("a hand-keyed card payment opens the drawer of the device that took it,
         pinHash: hashPin("5555"),
         role: "supervisor",
       });
-      expect(permissionsForRole("supervisor")).not.toContain("cash.drawer");
       const profileId = await seedProfileFF("pos", [
         "open-cash-drawer",
         "print-receipt",

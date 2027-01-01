@@ -3940,8 +3940,7 @@ async function refundKeptTip(
     findBillApi(async ({ pathname }, _signal, body) => {
       if (pathname.endsWith("options")) return json(billOptions);
       if (pathname === "/api/bills") return json(listPage([]));
-      if (pathname === "/api/refund-authorizers" || pathname.endsWith("approvers"))
-        return json([manager]);
+      if (pathname.endsWith("approvers")) return json([manager]);
       if (pathname.endsWith("/refunds"))
         return answer(pathname.split("/").at(-2)!, JSON.parse(String(body)));
       if (pathname.endsWith("/payments"))

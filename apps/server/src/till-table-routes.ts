@@ -84,7 +84,7 @@ import {
   parseClosedZoneConfirmation,
   requirePartyParam,
   requireRevision,
-  parseDrawerOverride,
+  parsePinOverride,
   overridePinAttempts,
   requireShownDueAt,
   requireGuestCountOrNull,
@@ -532,7 +532,7 @@ export function mountTillTableRoutes(
         "expectedPartyRevision",
       );
       const resolution = parseFinishCancellations(body);
-      const approver = parseDrawerOverride(body.approver);
+      const approver = parsePinOverride(body.approver);
       const ticked = (resolution.cancellations ?? []).filter((item) => item.removeCharge === true);
       const today = await anyReopensAsToday(
         deps.db,

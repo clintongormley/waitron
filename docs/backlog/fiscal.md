@@ -2525,7 +2525,7 @@ check against a second clock, and dropped the installation code from the sheet; 
   person and stage. Receipt: [plan §1](../superpowers/plans/2026-10-18-a795-aeat-certificate-after-setup.md).
 
 - **A845 (#1895), owner decision 2026-10-17: cancelling an invoiced bill checks the permission first**, as
-  the drawer, refund and unpaid-departure routes do: "not permitted" (with the PIN checked and
+  the refund and unpaid-departure routes do: "not permitted" (with the PIN checked and
   counted) comes before any payment refusal.
   Close without paying checks this when a card is at the reader, a payment on account is held
   or a card refund is in progress (`apps/server/src/cancel-invoiced-order.test.ts`,

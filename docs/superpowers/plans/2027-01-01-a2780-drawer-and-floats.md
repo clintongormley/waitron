@@ -20,7 +20,7 @@ The watcher cleared 6 first on 1 January at 19:53 for one core rebuild. Removing
 
 For 1, index `drawer_entries.first_count_id` and both `waiter_float_id` columns. For 4, add nullable `waiter_floats.counted_by` referencing persons. Classify it in `personal-data-actions.coverage.test.ts`. DB `waiter-floats.test.ts` checks the trigger permits later recounts but protects the first count and settled rows.
 
-Remove `cash.drawer`, drawer PIN, `/api/drawer/authorizers` and three permission messages with Log out. Reset covers stored roles. Share `till-authorizers.ts` across refund, unpaid departure and service day, keeping their permissions. Remove both fields from `receipt-print.ts`, `print-printers-routes.ts` and `personal-data-actions.ts` with the columns and approver key. Keep who opened and when, refund approval on refunds and Cash from.
+Remove `cash.drawer`, drawer PIN, `/api/drawer/authorizers` and three permission messages with Log out. Reset covers stored roles. Reuse `/api/adjustment-approvers` for refund, unpaid departure and service day (watcher, 1 January 21:37). Remove the three separate addresses. Add only `venue.configure` to the allowed permissions. Keep the tests for anonymous requests, unknown permissions and each list of people. Remove both fields from `receipt-print.ts`, `print-printers-routes.ts` and `personal-data-actions.ts` with the columns and approver key. Keep who opened and when, refund approval on refunds and Cash from.
 
 Identity `permissions.test.ts` and Dashboard `access-roles-screen.test.ts` check removal. Server `till-api.receipt.test.ts` queues `/api/drawer/open` behind sign-out. **`assertStillSignedIn` inside the transaction** prevents both row and job. Keep device proof, printer and `open-cash-drawer` checks (`till-api.profile-actions.test.ts`). `print-api.test.ts` checks `hardware.manage` alone, `personal-data-actions.test.ts` the opener alone. Browser `till-app-sale-documents.test.ts` checks direct opening.
 
@@ -61,11 +61,16 @@ files:
 - apps/server/src/give-back.ts
 - apps/server/src/booking-advance-outcome.ts
 - apps/server/src/invoice-correction-cash.ts
-- apps/server/src/till-authorizers.ts
+- apps/server/src/adjustments-api.ts
+- apps/till/src/api/payments-api.ts
+- apps/till/src/api/kitchen-api.ts
+- apps/till/src/widgets/station-today.test.ts
+- apps/till/src/screens/till-find-bill-screen.test.ts
 - apps/server/src/bill-payments-api.ts
 - apps/server/src/unpaid-departure-api.ts
 - apps/server/src/station-today-api.ts
 - apps/server/src/guide/*/staff.md
+- apps/server/src/guide/*/till-notices.md
 - apps/server/src/guide/*/data-protection.md
 - apps/till/src/api/drawer-api.ts
 - apps/till/src/api/client.test.ts

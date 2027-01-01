@@ -1192,7 +1192,7 @@ right PIN that the approval does not admit (`apps/server/src/adjustments-apply.t
 `packages/identity/src/login.test.ts`, and route cases in `apps/server/src/management-api.test.ts`
 (the dashboard sign-in),
 `handover-activation.test.ts` (the spare's sign-in), `operation-authentication.test.ts` (the enrolled
-authenticator), `till-api.sign-in.test.ts` (the till's sign-in) and `till-api.receipt.test.ts` (a drawer override) and `box-join-person-api.test.ts` (the Check route only). The membership read
+authenticator), `till-api.sign-in.test.ts` (the till's sign-in) and `box-join-person-api.test.ts` (the Check route only). The membership read
 (`management-api.membership.test.ts`), adjustment approver (`adjustments-api.test.ts`), refund
 override and manual-refund confirmer (`bill-payments-api.test.ts`) also compare the 401
 status, full JSON body and asynchronous scrypt count for unknown, suspended and wrong-secret credentials.

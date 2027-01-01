@@ -619,9 +619,6 @@ export class KitchenApi extends DeviceSessionApi {
       body,
     );
   }
-  serviceDayAuthorizers(options: ReadOptions = {}): Promise<StaffMember[]> {
-    return this.#request("/api/service-day/authorizers", "GET", undefined, options.signal);
-  }
   moveDishStation(
     orderId: string,
     body: StationMoveBody & { expectedEdit: BillEditExpected | null },
