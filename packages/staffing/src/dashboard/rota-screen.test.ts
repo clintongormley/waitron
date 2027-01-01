@@ -659,6 +659,20 @@ it.each([
   },
 );
 
+it("leaves the focus where it is outside the Rota when a linked shift is gone", async () => {
+  const field = document.createElement("input");
+  document.body.append(field);
+  onTestFinished(() => field.remove());
+  field.focus();
+  const { screen } = await mount(shiftWeek + "station%3Akitchen/shift/gone");
+  await expect
+    .poll(() => screen.shadowRoot!.querySelector("wt-banner")?.message)
+    .toBe("This shift is no longer available.");
+  await expect.poll(() => location.pathname).toBe(shiftWeek + "station%3Akitchen");
+  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  expect(document.activeElement).toBe(field);
+});
+
 it("a refresh cannot reopen a closing shift while Back is pending", async () => {
   const { screen, request } = await mount(shiftWeek + "everyone/by/person");
   screen.style.width = "1280px";
