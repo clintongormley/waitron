@@ -3,6 +3,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seasons, specialDayDates, specialDays } from "@waitron/venue-service";
 import {
   absences,
+  beforeWaitron,
   readCountryWork,
   ruleProfiles,
   ruleProfileVersions,
@@ -364,5 +365,199 @@ it("keeps the last business day on screen after midnight on New Year’s Eve", a
   const result = await withTransaction(suite.db, (tx) =>
     readStaffingYear(tx, 2026, new Date("2027-01-01T00:30:00Z")),
   );
+  expect(result.today).toBe("2026-12-31");
   expect(result.seasons[0]?.start).toBe("2026-12-31");
+});
+
+it("keeps the original carry after leave is taken and shows people in a past year without seasons", async () => {
+  const { ana } = await seedVenueWithStaff(suite.db);
+  const startsOn = "2025-01-01";
+  const [job] = await suite.db
+    .insert(employments)
+    .values({ personId: ana, startDate: startsOn })
+    .returning();
+  const employmentId = job!.id;
+  const [profile] = await suite.db
+    .insert(ruleProfiles)
+    .values({ name: "Kitchen", nameFolded: "kitchen" })
+    .returning();
+  const profileId = profile!.id;
+  const country = await withTransaction(suite.db, readCountryWork);
+  await suite.db.insert(ruleProfileVersions).values({
+    profileId,
+    startsOn,
+    figures: {
+      ...country.profileStart,
+      holidayDays: 12,
+      fullTimeYearMinutes: 1800 * 60,
+      maxAdditionalYearBasisPoints: 2000,
+    },
+  });
+  await suite.db
+    .insert(employmentTerms)
+    .values({ employmentId, startsOn, profileId, fullTime: false, minutesPerWeek: 1680 });
+  await suite.db.insert(beforeWaitron).values({ employmentId, countFrom: startsOn });
+  await suite.db.insert(absences).values(
+    ["2025-06-02", "2026-06-02", "2026-12-29"].map((day) => ({
+      personId: ana,
+      kind: "holiday" as const,
+      startsOn: day,
+      endsOn: day,
+      status: "approved" as const,
+    })),
+  );
+  expect(await read(2025)).toMatchObject({
+    today: "2026-12-24",
+    seasons: [],
+    people: [
+      {
+        personId: ana,
+        name: expect.stringMatching(/^Ana /),
+        holidays: { used: 1, total: 12, carried: 0 },
+      },
+    ],
+  });
+  expect((await read(2026)).people).toMatchObject([
+    {
+      personId: ana,
+      holidays: { used: 2, total: 12, carried: 11 },
+      contractMinutes: (1260 - 11 * 4) * 60,
+      limitMinutes: 252 * 60,
+    },
+  ]);
+  expect((await read(2027)).people).toMatchObject([
+    { personId: ana, holidays: { used: 0, total: 12, carried: 0 } },
+  ]);
+});
+
+it("prorates the full-time allowance and the part-time contract limit from July", async () => {
+  const { ana, marc } = await seedVenueWithStaff(suite.db);
+  const startsOn = "2027-07-01";
+  const [profile] = await suite.db
+    .insert(ruleProfiles)
+    .values({ name: "Service", nameFolded: "service" })
+    .returning();
+  const profileId = profile!.id;
+  const { profileStart } = await withTransaction(suite.db, readCountryWork);
+  const figures = {
+    ...profileStart,
+    fullTimeYearMinutes: 1800 * 60,
+    yearToleranceBasisPoints: 1000,
+    maxAdditionalYearBasisPoints: 2000,
+  };
+  await suite.db.insert(ruleProfileVersions).values([
+    { profileId, startsOn, figures },
+    { profileId, startsOn: "2027-09-10", figures: { ...figures, minRestMinutes: 780 } },
+  ]);
+  for (const personId of [ana, marc]) {
+    const [job] = await suite.db
+      .insert(employments)
+      .values({ personId, startDate: startsOn })
+      .returning();
+    await suite.db.insert(employmentTerms).values({
+      employmentId: job!.id,
+      startsOn,
+      profileId,
+      fullTime: personId === ana,
+      minutesPerWeek: personId === ana ? 2400 : 1800,
+    });
+  }
+  expect((await read(2027)).people).toMatchObject([
+    { personId: ana, contractMinutes: 900 * 60, limitMinutes: 90 * 60 },
+    { personId: marc, contractMinutes: 675 * 60, limitMinutes: 135 * 60 },
+  ]);
+
+  const [spring] = await suite.db
+    .insert(employments)
+    .values({
+      personId: ana,
+      startDate: "2027-03-01",
+      endDate: "2027-04-30",
+    })
+    .returning();
+  await suite.db.insert(employmentTerms).values({
+    employmentId: spring!.id,
+    startsOn: "2027-03-01",
+    profileId,
+    fullTime: true,
+    minutesPerWeek: 2400,
+  });
+  expect((await read(2027)).people[0]).toMatchObject({
+    personId: ana,
+    contractMinutes: 1200 * 60,
+    limitMinutes: 120 * 60,
+  });
+});
+
+it("keeps the earlier full-time allowance after switching to part time", async () => {
+  const { ana } = await seedVenueWithStaff(suite.db);
+  const startsOn = "2026-01-01";
+  const [profile] = await suite.db
+    .insert(ruleProfiles)
+    .values({ name: "Bar", nameFolded: "bar" })
+    .returning();
+  const { profileStart } = await withTransaction(suite.db, readCountryWork);
+  const figures = {
+    ...profileStart,
+    fullTimeYearMinutes: 1800 * 60,
+    yearToleranceBasisPoints: 1000,
+    maxAdditionalYearBasisPoints: 2000,
+  };
+  await suite.db.insert(ruleProfileVersions).values({ profileId: profile!.id, startsOn, figures });
+  const [job] = await suite.db
+    .insert(employments)
+    .values({ personId: ana, startDate: startsOn })
+    .returning();
+  const terms = { employmentId: job!.id, profileId: profile!.id };
+  await suite.db.insert(employmentTerms).values([
+    { ...terms, startsOn, fullTime: true, minutesPerWeek: 2400 },
+    { ...terms, startsOn: "2026-07-01", fullTime: false, minutesPerWeek: 1800 },
+  ]);
+  await suite.db.insert(beforeWaitron).values({ employmentId: job!.id, countFrom: startsOn });
+  expect((await read(2026)).people[0]).toMatchObject({
+    contractMinutes: (900 + 675) * 60,
+    limitMinutes: (90 + 135) * 60,
+  });
+});
+
+it("keeps the original deadline for time brought forward and distinguishes paid extras", async () => {
+  const { ana, marc } = await seedVenueWithStaff(suite.db);
+  const startsOn = "2026-01-01";
+  const [profile] = await suite.db
+    .insert(ruleProfiles)
+    .values({ name: "Bar", nameFolded: "bar" })
+    .returning();
+  const { profileStart } = await withTransaction(suite.db, readCountryWork);
+  await suite.db
+    .insert(ruleProfileVersions)
+    .values({ profileId: profile!.id, startsOn, figures: profileStart });
+  for (const personId of [ana, marc]) {
+    const [job] = await suite.db
+      .insert(employments)
+      .values({ personId, startDate: startsOn })
+      .returning();
+    const employmentId = job!.id;
+    await suite.db.insert(employmentTerms).values({
+      employmentId,
+      startsOn,
+      profileId: personId === ana ? profile!.id : null,
+      fullTime: true,
+      minutesPerWeek: 2400,
+    });
+    await suite.db.insert(beforeWaitron).values({
+      employmentId,
+      countFrom: personId === ana ? "2026-12-01" : "2026-01-08",
+      workedMinutes: personId === ana ? 600 : 2500,
+      ...(personId === ana && { owedMinutes: 120, owedBy: "2027-01-31" }),
+    });
+  }
+  expect((await read(2026)).people).toMatchObject([
+    {
+      personId: ana,
+      ordinaryMinutes: 600,
+      extraMinutes: 0,
+      balance: { totalMinutes: 120, owed: [{ minutes: 120, by: "2027-01-31" }] },
+    },
+    { personId: marc, ordinaryMinutes: 2400, extraMinutes: 100, balance: null },
+  ]);
 });

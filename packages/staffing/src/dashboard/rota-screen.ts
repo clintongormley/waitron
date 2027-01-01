@@ -561,7 +561,7 @@ export class RotaScreen extends LitElement {
                   : undefined
               }
               .year=${month.slice(0, 4)}
-              .today=${this.todayDate.slice(0, 4)}
+              .today=${this.todayDate}
               .go=${(year: string) => this.write(rotaPath("year", { year, ...params }))}
             ></staffing-year>`
           : nothing

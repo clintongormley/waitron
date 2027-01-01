@@ -1,12 +1,32 @@
+import { hoursText } from "@waitron/workforce/hours-strings";
 import { contractsHref } from "@waitron/workforce/dashboard/contracts-address";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { currentLocale, QueryController, readFailure } from "@waitron/dashboard-kit";
+import {
+  currentLocale,
+  QueryController,
+  readFailure,
+  tableNoMatches,
+  t as tableText,
+} from "@waitron/dashboard-kit";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
-import { formatDateRange, numberFormat } from "@waitron/shared";
-import { baseStyles, periodStepper, periodStepperStyles } from "@waitron/ui";
+import {
+  addDay,
+  formatDateRange,
+  formatDayLength,
+  formatMonthName,
+  numberFormat,
+} from "@waitron/shared";
+import {
+  type DataTableColumn,
+  type SumLine,
+  baseStyles,
+  periodStepper,
+  periodStepperStyles,
+} from "@waitron/ui";
 import { watchFirstRead, type FirstReadView } from "@waitron/ui/src/first-read.js";
 import {
+  keptRead,
   listReadShapes,
   firstReadNotice,
   firstReadNoticeStyles,
@@ -15,6 +35,7 @@ import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { FIRST_MONTH, LAST_MONTH } from "@waitron/venue-service/dashboard/calendar-grid";
 import { PHONE_WIDTH } from "@waitron/venue-service/dashboard/painter-parts";
 import type { StaffingApi, StaffingYear } from "./client.js";
+import { deadlines } from "./rota-time-off.js";
 import { t, tf } from "./strings.js";
 
 @customElement("staffing-year")
@@ -28,9 +49,15 @@ export class RotaYear extends LitElement {
       :host {
         display: block;
       }
-      :host > h2 {
+      .read-kept-content h2 {
         font-size: var(--wt-font-size-lg);
         margin: var(--wt-space-3) 0 var(--wt-space-2);
+      }
+      .read-kept-content > :is(wt-data-table, h2.people) {
+        margin-top: var(--wt-space-6);
+      }
+      h2[slot] {
+        margin: 0;
       }
       :host > .first-read-notice {
         margin-block: var(--wt-space-3);
@@ -76,6 +103,29 @@ export class RotaYear extends LitElement {
       }
       h3 small {
         display: inline;
+      }
+      wt-data-table::part(figure) {
+        white-space: nowrap;
+      }
+      wt-data-table::part(highlight) {
+        font-weight: var(--wt-font-weight-medium);
+      }
+      wt-data-table::part(note) {
+        font-size: var(--wt-font-size-sm);
+      }
+      wt-data-table::part(year-muted) {
+        color: var(--wt-color-text-muted);
+      }
+      wt-data-table::part(year-warning) {
+        color: var(--wt-color-warning);
+      }
+      wt-data-table::part(year-danger) {
+        color: var(--wt-color-danger);
+      }
+      wt-sum-lines {
+        display: block;
+        border-top: 1px solid var(--wt-color-border);
+        padding: var(--wt-space-2) var(--wt-space-3);
       }
       .phone thead th {
         font-weight: normal;
@@ -151,7 +201,7 @@ export class RotaYear extends LitElement {
     this,
     () => this.api.liveData,
     (error) => {
-      this.failure = readFailure(error, t("staffing.painter.load_error"));
+      this.failure = readFailure(error, t("staffing.year.load_error"));
     },
     () => {
       this.failure = undefined;
@@ -194,6 +244,14 @@ export class RotaYear extends LitElement {
   override render() {
     const locale = currentLocale();
     const error = this.failure;
+    const notice = error
+      ? firstReadNotice(
+          error.unreachable ? "unreachable" : { failed: error.message },
+          readStateCopy(locale),
+          () => this.watch(true),
+          !this.read,
+        )
+      : nothing;
     return html`<div class="stepper">
         ${periodStepper({
           title: html`<h2 aria-live="polite">${this.year}</h2>`,
@@ -203,13 +261,167 @@ export class RotaYear extends LitElement {
           nextDisabled: this.year === LAST_MONTH.slice(0, 4),
           onStep: (by) => this.go(String(Number(this.year) + by).padStart(4, "0")),
           todayLabel: this.today ? t("staffing.rota.today") : undefined,
-          onToday: () => this.go(this.today),
+          onToday: () => this.go(this.today.slice(0, 4)),
         })}
       </div>
-      ${error ? firstReadNotice(error.unreachable ? "unreachable" : { failed: error.message }, readStateCopy(locale), () => this.watch(true), true) : nothing}
-      ${this.read ? this.table(this.read) : error || this.stage === "quiet" ? nothing : html`<div class="first-content-read">${listReadShapes()}${firstReadNotice(this.stage, readStateCopy(locale))}</div>`}`;
+      ${this.read ? keptRead(notice, html`${this.table(this.read)}${this.people(this.read)}`) : error ? notice : this.stage === "quiet" ? nothing : html`<div class="first-content-read">${listReadShapes()}${firstReadNotice(this.stage, readStateCopy(locale))}</div>`}`;
   }
-  private table({ seasons, roles, hasContracts }: StaffingYear) {
+  private people({ people: rows, today }: StaffingYear) {
+    if (!rows.length) return nothing;
+    const people = [...rows].sort((a, b) => a.name.localeCompare(b.name, currentLocale()));
+    type Person = StaffingYear["people"][number];
+    const title = t("staffing.year.people");
+    const label = t("staffing.year.holidays");
+    const { format } = numberFormat(currentLocale(), {});
+    const date = (day: string) => formatDateRange(day, day, currentLocale());
+    const holidays = ({
+      holidays: { used, total, carried, unknown, countFrom },
+    }: Person): Figure => {
+      const detail =
+        unknown && countFrom
+          ? hoursText(currentLocale(), "hours.holiday_unknown", {
+              year: String(unknown),
+              date: date(countFrom),
+            })
+          : undefined;
+      if (unknown === Number(this.year)) return { value: "—", tone: "muted", detail };
+      return {
+        detail,
+        value: tf("staffing.year.days", {
+          days: format(used) + " / " + format(total) + (carried ? " + " + format(carried) : ""),
+        }),
+      };
+    };
+    const hours = (minutes: number) => format(Math.round(minutes / 60));
+    const used = (minutes: number, limit: number | null) =>
+      hours(minutes) + (limit === null ? "" : " / " + hours(limit)) + " h";
+    type Figure = Omit<SumLine, "label">;
+    const timeOff = ({ balance }: Person): Figure => {
+      if (!balance) return { value: "—", tone: "muted" };
+      const time = balance.totalMinutes ? formatDayLength(Math.abs(balance.totalMinutes)) : "0 h";
+      if (balance.totalMinutes < 0)
+        return { tone: "muted", value: tf("staffing.off.make_up", { time }) };
+      const [first] = deadlines(balance);
+      if (!first) return { value: time };
+      const late = first.by < today;
+      return {
+        value: time,
+        detailAlign: "end",
+        detailTone: late ? "danger" : first.by <= addDay(today, 28) ? "warning" : undefined,
+        detail: tf(late ? "staffing.year.late" : "staffing.year.by", {
+          time: first.time,
+          date: first.by.startsWith(this.year) ? first.date : date(first.by),
+        }),
+      };
+    };
+    const monthWarning = (fullTimeMonths: Person["fullTimeMonths"]) =>
+      fullTimeMonths
+        .map(({ month, minutes, fullTimeMinutes }) =>
+          tf("staffing.year.full_month", {
+            time: used(minutes, null),
+            month: formatMonthName(Number(month.slice(5)), currentLocale()),
+            full: used(fullTimeMinutes, null),
+          }),
+        )
+        .join(" ");
+    const figures: {
+      key: string;
+      label: string;
+      line: (p: Person) => Figure;
+    }[] = [
+      {
+        key: "worked",
+        label: t("staffing.year.worked"),
+        line: (p) => ({
+          value: used(p.ordinaryMinutes, p.contractMinutes),
+          detail: p.since
+            ? hoursText(currentLocale(), "hours.year_since", { date: date(p.since) })
+            : undefined,
+        }),
+      },
+      {
+        key: "extra",
+        label: t("staffing.year.extra"),
+        line: ({ extraMinutes, limitMinutes, fullTimeMonths }) => ({
+          detail: this.phone ? monthWarning(fullTimeMonths) : undefined,
+          detailAlign: "start",
+          detailTone: "danger",
+          value: used(extraMinutes, limitMinutes),
+          tone:
+            limitMinutes === null
+              ? undefined
+              : extraMinutes > limitMinutes
+                ? "danger"
+                : limitMinutes > 0 && extraMinutes >= limitMinutes * 0.9
+                  ? "warning"
+                  : undefined,
+        }),
+      },
+      { key: "owed", label: t("staffing.off.title"), line: timeOff },
+      { key: "holidays", label, line: holidays },
+    ];
+    const columns: DataTableColumn<Person>[] = [
+      {
+        key: "name",
+        label: t("staffing.shift.personId"),
+        cell: (p) => {
+          const warning = monthWarning(p.fullTimeMonths);
+          return warning
+            ? html`${p.name}<br /><small part="note year-danger">${warning}</small>`
+            : p.name;
+        },
+      },
+      ...figures.map(({ key, label, line }): DataTableColumn<Person> => ({
+        key,
+        label,
+        align: "end",
+        choosable: "shown",
+        cell: (p) => {
+          const { value, detail, tone, detailTone } = line(p);
+          return html`<span
+              part=${tone ? "figure year-" + tone + (tone === "muted" ? "" : " highlight") : "figure"}
+              >${value}</span
+            >${detail ? html`<br /><small part=${"note year-" + (detailTone ?? "muted")}>${detail}</small>` : nothing}`;
+        },
+      })),
+    ];
+    return html`${this.phone ? html`<h2 class="people">${title}</h2>` : nothing}
+    ${
+      this.phone
+        ? people.map(
+            (p) =>
+              html`<div class="sheet">
+                <h3>${p.name}</h3>
+                <wt-sum-lines
+                  .label=${p.name}
+                  .lines=${figures.map(({ label, line }) => ({ label, ...line(p) }))}
+                ></wt-sum-lines>
+              </div>`,
+          )
+        : html`<wt-data-table
+            aria-label=${title}
+            wrap-to-fit
+            viewKey="waitron.staffing.year"
+            customiseColumnsLabel=${tableText("table.customise_columns")}
+            customiseLabel=${tableText("table.customise")}
+            restoreColumnsLabel=${tableText("table.restore_columns")}
+            doneLabel=${tableText("table.done")}
+            moveColumnLabel=${tableText("table.move_column")}
+            showColumnLabel=${tableText("table.show_column")}
+            hideColumnLabel=${tableText("table.hide_column")}
+            alwaysShownColumnLabel=${tableText("table.column_always_shown")}
+            lastShownColumnLabel=${tableText("table.column_last_shown")}
+            columnPositionLabel=${tableText("table.column_position")}
+            noMatchesMessage=${tableNoMatches()}
+            .columns=${columns}
+            .rows=${people}
+            .rowKey=${(p: Person) => p.personId}
+            ><h2 slot="toolbar-start">${title}</h2></wt-data-table
+          >`
+    }`;
+  }
+  private table({ seasons, roles, hasContracts, people }: StaffingYear) {
+    if (!seasons.length && people.length) return nothing;
     if (!seasons.length)
       return html`<wt-card
         >${emptyReadMessage(tf("staffing.year.empty", { year: this.year }))}</wt-card

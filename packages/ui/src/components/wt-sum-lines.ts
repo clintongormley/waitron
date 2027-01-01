@@ -5,6 +5,9 @@ import { baseStyles } from "../base-styles.js";
 export interface SumLine {
   label: string;
   value: string;
+  tone?: "muted" | "warning" | "danger" | undefined;
+  detailAlign?: "start" | "end" | undefined;
+  detailTone?: "warning" | "danger" | undefined;
   action?: TemplateResult | undefined;
   detail?: string | undefined;
 }
@@ -60,12 +63,39 @@ export class WtSumLines extends LitElement {
         text-wrap: nowrap;
       }
 
+      .muted,
+      small {
+        color: var(--wt-color-text-muted);
+      }
       small {
         display: block;
-        color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
       }
 
+      .warning {
+        color: var(--wt-color-warning);
+      }
+      .danger {
+        color: var(--wt-color-danger);
+      }
+      dd.warning,
+      dd.danger {
+        font-weight: var(--wt-font-weight-medium);
+      }
+      dd.note {
+        grid-column: 1 / -1;
+        text-wrap: wrap;
+        overflow-wrap: anywhere;
+      }
+      dd.end {
+        margin-block-start: calc(-1 * var(--wt-space-2));
+      }
+      dd.start {
+        text-align: start;
+      }
+      dd.start small {
+        font-size: inherit;
+      }
       .total {
         padding-block-start: var(--wt-space-2);
         border-block-start: 1px solid var(--wt-color-text);
@@ -82,11 +112,16 @@ export class WtSumLines extends LitElement {
 
   override render() {
     return html`<dl aria-label=${this.label || nothing}>
-      ${this.lines.map(
-        ({ label, value, detail, action }) =>
-          html`<dt>${label}${action ?? " "}${detail ? html`<small>${detail}</small>` : nothing}</dt>
-            <dd>${value}</dd>`,
-      )}
+      ${this.lines.map(({ label, value, detail, action, tone, detailTone, detailAlign }) => {
+        const note = detail
+          ? html`<small class=${detailTone ?? nothing}>${detail}</small>`
+          : nothing;
+        const labelTone = tone === "muted" ? nothing : (tone ?? nothing);
+        const inline = detailAlign ? nothing : note;
+        return html`<dt class=${labelTone}>${label}${action ?? " "}${inline}</dt>
+          <dd class=${tone ?? nothing}>${value}</dd>
+          ${detail && detailAlign ? html`<dd class="note ${detailAlign}">${note}</dd>` : nothing}`;
+      })}
       ${
         this.total
           ? html`<dt class="total">${this.totalLabel}</dt>

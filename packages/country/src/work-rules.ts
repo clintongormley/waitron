@@ -45,6 +45,7 @@ export interface CountryWorkRules {
   >;
   readonly socialSecurityBasisPoints: number;
   readonly breakRule: { minutes: number; overMinutes: number; counts: boolean };
+  readonly partTimeFullTimePeriod: "month" | null;
   readonly fullTimeWeekMinutes: number;
   readonly leave: {
     countedIn: "calendar_days" | "working_days";
@@ -95,6 +96,7 @@ export const NEUTRAL_WORK_RULES: CountryWorkRules = {
   },
   socialSecurityBasisPoints: 0,
   breakRule: { minutes: 0, overMinutes: 0, counts: false },
+  partTimeFullTimePeriod: null,
   fullTimeWeekMinutes: 0,
   leave: {
     countedIn: "calendar_days",

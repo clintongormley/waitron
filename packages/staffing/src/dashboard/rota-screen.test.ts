@@ -1,4 +1,5 @@
 // Rota connects addresses, permissions and navigation to Week, Month and the editors.
+import type { StaffingYear } from "./client.js";
 import type { Cost } from "@waitron/workforce";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -70,6 +71,7 @@ async function mount(
       };
     if (url.pathname.endsWith("/staffing/year"))
       return {
+        people: [] as StaffingYear["people"],
         hasContracts: yearData?.hasContracts ?? true,
         roles: [{ id: "cook", name: "Kitchen" }],
         seasons: [
@@ -1465,6 +1467,11 @@ it("keeps the comparison beside a failed live refresh", async () => {
   await live.settled(["staffing:year:2027"]);
   await expect.poll(() => root()?.textContent).toContain("could not be loaded");
   expect(root()?.textContent).toContain("2 h short");
+  expect(root()?.textContent).toContain("The rota year could not be loaded.");
+  screen.style.setProperty("--wt-opacity-disabled", "0.45");
+  const kept = root()!.querySelector(".read-kept-content")!;
+  expect(kept.textContent).toContain("2 h short");
+  expect(getComputedStyle(kept).opacity).toBe("0.45");
   request.mockRejectedValueOnce({ code: "unknown" });
   const retry = () => root()?.querySelector<HTMLElement>("[data-first-read-retry]");
   const button = retry()!;
@@ -1484,7 +1491,7 @@ it("shows a wait and then an explanation for a year with no seasons left", async
   });
   request.mockImplementationOnce(async () => {
     await wait;
-    return { seasons: [], roles: [], hasContracts: false };
+    return { seasons: [], roles: [], hasContracts: false, people: [] };
   });
   await page.elementLocator(year()).getByRole("button", { name: "Previous year" }).click();
   try {
@@ -1510,4 +1517,179 @@ it("leaves Winter and the total open when only Summer has staffing", async () =>
   expect(root()!.textContent).toContain("2 h short");
   expect(root()!.textContent).not.toContain("spare");
   expect(root()!.textContent!.match(/—/g)).toHaveLength(4);
+});
+
+it("keeps each person's booked and carried holidays in past years on desktop and phone", async () => {
+  const { screen, request } = await mount(
+    "/rota/view/year/year/2027",
+    ["schedule.manage"],
+    undefined,
+    "en",
+    undefined,
+    undefined,
+    "2026-12-15T12:00:00Z",
+  );
+  screen.style.width = "1280px";
+  const year = () => screen.renderRoot.querySelector("staffing-year")!;
+  await expect.poll(() => year()?.shadowRoot?.textContent).toContain("2 h short");
+  request.mockImplementationOnce(async () => ({
+    seasons: [],
+    roles: [],
+    today: "2026-12-16",
+    hasContracts: false,
+    people: [
+      {
+        personId: "a",
+        name: "Alex",
+        fullTimeMonths: [],
+        ordinaryMinutes: 36300,
+        extraMinutes: 1560,
+        balance: {
+          totalMinutes: 2640,
+          owed: [
+            { minutes: 1560, by: "2027-06-30" },
+            { minutes: 1080, by: "2027-05-31" },
+          ],
+        },
+        contractMinutes: 108000,
+        limitMinutes: 10800,
+        holidays: { used: 18, total: 30, carried: 4 },
+      },
+      {
+        personId: "b",
+        name: "Sam",
+        fullTimeMonths: [{ month: "2026-07", minutes: 10800, fullTimeMinutes: 10629 }],
+        ordinaryMinutes: 12000,
+        extraMinutes: 120,
+        balance: null,
+        contractMinutes: 54000,
+        limitMinutes: null,
+        holidays: { used: 10, total: 24, carried: 0 },
+      },
+      ...[
+        { name: "Kim", totalMinutes: 0, extraMinutes: 0, by: null },
+        { name: "Jo", totalMinutes: -1620, extraMinutes: 0, by: null },
+        { name: "Lee", totalMinutes: 180, extraMinutes: 540, by: "2026-12-15" },
+        { name: "Pat", totalMinutes: 120, extraMinutes: 660, by: "2027-01-13" },
+        { name: "amy", totalMinutes: 0, extraMinutes: 601, by: null },
+      ].map(({ name, totalMinutes, extraMinutes, by }) => ({
+        personId: name,
+        ...(name === "Kim" && { since: "2026-11-01" }),
+        name,
+        fullTimeMonths:
+          name === "amy" ? [{ month: "2026-08", minutes: 10630, fullTimeMinutes: 10629 }] : [],
+        ordinaryMinutes: name === "amy" ? 10029 : 600,
+        extraMinutes,
+        balance: { totalMinutes, owed: by ? [{ minutes: totalMinutes, by }] : [] },
+        contractMinutes: 60000,
+        limitMinutes: 600,
+        holidays: {
+          used: 0,
+          total: 30,
+          carried: 0,
+          ...(name === "Kim" && { unknown: 2026, countFrom: "2026-11-01" }),
+          ...(name === "Pat" && { used: 5, unknown: 2025, countFrom: "2025-11-01" }),
+        },
+      })),
+    ],
+  }));
+  await page.elementLocator(year()).getByRole("button", { name: "Previous year" }).click();
+  const root = year().shadowRoot!;
+  const table = () => root.querySelector("wt-data-table")?.shadowRoot;
+  await expect.poll(() => table()?.textContent ?? "").toContain("18 / 30 + 4 days");
+  expect.soft(table()!.textContent).toContain("Person");
+  expect.soft(table()!.textContent).toContain("Since 1");
+  expect.soft(table()!.textContent).toContain("Days left of 2026 not known");
+  expect.soft(table()!.textContent).toContain("Days left of 2025 not known");
+  expect.soft(table()!.textContent).toContain("5 / 30 days");
+  expect(table()!.textContent).toContain("10 / 24 days");
+  const owed = Array.from(table()!.querySelectorAll("td")).find((cell) =>
+    cell.textContent.includes("44 h"),
+  )!;
+  expect.soft(owed.innerText.replaceAll("\u00a0", " ")).toContain("44 h\n18 h by 31 May 2027");
+  expect.soft(root.querySelector("h2[slot=toolbar-start]")?.textContent).toBe("Each person’s year");
+  screen.style.setProperty("--wt-color-text-muted", "rgb(80, 85, 90)");
+  expect.soft(getComputedStyle(owed.querySelector("small")!).color).toBe("rgb(80, 85, 90)");
+  const sam = Array.from(table()!.querySelectorAll("td")).find((cell) =>
+    cell.textContent.includes("Sam"),
+  )!;
+  expect(sam.innerText.replaceAll("\u00a0", " ")).toContain(
+    "Sam\nPart time, but 180 h in July. Full time is 177 h.",
+  );
+  const values = ["605 / 1,800 h", "26 / 180 h", "44 h", "18 h by 31 May 2027", "200 / 900 h", "—"];
+  for (const value of values)
+    expect.soft(table()!.textContent!.replaceAll("\u00a0", " ")).toContain(value);
+  expect(root.textContent).not.toContain("No seasons remain");
+  screen.style.setProperty("--wt-color-danger", "rgb(165, 20, 35)");
+  screen.style.setProperty("--wt-color-warning", "rgb(180, 95, 10)");
+  const checkWarnings = (cells: Element[]) => {
+    const color = (text: string) => {
+      const match = cells.find((el) => el.textContent.trim().replaceAll("\u00a0", " ") === text);
+      expect(match, text).toBeDefined();
+      return getComputedStyle(match!).color;
+    };
+    expect(color("Part time, but 180 h in July. Full time is 177 h.")).toBe("rgb(165, 20, 35)");
+    expect(color("3 h were due by 15 Dec")).toBe("rgb(165, 20, 35)");
+    expect.soft(color("2 h by 13 Jan 2027")).toBe("rgb(180, 95, 10)");
+    expect(color("27 h to make up")).toBe("rgb(80, 85, 90)");
+    expect(color("9 / 10 h")).toBe("rgb(180, 95, 10)");
+    expect(color("11 / 10 h")).toBe("rgb(165, 20, 35)");
+    expect(color("10 / 10 h")).toBe("rgb(165, 20, 35)");
+    expect(color("Part time, but 177 h in August. Full time is 177 h.")).toBe("rgb(165, 20, 35)");
+  };
+  const high = Array.from(table()!.querySelectorAll("td span")).find((el) =>
+    el.textContent.includes("11 / 10"),
+  )!;
+  expect.soft(Number(getComputedStyle(high).fontWeight)).toBeGreaterThan(400);
+  expect.soft(getComputedStyle(high).whiteSpace).toBe("nowrap");
+  checkWarnings(Array.from(table()!.querySelectorAll("td span, td small")));
+  screen.style.width = "900px";
+  expect(table()!.querySelector("table")!.clientWidth).toBeLessThanOrEqual(900);
+  screen.style.width = "390px";
+  const cards = () => root.querySelectorAll("wt-sum-lines");
+  await expect.poll(() => cards().length).toBe(7);
+  checkWarnings(
+    Array.from(cards()).flatMap((card) =>
+      Array.from(card.shadowRoot!.querySelectorAll("dd:not(:has(small)), small")),
+    ),
+  );
+  expect(Array.from(root.querySelectorAll("h3"), (h) => h.textContent)).toEqual([
+    "Alex",
+    "amy",
+    "Jo",
+    "Kim",
+    "Lee",
+    "Pat",
+    "Sam",
+  ]);
+  const first = cards()[0]!.shadowRoot!;
+  const deadline = first.querySelector("small")!;
+  expect.soft(getComputedStyle(deadline).textAlign).toBe("end");
+  const samCard = cards()[6]!.shadowRoot!;
+  expect
+    .soft(samCard.querySelector("small")!.clientWidth)
+    .toBe(samCard.querySelector("dl")!.clientWidth);
+  const dash = Array.from(samCard.querySelectorAll("dd")).find(
+    (cell) => cell.textContent.trim() === "—",
+  )!;
+  expect.soft(getComputedStyle(dash).color).toBe("rgb(80, 85, 90)");
+  const over = cards()[5]!.shadowRoot!;
+  expect.soft(getComputedStyle(over.querySelectorAll("dt")[1]!).color).toBe("rgb(165, 20, 35)");
+  expect
+    .soft(Number(getComputedStyle(over.querySelectorAll("dd")[1]!).fontWeight))
+    .toBeGreaterThan(400);
+  const kim = cards()[3]!.shadowRoot!;
+  expect.soft(getComputedStyle(kim.querySelectorAll("dd")[3]!).color).toBe("rgb(80, 85, 90)");
+  expect.soft(kim.querySelectorAll("dt small")).toHaveLength(2);
+  expect.soft(cards()[5]!.shadowRoot!.textContent).toContain("5 / 30 days");
+  expect(cards()[3]!.scrollWidth).toBeLessThanOrEqual(cards()[3]!.clientWidth);
+  expect(cards()[3]!.shadowRoot!.querySelectorAll("dd")[2]!.textContent).toBe("0 h");
+  expect(cards()[2]!.shadowRoot!.textContent).toContain("27 h to make up");
+  expect(cards()[0]!.shadowRoot!.textContent).toContain("18 / 30 + 4 days");
+  expect(cards()[6]!.shadowRoot!.textContent).toContain("10 / 24 days");
+  const text = Array.from(cards(), (card) => card.shadowRoot!.textContent)
+    .join(" ")
+    .replaceAll("\u00a0", " ");
+  for (const value of values) expect(text).toContain(value);
+  expect(screen.scrollWidth).toBeLessThanOrEqual(390);
 });

@@ -405,6 +405,8 @@ Obre **Equip** → **Quadrant**, o cerca **Personal**. A **Setmana** és on assi
 
 Per veure on et falten hores, tria **Any**. Compara les hores **Necessàries** i **Contractades** de cada rol i temporada. La temporada actual compta des d’avui. Les hores contractades ja descompten les vacances, fins i tot les que encara no tenen data. Fes servir les fletxes per veure l’any vinent i **Avui** per tornar.
 
+Abans d’assignar més torns, consulta **L’any de cada persona**. Les hores de més es mostren en ambre en arribar al 90 % del límit i en vermell en superar-lo. Si deus descans, veuràs el termini que venç primer. Es mostra en ambre quan queden quatre setmanes i en vermell quan ja ha vençut. Si algú amb jornada parcial arriba a les hores de jornada completa en un mes, revisa el mes que apareix en vermell.
+
 Selecciona el [nombre d’avisos](staff.md#rota-warnings) per veure què has de revisar de cada persona.
 
 El torn mostra la durada del descans en gris. Si el descans no compta com a feina, un torn de 8 h 15 min amb 15 min de descans suma 8 h a la setmana.

@@ -4,7 +4,7 @@ import type { CountryWorkRules } from "@waitron/country";
 import { calendarDays, countDays, earliest, unroundedMinutes } from "./contract-hours.js";
 import type { ContractPart, LeaveDay } from "./contract-hours.js";
 import { difference, lastDay } from "./hours-owed.js";
-import type { MonthPart, OwedMonth } from "./hours-owed.js";
+import type { MonthPart, MonthlyExtras, OwedMonth } from "./hours-owed.js";
 
 /** A partial month contributes the fraction of its calendar days under contract. */
 export function monthsInYear(year: number, from: string, before: string | null) {
@@ -15,6 +15,22 @@ export function monthsInYear(year: number, from: string, before: string | null) 
     return Number(day.slice(5, 7)) - 1 + (Number(day.slice(8)) - 1) / days;
   };
   return (before === null ? 12 : offset(before)) - offset(from);
+}
+
+export function fullTimeMonths(
+  country: CountryWorkRules,
+  minutesByMonth: ReadonlyMap<string, number>,
+) {
+  if (country.partTimeFullTimePeriod !== "month") return [];
+  return [...minutesByMonth]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .flatMap(([month, minutes]) => {
+      const days = Number(lastDay(month).slice(8));
+      const fullTimeMinutes = Math.round(
+        unroundedMinutes(country.fullTimeWeekMinutes, days, 0, country),
+      );
+      return minutes >= fullTimeMinutes ? [{ month, minutes, fullTimeMinutes }] : [];
+    });
 }
 
 export function profileAllowance(
@@ -162,6 +178,7 @@ export function earlierPart(input: {
 
 export function yearHours(input: {
   contractMonths: number;
+  extraWorked?: MonthlyExtras;
   allowanceMonths?: number;
   year: number;
   /** The month on screen, "2026-12". */
@@ -211,11 +228,13 @@ export function yearHours(input: {
 
   const eligibleMinutes =
     (beforeMinutes ?? 0) +
-    sum(months, ({ month, parts }) =>
-      month > until
-        ? 0
-        : sum(parts, (part) => (part.allowanceMinutes === 0 ? 0 : difference(part))),
-    );
+    sum(months, ({ month, parts }) => {
+      if (month > until) return 0;
+      const eligible = parts.filter((part) => part.allowanceMinutes !== 0);
+      if (!eligible.length) return 0;
+      const extras = input.extraWorked?.get(month);
+      return extras?.projected ?? extras?.counted ?? Math.max(0, sum(eligible, difference));
+    });
 
   const holidayDays = Math.max(0, holidays.left);
   const minutesPerWeek = (parts.at(-1) ?? later[0])?.minutesPerWeek ?? 0;

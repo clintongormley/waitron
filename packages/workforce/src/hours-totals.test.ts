@@ -828,6 +828,123 @@ const holiday = (personId: string, startsOn: string, endsOn = startsOn) =>
   insertAbsence(suite.db, { personId, startsOn, endsOn, status: "approved" });
 
 describe("the year", () => {
+  it("counts automatic payroll against only the part-time Rota year limit", async () => {
+    const full = await counted({ from: "2026-01-01", extra: "paid" });
+    const part = await counted({ from: "2026-01-01", hours: "20", extra: "paid" });
+    await work(full.personId, "2026-02-01", "165");
+    await work(part.personId, "2026-02-01", "85");
+    await close("2026-02");
+    const { people } = await run((tx) => api.readSeasonContracts(tx, 2026, at("2026-03-05"), []));
+    expect(people.find((p) => p.personId === part.personId)?.extraMinutes).toBe(300);
+    expect(people.find((p) => p.personId === full.personId)?.extraMinutes).toBe(0);
+  });
+  it.each([
+    ["186:40", 400, false],
+    ["205", 1500, true],
+  ] as const)(
+    "clears the shortfall before the Rota year limit at %s",
+    async (worked, extraMinutes, past) => {
+      const { personId } = await counted({
+        from: "2026-01-01",
+        figures: { yearToleranceBasisPoints: 100 },
+      });
+      await work(personId, "2026-01-01", "143:49");
+      await work(personId, "2026-02-01", worked);
+      await close("2026-01");
+      const expected = { ordinaryMinutes: mins("323:49"), extraMinutes };
+      expect.soft(await rotaYear("2026-03-05")).toMatchObject(expected);
+      await close("2026-02");
+      expect.soft(await rotaYear("2026-03-05")).toMatchObject(expected);
+      expect((await totals(personId, "2026-02", at("2026-03-05"))).runs[0]!.year.past).toBe(past);
+    },
+  );
+
+  async function rotaYear(day: string) {
+    const { people } = await run((tx) => api.readSeasonContracts(tx, 2026, at(day), []));
+    return people[0]!;
+  }
+
+  it.each([
+    [60, false],
+    [80, true],
+  ] as const)(
+    "with %i hours, warns in Hours when the published rota crosses the limit while Year keeps worked hours",
+    async (hours, past) => {
+      const { personId } = await counted({
+        from: "2026-01-01",
+        figures: { yearToleranceBasisPoints: 100 },
+      });
+      await work(personId, "2026-01-01", "177:49");
+      await close("2026-01");
+      await work(personId, "2026-02-01", "90");
+      const february = () => totals(personId, "2026-02", at("2026-02-15"));
+
+      for (let day = 16; day < 16 + hours / 10; day++) {
+        await plan(personId, `2026-02-${day}`, "09:00", "19:15");
+      }
+      await publish("2026-02-16", "2026-02-23");
+      const projected = await february();
+      expect(projected.month.rotaMinutes).toBe(mins(String(hours)));
+      expect(await rotaYear("2026-02-15")).toMatchObject({
+        extraMinutes: mins("14"),
+        limitMinutes: mins("18"),
+      });
+      expect(projected.runs[0]!.year.past).toBe(past);
+    },
+  );
+
+  it("frees paid allowance in both the Rota year and Hours", async () => {
+    const { personId, employmentId } = await counted({
+      from: "2026-01-01",
+      figures: { yearToleranceBasisPoints: 100 },
+    });
+    await work(personId, "2026-01-01", "177:49");
+    await work(personId, "2026-02-01", "174");
+    await close("2026-01", "2026-02");
+    const past = async () =>
+      (await totals(personId, "2026-02", at("2026-03-05"))).runs[0]!.year.past;
+    expect(await past()).toBe(true);
+    expect(await rotaYear("2026-03-05")).toMatchObject({
+      extraMinutes: mins("28"),
+      limitMinutes: mins("18"),
+    });
+    await suite.db.insert(api.payrollAdditions).values({
+      employmentId,
+      month: "2026-02-01",
+      kind: "hours",
+      minutes: mins("12"),
+      createdAt: "2026-02-10T10:00:00.000Z",
+    });
+    expect
+      .soft(await rotaYear("2026-03-05"))
+      .toMatchObject({ extraMinutes: mins("16"), ordinaryMinutes: mins("323:49") });
+    expect(await past()).toBe(false);
+  });
+
+  it("starts the Rota year with known hours and leaves unknown holidays uncounted", async () => {
+    const countFrom = "2026-11-01";
+    const { personId } = await counted({ from: "2024-01-01" }, { countFrom });
+    await work(personId, countFrom, "164:46");
+    expect(await rotaYear("2026-12-01")).toMatchObject({
+      since: countFrom,
+      contractMinutes: mins("321:55"),
+      ordinaryMinutes: mins("164:46"),
+      holidays: { unknown: 2026, countFrom },
+    });
+  });
+
+  it("keeps an ended contract in Totals without cancelling the Rota year shortfall", async () => {
+    const { personId } = await counted({ from: "2026-06-01" });
+    await hire(personId, { from: "2026-03-01", to: "2026-04-30", hours: "40" });
+    await work(personId, "2026-03-01", "197:09");
+    await work(personId, "2026-04-01", "158:06");
+    await work(personId, "2026-06-01", "151:26");
+    await close("2026-03", "2026-04", "2026-06");
+    const { runs } = await totals(personId, "2026-06", at("2026-07-05"));
+    expect(runs.map((r) => r.owed.totalMinutes)).toEqual([-1200, 1200]);
+    expect((await rotaYear("2026-07-05")).balance?.totalMinutes).toBe(-1200);
+    expect((await rotaYear("2026-05-05")).balance).toBeNull();
+  });
   async function yearOf(personId: string, month = "2026-12") {
     const { year } = (await totals(personId, month, at("2026-12-28"))).runs[0]!;
     return {
@@ -892,6 +1009,16 @@ describe("the year", () => {
     expect((await selected()).contractHolidayDays).toBe(22);
   });
 
+  it("warns when part-time work reaches a full month, counting only worked time", async () => {
+    const { personId } = await counted({ from: "2026-01-01", hours: "30" });
+    await work(personId, "2026-01-01", "177:08");
+    await work(personId, "2026-02-01", "160");
+    const { people } = await run((tx) => api.readSeasonContracts(tx, 2026, at("2026-12-28"), []));
+    expect(people[0]!.fullTimeMonths).toEqual([
+      { month: "2026-02", minutes: 9600, fullTimeMinutes: 9600 },
+    ]);
+  });
+
   it("has Sofia's hours before 1 November when they are typed, or starts that day", async () => {
     const before = { countFrom: "2026-11-01", holidayDays: 26 };
     const typed = { ...before, workedMinutes: mins("1500") };
@@ -905,6 +1032,10 @@ describe("the year", () => {
       before: "-35:14",
       difference: "-34:14",
     });
+    const { people } = await run((tx) => api.readSeasonContracts(tx, 2026, at("2026-12-28"), []));
+    expect(people).toMatchObject([
+      { personId, ordinaryMinutes: mins("1821:55"), extraMinutes: 60 },
+    ]);
     // Without a number of days, those on record: 14 instead of 26.
     await holiday(personId, "2026-07-01", "2026-07-14");
     const { countFrom, workedMinutes } = typed;

@@ -8,8 +8,6 @@ import { extraHour, holidayDayPay, roundCents } from "./work-cost.js";
 import { readApprovedLeave, type ApprovedDay } from "./approved-leave.js";
 import {
   contractHours,
-  calendarDays,
-  unroundedMinutes,
   contractParts,
   defaultDay,
   earlierFigures,
@@ -24,10 +22,9 @@ import type { ContractHours } from "./contract-hours.js";
 import { closedPayrollTotals, combineChanges, payrollAdjustments } from "./hours-totals-payroll.js";
 import { hoursDifferences } from "./hours-differences.js";
 import { difference, hoursOwed, payrollMonth, totalHours } from "./hours-owed.js";
-import type { GivenMonth, HoursOwed, OwedMonth } from "./hours-owed.js";
+import type { GivenMonth, HoursOwed, MonthlyExtras, OwedMonth } from "./hours-owed.js";
 import {
   dayInRun,
-  holidayCalculation,
   holidayBalances,
   runYear,
   yearParts,
@@ -432,12 +429,12 @@ function paidYear(
   };
 }
 
-function runTotals(
+export function runTotals(
   venue: Venue,
   person: Person,
   run: CountedRun,
   asked: string,
-): { totals: RunTotals; month: RunMonth } {
+): { totals: RunTotals; month: RunMonth; counted: RunMonth[]; extraWorked: MonthlyExtras } {
   const { data, country, today } = venue;
   const { contracts, startsOn, ending, countFrom, before } = run;
   const rulesAt = (day: string) =>
@@ -480,7 +477,8 @@ function runTotals(
   const last = monthOf(earliest(today, ending ?? today));
   const counted = months.filter(({ month }) => monthOf(countFrom) <= month && month <= last);
 
-  const owed = hoursOwed({
+  const extraWorked: MonthlyExtras = new Map();
+  const input: Parameters<typeof hoursOwed>[0] = {
     today,
     ending,
     rotaUntil: venue.rotaUntil,
@@ -512,8 +510,21 @@ function runTotals(
         return [{ ...correction, ...termsOn(on), fullTime: isFullTime(employmentId, on) }];
       },
     ),
-  });
+  };
+  const owed = hoursOwed(input, extraWorked);
+  // Only the Hours warning includes published shifts. Year counts work already done.
+  let short = sum(owed.makeUp, (entry) => entry.minutes);
+  for (const { month, parts } of counted) {
+    if (extraWorked.has(month)) continue;
+    const worked = sum(parts, (part) => difference({ ...part, rotaMinutes: 0 }));
+    const over = Math.max(0, worked - short);
+    const projected = Math.max(0, sum(parts, difference) - short);
+    short = Math.max(0, short - worked);
+    extraWorked.set(month, { over, counted: over, projected });
+  }
   return {
+    extraWorked,
+    counted,
     month: months.find(({ month }) => month === asked)!,
     totals: {
       employmentIds: contracts.map(({ employmentId }) => employmentId),
@@ -526,6 +537,7 @@ function runTotals(
         row.removedAt === null && monthOf(row.month) === asked ? (row.days ?? 0) : 0,
       ),
       ...runYear(venue, person, run, {
+        extraWorked,
         asked,
         counted,
         months,
@@ -674,44 +686,7 @@ function hasBooking(run: Run, bookings?: readonly HolidayBooking[]) {
   );
 }
 
-export async function readSeasonContracts(
-  tx: Transaction,
-  year: number,
-  now: Date,
-  periods: readonly { start: string; end: string }[],
-) {
-  const { venue, persons } = await totalsData(tx, {
-    month: year + "-12",
-    now,
-    policy: await readPaidBreakPolicy(tx),
-  });
-  const { country, publicHolidays, data } = venue;
-  return persons.flatMap((person) =>
-    person.runs.flatMap((run) => {
-      const { personId, leave } = person;
-      const { contracts } = run;
-      const parts = periods.flatMap(({ start, end }) =>
-        contractParts({ ...data, contracts }, personId, { start, end: addDay(end, 1) }),
-      );
-      if (!parts.length) return [];
-      const hours = contractHours({ parts, country, publicHolidays, leave });
-      const { result } = holidayCalculation(venue, person, run, true).holidaysOf(year);
-      const seasons = periods.map(({ start, end }) => {
-        const lines = hours.parts.filter(({ part }) => part.from >= start && part.from <= end);
-        // Until leave has dates, weight each contract by its days in this season.
-        const days = sum(lines, ({ part }) => calendarDays(part));
-        const weekly = sum(lines, ({ part }) => part.minutesPerWeek * calendarDays(part));
-        return {
-          minutes: sum(lines, (line) => line.minutes),
-          perDay: days ? unroundedMinutes(weekly / days, 1, 0, country) : 0,
-        };
-      });
-      return [{ personId, seasons, unbooked: Math.max(0, result.left) }];
-    }),
-  );
-}
-
-async function totalsData(
+export async function totalsData(
   tx: Transaction,
   input: Parameters<typeof readHoursHistory>[1],
   holidaysOnly = false,

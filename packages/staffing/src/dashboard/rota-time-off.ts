@@ -9,7 +9,7 @@ export type TimeOff = ReadonlyMap<string, Balance>;
 
 const duration = (minutes: number) => formatDayLength(minutes).replaceAll(" ", "\u00a0");
 
-function deadlines(balance: Balance) {
+export function deadlines(balance: Balance) {
   const sums = new Map<string, number>();
   for (const { minutes, by } of balance.owed) {
     if (by) sums.set(by, (sums.get(by) ?? 0) + minutes);

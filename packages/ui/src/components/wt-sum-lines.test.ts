@@ -160,3 +160,29 @@ test("shows hours without an empty total row", async () => {
   const el = await sumLines({ lines: [{ label: "Planned / contract", value: "34 / 30 h" }] });
   expect(read(el)).toEqual(["dt: Planned / contract", "dd: 34 / 30 h"]);
 });
+
+test("keeps a coloured note across both columns below the highlighted value", async () => {
+  const el = await sumLines({
+    lines: [
+      {
+        label: "Hours",
+        value: "16 h",
+        tone: "warning",
+        detail: "Due in May",
+        detailTone: "danger",
+        detailAlign: "end",
+      },
+    ],
+  });
+  el.style.setProperty("--wt-space-2", "8px");
+  el.style.setProperty("--wt-color-warning", "rgb(170, 80, 10)");
+  el.style.setProperty("--wt-color-danger", "rgb(150, 30, 20)");
+  const note = list(el).querySelector("small")!;
+  expect.soft(getComputedStyle(list(el).querySelector("dd")!).color).toBe("rgb(170, 80, 10)");
+  expect.soft(getComputedStyle(note).color).toBe("rgb(150, 30, 20)");
+  expect(note.getBoundingClientRect().top).toBeCloseTo(
+    list(el).querySelector("dd")!.getBoundingClientRect().bottom,
+    0,
+  );
+  expect(note.clientWidth).toBe(list(el).clientWidth);
+});
