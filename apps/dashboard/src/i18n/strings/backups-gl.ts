@@ -150,7 +150,13 @@ export const galicianBackups = {
   "backup.fault.cloud_not_reached.first": "As copias non chegan a Waitron Cloud",
   "backup.fault.cloud_disconnected.first": "Este servidor xa non está conectado a Waitron Cloud",
   "backup.fault.settings_unusable.first":
-    "As copias de seguridade programadas están desactivadas porque non se puideron usar os axustes gardados",
+    "As copias de seguridade programadas están desactivadas porque este servidor non puido usar os axustes gardados",
+  "backup.fault.settings_unusable.reason":
+    "As copias que xa tes non se ven afectadas. Revisa os axustes e preme «Activa as copias de seguridade» para retomar as copias programadas.",
+  "backup.fault.key_refused.reason":
+    "O almacenamento fóra do servidor rexeitou a chave de acceso deste servidor, polo que esta copia non se gardou alí. As copias que xa tes non se ven afectadas.",
+  "backup.fault.key_retry.reason": "Preme «Fai unha copia agora» para probar os axustes gardados.",
+  "backup.fault.key_change.reason": "Configura unha chave de acceso nova con «Cambia o destino».",
   "backup.fault.timed_out_saving.reason":
     "Esgotouse o tempo para gardar esta copia no almacenamento fóra do servidor. Comproba que tanto este servidor como o almacenamento estean en liña e poidan comunicarse. As copias retomaranse automaticamente á seguinte hora programada.",
   "backup.fault.timed_out_saving_folder.reason":
@@ -161,7 +167,6 @@ export const galicianBackups = {
     "Esgotouse o tempo para borrar as copias antigas. Gardouse a copia nova. Este servidor borrará as antigas despois da seguinte copia.",
   "backup.fault.timed_out_listing_folder.reason":
     "Esgotouse o tempo para ler a lista de copias deste cartafol e o servidor non sabe se están ao día. As copias existentes non se ven afectadas. Comproba que se pode acceder ao cartafol e volve abrir esta páxina.",
-  "backup.fault.key_refused.reason": "O almacenamento rexeitou a chave de acceso.",
   "backup.fault.disk_low.first":
     "A última copia de seguridade non se gardou porque o disco deste servidor está demasiado cheo",
   "backup.fault.disk_low.reason":

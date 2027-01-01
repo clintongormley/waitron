@@ -58,6 +58,7 @@ export interface ContinuousRow extends CopyRow {
   toSpare: boolean;
 }
 export interface PlaceRow extends CopyRow {
+  keyAction?: "change_destination" | "run_now";
   weekly?: boolean;
   dueAt?: string;
   id: string;
@@ -325,6 +326,12 @@ export function placeRows(
   });
 }
 
+// A refusal with no failed upload was met before these settings were saved.
+const placeAction = (place: BackupDestinationStatus) =>
+  place.keyRefused && place.uploadErrorCode !== null
+    ? ("change_destination" as const)
+    : ("run_now" as const);
+
 function placeRow(place: BackupDestinationStatus): PlaceRow {
   const row = {
     id: place.id,
@@ -342,6 +349,7 @@ function placeRow(place: BackupDestinationStatus): PlaceRow {
         place.id === "primary" ? "timed_out_listing_folder" : "timed_out_listing",
       ),
     };
+  const keyAction = place.keyRefused ? placeAction(place) : undefined;
   const reason = place.keyRefused
     ? why("key_refused")
     : place.uploadErrorCode === null
@@ -350,8 +358,8 @@ function placeRow(place: BackupDestinationStatus): PlaceRow {
           place.uploadErrorCode,
           place.id === "primary" ? "timed_out_saving_folder" : "timed_out_saving",
         );
-  if (place.stale && !awaitingFirst(place)) return { ...row, badge: "overdue", reason };
-  return { ...row, badge: failed(place) ? "failed" : null, reason };
+  if (place.stale && !awaitingFirst(place)) return { ...row, keyAction, badge: "overdue", reason };
+  return { ...row, keyAction, badge: failed(place) ? "failed" : null, reason };
 }
 
 function oldBackups({ pruneErrorCode }: BackupDestinationStatus): string | null {
@@ -488,7 +496,9 @@ const loadedNoKey = ({ loadErrorCode }: BackupStatusView) =>
   NO_KEY_CODES.includes(loadErrorCode ?? "");
 /** Why there are no scheduled backups, where the box could not load them. */
 export const whyNotLoaded = (status: BackupStatusView): string =>
-  `${loadedNoKey(status) ? noKeyLine(status) : first("settings_unusable")}.`;
+  loadedNoKey(status)
+    ? `${noKeyLine(status)}.`
+    : `${first("settings_unusable")}. ${why("settings_unusable")}`;
 
 /** What the recovery pack's block asks for. */
 export function packAction(
@@ -625,10 +635,8 @@ function orderedFaults(
     name: Named<"first">,
   ): Fault[] => {
     return places.filter(has).map((place) => {
-      // A refusal with no failed upload was met before these settings were saved.
-      const refused = place.keyRefused === true && place.uploadErrorCode !== null;
       const line = first(name, { place: listed("backup_destination", place.id) });
-      return { tone, line, action: refused ? "change_destination" : "run_now" };
+      return { tone, line, action: placeAction(place) };
     });
   };
   const nothingYet = noContinuous && places.length > 0 && places.every(noneYet);
@@ -748,11 +756,14 @@ export function backupFaults(answers: BackupAnswers): BackupFront | undefined {
   const quiet: BlockSays = paused
     ? { tone: "muted", line: t("backup.title"), button: null }
     : quietBackups(places.length === 0);
+  const scheduled = scheduledRow(status, places, onlyOnBox, stopped, paused);
+  if (status.loadErrorCode !== null && backupFault?.action === "turn_on")
+    scheduled.reason = why("settings_unusable");
   return {
     ...says(backupFault, quiet),
     ...(demo ? {} : { copy: says(copyFault, quietCopy(stream, continuous)), continuous }),
     packButton: buttonOf(packFault),
-    scheduled: scheduledRow(status, places, onlyOnBox, stopped, paused),
+    scheduled,
     pack: packed,
     canDownload:
       !pack.backupsUseOlderKey &&

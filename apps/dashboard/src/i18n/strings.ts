@@ -3356,7 +3356,13 @@ export const en = {
   "backup.fault.cloud_not_reached.first": "Backups are not reaching Waitron Cloud",
   "backup.fault.cloud_disconnected.first": "This box is no longer connected to Waitron Cloud",
   "backup.fault.settings_unusable.first":
-    "Scheduled backups are off because their saved settings could not be used",
+    "Scheduled backups are off because this box couldn't use the saved settings",
+  "backup.fault.settings_unusable.reason":
+    "Existing backups aren't affected. Check the settings and press Turn on backups to restart scheduled backups.",
+  "backup.fault.key_refused.reason":
+    "The off-box storage refused this box's access key, so this backup wasn't saved there. Existing backups aren't affected.",
+  "backup.fault.key_retry.reason": "Press Back up now to try the saved settings.",
+  "backup.fault.key_change.reason": "Configure a new access key with Change destination.",
   "backup.fault.timed_out_saving.reason":
     "Timed out saving this backup to the off-box storage. Ensure that both this box and the off-box storage are online and can talk to each other. Backups will restart automatically at the next scheduled time.",
   "backup.fault.timed_out_saving_folder.reason":
@@ -3367,7 +3373,6 @@ export const en = {
     "Timed out deleting old backups. The new backup was saved. This box will delete the old backups after the next backup.",
   "backup.fault.timed_out_listing_folder.reason":
     "Timed out reading the list of backups in this folder, so this box can't tell whether they are up to date. Existing backups aren't affected. Check that the folder is accessible, then open this page again.",
-  "backup.fault.key_refused.reason": "The storage refused the access key.",
   "backup.fault.disk_low.first": "The last backup wasn't saved because this box's disk is too full",
   "backup.fault.disk_low.reason":
     "This backup needed {needed} of free disk space, but only {available} was free. Free up space on this box's disk. Backups will restart automatically at the next scheduled time.",
@@ -9114,7 +9119,13 @@ export const es: Record<StringKey, string> = {
   "backup.fault.cloud_not_reached.first": "Las copias no llegan a Waitron Cloud",
   "backup.fault.cloud_disconnected.first": "Este servidor ya no está conectado a Waitron Cloud",
   "backup.fault.settings_unusable.first":
-    "Las copias programadas están desactivadas porque no se han podido usar sus ajustes guardados",
+    "Las copias programadas están desactivadas porque este servidor no ha podido usar los ajustes guardados",
+  "backup.fault.settings_unusable.reason":
+    "Las copias que ya tienes no se ven afectadas. Revisa los ajustes y pulsa «Activar las copias» para reanudar las copias programadas.",
+  "backup.fault.key_refused.reason":
+    "El almacenamiento fuera del servidor ha rechazado la clave de acceso de este servidor, así que esta copia no se ha guardado allí. Las copias que ya tienes no se ven afectadas.",
+  "backup.fault.key_retry.reason": "Pulsa «Hacer copia ahora» para probar los ajustes guardados.",
+  "backup.fault.key_change.reason": "Configura una clave de acceso nueva con «Cambiar el destino».",
   "backup.fault.timed_out_saving.reason":
     "Se ha agotado el tiempo para guardar esta copia en el almacenamiento fuera del servidor. Comprueba que tanto este servidor como el almacenamiento estén en línea y puedan comunicarse. Las copias se reanudarán automáticamente a la próxima hora programada.",
   "backup.fault.timed_out_saving_folder.reason":
@@ -9125,7 +9136,6 @@ export const es: Record<StringKey, string> = {
     "Se ha agotado el tiempo para borrar las copias antiguas. La copia nueva se ha guardado. Este servidor borrará las antiguas después de la próxima copia.",
   "backup.fault.timed_out_listing_folder.reason":
     "Se ha agotado el tiempo para leer la lista de copias de esta carpeta y el servidor no sabe si están al día. Las copias existentes no se ven afectadas. Comprueba que se puede acceder a la carpeta y vuelve a abrir esta página.",
-  "backup.fault.key_refused.reason": "El almacenamiento ha rechazado la clave de acceso.",
   "backup.fault.disk_low.first":
     "La última copia de seguridad no se ha guardado porque el disco de este servidor está demasiado lleno",
   "backup.fault.disk_low.reason":

@@ -269,8 +269,17 @@ export class BackupFrontPage extends LitElement {
       : html`<nav class="rows" aria-label=${t("stream.status.state")}>${row}</nav>`;
   }
 
-  #scheduledRow(scheduled: ScheduledRow): TemplateResult {
+  #scheduledRow(scheduled: ScheduledRow, action?: BackupAction): TemplateResult {
     const { places } = scheduled;
+    const placeFault = (place: ScheduledRow["places"][number]) => {
+      if (!place.keyAction || place.keyAction !== action) return copyFault(place);
+      if (action === "run_now" && (this.pressed === "run" || this.answers.status?.activeRun))
+        return copyFault(place);
+      const help = t(
+        action === "run_now" ? "backup.fault.key_retry.reason" : "backup.fault.key_change.reason",
+      );
+      return copyFault({ ...place, reason: `${place.reason} ${help}` });
+    };
     const lines = [scheduled, ...places];
     const latest =
       lines.some(({ time }) => time !== null) && lines.every(({ badge }) => badge !== "failed");
@@ -288,7 +297,7 @@ export class BackupFrontPage extends LitElement {
                   html`<span>${placeName(place.id, place.weekly)}</span
                     ><span class="value ${place.time === null ? "quiet" : ""}"
                       >${copyValue(place)}</span
-                    >${copyFault(place)}${nextBackup(place.dueAt)}${faultLine(null, place.oldBackups)}`,
+                    >${placeFault(place)}${nextBackup(place.dueAt)}${faultLine(null, place.oldBackups)}`,
               )}`,
             },
       )}
@@ -405,7 +414,7 @@ export class BackupFrontPage extends LitElement {
   #backupsCard(front: BackupFront): TemplateResult {
     return html`<section class="card">
       ${this.#says("backups", front)} ${this.#buttons(front)}
-      ${front.scheduled ? this.#scheduledRow(front.scheduled) : nothing}
+      ${front.scheduled ? this.#scheduledRow(front.scheduled, front.button?.action) : nothing}
     </section>`;
   }
 

@@ -491,16 +491,16 @@ export const ALERT_MESSAGES: Readonly<
     },
   },
   "backup.archive_settings_unusable": {
-    en: "Scheduled backups are off because their saved settings could not be used. Sales continue.",
-    es: "Las copias programadas están desactivadas porque no se han podido usar sus ajustes guardados. Las ventas continúan.",
-    "eu-ES":
-      "Ezin izan dira gordetako ezarpenak erabili eta segurtasun-kopia programatuak desaktibatuta daude. Salmentek aurrera jarraitzen dute.",
-    "gl-ES":
-      "As copias de seguridade programadas están desactivadas porque non se puideron usar os axustes gardados. As vendas continúan.",
+    en: "Scheduled backups are off because this box couldn't use the saved settings. Existing backups aren't affected. Check the scheduled backup settings and turn backups on again.",
+    es: "Las copias programadas están desactivadas porque este servidor no ha podido usar los ajustes guardados. Las copias que ya tienes no se ven afectadas. Revisa los ajustes de las copias programadas y vuelve a activarlas.",
     "ca-ES":
-      "Les còpies programades estan desactivades perquè no s’han pogut fer servir els ajustos desats. Les vendes continuen.",
+      "Les còpies programades estan desactivades perquè aquest servidor no ha pogut fer servir els ajustos desats. Les còpies que ja tens no es veuen afectades. Revisa els ajustos de les còpies programades i torna a activar-les.",
     "ca-ES-valencia":
-      "Les còpies programades estan desactivades perquè no s’han pogut fer servir els ajustos guardats. Les vendes continuen.",
+      "Les còpies programades estan desactivades perquè este servidor no ha pogut utilitzar els ajustos guardats. Les còpies que ja tens no es veuen afectades. Revisa els ajustos de les còpies programades i torna a activar-les.",
+    "gl-ES":
+      "As copias de seguridade programadas están desactivadas porque este servidor non puido usar os axustes gardados. As copias que xa tes non se ven afectadas. Revisa os axustes das copias programadas e volve activalas.",
+    "eu-ES":
+      "Programatutako segurtasun-kopiak desaktibatuta daude zerbitzari honek ezin izan dituelako gordetako ezarpenak erabili. Lehendik dituzun segurtasun-kopiek ez dute aldaketarik izan. Egiaztatu programatutako kopien ezarpenak eta aktibatu berriro kopiak.",
   },
   "backup.stream_behind": {
     en: "The live backup is {minutes} minutes behind: your most recent sales are not in it yet. Sales continue.",

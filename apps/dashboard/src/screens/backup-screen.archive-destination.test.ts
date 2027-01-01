@@ -214,7 +214,11 @@ describe("each place's row", () => {
     [
       "a refused access key",
       { uploadErrorCode: "backup.destination_request_failed", keyRefused: true },
-      ["Not yet", "Failed", "The storage refused the access key."],
+      [
+        "Not yet",
+        "Failed",
+        "The off-box storage refused this box's access key, so this backup wasn't saved there. Existing backups aren't affected.",
+      ],
     ],
     [
       "a failed upload the Dashboard has no words for",

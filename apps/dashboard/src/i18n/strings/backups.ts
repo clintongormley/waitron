@@ -129,7 +129,13 @@ export const catalanBackups = {
   "backup.fault.cloud_not_reached.first": "Les còpies no arriben a Waitron Cloud",
   "backup.fault.cloud_disconnected.first": "Aquest servidor ja no està connectat a Waitron Cloud",
   "backup.fault.settings_unusable.first":
-    "Les còpies programades estan desactivades perquè no s’han pogut fer servir els ajustos desats",
+    "Les còpies programades estan desactivades perquè aquest servidor no ha pogut fer servir els ajustos desats",
+  "backup.fault.settings_unusable.reason":
+    "Les còpies que ja tens no es veuen afectades. Revisa els ajustos i prem «Activa les còpies» per reprendre les còpies programades.",
+  "backup.fault.key_refused.reason":
+    "L’emmagatzematge fora del servidor ha rebutjat la clau d’accés d’aquest servidor i no s’hi ha desat aquesta còpia. Les còpies que ja tens no es veuen afectades.",
+  "backup.fault.key_retry.reason": "Prem «Fes una còpia ara» per provar els ajustos desats.",
+  "backup.fault.key_change.reason": "Configura una clau d’accés nova amb «Canvia la destinació».",
   "backup.fault.timed_out_saving.reason":
     "S’ha esgotat el temps per desar aquesta còpia a l’emmagatzematge fora del servidor. Comprova que tant aquest servidor com l’emmagatzematge estiguin en línia i es puguin comunicar. Les còpies es reprendran automàticament a la pròxima hora programada.",
   "backup.fault.timed_out_saving_folder.reason":
@@ -140,7 +146,6 @@ export const catalanBackups = {
     "S’ha esgotat el temps per esborrar les còpies antigues. La còpia nova s’ha desat. Aquest servidor esborrarà les antigues després de la pròxima còpia.",
   "backup.fault.timed_out_listing_folder.reason":
     "S’ha esgotat el temps per llegir la llista de còpies d’aquesta carpeta i el servidor no sap si estan al dia. Les còpies existents no es veuen afectades. Comprova que es pugui accedir a la carpeta i torna a obrir aquesta pàgina.",
-  "backup.fault.key_refused.reason": "L’emmagatzematge ha rebutjat la clau d’accés.",
   "backup.fault.disk_low.first":
     "L’última còpia de seguretat no s’ha desat perquè el disc d’aquest servidor és massa ple",
   "backup.fault.disk_low.reason":
@@ -415,7 +420,12 @@ export const valencianBackups = {
   "backup.fault.timed_out_listing_folder.reason":
     "S’ha esgotat el temps per a llegir la llista de còpies d’esta carpeta i el servidor no sap si estan al dia. Les còpies existents no es veuen afectades. Comprova que es puga accedir a la carpeta i torna a obrir esta pàgina.",
   "backup.fault.settings_unusable.first":
-    "Les còpies programades estan desactivades perquè no s’han pogut fer servir els ajustos guardats",
+    "Les còpies programades estan desactivades perquè este servidor no ha pogut utilitzar els ajustos guardats",
+  "backup.fault.settings_unusable.reason":
+    "Les còpies que ja tens no es veuen afectades. Revisa els ajustos i prem «Activa les còpies» per a reprendre les còpies programades.",
+  "backup.fault.key_refused.reason":
+    "L’emmagatzematge fora del servidor ha rebutjat la clau d’accés d’este servidor i no s’hi ha guardat esta còpia. Les còpies que ja tens no es veuen afectades.",
+  "backup.fault.key_retry.reason": "Prem «Fes una còpia ara» per a provar els ajustos guardats.",
   "backup.fault.disk_low.first":
     "L’última còpia de seguretat no s’ha guardat perquè el disc d’este servidor està massa ple",
   "backup.fault.disk_low.reason":

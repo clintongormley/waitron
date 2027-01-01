@@ -8,6 +8,8 @@ import { codeMessage } from "../i18n/codes.js";
 import { setLocale, t } from "../i18n/t.js";
 import {
   NOW,
+  REFUSED,
+  bad,
   STATES,
   alert,
   answers,
@@ -413,15 +415,37 @@ it("starts the copy again and shows why it was refused", async () => {
   expect(refusal(el)).toBe("");
 });
 
+it("names Change destination for a refused key on the overview", async () => {
+  const { el } = await mountState("key-refused");
+  expect(words(row(el, "scheduled"))).toContain(
+    "The off-box storage refused this box's access key, so this backup wasn't saved there. Existing backups aren't affected. Configure a new access key with Change destination.",
+  );
+});
+
+it("leaves intentionally switched-off backups without a settings warning", async () => {
+  const { el } = await mountState("scheduled-off");
+  expect(words(row(el, "scheduled"))).toBe("");
+});
+
+it("shows how to restart scheduled backups next to Turn on backups", async () => {
+  const { el } = await mountState("settings-unusable");
+  expect(words(row(el, "scheduled"))).toContain(
+    "Existing backups aren't affected. Check the settings and press Turn on backups to restart scheduled backups.",
+  );
+});
+
 it("Back up now turns to Backing up, with when it started, until the backup ends", async () => {
   const request = deferred<void>();
   const runBackupNow = vi.fn(() => request.promise);
-  const { el, api } = await mount({}, { runBackupNow });
+  const { el, api } = await mount(bad({ ...REFUSED, uploadErrorCode: null }), { runBackupNow });
   const run = () => q(el, "[data-test=run-now]") as WtButton;
   await vi.waitFor(() => expect(run()).not.toBeNull());
+  const retry = "Press Back up now to try the saved settings.";
+  expect(words(row(el, "scheduled"))).toContain(retry);
   run().click();
   await vi.waitFor(() => expect(run().loading).toBe(true));
   expect(words(run())).toBe("Backing up…");
+  expect(words(row(el, "scheduled"))).not.toContain(retry);
   run().click();
   expect(runBackupNow).toHaveBeenCalledOnce();
 

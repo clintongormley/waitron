@@ -145,7 +145,7 @@ describe("each block's first line and its button", () => {
       "settings-unusable",
       "backups",
       "danger",
-      "Scheduled backups are off because their saved settings could not be used",
+      "Scheduled backups are off because this box couldn't use the saved settings",
       "turn_on",
     ],
     [
@@ -288,7 +288,9 @@ describe("each block's first line and its button", () => {
   it("offers Back up now once the settings were saved after a refused key", () => {
     const found = front(bad({ ...REFUSED, uploadErrorCode: null }));
     expect(found.button?.action).toBe("run_now");
-    expect(placeOf(found, "bucket")?.reason).toBe("The storage refused the access key.");
+    expect(placeOf(found, "bucket")?.reason).toBe(
+      "The off-box storage refused this box's access key, so this backup wasn't saved there. Existing backups aren't affected.",
+    );
   });
 
   it.each(LANGUAGES)("names Cloud when paused in %s", (locale) => {
@@ -705,7 +707,15 @@ describe("the scheduled backup's row", () => {
     "Timed out saving this backup to the off-box storage. Ensure that both this box and the off-box storage are online and can talk to each other. Backups will restart automatically at the next scheduled time.";
   it.each<[string, Partial<BackupDestinationStatus>, object]>([
     ["failed", FAILED, { badge: "failed", reason: STORAGE_SLOW, time: BEFORE }],
-    ["refused", REFUSED, { badge: "failed", reason: "The storage refused the access key." }],
+    [
+      "refused",
+      REFUSED,
+      {
+        badge: "failed",
+        reason:
+          "The off-box storage refused this box's access key, so this backup wasn't saved there. Existing backups aren't affected.",
+      },
+    ],
     [
       "failed with no known cause",
       { uploadErrorCode: "unknown" },

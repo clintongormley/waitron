@@ -155,7 +155,14 @@ export const basqueBackups = {
   "backup.fault.cloud_disconnected.first":
     "Waitron zerbitzari hau jada ez dago Waitron Cloudera konektatuta",
   "backup.fault.settings_unusable.first":
-    "Programatutako kopiak desaktibatuta daude ezin izan direlako gordetako ezarpenak erabili",
+    "Programatutako segurtasun-kopiak desaktibatuta daude zerbitzari honek ezin izan dituelako gordetako ezarpenak erabili",
+  "backup.fault.settings_unusable.reason":
+    "Lehendik dituzun segurtasun-kopiek ez dute aldaketarik izan. Egiaztatu ezarpenak eta sakatu «Aktibatu segurtasun-kopiak» programatutako kopiei berriro ekiteko.",
+  "backup.fault.key_refused.reason":
+    "Zerbitzaritik kanpoko biltegiak zerbitzari honen sarbide-gakoa ukatu du eta kopia hau ez da han gorde. Lehendik dituzun segurtasun-kopiek ez dute aldaketarik izan.",
+  "backup.fault.key_retry.reason": "Sakatu «Egin kopia orain» gordetako ezarpenak probatzeko.",
+  "backup.fault.key_change.reason":
+    "Konfiguratu sarbide-gako berri bat «Aldatu helmuga» aukerarekin.",
   "backup.fault.timed_out_saving.reason":
     "Denbora agortu da segurtasun-kopia hau zerbitzaritik kanpoko biltegian gordetzean. Egiaztatu zerbitzari hau eta biltegia konektatuta daudela eta elkarrekin komunikatu daitezkeela. Segurtasun-kopiak automatikoki berrabiaraziko dira programatutako hurrengo orduan.",
   "backup.fault.timed_out_saving_folder.reason":
@@ -166,7 +173,6 @@ export const basqueBackups = {
     "Denbora agortu da segurtasun-kopia zaharrak ezabatzean. Segurtasun-kopia berria gorde da. Zerbitzari honek hurrengo segurtasun-kopiaren ondoren ezabatuko ditu zaharrak.",
   "backup.fault.timed_out_listing_folder.reason":
     "Denbora agortu da karpeta honetako segurtasun-kopien zerrenda irakurtzean, eta zerbitzariak ez daki egunean dauden. Lehendik dituzun segurtasun-kopiek ez dute aldaketarik izan. Egiaztatu karpeta atzitu daitekeela, eta ireki berriro orri hau.",
-  "backup.fault.key_refused.reason": "Biltegiak sarbide-gakoa ukatu du.",
   "backup.fault.disk_low.first":
     "Azken segurtasun-kopia ez da gorde zerbitzari honen diskoa beteegia dagoelako",
   "backup.fault.disk_low.reason":

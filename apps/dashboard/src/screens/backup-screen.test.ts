@@ -1389,8 +1389,8 @@ describe("A1089 unreadable archive settings choices", () => {
     NO_KEY.includes(code)
       ? codeMessage(code)
       : currentLocale() === "en-GB"
-        ? "Scheduled backups are off because their saved settings could not be used."
-        : `${t("backup.fault.settings_unusable.first")}.`;
+        ? "Scheduled backups are off because this box couldn't use the saved settings. Existing backups aren't affected. Check the settings and press Turn on backups to restart scheduled backups."
+        : `${t("backup.fault.settings_unusable.first")}. ${t("backup.fault.settings_unusable.reason")}`;
   for (const locale of ["en-GB", "es-ES"] as const) {
     it(`shows a refusal and applies corrected choices (${locale})`, async () => {
       const previous = currentLocale();
@@ -1589,8 +1589,8 @@ describe("A1089 what the box recorded", () => {
     it(`the alert for unusable settings says why backups are off (${locale})`, () => {
       expect(alertMessage("backup.archive_settings_unusable", {}, locale)).toBe(
         locale === "en-GB"
-          ? "Scheduled backups are off because their saved settings could not be used. Sales continue."
-          : "Las copias programadas están desactivadas porque no se han podido usar sus ajustes guardados. Las ventas continúan.",
+          ? "Scheduled backups are off because this box couldn't use the saved settings. Existing backups aren't affected. Check the scheduled backup settings and turn backups on again."
+          : "Las copias programadas están desactivadas porque este servidor no ha podido usar los ajustes guardados. Las copias que ya tienes no se ven afectadas. Revisa los ajustes de las copias programadas y vuelve a activarlas.",
       );
     });
   }
