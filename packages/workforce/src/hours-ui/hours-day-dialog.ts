@@ -760,18 +760,25 @@ export class HoursDayDialog extends LitElement {
         ${this.#t(attendanceStatusKey(item.status))}${item.declineReason ? html` · ${quote(item.declineReason)}` : nothing}
       </small>`;
     }
+    const waiting = item.status === "waiting-worker";
+    const parts = [
+      item.keptByName
+        ? this.#t(item.noHours ? "attendance.counted_none" : "attendance.kept_by", {
+            manager: item.keptByName,
+          })
+        : this.#t(attendanceStatusKey(item.status, !this.manager)),
+    ];
+    if (waiting) parts.push(requestedTimes(item, this.locale));
+    if (item.selfApproved) parts.push(this.#t("attendance.self_approved"));
+    if (!item.keptByName && item.reason)
+      parts.push(waiting ? this.#t("hours.quoted_reason", { reason: item.reason }) : item.reason);
+    const suffix =
+      item.keptByName && item.status === "overtaken"
+        ? " " + this.#t(attendanceStatusKey(item.status))
+        : "";
     return html`<small data-item=${item.id}
-      >${
-        item.keptByName
-          ? this.#t(item.noHours ? "attendance.counted_none" : "attendance.kept_by", {
-              manager: item.keptByName,
-            })
-          : this.#t(attendanceStatusKey(item.status, !this.manager))
-      }${item.status === "waiting-worker" ? html`&nbsp;· ${requestedTimes(item, this.locale)}` : nothing}
-      ${item.selfApproved ? html` · ${this.#t("attendance.self_approved")}` : nothing}
-      ${item.keptByName && item.status === "overtaken" ? html` ${this.#t(attendanceStatusKey(item.status))}` : nothing}
-      ${!item.keptByName && item.reason ? html`&nbsp;· ${item.status === "waiting-worker" ? this.#t("hours.quoted_reason", { reason: item.reason }) : item.reason}` : nothing}
-    </small>`;
+      >${parts.join(waiting ? "\u00a0· " : " · ")}${suffix}</small
+    >`;
   }
 
   #t(key: keyof typeof hoursViewEnglish, values?: Record<string, string>): string {

@@ -101,18 +101,11 @@ it("keeps a manager on their own figures even with another person's ID", async (
   const day = "2026-01-05";
   const [dept] = await suite.db.select().from(departments).where(eq(departments.active, true));
   await withTransaction(suite.db, (tx) =>
-    saveTipChoice(tx, dept!.id, day, {
-      method: "equal",
-      from: day,
-      personIds: [venue.personId],
-    }),
+    saveTipChoice(tx, dept!.id, day, { method: "equal", from: day, personIds: [venue.personId] }),
   );
   const device = deviceId(venue.deviceId);
-  const { orderId } = await seedOpenOrder(
-    suite.db,
-    { deviceId: device, nodeId: venue.cfg.nodeId },
-    1,
-  );
+  const origin = { deviceId: device, nodeId: venue.cfg.nodeId };
+  const { orderId } = await seedOpenOrder(suite.db, origin, 1);
   await seedBillPayment(
     suite.db,
     { workingOrderId: orderId, deviceId: device },
@@ -131,6 +124,7 @@ it("keeps a manager on their own figures even with another person's ID", async (
   expect(await (await read(query)).json()).toMatchObject({
     totals: { personId: venue.personId, tips: 600 },
   });
+  expect(daily).toHaveBeenCalledOnce();
   const session = await withTransaction(suite.db, (tx) =>
     loginWithPin(tx, { deviceId: venue.deviceId, personId: owner!.id, pin: "1234" }),
   );
@@ -140,10 +134,11 @@ it("keeps a manager on their own figures even with another person's ID", async (
   const body = await response.json();
   expect(body).toMatchObject({
     personId: owner!.id,
-    totals: { personId: owner!.id, tips: 0, canOpenContract: false, month: { workedMinutes: 0 } },
-  });
-  expect(body).toMatchObject({
     totals: {
+      personId: owner!.id,
+      tips: 0,
+      canOpenContract: false,
+      month: { workedMinutes: 0 },
       runs: [{ employmentIds: [contract], owed: { totalMinutes: 0 }, holidays: { year: 2026 } }],
     },
   });

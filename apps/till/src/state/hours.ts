@@ -87,7 +87,7 @@ export class HoursController {
       abort = () => reject(new DOMException("Hours read stopped or timed out", "AbortError"));
       request.signal.addEventListener("abort", abort, { once: true });
     });
-    const stopWatching = previous
+    const stopWatching = this.#snapshot.view
       ? undefined
       : watchFirstRead((firstRead) => {
           if (!current()) return;

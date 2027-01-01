@@ -1218,7 +1218,7 @@ it("shows the proposed times once while waiting for you without counting them as
   const { el } = await mount({ view, dashboard: true });
   const text = el.shadowRoot!.textContent!;
   expect(text).toContain("Waiting for you");
-  expect(text).toContain("“Late finish”");
+  expect(text).toContain("19:00\u00a0· “Late finish”");
   expect(text).toContain("0 min");
   expect(text.match(/10:00–19:00/g)).toEqual(["10:00–19:00"]);
 });

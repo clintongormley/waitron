@@ -2305,8 +2305,8 @@ it("removes a cancelled holiday from the address on refresh", async () => {
   expect(footer?.error).toContain("That absence could not be found");
 });
 
-it("keeps future contracts off today's card and identifies the previous job without payroll actions", async () => {
-  const { el } = await mount({ ending: "2026-10-10" });
+it.each([270, 0])("labels ended work owing %i min", async (owedMinutes) => {
+  const { el } = await mount({ ending: "2026-10-10", owedMinutes });
   const data = await el.request<PersonHoursTotals>(
     "/management-api/attendance/totals/worker?month=2026-10",
     "GET",

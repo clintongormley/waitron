@@ -835,19 +835,19 @@ it("Open totals and Back keep my week across New Year", async () => {
   await userEvent.click(card()!.shadowRoot!.querySelector("wt-button")!);
   await expect.poll(() => location.pathname).toBe(parent + "/window/1");
   expect(dialogOpenUnder(card()!)).toBe(true);
-  expect(f.api.getHours).toHaveBeenLastCalledWith(
-    { kind: "week" },
-    expect.objectContaining({ tips: true }),
-  );
+  expect(f.api.getHours.mock.calls.at(-1)).toMatchObject([week.selection, { tips: true }]);
   await expect.poll(() => card()!.shadowRoot!.textContent).toContain("€6.00");
   expect(card()!.shadowRoot!.textContent).not.toMatch(/Add to payroll|Correct/);
   await pressBack(f.el);
   await settledAt(index, parent);
   expect(dialogOpenUnder(card()!)).toBe(false);
-  expect(screen(f.el)!.view?.period.start).toBe("2025-12-29");
+  const el = screen(f.el)!;
+  expect(el.view?.period.start).toBe("2025-12-29");
+  el.dispatchEvent(new CustomEvent("hours-select", { detail: { selection: week.selection } }));
+  expect(f.api.getHours.mock.calls.at(-1)![1]).not.toHaveProperty("tips");
 });
 
-it("hides stale balances after a failed refresh until Retry succeeds", async () => {
+it.each(["refresh", "totals"])("Retry hides stale %s", async (read) => {
   const f = await clockApp({ state: clockState("working", "in") });
   await signIn(f.el);
   await working(f.el);
@@ -856,18 +856,19 @@ it("hides stale balances after a failed refresh until Retry succeeds", async () 
   const card = () => el.querySelector("till-hours-balance");
   await vi.waitFor(() => expect(card()).not.toBeNull());
   f.api.getHours.mockRejectedValueOnce({ code: "attendance.read_failed" });
-  el.dispatchEvent(new CustomEvent("hours-select", { detail: { selection: { kind: "week" } } }));
-  const retry = await vi.waitFor(() => {
-    const button = el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
-    expect(button).not.toBeNull();
-    return button!;
-  });
+  if (read === "totals") await userEvent.click(card()!.shadowRoot!.querySelector("wt-button")!);
+  else
+    el.dispatchEvent(new CustomEvent("hours-select", { detail: { selection: { kind: "week" } } }));
+  const retry = () => el.shadowRoot!.querySelector("[data-first-read-retry]");
+  await expect.poll(retry).toBeTruthy();
   expect(card()).toBeNull();
   const held = deferred<PersonHours>();
   f.api.getHours.mockReturnValueOnce(held.promise);
-  await userEvent.click(retry);
+  await userEvent.click(retry()!);
   await el.updateComplete;
   expect(card()).toBeNull();
+  await expect.poll(() => el.shadowRoot!.querySelector(".first-content-read")).toBeTruthy();
+  expect(f.api.getHours.mock.calls.at(-1)![1]).not.toHaveProperty("tips");
   held.resolve(hoursView({ selection: { kind: "week" } }));
   await vi.waitFor(() => expect(card()).not.toBeNull());
 });

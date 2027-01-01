@@ -509,7 +509,8 @@ function endedCard(run: Run, choice: Choice | undefined, locale: string) {
   const { ending, holidays: h, owed, countFrom } = run;
   const t = hoursText.bind(null, locale);
   const amount = owedToday(owed.totalMinutes, h, locale);
-  if (!ending || ending < countFrom || (!amount && h.unknown === null)) return nothing;
+  if (!ending || (choice && (ending < countFrom || (!amount && h.unknown === null))))
+    return nothing;
   return html`<wt-card raised>
     <div slot="header">${t("hours.ended")}</div>
     <div class="ended-pay">
