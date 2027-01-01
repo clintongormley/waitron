@@ -3249,7 +3249,7 @@ every sale, order, kitchen send and clock-in is refused, even one whose own save
   shared till and a refused sign-in keeps the next shift out. The payment routes can answer replays (below). The payment previews (whole bill and Pay
   for items) are refused inside, where their payment refuses a new one, so staff see the refusal
   before charging a card. The sale preview (`/api/sale-preview`) and
-  other previews save nothing of their own. A refused send-preview would turn into the till's
+  other previews stay open because they save nothing of their own. A refused send-preview would turn into the till's
   generic table error and the round would never be sent, so the kitchen send itself is what is
   refused. Open on the device mount (`DEVICE_OPEN_WHILE_DISK_FULL`, `device-api.ts`): the device's
   own joining, zones, equipment, active profile and battery. The schedule mount opens nothing. Each

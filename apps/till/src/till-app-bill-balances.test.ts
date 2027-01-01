@@ -67,7 +67,7 @@ import {
 } from "./widgets/test-helpers.js";
 import { TillApp } from "./till-app.js";
 import { SUBMIT_RETRY_PAUSE_MS } from "./state/draft-sync.js";
-import { currentLocale, setLocale, t } from "./i18n/t.js";
+import { currentLocale, fill, setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js";
@@ -1521,8 +1521,10 @@ describe("till-app: a partly paid order at the counter", () => {
     expect(dialog(el)).not.toBeNull();
   });
 
-  it("keeps payment closed after a missing replacement on a saved bill edit", async () => {
-    const updateWorkingOrder = vi.fn().mockRejectedValue({ code: "station.no_replacement" });
+  it("keeps payment closed when no station can make the dish on a saved bill edit", async () => {
+    const updateWorkingOrder = vi
+      .fn()
+      .mockRejectedValue({ code: "station.no_default", status: 409, dishes: "Beer" });
     const previewSale = vi.fn().mockResolvedValue({ stations: [] });
     const el = await retrieved({ updateWorkingOrder, previewSale });
     const c = counter(el);
@@ -1547,6 +1549,9 @@ describe("till-app: a partly paid order at the counter", () => {
     expect(payRest(el)).not.toBeNull();
     emit(c, "counter-bill-pay", {});
     await flush(el);
+    expect(appRefusal(el)?.textContent).toContain(
+      fill(t("station.no_default_named"), { dishes: "Beer" }),
+    );
     expect(updateWorkingOrder).toHaveBeenCalledOnce();
     expect(previewSale).not.toHaveBeenCalled();
     expect(dialog(el)).toBeNull();

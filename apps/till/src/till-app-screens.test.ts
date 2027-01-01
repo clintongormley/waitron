@@ -1865,7 +1865,7 @@ describe("till-app", () => {
         expect(ticket(el)).not.toBeNull();
       });
 
-      it("does not ask the counter dead-end question when a table bill opens Pay", async () => {
+      it("does not preview a counter sale when a table bill opens Pay", async () => {
         const previewSale = vi.fn();
         const { el } = await mountApp({
           getTablesState: vi.fn().mockResolvedValue([openTable]),

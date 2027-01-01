@@ -428,7 +428,7 @@ it.each([
   ["pay", "takeaway"],
   ["place", "takeaway"],
 ] as const)(
-  "answers the %s dead-end check for a fresh Counter basket (%s)",
+  "answers the %s sale preview request for a fresh Counter basket (%s)",
   async (step, dining) => {
     const body = await freshBasket(dining);
     const response = await previewSale({
@@ -464,7 +464,7 @@ it("refuses a fresh set-menu preflight with the wrong dining choice for its zone
 });
 
 it.each(["eat_in", "takeaway"] as const)(
-  "answers the dead-end check for a held Counter basket (%s)",
+  "answers the sale preview request for a held Counter basket (%s)",
   async (dining) => {
     const body = await freshBasket(dining);
     const held = {

@@ -9281,7 +9281,6 @@ describe("A1208 a retrieved counter order's portions", () => {
     await flush(mounted.el);
     return { el: mounted.el, c, updateWorkingOrder };
   }
-  /** What the tender panel asks before it takes a payment: the counter's dead-end question. */
   const askBeforeTender = (c: TillCounterScreen) =>
     emit(c.shadowRoot!.querySelector("till-tender-pay")!, "check-before-tender", {
       resolve: () => undefined,

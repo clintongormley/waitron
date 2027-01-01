@@ -224,9 +224,11 @@ describe("till-app", () => {
     );
   });
 
-  it("does not repeat Place after a missing replacement", async () => {
+  it("does not repeat Place when no station can make the dish", async () => {
     const previewSale = vi.fn().mockResolvedValue({ stations: [] });
-    const placeOrder = vi.fn().mockRejectedValue({ code: "station.no_replacement" });
+    const placeOrder = vi
+      .fn()
+      .mockRejectedValue({ code: "station.no_default", status: 409, dishes: "Coffee" });
     const { el } = await mountApp({
       zonePolicy: { serviceMode: "ticket_then_pay" },
       getTill: vi.fn().mockResolvedValue({ ...till, orderFlow: "ticket_then_pay" }),
@@ -238,6 +240,9 @@ describe("till-app", () => {
     await flush(el);
     emit(c, "place-order");
     await flush(el);
+    expect(alertShown(el)?.textContent).toContain(
+      fill(t("station.no_default_named"), { dishes: "Coffee" }),
+    );
     expect(currentApi.parkOrder).toHaveBeenCalledOnce();
     expect(placeOrder).toHaveBeenCalledOnce();
     expect(previewSale).toHaveBeenCalledOnce();
@@ -282,7 +287,7 @@ describe("till-app", () => {
   });
 
   it.each(["prepay", "ticket_then_pay", "ticket_then_pay"] as const)(
-    "%s asks before paying a counter order and skips the dialog when the server says it sends nothing",
+    "%s previews the basket before opening payment when nothing needs sending",
     async (orderFlow) => {
       const previewSale = vi.fn().mockResolvedValue({
         sends: false,
@@ -299,7 +304,7 @@ describe("till-app", () => {
       tenderPay(el).shadowRoot!.querySelector<HTMLElement>("[data-counter-pay]")!.click();
       await flush(el);
       expect(previewSale).toHaveBeenCalledWith(expect.objectContaining({ step: "pay" }));
-      expect(el.shadowRoot!.querySelector("till-dead-ends-dialog")).toBeNull();
+      expect(previewSale).toHaveBeenCalledOnce();
       expect(el.shadowRoot!.querySelector("till-bill-pay-dialog")).not.toBeNull();
     },
   );
@@ -478,10 +483,12 @@ describe("till-app", () => {
   );
 
   it.each(["cash", "card"])(
-    "does not repeat %s payment after a missing replacement",
+    "does not repeat %s payment when no station can make the dish",
     async (method) => {
       const previewSale = vi.fn().mockResolvedValue({ stations: [] });
-      const pay = vi.fn().mockRejectedValue({ code: "station.no_replacement" });
+      const pay = vi
+        .fn()
+        .mockRejectedValue({ code: "station.no_default", status: 409, dishes: "Coffee" });
       const { el } = await mountApp({
         previewSale,
         [method === "cash" ? "recordSale" : "pay"]: pay,
@@ -493,6 +500,9 @@ describe("till-app", () => {
       if (method === "cash") emit(c, "confirm-payment", { method, amount: "5" });
       else emit(c, "collect-card", {});
       await flush(el);
+      expect(alertShown(el)?.textContent).toContain(
+        fill(t("station.no_default_named"), { dishes: "Coffee" }),
+      );
       expect(pay).toHaveBeenCalledOnce();
       expect(currentApi.updateWorkingOrder).not.toHaveBeenCalled();
       expect(previewSale).not.toHaveBeenCalled();
@@ -500,9 +510,11 @@ describe("till-app", () => {
     },
   );
 
-  it("keeps the basket after a missing replacement on Hold", async () => {
+  it("keeps the basket when no station can make the dish on Hold", async () => {
     const previewSale = vi.fn().mockResolvedValue({ stations: [] });
-    const updateWorkingOrder = vi.fn().mockRejectedValue({ code: "station.no_replacement" });
+    const updateWorkingOrder = vi
+      .fn()
+      .mockRejectedValue({ code: "station.no_default", status: 409, dishes: "Coffee" });
     const { el } = await mountApp({ updateWorkingOrder, previewSale });
     const c = await toCounter(el);
     emit(c, "retrieve-order", { id: "wo-1" });
@@ -510,6 +522,9 @@ describe("till-app", () => {
     c.store.addProduct(coffee, "1");
     emit(c, "park-order", { label: "Table 4" });
     await flush(el);
+    expect(alertShown(el)?.textContent).toContain(
+      fill(t("station.no_default_named"), { dishes: "Coffee" }),
+    );
     expect(c.store.lines).toHaveLength(2);
     expect(updateWorkingOrder).toHaveBeenCalledOnce();
     expect(previewSale).not.toHaveBeenCalled();

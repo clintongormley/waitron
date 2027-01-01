@@ -176,7 +176,6 @@ it("keeps a confirmed draft when no station can make its dish", async () => {
   expect(draft(el).sending).toBe(false);
   expect(draft(el).lines).toHaveLength(1);
   expect(submit).toHaveBeenCalledOnce();
-  expect(tableOrder(el)!.shadowRoot!.querySelector("till-dead-ends-section")).toBeNull();
 });
 
 it.each(["product.unavailable", "product.variant_unavailable"])(

@@ -2348,8 +2348,6 @@ describe("till-app: comping a stored counter order", () => {
     emit(counter(el), "place-order");
     await flush(el);
 
-    // The first save's read-back left the basket as stored, so there is nothing to save again; the
-    // dead-end check, which a replay skips, shows the third Place is a fresh attempt.
     expect(updateWorkingOrder).toHaveBeenCalledOnce();
     expect(previewSale).toHaveBeenCalledTimes(2);
     expect(placeOrder).toHaveBeenCalledTimes(3);

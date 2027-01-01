@@ -407,7 +407,9 @@ describe("W69 unassigned table draft", () => {
 });
 
 it("shows a refused sent dish edit without asking for a station or retrying", async () => {
-  const updateOrderLine = vi.fn().mockRejectedValue({ code: "station.no_replacement" });
+  const updateOrderLine = vi
+    .fn()
+    .mockRejectedValue({ code: "station.no_default", status: 409, dishes: "Beer" });
   const previewSale = vi.fn(() => new Promise(() => {}));
   const { el } = await mountApp({ updateOrderLine, previewSale });
   const order = await openTable(el);
@@ -420,7 +422,7 @@ it("shows a refused sent dish edit without asking for a station or retrying", as
   });
   await flush(el);
   expect(previewSale).not.toHaveBeenCalled();
-  expect(banner(el)!.textContent).toContain(t("table.error"));
+  expect(banner(el)!.textContent).toContain("No prep station can make Beer.");
   expect(updateOrderLine).toHaveBeenCalledOnce();
 });
 
