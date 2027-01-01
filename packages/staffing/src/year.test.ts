@@ -382,9 +382,16 @@ it("keeps the original carry after leave is taken and shows people in a past yea
     .returning();
   const profileId = profile!.id;
   const country = await withTransaction(suite.db, readCountryWork);
-  await suite.db
-    .insert(ruleProfileVersions)
-    .values({ profileId, startsOn, figures: { ...country.profileStart, holidayDays: 12 } });
+  await suite.db.insert(ruleProfileVersions).values({
+    profileId,
+    startsOn,
+    figures: {
+      ...country.profileStart,
+      holidayDays: 12,
+      fullTimeYearMinutes: 1800 * 60,
+      maxAdditionalYearBasisPoints: 2000,
+    },
+  });
   await suite.db
     .insert(employmentTerms)
     .values({ employmentId, startsOn, profileId, fullTime: false, minutesPerWeek: 1680 });
@@ -409,7 +416,12 @@ it("keeps the original carry after leave is taken and shows people in a past yea
     ],
   });
   expect((await read(2026)).people).toMatchObject([
-    { personId: ana, holidays: { used: 2, total: 12, carried: 11 } },
+    {
+      personId: ana,
+      holidays: { used: 2, total: 12, carried: 11 },
+      contractMinutes: (1260 - 11 * 4) * 60,
+      limitMinutes: 252 * 60,
+    },
   ]);
   expect((await read(2027)).people).toMatchObject([
     { personId: ana, holidays: { used: 0, total: 12, carried: 0 } },

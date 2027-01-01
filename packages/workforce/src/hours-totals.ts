@@ -7,6 +7,7 @@ import { readContractPay } from "./contract-pay.js";
 import { extraHour, holidayDayPay, hoursInYear, roundCents } from "./work-cost.js";
 import { readApprovedLeave, type ApprovedDay } from "./approved-leave.js";
 import {
+  contractedWeekMinutes,
   contractHours,
   calendarDays,
   unroundedMinutes,
@@ -708,6 +709,7 @@ export async function readSeasonContracts(
         start: year + "-01-01",
         end: year + 1 + "-01-01",
       });
+      let runMinutes = 0;
       for (const { from, before, rules } of annual) {
         if (
           (rules.figures ?? country.noProfile).extraHours.kind !== "paid" ||
@@ -716,7 +718,7 @@ export async function readSeasonContracts(
           paidOnly = false;
         const months = monthsInYear(year, from, before);
         const minutes = ((hoursInYear(rules, country) ?? 0) * months) / 12;
-        contractMinutes += minutes;
+        runMinutes += minutes;
         if (!rules.fullTime) {
           const share = (rules.figures ?? country.noProfile).maxAdditionalYearBasisPoints;
           if (share !== null) limitMinutes = (limitMinutes ?? 0) + (minutes * share) / 10000;
@@ -755,7 +757,13 @@ export async function readSeasonContracts(
       const { result, brought } = holidayCalculation(venue, person, run, true).holidaysOf(year);
       holidays.used += result.taken + result.booked;
       holidays.total += result.forYear + result.corrected;
-      holidays.carried += sum(brought, ({ days }) => Math.max(0, days ?? 0));
+      const carried = sum(brought, ({ days }) => Math.max(0, days ?? 0));
+      holidays.carried += carried;
+      const weeklyMinutes = contractedWeekMinutes(annual) ?? 0;
+      contractMinutes += Math.max(
+        0,
+        runMinutes - unroundedMinutes(weeklyMinutes, carried, 0, country),
+      );
       const parts = periods.flatMap(({ start, end }) =>
         contractParts({ ...data, contracts }, personId, { start, end: addDay(end, 1) }),
       );
