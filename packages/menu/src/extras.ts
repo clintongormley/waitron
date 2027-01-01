@@ -1,3 +1,4 @@
+import { prepareNameReview, splitNameReview } from "./content-translations.js";
 import { and, eq, inArray } from "drizzle-orm";
 import {
   extraListItems,
@@ -334,22 +335,29 @@ export async function updateExtraList(
   value: unknown,
   fallbackLanguage: string,
 ): Promise<ExtraList> {
-  const input = parseExtraListInput(value);
+  const { body: fields, reviewedNames } = splitNameReview(value);
+  const input = parseExtraListInput(fields);
   // The caller's id does not come through the contract, so it is lower-cased here: `writeItems`
   // compares it in JavaScript against a stored `list_id`.
   const extraListId = callerListId.toLowerCase();
   const stored = await getExtraList(tx, extraListId);
-  const body = value as { customerName?: Record<string, string> | null };
-  input.customerName =
-    body.customerName === undefined
-      ? stored.customerName
-      : mergeOptionalTranslations(
-          stored.customerName,
-          body.customerName,
-          await readContentLanguages(tx, fallbackLanguage),
-        );
+  const body = fields as { customerName?: Record<string, string> | null };
+  let settle;
+  if (body.customerName === undefined && reviewedNames === undefined) {
+    input.customerName = stored.customerName;
+  } else {
+    const config = await readContentLanguages(tx, fallbackLanguage);
+    input.customerName =
+      body.customerName === undefined
+        ? stored.customerName
+        : mergeOptionalTranslations(stored.customerName, body.customerName, config);
+    settle = await prepareNameReview(tx, reviewedNames, config, [
+      { kind: "extra_list", id: extraListId, customerName: input.customerName },
+    ]);
+  }
   await tx.update(extraLists).set(listValues(input)).where(eq(extraLists.id, extraListId));
   await writeItems(tx, extraListId, input);
+  await settle?.();
   return getExtraList(tx, extraListId);
 }
 

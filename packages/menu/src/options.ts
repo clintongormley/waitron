@@ -1,3 +1,4 @@
+import { prepareNameReview, splitNameReview } from "./content-translations.js";
 import { alias } from "drizzle-orm/sqlite-core";
 import { and, eq, inArray, notInArray } from "drizzle-orm";
 import { optionLabels, optionLists, productModifiers, type Transaction } from "@waitron/db";
@@ -240,10 +241,21 @@ export async function updateOptionList(
   // Stored ids are lower-case and an id column compares byte for byte (packages/shared/src/ids.ts).
   const optionListId = callerListId.toLowerCase();
   const stored = await getOptionList(tx, optionListId);
-  const input = parseOptionListInput(value, stored.labels);
-  normalizeNames(input, value, await readContentLanguages(tx, fallbackLanguage), stored);
+  const { body, reviewedNames } = splitNameReview(value);
+  const input = parseOptionListInput(body, stored.labels);
+  const config = await readContentLanguages(tx, fallbackLanguage);
+  normalizeNames(input, body, config, stored);
+  const settle = await prepareNameReview(tx, reviewedNames, config, [
+    { kind: "option_list", id: optionListId, customerName: input.customerName },
+    ...input.labels.map(({ id, customerName }) => ({
+      kind: "option_label" as const,
+      id,
+      customerName,
+    })),
+  ]);
   await tx.update(optionLists).set(listValues(input)).where(eq(optionLists.id, optionListId));
   await writeLabels(tx, optionListId, input);
+  await settle?.();
   return getOptionList(tx, optionListId);
 }
 

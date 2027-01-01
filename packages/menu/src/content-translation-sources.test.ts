@@ -182,7 +182,7 @@ async function optionLabelItem(names: Names): Promise<Item & { listId: string }>
   };
 }
 
-async function extraListItem(names: Names): Promise<Item> {
+async function extraListItem(names: Names) {
   const offered = await app((tx) =>
     createProduct(tx, {
       name: "STAFF extra",
@@ -202,7 +202,11 @@ async function extraListItem(names: Names): Promise<Item> {
     items: [{ productId: offered.id, price: "1.00" }],
   });
   const { id } = await app((tx) => createExtraList(tx, body(names), "es"));
-  return { id, save: (next) => app((tx) => updateExtraList(tx, id, body(next), "es")) };
+  return {
+    id,
+    body,
+    save: (next: Names) => app((tx) => updateExtraList(tx, id, body(next), "es")),
+  };
 }
 
 async function courseItem(names: Names): Promise<Item> {
@@ -719,6 +723,48 @@ describe("a save in the translations window", () => {
       });
       return { kind, id, language, field: "name" as const, expected, text: `${text} fixed` };
     }
+
+    it("settles the extra list correction when saving its items", async () => {
+      const { id, body } = await extraListItem(wrong);
+      const fix = await offerFix("extra_list", id);
+      await app((tx) =>
+        updateExtraList(
+          tx,
+          id,
+          {
+            ...body({ ...wrong, es: fix.text }),
+            reviewedNames: { edits: [fix] },
+          },
+          "es",
+        ),
+      );
+      expect(await cell("extra_list", id, "es")).toMatchObject({ text: "Gmabas fixed" });
+      expect(await cell("extra_list", id)).not.toHaveProperty("was");
+      expect(await fx.db.select().from(contentSuggestions)).toEqual([]);
+    });
+
+    it("settles corrections for the option list and its label together", async () => {
+      const label = newId();
+      const body = (customerName: Names) => optionBody(customerName, [{ id: label, customerName }]);
+      const { id } = await app((tx) => createOptionList(tx, body(wrong), "es"));
+      const edits = [await offerFix("option_list", id), await offerFix("option_label", label)];
+      const saved = await app((tx) =>
+        updateOptionList(
+          tx,
+          id,
+          {
+            ...body({ ...wrong, es: "Gmabas fixed" }),
+            reviewedNames: { edits },
+          },
+          "es",
+        ),
+      );
+      expect(saved.customerName?.es).toBe("Gmabas fixed");
+      expect(saved.labels[0]?.customerName?.es).toBe("Gmabas fixed");
+      expect(await cell("option_list", id)).not.toHaveProperty("was");
+      expect(await cell("option_label", label)).not.toHaveProperty("was");
+      expect(await fx.db.select().from(contentSuggestions)).toEqual([]);
+    });
 
     it("settles a reviewed spelling fix with the product and marks a later typed change", async () => {
       const item = await productItem(wrong);
