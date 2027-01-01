@@ -1400,6 +1400,7 @@ describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
       const box = button(el, "original-delivery")!;
       expect(box.querySelector("strong")!.textContent!.trim()).toBe(heading);
       expect(box.textContent).toContain("Could not check the original print status.");
+      expect(box.hasAttribute("data-warning")).toBe(!originalCompleted);
     },
   );
 

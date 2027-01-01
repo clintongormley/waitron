@@ -22,7 +22,7 @@ import type { TradingContext } from "./trading-context.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 
 /**
- * The sale the till's print request, print status, Retry, handover and delivery status mean for
+ * The sale the till's print request, print status, Retry and delivery status mean for
  * `saleId`, bill `workingOrderId`'s own sale: once the bill has been reopened, the latest version
  * ({@link latestVersionOf}) of the invoice its corrections are filed against; otherwise `saleId`.
  * Copies and emails also send newer corrections ({@link receiptDocumentsOf}).
