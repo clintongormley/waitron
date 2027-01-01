@@ -559,8 +559,9 @@ checks again when stations, zones, devices or profiles change, and every minute.
 
 ## Delete a prep station {#delete-prep-station}
 
-Choose **Delete** from the station's row menu. Check where dishes will go next and which settings
-will be cleared before you confirm. Follow any links under **Before you can delete it** to change
+Choose **Delete** from the station's row menu. Open each station change to see which products
+and zones it affects. The list shows usual stations only. Check which settings will be cleared
+before you confirm. Follow any links under **Before you can delete it** to change
 the route or device profile. Finish any dishes that are still waiting or being prepared, then try again.
 
 ## Choose the language on station paper {#paper-language}

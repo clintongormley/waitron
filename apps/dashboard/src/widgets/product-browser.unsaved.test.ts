@@ -52,7 +52,9 @@ async function fixture(
 ) {
   setLocale("en-GB");
   const api = {
-    previewProductItemsRouting: vi.fn().mockResolvedValue({ moves: [], stations: [], periods: [] }),
+    previewProductItemsRouting: vi
+      .fn()
+      .mockResolvedValue({ moves: [], stations: [], zoneCount: 0 }),
     moveProductItems: vi.fn().mockResolvedValue(undefined),
     deleteProductItems: vi.fn().mockResolvedValue(undefined),
     summariseFolders: vi.fn().mockResolvedValue([counts]),

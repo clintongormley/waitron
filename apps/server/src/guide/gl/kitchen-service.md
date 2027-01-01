@@ -587,8 +587,9 @@ dispositivos ou os perfís.
 
 ## Eliminar unha estación de preparación {#delete-prep-station}
 
-Escolle **Elimina…** no menú da fila da estación. Antes de confirmar, comproba onde irán os
-pratos e que axustes se borrarán. Segue as ligazóns de **Antes de eliminala** para cambiar
+Escolle **Elimina…** no menú da fila da estación. Abre cada cambio de estación para ver a que
+produtos e zonas afecta. A lista só mostra as estacións habituais. Antes de confirmar, comproba
+que axustes se borrarán. Segue as ligazóns de **Antes de eliminala** para cambiar
 a ruta ou o perfil do dispositivo. Remata os pratos que sigan na cola ou en preparación e volve tentalo.
 
 ## Escoller o idioma dos impresos da estación {#paper-language}

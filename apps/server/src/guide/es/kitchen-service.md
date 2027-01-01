@@ -611,8 +611,9 @@ perfiles, y cada minuto.
 
 ## Eliminar una estación de preparación {#delete-prep-station}
 
-Elige **Eliminar** en el menú de la estación. Antes de confirmar, revisa adónde irán los platos y
-qué ajustes se quitarán. Usa los enlaces de **Antes de poder eliminarla** para cambiar la ruta o el
+Elige **Eliminar** en el menú de la estación. Abre cada cambio de estación para ver a qué productos
+y zonas afecta. La lista solo muestra las estaciones habituales. Antes de confirmar, revisa qué
+ajustes se quitarán. Usa los enlaces de **Antes de poder eliminarla** para cambiar la ruta o el
 perfil del dispositivo. Termina los platos que sigan pendientes o en preparación y vuelve a intentarlo.
 
 ## Elige el idioma del papel de estación {#paper-language}

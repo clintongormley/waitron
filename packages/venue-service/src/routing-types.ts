@@ -89,7 +89,6 @@ export interface ProductItemsRoutingPreview {
   zoneCount: number;
   moves: RoutingMove[];
   stations: { id: string; name: string }[];
-  periods: { id: string; name: string; departmentName: string }[];
 }
 
 /** A period a routing line can name, with the products its menus reach, variants by parent. */

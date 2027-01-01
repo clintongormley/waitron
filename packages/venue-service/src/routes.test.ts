@@ -4291,7 +4291,6 @@ describe("folder routing preview route", () => {
       zoneCount: 1,
       moves: [],
       stations: [{ id: f.stationId, name: "Terrace bar" }],
-      periods: [],
     });
     expect(await db.all(sql`select distinct last_seen_at from dashboard_sessions`)).toEqual([
       { last_seen_at: lastSeen },

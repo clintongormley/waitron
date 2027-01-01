@@ -18,7 +18,6 @@ it.each(["en", "es"] as const)("names the station and No preparation in %s", (lo
     removes: [],
     routes: {
       zoneCount: 1,
-      periods: [],
       stations: [{ id: "bar", name: "Bar" }],
       moves: [
         {

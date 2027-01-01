@@ -537,7 +537,6 @@ async function usualRoutingMoves(
     moves,
     zoneCount: zones.length,
     stations: stations.map(({ id, name }) => ({ id, name })),
-    periods: [],
   };
 }
 

@@ -25,7 +25,6 @@ async function ready(dialog: HTMLElementTagNameMap["wt-delete-dialog"]) {
 
 const routes = (...names: string[]) => ({
   zoneCount: 1,
-  periods: [],
   stations: [
     { id: "bar", name: "Bar" },
     { id: "k", name: "Kitchen" },

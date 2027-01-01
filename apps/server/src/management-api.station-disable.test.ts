@@ -158,7 +158,6 @@ const burgerFallback = () => ({
     { id: grill, name: "Grill" },
     { id: bar, name: "Bar" },
   ]),
-  periods: [],
   moves: expect.arrayContaining(
     [v.tables.zoneId, v.counter.zoneId].map((zoneId) => ({
       productId: v.productId("Burger"),

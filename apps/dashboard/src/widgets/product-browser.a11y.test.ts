@@ -141,7 +141,7 @@ describe.each(["light", "dark"] as const)("menu browser (%s)", (theme) => {
                 },
               ],
               stations: [{ id: "bar", name: "Bar" }],
-              periods: [],
+              zoneCount: 0,
             }),
             createCategory: vi.fn(),
             summariseFolders: vi

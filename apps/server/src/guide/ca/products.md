@@ -183,8 +183,9 @@ a una categoria, canvia primer a **Arbre**. La categoria principal també ajuda 
 va un plat, com s’explica més avall.
 
 Per deixar elements en una subcategoria, obre les categories superiors abans de començar a arrossegar.
-Quan deixes anar productes o categories, s’obre la finestra Mou amb la destinació seleccionada. Revisa
-els canvis d’estació de preparació, si n’hi ha, i tria **Mou** per desar. També pots deixar-los anar a
+Quan deixes anar productes o categories, s’obre la finestra Mou amb la destinació seleccionada. Obre
+cada canvi d’estació per veure quins productes i zones afecta. La llista només mostra les
+estacions habituals. Tria **Mou** per desar. També pots deixar-los anar a
 **Tots els productes** per treure els elements de la seva categoria. Revisa també els canvis d’estació quan obres
 **Mou a…** des de la barra d’eines.
 

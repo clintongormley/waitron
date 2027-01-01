@@ -61,7 +61,7 @@ describe("DashboardApi", () => {
     expect(fetchImpl.mock.calls[0]![1].method).toBe("GET");
   });
   it("reads a folder routing preview through its dedicated read-only POST", async () => {
-    const answer = { moves: [], stations: [{ id: "s", name: "Kitchen" }], periods: [] };
+    const answer = { moves: [], stations: [{ id: "s", name: "Kitchen" }], zoneCount: 0 };
     const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(answer));
     const onSuccess = vi.fn();
     const api = new DashboardApi("", fetchImpl, undefined, onSuccess);

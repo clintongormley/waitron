@@ -1,6 +1,6 @@
 import { css, html } from "lit";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
-import type { ProductItemsRoutingPreview, RoutingMove } from "../routing-types.js";
+import type { ProductItemsRoutingPreview, RoutingModel, RoutingMove } from "../routing-types.js";
 import "@waitron/ui/src/components/wt-disclosure.js";
 import "@waitron/ui/src/components/wt-data-table.js";
 import { groupRoutingMoves, type RouteTarget } from "../routing.js";
@@ -33,7 +33,7 @@ export const routingPreviewStyles = css`
 `;
 
 export function previewPeriodNames(
-  periods: ProductItemsRoutingPreview["periods"],
+  periods: RoutingModel["periods"],
   ids: readonly string[],
 ): string {
   const selected = new Set(ids);
@@ -62,7 +62,7 @@ export function previewTo(move: RoutingMove, targetName: (target: RouteTarget) =
     ? targetName(move.to)
     : t(move.toNoReplacement ? "prep.no_replacement" : "prep.no_station");
 }
-function moveName(move: RoutingMove, periods: ProductItemsRoutingPreview["periods"]): string {
+function moveName(move: RoutingMove, periods: RoutingModel["periods"]): string {
   const name = move.dish
     ? format("prep.preview_extra", { extra: move.productName, dish: move.dish.productName })
     : move.variantOf
@@ -79,7 +79,9 @@ function moveName(move: RoutingMove, periods: ProductItemsRoutingPreview["period
       });
 }
 
-export function routingPreviewTable(preview: Omit<ProductItemsRoutingPreview, "zoneCount">) {
+export function routingPreviewTable(
+  preview: Pick<RoutingModel, "periods" | "stations"> & { moves: RoutingMove[] },
+) {
   if (preview.moves.length === 0) return emptyReadMessage(t("prep.preview_none"));
   const targetName = (target: RouteTarget) =>
     target.kind === "no_preparation"

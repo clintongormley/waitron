@@ -91,7 +91,7 @@ export async function mountBrowser(overrides: Partial<ProductBrowser> = {}) {
   const api = {
     previewProductItemsRouting: vi
       .fn()
-      .mockResolvedValue({ zoneCount: 0, moves: [], stations: [], periods: [] }),
+      .mockResolvedValue({ zoneCount: 0, moves: [], stations: [] }),
     moveProductItems: vi.fn().mockResolvedValue(undefined),
     deleteProductItems: vi.fn().mockResolvedValue(undefined),
     countProductMenus: vi.fn().mockResolvedValue(0),
@@ -443,7 +443,6 @@ it("a real pointer drop previews a product's station change before moving it", a
       { id: "bar", name: "Bar" },
       { id: "kitchen", name: "Kitchen" },
     ],
-    periods: [],
   });
   await vi.waitFor(() => expect(confirm.disabled).toBe(false));
   const changes = dialog(el)!.querySelector('[data-test="routing-preview-table"]')!;
@@ -595,7 +594,6 @@ it("previews a mixed drop in Food before moving the selected group", async () =>
       { id: "bar", name: "Bar" },
       { id: "kitchen", name: "Kitchen" },
     ],
-    periods: [],
   });
   await vi.waitFor(() => expect(confirm.disabled).toBe(false));
   const changes = dialog(el)!.querySelector('[data-test="routing-preview-table"]')!;
@@ -3287,7 +3285,7 @@ it("previews a product-only Move to the top level before allowing confirmation",
     selection: { productIds: ["cola"], categoryIds: [] },
     to: null,
   });
-  resolvePreview({ zoneCount: 0, moves: [], stations: [], periods: [] });
+  resolvePreview({ zoneCount: 0, moves: [], stations: [] });
   await vi.waitFor(() => expect(confirm.disabled).toBe(false));
   expect(el.api.moveProductItems).not.toHaveBeenCalled();
   await press(el, "confirm");
@@ -6190,7 +6188,7 @@ it("previews the current folder move, ignores replaced reads and waits before co
   expect(confirm().disabled).toBe(true);
   await destination(el, "top");
   await vi.waitFor(() => expect(reads).toHaveLength(2));
-  reads[0]!({ zoneCount: 0, moves: [], stations: [], periods: [] });
+  reads[0]!({ zoneCount: 0, moves: [], stations: [] });
   await el.updateComplete;
   expect(confirm().disabled).toBe(true);
   const cola = {
@@ -6210,7 +6208,6 @@ it("previews the current folder move, ignores replaced reads and waits before co
       { id: "bar", name: "Bar" },
       { id: "kitchen", name: "Kitchen" },
     ],
-    periods: [],
   });
   await vi.waitFor(() => expect(confirm().disabled).toBe(false));
   const preview = el.shadowRoot!.querySelector('[data-test="routing-preview-table"]')!;
@@ -6229,7 +6226,7 @@ it("previews the current folder move, ignores replaced reads and waits before co
   await vi.waitFor(() => expect(reads).toHaveLength(3));
   expect(confirm().disabled).toBe(true);
   expect(el.shadowRoot!.querySelector("wt-modal")!.getAttribute("size")).toBe("compact");
-  reads[2]!({ zoneCount: 0, moves: [], stations: [], periods: [] });
+  reads[2]!({ zoneCount: 0, moves: [], stations: [] });
   await vi.waitFor(() => expect(confirm().disabled).toBe(false));
   await userEvent.click(confirm());
   await vi.waitFor(() =>
@@ -6350,7 +6347,6 @@ it("shows grey shapes while a destination's preview loads, never the previous de
       zoneCount: 2,
       moves: [cola],
       stations: [{ id: "kitchen", name: "Kitchen" }],
-      periods: [],
     })
     .mockReturnValueOnce(new Promise(() => {}));
   await selectKeys(el, ["folder:d"]);
@@ -6384,7 +6380,6 @@ it("keeps the preview and Move when the same destination is picked again", async
       },
     ],
     stations: [{ id: "kitchen", name: "Kitchen" }],
-    periods: [],
   });
   await selectKeys(el, ["folder:d"]);
   await press(el, "move");
@@ -6429,7 +6424,6 @@ it("says no product changes in the Move folder window as the shared sentence", a
     zoneCount: 2,
     moves: [],
     stations: [],
-    periods: [],
   });
   await selectKeys(el, ["folder:d"]);
   await press(el, "move");
@@ -6483,7 +6477,6 @@ it("retries a failed folder preview without saving and lets a refused destinatio
       },
     ],
     stations: [{ id: "kitchen", name: "Kitchen" }],
-    periods: [],
   });
   await selectKeys(el, ["folder:d"]);
   await press(el, "move");
@@ -6524,7 +6517,7 @@ it("retries a failed folder preview without saving and lets a refused destinatio
   );
   await destination(el, "f");
   expect(el.shadowRoot!.textContent).not.toContain(codeMessage("category.name_taken"));
-  resolvePreview({ zoneCount: 0, moves: [], stations: [], periods: [] });
+  resolvePreview({ zoneCount: 0, moves: [], stations: [] });
   await vi.waitFor(() => expect(operationConfirm(el)!.disabled).toBe(false));
 });
 
