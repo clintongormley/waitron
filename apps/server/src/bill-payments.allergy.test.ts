@@ -8,6 +8,8 @@ import { insertTabRound, priceTabRound } from "./working-order-open.js";
 import { createTable } from "./testing/live-table.js";
 import { COMP_BILL_REASON, reasonIdOf, cancelLine } from "./testing/cancel-line.js";
 import { holdDiscount } from "./testing/bill-discounts.js";
+import { leaveUnpaidOnTill } from "./testing/cancel-bill.js";
+import { markServedAtTable } from "./testing/serve-line.js";
 import { partyBillEditsForTest } from "./testing/table-action-fixture.js";
 import { readBillEditState } from "./bill-editing.js";
 import { startGroup } from "./order-group-records.js";
@@ -18,7 +20,6 @@ import { TORTE } from "./testing/venue-dessert.js";
 import { observedMoveBillBody } from "./testing/move-bill-fixture.js";
 import {
   inTx,
-  partyRevisionOf,
   paymentRows,
   provisionBillVenue,
   seatedWith,
@@ -304,10 +305,8 @@ it.each(["answered", "unanswered"])(
         submissionId: randomUUID(),
       });
       expect(printed.status).toBe(200);
-      const gone = await post(`/api/parties/${partyId}/unpaid-departure`, {
-        billId: tabId,
-        expectedPartyRevision: await partyRevisionOf(venue, tabId),
-        reason: "Guests left",
+      markServedAtTable(venue, tabId);
+      const gone = await leaveUnpaidOnTill(venue, tabId, {
         override: { personId: venue.adminId, pin: "1234" },
       });
       expect(gone.status, JSON.stringify(gone.json)).toBe(200);

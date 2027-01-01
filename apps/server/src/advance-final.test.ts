@@ -43,13 +43,14 @@ import { readOrderRevision } from "./working-order-context.js";
 import { priceForIssuance } from "./working-order-invoice.js";
 import { REASONS } from "./testing/adjustment-venue.js";
 import { holdDiscount } from "./testing/bill-discounts.js";
+import { leaveUnpaidOnTill } from "./testing/cancel-bill.js";
 import { createTable } from "./testing/live-table.js";
 import {
   openedCorrection,
   previewCorrection,
   previewedSplit,
 } from "./testing/invoice-correction.js";
-import { fireAll, openPartyTab } from "./testing/serve-line.js";
+import { fireAll, markServedAtTable, openPartyTab } from "./testing/serve-line.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import { setOrderInvoiceChoice } from "./testing/order-writer-fixture.js";
 import {
@@ -628,18 +629,10 @@ describe("the rest's invoice takes the advances off", () => {
     const bill = await seated("Tasting menu");
     await advance(bill.billId, "30.00");
 
-    const departed = await send(
-      venue.app,
-      venue.cookie,
-      "POST",
-      `/api/parties/${bill.partyId}/unpaid-departure`,
-      {
-        billId: bill.billId,
-        expectedPartyRevision: await partyRevision(bill.partyId),
-        reason: "Left without paying",
-        override: { personId: venue.adminId, pin: "1234" },
-      },
-    );
+    markServedAtTable(venue, bill.billId);
+    const departed = await leaveUnpaidOnTill(venue, bill.billId, {
+      override: { personId: venue.adminId, pin: "1234" },
+    });
 
     expect(departed.status, JSON.stringify(departed.json)).toBe(200);
     const rest = await restOf(bill.billId);
@@ -932,18 +925,8 @@ describe("a bill whose advance has a correction still open", () => {
     const { bill, refused } = await correcting();
 
     const printed = await refusal(printTheBill(bill));
-    const departed = await send(
-      venue.app,
-      venue.cookie,
-      "POST",
-      `/api/parties/${bill.partyId}/unpaid-departure`,
-      {
-        billId: bill.billId,
-        expectedPartyRevision: await partyRevision(bill.partyId),
-        reason: "Left without paying",
-        override: supervisor(),
-      },
-    );
+    markServedAtTable(venue, bill.billId);
+    const departed = await leaveUnpaidOnTill(venue, bill.billId, { override: supervisor() });
     const deferred = await refusal(
       kit.close(await kit.requestFor(bill.billId, "90.00", bill.partyId, { partyFinish: null })),
     );

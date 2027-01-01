@@ -24,7 +24,8 @@ import { printOrderForTest } from "./testing/issue-order.js";
 import { reopenInPlace, written } from "./testing/split-after-print-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { observedPaymentBody } from "./testing/bill-payment-fixture.js";
-import { observedClosingBody } from "./testing/party-close-fixture.js";
+import { leaveUnpaidOnTill } from "./testing/cancel-bill.js";
+import { serveSent } from "./testing/serve-line.js";
 
 let venue: AdjustmentVenue;
 
@@ -214,18 +215,9 @@ describe("POST /api/bills/:id/close", () => {
         billId,
       }),
     );
-    const path = `/api/parties/${left.partyId}/unpaid-departure`;
-    const departed = await send(
-      venue.app,
-      venue.cookie.supervisor,
-      "POST",
-      path,
-      await observedClosingBody(venue.db, path, {
-        billId: left.billId,
-        expectedPartyRevision: (await partyOf(left.partyId)).revision,
-        reason: "Left without paying",
-      }),
-    );
+    serveSent(venue, left.billId);
+    const { app, db, cookie } = venue;
+    const departed = await leaveUnpaidOnTill({ app, db, cookie: cookie.supervisor }, left.billId);
     expect(departed.status, JSON.stringify(departed.json)).toBe(200);
     const p = { partyId: left.partyId, billId };
     await removeEveryDish(p);

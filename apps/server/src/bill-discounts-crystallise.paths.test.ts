@@ -30,6 +30,7 @@ import {
   tabWith,
   type BillVenue,
 } from "./testing/bill-venue.js";
+import { leaveUnpaidOnTill } from "./testing/cancel-bill.js";
 import { clockAt } from "./testing/deferred-close-fixture.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -286,18 +287,10 @@ describe("every invoice path writes the bill's held discounts first", () => {
   it("unpaid departure", async () => {
     const party = await seatedWith(venue, "Steak", TORTE);
     await tenPercentOn(party.tabId);
-    const departed = await send(
-      venue.app,
-      venue.cookie,
-      "POST",
-      `/api/parties/${party.partyId}/unpaid-departure`,
-      {
-        billId: party.tabId,
-        expectedPartyRevision: revisionOf(party.partyId),
-        reason: "Left without paying",
-        override: { personId: venue.adminId, pin: "1234" },
-      },
-    );
+    serveSent(venue, party.tabId);
+    const departed = await leaveUnpaidOnTill(venue, party.tabId, {
+      override: { personId: venue.adminId, pin: "1234" },
+    });
     expect(departed.status, JSON.stringify(departed.json)).toBe(200);
     expect(await salesOf(venue, party.tabId)).toEqual([{ total: 3870 }]);
     const written = await writtenOn(party.tabId);
