@@ -27,11 +27,13 @@ import type { DashboardApi, SetMenuDetails } from "../api/client.js";
 import type { MenuSummary } from "../api/menu-api.js";
 import { codeMessage, codeOf, fieldOf } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
-import { optionalTextFields, priceField, textField } from "./form-fields.js";
+import { NameTranslations, translatedField, translationActionStyles } from "./form-translations.js";
+import { priceField, textField } from "./form-fields.js";
 import { sameValue } from "./product-editor-model.js";
 
-type Value = Pick<SetMenuDetails, "id" | "name" | "names" | "price">;
+type Value = Pick<SetMenuDetails, "id" | "rootSectionId" | "name" | "names" | "price">;
 type Draft = {
+  reviewedNames?: import("@waitron/menu").TranslationBatch;
   name: string;
   names: Record<string, string>;
   setPrice: string;
@@ -41,6 +43,7 @@ type Draft = {
 export class SetMenuTermsForm extends LitElement {
   static override styles = [
     baseStyles,
+    translationActionStyles,
     css`
       form,
       fieldset {
@@ -84,6 +87,13 @@ export class SetMenuTermsForm extends LitElement {
   readonly #feedback = new FormFeedback(this);
   #scope?: DraftScope<Draft>;
   #baseline?: Draft;
+  #translations = new NameTranslations(this, "set_menu");
+  readonly #load = () =>
+    this.#translations.load(this.api, this.languages.languages, this.value?.rootSectionId);
+  readonly #names = (names: Draft["names"]) => {
+    const edited = this.languages.languages.filter((key) => names[key] !== this.draft.names[key]);
+    this.#change("names", names, ...edited.map((key) => "names-" + key));
+  };
   #closedBySave = false;
 
   readonly #beforeClose = async (reason: LeaveReason): Promise<boolean> => {
@@ -102,6 +112,7 @@ export class SetMenuTermsForm extends LitElement {
       snapshot: (value) => structuredClone(value),
       equal: sameValue,
       restore: (value) => {
+        this.#translations.reviewedNames = value.reviewedNames;
         this.draft = value;
         this.refusal = {};
         this.#feedback.reset();
@@ -117,8 +128,13 @@ export class SetMenuTermsForm extends LitElement {
   }
 
   protected override willUpdate(changed: PropertyValues<this>): void {
-    if (!changed.has("value") && this.draft) return;
+    if (!changed.has("value")) {
+      if (changed.has("languages")) void this.#load();
+      return;
+    }
     const value = this.value;
+    this.#translations = new NameTranslations(this, "set_menu", value?.names);
+    void this.#load();
     this.draft = {
       name: value?.name ?? "",
       names: value?.names ?? {},
@@ -133,6 +149,7 @@ export class SetMenuTermsForm extends LitElement {
   #submitted(): Draft {
     return {
       ...this.draft,
+      ...this.#translations.review(this.draft.names),
       name: this.draft.name.trim(),
       setPrice: isProductPrice(this.draft.setPrice)
         ? centsToDecimal(stringToCents(this.draft.setPrice)).toString()
@@ -188,13 +205,26 @@ export class SetMenuTermsForm extends LitElement {
       } else {
         const { name: internalName, ...terms } = Object.fromEntries(
           (Object.keys(submitted) as (keyof Draft)[])
-            .filter((key) => !sameValue(baseline[key], submitted[key]))
+            .filter(
+              (key) =>
+                (key === "names" && submitted.reviewedNames) ||
+                !sameValue(baseline[key], submitted[key]),
+            )
             .map((key) => [key, submitted[key]]),
         ) as Partial<Draft>;
         await this.api.updateMenuDetails(menuId, {
           ...(internalName === undefined ? {} : { internalName }),
           ...terms,
         });
+      }
+      if (
+        submitted.reviewedNames ||
+        !sameValue(submitted.names, baseline.names) ||
+        submitted.name !== baseline.name
+      ) {
+        this.#translations = new NameTranslations(this, "set_menu", submitted.names);
+        delete submitted.reviewedNames;
+        void this.#load();
       }
       this.#baseline = submitted;
       this.#scope?.commit(submitted);
@@ -278,20 +308,8 @@ export class SetMenuTermsForm extends LitElement {
       ${textField(context, "name", t("menus.name"), this.draft.name, (name) => this.#change("name", name), true)}
       <fieldset>
         <legend>${t("sections.customer_names")}</legend>
-        ${optionalTextFields(
-          context,
-          "names",
-          t("sections.customer_name"),
-          this.draft.names,
-          (names) => {
-            const edited = this.languages.languages.filter(
-              (key) => names[key] !== this.draft.names[key],
-            );
-            this.#change("names", names, ...edited.map((key) => `names-${key}`));
-          },
-          this.draft.name,
-          this.languages.defaultLanguage,
-        )}
+        ${translatedField(context, "names", t("sections.customer_name"), this.draft.names, this.#names, this.draft.name, undefined, this.#translations.read)}
+        ${this.#translations.actions(this.languages.languages, this.draft.name, this.draft.names, this.saving, this.#names, this.#load)}
       </fieldset>
       ${priceField(context, "setPrice", t("menus.set_menu_price"), this.draft.setPrice, (price) => this.#change("setPrice", price), true)}
       ${this.creating ? nothing : actions}
