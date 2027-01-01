@@ -25,6 +25,9 @@
 > encryption key; `WAITRON_BACKUP_RECOVERY_KEY` opens only a Waitron Cloud copy. The `restore`
 > command takes the master key in `WAITRON_MASTER_KEY` or `--master-key-file`.
 
+> **2027-01-01, A2771:** the emergency route described below, with its incident directory and
+> generated `.json.txt` file, is deleted together with its tests.
+
 # Recover a filing box from an old backup
 
 An archive gives you the venue's saved history. It cannot tell you which installation names

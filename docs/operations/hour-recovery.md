@@ -365,8 +365,8 @@ pack setup makes holds the master key on its one page
 1 holding the master key and no box key, in %s").
 
 Signed paper allocations, Cloud allocation receipts and random emergency identities are historical
-formats. Their old environment-file collectors do not provide authority through the current
-production preparation API. Shared Cloud accounts, backup access and recovery approvals continue
+formats. The old collectors for the first two do not provide authority through the current
+production preparation API; the one for random emergency identities is deleted (A2771). Shared Cloud accounts, backup access and recovery approvals continue
 to serve their separate purposes. The [hour-code design](../superpowers/specs/2026-10-16-a679-hour-coded-series-design.md)
 records the limits of clock and operator assurance; the
 [two-box design](../superpowers/specs/2026-10-21-a947-two-box-failover-design.md), §6.5 and §6.7,

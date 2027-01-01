@@ -702,7 +702,6 @@ it("retains independently configured public evidence roots for setup resolution"
     confirmationFile: "/outside/current.json",
     paperHistoryFile: "/outside/history.json",
     cloudReceiptDirectory: "/outside/receipts",
-    emergencyDirectory: "/outside/incidents",
   });
   expect(configured.resolutionEvidence?.()).toEqual({
     files: [
@@ -711,6 +710,6 @@ it("retains independently configured public evidence roots for setup resolution"
       "/outside/current.json",
       "/outside/history.json",
     ],
-    directories: ["/outside/receipts", "/outside/incidents"],
+    directories: ["/outside/receipts"],
   });
 });

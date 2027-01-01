@@ -1,7 +1,4 @@
 import { allocationRows } from "../test/allocation-rows.js";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { deployment, invoiceSeries, nodes, withTransaction } from "@waitron/db";
@@ -12,7 +9,8 @@ import { computeHuella } from "@waitron/verifactu";
 import { nodeId, seriesId, type SaleId } from "@waitron/shared";
 import * as fiscal from "./index.js";
 import { withOperationAuthority } from "@waitron/module";
-import { createEmergencyAllocationPreparation } from "./emergency-preparation.js";
+import { withHourAdmission } from "./allocation-envelope.js";
+import { encodeMinuteIdentity } from "./hour-identity.js";
 import { decodeRegistroRow } from "./registro-row.js";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
 import { seedTaxpayerWithSif, type SeededNodeWithSif } from "../test/fixtures.js";
@@ -21,10 +19,8 @@ import { saleInput, steadyClock } from "../test/write-path-fixtures.js";
 const suite = useVenueDb({ migrations: TEST_MIGRATIONS });
 const AT = "2026-10-14T23:30:00.000Z";
 let seededNode: SeededNodeWithSif;
-const scratch: string[] = [];
-afterEach(async () => {
+afterEach(() => {
   vi.useRealTimers();
-  for (const path of scratch.splice(0)) await rm(path, { recursive: true, force: true });
 });
 const source: TrustedClock = {
   ...steadyClock,
@@ -147,15 +143,15 @@ describe("a cancellation's time zone", () => {
   );
 });
 
-it("an active emergency identity uses the caller's issue instant rather than allocation time", async () => {
-  const [freshNode] = await suite.db.insert(nodes).values({ name: "Emergency node" }).returning();
+it("an active hour identity uses the caller's issue instant rather than allocation time", async () => {
+  const [freshNode] = await suite.db.insert(nodes).values({ name: "Hour node" }).returning();
   const node = { nodeId: nodeId(freshNode!.id) };
   await suite.db.insert(invoiceSeries).values({ nodeId: node.nodeId, code: "A" });
   await suite.db.insert(deployment).values({ id: 1, environment: "preproduction" });
   const binding = {
     module: "fiscal-verifactu",
     action: "restore",
-    eventId: "clock-emergency",
+    eventId: "clock-hour",
     sourceId: "archive-clock",
     targetNodeId: node.nodeId,
   };
@@ -175,49 +171,46 @@ it("an active emergency identity uses the caller's issue instant rather than all
     oldMachineAbsent: false,
     noParallelRecovery: true,
     confirmedAt: "2026-10-13T10:00:00.000Z",
-    incidentEvidence: "fixture/emergency-clock",
+    incidentEvidence: "fixture/hour-clock",
   };
-  const directory = await mkdtemp(join(tmpdir(), "zone-emergency-"));
-  scratch.push(directory);
-  const confirmationPath = join(directory, "confirmation.json");
   const current = await withTransaction(suite.db, (tx) => fiscal.currentSif(tx, seededNode.nodeId));
-  await writeFile(
-    confirmationPath,
-    JSON.stringify({
-      version: 1,
-      priorActivation: "none",
-      binding,
-      operatorId,
-      taxpayerNif: current.nif,
-      environment: "preproduction",
-      requiredBases: bases,
-      incidentEvidence: approval.incidentEvidence,
-      knownIdentities: null,
-      uncertaintyRecorded: true,
-    }),
-  );
+  const identity = encodeMinuteIdentity(Date.parse(approval.confirmedAt));
+  const allocation = {
+    version: 1,
+    allocationId: "hour/clock",
+    taxpayerNif: current.nif,
+    softwareId: "W1",
+    environment: "preproduction",
+    installationIdentity: identity,
+    series: [{ code: `A-${identity}`, purpose: "standard" }],
+    source: "hour",
+    reservationEvidence: null,
+    issuedAt: approval.confirmedAt,
+  };
   vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-10-13T10:00:00.000Z") });
   const activation = await withOperationAuthority(binding, operatorId, (authority) =>
-    createEmergencyAllocationPreparation({
-      confirmationPath,
-      incidentDirectory: directory,
-    }).prepare(
-      { binding, authority, input: { emergency: { version: 1 }, approval } },
-      (operation) =>
-        withTransaction(suite.db, (tx) =>
-          fiscal.activatePreparedModuleAllocation(tx, node, operation),
-        ),
+    withHourAdmission(
+      { binding, authority, input: { allocation, approval } },
+      { requiredBases: bases, priorActivation: "none" },
+      (evidence) =>
+        fiscal
+          .createAllocationPreparation(async (request) => ({ ...request, evidence }))
+          .prepare({ binding, authority, input: { allocation, approval } }, (operation) =>
+            withTransaction(suite.db, (tx) =>
+              fiscal.activatePreparedModuleAllocation(tx, node, operation),
+            ),
+          ),
     ),
   );
   vi.useRealTimers();
   const allocations = await allocationRows(suite.db);
   expect(allocations).toHaveLength(1);
   expect(allocations[0]).toMatchObject({
-    allocation: { source: "emergency", issuedAt: "2026-10-13T10:00:00.000Z" },
+    allocation: { source: "hour", issuedAt: "2026-10-13T10:00:00.000Z" },
     activatedAt: new Date("2026-10-13T10:00:00.000Z"),
   });
   const active = await withTransaction(suite.db, (tx) => fiscal.currentSif(tx, node.nodeId));
-  expect(active.numeroInstalacion).toMatch(/^E[0-7][0-9A-HJKMNP-TV-Z]{25}$/);
+  expect(active.numeroInstalacion).toBe(identity);
   const issued = await withTransaction(suite.db, async (tx) => {
     const clock = await prepareIssueClock(tx, node, source);
     return recordSale(

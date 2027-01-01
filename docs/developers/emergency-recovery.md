@@ -17,6 +17,11 @@
 > encryption key; `WAITRON_BACKUP_RECOVERY_KEY` opens only a Waitron Cloud copy. The `restore`
 > command takes the master key in `WAITRON_MASTER_KEY` or `--master-key-file`.
 
+> **2027-01-01, A2771:** the emergency collector described below, with its incident directory,
+> attempts list and readable copy, is deleted together with its tests.
+> [Restart an interrupted staged restore](#resume-an-interrupted-staged-restore) is about today's
+> restore and stays.
+
 # Retain an emergency allocation outside the box
 
 When you cannot establish the current short-name register, an emergency allocation uses a fresh

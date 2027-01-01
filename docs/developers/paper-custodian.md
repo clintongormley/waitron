@@ -51,6 +51,9 @@
 > **2026-11-24, A1323 PR 2c:** the node recovery pack (Backups → Create pack) and the custodian's
 > `sign-register` command, whose output only that pack read, were removed.
 
+> **2027-01-01, A2771:** the emergency collector and emergency procedure mentioned below are
+> deleted.
+
 # Sign paper allocations outside the venue
 
 A restored venue cannot tell you which paper entries another machine already consumed. Keep one

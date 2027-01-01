@@ -2,6 +2,11 @@
 
 > **A1612, 17 December 2026.** The restore review and its key checks now live in `apps/setup/src/screens/restore-check.test.ts`.
 
+_2027-01-01, A2771: the emergency allocation source (`emergency-preparation.ts` and
+`emergency-attempt.ts`) is removed with its suites (`emergency-preparation.test.ts`,
+`emergency-attempts.test.ts`, `emergency-attempt-crash.test.ts` and `emergency-handover.test.ts`).
+Sections below that describe them record the earlier tree._
+
 _2026-12-26, A2323: setup takes an uploaded backup file again, as a raw body on its own address; its
 tests are in `apps/server/src/setup-upload-routes.test.ts`._
 

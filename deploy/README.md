@@ -1149,11 +1149,9 @@ command against it treat that entrypoint differently:
   `--master-key-file`. The latter can read the key from the recovery pack PDF. Mount files
   read-only and make them readable by the image's `waitron` user (uid 10001). Keep the files private.
 
-  **A filing node also needs its fiscal recovery operation.** Follow
-  [Recover a filing box](../docs/developers/offline-fiscal-restore.md) to supply the selected
-  backup's master key in `WAITRON_MASTER_KEY`, a fresh allocation and current outside evidence. The bucket example below
-  shows bucket access only; add that procedure's recovery override and credentials
-  when restoring Veri*Factu.
+  **A filing node also needs a new installation name.** To restore one, follow
+  [Recover a box with its recovery pack](../docs/operations/hour-recovery.md). The bucket example
+  below shows bucket access only.
   When the command cannot confirm the box's time (`sif.allocation_invalid` with reason
   `second_clock_missing` or `clock_unconfirmed`), the command prints one line naming the code and
   that reason. Check that `timedatectl` shows

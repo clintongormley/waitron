@@ -89,8 +89,8 @@ Left by Slice 9 (the S2 re-run, [research note](../research/2026-09-16-sqlite-fa
 
 Left open by Slice 5a (the relinquished fact: a promotion whose old box relinquished filing stores
 a version 2 approval):
-- The context builders put their fixed fields before `...binding`, so a binding key such as `mode`
-  would override one (`emergency-preparation.ts`); no test shows the binding's key checks stop that.
+- The Cloud restore check puts fixed fields before `...binding`, so a binding key such as `mode`
+  would override one (`cloud-preparation.ts`); no test shows the binding's key checks stop that.
 - In `hour-recovery-preparation.ts`, removing `promotion &&` from the offline rule or from `select`
   fails no test (the first is redundant).
 - `node-operation-preparation.test.ts` has no promotion case that passes
@@ -1049,12 +1049,13 @@ _2026-11-01: built in A947 slice 3a._ Joining pins the main box's key in `node.d
 against this box's own key and that pinned key (`assertHeldDocumentTrusted`,
 `apps/server/src/membership-trust.ts`). Its limits are A1275 and A1276.
 
-- **A stray "relinquished" fact outside a promotion is left handled two ways** (owner,
-  2026-11-03, answer (a) to Slice 5a's choice). A binding that carries `oldMachineRelinquished`:
-  the emergency context builder (`packages/fiscal-verifactu/src/emergency-preparation.ts`) drops
-  the key after `...binding` and stores an ordinary version 1 approval; the cloud restore check
-  (`packages/fiscal-verifactu/src/cloud-preparation.ts`) keeps it and refuses the request
-  `event_mismatch`. Neither writes a version 2 row, and no product code sends such a binding.
+- **A stray "relinquished" fact outside a promotion is left as it is** (owner, 2026-11-03,
+  answer (a) to Slice 5a's choice: both ways the code then handled it stayed). One of them, in the
+  emergency context builder, dropped the fact and stored an ordinary version 1 approval; A2771
+  deleted that builder. The other remains: for a binding that carries `oldMachineRelinquished`,
+  the cloud restore check (`packages/fiscal-verifactu/src/cloud-preparation.ts`) keeps it and
+  refuses the request `event_mismatch`. It writes no version 2 row, and no product code sends such
+  a binding.
 - **Translate all keeps the suggestion routes’ existing primary checks** (owner, 2026-10-15,
   lane B question 3, answer (a)). Do not add a separate primary check to discarding a suggestion;
   follow the sibling translation-save route and the shared read-only guard for writes.
