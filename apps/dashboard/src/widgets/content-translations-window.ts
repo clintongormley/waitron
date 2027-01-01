@@ -23,7 +23,7 @@ import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-button.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { leftToBrowser, setMenuAddress } from "../navigation.js";
-import { inheritedValue } from "./form-fields.js";
+import { descriptionHint, inheritedValue, optionalTextFields } from "./form-fields.js";
 import type { TranslationDrafts } from "./content-translations-model.js";
 
 export function languageWindow(
@@ -227,6 +227,8 @@ export class ContentTranslationWindow extends LitElement {
       }
     `,
   ];
+  @property({ attribute: false }) descriptions?: Record<string, string>;
+  @property({ attribute: false }) parentDescriptions?: Record<string, string> | null;
   @property({ attribute: false }) rows: readonly TranslationItem[] = [];
   @property({ attribute: false }) languages: readonly string[] = [];
   @property({ attribute: false }) actions?: HTMLElementTagNameMap["wt-form-actions"] | null;
@@ -615,6 +617,29 @@ export class ContentTranslationWindow extends LitElement {
                               }`;
                           },
                         )
+                  }
+                  ${
+                    this.descriptions
+                      ? optionalTextFields(
+                          { locales: [language], busy: this.disabled, error: () => "" },
+                          "description",
+                          t("editor.description"),
+                          this.descriptions,
+                          (value) => {
+                            this.descriptions = value;
+                            this.dispatchEvent(
+                              new CustomEvent("description-change", { detail: value }),
+                            );
+                          },
+                          descriptionHint(
+                            this.descriptions,
+                            this.parentDescriptions,
+                            this.drafts.defaultLanguage,
+                          ),
+                          undefined,
+                          { textarea: { readValue: () => this.descriptions! } },
+                        )
+                      : nothing
                   }
                 </div>`,
             )}

@@ -75,8 +75,7 @@ import {
 } from "./classification-fields.js";
 import { menuColourField, menuColourUsers } from "./menu-colour-choices.js";
 import {
-  defaultLanguageHint,
-  languageText,
+  descriptionHint,
   inheritedValue,
   namesLine,
   nonBlankNames,
@@ -1266,19 +1265,6 @@ export class ProductEditor extends LitElement {
   }
 
   private renderDescriptors() {
-    const described = Object.keys(nonBlankNames(this.draft.description ?? {}));
-    // Storage inherits a variant's description as one value across every language, so a parent's
-    // text is a hint only while the variant describes itself in none of them.
-    const hintSource =
-      this.inherited === null || described.length
-        ? this.draft.description
-        : this.inherited.description;
-    const descriptionHint = (locale: string) => {
-      if (!hintSource || languageText(this.draft.description ?? {}, locale).trim()) return "";
-      return languageText(hintSource, locale).trim()
-        ? languageText(hintSource, locale)
-        : defaultLanguageHint(hintSource, locale, this.language);
-    };
     return html`<fieldset class="group" data-group="menu">
       <legend class="group-label">${t("editor.group_menu")}</legend>
       ${optionalTextFields(
@@ -1296,7 +1282,7 @@ export class ProductEditor extends LitElement {
         t("editor.description"),
         this.draft.description ?? {},
         (value) => this.change("description", value),
-        descriptionHint,
+        descriptionHint(this.draft.description ?? {}, this.inherited?.description, this.language),
         undefined,
         { textarea: { readValue: () => this.draft.description ?? {} } },
       )}

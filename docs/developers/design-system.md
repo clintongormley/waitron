@@ -2668,6 +2668,12 @@ How a form, its fields and its buttons look, and what they say, is in DESIGN.md:
 [Pop-ups, sheets and dialogs](../../DESIGN.md#pop-ups-sheets-and-dialogs). The rulebook wins where
 they disagree.
 
+When you use `dashboard-content-translation-window` for one item, pass `descriptions` as a
+language-to-text map. Use `{}` for blank descriptions and omit the property for names alone.
+For a variant, pass `parentDescriptions` for hints while every description is blank.
+Listen on the window for `description-change`. Its `detail` holds the new map, separate
+from the name edits in `TranslationDrafts`.
+
 For editable rows such as the zones on Department details, line up the fields and actions
 across rows. On a phone, keep the action beside the name and put Service below it. Wrap a
 refusal under its field. Add an empty row without choosing a service and focus its name.

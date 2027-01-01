@@ -179,6 +179,20 @@ export function defaultLanguageHint(
   return languageText(value, defaultLanguage).trim();
 }
 
+export function descriptionHint(
+  value: Record<string, string>,
+  parent: Record<string, string> | null | undefined,
+  main: string,
+) {
+  // A variant inherits the whole description only while it has none in any language.
+  const source = parent && !Object.keys(nonBlankNames(value)).length ? parent : value;
+  return (locale: string) => {
+    if (languageText(value, locale).trim()) return "";
+    const inherited = languageText(source, locale);
+    return inherited.trim() ? inherited : defaultLanguageHint(source, locale, main);
+  };
+}
+
 /**
  * A per-language placeholder supplies the whole fallback. A regional field otherwise tries its
  * main language before the venue default.
