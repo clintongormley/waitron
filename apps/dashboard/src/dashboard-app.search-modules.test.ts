@@ -1150,7 +1150,10 @@ it.each(["edit", "save", "delete", "publication", "direct publication", "removal
       path: direct ? path + "/shift/filled" : path,
       waitForScreen: "dashboard-rota-screen",
       request: (async (url: string) => {
-        if (url.includes("/rota/shifts/")) return write();
+        if (url.includes("/rota/shifts/")) {
+          if (publication) throw { code: "roster.not_draft" };
+          return write();
+        }
         if (url.includes("/staffing/rota?")) {
           const read = rotaWeek(new URL(url, location.origin).searchParams.get("week")!);
           if (refreshed && publication) read.version!.status = "published";
@@ -1190,6 +1193,13 @@ it.each(["edit", "save", "delete", "publication", "direct publication", "removal
       refreshed = true;
       liveData.invalidate([{ type: "shifts" }]);
       if (publication) {
+        await expect.poll(() => root()?.querySelector("[data-test=change-week]")).toBeTruthy();
+        expect(end()?.value).toBe("18:00");
+        expect(location.pathname).toBe(link);
+        await userEvent.click(dialog()!.querySelector<HTMLElement>("[data-test=save]")!);
+        const reload = () => dialog()?.querySelector<HTMLElement>("[data-reload]");
+        await expect.poll(reload).toBeTruthy();
+        await userEvent.click(reload()!);
         await expect.poll(() => location.pathname).toBe(path);
         expect(position()).toBe(before);
       } else {

@@ -757,6 +757,7 @@ it.each(Object.entries(STAFFING_STRINGS))(
 it.each([
   ["save", "shift.not_found", "This shift is no longer available."],
   ["save after the overlap question", "shift.not_found", "This shift is no longer available."],
+  ["delete", "roster.not_draft", "This week is already published."],
   ["delete", "shift.not_found", "This shift is no longer available."],
 ] as const)("offers Reload with the focus on it: %s refused with %s", async (act, code, said) => {
   const api = await mount();

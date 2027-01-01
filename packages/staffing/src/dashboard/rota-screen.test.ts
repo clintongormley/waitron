@@ -44,7 +44,7 @@ async function mount(
   history.replaceState(null, "", path);
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(initialTime));
-  const request = vi.fn(async (pathname: string) => {
+  const request = vi.fn(async (pathname: string): Promise<unknown> => {
     const url = new URL(pathname, location.origin);
     if (url.pathname.endsWith("/absences/january/change"))
       return {
@@ -675,6 +675,86 @@ it("leaves the focus where it is outside the Rota when a linked shift is gone", 
   await expect.poll(() => location.pathname).toBe(shiftWeek + "station%3Akitchen");
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   expect(document.activeElement).toBe(field);
+});
+
+it("reopens the same card after saving a shift opened by address", async () => {
+  const url = shiftWeek + "everyone/by/person";
+  const { screen, request } = await mount(url + "/shift/filled");
+  screen.style.width = "1280px";
+  await expect.poll(() => editor(screen)?.open).toBe(true);
+  const guard = new NavigationGuard(window, {
+    isDirty: () => Boolean(screen.blocksNavigation()),
+    request: async () => "busy",
+  });
+  onTestFinished(() => guard.dispose());
+  const answer = request.getMockImplementation()!;
+  request.mockImplementation(async (path) => {
+    if (path.endsWith("/rota/shifts/filled")) return;
+    return answer(path);
+  });
+  const root = editor(screen)!.shadowRoot!;
+  root
+    .querySelector("[name=startsAt]")!
+    .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "08:00" } }));
+  await editor(screen)!.updateComplete;
+  root.querySelector<HTMLElement>("[data-test=save]")!.click();
+  expect(screen.blocksNavigation()).toBe(true);
+  await expect.poll(() => editor(screen)?.open).toBe(false);
+  await expect.poll(() => location.pathname).toBe(url);
+  week(screen)!
+    .shadowRoot!.querySelector("rota-by-person")!
+    .shadowRoot!.querySelector<HTMLElement>("[data-shift=filled]")!
+    .click();
+  await expect.poll(() => editor(screen)?.open).toBe(true);
+});
+
+it("keeps the typed time until Reload when another manager publishes", async () => {
+  const live = new LiveData();
+  onTestFinished(() => live.clear());
+  let published = false;
+  const url = shiftWeek + "everyone";
+  const { screen, request } = await mount(
+    url + "/shift/filled",
+    managers,
+    (date) => {
+      const read = rotaWeek(date);
+      if (published) read.version!.status = "published";
+      return read;
+    },
+    "en",
+    undefined,
+    undefined,
+    undefined,
+    live,
+  );
+  await expect.poll(() => editor(screen)?.open).toBe(true);
+  const dialog = editor(screen)!;
+  const root = dialog.shadowRoot!;
+  const start = () => root.querySelector<HTMLElement & { value: string }>("[name=startsAt]")!;
+  start().dispatchEvent(new CustomEvent("wt-change", { detail: { value: "08:00" } }));
+  await dialog.updateComplete;
+  published = true;
+  live.invalidate([{ type: "roster_versions" }]);
+  await expect.poll(() => dialog.week.version?.status).toBe("published");
+  expect(dialog.open).toBe(true);
+  const answer = request.getMockImplementation()!;
+  request.mockImplementation(async (path) => {
+    if (path.includes("/rota/shifts/")) throw { code: "roster.not_draft" };
+    return answer(path);
+  });
+  root.querySelector<HTMLElement>("[data-test=save]")!.click();
+  await expect.poll(() => root.querySelector("[data-reload]")).toBeTruthy();
+  expect(root.querySelector("wt-form-actions")!.error).toBe(
+    "This week is already published. Your changes are kept until you reload.",
+  );
+  expect(root.activeElement).toBe(root.querySelector("[data-test=save]"));
+  expect(start().value).toBe("08:00");
+  root.querySelector<HTMLElement>("[data-reload]")!.click();
+  await expect.poll(() => location.pathname).toBe(url);
+  expect(dialog.open).toBe(false);
+  expect(screen.shadowRoot!.querySelector("wt-banner")?.message).toBe(
+    "This week is already published.",
+  );
 });
 
 it("a refresh cannot reopen a closing shift while Back is pending", async () => {
