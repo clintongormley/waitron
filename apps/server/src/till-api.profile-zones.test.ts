@@ -106,7 +106,7 @@ import { setStationsWaitForPass } from "./testing/pass-waiting.js";
  * | GET /api/tender-refunds/:refundId/receipt | admitted session; original-sale zones | tender-refund-receipt-api.test.ts: "GET needs no payment or print capability while POST requires print-receipt", "checks every original source zone on read and reprint and admits the allowed case" |
  * | POST /api/tender-refunds/:refundId/reprint | print-receipt; original-sale zones | same refusal and allowed cases; document only, never drawer |
  * | GET /api/transactions/:saleId/receipt; POST /api/transactions/:saleId/reprint | every source order (`resolveTransactionScope`: the sale's own, an advance's bill and each corrected invoice's) | transaction-receipt-api.test.ts: "checks a receipt's own zone and its corrective's source zone on read and reprint"; allowed orderless controls in "reads paid and orderless original sales and a correction by their own identity" |
- * | GET/POST /api/transactions/:saleId/deliveries; POST /:deliveryId/to-receipt or /:deliveryId/retry; GET /api/transactions/:saleId/receipt-print; POST /retry or /handover | every source order of the orderless sale (`resolveTransactionScope`: an advance's bill and each corrected invoice's) | transaction-receipt-api.test.ts: "orderless delivery checks its corrected invoice's zone before any status or action" |
+ * | GET/POST /api/transactions/:saleId/deliveries; POST /:deliveryId/to-receipt or /:deliveryId/retry; GET /api/transactions/:saleId/receipt-print; POST /retry | every source order of the orderless sale (`resolveTransactionScope`: an advance's bill and each corrected invoice's) | transaction-receipt-api.test.ts: "orderless delivery checks its corrected invoice's zone before any status or action" |
  * | GET /api/transactions/:saleId/refundable-tenders; POST /api/transactions/:saleId/refunds; GET /api/tender-refunds/:refundId; POST /api/tender-refunds/:refundId/retry | every source order (`resolveTransactionScope`: the sale's own, an advance's bill and each corrected invoice's) | tender-refund-api.test.ts: "checks the sale's zone on all four routes and a corrected invoice's zone on the list and create routes, and serves the reads and retry once allowed"; orderless control in "reads refundable money for admitted staff, completes cash once and preserves the filed invoice" |
  * | GET /api/transactions/:saleId/give-back; POST /api/transactions/:saleId/give-back/preview; POST /api/transactions/:saleId/give-back | every source order (`resolveTransactionScope`: the sale's own, an advance's bill and each corrected invoice's), through `checkAccess`, as the refund routes | give-back-api.test.ts: "refuses a till whose profile does not serve the receipt's zone", for the first two; give-back.test.ts: "refuses a profile that takes no cash, a till outside the receipt's zone and a kitchen screen, writing nothing", for the third, which then gives back on an allowed till |
  * | POST /api/transactions/:saleId/full-invoice/preview; POST /api/transactions/:saleId/full-invoice | every source order (`resolveTransactionScope`: the sale's own, an advance's bill and each corrected invoice's), through `checkZones` | full-invoice-reissue-api.test.ts: "refuses a till whose profile does not serve the receipt's zone, writing nothing", for both; allowed: "files the credit and the full invoice, queues both records and prints the full invoice then the credit on receipt paper" |
@@ -174,7 +174,6 @@ import { setStationsWaitForPass } from "./testing/pass-waiting.js";
  * | POST /api/orders/:id/reprint                            | recorded or pickup zone | refuses POST /api/orders/:id/reprint                 |
  * | GET  /api/sales/:id                                     | order                  | refuses GET /api/sales/:id                           |
  * | GET  /api/sales/:id/receipt                             | order                  | refuses GET /api/sales/:id/receipt                   |
- * | POST /api/sales/:id/receipt/handover                    | order                  | refuses POST .../receipt/handover                    |
  * | POST /api/working-orders/:id/payment-slip              | order                  | refuses POST .../payment-slip                        |
  * | POST /api/sales/:id/receipt/retry                       | order                  | refuses POST .../receipt/retry                       |
  * | GET  /api/sales/:id/deliveries                          | order                  | refuses GET /api/sales/:id/deliveries                |
@@ -794,13 +793,6 @@ const ROUTES: readonly Row[] = [
     "GET",
     (x) => `/api/sales/${x.deliOrder}/receipt`,
     undefined,
-    deliOrderZone,
-  ],
-  [
-    "POST /api/sales/:id/receipt/handover",
-    "POST",
-    (x) => `/api/sales/${x.deliOrder}/receipt/handover`,
-    () => ({}),
     deliOrderZone,
   ],
   [

@@ -24,7 +24,6 @@ import { canEmailInvoice } from "./invoice-email-contact.js";
 import { resendInvoicePrintJob } from "./invoice-print.js";
 import { printReceivedPaymentSlip } from "./payment-slip-print.js";
 import {
-  confirmReceiptHandover,
   saleReceiptLayout,
   type OriginalReceiptPrint,
   readOriginalReceiptPrint,
@@ -90,18 +89,6 @@ export function mountTillSaleReceiptRoutes(
           ? { ...receipt, printerWithdrawn: true }
           : receipt;
       });
-      return c.json(status);
-    }),
-  );
-
-  app.post("/api/sales/:id/receipt/handover", (c) =>
-    run(c, log, async () => {
-      const session = await requireSession(deps, c);
-      await assertRequestDevice(deps, c, session);
-      const id = requireUuidId(c.req.param("id"), "working_order.not_found");
-      const status = await withTransaction(deps.db, async (tx) =>
-        confirmReceiptHandover(tx, await zonedSale(tx, session, id), session.personId),
-      );
       return c.json(status);
     }),
   );
