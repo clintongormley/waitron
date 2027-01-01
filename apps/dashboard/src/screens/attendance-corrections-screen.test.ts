@@ -2250,6 +2250,7 @@ it("changes a booked holiday and returns to the refreshed person totals", async 
   await expect.poll(() => location.pathname).toBe(address + "/change-leave/trip");
   const editor = () => root.querySelector("wt-change-leave")?.shadowRoot;
   await expect.poll(() => editor()?.querySelector("wt-input")?.value).toBe("2026-12-10");
+  expect(root.querySelector("wt-change-leave")?.todayLabel).toBe("Holidays left today");
   await change(editor()!, "lastDay", "2026-12-08");
   await expect
     .poll(() => editor()?.querySelector("wt-button[data-save]:not([disabled])"))
