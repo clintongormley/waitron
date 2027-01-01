@@ -3,6 +3,7 @@ import { bookingSlot, seedBooking } from "@waitron/bookings/testing/booking-slot
 import { GUEST_MAIL_SETTINGS } from "@waitron/venue-service";
 import { customerMenuTestFont } from "./testing/customer-menu-font.js";
 import { addShortcut } from "@waitron/menu/test/menu-home-fixture.js";
+import { writeMenuVariantPrices } from "@waitron/menu/test/menu-variant-prices.js";
 import { fixturePasswordHash, fixturePinHash } from "./testing/known-secret-hashes.js";
 import {
   readPrinterHoldsForTest,
@@ -202,7 +203,6 @@ import { selfEnrolNodeAgent } from "./join-requests.js";
 import { deletePrinter } from "./printer-delete.js";
 import { stageConfigurationImport } from "./configuration-import.js";
 import { useTestProducer } from "./testing/test-producer.js";
-import { writeMenuVariantPrices } from "@waitron/menu/test/menu-variant-prices.js";
 
 useTestProducer();
 

@@ -23,6 +23,7 @@ import {
   updateProduct,
   writeProductModifiers,
 } from "@waitron/menu";
+import { writeMenuVariantPrices } from "@waitron/menu/test/menu-variant-prices.js";
 import type { AllergyDish, AllergySendTarget } from "@waitron/module";
 import {
   allergyTargets,
@@ -49,7 +50,6 @@ import { createCourse } from "./kitchen.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import { publishWorkingMenu } from "./testing/publish-menu.js";
 import { joinTables } from "./testing/table-action-fixture.js";
-import { writeMenuVariantPrices } from "@waitron/menu/test/menu-variant-prices.js";
 
 let v: PartyVenue;
 useVenueDb({

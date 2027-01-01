@@ -247,12 +247,14 @@ it.each([
   ["set menu as an included menu", "set_menu.wrong_place", "rows.0.menuId"],
   ["repeated dish price", "product.invalid", "prices.1.price"],
   ["repeated variant price", "product.invalid", "prices.1.price"],
-  ["another dish's variant price", "product.variant_not_found", "prices.0.variantId"],
+  ["another dish's variant price", "product.variant_not_found", "prices.1.variantId"],
   ["another menu's section", "menu_section.wrong_role", "rows.0.sectionId"],
   ["row id repeated in another list", "menu_section.membership_invalid", "rows.1.id"],
   ["section's row id repeated inside it", "menu_section.membership_invalid", "rows.0.id"],
   ["another menu's dish row id", "menu_section.membership_invalid", "rows.0.rows.0.id"],
   ["another menu's section row id", "menu_section.membership_invalid", "rows.0.id"],
+  ["this menu's own Home page row id", "menu_section.membership_invalid", "rows.0.id"],
+  ["another menu's Home page row id", "menu_section.membership_invalid", "rows.0.id"],
 ] as const)("refuses %s at the submitted row", async (caseName, code, field) => {
   const f = await menusFixture(fx.db);
   const a = newId();
@@ -346,7 +348,10 @@ it.each([
       break;
     case "another dish's variant price":
       draft.rows = [member(product(f.soup))];
-      draft.prices = [{ productId: f.soup, variantId: f.large, price: "6.00" }];
+      draft.prices = [
+        { productId: f.soup, price: "6.00" },
+        { productId: f.soup, variantId: f.large, price: "6.00" },
+      ];
       break;
     case "another menu's section":
       draft.rows = [draftSection(f.mains)];
@@ -369,6 +374,16 @@ it.each([
       const { nodes } = await app((tx) => readMenuStructure(tx, f.dinner));
       const row = nodes.find(({ ref }) => ref.kind === "section" && ref.sectionId === f.mains)!;
       draft.rows = [draftSection(a, [], row.memberId)];
+      break;
+    }
+    case "this menu's own Home page row id": {
+      const shortcut = await app((tx) => addShortcut(tx, f.lunch, product(f.soup)));
+      draft.rows = [member(product(f.soup), shortcut.id)];
+      break;
+    }
+    case "another menu's Home page row id": {
+      const shortcut = await app((tx) => addShortcut(tx, f.dinner, product(f.burger)));
+      draft.rows = [member(product(f.soup), shortcut.id)];
       break;
     }
   }

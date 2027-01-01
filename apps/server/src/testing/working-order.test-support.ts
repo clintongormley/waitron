@@ -25,6 +25,7 @@ import {
   listAvailableProducts,
   priceBasket,
 } from "@waitron/menu";
+import { writeMenuVariantPrices } from "@waitron/menu/test/menu-variant-prices.js";
 import { migrationOptionsFor, manifestSets } from "@waitron/migrations";
 import { createPrinter } from "@waitron/printing";
 import {
@@ -56,7 +57,6 @@ import type { DeviceRequestConfig } from "../trading-context.js";
 import { fireLines } from "../working-order-kitchen-fire.js";
 import { fireOrderLines } from "../working-order-kitchen-service.js";
 import { parkOrder, createOpenOrder } from "../working-order-open.js";
-import { writeMenuVariantPrices } from "@waitron/menu/test/menu-variant-prices.js";
 
 export const LOCALE = "es-ES";
 /** An ISO timestamp `minutes` in the past, for backdating a `queued_at` that a band assertion reads. */

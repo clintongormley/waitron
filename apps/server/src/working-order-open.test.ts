@@ -14,6 +14,7 @@ import {
 import { seedVenueSettings, seedActivityActor, seedBusinessDay } from "@waitron/db/testing/seed.js";
 import * as menu from "@waitron/menu";
 import { createProduct, addProductToMenu, setProductVariants, createCategory } from "@waitron/menu";
+import { writeMenuVariantPrices } from "@waitron/menu/test/menu-variant-prices.js";
 import {
   setZoneSalePolicyOverride,
   setRoutingCell,
@@ -61,7 +62,6 @@ import {
   byLine,
   addExtra,
 } from "./testing/working-order.test-support.js";
-import { writeMenuVariantPrices } from "@waitron/menu/test/menu-variant-prices.js";
 
 describe("a sold variant line carries its product and relative variant names", () => {
   const STAFF = "Coffee (Large)";

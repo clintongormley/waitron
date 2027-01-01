@@ -61,6 +61,7 @@ import {
   units,
   writeProductModifiers,
 } from "@waitron/menu";
+import { writeMenuVariantPrices } from "@waitron/menu/test/menu-variant-prices.js";
 import { persons } from "@waitron/identity";
 import { nodeId as brandNodeId, jobOrigin } from "@waitron/shared";
 import type { OptionSelection } from "@waitron/shared";
@@ -90,7 +91,6 @@ import { copyBillDishes } from "./split-after-print.js";
 import { readOrderRevision } from "./working-order-context.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { insertPartyBill } from "./parties.js";
-import { writeMenuVariantPrices } from "@waitron/menu/test/menu-variant-prices.js";
 
 const LOCALE = "es-ES";
 const ALEX = "cccccccc-0000-4000-8000-00000000000a";

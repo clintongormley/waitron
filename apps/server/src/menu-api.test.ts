@@ -4,6 +4,7 @@ import { outsideCookie } from "./testing/fresh-management-sign-in.js";
 import { createServer } from "node:http";
 import { getRequestListener } from "@hono/node-server";
 import { storedMenuParts } from "@waitron/menu/test/menu-parts.js";
+import { writeMenuVariantPrices } from "@waitron/menu/test/menu-variant-prices.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { Hono } from "hono";
 import { eq, sql } from "drizzle-orm";
@@ -55,7 +56,6 @@ import { readDuringWrite } from "./testing/read-during-write.js";
 import "./errors.js";
 import { systemClock } from "./till-backend.js";
 import { clockAtIso } from "./testing/later-sale-date-fixture.js";
-import { writeMenuVariantPrices } from "@waitron/menu/test/menu-variant-prices.js";
 
 // The menu ROUTES end to end in-process: the body and id screens and the permission gate. The
 // staff refusal over every write route is in `menu-api.full-manifest.test.ts`.

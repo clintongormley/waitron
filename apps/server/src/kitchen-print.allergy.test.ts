@@ -9,6 +9,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { setProductVariants, updateProduct } from "@waitron/menu";
 import type { DietaryLabel, ProductAllergens } from "@waitron/menu";
+import { writeMenuVariantPrices } from "@waitron/menu/test/menu-variant-prices.js";
 import { createPrinter, readPrintArea } from "@waitron/printing";
 import type { KitchenAllergyBlock } from "@waitron/module";
 import { readBillEditState } from "./bill-editing.js";
@@ -44,7 +45,6 @@ import {
   useSplitExtrasDb,
   type ProductLine,
 } from "./testing/split-extras-venue.js";
-import { writeMenuVariantPrices } from "@waitron/menu/test/menu-variant-prices.js";
 
 const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 beforeAll(() => useSplitExtrasDb(suite.db));

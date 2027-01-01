@@ -35,6 +35,7 @@ import {
   writeProductModifiers,
   type LiveMenu,
 } from "@waitron/menu";
+import { writeMenuVariantPrices } from "@waitron/menu/test/menu-variant-prices.js";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import type { AllergyPatch, KitchenAllergyBlock } from "@waitron/module";
 import { mountMenuApi } from "./menu-api.js";
@@ -62,7 +63,6 @@ import { KITCHEN_ALLERGY_WORDS, ALLERGEN_NAMES } from "./i18n/kitchen-allergy.js
 import type { TradingContext } from "./trading-context.js";
 import "./errors.js";
 import { systemClock } from "./till-backend.js";
-import { writeMenuVariantPrices } from "@waitron/menu/test/menu-variant-prices.js";
 
 const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 let v: PartyVenue;

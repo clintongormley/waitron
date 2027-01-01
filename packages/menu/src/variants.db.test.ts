@@ -622,6 +622,30 @@ describe("a variant's per-menu settings", () => {
     expect(await stored()).toEqual([]);
   });
 
+  it("changes one variant's price beside a sibling sent unchanged, and clears the one left out", async () => {
+    const f = await fixture();
+    const [w125, w175] = await app((tx) =>
+      setProductVariants(tx, f.parentId, [wine("125 ml", null), wine("175 ml", "5.50")], "en"),
+    );
+    for (const price of ["4.20", "4.30"]) {
+      const prices = [
+        { variantId: w125!.id, price },
+        { variantId: w175!.id, price: "6.00" },
+      ];
+      await app((tx) => savePrices(tx, f, prices));
+      expect(await pricesOf(f)).toEqual(prices);
+    }
+    await app((tx) => savePrices(tx, f, [{ variantId: w125!.id, price: "4.30" }]));
+    expect(
+      await suite.db
+        .select({
+          variantId: menuItemVariantOverrides.variantId,
+          price: menuItemVariantOverrides.price,
+        })
+        .from(menuItemVariantOverrides),
+    ).toEqual([{ variantId: w125!.id, price: 430 }]);
+  });
+
   it.each([
     [{ price: "-1.00" }, "prices.1.price"],
     [{ price: "1.001" }, "prices.1.price"],
@@ -660,7 +684,7 @@ describe("a variant's per-menu settings", () => {
     ).toEqual([{ variantId: w125!.id }]);
   });
 
-  it("refuses an archived variant's price and restoration, keeping its siblings' prices unchanged", async () => {
+  it("leaves out an archived variant's price and refuses its restoration, keeping its siblings' prices unchanged", async () => {
     const f = await fixture();
     const [w125, w175] = await app((tx) =>
       setProductVariants(tx, f.parentId, [wine("125 ml", null), wine("175 ml", "5.50")], "en"),
@@ -693,7 +717,17 @@ it("a variant removed while its override is being written ends Inactive, the ove
   const [overriding, removing] = await racePair(
     suite.db,
     (tx) => savePrices(tx, f, [{ variantId: w125!.id, price: "4.00" }]),
-    (tx) => setProductVariants(tx, f.parentId, [], "en"),
+    async (tx) => {
+      expect(
+        await tx
+          .select({
+            variantId: menuItemVariantOverrides.variantId,
+            price: menuItemVariantOverrides.price,
+          })
+          .from(menuItemVariantOverrides),
+      ).toEqual([{ variantId: w125!.id, price: 400 }]);
+      return setProductVariants(tx, f.parentId, [], "en");
+    },
   );
 
   expect(overriding.status).toBe("fulfilled");

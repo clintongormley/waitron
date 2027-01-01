@@ -123,7 +123,8 @@ gives its place in the request, such as `rows.0.menuId`:
 - A row id used by two rows that would both be saved, anywhere in the request, answers
   `menu_section.membership_invalid` (400). A section sent twice answers
   `menu_section.member_cycle` (409), whatever its row ids.
-- The id of a row on another menu or on a Home page answers `menu_section.membership_invalid` (400).
+- A row that would be saved with the id of a row on another menu, or on any Home page, this menu's
+  own included, answers `menu_section.membership_invalid` (400).
 - A section, top list or Home page that another menu owns, or this menu's own Home page, answers
   `menu_section.wrong_role` (400).
 - A price sent twice for one dish or variant answers `product.invalid` (400).
@@ -319,8 +320,9 @@ must still be on this page. If another Save removed it, the request answers
 
 A new shortcut pointing to a Device Home Page gives `menu_section.wrong_role` (400).
 A newly chosen target that was deleted comes back in `dropped`. Other new targets must be
-top-level products or sections reached by the working menu. A member id held by another list or
-repeated in the draft answers `menu_section.membership_invalid` (400). A repeated live target
+top-level products or sections reached by the working menu. A member id held by any menu's list
+or by another menu's Home page, or repeated in the draft, answers
+`menu_section.membership_invalid` (400). A repeated live target
 answers `menu_section.member_duplicate` (409). An unreachable new live target answers
 `menu.shortcut_unreachable` (400). A set menu has no editable Device Home Page and answers
 `set_menu.wrong_place` (409). A retained shortcut the published menu cannot show keeps an empty

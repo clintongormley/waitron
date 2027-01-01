@@ -20,6 +20,7 @@ import {
   setProductVariants,
   updateMenuDetails,
 } from "@waitron/menu";
+import { writeMenuVariantPrices } from "@waitron/menu/test/menu-variant-prices.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import type { ExtraSelection } from "@waitron/shared";
 import {
@@ -48,7 +49,6 @@ import { setupSetMenuReaders } from "./testing/set-menu-readers-fixture.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { addExtraList } from "./testing/working-order.test-support.js";
-import { writeMenuVariantPrices } from "@waitron/menu/test/menu-variant-prices.js";
 
 let fixture: Awaited<ReturnType<typeof setupSetMenuReaders>>;
 let special: typeof fixture.copy;

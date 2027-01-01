@@ -663,7 +663,7 @@ describe("a product that leaves a menu starts fresh there", () => {
 });
 
 describe("a menu's settings for a product it no longer reaches", () => {
-  it("refuses a setting for a product the menu no longer reaches", async () => {
+  it("takes no setting for a product the menu no longer reaches", async () => {
     const f = await fixture();
     await app((tx) => addMember(tx, f.lunchRoot, product(f.lemonade)));
     const item = (await app((tx) => menuItemRow(tx, f.lunch, f.lemonade)))!;

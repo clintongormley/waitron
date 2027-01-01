@@ -104,7 +104,7 @@ export function buildSectionGraph(
       .map((row) => [row.id, row.ownerMenuId]),
   );
   const byId = new Map(sections.map((row) => [row.id, row]));
-  const sectionByRow = new Map(members.map((row) => [row.id, row.sectionId]));
+  let sectionByRow: Map<string, string> | undefined;
   const children = new Map<string, SectionMember<MemberRef | TileRef>[]>();
   const parents = new Map<string, Set<string>>();
   const folders = new Map<string, IncludeFolder>();
@@ -136,7 +136,8 @@ export function buildSectionGraph(
             (member): member is SectionMember => member.ref.kind !== "missing",
           ),
     tiles: (homeSectionId) => (children.get(homeSectionId) ?? []).filter(isTile),
-    sectionOfRow: (memberId) => sectionByRow.get(memberId),
+    sectionOfRow: (memberId) =>
+      (sectionByRow ??= new Map(members.map((row) => [row.id, row.sectionId]))).get(memberId),
     parents: (sectionId) => [...(parents.get(sectionId) ?? [])],
     role: (sectionId) => byId.get(sectionId)?.role,
     ownerMenu: (sectionId) => byId.get(sectionId)?.ownerMenuId ?? null,

@@ -51,6 +51,7 @@ import {
   rateLines,
   setTakeawayVatRate,
 } from "@waitron/menu";
+import { writeMenuVariantPrices } from "@waitron/menu/test/menu-variant-prices.js";
 import { departments } from "@waitron/venue-service";
 import { VerifactuBackend } from "@waitron/fiscal-verifactu";
 import { verifactuRecords } from "@waitron/fiscal-verifactu";
@@ -93,7 +94,6 @@ import {
 } from "./testing/bill-payment-fixture.js";
 import type { CounterPaymentBasket } from "./bill-payment-types.js";
 import type { HeldOrderMenuLine } from "./working-order-edit-state.js";
-import { writeMenuVariantPrices } from "@waitron/menu/test/menu-variant-prices.js";
 
 // Exercise the sale path and the chained fiscal write end to end: provision a venue, seed a
 // menu, sell, and read the filed record back.
