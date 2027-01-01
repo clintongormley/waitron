@@ -1,3 +1,4 @@
+import { updateStation } from "./kitchen.js";
 import { readProfilePrinterLists, readProfilesListingPrinter } from "@waitron/layouts";
 import { seedPersons, setBuiltInRoleForTest } from "@waitron/identity/test/person-rows.js";
 import { LiveEvents, changeSubscriber, mountLiveApi } from "./live-api.js";
@@ -591,98 +592,57 @@ describe("Print API — the agent lifecycle end to end", () => {
 });
 
 describe("Station ↔ printer mapping routes (hardware.manage)", () => {
-  it("attaches, lists both directions, is idempotent, and detaches a pair as a manager", async () => {
+  it("lists a station's printers without offering individual link changes or reverse lookup", async () => {
     const app = mountApp();
     const agent = await joinAndAccept(app, "Mapping agent");
     const printerId = await createPrinter(app, agent.agentId, "Mapping printer");
     const stationId = await seedStation(`Kitchen ${randomUUID()}`);
-    const at = `/management-api/stations/${stationId}/printers/${printerId}`;
     const byStation = `/management-api/stations/${stationId}/printers`;
+    const pair = `${byStation}/${printerId}`;
+    const manager = { cookie: managerCookie };
+    expect.soft((await send(app, "POST", pair, manager)).status).toBe(404);
+    expect.soft((await send(app, "DELETE", pair, manager)).status).toBe(404);
     const byPrinter = `/management-api/printers/${printerId}/stations`;
-
-    expect((await send(app, "POST", at, { cookie: managerCookie })).status).toBe(204);
-
+    expect.soft((await send(app, "GET", byPrinter, manager)).status).toBe(404);
+    expect((await send(app, "POST", byPrinter, manager)).status).toBe(204);
     const station = (await (
       await send(app, "GET", byStation, { cookie: managerCookie })
     ).json()) as { stationId: string; printerId: string }[];
     expect(station).toContainEqual({ stationId, printerId });
-    const printer = (await (
-      await send(app, "GET", byPrinter, { cookie: managerCookie })
-    ).json()) as { stationId: string; printerId: string }[];
-    expect(printer).toContainEqual({ stationId, printerId });
-
-    expect((await send(app, "POST", at, { cookie: managerCookie })).status).toBe(204);
-    expect(
-      ((await (await send(app, "GET", byStation, { cookie: managerCookie })).json()) as unknown[])
-        .length,
-    ).toBe(1);
-
-    expect((await send(app, "DELETE", at, { cookie: managerCookie })).status).toBe(204);
-    expect(
-      ((await (await send(app, "GET", byStation, { cookie: managerCookie })).json()) as unknown[])
-        .length,
-    ).toBe(0);
-    expect(
-      ((await (await send(app, "GET", byPrinter, { cookie: managerCookie })).json()) as unknown[])
-        .length,
-    ).toBe(0);
   });
 
-  it("404s an unknown station/printer and 400s a malformed id (shared.invalid_id)", async () => {
+  it("refuses an unknown or malformed station id", async () => {
     const app = mountApp();
-    const agent = await joinAndAccept(app, "Miss agent");
-    const printerId = await createPrinter(app, agent.agentId, "Miss printer");
-    const stationId = await seedStation(`Counter ${randomUUID()}`);
-
-    const noStation = await send(
-      app,
-      "POST",
-      `/management-api/stations/${randomUUID()}/printers/${printerId}`,
-      { cookie: managerCookie },
-    );
-    expect(noStation.status).toBe(404);
-    expect(await noStation.json()).toMatchObject({ error: { code: "station.not_found" } });
-
-    const noPrinter = await send(
-      app,
-      "POST",
-      `/management-api/stations/${stationId}/printers/${randomUUID()}`,
-      { cookie: managerCookie },
-    );
-    expect(noPrinter.status).toBe(404);
-    expect(await noPrinter.json()).toMatchObject({ error: { code: "printer.not_found" } });
-
-    const malformed = await send(
-      app,
-      "POST",
-      `/management-api/stations/not-a-uuid/printers/${printerId}`,
-      { cookie: managerCookie },
-    );
-    expect(malformed.status).toBe(400);
-    expect(await malformed.json()).toMatchObject({ error: { code: "shared.invalid_id" } });
+    for (const [id, status, code] of [
+      [randomUUID(), 404, "station.not_found"],
+      ["not-a-uuid", 400, "shared.invalid_id"],
+    ] as const) {
+      const res = await send(app, "GET", `/management-api/stations/${id}/printers`, {
+        cookie: managerCookie,
+      });
+      expect(res.status).toBe(status);
+      expect(await res.json()).toMatchObject({ error: { code } });
+    }
   });
 
-  it("require hardware.manage — 401 unauth, 403 staff, 204 manager (gate proven by deletion via the shared `gated`)", async () => {
+  it("requires hardware.manage to list printers", async () => {
     const app = mountApp();
-    const agent = await joinAndAccept(app, "Gate agent");
-    const printerId = await createPrinter(app, agent.agentId, "Gate printer");
     const stationId = await seedStation(`Plancha ${randomUUID()}`);
-    const at = `/management-api/stations/${stationId}/printers/${printerId}`;
-
-    const unauth = await send(app, "GET", `/management-api/stations/${stationId}/printers`);
+    const at = `/management-api/stations/${stationId}/printers`;
+    const unauth = await send(app, "GET", at);
     expect(unauth.status).toBe(401);
     expect(await unauth.json()).toMatchObject({
       error: { code: "management_session.required" },
     });
 
-    const staff = await send(app, "POST", at, { cookie: staffCookie });
+    const staff = await send(app, "GET", at, { cookie: staffCookie });
     expect(staff.status).toBe(403);
     expect(await staff.json()).toMatchObject({
       error: { code: "authorization.not_permitted" },
     });
 
-    const manager = await send(app, "POST", at, { cookie: managerCookie });
-    expect(manager.status).toBe(204);
+    const manager = await send(app, "GET", at, { cookie: managerCookie });
+    expect(manager.status).toBe(200);
   });
 });
 
@@ -1415,7 +1375,6 @@ describe("printer delete routes (hardware.manage)", () => {
 
     async function deletedPrinterCalls(app: Hono) {
       const p = await linkedPrinter(app);
-      const otherStation = await seedStation(`Fryer ${randomUUID()}`);
       await suite.db.update(printJobs).set({ status: "done" }).where(eq(printJobs.id, p.jobId));
       const deleted = await send(app, "DELETE", `/management-api/printers/${p.printerId}`, {
         cookie: managerCookie,
@@ -1430,17 +1389,6 @@ describe("printer delete routes (hardware.manage)", () => {
         ["drawer", "PATCH", printer, { hasCashDrawer: true }],
         ["portable unchanged", "PATCH", printer, { portable: true }],
         ["portable changed", "PATCH", printer, { portable: false }],
-        [
-          "station attach",
-          "POST",
-          `/management-api/stations/${otherStation}/printers/${p.printerId}`,
-        ],
-        [
-          "station detach",
-          "DELETE",
-          `/management-api/stations/${p.stationId}/printers/${p.printerId}`,
-        ],
-        ["stations by printer", "GET", `/management-api/printers/${p.printerId}/stations`],
         ["every station", "POST", `/management-api/printers/${p.printerId}/stations`],
         ["test print", "POST", `${printer}/test-print`],
         ["test page", "POST", `${printer}/print-test-page`],
@@ -1469,7 +1417,7 @@ describe("printer delete routes (hardware.manage)", () => {
         const text = await res.text();
         expect([label, res.status, text === "" ? null : JSON.parse(text)]).toEqual([
           label,
-          label === "station list" ? 400 : 404,
+          404,
           { error: { code: "printer.not_found", params: { id: p.printerId } } },
         ]);
       }
@@ -1485,20 +1433,6 @@ describe("printer delete routes (hardware.manage)", () => {
       for (const [label, method, path, body, status] of [
         ["rename", "PATCH", printer, { name: `Renamed ${randomUUID()}` }, 204],
         ["portable", "PATCH", printer, { portable: false }, 204],
-        [
-          "stations by printer",
-          "GET",
-          `/management-api/printers/${p.printerId}/stations`,
-          undefined,
-          200,
-        ],
-        [
-          "station detach",
-          "DELETE",
-          `/management-api/stations/${p.stationId}/printers/${p.printerId}`,
-          undefined,
-          204,
-        ],
       ] as const) {
         const res = await send(app, method, path, {
           cookie: managerCookie,
@@ -1506,6 +1440,15 @@ describe("printer delete routes (hardware.manage)", () => {
         });
         expect([label, res.status]).toEqual([label, status]);
       }
+      const listed = await send(app, "GET", `/management-api/stations/${p.stationId}/printers`, {
+        cookie: managerCookie,
+      });
+      expect(listed.status).toBe(200);
+      expect(await listed.json()).toContainEqual({
+        stationId: p.stationId,
+        printerId: p.printerId,
+      });
+      await withTransaction(suite.db, (tx) => updateStation(tx, p.stationId, { printerIds: [] }));
       const [row] = await suite.db
         .select({ active: printers.active, portable: printers.portable })
         .from(printers)

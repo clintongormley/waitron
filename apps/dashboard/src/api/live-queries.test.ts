@@ -10,7 +10,7 @@ it("quiets only the audited database queries while connected", () => {
   const expected = `listMenus getMenuStructure getMenuStructures getMenuHome
     listCategories getCategory listLibraryProducts listProducts listUnits listUnitsWithProductCounts getUnitDeleteImpact listOptionLists getOptionList
     listExtraLists getExtraList getVenueTheme listThemes listPrinters listPrinterProfiles
-    listPrinterStationNames listPagePrinters listPagePrinterSummaries listPrinterStations getPrinterDeleteImpact listReaders
+    listPrinterStationNames listPagePrinters listPagePrinterSummaries getPrinterDeleteImpact listReaders
     listReaderHolders getProfileReaders listHeldPayments getDailyClose getSalesPeriod getCategorySales
     getDrawerCloses getReportPrinters getOrderPrinters listOrderStaff listStaff listStaffPage getStaffRoster getProfile
     listPendingAbsences listPendingSwaps getRoster listMySwaps listMyAbsences listDeviceProfiles

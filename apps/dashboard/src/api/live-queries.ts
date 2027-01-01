@@ -484,7 +484,6 @@ export const QUERY_DEPENDENCIES = {
   ],
   listMySwaps: ["shift_swaps", "shifts", "roster_versions"],
   getRoster: ["shifts", "roster_versions", "employments", "absences"],
-  listPrinterStations: ["kitchen_stations"],
   listPurchaseInvoices: ["purchase_invoices", "purchase_invoice_vat"],
   getDepartmentReceipt: [
     "departments",
@@ -579,7 +578,6 @@ export const QUIET_WHILE_CONNECTED: ReadonlySet<DashboardQueryName> = new Set([
   "listPrinterStationNames",
   "listPagePrinters",
   "listPagePrinterSummaries",
-  "listPrinterStations",
   "getPrinterDeleteImpact",
   "listReaders",
   "listReaderHolders",

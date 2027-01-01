@@ -44,7 +44,7 @@ payments/providers/:id/available-readers payments/reader-holders payments/reader
 payments/readers payments/readers/:id/delete-impact payments/readers/:id/status payments/settings
 payments/tender-refunds payments/tip-sharing print-agents print-jobs
 print-jobs/:id/preview printer-profiles printer-stations printers printers/:id/delete-impact
-printers/:pid/stations problem-reports/descriptions problem-reports/preview problem-reports/saved
+problem-reports/descriptions problem-reports/preview problem-reports/saved
 problem-reports/saved/:id products products/:id/editor products/:id/extra-usage purchase-invoices
 purchase-invoices/:id receipt-preview/paper-widths reports/categories reports/copied-bills
 reports/copied-bills/download reports/corrections reports/daily-close reports/drawer-closes
@@ -130,7 +130,7 @@ session/me/fresh-sign-in/passkey-options session/me/passkey-offer session/me/pro
 session/me/recovery-codes session/me/totp/begin session/me/totp/finish staff staff/:id/deactivate
 staff/:id/invitation staff/:id/reactivate staff/:id/reset-login staff/:id/reset-pin
 rule-profiles staffing/rota/change-week staffing/rota/copy-previous-week staffing/rota/shifts staffing/staff-roles stations stations/:id/default
-stations/:sid/printers/:pid swaps/:swapId/decide table-codes/print table-codes/replace
+swaps/:swapId/decide table-codes/print table-codes/replace
 tax-office/invoices/:saleId/pdf tax-office/months/:month themes units units/:id/products/reassign
 venue-details/time-zone-repair
 venue-service/departments venue-service/departments/:departmentId/menu-periods
@@ -202,7 +202,7 @@ modifiers/options/:id page-printers/:id payments/readers/:id printers/:id
 products/:id/takeaway-vat-changes/:from purchase-invoices/:id roster/shifts/:shiftId
 sections/:id/members/:memberId session session/me/passkeys/:id session/me/totp
 rule-profiles/:id staffing/rota/shifts/:shiftId staffing/staff-roles/:staffRoleId stations/:id
-stations/:sid/printers/:pid themes/:id units/:id venue-service/departments/:departmentId
+themes/:id units/:id venue-service/departments/:departmentId
 venue-service/special-days/:id zones/:id
 `,
 );

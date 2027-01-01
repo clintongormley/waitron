@@ -89,7 +89,7 @@
             }
           },
           "mountPrintAssignmentRoutes": {
-            "first": "post /management-api/stations/:sid/printers/:pid",
+            "first": "get /management-api/stations/:sid/printers",
             "last": "get /management-api/printer-stations",
             "parameters": {
               "app": "Hono",

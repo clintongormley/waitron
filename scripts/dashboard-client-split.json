@@ -205,7 +205,6 @@
           "DemoPrinterJob",
           "PrintJobRow",
           "PrintQueueMoveOffer",
-          "StationPrinter",
           "PrintingApi"
         ],
         "apps/dashboard/src/api/servers-api.ts": [
@@ -611,9 +610,6 @@
             "printTestPage",
             "testPrinterDrawer",
             "sampleReceipt",
-            "listPrinterStations",
-            "attachPrinterToStation",
-            "detachPrinterFromStation",
             "putPrinterOnEveryStation"
           ],
           "ServersApi": [
