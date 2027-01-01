@@ -351,6 +351,8 @@ export async function createBooking(
     guest: input.guest,
     steps: SAVE_STEPS,
   });
+  // A guest's own booking queues its own email.
+  if (!input.online) await queueBookingEmail(tx, row!.id, "booking_confirmed", { now });
   return { id: row!.id };
 }
 
@@ -713,8 +715,9 @@ export async function updateBooking(
     })
     .where(eq(bookings.id, id));
   if (next.assigns) await assignTables(tx, id, ids);
-  if (next.guestSeesChange && stored.status === "booked")
-    await queueBookingEmail(tx, id, "booking_changed", { now });
+  const newEmail = patch.email && patch.email !== stored.email;
+  if ((newEmail || next.guestSeesChange) && stored.status === "booked")
+    await queueBookingEmail(tx, id, newEmail ? "booking_confirmed" : "booking_changed", { now });
   if (room && next.arranges) {
     const { found } = await settleRoom(tx, room, {
       departmentId: next.nextDepartment,
