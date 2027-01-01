@@ -80,6 +80,8 @@ export const basqueLanguageSettings = {
   "content_languages.choose": "Aukeratu hizkuntza bat",
   "content_languages.completeness": "Itzulpenak",
   "content_languages.edit_translations": "Editatu itzulpenak",
+  "translations.waiting_review": "Berrikusteko iradokizunak",
+  "translations.not_saved": "Gorde gabe",
   "content_languages.edit_all": "Editatu dena",
   "content_languages.link_unavailable": "Hizkuntza hau jada ez dago erabilgarri.",
   "content_languages.names": "Izenak",

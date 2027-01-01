@@ -1312,6 +1312,7 @@ it("the takeaway VAT appears in Details' line, not in the price card", async () 
 it.each(["product", "variant"] as const)(
   "sends a waiting name only with the saved %s's own Save",
   async (kind) => {
+    inLocale("en-GB");
     const value = kind === "product" ? saved : glass;
     const target = { kind, id: value.id };
     const language = kind === "product" ? "es" : "en";
@@ -1354,12 +1355,15 @@ it.each(["product", "variant"] as const)(
     const edit = page.getByRole("button", { name: t("content_languages.edit_translations") });
     expect(edit.element().matches(":disabled, [aria-disabled=true], [disabled]")).toBe(true);
     release();
+    await expect.element(page.getByText("Suggestions to review")).toBeVisible();
     await edit.click({ timeout: 2000 });
     await page
       .getByRole("button", { name: t("action.done"), exact: true })
       .click({ timeout: 2000 });
     await el.updateComplete;
     expect(submit).not.toHaveBeenCalled();
+    expect(section(el, "details").textContent).toContain("Not saved yet");
+    expect(section(el, "details").textContent).not.toContain("Suggestions to review");
     if (kind === "variant") await input(el, "customer-name-en", "Edited coffee");
     const text = kind === "variant" ? "Edited coffee" : "Suggested coffee";
     save(el);
@@ -1370,7 +1374,29 @@ it.each(["product", "variant"] as const)(
   },
 );
 
+it("distinguishes a failed suggestion read from no offers and retries in Details", async () => {
+  inLocale("en-GB");
+  const el = await mountWithPhoto({
+    value: saved,
+    locales: ["en", "es"],
+    api: {
+      imageLibraryRequest: async () => ({ images: [], total: 0, unusedTotal: 0 }),
+      getContentTranslationTargets: vi
+        .fn()
+        .mockRejectedValueOnce(new Error())
+        .mockResolvedValue({ rows: [], offers: [] }),
+    } as never,
+  });
+  await openSection(el, "details");
+  const failure = page.getByText(t("suggestions.load_error"));
+  await expect.element(failure).toBeVisible();
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect.element(failure).not.toBeInTheDocument();
+  expect(section(el, "details").textContent).not.toContain("Suggestions to review");
+});
+
 it("stages translations of a new product from Details until the product is saved", async () => {
+  inLocale("en-GB");
   const { el } = await mountWidget<ProductEditor>("dashboard-product-editor", {
     open: true,
     value: product,
@@ -1393,6 +1419,7 @@ it("stages translations of a new product from Details until the product is saved
   await page.getByRole("button", { name: t("action.done"), exact: true }).click();
   await expect.element(edit).toBeVisible();
   expect(el.shadowRoot!.querySelector("dashboard-form-translations")).toBeNull();
+  expect(section(el, "details").textContent).toContain("Not saved yet");
   expect(submit).not.toHaveBeenCalled();
   save(el);
   expect(submit.mock.calls[0]![0].detail.value).toEqual({

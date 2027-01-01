@@ -1,5 +1,11 @@
 import { deepActiveElement } from "@waitron/ui/src/tabbable.js";
-import { productTranslations, readProductTranslations } from "./form-translations.js";
+import {
+  productTranslations,
+  readProductTranslations,
+  translationAction,
+  translationActionStyles,
+  type TranslationRead,
+} from "./form-translations.js";
 import {
   comparableDeclarations,
   declarationWarning,
@@ -248,6 +254,7 @@ export class ProductEditor extends LitElement {
 
   static override styles = [
     productWarningStyles,
+    translationActionStyles,
     firstReadNoticeStyles,
     baseStyles,
     fieldFeedbackStyles,
@@ -438,8 +445,18 @@ export class ProductEditor extends LitElement {
   ) => string | null;
   @property({ attribute: false }) variantId: string | null = null;
   readonly #variantSelection = new ProductVariantSelection(this);
-  @state() private translationPage?: import("@waitron/menu").TranslationItemPage | null;
+  @state() private translationPage?: TranslationRead;
   @state() private translationsOpen = false;
+  @state() private translationsStaged = false;
+
+  private async loadTranslations() {
+    const generation = this.generation;
+    const pending = this.open && readProductTranslations(this.api, this.locales, this.draft);
+    this.translationPage = pending ? null : undefined;
+    if (!pending) return;
+    const page = await pending;
+    if (generation === this.generation) this.translationPage = page;
+  }
   @state() private variantOpen = false;
   @state() private variantIndex: number | null = null;
   #detailsStartOpen = false;
@@ -508,13 +525,9 @@ export class ProductEditor extends LitElement {
             ...emptyDraft(this.defaultTakeawayVatRate),
             categoryId: this.newCategoryId,
           };
-      const generation = ++this.generation;
-      const pending = this.open && readProductTranslations(this.api, this.locales, this.draft);
-      this.translationPage = pending ? null : undefined;
-      if (pending)
-        void pending.then((page) => {
-          if (generation === this.generation) this.translationPage = page;
-        });
+      this.generation++;
+      this.translationsStaged = false;
+      void this.loadTranslations();
       this.#vatSchedule.reset(this.value);
       this.translationsOpen = false;
       this.imageOpen = false;
@@ -1290,7 +1303,17 @@ export class ProductEditor extends LitElement {
         undefined,
         { textarea: { readValue: () => this.draft.description ?? {} } },
       )}
-      ${this.locales.length > 1 ? html`<wt-button variant="secondary" ?disabled=${this.suspended || this.translationPage === null} @click=${() => (this.translationsOpen = true)}>${t("content_languages.edit_translations")}</wt-button>` : nothing}
+      ${
+        this.locales.length > 1
+          ? translationAction(
+              this.translationPage,
+              this.suspended,
+              this.translationsStaged,
+              () => (this.translationsOpen = true),
+              () => this.loadTranslations(),
+            )
+          : nothing
+      }
     </fieldset>`;
   }
 
@@ -1960,9 +1983,12 @@ export class ProductEditor extends LitElement {
               this,
               this.locales,
               this.draft,
-              this.translationPage ?? undefined,
+              typeof this.translationPage === "object"
+                ? (this.translationPage ?? undefined)
+                : undefined,
               this.inherited?.description,
               (value) => {
+                this.translationsStaged = true;
                 if (value.reviewedNames) this.change("reviewedNames", value.reviewedNames);
                 this.change("customerName", value.customerName);
                 this.change("description", value.description);

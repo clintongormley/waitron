@@ -1,4 +1,4 @@
-import { LitElement, html } from "lit";
+import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { draftScopeFor, saveActionState, type DraftScope, type LeaveReason } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-modal.js";
@@ -10,7 +10,10 @@ import type {
   TranslationItemPage,
 } from "@waitron/menu/src/content-translation-types.js";
 import type { ContentSuggestionView } from "@waitron/menu/src/content-suggestion-types.js";
-import { t } from "../i18n/t.js";
+import { isUnreachableReadError } from "@waitron/dashboard-kit";
+import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
+import { currentLocale, t } from "../i18n/t.js";
 import { TranslationDrafts } from "./content-translations-model.js";
 import "./content-translations-window.js";
 import { translations } from "./form-fields.js";
@@ -34,7 +37,53 @@ export function readProductTranslations(
       languages,
       targets: [{ kind: value.inherited ? "variant" : "product", id: value.id }],
     })
-    .catch(() => undefined);
+    .catch((error): "unreachable" | "failed" =>
+      isUnreachableReadError(error) ? "unreachable" : "failed",
+    );
+}
+
+export type TranslationRead = Awaited<ReturnType<typeof readProductTranslations>> | null;
+
+export const translationActionStyles = css`
+  .translation-action {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--wt-space-2);
+    color: var(--wt-color-text-muted);
+    font-size: var(--wt-font-size-sm);
+  }
+`;
+
+export function translationAction(
+  read: TranslationRead,
+  busy: boolean,
+  staged: boolean,
+  open: () => void,
+  retry: () => Promise<void>,
+) {
+  return html`<div class="translation-action">
+      <wt-button
+        variant="secondary"
+        ?disabled=${busy || read === null || typeof read === "string"}
+        @click=${open}
+      >
+        ${t("content_languages.edit_translations")}
+      </wt-button>
+      <span role="status"
+        >${staged ? t("translations.not_saved") : typeof read === "object" && read?.offers?.length ? t("translations.waiting_review") : nothing}</span
+      >
+    </div>
+    ${
+      typeof read === "string"
+        ? firstReadNotice(
+            read === "unreachable" ? read : { failed: t("suggestions.load_error") },
+            readStateCopy(currentLocale()),
+            retry,
+            true,
+          )
+        : nothing
+    }`;
 }
 
 export function productTranslations(
