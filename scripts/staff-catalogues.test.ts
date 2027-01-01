@@ -2346,11 +2346,7 @@ const topics: {
   },
   {
     name: "Basque dashboard products and options",
-    sameAsEnglish: [
-      "editor.diet.halal",
-      "editor.diet.kosher",
-      "product.price_per",
-    ],
+    sameAsEnglish: ["editor.diet.halal", "editor.diet.kosher", "product.price_per"],
     english: {
       ...dashboardProducts(dashboardEnglish),
       ...dashboardProductDialogs(dashboardEnglish),
