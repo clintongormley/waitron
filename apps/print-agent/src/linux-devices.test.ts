@@ -4,12 +4,7 @@ import { delimiter, join } from "node:path";
 import { type BluetoothHost, createBluetoothctlHost } from "./bluetooth.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type DiscoveredDevice, type WireJob, printSendFailureCode } from "@waitron/print-agent";
-import {
-  BLUETOOTH_RECHECK_MS,
-  PAIRED_REUSE_MS,
-  buildPdlQuery,
-  createLinuxDevices,
-} from "./linux-devices.js";
+import { BLUETOOTH_RECHECK_MS, buildPdlQuery, createLinuxDevices } from "./linux-devices.js";
 
 // A one-printer usblp sysfs tree (the real box's identity), so USB discovery is real in these
 // composition tests while Bluetooth/network are injected fakes.
@@ -803,122 +798,39 @@ describe("createLinuxDevices — resolve()", () => {
   });
 });
 
-describe("createLinuxDevices — resolve() against a recent paired listing", () => {
+describe("createLinuxDevices — Bluetooth jobs and pairing inventory", () => {
   const PRINTER = "5A:4A:45:D4:FB:BB";
   const OTHER = "11:22:33:44:55:66";
   const job = (localKey: string): WireJob => wireJob({ transport: "bluetooth", localKey });
 
-  function setup(listings: { mac: string }[][]) {
-    let clock = 0;
-    const paired = vi.fn(async () => {
-      const next = listings.shift();
-      if (next === undefined) throw new Error("No default controller available");
-      return next;
-    });
-    const forget = vi.fn(async () => ({ ok: true as const }));
-    const devices = createLinuxDevices({
-      sysfsRoot: root,
-      devRoot: "/dev",
-      steady: () => clock,
-      bluetooth: fakeBluetooth({ paired, forget }),
-    });
-    // The agent's poll: the paired listing and the visible read share one listing.
-    const poll = async (): Promise<void> => {
-      const listed = devices.pairedBluetooth().catch(() => []);
-      await devices.visibleDevices();
-      await listed;
-    };
-    return { devices, paired, poll, advance: (ms: number) => (clock += ms) };
-  }
-
   it("resolves the Bluetooth jobs of one poll without listing again for each", async () => {
-    const { devices, paired, poll } = setup([[{ mac: PRINTER }, { mac: OTHER }]]);
-    await poll();
+    const paired = vi.fn(async () => [{ mac: PRINTER }, { mac: OTHER }]);
+    const devices = createLinuxDevices({ sysfsRoot: root, bluetooth: fakeBluetooth({ paired }) });
+    await Promise.all([devices.pairedBluetooth(), devices.visibleDevices()]);
     for (const key of [PRINTER, OTHER, PRINTER]) {
       expect((await devices.resolve(job(key))).devicePath).toBe(key);
     }
     expect(paired).toHaveBeenCalledTimes(1);
   });
 
-  it("lists again once the poll's listing is as old as the reuse window", async () => {
-    const { devices, paired, poll, advance } = setup([[{ mac: PRINTER }], []]);
-    await poll();
-    advance(PAIRED_REUSE_MS - 1);
-    expect((await devices.resolve(job(PRINTER))).devicePath).toBe(PRINTER);
-    advance(1);
-    await expect(devices.resolve(job(PRINTER))).rejects.toThrow(`device ${PRINTER} not attached`);
-    expect(paired).toHaveBeenCalledTimes(2);
-  });
-
-  it("lists again for a printer the recent listing does not hold, so one paired since resolves", async () => {
-    const { devices, paired, poll } = setup([[{ mac: OTHER }], [{ mac: OTHER }, { mac: PRINTER }]]);
-    await poll();
-    expect((await devices.resolve(job(PRINTER))).devicePath).toBe(PRINTER);
-    expect(paired).toHaveBeenCalledTimes(2);
-  });
-
-  it("lists again after this agent forgets a printer, so the forgotten one is not attached", async () => {
-    const { devices, paired, poll, advance } = setup([[{ mac: PRINTER }], []]);
-    await poll();
-    await devices.forgetBluetooth(PRINTER);
-    advance(1);
-    await expect(devices.resolve(job(PRINTER))).rejects.toThrow(`device ${PRINTER} not attached`);
-    expect(paired).toHaveBeenCalledTimes(2);
-  });
-
-  it("reuses the poll's listing for 10 seconds on the default steady clock, whatever the wall clock does", async () => {
-    let steady = 0;
-    let wall = 400 * 86_400_000;
-    vi.spyOn(performance, "now").mockImplementation(() => steady);
-    const paired = vi.fn(async () => [{ mac: PRINTER }]);
+  it("uses the claimed address even if the agent has since forgotten the printer", async () => {
+    const paired = vi.fn(async () => []);
     const devices = createLinuxDevices({
-      sysfsRoot: root,
-      devRoot: "/dev",
-      now: () => wall,
-      bluetooth: fakeBluetooth({ paired }),
-    });
-    await devices.pairedBluetooth();
-    for (const stepped of [0, 800 * 86_400_000]) {
-      wall = stepped;
-      expect((await devices.resolve(job(PRINTER))).devicePath).toBe(PRINTER);
-    }
-    steady = PAIRED_REUSE_MS - 1;
-    expect((await devices.resolve(job(PRINTER))).devicePath).toBe(PRINTER);
-    expect(paired).toHaveBeenCalledTimes(1);
-    steady = PAIRED_REUSE_MS;
-    await devices.resolve(job(PRINTER));
-    expect(paired).toHaveBeenCalledTimes(2);
-  });
-
-  it("does not reuse a listing that was still running when a forget finished", async () => {
-    let clock = 0;
-    let release!: (devices: { mac: string }[]) => void;
-    const paired = vi
-      .fn<() => Promise<{ mac: string }[]>>()
-      .mockImplementationOnce(
-        () =>
-          new Promise((resolve) => {
-            release = resolve;
-          }),
-      )
-      .mockResolvedValueOnce([]);
-    const devices = createLinuxDevices({
-      sysfsRoot: root,
-      steady: () => clock,
       bluetooth: fakeBluetooth({ paired, forget: async () => ({ ok: true }) }),
     });
-    const listed = devices.pairedBluetooth();
-    clock += 1;
     await devices.forgetBluetooth(PRINTER);
-    release([{ mac: PRINTER }]);
-    await listed;
-    clock += 1;
-    await expect(devices.resolve(job(PRINTER))).rejects.toThrow(`device ${PRINTER} not attached`);
-    expect(paired).toHaveBeenCalledTimes(2);
+    expect((await devices.resolve(job(PRINTER))).devicePath).toBe(PRINTER);
+    expect(paired).not.toHaveBeenCalled();
   });
 
-  // A listing held open, a pairing change finishing while it runs, and a job resolved before it
-  // answers with the devices from before the change.
+  it("still resolves the claimed address after a failed inventory read", async () => {
+    const paired = vi.fn().mockRejectedValue(new Error("No default controller available"));
+    const devices = createLinuxDevices({ bluetooth: fakeBluetooth({ paired }) });
+    await expect(devices.pairedBluetooth()).rejects.toThrow("No default controller available");
+    expect((await devices.resolve(job(PRINTER))).devicePath).toBe(PRINTER);
+    expect(paired).toHaveBeenCalledTimes(1);
+  });
+
   function heldListing(before: { mac: string }[], after: { mac: string }[]) {
     let release!: () => void;
     const paired = vi
@@ -934,7 +846,6 @@ describe("createLinuxDevices — resolve() against a recent paired listing", () 
       sysfsRoot: root,
       bluetooth: fakeBluetooth({
         paired,
-        pair: async () => ({ ok: true, localKey: PRINTER }),
         forget: async () => ({ ok: true }),
       }),
     });
@@ -951,43 +862,6 @@ describe("createLinuxDevices — resolve() against a recent paired listing", () 
     await checked;
     expect(await listed).toEqual([]);
     expect((await visible).filter((entry) => entry.transport === "bluetooth")).toEqual([]);
-    expect(paired).toHaveBeenCalledTimes(2);
-  });
-
-  it("does not join a listing that was already running when this agent forgot the printer", async () => {
-    const { devices, paired, release } = heldListing([{ mac: PRINTER }], []);
-    const listed = devices.pairedBluetooth();
-    await devices.forgetBluetooth(PRINTER);
-    const resolved = devices.resolve(job(PRINTER));
-    release();
-    await listed;
-    await expect(resolved).rejects.toThrow(`device ${PRINTER} not attached`);
-    expect(paired).toHaveBeenCalledTimes(2);
-  });
-
-  it("does not join a listing that was already running when this agent paired the printer", async () => {
-    const { devices, paired, release } = heldListing([], [{ mac: PRINTER }]);
-    const listed = devices.pairedBluetooth();
-    await devices.pair(PRINTER);
-    const resolved = devices.resolve(job(PRINTER));
-    release();
-    await listed;
-    expect((await resolved).devicePath).toBe(PRINTER);
-    expect(paired).toHaveBeenCalledTimes(2);
-  });
-
-  it("does not reuse an earlier listing once a later one has failed", async () => {
-    const { devices, paired, poll } = setup([[{ mac: PRINTER }]]);
-    await poll();
-    await expect(devices.pairedBluetooth()).rejects.toThrow("No default controller available");
-    await expect(devices.resolve(job(PRINTER))).rejects.toThrow("No default controller available");
-    expect(paired).toHaveBeenCalledTimes(3);
-  });
-
-  it("lists again after a failed listing, and a failure there rejects the job with its error", async () => {
-    const { devices, paired, poll } = setup([]);
-    await poll();
-    await expect(devices.resolve(job(PRINTER))).rejects.toThrow("No default controller available");
     expect(paired).toHaveBeenCalledTimes(2);
   });
 });

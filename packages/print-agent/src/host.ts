@@ -187,10 +187,9 @@ export interface Host {
    * printers marked `pagePrinter: true` and an `office` report. A failed check leaves a device with a
    * raw port unmarked. Scan and typed-address workers classify their own results. */
   markPagePrinters?(devices: DiscoveredDevice[]): Promise<DiscoveredDevice[]>;
-  /** Turns a claimed job's connection facts into a {@link PrinterTarget} the transport can send to —
-   * for a local job, mapping its `localKey` to a device path from the host's device list, which a
-   * host may take from a recent listing rather than a new one. Throws when the device is not in that
-   * list, so the loop marks the job failed rather than sending nowhere. */
+  /** Resolve a claimed job for sending. Linux looks up a USB device path and uses a valid
+   * Bluetooth address directly, even if the printer was unpaired after the claim.
+   * Throws when it cannot resolve the printer, so the loop marks the job failed. */
   resolve(job: WireJob): Promise<PrinterTarget>;
   /** Attempts to pair a Bluetooth printer by MAC, returning its `localKey` on success. The PIN is
    * the operator's, handed over only if the printer asks for one; it never goes into a log line, an
