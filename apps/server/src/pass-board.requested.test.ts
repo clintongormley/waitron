@@ -795,7 +795,7 @@ describe("A773 pass board: scoped", () => {
     });
   });
 
-  it("judges a dish's station closed at the instant the board ages it", async () => {
+  it("judges a dish's station closed at the instant the board is read", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now: new Date(AT) });
     const venue = await setupSplitExtrasVenue();
     await withTransaction(db, async (tx) => {

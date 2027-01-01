@@ -346,6 +346,18 @@ describe("till kitchen-entry counts", () => {
     } finally {
       allergies.mockRestore();
     }
+    await inTx(v, async (tx) => {
+      const [dish] = await tx
+        .update(ticketItems)
+        .set({ quantity: 3000 })
+        .where(eq(ticketItems.id, burger[0]!))
+        .returning({ lineId: ticketItems.workingOrderLineId });
+      await tx
+        .update(workingOrderLines)
+        .set({ quantity: 3000, servedQuantity: 1000, soldInEach: true, unitName: { en: "Each" } })
+        .where(eq(workingOrderLines.id, dish!.lineId));
+    });
+    expect(await (await counts(f)).json()).toEqual({ [grill]: 4000 });
     await hideKitchen(f);
     expect(await (await counts(f)).json()).toEqual({});
   });

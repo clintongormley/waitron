@@ -35,7 +35,11 @@ import { parseBillsQuery } from "./find-bill-query.js";
 import { readPassCoverage } from "./pass-coverage.js";
 import { foodOnItsWay } from "./delivery-release.js";
 import { listCounterWaiting } from "./working-order-counter.js";
-import { listStationQueues, stationHasWork } from "./working-order-station-queue.js";
+import {
+  listStationQueues,
+  readCookingQuantities,
+  stationHasWork,
+} from "./working-order-station-queue.js";
 
 const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 
@@ -413,6 +417,7 @@ describe("current service reads with collected history", () => {
     const { venue } = await fixture();
     await withTransaction(suite.db, async (tx) => {
       const stationIds = [venue.stations.grill, venue.stations.fryer, venue.stations.bar];
+      const cooking = await readCookingQuantities(tx, stationIds);
       const before = await listStationQueues(tx, stationIds);
       expect(before.get(venue.stations.grill)).toHaveLength(1);
       expect(before.get(venue.stations.fryer)).toHaveLength(1);
@@ -427,17 +432,18 @@ describe("current service reads with collected history", () => {
         .set({ status: "settled", settledAt: "2025-01-01T12:00:00.000Z" })
         .where(eq(workingOrders.id, unticketed));
       const after = await capture(async () => ({
+        cooking: await readCookingQuantities(tx, stationIds),
         queues: await listStationQueues(tx, stationIds),
         work: await stationHasWork(tx, venue.stations.grill),
         empty: await stationHasWork(tx, venue.stations.bar),
       }));
-      expect(after.result).toEqual({ queues: before, work: true, empty: false });
+      expect(after.result).toEqual({ cooking, queues: before, work: true, empty: false });
       const items = after.plans.filter(
         (plan) =>
           plan.sql.includes('from "ticket_items"') &&
           plan.sql.includes('"ticket_items"."station_id" in'),
       );
-      expect(items).toHaveLength(3);
+      expect(items).toHaveLength(4);
       for (const plan of items) {
         expect(plan.lookupBills).toEqual([venue.party.tabId]);
         expect(plan.details.join("\n")).toContain("working_orders_uncollected_idx");
