@@ -4991,6 +4991,10 @@ it.each([...moreCases, ...moreReplies, "declined", "changed", "closed", "gone", 
     ];
     let release!: () => void;
     const pending = new Promise<void>((resolve) => (release = resolve));
+    let checked!: () => void;
+    let reply!: () => void;
+    const basketCheck = new Promise<void>((resolve) => (checked = resolve));
+    const basketReply = new Promise<void>((resolve) => (reply = resolve));
     let updated = false;
     let edition = "lunch";
     const decision = () => (edition === "lunch" ? "waiting" : mode === "wait" ? "sent" : "refused");
@@ -5006,7 +5010,11 @@ it.each([...moreCases, ...moreReplies, "declined", "changed", "closed", "gone", 
           soldOut: { products, optionLabels: mode === "sold" ? ["b"] : [] },
         });
       if (url === "/_order/api/check") {
-        const { expectedTotal: price, table } = JSON.parse(body);
+        const { expectedTotal: price, table, dishes } = JSON.parse(body);
+        if (mode === "back" && dishes.length === 2) {
+          checked();
+          await basketReply;
+        }
         return Response.json({
           lines: [{ key: "0", price }],
           differences: [],
@@ -5070,6 +5078,7 @@ it.each([...moreCases, ...moreReplies, "declined", "changed", "closed", "gone", 
     openMenu("none", {}, publishedMenu(), undefined, undefined, { order });
     const button = (name: string | RegExp) => page.getByRole("button", { name });
     const our = page.getByRole("tab", { name: "Our order" });
+    if (mode === "back") await basketCheck;
     await our.click();
     await button("Change Roast pepper").click();
     const plus = button("Increase Roast pepper");
@@ -5140,6 +5149,9 @@ it.each([...moreCases, ...moreReplies, "declined", "changed", "closed", "gone", 
       const root = document.querySelector("customer-menu-page")!;
       try {
         expect(root.shadowRoot!.querySelector(".order-bar wt-button[loading]")).toBeTruthy();
+        reply();
+        await new Promise(requestAnimationFrame);
+        expect(root.inert).toBe(true);
         const popped = new Promise((resolve) =>
           window.addEventListener("popstate", resolve, { once: true }),
         );

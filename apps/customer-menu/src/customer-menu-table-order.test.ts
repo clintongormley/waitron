@@ -347,7 +347,52 @@ it("checks an unknown count with the guest's broad allergy choices", async () =>
   await expect.poll(() => send.element().matches(":focus"), { timeout: 1000 }).toBe(true);
 });
 
-it("checks the seated guest's basket on opening and ignores an earlier price after edits", async () => {
+it.each(["5.00", "6.00"])(
+  "keeps the checked price on View order until the box replies with %s",
+  async (price) => {
+    let answer!: (response: Response) => void;
+    const opening = new Promise<Response>((resolve) => {
+      answer = resolve;
+    });
+    const { checks, release, quote, sends } = await seatedBasket(
+      { askGuests: false, stayOnMenu: true },
+      undefined,
+      [],
+      () => opening,
+    );
+    const button = (amount: string) =>
+      page.getByRole("button", { name: "View order (1) " + amount });
+    await expect.element(button("€6.50")).toBeVisible();
+    release(quote("5.00"));
+    await expect.element(button("€5.00")).toBeVisible();
+    expect(checks).toHaveLength(1);
+    await button("€5.00").click();
+    await expect.poll(() => checks.length).toBe(2);
+    const total = () =>
+      document
+        .querySelector("customer-menu-page")!
+        .shadowRoot!.querySelector<HTMLElement>("strong.order-summary");
+    await expect.element(total()).toBeVisible();
+    expect.soft(total()?.textContent).toContain("€5.00");
+    const expected = JSON.parse(String(checks[1]!.body)).expectedTotal;
+    expect.soft(expected).toBe("5.00");
+    answer(
+      expected === price
+        ? Response.json({ lines: [{ key: "0", price }], differences: [], total: price })
+        : quote(price),
+    );
+    await expect.element(page.getByRole("button", { name: "Send to the kitchen" })).toBeEnabled();
+    await expect.poll(() => total()?.textContent).toContain("€" + price);
+    if (price === "5.00") expect(page.getByRole("alert").query()).toBeNull();
+    else
+      await expect
+        .element(page.getByRole("alert"))
+        .toMatchTextContent("The total has changed to €6.00.");
+    expect(sends).toHaveLength(0);
+  },
+);
+
+it("checks the seated guest's basket and ignores an earlier price after edits", async () => {
   const { checks, release, quote } = await seatedBasket({ askGuests: false });
   expect(page.getByText("Any allergies?").query()).toBeNull();
   expect(new Headers(checks[0]!.headers).get("Authorization")).toBe("Bearer signed");
@@ -601,6 +646,20 @@ it.each([
   release(Response.json({ error: { code, params: {} } }, { status: 409 }));
   await expect.element(page.getByRole("alert")).toMatchTextContent(message);
   await expect.element(page.getByRole("button", { name: "Change Roast pepper" })).toBeVisible();
+});
+
+it("checks again on reopening so a guest can send after orders reopen", async () => {
+  const { release, sends } = await seatedBasket({ askGuests: false });
+  const send = page.getByRole("button", { name: "Send to the kitchen" });
+  release(Response.json({ error: { code: "ordering.not_open", params: {} } }, { status: 409 }));
+  await expect.element(page.getByRole("alert")).toMatchTextContent("Online orders are closed");
+  await expect.element(send).toBeDisabled();
+  await page.getByRole("button", { name: "Back to menu" }).click();
+  await page.getByRole("button", { name: /View order/ }).click();
+  await expect.element(page.getByRole("alert")).toMatchTextContent("€14.00");
+  await send.click();
+  await expect.poll(() => sends.length).toBe(1);
+  expect(JSON.parse(String(sends[0]!.body)).expectedTotal).toBe("14.00");
 });
 
 it("sends the checked table order only at the price the guest accepted", async () => {
@@ -1158,6 +1217,15 @@ it.each(["reconnects", "late waiter"])("uses the last bill choice after %s", asy
   if (reason === "reconnects") {
     await page.getByRole("button", { name: "Call waiter" }).click();
     await expect.element(page.getByRole("button", { name: /Garden.*Marta/ })).toBeVisible();
+    await expect
+      .poll(() =>
+        read.mock.calls.some(
+          ([url, init]) =>
+            url === "/_order/api/check" &&
+            JSON.parse(String(init?.body)).table.bill.newBill?.name === "Marta",
+        ),
+      )
+      .toBe(true);
   }
   read.mockImplementation(online);
   reply();
@@ -1166,6 +1234,10 @@ it.each(["reconnects", "late waiter"])("uses the last bill choice after %s", asy
     await expect.element(page.getByRole("button", { name: /Garden.*Marta/ })).toBeVisible();
   }
   await page.getByRole("button", { name: /View order/ }).click();
+  if (reason === "reconnects") {
+    await expect.element(page.getByRole("alert")).toMatchTextContent("€14.00");
+    expect(sends).toHaveLength(0);
+  }
   await page.getByRole("button", { name: "Send to the kitchen" }).click();
   await expect.poll(() => sends.length).toBe(1);
   expect(JSON.parse(String(sends[0]!.body)).table.bill).toEqual({

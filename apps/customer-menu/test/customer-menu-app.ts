@@ -126,10 +126,13 @@ export function startBasketCheck(table: string) {
 export const emptyBill = { courses: [], setMenus: [], discount: "0.00", total: "0.00" };
 
 export async function seatedBasket(
-  questions: { payFirst?: boolean; askGuests: boolean; guests?: number },
+  {
+    stayOnMenu,
+    ...questions
+  }: { payFirst?: boolean; askGuests: boolean; guests?: number; stayOnMenu?: boolean },
   refusal?: string,
   extras: string[] = [],
-  recheck?: () => Response,
+  recheck?: () => Response | Promise<Response>,
   unanswered = false,
   paid: boolean | "another-open" = false,
 ) {
@@ -180,6 +183,8 @@ export async function seatedBasket(
       return Response.json({ table: {}, lineIds: ["pepper"] });
     }
     if (url === "/_order/api/check") {
+      if (!checks.length && JSON.parse(String(init!.body)).dishes.length < extras.length + 1)
+        return first.then((response) => response.clone());
       checks.push(init!);
       return checks.length === 1 ? first : (recheck?.() ?? quote("14.00"));
     }
@@ -232,7 +237,7 @@ export async function seatedBasket(
   );
   await page.getByRole("button", { name: "Add Roast pepper" }).click();
   for (const name of extras) await page.getByRole("button", { name: "Add " + name }).click();
-  await page.getByRole("button", { name: /View order/ }).click();
+  if (!stayOnMenu) await page.getByRole("button", { name: /View order/ }).click();
   if (paid !== "another-open") await expect.poll(() => checks.length).toBe(1);
   return { checks, release, quote, sends, read, inFlight: () => inFlight };
 }

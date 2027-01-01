@@ -659,7 +659,7 @@ export function createCustomerMenuApp(
           (lineId || (named.table !== undefined && named.collection === undefined))
         ) {
           if (!signed) return c.json({ error: { code: "pass.invalid", params: {} } }, 401);
-          const wait = waitForPass(token);
+          const wait = waitForPass(token, checking ? "question" : "post");
           if (wait) return busy(wait);
           const result = await tableOrder(
             token,

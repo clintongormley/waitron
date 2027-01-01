@@ -988,7 +988,7 @@ it("replays a committed order after losing the HTTP reply without dispatching tw
     expect(await db.select().from(rows)).toHaveLength(1);
 });
 
-it("counts checks and sends together but gives each phone its own reads and posts", async () => {
+it("keeps each phone’s price checks separate from sends and reads", async () => {
   const { app, body, headers, seat } = await guestApp();
   const url = await listenGuest(app);
   const other = await scan(seat.tableId);
@@ -997,15 +997,19 @@ it("counts checks and sends together but gives each phone its own reads and post
     fetch(url + path, {
       method: "POST",
       headers: headers(pass),
-      body: JSON.stringify(body),
+      body: JSON.stringify(pass === other.pass ? { ...body, submissionId: randomUUID() } : body),
     });
   expect((await post("check", "bad")).status).toBe(401);
   for (let i = 0; i < 20; i++) expect((await post("check")).status).toBe(200);
+  expect(await db.select().from(orderGroups)).toHaveLength(0);
+  expect((await post("orders")).status).toBe(200);
+  for (let i = 20; i < 60; i++) expect((await post("check")).status).toBe(200);
   expect((await post("check")).status).toBe(429);
+  for (let i = 1; i < 20; i++) expect((await post("orders")).status).toBe(200);
   const limited = await post("orders");
   expect(limited.status).toBe(429);
   expect(Number(limited.headers.get("Retry-After"))).toBeGreaterThan(0);
-  expect(await db.select().from(orderGroups)).toHaveLength(0);
+  expect(await db.select().from(orderGroups)).toHaveLength(1);
   for (let i = 0; i < 30; i++) expect((await read()).status).toBe(200);
   expect((await read()).status).toBe(429);
   expect((await read(other.pass)).status).toBe(200);
