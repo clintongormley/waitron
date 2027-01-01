@@ -300,7 +300,7 @@ describe("settled-tender refund command local transaction", () => {
         tenderRefundId: result.id,
         saleId: t.saleId,
         personId,
-        authorizedBy: personId,
+        reason: "tender_refund",
         printerId: drawerId,
       },
     ]);
@@ -361,8 +361,11 @@ describe("settled-tender refund command local transaction", () => {
     nextTradingDay();
     await setBuiltInRoleForTest(store.db, personId, "staff");
     const result = await run(t, request(t, { override: override() }));
+    expect(await store.db.select().from(refunds)).toMatchObject([
+      { id: result.id, requestedBy: personId, authorizedBy: managerId },
+    ]);
     expect(await store.db.select().from(drawerOpens)).toMatchObject([
-      { tenderRefundId: result.id, personId, authorizedBy: managerId, viaOverride: true },
+      { tenderRefundId: result.id, personId, reason: "tender_refund" },
     ]);
   });
   it("returns cash with no confirmation and opens the drawer as before", async () => {
