@@ -378,7 +378,7 @@ The bundle still needs a full-day queue measurement. Keep the corrected v41 cont
   - Historical planner 43278084012: recover that run's contemporaneous admission/recovery logs; a new run cannot establish why its untouched planner waited 32 minutes without running the ratio.
   - First-batch routing with a stalled job or a changing job count: keep the planner and actual runner assignments from a natural recurrence. The 24 November planners [45505583351](https://github.com/clintongormley/waitron/actions/runs/45505583351) and [45505754894](https://github.com/clintongormley/waitron/actions/runs/45505754894) sent the whole batch to GitHub before the [bounded routing repair](../superpowers/plans/2026-11-25-i-ci-server-pickup.md).
   - Queue balancing per slot: capture concurrent planners' choices if they use the same snapshot, and any hosted retry or controller overflow following one of these splits. Include watchdog occupancy and pickup on both pools in the full-day queue measurement.
-  - A2779 (lane F). Compare the next 26 comparable watchdogs with the [1 January sample](../superpowers/plans/2027-01-01-a2779-short-jobs.md).
+  - A2779 (lane F) ends the watchdog's wait once an unassigned server job has queued for five minutes.    Compare the next 26 comparable watchdogs with the [1 January sample](../superpowers/plans/2027-01-01-a2779-short-jobs.md).
     Include Server health runs in the cost. Aim to save 60 hosted minutes and revert the
     shorter wait if it saves nothing overall or misses a dispatch. Before admitting planners
     to a nonempty queue, confirm that Cloud D852 gives them priority over older tests.
