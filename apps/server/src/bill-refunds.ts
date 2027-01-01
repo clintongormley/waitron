@@ -117,7 +117,7 @@ export interface BillRefundRequest {
 export interface BillRefundResult {
   refund: BillRefundView;
   balance: BillBalance;
-  /** How the document this refund issued went; absent while the till is still to print it. */
+  /** The correction a booking payment's refund issued, when it is under Alerts as not delivered. */
   receipt?: RefundReceipt;
   /** This refund had already ended, completed or failed, before this send of the same press; false
    * when this send carried on a pending one. */
@@ -192,7 +192,7 @@ async function resultOf(
   replayed: boolean,
   originalMethod?: BillPaymentMethod,
 ): Promise<BillRefundResult> {
-  const receipt = await readRefundReceipt(tx, workingOrderId, refund, originalMethod);
+  const receipt = await readRefundReceipt(tx, refund, originalMethod);
   return {
     refund: {
       ...toRefundView({ ...refund, paymentId }, originalMethod),
@@ -456,7 +456,6 @@ export async function refundPayment(
           !closedExcess &&
           !backedOutExcess
         ) {
-          // Another till gave the excess back, which closed the bill.
           if (advanceBalance !== undefined && applied > decimalToCents(advanceBalance.overpaid))
             throw new AppError("bill.overpaid_changed", {
               workingOrderId,
@@ -839,8 +838,7 @@ export async function refundPayment(
           });
           if (part.kind !== "done") throw invalid("split");
           first ??= part.result;
-          if (first.receipt?.way !== "listed" && part.result.receipt?.way === "listed")
-            first.receipt = part.result.receipt;
+          first.receipt ??= part.result.receipt;
           left -= amount;
           if (!left)
             return { kind: "done" as const, result: { ...first, balance: part.result.balance } };

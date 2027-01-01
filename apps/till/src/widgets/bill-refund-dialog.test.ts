@@ -2346,22 +2346,6 @@ describe("the corrected receipt's print or email choice", () => {
     expect(sent.map((ask) => ask.receipt)).toEqual([receipt]);
   });
 
-  it.each([false, true])(
-    "names the new invoice, not the one there is (%s)",
-    async (fullInvoice) => {
-      const { el } = await correcting({}, { fullInvoice, files: "new" });
-      const words = (way: string) => segmentedButton(root(el), ways, way)!.textContent!.trim();
-      const heading = root(el).querySelector(".receipt-heading")?.textContent;
-      expect([heading, words("print"), words("email")]).toEqual([
-        "Invoice",
-        "Print invoice",
-        "Email invoice",
-      ]);
-      const neither = await correcting(noEmail, { fullInvoice, files: "new" });
-      expect(drawn(neither.el).line).toBe("The invoice cannot be printed or emailed.");
-    },
-  );
-
   it.each([
     ["no known address", {}, "eva@example.com", {}, undefined],
     ["a known address", ana, "", { way: "email", address: ana.emailedTo }, byEmail(ana.emailedTo)],

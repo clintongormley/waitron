@@ -2,7 +2,6 @@ import { payoutParts, rememberRefundDrawer } from "@waitron/ui";
 import { refundSubmissions } from "../widgets/refund-payout.js";
 import { refundedCard } from "../widgets/bill-refund-ways.js";
 import { refusalForDisplay } from "../i18n/codes.js";
-import type { PrintBillHost } from "./print-bill.js";
 import { focusAfterRefundApproval, focusAfterRefundView } from "./bill-refund-focus.js";
 import { errorText } from "../widgets/counter-error-message.js";
 import { leavingSheet } from "../widgets/leaving-sheet.js";
@@ -61,7 +60,6 @@ import {
   refundNoticeOf,
   refundOnBill,
   refundApproval,
-  refundDidOf,
   refundParts,
   refundReceiptOf,
   repaidParts,
@@ -210,7 +208,6 @@ type RefundingView = ReturnType<typeof unansweredOf> & {
   mayPrint: boolean;
   equipment: DeviceEquipment | null;
   deviceSheet: DeviceSheetSource;
-  invoices: ReturnType<PrintBillHost["payInvoiceFacts"]>;
   permissions: readonly string[];
   approvers?: StaffMember[];
   approverError: ApproverRefusal | null;
@@ -386,7 +383,6 @@ export class BillRefunds {
         mayPrint: this.actions.mayPrintReceipt,
         equipment: this.app.equipment(),
         deviceSheet: this.app.deviceSheet,
-        invoices: this.actions.payInvoiceFacts(),
         permissions: this.actions.permissions,
         approvers: this.app.refundApprovers,
         approverError: this.app.refundApproverError,
@@ -739,7 +735,7 @@ export class BillRefunds {
             ...now.live!,
             balance: result.balance,
             cashReturned: returned,
-            undelivered: result.receipt?.way === "listed" ? result.receipt : undefined,
+            undelivered: result.receipt,
             repaid: [
               ...(now.live!.repaid ?? []),
               { payment: part.payment, amount: result.refund.appliedAmount },
@@ -849,15 +845,15 @@ export class BillRefunds {
     if (this.actions.activeTabId === open.billId) this.app.billBalance = result.balance;
     const paying = open.payId === undefined ? null : this.app.billPayingNow(open.payId);
     const prior = this.#balanceOf(open);
-    const delivered = deliverAfterRefund(open, prior, result, this.app, this.actions);
-    const refunded = refundNoticeOf(open, result, prior);
+    deliverAfterRefund(open, prior, result, this.app, this.actions);
+    const refunded = refundNoticeOf(open, result);
     if (split) refunded.amount = open.asked!.appliedAmount;
     if (refunded.method === "cash" && returned !== "0.00" && refunded.state === "completed")
       refunded.amount = moneyPlus(returned, refunded.amount);
     if (refunded.state === "completed")
       refunded.repaid = [...(open.live?.repaid ?? []), ...repaidParts(open)];
     const did = refundedText(refunded);
-    const unsent = () => undeliveredDocument(open, prior, delivered, did, this.app, this.actions);
+    const unsent = () => undeliveredDocument(open, result.receipt, did, this.app, this.actions);
     const current = open.live?.current ?? paying?.openingRefund;
     if (paying !== null && !paying.openingRefund)
       this.app.billPaying = { ...paying, balance: result.balance, taken: null, refunded };
@@ -865,8 +861,7 @@ export class BillRefunds {
       if (paying !== null) this.app.closeBillPaying();
       this.app.refundedOn = { notice: refunded, current };
     }
-    if (open.found?.refunded)
-      return void open.found.refunded(unsent(), refundDidOf(open, result, refunded));
+    if (open.found?.refunded) return void open.found.refunded(unsent(), { ...result, said: did });
     if (open.surface === "counter" && result.balance.status === "settled") {
       if (paying?.paymentsOnly) {
         this.app.navigation.retireCounterPayments();

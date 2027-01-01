@@ -3004,7 +3004,6 @@ export const en = {
   "bill_refund.done_outside": "Refunded {amount} outside Waitron.",
   "bill_refund.done_card": "Refunded {amount} to the card.",
   "bill_refund.done_terminal": "The refund of {amount} on the card terminal is recorded.",
-  "bill_refund.correction_emailing": "The correction is being emailed to {address}.",
   "bill_refund.pending":
     "The card refund of {amount} is waiting for the card provider. Until it finishes, this bill cannot take payments or refunds, and what it charges cannot be changed; sending and firing dishes still works.",
   "bill_refund.failed": "The card refund of {amount} did not go through, so nothing was refunded.",
@@ -6188,7 +6187,6 @@ export const es: Record<StringKey, string> = {
   "bill_refund.done_outside": "Devueltos {amount} fuera de Waitron.",
   "bill_refund.done_card": "Devueltos {amount} a la tarjeta.",
   "bill_refund.done_terminal": "La devolución de {amount} en el datáfono queda registrada.",
-  "bill_refund.correction_emailing": "La corrección se envía a {address}.",
   "bill_refund.pending":
     "La devolución de {amount} con tarjeta está esperando al proveedor de pagos. Hasta que termine, esta cuenta no admite cobros ni devoluciones y no se puede cambiar su importe; enviar y marchar platos sigue funcionando.",
   "bill_refund.failed":

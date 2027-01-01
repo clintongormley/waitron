@@ -35,8 +35,6 @@ export interface RefundNotice {
   returned?: string;
   method: "cash" | "card" | "outside_waitron";
   terminal: boolean;
-  /** Where the box emailed the corrected receipt, when staff did not see that address. */
-  emailedTo?: string;
 }
 
 /** The payment just taken: the change it handed back, null for a card; for a card still at the
@@ -256,18 +254,14 @@ export function refundNow(
   return { ...refunded, state, refusalReason, returned };
 }
 
-/** What the order and Pay say of a refund: nothing once it is done, unless the box emailed an
- * address staff did not see. */
+/** What the order and Pay say of a refund: nothing once it is done. */
 export function refundLeftToSay(
   refunded: RefundNotice,
   balance: BillBalance | null | undefined,
 ): string | undefined {
   const now = refundNow(refunded, balance);
-  if (now.state !== "completed") return refundedText(now);
-  return now.emailedTo === undefined ? undefined : emailingText(now.emailedTo);
+  return now.state === "completed" ? undefined : refundedText(now);
 }
-
-const emailingText = (address: string) => fill(t("bill_refund.correction_emailing"), { address });
 
 export const refundOutcomeLine = (said: string | undefined) =>
   said === undefined ? nothing : html`<p role="status" data-refund-outcome>${said}</p>`;
@@ -287,7 +281,6 @@ export function refundedText(refunded: RefundNotice): string {
               ? "bill_refund.done_terminal"
               : "bill_refund.done_card";
   const message = t(key).replace("{amount}", () => formatMoney(refunded.amount, currentLocale()));
-  if (refunded.emailedTo !== undefined) return `${message} ${emailingText(refunded.emailedTo)}`;
   return refunded.state === "failed" && refunded.refusalReason === "provider_balance_unavailable"
     ? `${message} ${t("refund.provider_balance_unavailable")}`
     : message;

@@ -1179,21 +1179,28 @@ describe("where a reopened bill's documents go when it closes with a customer wa
   );
 
   it.each(Object.keys(CHANGES) as Change[])(
-    "answers a refund sent again with what replaced its stuck print: %s",
+    "reads back as the closing document's way what replaced its stuck print: %s",
     async (change) => {
       const { tabId, paymentId } = await cut(change, false, null);
       const { db, adminId } = venue();
       const app = venue().appWith({ invoiceEmailAvailable: () => Promise.resolve(true) });
-      const sent = { overpaid: true as const, app, receipt: PRINT, submissionId: randomUUID() };
-      const refund = async () =>
-        (await settled.refund(tabId, paymentId, "9.50", sent)).json.receipt;
       const switchOff = (id: string) => {
         db.run(sql`update printers set active = 0 where id = ${id}`);
         onTestFinished(() => void db.run(sql`update printers set active = 1 where id = ${id}`));
       };
-      await thenClose(tabId, settled.refund(tabId, paymentId, "9.50", sent));
-      expect(await refund()).toEqual({ way: "printed" });
+      await thenClose(
+        tabId,
+        settled.refund(tabId, paymentId, "9.50", { overpaid: true, app, receipt: PRINT }),
+      );
       const saleId = lastSaleId();
+      const reads = async (way: object) =>
+        expect(await inTx(venue(), (tx) => readClosingCorrection(tx, tabId))).toEqual({
+          saleId,
+          fullInvoice: true,
+          ...(change !== "A's name fixed" && { files: "new" }),
+          ...way,
+        });
+      await reads({ way: "printed" });
       const { id: other } = await receiptPrinter(venue());
       switchOff(printer(main));
       const [job] = await db.select().from(printJobs).where(eq(printJobs.saleId, saleId));
@@ -1201,7 +1208,7 @@ describe("where a reopened bill's documents go when it closes with a customer wa
       await inTx(venue(), (tx) =>
         reprintJobOn(tx, layOut, job!.id, other, adminId, new Date(), { seen: () => true }),
       );
-      expect(await refund()).toEqual({ way: "printed" });
+      await reads({ way: "printed" });
 
       switchOff(other);
       const admin = await inTx(venue(), (tx) => adminTillCookie(tx, venue()));
@@ -1213,17 +1220,17 @@ describe("where a reopened bill's documents go when it closes with a customer wa
         db.run(sql`update invoice_deliveries set status = ${status}, reported_at = created_at
           where sale_id = ${saleId} and status = 'queued'`);
       await emailTo(TYPED);
-      expect(await refund()).toEqual({ way: "emailed", recipient: TYPED });
+      await reads({ way: "emailed", recipient: TYPED });
       end("unknown");
       await emailTo("second@example.test");
-      expect(await refund()).toEqual({ way: "emailed", recipient: "second@example.test" });
+      await reads({ way: "emailed", recipient: "second@example.test" });
       end("sent");
       await emailTo("copy@example.test");
-      expect(await refund()).toEqual({ way: "emailed", recipient: "second@example.test" });
+      await reads({ way: "emailed", recipient: "second@example.test" });
 
       db.run(sql`update invoice_deliveries set status = 'failed', reported_at = created_at
         where sale_id = ${saleId}`);
-      expect(await refund()).toEqual({ way: "listed", saleId });
+      await reads({ way: "listed" });
     },
   );
 

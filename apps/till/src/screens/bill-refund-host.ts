@@ -22,7 +22,6 @@ export type RefundActions = Pick<
   | "orderVisit"
   | "permissions"
   | "mayPrintReceipt"
-  | "payInvoiceFacts"
   | "partyBills"
   | "resend"
 > & { readonly copiedBills: Pick<CopiedBillQuestion, "goOn" | "close"> } & Pick<

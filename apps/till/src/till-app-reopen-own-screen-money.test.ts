@@ -12,6 +12,7 @@ import {
   ID,
   balance,
   bills,
+  billRowOf,
   billsShown,
   box,
   card,
@@ -84,6 +85,28 @@ const refundOf = (over: Partial<BillRefundView> = {}): BillRefundView => ({
   ...over,
 });
 
+/** An overpaid bill whose extra is its booking's payment. */
+function overpaidByBooking() {
+  overpaid();
+  const [paid] = box.balance.payments!;
+  const shares = [{ paymentId: "booking", amount: "20.00" }];
+  const offer = { method: "cash", maximum: "20.00", available: true, reason: null } as const;
+  box.balance.payments = [
+    { ...paid!, applied: "40.00" },
+    {
+      ...paid!,
+      id: "booking",
+      method: "booking_advance",
+      applied: "20.00",
+      hasTicket: true,
+      saleId: "booking-sale",
+    },
+  ];
+  box.balance.refundDestinations = { overpaid: [{ ...offer, shares }], keptTip: [] };
+}
+const cashRefunds = ["payment.take", "sale.refund"];
+const bookingRefund = () => refundOf({ paymentId: "booking", method: "cash" });
+
 /** An overpaid bill that also holds a booking's payment. */
 function overpaidWithBooking() {
   overpaid();
@@ -101,8 +124,8 @@ function paidExactly() {
   box.bill = { ...box.bill, ...money };
   box.balance = { ...money, received: "40.00", payments: [paidCard([refundOf()])] };
 }
-/** The bill once it is closed with one correction. */
-function closedByRefund() {
+/** The bill once somebody else has closed it. */
+function closedMeanwhile() {
   box.reopened = false;
   box.receipt = { saleId: "sale-r", workingOrderId: null };
   box.balance = { ...box.balance, status: "settled", received: "40.00", overpaid: "0.00" };
@@ -147,7 +170,7 @@ describe("Refund on a finished table's reopened bill", () => {
       const stream = liveReadFixture();
       const sent = deferred<BillRefundResult>();
       const refundBillPayment = vi.fn(() => {
-        closedByRefund();
+        closedMeanwhile();
         return sent.promise;
       });
       const { el, api } = await openFromBills({ readLiveEvents: stream.read, refundBillPayment });
@@ -171,7 +194,7 @@ describe("Refund on a finished table's reopened bill", () => {
         expect(window(el)).not.toBeNull();
         expect(receipt(el)).toBeNull();
       }
-      sent.resolve(answer(refundOf(), { receipt: { way: "printed" } }));
+      sent.resolve(answer(refundOf()));
 
       await expect.poll(() => receipt(el)).not.toBeNull();
       if (order === "after") news(stream);
@@ -180,31 +203,36 @@ describe("Refund on a finished table's reopened bill", () => {
       expect(window(el)).toBeNull();
       expect(own(el)).toBeNull();
       expect(banner(el)).toBeNull();
-      expect(said(el)).toBe("Refunded €20.00 to the card. The corrected receipt is printing.");
+      expect(said(el)).toBe("Refunded €20.00 to the card.");
       emit(receipt(el)!, "back-to-find-bill");
       await expect.poll(() => billsShown(el)).toBe(true);
     },
   );
 
-  it("opens the Customer document window instead when the corrected receipt did not go", async () => {
-    overpaidWithBooking();
+  it("opens the Customer document window instead when a booking's correction did not go", async () => {
+    overpaidByBooking();
     const stream = liveReadFixture();
     const sent = deferred<BillRefundResult>();
-    const { el, api } = await openFromBills({
-      readLiveEvents: stream.read,
-      getTill: vi.fn().mockResolvedValue({ ...till, capabilities: ["print-receipt", "take-cash"] }),
-      refundBillPayment: vi.fn(() => {
-        closedByRefund();
-        return sent.promise;
-      }),
-      getFiledTicket: vi.fn().mockResolvedValue({ ...saleResult, invoiceNumber: "R/0004" }),
-    });
+    const { el, api } = await openFromBills(
+      {
+        readLiveEvents: stream.read,
+        getTill: vi
+          .fn()
+          .mockResolvedValue({ ...till, capabilities: ["print-receipt", "take-cash"] }),
+        refundBillPayment: vi.fn(() => {
+          closedMeanwhile();
+          return sent.promise;
+        }),
+      },
+      cashRefunds,
+    );
     await openRefund(el);
     await sendRefund(el);
     await expect.poll(() => api.refundBillPayment!).toHaveBeenCalledOnce();
     news(stream);
     await flush(el, 6);
-    sent.resolve(answer(refundOf(), { receipt: { way: "listed", saleId: "sale-r" } }));
+    const listed = { way: "listed", saleId: "sale-booking-r" } as const;
+    sent.resolve(answer(bookingRefund(), { receipt: listed }));
 
     const document = () =>
       el.shadowRoot!.querySelector("till-settlement-document-dialog")?.shadowRoot;
@@ -214,8 +242,19 @@ describe("Refund on a finished table's reopened bill", () => {
     await flush(el, 6);
     expect(document()).toBeTruthy();
     expect(receipt(el)).toBeNull();
-    expect(receiptsRead(api)).toEqual([]);
+    expect(receiptsRead(api)).toEqual(["sale-booking-r"]);
     expect(own(el)).toBeNull();
+    emit(el.shadowRoot!.querySelector("till-settlement-document-dialog")!, "settlement-close", {
+      next: null,
+    });
+    await expect.poll(document).toBeUndefined();
+    expect(billsShown(el)).toBe(true);
+    expect(receipt(el)).toBeNull();
+    billRowOf(el)!.click();
+    await expect.poll(() => receipt(el)).not.toBeNull();
+    expect(receiptsRead(api)).toEqual(["sale-booking-r", "sale-r"]);
+    emit(receipt(el)!, "back-to-find-bill");
+    await expect.poll(() => billsShown(el)).toBe(true);
   });
 
   it("offers the rest after a smaller refund and stays open after Keep until staff print", async () => {
@@ -315,7 +354,7 @@ describe("Refund on a finished table's reopened bill", () => {
     const { el, api } = await openFromBills({
       printReceipt: vi.fn().mockResolvedValue(undefined),
       keepOverpaidAsTip: vi.fn(async () => {
-        closedByRefund();
+        closedMeanwhile();
         return { ...balance, ...box.balance, tips: "20.00" };
       }),
     });
@@ -485,7 +524,7 @@ describe("Refund on a finished table's reopened bill", () => {
     await openRefund(el);
     await sendRefund(el);
     await expect.poll(() => api.refundBillPayment!).toHaveBeenCalledOnce();
-    closedByRefund();
+    closedMeanwhile();
     news(stream);
     await flush(el, 6);
     expect(receipt(el)).toBeNull();
@@ -499,61 +538,35 @@ describe("Refund on a finished table's reopened bill", () => {
     expect(line(el)).toBeNull();
   });
 
-  const invoice = { emailAvailable: true, printers: [], correctionDue: { fullInvoice: true } };
-  const emailed = { way: "emailed", recipient: "acme@example.com" } as const;
-  it.each<[string, Partial<BillRefundView>, BillRefundResult["receipt"], object | null, string]>([
+  it.each([
+    ["by card", false, "Refunded €20.00 to the card."],
     [
-      "by card, emailed",
-      {},
-      emailed,
-      {},
-      "Refunded €20.00 to the card. The corrected receipt is being emailed to acme@example.com.",
+      "a booking's payment, its correction neither sent nor read",
+      true,
+      "Refunded €20.00 in cash. Receipt could not print.",
     ],
-    [
-      "in cash, printed",
-      { method: "cash" },
-      { way: "printed" },
-      {},
-      "Refunded €20.00 in cash. The corrected receipt is printing.",
-    ],
-    [
-      "outside Waitron, printed as an invoice",
-      { method: "outside_waitron" },
-      { way: "printed" },
-      { getInvoiceDeliveryOptions: vi.fn().mockResolvedValue(invoice) },
-      "Refunded €20.00 outside Waitron. The corrected invoice is printing.",
-    ],
-    [
-      "by card, emailed as an invoice, when the ways to send it could not be read",
-      {},
-      emailed,
-      { getInvoiceDeliveryOptions: vi.fn().mockRejectedValue(new Error("down")) },
-      "Refunded €20.00 to the card. The corrected invoice is being emailed to acme@example.com.",
-    ],
-    [
-      "by card, without the box saying where the document went",
-      {},
-      undefined,
-      {},
-      "Refunded €20.00 to the card.",
-    ],
-    [
-      "by card, its document neither sent nor read",
-      {},
-      { way: "listed", saleId: "sale-r" },
-      { getFiledTicket: vi.fn().mockRejectedValue(new Error("down")) },
-      "Refunded €20.00 to the card. Receipt could not print.",
-    ],
-  ])("says above the receipt how it was refunded: %s", async (name, refund, went, over, words) => {
-    overpaidWithBooking();
-    if (name.includes("could not be read")) box.bill = { ...box.bill, invoiceType: "F1" };
-    const { el, api } = await openFromBills({
-      refundBillPayment: vi.fn(async () => {
-        closedByRefund();
-        return answer(refundOf(refund), { receipt: went });
-      }),
-      ...over,
+  ])("says above the receipt how it was refunded: %s", async (_, booked, words) => {
+    if (booked) overpaidByBooking();
+    else overpaidWithBooking();
+    const getTransactionReceipt = vi.fn(async (saleId: string) => {
+      if (saleId === "sale-booking-r") throw new Error("down");
+      return saleResult;
     });
+    const { el, api } = await openFromBills(
+      {
+        refundBillPayment: vi.fn(async () => {
+          closedMeanwhile();
+          return booked
+            ? answer(bookingRefund(), { receipt: { way: "listed", saleId: "sale-booking-r" } })
+            : answer(refundOf());
+        }),
+        getTill: vi
+          .fn()
+          .mockResolvedValue({ ...till, capabilities: ["print-receipt", "take-cash"] }),
+        getTransactionReceipt,
+      },
+      cashRefunds,
+    );
     await openRefund(el);
     await sendRefund(el);
 
@@ -561,7 +574,7 @@ describe("Refund on a finished table's reopened bill", () => {
     await expect.poll(() => receipt(el)!.shadowRoot!.activeElement).toBe(line(el));
     expect(line(el)!.getAttribute("role")).toBe("status");
     expect(banner(el)).toBeNull();
-    expect(receiptsRead(api)).toEqual(["sale-r"]);
+    expect(receiptsRead(api)).toEqual(booked ? ["sale-booking-r", "sale-r"] : ["sale-r"]);
   });
 
   it("says nothing above the receipt when the bill closes after a waiting card refund", async () => {
@@ -578,7 +591,7 @@ describe("Refund on a finished table's reopened bill", () => {
     await expect.poll(() => window(el)).toBeNull();
     await flush(el, 6);
     expect(receiptsRead(api)).toEqual([]);
-    closedByRefund();
+    closedMeanwhile();
     news(stream);
 
     await expect.poll(() => receipt(el)).not.toBeNull();
@@ -923,7 +936,7 @@ describe("a discount on a finished table's reopened bill, step by step", () => {
       ...discounts(),
       getFiledTicket: vi.fn().mockResolvedValue(saleResult),
       removeDiscount: vi.fn(async () => {
-        closedByRefund();
+        closedMeanwhile();
         throw { code: "working_order.not_open", status: 409 };
       }),
     });
@@ -1141,7 +1154,7 @@ describe("a card refund still waiting on a finished table's reopened bill", () =
 
   it("shows the corrected receipt of a bill closed meanwhile though the read the box's news asked for failed", async () => {
     const { el, api, news } = await waiting();
-    closedByRefund();
+    closedMeanwhile();
     api.getBillReopening!.mockRejectedValueOnce(new TypeError("Failed to fetch"));
     news();
     await expect.poll(() => receipt(el), { timeout: 8_000 }).not.toBeNull();

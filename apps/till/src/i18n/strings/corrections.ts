@@ -251,7 +251,6 @@ export const catalanCorrections = {
   "bill_refund.done_outside": "Retornats {amount} fora de Waitron.",
   "bill_refund.done_card": "Retornats {amount} a la targeta.",
   "bill_refund.done_terminal": "S’ha registrat la devolució de {amount} feta al datàfon.",
-  "bill_refund.correction_emailing": "La correcció s’envia a {address}.",
   "bill_refund.pending":
     "La devolució de {amount} a la targeta està pendent del proveïdor de la targeta. Fins que no acabi, el compte no admet cobraments ni devolucions i no se’n pot canviar l’import. Encara pots enviar plats a la cuina i demanar que els preparin.",
   "bill_refund.failed":

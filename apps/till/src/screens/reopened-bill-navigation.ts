@@ -10,7 +10,7 @@ import { moneyMoves, overpaidOf } from "../state/bill-state.js";
 import { PaidBillClose, refusalOf, type PaidBillCloseTill } from "../state/close-paid-bill.js";
 import { heldInvoiceOf } from "../state/held-invoice.js";
 import { keepBillTip } from "../state/keep-bill-tip.js";
-import { ReopenedBillSession, type OwnScreenBill } from "../state/reopened-bill-session.js";
+import { ReopenedBillSession } from "../state/reopened-bill-session.js";
 import type { PayingOrder } from "../state/table-pay-quote.js";
 import type { ReopenedPaymentWay } from "../state/till-app-types.js";
 import { tipOnAdvance } from "../state/refusal-errors.js";
@@ -44,12 +44,9 @@ function closedWords(correction?: ClosingCorrection, closed = t("close_paid.clos
   return `${closed} ${correction ? documentWords(correction) : t("close_paid.nothing_changed")}`;
 }
 
-/** The same after a refund; `why` says what stopped its document. */
-function refundedWords(did: RefundDid, bill: OwnScreenBill["bill"], why?: string): string {
-  if (why) return `${did.said} ${why.replace(/\.?$/, ".")}`;
-  if (!did.receipt) return did.said;
-  const fullInvoice = did.fullInvoice ?? bill.invoiceType === "F1";
-  return `${did.said} ${documentWords({ ...did.receipt, fullInvoice })}`;
+/** What a refund gave back; `why` says what stopped its document. */
+function refundedWords({ said }: RefundDid, why?: string): string {
+  return why ? `${said} ${why.replace(/\.?$/, ".")}` : said;
 }
 
 /** Opens, reads, closes and leaves the reopened bill of a finished table on its own screen. */
@@ -57,7 +54,7 @@ export class ReopenedBillNavigation {
   session?: ReopenedBillSession | undefined;
   /** The bill this till reopened to show it here: leaving it unchanged closes it again. */
   #reopenedHere?: string | undefined;
-  /** How this till's refund has just closed the bill on screen, for the line above its receipt. */
+  /** What this till's refund gave back, for the line above the receipt of a bill closed meanwhile. */
   #closed?: string | undefined;
   /** This till's Close went through: "Bill closed.", and what is still overpaid. */
   #closedHere?: string | undefined;
@@ -248,8 +245,7 @@ export class ReopenedBillNavigation {
         const current = stillCurrent();
         if (show && current) this.#toBills();
         if (show) return show();
-        if (did.balance.status === "settled" && current)
-          this.#closed = refundedWords(did, bill!.bill, why);
+        if (did.balance.status === "settled" && current) this.#closed = refundedWords(did, why);
         else if (why) refunds.app.say(why);
       } finally {
         this.#refunded = false;
