@@ -18,13 +18,8 @@ import {
 } from "@waitron/db";
 import { kitchenPresentationName } from "@waitron/menu";
 import type { KitchenAllergyBlock, KitchenNoteChange } from "@waitron/module";
-import { enqueuePrintJob, type EscSetting } from "@waitron/printing";
-import {
-  compareStationNames,
-  formatNameWithQuantity,
-  formatQuantityName,
-  thousandthsToDecimal,
-} from "@waitron/shared";
+import { enqueuePrintJob } from "@waitron/printing";
+import { formatNameWithQuantity, formatQuantityName, thousandthsToDecimal } from "@waitron/shared";
 import { eq, and, inArray, isNull, or, isNotNull } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { inIds } from "./in-ids.js";
@@ -46,7 +41,7 @@ import {
   readOrderHeader,
 } from "./kitchen-ticket-items.js";
 import { linkKitchenJob } from "./kitchen-ticket-links.js";
-import { routeKitchenTickets, mappingsByStation } from "./kitchen-ticket-plan.js";
+import { correctionRoutes, mappingsByStation } from "./kitchen-ticket-plan.js";
 import { printerMappings, groupByLayout } from "./kitchen-ticket-printers.js";
 import { ungroupedHoldPaper } from "./kitchen-ticket-paper.js";
 import { firedQuantity, kitchenWork, isStarted, type TicketState } from "./kitchen-ticket-state.js";
@@ -148,6 +143,48 @@ async function readKitchenChangeItems(
   return byOrder;
 }
 
+async function onRecordedPaper<T extends CorrectionItem>(tx: Transaction, items: readonly T[]) {
+  const held = [...new Set(items.flatMap((item) => item.holdGroupId ?? []))];
+  const recorded = await heldPaperStations(tx, held);
+  return items.filter(
+    (item) =>
+      item.holdGroupId === undefined ||
+      recorded.get(item.holdGroupId)?.has(item.stationId) === true,
+  );
+}
+
+async function changePaper(
+  tx: Transaction,
+  orders: ReadonlyMap<string, readonly CorrectionItem[]>,
+) {
+  const items = await onRecordedPaper(
+    tx,
+    [...orders].flatMap(([orderId, items]) => items.map((item) => ({ ...item, orderId }))),
+  );
+  const byStation = groupBy(items, (item) => item.stationId);
+  const stationIds = [...byStation.keys()];
+  if (stationIds.length === 0) return;
+  const mappings = await printerMappings(tx, stationIds);
+  if (mappings.length === 0) return;
+  const language = await readKitchenLanguage(tx);
+  const { timeZone } = await readVenueClock(tx);
+  return { items, byStation, stationIds, mappings, language, timeZone };
+}
+
+function correctionItem(
+  target: CorrectionItem,
+  entry: { item: KitchenTicketItem; group: number | null },
+) {
+  const item = changeItem(entry.item, target);
+  if (target.group === undefined) return item;
+  return {
+    ...item,
+    group: target.group,
+    groupLabel:
+      target.numberPartyLabel ?? (target.group === entry.group ? item.groupLabel : undefined),
+  };
+}
+
 export async function enqueuePartyNameChange(
   tx: Transaction,
   partyId: string,
@@ -162,44 +199,18 @@ export async function enqueuePartyNameChange(
     tx,
     orders.map((order) => order.id),
   );
-  const all = [...byOrder].flatMap(([orderId, items]) =>
-    items.map((item) => ({ ...item, orderId })),
-  );
-  const held = [...new Set(all.flatMap((item) => item.holdGroupId ?? []))];
-  const recorded =
-    held.length === 0 ? new Map<string, ReadonlySet<string>>() : await heldPaperStations(tx, held);
-  const items = all.filter(
-    (item) =>
-      item.holdGroupId === undefined ||
-      recorded.get(item.holdGroupId)?.has(item.stationId) === true,
-  );
-  const stationIds = [...new Set(items.map((item) => item.stationId))];
-  if (stationIds.length === 0) return;
-  const mappings = await printerMappings(tx, stationIds);
-  if (mappings.length === 0) return;
-  const language = await readKitchenLanguage(tx);
-  const { timeZone } = await readVenueClock(tx);
+  const paper = await changePaper(tx, byOrder);
+  if (!paper) return;
+  const { items, byStation, stationIds, mappings, language, timeZone } = paper;
   const headers = await readOrderHeaders(tx, [...new Set(items.map((item) => item.orderId))]);
   const stations = await readStations(tx, stationIds);
-  const sorted = stationIds.sort((a, b) =>
-    compareStationNames(stations.get(a)!.name, stations.get(b)!.name),
-  );
   const at = new Date().toISOString();
-  for (const route of routeKitchenTickets(sorted, mappingsByStation(mappings))) {
-    const visible = [
-      ...new Set(
-        items
-          .filter((item) => route.stationIds.includes(item.stationId))
-          .map((item) => item.orderId),
-      ),
-    ].sort((a, b) => Number(headers.get(a)!.orderNumber) - Number(headers.get(b)!.orderNumber));
-    const tableLabel =
-      [...new Set(visible.flatMap((id) => headers.get(id)!.tableLabel ?? []))].join(" · ") || null;
+  for (const route of correctionRoutes(byStation, stations, mappings, headers)) {
     const input = {
       locale: language,
       stationNames: route.stationIds.map((id) => stations.get(id)!.name),
-      tableLabel,
-      orderNumbers: visible.map((id) => headers.get(id)!.orderNumber),
+      tableLabel: route.tableLabel,
+      orderNumbers: route.orderNumbers,
       ...change,
       at,
     };
@@ -287,65 +298,15 @@ async function printKitchenNoteChanges(
   headers: ReadonlyMap<string, OrderHeader>,
   at: string,
 ): Promise<void> {
-  const all = [...orders].flatMap(([orderId, items]) =>
-    items.map((item) => ({ ...item, orderId })),
-  );
-  const held = [...new Set(all.flatMap((item) => item.holdGroupId ?? []))];
-  const recorded =
-    held.length === 0 ? new Map<string, ReadonlySet<string>>() : await heldPaperStations(tx, held);
-  const items = all.filter(
-    (item) =>
-      item.holdGroupId === undefined ||
-      recorded.get(item.holdGroupId)?.has(item.stationId) === true,
-  );
-  const stationIds = [...new Set(items.map((item) => item.stationId))];
-  if (stationIds.length === 0) return;
-  const mappings = await printerMappings(tx, stationIds);
-  if (mappings.length === 0) return;
-  const language = await readKitchenLanguage(tx);
-  const { timeZone } = await readVenueClock(tx);
+  const paper = await changePaper(tx, orders);
+  if (!paper) return;
+  const { items, byStation, stationIds, mappings, language, timeZone } = paper;
   const lineIds = [...new Set(items.map((item) => item.workingOrderLineId))];
   const built = await buildTicketItems(tx, cfg, lineIds, language);
   const stations = await readStations(tx, stationIds);
-  const byStation = new Map<
-    string,
-    { orderId: string; lineNo: number; position: number | null; item: KitchenTicketItem }[]
-  >();
-  for (const target of items) {
-    const entry = built.get(target.workingOrderLineId)!;
-    const item = changeItem(entry.item, target);
-    const bucket = byStation.get(target.stationId) ?? [];
-    bucket.push({
-      orderId: target.orderId,
-      lineNo: entry.lineNo,
-      position: entry.position,
-      item:
-        target.group === undefined
-          ? item
-          : {
-              ...item,
-              group: target.group,
-              groupLabel:
-                target.numberPartyLabel ??
-                (target.group === entry.group ? item.groupLabel : undefined),
-            },
-    });
-    byStation.set(target.stationId, bucket);
-  }
-  const sorted = [...stationIds].sort((a, b) =>
-    compareStationNames(stations.get(a)!.name, stations.get(b)!.name),
-  );
-  for (const route of routeKitchenTickets(sorted, mappingsByStation(mappings))) {
-    const visible = [
-      ...new Set(route.stationIds.flatMap((id) => byStation.get(id)!.map((item) => item.orderId))),
-    ].sort((a, b) => Number(headers.get(a)!.orderNumber) - Number(headers.get(b)!.orderNumber));
-    const first = headers.get(visible[0]!)!;
+  for (const route of correctionRoutes(byStation, stations, mappings, headers)) {
+    const first = route.orders[0]!;
     const partyName = first.partyName;
-    const label =
-      visible.length === 1
-        ? first.tableLabel
-        : [...new Set(visible.flatMap((id) => headers.get(id)!.tableLabel ?? []))].join(" · ") ||
-          null;
     const input = {
       locale: language,
       stations: route.stationIds.map((id) => ({
@@ -353,20 +314,27 @@ async function printKitchenNoteChanges(
         items: arrangeTicketItems(
           byStation
             .get(id)!
+            .map((target) => {
+              const entry = built.get(target.workingOrderLineId)!;
+              return {
+                lineNo: entry.lineNo,
+                position: entry.position,
+                item: correctionItem(target, entry),
+              };
+            })
             .sort(byGroupThenLine)
             .map((entry) => entry.item),
           stations.get(id)!.ticketGrouping,
           language,
         ),
       })),
-      tableLabel: label,
+      tableLabel: route.orders.length === 1 ? first.tableLabel : route.tableLabel,
       orderNumber: first.orderNumber,
-      orderNumbers:
-        visible.length === 1 ? undefined : visible.map((id) => headers.get(id)!.orderNumber),
+      orderNumbers: route.orders.length === 1 ? undefined : route.orderNumbers,
       party: partyName === null ? undefined : { name: partyName, locale: language },
       at,
       orderNoteChange: change,
-      takeAway: visible.every((id) => headers.get(id)!.takeAway),
+      takeAway: route.orders.every((order) => order.takeAway),
     };
     const reprintDocument: PrintJobDocument = {
       version: 1,
@@ -757,15 +725,7 @@ async function printCorrectionSlips(
   stationGrouping = false,
   fire?: { jobId: string; printers: Awaited<ReturnType<typeof printerMappings>> },
 ): Promise<void> {
-  const heldGroups = items.flatMap((item) => item.holdGroupId ?? []);
-  if (heldGroups.length > 0) {
-    const recorded = await heldPaperStations(tx, heldGroups);
-    items = items.filter(
-      (item) =>
-        item.holdGroupId === undefined ||
-        recorded.get(item.holdGroupId)?.has(item.stationId) === true,
-    );
-  }
+  items = await onRecordedPaper(tx, items);
   const stationIds = [...new Set(items.map((i) => i.stationId))];
   if (stationIds.length === 0) return;
   const mappingRows = fire?.printers ?? (await printerMappings(tx, stationIds));
@@ -802,17 +762,7 @@ async function printCorrectionSlips(
   const partyName = header.partyName;
   const kitchenNote = (await readOrderKitchenNotes(tx, [orderId])).get(orderId)!.note;
 
-  const printersByStation = new Map<string, (EscSetting & { printerId: string })[]>();
-  for (const mapping of mappingRows) {
-    const bucket = printersByStation.get(mapping.stationId) ?? [];
-    bucket.push({
-      printerId: mapping.printerId,
-      paperWidth: mapping.paperWidth,
-      resolution: mapping.resolution,
-    });
-    printersByStation.set(mapping.stationId, bucket);
-  }
-
+  const printersByStation = mappingsByStation(mappingRows);
   const at = new Date().toISOString();
 
   // Identical whole portions with the same correction share one header.
@@ -846,18 +796,7 @@ async function printCorrectionSlips(
   const byKey = new Map<string, (typeof slips)[number]>();
   for (const target of items) {
     if (!printersByStation.has(target.stationId)) continue;
-    const entry = itemsByLine.get(target.workingOrderLineId)!;
-    const fired = changeItem(entry.item, target);
-    const item =
-      target.group === undefined
-        ? fired
-        : {
-            ...fired,
-            group: target.group,
-            groupLabel:
-              target.numberPartyLabel ??
-              (target.group === entry.group ? fired.groupLabel : undefined),
-          };
+    const item = correctionItem(target, itemsByLine.get(target.workingOrderLineId)!);
     const block =
       change.kind === "ALLERGY" ? (change.blocks.get(target.workingOrderLineId) ?? null) : null;
     const merge = whole.has(target.workingOrderLineId) ? mergeKey(item, language) : undefined;
