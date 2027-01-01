@@ -1,3 +1,9 @@
+import {
+  NameTranslations,
+  translationActionStyles,
+  type TranslationApi,
+} from "./form-translations.js";
+import type { TranslationBatch } from "@waitron/menu";
 import { fieldStyles } from "@waitron/ui-core/field-styles";
 import { sameValue } from "./product-editor-model.js";
 import {
@@ -33,18 +39,19 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { optionEditorPath } from "../navigation.js";
 import type { ChildEditorAddress } from "../screens/child-editor-address.js";
-import { optionalTextFields, textField, translations, type FieldContext } from "./form-fields.js";
+import { textField, translations, type FieldContext } from "./form-fields.js";
 import "./option-label-form.js";
 import type { DraftLabel } from "./option-label-form.js";
 import type { OptionList, OptionListInput, OptionListSaveBody } from "../api/client.js";
 import { t } from "../i18n/t.js";
 
-type OptionListDraft = OptionListInput & { newOption: string };
+type OptionListDraft = OptionListInput & { newOption: string; reviewedNames?: TranslationBatch };
 
 @customElement("dashboard-option-list-form")
 export class OptionListForm extends LitElement {
   static override styles = [
     baseStyles,
+    translationActionStyles,
     fieldStyles,
     ReorderController.styles,
     ReorderController.tableStyles,
@@ -160,6 +167,10 @@ export class OptionListForm extends LitElement {
     `,
   ];
 
+  @property({ attribute: false }) api?: TranslationApi;
+  #translations = new NameTranslations(this, "option_list");
+  readonly #load = () =>
+    this.#translations.load(this.api, this.languages.languages, this.value?.id);
   @property({ type: Boolean }) open = false;
   @property({ attribute: false }) draftParent?: object;
   @property({ type: Boolean }) busy = false;
@@ -281,6 +292,8 @@ export class OptionListForm extends LitElement {
   #reseed(): void {
     this.#baseline = undefined;
     const value = this.value;
+    this.#translations = new NameTranslations(this, "option_list", value?.customerName);
+    if (this.open) void this.#load();
     this.name = value?.name ?? "";
     this.customerName = { ...value?.customerName };
     this.kitchenName = value?.kitchenName ?? "";
@@ -537,8 +550,13 @@ export class OptionListForm extends LitElement {
     this.#emit(event, "wt-submit", { value, body });
   }
 
-  #comparisonValue(): OptionListInput {
+  #comparisonValue(): Omit<OptionListDraft, "newOption"> {
+    const edits = [
+      ...(this.#translations.review(this.customerName).reviewedNames?.edits ?? []),
+      ...this.labels.flatMap((label) => label.reviewedNames?.edits ?? []),
+    ];
     return {
+      ...(edits.length ? { reviewedNames: { edits } } : {}),
       name: this.name.trim(),
       customerName: translations(this.customerName),
       kitchenName: this.kitchenName.trim() || null,
@@ -555,6 +573,11 @@ export class OptionListForm extends LitElement {
   }
 
   #restoreDraft(value: OptionListDraft): void {
+    const reviews = (id?: string) => {
+      const edits = value.reviewedNames?.edits.filter((edit) => edit.id === id);
+      return edits?.length ? { edits } : undefined;
+    };
+    this.#translations.reviewedNames = reviews(this.value?.id);
     this.newOption = value.newOption;
     this.name = value.name;
     this.customerName = { ...value.customerName };
@@ -564,6 +587,7 @@ export class OptionListForm extends LitElement {
     this.labels = value.labels.map((label) => ({
       ...label,
       id: label.id!,
+      reviewedNames: reviews(label.id),
       customerName: { ...label.customerName },
       kitchenName: label.kitchenName ?? "",
     }));
@@ -601,25 +625,18 @@ export class OptionListForm extends LitElement {
   }
 
   #namesSection(errors: Record<string, string>) {
-    const locales = this.languages.languages;
     return html`<fieldset class="names" data-test="names-section">
       <legend class="group-label" data-test="customer-names-heading">
         ${t("options.customer_names")}
       </legend>
-      ${optionalTextFields(
+      ${this.#translations.customerField(
         this.#fields(errors),
         "customer-name",
         t("options.customer_name"),
-        this.customerName,
-        (customerName) =>
-          this.#edit(
-            () => (this.customerName = customerName),
-            ...locales
-              .filter((locale) => customerName[locale] !== this.customerName[locale])
-              .map((locale) => `customer-name-${locale}`),
-          ),
         this.name,
-        this.languages.defaultLanguage,
+        this.customerName,
+        (names, ...keys) => this.#edit(() => (this.customerName = names), ...keys),
+        this.#load,
       )}
     </fieldset>`;
   }
@@ -771,6 +788,7 @@ export class OptionListForm extends LitElement {
   #labelEditor(byLabel: Map<string, Record<string, string>>) {
     const editing = this.editingLabel;
     return html`<dashboard-option-label-form
+      .api=${this.value?.labels.some((label) => label.id === editing?.id) ? this.api : undefined}
       .open=${editing !== null}
       .draftParent=${this}
       .busy=${this.busy}

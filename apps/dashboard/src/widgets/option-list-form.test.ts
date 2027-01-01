@@ -1,3 +1,4 @@
+import { editSecondName } from "./form-translations.test-fixture.js";
 import { commands, page, userEvent } from "vitest/browser";
 import { afterEach, expect, it, vi } from "vitest";
 import { EMPTY_REQUIRED, registerIcons } from "@waitron/ui";
@@ -298,7 +299,7 @@ it("submits a new list once, minting an id for every option so a brand-new one c
 
   await type(el, "name", "Cooked");
   await type(el, "customer-name-en", "How would you like it?");
-  await type(el, "customer-name-es", "How well done?");
+  await editSecondName(el, "How well done?");
   await type(el, "kitchen-name", "COOK");
   await addOption(el, "Rare");
   await editOption(el, 0, async (form) => {
@@ -307,7 +308,7 @@ it("submits a new list once, minting an id for every option so a brand-new one c
   });
   await addOption(el, "Medium");
   await editOption(el, 1, async (form) => {
-    await type(form, "label-customer-name-es", "Medium rare");
+    await editSecondName(form, "Medium rare");
     await type(form, "label-kitchen-name", "M");
   });
   await click(el, "label-1-default");
@@ -441,14 +442,13 @@ it("shows each option as text with a Default radio, a Sold out lozenge only when
 });
 
 it.each([null, cooked])(
-  "shows every customer-facing name immediately when opening %j",
+  "shows the main field and translated name immediately when opening case %#",
   async (value) => {
     const { el } = await mount({ value });
-    for (const name of ["customer-name-en", "customer-name-es"]) {
-      const input = field(el, name);
-      await input.updateComplete;
-      expect(input.shadowRoot!.querySelector("input")!.checkVisibility(), name).toBe(true);
-    }
+    expect(namesSection(el).querySelector("dd")!.checkVisibility()).toBe(true);
+    const input = field(el, "customer-name-en");
+    await input.updateComplete;
+    expect(input.shadowRoot!.querySelector("input")!.checkVisibility()).toBe(true);
   },
 );
 
@@ -464,7 +464,6 @@ it("shows names in staff, kitchen, then customer-language order", async () => {
     "kitchen-name",
     "customer-names-heading",
     "customer-name-en",
-    "customer-name-es",
     "active",
   ]);
   expect(field(el, "kitchen-name").value).toBe("COOK");
@@ -502,10 +501,10 @@ it.each([
 
 it("hints each blank name with what it falls back to, following the fields it copies as they are typed", async () => {
   const { el } = await mount({ value: { ...cooked, customerName: {}, kitchenName: null } });
-  const hints = () =>
-    ["kitchen-name", "customer-name-en", "customer-name-es"].map(
-      (name) => field(el, name).inherited?.value,
-    );
+  const hints = () => [
+    ...["kitchen-name", "customer-name-en"].map((name) => field(el, name).inherited?.value),
+    el.shadowRoot!.querySelector("dl dd dashboard-inherited-mark")?.textContent?.trim(),
+  ];
 
   expect(hints()).toEqual(["Cooked", "Cooked", "Cooked"]);
   await type(el, "customer-name-en", "How would you like it?");
@@ -518,8 +517,10 @@ it("hints each blank name with what it falls back to, following the fields it co
 
 it("never hints a customer-facing name with the kitchen name, which keeps its own text", async () => {
   const { el } = await mount({ value: { ...cooked, customerName: {} } });
-  const hints = () =>
-    ["customer-name-en", "customer-name-es"].map((name) => field(el, name).inherited?.value);
+  const hints = () => [
+    field(el, "customer-name-en").inherited?.value,
+    el.shadowRoot!.querySelector("dl dd dashboard-inherited-mark")?.textContent?.trim(),
+  ];
 
   expect(field(el, "kitchen-name").value).toBe("COOK");
   expect(hints()).toEqual(["Cooked", "Cooked"]);
@@ -547,9 +548,8 @@ it.each([
   setLocale(locale);
   try {
     const { el } = await mount({ value: cooked });
-    expect(["en", "es"].map((language) => field(el, `customer-name-${language}`).label)).toEqual(
-      labels,
-    );
+    expect(field(el, "customer-name-en").label).toBe(labels[0]);
+    expect(namesSection(el).querySelector("dt")!.textContent).toBe(labels[1]!.split(" · ")[1]);
   } finally {
     setLocale(previous);
   }
@@ -559,9 +559,22 @@ function namesShown(el: OptionListForm) {
   const inputs = [
     ...namesSection(el).querySelectorAll<HTMLElementTagNameMap["wt-input"]>("wt-input"),
   ];
-  for (const input of inputs) expect(input.checkVisibility(), input.name).toBe(true);
+  expect(inputs).toHaveLength(1);
+  expect(inputs[0]!.checkVisibility()).toBe(true);
+  const second = namesSection(el).querySelector("dd")!;
+  expect(second.checkVisibility()).toBe(true);
+  const inherited = second.querySelector("dashboard-inherited-mark");
+  const text = second.querySelector(".translation-missing") ? "" : second.textContent!.trim();
+  const shown = [
+    ...inputs,
+    {
+      name: "customer-name-" + el.languages.languages[1],
+      value: inherited ? "" : text,
+      inherited: inherited ? { value: text } : undefined,
+    },
+  ];
   return {
-    line: inputs.flatMap((input) => {
+    line: shown.flatMap((input) => {
       const label = input.name.slice("customer-name-".length).toUpperCase();
       return input.value
         ? [{ label, value: input.value }]
@@ -569,7 +582,7 @@ function namesShown(el: OptionListForm) {
           ? [{ label, value: input.inherited?.value, placeholder: true }]
           : [];
     }),
-    hints: inputs.map((input) => (input.value ? "" : (input.inherited?.value ?? ""))),
+    hints: shown.map((input) => (input.value ? "" : (input.inherited?.value ?? ""))),
   };
 }
 
@@ -592,7 +605,7 @@ it("hints the staff name in every visible blank customer-facing field", async ()
     ],
     hints: ["Doneness", "Doneness"],
   });
-  for (const locale of ["en", "es"]) expect(field(el, `customer-name-${locale}`).value).toBe("");
+  expect(field(el, "customer-name-en").value).toBe("");
   await click(el, "save");
   expect(submitted).toHaveLength(1);
   expect(submitted[0]!.customerName).toBeNull();
@@ -630,10 +643,7 @@ it("keeps disabled regional names out of the main fields and preserves them when
   const { el, host } = await mount({ value: { ...cooked, customerName: stored } });
   const submitted = record(host);
 
-  expect(["en", "es"].map((locale) => field(el, `customer-name-${locale}`).value)).toEqual([
-    "",
-    "",
-  ]);
+  expect(field(el, "customer-name-en").value).toBe("");
   expect(namesShown(el)).toEqual({
     line: [
       { label: "EN", value: "Cooked", placeholder: true },
@@ -724,7 +734,7 @@ it("keeps blank fields and their fallbacks empty until a customer or staff name 
   const { el } = await mount();
 
   expect(namesShown(el).line).toEqual([]);
-  await type(el, "customer-name-es", "How well done?");
+  await editSecondName(el, "How well done?");
   expect(namesShown(el).line).toEqual([{ label: "ES", value: "How well done?" }]);
   await type(el, "name", "Cooked");
   expect(namesShown(el).line).toEqual([
@@ -736,10 +746,9 @@ it("keeps blank fields and their fallbacks empty until a customer or staff name 
 it("shows a kitchen-name refusal under the kitchen field without marking customer-facing fields", async () => {
   const { el } = await mount({ value: cooked, fieldErrors: { kitchenName: "Too long." } });
   expect(field(el, "kitchen-name").error).toBe("Too long.");
-  for (const locale of ["en", "es"]) {
-    expect(field(el, `customer-name-${locale}`).error).toBe("");
-    expect(field(el, `customer-name-${locale}`).checkVisibility()).toBe(true);
-  }
+  expect(field(el, "customer-name-en").error).toBe("");
+  expect(field(el, "customer-name-en").checkVisibility()).toBe(true);
+  expect(namesSection(el).querySelector("dd .error")).toBeNull();
 });
 
 it("focuses the kitchen field when a refusal naming it arrives, keeping customer-facing fields visible", async () => {
@@ -1350,7 +1359,7 @@ it("puts a customer-name refusal beside the first language, and an active one in
   });
 
   expect(field(el, "customer-name-en").error).toBe("Needs a customer-facing name.");
-  expect(field(el, "customer-name-es").error).toBe("");
+  expect(namesSection(el).querySelector("dd .error")).toBeNull();
   expect(rowErrors(el, 0)).toEqual(["The option needs one too."]);
   expect(el.shadowRoot!.querySelector('[data-test="labels-error"]')).toBeNull();
   expect(await bottomOf(el)).toBe("Cannot be switched off.");
@@ -1840,7 +1849,7 @@ it("clears a translated name's refusal only when that language's value changes",
     fieldErrors: { customerName: "Rejected English." },
   });
 
-  await type(el, "customer-name-es", "How should we cook it?");
+  await editSecondName(el, "How should we cook it?");
   expect(field(el, "customer-name-en").error).toBe("Rejected English.");
   expect(saveOf(el).disabled).toBe(false);
 
@@ -2127,4 +2136,54 @@ it("keeps its native dialog open through repeated Escape while busy without a co
   await userEvent.keyboard("{Escape}");
   await closed;
   expect(cancelled).toHaveBeenCalledOnce();
+});
+
+it("sends the list and saved option reviews together and never reads a new option", async () => {
+  const getContentTranslationTargets = vi.fn().mockImplementation(async ({ targets: [target] }) => {
+    const item = target.id === cooked.id ? cooked : cooked.labels[0]!;
+    return {
+      config: languages,
+      offers: [],
+      rows: [
+        {
+          ...target,
+          name: item.name,
+          cells: languages.languages.map((language) => ({
+            ...target,
+            language,
+            field: "name",
+            eligible: true,
+            expected: "saved",
+            text: item.customerName![language],
+            inheritedText: null,
+          })),
+        },
+      ],
+    };
+  });
+  const { el, host } = await mount({ value: cooked, api: { getContentTranslationTargets } });
+  const bodies: unknown[] = [];
+  host.addEventListener("wt-submit", (event) => bodies.push((event as CustomEvent).detail.body));
+  expect(getContentTranslationTargets).toHaveBeenCalledOnce();
+  await editSecondName(el, "Choose doneness");
+  await editOption(el, 0, (form) => editSecondName(form, "Rare steak"));
+  await addOption(el, "Blue");
+  await editOption(el, 2, (form) => editSecondName(form, "Blue steak"));
+  expect(getContentTranslationTargets).toHaveBeenCalledTimes(2);
+  await click(el, "save");
+  expect(bodies).toMatchObject([
+    {
+      reviewedNames: {
+        edits: [
+          { kind: "option_list", id: cooked.id, language: "es", text: "Choose doneness" },
+          { kind: "option_label", id: RARE, language: "es", text: "Rare steak" },
+        ],
+      },
+      labels: [
+        { customerName: { es: "Rare steak" } },
+        { id: MEDIUM },
+        { customerName: { es: "Blue steak" } },
+      ],
+    },
+  ]);
 });

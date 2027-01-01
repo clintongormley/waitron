@@ -683,6 +683,7 @@ export class ProductEditorDialog implements ReactiveController {
                 @wt-cancel=${(event: Event) => this.#cancelChild(event, "extras")}
               ></dashboard-extra-list-form>
               <dashboard-option-list-form
+                .api=${this.#api}
                 data-product-related
                 .draftParent=${this.#editor() ?? undefined}
                 .open=${this.#child.kind === "options"}

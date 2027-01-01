@@ -1,4 +1,10 @@
 import {
+  NameTranslations,
+  translationActionStyles,
+  type TranslationApi,
+} from "./form-translations.js";
+import type { TranslationBatch } from "@waitron/menu";
+import {
   baseStyles,
   draftScopeFor,
   focusFirstInvalid,
@@ -18,11 +24,12 @@ import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-switch.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
-import { optionalTextFields, switchField, textField, type FieldContext } from "./form-fields.js";
+import { switchField, textField, type FieldContext } from "./form-fields.js";
 import { sameValue } from "./product-editor-model.js";
 import { t } from "../i18n/t.js";
 
 export interface DraftLabel {
+  reviewedNames?: TranslationBatch;
   id: string;
   name: string;
   customerName: Record<string, string>;
@@ -36,6 +43,7 @@ export interface DraftLabel {
 export class OptionLabelForm extends LitElement {
   static override styles = [
     baseStyles,
+    translationActionStyles,
     css`
       :host {
         display: block;
@@ -65,6 +73,10 @@ export class OptionLabelForm extends LitElement {
     `,
   ];
 
+  @property({ attribute: false }) api?: TranslationApi;
+  #translations = new NameTranslations(this, "option_label");
+  readonly #load = () =>
+    this.#translations.load(this.api, this.languages.languages, this.value?.id);
   @property({ type: Boolean }) open = false;
   @property({ attribute: false }) draftParent?: object;
   @property({ type: Boolean }) busy = false;
@@ -162,6 +174,9 @@ export class OptionLabelForm extends LitElement {
   #reseed(): void {
     this.#baseline = undefined;
     const value = this.value;
+    this.#translations = new NameTranslations(this, "option_label", value?.customerName);
+    this.#translations.reviewedNames = value?.reviewedNames;
+    if (this.open) void this.#load();
     this.name = value?.name ?? "";
     this.customerName = { ...value?.customerName };
     this.kitchenName = value?.kitchenName ?? "";
@@ -211,10 +226,7 @@ export class OptionLabelForm extends LitElement {
     this.#emit(event, "wt-submit", {
       value: {
         id: this.value.id,
-        name: this.name,
-        customerName: { ...this.customerName },
-        kitchenName: this.kitchenName,
-        available: this.available,
+        ...this.#comparisonValue(),
       },
     });
   }
@@ -225,6 +237,7 @@ export class OptionLabelForm extends LitElement {
 
   #comparisonValue(): Omit<DraftLabel, "id"> {
     return {
+      ...this.#translations.review(this.customerName),
       name: this.name,
       customerName: { ...this.customerName },
       kitchenName: this.kitchenName,
@@ -232,14 +245,21 @@ export class OptionLabelForm extends LitElement {
     };
   }
   #restoreDraft(value: Omit<DraftLabel, "id">): void {
+    this.#translations.reviewedNames = value.reviewedNames;
     this.name = value.name;
     this.customerName = { ...value.customerName };
     this.kitchenName = value.kitchenName;
     this.available = value.available;
   }
   closeSaved(submitted: DraftLabel): void {
-    const { name, customerName, kitchenName, available } = submitted;
-    this.#scope?.commit({ name, customerName, kitchenName, available });
+    const { name, customerName, kitchenName, available, reviewedNames } = submitted;
+    this.#scope?.commit({
+      name,
+      customerName,
+      kitchenName,
+      available,
+      ...(reviewedNames ? { reviewedNames } : {}),
+    });
     this.open = false;
     this.shadowRoot!.querySelector("wt-modal")!.closeAfter("saved");
   }
@@ -271,25 +291,18 @@ export class OptionLabelForm extends LitElement {
   }
 
   #customerNames(errors: Record<string, string>) {
-    const locales = this.languages.languages;
     return html`<fieldset class="names">
       <legend class="group-label" data-test="customer-names-heading">
         ${t("options.customer_names")}
       </legend>
-      ${optionalTextFields(
+      ${this.#translations.customerField(
         this.#fields(errors),
         "label-customer-name",
         t("options.customer_name"),
-        this.customerName,
-        (customerName) =>
-          this.#edit(
-            () => (this.customerName = customerName),
-            ...locales
-              .filter((locale) => customerName[locale] !== this.customerName[locale])
-              .map((locale) => `label-customer-name-${locale}`),
-          ),
         this.name,
-        this.languages.defaultLanguage,
+        this.customerName,
+        (names, ...keys) => this.#edit(() => (this.customerName = names), ...keys),
+        this.#load,
       )}
     </fieldset>`;
   }

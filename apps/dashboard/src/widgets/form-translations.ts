@@ -290,6 +290,26 @@ export class NameTranslations {
     return { reviewedNames: { edits } };
   }
 
+  customerField(
+    context: FieldContext,
+    key: string,
+    label: string,
+    name: string,
+    names: Texts,
+    update: (names: Texts, ...keys: string[]) => void,
+    retry: () => Promise<void>,
+  ) {
+    const change = (next: Texts) =>
+      update(
+        next,
+        ...context.locales
+          .filter((language) => next[language] !== names[language])
+          .map((language) => `${key}-${language}`),
+      );
+    return html`${translatedField(context, key, label, names, change, name, undefined, this.read, true)}
+    ${this.actions([...context.locales], name, names, context.busy, change, retry)}`;
+  }
+
   actions(
     languages: string[],
     name: string,
