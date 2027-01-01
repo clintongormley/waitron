@@ -123,9 +123,10 @@ export class HoursApi extends LeaveApi {
       personId === null
         ? "me/attendance/totals"
         : `attendance/totals/${encodeURIComponent(personId)}`;
+    const tips = personId === null && scope === "hours-totals" ? "&tips=1" : "";
     return this.#query(scope, [month, personId], () =>
       this.request<PersonHoursTotals>(
-        `/management-api/${route}?month=${encodeURIComponent(month)}`,
+        `/management-api/${route}?month=${encodeURIComponent(month)}${tips}`,
         "GET",
         undefined,
         { passive: true },

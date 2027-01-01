@@ -230,7 +230,7 @@ it("keeps My hours separate from each person's monthly totals without extending 
   await mine.read();
   await other.read();
   expect(calls.map((call) => call.path)).toEqual([
-    "/box/management-api/me/attendance/totals?month=2026-12",
+    "/box/management-api/me/attendance/totals?month=2026-12&tips=1",
     "/box/management-api/attendance/totals/staff%2Fa?month=2026-12",
   ]);
   expect(activity).toEqual([]);
