@@ -16,6 +16,7 @@ import {
   products,
   kitchenStations,
   nextStationColour,
+  newId,
 } from "@waitron/db";
 import type { BumpMode, ChangesAfterSending, StationColour, TicketGrouping } from "@waitron/shared";
 import type { Transaction } from "@waitron/db";
@@ -29,7 +30,7 @@ import {
 import { assertStationDestination } from "@waitron/venue-service";
 export { COURSE_REFERENCES, coursesInUse } from "./course-delete.js";
 import { VENUE_SERVICE } from "./modules.js";
-import { replaceStationPrinters } from "./station-printers.js";
+import { checkedStationPrinterIds, replaceStationPrinters } from "./station-printers.js";
 import { assertStationTiming } from "./kitchen-timing.js";
 import type { StationTimingPatch } from "./kitchen-timing.js";
 
@@ -87,45 +88,57 @@ async function clearDefault(tx: Transaction): Promise<void> {
     .where(eq(kitchenStations.isDefault, true));
 }
 
+type StationFields = {
+  name?: string;
+  showsRestOfOrder?: boolean;
+  printMovedSlips?: boolean;
+  colour?: StationColour;
+  ticketGrouping?: TicketGrouping;
+  printHeldWork?: boolean;
+  bumpMode?: BumpMode;
+  changesAfterSending?: ChangesAfterSending;
+  waitsForPass?: boolean;
+  printerIds?: readonly string[];
+  whenClosedSendsTo?: string | null;
+};
+
 export async function createStation(
   tx: Transaction,
-  input: {
-    name: string;
-    isDefault?: boolean;
-    colour?: StationColour;
-    thresholds?: StationTimingPatch;
-    printerIds?: readonly string[];
-    waitsForPass?: boolean;
-  },
+  input: StationFields & { name: string; isDefault?: boolean; thresholds?: StationTimingPatch },
 ): Promise<{ id: string }> {
   const thresholds = input.thresholds ?? {};
   assertStationTiming(thresholds, DEFAULT_STATION_THRESHOLDS, { name: input.name });
+  const id = newId();
+  if (input.whenClosedSendsTo != null)
+    await assertStationDestination(tx, id, input.whenClosedSendsTo);
+  const printerIds = await checkedStationPrinterIds(tx, input.printerIds ?? []);
   if (input.isDefault) {
     await clearDefault(tx);
   }
   try {
-    const [row] = await tx
-      .insert(kitchenStations)
-      .values({
-        name: input.name,
-        isDefault: input.isDefault ?? false,
-        printMovedSlips: true,
-        waitsForPass: input.waitsForPass ?? false,
-        colour: input.colour === undefined ? await nextStationColour(tx) : input.colour,
-        warmAfterMinutes:
-          thresholds.warmAfterMinutes ?? DEFAULT_STATION_THRESHOLDS.warmAfterMinutes,
-        overdueAfterMinutes:
-          thresholds.overdueAfterMinutes ?? DEFAULT_STATION_THRESHOLDS.overdueAfterMinutes,
-        forgottenAfterMinutes:
-          thresholds.forgottenAfterMinutes ?? DEFAULT_STATION_THRESHOLDS.forgottenAfterMinutes,
-        readyWarningAfterMinutes:
-          thresholds.readyWarningAfterMinutes ?? DEFAULT_READY_WARNING_AFTER_MINUTES,
-      })
-      .returning({ id: kitchenStations.id });
-    if (input.printerIds !== undefined) {
-      await replaceStationPrinters(tx, row!.id, input.printerIds);
-    }
-    return { id: row!.id };
+    await tx.insert(kitchenStations).values({
+      id,
+      printerIds,
+      name: input.name,
+      isDefault: input.isDefault ?? false,
+      printMovedSlips: input.printMovedSlips ?? true,
+      showsRestOfOrder: input.showsRestOfOrder,
+      ticketGrouping: input.ticketGrouping,
+      printHeldWork: input.printHeldWork,
+      bumpMode: input.bumpMode,
+      changesAfterSending: input.changesAfterSending,
+      whenClosedSendsToStationId: input.whenClosedSendsTo,
+      waitsForPass: input.waitsForPass ?? false,
+      colour: input.colour === undefined ? await nextStationColour(tx) : input.colour,
+      warmAfterMinutes: thresholds.warmAfterMinutes ?? DEFAULT_STATION_THRESHOLDS.warmAfterMinutes,
+      overdueAfterMinutes:
+        thresholds.overdueAfterMinutes ?? DEFAULT_STATION_THRESHOLDS.overdueAfterMinutes,
+      forgottenAfterMinutes:
+        thresholds.forgottenAfterMinutes ?? DEFAULT_STATION_THRESHOLDS.forgottenAfterMinutes,
+      readyWarningAfterMinutes:
+        thresholds.readyWarningAfterMinutes ?? DEFAULT_READY_WARNING_AFTER_MINUTES,
+    });
+    return { id };
   } catch (error) {
     if (isUniqueViolation(error)) {
       throw new AppError("station.name_taken", { name: input.name });
@@ -182,19 +195,7 @@ export async function listStationsToday(tx: Transaction) {
 export async function updateStation(
   tx: Transaction,
   id: string,
-  patch: {
-    name?: string;
-    showsRestOfOrder?: boolean;
-    printMovedSlips?: boolean;
-    colour?: StationColour;
-    ticketGrouping?: TicketGrouping;
-    printHeldWork?: boolean;
-    bumpMode?: BumpMode;
-    changesAfterSending?: ChangesAfterSending;
-    waitsForPass?: boolean;
-    printerIds?: readonly string[];
-    whenClosedSendsTo?: string | null;
-  } & StationTimingPatch,
+  patch: StationFields & StationTimingPatch,
 ): Promise<void> {
   if (Object.hasOwn(patch, "active"))
     throw new AppError("management.request_invalid", { field: "active" });

@@ -1046,6 +1046,17 @@ describe("/management-api/stations (KDS-1 config)", () => {
     const health = await req("/stations/health", { method: "GET" }, managerCookie);
     expect(health.status).toBe(404);
   });
+  async function addWithoutUpdate(body: object): Promise<Response> {
+    suite.db
+      .run(sql`create temp trigger refuse_second_station_write before update on kitchen_stations
+      begin select raise(abort, 'Add must insert the complete station'); end`);
+    try {
+      return await req("/stations", { method: "POST", body: JSON.stringify(body) }, managerCookie);
+    } finally {
+      suite.db.run(sql`drop trigger refuse_second_station_write`);
+    }
+  }
+
   it("creates a station with the advanced settings chosen on Add", async () => {
     const destination = await createStation(unique("Add destination"));
     const settings = {
@@ -1059,11 +1070,7 @@ describe("/management-api/stations (KDS-1 config)", () => {
       whenClosedSendsTo: destination,
     };
     const name = unique("Add station settings");
-    const response = await req(
-      "/stations",
-      { method: "POST", body: JSON.stringify({ name, ...settings }) },
-      managerCookie,
-    );
+    const response = await addWithoutUpdate({ name, ...settings });
     expect(response.status).toBe(201);
     const { id } = (await response.json()) as { id: string };
     expect((await listStations()).find((station) => station.id === id)).toMatchObject(settings);
@@ -2555,11 +2562,11 @@ describe("/management-api/stations (KDS-1 config)", () => {
 
     it("a POST with printers creates the station with them", async () => {
       const [a, b] = [await addPrinter(), await addPrinter()];
-      const res = await req(
-        "/stations",
-        { method: "POST", body: JSON.stringify({ name: unique("New"), printerIds: [a, b] }) },
-        managerCookie,
-      );
+      const res = await addWithoutUpdate({
+        name: unique("New"),
+        printerIds: [a, b],
+        printHeldWork: true,
+      });
       expect(res.status).toBe(201);
       const { id } = (await res.json()) as { id: string };
       expect(await printersOf(id)).toEqual([a, b].sort());
