@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { billMoneyWords } from "./bill-money-strings.js";
+import { billMoneyWords, billSettlementMessages } from "./bill-money-strings.js";
 
 it.each([
   ["en-GB", "Refund method", "up to"],
@@ -52,4 +52,51 @@ it.each([
     "find_page.history_outside": done,
     "find_page.tip_outside": tip,
   });
+});
+
+it.each([
+  ["en-GB", "Reopen bill", "Close bill", "Pay {amount}", "Not reopened."],
+  ["es-ES", "Reabrir cuenta", "Cerrar cuenta", "Cobrar {amount}", "No se ha reabierto."],
+  ["ca-ES", "Reobre el compte", "Tanca el compte", "Cobra {amount}", "No s’ha reobert."],
+  ["ca-ES-valencia", "Reobri el compte", "Tanca el compte", "Cobra {amount}", "No s’ha reobert."],
+  ["gl-ES", "Reabre a conta", "Pecha a conta", "Cobra {amount}", "Non se reabriu."],
+  ["eu-ES", "Ireki berriro kontua", "Itxi kontua", "Kobratu {amount}", "Ez da berriro ireki."],
+])("names reopening, paying and closing a bill in %s", (locale, reopen, close, pay, refused) => {
+  expect(billMoneyWords(locale)).toMatchObject({
+    "split.action": reopen,
+    "deferred_close.close": close,
+    "bill_pay.amount_pay": pay,
+    "close_paid.not_reopened": refused,
+  });
+});
+
+it.each([
+  [
+    "working_order.out_of_date",
+    "Someone else changed this order.",
+    "Otra persona ha cambiado este pedido.",
+  ],
+  [
+    "working_order.not_open",
+    "This bill is no longer open: it has been presented, paid or cancelled",
+    "Esta cuenta ya no está abierta: se ha presentado, pagado o cancelado",
+  ],
+  ["bill.reopened", "This bill has been reopened", "Esta cuenta se ha reabierto"],
+  ["bill.not_closed", "This bill is not closed", "Esta cuenta no está cerrada"],
+  ["bill.not_reopened", "This bill has not been reopened", "Esta cuenta no se ha reabierto"],
+  ["draft.taken_over", "This order belongs to someone else.", "Este pedido es de otra persona."],
+  [
+    "draft.out_of_date",
+    "This order has changed since you opened it.",
+    "Este pedido ha cambiado desde que lo abriste.",
+  ],
+  [
+    "bill.unsent_dishes",
+    "This bill still has unsent dishes.",
+    "Esta cuenta todavía tiene platos sin enviar.",
+  ],
+])("words the refusal %s of a reopened bill for both apps", (code, en, es) => {
+  const messages: Record<string, Record<string, string>> = billSettlementMessages;
+  expect(messages[code]).toMatchObject({ en, es });
+  for (const locale of ["ca-ES", "gl-ES", "eu-ES"]) expect(messages[code]![locale]).toBeTruthy();
 });

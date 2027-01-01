@@ -1822,6 +1822,34 @@ it.each([
   }
 });
 
+it("says where to close a bill that changed after it was reopened, in each dashboard language", () => {
+  const said = ["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"].map((locale) =>
+    codeMessage("bill.changed_since_last_close", locale),
+  );
+  expect(said).toEqual([
+    "This bill has changed since it was closed. Close it on a till.",
+    "Esta cuenta ha cambiado desde que se cerró. Ciérrala en una caja.",
+    "El compte ha canviat des que es va tancar. Tanca’l en una caixa.",
+    "El compte ha canviat des que es va tancar. Tanca’l en una caixa.",
+    "Esta conta cambiou desde que se pechou. Péchaa nunha caixa.",
+    "Kontu hau aldatu egin da itxi zenetik. Itxi kutxa batean.",
+  ]);
+});
+
+it.each([
+  "working_order.out_of_date",
+  "working_order.not_open",
+  "bill.reopened",
+  "bill.not_closed",
+  "bill.not_reopened",
+  "draft.taken_over",
+  "draft.out_of_date",
+  "bill.unsent_dishes",
+])("words the refusal %s of a reopened bill in each dashboard language", (code) => {
+  for (const locale of ["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"])
+    expect(codeMessage(code, locale)).not.toBe(codeMessage("unknown", locale));
+});
+
 it.each(["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"])(
   "distinguishes missing items from unreadable corrections in %s",
   (locale) => {

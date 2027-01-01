@@ -10,7 +10,6 @@ export const basqueOrderEntry = {
   "close_paid.print_corrected_invoice": "Inprimatu faktura zuzendua",
   "close_paid.email_corrected_invoice": "Bidali faktura zuzendua",
   "close_paid.no_changes": "Itxi aldaketarik gabe",
-  "close_paid.not_reopened": "Ez da berriro ireki.",
   "close_paid.payment_waiting": "Txartel bidezko ordainketa batek ez du erantzunik oraindik.",
   "close_paid.receipt_printing": "Tiket zuzendua inprimatzen ari da.",
   "close_paid.receipt_emailing":
@@ -18,7 +17,6 @@ export const basqueOrderEntry = {
   "close_paid.invoice_printing": "Faktura zuzendua inprimatzen ari da.",
   "close_paid.invoice_emailing":
     "Faktura zuzendua posta elektronikoz bidaltzen ari da helbide honetara: {email}.",
-  "deferred_close.close": "Itxi kontua",
   "deferred_close.unanswered": "Waitron zerbitzariak ez du erantzun.",
   "document.no_printers_note": "Gailu honek ez du tiket-inprimagailurik erabilgarri.",
   "document.no_receipt_printer_assigned": "Gailu honek ez du tiket-inprimagailurik esleituta.",

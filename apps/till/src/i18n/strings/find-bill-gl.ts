@@ -176,7 +176,6 @@ export const galicianFindBill = {
   "refund_ack.print": "Imprime",
   "refund_ack.print_failed": "Non se puido imprimir o xustificante.",
   "refund_ack.load_failed": "Non se puido abrir o xustificante da devolución.",
-  "split.action": "Reabre a conta",
   "split.title": "Reabre a conta",
   "split.confirm": "Reabre a conta",
   "split.scope": "Anúlase o tícket actual e reábrese a conta.",

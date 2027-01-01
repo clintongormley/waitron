@@ -142,13 +142,6 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "ca-ES": "Aquesta comanda ja té una resposta sobre al·lèrgies.",
     "gl-ES": "Este pedido xa ten unha resposta sobre alerxias.",
   },
-  "bill.unsent_dishes": {
-    "eu-ES": "Kontu honetan bidali gabeko platerak daude oraindik.",
-    en: "This bill still has unsent dishes.",
-    es: "Esta cuenta todavía tiene platos sin enviar.",
-    "ca-ES": "El compte encara té plats sense enviar.",
-    "gl-ES": "A conta aínda ten pratos sen enviar.",
-  },
   "tab.cancel_context_changed": {
     "eu-ES": "Platera aldatu egin da bertan behera utzi aurretik.",
     en: "The dish changed before it could be cancelled.",
@@ -469,14 +462,6 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "ca-ES": "La pregunta ja s’ha respost en una altra caixa o el compte s’ha tancat.",
     "gl-ES":
       "Esta conta xa non precisa resposta. Respondeuse noutro dispositivo ou a conta está pechada.",
-  },
-  "working_order.out_of_date": {
-    "eu-ES": "Beste norbaitek aldatu du eskaera hau.",
-    en: "Someone else changed this order.",
-    es: "Otra persona ha cambiado este pedido.",
-    "ca-ES": "Una altra persona ha canviat aquesta comanda.",
-    "ca-ES-valencia": "Una altra persona ha canviat esta comanda.",
-    "gl-ES": "Outra persoa cambiou este pedido.",
   },
   "party.out_of_date": {
     "eu-ES": "Beste norbaitek mahai hau aldatu du.",
@@ -845,28 +830,12 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "ca-ES-valencia": "La sol·licitud no coincidix amb la que es va enviar abans.",
     "gl-ES": "Esta solicitude non coincide coa que se enviou antes.",
   },
-  "draft.taken_over": {
-    "eu-ES": "Eskaera hau beste norbaitena da.",
-    en: "This order belongs to someone else.",
-    es: "Este pedido es de otra persona.",
-    "ca-ES": "Aquesta comanda és d’una altra persona.",
-    "ca-ES-valencia": "Esta comanda és d’una altra persona.",
-    "gl-ES": "Este pedido é doutra persoa.",
-  },
   "draft.already_submitted": {
     "eu-ES": "Eskaera hau jada bidali da.",
     en: "This order has already been sent.",
     es: "Este pedido ya se ha enviado.",
     "ca-ES": "La comanda ja s’ha enviat.",
     "gl-ES": "O pedido xa se enviou.",
-  },
-  "draft.out_of_date": {
-    "eu-ES": "Eskaera hau aldatu egin da ireki zenuenetik.",
-    en: "This order has changed since you opened it.",
-    es: "Este pedido ha cambiado desde que lo abriste.",
-    "ca-ES": "Aquesta comanda ha canviat des que l’has oberta.",
-    "ca-ES-valencia": "Esta comanda ha canviat des que l’has oberta.",
-    "gl-ES": "Este pedido cambiou desde que o abriches.",
   },
   "draft.not_found": {
     "eu-ES": "Bidali gabeko eskaera hau jada ez dago mahai honetan.",
@@ -1350,13 +1319,6 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "ca-ES-valencia": "El compte està a punt per a cobrar i ja no es pot canviar.",
     "gl-ES": "Esta conta xa está lista para cobrar e non se pode cambiar.",
   },
-  "working_order.not_open": {
-    "eu-ES": "Kontu hau ez dago irekita. Aurkeztu, ordaindu edo bertan behera utzi egin da.",
-    en: "This bill is no longer open: it has been presented, paid or cancelled",
-    es: "Esta cuenta ya no está abierta: se ha presentado, pagado o cancelado",
-    "ca-ES": "El compte ja no és obert: s’ha presentat, pagat o cancel·lat",
-    "gl-ES": "A conta xa non está aberta: presentouse, pagouse ou cancelouse",
-  },
   "working_order.already_collected": {
     "eu-ES": "Eskaera hau jada eman da",
     en: "This order has already been handed over",
@@ -1443,20 +1405,6 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "ca-ES-valencia": "El compte s’ha registrat com a impagat perquè els clients se n’han anat.",
     "gl-ES": "A conta rexistrouse como non pagada porque a clientela marchou.",
   },
-  "bill.not_closed": {
-    "eu-ES": "Kontu hau ez dago itxita",
-    en: "This bill is not closed",
-    es: "Esta cuenta no está cerrada",
-    "ca-ES": "El compte no està tancat.",
-    "gl-ES": "Esta conta non está pechada.",
-  },
-  "bill.reopened": {
-    "eu-ES": "Kontu hau berriro ireki da",
-    en: "This bill has been reopened",
-    es: "Esta cuenta se ha reabierto",
-    "ca-ES": "El compte s’ha reobert.",
-    "gl-ES": "Reabriuse esta conta.",
-  },
   "bill.reopened_away": {
     "eu-ES": "Kontu hau aurreko egun batekoa da eta ezin zaio plater edo gehigarririk gehitu.",
     en: "This bill is from an earlier day, so no dishes or extras can be added to it.",
@@ -1496,13 +1444,6 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
       "Un plat d’este compte inclou part d’una devolució ja feta. El seu preu no pot baixar d’esta part.",
     "gl-ES":
       "Un prato desta conta inclúe parte dunha devolución xa feita. O seu prezo non pode baixar desa parte.",
-  },
-  "bill.not_reopened": {
-    "eu-ES": "Kontu hau ez da berriro ireki",
-    en: "This bill has not been reopened",
-    es: "Esta cuenta no se ha reabierto",
-    "ca-ES": "El compte no s’ha reobert.",
-    "gl-ES": "Esta conta non se reabriu.",
   },
   "bill.pay_before_send": {
     "eu-ES": "Eremu honetan ezin da eskaera hau kobratu aurretik bidali.",

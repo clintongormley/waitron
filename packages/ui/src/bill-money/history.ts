@@ -23,10 +23,16 @@ export const PAYMENT_METHODS = {
   booking_advance: "bill_pay.method_booking",
 } as const;
 
+interface HistoryDrawer {
+  name: string;
+  /** Absent for cash taken at a till. */
+  opening?: "waiting" | "failed" | "unknown" | "done";
+}
+
 interface HistoryRefund extends RefundDecision {
   superseded?: boolean;
   forBill?: true;
-  drawer?: { name: string; opening: "waiting" | "failed" | "unknown" | "done" };
+  drawer?: Required<HistoryDrawer>;
   dashboard?: true;
   reason?: string;
   note?: string;
@@ -50,6 +56,7 @@ export interface HistoryPayment extends BillMoneyPayment {
   by?: string;
   cardLast4?: string;
   keptTip?: string;
+  drawer?: HistoryDrawer;
   createdAt: string;
   receivedAt: string | null;
   canChoose?: boolean;
@@ -114,9 +121,10 @@ export function paymentHistory<P extends DisplayPayment>(
       .value=${value}
     >
       <wt-icon slot="leading" name=${icon} size="lg"></wt-icon>
-      ${state ? html`<span role="status" tabindex="-1" slot="state" data-refund-state=${state}>${message ?? t(state === "pending" ? "bill_pay.refund_waiting" : "bill_pay.refund_failed_row")}</span>` : nothing}
+      ${state ? html`<span role="status" tabindex="-1" slot="state" data-refund-state=${state}>${message ?? t(state === "pending" ? "bill_pay.refund_waiting" : state === "drawer" ? "bill_pay.drawer_failed" : "bill_pay.refund_failed_row")}</span>` : nothing}
     </wt-menu-row>`;
   }
+  const shut = (drawer?: HistoryDrawer) => (drawer?.opening === "failed" ? "drawer" : undefined);
   for (const [index, payment] of balance.payments.entries()) {
     if (payment.fromTip) continue;
     const at = payment.receivedAt ?? payment.createdAt;
@@ -140,11 +148,12 @@ export function paymentHistory<P extends DisplayPayment>(
           ? fill(t("find_page.includes_tip"), { amount: money(originalTip) })
           : "",
         host?.paymentNote?.(payment),
+        payment.drawer && fill(t("give_back.drawer"), { printer: payment.drawer.name }),
       ]
         .filter(Boolean)
         .join("\n"),
       payment.state === "received" || payment.canChoose || payment.readerChoice === "count-paid"
-        ? undefined
+        ? shut(payment.drawer)
         : payment.state,
       payment.state === "pending" && payment.entry === "online"
         ? (host?.onlineStatus?.(payment) ?? t("bill_pay.online_pending"))
@@ -213,16 +222,7 @@ export function paymentHistory<P extends DisplayPayment>(
         .filter(Boolean)
         .join("\n");
       const summary = completed
-        ? entry(
-            at,
-            refund.by,
-            "undo",
-            destination,
-            "−" + amount,
-            note,
-            refund.drawer?.opening === "failed" ? "drawer" : undefined,
-            t("bill_pay.drawer_failed"),
-          )
+        ? entry(at, refund.by, "undo", destination, "−" + amount, note, shut(refund.drawer))
         : entry(
             at,
             refund.by,

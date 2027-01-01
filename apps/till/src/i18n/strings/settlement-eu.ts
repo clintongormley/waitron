@@ -316,7 +316,6 @@ export const basqueSettlement = {
   "close_without_paying.approve_unpaid":
     "Erregistratu ordaindu gabeko {amount} kontu honetan: {bill}.",
   "close_without_paying.approve_cancel": "Baliogabetu {bill}.",
-  "split.action": "Ireki berriro kontua",
   "split.title": "Ireki berriro kontua",
   "split.scope": "Lehendik dagoen tiketa baliogabetu eta kontua berriro irekiko da.",
   "split.scope_full":

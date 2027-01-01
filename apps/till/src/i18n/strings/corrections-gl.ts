@@ -137,7 +137,6 @@ export const galicianCorrections = {
   "customer_change.sent_printing": "estase a imprimir",
   "deferred_close.already_closed": "Esta conta xa está pechada con pagamento aprazado.",
   "deferred_close.bill": "Conta",
-  "deferred_close.close": "Pecha a conta",
   "deferred_close.final":
     "O cliente pagará máis tarde. A conta péchase agora e Waitron non rexistrará o pagamento cando chegue.",
   "deferred_close.issue_and_close": "Emite a factura e pecha",

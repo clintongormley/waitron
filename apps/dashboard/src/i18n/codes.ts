@@ -2428,6 +2428,13 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Este peche de caixón xa non está dispoñible.",
   },
   ...billSettlementMessages,
+  "bill.changed_since_last_close": {
+    "eu-ES": "Kontu hau aldatu egin da itxi zenetik. Itxi kutxa batean.",
+    en: "This bill has changed since it was closed. Close it on a till.",
+    es: "Esta cuenta ha cambiado desde que se cerró. Ciérrala en una caja.",
+    "ca-ES": "El compte ha canviat des que es va tancar. Tanca’l en una caixa.",
+    "gl-ES": "Esta conta cambiou desde que se pechou. Péchaa nunha caixa.",
+  },
   "working_order.not_found": {
     "eu-ES": "Ez da kontu hori aurkitu",
     en: "That bill was not found",

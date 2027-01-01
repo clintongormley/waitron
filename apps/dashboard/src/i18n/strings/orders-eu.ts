@@ -31,6 +31,7 @@ export const basqueOrders = {
   "orders.detail.refund_card": "Itzuli {amount}",
   "orders.detail.tip_title": "Itzuli {amount} eskupekoa · {bill}",
   "orders.detail.overpaid_title": "Itzuli gehiegi ordaindutako {amount} · {bill}",
+  "orders.detail.pay_title": "Kobratu {amount} · {bill}",
   "orders.detail.keep_tip": "Utzi {amount} eskupeko gisa",
   "orders.detail.lines": "Elementuak",
   "orders.detail.recorded_when_sent": "Bidaltzean erregistratua",

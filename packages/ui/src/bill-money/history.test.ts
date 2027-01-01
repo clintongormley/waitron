@@ -1,4 +1,6 @@
 import { paidOnBill } from "./balance.js";
+import { historyAttribution } from "./history.js";
+import { billMoneyWords, fill } from "../i18n/bill-money-strings.js";
 import { afterEach, expect, it } from "vitest";
 import { adoptStyles, html, render } from "lit";
 import * as ui from "../index.js";
@@ -350,6 +352,57 @@ it("says a cash refund's drawer did not open, and says nothing of one that did",
     "Drawer didn’t open",
     undefined,
   ]);
+});
+
+it.each([
+  ["en-GB", "Bar drawer"],
+  ["es-ES", fill(billMoneyWords("es-ES")["give_back.drawer"], { printer: "Bar" })],
+])("names the drawer a cash payment went in, in %s", (locale, name) => {
+  const till = {
+    ...card,
+    method: "cash" as const,
+    cardLast4: undefined,
+    tip: "0.00",
+    keptTip: "0.00",
+    receivedAt: later,
+    refunds: [],
+    drawer: { name: "Bar" },
+  };
+  const [row, none] = rows(
+    ui.paymentHistory({ payments: [till, { ...till, drawer: undefined }] }, locale, "UTC"),
+  );
+  const attribution = historyAttribution(later, "Lee", locale, "UTC");
+  expect(row!.description).toBe(name + "\n" + attribution);
+  expect(none!.description).toBe(attribution);
+  expect(row!.querySelector("[slot=state]")).toBeNull();
+});
+
+it("says a cash payment's drawer did not open above its name, and says nothing of any other", async () => {
+  const paid = (opening?: "waiting" | "failed" | "unknown" | "done") => ({
+    ...card,
+    method: "cash" as const,
+    cardLast4: undefined,
+    refunds: [],
+    drawer: { name: "Bar", opening },
+  });
+  const el = await mount("<section></section>");
+  el.style.setProperty("--wt-color-warning", "rgb(90, 80, 10)");
+  const root = el.attachShadow({ mode: "open" });
+  adoptStyles(root, [ui.billHistoryStyles]);
+  const payments = [paid("failed"), paid("waiting"), paid("unknown"), paid("done"), paid()];
+  render(ui.paymentHistory({ payments }, "en-GB", "UTC"), root);
+  const list = [...root.querySelectorAll<WtMenuRow>("wt-menu-row")];
+  await Promise.all(list.map((row) => row.updateComplete));
+  const states = list.map((row) => row.querySelector("[slot=state]"));
+  expect(states.map((state) => state?.textContent)).toEqual([
+    "Drawer didn’t open",
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+  ]);
+  expect(getComputedStyle(states[0]!).color).toBe("rgb(90, 80, 10)");
+  expect(list[0]!.shadowRoot!.textContent).toMatch(/Includes €1.00 tip\s*Bar drawer/);
 });
 
 it("colours a refund that failed as an error, and one waiting or with a shut drawer as a warning", async () => {
