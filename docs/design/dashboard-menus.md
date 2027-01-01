@@ -452,11 +452,12 @@ there; the list at the top of its Patterns says which file holds which. Who deci
   #7114; the device and the cutting lines in #7295; Off and On in #7529; choosing the tables to replace, and the two headings, in #7331; phone payment for zones
   paid before sending in #7635; the line about the web address in #7697.)
 - **Translations, one item at a time (built):** `mockups/2026-12-31-translations/pictures/` `01`,
-  `02b`, `03`, `03b` and `06`.
+  `02b`, `03`, `03b`, `05` and `06`.
   Spec: `2026-12-31-a2736-translations-one-at-a-time-design.md`. Approved 31 Dec 2026. One item at a
   time, in a wide window 740 px high on a computer. Under the title stand Languages, Show (To
-  review, Missing, Everything, with the chosen one's count), Kind and Search: one row on a computer,
-  two by two on a phone. On a computer
+  review, Out of date, Missing, Everything, with the chosen one's count), Kind and Search: one row on
+  a computer, two by two in equal halves on a phone, where Show leaves out its count because "2 of 3"
+  stands just below. On a computer
   one row holds the item's name as a link, its kind in grey, and ‹ with "12 of 149" at the right; on
   a phone the name has its own line above the other two. Blocks stand two to a row, one on a phone,
   with no line under them. Save and next is the main button, with Skip beside it and Close at the
@@ -466,12 +467,19 @@ there; the list at the top of its Patterns says which file holds which. Who deci
   no end screen: its last item has Save and no Skip. An empty Missing list says "Nothing missing"; a
   search or kind with no result says "Nothing matches your search or filters."
   - **The counts on the page:** each language row shows its counts as buttons 8 px apart, "149 to
-    review" then "1 missing". A count opens the window on those items in that language, with the
-    main language beside it; › opens Everything. A name whose suggestion waits is not counted as
+    review", "1 missing", then "2 out of date" in amber. A count opens the window on those items in
+    that language, with the main language beside it; › opens Everything. A name whose suggestion waits is not counted as
     missing; a unit still is while its abbreviation is blank. The amber line above the table counts
-    every blank, waiting or not. On a phone, in a language with suggestions waiting, the badge and
+    every blank, waiting or not. On a phone, in a language with suggestions waiting or names out of date, the badge and
     the group of counts share one wrapping row, 8 px apart both ways; other rows keep "badge ·
     count" on one line.
+  - **Out of date** is a translation whose main-language text has changed since. An amber line under
+    its field gives the old text: "Spanish name has changed. Was: Gambas al ajillo", or "Spanish
+    abbreviation has changed." for a unit's abbreviation. The line stays while the person types.
+  - **Keep as it is**, outlined, takes the place of Save and next, in every Show, while nothing is
+    typed, suggested or undone and a language shown is out of date. It settles only the languages
+    shown; Save and next leaves the others marked. When Keep cannot be confirmed, or the item changed
+    meanwhile, the window reads the item again and a red line says so.
   - **A blank field** shows the value that would be used, as an inherited value (DESIGN.md, "↳"),
     whether the name is missing or meant to be blank. Where the main language has no text either, a
     product's field shows its Name. A photo's shows nothing inherited, and its hint asks for a name:
