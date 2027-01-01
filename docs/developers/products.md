@@ -765,9 +765,10 @@ Its extras and options
 lists are always its parent's. Its Name, customer-facing name and prep station name are never inherited: a blank customer or
 prep station name falls back to the variant's own staff name (_The three names_, above).
 
-A variant with no allergen declaration reads its parent's declaration. With no diet override,
-it reads its parent's override. Setting either keeps that declaration or override independent
-of later parent edits (`effectiveProductColumns`, `packages/menu/src/variant-fallback.ts`).
+A variant inherits allergens and diet labels separately. When you remove its last diet label
+in the editor, the editor saves `null` and the variant uses its parent's labels again.
+An empty list (`[]`) stored on the variant means it has no labels of its own and inherits none
+(`effectiveProductColumns`, `packages/menu/src/variant-fallback.ts`).
 
 ### Price
 

@@ -77,7 +77,6 @@ export {
   type ProductAllergens,
 } from "@waitron/shared";
 export * from "./derivation.js";
-export { CONTAINS_TAGS, type ContainsTag, type DietLabel, type DietProfile } from "@waitron/shared";
 export * from "./invoice-descriptions.js";
 export * from "./media.js";
 export {

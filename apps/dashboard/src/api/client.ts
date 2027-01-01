@@ -96,7 +96,7 @@ export type {
 } from "@waitron/shared";
 
 export { DIETARY_LABELS, DIETARY_SUITABILITY } from "@waitron/shared";
-export type { DietaryLabel, DietarySuitability, ContainsTag } from "@waitron/shared";
+export type { DietaryLabel, DietarySuitability } from "@waitron/shared";
 
 export type { DashboardMenuSummary, SetMenuDetails } from "@waitron/menu";
 export type { SetMenuLine } from "@waitron/shared";
