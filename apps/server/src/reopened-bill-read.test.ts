@@ -7,6 +7,7 @@ import { devices, floorZones, taxpayer } from "@waitron/db";
 import { menuItems } from "@waitron/menu";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { decimal, saleId as brandSaleId } from "@waitron/shared";
 import { handOverOrder } from "./working-order-counter.js";
 import { guestOf } from "./testing/customer-search.js";
 import { setProfileServiceAccess } from "@waitron/venue-service";
@@ -29,6 +30,7 @@ import {
   provisionOrderVenue,
   type OrderVenue,
 } from "./testing/order-venue.js";
+import { insertDeparture } from "./unpaid-departure.js";
 import { cookieOfPersonHolding } from "./testing/cancel-invoice-venue.js";
 import { CANCEL_REASON, cancelItemHttp, reasonIdOf } from "./testing/cancel-line.js";
 import { priceSetMenuDish, setMenuOnFullMenu } from "./testing/set-menu-bill-fixture.js";
@@ -790,16 +792,48 @@ it("keeps a reopened Counter order in Bills and out of both parked lists", async
   expect(ok(await get(`/api/bills/${counter}`))).toMatchObject({ offTable: { paidAt } });
 });
 
+it("says a Counter order was once left unpaid, also once reopened and closed still owing", async () => {
+  const id = await placedIssuedBill(venue, TORTE);
+  await inTx(venue, (tx) =>
+    insertDeparture(tx, id, brandSaleId(saleOf(id)), decimal("18.00"), {
+      partyId: null,
+      reason: "",
+      recordedBy: null,
+      authorizedBy: null,
+      source: "business_day_close",
+      deviceId: null,
+    }),
+  );
+  const row = async () => ok(await get(`/api/bills/${id}`));
+  const left = { partyId: null, onceLeftUnpaid: true };
+  expect(await row()).toMatchObject({ collectionStatus: "left_without_paying", ...left });
+  await reopen(id);
+  ok(await closeUnchanged(id));
+  expect(await row()).toMatchObject({ collectionStatus: "waiting_for_payment", ...left });
+});
+
+it.each([
+  [
+    "a table's printed bill",
+    async () => (await printed(venue, await seatedWith(venue, TORTE))).tabId,
+  ],
+  ["a Counter order with its receipt", () => placedIssuedBill(venue, TORTE)],
+])("does not say that %s was ever left unpaid", async (_, unpaid) => {
+  const row = ok(await get(`/api/bills/${await unpaid()}`));
+  expect(row).toMatchObject({ collectionStatus: "waiting_for_payment" });
+  expect(row).not.toHaveProperty("onceLeftUnpaid");
+});
+
 describe("a finished table's reopened bill in the lists", () => {
   it("keeps its table's name in Bills once left unpaid, reopened and closed still owing", async () => {
     const bill = await departed(venue, TORTE);
     const row = async () => ok(await get(`/api/bills/${bill.tabId}`));
-    const tables = [nameOf(bill.tableId)];
-    expect(await row()).toMatchObject({ collectionStatus: "left_without_paying", tables });
+    const left = { tables: [nameOf(bill.tableId)], onceLeftUnpaid: true };
+    expect(await row()).toMatchObject({ collectionStatus: "left_without_paying", ...left });
     ok(await reopenInPlace(venue, bill.tabId));
-    expect(await row()).toMatchObject({ offTable: { paidAt: null }, tables });
+    expect(await row()).toMatchObject({ offTable: { paidAt: null }, ...left });
     ok(await closeUnchanged(bill.tabId));
-    expect(await row()).toMatchObject({ collectionStatus: "waiting_for_payment", tables });
+    expect(await row()).toMatchObject({ collectionStatus: "waiting_for_payment", ...left });
   });
 
   it("keeps its table and the time it was paid in Bills, alone in its row", async () => {

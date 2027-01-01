@@ -41,6 +41,7 @@ const left = (over: object = {}) => ({
     stillOwed: "30.00",
   }),
   billNumber: 1,
+  onceLeftUnpaid: true as const,
   edit: { ...noDraft, billId: "wo-9", editorVersion: 3 },
   close: null,
   ...over,

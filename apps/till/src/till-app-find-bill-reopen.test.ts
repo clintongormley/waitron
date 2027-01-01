@@ -55,7 +55,7 @@ const leftRow = (patch: Parameters<typeof reopenedRow>[0] = {}) => {
     ...patch,
   });
   delete listed.offTable;
-  return listed;
+  return { ...listed, onceLeftUnpaid: true as const };
 };
 
 beforeEach(() => {
@@ -350,8 +350,9 @@ describe("Reopen bill in Bills, on a bill its guests left unpaid", () => {
   });
 });
 
-describe("where Bills offers Reopen bill on an unpaid bill", () => {
+describe("where Bills offers Reopen bill on a bill left unpaid", () => {
   const cancellable = { expectedPartyRevision: 7 };
+  const ORDINARY = { collectionStatus: "waiting_for_payment", onceLeftUnpaid: undefined };
   const found = (over: object) => ({
     getFindBill: vi.fn(async () => ({
       ...box.listed,
@@ -381,6 +382,12 @@ describe("where Bills offers Reopen bill on an unpaid bill", () => {
       { collectionStatus: "waiting_for_payment" },
       ["Reopen bill"],
     ],
+    ["a table's printed bill, never left unpaid", ORDINARY, []],
+    [
+      "a Counter order with its receipt, never left unpaid",
+      { ...ORDINARY, partyId: null, tables: [] },
+      [],
+    ],
   ])("on %s: %j gives %j", async (_, over, labels) => {
     const { el } = await openLeft(found(over));
     expect(offered(el)).toEqual(labels);
@@ -388,7 +395,7 @@ describe("where Bills offers Reopen bill on an unpaid bill", () => {
 
   it.each([
     ["an advance taken off", { revision: 3, total: "52.00" }, ["Defer payment", "Reopen bill"]],
-    ["a part payment, which cannot be deferred", null, ["Reopen bill"]],
+    ["a part payment, with no Defer payment offered", null, ["Reopen bill"]],
   ])("offers it on a bill holding %s", async (_, close, labels) => {
     const held = { state: "part-paid", total: "72.00", paid: "20.00", stillOwed: "52.00" };
     const { el } = await openLeft({

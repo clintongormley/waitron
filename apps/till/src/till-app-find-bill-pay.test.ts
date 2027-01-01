@@ -97,7 +97,7 @@ import {
   segmentedButton,
 } from "./widgets/test-helpers.js";
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
-import type { WtChoiceTile, WtFormActions } from "@waitron/ui";
+import type { WtFormActions } from "@waitron/ui";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
 import { TillApi } from "./api/client.js";
@@ -2536,7 +2536,12 @@ it("a Charge that failed to reach the box before any payment was sent leaves Pay
 
 /** S/101 as Find a bill and table 4 read it: a printed bill still at the table, waiting for
  * payment. */
-const waiting = { ...found, partyId: "v1", collectionStatus: "waiting_for_payment" as const };
+const waiting = {
+  ...found,
+  partyId: "v1",
+  collectionStatus: "waiting_for_payment" as const,
+  onceLeftUnpaid: undefined,
+};
 const printedAtTable = billOf({
   workingOrderId: "wo-52",
   status: "placed",
@@ -2976,12 +2981,7 @@ it("at 390×844 a second reader payment left unanswered after a part payment dra
 it("printing the payment slip keeps the line saying the reader never answered, while that card's outcome is unknown", async () => {
   const printPaymentSlip = vi.fn().mockResolvedValue({ slip: "queued" });
   const { el, root } = await unansweredAfterPart(printPaymentSlip);
-  expect(
-    [...root().querySelectorAll<WtChoiceTile>(".actions wt-choice-tile")].map((row) => [
-      row.label,
-      row.disabled,
-    ]),
-  ).toEqual([["Reopen bill", true]]);
+  expect(root().querySelector(".actions")).toBeNull();
   await windowRedLine(el);
 
   await userEvent.click(root().querySelector<HTMLElement>("[data-print-payment-slip]")!);

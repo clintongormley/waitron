@@ -27,6 +27,7 @@ type FoundRead = BillRow & {
   edit: BillEditState | null;
   close: FoundBillClose | null;
   cancellable?: FoundCancelRevision;
+  onceLeftUnpaid?: true;
   failedCountedCard?: string;
 };
 
@@ -72,6 +73,7 @@ function foundCollectionBill(
       }),
       cancels,
       reopens:
+        row.onceLeftUnpaid === true &&
         row.collectionStatus !== null &&
         cancels === undefined &&
         pending === undefined &&
