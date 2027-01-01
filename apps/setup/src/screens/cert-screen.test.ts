@@ -316,7 +316,9 @@ describe("setup-cert-screen", () => {
       q(el, "[data-test=next]")!.click();
       await el.updateComplete;
       expect(events).toEqual([]);
-      expect(pfxError(el)!.textContent).toBe("The certificate file could not be read.");
+      expect(pfxError(el)!.textContent).toBe(
+        "This certificate file couldn't be read. Choose it again.",
+      );
     } finally {
       globalThis.FileReader = RealFileReader;
       window.removeEventListener("unhandledrejection", onReject);
@@ -401,7 +403,9 @@ describe("setup-cert-screen form errors", () => {
     await chooseUnreadableFile(el);
     next(el).click();
     await el.updateComplete;
-    expect(pfxError(el)!.textContent).toBe("The certificate file could not be read.");
+    expect(pfxError(el)!.textContent).toBe(
+      "This certificate file couldn't be read. Choose it again.",
+    );
     expect(await bottomOf(el)).toBe("");
     expect(next(el).hasAttribute("disabled")).toBe(true);
 
@@ -573,7 +577,7 @@ it("keeps a temporary certificate check refusal off the fields and allows Next a
     draft: { aeatCert: { pfxBase64: EXPECTED_BASE64, passphrase: "pw" } },
     refusal: { field: "body", reason: "unavailable" },
   });
-  expect(await bottomOf(el)).toBe("The box could not check this certificate.");
+  expect(await bottomOf(el)).toBe("This box couldn't check this certificate. Try again.");
   expect(pfxError(el)).toBeNull();
   expect(q(el, "[data-test=passphrase]")!.getAttribute("error") ?? "").toBe("");
   expect(q(el, "[data-test=next]")!.hasAttribute("disabled")).toBe(false);
@@ -583,7 +587,9 @@ it("names an oversized certificate instead of calling it unreadable", async () =
     draft: { aeatCert: { pfxBase64: EXPECTED_BASE64, passphrase: "pw" } },
     refusal: { field: "pfxBase64", reason: "too_large" },
   });
-  expect(pfxError(el)?.textContent?.trim()).toBe("This file is too large to be a certificate.");
+  expect(pfxError(el)?.textContent?.trim()).toBe(
+    "This file is too large to be a certificate. Choose a .pfx or .p12 file.",
+  );
 });
 it("drops a refused certificate's message when another file is chosen", async () => {
   const { el } = await mountWidget<SetupCertScreen>("setup-cert-screen", {

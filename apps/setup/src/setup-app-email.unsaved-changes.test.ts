@@ -107,7 +107,7 @@ describe("Email draft protection", () => {
     test.click();
     await vi.waitFor(() =>
       expect(screen.shadowRoot!.querySelector("wt-form-actions")!.getAttribute("error")).toBe(
-        "Waitron could not confirm that the mail server accepted the test message.",
+        "This mail server didn't confirm that it accepted the test message. Check these settings, then send the test message again.",
       ),
     );
     expect(leaveCoordinatorFor(screen)!.isDirty([screen])).toBe(true);

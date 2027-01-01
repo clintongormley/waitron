@@ -460,7 +460,11 @@ it("shows a pending Cloud email check and retries a failed answer independently 
   );
   expect(mayContinue()).toBe(false);
   complete(Response.json({}));
-  await expect.poll(status).toBe("The box could not check Cloud email.");
+  await expect
+    .poll(status)
+    .toBe(
+      "This box couldn't check whether Waitron Cloud can send your emails. Try again, or set up your mail server below.",
+    );
   next = Promise.resolve(Response.json({ status: "available" }));
   root.querySelector<HTMLElement>("[data-first-read-retry]")!.focus();
   await userEvent.keyboard("{Enter}");
@@ -477,7 +481,11 @@ it.each([
   const { screen, status, button } = await openCloudEmailStep(() =>
     Response.json({ error: { code, params: {} } }, { status: statusCode }),
   );
-  await expect.poll(status).toBe("Your Cloud sign-in is no longer available here.");
+  await expect
+    .poll(status)
+    .toBe(
+      "This page no longer has your Waitron Cloud sign-in. Sign in again to check whether Waitron Cloud can send your emails.",
+    );
   await userEvent.click(button("sign-in-cloud-staff-email"));
   await expect.poll(() => screen("cloud-sign-in")).not.toBeNull();
 });
@@ -491,11 +499,13 @@ it.each([
   {
     signedIn: true,
     signInAvailable: false,
-    message: /^Cloud sign-in is unavailable on this box\.$/,
+    message:
+      /^This box can't sign in to Waitron Cloud, so Waitron Cloud can't send your emails\. Set up your mail server below\.$/,
   },
   {
     configurationImport: true,
-    message: /^Cloud email is unavailable when you import a configuration\.$/,
+    message:
+      /^Waitron Cloud can't send your emails when you import a configuration export\. Set up your mail server below\.$/,
   },
 ])(
   "explains a missing Cloud check before the mail-server fields",
@@ -519,7 +529,7 @@ it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"])(
     await expect.poll(status).toBe(words);
     if (locale === "en-GB")
       expect(words).toBe(
-        "Cloud sign-in for the box at https://box.example.test cannot be used at this address.",
+        "You can only sign in to Waitron Cloud when this box is open at https://box.example.test. Open this page there, or set up your mail server below.",
       );
     else expect(words).not.toContain("cannot be used");
     const link = screen("email")!.shadowRoot!.querySelector(
@@ -537,7 +547,11 @@ it("returns to Cloud sign-in after replacing expired administrator details", asy
     () => Response.json({ status: "expired" }),
     { requireAdmin: true },
   );
-  await expect.poll(status).toBe("Your Cloud sign-in is no longer available here.");
+  await expect
+    .poll(status)
+    .toBe(
+      "This page no longer has your Waitron Cloud sign-in. Sign in again to check whether Waitron Cloud can send your emails.",
+    );
   await userEvent.click(button("sign-in-cloud-staff-email"));
   await expect.poll(() => screen("cloud-sign-in")).not.toBeNull();
   await userEvent.click(button("sign-in", "cloud-sign-in"));
@@ -560,7 +574,9 @@ it("explains a definite Cloud email refusal and leaves the mail-server fields av
   const { mayContinue, status, screen } = await openCloudEmailStep(() =>
     Response.json({ status: "unavailable" }),
   );
-  await expect.poll(status).toBe("Cloud email is unavailable for this setup.");
+  await expect
+    .poll(status)
+    .toBe("Waitron Cloud can't send your emails for this setup. Set up your mail server below.");
   expect(mayContinue()).toBe(false);
   expect(screen("email")!.shadowRoot!.querySelector("[data-test=server]")).not.toBeNull();
 });

@@ -66,7 +66,8 @@ export const shellGl: Record<keyof typeof shellEn, string> = {
   "shell.venue_error.invalid_locales": "Escolle o idioma predeterminado do recibo.",
   "shell.venue_error.regime_not_implemented": "Ese territorio fiscal aínda non está dispoñible.",
   "shell.venue_error.other": "Rexeitáronse os datos do local. ({code})",
-  "shell.review.request_invalid": "O servidor rexeitou os datos.",
+  "shell.review.request_invalid":
+    "Este servidor non aceptou estes datos. Revísaos e volve intentalo.",
   "shell.review.request_invalid_field":
     "Este servidor non aceptou un destes datos ({field}). Corríxeo con «Edita» e volve premer «Configura este servidor».",
   "shell.review.email_invalid":

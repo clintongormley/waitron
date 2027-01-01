@@ -264,7 +264,10 @@ it("returns to editable details after confirming an internal code refusal left n
   await liveVenue(app);
   await expect.poll(() => claims(requests)).toHaveLength(1);
   const form = await screen(app, "venue");
-  expect(form).toHaveProperty("errorMessage", "The box rejected the details.");
+  expect(form).toHaveProperty(
+    "errorMessage",
+    "This box didn’t accept these details. Check them and try again.",
+  );
   emit(app, "setup-advance");
   await screen(app, "cert");
   expect(claims(requests)).toHaveLength(2);
@@ -2121,7 +2124,9 @@ it.each(["claim", "edit", "lost edit", "certificate", "recipient", "lost recipie
       await expect.poll(() => requests.some((r) => r.path.endsWith("/fiscal-test"))).toBe(true);
       const review = await screen(app, "review");
       if (failure === "certificate") {
-        expect(actionRefusal(review)?.textContent).toContain("This certificate has expired.");
+        expect(actionRefusal(review)?.textContent).toContain(
+          "This certificate has expired. Choose a current certificate.",
+        );
         return;
       }
       if (failure.endsWith("recipient")) {
@@ -2209,7 +2214,9 @@ it("keeps an invalid certificate tax number on the certificate step", async () =
   await selectCertificate(cert, "invalid");
   clickStep(cert, "next");
   const file = cert.shadowRoot!.querySelector<HTMLElement & { error: string }>("[data-test=pfx]")!;
-  await expect.poll(() => file.error).toContain("invalid tax ID");
+  await expect
+    .poll(() => file.error)
+    .toContain("The tax ID in this certificate isn't valid. Choose another certificate.");
   expect(app.shadowRoot!.querySelector("[data-test=screen-venue]")).toBeNull();
 });
 
@@ -2640,7 +2647,9 @@ it("protects the kept taxpayer from a different certificate before and after rel
         () =>
           cert.shadowRoot!.querySelector<HTMLElement & { error: string }>("[data-test=pfx]")!.error,
       )
-      .toContain("This certificate is for tax ID B76365782, but the venue's tax ID is B12345674.");
+      .toContain(
+        "This certificate is for tax ID B76365782, but the venue's tax ID is B12345674. Choose the venue's certificate or correct its tax ID.",
+      );
   }
   await mismatch(app);
   app.remove();

@@ -1,18 +1,24 @@
 // The venue, review and cert screens, and certificate-export-help.ts.
 
 export const venueEn = {
-  "email.required": "Send an accepted test message before completing setup.",
+  "email.required":
+    "Setup can't finish until your mail server accepts a test message. Press Send test message.",
   "email.heading": "Set up email",
   "email.cloud_checking": "Checking Cloud email… If you continue now, setup uses your mail server.",
-  "email.cloud_expired": "Your Cloud sign-in is no longer available here.",
-  "email.cloud_failed": "The box could not check Cloud email.",
-  "email.cloud_imported": "Cloud email is unavailable when you import a configuration.",
-  "email.cloud_not_configured": "Cloud sign-in is unavailable on this box.",
+  "email.cloud_expired":
+    "This page no longer has your Waitron Cloud sign-in. Sign in again to check whether Waitron Cloud can send your emails.",
+  "email.cloud_failed":
+    "This box couldn't check whether Waitron Cloud can send your emails. Try again, or set up your mail server below.",
+  "email.cloud_imported":
+    "Waitron Cloud can't send your emails when you import a configuration export. Set up your mail server below.",
+  "email.cloud_not_configured":
+    "This box can't sign in to Waitron Cloud, so Waitron Cloud can't send your emails. Set up your mail server below.",
   "email.cloud_signed_out":
     "Sign in to see if Waitron Cloud can send your emails, or set up your mail server below. The Cloud sign-in step takes you back to the venue details.",
-  "email.cloud_unavailable": "Cloud email is unavailable for this setup.",
+  "email.cloud_unavailable":
+    "Waitron Cloud can't send your emails for this setup. Set up your mail server below.",
   "email.cloud_wrong_address":
-    "Cloud sign-in for the box at {address} cannot be used at this address.",
+    "You can only sign in to Waitron Cloud when this box is open at {address}. Open this page there, or set up your mail server below.",
   "email.cloud_sign_in": "Sign in to Waitron Cloud",
   "email.cloud_blank": "Leave the mail server blank to send your emails through Waitron Cloud.",
   "email.intro": "Send a test message to {recipient} before continuing.",
@@ -36,17 +42,23 @@ export const venueEn = {
   "email.from.hint": "invoices@example.com",
   "email.from.error": "Enter a valid sender email address.",
   "email.accepted": "The mail server accepted the test message. Check your inbox.",
-  "email.test_host_not_found": "No mail server has this name.",
-  "email.test_connection_refused": "This mail server refused the connection on this port.",
-  "email.test_starttls_refused": "This mail server would not start encryption on this port.",
-  "email.test_tls_refused": "This port does not start with TLS.",
+  "email.test_host_not_found": "No mail server was found with this name. Check the spelling.",
+  "email.test_connection_refused":
+    "This mail server refused the connection on this port. Check the port.",
+  "email.test_starttls_refused":
+    "This mail server doesn't accept STARTTLS on this port. Choose TLS or try another port.",
+  "email.test_tls_refused":
+    "This mail server doesn't accept TLS on this port. Choose STARTTLS or try another port.",
   "email.test_certificate_untrusted":
-    "This mail server's certificate is not trusted, so Waitron will not send it your password.",
-  "email.test_login_refused": "The mail server refused this user and password.",
+    "This mail server's certificate isn't trusted, so Waitron didn't send your password to it. Check that the mail server name is correct.",
+  "email.test_login_refused":
+    "This mail server refused this username and password. Check both, then send the test message again.",
   "email.test_login_required":
-    "This mail server does not offer a username-and-password login on this port.",
-  "email.test_timeout": "The mail server did not answer in time.",
-  "email.test_refused": "Waitron could not confirm that the mail server accepted the test message.",
+    "This mail server doesn't accept a username and password on this port. Try another port.",
+  "email.test_timeout":
+    "Timed out contacting this mail server. Check the mail server name and port, and that this box is connected to the internet.",
+  "email.test_refused":
+    "This mail server didn't confirm that it accepted the test message. Check these settings, then send the test message again.",
   "email.failed": "Request unsuccessful, please try again.",
   "email.back": "Back",
   "email.next": "Continue",
@@ -202,23 +214,28 @@ export const venueEn = {
   "cert.passphrase_hint": "The password set when exporting",
   "cert.show_passphrase": "Show certificate password",
   "cert.hide_passphrase": "Hide certificate password",
-  "cert.file_unreadable": "The certificate file could not be read.",
+  "cert.file_unreadable": "This certificate file couldn't be read. Choose it again.",
   "cert.refusal.passphrase_wrong": "The certificate password is incorrect.",
   "cert.refusal.unreadable": "Choose a valid .pfx or .p12 certificate file.",
-  "cert.refusal.too_large": "This file is too large to be a certificate.",
-  "cert.refusal.unavailable": "The box could not check this certificate.",
-  "cert.refusal.busy": "The box is checking another certificate.",
+  "cert.refusal.too_large":
+    "This file is too large to be a certificate. Choose a .pfx or .p12 file.",
+  "cert.refusal.unavailable": "This box couldn't check this certificate. Try again.",
+  "cert.refusal.busy":
+    "This box is still checking another certificate. Wait a moment, then try again.",
   "cert.checking": "Checking the certificate…",
   "venue.hint.certificate_tax_id": "This tax ID comes from your certificate.",
   "cert.refusal.setup_stopped": "Setup stopped. No invoice was issued.",
   "cert.refusal.old_encryption":
-    "The box could not open this certificate file, which uses old encryption.",
-  "cert.refusal.no_private_key": "This certificate file has no usable private key.",
-  "cert.refusal.expired": "This certificate has expired.",
-  "cert.refusal.invalid_tax_id": "This certificate contains an invalid tax ID.",
-  "cert.refusal.not_yet_valid": "According to the box’s clock, this certificate is not valid yet.",
+    "This certificate file uses an old encryption that this box can't open. Export the certificate again from a newer browser or computer, then choose the new file.",
+  "cert.refusal.no_private_key":
+    "This certificate file doesn't include a usable private key, so this box can't sign invoices with it. Export the certificate again with its private key, then choose the new file.",
+  "cert.refusal.expired": "This certificate has expired. Choose a current certificate.",
+  "cert.refusal.invalid_tax_id":
+    "The tax ID in this certificate isn't valid. Choose another certificate.",
+  "cert.refusal.not_yet_valid":
+    "This certificate isn't valid yet, according to this box's clock. Check this box's date and time, or choose another certificate.",
   "cert.refusal.other_taxpayer":
-    "This certificate is for tax ID {certificateTaxId}, but the venue's tax ID is {taxId}.",
+    "This certificate is for tax ID {certificateTaxId}, but the venue's tax ID is {taxId}. Choose the venue's certificate or correct its tax ID.",
   "cert.guide": "Certificate help",
   "cert.back": "Back",
   "cert.next": "Next",
@@ -254,19 +271,25 @@ export const venueEn = {
 } as const;
 
 export const venueEs: Record<keyof typeof venueEn, string> = {
-  "email.required": "Envía un mensaje de prueba aceptado antes de completar la configuración.",
+  "email.required":
+    "La configuración no puede terminar hasta que tu servidor de correo acepte un mensaje de prueba. Pulsa «Enviar mensaje de prueba».",
   "email.heading": "Configura el correo electrónico",
   "email.cloud_checking":
     "Comprobando el correo de Cloud… Si continúas ahora, la configuración usará tu servidor de correo.",
-  "email.cloud_expired": "Tu sesión de Cloud ya no está disponible aquí.",
-  "email.cloud_failed": "El servidor no ha podido comprobar el correo de Cloud.",
-  "email.cloud_imported": "El correo de Cloud no está disponible al importar una configuración.",
-  "email.cloud_not_configured": "No se puede iniciar sesión en Cloud en este servidor.",
+  "email.cloud_expired":
+    "Esta página ya no tiene tu inicio de sesión en Waitron Cloud. Vuelve a iniciar sesión para comprobar si Waitron Cloud puede enviar tus correos.",
+  "email.cloud_failed":
+    "Este servidor no ha podido comprobar si Waitron Cloud puede enviar tus correos. Vuelve a intentarlo o configura tu servidor de correo abajo.",
+  "email.cloud_imported":
+    "Waitron Cloud no puede enviar tus correos cuando importas una exportación de configuración. Configura tu servidor de correo abajo.",
+  "email.cloud_not_configured":
+    "Este servidor no puede iniciar sesión en Waitron Cloud, así que Waitron Cloud no puede enviar tus correos. Configura tu servidor de correo abajo.",
   "email.cloud_signed_out":
     "Inicia sesión en Waitron Cloud para ver si puede enviar tus correos o configura tu servidor de correo abajo. El paso de inicio de sesión te devuelve a los datos del local.",
-  "email.cloud_unavailable": "El correo de Cloud no está disponible durante esta configuración.",
+  "email.cloud_unavailable":
+    "Waitron Cloud no puede enviar tus correos en esta configuración. Configura tu servidor de correo abajo.",
   "email.cloud_wrong_address":
-    "El inicio de sesión en Cloud del servidor en {address} no se puede usar en esta dirección.",
+    "Solo puedes iniciar sesión en Waitron Cloud cuando este servidor está abierto en {address}. Abre esta página allí o configura tu servidor de correo abajo.",
   "email.cloud_sign_in": "Iniciar sesión en Waitron Cloud",
   "email.cloud_blank":
     "Deja en blanco el servidor de correo para enviar tus correos a través de Waitron Cloud.",
@@ -291,18 +314,24 @@ export const venueEs: Record<keyof typeof venueEn, string> = {
   "email.from.hint": "facturas@example.com",
   "email.from.error": "Introduce una dirección válida para el remitente.",
   "email.accepted": "El servidor de correo ha aceptado la prueba. Revisa tu bandeja.",
-  "email.test_host_not_found": "No hay ningún servidor de correo con este nombre.",
-  "email.test_connection_refused": "El servidor de correo ha rechazado la conexión en este puerto.",
-  "email.test_starttls_refused": "El servidor de correo no ha iniciado el cifrado en este puerto.",
-  "email.test_tls_refused": "Este puerto no inicia la conexión con TLS.",
+  "email.test_host_not_found":
+    "No se ha encontrado ningún servidor de correo con este nombre. Comprueba que esté bien escrito.",
+  "email.test_connection_refused":
+    "Este servidor de correo ha rechazado la conexión en este puerto. Comprueba el puerto.",
+  "email.test_starttls_refused":
+    "Este servidor de correo no acepta STARTTLS en este puerto. Elige TLS o prueba otro puerto.",
+  "email.test_tls_refused":
+    "Este servidor de correo no acepta TLS en este puerto. Elige STARTTLS o prueba otro puerto.",
   "email.test_certificate_untrusted":
-    "El certificado de este servidor de correo no es de confianza, por lo que Waitron no le enviará tu contraseña.",
-  "email.test_login_refused": "El servidor de correo ha rechazado este usuario y contraseña.",
+    "El certificado de este servidor de correo no es de confianza, así que Waitron no le ha enviado tu contraseña. Comprueba que el nombre del servidor sea correcto.",
+  "email.test_login_refused":
+    "Este servidor de correo ha rechazado este nombre de usuario y esta contraseña. Comprueba los dos y vuelve a enviar el mensaje de prueba.",
   "email.test_login_required":
-    "Este servidor de correo no ofrece inicio de sesión con usuario y contraseña en este puerto.",
-  "email.test_timeout": "El servidor de correo no ha respondido a tiempo.",
+    "Este servidor de correo no acepta un nombre de usuario y una contraseña en este puerto. Prueba otro puerto.",
+  "email.test_timeout":
+    "Se ha agotado el tiempo de espera al contactar con este servidor de correo. Comprueba el nombre del servidor, el puerto y que este servidor Waitron tenga conexión a internet.",
   "email.test_refused":
-    "Waitron no ha podido confirmar que el servidor de correo haya aceptado el mensaje de prueba.",
+    "Este servidor de correo no ha confirmado que haya aceptado el mensaje de prueba. Comprueba estos ajustes y vuelve a enviar el mensaje de prueba.",
   "email.failed": "No se pudo completar la solicitud. Inténtalo de nuevo.",
   "email.back": "Atrás",
   "email.next": "Continuar",
@@ -460,23 +489,27 @@ export const venueEs: Record<keyof typeof venueEn, string> = {
   "cert.hide_passphrase": "Ocultar la contraseña del certificado",
   "cert.refusal.passphrase_wrong": "La contraseña del certificado es incorrecta.",
   "cert.refusal.unreadable": "Elige un archivo de certificado .pfx o .p12 válido.",
-  "cert.refusal.too_large": "Este archivo es demasiado grande para ser un certificado.",
-  "cert.refusal.unavailable": "El servidor no pudo comprobar este certificado.",
-  "cert.refusal.busy": "El servidor está comprobando otro certificado.",
+  "cert.refusal.too_large":
+    "Este archivo es demasiado grande para ser un certificado. Elige un archivo .pfx o .p12.",
+  "cert.refusal.unavailable":
+    "Este servidor no ha podido comprobar este certificado. Vuelve a intentarlo.",
+  "cert.refusal.busy":
+    "Este servidor todavía está comprobando otro certificado. Espera un momento y vuelve a intentarlo.",
   "cert.checking": "Comprobando el certificado…",
   "venue.hint.certificate_tax_id": "Este NIF procede de tu certificado.",
   "cert.refusal.setup_stopped": "La configuración se detuvo. No se emitió ninguna factura.",
   "cert.refusal.old_encryption":
-    "El servidor no pudo abrir el archivo del certificado, que usa un cifrado antiguo.",
+    "Este archivo del certificado usa un cifrado antiguo que este servidor no puede abrir. Exporta el certificado otra vez desde un navegador u ordenador más reciente y elige el archivo nuevo.",
   "cert.refusal.no_private_key":
-    "Este archivo de certificado no contiene una clave privada utilizable.",
-  "cert.refusal.expired": "Este certificado ha caducado.",
-  "cert.refusal.invalid_tax_id": "Este certificado contiene un NIF no válido.",
-  "cert.refusal.not_yet_valid": "Según el reloj del servidor, este certificado aún no es válido.",
+    "Este archivo del certificado no incluye una clave privada utilizable, así que este servidor no puede firmar facturas con él. Exporta el certificado otra vez con su clave privada y elige el archivo nuevo.",
+  "cert.refusal.expired": "Este certificado ha caducado. Elige uno vigente.",
+  "cert.refusal.invalid_tax_id": "El NIF de este certificado no es válido. Elige otro certificado.",
+  "cert.refusal.not_yet_valid":
+    "Este certificado todavía no es válido, según el reloj de este servidor. Comprueba la fecha y la hora de este servidor o elige otro certificado.",
   "cert.refusal.other_taxpayer":
-    "Este certificado corresponde al NIF {certificateTaxId}, pero el NIF del local es {taxId}.",
+    "Este certificado es del NIF {certificateTaxId}, pero el NIF del local es {taxId}. Elige el certificado del local o corrige su NIF.",
   "cert.guide": "Ayuda con el certificado",
-  "cert.file_unreadable": "No se ha podido leer el archivo del certificado.",
+  "cert.file_unreadable": "Este archivo del certificado no se ha podido leer. Vuelve a elegirlo.",
   "cert.back": "Volver",
   "cert.next": "Siguiente",
 
@@ -513,19 +546,24 @@ export const venueEs: Record<keyof typeof venueEn, string> = {
 
 export const venueCa: Record<keyof typeof venueEn, string> = {
   "email.required":
-    "Abans d’acabar la configuració, envia un missatge de prova que el servidor de correu accepti.",
+    "La configuració no pot acabar fins que el teu servidor de correu accepti un missatge de prova. Prem «Envia un missatge de prova».",
   "email.heading": "Configura el correu electrònic",
   "email.cloud_checking":
     "S’està comprovant el correu de Cloud… Si continues ara, es farà servir el teu servidor de correu.",
-  "email.cloud_expired": "La sessió de Cloud ha deixat d’estar disponible.",
-  "email.cloud_failed": "El servidor no ha pogut comprovar el correu de Cloud.",
-  "email.cloud_imported": "El correu de Cloud no està disponible quan importes una configuració.",
-  "email.cloud_not_configured": "El servidor no admet l’inici de sessió a Cloud.",
+  "email.cloud_expired":
+    "Aquesta pàgina ja no té la teva sessió de Waitron Cloud. Torna a iniciar sessió per comprovar si Waitron Cloud pot enviar els teus correus.",
+  "email.cloud_failed":
+    "Aquest servidor no ha pogut comprovar si Waitron Cloud pot enviar els teus correus. Torna-ho a provar o configura el teu servidor de correu més avall.",
+  "email.cloud_imported":
+    "Waitron Cloud no pot enviar els teus correus quan importes una configuració exportada. Configura el teu servidor de correu més avall.",
+  "email.cloud_not_configured":
+    "Aquest servidor no pot iniciar sessió a Waitron Cloud i, per tant, Waitron Cloud no pot enviar els teus correus. Configura el teu servidor de correu més avall.",
   "email.cloud_signed_out":
     "Inicia sessió a Waitron Cloud per veure si pot enviar els teus correus. En fer-ho tornaràs a les dades del local. També pots configurar el teu servidor de correu més avall.",
-  "email.cloud_unavailable": "El correu de Cloud no està disponible durant la configuració.",
+  "email.cloud_unavailable":
+    "Waitron Cloud no pot enviar els teus correus amb aquesta configuració. Configura el teu servidor de correu més avall.",
   "email.cloud_wrong_address":
-    "L’inici de sessió a Cloud del servidor a {address} no es pot fer servir en aquesta adreça.",
+    "Només pots iniciar sessió a Waitron Cloud si tens obert aquest servidor a {address}. Obre aquesta pàgina en aquella adreça o configura el teu servidor de correu més avall.",
   "email.cloud_sign_in": "Inicia sessió a Waitron Cloud",
   "email.cloud_blank":
     "Deixa en blanc el servidor de correu per enviar els teus correus a través de Waitron Cloud.",
@@ -551,18 +589,24 @@ export const venueCa: Record<keyof typeof venueEn, string> = {
   "email.from.error": "Indica una adreça electrònica vàlida per al remitent.",
   "email.accepted":
     "El servidor de correu ha acceptat el missatge de prova. Revisa la bústia d’entrada.",
-  "email.test_host_not_found": "No s’ha trobat cap servidor de correu amb el nom indicat.",
-  "email.test_connection_refused": "El servidor de correu ha rebutjat la connexió al port indicat.",
-  "email.test_starttls_refused": "El servidor de correu no ha iniciat el xifratge al port indicat.",
-  "email.test_tls_refused": "La connexió al port indicat no comença amb TLS.",
+  "email.test_host_not_found":
+    "No s’ha trobat cap servidor de correu amb aquest nom. Comprova que estigui ben escrit.",
+  "email.test_connection_refused":
+    "Aquest servidor de correu ha rebutjat la connexió en aquest port. Comprova el port.",
+  "email.test_starttls_refused":
+    "Aquest servidor de correu no accepta STARTTLS en aquest port. Tria TLS o prova un altre port.",
+  "email.test_tls_refused":
+    "Aquest servidor de correu no accepta TLS en aquest port. Tria STARTTLS o prova un altre port.",
   "email.test_certificate_untrusted":
-    "El certificat d’aquest servidor de correu no és de confiança i Waitron no li enviarà la teva contrasenya.",
-  "email.test_login_refused": "El servidor de correu ha rebutjat el nom d’usuari i la contrasenya.",
+    "El certificat d’aquest servidor de correu no és de confiança i Waitron no li ha enviat la teva contrasenya. Comprova que el nom del servidor sigui correcte.",
+  "email.test_login_refused":
+    "Aquest servidor de correu ha rebutjat aquest nom d’usuari i aquesta contrasenya. Comprova’ls tots dos i torna a enviar el missatge de prova.",
   "email.test_login_required":
-    "El servidor de correu no permet iniciar sessió amb nom d’usuari i contrasenya al port indicat.",
-  "email.test_timeout": "El servidor de correu no ha respost a temps.",
+    "Aquest servidor de correu no accepta un nom d’usuari i una contrasenya en aquest port. Prova un altre port.",
+  "email.test_timeout":
+    "S’ha esgotat el temps d’espera per connectar amb aquest servidor de correu. Comprova el nom del servidor, el port i que aquest servidor de Waitron tingui connexió a internet.",
   "email.test_refused":
-    "Waitron no ha pogut confirmar que el servidor de correu hagi acceptat el missatge de prova.",
+    "Aquest servidor de correu no ha confirmat que hagi acceptat el missatge de prova. Comprova aquests paràmetres i torna a enviar el missatge de prova.",
   "email.failed": "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
   "email.back": "Enrere",
   "email.next": "Continua",
@@ -718,24 +762,29 @@ export const venueCa: Record<keyof typeof venueEn, string> = {
   "cert.passphrase_hint": "La contrasenya que vas triar en exportar-lo",
   "cert.show_passphrase": "Mostra la contrasenya del certificat",
   "cert.hide_passphrase": "Amaga la contrasenya del certificat",
-  "cert.file_unreadable": "No s’ha pogut llegir el fitxer del certificat.",
+  "cert.file_unreadable": "No s’ha pogut llegir aquest fitxer de certificat. Torna’l a triar.",
   "cert.refusal.passphrase_wrong": "La contrasenya del certificat és incorrecta.",
   "cert.refusal.unreadable": "Tria un fitxer de certificat .pfx o .p12 vàlid.",
-  "cert.refusal.too_large": "El fitxer és massa gran per ser un certificat.",
-  "cert.refusal.unavailable": "El servidor no ha pogut comprovar el certificat.",
-  "cert.refusal.busy": "El servidor està comprovant un altre certificat.",
+  "cert.refusal.too_large":
+    "Aquest fitxer és massa gran per ser un certificat. Tria un fitxer .pfx o .p12.",
+  "cert.refusal.unavailable":
+    "Aquest servidor no ha pogut comprovar aquest certificat. Torna-ho a provar.",
+  "cert.refusal.busy":
+    "Aquest servidor encara està comprovant un altre certificat. Espera un moment i torna-ho a provar.",
   "cert.checking": "S’està comprovant el certificat…",
   "venue.hint.certificate_tax_id": "El NIF prové del certificat.",
   "cert.refusal.setup_stopped": "La configuració s’ha aturat. No s’ha emès cap factura.",
   "cert.refusal.old_encryption":
-    "El servidor no ha pogut obrir el fitxer del certificat, que fa servir un xifratge antic.",
-  "cert.refusal.no_private_key": "El fitxer del certificat no conté cap clau privada utilitzable.",
-  "cert.refusal.expired": "El certificat ha caducat.",
-  "cert.refusal.invalid_tax_id": "El certificat conté un NIF que no és vàlid.",
+    "Aquest fitxer de certificat fa servir un xifratge antic que aquest servidor no pot obrir. Torna a exportar el certificat des d’un navegador o ordinador més recent i tria el fitxer nou.",
+  "cert.refusal.no_private_key":
+    "Aquest fitxer de certificat no inclou cap clau privada utilitzable, de manera que aquest servidor no pot signar factures amb el certificat. Torna a exportar el certificat amb la clau privada i tria el fitxer nou.",
+  "cert.refusal.expired": "Aquest certificat ha caducat. Tria’n un de vigent.",
+  "cert.refusal.invalid_tax_id":
+    "El NIF d’aquest certificat no és vàlid. Tria un altre certificat.",
   "cert.refusal.not_yet_valid":
-    "Segons el rellotge del servidor, el certificat encara no és vàlid.",
+    "Segons el rellotge d’aquest servidor, aquest certificat encara no és vàlid. Comprova la data i l’hora d’aquest servidor o tria un altre certificat.",
   "cert.refusal.other_taxpayer":
-    "El certificat correspon al NIF {certificateTaxId}, però el NIF del local és {taxId}.",
+    "Aquest certificat és del NIF {certificateTaxId}, però el NIF del local és {taxId}. Tria el certificat del local o corregeix-ne el NIF.",
   "cert.guide": "Ajuda amb el certificat",
   "cert.back": "Enrere",
   "cert.next": "Següent",
@@ -781,13 +830,13 @@ export const venueValencia = {
   "email.cloud_blank":
     "Deixa en blanc el servidor de correu per a enviar els teus correus a través de Waitron Cloud.",
   "email.cloud_wrong_address":
-    "L’inici de sessió a Cloud del servidor en {address} no es pot usar en esta adreça.",
+    "Només pots iniciar sessió a Waitron Cloud si tens obert este servidor a {address}. Obri esta pàgina en aquella adreça o configura el teu servidor de correu més avall.",
   "email.required":
-    "Abans d’acabar la configuració, envia un missatge de prova que el servidor de correu accepte.",
+    "La configuració no pot acabar fins que el teu servidor de correu accepte un missatge de prova. Prem «Envia un missatge de prova».",
   "email.test_certificate_untrusted":
-    "El certificat d’este servidor de correu no és de confiança i Waitron no li enviarà la teua contrasenya.",
+    "El certificat d’este servidor de correu no és de confiança i Waitron no li ha enviat la teua contrasenya. Comprova que el nom del servidor siga correcte.",
   "email.test_refused":
-    "Waitron no ha pogut confirmar que el servidor de correu haja acceptat el missatge de prova.",
+    "Este servidor de correu no ha confirmat que haja acceptat el missatge de prova. Comprova estos paràmetres i torna a enviar el missatge de prova.",
   "venue.staff_language.en": "Anglés",
   "venue.hint.postal_code": "Servix per a suggerir la província",
   "venue.hint.imported_day_start":
@@ -797,9 +846,10 @@ export const venueValencia = {
   "venue.error.postal_code": "Indica un codi postal vàlid que corresponga a la província.",
   "review.error_reports_no_example": "No hi ha cap exemple d’informe per a esta versió de Waitron.",
   "review.provision": "Activa este servidor",
-  "cert.refusal.too_large": "El fitxer és massa gran per a ser un certificat.",
+  "cert.refusal.too_large":
+    "Este fitxer és massa gran per a ser un certificat. Tria un fitxer .pfx o .p12.",
   "cert.refusal.setup_stopped": "La configuració s’ha parat. No s’ha emés cap factura.",
-  "cert.refusal.expired": "El certificat ha caducat.",
+  "cert.refusal.expired": "Este certificat ha caducat. Tria’n un de vigent.",
   "cert_help.heading": "On trobar el teu certificat",
   "cert_help.windows.step1":
     "A la configuració de Chrome, ves a «Privadesa i seguretat», «Seguretat» i «Gestiona els certificats». Obri «Gestiona els certificats importats de Windows».",
@@ -813,4 +863,40 @@ export const venueValencia = {
     "Este servidor no ha pogut confirmar si l’AEAT ha acceptat la factura de prova. Pot ser que l’AEAT no estiga disponible o que este servidor no tinga connexió a internet. Comprova la connexió a internet d’este servidor i torna a prémer «Activa este servidor».",
   "review.aeat_unreadable":
     "L’AEAT ha respost, però la resposta que es mostra en esta pàgina no confirma si ha acceptat la factura de prova. Prem «Activa este servidor» per tornar-ho a provar.",
+  "cert.file_unreadable": "No s’ha pogut llegir este fitxer de certificat. Torna’l a triar.",
+  "cert.refusal.unavailable":
+    "Este servidor no ha pogut comprovar este certificat. Torna-ho a provar.",
+  "cert.refusal.busy":
+    "Este servidor encara està comprovant un altre certificat. Espera un moment i torna-ho a provar.",
+  "cert.refusal.old_encryption":
+    "Este fitxer de certificat fa servir un xifratge antic que este servidor no pot obrir. Torna a exportar el certificat des d’un navegador o ordinador més recent i tria el fitxer nou.",
+  "cert.refusal.no_private_key":
+    "Este fitxer de certificat no inclou cap clau privada utilitzable, de manera que este servidor no pot signar factures amb el certificat. Torna a exportar el certificat amb la clau privada i tria el fitxer nou.",
+  "cert.refusal.invalid_tax_id": "El NIF d’este certificat no és vàlid. Tria un altre certificat.",
+  "cert.refusal.not_yet_valid":
+    "Segons el rellotge d’este servidor, este certificat encara no és vàlid. Comprova la data i l’hora d’este servidor o tria un altre certificat.",
+  "cert.refusal.other_taxpayer":
+    "Este certificat és del NIF {certificateTaxId}, però el NIF del local és {taxId}. Tria el certificat del local o corregix-ne el NIF.",
+  "email.cloud_expired":
+    "Esta pàgina ja no té la teua sessió de Waitron Cloud. Torna a iniciar sessió per a comprovar si Waitron Cloud pot enviar els teus correus.",
+  "email.cloud_failed":
+    "Este servidor no ha pogut comprovar si Waitron Cloud pot enviar els teus correus. Torna-ho a provar o configura el teu servidor de correu més avall.",
+  "email.cloud_not_configured":
+    "Este servidor no pot iniciar sessió a Waitron Cloud i, per tant, Waitron Cloud no pot enviar els teus correus. Configura el teu servidor de correu més avall.",
+  "email.cloud_unavailable":
+    "Waitron Cloud no pot enviar els teus correus amb esta configuració. Configura el teu servidor de correu més avall.",
+  "email.test_host_not_found":
+    "No s’ha trobat cap servidor de correu amb este nom. Comprova que estiga ben escrit.",
+  "email.test_connection_refused":
+    "Este servidor de correu ha rebutjat la connexió en este port. Comprova el port.",
+  "email.test_starttls_refused":
+    "Este servidor de correu no accepta STARTTLS en este port. Tria TLS o prova un altre port.",
+  "email.test_tls_refused":
+    "Este servidor de correu no accepta TLS en este port. Tria STARTTLS o prova un altre port.",
+  "email.test_login_refused":
+    "Este servidor de correu ha rebutjat este nom d’usuari i esta contrasenya. Comprova’ls tots dos i torna a enviar el missatge de prova.",
+  "email.test_login_required":
+    "Este servidor de correu no accepta un nom d’usuari i una contrasenya en este port. Prova un altre port.",
+  "email.test_timeout":
+    "S’ha esgotat el temps d’espera per connectar amb este servidor de correu. Comprova el nom del servidor, el port i que este servidor de Waitron tinga connexió a internet.",
 } satisfies Partial<typeof venueCa>;

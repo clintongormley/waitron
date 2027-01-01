@@ -68,7 +68,7 @@ export const shellEn = {
   "shell.venue_error.regime_not_implemented": "That fiscal territory isn't supported yet.",
   "shell.venue_error.other": "The venue details were rejected. ({code})",
 
-  "shell.review.request_invalid": "The box rejected the details.",
+  "shell.review.request_invalid": "This box didn’t accept these details. Check them and try again.",
   "shell.review.request_invalid_field":
     "This box didn't accept one of these details ({field}). Correct it with Edit, then press Provision this box again.",
   "shell.review.email_invalid":
@@ -270,7 +270,8 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
   "shell.venue_error.regime_not_implemented": "Ese territorio fiscal aún no está disponible.",
   "shell.venue_error.other": "Se han rechazado los datos del local. ({code})",
 
-  "shell.review.request_invalid": "El servidor ha rechazado los datos.",
+  "shell.review.request_invalid":
+    "Este servidor no ha aceptado estos datos. Revísalos y vuelve a intentarlo.",
   "shell.review.request_invalid_field":
     "Este servidor no ha aceptado uno de estos datos ({field}). Corrígelo con «Editar» y vuelve a pulsar «Configurar este servidor».",
   "shell.review.email_invalid":
@@ -482,7 +483,8 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
     "El territori fiscal indicat encara no és compatible.",
   "shell.venue_error.other": "S’han rebutjat les dades del local. ({code})",
 
-  "shell.review.request_invalid": "El servidor ha rebutjat les dades.",
+  "shell.review.request_invalid":
+    "Aquest servidor no ha acceptat aquestes dades. Revisa-les i torna-ho a provar.",
   "shell.review.request_invalid_field":
     "Aquest servidor no ha acceptat una de les dades ({field}). Corregeix-la amb «Edita» i torna a prémer «Activa aquest servidor».",
   "shell.review.email_invalid":
@@ -659,6 +661,8 @@ export const shellValencia = {
     "La còpia de la ubicació de la còpia de seguretat no conté la configuració bloquejada del servidor antic. No es pot fer servir per a reconstruir el servidor.",
   "shell.cloud.environment_mismatch": "Esta còpia és d’un local en un altre mode.",
   "shell.bucket.pointer_missing": "No s’ha trobat cap còpia en esta ubicació.",
+  "shell.review.request_invalid":
+    "Este servidor no ha acceptat estes dades. Revisa-les i torna-ho a provar.",
   "shell.review.request_invalid_field":
     "Este servidor no ha acceptat una de les dades ({field}). Corregix-la amb «Edita» i torna a prémer «Activa este servidor».",
   "shell.review.email_invalid":

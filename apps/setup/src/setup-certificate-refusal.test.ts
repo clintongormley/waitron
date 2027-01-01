@@ -258,7 +258,7 @@ it("returns an unavailable fiscal check to the certificate form for retry withou
     HTMLElement & { error: string; updateComplete: Promise<unknown> }
   >("wt-form-actions")!;
   await actions.updateComplete;
-  expect(actions.error).toBe("The box could not check this certificate.");
+  expect(actions.error).toBe("This box couldn't check this certificate. Try again.");
   expect(pfxError(form.shadowRoot!)).toBeNull();
 });
 
@@ -305,8 +305,14 @@ it("explains a stopped publication and offers the existing reconnect path to Sta
 });
 
 it.each([
-  ["en-GB", "This certificate is for tax ID A87654321, but the venue's tax ID is B12345674."],
-  ["es-ES", "Este certificado corresponde al NIF A87654321, pero el NIF del local es B12345674."],
+  [
+    "en-GB",
+    "This certificate is for tax ID A87654321, but the venue's tax ID is B12345674. Choose the venue's certificate or correct its tax ID.",
+  ],
+  [
+    "es-ES",
+    "Este certificado es del NIF A87654321, pero el NIF del local es B12345674. Elige el certificado del local o corrige su NIF.",
+  ],
 ])(
   "names both tax IDs when the certificate belongs to another taxpayer (%s)",
   async (locale, sentence) => {

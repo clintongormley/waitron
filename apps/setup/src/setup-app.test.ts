@@ -1896,7 +1896,7 @@ describe("setup-app", () => {
       await flush(el);
       expect(el.shadowRoot!.querySelector("[data-test=screen-review]")).not.toBeNull();
       expect(actionRefusal(await screenHost(el, "review"))?.textContent).toBe(
-        "The box rejected the details.",
+        "This box didn’t accept these details. Check them and try again.",
       );
     },
   );
@@ -1977,7 +1977,7 @@ describe("setup-app", () => {
     await flush(el);
     expect(el.shadowRoot!.querySelector("[data-test=screen-review]")).not.toBeNull();
     expect(actionRefusal(await screenHost(el, "review"))?.textContent).toBe(
-      "The box rejected the details.",
+      "This box didn’t accept these details. Check them and try again.",
     );
   });
 
