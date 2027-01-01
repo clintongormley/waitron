@@ -40,6 +40,7 @@ import {
   billDocumentsOf,
   receiptCopiesOf,
   receiptVersionOf,
+  wasReopened,
   type ReceiptCopy,
 } from "./receipt-version.js";
 import { readSettledTicket, printSaleReceipt, reprintSale } from "./till-sale.js";
@@ -337,7 +338,7 @@ export function mountTillSaleReceiptRoutes(
         return switchToReceipt(
           tx,
           { backend: deps.backend, cfg },
-          { id: saleId, workingOrderId: id },
+          { id: saleId, workingOrderId: (await wasReopened(tx, id)) ? null : id },
           invoicePrinterOffer(tx, cfg),
           deliveryId,
           { requestKey, personId: session.personId },
