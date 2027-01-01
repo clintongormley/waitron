@@ -650,7 +650,6 @@ async function runOldBoxDuty(
     logged,
     answer: duty.answer(),
     mainHoldings: duty.mainHoldings(),
-    mainCopy: duty.mainCopy(),
   };
 }
 

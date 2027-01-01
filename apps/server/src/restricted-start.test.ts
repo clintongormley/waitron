@@ -20,7 +20,6 @@ describe("startRestricted", () => {
       resetOrder: {
         answer: () => null,
         mainHoldings: () => null,
-        mainCopy: () => null,
         stop: async () => {},
       },
       readMembership: () => Promise.resolve(null),
@@ -64,7 +63,6 @@ describe("startRestricted", () => {
         resetOrder: {
           answer: () => null,
           mainHoldings: () => null,
-          mainCopy: () => null,
           stop: async () => {},
         },
         readMembership: async () => null,
@@ -97,7 +95,6 @@ describe("startRestricted", () => {
       resetOrder: {
         answer: () => null,
         mainHoldings: () => null,
-        mainCopy: () => null,
         stop: async () => {},
       },
       readMembership: async () => null,
@@ -135,7 +132,6 @@ describe("startRestricted", () => {
       resetOrder: {
         answer: () => null,
         mainHoldings: () => null,
-        mainCopy: () => null,
         stop: async () => {},
       },
       readMembership: () => Promise.resolve(null),
@@ -182,7 +178,6 @@ it("stops the return sender before a restricted server closes its stores", async
     resetOrder: {
       answer: () => null,
       mainHoldings: () => null,
-      mainCopy: () => null,
       stop: async () => {},
     },
     returnRecords: {
@@ -217,7 +212,6 @@ it("stops the reset-order duty before a restricted server closes its stores", as
     resetOrder: {
       answer: () => null,
       mainHoldings: () => null,
-      mainCopy: () => null,
       stop: async () => {
         events.push("reset order stopped");
       },

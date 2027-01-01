@@ -17,7 +17,7 @@ export type EmergencyCopy = ({ source: "mirror-copy" } | SelectedCopy) & {
 };
 
 /** The sale and order times whose latest is a copy's latest change. */
-export const LATEST_CHANGE_COLUMNS = [
+const LATEST_CHANGE_COLUMNS = [
   sales.issuedAt,
   workingOrders.openedAt,
   workingOrders.settledAt,
@@ -26,17 +26,18 @@ export const LATEST_CHANGE_COLUMNS = [
   workingOrderLines.servedAt,
 ] as const;
 
-/** One `value` row per column per row, or per column with `max`. */
-function latestChangeSql(max: boolean): string {
+/** One `value` row per column per row. */
+function latestChangeSql(): string {
   return LATEST_CHANGE_COLUMNS.map((column) => {
     const name = quoteIdent(column.name);
-    return `select ${max ? `max(${name})` : name} as value from ${quoteIdent(getTableName(column.table))}`;
+    return `select ${name} as value from ${quoteIdent(getTableName(column.table))}`;
   }).join(" union all ");
 }
 
-async function latestOf(query: BackupQuery, max: boolean): Promise<number | null> {
+/** The latest sale or order time `query` holds; null when it holds no dated sale or order. */
+async function latestChangeAtMs(query: BackupQuery): Promise<number | null> {
   let latest: number | null = null;
-  for await (const { value } of query.rows(latestChangeSql(max))) {
+  for await (const { value } of query.rows(latestChangeSql())) {
     if (value === null) continue;
     const instant = typeof value === "string" ? Date.parse(value) : NaN;
     if (!Number.isFinite(instant))
@@ -44,20 +45,6 @@ async function latestOf(query: BackupQuery, max: boolean): Promise<number | null
     latest = Math.max(latest ?? instant, instant);
   }
   return latest;
-}
-
-/** The latest sale or order time `query` holds; null when it holds no dated sale or order. */
-export function latestChangeAtMs(query: BackupQuery): Promise<number | null> {
-  return latestOf(query, false);
-}
-
-/**
- * {@link latestChangeAtMs} from each column's text maximum: one value per column instead of every
- * row. The text maximum is the latest time only while every writer of these columns stores
- * `toISOString()`'s spelling.
- */
-export function latestChangeAtMsFromMaxima(query: BackupQuery): Promise<number | null> {
-  return latestOf(query, true);
 }
 
 /** Reads the live copy, including its WAL, without taking either database's write lock. */
