@@ -2890,7 +2890,6 @@ describe("requests' time limits", () => {
   type Send = (api: DashboardApi) => Promise<unknown>;
   const none = {} as never;
   it.each<[seconds: number, what: string, send: Send]>([
-    [600, "the old box's data", (api) => api.downloadOldBoxData("n")],
     [600, "the accountant's export", (api) => api.downloadAccountantExport({ from: "", to: "" })],
     [600, "the configuration export", (api) => api.exportConfiguration("p")],
     [120, "backup apply", (api) => api.applyBackup(none)],

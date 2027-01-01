@@ -91,7 +91,6 @@ export const basqueServers = {
     "Baliteke aurreko Waitron zerbitzari nagusiak honek ez dituen datuak izatea. Deskargatu datu horiek {address} helbidetik, hango datuak ezabatu eta zerbitzaria berrerabili aurretik.",
   "servers.reset_download_no_address":
     "Baliteke aurreko Waitron zerbitzari nagusiak honek ez dituen datuak izatea. Deskargatu datu horiek aurreko zerbitzari nagusiaren orritik, hango datuak ezabatu eta zerbitzaria berrerabili aurretik.",
-  "servers.reset_download_button": "Deskargatu aurreko Waitron zerbitzari nagusiaren datuak",
   "servers.reset_loss_warning":
     "Aurreko Waitron zerbitzari nagusiak oraindik ez ditu fakturazio-erregistro eta lanordu guztiak itzuli. Datuak ezabatu aurretik, beste behin saiatuko da horiek bidaltzen. Datu-baseak zerbitzarian bertan gordeko dira aparte eta ez dira gehiago erabiliko.",
   "servers.reset_loss_confirm":

@@ -90,7 +90,6 @@ export const catalanServers = {
     "El servidor principal anterior pot tenir dades que aquest servidor no té. Descarrega-les des de {address} abans d’esborrar-lo i tornar-lo a fer servir.",
   "servers.reset_download_no_address":
     "El servidor principal anterior pot tenir dades que aquest servidor no té. Descarrega-les des de la pàgina del servidor principal anterior abans d’esborrar-lo i tornar-lo a fer servir.",
-  "servers.reset_download_button": "Descarrega les dades del servidor principal anterior",
   "servers.reset_loss_warning":
     "El servidor principal anterior no ha retornat tots els seus registres de facturació ni totes les hores treballades. Abans d’esborrar-se, provarà d’enviar-los un cop més. Les seves bases de dades es conservaran apartades al servidor anterior, sense que es tornin a fer servir.",
   "servers.reset_loss_confirm":
