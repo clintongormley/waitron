@@ -585,7 +585,7 @@ export class PrepStationsScreen extends LitElement {
     this.cellRefusal = {
       address,
       message: t(
-        codeOf(error) === "route.station_inactive" ? "prep.station_disabled" : "prep.save_error",
+        codeOf(error) === "route.station_inactive" ? "prep.station_disabled" : "menu.save_error",
       ),
       ...refusalOf(error),
     };

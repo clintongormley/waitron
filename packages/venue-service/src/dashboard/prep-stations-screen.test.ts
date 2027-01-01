@@ -1783,7 +1783,7 @@ it("keeps a failed save's message through a later failed refresh and the recover
   );
   await saveDefault(el, "terrace");
   const cell = gridCombo((await routingGrid(el))!, "all", "every")!;
-  expect(cell.error).toContain("could not be saved");
+  expect(cell.error).toBe("Request unsuccessful, please try again.");
   liveData.refresh();
   await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(3));
   await settle(el);
@@ -1791,7 +1791,7 @@ it("keeps a failed save's message through a later failed refresh and the recover
   liveData.refresh();
   await vi.waitFor(() => expect(load).toHaveBeenCalledTimes(4));
   await settle(el);
-  expect(cell.error).toContain("could not be saved");
+  expect(cell.error).toBe("Request unsuccessful, please try again.");
 });
 
 it("Delete ignores a stored inactive fallback and makes one request without changing its mapping", async () => {
@@ -4013,17 +4013,17 @@ describe("Routing grid", () => {
           .mockRejectedValue({ code: "station.not_found", params: { stationId: "kitchen" } }),
       });
       await chooseCell(el, "all", "every", "Kitchen");
-      expect(cellCombo(el, "all", "every").error).toBe("The change could not be saved.");
+      expect(cellCombo(el, "all", "every").error).toBe("Request unsuccessful, please try again.");
       expect(cellCombo(el, "all", "every").value).toBe("station:bar");
       expect(a.setDefaultStation).toHaveBeenCalledExactlyOnceWith("kitchen");
       expect(a.setCell).not.toHaveBeenCalled();
       const actions = cellEditor(el)!.shadowRoot!.querySelector("wt-form-actions")!;
-      expect(actions.error).toBe("The change could not be saved.");
+      expect(actions.error).toBe("Request unsuccessful, please try again.");
     });
   });
 
   it("a write refused because the station is disabled shows in the cell and once at the bottom; retry stays enabled", async () => {
-    const message = "This station is disabled. Choose an active station.";
+    const message = "This station is disabled.";
     const { a, el } = await mountGrid({
       setCell: vi
         .fn()
@@ -4059,7 +4059,7 @@ describe("Routing grid", () => {
   for (const code of ["service_zone.not_found", "route.subject_not_found"]) {
     it(`a write refused with ${code} shows the save error in the cell and at the bottom`, async () => {
       setLocale("en");
-      const message = "The change could not be saved.";
+      const message = "Request unsuccessful, please try again.";
       const { el } = await mountGrid({
         setCell: vi.fn().mockRejectedValue({ code }),
       });
@@ -4083,7 +4083,9 @@ describe("Routing grid", () => {
       await settle(el);
       await gridOf(el).updateComplete;
       await vi.waitFor(() =>
-        expect(cellCombo(el, "c:drinks", "terrace").error).toBe("The change could not be saved."),
+        expect(cellCombo(el, "c:drinks", "terrace").error).toBe(
+          "Request unsuccessful, please try again.",
+        ),
       );
     };
     const { a, el } = await mountGrid({
@@ -4097,8 +4099,10 @@ describe("Routing grid", () => {
     await vi.waitFor(() => expect(vi.mocked(a.load).mock.calls.length).toBeGreaterThan(loads));
     await settle(el);
     await gridOf(el).updateComplete;
-    expect(cellCombo(el, "c:drinks", "terrace").error).toBe("The change could not be saved.");
-    expect(formActions(el).error).toBe("Drinks, Terrace: The change could not be saved.");
+    expect(cellCombo(el, "c:drinks", "terrace").error).toBe(
+      "Request unsuccessful, please try again.",
+    );
+    expect(formActions(el).error).toBe("Drinks, Terrace: Request unsuccessful, please try again.");
 
     await chooseCell(el, "all", "every", "Kitchen");
     expect(a.setDefaultStation).toHaveBeenCalledExactlyOnceWith("kitchen");
@@ -4212,15 +4216,19 @@ describe("Routing grid", () => {
     await chooseCell(el, "c:drinks", "terrace", "Kitchen");
     await settle(el);
     await vi.waitFor(() =>
-      expect(cellCombo(el, "c:drinks", "terrace").error).toBe("The change could not be saved."),
+      expect(cellCombo(el, "c:drinks", "terrace").error).toBe(
+        "Request unsuccessful, please try again.",
+      ),
     );
     await reread("fails");
     expect(pageAlert()).toContain(readStateCopy("en").unreachable);
-    expect(formActions(el).error).toBe("Drinks, Terrace: The change could not be saved.");
+    expect(formActions(el).error).toBe("Drinks, Terrace: Request unsuccessful, please try again.");
     await reread("succeeds");
     expect(pageAlert()).toBe("");
-    expect(cellCombo(el, "c:drinks", "terrace").error).toBe("The change could not be saved.");
-    expect(formActions(el).error).toBe("Drinks, Terrace: The change could not be saved.");
+    expect(cellCombo(el, "c:drinks", "terrace").error).toBe(
+      "Request unsuccessful, please try again.",
+    );
+    expect(formActions(el).error).toBe("Drinks, Terrace: Request unsuccessful, please try again.");
   });
 
   it("a late read cannot reopen a closed editor or reorder the selection", async () => {

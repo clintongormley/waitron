@@ -33,7 +33,6 @@ const settingKeys = {
   staff_roles: "prep.delete_station_staff_roles",
   station_printers: "prep.delete_station_printers",
   station_made_here: "prep.delete_station_made_here",
-  station_routing_cells: "prep.delete_station_routing_cells",
   station_routing_periods: "prep.delete_station_routing_periods",
   station_last_orders: "prep.delete_station_last_orders",
   station_profile_screens: "prep.delete_station_profile_screens",
@@ -89,6 +88,7 @@ export function stationDeleteCopy(
       const work: string[] = [];
       let roles = "";
       for (const item of impact.removes) {
+        if (item.key === "station_routing_cells") continue;
         if (item.key === "station_unsent_lines" || item.key === "station_draft_lines")
           work.push(workLine(item));
         else if (item.key === "station_printers" || item.key === "station_profile_screens")

@@ -590,7 +590,7 @@ export class RoutingCellEditor extends LitElement {
         ? (this.refusal.message ??
           (this.refusal.code === "route.station_inactive"
             ? t("prep.station_disabled")
-            : t("prep.save_error")))
+            : t("menu.save_error")))
         : "";
     const generation = this.generation;
     const current = () =>

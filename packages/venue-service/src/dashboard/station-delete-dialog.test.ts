@@ -90,7 +90,7 @@ it("shows the new destination, removed settings, and unsent work before Delete",
   expect(lines[1]).toBe("Thermal printer will stop printing tickets for this station.");
   expect(lines[2]).toBe("Devices with the Kitchen profile will stop showing it.");
   expect(lines[3]).toBe(
-    "It comes off Made here on Counter till, 4 normal routing rules, " +
+    "It comes off Made here on Counter till, " +
       "5 period routing rules, 2 daily station settings and today’s closed-station route from " +
       "Terrace station.",
   );
