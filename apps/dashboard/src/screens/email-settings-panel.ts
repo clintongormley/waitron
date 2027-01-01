@@ -9,7 +9,7 @@ import {
 import { LitElement, css, html, nothing, type TemplateResult, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
-import { baseStyles } from "@waitron/ui";
+import { baseStyles, buttonRowStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-delete-dialog.js";
 import "../widgets/email-settings-form.js";
@@ -37,6 +37,7 @@ export class EmailSettingsPanel extends LitElement {
     FirstListRead.insideCardStyles,
     dashboardReadNoticeStyles,
     baseStyles,
+    buttonRowStyles,
     css`
       :host {
         display: block;
@@ -63,11 +64,6 @@ export class EmailSettingsPanel extends LitElement {
       .card-action.accent-danger::part(button):hover {
         border-color: var(--wt-color-danger);
         color: var(--wt-color-danger);
-      }
-      .actions {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--wt-space-2);
       }
       a {
         color: var(--wt-color-primary-text);
@@ -239,7 +235,7 @@ export class EmailSettingsPanel extends LitElement {
               ></dashboard-email-settings-form>`,
             )
           : view?.editable
-            ? html`<div class="actions">
+            ? html`<div class="button-row">
                 <wt-button
                   data-test="change"
                   variant="secondary"
