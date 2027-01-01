@@ -148,6 +148,7 @@ describe("the public surface", () => {
         "readHoursTotals",
         "readHoursHistory",
         "readSeasonContracts",
+        "readWeekRules",
         "hasToSettle",
         "defaultCountFrom",
         "earlierPart",
