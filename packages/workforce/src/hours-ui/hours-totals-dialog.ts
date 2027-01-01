@@ -232,9 +232,8 @@ export function monthCard(
     true,
   );
   for (const item of m.leave) {
-    const label = item.booked
-      ? t("hours.holiday_booked") + " · " + t("hours.pay_holiday", { days: days(item.days) })
-      : item.kind === "holiday" && item.days === 1
+    const label =
+      item.kind === "holiday" && item.days === 1
         ? t("hours.month_holiday_one")
         : t(`hours.month_${item.kind}`, { days: days(item.days) });
     add(label, item.minutes, true);

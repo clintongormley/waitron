@@ -292,17 +292,6 @@ async function month(changes: Partial<PersonMonth>, locale = "en-GB", tips?: num
   };
 }
 
-it("names booked holiday separately from the days already taken", async () => {
-  const { figures } = await month({
-    leave: [
-      { kind: "holiday", days: 1, minutes: 360 },
-      { kind: "holiday", days: 2, minutes: 720, booked: true },
-    ],
-  });
-  expect(figures).toContain("1 day of holiday taken");
-  expect(figures).toContain("Booked · 2 days of holiday");
-});
-
 it("uses the singular for one day of holiday taken in Spanish", async () => {
   const { figures } = await month({ leave: [{ kind: "holiday", days: 1, minutes: 343 }] }, "es-ES");
   expect(figures).toContain(hoursText("es-ES", "hours.month_holiday_one"));

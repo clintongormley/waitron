@@ -102,7 +102,7 @@ export function balanceFigures(
   }
   const total =
     totalMinutes < 0
-      ? together(fill("hours.make_up", { hours: length(totalMinutes) }))
+      ? fill("hours.make_up", { hours: together(length(totalMinutes)) })
       : length(totalMinutes);
   return {
     timeOff: html`${totalMinutes === 0 ? "—" : total} ${choice ? warning(choice) : nothing}
@@ -215,7 +215,7 @@ export function totalsTable(
 ) {
   return html`<wt-data-table
     aria-label=${t("hours.totals")}
-    style="--wt-table-cell-padding-inline: var(--wt-space-1)"
+    style="--wt-table-cell-padding-inline: var(--wt-space-2)"
     wrap-to-fit
     searchable
     searchLabel=${t("hours.search_names")}

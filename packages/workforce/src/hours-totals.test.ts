@@ -504,16 +504,6 @@ describe("a month", () => {
     expect(person.runs[0]!.holidays.taken).toBe(1);
   });
 
-  it("separates booked days from holidays already taken in the displayed month", async () => {
-    await hire(eva, { from: "2026-01-01", hours: "42" });
-    await holiday(eva, "2026-07-14", "2026-07-16");
-    const july = await totals(eva, "2026-07", at("2026-07-14"));
-    expect(july.month.leave).toEqual([
-      { kind: "holiday", days: 1, minutes: 360 },
-      { kind: "holiday", days: 2, minutes: 720, booked: true },
-    ]);
-  });
-
   it("adds up leave across a change of terms, and has the whole year in July too", async () => {
     await hire(eva, { from: "2026-01-01", hours: "40" }, { from: "2026-07-16", hours: "30" });
     await work(eva, "2026-01-01", "8");
@@ -542,7 +532,7 @@ describe("a month", () => {
     expect(monthOf(await totals(eva, "2026-12", at("2026-12-01")))).toMatchObject({
       contract: "177:09",
       holidays: "3 days 17:09",
-      leave: ["holiday 1 days 5:43", "holiday 27 days 154:17"],
+      leave: ["holiday 28 days 160:00"],
       difference: "0:00",
     });
   });

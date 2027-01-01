@@ -1942,6 +1942,7 @@ async function openBalance(options: Parameters<typeof mount>[0], side = "time") 
 it("shows the increase but saves the new total with a date and a required reason", async () => {
   const { edits, panel, change, save, dialog } = await openBalance({ owedMinutes: 540 });
   expect(panel.heading).toBe("Correct time off owed");
+  expect(panel.textContent).not.toMatch(/Change\s*0 min/);
   expect(panel.querySelector("wt-input[type=date]")).toBeNull();
   change(panel.querySelector("wt-number-stepper")!, "12");
   await expect.poll(() => panel.textContent).toContain("+3 h");

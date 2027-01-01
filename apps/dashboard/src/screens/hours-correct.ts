@@ -244,7 +244,7 @@ export class BalanceWindow {
           return html`${this.days ? total : html`<div class="payroll-duration">${total}${field(text("hours.pay_minutes"), this.minutes, (v) => (this.minutes = v), true)}</div>`}
           ${
             (row.from !== null || row.year !== holidays.year) &&
-            (!this.days || delta !== 0) &&
+            delta !== 0 &&
             valid(row.value, row.year) &&
             minutesOK
               ? html`<div>

@@ -63,7 +63,7 @@ export interface PersonMonth {
   /** Before public holidays and leave are taken off. */
   contractMinutes: number;
   publicHolidays: { days: number; minutes: number };
-  leave: { kind: LeaveDay["kind"]; days: number; minutes: number; booked?: true }[];
+  leave: { kind: LeaveDay["kind"]; days: number; minutes: number }[];
   /** `null` when no day that counts has contract hours. */
   differenceMinutes: number | null;
   /** Under a contract with hours, before the day counting starts. */

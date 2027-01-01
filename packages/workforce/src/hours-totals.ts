@@ -8,7 +8,6 @@ import { extraHour, holidayDayPay, roundCents } from "./work-cost.js";
 import { readApprovedLeave } from "./approved-leave.js";
 import {
   contractHours,
-  countDays,
   contractParts,
   defaultDay,
   earlierFigures,
@@ -407,30 +406,10 @@ function personMonth(
   const lines = counted.flatMap(({ hours }) => hours.parts);
 
   const leave = new Map<AbsenceKind, PersonMonth["leave"][number]>();
-  const future = person.leave.filter((day) => day.kind === "holiday" && day.date > venue.today);
-  let bookedDays = 0;
-  let bookedMinutes = 0;
-  for (const line of lines) {
-    for (const { kind, days, minutes } of line.leave) {
-      const later =
-        kind === "holiday" && future.length
-          ? (countDays(line.part, future, venue.publicHolidays, venue.country).leave.get(kind) ?? 0)
-          : 0;
-      const laterMinutes = Math.round((minutes * later) / days);
-      bookedDays += later;
-      bookedMinutes += laterMinutes;
-      if (later === days) continue;
-      const old = leave.get(kind) ?? { kind, days: 0, minutes: 0 };
-      leave.set(kind, {
-        kind,
-        days: old.days + days - later,
-        minutes: old.minutes + minutes - laterMinutes,
-      });
-    }
+  for (const { kind, days, minutes } of lines.flatMap((line) => line.leave)) {
+    const old = leave.get(kind) ?? { kind, days: 0, minutes: 0 };
+    leave.set(kind, { kind, days: old.days + days, minutes: old.minutes + minutes });
   }
-  const leaveLines = [...leave.values()];
-  if (bookedDays)
-    leaveLines.push({ kind: "holiday", booked: true, days: bookedDays, minutes: bookedMinutes });
   const publicHolidays = {
     days: sum(lines, (line) => line.publicHolidayDays),
     minutes: sum(lines, (line) => line.publicHolidayMinutes),
@@ -472,9 +451,9 @@ function personMonth(
     contractMinutes:
       sum(lines, ({ minutes }) => minutes) +
       publicHolidays.minutes +
-      sum(leaveLines, ({ minutes }) => minutes),
+      sum([...leave.values()], ({ minutes }) => minutes),
     publicHolidays,
-    leave: leaveLines,
+    leave: [...leave.values()],
     differenceMinutes: parts.some(hasHours) ? sum(parts, difference) : null,
     beforeCountFromMinutes: workedUnderHours + rotaUnderHours - inParts(both, parts),
     withoutHoursMinutes: workedMinutes - workedUnderHours,
