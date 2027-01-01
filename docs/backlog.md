@@ -523,6 +523,10 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
 
 _Formerly A4; part of A9._ Detail: [backlog/till.md](backlog/till.md).
 
+- **A2780. A simpler cash drawer and waiter's float, and six faults (owner, 2027-01-01).** Count again until Finish, for both. Settle a float at any till, or for somebody who left
+  it open. Delete the **Open cash drawers** permission and its PIN. Stop the drawer history holding up the tills, and a card payment stopping a close. Eight parts, in the
+  [design](superpowers/specs/2027-01-01-a2780-simpler-drawer-and-floats-design.md). Settling for somebody else waits for a drawing the owner approves.
+
 - **Cash handed back for a voided cash sale is recorded nowhere** — OPEN (found 2026-09-24 by #605).
   A void writes no payment or refund row, so if staff give a customer cash back, the void's day
   shows a drawer shortfall at cash-up. **Owner decision 2026-09-25:** keep it here and decide it

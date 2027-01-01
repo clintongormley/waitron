@@ -597,6 +597,8 @@ cuts the work into pull requests. Every point below is the owner's unless marked
   difference, and may recount once; both counts are saved for the manager. Closing needs `cash.drawer`,
   which all staff hold. A close is purely about cash; an email can carry a summary. The frozen copy of
   sales and VAT, and its tamper-evident chain, go.
+  **Changed by the owner, 2027-01-01 (A2780, not built yet):** Count again as often as needed until Finish, and no `cash.drawer` permission. The
+  [design](../superpowers/specs/2027-01-01-a2780-simpler-drawer-and-floats-design.md) has both.
 - **Typing on the till (owner, 2026-11-21).** Moved here from the deleted design. Numbers stay on the till's own pad, which a
   physical keyboard also drives; text uses the device's keyboard; one layout fix for the whole till
   keeps the field in view. Drawing a full keyboard of our own, and using the device's keyboard for
