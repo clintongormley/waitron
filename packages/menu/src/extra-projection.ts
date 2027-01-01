@@ -5,7 +5,7 @@ import { readExtraListsByIds, resolveExtraPrice } from "./extras.js";
 import { readProductModifiers } from "./product-modifiers.js";
 import { effectiveProductColumns, parentJoin, parentProducts } from "./variant-fallback.js";
 import { unitOwnerJoin } from "./variant-fallback.js";
-import { EACH_UNIT } from "./units.js";
+import { EACH_UNIT, SELLABLE_UNIT_COLUMNS } from "./units.js";
 import type { ExtraList, ExtraListItem } from "./extra-contract.js";
 import type { ProductModifierRef } from "./product-modifiers.js";
 
@@ -37,14 +37,7 @@ async function borrowedProductFacts(
     .select({
       id: products.id,
       unitPrice: effectiveProductColumns.unitPrice,
-      unitId: units.id,
-      unitName: units.name,
-      unitStaffName: units.staffName,
-      unitStaffAbbreviation: units.staffAbbreviation,
-      unitAbbreviation: units.abbreviation,
-      unitPrecision: units.precision,
-      unitHardwareUnit: units.hardwareUnit,
-      unitMeasure: units.measure,
+      unit: SELLABLE_UNIT_COLUMNS,
     })
     .from(products)
     .leftJoin(parentProducts, parentJoin)
@@ -55,28 +48,7 @@ async function borrowedProductFacts(
       product.id,
       {
         unitPrice: centsToDecimal(product.unitPrice),
-        unit:
-          product.unitId === null
-            ? {
-                id: EACH_UNIT.id,
-                staffName: EACH_UNIT.staffName,
-                staffAbbreviation: EACH_UNIT.staffAbbreviation,
-                name: EACH_UNIT.name,
-                abbreviation: EACH_UNIT.abbreviation,
-                precision: EACH_UNIT.precision,
-                hardwareUnit: EACH_UNIT.hardwareUnit,
-                measure: false,
-              }
-            : {
-                id: product.unitId,
-                staffName: product.unitStaffName!,
-                staffAbbreviation: product.unitStaffAbbreviation!,
-                name: product.unitName!,
-                abbreviation: product.unitAbbreviation!,
-                precision: product.unitPrecision!,
-                hardwareUnit: product.unitHardwareUnit,
-                measure: product.unitMeasure!,
-              },
+        unit: product.unit ?? { ...EACH_UNIT, measure: false },
       },
     ]),
   );

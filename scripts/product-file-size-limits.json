@@ -36,7 +36,7 @@
   "packages/fiscal-verifactu/src/drain.ts": 1750,
   "packages/media/src/dashboard/image-library.ts": 1500,
   "packages/menu/src/menu-document.ts": 1750,
-  "packages/menu/src/operations.ts": 1500,
+  "packages/menu/src/operations.ts": 1250,
   "packages/module/src/module.ts": 1750,
   "packages/payments/src/store.ts": 1250,
   "packages/print-agent/src/agent.ts": 1250,

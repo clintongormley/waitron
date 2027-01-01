@@ -1,9 +1,8 @@
 import {
-  AppError,
   basisPointsToDecimal,
   contentLanguageCode,
   decimal,
-  isUuid,
+  normalizeOptionalTranslations,
   toScale,
   validateAllergens,
   colorOrNull,
@@ -18,15 +17,13 @@ import { validateOptionalTranslations } from "./optional-translations.js";
 import { isModifierListKind } from "./product-modifiers.js";
 import type { ProductEditorSaveBody, ProductModifierRef } from "@waitron/shared";
 export type { ProductEditorInput } from "@waitron/shared";
+import { contractInput } from "./contract-input.js";
 import "./errors.js";
 
-function invalid(field: string): never {
-  throw new AppError("product.invalid", { field });
-}
-function object(value: unknown, field: string): Record<string, unknown> {
-  if (value === null || typeof value !== "object" || Array.isArray(value)) invalid(field);
-  return value as Record<string, unknown>;
-}
+const input = contractInput("product.invalid");
+const invalid: (field: string) => never = input.invalid;
+const { record: object, id } = input;
+
 function translations(value: unknown, field: string): Record<string, string> {
   const entries = Object.entries(object(value, field));
   for (const [language, text] of entries) {
@@ -34,10 +31,6 @@ function translations(value: unknown, field: string): Record<string, string> {
     if (typeof text !== "string") invalid(field);
   }
   return Object.fromEntries(entries) as Record<string, string>;
-}
-function id(value: unknown, field: string): string {
-  if (typeof value !== "string" || !isUuid(value)) invalid(field);
-  return value.toLowerCase();
 }
 /** `null` (the Each option) parses to null; any other value must be a uuid, or it throws. */
 function nullableId(value: unknown, field: string): string | null {
@@ -148,7 +141,9 @@ export function parseProductEditorInput(
   if (body.soldAlone !== undefined) invalid("soldAlone");
   const orderingValue = ordering(body.ordering, "ordering");
   const description =
-    body.description === null ? null : translations(body.description, "description");
+    body.description === null
+      ? null
+      : (normalizeOptionalTranslations(body.description) ?? invalid("description"));
   const unitId = nullableId(body.unitId, "unitId");
   // A variant's unit is always its parent's.
   if (isVariant && unitId !== null) invalid("unitId");

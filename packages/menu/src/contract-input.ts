@@ -12,7 +12,9 @@ interface ContractInput {
   id: (value: unknown, field: string) => string;
 }
 
-export function contractInput(code: "extras.invalid" | "options.invalid"): ContractInput {
+export function contractInput(
+  code: "extras.invalid" | "options.invalid" | "product.invalid",
+): ContractInput {
   function invalid(field: string): never {
     throw new AppError(code, { field });
   }

@@ -22,7 +22,6 @@ import {
   type DietOverride,
   validateDietaryDeclarations,
   type DietaryLabel,
-  type HardwareUnit,
   pricingUnitOf,
 } from "@waitron/shared";
 import {
@@ -92,10 +91,11 @@ import { assertFamilyNamesFree, assertUpdatedNamesFree, readUpdatedName } from "
 import {
   assignProductUnit,
   clearProductUnit,
-  EACH_UNIT,
+  SELLABLE_UNIT_COLUMNS,
+  type StoredUnit,
   getSeededUnit,
-  getSellableUnit,
-  unitMeasure,
+  getUnit,
+  toSellableUnit,
   type SellableUnit,
 } from "./units.js";
 import {
@@ -233,14 +233,7 @@ const PRODUCT_BASE_COLUMNS = {
 
 const PRODUCT_COLUMNS = {
   ...PRODUCT_BASE_COLUMNS,
-  unitId: units.id,
-  unitName: units.name,
-  unitStaffName: units.staffName,
-  unitStaffAbbreviation: units.staffAbbreviation,
-  unitAbbreviation: units.abbreviation,
-  unitPrecision: units.precision,
-  hardwareUnit: units.hardwareUnit,
-  unitMeasure: units.measure,
+  unit: SELLABLE_UNIT_COLUMNS,
 };
 
 interface RawProduct {
@@ -250,13 +243,7 @@ interface RawProduct {
   name: string;
   customerName: Record<string, string> | null;
   ordering: ProductOrdering;
-  unitId: string | null;
-  unitName: Record<string, string> | null;
-  unitStaffName: string | null;
-  unitStaffAbbreviation: string | null;
-  unitAbbreviation: Record<string, string> | null;
-  unitPrecision: number | null;
-  hardwareUnit: HardwareUnit | null;
+  unit: StoredUnit | null;
   description: Record<string, string> | null;
   kitchenName: string | null;
   dietaryDeclarations: string[];
@@ -276,7 +263,6 @@ interface RawProduct {
     removeContains?: string[];
   } | null;
   image: string | null;
-  unitMeasure: boolean | null;
   courseId: string | null;
 }
 
@@ -285,65 +271,20 @@ function toProduct(
   takeawayVatRate: string,
   variants: ListedVariant[] = [],
 ): Product {
-  const {
-    unitName,
-    unitAbbreviation,
-    unitPrecision,
-    hardwareUnit,
-    unitMeasure,
-    unitStaffName,
-    unitStaffAbbreviation,
-    ...product
-  } = row;
-  const unit = sellableUnit(
-    row.unitId,
-    unitName,
-    unitPrecision,
-    hardwareUnit,
-    unitAbbreviation,
-    unitStaffName,
-    unitStaffAbbreviation,
-    unitMeasure,
-  );
+  const unit = toSellableUnit(row.unit);
   return {
-    ...product,
+    ...row,
     unitPrice: centsToDecimal(row.unitPrice),
     diet: overlayDietProfile(UNDECLARED_DIET, row.dietOverride as DietOverride | null),
     modifiers: [],
     unit,
     unitId: unit.id,
-    pricingUnit: pricingUnitOf(row.hardwareUnit),
+    pricingUnit: pricingUnitOf(unit.hardwareUnit),
     takeawayVatRate,
     dietaryDeclarations: validateDietaryDeclarations(row.dietaryDeclarations),
     dietOverride: row.dietOverride as DietOverride | null,
     variants,
   };
-}
-
-function sellableUnit(
-  id: string | null,
-  name: Record<string, string> | null,
-  precision: number | null,
-  hardwareUnit: HardwareUnit | null,
-  abbreviation: Record<string, string> | null,
-  staffName: string | null,
-  staffAbbreviation: string | null,
-  measure: boolean | null,
-): SellableUnit {
-  if (id !== null && name !== null && precision !== null) {
-    return {
-      id,
-      staffName: staffName!,
-      staffAbbreviation: staffAbbreviation!,
-      name,
-      precision,
-      abbreviation: abbreviation ?? {},
-      hardwareUnit,
-      ...unitMeasure(measure ?? false),
-    };
-  }
-  // A product with no stored unit reads as Each (never stored).
-  return EACH_UNIT;
 }
 
 /** A new menu, with the root and Device Home Page section it owns (`createMenuShell`). */
@@ -490,54 +431,30 @@ async function writeMenuItemSettings(
  * and `.leftJoin(categories, …)`.
  */
 const offerLineColumns = {
-  unitId: units.id,
-  unitName: units.name,
-  unitStaffName: units.staffName,
-  unitStaffAbbreviation: units.staffAbbreviation,
-  unitAbbreviation: units.abbreviation,
-  unitPrecision: units.precision,
-  hardwareUnit: units.hardwareUnit,
+  unit: SELLABLE_UNIT_COLUMNS,
   category: categories.name,
   allergens: effective.allergens,
   dietOverride: effective.dietOverride,
   dietaryDeclarations: effective.dietaryDeclarations,
   courseId: effective.courseId,
-  unitMeasure: units.measure,
 };
 
 type ProductRow = typeof products.$inferSelect;
-type UnitRow = typeof units.$inferSelect;
 
 /** A row selecting {@link offerLineColumns}; the unit and category are LEFT-joined, so nullable. */
 interface OfferLineRow {
-  unitId: UnitRow["id"] | null;
-  unitName: UnitRow["name"] | null;
-  unitStaffName: UnitRow["staffName"] | null;
-  unitStaffAbbreviation: UnitRow["staffAbbreviation"] | null;
-  unitAbbreviation: UnitRow["abbreviation"] | null;
-  unitPrecision: UnitRow["precision"] | null;
-  hardwareUnit: UnitRow["hardwareUnit"] | null;
+  unit: StoredUnit | null;
   category: (typeof categories.$inferSelect)["name"] | null;
   allergens: ProductRow["allergens"];
   dietOverride: ProductRow["dietOverride"];
   dietaryDeclarations: NonNullable<ProductRow["dietaryDeclarations"]>;
   courseId: ProductRow["courseId"];
-  unitMeasure: UnitRow["measure"] | null;
 }
 
 function offerLineValues(row: OfferLineRow) {
   return {
-    unit: sellableUnit(
-      row.unitId,
-      row.unitName,
-      row.unitPrecision,
-      row.hardwareUnit,
-      row.unitAbbreviation,
-      row.unitStaffName,
-      row.unitStaffAbbreviation,
-      row.unitMeasure,
-    ),
-    pricingUnit: pricingUnitOf(row.hardwareUnit),
+    unit: toSellableUnit(row.unit),
+    pricingUnit: pricingUnitOf(row.unit?.hardwareUnit ?? null),
     category: row.category,
     ...productDeclarationValues(row),
     courseId: row.courseId,
@@ -961,7 +878,7 @@ async function resolveUnitAction(
   pricingUnit: PricingUnit | undefined,
 ): Promise<UnitAction> {
   if (unitId === null) return { kind: "clear" };
-  if (unitId !== undefined) return { kind: "set", unit: await getSellableUnit(tx, unitId) };
+  if (unitId !== undefined) return { kind: "set", unit: await getUnit(tx, unitId) };
   if (pricingUnit === undefined) return { kind: "keep" };
   if (pricingUnit === "each") return { kind: "clear" };
   if (pricingUnit === "weight") {
@@ -1265,20 +1182,8 @@ export async function listAvailableProducts(
       id: products.id,
       name: products.name,
       customerName: products.customerName,
-      unitId: units.id,
-      unitName: units.name,
-      unitStaffName: units.staffName,
-      unitStaffAbbreviation: units.staffAbbreviation,
-      unitAbbreviation: units.abbreviation,
-      unitPrecision: units.precision,
-      hardwareUnit: units.hardwareUnit,
       unitPrice: effective.unitPrice,
-      category: categories.name,
-      allergens: effective.allergens,
-      dietOverride: effective.dietOverride,
-      dietaryDeclarations: effective.dietaryDeclarations,
-      courseId: effective.courseId,
-      unitMeasure: units.measure,
+      ...offerLineColumns,
     })
     .from(products)
     .leftJoin(parentProducts, parentJoin)
@@ -1307,21 +1212,8 @@ export async function listAvailableProducts(
     id: row.id,
     name: row.name,
     customerName: row.customerName,
-    unit: sellableUnit(
-      row.unitId,
-      row.unitName,
-      row.unitPrecision,
-      row.hardwareUnit,
-      row.unitAbbreviation,
-      row.unitStaffName,
-      row.unitStaffAbbreviation,
-      row.unitMeasure,
-    ),
-    pricingUnit: pricingUnitOf(row.hardwareUnit),
+    ...offerLineValues(row),
     unitPrice: centsToDecimal(row.unitPrice),
-    category: row.category,
-    ...productDeclarationValues(row),
-    courseId: row.courseId,
     offeredModifiers: offeredByProduct.get(row.id) ?? [],
   }));
   return { products: available, invoiceLocales };

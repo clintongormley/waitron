@@ -4,7 +4,7 @@ import { workingOrderLines, newId, type Transaction, kitchenStations } from "@wa
 import {
   type ResolvedExtraList,
   readProductModifiers,
-  readOptionListsByIds,
+  optionsForAttachments,
   type GrossLines,
   grossBasketWithOptions,
   NO_LIVE_FIELDS,
@@ -191,26 +191,7 @@ export async function productOptionLists(
 ): Promise<Map<string, OptionList[]>> {
   if (productIds.length === 0) return new Map();
   const refs = await readProductModifiers(tx, [...new Set(productIds)]);
-  const lists = new Map(
-    (
-      await readOptionListsByIds(tx, [
-        ...new Set(
-          [...refs.values()].flatMap((held) =>
-            held.flatMap((ref) => (ref.kind === "options" ? [ref.id] : [])),
-          ),
-        ),
-      ])
-    ).map((list) => [list.id, list]),
-  );
-  return new Map(
-    [...refs].map(([productId, held]) => [
-      productId,
-      held.flatMap((ref) => {
-        const list = ref.kind === "options" ? lists.get(ref.id) : undefined;
-        return list === undefined ? [] : [list];
-      }),
-    ]),
-  );
+  return optionsForAttachments(tx, refs);
 }
 /**
  * Marks a requested line that only prices extras added to a stored dish: its dish row is discarded,

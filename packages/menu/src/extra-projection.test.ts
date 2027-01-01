@@ -132,6 +132,7 @@ describe("what a product's own extras lists offer", () => {
 
     const offered = await run((tx) => readProductExtras(tx, [ids.burger]));
     expect(offered.get(ids.burger)![0]!.id).toBe(listId);
+    expect(offered.get(ids.burger)![0]!.items[1]!.unit.measure).toBe(false);
     expect(offered.get(ids.burger)![0]!.items).toEqual([
       expect.objectContaining({
         productId: weightedId,

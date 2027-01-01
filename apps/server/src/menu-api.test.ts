@@ -4519,10 +4519,7 @@ describe("mountMenuApi — extras lists", () => {
       expect(res.status, `${method} ${routePath}`).toBe(400);
       expect(await res.json()).toMatchObject({ error: { code: "shared.invalid_id" } });
     }
-    // A well-formed id naming no list, on each of the four `:id` routes — the read reaches
-    // `getExtraList`, the update and the delete reach `assertExtraListForWrite`, the preview reaches
-    // `assertExtraList`, and all four must answer 404 rather than the boundary's 400 default. The
-    // PATCH body is a VALID one, or the contract would refuse it before the list is looked up.
+    // A malformed PATCH body would fail before the list lookup.
     const absentId = "33333333-3333-4333-8333-333333333333";
     const absentPath = `${collection}/${absentId}`;
     for (const [method, routePath, body] of [
