@@ -3083,11 +3083,11 @@ describe("time off on the rota", () => {
       ],
     },
   ];
-  function withBalances() {
+  function withBalances(rows = balances) {
     return new StaffingApi(async <T>(url: string) => {
       if (url.includes("/staffing/rota?")) return rotaWeek() as T;
       if (url.includes("/roster/breaches?")) return { breaches: [], rules: workRules({}, {}) } as T;
-      if (url === "/management-api/roster/time-off?week=2026-11-30") return balances as T;
+      if (url === "/management-api/roster/time-off?week=2026-11-30") return rows as T;
       throw new Error(url);
     });
   }
@@ -3106,13 +3106,30 @@ describe("time off on the rota", () => {
       )!;
       expect(getComputedStyle(due).fontWeight).toBe("400");
       expect(row("marc")).not.toContain("29\u00a0Dec");
-      expect(row("laia")).toContain("30\u00a0min were due by 29\u00a0Nov");
+      expect(row("laia")).toContain("30\u00a0min of time off were due by 29\u00a0Nov");
       expect(row("joan")).not.toContain("make up");
       expect(el.shadowRoot!.querySelector("[data-test=labour-count]")).toBeNull();
       el.canWrite = false;
       await expect.poll(() => row("marc")).not.toContain("off owed");
     },
   );
+  it("uses the singular for an overdue hour or minute", async () => {
+    const api = withBalances([
+      {
+        personId: "laia",
+        totalMinutes: 61,
+        owed: [
+          { minutes: 60, by: "2026-11-28" },
+          { minutes: 1, by: "2026-11-29" },
+        ],
+      },
+    ]);
+    const el = await mount(api, "1280px", { area: "everyone" }, "rota-by-person");
+    const root = await everyone(el);
+    const row = () => normal(root.querySelector('[data-person="laia"]')!.textContent!);
+    await expect.poll(row).toContain("1 h of time off was due by 28 Nov");
+    expect(row()).toContain("1 min of time off was due by 29 Nov");
+  });
   it("shows the total and first deadline or hours to make up when choosing a person", async () => {
     const el = await mount(withBalances());
     area(el).shadowRoot!.querySelector<HTMLElement>("[data-slot=empty]")!.click();

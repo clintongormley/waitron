@@ -1629,7 +1629,7 @@ it("keeps each person's booked and carried holidays in past years on desktop and
       return getComputedStyle(match!).color;
     };
     expect(color("Part time, but 180 h in July. Full time is 177 h.")).toBe("rgb(165, 20, 35)");
-    expect(color("3 h were due by 15 Dec")).toBe("rgb(165, 20, 35)");
+    expect(color("3 h of time off were due by 15 Dec")).toBe("rgb(165, 20, 35)");
     expect.soft(color("2 h by 13 Jan 2027")).toBe("rgb(180, 95, 10)");
     expect(color("27 h to make up")).toBe("rgb(80, 85, 90)");
     expect(color("9 / 10 h")).toBe("rgb(180, 95, 10)");

@@ -184,7 +184,8 @@ const en = {
   "staffing.year.extra": "Extra hours",
   "staffing.year.by": "{time} by {date}",
   "staffing.year.full_month": "Part time, but {time} in {month}. Full time is {full}.",
-  "staffing.year.late": "{time} were due by {date}",
+  "staffing.year.late": "{time} of time off were due by {date}",
+  "staffing.year.late_one": "{time} of time off was due by {date}",
   "staffing.year.days": "{days} days",
   "staffing.year.required": "Required",
   "staffing.year.contracted": "Contracted",
@@ -607,7 +608,8 @@ const es: Record<keyof typeof en, string> = {
   "staffing.year.by": "{time} hasta el {date}",
   "staffing.year.full_month":
     "Tiempo parcial, pero {time} en {month}. La jornada completa son {full}.",
-  "staffing.year.late": "{time} tenían que librarse hasta el {date}",
+  "staffing.year.late": "{time} de descanso tenían que disfrutarse hasta el {date}",
+  "staffing.year.late_one": "{time} de descanso tenía que disfrutarse hasta el {date}",
   "staffing.year.days": "{days} días",
   "staffing.year.required": "Necesarias",
   "staffing.year.contracted": "Contratadas",
@@ -1035,7 +1037,8 @@ const eu: Record<keyof typeof en, string> = {
   "staffing.year.by": "{time} {date} arte",
   "staffing.year.full_month":
     "Lanaldi partziala, baina {time} {month} hilabetean. Lanaldi osoa {full} da.",
-  "staffing.year.late": "{time} emateko epea {date} amaitu zen",
+  "staffing.year.late": "{time} atseden hartzeko epea {date} amaitu zen",
+  "staffing.year.late_one": "{time} atseden hartzeko epea {date} amaitu zen",
   "staffing.year.days": "{days} egun",
   "staffing.year.required": "Beharrezkoak",
   "staffing.year.contracted": "Kontratatuak",
@@ -1457,7 +1460,8 @@ const gl: Record<keyof typeof en, string> = {
   "staffing.year.by": "{time} ata o {date}",
   "staffing.year.full_month":
     "Xornada parcial, pero {time} en {month}. A xornada completa é de {full}.",
-  "staffing.year.late": "{time} tiñan que librarse ata o {date}",
+  "staffing.year.late": "{time} de descanso tiñan que gozarse ata o {date}",
+  "staffing.year.late_one": "{time} de descanso tiña que gozarse ata o {date}",
   "staffing.year.days": "{days} días",
   "staffing.year.required": "Necesarias",
   "staffing.year.contracted": "Contratadas",
@@ -1880,6 +1884,7 @@ const ca: Record<keyof typeof en, string> = {
   "staffing.year.full_month":
     "Jornada parcial, però {time} el mes de {month}. La jornada completa és de {full}.",
   "staffing.year.late": "{time} de festa s’havien de fer fins al {date}",
+  "staffing.year.late_one": "{time} de festa s’havia de fer fins al {date}",
   "staffing.year.days": "{days} dies",
   "staffing.year.required": "Necessàries",
   "staffing.year.contracted": "Contractades",

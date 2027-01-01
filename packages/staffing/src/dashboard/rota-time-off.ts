@@ -24,15 +24,22 @@ export function deadlines(balance: Balance, today?: string) {
   }));
 }
 
+export function lateTimeOff(minutes: number, time: string, date: string) {
+  return tf(minutes === 60 || minutes === 1 ? "staffing.year.late_one" : "staffing.year.late", {
+    time,
+    date,
+  });
+}
+
 export function underName(balance: Balance | undefined, monday: string, today: string) {
   if (!balance) return nothing;
   const last = addDay(monday, 28);
   return deadlines(balance, today)
     .filter((d) => d.by < today || d.by <= last)
     .map(
-      ({ by, date, time }) =>
+      ({ by, date, time, minutes }) =>
         html`<small class=${by < today ? "danger" : "warning"}
-          >${tf(by < today ? "staffing.year.late" : "staffing.off.by", { date, time })}</small
+          >${by < today ? lateTimeOff(minutes, time, date) : tf("staffing.off.by", { date, time })}</small
         >`,
     );
 }

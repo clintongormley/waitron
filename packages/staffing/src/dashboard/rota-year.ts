@@ -30,7 +30,7 @@ import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { FIRST_MONTH, LAST_MONTH } from "@waitron/venue-service/dashboard/calendar-grid";
 import { PHONE_WIDTH } from "@waitron/venue-service/dashboard/painter-parts";
 import type { StaffingApi, StaffingYear } from "./client.js";
-import { deadlines } from "./rota-time-off.js";
+import { deadlines, lateTimeOff } from "./rota-time-off.js";
 import { t, tf } from "./strings.js";
 
 @customElement("staffing-year")
@@ -296,14 +296,14 @@ export class RotaYear extends LitElement {
       const [first] = deadlines(balance);
       if (!first) return { value: time };
       const late = first.by < today;
+      const due = first.by.startsWith(this.year) ? first.date : date(first.by);
       return {
         value: time,
         detailAlign: "end",
         detailTone: late ? "danger" : first.by <= addDay(today, 28) ? "warning" : undefined,
-        detail: tf(late ? "staffing.year.late" : "staffing.year.by", {
-          time: first.time,
-          date: first.by.startsWith(this.year) ? first.date : date(first.by),
-        }),
+        detail: late
+          ? lateTimeOff(first.minutes, first.time, due)
+          : tf("staffing.year.by", { time: first.time, date: due }),
       };
     };
     const monthWarning = (fullTimeMonths: Person["fullTimeMonths"]) =>
