@@ -542,7 +542,7 @@ export function runTotals(
     preview(week) {
       const keys = new Set([monthOf(week), monthOf(addDay(week, 6))]);
       const draft = [...keys]
-        .filter((key) => key >= monthOf(today) && !venue.closedAt.has(key))
+        .filter((key) => !venue.closedAt.has(key))
         .map((key) =>
           runMonth(venue, person, run, key, eligible.get(Number(key.slice(0, 4))) ?? 0, week),
         );

@@ -1670,6 +1670,11 @@ describe("roster warnings while planning", () => {
       const session = await withTransaction(suite.db, (tx) =>
         startManagementSession(tx, { method: "password", personId }),
       );
+      const blank = await read("2026-03-16", MANAGEMENT_COOKIE + "=" + session.token);
+      expect(blank.status).toBe(200);
+      expect(await blank.json()).toMatchObject({
+        rules: { yearExtra: { [personId]: { usedMinutes: 1080 } } },
+      });
       const response = await read("2026-03-23", `${MANAGEMENT_COOKIE}=${session.token}`);
       expect(response.status).toBe(200);
       expect(await response.json()).toMatchObject({
@@ -1737,6 +1742,16 @@ describe("roster warnings while planning", () => {
         personId,
         totalMinutes: prior.minutes,
         owed: [prior],
+      });
+      await busy("2026-03-30", "draft", "2026-04-01");
+      vi.setSystemTime(new Date("2026-04-01T06:00:00Z"));
+      const april = await withTransaction(suite.db, (tx) =>
+        startManagementSession(tx, { method: "password", personId }),
+      );
+      const split = await read("2026-03-30", MANAGEMENT_COOKIE + "=" + april.token);
+      expect(split.status).toBe(200);
+      expect(await split.json()).toMatchObject({
+        rules: { draftTimeOff: { [personId]: { totalMinutes: 50 * 60 } } },
       });
     } finally {
       vi.useRealTimers();
