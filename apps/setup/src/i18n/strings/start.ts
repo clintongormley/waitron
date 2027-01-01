@@ -643,7 +643,7 @@ export const startValencia = {
   "cloud_sign_in.copy":
     "Inicia sessió o crea un compte per connectar el servidor quan guardes el local.",
   "admin.cloud_expired":
-    "Aquest servidor ja no té les dades d’administració que has introduït. Torna-les a introduir.",
+    "Este servidor ja no té les dades d’administració que has introduït. Torna-les a introduir.",
   "emergency.authenticator":
     "Necessites una aplicació d’autenticació configurada a Waitron abans de l’avaria del servidor. Ací no la pots configurar.",
   "emergency.no_passkeys": "Ací no pots fer servir claus d’accés.",

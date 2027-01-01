@@ -496,16 +496,17 @@ When a tab's saved copy is unreadable, Reconnect in the same tab repeats the ref
 tab can reach Start again. The page has no control to open a fresh tab. The earlier recovery
 limits still apply._
 
+_2027-01-01, A2790. See `shell.first_setup.attempt_invalid` in
+[the setup catalogue](../../apps/setup/src/i18n/strings/shell.ts) for the current wording.
+The damaged-tab case is covered by the reload and new-tab test in
+[setup-app-resolution.test.ts](../../apps/setup/src/setup-app-resolution.test.ts)._
+
 ### `shell.operation_conflict`
 
 Screen: Setup wizard. Fix: [setup-state](#setup-state).
 
-| Language | Current words |
-| --- | --- |
-| EN | This box holds saved setup work that does not match this request, so it did not do this one. |
-| ES | Este servidor tiene guardado un trabajo de configuración que no coincide con esta solicitud, así que no ha hecho esta. |
-
-Wording: `apps/setup/src/i18n/strings/shell.ts:60` and `apps/setup/src/i18n/strings/shell.ts:256`. (2026-11-09, A1379: the words no longer send the person to support or offer to resume; the next step below is still missing.)
+See `shell.operation_conflict` in [the setup catalogue](../../apps/setup/src/i18n/strings/shell.ts)
+for the current wording (A2790).
 
 State: A saved setup-operation file is malformed, or kind/requestHash differs. Waiting cannot change a retained malformed file or reconcile a different request. A restore the box stopped at its first step is one of these only if the next start in setup cannot delete its note, which it logs as `setup.leftover_restore_cleanup_failed`; otherwise that start drops it (A2337). Receipt: `packages/provisioning/src/setup-operation.ts:93`; `packages/provisioning/src/setup-operation.ts:123`; `apps/setup/src/setup-app.ts:2313`.
 

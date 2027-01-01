@@ -825,6 +825,10 @@ export const venueCa: Record<keyof typeof venueEn, string> = {
 };
 
 export const venueValencia = {
+  "venue.error.registered_same_refused":
+    "Este servidor no ha acceptat l’adreça del local com a domicili fiscal del negoci. Introduïx el domicili fiscal per separat.",
+  "venue.address_lookup.unavailable":
+    "No s’ha pogut emplenar esta adreça automàticament. Escriu-la a mà.",
   "venue.address_lookup.other_country": "Esta adreça no és a {country}. Tria una altra adreça.",
   "cert_help.transfer":
     "Si tens el certificat en un altre ordinador, exporta’l allí i passa el fitxer al dispositiu que fas servir ara.",

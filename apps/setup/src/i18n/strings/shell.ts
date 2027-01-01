@@ -668,6 +668,12 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
 };
 
 export const shellValencia = {
+  "shell.venue_error.import_hours":
+    "L’horari d’obertura {day} d’esta configuració no encaixa amb la nova hora de canvi de dia comercial. Tria una altra hora a «Hora de canvi de dia comercial».",
+  "shell.venue_error.import_week":
+    "L’horari d’obertura de {weekday} ({season}) d’esta configuració no encaixa amb la nova hora de canvi de dia comercial. Tria una altra hora a «Hora de canvi de dia comercial».",
+  "shell.venue_error.other":
+    "Este servidor no ha acceptat estes dades del local ({code}). Revisa-les i torna-ho a provar.",
   "shell.bucket.already_provisioning":
     "El servidor està ocupat amb un altre pas de configuració i no ha atès la petició. Espera que acabe i torna-ho a provar.",
   "shell.already_provisioning":
@@ -679,7 +685,7 @@ export const shellValencia = {
   "shell.first_setup.series_minute_taken":
     "No s’ha pogut acabar la configuració perquè el nom que Waitron ha triat per a la instal·lació ja està en ús. És un error de Waitron. Torna a carregar la pàgina per a veure com continuar.",
   "shell.first_setup.attempt_invalid":
-    "El servidor no ha pogut llegir o desar el registre de la configuració i este pas s’ha aturat. Torna a carregar la pàgina per comprovar la configuració de nou.",
+    "El servidor no ha pogut llegir o guardar el registre de la configuració i este pas s’ha aturat. Torna a carregar la pàgina per comprovar la configuració de nou.",
   "shell.first_setup.attempt_uncertain":
     "El servidor té una configuració inicial inacabada. Torna a carregar la pàgina per a veure com continuar.",
   "shell.first_setup.attempt_conflict":

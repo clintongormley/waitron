@@ -507,7 +507,7 @@ it.each(["en-GB", "es-ES"])(
 
 const shellText = (locale: string) => (locale.startsWith("es") ? shellEs : shellEn);
 
-it("the unfinished-deletion message is the owner's words, in English and Spanish", () => {
+it("unfinished deletion offers a reload in English and Spanish", () => {
   expect(shellEn["shell.first_setup.start_again_incomplete"]).toBe(
     "This box hasn't finished deleting the old setup. Reload this page to see how to continue.",
   );

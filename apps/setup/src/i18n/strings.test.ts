@@ -269,3 +269,15 @@ it.each([
     expect(t("mode.demo.copy", locale)).toContain(nothing);
   },
 );
+
+it.each([
+  ["shell.venue_error.import_hours", "d’esta configuració"],
+  ["shell.venue_error.import_week", "d’esta configuració"],
+  ["shell.venue_error.other", "acceptat estes dades"],
+  ["admin.cloud_expired", "Este servidor"],
+  ["venue.error.registered_same_refused", "Introduïx"],
+  ["venue.address_lookup.unavailable", "emplenar esta adreça"],
+  ["shell.first_setup.attempt_invalid", "guardar"],
+] as const)("uses Valencian wording for %s", (key, words) => {
+  expect(t(key, "ca-ES-valencia")).toContain(words);
+});

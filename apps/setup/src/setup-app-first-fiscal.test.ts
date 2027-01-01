@@ -707,7 +707,7 @@ it.each([
   ["uncertain", false],
   ["uncertain", true],
 ] as const)(
-  "a reload of an abandoned or uncertain attempt says the box no longer lets this page carry it on and offers Start again (%s, consumed %s)",
+  "a reload of an abandoned or uncertain attempt reports lost control and offers Start again (%s, consumed %s)",
   async (status, consumptionIntent) => {
     const { app } = await reloadHoldingKey(ownerStatus({ status, consumptionIntent }));
     const owner = await screen(app, "first-owner");
@@ -719,7 +719,7 @@ it.each([
   },
 );
 it.each(["en-GB", "es-ES"])(
-  "beside Start again, the words that the box no longer lets this page carry the setup on name no button (%s)",
+  "beside Start again, the words about losing control of setup name no button (%s)",
   async (locale) => {
     try {
       const { app } = await reloadHoldingKey(ownerStatus({ status: "abandoned" }));
