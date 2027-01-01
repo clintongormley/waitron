@@ -226,7 +226,7 @@ it("queues only a document for a deleted drawer, with cash up to the recount and
       counted: decimal("13.00"),
       startSequence: betweenCounts.sequence,
     });
-    await cashIn("07", 200);
+    const lastCash = await cashIn("07", 200);
     const order = await seedWorkingOrder(tx);
     const [payment] = await tx
       .insert(billPayments)
@@ -244,7 +244,7 @@ it("queues only a document for a deleted drawer, with cash up to the recount and
         receivedAt: actor("08").recordedAt,
       })
       .returning();
-    const cardAfterCount = await appendDrawerEntry(tx, {
+    await appendDrawerEntry(tx, {
       ...actor("08"),
       kind: "card_payment",
       amount: 1500,
@@ -252,7 +252,7 @@ it("queues only a document for a deleted drawer, with cash up to the recount and
     });
     const close = await finishDrawerClose(tx, actor("09"), {
       firstCountId: counted.first.id,
-      confirmSequence: cardAfterCount.sequence,
+      confirmSequence: lastCash.sequence,
       amountLeft: decimal("4.00"),
     });
     await cashIn("10", 2500);

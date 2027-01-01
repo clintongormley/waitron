@@ -344,14 +344,25 @@ it("keeps card payments out of the cash figures while including them in the clos
   await takePayment("card", 5000);
   expect(await current()).toMatchObject({
     available: "10.00",
-    confirmSequence: 4,
+    confirmSequence: 3,
   });
-  await expect(finish(counted.first.id, "10.00", 3)).rejects.toMatchObject({
-    code: "drawer.close_changed",
-  });
-  expect(await finish(counted.first.id, "10.00", 4)).toMatchObject({
+  const done = await finish(counted.first.id, "10.00", counted.confirmSequence);
+  expect(done).toMatchObject({
     bankWithdrawal: "0.00",
     amountLeft: "10.00",
     throughSequence: 4,
+  });
+  await move(500);
+  expect(await finish(counted.first.id, "10.00", counted.confirmSequence)).toEqual(done);
+  await expect(finish(counted.first.id, "10.00", 4)).rejects.toMatchObject({
+    code: "drawer.close_changed",
+  });
+});
+
+it("requires confirmation again when another till recounts without moving cash", async () => {
+  const saved = await count("10.00");
+  await recount(saved.first.id, "9.00", saved.confirmSequence);
+  await expect(finish(saved.first.id, "0.00", saved.confirmSequence)).rejects.toMatchObject({
+    code: "drawer.close_changed",
   });
 });

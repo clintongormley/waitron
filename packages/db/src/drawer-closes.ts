@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, lt, ne, sql } from "drizzle-orm";
 import {
   AppError,
   addDecimal,
@@ -129,7 +129,7 @@ async function pendingClose(
     first: savedCount(first),
     recount: recount === undefined ? null : savedCount(recount),
     available: addDecimal(centsToDecimal(lastCount.amount), moved.amount),
-    confirmSequence: drawer.sequence,
+    confirmSequence: moved.last,
   };
 }
 
@@ -225,15 +225,28 @@ export async function finishDrawerClose(
       );
     if (finished === undefined) throw new AppError("drawer.close_not_found", {});
     const saved = savedFinish(finished);
+    const [confirmed] = await tx
+      .select({ sequence: drawerEntries.sequence })
+      .from(drawerEntries)
+      .where(
+        and(
+          eq(drawerEntries.printerId, actor.printerId),
+          lt(drawerEntries.sequence, finished.sequence),
+          ne(drawerEntries.kind, "card_payment"),
+        ),
+      )
+      .orderBy(desc(drawerEntries.sequence))
+      .limit(1);
     if (
-      saved.throughSequence !== input.confirmSequence ||
+      confirmed?.sequence !== input.confirmSequence ||
       compareDecimal(saved.amountLeft, input.amountLeft) !== 0
     )
       throw new AppError("drawer.close_changed", {});
     return saved;
   }
-  if (input.confirmSequence !== drawer.sequence) throw new AppError("drawer.close_changed", {});
   const pending = await pendingClose(tx, drawer, drawer.first);
+  if (input.confirmSequence !== pending.confirmSequence)
+    throw new AppError("drawer.close_changed", {});
   const bank = subtractDecimal(pending.available, input.amountLeft);
   if (compareDecimal(input.amountLeft, zero) < 0 || compareDecimal(bank, zero) < 0) {
     throw new AppError("drawer.close_invalid_amount", { field: "amountLeft" });
