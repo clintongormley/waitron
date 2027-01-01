@@ -25,7 +25,7 @@ export interface RunHolidays extends HolidayYear {
 
 /** An unbroken run of contracts: each starts no later than the day after the one before ends. */
 export interface RunTotals {
-  payrollChanges?: { month: string; minutes: number }[];
+  payrollChanges?: { month: string; minutes: number; partTime?: true }[];
   paidYear?: PaidYear;
   payrollFullTime?: boolean;
   removable?: {
@@ -99,7 +99,8 @@ export interface PersonHoursTotals extends Omit<PersonTotals, "runs"> {
   canOpenContract: boolean;
   displayName: string;
   tips?: number;
-  runs: (Omit<RunTotals, "owed" | "payroll" | "holidayCorrectionDays"> & {
+  runs: (Omit<RunTotals, "owed" | "payroll" | "holidayCorrectionDays" | "year"> & {
+    year: YearHours | null;
     correctionDays?: Record<number, number>;
     corrections?: {
       id: string;
@@ -137,7 +138,7 @@ export interface HoursTotals {
           payChoice?: boolean;
           payrollHolidayDays: number;
           payrollExtraMinutes: number;
-          yearMinutes: number;
+          yearMinutes: number | null;
           pastLimit: boolean;
           holidays: Pick<HolidayYear, "year" | "by" | "left" | "earlier" | "unknown">;
         })

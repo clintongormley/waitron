@@ -8,14 +8,15 @@ type SavedRun = Pick<
   RunTotals,
   "employmentIds" | "ending" | "year" | "payroll" | "payrollChanges" | "payrollHolidayDays"
 > & {
+  omitFromFile?: true;
   balance: number;
-  left: number | null;
+  holidays: Pick<RunTotals["holidays"], "left" | "year" | "unknown">;
 };
 
 export interface SavedPayroll {
   today: string;
   people: (Omit<PersonTotals, "runs"> & { runs: SavedRun[]; name?: string; tips?: number })[];
-  sources: { employmentId: string; month: string; minutes: number }[];
+  sources: (NonNullable<RunTotals["payrollChanges"]>[number] & { employmentId: string })[];
 }
 
 export interface ClosingPayroll {
@@ -48,8 +49,8 @@ export async function preparePayroll(
           (run.startsOn < closure.period.end &&
             (run.ending === null || run.ending >= closure.period.start)),
       )
-      .map(
-        ({
+      .map((run, index) => {
+        const {
           employmentIds,
           ending,
           year,
@@ -59,7 +60,9 @@ export async function preparePayroll(
           owed,
           holidays,
           paidYear,
-        }) => ({
+        } = run;
+        return {
+          ...(index > 0 && !hasToSettle(run, today) && { omitFromFile: true as const }),
           employmentIds,
           ending,
           year: { ...year, paid: paidYear },
@@ -67,9 +70,9 @@ export async function preparePayroll(
           payrollChanges,
           payrollHolidayDays,
           balance: owed.totalMinutes,
-          left: holidays.unknown === null ? holidays.left : null,
-        }),
-      ),
+          holidays: { left: holidays.left, year: holidays.year, unknown: holidays.unknown },
+        };
+      }),
   }));
   closure.snapshot.payroll = { today, people, sources: closing.sources };
   return closing.rows;

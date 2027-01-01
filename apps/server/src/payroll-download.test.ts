@@ -399,9 +399,35 @@ it("identifies the month behind the extra hour on the next payroll in Totals and
   }
   const list = await totals("");
   const person = await totals("/" + venue.personId);
-  const changes = [{ month: "2026-11", minutes: 60 }];
+  const changes = [{ month: "2026-11", minutes: 60, partTime: true }];
   expect.soft(list.people[0].payrollChanges).toEqual(changes);
   expect(person.runs[0].payrollChanges).toEqual(changes);
+});
+
+it("keeps the closed year and extra hours beside a new contract's live balances", async () => {
+  await closeNovember();
+  const { personId } = venue;
+  await suite.db
+    .update(employments)
+    .set({ endDate: "2026-12-10" })
+    .where(eq(employments.personId, personId));
+  const [next] = await suite.db
+    .insert(employments)
+    .values({ personId, startDate: "2026-12-20" })
+    .returning();
+  await suite.db.insert(employmentTerms).values({
+    employmentId: next!.id,
+    startsOn: "2026-12-20",
+    fullTime: false,
+    minutesPerWeek: 1680,
+  });
+  const { cookie } = await sessionHolding(suite.db, ["workforce.correct"]);
+  const response = await app.request("/management-api/attendance/totals?month=2026-11", {
+    headers: { cookie },
+  });
+  expect(await response.json()).toMatchObject({
+    people: [{ personId, balance: { yearMinutes: 240, payrollExtraMinutes: 240 } }],
+  });
 });
 
 it("keeps the paid part-time hours in November and puts the correction on December alone", async () => {
@@ -482,6 +508,14 @@ it("matches the monthly files for a night shift before a future contract and a c
     "report.export",
     "report.view",
   ]);
+  for (const suffix of ["", "/" + venue.personId]) {
+    const result = await app.request(
+      "/management-api/attendance/totals" + suffix + "?month=2026-11",
+      { headers: { cookie } },
+    );
+    const data = await result.json();
+    expect.soft(suffix ? data.tips : data.people[0].tips).toBe(345);
+  }
   const response = await app.request(
     "/management-api/reports/accountant-export?from=2026-11-21&to=2026-12-04",
     { method: "POST", headers: { cookie } },
@@ -502,4 +536,78 @@ it("matches the monthly files for a night shift before a future contract and a c
     );
     expect([...row.slice(1, 11), ...row.slice(12)]).toEqual(monthly[2]);
   }
+});
+
+it("keeps a settled former contract off the file at close", async () => {
+  const { personId } = venue;
+  await suite.db.insert(employments).values([
+    { personId, startDate: "2026-11-01", endDate: "2026-11-03" },
+    { personId, startDate: "2026-11-12" },
+  ]);
+  await shift(personId, "2026-11-30", "16:00");
+  const { cookie } = await sessionHolding(suite.db, ["schedule.manage"]);
+  async function rows() {
+    const file = await download(cookie, "2026-11");
+    return worksheetRows(worksheetText(new Uint8Array(await file.arrayBuffer()))).slice(2);
+  }
+  expect(await rows()).toHaveLength(1);
+  await closeMonth("2026-11-01", "2026-12-01", "2026-12-04");
+  expect(await rows()).toHaveLength(1);
+});
+
+it("keeps the year difference blank for a contract entered after the close", async () => {
+  const { personId } = venue;
+  await shift(personId, "2026-11-30", "16:00");
+  await closeMonth("2026-11-01", "2026-12-01", "2026-12-04");
+  const [contract] = await suite.db
+    .insert(employments)
+    .values({ personId, startDate: "2026-11-30" })
+    .returning();
+  await suite.db.insert(employmentTerms).values({
+    employmentId: contract!.id,
+    startsOn: "2026-11-30",
+    fullTime: false,
+    minutesPerWeek: 1680,
+  });
+  const { cookie } = await sessionHolding(suite.db, ["workforce.correct"]);
+  async function totals(suffix: string) {
+    return (
+      await app.request("/management-api/attendance/totals" + suffix + "?month=2026-11", {
+        headers: { cookie },
+      })
+    ).json();
+  }
+  expect.soft((await totals("")).people[0].balance.yearMinutes).toBeNull();
+  expect((await totals("/" + personId)).runs[0].year).toBeNull();
+});
+
+it("keeps the unknown holiday year on the payroll file after closing", async () => {
+  const [job] = await suite.db
+    .insert(employments)
+    .values({ personId: venue.personId, startDate: "2026-01-01" })
+    .returning();
+  await suite.db
+    .insert(employmentTerms)
+    .values({
+      employmentId: job!.id,
+      startsOn: "2026-01-01",
+      fullTime: true,
+      minutesPerWeek: 2400,
+    });
+  await suite.db
+    .insert(beforeWaitron)
+    .values({
+      employmentId: job!.id,
+      countFrom: "2026-11-01",
+      createdAt: "2026-11-01T10:00:00.000Z",
+    });
+  const { cookie } = await sessionHolding(suite.db, ["schedule.manage"]);
+  async function cell() {
+    const file = await download(cookie, "2026-11");
+    return worksheetRows(worksheetText(new Uint8Array(await file.arrayBuffer())))[2]![12];
+  }
+  const before = await cell();
+  await closeMonth("2026-11-01", "2026-12-01", "2026-12-04");
+  expect.soft(before).toContain("2026");
+  expect(await cell()).toBe(before);
 });

@@ -97,7 +97,6 @@ function payrollRows(
         .map((run) => ({
           ...run,
           balance: run.owed.totalMinutes,
-          left: run.holidays.unknown === null ? run.holidays.left : null,
         })),
     }));
   const nameOf = (p: { name?: string | undefined; personId: string }) =>
@@ -105,7 +104,9 @@ function payrollRows(
   for (const person of people.sort((a, b) => collator.compare(nameOf(a), nameOf(b)))) {
     const { month: figures, runs } = person;
     const name = nameOf(person);
-    const [current, ...previous] = runs;
+    const [current, ...previous] = runs.filter(
+      (run) => !("omitFromFile" in run && run.omitFromFile),
+    );
     for (const run of [current, ...previous]) {
       const first = run === current;
       const payroll = run?.payroll;
@@ -126,7 +127,7 @@ function payrollRows(
         ...(accountant ? [day] : []),
         balance > 0 ? hours(balance) : null,
         balance < 0 ? hours(-balance) : null,
-        run && run.left !== null ? days(run.left) : null,
+        run ? holidaysLeft(run.holidays) : null,
         first ? hours(figures.nightWorkedMinutes) : null,
         first ? hours(figures.publicHolidayWorkedMinutes) : null,
         ...(showTips && first ? [numeric(centsToDecimal(person.tips ?? 0))] : []),

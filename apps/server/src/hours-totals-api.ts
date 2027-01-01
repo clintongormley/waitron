@@ -26,7 +26,7 @@ export async function hoursTotals(
   now: Date,
 ): Promise<HoursTotals> {
   const { month, authority } = await totalsRequest(tx, token, query, now);
-  const { rows, names, tips, showTips, today, monthClose } = await monthlyTotals(
+  const { rows, names, tips, showTips, today, monthClose, saved } = await monthlyTotals(
     tx,
     authority,
     month,
@@ -37,6 +37,7 @@ export async function hoursTotals(
     monthClose,
     people: rows.map(({ personId, hasContract, month: figures, runs }) => {
       const run = runs[0];
+      const original = saved ? saved.people.find((p) => p.personId === personId)?.runs[0] : run;
       const endedDue = runs
         .filter((r) => hasToSettle(r, today, "outstanding"))
         .map((r) => r.ending!);
@@ -56,11 +57,12 @@ export async function hoursTotals(
               ...(run.ending && run.ending < today && { ended: true }),
               ...(endedDue.length > 0 && { endedDue }),
               ...(run.owed.question && { payChoice: true }),
-              payrollHolidayDays: run.payrollHolidayDays,
-              payrollExtraMinutes:
-                run.payroll.extra.fullTimeMinutes + run.payroll.extra.partTimeMinutes,
-              yearMinutes: run.year.differenceMinutes,
-              pastLimit: run.year.past,
+              payrollHolidayDays: original?.payrollHolidayDays ?? 0,
+              payrollExtraMinutes: original
+                ? original.payroll.extra.fullTimeMinutes + original.payroll.extra.partTimeMinutes
+                : 0,
+              yearMinutes: original?.year.differenceMinutes ?? null,
+              pastLimit: original?.year.past ?? false,
               totalMinutes: run.owed.totalMinutes,
               owed: run.owed.owed,
               makeUp: run.owed.makeUp,

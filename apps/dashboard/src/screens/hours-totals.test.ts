@@ -1,3 +1,4 @@
+import { hoursText } from "@waitron/dashboard-modules/hours-ui";
 import { deferred } from "../../test/manager-hours-fixtures.js";
 import { applyTokens } from "@waitron/ui";
 import { tableSearchInput, PHONE_FONT, loadPhoneFont } from "@waitron/ui/src/test-helpers.js";
@@ -508,5 +509,16 @@ it("names the earlier month beside the name and in the phone detail", () => {
   expect.soft(text(name.cell(row, { ancestorOnly: false }))).toBe("Diego Molina · " + change);
   expect(text(totalsPhoneRow("2026-12-20", "2026-12", row).detail)).toBe(
     "136 h 20 min worked, 16 h on the rota · " + change,
+  );
+});
+
+it("labels a part-time change on the phone", () => {
+  setLocale("es-ES");
+  const row = {
+    ...person,
+    payrollChanges: [{ month: "2026-11", minutes: 60, partTime: true as const }],
+  };
+  expect(text(totalsPhoneRow("2026-12-20", "2026-12", row).detail)).toContain(
+    hoursText("es-ES", "hours.part_payroll") + " ·",
   );
 });

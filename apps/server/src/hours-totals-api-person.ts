@@ -128,6 +128,8 @@ export function mountPersonTotals(app: Hono, deps: ManagementAttendanceApiDeps, 
               ),
             )
             .orderBy(entry.createdAt, entry.id);
+          const saved = months.saved.get(month);
+          const frozen = saved?.people.find((p) => p.personId === personId);
           const runs = visible.map(({ owed, ...run }) => ({
             employmentIds: run.employmentIds,
             correctionDays:
@@ -152,7 +154,13 @@ export function mountPersonTotals(app: Hono, deps: ManagementAttendanceApiDeps, 
             countFrom: run.countFrom,
             payrollChanges: run.payrollChanges,
             payrollHolidayDays: run.payrollHolidayDays,
-            year: run.year,
+            year:
+              saved &&
+              !frozen?.runs.some((r) =>
+                r.employmentIds.some((id) => run.employmentIds.includes(id)),
+              )
+                ? null
+                : run.year,
             holidays: run.holidays,
             owed: {
               totalMinutes: owed.totalMinutes,
@@ -180,11 +188,10 @@ export function mountPersonTotals(app: Hono, deps: ManagementAttendanceApiDeps, 
           }
           if (!own && (!holds(authority, "report.view") || !holds(authority, "report.export")))
             return result;
-          const saved = months.saved.get(month);
           if (saved)
             return {
               ...result,
-              tips: saved.people.find((p) => p.personId === personId)?.tips ?? 0,
+              tips: frozen?.tips ?? 0,
             };
           const daily = await readDailyTips(tx, { ...clock, businessDay }, policy, addDay(end, -1));
           const tips = tipTotals(daily)

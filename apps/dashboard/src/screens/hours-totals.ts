@@ -70,13 +70,14 @@ export function balanceFigures(
   const holidays = holidayFigures(today, balance.holidays, balance.ended);
   const choice = balance.payChoice ? hoursText(locale, "hours.pay_choice") : "";
   const ended = hoursText(locale, "hours.ended");
-  const yearText = together(signedHours(yearMinutes));
-  const yearAlert = pastLimit
-    ? fill(yearMinutes > 0 ? "hours.year_over" : "hours.year_under", {
-        hours: length(yearMinutes),
-        year: month.slice(0, 4),
-      })
-    : "";
+  const yearText = yearMinutes === null ? "—" : together(signedHours(yearMinutes));
+  const yearAlert =
+    pastLimit && yearMinutes !== null
+      ? fill(yearMinutes > 0 ? "hours.year_over" : "hours.year_under", {
+          hours: length(yearMinutes),
+          year: month.slice(0, 4),
+        })
+      : "";
   const due = new Map<string, number>();
   for (const { by, minutes } of totalMinutes < 0 ? makeUp : owed) {
     if (!balance.ended && by && today >= addDay(by, -28)) due.set(by, (due.get(by) ?? 0) + minutes);
@@ -127,8 +128,8 @@ const noContract = () =>
 function payrollDetails(person: Person) {
   const locale = currentLocale();
   return (person.payrollChanges ?? []).map(
-    ({ month, minutes }) =>
-      hoursText(locale, "hours.extra_payroll") +
+    ({ month, minutes, partTime }) =>
+      hoursText(locale, partTime ? "hours.part_payroll" : "hours.extra_payroll") +
       " · " +
       together(formatMonthTitle(month, locale) + " " + signedHours(minutes)),
   );

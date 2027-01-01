@@ -363,13 +363,23 @@ async function month(changes: Partial<PersonMonth>, locale = "en-GB", tips?: num
   await sum.updateComplete;
   return {
     figures: Array.from(sum.shadowRoot!.querySelectorAll("dt,dd"), (el) => el.textContent.trim()),
+    raw: card.textContent,
     notes: card.textContent.replace(/\s+/g, " ").trim(),
   };
 }
 
 it("shows a payroll reduction below the sum with its original month", async () => {
-  const { notes } = await month({ payrollChanges: [{ month: "2026-11", minutes: -30 }] });
+  const { notes, raw } = await month({ payrollChanges: [{ month: "2026-11", minutes: -30 }] });
+  expect(raw).toContain("November\u00a02026");
   expect(notes).toContain("Extra hours on payroll · November 2026 −30 min");
+});
+
+it("uses the part-time label on a change as on the original payroll", async () => {
+  const { notes } = await month(
+    { payrollChanges: [{ month: "2026-11", minutes: 60, partTime: true }] },
+    "es-ES",
+  );
+  expect(notes).toContain(hoursText("es-ES", "hours.part_payroll") + " ·");
 });
 
 it("names each kind of paid hour in a month with both contracts", async () => {

@@ -1,7 +1,8 @@
+import * as shares from "./tip-shares.js";
 import { StatementSync } from "node:sqlite";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { registerModulePermissions } from "@waitron/identity";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi, onTestFinished } from "vitest";
 import { eq, getTableColumns, sql } from "drizzle-orm";
 import {
   CORE_MIGRATIONS,
@@ -806,9 +807,22 @@ describe("attendance runner job", () => {
     await expect(pass()).rejects.toThrow();
     expect(await suite.db.select().from(payPeriodClosures)).toEqual([]);
 
+    const tips = vi.spyOn(shares, "readDailyTips").mockResolvedValue([
+      {
+        businessDay: "2026-01-05",
+        day: "2026-01-05",
+        departmentId: null,
+        history: undefined,
+        choice: null,
+        minutes: new Map(),
+        shares: new Map([[personId, 345]]),
+      },
+    ]);
+    onTestFinished(() => tips.mockRestore());
     await suite.db.execute(sql`drop trigger reject_payroll`);
     await pass();
     const [closure] = await suite.db.select().from(payPeriodClosures);
+    expect(closure!.snapshot.payroll?.people).toMatchObject([{ personId, tips: 345 }]);
     expect(await suite.db.select().from(payrollMonths)).toMatchObject([
       {
         employmentId,
