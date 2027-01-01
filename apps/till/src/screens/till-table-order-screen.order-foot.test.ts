@@ -63,7 +63,7 @@ const dishes = Array.from({ length: 40 }, (_, n) => ({
   name: `Dish ${n}`,
 }));
 
-const foot = (el: TillTableOrderScreen, kind: "menu" | "pay" | "send" | "finish") =>
+const foot = (el: TillTableOrderScreen, kind: "menu" | "pay" | "send" | "finish" | "reopen") =>
   el.shadowRoot!.querySelector<HTMLElement>(`[data-order-foot-bar] [data-foot="${kind}"]`);
 const words = (element: Element) => element.textContent!.replace(/\s+/g, " ").trim();
 
@@ -183,17 +183,13 @@ describe("A1981 Finish table in the order foot", () => {
     },
   );
 
-  it("keeps Finish out while a closed bill still owes, and offers it on a closed overpaid bill", async () => {
+  it("offers Finish on a closed overpaid bill", async () => {
     const { el } = await inWindow(390, 844, [], {
       party: footerParty,
       orderId: paid.workingOrderId,
-      bills: [{ ...paid, outstanding: "3.00" }, empty],
+      bills: [{ ...paid, overpaid: "2.00" }, empty],
       currentOrders: noOrders,
     });
-    expect(foot(el, "finish")).toBeNull();
-
-    el.bills = [{ ...paid, overpaid: "2.00" }, empty];
-    await el.updateComplete;
     expect(foot(el, "finish")?.checkVisibility()).toBe(true);
   });
 
@@ -246,6 +242,132 @@ describe("A1981 Finish table in the order foot", () => {
     el.partyDrafts = [];
     await el.updateComplete;
     expect(foot(el, "finish")?.checkVisibility()).toBe(true);
+  });
+});
+
+describe("A2759 Reopen bill in the foot of a closed bill that still owes", () => {
+  const owing = {
+    ...footerBill,
+    status: "settled" as const,
+    outstanding: "10.00",
+    hasPayments: true,
+    receiptAvailable: true,
+  };
+  const other = { ...footerBill, workingOrderId: "wo-5", billNumber: 2, outstanding: "4.00" };
+  const noOrders = current({ groups: [], ungrouped: [] });
+  const shown = (over: Partial<TillTableOrderScreen> = {}, lines: Partial<OrderLine>[] = []) => ({
+    lines,
+    over: {
+      party: footerParty,
+      orderId: owing.workingOrderId,
+      bills: [owing],
+      currentOrders: noOrders,
+      takesPayment: true,
+      ...over,
+    },
+  });
+  const opened = (width: number, { lines, over }: ReturnType<typeof shown>) =>
+    inWindow(width, 844, lines, over);
+  const buttons = (el: TillTableOrderScreen) =>
+    [...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-order-foot-bar] [data-foot]")].map(
+      (button) => [button.dataset["foot"], words(button), button.getAttribute("variant")],
+    );
+
+  it.each([
+    { width: 390, locale: "en" as const },
+    { width: 1280, locale: "es" as const },
+  ])(
+    "stands outlined beside Finish table, and sends the menu row's event once, at $width px in $locale",
+    async ({ width, locale }) => {
+      setLocale(locale);
+      const { el } = await opened(width, shown());
+      expect(buttons(el)).toEqual([
+        ["reopen", t("split.action"), "secondary"],
+        ["finish", t("table.finish"), "primary"],
+      ]);
+      const [reopen, finish] = [foot(el, "reopen")!, foot(el, "finish")!].map((button) =>
+        button.getBoundingClientRect(),
+      );
+      expect(reopen!.top).toBe(finish!.top);
+      expect(reopen!.height).toBe(finish!.height);
+      expect(reopen!.height).toBe(52);
+
+      const asked: unknown[] = [];
+      el.addEventListener("split-after-print-bill", (event) =>
+        asked.push((event as CustomEvent).detail),
+      );
+      await userEvent.click(foot(el, "reopen")!);
+      expect(asked).toEqual([{ workingOrderId: owing.workingOrderId }]);
+    },
+  );
+
+  it("gives Finish table 1.3 times Reopen bill's width", async () => {
+    const { el } = await opened(390, shown());
+    const [reopen, finish] = [foot(el, "reopen")!, foot(el, "finish")!].map(
+      (button) => button.getBoundingClientRect().width,
+    );
+    expect(finish! / reopen!).toBeCloseTo(1.3, 2);
+  });
+
+  it("stands alone, filled and across the foot, while another bill is open", async () => {
+    const { el } = await opened(390, shown({ bills: [owing, other] }));
+    expect(buttons(el)).toEqual([["reopen", "Reopen bill", "primary"]]);
+    const bar = el.shadowRoot!.querySelector("[data-order-foot-bar]")!.getBoundingClientRect();
+    expect(foot(el, "reopen")!.getBoundingClientRect().width).toBeGreaterThan(bar.width - 40);
+  });
+
+  it("leaves Send while a dish is unsent, or is still being read back after its send", async () => {
+    const { el } = await opened(390, shown({}, [{ product: beer, quantity: "1" }]));
+    expect(buttons(el)).toEqual([["send", "Send 1", "primary"]]);
+
+    el.draftStore!.loadFrom(el.draftStore!.id, []);
+    el.ordersBeforeLastSend = true;
+    await el.updateComplete;
+    expect(buttons(el)).toEqual([["send", "Send", "secondary"]]);
+
+    el.ordersBeforeLastSend = false;
+    await el.updateComplete;
+    expect(buttons(el).map(([kind]) => kind)).toEqual(["reopen", "finish"]);
+  });
+
+  it.each([
+    { why: "someone without Take payments", over: { takesPayment: false }, bill: {} },
+    { why: "a bill with no receipt", over: {}, bill: { receiptAvailable: false } },
+    { why: "a bill that owes nothing", over: {}, bill: { outstanding: "0.00" } },
+  ])("is not drawn for $why, and Finish table is", async ({ over, bill }) => {
+    const { el } = await opened(390, shown({ ...over, bills: [{ ...owing, ...bill }] }));
+    expect(buttons(el).map(([kind]) => kind)).toEqual(["finish"]);
+  });
+
+  it("is not drawn for a bill recorded as left unpaid", async () => {
+    const { el } = await opened(390, shown({ bills: [{ ...owing, leftUnpaid: true }] }));
+    expect(foot(el, "reopen")).toBeNull();
+  });
+
+  it("is drawn for someone who takes payments and no orders", async () => {
+    const { el } = await opened(390, shown({ draftStore: null, bills: [owing, other] }));
+    expect(buttons(el)).toEqual([["reopen", "Reopen bill", "primary"]]);
+  });
+
+  it("is greyed with Finish table while a new bill is opening", async () => {
+    const { el } = await opened(390, shown({ newBillBusy: true }));
+    expect(foot(el, "reopen")).toHaveProperty("disabled", true);
+    expect(foot(el, "finish")).toHaveProperty("disabled", true);
+  });
+
+  it("is greyed while the box answers, and hands the keyboard's focus to the bill's menu", async () => {
+    const { el } = await opened(390, shown());
+    foot(el, "reopen")!.focus();
+    el.busy = true;
+    await el.updateComplete;
+    const asked = vi.fn();
+    el.addEventListener("split-after-print-bill", asked);
+    expect(foot(el, "reopen")).toHaveProperty("disabled", true);
+    foot(el, "reopen")!.click();
+    expect(asked).not.toHaveBeenCalled();
+    await expect
+      .poll(() => el.shadowRoot!.activeElement?.hasAttribute("data-table-menu"))
+      .toBe(true);
   });
 });
 

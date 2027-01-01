@@ -714,8 +714,8 @@ declare module "@waitron/shared" {
      */
     "party.out_of_date": { partyId: string; revision: number };
     /**
-     * Finish table found a bill of the party — its own, or one kept by a party merged into it — that
-     * still owes, or a closed bill paid over its total whose extra money is still held.
+     * Finish table found an open or printed bill of the party — its own, or one kept by a party merged
+     * into it — that still owes, or a closed bill paid over its total whose extra money is still held.
      */
     "party.bill_outstanding": { partyId: string };
     "party.unserved_dishes": { partyId: string; dishes: UnservedDish[] };

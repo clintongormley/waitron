@@ -181,7 +181,8 @@ type IssueOptions = {
   keptAt?: string;
   refundCompletedAt?: string;
   /** When a payment on the bill was received, by a caller that has just received it: on a settled
-   * bill, its party's bill request is then cleared once nothing of the family is left to pay. */
+   * bill, its party's bill request is then cleared once no open or printed bill of the family is left
+   * to pay. */
   received?: string;
   /** The bill's figures from earlier in this transaction, with no sale or advance issued or
    * corrected, and none of its lines or held discounts written, since. */
@@ -428,7 +429,7 @@ async function issueOrSettleWhenFullyPaid(
     }
     await settleIssuedOrder(
       tx,
-      { workingOrderId, saleId: issued.saleId, paid, paidInFull: true },
+      { workingOrderId, saleId: issued.saleId, paid },
       tendersOfBill,
       settledAt,
       deps.log,
@@ -555,7 +556,6 @@ async function issueOrSettleWhenFullyPaid(
   await clearBillRequestIfPaid(tx, workingOrderId, deps.log, {
     at: settledAt,
     paid,
-    paidInFull: true,
   });
   if (notSent !== null) {
     await raiseDishesNotSent(

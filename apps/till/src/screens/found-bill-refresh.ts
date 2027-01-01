@@ -1,5 +1,5 @@
 import { lateCardNotice } from "../state/paid-settlement.js";
-import type { BillBalance, BillPaymentView } from "../api/payments-api.js";
+import type { BillPaymentView } from "../api/payments-api.js";
 import { heldOrderLoadRefusal } from "../till-app-helpers.js";
 import type { BillPaying } from "../state/table-pay-quote.js";
 import type { FoundBillOpening, FoundBillOpeningHost } from "./found-bill-opening.js";
@@ -12,7 +12,7 @@ import { TABLE_REQUEST_LIMIT_MS } from "../state/draft-request.js";
 import { readFoundCards, settleFoundCards } from "../state/settled-cards.js";
 import { withinLimit } from "../state/write-answer.js";
 
-import { finishedBill, foundBillEdit } from "../state/bill-edit.js";
+import { foundBillEdit } from "../state/bill-edit.js";
 import { heldInvoiceOf, shownInvoiceOf } from "../state/held-invoice.js";
 
 type Bill = Awaited<ReturnType<TillApi["getFindBill"]>>;
@@ -162,37 +162,13 @@ export function openBillPay(
   });
 }
 
-export function canPayFoundBill(h: FoundBillOpeningHost, balance?: BillBalance): boolean {
+export function canPayFoundBill(h: FoundBillOpeningHost): boolean {
   if (!h.permissions().includes("payment.take")) return false;
   return (
-    !!balance?.tipToUse ||
     h.takesCash() ||
     h.capabilities().includes("integrated-card-payment") ||
     h.capabilities().includes("hand-keyed-card-payment")
   );
-}
-
-/** Leaves a finished bill's receipt for Pay over Bills; undefined where this person or till takes no
- * payment, or the receipt was not opened from Bills. */
-export function payAgainFrom(
-  h: FoundBillOpeningHost,
-  opening: FoundBillOpening,
-  balance: BillBalance,
-) {
-  if (h.historicalReceipt?.returnTo !== "find-bill" || !canPayFoundBill(h, balance)) return;
-  const { workingOrderId, payAgain } = balance;
-  return () => {
-    const label = h.result()?.invoiceNumber;
-    opening.backToFindBill(true);
-    void h.paymentChecks().openBillPaying("whole", [], undefined, {
-      surface: "counter",
-      billId: workingOrderId,
-      visit: h.operatorSession(),
-      printed: true,
-      counterPayPanel: true,
-      found: { finished: true, ...finishedBill(payAgain!), label },
-    });
-  };
 }
 
 const OPEN_INVOICE_WAIT_MS = 3000;

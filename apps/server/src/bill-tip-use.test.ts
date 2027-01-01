@@ -1519,16 +1519,17 @@ describe("the days a used tip counts on", () => {
     expect(filedOf(box.venue, id)).toMatchObject([{ total: 2690 }]);
   });
 
-  it("lets Finish table take the bill", async () => {
+  it("stays unused when Finish table closes the table beside the bill that owes", async () => {
     const { id } = await closedOwing();
     markServedAtTable(box.venue, id);
-    const finish = async () =>
-      post(`/api/parties/${steps.partyOf(id)}/finish`, {
+    const { outstanding, tips } = await balance(id);
+    expect(outstanding).toBe("2.00");
+    ok(
+      await post(`/api/parties/${steps.partyOf(id)}/finish`, {
         expectedPartyRevision: await partyRevisionOf(box.venue, id),
-      });
-    expect((await finish()).json).toMatchObject({ code: "party.bill_outstanding" });
-    await press(id, "2.00", "2.00");
-    ok(await finish());
+      }),
+    );
+    expect(await balance(id)).toMatchObject({ status: "settled", outstanding, tips });
   });
 
   it("offers the whole usable tip at the Counter and closes with the smaller debt", async () => {

@@ -50,6 +50,7 @@ import {
   NO_END_PARTS,
   focusEndLine,
 } from "./till-receipt-screen.js";
+import type { closedBillHistory } from "../widgets/bill-payments-list.js";
 import { ticketActions, type TicketActions } from "../widgets/ticket-actions.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import {
@@ -102,7 +103,7 @@ export class TillTicketView extends LitElement {
   @property({ type: Boolean }) historicalDelivery = false;
   @property({ attribute: false }) backKey: "floor.bills" | "action.back" = "floor.bills";
   @property() found = "";
-  @property({ attribute: false }) history?: TicketActions["history"];
+  @property({ attribute: false }) history?: ReturnType<typeof closedBillHistory>;
   @property({ attribute: false }) refundableTenders: RefundableTender[] = [];
   @property({ type: Boolean, attribute: "auto-refresh-bill-delivery", reflect: true })
   autoRefreshBillDelivery = false;

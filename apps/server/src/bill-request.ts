@@ -15,14 +15,14 @@ import { readPaymentsByBill } from "./bill-payment-rows.js";
 import type { Logger } from "./logger.js";
 import type { PartyCommandArgs } from "./order-group-records.js";
 import { checkAndBumpParty, partyFamily, runServiceCommand } from "./parties.js";
-import { readFamilyOwing } from "./party-close.js";
+import { familyOwesBeforeSettlement, readFamilyBills } from "./party-close.js";
 import "./errors.js";
 
 /**
  * Record that the party asked for the bill, or take the request back. A request already standing
  * keeps the time it was first made. It is accepted whatever the party owes, and stands until it is
- * taken back; {@link clearBillRequestIfPaid} takes it away once nothing of the family is left
- * to pay, unless that clearing is refused.
+ * taken back; {@link clearBillRequestIfPaid} takes it away once no open or printed bill of the family
+ * is left to pay, unless that clearing is refused.
  */
 export async function requestBill(
   tx: Transaction,
@@ -68,17 +68,17 @@ export async function setBillRequest(
 
 /**
  * Take away the bill request of the party the bill belongs to — the one its party was merged
- * into, if it was — once no bill of that party's family is left to pay. Called in the transaction
- * that ends the bill, or that pays or records unpaid what a settled bill owes; a bill of no party changes nothing. A refused clearing is logged and leaves
- * the request standing, never undoing that ending.
+ * into, if it was — once no open or printed bill of that party's family is left to pay; a closed bill
+ * that owes again does not count. Called in the transaction
+ * that ends the bill, or that pays or records unpaid what a closed bill owes; a bill of no party
+ * changes nothing. A refused clearing is logged and leaves the request standing, never undoing that
+ * ending.
  */
 export async function clearBillRequestIfPaid(
   tx: Transaction,
   billId: string,
   log: Logger | undefined,
-  /** `paidInFull`: the bill was settled in this transaction by payments covering it, so it owes
-   * nothing. */
-  settlement?: { at: string; paid: boolean; paidInFull?: true },
+  settlement?: { at: string; paid: boolean },
 ): Promise<void> {
   const [bill] = await tx
     .select({ partyId: workingOrders.partyId })
@@ -89,12 +89,8 @@ export async function clearBillRequestIfPaid(
   const survivor = await survivingParty(tx, partyId);
   const needsQuietStop = settlement !== undefined && survivor.quietSettledAt === null;
   if (survivor.billRequestedAt === null && !needsQuietStop) return;
-  const { bills, owes } = await readFamilyOwing(
-    tx,
-    await partyFamily(tx, survivor.id),
-    settlement?.paidInFull ? billId : undefined,
-  );
-  if (owes) return;
+  const bills = await readFamilyBills(tx, await partyFamily(tx, survivor.id));
+  if (await familyOwesBeforeSettlement(tx, bills)) return;
   let paidAt: string | undefined;
   if (needsQuietStop) {
     const paid = settlement.paid || (await familyReceivedPayment(tx, bills, billId));
@@ -125,7 +121,7 @@ export async function clearBillRequestIfPaid(
 
 async function familyReceivedPayment(
   tx: Transaction,
-  bills: Awaited<ReturnType<typeof readFamilyOwing>>["bills"],
+  bills: Awaited<ReturnType<typeof readFamilyBills>>,
   settlingBillId: string,
 ): Promise<boolean> {
   const settled = bills

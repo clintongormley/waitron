@@ -213,7 +213,7 @@ export async function settleClosedWithNoTill(
     );
   await settleIssuedOrder(
     tx,
-    { workingOrderId: billId, saleId, paid, paidInFull: true },
+    { workingOrderId: billId, saleId, paid },
     partPaymentTenders({ held, advances: figures.advances }),
     new Date(settledAt),
     deps.log,

@@ -199,7 +199,7 @@ export async function issueBillAtClose(
     else await settleEmptyBill(tx, billId, settledAt.toISOString(), false, deps.log);
     if (!holdsNothing || bill.partyId !== null) await finishPaidBill(tx, cfg, billId, bill);
     const counts = !holdsNothing || everOrdered(tx, billId);
-    await leaveOwing(tx, deps, cfg, billId, takenOff, counts);
+    if (counts) await leaveOwing(tx, deps, cfg, billId, takenOff);
     const kind = holdsNothing ? "empty_ended" : "closed_empty";
     deps.log?.("info", "close_of_day.ended", { workingOrderId: billId, kind });
     return { kind };
@@ -237,7 +237,7 @@ export async function issueBillAtClose(
     const atLastPayment = bill.partyId === null && standing === "nothing_owed";
     await settleIssuedOrder(
       tx,
-      { workingOrderId: billId, saleId, paid: true, paidInFull: true },
+      { workingOrderId: billId, saleId, paid: true },
       tenders,
       atLastPayment ? new Date(mealEndedAt!) : settledAt,
       deps.log,

@@ -1,6 +1,5 @@
 import type { BillRow } from "../api/find-bill-types.js";
 import type { BillEditExpected, BillEditState } from "../api/order-types.js";
-import type { BillBalance } from "../api/payments-api.js";
 
 /** The edit state a bill was read with, as a write on that bill expects it. */
 export function expectedEditOf({
@@ -11,13 +10,6 @@ export function expectedEditOf({
 }: BillEditExpected): BillEditExpected {
   return { billId, editorVersion, draftId, draftRevision };
 }
-
-/** What Pay names of a finished bill, from the box's offer to pay it again. */
-export const finishedBill = ({ edit, invoice }: NonNullable<BillBalance["payAgain"]>) => ({
-  counter: edit === null,
-  expectedEdit: edit && expectedEditOf(edit),
-  invoice,
-});
 
 /** The edit state a bill read gives Counter order `orderId`, which has no party; refused as out of
  * date when the read is of another order, names a party, or carries no edit state of its own. */

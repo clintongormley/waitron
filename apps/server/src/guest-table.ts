@@ -238,6 +238,7 @@ export async function guestBillBalance(
   const printed = status === "placed" && !!saleId && (await hasOriginalPrint(tx, saleId));
   const tillOnly =
     (status === "placed" && !printed) ||
+    (status === "settled" && Number(outstanding) > 0) ||
     (status === "open" &&
       ((!!saleId && (await isReopenedIn(tx, null, billId))) ||
         // The bill itself is counted.

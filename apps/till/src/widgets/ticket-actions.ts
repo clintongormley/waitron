@@ -1,6 +1,5 @@
 import { html, nothing } from "lit";
 import { compareDecimal, decimal } from "@waitron/shared";
-import type { closedBillHistory } from "./bill-payments-list.js";
 import { refundRow, reopenRow } from "../screens/till-receipt-screen.js";
 import "../screens/till-receipt-full-invoice.js";
 import "../screens/till-receipt-customer-change.js";
@@ -19,8 +18,6 @@ export interface TicketActions extends EventTarget {
   fullInvoiceMade: string;
   refundable: boolean;
   refundableTenders: RefundableTender[];
-  /** Draws Pay on a finished bill that owes again. */
-  history?: ReturnType<typeof closedBillHistory>;
   /** Reopens its bill, which is then where its refund is; undefined unless the box says it may be
    * reopened here. */
   reopen?: (() => void) | undefined;
@@ -58,6 +55,5 @@ export function ticketActions(
       : nothing
   }
   ${a.reopen ? reopenRow(a.reopen) : nothing}
-  ${a.refundable ? refundRow(a.refundableTenders, giveBack, !!a.reopen) : nothing}
-  ${a.history?.payButton()}`;
+  ${a.refundable ? refundRow(a.refundableTenders, giveBack, !!a.reopen) : nothing}`;
 }

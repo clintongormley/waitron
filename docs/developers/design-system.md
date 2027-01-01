@@ -968,6 +968,7 @@ Use the till's `renderOrderFoot()` for order actions. On a pay-first counter, pa
 put **Send** without a count before **Pay**. Use `payPrimary` to highlight **Pay** when available.
 On a pay-later counter, leave `preferPay` off to show **Pay** before **Send** and its dish count.
 On a table order, keep **Pay** on the left and **Send** on the right. The primary button gets 1.3 times the width of the other button.
+**Reopen bill** and **Finish table** follow the same widths.
 Set `CounterFoot.sendLoading` while the till sends the order. The shared foot shows the spinner on **Send**.
 Set `CounterFoot.payAmountPending` to centre the label without the amount while Pay remains available to open the payment window.
 For a sent Counter order you can edit, pass its balance as `sentBalance` to `billOrderTotals`.
@@ -987,6 +988,8 @@ Counter pass `CounterFoot.closes`, with `saves` when Pay's checks and save come 
 
 On a reopened bill with money left to pay or give back, pass `reopened` to draw **Close** in place of
 **Send**. Its `waiting` greys the button.
+On a table's closed bill with money still to pay, pass `reopened` with `reopens` to draw **Reopen bill** instead,
+beside **Finish table** or alone.
 
 For a table ready to finish, pass `onFinish`
 and set `payAmount` and `sendCount` to `null`. The footer uses the main button for **Finish table**.

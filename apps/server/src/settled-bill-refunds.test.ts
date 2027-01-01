@@ -5,6 +5,8 @@ import { describe, expect, it } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
+  invoiceSeries,
+  nextInvoiceNumberOf,
   readVenueClock,
   refunds,
   sales,
@@ -54,8 +56,11 @@ const {
   settledTwoCardBill,
   settledSixtyTwoCards,
   reopenedWithDiscount,
+  closeReopenedByPrint,
+  expectHeldOverpaid,
   owingTen,
   leaveUnpaid,
+  departuresOf,
   tenderOf,
   tenderRefundsOf,
 } = settledBillSteps(() => venue);
@@ -75,6 +80,17 @@ const partyStateOf = (partyId: string) =>
   venue.db.all<{ state: string }>(sql`select state from parties where id = ${partyId}`)[0]?.state;
 
 const salesCount = () => venue.db.$count(sales);
+
+/** The sales and fiscal records so far, and each series' next invoice number. */
+const issuedSoFar = async () => ({
+  sales: await salesCount(),
+  records: fiscalRecordCount(venue),
+  nextNumbers: await inTx(venue, (tx) =>
+    tx
+      .select({ id: invoiceSeries.id, next: nextInvoiceNumberOf(invoiceSeries.id) })
+      .from(invoiceSeries),
+  ),
+});
 
 /** Today's cash-up: the cash this venue's device took, net of what it gave back, in euros. */
 async function cashTakenToday(): Promise<string | undefined> {
@@ -358,23 +374,55 @@ describe("a settled bill a refund left owing", () => {
 });
 
 describe("Finish table on a settled bill a refund left owing", () => {
-  it("refuses while it owes €10, and finishes once the €10 is paid", async () => {
+  it("closes the table beside a closed bill that owes €10, recording nothing unpaid", async () => {
     const { tabId, partyId } = await owingTen();
 
-    expect(await servedThenFinish(partyId, tabId)).toEqual({
-      status: 409,
-      json: { code: "party.bill_outstanding", params: { partyId } },
-    });
-    expect(partyStateOf(partyId)).toBe("open");
+    expect((await servedThenFinish(partyId, tabId)).status).toBe(200);
 
-    await pay(tabId, "cash", "10.00");
-    expect((await finish(partyId)).status).toBe(200);
     expect(partyStateOf(partyId)).toBe("closed");
+    expect(await departuresOf(tabId)).toEqual([]);
+    expect(await inTx(venue, (tx) => readBillBalance(tx, tabId, { now: null }))).toMatchObject({
+      status: "settled",
+      outstanding: "10.00",
+    });
   });
 
-  it("finishes once what it owes is recorded unpaid", async () => {
+  it("refuses beside a closed bill paid €9.50 over its total", async () => {
+    const { tabId, partyId } = await settledCardBill();
+    expect((await serve(venue, { partyId }, tabId)).status).toBe(200);
+    await reopenedWithDiscount(tabId);
+    await closeReopenedByPrint(tabId);
+
+    await expectHeldOverpaid(tabId, "9.50");
+    expect(partyStateOf(partyId)).toBe("open");
+  });
+
+  it("then reopens, and €10 cash closes the bill with nothing filed or numbered", async () => {
     const { tabId, partyId } = await owingTen();
-    expect((await servedThenFinish(partyId, tabId)).status).toBe(409);
+    const before = await issuedSoFar();
+    expect((await servedThenFinish(partyId, tabId)).status).toBe(200);
+    expect(await issuedSoFar()).toEqual(before);
+
+    const reopened = await reopenInPlace(venue, tabId);
+    expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
+    expect(await statusOf(venue, tabId)).toBe("open");
+    await pay(tabId, "cash", "10.00");
+
+    expect(await inTx(venue, (tx) => readBillBalance(tx, tabId, { now: null }))).toMatchObject({
+      status: "settled",
+      outstanding: "0.00",
+      overpaid: "0.00",
+    });
+    expect(
+      venue.db.all(sql`select 1 from bill_reopenings
+        where working_order_id = ${tabId} and closed_at is null`),
+    ).toEqual([]);
+    expect(await issuedSoFar()).toEqual(before);
+  });
+
+  it("still finishes after what it owes is recorded unpaid", async () => {
+    const { tabId, partyId } = await owingTen();
+    expect((await serve(venue, { partyId }, tabId)).status).toBe(200);
 
     expect((await leaveUnpaid(partyId, tabId)).status).toBe(200);
     expect((await finish(partyId)).status).toBe(200);
@@ -417,7 +465,7 @@ describe("a refund of one of a settled bill's two card payments", () => {
 });
 
 describe("a refund prepared on an open bill that another device's payment settles first", () => {
-  it("leaves the settled bill owing what it gave back, and the party read and Finish table both say so", async () => {
+  it("leaves the settled bill owing what it gave back, which the party read says and Finish table does not wait for", async () => {
     const { tabId, partyId } = await seatedWith(venue, "Octopus", "Croquettes");
     const cardId = await pay(tabId, "card", "20.00");
     expect(await statusOf(venue, tabId)).toBe("open");
@@ -432,10 +480,9 @@ describe("a refund prepared on an open bill that another device's payment settle
       status: "settled",
       outstanding: "20.00",
     });
-    expect(await servedThenFinish(partyId, tabId)).toEqual({
-      status: 409,
-      json: { code: "party.bill_outstanding", params: { partyId } },
-    });
+    expect((await servedThenFinish(partyId, tabId)).status).toBe(200);
+    expect(partyStateOf(partyId)).toBe("closed");
+    expect(await departuresOf(tabId)).toEqual([]);
   });
 
   it("reads a settled bill whose debt is recorded unpaid as owing nothing, as Finish table does", async () => {

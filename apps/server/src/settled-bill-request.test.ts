@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { DatabaseSync } from "node:sqlite";
-import { describe, expect, it, vi } from "vitest";
+import { expect, it, vi } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { readBillBalance } from "./bill-balance.js";
 import {
   inTx,
   provisionBillVenue,
@@ -14,11 +15,11 @@ import {
 } from "./testing/bill-venue.js";
 import { splitPartyBill } from "./testing/serve-line.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
-import { reopenInPlace, revisionOf } from "./testing/split-after-print-fixture.js";
+import { printBill, reopenInPlace, revisionOf } from "./testing/split-after-print-fixture.js";
 import "./errors.js";
 
-// A party's "bill requested" mark, and its settled stamp, wait for a settled bill that a refund
-// left owing, and clear once that bill's money is taken or recorded unpaid.
+// A party's "bill requested" mark, and its settled stamp, wait for its open and printed bills, and
+// not for a closed bill that a refund left owing.
 let venue: BillVenue;
 
 useVenueDb({
@@ -32,8 +33,9 @@ useVenueDb({
   },
 });
 
-const { pay, refund, leaveUnpaid, discountDish, closeReopenedByPrint, expectHeldOverpaid } =
-  settledBillSteps(() => venue);
+const { pay, refund, discountDish, closeReopenedByPrint, expectHeldOverpaid } = settledBillSteps(
+  () => venue,
+);
 
 const requestOf = (partyId: string) =>
   venue.db.all<{ requested: string | null; settled: string | null }>(
@@ -72,33 +74,31 @@ async function aOwesAfterBSettles() {
   return { partyId, billA };
 }
 
-describe("a party's bill request with a settled bill a refund left owing", () => {
-  it("stands while bill A owes, and clears once A's €5 is paid", async () => {
-    const { partyId, billA } = await aOwesAfterBSettles();
-    expect(requestOf(partyId)).toEqual({ requested: expect.any(String), settled: null });
+it("clears once the other bill is paid, though closed bill A owes €5", async () => {
+  const { partyId, billA } = await aOwesAfterBSettles();
 
-    await pay(billA, "cash", "5.00");
-
-    expect(requestOf(partyId)).toEqual({ requested: null, settled: expect.any(String) });
+  expect(requestOf(partyId)).toEqual({ requested: null, settled: expect.any(String) });
+  expect(await inTx(venue, (tx) => readBillBalance(tx, billA, { now: null }))).toMatchObject({
+    status: "settled",
+    outstanding: "5.00",
   });
+});
 
-  it("clears once A's €5 is paid on the card reader", async () => {
-    const { partyId, billA } = await aOwesAfterBSettles();
-    expect(requestOf(partyId).requested).not.toBeNull();
+it("stands while a printed bill is unpaid beside a closed bill that owes €5", async () => {
+  const { partyId, tabId: billA } = await seatedWith(venue, "Octopus", "Croquettes");
+  const { billId: billB } = await inTx(venue, (tx) =>
+    splitPartyBill(tx, venue.cfg, billA, [{ lineNo: 2 }]),
+  );
+  await requestTheBill(partyId);
+  const printed = await printBill(venue, { partyId }, billB, true);
+  expect(printed.status, JSON.stringify(printed.json)).toBe(200);
+  const cardId = await pay(billA, "card", "20.00");
+  expect((await refund(billA, cardId, "5.00")).status).toBe(200);
+  expect(requestOf(partyId)).toEqual({ requested: expect.any(String), settled: null });
 
-    await pay(billA, "card", "5.00");
+  await pay(billB, "cash", "10.00");
 
-    expect(requestOf(partyId)).toEqual({ requested: null, settled: expect.any(String) });
-  });
-
-  it("clears once A's €5 is recorded unpaid", async () => {
-    const { partyId, billA } = await aOwesAfterBSettles();
-    expect(requestOf(partyId).requested).not.toBeNull();
-
-    expect((await leaveUnpaid(partyId, billA)).status).toBe(200);
-
-    expect(requestOf(partyId).requested).toBeNull();
-  });
+  expect(requestOf(partyId)).toEqual({ requested: null, settled: expect.any(String) });
 });
 
 it("clears once the other bill is paid, though bill A closed again paid over by €5", async () => {
@@ -141,7 +141,7 @@ it("a bill paid in full, its bill asked for, reads no closed bill's money as it 
   expect(texts.filter((text) => text.includes(" as owed"))).toHaveLength(1);
 });
 
-it("paying a party's bills one by one reads the settled bills' money only once nothing else owes", async () => {
+it("paying a party's bills one by one never reads the other settled bills' money", async () => {
   const { partyId, tabId: billA } = await seatedWith(
     venue,
     "Octopus",
@@ -179,7 +179,6 @@ it("paying a party's bills one by one reads the settled bills' money only once n
   }
 
   expect(requestOf(partyId)).toEqual({ requested: null, settled: expect.any(String) });
-  // Each payment's answer reads its settled bill's balance; the last payment, with nothing else
-  // left to pay, also reads the other settled bills' money.
-  expect(closedReads).toEqual([1, 1, 1, 2]);
+  // One each: the payment's answer reads its own settled bill's balance.
+  expect(closedReads).toEqual([1, 1, 1, 1]);
 });

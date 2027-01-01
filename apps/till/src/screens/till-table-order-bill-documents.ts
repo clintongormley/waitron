@@ -1,6 +1,7 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 import { styleMap } from "lit/directives/style-map.js";
+import { compareDecimal, decimal } from "@waitron/shared";
 import { formMessage, type WtRowActions } from "@waitron/ui";
 import type { PartyBill } from "../api/floor-api.js";
 import type { MealEndUnservedDish } from "../api/meal-end-types.js";
@@ -294,8 +295,10 @@ export class TableOrderBillDocuments {
     );
   }
 
-  /** Close, at the order's foot of a reopened bill still to be settled. */
+  /** At the order's foot: Close on a reopened bill still to be settled, Reopen bill on a closed one
+   * that owes. */
   reopenedFoot(bill: PartyBill): ReopenedFoot | undefined {
+    if (bill.status === "settled") return this.#reopenFoot(bill);
     if (!this.#closesReopened(bill)) return undefined;
     const { host } = this.options;
     const id = bill.workingOrderId;
@@ -303,6 +306,28 @@ export class TableOrderBillDocuments {
       waiting: host.busy || host.billPrintPending || host.paidBill!.buttons(id).waiting,
       onPress: () => void host.paidBill!.press(id, "close"),
     };
+  }
+
+  #reopenFoot(bill: PartyBill): ReopenedFoot | undefined {
+    if (compareDecimal(decimal(bill.outstanding), decimal("0")) <= 0 || !this.#reopens(bill))
+      return undefined;
+    return {
+      reopens: true,
+      waiting: this.options.host.busy,
+      onPress: () =>
+        this.options.dispatch("split-after-print-bill", { workingOrderId: bill.workingOrderId }),
+    };
+  }
+
+  #reopens(bill: PartyBill): boolean {
+    return (
+      this.options.host.takesPayment &&
+      bill.receiptAvailable === true &&
+      (bill.status === "placed" ||
+        (isPaid(bill) &&
+          !bill.leftUnpaid &&
+          !correctedToZero(bill, this.options.pay.balanceShown())))
+    );
   }
 
   /** The till reads the payments awaiting an answer of the bill on screen only. */
@@ -396,9 +421,8 @@ export class TableOrderBillDocuments {
 
   refocusAfterChoice(): void {
     const root = this.options.host.renderRoot as ShadowRoot;
-    const closing = root.activeElement?.closest<HTMLElementTagNameMap["wt-button"]>(
-      '[data-foot="reopened-close"]',
-    );
+    const closing =
+      root.activeElement?.closest<HTMLElementTagNameMap["wt-button"]>('[data-foot^="reopen"]');
     const page = root.querySelector("till-close-bill-dialog") !== null;
     const left = this.#closePage && !page && root.activeElement === null;
     this.#closePage = page;
@@ -427,12 +451,6 @@ export class TableOrderBillDocuments {
     const paid =
       isPaid(bill) && issued && bill.invoiceType === "F2" && bill.latestCustomer === undefined;
     const reopened = owing(bill) && bill.reopened === true && issued;
-    const reopens =
-      (bill.status === "placed" ||
-        (isPaid(bill) &&
-          !bill.leftUnpaid &&
-          !correctedToZero(bill, this.options.pay.balanceShown()))) &&
-      bill.receiptAvailable;
     return {
       invoice:
         host.fullInvoices &&
@@ -474,14 +492,13 @@ export class TableOrderBillDocuments {
               },
             )
           : nothing,
-      reopen:
-        reopens && host.takesPayment
-          ? billActionRow(
-              "split.action",
-              () => this.options.dispatch("split-after-print-bill", target),
-              { hook: "reopen", disabled: host.busy, direct: reopensInPlace(bill) },
-            )
-          : nothing,
+      reopen: this.#reopens(bill)
+        ? billActionRow(
+            "split.action",
+            () => this.options.dispatch("split-after-print-bill", target),
+            { hook: "reopen", disabled: host.busy, direct: reopensInPlace(bill) },
+          )
+        : nothing,
     };
   }
 }

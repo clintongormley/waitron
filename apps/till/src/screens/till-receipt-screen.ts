@@ -348,10 +348,6 @@ export const receiptScreenStyles = css`
     margin-inline: auto;
   }
 
-  wt-foot-button-bar > [data-pay] {
-    --wt-tap-min: calc(var(--wt-foot-action-height) + var(--wt-space-2));
-  }
-
   /* Stacked under the receipt, the top bar and rows would leave it a sliver of a sideways phone's
      height, so the rows stand in a column beside it. */
   @media ${unsafeCSS(LANDSCAPE_PHONE)} {

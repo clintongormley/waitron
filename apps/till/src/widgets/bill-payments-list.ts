@@ -44,7 +44,6 @@ import {
 } from "./payment-taken.js";
 import type { PayRefusal } from "./pay-refusal.js";
 import { outsideCardSummary } from "./outside-card.js";
-import { ignoreEarlyPress } from "./reason-steps.js";
 import { alreadyRefundedRow as drawRefunded, tipRow as drawTip } from "@waitron/ui";
 import { payLine, type SheetView } from "./pay-equipment.js";
 
@@ -437,7 +436,6 @@ export function closedBillHistory(
     refresh: (answer: BillBalance) => void,
   ) => TemplateResult,
   paymentId: string | undefined,
-  payFor: (bill: BillBalance) => (() => void) | undefined,
 ) {
   if (!id) return;
   const show = (element?: Element) => {
@@ -471,19 +469,6 @@ export function closedBillHistory(
     view?.requestUpdate();
   };
   void read();
-  const payButton = () => {
-    const owing = bill;
-    const openPay = owing?.payAgain && payFor(owing);
-    if (!owing || !openPay) return nothing;
-    // Nothing is left beside a card with no answer: Pay opens to check it.
-    const label =
-      owing.outstanding === "0.00"
-        ? t("bill_pay.recheck")
-        : fill(t("bill_pay.amount_pay"), { amount: money(owing.outstanding) });
-    return html`<wt-button data-pay variant="primary" @click=${openPay} ${ignoreEarlyPress()}
-      >${label}</wt-button
-    >`;
-  };
   const draw = (ticket: { requestUpdate(): void }) => {
     view = ticket;
     if (bill === null) {
@@ -527,7 +512,7 @@ export function closedBillHistory(
       }
     </section>`;
   };
-  return Object.assign(draw, { payButton });
+  return draw;
 }
 
 function bookingReceiptRefuses(payment: BillPaymentView, balance: BillBalance): boolean {

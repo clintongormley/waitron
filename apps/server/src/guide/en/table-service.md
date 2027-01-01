@@ -188,7 +188,7 @@ lists it on the refund day. That path has not yet been tested with SumUp.
 If the payment check that runs each night finds a refund made in your card provider’s app that Waitron did not have, **Alerts**
 on the dashboard names the provider, the amount and the receipt or full invoice, for example **SumUp refunded €26.70 on receipt A/118.**
 If SumUp confirms a refund you recorded as unsuccessful, you may also see this alert. Check whether the guest got the money twice, for example once by card and once in cash.
-If the guest still owes that money and the bill shows **Pay**, take it there: at the table while it is open, otherwise on the receipt in **Bills**.
+If the guest still owes that money, choose **Reopen bill** at the table if it is still open or, if not, on the receipt in **Bills**. Then take it with **Pay**.
 
 ## Choose documents after paying {#settlement-document}
 
@@ -1190,8 +1190,7 @@ new · +€36.50**: tap it to see the order and send it from there.
 
 On **Order**, the bottom of the screen keeps **Menu**, **Pay** with the bill's amount, and **Send**
 with the number of dishes it will send, such as **Send 5**. When an open bill has nothing left to pay, the
-[buttons that close it](table-service.md#close-paid-bill) take the place of **Pay** and **Send**. A [reopened bill](table-service.md#print-bill) can have another button in place of **Send**. Once every bill with dishes is paid in
-full and closed, and there are no dishes to send, it shows **Menu** and **Finish table**. Each course heading over your new dishes
+[buttons that close it](table-service.md#close-paid-bill) take the place of **Pay** and **Send**. A [reopened bill](table-service.md#print-bill) can have another button in place of **Send**, and a closed bill with money still to pay has **Reopen bill** there. Once every bill with dishes is closed, and there are no dishes to send, it shows **Menu** and **Finish table**. Each course heading over your new dishes
 shows when they go to the kitchen. Dishes marked **sends now** go when you send. A held course waits until
 you fire it. On any round, send sharing plates and mains together to start the sharing plates and
 hold the mains. In the Spanish demo, Drinks go straight to their station and you can serve them
@@ -1407,12 +1406,12 @@ till stays on your screen, marked **Paid**. Keep the bill open to see dishes ano
 to it.
 When someone finishes the table on another till, your screen goes back to **Tables**.
 
-When every bill with dishes is paid in full and closed, and there are no dishes to send, choose
+When every bill with dishes is closed, and there are no dishes to send, choose
 **Finish table** below the order when the guests leave. For another round, tap **Menu** next to it on a phone or tap a dish on
 a wide till. The till opens an empty bill for the round.
 
 Otherwise, the foot keeps **Pay** and **Send**, or shows the
-[buttons that close the bill](table-service.md#close-paid-bill) when it has nothing left to pay. **Send** is grey when you have nothing to send. On a reopened bill, [**Close**](table-service.md#print-bill) then takes the place of **Send**.
+[buttons that close the bill](table-service.md#close-paid-bill) when it has nothing left to pay. **Send** is grey when you have nothing to send. On a reopened bill, [**Close**](table-service.md#print-bill) then takes the place of **Send**. On a closed bill with money still to pay, **Reopen bill** does.
 **Pay** shows what this bill still owes,
 including dishes not yet sent, less any card payment still waiting for an answer. Without **Take payments**, **To pay** shows that amount instead of
 **Pay**. When more than one bill still has an amount to pay, look for **Still to pay at this table**. It includes

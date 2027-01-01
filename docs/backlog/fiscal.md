@@ -1480,6 +1480,7 @@ The [plan](../superpowers/plans/2026-12-25-a2397-day-end-closes-every-bill.md) h
   receipt it stays on and nothing is flagged.
   This replaces "Issue it, add an alert" of 24 December. A dish waiting at the pass was sent, and stays.
 - The bill then gets its receipt. A printed one is corrected. What is still owed is recorded as left unpaid, naming nobody.
+  A paid bill that a refund left owing is not, when the night frees its table (A2759).
   What was paid over is on the Overpaid bills list. A bill with no dish left ends and files
   nothing, unless it already had its receipt, which is corrected to zero.
 - On a bill closed as a deferred payment, what comes off lowers the deferred part first. Only money received over the
@@ -1493,8 +1494,9 @@ The [plan](../superpowers/plans/2026-12-25-a2397-day-end-closes-every-bill.md) h
   the receipt is from before a restore, a takeover by the spare or a change of producer, as the old box may have
   cancelled or credited it already.
 - A bill left unpaid, then reopened and closed still owing, is off the unpaid list until the next night leaves it again
-  (A2529). A **paid** bill that a refund left owing is not left again: on a freed table, once reopened and closed
-  unchanged, it is in no list of **Bills** though Pay still asks for the money (run).
+  (A2529). A **paid** bill that a refund left owing is never left unpaid by the night that frees its table
+  (A2759). Reopened and closed unchanged on a freed table, it is under **Paid** in **Bills**, not among the unpaid, and
+  **Reopen bill** still takes the money (run).
 - A Counter order holding money closes the same way; an unpaid one is cancelled, unless a dish was cancelled
   with its charge kept, which is charged. This replaces A2369's rule that one still owing stays open. One sent and then moved to a table keeps all its dishes, which the database does not let go:
   with none served it is cancelled whole, and with any served it is charged for all of them.

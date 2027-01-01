@@ -24,7 +24,10 @@ import {
   shownRefusal,
   typeApproverPin,
 } from "./widgets/approval-step.test-helpers.js";
+import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
 import type { TillSupervisorOverrideDialog } from "./widgets/supervisor-override-dialog.js";
+
+usePressClock();
 
 const paid: PartyBill = {
   ...checkBill,
@@ -114,6 +117,21 @@ it("reopens a paid bill at its table at one press, asking nothing and cancelling
   expect(el.shadowRoot!.querySelector("till-cancel-credit-dialog")).toBeNull();
   expect(api.splitAfterPrint).not.toHaveBeenCalled();
   expect(api.listApprovers).not.toHaveBeenCalled();
+  expectReopenedHere(el);
+});
+
+it("reopens a paid bill that owes again from the order's foot, at one press", async () => {
+  const { el, api } = await openBill({ ...paid, outstanding: "10.00" });
+  pastEarlyPress();
+
+  tableOrder(el)!
+    .shadowRoot!.querySelector<HTMLElement>('[data-order-foot-bar] [data-foot="reopen"]')!
+    .click();
+  await flush(el, 8);
+
+  expect(api.reopenBill.mock.calls).toEqual([
+    ["wo-check", { expectedRevision: 5 }, { signal: expect.any(AbortSignal) }],
+  ]);
   expectReopenedHere(el);
 });
 

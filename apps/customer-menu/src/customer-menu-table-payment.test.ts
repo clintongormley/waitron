@@ -599,6 +599,7 @@ it("reload resumes the same payment and Back stops only this table checkout", as
   let refused = false;
   let printed = false;
   let phonePayment = false;
+  let tillOnly = false;
   let stale = "";
   let firstBody = "";
   const collection = sessionStorage.getItem("collection-checkout");
@@ -642,6 +643,7 @@ it("reload resumes the same payment and Back stops only this table checkout", as
         ...label,
         ...emptyBill,
         printed,
+        ...(tillOnly && { tillOnly }),
         setMenus: [{ id: "lunch", name: "Lunch", price: waiting === "0.00" ? "6.00" : "9.00" }],
         readerPending: waiting === "2.00",
         tips: refused ? null : { percents: [12.5] },
@@ -663,6 +665,14 @@ it("reload resumes the same payment and Back stops only this table checkout", as
   expect(page.getByRole("button", { name: /^Pay/ }).query()).toBeNull();
   await expect.element(button("Call waiter")).toBeVisible();
   await expect.element(page.getByText("Lunch", { exact: true })).toBeVisible();
+  tillOnly = phonePayment = true;
+  await vi.advanceTimersByTimeAsync(10000);
+  await expect.element(button("Ask for the bill"), { timeout: 1500 }).not.toBeInTheDocument();
+  expect(page.getByRole("button", { name: /^Pay/ }).query()).toBeNull();
+  await expect.element(page.getByText("€6.00", { exact: true }).first()).toBeVisible();
+  tillOnly = phonePayment = false;
+  await vi.advanceTimersByTimeAsync(10000);
+  await expect.element(button("Ask for the bill"), { timeout: 1500 }).toBeVisible();
   for (const refusal of ["", "payment.not_offered", "invoice_delivery.email_unavailable"]) {
     phonePayment = true;
     await vi.advanceTimersByTimeAsync(10000);

@@ -1466,7 +1466,7 @@ payment belongs to the table, so no payment is lost.
     closes the party. (2026-12-14: no longer only a payment; the callers of
     `clearBillRequestIfPaid` in `apps/server/src` list every way that clears it, among them an
     unpaid departure, a cancelled bill and, since A1950 PR 4a-i, paying or recording unpaid what a
-    settled bill owes.)
+    settled bill owes. Since A2759, 1 January 2027, a closed bill that owes again does not keep the request.)
   - Combining parties keeps the earlier pending bill request from either party and the receiving
     party's name, falling back to the absorbed party's name (owner decision, 2026-11-11 17:12).
   - The long-wait chip counts only dishes sent to the kitchen, not held ones.

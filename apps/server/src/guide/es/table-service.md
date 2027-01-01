@@ -196,7 +196,7 @@ devolución. Ese caso aún no se ha probado con SumUp.
 Si la comprobación de pagos de cada noche encuentra una devolución hecha en la aplicación de tu proveedor de tarjetas que Waitron no tenía,
 **Avisos** del panel indica el proveedor, el importe y el ticket o la factura completa, por ejemplo **SumUp devolvió 26,70 € del ticket A/118.**
 También puedes recibir este aviso si SumUp confirma una devolución que registraste como fallida. Comprueba si el cliente recibió el dinero dos veces, por ejemplo, una en la tarjeta y otra en efectivo.
-Si el cliente aún debe ese dinero y la cuenta muestra **Cobrar**, cóbralo ahí: en la mesa si sigue abierta o, si no, en el ticket, en **Cuentas**.
+Si el cliente aún debe ese dinero, elige **Reabrir cuenta** en la mesa si sigue abierta o, si no, en el ticket, en **Cuentas**. Después cóbralo con **Cobrar**.
 
 ## Elegir documentos después de cobrar {#settlement-document}
 
@@ -1231,8 +1231,7 @@ nuevos · +36,50 €**: tócalo para ver el pedido y enviarlo desde allí.
 En **Pedido**, la parte de abajo de la pantalla mantiene **Carta**, **Cobrar** con el importe de la
 cuenta y **Enviar** con el número de platos que enviará, como **Enviar 5**. Cuando en una cuenta
 abierta no queda nada por pagar, en lugar de **Cobrar** y **Enviar** aparecen los
-[botones para cerrarla](table-service.md#close-paid-bill). Una [cuenta reabierta](table-service.md#print-bill) puede tener otro botón en lugar de **Enviar**. Si todas las cuentas con platos están pagadas
-por completo y cerradas, y no quedan platos por enviar, aparecen **Carta** y **Cerrar mesa**. Cada título de orden del
+[botones para cerrarla](table-service.md#close-paid-bill). Una [cuenta reabierta](table-service.md#print-bill) puede tener otro botón en lugar de **Enviar**, y una cuenta cerrada con dinero por pagar tiene ahí **Reabrir cuenta**. Si todas las cuentas con platos están cerradas y no quedan platos por enviar, aparecen **Carta** y **Cerrar mesa**. Cada título de orden del
 plato indica cuándo salen los platos nuevos. Si un orden está en espera, queda pendiente hasta que
 lo marches. En cualquier ronda, envía Pica pica y Platos principales juntos para
 que salga primero el Pica pica. En la demostración española, las Bebidas van directamente a su
@@ -1460,13 +1459,13 @@ pedido**. Una cuenta cobrada en otra caja sigue en tu pantalla, marcada como **P
 cuenta abierta para ver los platos que envía otra caja.
 Cuando alguien cierra la mesa en otra caja, vuelves a **Mesas**.
 
-Si todas las cuentas con platos están pagadas por completo y cerradas, y no quedan platos por enviar,
+Si todas las cuentas con platos están cerradas y no quedan platos por enviar,
 elige **Cerrar mesa** al pie del pedido cuando se vayan los clientes. Para otra ronda, toca **Carta** junto a ese botón en el móvil o
 toca un plato en una pantalla ancha. Se abre una cuenta vacía para la ronda.
 
 En los demás casos, el pie mantiene **Cobrar** y **Enviar**, o muestra los
 [botones para cerrar la cuenta](table-service.md#close-paid-bill) si no queda nada por pagar. **Enviar** aparece en gris cuando no
-tienes nada que enviar. En una cuenta reabierta, [**Cerrar**](table-service.md#print-bill) aparece entonces en lugar de **Enviar**. **Cobrar** muestra lo que aún debe esta cuenta, incluidos los platos sin enviar y descontados los pagos con tarjeta que aún esperan respuesta. Sin **Cobrar pagos**, **A pagar** muestra ese importe en
+tienes nada que enviar. En una cuenta reabierta, [**Cerrar**](table-service.md#print-bill) aparece entonces en lugar de **Enviar**. En una cuenta cerrada con dinero por pagar aparece **Reabrir cuenta**. **Cobrar** muestra lo que aún debe esta cuenta, incluidos los platos sin enviar y descontados los pagos con tarjeta que aún esperan respuesta. Sin **Cobrar pagos**, **A pagar** muestra ese importe en
 lugar de **Cobrar**. Si más de una cuenta tiene aún un importe por pagar, consulta **Queda por pagar en la
 mesa**. Incluye los platos sin enviar de cualquiera de las cuentas de la mesa y descuenta los pagos
 con tarjeta que aún esperan respuesta. Cuando el pedido

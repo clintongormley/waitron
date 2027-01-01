@@ -56,12 +56,10 @@ export function paidTableFoot(screen: TillTableOrderScreen, draft: WorkingOrderS
     screen.retainedDraft !== null
   )
     return undefined;
-  // A closed overpaid bill counts: Finish opens the overpaid sheet for it.
-  const paid = (bill: PartyBill) =>
-    bill.status === "settled" &&
-    !bill.leftUnpaid &&
-    compareDecimal(decimal(bill.outstanding), decimal("0")) <= 0;
-  if (!screen.bills.some(paid)) return undefined;
+  // A closed bill counts whatever its money: Finish opens the overpaid sheet for one paid over, and
+  // does not wait for one that owes.
+  const closed = (bill: PartyBill) => bill.status === "settled" && !bill.leftUnpaid;
+  if (!screen.bills.some(closed)) return undefined;
   const empty = screen.bills.filter((bill) => {
     const id = bill.workingOrderId;
     const sent =
@@ -70,7 +68,9 @@ export function paidTableFoot(screen: TillTableOrderScreen, draft: WorkingOrderS
     return !bill.holdsMoney && emptyOpenBill(bill, sent ? 1 : 0, 0);
   });
   if (
-    screen.bills.some((bill) => bill.status !== "abandoned" && !paid(bill) && !empty.includes(bill))
+    screen.bills.some(
+      (bill) => bill.status !== "abandoned" && !closed(bill) && !empty.includes(bill),
+    )
   )
     return undefined;
   return { emptyBillId: empty[0]?.workingOrderId };
@@ -132,6 +132,7 @@ export function tableOrderFoot(
       payAmount: null,
       sendCount: null,
       onSend: controls.onSend,
+      reopened: controls.reopened,
       ...(controls.finish ? { onFinish: controls.onFinish } : { closes: controls.closes }),
       busy: screen.busy || screen.newBillBusy,
       message: screen.footRefusals,

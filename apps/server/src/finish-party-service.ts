@@ -43,7 +43,13 @@ import { readBillAdvances } from "./bill-advances.js";
 import { reopenedMoneyAt } from "./reopened-bill-money.js";
 import type { OrderAttendance } from "./working-order-context.js";
 import { partyFamily, partyRevision, requireOpenParty, runServiceCommand } from "./parties.js";
-import { finishTable, readFamilyOwing, requirePartyClosingEdits } from "./party-close.js";
+import {
+  familyOwesBeforeSettlement,
+  familySettledOverpaid,
+  finishTable,
+  readFamilyBills,
+  requirePartyClosingEdits,
+} from "./party-close.js";
 import { hasBillSetMenuLines, notSetMenuLine } from "./set-menu-bill.js";
 import { holdReceiptDiscountsAgain } from "./split-after-print-discounts.js";
 import { readStaffDishUnits, type StaffUnit } from "./staff-unit-names.js";
@@ -405,11 +411,8 @@ export async function readFinishState(tx: Transaction, args: FinishStateArgs) {
   const revision = await partyRevision(tx, args.partyId);
   if (revision !== args.expectedPartyRevision)
     throw new AppError("party.out_of_date", { partyId: args.partyId, revision });
-  const { bills, owes, settledOverpaid } = await readFamilyOwing(
-    tx,
-    await partyFamily(tx, args.partyId),
-  );
-  if (owes || settledOverpaid)
+  const bills = await readFamilyBills(tx, await partyFamily(tx, args.partyId));
+  if ((await familyOwesBeforeSettlement(tx, bills)) || (await familySettledOverpaid(tx, bills)))
     throw new AppError("party.bill_outstanding", { partyId: args.partyId });
   await requirePartyClosingEdits(tx, args.partyId, args.operatorId, args.expectedEdits);
   const rows = await tx

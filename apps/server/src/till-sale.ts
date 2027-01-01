@@ -591,8 +591,6 @@ export async function settleIssuedOrder(
     saleId: SaleId;
     label?: string | null;
     paid?: boolean;
-    /** Settled by payments covering it: see {@link clearBillRequestIfPaid}. */
-    paidInFull?: true;
   },
   tenders: SettleSaleTender[],
   settledAt: Date,
@@ -619,7 +617,6 @@ export async function settleIssuedOrder(
       : {
           at: settledAt.toISOString(),
           paid: order.paid,
-          ...(order.paidInFull ? { paidInFull: true as const } : {}),
         },
   );
 }

@@ -3,7 +3,7 @@ import type { TableServiceActions } from "./table-service-actions.js";
 import type { CurrentOrders } from "../api/kitchen-api.js";
 import type { CancelCreditHost } from "./cancel-credit.js";
 import { serveAtFinish } from "./serve-at-finish.js";
-import { dishRefund, finishWaitsOn, menuPricing } from "./finish-table-pricing.js";
+import { dishRefund, menuPricing } from "./finish-table-pricing.js";
 import { finishRightLacking } from "./finish-right-lacking.js";
 import { failedTillRead } from "../state/first-read.js";
 import { html, nothing, type TemplateResult } from "lit";
@@ -385,7 +385,7 @@ export class FinishTable {
       !open.retry &&
       !pending &&
       blocks.length === 0 &&
-      !bills.some(finishWaitsOn);
+      !bills.some(stillToPay);
     const busy = open.activity === "settling" || finishing;
     const close = () => {
       if (busy) return;
@@ -403,7 +403,7 @@ export class FinishTable {
             !bill.leftUnpaid &&
             bill.deferred !== true &&
             overpaidOf(bill) === null &&
-            !finishWaitsOn(bill),
+            compareDecimal(decimal(bill.outstanding), decimal("0")) <= 0,
         )
         .map((bill) => ({
           label: billNumberLabel(bill),
@@ -426,7 +426,7 @@ export class FinishTable {
           : undefined,
       error:
         open.error ||
-        (blocks.length === 0 && bills.some(finishWaitsOn)
+        (blocks.length === 0 && bills.some(stillToPay)
           ? codeMessage("party.bill_outstanding")
           : ""),
       close,
