@@ -116,7 +116,6 @@ function moneyMovingOn(error: unknown): string | undefined {
 function leftOpenBy(error: unknown): { workingOrderId: string; reason: string } | undefined {
   if (!isAppError(error)) return undefined;
   if (hasCode(error, "bill.dish_not_made")) return { ...error.params, reason: "dish_not_made" };
-  if (hasCode(error, "bill.reopened")) return { ...error.params, reason: "reopened" };
   return undefined;
 }
 
