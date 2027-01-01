@@ -528,3 +528,22 @@ it.each([
     expect(row.querySelector("small." + tone)?.textContent).toContain(text);
   },
 );
+
+it.each([false, true])(
+  "names part-time hours separately from paid cost in Spanish (over %s)",
+  async (over) => {
+    setLocale("es");
+    panel.person = { plannedMinutes: 2040, contractedMinutes: 1800 };
+    panel.contractExtra = over ? 180 : 240;
+    panel.extra = { time: over ? "1 h" : "4 h", over };
+    panel.cost = ana;
+    document.body.append(panel);
+    await panel.updateComplete;
+    const lists = panel.shadowRoot!.querySelectorAll("wt-sum-lines");
+    const words = STAFFING_STRINGS.es;
+    expect(lists[0]!.lines.at(-1)!.label).toBe(
+      words[over ? "staffing.cost.part_over" : "staffing.cost.part_extra"],
+    );
+    expect(lists[1]!.lines[2]!.label).toContain(words["staffing.cost.year_paid"].toLowerCase());
+  },
+);

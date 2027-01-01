@@ -170,3 +170,24 @@ it("dates a repeated rule and wish once each in the list and at publication", ()
     ]);
   }
 });
+
+it("marks and names the first day over the weekly limit after unpaid breaks", () => {
+  const week = rotaWeek();
+  week.breakRule = { minutes: 30, overMinutes: 360, counts: false };
+  week.shifts[2]!.personId = "ana";
+  week.shifts.reverse();
+  const { brokenDays, list } = warningList(week, [
+    {
+      kind: "exceeds_weekly_max",
+      personId: "ana",
+      weekStart: week.week,
+      plannedMinutes: 900,
+      maxMinutes: 450,
+      source: { kind: "contract" },
+    },
+  ]);
+  const host = document.createElement("div");
+  render(list, host);
+  expect(brokenDays).toEqual(new Set(["2026-12-02"]));
+  expect(host.querySelector("li")!.textContent).toContain("Wed 2 Dec");
+});

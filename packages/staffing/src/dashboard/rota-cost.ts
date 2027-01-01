@@ -138,7 +138,10 @@ export class RotaCost extends LitElement {
     }
     if (this.extra) {
       lines.push({
-        label: t(this.extra.over ? "staffing.cost.over" : "staffing.cost.extra_hours"),
+        label:
+          this.contractExtra !== undefined
+            ? t(this.extra.over ? "staffing.cost.part_over" : "staffing.cost.part_extra")
+            : t(this.extra.over ? "staffing.cost.over" : "staffing.cost.extra_hours"),
         value: this.extra.time,
         tone: this.extra.over ? "danger" : undefined,
       });
