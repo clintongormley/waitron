@@ -72,6 +72,25 @@ In 1a, change tests that delete by leaving a variant out (`product-editor.test.t
 
 ## 2. Say what was deleted, and don't block Open
 
+**Reuse search.** Searching for `openBlocked`, `saveActionState` and `comparisonValue` found the draft comparison Save uses. Pass its result to the variant table. Searching for `mediaImageExists`, `OWN_WORDS` and `modifiers.` found the photo check in menu publication, the editor's field messages and the list position in the refusal. Keep duplicate lists distinct from missing ones.
+
+**Current design.** Keep Edit product as on main. The drawings in `docs/design/dashboard-menus.md` cover the Products list (24 November 2026) and the old allergens strip (31 December 2026, A2739 §1). Neither specifies these messages. A2788 §2 sets the behaviour. The owner sees the three messages before landing.
+
+**Pieces used.** Keep the photo field and attached lists in `widgets/product-editor.ts`, variant rows in `widgets/variant-table.ts`, field messages from `widgets/product-editor-dialog.ts` and the Save state from `packages/ui/src/leave-controller.ts`. Check the fields on the box and the messages and Open in the browser.
+
+Land-check:
+product: 20-100
+tests: 40-160
+files:
+- apps/dashboard/src/widgets/product-editor*.ts
+- apps/dashboard/src/widgets/variant-table*.ts
+- apps/dashboard/src/i18n/*
+- packages/menu/src/*.ts
+- apps/server/src/guide/*/products.md
+- docs/developers/products.md
+- docs/backlog.md
+- docs/superpowers/specs/2027-01-01-a2788-simpler-product-saving-design.md
+
 - **A deleted photo** (run): saving it is a raw database error, so the window says "Request unsuccessful, please try again." each time. Refuse it with the `image` field named, and say that the photo was deleted.
 - **A deleted variant** (read only): `product.deleted` on a variant's row reads "The box rejected this value." Add it to `OWN_WORDS`, with words that say variant.
 - **A deleted extras or options list** (read only): `modifiers.N.id` shows under Add. Show it on row N, and say that the list was deleted.

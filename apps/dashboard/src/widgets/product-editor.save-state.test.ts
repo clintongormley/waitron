@@ -298,6 +298,18 @@ it("keeps Save quiet when the same cereal and nut choices return in another orde
   expect(await saveState(el)).toEqual(quiet);
 });
 
+it("unblocks variant Open when the prep station name is cleared back to empty", async () => {
+  const el = await mount({ ...full, kitchenName: null });
+  await openSections(el);
+  const table = el.shadowRoot!.querySelector("dashboard-variant-table")!;
+  await type(el, "kitchen-name", "A");
+  expect(await saveState(el)).toEqual(ready);
+  expect(table.openBlocked).toBe(true);
+  await type(el, "kitchen-name", "");
+  expect(await saveState(el)).toEqual(quiet);
+  expect(table.openBlocked).toBe(false);
+});
+
 it("leaves variant Open available when only allergen kind order changes", async () => {
   const el = await mount({ ...full, allergens: { gluten: { kinds: ["rye", "wheat"] } } });
   const table = el.shadowRoot!.querySelector("dashboard-variant-table")!;

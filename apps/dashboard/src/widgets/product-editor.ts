@@ -70,7 +70,6 @@ import "./product-nutrition-picker.js";
 import {
   applyNutritionChange,
   dietaryPresentation,
-  nutritionAllergensForComparison,
   nutritionErrors,
   type NutritionChange,
 } from "./product-nutrition.js";
@@ -1586,14 +1585,7 @@ export class ProductEditor extends LitElement {
     return keyed(this.generation, html`<div class="group" data-group="price">${fields}</div>`);
   }
 
-  private renderVariants() {
-    // Opening a variant's page replaces this form, so it waits until nothing here is unsaved.
-    const unsaved =
-      this.value !== null &&
-      !sameValue(
-        { ...this.draft, allergens: nutritionAllergensForComparison(this.draft.allergens) },
-        { ...this.value, allergens: nutritionAllergensForComparison(this.value.allergens) },
-      );
+  private renderVariants(unsaved: boolean) {
     const { variants } = this.draft;
     return keyed(
       this.generation,
@@ -1933,7 +1925,7 @@ export class ProductEditor extends LitElement {
           >
           ${this.renderDetails()}
           <wt-card raised data-section="price"
-            >${this.renderPrice()}${this.inherited ? nothing : html`${this.renderVariants()}${this.renderModifiers()}`}</wt-card
+            >${this.renderPrice()}${this.inherited ? nothing : html`${this.renderVariants(!saveAction.unchanged)}${this.renderModifiers()}`}</wt-card
           >
         </div>
         <wt-form-actions slot="footer" .error=${bottom}
