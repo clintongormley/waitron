@@ -95,7 +95,7 @@ import { fireGroup } from "./order-group-release.js";
 import { recordHeldPaper } from "./order-group-hold-paper.js";
 import { insertPartyBill } from "./parties.js";
 import { reprintOrderTickets } from "./kitchen-ticket-reprint.js";
-import { enqueueMovedSlipsForNamesGone } from "./kitchen-ticket-moves.js";
+import { enqueueMovedSlipsFor } from "./kitchen-ticket-moves.js";
 import { readPartiesSentWork } from "./kitchen-ticket-paper.js";
 import {
   enqueueCorrectionSlips,
@@ -445,7 +445,7 @@ describe("a table action tells the kitchen of every bill of the party", () => {
     expect((await noticesOf([tabId, checkId])).slice(before.length)).toEqual([]);
   });
 
-  it("tells the kitchen only of the leaving bill when a table leaves the party, naming the tables its dishes had", async () => {
+  it("tells the kitchen where each bill goes when a table leaves", async () => {
     const v = await setupPartyVenue(db);
     const printerId = await kitchenPrinter(v);
     const table4 = await v.table("Table 4");
@@ -462,16 +462,22 @@ describe("a table action tells the kitchen of every bill of the party", () => {
     await inTx(v, (tx) => splitTable(tx, v.cfg, partyId, table5, newTabId, command));
 
     const notices = (await noticesOf([tabId, checkId, newTabId])).slice(before.length);
-    expect(byDish(notices)).toEqual([["BURG", newTabId, "Table 5"]]);
+    expect(byDish(notices)).toEqual([
+      ["BURG", newTabId, "Table 5"],
+      ["FLAN", tabId, "Table 4"],
+      ["RED BTL", checkId, "Table 4"],
+    ]);
     const slips = (await printedBy(printerId))
       .slice(printed)
       .filter((slip) => slip.includes("*** MOVIDO ***"));
     expect(slips.map((slip) => slip.split("\n").slice(2, 3))).toEqual([
       ["De: Table 4, Table 5 · A: Table 5"],
+      ["De: Table 4, Table 5 · A: Table 4"],
+      ["De: Table 4, Table 5 · A: Table 4"],
     ]);
   });
 
-  it("tells the kitchen nothing of the party's sent dishes when an empty table leaves it", async () => {
+  it("names the remaining table when an empty table leaves", async () => {
     const v = await setupPartyVenue(db);
     const table4 = await v.table("Table 4");
     const table5 = await v.table("Table 5");
@@ -482,7 +488,9 @@ describe("a table action tells the kitchen of every bill of the party", () => {
 
     await inTx(v, (tx) => splitTable(tx, v.cfg, partyId, table5, null, command));
 
-    expect(await noticesOf([tabId])).toEqual([]);
+    expect(await noticesOf([tabId])).toEqual([
+      { workingOrderId: tabId, kind: "moved", lineName: "BURG", movedTo: "Table 4" },
+    ]);
   });
 
   it("tells the kitchen of every bill of a party whose tab moves to another table", async () => {
@@ -825,7 +833,7 @@ describe("when a MOVED slip prints: a table or a place name lost (§3)", () => {
     expect(await noticesOf([tabId])).toEqual(notices);
   });
 
-  it("Split a table with no bill chosen prints nothing for the bills that stay (spec §3.7)", async () => {
+  it("prints a slip per staying bill when no bill leaves", async () => {
     const v = await setupPartyVenue(db);
     const grill = await stationWithPrinter(v, "Grill", ["Burger"]);
     const table51 = await v.table("Table 51");
@@ -833,14 +841,21 @@ describe("when a MOVED slip prints: a table or a place name lost (§3)", () => {
     const { partyId, tabId } = await seat(v, table51);
     await join(v, partyId, table52);
     await order(v, tabId, "Burger", "Burger");
-    await split(v, partyId, tabId, [2]);
+    const second = await split(v, partyId, tabId, [2]);
     const before = (await printedBy(grill)).length;
     expect(before).toBeGreaterThan(0);
     const command = await commandFor(v, partyId);
 
     await inTx(v, (tx) => splitTable(tx, v.cfg, partyId, table52, null, command));
 
-    expect((await printedBy(grill)).slice(before)).toEqual([]);
+    expect(await slipsSince(grill, before)).toEqual([
+      movedSlip("Grill", await justOrderLine(tabId), "Table 51, Table 52", "Table 51", [
+        "BURG × 1",
+      ]),
+      movedSlip("Grill", await justOrderLine(second), "Table 51, Table 52", "Table 51", [
+        "BURG × 1",
+      ]),
+    ]);
   });
 
   it("a bill moved between two parties in the group Terrace names each side's table in brackets (row 12b)", async () => {
@@ -1047,6 +1062,10 @@ describe("when a MOVED slip prints: the dishes are on an order with another numb
   });
 });
 
+async function justOrderLine(billId: string) {
+  return `Pedido ${(await numbersOf([billId])).get(billId)}`;
+}
+
 /** A fired Burger in group 1 and a held Paella in group 2 placed on the bill. */
 async function burgerAndHeldPaella(v: PartyVenue, partyId: string, billId: string): Promise<void> {
   await inTx(v, (tx) =>
@@ -1106,7 +1125,7 @@ describe("A803 split: what the kitchen is told", () => {
     return `Pedido ${numbers.get(from)} -> ${numbers.get(to)}`;
   }
 
-  it("a loose dish gets a notice and a slip naming only it, the source's other dishes nothing", async () => {
+  it("prints separate slips for the loose dish and the one that stays", async () => {
     const { v, grill, leave, partyId, tabId } = await twoTables(51, 52);
     await order(v, tabId, "Burger", "Flan");
     const burger = await lineId(v, tabId, "Burger");
@@ -1120,15 +1139,19 @@ describe("A803 split: what the kitchen is told", () => {
 
     expect(await noticesOf([tabId, newBill])).toEqual([
       { workingOrderId: newBill, kind: "moved", lineName: "BURG", movedTo: "Table 52" },
+      { workingOrderId: tabId, kind: "moved", lineName: "FLAN", movedTo: "Table 51" },
     ]);
     expect(await slipsSince(grill, before)).toEqual([
       movedSlip("Grill", await orderLine(tabId, newBill), "Table 51, Table 52", "Table 52", [
         "BURG × 1",
       ]),
+      movedSlip("Grill", await justOrderLine(tabId), "Table 51, Table 52", "Table 51", [
+        "FLAN × 1",
+      ]),
     ]);
   });
 
-  it("a whole bill's dishes are told; a staying bill's are not", async () => {
+  it("tells the kitchen about the leaving and staying bills", async () => {
     const { v, grill, leave, partyId, tabId } = await twoTables(51, 52);
     await order(v, tabId, "Burger", "Flan");
     const second = await split(v, partyId, tabId, [2]);
@@ -1141,15 +1164,19 @@ describe("A803 split: what the kitchen is told", () => {
     const numbers = await numbersOf([second]);
     expect((await noticesOf([tabId, second])).slice(earlier)).toEqual([
       { workingOrderId: second, kind: "moved", lineName: "FLAN", movedTo: "Table 52" },
+      { workingOrderId: tabId, kind: "moved", lineName: "BURG", movedTo: "Table 51" },
     ]);
     expect(await slipsSince(grill, before)).toEqual([
       movedSlip("Grill", `Pedido ${numbers.get(second)}`, "Table 51, Table 52", "Table 52", [
         "FLAN × 1",
       ]),
+      movedSlip("Grill", await justOrderLine(tabId), "Table 51, Table 52", "Table 51", [
+        "BURG × 1",
+      ]),
     ]);
   });
 
-  it("two sources give one slip each, each under the order number the dish was sent on", async () => {
+  it("prints the order number for each source and the dish left behind", async () => {
     const { v, grill, leave, partyId, tabId } = await twoTables(51, 52);
     await order(v, tabId, "Burger", "Flan", "Paella");
     const second = await split(v, partyId, tabId, [2]);
@@ -1167,6 +1194,7 @@ describe("A803 split: what the kitchen is told", () => {
     expect((await noticesOf([tabId, second, newBill])).slice(earlier)).toEqual([
       { workingOrderId: newBill, kind: "moved", lineName: "BURG", movedTo: "Table 52" },
       { workingOrderId: newBill, kind: "moved", lineName: "FLAN", movedTo: "Table 52" },
+      { workingOrderId: tabId, kind: "moved", lineName: "PAELLA", movedTo: "Table 51" },
     ]);
     expect(await slipsSince(grill, before)).toEqual([
       movedSlip("Grill", await orderLine(tabId, newBill), "Table 51, Table 52", "Table 52", [
@@ -1175,10 +1203,13 @@ describe("A803 split: what the kitchen is told", () => {
       movedSlip("Grill", await orderLine(second, newBill), "Table 51, Table 52", "Table 52", [
         "FLAN × 1",
       ]),
+      movedSlip("Grill", await justOrderLine(tabId), "Table 51, Table 52", "Table 51", [
+        "PAELLA × 1",
+      ]),
     ]);
   });
 
-  it("nothing selected tells the kitchen nothing", async () => {
+  it("a split without a bill tells the kitchen where the food stays", async () => {
     const { v, grill, leave, partyId, tabId } = await twoTables(51, 52);
     await order(v, tabId, "Burger");
     const before = (await printedBy(grill)).length;
@@ -1186,8 +1217,14 @@ describe("A803 split: what the kitchen is told", () => {
 
     await splitPicked(v, partyId, leave, { wholeBillIds: [], loose: [] });
 
-    expect(await noticesOf([tabId])).toEqual([]);
-    expect(await slipsSince(grill, before)).toEqual([]);
+    expect(await noticesOf([tabId])).toEqual([
+      { workingOrderId: tabId, kind: "moved", lineName: "BURG", movedTo: "Table 51" },
+    ]);
+    expect(await slipsSince(grill, before)).toEqual([
+      movedSlip("Grill", await justOrderLine(tabId), "Table 51, Table 52", "Table 51", [
+        "BURG × 1",
+      ]),
+    ]);
   });
 
   it("a staying dish whose paper's every name has gone is told, from that name to what it now reads", async () => {
@@ -1208,7 +1245,7 @@ describe("A803 split: what the kitchen is told", () => {
     ]);
   });
 
-  describe("a staying dish with one name of its paper left is not told", () => {
+  describe("a staying dish gets a slip even when its name survives", () => {
     it("a group whose name survives the split", async () => {
       const { v, grill, stay, leave, partyId, tabId } = await twoTables(51, 52);
       const third = await v.table("Table 53");
@@ -1220,20 +1257,23 @@ describe("A803 split: what the kitchen is told", () => {
 
       await splitPicked(v, partyId, leave, { wholeBillIds: [], loose: [] });
 
-      expect(await noticesOf([tabId])).toEqual([]);
-      expect(await slipsSince(grill, before)).toEqual([]);
-    });
-
-    it("plain Table 51 and 52, down to Table 51", async () => {
-      const { v, grill, leave, partyId, tabId } = await twoTables(51, 52);
-      await order(v, tabId, "Burger");
-      const before = (await printedBy(grill)).length;
-      expect(before).toBeGreaterThan(0);
-
-      await splitPicked(v, partyId, leave, { wholeBillIds: [], loose: [] });
-
-      expect(await noticesOf([tabId])).toEqual([]);
-      expect(await slipsSince(grill, before)).toEqual([]);
+      expect(await noticesOf([tabId])).toEqual([
+        {
+          workingOrderId: tabId,
+          kind: "moved",
+          lineName: "BURG",
+          movedTo: "Terrace (Table 51, Table 53)",
+        },
+      ]);
+      expect(await slipsSince(grill, before)).toEqual([
+        movedSlip(
+          "Grill",
+          await justOrderLine(tabId),
+          "Terrace (Table 51, Table 52, Table 53)",
+          "Terrace (Table 51, Table 53)",
+          ["BURG × 1"],
+        ),
+      ]);
     });
   });
 
@@ -1261,7 +1301,7 @@ describe("A803 split: what the kitchen is told", () => {
     ]);
   });
 
-  it("a paper that printed no name is not told", async () => {
+  it("an unchanged set of tables without a previous name needs no slip", async () => {
     const { v, partyId, tabId } = await twoTables(51, 52);
     await order(v, tabId, "Burger");
     const earlier = await noticesOf([tabId]);
@@ -1269,7 +1309,7 @@ describe("A803 split: what the kitchen is told", () => {
     await inTx(v, async (tx) => {
       const work = (await readPartiesSentWork(tx, [partyId])).get(tabId)!;
       const noName = { ...work, places: { ...work.places, names: [] } };
-      await enqueueMovedSlipsForNamesGone(tx, v.cfg, new Map([[tabId, noName]]), new Map());
+      await enqueueMovedSlipsFor(tx, v.cfg, new Map([[tabId, noName]]));
     });
 
     expect(earlier).toEqual([]);
@@ -1327,7 +1367,7 @@ describe("A803 split: what the kitchen is told", () => {
     ]);
   });
 
-  describe("a staying dish is told by what its own paper printed", () => {
+  describe("a split names the remaining tables regardless of earlier tickets", () => {
     /** Ann at Table `first` alone, a printing station for every dish. */
     async function oneTable(first: number) {
       const v = await setupPartyVenue(db);
@@ -1336,9 +1376,6 @@ describe("A803 split: what the kitchen is told", () => {
       const anna = await seat(v, firstTable);
       return { v, grill, first: firstTable, ...anna };
     }
-
-    const justOrderLine = async (billId: string) =>
-      `Pedido ${(await numbersOf([billId])).get(billId)}`;
 
     it("a dish sent before a table joined is told when the only table on its ticket leaves", async () => {
       const { v, grill, first, partyId, tabId } = await oneTable(201);
@@ -1388,7 +1425,7 @@ describe("A803 split: what the kitchen is told", () => {
       ]);
     });
 
-    it("control: a dish sent after the join is not told, the other table being on its ticket", async () => {
+    it("a dish sent after the join gets the remaining table", async () => {
       const { v, grill, first, partyId, tabId } = await oneTable(203);
       await join(v, partyId, await v.table("Table 204"));
       await orderForParty(v, partyId, ["Burger"], tabId);
@@ -1399,8 +1436,14 @@ describe("A803 split: what the kitchen is told", () => {
 
       await splitPicked(v, partyId, first, { wholeBillIds: [], loose: [] });
 
-      expect(await noticesOf([tabId])).toEqual([]);
-      expect(await slipsSince(grill, before)).toEqual([]);
+      expect(await noticesOf([tabId])).toEqual([
+        { workingOrderId: tabId, kind: "moved", lineName: "BURG", movedTo: "Table 204" },
+      ]);
+      expect(await slipsSince(grill, before)).toEqual([
+        movedSlip("Grill", await justOrderLine(tabId), "Table 203, Table 204", "Table 204", [
+          "BURG × 1",
+        ]),
+      ]);
     });
 
     it("a table that left in the same millisecond a floor pass wrote its slip is not on that slip's paper", async () => {
@@ -1444,7 +1487,7 @@ describe("A803 split: what the kitchen is told", () => {
       ]);
     });
 
-    it("one bill holding a dish from before a join and one from after tells only the first, on one slip", async () => {
+    it("one slip lists dishes from before and after the join", async () => {
       const { v, grill, first, partyId, tabId } = await oneTable(207);
       await orderForParty(v, partyId, ["Burger"], tabId);
       await join(v, partyId, await v.table("Table 208"));
@@ -1460,15 +1503,19 @@ describe("A803 split: what the kitchen is told", () => {
 
       expect(await noticesOf([tabId])).toEqual([
         { workingOrderId: tabId, kind: "moved", lineName: "BURG", movedTo: "Table 208" },
+        { workingOrderId: tabId, kind: "moved", lineName: "FLAN", movedTo: "Table 208" },
       ]);
       expect(await slipsSince(grill, before)).toEqual([
         movedSlip("Grill", await justOrderLine(tabId), "Table 207, Table 208", "Table 208", [
+          `${kitchenTicketWords("es").group} 1`,
           "BURG × 1",
+          `${kitchenTicketWords("es").group} 2`,
+          "FLAN × 1",
         ]),
       ]);
     });
 
-    it("that same bill losing the table that joined tells neither dish", async () => {
+    it("losing the table that joined also lists both dishes", async () => {
       const { v, grill, partyId, tabId } = await oneTable(209);
       await orderForParty(v, partyId, ["Burger"], tabId);
       const second = await v.table("Table 210");
@@ -1480,11 +1527,21 @@ describe("A803 split: what the kitchen is told", () => {
 
       await splitPicked(v, partyId, second, { wholeBillIds: [], loose: [] });
 
-      expect(await noticesOf([tabId])).toEqual([]);
-      expect(await slipsSince(grill, before)).toEqual([]);
+      expect(await noticesOf([tabId])).toEqual([
+        { workingOrderId: tabId, kind: "moved", lineName: "BURG", movedTo: "Table 209" },
+        { workingOrderId: tabId, kind: "moved", lineName: "FLAN", movedTo: "Table 209" },
+      ]);
+      expect(await slipsSince(grill, before)).toEqual([
+        movedSlip("Grill", await justOrderLine(tabId), "Table 209, Table 210", "Table 209", [
+          `${kitchenTicketWords("es").group} 1`,
+          "BURG × 1",
+          `${kitchenTicketWords("es").group} 2`,
+          "FLAN × 1",
+        ]),
+      ]);
     });
 
-    it("a table that joined in the same millisecond the dish was sent counts as on its ticket", async () => {
+    it("a simultaneous join and send still gets a slip on splitting", async () => {
       const { v, grill, first, partyId, tabId } = await oneTable(212);
       await order(v, tabId, "Burger");
       const second = await v.table("Table 213");
@@ -1503,8 +1560,14 @@ describe("A803 split: what the kitchen is told", () => {
 
       await splitPicked(v, partyId, first, { wholeBillIds: [], loose: [] });
 
-      expect(await noticesOf([tabId])).toEqual([]);
-      expect(await slipsSince(grill, before)).toEqual([]);
+      expect(await noticesOf([tabId])).toEqual([
+        { workingOrderId: tabId, kind: "moved", lineName: "BURG", movedTo: "Table 213" },
+      ]);
+      expect(await slipsSince(grill, before)).toEqual([
+        movedSlip("Grill", await justOrderLine(tabId), "Table 212, Table 213", "Table 213", [
+          "BURG × 1",
+        ]),
+      ]);
     });
 
     it("a table that had left before the dish was sent and came back after is not on its ticket", async () => {
@@ -1534,7 +1597,7 @@ describe("A803 split: what the kitchen is told", () => {
       ]);
     });
 
-    describe("a dish told once goes by what the slip said", () => {
+    describe("another split after a move", () => {
       /** Burger sent at Table `first`, Table `first + 1` joined, Table `first` split off and told. */
       async function toldOnce(first: number) {
         const table = await oneTable(first);
@@ -1550,13 +1613,20 @@ describe("A803 split: what the kitchen is told", () => {
         return { ...table, kept, third, before };
       }
 
-      it("is not told again when a later table leaves and the slip's table stays", async () => {
+      it("repeats the destination when a later table leaves", async () => {
         const { v, grill, partyId, tabId, third, before } = await toldOnce(214);
 
         await splitPicked(v, partyId, third, { wholeBillIds: [], loose: [] });
 
-        expect(await noticesOf([tabId])).toHaveLength(1);
-        expect(await slipsSince(grill, before)).toEqual([]);
+        expect(await noticesOf([tabId])).toEqual([
+          { workingOrderId: tabId, kind: "moved", lineName: "BURG", movedTo: "Table 215" },
+          { workingOrderId: tabId, kind: "moved", lineName: "BURG", movedTo: "Table 215" },
+        ]);
+        expect(await slipsSince(grill, before)).toEqual([
+          movedSlip("Grill", await justOrderLine(tabId), "Table 215, Table 216", "Table 215", [
+            "BURG × 1",
+          ]),
+        ]);
       });
 
       it("is told again when the table the slip named leaves", async () => {
@@ -1575,7 +1645,7 @@ describe("A803 split: what the kitchen is told", () => {
         ]);
       });
 
-      it("a slip for one dish says nothing of another dish on the bill", async () => {
+      it("lists both dishes even if only one had a previous slip", async () => {
         const { v, grill, first, partyId, tabId } = await oneTable(220);
         await order(v, tabId, "Burger", "Flan");
         const flans = await split(v, partyId, tabId, [2]);
@@ -1597,10 +1667,12 @@ describe("A803 split: what the kitchen is told", () => {
 
         expect((await noticesOf([tabId])).slice(1)).toEqual([
           { workingOrderId: tabId, kind: "moved", lineName: "BURG", movedTo: "Table 221" },
+          { workingOrderId: tabId, kind: "moved", lineName: "FLAN", movedTo: "Table 221" },
         ]);
         expect(await slipsSince(grill, before)).toEqual([
           movedSlip("Grill", await justOrderLine(tabId), "Table 220, Table 221", "Table 221", [
             "BURG × 1",
+            "FLAN × 1",
           ]),
         ]);
       });
@@ -1634,7 +1706,7 @@ describe("A803 split: what the kitchen is told", () => {
         return { v, grill, burgerTable, flanTable, into, burgers, flans, before };
       }
 
-      it("the table of the party that was combined away leaves: only its dish is told", async () => {
+      it("both bills stay when the incoming table leaves", async () => {
         const { v, grill, burgerTable, into, burgers, flans, flanTable, before } =
           await combined(222);
 
@@ -1642,25 +1714,33 @@ describe("A803 split: what the kitchen is told", () => {
 
         expect(await noticesOf([burgers, flans])).toEqual([
           { workingOrderId: burgers, kind: "moved", lineName: "BURG", movedTo: "Table 223" },
+          { workingOrderId: flans, kind: "moved", lineName: "FLAN", movedTo: "Table 223" },
         ]);
         expect(await slipsSince(grill, before)).toEqual([
           movedSlip("Grill", await justOrderLine(burgers), "Table 223, Table 222", "Table 223", [
             "BURG × 1",
           ]),
+          movedSlip("Grill", await justOrderLine(flans), "Table 223, Table 222", "Table 223", [
+            "FLAN × 1",
+          ]),
         ]);
         expect(await activeTablesOf(v, into)).toEqual([flanTable]);
       });
 
-      it("the table of the party that took the guests leaves: only its dish is told", async () => {
+      it("both bills stay when the receiving table leaves", async () => {
         const { v, grill, burgerTable, flanTable, into, burgers, flans, before } =
           await combined(224);
 
         await splitPicked(v, into, flanTable, { wholeBillIds: [], loose: [] });
 
         expect(await noticesOf([burgers, flans])).toEqual([
+          { workingOrderId: burgers, kind: "moved", lineName: "BURG", movedTo: "Table 224" },
           { workingOrderId: flans, kind: "moved", lineName: "FLAN", movedTo: "Table 224" },
         ]);
         expect(await slipsSince(grill, before)).toEqual([
+          movedSlip("Grill", await justOrderLine(burgers), "Table 225, Table 224", "Table 224", [
+            "BURG × 1",
+          ]),
           movedSlip("Grill", await justOrderLine(flans), "Table 225, Table 224", "Table 224", [
             "FLAN × 1",
           ]),
@@ -1669,7 +1749,7 @@ describe("A803 split: what the kitchen is told", () => {
       });
     });
 
-    describe("a dish of a party combined into another is told the first time a table on that party's list leaves", () => {
+    describe("splitting a combined party", () => {
       /** `partyId` takes `tableId` from the party at it, which combines that party into this one. */
       async function joinTaken(v: PartyVenue, partyId: string, tableId: string, holder: string) {
         await nextMillisecond();
@@ -1886,7 +1966,7 @@ describe("A803 split: what the kitchen is told", () => {
         ]);
       });
 
-      it("control: its first table left before the send, the other party's table leaves and the ticket's table stays: not told", async () => {
+      it("the table on the ticket stays when the other party leaves", async () => {
         const { v, grill, first, partyId: from, tabId } = await oneTable(563);
         const ticketed = await v.table("Table 564");
         await join(v, from, ticketed);
@@ -1900,8 +1980,14 @@ describe("A803 split: what the kitchen is told", () => {
 
         await splitPicked(v, into, otherTable, { wholeBillIds: [], loose: [] });
 
-        expect(await noticesOf([tabId])).toEqual([]);
-        expect(await slipsSince(grill, before)).toEqual([]);
+        expect(await noticesOf([tabId])).toEqual([
+          { workingOrderId: tabId, kind: "moved", lineName: "BURG", movedTo: "Table 564" },
+        ]);
+        expect(await slipsSince(grill, before)).toEqual([
+          movedSlip("Grill", await justOrderLine(tabId), "Table 565, Table 564", "Table 564", [
+            "BURG × 1",
+          ]),
+        ]);
       });
 
       it("its first table left after the send and before the combine, the ticket's other table leaves: told", async () => {
@@ -1914,13 +2000,16 @@ describe("A803 split: what the kitchen is told", () => {
         await lastTicketReads(grill, "Table 570, Table 571");
         await nextMillisecond();
         await splitPicked(v, from, first, { wholeBillIds: [], loose: [] });
-        expect(await noticesOf([tabId])).toEqual([]);
+        expect(await noticesOf([tabId])).toEqual([
+          { workingOrderId: tabId, kind: "moved", lineName: "BURG", movedTo: "Table 571" },
+        ]);
         await joinTaken(v, into, ticketed, from);
         const before = (await printedBy(grill)).length;
 
         await splitPicked(v, into, ticketed, { wholeBillIds: [], loose: [] });
 
         expect(await noticesOf([tabId])).toEqual([
+          { workingOrderId: tabId, kind: "moved", lineName: "BURG", movedTo: "Table 571" },
           { workingOrderId: tabId, kind: "moved", lineName: "BURG", movedTo: "Table 572" },
         ]);
         expect(await slipsSince(grill, before)).toEqual([
@@ -2074,7 +2163,7 @@ describe("A803 split: what the kitchen is told", () => {
         ]);
       });
 
-      it("a table not on the list leaves: not told, whether it is the other party's or joined after the combine", async () => {
+      it("each departing table triggers an update after combining", async () => {
         const { v, grill, first, partyId: from, tabId } = await oneTable(535);
         await orderForParty(v, from, ["Burger"], tabId);
         const otherPartys = await v.table("Table 536");
@@ -2087,8 +2176,27 @@ describe("A803 split: what the kitchen is told", () => {
         await splitPicked(v, into, joinedAfter, { wholeBillIds: [], loose: [] });
         await splitPicked(v, into, otherPartys, { wholeBillIds: [], loose: [] });
 
-        expect(await noticesOf([tabId])).toEqual([]);
-        expect(await slipsSince(grill, before)).toEqual([]);
+        expect(await noticesOf([tabId])).toEqual([
+          {
+            workingOrderId: tabId,
+            kind: "moved",
+            lineName: "BURG",
+            movedTo: "Table 536, Table 535",
+          },
+          { workingOrderId: tabId, kind: "moved", lineName: "BURG", movedTo: "Table 535" },
+        ]);
+        expect(await slipsSince(grill, before)).toEqual([
+          movedSlip(
+            "Grill",
+            await justOrderLine(tabId),
+            "Table 536, Table 535, Table 537",
+            "Table 536, Table 535",
+            ["BURG × 1"],
+          ),
+          movedSlip("Grill", await justOrderLine(tabId), "Table 536, Table 535", "Table 535", [
+            "BURG × 1",
+          ]),
+        ]);
       });
 
       it("a listed table leaves and the group it sat in keeps its name: told, its ticket naming the table alone", async () => {
@@ -2124,7 +2232,7 @@ describe("A803 split: what the kitchen is told", () => {
         ]);
       });
 
-      it("told once for the same paper: after that a table on the slip goes by the slip, and a table not on it tells nothing", async () => {
+      it("successive splits name the tables left at each step", async () => {
         const { v, grill, first, partyId: from, tabId } = await oneTable(530);
         await orderForParty(v, from, ["Burger"], tabId);
         const listed = await v.table("Table 531");
@@ -2143,8 +2251,23 @@ describe("A803 split: what the kitchen is told", () => {
         await splitPicked(v, into, notOnSlip, { wholeBillIds: [], loose: [] });
         await splitPicked(v, into, first, { wholeBillIds: [], loose: [] });
 
-        expect(await noticesOf([tabId])).toHaveLength(1);
-        expect(await slipsSince(grill, before)).toEqual([]);
+        expect((await noticesOf([tabId])).map((notice) => notice.movedTo)).toEqual([
+          "Table 532, Table 530",
+          "Table 532, Table 530",
+          "Table 532",
+        ]);
+        expect(await slipsSince(grill, before)).toEqual([
+          movedSlip(
+            "Grill",
+            await justOrderLine(tabId),
+            "Table 532, Table 530, Table 533",
+            "Table 532, Table 530",
+            ["BURG × 1"],
+          ),
+          movedSlip("Grill", await justOrderLine(tabId), "Table 532, Table 530", "Table 532", [
+            "BURG × 1",
+          ]),
+        ]);
 
         await join(v, into, await v.table("Table 534"));
 
@@ -2152,16 +2275,18 @@ describe("A803 split: what the kitchen is told", () => {
 
         expect((await noticesOf([tabId])).map((notice) => notice.movedTo)).toEqual([
           "Table 532, Table 530",
+          "Table 532, Table 530",
+          "Table 532",
           "Table 534",
         ]);
-        expect(await slipsSince(grill, before)).toEqual([
+        expect(await slipsSince(grill, before + 2)).toEqual([
           movedSlip("Grill", await justOrderLine(tabId), "Table 532, Table 534", "Table 534", [
             "BURG × 1",
           ]),
         ]);
       });
 
-      it("told once, the dish goes by the slip and is not told when another table leaves", async () => {
+      it("a second departure updates the destination again", async () => {
         const { v, grill, first, partyId: from, tabId } = await oneTable(590);
         await orderForParty(v, from, ["Burger"], tabId);
         const later = await v.table("Table 591");
@@ -2174,12 +2299,24 @@ describe("A803 split: what the kitchen is told", () => {
 
         await splitPicked(v, into, later, { wholeBillIds: [], loose: [] });
 
-        expect(await noticesOf([tabId])).toHaveLength(1);
-        expect(await slipsSince(grill, before)).toEqual([]);
+        expect(await noticesOf([tabId])).toEqual([
+          {
+            workingOrderId: tabId,
+            kind: "moved",
+            lineName: "BURG",
+            movedTo: "Table 592, Table 591",
+          },
+          { workingOrderId: tabId, kind: "moved", lineName: "BURG", movedTo: "Table 592" },
+        ]);
+        expect(await slipsSince(grill, before)).toEqual([
+          movedSlip("Grill", await justOrderLine(tabId), "Table 592, Table 591", "Table 592", [
+            "BURG × 1",
+          ]),
+        ]);
       });
     });
 
-    it("a dish its combined-away party held and fired after the combine goes by the tables at that firing", async () => {
+    it("includes a dish fired after combining parties", async () => {
       const { v, grill, first, partyId: from, tabId } = await oneTable(233);
       await burgerAndHeldPaella(v, from, tabId);
       const flanTable = await v.table("Table 234");
@@ -2215,6 +2352,7 @@ describe("A803 split: what the kitchen is told", () => {
 
       expect(await noticesOf([tabId])).toEqual([
         { workingOrderId: tabId, kind: "moved", lineName: "BURG", movedTo: "Table 234" },
+        { workingOrderId: tabId, kind: "moved", lineName: "PAELLA", movedTo: "Table 234" },
       ]);
     });
 
@@ -2258,7 +2396,7 @@ describe("A803 split: what the kitchen is told", () => {
         ]);
       });
 
-      it("a held dish fired after the join is not told, its fire ticket naming the other table", async () => {
+      it("a dish fired after the join appears alongside the first dish", async () => {
         const { v, grill, firstTable, partyId, tabId } = await heldThenJoined(228);
         const [{ groupId }] = (await db
           .select({ groupId: workingOrderLines.groupId })
@@ -2283,16 +2421,20 @@ describe("A803 split: what the kitchen is told", () => {
 
         expect(await noticesOf([tabId])).toEqual([
           { workingOrderId: tabId, kind: "moved", lineName: "BURG", movedTo: "Table 229" },
+          { workingOrderId: tabId, kind: "moved", lineName: "PAELLA", movedTo: "Table 229" },
         ]);
         expect(await slipsSince(grill, before)).toEqual([
           movedSlip("Grill", await justOrderLine(tabId), "Table 228, Table 229", "Table 229", [
+            `${kitchenTicketWords("es").group} 1`,
             "BURG × 1",
+            `${kitchenTicketWords("es").group} 2`,
+            "PAELLA × 1",
           ]),
         ]);
       });
     });
 
-    it("a dish whose ticket printed a joined table's own group name goes by that name", async () => {
+    it("names the group left after the third table leaves", async () => {
       const { v, grill, first, partyId, tabId } = await oneTable(230);
       const second = await v.table("Table 231");
       const third = await v.table("Table 232");
@@ -2305,8 +2447,14 @@ describe("A803 split: what the kitchen is told", () => {
 
       await splitPicked(v, partyId, third, { wholeBillIds: [], loose: [] });
 
-      expect(await noticesOf([tabId])).toEqual([]);
-      expect(await slipsSince(grill, before)).toEqual([]);
+      expect(await noticesOf([tabId])).toEqual([
+        { workingOrderId: tabId, kind: "moved", lineName: "BURG", movedTo: "Terrace" },
+      ]);
+      expect(await slipsSince(grill, before)).toEqual([
+        movedSlip("Grill", await justOrderLine(tabId), "Terrace, Table 232", "Terrace", [
+          "BURG × 1",
+        ]),
+      ]);
     });
   });
 
@@ -3415,7 +3563,7 @@ describe("a moved dish keeps its kitchen state and is not sent again (owner, 202
     ]);
   });
 
-  it("Split table: the leaving bill's Burger stays ready on the Grill screen and only a MOVED slip prints", async () => {
+  it("Split table keeps the Burger ready and prints both destinations", async () => {
     const v = await setupPartyVenue(db);
     const grill = await stationWithPrinter(v, "Grill", ["Burger", "Paella"]);
     const table303 = await v.table("Table 303");
@@ -3437,6 +3585,9 @@ describe("a moved dish keeps its kitchen state and is not sent again (owner, 202
     expect(await slipsSince(grill, printed)).toEqual([
       movedSlip("Grill", `Pedido ${numbers.get(leaving)}`, "Table 303, Table 304", "Table 304", [
         "BURG × 1",
+      ]),
+      movedSlip("Grill", await justOrderLine(tabId), "Table 303, Table 304", "Table 303", [
+        "PAELLA × 1",
       ]),
     ]);
   });

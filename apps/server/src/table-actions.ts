@@ -42,12 +42,7 @@ import {
 import { VENUE_SERVICE } from "./modules.js";
 import { withMovedSlips, type SlipsLater } from "./moved-slips.js";
 import { moveBillDraftsToParty, moveDraftsToParty } from "./order-drafts.js";
-import {
-  enqueueMovedSlipsFor,
-  enqueueMovedSlipsForNamesGone,
-  enqueueMovedSlipsOnto,
-  readNamesOnPaper,
-} from "./kitchen-ticket-moves.js";
+import { enqueueMovedSlipsFor, enqueueMovedSlipsOnto } from "./kitchen-ticket-moves.js";
 import { readPartiesSentWork } from "./kitchen-ticket-paper.js";
 import { refreshSharedWarnings } from "./kitchen-allergy.js";
 import { inheritKitchenNote } from "./order-kitchen-note.js";
@@ -446,7 +441,6 @@ export async function splitTable(
   const sentWork = await readPartiesSentWork(tx, [partyId]);
   const wholeIds = new Set(wholeBillIds);
   const notWhole = new Map([...sentWork].filter(([billId]) => !wholeIds.has(billId)));
-  const namesOnPaper = await readNamesOnPaper(tx, notWhole, tableId);
   await leaveTables(tx, [tableId]);
   const [table] = await tx
     .select({ zoneId: diningTables.zoneId })
@@ -554,7 +548,7 @@ export async function splitTable(
       newBill,
       looseMoves.map(({ billId }) => sentWork.get(billId) ?? null),
     );
-  await enqueueMovedSlipsForNamesGone(tx, cfg, notWhole, namesOnPaper);
+  await enqueueMovedSlipsFor(tx, cfg, notWhole);
   await updatePartyBookings(tx, partyId);
   await updatePartyBookings(tx, newParty);
   return {

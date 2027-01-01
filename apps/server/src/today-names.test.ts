@@ -493,17 +493,19 @@ describe("a table split off a group renamed for today, as the kitchen sees it", 
     expect(slips.filter((s) => s.includes(fromTo(name, nine)))).toHaveLength(1);
   });
 
-  it("Table 9 split off an unnamed group with no bill prints no MOVED slip: Counter 6's name is still on the paper", async () => {
+  it("Table 9 split off an unnamed group with no bill prints the remaining destination", async () => {
     const { table, guests } = await seatedPair(null);
     const sent = await jobsFrom(() => orderForParty(v, guests.partyId, ["Burger"], guests.tabId));
     expect(sent.length).toBeGreaterThan(0);
 
     const printed = await jobsFrom(() => splitTableOff(guests.partyId, table.t9!, null));
 
-    expect(printed.filter(isMovedSlip)).toEqual([]);
+    expect(printed.filter(isMovedSlip).map((lines) => lines.join(" "))).toEqual([
+      expect.stringContaining(prepareText(`A:  ${await labelOf(table.c6!)}`)),
+    ]);
   });
 
-  it("Table 9 split off an unnamed group taking a bill prints one MOVED slip, for the bill that left", async () => {
+  it("Table 9 split off an unnamed group taking a bill prints both destinations", async () => {
     const { table, guests } = await seatedPair(null);
     await orderForParty(v, guests.partyId, ["Burger", "Burger"], guests.tabId);
     const second = await split(v, guests.partyId, guests.tabId, [2]);
@@ -513,6 +515,7 @@ describe("a table split off a group renamed for today, as the kitchen sees it", 
     const slips = printed.filter(isMovedSlip).map((lines) => lines.join(" "));
     expect(slips).toEqual([
       expect.stringContaining(prepareText(`A:  ${await labelOf(table.t9!)}`)),
+      expect.stringContaining(prepareText(`A:  ${await labelOf(table.c6!)}`)),
     ]);
   });
 });
