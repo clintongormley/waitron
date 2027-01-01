@@ -449,7 +449,8 @@ export async function refundPayment(
             : 0;
         if (
           advanceSaleId !== null &&
-          !req.keptTip &&
+          // A tip is on no receipt, so giving it back alone corrects none.
+          applied > 0 &&
           advanceCorrectionId === undefined &&
           !guestAdvance &&
           !reopenedAdvance &&

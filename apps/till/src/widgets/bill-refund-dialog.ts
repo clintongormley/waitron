@@ -67,6 +67,7 @@ import {
   REASON_MAX,
   moneyPlus,
   refundableOf,
+  refundableOnReopened,
   typedAmount,
   type DialogRefusal,
   type RefundAsk,
@@ -523,7 +524,7 @@ export class TillBillRefundDialog extends LitElement {
   }
 
   #left(): { applied: string; tip: string; total: string } {
-    const left = { ...refundableOf(this.payment) };
+    const left = { ...(this.overpaid ? refundableOf : refundableOnReopened)(this.payment) };
     if (this.overpaid?.destinations) left.applied = this.overpaid.excess;
     const most = this.overpaid ? this.overpaid.excessOnly && this.overpaid.excess : this.#excess;
     if (most) {

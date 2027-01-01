@@ -101,3 +101,35 @@ it.each([
     expect((await reopenInPlace(venue, tabId)).json.code).toBe("bill.closed_at_zero");
   },
 );
+
+/** A €30.00 table whose guest paid €20.00 by card, with a €27.00 tip, on their own receipt. */
+async function ownReceiptWithTip() {
+  const { tabId } = await bills.seatedWith(venue, "Octopus", "Croquettes");
+  const how = { method: "card", tip: "27.00", ownReceipt: true } as const;
+  return { tabId, ownId: await bills.takeContribution(venue, tabId, "20.00", how) };
+}
+
+it("gives back the tip alone of a guest's own receipt, before the bill is paid and once it is reopened, filing nothing", async () => {
+  const open = await ownReceiptWithTip();
+  const owing = await read(open.tabId);
+  ok(await refund(open.tabId, open.ownId, "0.00", { tip: "27.00" }));
+  expect(await read(open.tabId)).toEqual({ ...owing, tips: "0.00" });
+
+  const { tabId, ownId } = await ownReceiptWithTip();
+  await bills.takeContribution(venue, tabId, "10.00");
+  const closed = await read(tabId);
+  expect(closed).toMatchObject({ ...paidExactly, total: "30.00", tips: "27.00", corrected: [] });
+  await reopen(tabId);
+  const reopened = await read(tabId);
+  for (const [applied, tip, code] of [
+    ["5.00", "0.00", "advance.taken_off_final_invoice"],
+    ["20.00", "27.00", "advance.taken_off_final_invoice"],
+    ["0.00", "27.01", "bill.refund_exceeds_payment"],
+  ] as const)
+    expect((await refund(tabId, ownId, applied, { tip })).json.code).toBe(code);
+  expect(await read(tabId)).toEqual(reopened);
+
+  ok(await refund(tabId, ownId, "0.00", { tip: "27.00" }));
+  await closeUnchanged(tabId);
+  expect(await read(tabId)).toEqual({ ...closed, tips: "0.00" });
+});
