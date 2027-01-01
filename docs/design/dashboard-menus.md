@@ -53,6 +53,19 @@ there; the list at the top of its Patterns says which file holds which. Who deci
   or diets are unsaved, the strip stays and Update now is switched off. There is no strip on a new
   product, in a variant's own window, or when only a scheduled version differs. Patch live menu has no
   allergens or diets.
+- **Patch live menu:** a plain window with no drawing of its own. It keeps the version it opened on
+  and says nothing when another version goes live meanwhile. Put live now puts the corrections on
+  whatever is live then. Every section name, in every language, and every section photo can be
+  corrected, also inside an included folder; no field is greyed out. Review lists each change as old
+  → new, then says "The next publish puts the old values back unless you also correct the menu or the
+  products." («La próxima publicación volverá a poner los valores anteriores, salvo que los corrijas
+  también en la carta o en los productos.»)
+  A correction that no longer fits the live menu is left out. After the window closes, the amber
+  floating box just below the list's headings names the menu, the item and the field: "[menu]: the
+  other corrections are live. Not applied: [item] ([field])." («[menu]: las demás correcciones están
+  publicadas. Sin aplicar: [item] ([field]).») When none was applied: "[menu]: no corrections
+  applied. Not applied: [item] ([field])." («[menu]: no se ha aplicado ninguna corrección. Sin
+  aplicar: [item] ([field]).») It stays until ✕, the next action on the list or opening a menu.
 - **Extras and Options:** `mockups/2026-11-28-extras-options/modifiers-look-*`. Spec:
   `2026-11-28-extras-and-options-pages.md` §3. Approved 28 Nov. Set aside:
   `modifiers-look-page-options-phone.png`; on a phone, "Dashboard lists on a phone" ([dashboard.md](dashboard.md)) and #5859's
