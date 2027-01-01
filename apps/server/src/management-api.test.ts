@@ -1550,7 +1550,7 @@ describe("/management-api/stations (KDS-1 config)", () => {
     expect(await dup.json()).toMatchObject({ error: { code: "station.name_taken" } });
   });
 
-  it("POST body-shape faults → 400 management.request_invalid (non-object, missing name, bad isDefault)", async () => {
+  it("POST body-shape faults → 400 management.request_invalid (non-object, missing name)", async () => {
     const nullBody = await req("/stations", { method: "POST", body: "null" }, managerCookie);
     expect(nullBody.status).toBe(400);
     expect(await nullBody.json()).toMatchObject({
@@ -1561,30 +1561,24 @@ describe("/management-api/stations (KDS-1 config)", () => {
     expect(await arrayBody.json()).toMatchObject({
       error: { code: "management.request_invalid", params: { field: "body" } },
     });
-    const badDefault = await req(
-      "/stations",
-      { method: "POST", body: JSON.stringify({ name: unique("X"), isDefault: "yes" }) },
-      managerCookie,
-    );
-    expect(badDefault.status).toBe(400);
-    expect(await badDefault.json()).toMatchObject({
-      error: { code: "management.request_invalid", params: { field: "isDefault" } },
-    });
   });
 
-  it.each([true, false])("refuses isDefault %s on creation without writing", async (isDefault) => {
-    const before = await listStations();
-    const response = await req(
-      "/stations",
-      { method: "POST", body: JSON.stringify({ name: unique("Rejected"), isDefault }) },
-      managerCookie,
-    );
-    expect(response.status).toBe(400);
-    expect(await response.json()).toMatchObject({
-      error: { code: "management.request_invalid", params: { field: "isDefault" } },
-    });
-    expect(await listStations()).toEqual(before);
-  });
+  it.each([true, false, "yes"])(
+    "refuses isDefault %s without creating a station",
+    async (isDefault) => {
+      const before = await listStations();
+      const response = await req(
+        "/stations",
+        { method: "POST", body: JSON.stringify({ name: unique("Rejected"), isDefault }) },
+        managerCookie,
+      );
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({
+        error: { code: "management.request_invalid", params: { field: "isDefault" } },
+      });
+      expect(await listStations()).toEqual(before);
+    },
+  );
 
   async function makeDefault(id: string) {
     const swap = await req(`/stations/${id}/default`, { method: "POST" }, managerCookie);
