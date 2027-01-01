@@ -371,8 +371,7 @@ los que tiene este servidor. Si al principal le pueden faltar horas trabajadas, 
 y completo cualquier mes cerrado que toquen. Puede que el principal ya tenga algunos.
 
 Si la página no ofrece la descarga, este servidor aún no ha conectado con el nuevo principal desde
-que arrancó. Mantén los dos encendidos y conectados y vuelve a cargar la página: la descarga aparece
-cuando este servidor ha conectado con el nuevo principal.
+que arrancó. Mantén los dos encendidos y conectados y vuelve a cargar la página.
 
 Cuando alguien elige **Borrar y retirar** en el servidor principal, este servidor se borra. La página lo indica entonces, y el servidor se reinicia en breve en la primera
 página de la configuración, listo para [volver a unirse como servidor de

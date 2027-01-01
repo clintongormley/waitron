@@ -282,6 +282,27 @@ describe("the waiting page", () => {
     },
   );
 
+  it("moves the replaced box's open page on by itself once the box starts waiting, with no sign-in sent", async () => {
+    const browser = await chromium.launch({ headless: true });
+    try {
+      const tab = await browser.newPage();
+      tab.setDefaultTimeout(5000);
+      const html = renderRestrictedPage({ follow: true, returnState: null }, "en-GB", true);
+      const soon = html.replaceAll("setTimeout(ask, 5000)", "setTimeout(ask, 100)");
+      expect(soon).not.toBe(html);
+      let answer = { body: soon, headers: { "X-Waitron-Waiting": "replaced" } };
+      await tab.route("https://box.example/", (route) =>
+        route.fulfill({ contentType: "text/html", ...answer }),
+      );
+      await tab.goto("https://box.example/");
+      expect(await tab.locator("#old-box-data-email").count()).toBe(1);
+      answer = { body: "<h1>Waiting</h1>", headers: { "X-Waitron-Waiting": "1" } };
+      await expect.poll(() => tab.locator("h1").innerText(), { timeout: 5000 }).toBe("Waiting");
+    } finally {
+      await browser.close();
+    }
+  });
+
   it("leaves a partly filled form when the stopped box no longer accepts Take over", async () => {
     const page = openPage(
       async () => new Response(null, { headers: { "X-Waitron-Waiting": "replaced" } }),

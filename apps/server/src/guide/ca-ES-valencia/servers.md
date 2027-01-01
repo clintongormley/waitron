@@ -372,8 +372,7 @@ treballades, la pestanya **Jornada laboral** mostra els dies des de just abans d
 falta fins a l’últim, i sencer qualsevol mes tancat que toquen. Potser el principal ja en té alguns.
 
 Si la pàgina no oferix la descàrrega, este servidor encara no ha connectat amb el nou principal des que
-s’ha encés. Deixa tots dos encesos i connectats i torna a carregar la pàgina. La descàrrega apareix quan
-este servidor ha connectat amb el nou principal.
+s’ha encés. Deixa tots dos encesos i connectats i torna a carregar la pàgina.
 
 Quan algú tria **Esborra i trau del local** al principal, este servidor s’esborra.
 La pàgina t’ho indica i aviat torna a la configuració inicial per

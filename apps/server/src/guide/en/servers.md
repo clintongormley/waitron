@@ -338,8 +338,7 @@ hours, a **Working hours** tab lists the days from just before the first missing
 and the whole of any closed month they touch. The main box may already have some of them.
 
 If the page has no download, this box has not yet reached the new main box since it started. Keep
-both boxes switched on and connected, then reload the page: the download appears once this box has
-reached the new main box.
+both boxes switched on and connected, then reload the page.
 
 When someone chooses **Wipe and remove** on the main box, this box wipes itself. The
 page then says so, and the box restarts shortly on setup's first page, ready to [join again as a
