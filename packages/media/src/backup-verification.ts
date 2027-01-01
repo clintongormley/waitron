@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { compareBackupTables } from "@waitron/db";
+import { backupIdentifier, compareBackupTables, firstBackupRow, hasBackupTable } from "@waitron/db";
 import { sniffImageType } from "@waitron/menu";
 import type { BackupVerificationContribution } from "@waitron/module";
 import type { BackupQuery, BackupValue } from "@waitron/store";
@@ -42,20 +42,6 @@ export const MEDIA_BACKUP_VERIFICATION: BackupVerificationContribution = {
     return { status, checks: [{ code: "data", status }] };
   },
 };
-function ident(name: string): string {
-  return `"${name.replaceAll('"', '""')}"`;
-}
-async function first(query: BackupQuery, statement: string, values: readonly BackupValue[] = []) {
-  for await (const row of query.rows(statement, values)) return row;
-  return undefined;
-}
-async function has(query: BackupQuery, table: string): Promise<boolean> {
-  return (
-    (await first(query, "select name from sqlite_schema where type='table' and name=?", [
-      table,
-    ])) !== undefined
-  );
-}
 function digest(bytes: Uint8Array): string {
   return createHash("sha256").update(bytes).digest("hex");
 }
@@ -77,8 +63,8 @@ function integer(value: BackupValue | undefined, min: number, max: number): bool
     : typeof value === "number" && Number.isSafeInteger(value) && value >= min && value <= max;
 }
 async function checkMedia(query: BackupQuery): Promise<boolean> {
-  const images = await has(query, "media_images");
-  const blobs = await has(query, "media_blobs");
+  const images = await hasBackupTable(query, "media_images");
+  const blobs = await hasBackupTable(query, "media_blobs");
   if (blobs)
     for await (const row of query.rows("select * from media_blobs")) {
       if (
@@ -94,15 +80,19 @@ async function checkMedia(query: BackupQuery): Promise<boolean> {
       if (names === null || Object.values(names).some((value) => typeof value !== "string"))
         return false;
       const original = blobs
-        ? await first(query, "select format from media_blobs where hash=?", [row.original_hash!])
+        ? await firstBackupRow(query, "select format from media_blobs where hash=?", [
+            row.original_hash!,
+          ])
         : undefined;
       if (!original || row.filename !== `${row.original_hash}.${original.format}`) return false;
       if (
         row.source_hash !== null &&
         (!blobs ||
-          !(await first(query, "select 1 from media_blobs where hash=? and format='webp'", [
-            row.source_hash!,
-          ])))
+          !(await firstBackupRow(
+            query,
+            "select 1 from media_blobs where hash=? and format='webp'",
+            [row.source_hash!],
+          )))
       )
         return false;
       if (
@@ -128,7 +118,7 @@ async function checkMedia(query: BackupQuery): Promise<boolean> {
       typeof value === "string" &&
       images &&
       blobs &&
-      (await first(
+      (await firstBackupRow(
         query,
         `select 1 from media_images i join media_blobs b on b.hash=i.original_hash where i.${column}=?`,
         [value],
@@ -136,10 +126,10 @@ async function checkMedia(query: BackupQuery): Promise<boolean> {
     );
   }
   for (const holder of PHOTO_HOLDERS) {
-    if (!(await has(query, holder.table))) continue;
+    if (!(await hasBackupTable(query, holder.table))) continue;
     const retained = RETAINED_ONLY[`${holder.table}.${holder.column}` as PhotoHolderKey] ?? "";
     for await (const row of query.rows(
-      `select held.${ident(holder.column)} as value from ${ident(holder.table)} held ${retained}`,
+      `select held.${backupIdentifier(holder.column)} as value from ${backupIdentifier(holder.table)} held ${retained}`,
     ))
       if (!(await reference(holder.refersTo, row.value))) return false;
   }

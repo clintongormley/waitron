@@ -224,7 +224,7 @@ describe("staffing backup evidence", () => {
       run({
         wrap: (q) => ({
           async *rows(statement, values) {
-            if (statement.includes("order by")) throw failure;
+            if (statement === 'select * from "staffing_days"') throw failure;
             yield* q.rows(statement, values);
           },
         }),

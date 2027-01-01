@@ -2510,9 +2510,6 @@ importers:
       '@waitron/shared':
         specifier: workspace:*
         version: link:../shared
-      '@waitron/store':
-        specifier: workspace:*
-        version: link:../store
       '@waitron/sync-enrolment':
         specifier: workspace:*
         version: link:../sync-enrolment
@@ -2538,6 +2535,9 @@ importers:
       '@vitest/coverage-v8':
         specifier: ^5.1.2
         version: 5.1.2(@vitest/browser@5.1.2)(vitest@5.1.2)
+      '@waitron/store':
+        specifier: workspace:*
+        version: link:../store
       playwright:
         specifier: 1.66.1
         version: 1.66.1
