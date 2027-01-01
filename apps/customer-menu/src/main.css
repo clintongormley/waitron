@@ -170,7 +170,8 @@ body {
   flex: 1;
   margin-block-end: 0;
 }
-.cancel-actions wt-button[variant="secondary"] {
+.cancel-actions wt-button[variant="secondary"],
+.booking wt-button[variant="secondary"] {
   --wt-action-text: var(--wt-color-primary-text);
   --wt-action-border-color: var(--wt-color-primary-text);
 }
@@ -301,6 +302,47 @@ body {
 .booking:not(:has(.book-columns)) {
   padding-inline: max(var(--wt-space-4), (100% - 440px)/2);
 }
+.booking h2[tabindex="-1"] {
+  outline: none;
+}
+.booking:not(:has(.book-columns)) wt-foot-button-bar {
+  width: 100%;
+}
+.booking .book-times + wt-menu-row {
+  margin-top: var(--wt-space-3);
+}
+.booking [aria-invalid="true"] wt-choice-tile::part(button) {
+  border-color: var(--wt-color-danger);
+}
+.booking > wt-button[variant="link"] {
+  align-self: flex-start;
+}
+@media (min-width: 840px) {
+  .booking div:has(> wt-textarea[name="note"]:last-child) + footer {
+    margin-top: var(--wt-space-3);
+  }
+  .booking:not(:has(.book-columns)) wt-foot-button-bar::part(footer) {
+    padding-inline: 0;
+  }
+}
+.booking .allergen-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+}
+.booking .book-summary {
+  flex-wrap: wrap;
+  gap: var(--wt-space-2);
+}
+.booking p.book-message {
+  color: var(--wt-color-text);
+  overflow-wrap: anywhere;
+}
+.booking p:is(.book-message, .book-deadline) {
+  margin-block: var(--wt-space-3);
+}
+.booking h2 + .book-message,
+.booking .book-message + p.book-deadline {
+  margin-block-start: 0;
+}
 .booking h3 {
   font: var(--wt-menu-heading-weight, 700) var(--wt-font-size-lg)/1.3
     var(--wt-menu-heading-font, var(--wt-font-family));
@@ -331,7 +373,7 @@ body {
     minmax(calc(2 * var(--wt-tap-min) + var(--wt-space-4)), 1fr)
   );
 }
-.booking button {
+.booking button:not(.toggle-pill) {
   min-height: calc(var(--wt-tap-min) + var(--wt-space-3));
   color: inherit;
   background: var(--wt-color-surface);
@@ -454,7 +496,7 @@ body {
     display: block;
     margin-top: var(--wt-space-6);
   }
-  .booking wt-foot-button-bar::part(footer) {
+  .booking .book-columns wt-foot-button-bar::part(footer) {
     display: flex;
     align-items: center;
     padding-inline: 0;
@@ -465,7 +507,7 @@ body {
     grid-template-columns: 2fr 3fr;
     gap: clamp(var(--wt-space-5), 4vw, var(--wt-space-5) + var(--wt-space-6));
   }
-  .booking .book-times {
+  .booking .book-columns .book-times {
     grid-template-columns: repeat(
       auto-fill,
       minmax(max(var(--book-time-min), (100% - 5 * var(--wt-space-2)) / 6), 1fr)

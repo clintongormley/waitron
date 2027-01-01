@@ -7,9 +7,11 @@ export type Department = {
   nextForTwo: { date: string; time: string } | null;
 };
 export type Place = {
+  languages: string[];
   venue: { phone: string | null; timeZone: string };
   state: "on" | "paused" | "off";
   message: string;
+  privacyNoticeUrl?: string;
   zones: { id: string; name: string }[];
   largestParty: number;
   today: string;
@@ -23,6 +25,8 @@ export type Time = {
   zoneIds: string[];
   until: string | null;
   sitting: boolean;
+  asks: "always" | "partySize" | "notice" | null;
+  asksLimit: number | null;
   part: "afternoon" | "evening";
   period: string;
 };

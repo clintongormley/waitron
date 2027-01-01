@@ -1,3 +1,4 @@
+import { BookingDetails } from "./booking-details.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
@@ -25,18 +26,29 @@ import { bookingApi, type Time, type Place } from "./booking-api.js";
 
 export function bookingPage(main: HTMLElement, front: MenuFront, address: string) {
   const { defaultLanguage } = front;
-  const { text: t, language } = guestMenuWords(front.language, defaultLanguage);
+  let { text: t, language } = guestMenuWords(front.language, defaultLanguage);
   const doc = main.ownerDocument;
   if (!doc.documentElement.hasAttribute("data-wt-theme-root")) applyTokens(doc.documentElement);
   doc.documentElement.lang = language;
   doc.title = front.name;
   const appearance = applyMenuAppearance(doc, front);
-  const languages =
-    front.languages.length > 1
-      ? menuLanguages(doc, front, defaultLanguage, (l) =>
-          customerBookingPath(defaultLanguage, l, address),
-        )
-      : nothing;
+  function chooser() {
+    if (front.languages.length < 2) return nothing;
+    const menu = menuLanguages(doc, { ...front, language }, defaultLanguage, (l) =>
+      customerBookingPath(defaultLanguage, l, address),
+    );
+    menu.addEventListener("click", (event) => {
+      const link = (event.target as Element).closest("a");
+      if (!link || !details.confirmed) return;
+      event.preventDefault();
+      ({ text: t, language } = guestMenuWords(link.hreflang, defaultLanguage));
+      doc.documentElement.lang = language;
+      languages = chooser();
+      draw();
+    });
+    return menu;
+  }
+  let languages = chooser();
   const api = bookingApi(address, front.language);
   const date = (day: string) => formatBusinessDate(day, language);
   let place: Place,
@@ -61,6 +73,27 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
     month = undefined;
     draw();
   };
+  const details = new BookingDetails(address, front.language);
+  let editing = false;
+  function change() {
+    if (!editing || !details.canChange) return;
+    details.resetErrors();
+    showDetails(false);
+    void load();
+  }
+  window.addEventListener("popstate", () => {
+    if (main.isConnected) change();
+  });
+  function enterDetails() {
+    if (!history.state?.bookingDetails) history.pushState({ bookingDetails: true }, "");
+    details.draft(selected!, party, zone);
+    showDetails(true);
+  }
+  function showDetails(value: boolean) {
+    editing = value;
+    draw();
+    main.querySelector("h2")?.focus();
+  }
   let revision = 0;
   let running: Promise<void> | undefined;
   let pending: FirstReadStage | undefined;
@@ -105,11 +138,20 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
       if (refreshDays && !turn) {
         const current = await api.place();
         if (version !== revision) return;
+        const saved = place || current.state === "off" ? undefined : details.restore(current);
         party = place
           ? Math.min(party, current.largestParty + 1)
           : Math.min(2, current.largestParty);
         place = current;
         if (day < place.today || day > place.furthest) day = "";
+        if (saved && (!details.canChange || bookable(saved.slot.businessDay))) {
+          selected = saved.slot;
+          day = selected.businessDay;
+          party = saved.party;
+          zone = saved.zone ?? "";
+          enterDetails();
+          return;
+        }
       }
       if (place.state === "off") return;
       if (refreshDays) {
@@ -438,7 +480,9 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
                                 ><span slot="message">
                                   ${date(selected.date)} ${selected.time} ·
                                   ${guests}${area ? " · " + area.name : ""}</span
-                                ><wt-button variant="primary" disabled>${t.continue}</wt-button>
+                                ><wt-button variant="primary" @click=${enterDetails}
+                                  >${t.continue}</wt-button
+                                >
                               </wt-foot-button-bar>
                             </footer>`
                         : nothing
@@ -461,8 +505,29 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
           <h1>${front.name}</h1>
           ${languages}
         </header>
-        <h2>${t.bookTable}</h2>
-        ${place && (day || place.state === "off") ? choices() : notice()}
+        ${editing ? nothing : html`<h2 tabindex="-1">${t.bookTable}</h2>`}
+        ${
+          editing && selected
+            ? details.form(
+                address,
+                (slot, id) => {
+                  selected = slot;
+                  zone = id;
+                  enterDetails();
+                },
+                language,
+                t,
+                place,
+                selected,
+                party,
+                zone,
+                change,
+                (focus) => (focus ? showDetails(true) : draw()),
+              )
+            : place && (day || place.state === "off")
+              ? choices()
+              : notice()
+        }
       </article>`,
       main,
     );
