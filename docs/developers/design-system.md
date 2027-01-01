@@ -1838,7 +1838,7 @@ for a named link. Use `pinnedRowLink` to keep the address available in a sticky 
 `aria-disabled` but stays focusable ([how it looks](../../DESIGN.md#buttons)). A button switched off with `?disabled=${busy}` is not `loading`. `wt-button unavailable`
 is for an action that cannot go ahead now but whose tap should say why: it paints as `disabled`
 does in every variant, except that a `loading` button keeps its loading look, and is marked
-`aria-disabled`, but stays focusable and passes its click on, so the screen's handler starts nothing and shows the reason. `disabled` takes the button
+`aria-disabled`, but stays focusable and passes its click on, so the screen's handler starts nothing and shows the reason. When a status line already on the screen gives the reason, the handler does nothing. `disabled` takes the button
 out of the tab order and swallows the click. `unavailable` applies to action buttons, not `href`
 links. `wt-spinner` on its own is
 a `role="progressbar"`, not a live region, so give `label` the localized text; beside a status text

@@ -507,7 +507,10 @@ be found is solid teal from the start.
   recorded). The till's New order and New sale stay.
 - **Unavailable:** for a button that cannot be used yet, where the person needs to know why. It is
   painted as Disabled for its variant but still takes a tap, which starts nothing and says why on
-  the refusal line above the foot buttons. The main-action rule picks the variant: while a table's
+  the refusal line above the foot buttons. When a line already on the screen says what is happening,
+  as beside Translate all while its names are being sent or translated, a press does nothing more:
+  that line is the reason, and the button is Unavailable, not Disabled, so the keyboard keeps its
+  place. The main-action rule picks the variant: while a table's
   bill has unsent dishes, or a sent Counter order has dishes added and not sent (A1988-2 5b, #6457),
   Send is the main action, so Pay, Pay the rest and, on a wide till, a new
   bill's Cash and Card are secondary and fade to half; a window's own main action stays primary and
