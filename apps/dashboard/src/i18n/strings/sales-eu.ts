@@ -119,9 +119,9 @@ export const basqueSales = {
   "sales.drawer_print_sent": "Tiraderaren itxiera inprimagailura bidali da: {printer}.",
   "sales.drawer_help": "Tiradera-itxieren historiaren gida",
   "sales.print_sent": "Kategoriakako salmentak inprimagailura bidali dira: {printer}.",
-  "sales.no_printers_manage": "Ez dago inprimagailurik lokal honetan.",
+  "sales.no_printers_manage": "Ez dago tiket-inprimagailurik lokal honetan.",
   "sales.no_printers_sign_in":
-    "Ez dago inprimagailurik lokal honetan. Administratzaile gisa saioa hastean uneko saioa itxiko da.",
+    "Ez dago tiket-inprimagailurik lokal honetan. Administratzaile gisa saioa hastean uneko saioa itxiko da.",
   "source.demo_seed": "Erakustaldiko datuak",
   "source.readiness_test": "Prestasun-proba",
   "source.operator_script": "Operadorearen scripta",

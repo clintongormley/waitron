@@ -119,9 +119,9 @@ export const catalanSales = {
   "sales.drawer_print_sent": "Tancament del calaix enviat a {printer}.",
   "sales.drawer_help": "Guia de l’historial de tancaments de calaix",
   "sales.print_sent": "Vendes per categoria enviades a {printer}.",
-  "sales.no_printers_manage": "No hi ha cap impressora al local.",
+  "sales.no_printers_manage": "No hi ha cap impressora de tiquets al local.",
   "sales.no_printers_sign_in":
-    "No hi ha cap impressora al local. L’accés com a administrador tanca la sessió actual.",
+    "No hi ha cap impressora de tiquets al local. L’accés com a administrador tanca la sessió actual.",
   "source.demo_seed": "Dades de demostració",
   "source.readiness_test": "Prova de preparació",
   "source.operator_script": "Script de l’operador",

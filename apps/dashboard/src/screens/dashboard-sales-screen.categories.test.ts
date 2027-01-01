@@ -905,14 +905,14 @@ describe("dashboard-sales-screen — printing the category report", () => {
     expect(q(el, "print-status")).not.toBeNull();
   });
 
-  it("says there is nowhere to print, and disables Print, when the venue has no printer", async () => {
+  it("says there is nowhere to print, and disables Print, when the venue has no receipt printer", async () => {
     setLocale("en");
     const api = stubApi({ getReportPrinters: vi.fn().mockResolvedValue([]) });
     const el = await mount(api, { canManagePrinters: true });
     expect(q(el, "print-printer")).toBeNull();
     expect(q(el, "no-printers")).not.toBeNull();
     expect(q(el, "no-printers-text")!.textContent!.trim()).toBe(
-      "No printer at this venue. Add a receipt printer on Printers to print this report here.",
+      "No receipt printer at this venue. Add one on Printers to print this report here.",
     );
     const link = q<HTMLAnchorElement>(el, "no-printers-link")!;
     expect(link.getAttribute("href")).toBe("/printers");
@@ -931,7 +931,7 @@ describe("dashboard-sales-screen — printing the category report", () => {
       canManagePrinters: true,
     });
     expect(q(el, "no-printers-text")!.textContent!.trim()).toBe(
-      "No hay ninguna impresora en este local. Añade una impresora de recibos en Impresoras para imprimir aquí este informe.",
+      "No hay ninguna impresora de recibos en este local. Añade una en Impresoras para imprimir aquí este informe.",
     );
     const link = q<HTMLAnchorElement>(el, "no-printers-link")!;
     expect(link.getAttribute("href")).toBe("/printers");
@@ -941,12 +941,12 @@ describe("dashboard-sales-screen — printing the category report", () => {
   it.each([
     [
       "en",
-      "No printer at this venue. Sign in as an administrator to add a receipt printer on Printers, so this report can be printed here. Doing so signs you out first.",
+      "No receipt printer at this venue. Sign in as an administrator to add one on Printers, so this report can be printed here. Doing so signs you out first.",
       "Sign in as an administrator",
     ],
     [
       "es",
-      "No hay ninguna impresora en este local. Inicia sesión como administrador para añadir una impresora de recibos en Impresoras y poder imprimir aquí este informe. Al hacerlo, primero se cierra tu sesión actual.",
+      "No hay ninguna impresora de recibos en este local. Inicia sesión como administrador para añadir una en Impresoras y poder imprimir aquí este informe. Al hacerlo, primero se cierra tu sesión actual.",
       "Iniciar sesión como administrador",
     ],
   ])(

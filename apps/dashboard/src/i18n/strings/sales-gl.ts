@@ -129,6 +129,7 @@ export const galicianSales = {
   "sales.drawer_print_sent": "Peche do caixón enviado a {printer}.",
   "sales.drawer_help": "Guía do historial de peches de caixón",
   "sales.print_sent": "Vendas por categoría enviadas a {printer}.",
-  "sales.no_printers_manage": "Non hai ningunha impresora neste local.",
-  "sales.no_printers_sign_in": "Non hai ningunha impresora neste local.",
+  "sales.no_printers_manage": "Non hai ningunha impresora de tíckets neste local.",
+  "sales.no_printers_sign_in":
+    "Non hai ningunha impresora de tíckets neste local. Ao iniciar sesión como administrador, péchase primeiro a sesión actual.",
 };

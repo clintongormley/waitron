@@ -4038,9 +4038,9 @@ export const en = {
   "sales.drawer_help": "Guide to drawer close history",
   "sales.print_sent": "Category sales sent to {printer}.",
   "sales.no_printers_manage":
-    "No printer at this venue. Add a receipt printer on Printers to print this report here.",
+    "No receipt printer at this venue. Add one on Printers to print this report here.",
   "sales.no_printers_sign_in":
-    "No printer at this venue. Sign in as an administrator to add a receipt printer on Printers, so this report can be printed here. Doing so signs you out first.",
+    "No receipt printer at this venue. Sign in as an administrator to add one on Printers, so this report can be printed here. Doing so signs you out first.",
 
   // The leading space is deliberate: the call site appends this directly to the name.
 
@@ -9813,9 +9813,9 @@ export const es: Record<StringKey, string> = {
   "sales.drawer_help": "Guía del historial de cierres de caja",
   "sales.print_sent": "Ventas por categoría enviadas a {printer}.",
   "sales.no_printers_manage":
-    "No hay ninguna impresora en este local. Añade una impresora de recibos en Impresoras para imprimir aquí este informe.",
+    "No hay ninguna impresora de recibos en este local. Añade una en Impresoras para imprimir aquí este informe.",
   "sales.no_printers_sign_in":
-    "No hay ninguna impresora en este local. Inicia sesión como administrador para añadir una impresora de recibos en Impresoras y poder imprimir aquí este informe. Al hacerlo, primero se cierra tu sesión actual.",
+    "No hay ninguna impresora de recibos en este local. Inicia sesión como administrador para añadir una en Impresoras y poder imprimir aquí este informe. Al hacerlo, primero se cierra tu sesión actual.",
 
   "device_profiles.title": "Perfiles de dispositivo",
   "device_profiles.create": "Añadir perfil",
