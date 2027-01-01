@@ -4686,7 +4686,7 @@ jobs:
               if [ "$count" -ge "$total" ]; then break; fi
               page=$((page + 1))
             done
-            if [ "$complete" = true ] && state=$(printf '%s' "$pages" | jq -ers '
+            if [ "$complete" = true ] && state=$(printf '%s' "$pages" | jq -ers --argjson now "$(date +%s)" '
               [.[].jobs[]] as $jobs
               | if ($jobs | length) != .[0].total_count or
                    ($jobs | map(.id) | unique | length) != ($jobs | length) or
@@ -4727,16 +4727,22 @@ jobs:
                      then "empty"
                      elif all($routed[]; .status == "completed" or
                        (.status == "in_progress" and (.runner_id | type) == "number" and .runner_id > 0))
-                     then "assigned" else "waiting" end)}] as $states
+                     then "assigned"
+                     elif any($routed[]; .status == "queued" and (.runner_id // 0) == 0 and
+                       (try ((.started_at // .created_at) | fromdateiso8601) catch null
+                        | type == "number" and . <= $now - 300))
+                     then "overdue" else "waiting" end)}] as $states
               | if any($states[]; .state == "empty") then
                   "empty:" + ([$states[] | select(.state == "empty") | .id] | join(", "))
                 elif all($states[]; .state == "assigned") then "assigned"
-                else "waiting:" + ([$states[] | select(.state == "waiting") | .id] | join(", ")) end
+                else (if any($states[]; .state == "overdue") then "overdue:" else "waiting:" end)
+                  + ([$states[] | select(.state != "assigned") | .id] | join(", ")) end
             '); then
               if [ "$state" = assigned ]; then exit 0; fi
               if [[ "$state" == empty:* ]]; then echo "No disposable jobs in enabled families: ${state#empty:}" >&2; exit 1; fi
               valid_inventory=true
-              waiting=${state#waiting:}
+              waiting=${state#*:}
+              if [[ "$state" == overdue:* ]]; then break; fi
             fi
             if [ "$final" = true ]; then break; fi
             remaining=$((queue_end - $(date +%s)))

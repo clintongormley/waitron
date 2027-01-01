@@ -378,6 +378,10 @@ The bundle still needs a full-day queue measurement. Keep the corrected v41 cont
   - Historical planner 43278084012: recover that run's contemporaneous admission/recovery logs; a new run cannot establish why its untouched planner waited 32 minutes without running the ratio.
   - First-batch routing with a stalled job or a changing job count: keep the planner and actual runner assignments from a natural recurrence. The 24 November planners [45505583351](https://github.com/clintongormley/waitron/actions/runs/45505583351) and [45505754894](https://github.com/clintongormley/waitron/actions/runs/45505754894) sent the whole batch to GitHub before the [bounded routing repair](../superpowers/plans/2026-11-25-i-ci-server-pickup.md).
   - Queue balancing per slot: capture concurrent planners' choices if they use the same snapshot, and any hosted retry or controller overflow following one of these splits. Include watchdog occupancy and pickup on both pools in the full-day queue measurement.
+  - A2779 (lane F) ends the watchdog's wait once an unassigned server job has queued for five minutes.    Compare the next 26 comparable watchdogs with the [1 January sample](../superpowers/plans/2027-01-01-a2779-short-jobs.md).
+    Include Server health runs in the cost. Aim to save 60 hosted minutes and revert the
+    shorter wait if it saves nothing overall or misses a dispatch. Before admitting planners
+    to a nonempty queue, confirm that Cloud D852 gives them priority over older tests.
   - Saturated GitHub with spare server slots: retain a first-attempt planner decision and the actual runner labels for its eligible batch during the full-day measurement. The A1788 fixture reproduces the split recorded by [the #4942 planner](https://github.com/clintongormley/waitron/actions/runs/46817825845/job/143243788807) before applying the bounded shift.
 
 - **A935: setup action-download bound.** One separately cleared, selectively stalled action-transfer run on a single owned runner must retain the successful-download control, actual version/action/source/job limit, listener cancellation and worker-exit logs, with an independent safety stop and cleanup. Keep control traffic reachable. Fast refusal or manual cancellation does not qualify the job limit. The [experiment proposal](../superpowers/plans/2026-11-16-a935-action-download-experiment-proposal.md) is parked until a natural setup-download stall is captured (watcher, 16 November 14:56); build no guest setup hook or two-job lease reuse merely to stage it. [Source trace and limits](#the-runners-action-repository-download-at-job-setup-remains-unqualified-a935).
@@ -400,7 +404,12 @@ The watcher chose a one-off sweep for stale comments on 2026-11-23 because the
 [2026-09-14 run](https://github.com/clintongormley/waitron/blob/ea2178d378813e1b680444e53137616cc4bd312b/docs/backlog/ci.md#L205-L211)
 found that 13 of 19 matches were valid group headings a permanent guard would need to allow.
 
-### The CI controller's GitHub requests: enough after A1923's first cut
+### The CI controller's GitHub requests after A1923
+
+On 1 January 2027 the controller reached 5,000 requests at 16:03 CET. Its logs show
+3,508 job-list requests in 59 minutes (lane F, `receipts/a2779/minutes.tsv` and `403.tsv`).
+This crossed the reopening threshold below. Cloud D852 covers reducing those reads
+and giving `changes` priority.
 
 On 8 December 2026 the watcher closed A1923 as measured. In the four busiest hours after the new
 controller was installed (7 December 19:10, 216–223 jobs each), GitHub's request count peaked at
