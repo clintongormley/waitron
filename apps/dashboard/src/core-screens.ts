@@ -41,6 +41,7 @@ export const CORE_SCREENS = [
   "payments",
   "check-card-payments",
   "modules",
+  "activity-log",
   "alerts",
   "go-live",
 ] as const;
