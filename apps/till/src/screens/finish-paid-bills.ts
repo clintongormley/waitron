@@ -17,6 +17,7 @@ import {
   owing,
   paidOpenBill,
   shownBills,
+  stillToPay,
 } from "../state/bill-state.js";
 import {
   PaidBillClose,
@@ -30,7 +31,6 @@ import type { CounterError } from "../state/counter-error.js";
 import type { TillApp } from "../till-app.js";
 import { errorText } from "../widgets/counter-error-message.js";
 import type { FinishTableHost } from "./finish-table.js";
-import { finishWaitsOn } from "./finish-table-pricing.js";
 import { readInvoiceDeliveryOptions } from "./invoice-details-view.js";
 import { readRefundBalance } from "./till-bill-refund.js";
 import { hasSentDishes } from "./table-order-foot-options.js";
@@ -152,7 +152,7 @@ export async function finishOpensOn(
   const closing = paidOpenBills(app, candidates, balances);
   const others = bills.filter((bill) => !closing.includes(bill));
   const waits = (bill: PartyBill) =>
-    finishWaitsOn(bill) || (owing(bill) && !bill.leftUnpaid && hasDishes(app, bill));
+    stillToPay(bill) || (owing(bill) && !bill.leftUnpaid && hasDishes(app, bill));
   const opens =
     [...balances.values()].some((balance) => overpaidOf(balance ?? null) !== null) ||
     overpaidOf(finishBlocker(others, shownId) ?? null) !== null ||

@@ -15,7 +15,6 @@ import {
   countedReceipt,
   settlementForPaidBill,
   checkedSettledBill,
-  followOffer,
 } from "./paid-settlement.js";
 import * as cards from "./settled-cards.js";
 import * as payInvoice from "./pay-invoice-choice.js";
@@ -175,7 +174,6 @@ export class BillPaymentResults {
     }
     if (current?.() === false) return undefined;
     await this.showBillPayingBalance(id, billId, balance, sentAt, order);
-    followOffer(this.app, id, balance);
     if (order) await this.#showCounted(id, balance);
     return balance;
   }
@@ -225,12 +223,6 @@ export class BillPaymentResults {
     if (sentAt < this.countChangedAt) return void (await this.rereadBillPaying(id, billId, order));
     if (this.app.activeTabId() === billId) this.app.setBillBalance(balance);
     const now = this.app.billPayingNow(id);
-    const card = this.app.unknownCardOutcome.get(billId)?.windowCards?.[0]?.id;
-    const late =
-      now?.found?.finished && !now.busy && pending.moneyIn(balance)
-        ? balance.payments.find((p) => p.submissionId === card && p.state === "received")
-        : undefined;
-    if (now && late) return void (await this.#showSettledTicket(billId, { ...now, balance }, late));
     // Pay just opened from Find a bill still needs the mark, to say that the amount changed.
     if (!now?.found) cards.settleWindowCards(this.app.unknownCardOutcome, balance.payments);
     if (now !== null) {

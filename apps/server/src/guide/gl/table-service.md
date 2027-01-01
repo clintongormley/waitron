@@ -207,7 +207,7 @@ día da devolución. Aínda non se probou este caso con SumUp.
 Se a comprobación de pagamentos de cada noite atopa unha devolución feita na aplicación do teu provedor de tarxetas que Waitron non tiña,
 **Avisos** do panel de control indica o provedor, o importe e o tícket ou a factura completa, por exemplo **SumUp devolveu 26,70 € do tícket A/118.**
 Tamén podes recibir este aviso se SumUp confirma unha devolución que rexistraches como errada. Comproba se o cliente recibiu os cartos dúas veces, por exemplo, unha na tarxeta e outra en efectivo.
-Se o cliente aínda debe ese diñeiro e a conta mostra **Cobra**, cóbrao aí: na mesa se segue aberta ou, se non, no tícket, en **Contas**.
+Se o cliente aínda debe ese diñeiro, escolle **Reabre a conta** na mesa se segue aberta ou, se non, no tícket, en **Contas**. Despois cóbrao con **Cobra**.
 
 ## Escoller os documentos despois de cobrar {#settlement-document}
 
@@ -1288,7 +1288,7 @@ exemplo **Pedido 5 novos · +36,50 €**. Tócao para ver o pedido e envialo de
 
 En **Pedido**, ao pé da pantalla tes **Carta**, **Cobra** co importe da conta e **Envía** co
 número de pratos que vas enviar, por exemplo **Envía 5**. Cando nunha conta aberta non queda nada por
-pagar, en lugar de **Cobra** e **Envía** aparecen os [botóns para pechala](table-service.md#close-paid-bill). Unha [conta reaberta](table-service.md#print-bill) pode ter outro botón no lugar de **Envía**. Unha vez pagadas e pechadas todas as
+pagar, en lugar de **Cobra** e **Envía** aparecen os [botóns para pechala](table-service.md#close-paid-bill). Unha [conta reaberta](table-service.md#print-bill) pode ter outro botón no lugar de **Envía**, e unha conta pechada con diñeiro por pagar ten aí **Reabre a conta**. Unha vez pechadas todas as
 contas con pratos, e sen pratos por enviar, verás **Carta** e **Pecha a mesa**. A cabeceira de cada quenda de pratos novos
 indica cando van á cociña. Os pratos coa marca **envíase agora** van cando envías o pedido.
 Unha quenda en espera agarda ata que a mandes preparar. En calquera rolda, envía xuntos os pratos
@@ -1510,14 +1510,14 @@ o pedido**. Se cobran a conta noutro punto de venda, segues a vela coa marca **P
 conta aberta para ver os pratos que lle envíen desde outro punto de venda.
 Cando alguén pecha a mesa noutro punto de venda, volves a **Mesas**.
 
-Cando todas as contas con pratos estean pagadas e pechadas e non queden pratos por enviar, escolle
+Cando todas as contas con pratos estean pechadas e non queden pratos por enviar, escolle
 **Pecha a mesa** debaixo do pedido
 cando marchen os comensais. Se piden outra rolda, no móbil toca **Carta** a carón dese botón ou,
 nunha pantalla ancha, toca un prato. Ábrese unha conta baleira para a rolda.
 
 Nos demais casos, ao pé do pedido verás **Cobra** e **Envía**, ou os
 [botóns para pechar a conta](table-service.md#close-paid-bill) se non queda nada por pagar. **Envía** aparece en gris se non
-tes nada que enviar. Nunha conta reaberta, [**Pecha**](table-service.md#print-bill) aparece entón no lugar de **Envía**. **Cobra** indica canto queda por pagar nesta conta, incluídos os pratos sen
+tes nada que enviar. Nunha conta reaberta, [**Pecha**](table-service.md#print-bill) aparece entón no lugar de **Envía**. Nunha conta pechada con diñeiro por pagar aparece **Reabre a conta**. **Cobra** indica canto queda por pagar nesta conta, incluídos os pratos sen
 enviar e descontando os pagamentos con tarxeta que aínda agardan resposta. Se non tes **Cobra pagamentos**, verás ese importe en **Por pagar**. Se máis dunha conta ten
 aínda un importe por pagar, mira **Queda por pagar nesta mesa**. Inclúe os pratos que aínda non
 enviaches de calquera conta da mesa e desconta os pagamentos con tarxeta que aínda agardan

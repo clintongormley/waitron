@@ -106,7 +106,7 @@ export class TableOrderDock {
     const paid = paidTableFoot(this.screen, draft);
     const { paidBill, orderId } = this.screen;
     const closes = this.options.pay().closesBill(draft);
-    const reopened = this.options.pay().reopenedFoot(draft);
+    const reopened = this.options.pay().reopenedFoot(draft) ?? this.options.pay().reopenFoot(draft);
     const step = orderId ? paidBill?.closeStep(orderId) : null;
     const balanceAtFoot = draft !== null || this.options.pay().footPays();
     const hasFoot =

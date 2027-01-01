@@ -3608,7 +3608,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     });
   });
 
-  it("keeps Finish shut, and lists no Paid, for a closed bill still owing beside one refunded", async () => {
+  it("lists no Paid for a closed bill still owing beside one refunded, and lets the table finish", async () => {
     const card = cardPaymentOf({ id: "card", applied: "16.00" });
     let balance = balanceOf({
       status: "settled",
@@ -3624,8 +3624,12 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       outstanding: "3.00",
       hasPayments: true,
     };
+    const finishTable = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "party.bill_outstanding" })
+      .mockResolvedValue({ state: "closed" });
     const { el } = await mountFinish({
-      finishTable: vi.fn().mockRejectedValue({ code: "party.bill_outstanding" }),
+      finishTable,
       getPartyBills: vi.fn(async () => [
         {
           ...tabBill,
@@ -3675,10 +3679,11 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     await expect.poll(() => sheet()?.querySelector("[data-overpaid-bill]")).toBeNull();
     await expect.poll(() => paidRows()).toHaveLength(1);
     expect(paidRows()[0]).toContain(billNumberLabel(tabBill));
-    expect(button("[data-finish-settled]")!.disabled).toBe(true);
-    expect(sheet()!.querySelector("wt-form-actions")!.error).toBe(
-      codeMessage("party.bill_outstanding"),
-    );
+    expect(button("[data-finish-settled]")!.disabled).toBe(false);
+    expect(sheet()!.querySelector("wt-form-actions")!.error).toBe("");
+    expect(finishTable).toHaveBeenCalledOnce();
+    button("[data-finish-settled]")!.click();
+    await expect.poll(() => finishTable).toHaveBeenCalledTimes(2);
   });
 
   it("lists no deferred-payment bill under Paid beside a closed bill paid over", async () => {

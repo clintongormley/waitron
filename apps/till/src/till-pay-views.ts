@@ -243,7 +243,6 @@ export class TillPayViews {
         .panelInset=${this.options.payOrderPanePlacement()(open.found ? "find-bill" : open).start}
         .unpaidPark=${open.unpaidPark === true}
         .foundBill=${open.found !== undefined}
-        .finishedBill=${open.found?.finished === true}
         .quiet=${quiet}
         .printedTableBill=${issuedTableBill(open, this.options.bill.partyBills)}
         @pay-reopen=${(event: CustomEvent<ReopenedPaymentWay>) => this.#onPayReopen(open, event.detail, event.currentTarget!)}

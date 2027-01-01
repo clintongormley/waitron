@@ -317,7 +317,6 @@ export class FoundBillOpening {
           true,
         ),
       paymentId,
-      (balance) => collection.payAgainFrom(this.host, this, balance),
     );
     this.reopen.read(receipt, bill);
     await refreshTenders(afterRefund);

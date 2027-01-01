@@ -781,9 +781,11 @@ async function pressReopen(el: TillApp) {
 }
 
 describe("Reopen bill on a receipt opened from Bills", () => {
-  it("is under Print again and Make it a full invoice, above a filled Pay and with no Refund, and opens the bill on its own screen", async () => {
+  it("is under Print again and Make it a full invoice, with no Pay and no Refund though the bill owes, and opens the bill on its own screen", async () => {
     const invoice = { invoiceType: "F2", recipient: null } as const;
-    box.balance = { received: "40.00", outstanding: "20.00", payAgain: { edit: null, invoice } };
+    // The box still sends this field until the rest of A2759 lands.
+    const offer = { payAgain: { edit: null, invoice } };
+    box.balance = { received: "40.00", outstanding: "20.00", ...offer };
     const { el, api } = await openReceipt({
       getTill: vi.fn().mockResolvedValue({
         ...till,
@@ -803,8 +805,7 @@ describe("Reopen bill on a receipt opened from Bills", () => {
           (row as HTMLElementTagNameMap["wt-choice-tile"])
         ).label ?? row.textContent.trim(),
     );
-    expect(labels).toEqual(["Print again", "Make it a full invoice", "Reopen bill", "Pay €20.00"]);
-    expect(rows[3]!.getAttribute("variant")).toBe("primary");
+    expect(labels).toEqual(["Print again", "Make it a full invoice", "Reopen bill"]);
     await pressReopen(el);
 
     await expect.poll(() => own(el) && inOwn(el, "[data-title-reopened]")).toBeTruthy();
@@ -1021,7 +1022,7 @@ it.each(["here, unchanged", "here, with a correction", "elsewhere"])(
 );
 
 it.each([true, false])(
-  "shows the totals and payments of the bill a correction names, and Pay only where it is offered: %s",
+  "shows the totals and payments of the bill a correction names, and no Pay, whether or not the box offers it: %s",
   async (offered) => {
     const invoice = { invoiceType: "F2", recipient: null } as const;
     box.balance = {
@@ -1044,9 +1045,7 @@ it.each([true, false])(
     expect(api.getBillBalance!).toHaveBeenCalledWith(ID);
     expect(shown.querySelector(".closed-history")!.textContent).toContain("€40.00");
     expect(shown.querySelector(".closed-history")!.textContent).toContain("€60.00");
-    expect(shown.querySelector("[data-pay]")?.textContent.trim()).toBe(
-      offered ? "Pay €10.00" : undefined,
-    );
+    expect(shown.querySelector("[data-pay]")).toBeNull();
   },
 );
 

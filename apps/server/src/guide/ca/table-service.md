@@ -188,7 +188,7 @@ el mostra el dia del reemborsament. Aquest procediment encara s’ha de provar a
 Si la comprovació de pagaments de cada nit troba una devolució feta a l’aplicació del teu proveïdor de targetes que Waitron no tenia,
 **Avisos** del tauler indica el proveïdor, l’import i el tiquet o la factura completa, per exemple **SumUp ha retornat 26,70 € del tiquet A/118.**
 També pots rebre aquest avís si SumUp confirma una devolució que vas registrar com a fallida. Comprova si el client ha rebut els diners dues vegades, per exemple, una a la targeta i una altra en efectiu.
-Si el client encara deu aquests diners i el compte mostra **Cobra**, cobra’ls allà: a la taula si encara està oberta o, si no, al tiquet, a **Comptes**.
+Si el client encara deu aquests diners, tria **Reobre el compte** a la taula si encara està oberta o, si no, al tiquet, a **Comptes**. Després, cobra’ls amb **Cobra**.
 
 ## Tria els documents després de cobrar {#settlement-document}
 
@@ -1184,7 +1184,7 @@ plats nous · +36,50 €**. Toca’l per veure la comanda i enviar-la des d’al
 
 A **Comanda**, al peu de la pantalla hi ha **Carta**, **Cobra** amb l’import del compte i **Envia**
 amb el nombre de plats que s’enviaran, per exemple **Envia’n 5**. Quan en un compte obert no queda res per pagar,
-en lloc de **Cobra** i **Envia** hi ha els [botons per tancar-lo](table-service.md#close-paid-bill). Un [compte reobert](table-service.md#print-bill) pot tenir un altre botó en lloc d’**Envia**. Un cop cobrats i tancats tots els comptes
+en lloc de **Cobra** i **Envia** hi ha els [botons per tancar-lo](table-service.md#close-paid-bill). Un [compte reobert](table-service.md#print-bill) pot tenir un altre botó en lloc d’**Envia**, i un compte tancat amb diners per pagar hi té **Reobre el compte**. Un cop tancats tots els comptes
 amb plats, si no queden plats per enviar, hi veus **Carta** i **Tanca la taula**. La capçalera de cada torn damunt dels plats nous
 indica quan s’enviaran a la cuina. Els plats marcats **s’envia ara** s’envien quan toques Envia. Un torn en espera queda pendent fins que
 l’enviïs. En qualsevol tanda, envia els plats per compartir i els principals alhora per començar els primers i
@@ -1405,12 +1405,12 @@ caixa es queda a la pantalla marcat **Pagat**. Mantén el compte obert per veure
 una altra caixa.
 Quan algú tanca la taula en una altra caixa, tornes a **Taules**.
 
-Quan s’hagin cobrat i tancat tots els comptes amb plats i no hi hagi plats per enviar, tria
+Quan s’hagin tancat tots els comptes amb plats i no hi hagi plats per enviar, tria
 **Tanca la taula** al peu de la comanda quan marxin els clients. Per a una altra tanda, toca **Carta** al costat en un mòbil o toca un plat en
 una caixa de pantalla ampla. La caixa obre un compte buit per a la tanda.
 
-Si encara no s’ha cobrat tot o queden plats per enviar, al peu hi ha **Cobra** i **Envia**, o bé els
-[botons per tancar el compte](table-service.md#close-paid-bill) si no hi queda res per pagar. **Envia** és gris si no tens res per enviar. En un compte reobert, [**Tanca**](table-service.md#print-bill) surt llavors en lloc d’**Envia**.
+Si encara hi ha algun compte obert o queden plats per enviar, al peu hi ha **Cobra** i **Envia**, o bé els
+[botons per tancar el compte](table-service.md#close-paid-bill) si no hi queda res per pagar. **Envia** és gris si no tens res per enviar. En un compte reobert, [**Tanca**](table-service.md#print-bill) surt llavors en lloc d’**Envia**. En un compte tancat amb diners per pagar surt **Reobre el compte**.
 **Cobra** mostra el que queda per pagar d’aquest compte,
 inclosos els plats encara pendents d’enviar i descomptant els pagaments amb targeta que encara esperen resposta. Si no tens **Cobra pagaments**, l’import apareix a **Per pagar** en lloc de
 **Cobra**. Si més d’un compte encara té un import per pagar, cerca **Pendent de pagar en aquesta taula**. Inclou

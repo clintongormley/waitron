@@ -142,8 +142,7 @@ export function payInvoiceChoiceFor(
         invoice: { name: held.recipient.legalName, delivery: null, receiptAllowed: false },
         reopened: reopened!,
       };
-    const saleId =
-      open.balance?.reissued || open.found?.finished ? undefined : open.balance?.saleId;
+    const saleId = open.balance?.reissued ? undefined : open.balance?.saleId;
     return facts.fullInvoices && saleId !== undefined && payHeldInvoice(open, facts) === null
       ? { offered: true, invoice: null, receiptSaleId: saleId }
       : { offered: false, invoice: null };

@@ -143,6 +143,7 @@ export const orderFootStyles = css`
   .foot-bar .send,
   .foot-bar [data-foot^="close-"],
   .foot-bar [data-foot="reopened-close"],
+  .foot-bar [data-foot="reopen"],
   .foot-bar [data-pay-and-send],
   [data-counter-order-foot]:not(:has([data-foot="send"])) [data-foot="pay"] {
     flex: 1 1 auto;

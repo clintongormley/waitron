@@ -62,7 +62,7 @@ interface TableOrderPayOptions {
   readonly refusals: RefusalFoot;
   nameForLine(line: TabLine): string;
   money(amount: string): string;
-  documents(): Pick<TableOrderBillDocuments, "outcome" | "reopenedFoot">;
+  documents(): Pick<TableOrderBillDocuments, "outcome" | "reopenedFoot" | "reopenFoot">;
   discountFoot(): TemplateResult | typeof nothing;
   retryQuote(): void;
   dispatch(type: string, detail: unknown): void;
@@ -124,6 +124,7 @@ export class TableOrderPaySummary {
     return {
       pays: this.footPays(),
       reopened: this.reopenedFoot(store),
+      reopen: this.reopenFoot(store),
       payOffered: () => this.payAndSendOffered(),
       payAmount: () => this.#draftBillDue(store) ?? this.#payEstimate(store),
       payAmountPending: () => this.payQuoteOut(store) || this.#cardsTakeAll(store),
@@ -198,19 +199,29 @@ export class TableOrderPaySummary {
     );
   }
 
-  /** What stands in Send's place on a reopened bill still to be settled; undefined leaves Send, which
-   * goes first while a dish is unsent or its send is still being read back. */
+  /** What stands in Send's place on a reopened bill still to be settled. */
   reopenedFoot(draft: WorkingOrderStore | null): ReopenedFoot | undefined {
+    const bill = this.#billWithoutSend(draft);
+    return bill && this.options.documents().reopenedFoot(bill);
+  }
+
+  /** Reopen bill, in Send's place on a closed bill that still owes. */
+  reopenFoot(draft: WorkingOrderStore | null): ReopenedFoot | undefined {
+    const bill = this.#billWithoutSend(draft);
+    return bill && this.options.documents().reopenFoot(bill);
+  }
+
+  /** The shown bill, or undefined where Send goes first: a dish is unsent, or its send is still being
+   * read back. */
+  #billWithoutSend(draft: WorkingOrderStore | null): PartyBill | undefined {
     const { screen } = this;
-    const bill = this.options.shownBill;
-    return bill === undefined ||
-      !screen.billDraftReady ||
+    return !screen.billDraftReady ||
       screen.retainedDraft !== null ||
       screen.ordersBeforeLastSend ||
       this.billHasUnsent() ||
       this.payQuoteOut(draft)
       ? undefined
-      : this.options.documents().reopenedFoot(bill);
+      : this.options.shownBill;
   }
 
   billDraftLines(draft: WorkingOrderStore | null): readonly OrderLine[] {

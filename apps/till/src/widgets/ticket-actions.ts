@@ -58,6 +58,5 @@ export function ticketActions(
       : nothing
   }
   ${a.reopen ? reopenRow(a.reopen) : nothing}
-  ${a.refundable ? refundRow(a.refundableTenders, giveBack, !!a.reopen) : nothing}
-  ${a.history?.payButton()}`;
+  ${a.refundable ? refundRow(a.refundableTenders, giveBack, !!a.reopen) : nothing}`;
 }

@@ -1,7 +1,8 @@
-import type { TemplateResult } from "lit";
+import { html, type TemplateResult } from "lit";
 import { centsToDecimal, compareDecimal, decimal } from "@waitron/shared";
 import type { PartyBill } from "../api/floor-api.js";
 import type { CurrentOrders } from "../api/kitchen-api.js";
+import { t } from "../i18n/t.js";
 import { linesOf } from "../state/bill-lines.js";
 import { emptyOpenBill, canCloseRefundedZeroBill, mayHoldOnlyTip } from "../state/bill-state.js";
 import { newOrderItems } from "../state/new-order-count.js";
@@ -57,10 +58,7 @@ export function paidTableFoot(screen: TillTableOrderScreen, draft: WorkingOrderS
   )
     return undefined;
   // A closed overpaid bill counts: Finish opens the overpaid sheet for it.
-  const paid = (bill: PartyBill) =>
-    bill.status === "settled" &&
-    !bill.leftUnpaid &&
-    compareDecimal(decimal(bill.outstanding), decimal("0")) <= 0;
+  const paid = (bill: PartyBill) => bill.status === "settled" && !bill.leftUnpaid;
   if (!screen.bills.some(paid)) return undefined;
   const empty = screen.bills.filter((bill) => {
     const id = bill.workingOrderId;
@@ -89,6 +87,7 @@ interface TableOrderFootControls {
   finish: boolean;
   closes: OrderFoot["closes"];
   reopened: OrderFoot["reopened"];
+  reopen: OrderFoot["reopened"];
   pays: boolean;
   help: TemplateResult | undefined;
   selected(line: OrderLine): boolean;
@@ -108,12 +107,27 @@ interface TableOrderFootControls {
   onSend(): void;
 }
 
+/** Filled only where no other main button stands beside it. */
+function reopenButton(
+  { waiting, onPress }: NonNullable<OrderFoot["reopened"]>,
+  alone: boolean,
+): TemplateResult {
+  return html`<wt-button
+    data-foot="reopen"
+    variant=${alone && !waiting ? "primary" : "secondary"}
+    .disabled=${waiting}
+    @click=${() => !waiting && onPress()}
+    >${t("split.action")}</wt-button
+  >`;
+}
+
 export function tableOrderFoot(
   screen: TillTableOrderScreen,
   store: WorkingOrderStore | null,
   controls: TableOrderFootControls,
 ): TemplateResult {
   const waiting = waitingFoot(screen, !!store?.lineCount);
+  const reopen = controls.reopen && reopenButton(controls.reopen, !controls.finish);
   if (waiting && !controls.closes) {
     const { order } = waiting;
     return renderOrderFoot({
@@ -132,6 +146,7 @@ export function tableOrderFoot(
       payAmount: null,
       sendCount: null,
       onSend: controls.onSend,
+      extraAction: reopen,
       ...(controls.finish ? { onFinish: controls.onFinish } : { closes: controls.closes }),
       busy: screen.busy || screen.newBillBusy,
       message: screen.footRefusals,
@@ -141,7 +156,7 @@ export function tableOrderFoot(
   return renderOrderFoot({
     message: screen.footRefusals,
     help: controls.help,
-    extraAction: selecting ? controls.remove(store) : undefined,
+    extraAction: selecting ? controls.remove(store) : reopen,
     payAndSend,
     payAmount:
       !selecting && (payAndSend ? controls.payOffered() : controls.pays)
@@ -157,7 +172,9 @@ export function tableOrderFoot(
           controls.draftActionsBusy(store) ||
           !store.lines.every(controls.sendable))),
     sendCount:
-      store === null || payAndSend ? null : newOrderItems(store.lines.filter(controls.sendable)),
+      store === null || payAndSend || controls.reopen
+        ? null
+        : newOrderItems(store.lines.filter(controls.sendable)),
     sendDisabled: store !== null && controls.sendDisabled(store),
     sendLoading: store !== null && controls.sendLoading(store),
     reopened: controls.reopened,
