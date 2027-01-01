@@ -618,10 +618,18 @@ describe("the link in a booking guest's email", () => {
     expect(urls()).toEqual([`${ORIGIN}/_book/bar`]);
   });
 
-  const unavailable = [["warn", "booking_email.link_unavailable"]];
+  const unavailable = [["warn", "booking.link_unavailable"]];
   it.each<[string, string | undefined, Partial<Links>, unknown[]]>([
     ["no department has an address", undefined, {}, []],
-    ["the venue has no public address", "green", { origin: async () => undefined }, []],
+    [
+      "the venue has no public address",
+      "green",
+      {
+        origin: async () => undefined,
+        ring: { current: { version: 1, key: Buffer.alloc(1) } },
+      },
+      [],
+    ],
     [
       "the public address cannot be read",
       "green",

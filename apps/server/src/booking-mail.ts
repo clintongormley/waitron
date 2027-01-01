@@ -64,18 +64,18 @@ async function linkFacts(
   bookingId: string,
 ): Promise<Partial<BookingEmail["facts"]>> {
   if (!links || !link) return {};
-  const again = kind === "booking_cancelled" || kind === "booking_declined";
   try {
-    const page = again
-      ? link.address
-      : `b/${await withTransaction(db, (tx) => createBookingKey(tx, links.ring, bookingId))}`;
     const origin = await links.origin();
     if (!origin) return {};
-    const url = `${origin}/_book/${page}`;
-    if (again) return { bookAgainUrl: url };
-    return { bookingUrl: url, ...(link.changeUntil && { changeUntil: link.changeUntil }) };
+    if (kind === "booking_cancelled" || kind === "booking_declined")
+      return { bookAgainUrl: `${origin}/_book/${link.address}` };
+    const key = await withTransaction(db, (tx) => createBookingKey(tx, links.ring, bookingId));
+    return {
+      bookingUrl: `${origin}/_book/b/${key}`,
+      ...(link.changeUntil && { changeUntil: link.changeUntil }),
+    };
   } catch {
-    log?.("warn", "booking_email.link_unavailable");
+    log?.("warn", "booking.link_unavailable");
     return {};
   }
 }
