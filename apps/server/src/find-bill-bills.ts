@@ -160,7 +160,7 @@ async function findBillsRelation(
     select wo.id, (wo.reopened_from is not null or ${reopened}) as reopened, wo.collected_at, cs.cancelled_at as collection_cancelled_at, cs.wanted_at, cs.name as guest_name, wo.trusted_opened_at, case when wo.source = 'customer' and s.id is null and not ${fromTable} then wo.revision end as copy_revision, wo.opened_at, wo.order_number, wo.bill_number, wo.party_id, p.state as party_state, p.bill_requested_at,
       case when ud.id is null then wo.bill_name else coalesce(wo.bill_name, wo.label) end as bill_name,
       wo.delivery_table_id,
-      case when ud.id is not null or (p.state = 'closed' and ${reopened}) then
+      case when ud.id is not null or p.state = 'closed' then
         coalesce(p.table_names, ${recordedTableNamesSql(sql`wo.party_id`)}) end as departed_tables,
       wo.status as order_status,
       wo.invoice_type, wo.recipient_tax_id, wo.recipient_legal_name, wo.recipient_identifier_type,

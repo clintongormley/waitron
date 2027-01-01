@@ -22,6 +22,7 @@ import {
 } from "./testing/bill-venue.js";
 import {
   credit,
+  departed,
   onlyCounter,
   parked,
   placedIssuedBill,
@@ -790,6 +791,17 @@ it("keeps a reopened Counter order in Bills and out of both parked lists", async
 });
 
 describe("a finished table's reopened bill in the lists", () => {
+  it("keeps its table's name in Bills once left unpaid, reopened and closed still owing", async () => {
+    const bill = await departed(venue, TORTE);
+    const row = async () => ok(await get(`/api/bills/${bill.tabId}`));
+    const tables = [nameOf(bill.tableId)];
+    expect(await row()).toMatchObject({ collectionStatus: "left_without_paying", tables });
+    ok(await reopenInPlace(venue, bill.tabId));
+    expect(await row()).toMatchObject({ offTable: { paidAt: null }, tables });
+    ok(await closeUnchanged(bill.tabId));
+    expect(await row()).toMatchObject({ collectionStatus: "waiting_for_payment", tables });
+  });
+
   it("keeps its table and the time it was paid in Bills, alone in its row", async () => {
     const bill = await finished();
     const paidAt = settledAt(bill.tabId);

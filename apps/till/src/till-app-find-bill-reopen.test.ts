@@ -350,7 +350,7 @@ describe("Reopen bill in Bills, on a bill its guests left unpaid", () => {
   });
 });
 
-describe("where Bills offers Reopen bill on a bill left unpaid", () => {
+describe("where Bills offers Reopen bill on an unpaid bill", () => {
   const cancellable = { expectedPartyRevision: 7 };
   const found = (over: object) => ({
     getFindBill: vi.fn(async () => ({
@@ -376,7 +376,11 @@ describe("where Bills offers Reopen bill on a bill left unpaid", () => {
     ["a finished table's bill", {}, ["Reopen bill"]],
     ["a Counter order", { partyId: null, tables: [] }, ["Reopen bill"]],
     ["a bill the box lets staff cancel", { cancellable }, ["Cancel bill"]],
-    ["a bill waiting for payment", { collectionStatus: "waiting_for_payment" }, []],
+    [
+      "a bill left unpaid, then reopened and closed still owing",
+      { collectionStatus: "waiting_for_payment" },
+      ["Reopen bill"],
+    ],
   ])("on %s: %j gives %j", async (_, over, labels) => {
     const { el } = await openLeft(found(over));
     expect(offered(el)).toEqual(labels);

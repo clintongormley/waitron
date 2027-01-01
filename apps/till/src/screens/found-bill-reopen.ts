@@ -72,7 +72,7 @@ function foundCollectionBill(
       }),
       cancels,
       reopens:
-        row.collectionStatus === "left_without_paying" &&
+        row.collectionStatus !== null &&
         cancels === undefined &&
         pending === undefined &&
         device.permissions.includes("payment.take"),
