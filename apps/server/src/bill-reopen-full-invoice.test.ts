@@ -54,6 +54,8 @@ useVenueDb({
       await tx.update(taxpayer).set({ taxpayerDomicile: "Calle Fiscal 8, 28001 Madrid" });
       adminCookie = await fixture.adminTillCookie(tx, venue);
     });
+    db.run(sql`update departments
+      set receipt_text = json_set(coalesce(receipt_text, '{}'), '$.email', 'receipts@example.test')`);
     db.run(sql`update device_profiles set capabilities = json_insert(capabilities, '$[#]', 'print-receipt')
       where name = 'Counter till'`);
   },
@@ -240,11 +242,8 @@ describe("the change since a full invoice was last closed", () => {
 });
 
 describe("Print on a reopened full invoice's deliveries", () => {
-  it("switches a restated invoice from A4 to paper with the restated number", async () => {
-    const { billId, invoiceId } = await fullInvoice();
-    const latest = await correct(invoiceId, "5.00", "live");
-    await expectReopenedAs(billId, latest);
-    const office = await inTx(venue, async (tx) => {
+  const officePrinter = () =>
+    inTx(venue, async (tx) => {
       const [agent] = await tx
         .insert(printAgents)
         .values({ name: "Office", tokenHash: "scrypt$x" })
@@ -263,32 +262,36 @@ describe("Print on a reopened full invoice's deliveries", () => {
       });
       return pagePrinterId;
     });
-    const url = `/api/sales/${billId}/deliveries`;
-    const queued = await send(venue.app, venue.cookie, "POST", url, {
-      medium: "print",
-      printerId: office,
-      requestKey: randomUUID(),
-    });
-    expect(queued.status, JSON.stringify(queued.json)).toBe(200);
-    const answer = await send(
-      venue.app,
-      venue.cookie,
-      "POST",
-      `${url}/${queued.json.id}/to-receipt`,
-      {
+
+  it.each(["A4", "email"])(
+    "switches a restated invoice from %s to paper with the restated number",
+    async (source) => {
+      const { billId, invoiceId } = await fullInvoice();
+      const latest = await correct(invoiceId, "5.00", "live");
+      await expectReopenedAs(billId, latest);
+      const app = venue.appWith({ invoiceEmailAvailable: () => Promise.resolve(true) });
+      const url = `/api/sales/${billId}/deliveries`;
+      const queued = await send(app, venue.cookie, "POST", url, {
+        ...(source === "A4"
+          ? { medium: "print", printerId: await officePrinter() }
+          : { medium: "email", recipient: "guest@example.test" }),
         requestKey: randomUUID(),
-      },
-    );
-    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
-    const [invoice] = await venue.db
-      .select({ code: invoiceSeries.code, number: sales.invoiceNumber })
-      .from(sales)
-      .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
-      .where(eq(sales.id, latest));
-    const jobs = await venue.db.select().from(printJobs).where(eq(printJobs.saleId, latest));
-    const paper = jobs.find((job) => job.kind === "document");
-    expect(decodeTicket(paper!.payload)).toContain(`${invoice!.code}/${invoice!.number}`);
-  });
+      });
+      expect(queued.status, JSON.stringify(queued.json)).toBe(200);
+      const answer = await send(app, venue.cookie, "POST", `${url}/${queued.json.id}/to-receipt`, {
+        requestKey: randomUUID(),
+      });
+      expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+      const [invoice] = await venue.db
+        .select({ code: invoiceSeries.code, number: sales.invoiceNumber })
+        .from(sales)
+        .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
+        .where(eq(sales.id, latest));
+      const jobs = await venue.db.select().from(printJobs).where(eq(printJobs.saleId, latest));
+      const paper = jobs.find((job) => job.kind === "document");
+      expect(decodeTicket(paper!.payload)).toContain(`${invoice!.code}/${invoice!.number}`);
+    },
+  );
 
   it("prints its latest version, then each correction by differences filed after it", async () => {
     const { billId, invoiceId } = await fullInvoice();
