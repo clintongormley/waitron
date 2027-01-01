@@ -58,7 +58,7 @@ async function revokedMain(safeMode: boolean) {
     startupRenewal: true,
   });
   onTestFinished(cloud.close);
-  const stepDown = vi.fn(async () => ({ restarting: true, replayed: false }));
+  const stepDown = vi.fn(async () => ({ restarting: true as const, replayed: false }));
   const stopReplaced = vi.fn(async () => {});
   const peer = { db, node, ring, nodeId: main.nodeId };
   const { cloudConnection, takeover } = bootCloud(

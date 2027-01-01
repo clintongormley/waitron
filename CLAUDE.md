@@ -416,7 +416,9 @@ Mechanisms and full guard limits: [data](docs/developers/conventions-data.md#roo
   seconds; if either stays silent and neither proves replacement, it trades and emails managers. At
   this check, or while serving once any restore's first start has finished, a solo Live box stops sales
   and new filing when Cloud's revoked reply carries a membership list signed with this box's own key
-  and numbered higher than the one it holds; an equal number does not stop it.
+  and numbered higher than the one it holds; an equal number does not stop it. A Live main box with a
+  spare also stops, in safe mode too, when that reply carries a list numbered higher than its own and
+  signed by the box its own list holds as its spare.
   [Replacement check](docs/developers/conventions-data.md#a-solo-box-stays-stopped-when-it-verifies-a-replacement).
   Detail:
   [conventions-data.md](docs/developers/conventions-data.md).

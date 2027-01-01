@@ -582,7 +582,8 @@ it.each(["running", "safe mode"])(
     let answer = () => {};
     const held = new Promise<void>((resolve) => (answer = resolve));
     connected.delay(() => held);
-    using _origin = vi.spyOn(cloud, "loadCloudOrigin").mockReturnValue(connected.options.origin);
+    const origin = vi.spyOn(cloud, "loadCloudOrigin").mockReturnValue(connected.options.origin);
+    onTestFinished(() => origin.mockRestore());
     const restart = vi.fn();
     await withTradingBootServer(
       {
