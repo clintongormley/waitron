@@ -413,6 +413,10 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
   Apply the length check to product descriptions too.
   [Design](superpowers/specs/2027-01-01-a2763-menu-code-tidy-up-design.md)
 
+- **A2788. Simpler product saving, and four faults (owner, 2027-01-01).** An older window can delete a variant a colleague just added: only Delete deletes. Say when a photo, variant or list was
+  deleted meanwhile. Open is no longer blocked with nothing to save. Refuse unknown fields from one list, and remove the older product requests, the older diet answers and the records of deletions no page shows.
+  [Design](superpowers/specs/2027-01-01-a2788-simpler-product-saving-design.md)
+
 - **Translations, one item at a time (A2736).** Review and Translate in one window, Accept all, Edit translations in every form with names, descriptions included; typing works without the paid service. The bell counts items still to review. Accept all fills blank names and offers corrections separately. Review, Out of date, Missing and Everything show one item at a time. Option and ordinary menu section links open their editors. Set menu sections link to the set menu. Descriptions need Cloud work and a quality trial before launch.
   [Design](superpowers/specs/2026-12-31-a2736-translations-one-at-a-time-design.md)
   Products and variants now have Edit translations. Add Translate for one item, even before you save it. Suggest again, including for an out-of-date item, needs the same change.

@@ -1,0 +1,106 @@
+# A2788: simpler product saving, and four faults
+
+2027-01-01. The owner reviewed **Create or edit a product** on the logic map the same day: **"Do it"** to twelve suggestions, later dropping two of them in chat (below), and **"Keep both"** for a variant's two windows. That choice
+carries the thirteenth, closing a variant's page the same way everywhere (part 7).
+
+## What was decided
+
+1. A variant is deleted only when somebody presses Delete on it. **This replaces "left out of the body, is deleted"** (`docs/developers/products.md`), which no owner decision was found for.
+2. The box refuses any field it doesn't know, from one list.
+3. Requests nothing sends go, and so does the older set of diet answers.
+4. Deleted products, menus and photos are no longer written in the activity log. No Dashboard page shows those records (an old box’s data workbook can list them), and they were meant for a history page that was never built.
+5. A variant keeps both windows: **Edit** inside the product, and **Open**, its own page.
+
+Unchanged: everything about VAT rates; the unique-name rule; a product on a live or scheduled menu can't be deleted; which fields a variant takes from its product.
+
+**Considered and dropped (owner, 2027-01-01): a check that somebody else changed the product.** Save would have been refused, with Reload, as for a shift. The owner answered "Do it" on the page, then in
+chat: "do we need it?" and "i'm not sure it is that important", and "y" to dropping it. They were told what it leaves: **the last save wins**, so an older window can put back a colleague's price,
+name or allergens without a word (run). Part 1 removes the one loss nobody could undo. Do not add the check back without asking.
+
+## Where the findings are
+
+`~/workspace/.waitron-dev/claude/logic-map/simplify/products/` on the owner's Mac: `work/found/box.json`, `editor.json` and `screens.json`, one array each. `box[2]` is the third entry of the first.
+Lines are as of 3fc7678f32. The three readers **ran nothing**. The builder opens every place again and says in the pull request what differed.
+
+Where this says "run", it was, in `probe-product.test.ts`, `probe-product-live.test.ts` or `probe-product-photo.test.ts` (copy into `packages/menu/src`), or `probe-open-stuck.test.ts`
+(copy into `apps/dashboard/src/widgets`).
+
+## Rules for every pull request
+
+- Small, and each stands on its own. Existing assertions stay, except those for behaviour removed here.
+- A fault gets a failing test first. If that test passes, there is nothing to fix.
+- Never delete the only check on an incoming request.
+- User guides change with the behaviour, in every language. So does `docs/developers/products.md`.
+
+## 1. One Delete, and never by omission
+
+- **A variant missing from a save stays as it is.** Run: one person adds a variant and prices it on a menu, another saves the product from an older window, and the variant is deleted for good
+  with its menu prices. If it is on a live menu, that save is refused `product.on_live_menu` instead. In `writeProductVariants`, `left` and the loop that deletes them go. Count those variants
+  in the unique-name check, and keep their order after the listed ones.
+- **Deleting a variant in its product's window calls `deleteProducts`**, before the other writes, in place of its own copy (`box[2]`).
+- **No more records of deletions.** The activity kinds `product.deleted`, `menu.deleted` and `photo.deleted` go, with the `personId` that `deleteProducts`, `deactivateMenu` and the photo's delete take only for
+  them. The error codes `product.deleted` and `menu.deleted` stay: they are refusals, not records. Every other kind stays, `product.takeaway_vat_corrected` included. No reset: entries already written go
+  after 30 days.
+- **Delete in a row's ⋮ menu uses the selection's Delete** (`screens[0]`). `folders/delete` must accept a variant's id; moving products must still refuse one. Keep the two sentences for a variant.
+  Then `saveProductEditor` has no delete branch, and `active: false` for the product itself is refused, not ignored.
+- A product a colleague has just deleted: the window closes, as it does for a selection.
+
+Tests delete by leaving a variant out (`product-editor.test.ts:893`, `variants.db.test.ts:186`, `delete.db.test.ts:79`, `:775`, `:797`): they send `active: false` instead.
+
+## 2. Say what was deleted, and don't block Open
+
+- **A deleted photo** (run): saving it is a raw database error, so the window says "Request unsuccessful, please try again." each time. Refuse it with the `image` field named, and say that the photo was deleted.
+- **A deleted variant** (read only): `product.deleted` on a variant's row reads "The box rejected this value." Add it to `OWN_WORDS`, with words that say variant.
+- **A deleted extras or options list** (read only): `modifiers.N.id` shows under Add. Show it on row N, and say that the list was deleted.
+- **Open stays blocked while Save is grey** (run): type a letter in Prep station name and delete it. The variants table uses its own comparison; use the draft scope's, which Save uses.
+
+## 3. Deleted variants stay on the box
+
+`readProductEditor` answers only variants that aren't deleted. Gone: `deletedIds`, `#shows`, `#visible`, `keepPlace`, the position mapping and "No variants." (`box[9]`, `editor[3]`, `screens[3]`).
+A save that names one a colleague deleted is still refused. A variant marked for deletion in this window still shows **Deleted when saved**, with **Keep**.
+
+## 4. One list of fields
+
+After part 1, because the row's Delete sends fields that aren't on the list. `contractInput.keys`, which extras and options lists use, for the product and for each variant, in place of the eight
+named refusals. Run: `descripton` is dropped and the save succeeds. Allow `id`, `courseId`, `reviewedNames` and, when changing one, `takeawayVatRateWas`. A variant's refusal names its row.
+
+## 5. Requests and values nothing uses
+
+- **Requests:** `POST /management-api/products`, `PUT /management-api/products/:id/course`, and reading one category, one extras list or one options list (`box[4]`, `box[5]`, `screens[8]`). Search
+  again before deleting each. About 50 tests create products with the first: they use `products/editor`. Gone with it: `dietOverride`, `pricingUnit` as input, and their checks.
+- **`dietOverride`, in a pull request of its own.** Once that request is gone nothing writes it. Remove the column, `DietOverride`, `overlayDietProfile`, and its copy in published menus, the till and the
+  Products list. The labels (`dietaryDeclarations`) stay and are what every screen must show: prove it for a till line, a kitchen ticket, the allergy check and the guests' menu, with a dish that
+  has labels and one that has none. **This is one reset of the test venues.** Share A2774's, A2775's or A2780's if it has not landed.
+
+## 6. Read and check once
+
+One Save reads the product about ten times and its variants six (`box[3]`, by reading). Run: 22 database statements for a product with three variants in `saveProductEditor` alone, with nothing changed.
+
+- Save the course before the one final read. Write the unit, category and colour in the same update. Read the customer name with the row.
+- Keep the checks where the request arrives. Drop the second copies in `writeProductVariants` and `assertRefsExist`, and the parts of `patchProduct` only tests reach (`box[7]`, `box[8]`).
+- The demo data saves products as the Dashboard does, so `setProductVariants` and the flags that skip the name check can go. `createProductSkippingNameCheck` stays: custom items need it.
+- Changing the unit checks that the product exists without loading all of it (`box[12]`).
+- **Not settled:** whether an import can put a product with variants on an extras list. Until it is, keep `assertNotOfferedAsExtra` in `patchProduct`.
+
+Show the number of statements before and after. This is the largest part and nobody waits for it, so it goes last.
+
+## 7. The screens
+
+- **Closing a variant's page goes back to its product in Menus too** (`screens[6]`, read only). Two tests pin the difference.
+- **The report of a takeaway VAT correction is saved even if the product is closed first**, with one copy of the download (`screens[12]`, `editor[13]`).
+- Add product no longer waits for units or a language, which always exist (`screens[2]`).
+- One name for the list of products, one way to load the window's lists, one list of field names (`screens[7]`, `screens[9]`, `editor[6]`), and the small ones marked SAME and HIGH.
+
+Leave the shared controller for every form (`editor[14]`) and the `?field=image` address (`screens[4]`): the owner was not asked about either.
+
+## Who lands it
+
+Nothing here decides or files tax. Parts 1 and 5 get full review: saved data, and allergens and diets on a till. **For the owner before landing:** pictures of the three sentences in part 2.
+
+## Order
+
+1 and 2 in one lane, since they share files. Then 3 and 4. Part 5's requests can go to another lane at any time, and `dietOverride` after them. 7 any time after 2. 6 last.
+
+#8248 changes the translations windows beside these. A2763 owns the rest of `packages/menu`.
+
+Put each merged commit in the watcher's done note. The logic map counts code as simplified from those commits.
