@@ -2035,7 +2035,7 @@ describe("setup-app", () => {
     const el = await mountSetupApp(stubApi({ provision }));
     provisionRequest(el);
     await flush(el);
-    expect(await screenText(el, "provisioning", "[data-error]")).toContain("saved setup");
+    expect(await screenText(el, "provisioning", "[data-error]")).toContain("setup it has saved");
     const host = await screenHost(el, "provisioning");
     expect(host.shadowRoot!.querySelector("[data-test=retry]")).toBeNull();
     expect(host.shadowRoot!.querySelector("[data-test=reload]")).not.toBeNull();
@@ -2668,7 +2668,7 @@ describe("setup-app", () => {
     await finishJoining(el);
     await flush(el);
     expect(el.shadowRoot!.querySelector("[data-test=screen-connect]")).toBeNull();
-    expect(await screenText(el, "provisioning", "[data-error]")).toContain("saved setup");
+    expect(await screenText(el, "provisioning", "[data-error]")).toContain("setup it has saved");
     const host = await screenHost(el, "provisioning");
     expect(host.shadowRoot!.querySelector("[data-test=retry]")).toBeNull();
     expect(host.shadowRoot!.querySelector("[data-test=reset]")).toBeNull();
@@ -2720,12 +2720,16 @@ describe("setup-app", () => {
 
     async function expectAdoptIncomplete(el: SetupApp): Promise<void> {
       await expectAdoptIncompleteWithReset(el);
-      expect(await screenText(el, "provisioning", "[data-error]")).not.toContain("saved setup");
+      expect(await screenText(el, "provisioning", "[data-error]")).not.toContain(
+        "setup it has saved",
+      );
     }
 
     async function expectConflictMessageOrConnectForm(el: SetupApp, code: string): Promise<void> {
       if (code === "setup.operation_conflict") {
-        expect(await screenText(el, "provisioning", "[data-error]")).toContain("saved setup");
+        expect(await screenText(el, "provisioning", "[data-error]")).toContain(
+          "setup it has saved",
+        );
         const host = await screenHost(el, "provisioning");
         expect(host.shadowRoot!.querySelector("[data-test=reset]")).toBeNull();
       } else {
@@ -3107,7 +3111,7 @@ describe("resetting a join that stopped partway", () => {
     ],
     [
       "setup.operation_conflict",
-      "This box already has a different setup saved, so this one wasn't carried out. Reload this page to see where the saved setup is.",
+      "This box can't use the setup it has saved. Reload this page to check it.",
     ],
   ])("ends at a Reload for %s", async (code, message) => {
     const resetIncompleteAdopt = vi.fn().mockRejectedValue({ code, params: {}, status: 409 });
@@ -4597,7 +4601,7 @@ describe("restore from my bucket", () => {
     [
       "setup.operation_conflict",
       undefined,
-      "This box already has a different setup saved, so this one wasn't carried out. Reload this page to see where the saved setup is.",
+      "This box can't use the setup it has saved. Reload this page to check it.",
     ],
     [
       "setup.request_invalid",
@@ -6786,7 +6790,7 @@ describe("first setup owner refusals", () => {
     ["setup.attempt_uncertain", ...FIRST_SETUP_HELD.provision],
     [
       "setup.attempt_invalid",
-      "This box couldn't read or save its record of this setup, so this step has stopped. Reload this page to check this setup again.",
+      "This box couldn't read or save its record of this setup, so this step has stopped. Open this page in a new tab to check this setup again.",
       setupEs["shell.first_setup.attempt_invalid"],
     ],
   ] as const;

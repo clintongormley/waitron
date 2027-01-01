@@ -45,7 +45,7 @@ export const venueGl: Record<keyof typeof venueEn, string> = {
   "email.from.error": "Introduce un enderezo válido para o remitente.",
   "email.accepted": "O servidor de correo aceptou a proba. Revisa a túa bandexa.",
   "email.test_host_not_found":
-    "Non se atopou ningún servidor de correo con este nome. Comproba que estea ben escrito.",
+    "Non se atopou ningún servidor de correo con este nome. Comproba o nome e a conexión a internet deste servidor.",
   "email.test_connection_refused":
     "Este servidor de correo rexeitou a conexión neste porto. Comproba o porto.",
   "email.test_starttls_refused":
@@ -224,7 +224,7 @@ export const venueGl: Record<keyof typeof venueEn, string> = {
   "cert.refusal.old_encryption":
     "Este ficheiro de certificado usa un cifrado antigo que este servidor non pode abrir. Volve exportar o certificado desde un navegador ou ordenador máis recente e escolle o ficheiro novo.",
   "cert.refusal.no_private_key":
-    "Este ficheiro de certificado non inclúe unha clave privada utilizable, polo que este servidor non pode asinar facturas con el. Volve exportar o certificado coa súa clave privada e escolle o ficheiro novo.",
+    "Este ficheiro de certificado non inclúe unha clave privada utilizable, polo que este servidor non pode enviar facturas á AEAT con el. Volve exportar o certificado coa súa clave privada e escolle o ficheiro novo.",
   "cert.refusal.expired": "Este certificado caducou. Escolle un vixente.",
   "cert.refusal.invalid_tax_id": "O NIF deste certificado non é válido. Escolle outro certificado.",
   "cert.refusal.not_yet_valid":

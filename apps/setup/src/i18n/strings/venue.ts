@@ -42,7 +42,8 @@ export const venueEn = {
   "email.from.hint": "invoices@example.com",
   "email.from.error": "Enter a valid sender email address.",
   "email.accepted": "The mail server accepted the test message. Check your inbox.",
-  "email.test_host_not_found": "No mail server was found with this name. Check the spelling.",
+  "email.test_host_not_found":
+    "No mail server was found with this name. Check the spelling and this box’s internet connection.",
   "email.test_connection_refused":
     "This mail server refused the connection on this port. Check the port.",
   "email.test_starttls_refused":
@@ -229,7 +230,7 @@ export const venueEn = {
   "cert.refusal.old_encryption":
     "This certificate file uses an old encryption that this box can't open. Export the certificate again from a newer browser or computer, then choose the new file.",
   "cert.refusal.no_private_key":
-    "This certificate file doesn't include a usable private key, so this box can't sign invoices with it. Export the certificate again with its private key, then choose the new file.",
+    "This certificate file doesn't include a usable private key, so this box can't send invoices to AEAT with it. Export the certificate again with its private key, then choose the new file.",
   "cert.refusal.expired": "This certificate has expired. Choose a current certificate.",
   "cert.refusal.invalid_tax_id":
     "The tax ID in this certificate isn't valid. Choose another certificate.",
@@ -316,7 +317,7 @@ export const venueEs: Record<keyof typeof venueEn, string> = {
   "email.from.error": "Introduce una dirección válida para el remitente.",
   "email.accepted": "El servidor de correo ha aceptado la prueba. Revisa tu bandeja.",
   "email.test_host_not_found":
-    "No se ha encontrado ningún servidor de correo con este nombre. Comprueba que esté bien escrito.",
+    "No se ha encontrado ningún servidor de correo con este nombre. Comprueba el nombre y la conexión a internet de este servidor.",
   "email.test_connection_refused":
     "Este servidor de correo ha rechazado la conexión en este puerto. Comprueba el puerto.",
   "email.test_starttls_refused":
@@ -504,7 +505,7 @@ export const venueEs: Record<keyof typeof venueEn, string> = {
   "cert.refusal.old_encryption":
     "Este archivo del certificado usa un cifrado antiguo que este servidor no puede abrir. Exporta el certificado otra vez desde un navegador u ordenador más reciente y elige el archivo nuevo.",
   "cert.refusal.no_private_key":
-    "Este archivo del certificado no incluye una clave privada utilizable, así que este servidor no puede firmar facturas con él. Exporta el certificado otra vez con su clave privada y elige el archivo nuevo.",
+    "Este archivo del certificado no incluye una clave privada utilizable, así que este servidor no puede enviar facturas a la AEAT con él. Exporta el certificado otra vez con su clave privada y elige el archivo nuevo.",
   "cert.refusal.expired": "Este certificado ha caducado. Elige uno vigente.",
   "cert.refusal.invalid_tax_id": "El NIF de este certificado no es válido. Elige otro certificado.",
   "cert.refusal.not_yet_valid":
@@ -593,7 +594,7 @@ export const venueCa: Record<keyof typeof venueEn, string> = {
   "email.accepted":
     "El servidor de correu ha acceptat el missatge de prova. Revisa la bústia d’entrada.",
   "email.test_host_not_found":
-    "No s’ha trobat cap servidor de correu amb aquest nom. Comprova que estigui ben escrit.",
+    "No s’ha trobat cap servidor de correu amb aquest nom. Comprova el nom i la connexió a internet d’aquest servidor.",
   "email.test_connection_refused":
     "Aquest servidor de correu ha rebutjat la connexió en aquest port. Comprova el port.",
   "email.test_starttls_refused":
@@ -781,7 +782,7 @@ export const venueCa: Record<keyof typeof venueEn, string> = {
   "cert.refusal.old_encryption":
     "Aquest fitxer de certificat fa servir un xifratge antic que aquest servidor no pot obrir. Torna a exportar el certificat des d’un navegador o ordinador més recent i tria el fitxer nou.",
   "cert.refusal.no_private_key":
-    "Aquest fitxer de certificat no inclou cap clau privada utilitzable, de manera que aquest servidor no pot signar factures amb el certificat. Torna a exportar el certificat amb la clau privada i tria el fitxer nou.",
+    "Aquest fitxer de certificat no inclou cap clau privada utilitzable, de manera que aquest servidor no pot enviar factures a l’AEAT amb el certificat. Torna a exportar el certificat amb la clau privada i tria el fitxer nou.",
   "cert.refusal.expired": "Aquest certificat ha caducat. Tria’n un de vigent.",
   "cert.refusal.invalid_tax_id":
     "El NIF d’aquest certificat no és vàlid. Tria un altre certificat.",
@@ -880,7 +881,7 @@ export const venueValencia = {
   "cert.refusal.old_encryption":
     "Este fitxer de certificat fa servir un xifratge antic que este servidor no pot obrir. Torna a exportar el certificat des d’un navegador o ordinador més recent i tria el fitxer nou.",
   "cert.refusal.no_private_key":
-    "Este fitxer de certificat no inclou cap clau privada utilitzable, de manera que este servidor no pot signar factures amb el certificat. Torna a exportar el certificat amb la clau privada i tria el fitxer nou.",
+    "Este fitxer de certificat no inclou cap clau privada utilitzable, de manera que este servidor no pot enviar factures a l’AEAT amb el certificat. Torna a exportar el certificat amb la clau privada i tria el fitxer nou.",
   "cert.refusal.invalid_tax_id": "El NIF d’este certificat no és vàlid. Tria un altre certificat.",
   "cert.refusal.not_yet_valid":
     "Segons el rellotge d’este servidor, este certificat encara no és vàlid. Comprova la data i l’hora d’este servidor o tria un altre certificat.",
@@ -895,7 +896,7 @@ export const venueValencia = {
   "email.cloud_unavailable":
     "Waitron Cloud no pot enviar els teus correus amb esta configuració. Configura el teu servidor de correu més avall.",
   "email.test_host_not_found":
-    "No s’ha trobat cap servidor de correu amb este nom. Comprova que estiga ben escrit.",
+    "No s’ha trobat cap servidor de correu amb este nom. Comprova el nom i la connexió a internet d’este servidor.",
   "email.test_connection_refused":
     "Este servidor de correu ha rebutjat la connexió en este port. Comprova el port.",
   "email.test_starttls_refused":

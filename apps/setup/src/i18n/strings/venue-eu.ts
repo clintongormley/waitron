@@ -45,7 +45,7 @@ export const venueEu: Record<keyof typeof venueEn, string> = {
   "email.from.error": "Idatzi igorlearen baliozko helbide elektroniko bat.",
   "email.accepted": "Posta-zerbitzariak proba-mezua onartu du. Begiratu sarrerako ontzia.",
   "email.test_host_not_found":
-    "Ez da izen hori duen posta-zerbitzaririk aurkitu. Egiaztatu izena ondo idatzi duzula.",
+    "Ez da izen hori duen posta-zerbitzaririk aurkitu. Egiaztatu izena eta zerbitzari honen Interneteko konexioa.",
   "email.test_connection_refused":
     "Posta-zerbitzari honek konexioa ukatu du ataka honetan. Egiaztatu ataka.",
   "email.test_starttls_refused":
@@ -224,7 +224,7 @@ export const venueEu: Record<keyof typeof venueEn, string> = {
   "cert.refusal.old_encryption":
     "Ziurtagiriaren fitxategi honek zifratze zaharra darabil eta zerbitzari honek ezin du ireki. Esportatu berriro ziurtagiria nabigatzaile edo ordenagailu berriago batetik eta aukeratu fitxategi berria.",
   "cert.refusal.no_private_key":
-    "Ziurtagiriaren fitxategi honek ez du gako pribatu erabilgarririk. Horregatik, zerbitzari honek ezin du ziurtagiria erabili fakturak sinatzeko. Esportatu berriro ziurtagiria gako pribatuarekin eta aukeratu fitxategi berria.",
+    "Ziurtagiriaren fitxategi honek ez du gako pribatu erabilgarririk. Horregatik, zerbitzari honek ezin du ziurtagiria erabili fakturak AEATri bidaltzeko. Esportatu berriro ziurtagiria gako pribatuarekin eta aukeratu fitxategi berria.",
   "cert.refusal.expired": "Ziurtagiri hau iraungi da. Aukeratu indarrean dagoen bat.",
   "cert.refusal.invalid_tax_id":
     "Ziurtagiri honen IFZ ez da baliozkoa. Aukeratu beste ziurtagiri bat.",

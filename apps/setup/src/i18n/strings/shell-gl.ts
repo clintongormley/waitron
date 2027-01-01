@@ -31,7 +31,7 @@ export const shellGl: Record<keyof typeof shellEn, string> = {
   "shell.reset.first_setup_held":
     "Este servidor ten unha primeira configuración sen rematar e non se restableceu. Volve cargar a páxina para ver as opcións da configuración sen rematar.",
   "shell.first_setup.attempt_invalid":
-    "Este servidor non puido ler ou gardar o rexistro desta configuración e detívose este paso. Volve cargar a páxina para comprobar de novo a configuración.",
+    "Este servidor non puido ler ou gardar o rexistro desta configuración e detívose este paso. Abre esta páxina nunha pestana nova para comprobar de novo a configuración.",
   "shell.first_setup.start_again_incomplete":
     "Este servidor non rematou de borrar a configuración anterior. Volve cargar a páxina para ver como continuar.",
   "shell.first_setup.disk_full":
@@ -63,7 +63,7 @@ export const shellGl: Record<keyof typeof shellEn, string> = {
   "shell.not_ready":
     "Este servidor aínda non está listo para este paso. Agarda un minuto e téntao de novo.",
   "shell.operation_conflict":
-    "Este servidor xa ten outra configuración gardada e non se aplicou esta. Volve cargar a páxina para ver como está a configuración gardada.",
+    "Este servidor non pode usar a configuración que ten gardada. Volve cargar esta páxina para comprobala.",
   "shell.already_provisioning":
     "Este servidor está ocupado con outro paso da configuración e non atendeu a petición. Agarda a que remate e volve cargar a páxina.",
   "shell.already_provisioned": "Este servidor xa está configurado.",

@@ -64,6 +64,9 @@ for (const locale of ["en-GB", "es-ES"]) {
     expect(field === "passphrase" ? passphrase.error : pfxError(root)?.textContent?.trim()).toBe(
       sentence,
     );
+    if (reason === "no_private_key" && locale === "en-GB") {
+      expect(pfxError(root)?.textContent).toContain("send invoices to AEAT");
+    }
     expect(fileControl(root.querySelector("[data-test=pfx]")!).getAttribute("aria-invalid")).toBe(
       field === "pfxBase64" ? "true" : "false",
     );
