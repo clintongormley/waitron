@@ -6,6 +6,7 @@ import { repeat } from "lit/directives/repeat.js";
 import { styleMap } from "lit/directives/style-map.js";
 import type { BookingActions } from "./booking-actions.js";
 import { bookingTimeText } from "./booking-row.js";
+import { shownTables } from "./booking-tables-field.js";
 import type { TablesDay } from "./client.js";
 import { bookingStatusName, guestsText, t, tf } from "./strings.js";
 import { openingPeriod, timelineLayout } from "./timeline-layout.js";
@@ -236,7 +237,7 @@ export class BookingTimeline extends LitElement {
         const count = active.filter(
           (b) =>
             b.departmentId === choice.room.id &&
-            !b.tables.length &&
+            !shownTables(b).length &&
             Date.parse(b.arrivesAt!) < Date.parse(choice.endsAt) &&
             Date.parse(b.untilAt!) > Date.parse(choice.startsAt),
         ).length;

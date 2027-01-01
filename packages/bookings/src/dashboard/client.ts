@@ -7,6 +7,7 @@ import type {
   DashboardCustomerBooking,
   DashboardRequest,
 } from "@waitron/dashboard-kit";
+import type { TableBooking } from "@waitron/ui/src/booking-payment-line.js";
 import type {
   InvoiceRecipient,
   WtInvoiceRecipientFields,
@@ -19,6 +20,9 @@ export type BookingPayment = DashboardBookingPayment;
 
 export type Booking = DashboardCustomerBooking & {
   departmentId?: string;
+  chosenBy?: "person" | "waitron";
+  /** The zone Waitron keeps to when it chooses. */
+  wantedZoneId?: string | null;
   businessDay?: string;
   arrivesAt?: string;
   untilAt?: string;
@@ -94,7 +98,13 @@ export interface BookingInput {
   contactPhone?: string | null;
   notes?: string | null;
   departmentId?: string;
-  tableId?: string | null;
+  /** Absent while the box works it out. */
+  until?: string;
+  /** The arrival time `until` was set for, when the booking now arrives at another. */
+  untilFor?: string;
+  /** Null: Waitron chooses. */
+  tables?: string[] | null;
+  zoneId?: string | null;
 }
 
 export interface BookingPatch {
@@ -105,18 +115,78 @@ export interface BookingPatch {
   contactPhone?: string | null;
   notes?: string | null;
   departmentId?: string;
-  tableId?: string | null;
+  /** Absent while the box works it out. */
+  until?: string;
+  untilFor?: string;
+  /** Null: Waitron chooses. */
+  tables?: string[] | null;
+  zoneId?: string | null;
+}
+
+/** A booking as the window holds it. With `bookingId` an absent field is as saved. Without
+ * `partySize` the answer names no tables for the booking: only the end, what is closed, and what the
+ * date and time mean. */
+export type BookingPreviewInput = Pick<BookingInput, "bookingDate" | "bookingTime"> &
+  Partial<
+    Pick<BookingInput, "partySize" | "until" | "untilFor" | "departmentId" | "tables" | "zoneId">
+  > & {
+    bookingId?: string;
+  };
+
+export interface NamedTable {
+  id: string;
+  name: string;
+}
+
+export type RoomProblem =
+  | {
+      kind: "taken";
+      tableName: string;
+      from: string;
+      until: string | null;
+      /** Null: a party without a booking is at the table. */
+      guestName: string | null;
+      free: NamedTable[];
+    }
+  | {
+      kind: "none";
+      party: number;
+      time: string;
+      /** The zones searched; null when that is every zone with tables. */
+      zones: string[] | null;
+    };
+
+/** What saving the booking would do to the room now. */
+export interface BookingPreview {
+  tables: NamedTable[];
+  until: string | null;
+  /** A set end that no longer fits the arrival, so `until` is the usual one. */
+  lostUntil: string | null;
+  problem: RoomProblem | null;
+  alsoBooked: TableBooking[];
+  /** The tables in zones closed at the arrival, on today's floor or not. */
+  closedTables: string[];
+  /** The day whose evening the arrival belongs to, null when it is the date typed. */
+  evening: string | null;
+  /** Whether the arrival is over. */
+  past: boolean;
 }
 
 export interface DashboardTable {
   id: string;
   label: string;
   zoneId: string;
+  zone?: string;
+  /** Waitron chooses no table in a `counter` zone. */
+  orderStart?: "table" | "counter";
+  seats?: number | null;
   department?: { id: string; name: string };
   planTableId: string | null;
   createdAt: string;
   /** Deleted from the floor plan: it can be booked for this business day only. */
   onlyOn?: string;
+  /** The local time `onlyOn` starts. */
+  dayStart?: string;
   /** A party sits at it now. */
   inUse?: true;
 }
@@ -151,15 +221,10 @@ export class BookingApi {
     return new BookingApi(this.#request, this.liveData, true);
   }
 
-  listBookings(date: string, calendar = false): Promise<Booking[]> {
-    return this.#request<Booking[]>(
-      `/management-api/bookings?date=${date}${calendar ? "&calendar=true" : ""}`,
-      "GET",
-      undefined,
-      {
-        passive: this.passive,
-      },
-    );
+  listBookings(date: string): Promise<Booking[]> {
+    return this.#request<Booking[]>(`/management-api/bookings?date=${date}`, "GET", undefined, {
+      passive: this.passive,
+    });
   }
 
   tablesDay(date: string): Promise<TablesDay> {
@@ -177,6 +242,10 @@ export class BookingApi {
     return this.#request<Booking>(`/management-api/bookings/${id}`, "GET", undefined, {
       passive: this.passive,
     });
+  }
+
+  previewBooking(input: BookingPreviewInput): Promise<BookingPreview> {
+    return this.#request<BookingPreview>("/management-api/bookings/preview", "POST", input);
   }
 
   createBooking(input: BookingInput): Promise<{ id: string }> {

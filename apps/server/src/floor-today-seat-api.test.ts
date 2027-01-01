@@ -24,7 +24,7 @@ import {
   settleBookingDays,
 } from "@waitron/bookings";
 import { and, eq, isNull } from "drizzle-orm";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { seedDevice } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -856,6 +856,38 @@ it("follows the party to a new table after its bill has moved away", async () =>
   expect(await bookingInUse(bookingId, b, c)).toEqual([bookingId, null]);
 });
 
+it("previews a seated booking at the table its guests moved to, though their bill is elsewhere", async () => {
+  onTestFinished(() => void vi.useRealTimers());
+  vi.setSystemTime(NOW);
+  const { a, b, c } = await threeTables(true);
+  const { partyId, tabId } = await seatBooked(a, "Rosa");
+  await moveBillTo(tabId, partyId, c);
+  await movePartyTo(partyId, b);
+  const { dashboard, token } = await bookingDashboard("moved guests");
+  const ask = async (path: string, tableId: string, more = {}) => {
+    const answer = await dashboard.request(`/management-api/bookings${path}`, {
+      method: "POST",
+      headers: { cookie: `${MANAGEMENT_COOKIE}=${token}`, "content-type": "application/json" },
+      body: JSON.stringify({
+        bookingDate: "2026-10-10",
+        bookingTime: "14:15",
+        partySize: 2,
+        tables: [tableId],
+        ...more,
+      }),
+    });
+    expect(answer.ok, await answer.clone().text()).toBe(true);
+    return answer.json();
+  };
+  const problem = async (tableId: string) =>
+    ((await ask("/preview", tableId)) as { problem: unknown }).problem;
+  expect(await problem(a)).toBeNull();
+  expect(await problem(b)).toMatchObject({ kind: "taken", guestName: "Rosa" });
+  expect(await problem(c)).toMatchObject({ kind: "taken", guestName: null });
+  const { id } = (await ask("", a, { contactName: "Next" })) as { id: string };
+  expect(await assignedTables(id)).toEqual([{ tableId: a }]);
+});
+
 it("stays at the party's own table when its bill moves twice", async () => {
   const { a, b, c } = await threeTables(true);
   const { bookingId, partyId, tabId } = await seatBooked(a, "Ines");
@@ -1361,7 +1393,7 @@ async function bookingDashboard(label = "payments") {
       db: v.db,
       cfg: {},
       core: {
-        ...moduleCoreServices(v.cfg, REMOVALS, () => NOW),
+        ...moduleCoreServices(v.cfg, REMOVALS, () => NOW, BOOKINGS_CUSTOMERS),
         bookingAdvances: bookingAdvanceServices(v.cfg, { ...v, admission: testTradingAdmission() }),
       },
     },

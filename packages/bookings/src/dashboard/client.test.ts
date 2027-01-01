@@ -77,6 +77,34 @@ describe("BookingApi — bookings", () => {
     expect(sentBody).not.toContain("Z");
   });
 
+  it("previewBooking POSTs the booking as the window holds it", async () => {
+    const answer = {
+      tables: [],
+      until: "22:30",
+      problem: null,
+      alsoBooked: [],
+      lostUntil: null,
+      evening: null,
+      past: false,
+    };
+    const input = {
+      bookingId: "bk-1",
+      bookingDate: "2027-01-09",
+      bookingTime: "20:30",
+      partySize: 5,
+      tables: null,
+      zoneId: "z1",
+    };
+    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(answer));
+    expect(await api(fetchImpl as unknown as typeof fetch).previewBooking(input)).toEqual(answer);
+    expect(fetchImpl).toHaveBeenCalledExactlyOnceWith("/management-api/bookings/preview", {
+      method: "POST",
+      credentials: "include",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(input),
+    });
+  });
+
   it("updateBooking PATCHes the patch and resolves undefined on a 204", async () => {
     const patch = { partySize: 6, contactName: "Morgan Taylor" };
     const fetchImpl = vi.fn().mockResolvedValue(emptyResponse());

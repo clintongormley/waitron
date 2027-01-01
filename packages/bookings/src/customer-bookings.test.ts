@@ -12,7 +12,8 @@ import {
   seedWorkingOrder,
   seedZone,
 } from "@waitron/db/testing/seed.js";
-import { getBooking, listBookings } from "./bookings.js";
+import { listBookings } from "./booking-list.js";
+import { getBooking } from "./bookings.js";
 import { BOOKINGS_CUSTOMERS } from "./customer-bookings.js";
 import { bookingAdvances } from "./schema/booking-advances.js";
 import { bookingTables, bookings } from "./schema/bookings.js";

@@ -286,7 +286,10 @@ describe("opening a booking by its id", () => {
     await view.open("bk-bo");
     await el.updateComplete;
     expect(form()).toMatchObject({ open: true, booking: BO });
-    expect(request.mock.calls.map(([path]) => path)).toEqual(["/management-api/tables"]);
+    expect(request.mock.calls.map(([path]) => path)).toEqual([
+      "/management-api/tables",
+      "/management-api/bookings/preview",
+    ]);
     form().dispatchEvent(new CustomEvent("wt-close"));
     expect(closed).toHaveBeenCalledExactlyOnceWith("bk-bo");
   });

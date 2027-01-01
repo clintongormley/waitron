@@ -1,5 +1,7 @@
 import "./errors.js";
+import { bookingsDiary, readListedBooking } from "./booking-list.js";
 import { settleRoom } from "./settle-room.js";
+import { previewBooking, previewEnd } from "./booking-preview.js";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { AppError, decimal, isValidEmail, type Decimal } from "@waitron/shared";
 import { withTransaction, type Database, type Transaction } from "@waitron/db";
@@ -21,10 +23,7 @@ import {
   createBooking,
   getBooking,
   isBookingAdvance,
-  bookingsDiary,
-  listBookings,
   markNoShow,
-  readListedBooking,
   recordBookingAdvance,
   refundBookingPayment,
   seatBooking,
@@ -68,6 +67,7 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "booking.department_required": 400,
   "booking.tables_in_different_zones": 400,
   "booking.table_required": 400,
+  "booking.zone_closed": 400,
   "table.not_found": 400,
   "table.inactive": 400,
   "service_zone.mode_incompatible": 400,
@@ -259,29 +259,44 @@ function readTables(v: Record<string, unknown>) {
   return ids;
 }
 
+function screenChoices(v: Record<string, unknown>) {
+  const choices: Pick<
+    UpdateBookingPatch,
+    "departmentId" | "tables" | "until" | "untilFor" | "zoneId"
+  > = {};
+  if (v.departmentId !== undefined)
+    choices.departmentId = requireBodyUuid(v.departmentId, "departmentId").toLowerCase();
+  if (v.tables !== undefined) choices.tables = readTables(v);
+  if (v.until !== undefined) choices.until = requireTime(v.until, "until");
+  if (v.untilFor !== undefined) choices.untilFor = requireTime(v.untilFor, "untilFor");
+  if (v.zoneId !== undefined)
+    choices.zoneId = requireNullableBodyUuid(v.zoneId, "zoneId")?.toLowerCase() ?? null;
+  return choices;
+}
+
+function screenSlot(v: Record<string, unknown>) {
+  return {
+    bookingDate: requirePeriod(v.bookingDate, "bookingDate"),
+    bookingTime: requireTime(v.bookingTime, "bookingTime"),
+  };
+}
+
 /**
  * On a create there is nothing to clear, so an explicit `null` — what the dashboard form sends for a
  * blank optional field — means absent. On a PATCH, `null` clears.
  */
 function screenCreate(v: Record<string, unknown>): Omit<CreateBookingInput, "createdBy"> {
   const input: Omit<CreateBookingInput, "createdBy"> = {
-    bookingDate: requirePeriod(v.bookingDate, "bookingDate"),
-    bookingTime: requireTime(v.bookingTime, "bookingTime"),
+    ...screenSlot(v),
     partySize: requireInteger(v.partySize, "partySize"),
     contactName: requireString(v.contactName, "contactName"),
   };
   if (v.contactPhone !== undefined && v.contactPhone !== null)
     input.contactPhone = requireString(v.contactPhone, "contactPhone");
   if (v.notes !== undefined && v.notes !== null) input.notes = requireString(v.notes, "notes");
-  if (v.departmentId !== undefined)
-    input.departmentId = requireBodyUuid(v.departmentId, "departmentId").toLowerCase();
   if (v.tableId !== undefined && v.tableId !== null)
     input.tableId = requireBodyUuid(v.tableId, "tableId");
-  if (v.tables !== undefined) input.tables = readTables(v);
-  if (v.until !== undefined) input.until = requireTime(v.until, "until");
-  if (v.zoneId !== undefined)
-    input.zoneId = requireNullableBodyUuid(v.zoneId, "zoneId")?.toLowerCase() ?? null;
-  return input;
+  return { ...input, ...screenChoices(v) };
 }
 
 /** An empty patch is refused here: `updateBooking`'s all-`undefined` `set(...)` would throw a raw
@@ -296,13 +311,8 @@ function screenPatch(v: Record<string, unknown>): UpdateBookingPatch {
     patch.contactPhone = requireNullableString(v.contactPhone, "contactPhone");
   }
   if (v.notes !== undefined) patch.notes = requireNullableString(v.notes, "notes");
-  if (v.departmentId !== undefined)
-    patch.departmentId = requireBodyUuid(v.departmentId, "departmentId").toLowerCase();
   if (v.tableId !== undefined) patch.tableId = requireNullableBodyUuid(v.tableId, "tableId");
-  if (v.tables !== undefined) patch.tables = readTables(v);
-  if (v.until !== undefined) patch.until = requireTime(v.until, "until");
-  if (v.zoneId !== undefined)
-    patch.zoneId = requireNullableBodyUuid(v.zoneId, "zoneId")?.toLowerCase() ?? null;
+  Object.assign(patch, screenChoices(v));
   if (Object.keys(patch).length === 0) {
     throw new AppError("management.request_invalid", { field: "patch" });
   }
@@ -354,12 +364,6 @@ export const BOOKINGS_ROUTES: ModuleRoutes = {
       run(c, log, async () => {
         const sessionId = requireManagementSession(c);
         const date = requirePeriod(c.req.query("date"), "date");
-        if (c.req.query("calendar") === "true")
-          return c.json(
-            await gated(sessionId, (tx) =>
-              listBookings(tx, { date, calendar: true }, core.bookingAdvances),
-            ),
-          );
         const tables = c.req.query("view") === "tables";
         const day = await gated(sessionId, (tx) => bookingsDiary(tx, date, core, tables));
         return c.json(tables ? day : day.bookings);
@@ -373,6 +377,35 @@ export const BOOKINGS_ROUTES: ModuleRoutes = {
         return c.json(
           await gated(sessionId, (tx) => readListedBooking(tx, id, core.bookingAdvances)),
         );
+      }),
+    );
+
+    // ── Preview ── before the `/:id` routes, so none of them takes the path.
+    app.post("/management-api/bookings/preview", (c) =>
+      run(c, log, async () => {
+        const managementSessionId = requireManagementSession(c);
+        const body = requireBodyObject(await readJsonBody<unknown>(c));
+        const ask = {
+          ...screenSlot(body),
+          ...screenChoices(body),
+          ...(body.bookingId === undefined
+            ? {}
+            : { bookingId: requireBodyUuid(body.bookingId, "bookingId").toLowerCase() }),
+        };
+        const partySize =
+          body.partySize === undefined ? undefined : requireInteger(body.partySize, "partySize");
+        const answer = await db.withReadTransaction(async (tx) => {
+          // Touching the session is a write, which this connection refuses.
+          await authorizeManager(tx, {
+            managementSessionId,
+            permission: BOOKING_WRITE,
+            touch: false,
+          });
+          return partySize === undefined
+            ? previewEnd(tx, ask, core)
+            : previewBooking(tx, { ...ask, partySize }, core);
+        });
+        return c.json(answer);
       }),
     );
 

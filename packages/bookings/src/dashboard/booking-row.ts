@@ -7,6 +7,8 @@ import {
 } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-lozenge.js";
 import { html, nothing } from "lit";
+import { overlap } from "../arrange/room-clash.js";
+import { hasAssignedTable } from "./booking-tables-field.js";
 import { t, tf } from "./strings.js";
 import type { Booking } from "./client.js";
 
@@ -31,15 +33,19 @@ function holds(b: Booking) {
   return b.status === "booked" || b.status === "seated";
 }
 
+function stay(b: Booking) {
+  return { from: Date.parse(b.arrivesAt!), until: Date.parse(b.untilAt!) };
+}
+
 function warning(text: string) {
   return html`<wt-lozenge tone="warning" wrap>${text}</wt-lozenge>`;
 }
 
 export function bookingPlaces(b: Booking, day: Booking[], hasTables: boolean, phone = false) {
+  if (hasTables && b.status === "booked" && !hasAssignedTable(b))
+    return warning(t("booking.table_none"));
   const names = bookingTableNames(b.tables);
-  if (names === "") return nothing;
-  if (!names)
-    return hasTables && b.status === "booked" ? warning(t("booking.table_none")) : nothing;
+  if (!names) return nothing;
   if (!holds(b)) return names;
   const clashes = b.tables.filter(
     (table) =>
@@ -48,8 +54,7 @@ export function bookingPlaces(b: Booking, day: Booking[], hasTables: boolean, ph
         (other) =>
           other !== b &&
           holds(other) &&
-          other.arrivesAt! < b.untilAt! &&
-          b.arrivesAt! < other.untilAt! &&
+          overlap(stay(b), stay(other)) &&
           other.tables.some((t) => t.id === table.id),
       ),
   );

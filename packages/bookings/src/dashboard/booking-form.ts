@@ -17,19 +17,79 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-number-stepper.js";
-import { firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
+import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { alsoBooked, alsoBookedStyles } from "@waitron/ui/src/booking-payment-line.js";
-import { guestsText, t } from "./strings.js";
-import { currentLocale, codeMessage } from "@waitron/dashboard-kit";
-import { createLabelComparator, isValidGuestCount, MAX_GUEST_COUNT } from "@waitron/shared";
-import type { Booking, BookingInput, BookingPatch, DashboardTable } from "./client.js";
+import { guestsText, t, tf } from "./strings.js";
+import {
+  currentLocale,
+  codeMessage,
+  codeOf,
+  formatBusinessDate,
+  readFailure,
+} from "@waitron/dashboard-kit";
+import { addDay, createLabelComparator, isValidGuestCount, MAX_GUEST_COUNT } from "@waitron/shared";
+import { roomNotice, roomNoticeStyles } from "./booking-room-notice.js";
+import {
+  choiceZone,
+  chosenInstead,
+  holdsNoTable,
+  sentChoice,
+  storedChoice,
+  tableOptions,
+  waitronChooses,
+  type TableChoice,
+} from "./booking-tables-field.js";
+import type {
+  Booking,
+  BookingInput,
+  BookingPatch,
+  BookingPreview,
+  BookingPreviewInput,
+  DashboardTable,
+  NamedTable,
+} from "./client.js";
 
 export function tablesInNumberOrder(tables: readonly DashboardTable[]): DashboardTable[] {
   const compare = createLabelComparator(currentLocale());
   return [...tables].sort((a, b) => compare(a.label, b.label));
 }
 
-export type TableRefusal = string | { layoutName: string };
+export type TableRefusal =
+  | string
+  | { layoutName: string; tableName: string }
+  | { closedZoneName: string }
+  | { firstTable: string; secondTable: string };
+export type TimeField = "bookingTime" | "until";
+
+/** The field a refusal from the box belongs beside, or null when it names none of these. */
+export function refusedField(error: unknown): { table?: TableRefusal; time?: TimeField } | null {
+  const code = codeOf(error);
+  const params = (error as { params?: Record<string, unknown> } | null)?.params;
+  if (code === "booking.invalid" && (params?.field === "bookingTime" || params?.field === "until"))
+    return { time: params.field };
+  if (
+    params?.field !== "tableId" &&
+    !(code === "table.not_found" && typeof params?.tableId === "string")
+  )
+    return null;
+  const { layoutName, tableName, closedZoneName, firstTable, secondTable } = params;
+  if (
+    code === "booking.table_off_layout" &&
+    typeof layoutName === "string" &&
+    typeof tableName === "string"
+  )
+    return { table: { layoutName, tableName } };
+  if (code === "booking.zone_closed" && typeof closedZoneName === "string")
+    return { table: { closedZoneName } };
+  if (
+    code === "booking.tables_in_different_zones" &&
+    typeof firstTable === "string" &&
+    typeof secondTable === "string"
+  )
+    return { table: { firstTable, secondTable } };
+  return { table: code };
+}
 
 export interface UpdateBookingDetail {
   id: string;
@@ -37,6 +97,7 @@ export interface UpdateBookingDetail {
 }
 
 const POSITIVE_INT = /^\d+$/;
+const PREVIEW_DELAY_MS = 300;
 
 interface BookingDraft {
   date: string;
@@ -46,7 +107,25 @@ interface BookingDraft {
   contactPhone: string;
   notes: string;
   departmentId: string;
-  tableId: string;
+  /** Empty while it follows the time. */
+  until: string;
+  choice: TableChoice;
+}
+
+const sameChoice = (a: TableChoice, b: TableChoice) =>
+  a.length === b.length && a.every((value) => b.includes(value));
+
+/** What the booking holds as saved. Its end is read off its length, so on a night the clocks change
+ * it can be an hour out until the box answers. */
+function savedAnswer(booking: Booking | null, tables: NamedTable[]): BookingPreview | null {
+  if (!booking) return null;
+  const end =
+    Date.parse(`1970-01-01T${booking.bookingTime}Z`) +
+    Date.parse(booking.untilAt ?? "") -
+    Date.parse(booking.arrivesAt ?? "");
+  const until = Number.isNaN(end) ? null : new Date(end).toISOString().slice(11, 16);
+  const notes = { closedTables: [], lostUntil: null, evening: null, past: false };
+  return { tables, until, problem: null, alsoBooked: [], ...notes };
 }
 
 function comparable(value: BookingDraft): string {
@@ -57,7 +136,7 @@ function comparable(value: BookingDraft): string {
       : { invalid: value.partySize },
     contactPhone: value.contactPhone.trim() === "" ? null : value.contactPhone,
     notes: value.notes.trim() === "" ? null : value.notes,
-    tableId: value.tableId === "" ? null : value.tableId,
+    choice: [...value.choice].sort(),
   });
 }
 
@@ -68,6 +147,7 @@ export class BookingForm extends LitElement {
     baseStyles,
     firstReadNoticeStyles,
     alsoBookedStyles,
+    roomNoticeStyles,
     css`
       :host {
         display: block;
@@ -75,6 +155,33 @@ export class BookingForm extends LitElement {
       .field {
         display: block;
         margin-bottom: var(--wt-space-4);
+      }
+      .pairs {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: start;
+        column-gap: var(--wt-space-4);
+        max-width: var(--wt-field-max-width);
+      }
+      .pairs wt-number-stepper {
+        --wt-stepper-field-width: 100%;
+      }
+      .slot-line {
+        grid-column: 1 / -1;
+        color: var(--wt-color-text-muted);
+        font-size: var(--wt-font-size-sm);
+      }
+      .slot-line p {
+        margin: calc(var(--wt-space-1) - var(--wt-space-4)) 0 var(--wt-space-4);
+      }
+      .slot-line .past {
+        color: var(--wt-color-warning);
+      }
+      [name="table"]::part(value) {
+        text-wrap: pretty;
+      }
+      [part="also-booked"] + wt-banner {
+        margin-top: var(--wt-space-4);
       }
     `,
   ];
@@ -85,13 +192,13 @@ export class BookingForm extends LitElement {
 
   @property({ attribute: false }) tables: DashboardTable[] = [];
 
-  @property({ type: Boolean }) skippedTime = false;
   @property({ attribute: false }) dayBookings?: readonly Booking[];
-  @property({ attribute: false }) listBookings?: (date: string) => Promise<Booking[]>;
+  @property({ attribute: false }) preview?: (input: BookingPreviewInput) => Promise<BookingPreview>;
   @property() defaultDate = "";
 
   @property({ type: Boolean }) busy = false;
   @property({ attribute: false }) tableRefusal: TableRefusal | null = null;
+  @property({ attribute: false }) timeRefusal: TimeField | null = null;
   @property() error = "";
 
   @state() private date = "";
@@ -101,7 +208,26 @@ export class BookingForm extends LitElement {
   @state() private contactPhone = "";
   @state() private notes = "";
   @state() private departmentId = "";
-  @state() private tableId = "";
+  @state() private until = "";
+  @state() private choice: TableChoice = [];
+  /** The box's last answer, kept until the next one arrives; null while there is none. */
+  @state() private answer: BookingPreview | null = null;
+  @state() private answerRefusal: ReturnType<typeof refusedField> = null;
+  /** Why the last answer never came. */
+  @state() private lost: { error: unknown } | null = null;
+  @state() private clearingUntil = false;
+  /** The arrival time when a person typed Until. */
+  #untilTypedAt = "";
+  /** Tables the booking has or was offered, which today's floor may not hold. */
+  #others: NamedTable[] = [];
+  /** The last question put to the box, or null when the booking could not be asked about. */
+  #asked: string | null | undefined;
+  #question: BookingPreviewInput | null = null;
+  #asking?: ReturnType<typeof setTimeout>;
+  /** Raised by each read and each new question, so an older answer is dropped. */
+  #reading = 0;
+  /** The date and time `answer` is about. */
+  #answeredAt = "";
   readonly #feedback = new FormFeedback(this);
 
   #identity: string | null | undefined;
@@ -117,6 +243,22 @@ export class BookingForm extends LitElement {
     return opening === this.#opening && outcome === "proceeded";
   };
 
+  get #end(): Pick<BookingPreviewInput, "until" | "untilFor"> {
+    if (this.until === "") return {};
+    const from = this.#untilTypedAt;
+    return { until: this.until, ...(from && from !== this.time ? { untilFor: from } : {}) };
+  }
+
+  get #statusError(): string {
+    const code = this.lost && codeOf(this.lost.error);
+    return code === "booking.invalid_transition" ? codeMessage(code) : "";
+  }
+
+  get #untilHalfTyped(): boolean {
+    const field = this.shadowRoot?.querySelector("[data-test=booking-until]");
+    return field?.shadowRoot?.querySelector("input")?.validity.badInput ?? false;
+  }
+
   #value(): BookingDraft {
     return {
       date: this.date,
@@ -126,7 +268,8 @@ export class BookingForm extends LitElement {
       contactPhone: this.contactPhone,
       notes: this.notes,
       departmentId: this.departmentId,
-      tableId: this.tableId,
+      until: this.until,
+      choice: this.choice,
     };
   }
 
@@ -138,13 +281,118 @@ export class BookingForm extends LitElement {
     this.contactPhone = value.contactPhone;
     this.notes = value.notes;
     this.departmentId = value.departmentId;
-    this.tableId = value.tableId;
+    this.until = value.until;
+    this.#untilTypedAt = value.time;
+    this.choice = value.choice;
   }
 
   #disposeDraft(): void {
     this.#scope?.dispose();
     this.#scope = undefined;
     this.#leave = undefined;
+  }
+
+  #stopAsking(): void {
+    clearTimeout(this.#asking);
+    this.#asked = undefined;
+  }
+
+  /** The tables saving sends: none where staff did not change them. */
+  #changedChoice(): ReturnType<typeof sentChoice> {
+    const saved = this.booking ? this.#baseline : undefined;
+    const moved = saved !== undefined && saved.departmentId !== this.departmentId;
+    return moved || !sameChoice(this.choice, saved?.choice ?? []) ? sentChoice(this.choice) : {};
+  }
+
+  /** What saving sends of the booking's place: until and tables only where staff changed them. */
+  #place() {
+    return {
+      bookingDate: this.date,
+      bookingTime: this.time,
+      partySize: Number(this.partySize),
+      ...this.#end,
+      ...(this.#departments.size > 1 ? { departmentId: this.departmentId } : {}),
+      ...this.#changedChoice(),
+    };
+  }
+
+  get #slot(): BookingPreviewInput {
+    return {
+      ...(this.booking ? { bookingId: this.booking.id } : {}),
+      bookingDate: this.date,
+      bookingTime: this.time,
+      ...this.#end,
+      ...(this.#departments.size > 1 && this.departmentId
+        ? { departmentId: this.departmentId }
+        : {}),
+    };
+  }
+
+  #ask(dayChanged: boolean): void {
+    const { date, time, partySize, departmentId } = this.#ownErrors();
+    const { tables } = this.#changedChoice();
+    const question =
+      !this.preview || (date ?? time) !== undefined
+        ? null
+        : (partySize ?? departmentId) === undefined
+          ? { ...this.#slot, ...this.#place() }
+          : { ...this.#slot, ...(tables && { tables }) };
+    const asked = question && JSON.stringify(question);
+    if (asked === this.#asked) {
+      if (question && dayChanged) {
+        clearTimeout(this.#asking);
+        void this.#read();
+      }
+      return;
+    }
+    const opening = this.#asked === undefined;
+    clearTimeout(this.#asking);
+    this.#asked = asked;
+    this.#reading++;
+    this.#question = question;
+    this.answerRefusal = null;
+    if (!question) {
+      this.answer = null;
+      this.lost = null;
+    } else if (opening) void this.#read();
+    else this.#asking = setTimeout(() => void this.#read(), PREVIEW_DELAY_MS);
+  }
+
+  async #read(): Promise<void> {
+    const slot = this.#slot;
+    const opening = this.#opening;
+    const asked = this.#asked;
+    const reading = ++this.#reading;
+    const isCurrent = () =>
+      opening === this.#opening && asked === this.#asked && reading === this.#reading;
+    let answer: BookingPreview | null = null;
+    let refusal: ReturnType<typeof refusedField> = null;
+    let lost: BookingForm["lost"] = null;
+    try {
+      answer = await this.preview!(this.#question!);
+    } catch (error) {
+      refusal = refusedField(error);
+      if (!refusal) lost = { error };
+      // A refused table leaves the end and what is closed to be told.
+      else if (refusal.table) answer = await this.preview!(slot).catch(() => null);
+    }
+    if (!isCurrent()) return;
+    const saved = this.booking ? this.#baseline : undefined;
+    if (answer && slot.bookingDate === saved?.date && slot.bookingTime === saved.time)
+      answer = { ...answer, past: false };
+    this.answerRefusal = refusal;
+    this.lost = lost;
+    const at = `${slot.bookingDate} ${slot.bookingTime}`;
+    if (!lost) this.#answeredAt = at;
+    this.answer = lost
+      ? this.answer && {
+          ...this.answer,
+          problem: null,
+          alsoBooked: [],
+          closedTables: [],
+          ...(at !== this.#answeredAt && { evening: null, past: false, lostUntil: null }),
+        }
+      : answer;
   }
 
   override connectedCallback(): void {
@@ -154,6 +402,7 @@ export class BookingForm extends LitElement {
 
   override disconnectedCallback(): void {
     this.#disposeDraft();
+    this.#stopAsking();
     this.#opening = {};
     super.disconnectedCallback();
   }
@@ -170,7 +419,14 @@ export class BookingForm extends LitElement {
         if (submitted) {
           this.#baseline = { ...submitted };
           scope?.commit(submitted);
-          if (scope?.isDirty()) return false;
+          if (scope?.isDirty()) {
+            if (holdsNoTable(this.choice) && !holdsNoTable(submitted.choice)) {
+              this.#choose(submitted.departmentId === this.departmentId ? submitted.choice : []);
+              // The question may read as it did, and its answer was just cleared.
+              this.#stopAsking();
+            }
+            return false;
+          }
         }
         this.#disposeDraft();
         this.shadowRoot!.querySelector("wt-modal")!.closeAfter("saved");
@@ -197,13 +453,19 @@ export class BookingForm extends LitElement {
         contactPhone: b?.contactPhone ?? "",
         notes: b?.notes ?? "",
         departmentId: b?.departmentId ?? "",
-        tableId: b?.tables.find((table) => table.id !== null)?.id ?? "",
+        until: "",
+        choice: storedChoice(b),
       });
+      this.lost = null;
+      this.clearingUntil = false;
+      this.#others = b?.tables.flatMap(({ id, name }) => (id === null ? [] : { id, name })) ?? [];
+      this.answer = savedAnswer(b, this.#others);
+      this.#stopAsking();
       this.#feedback.reset();
-    } else if (changed.has("tableRefusal")) {
-      this.#feedback.newRefusal("tableId");
+    } else {
+      if (changed.has("tableRefusal")) this.#feedback.newRefusal("tableId");
+      if (changed.has("timeRefusal")) this.#feedback.newRefusal("refusedTime");
     }
-    if (changed.has("skippedTime")) this.#feedback.newRefusal("time");
     if (!this.open) this.#disposeDraft();
     else if (this.isConnected && !this.#scope) {
       this.#baseline ??= this.#value();
@@ -218,6 +480,8 @@ export class BookingForm extends LitElement {
       this.#scope = draft.scope;
       draft.scope.commit(this.#baseline);
     }
+    if (this.open && this.isConnected) this.#ask(changed.has("dayBookings"));
+    else this.#stopAsking();
   }
 
   override updated(changed: PropertyValues): void {
@@ -230,12 +494,21 @@ export class BookingForm extends LitElement {
       const table = this.shadowRoot!.querySelector("wt-combobox[name=table]")!;
       void this.#feedback.focus(table.shadowRoot!);
     }
+    if (this.open && changed.has("timeRefusal") && this.timeRefusal !== null)
+      void this.#feedback.focus(this.shadowRoot!);
   }
 
   #onFieldChange(
     event: CustomEvent<{ value: string }>,
     field:
-      "date" | "time" | "partySize" | "contactName" | "contactPhone" | "notes" | "departmentId",
+      | "date"
+      | "time"
+      | "until"
+      | "partySize"
+      | "contactName"
+      | "contactPhone"
+      | "notes"
+      | "departmentId",
     opening: object,
   ): void {
     event.stopPropagation();
@@ -244,42 +517,74 @@ export class BookingForm extends LitElement {
       (field === "date" || field === "time") &&
       event.detail.value !== this[field] &&
       this.tableRefusal !== null &&
-      typeof this.tableRefusal === "object"
+      typeof this.tableRefusal === "object" &&
+      ("layoutName" in this.tableRefusal || "closedZoneName" in this.tableRefusal)
     ) {
       this.#feedback.dismiss("tableId");
     }
-    if (field === "date" || field === "time") this.#feedback.dismiss("time");
+    if (field === "date" || field === "time" || field === "until")
+      this.#feedback.dismiss("refusedTime");
+    if (field === "until") {
+      this.clearingUntil = event.detail.value === "";
+      this.#untilTypedAt = this.time;
+      if (event.detail.value !== "") this.answer &&= { ...this.answer, lostUntil: null };
+    }
+    if (
+      (field === "date" || field === "time" || field === "departmentId") &&
+      event.detail.value !== this[field]
+    )
+      this.answer &&= { ...this.answer, closedTables: [] };
     if (field === "partySize") this.#feedback.editNumber(field);
     if (field === "departmentId" && this.departmentId !== event.detail.value) {
-      this.tableId = "";
-      this.#feedback.dismiss("tableId");
+      this.#others = [];
+      this.#choose([]);
     }
     this[field] = event.detail.value;
     this.#scope?.changed();
   }
 
-  #onTableChange(event: CustomEvent<{ value: string }>, opening: object): void {
-    event.stopPropagation();
-    if (!this.isConnected || !this.open || opening !== this.#opening) return;
-    this.tableId = event.detail.value;
+  #choose(choice: TableChoice): void {
+    this.choice = choice;
+    this.answer &&= { ...this.answer, tables: [], problem: null, alsoBooked: [] };
     this.#feedback.dismiss("tableId");
     this.#scope?.changed();
   }
 
+  #onTableChange(event: CustomEvent<{ values: string[] }>, opening: object): void {
+    event.stopPropagation();
+    if (!this.isConnected || !this.open || opening !== this.#opening) return;
+    this.#choose(event.detail.values);
+  }
+
   #tableError(): string | undefined {
-    const refusal = this.tableRefusal;
-    if (refusal === null || !this.#feedback.shows("tableId")) return undefined;
+    const refusal =
+      (this.#feedback.shows("tableId") ? this.tableRefusal : null) ?? this.answerRefusal?.table;
+    if (refusal === undefined) return undefined;
     if (typeof refusal === "string") return codeMessage(refusal);
-    const label = this.tables.find(({ id }) => id === this.tableId)?.label;
-    const message = t(label ? "booking.table_off_layout" : "booking.table_off_layout_unlabelled");
-    const names = { table: label ?? "", layout: refusal.layoutName };
-    return message.replace(/\{(table|layout)\}/g, (_, key: keyof typeof names) => names[key]);
+    if ("firstTable" in refusal)
+      return tf("booking.tables_in_different_zones", {
+        first: refusal.firstTable,
+        second: refusal.secondTable,
+      });
+    if ("closedZoneName" in refusal)
+      return tf("booking.zone_closed", { zone: refusal.closedZoneName });
+    return tf("booking.table_off_layout", {
+      table: refusal.tableName,
+      layout: refusal.layoutName,
+    });
+  }
+
+  #refusedTime(): TimeField | undefined {
+    return (
+      (this.#feedback.shows("refusedTime") ? this.timeRefusal : null) ?? this.answerRefusal?.time
+    );
   }
 
   get #departments() {
     const choices = new Map<string, string>();
-    for (const { department } of this.tables)
-      if (department) choices.set(department.id, department.name);
+    for (const { department, orderStart } of this.tables)
+      if (department && (orderStart !== "counter" || department.id === this.booking?.departmentId))
+        choices.set(department.id, department.name);
     return choices;
   }
 
@@ -289,6 +594,7 @@ export class BookingForm extends LitElement {
       errors.departmentId = EMPTY_REQUIRED;
     if (this.date.trim() === "") errors.date = EMPTY_REQUIRED;
     if (this.time.trim() === "") errors.time = EMPTY_REQUIRED;
+    if (this.#untilHalfTyped) errors.until = EMPTY_REQUIRED;
     if (this.contactName.trim() === "") errors.contactName = EMPTY_REQUIRED;
     if (this.partySize.trim() === "") errors.partySize = EMPTY_REQUIRED;
     else if (!POSITIVE_INT.test(this.partySize) || !isValidGuestCount(Number(this.partySize))) {
@@ -312,14 +618,10 @@ export class BookingForm extends LitElement {
     this.#submitted = this.#value();
 
     const body: BookingInput = {
-      bookingDate: this.date,
-      bookingTime: this.time,
-      partySize: Number(this.partySize),
+      ...this.#place(),
       contactName: this.contactName,
       contactPhone: this.contactPhone.trim() === "" ? null : this.contactPhone,
       notes: this.notes.trim() === "" ? null : this.notes,
-      ...(this.#departments.size > 1 ? { departmentId: this.departmentId } : {}),
-      tableId: this.tableId === "" ? null : this.tableId,
     };
 
     if (this.booking) {
@@ -349,35 +651,60 @@ export class BookingForm extends LitElement {
     this.dispatchEvent(new CustomEvent("wt-close", { detail: {}, bubbles: true, composed: true }));
   }
 
+  #slotLines() {
+    const lost = this.answer?.lostUntil;
+    return html`${this.#dayLine()}${lost ? html`<p>${tf("booking.end_lost", { until: lost })}</p>` : ""}`;
+  }
+
+  #dayLine() {
+    if (this.answer?.past) return html`<p class="past">${t("booking.time_passed")}</p>`;
+    const evening = this.answer?.evening;
+    if (!evening) return "";
+    return html`<p>${tf("booking.night_of", { date: formatBusinessDate(evening) })}</p>`;
+  }
+
   #otherBookings() {
-    const { date, tableId, booking, listBookings } = this;
-    if (!this.open || !listBookings) return "";
-    const others = async () =>
-      (await listBookings(date))
-        .filter((b) => b.tables.some((table) => table.id === tableId) && b.id !== booking?.id)
-        .filter((b) => b.status === "booked" || b.status === "seated")
-        .map((b) => ({
-          guestName: b.contactName,
-          time: b.bookingTime.slice(0, 5),
-          partySize: b.partySize,
-        }));
+    const rows = this.answer?.alsoBooked;
+    if (!rows || waitronChooses(this.choice) || holdsNoTable(this.choice)) return "";
     return alsoBooked(
-      [date, tableId, booking?.id, this.dayBookings],
+      [this.date, this.choice.join(), this.booking?.id, rows],
       currentLocale(),
-      others,
+      async () => rows,
       guestsText,
       t("booking.load_failed"),
+    );
+  }
+
+  #lostAnswer() {
+    if (!this.lost || this.#statusError) return "";
+    const { message, unreachable } = readFailure(this.lost.error, t("booking.load_failed"));
+    return firstReadNotice(
+      unreachable ? "unreachable" : { failed: message },
+      readStateCopy(currentLocale()),
+      () => this.#read(),
+      true,
     );
   }
 
   override render() {
     const opening = this.#opening;
     const departments = this.#departments;
+    const accepted =
+      this.#baseline?.departmentId === this.departmentId ? this.#baseline.choice : [];
     const save = saveActionState(this.#scope);
     const errors = this.#feedback.validation(this.#ownErrors());
     const invalid = Object.keys(errors).length > 0;
-    if (this.skippedTime && this.#feedback.shows("time")) errors.time = t("booking.time_skipped");
     const tableError = this.#tableError();
+    const refusedTime = this.#refusedTime();
+    const timeError = (field: TimeField) =>
+      refusedTime === field ? t("booking.time_skipped") : "";
+    const problem = this.answer?.problem;
+    const told = this.lost ? null : this.answer;
+    const evening = this.answer?.evening;
+    const isOn = (day: string, dayStart = "") =>
+      !told && !evening && this.time && this.time < dayStart
+        ? addDay(day, 1) === this.date
+        : day === (evening ?? this.date);
     const fields = new Set(Object.keys(errors));
     if (tableError !== undefined) fields.add("tableId");
     return html`${keyed(
@@ -395,63 +722,78 @@ export class BookingForm extends LitElement {
           .beforeClose=${this.#leave ? this.#beforeClose : undefined}
           @wt-close=${(e: Event) => this.#onClose(e, opening)}
         >
-          <wt-input
-            class="field"
-            type="date"
-            data-test="booking-date"
-            label=${t("booking.date")}
-            .value=${this.date}
-            name="booking-date"
-            required
-            .badInputMessage=${t("booking.date_required")}
-            .error=${errors.date ?? ""}
-            @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onFieldChange(e, "date", opening)}
-          ></wt-input>
-          <wt-input
-            class="field"
-            type="time"
-            data-test="booking-time"
-            label=${t("booking.time")}
-            .value=${this.time}
-            name="booking-time"
-            required
-            .badInputMessage=${t("booking.time_required")}
-            .error=${errors.time ?? ""}
-            @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onFieldChange(e, "time", opening)}
-          ></wt-input>
-          <wt-number-stepper
-            class="field"
-            data-test="party-size"
-            min="1"
-            .max=${MAX_GUEST_COUNT}
-            .decreaseLabel=${() => t("booking.party_decrease")}
-            .increaseLabel=${() => t("booking.party_increase")}
-            label=${t("booking.party_size")}
-            .value=${this.partySize}
-            name="party-size"
-            required
-            .error=${errors.partySize ?? ""}
-            @focusout=${() => this.#feedback.leaveNumber("partySize")}
-            @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onFieldChange(e, "partySize", opening)}
-          ></wt-number-stepper>
-          <wt-input
-            class="field"
-            data-test="contact-name"
-            label=${t("booking.contact_name")}
-            .value=${this.contactName}
-            name="contact-name"
-            required
-            .error=${errors.contactName ?? ""}
-            @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onFieldChange(e, "contactName", opening)}
-          ></wt-input>
-          <wt-input
-            class="field"
-            data-test="contact-phone"
-            label=${t("booking.contact_phone")}
-            .value=${this.contactPhone}
-            name="contact-phone"
-            @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onFieldChange(e, "contactPhone", opening)}
-          ></wt-input>
+          <div class="pairs">
+            <wt-input
+              class="field"
+              type="date"
+              data-test="booking-date"
+              label=${t("booking.date")}
+              .value=${this.date}
+              name="booking-date"
+              required
+              .badInputMessage=${t("booking.date_required")}
+              .error=${errors.date ?? ""}
+              @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onFieldChange(e, "date", opening)}
+            ></wt-input>
+            <wt-input
+              class="field"
+              type="time"
+              data-test="booking-time"
+              label=${t("booking.time")}
+              .value=${this.time}
+              name="booking-time"
+              required
+              .badInputMessage=${t("booking.time_required")}
+              .error=${errors.time ?? timeError("bookingTime")}
+              @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onFieldChange(e, "time", opening)}
+            ></wt-input>
+            <div class="slot-line" role="status">${this.#slotLines()}</div>
+            <wt-input
+              class="field"
+              type="time"
+              data-test="booking-until"
+              label=${t("booking.until")}
+              .value=${(this.answer?.lostUntil ? "" : this.until) || (this.clearingUntil ? "" : (this.answer?.until ?? ""))}
+              name="booking-until"
+              .badInputMessage=${t("booking.time_required")}
+              .error=${errors.until ?? timeError("until")}
+              @focusout=${() => (this.clearingUntil = this.#untilHalfTyped)}
+              @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onFieldChange(e, "until", opening)}
+            ></wt-input>
+            <wt-number-stepper
+              class="field"
+              data-test="party-size"
+              min="1"
+              .max=${MAX_GUEST_COUNT}
+              .decreaseLabel=${() => t("booking.party_decrease")}
+              .increaseLabel=${() => t("booking.party_increase")}
+              label=${t("booking.party_size")}
+              .value=${this.partySize}
+              name="party-size"
+              required
+              .error=${errors.partySize ?? ""}
+              @focusout=${() => this.#feedback.leaveNumber("partySize")}
+              @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onFieldChange(e, "partySize", opening)}
+            ></wt-number-stepper>
+            <wt-input
+              class="field"
+              data-test="contact-name"
+              label=${t("booking.contact_name")}
+              .value=${this.contactName}
+              name="contact-name"
+              required
+              .error=${errors.contactName ?? ""}
+              @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onFieldChange(e, "contactName", opening)}
+            ></wt-input>
+            <wt-input
+              class="field"
+              data-test="contact-phone"
+              label=${t("booking.contact_phone")}
+              .value=${this.contactPhone}
+              name="contact-phone"
+              @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onFieldChange(e, "contactPhone", opening)}
+            ></wt-input>
+          </div>
           <wt-input
             class="field"
             data-test="notes"
@@ -483,34 +825,47 @@ export class BookingForm extends LitElement {
             name="table"
             data-test="booking-table"
             label=${t("booking.table")}
-            placeholder=${t("booking.table_none")}
+            multiple
+            show-empty-option
             search="auto"
             searchPlaceholder=${t("booking.combobox_search")}
             noResultsLabel=${t("booking.combobox_no_results")}
-            .options=${[
-              { value: "", label: t("booking.table_none") },
-              ...this.tables
-                .filter(
-                  (table) => departments.size < 2 || table.department?.id === this.departmentId,
-                )
-                .filter(
-                  ({ id, onlyOn = this.date }) =>
-                    onlyOn === this.date ||
-                    id === this.tableId ||
-                    this.booking?.tables.some((held) => held.id === id),
-                )
-                .map((table) => ({ value: table.id, label: table.label })),
-            ]}
-            .value=${this.tableId}
+            .options=${tableOptions(
+              this.tables.filter(
+                ({ id, onlyOn, dayStart, department }) =>
+                  (departments.size < 2 || department?.id === this.departmentId) &&
+                  (!onlyOn ||
+                    isOn(onlyOn, dayStart) ||
+                    this.choice.includes(id) ||
+                    this.#others.some((other) => other.id === id)),
+              ),
+              this.choice,
+              this.#others,
+              this.answer?.tables ?? [],
+              choiceZone(accepted),
+              holdsNoTable(accepted),
+              this.answer?.closedTables ?? [],
+            )}
+            .values=${this.choice}
+            .selectedValuesLabel=${chosenInstead(this.choice, told?.tables ?? [])}
             .error=${tableError ?? ""}
-            @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onTableChange(e, opening)}
+            @wt-change=${(e: CustomEvent<{ values: string[] }>) => this.#onTableChange(e, opening)}
           ></wt-combobox>
-          ${this.#otherBookings()}
+          ${this.#otherBookings()} ${this.#lostAnswer()}
+          ${
+            problem
+              ? roomNotice(problem, (free) => {
+                  this.#others = [...this.#others, ...free];
+                  this.#choose(free.map(({ id }) => id));
+                  this.shadowRoot!.querySelector<HTMLElement>("wt-combobox[name=table]")!.focus();
+                })
+              : null
+          }
 
           <wt-form-actions
             slot="footer"
             .error=${this.#feedback.message(
-              { request: this.error, ...errors, tableId: tableError },
+              { request: this.error || this.#statusError, ...errors, tableId: tableError },
               fields,
             )}
           >
@@ -529,7 +884,7 @@ export class BookingForm extends LitElement {
               data-test="confirm"
               ?disabled=${save.unchanged || this.busy || invalid}
               @click=${(e: Event) => this.#confirm(e, opening)}
-              >${t("action.save")}</wt-button
+              >${t(problem?.kind === "taken" ? "booking.save_anyway" : "action.save")}</wt-button
             >
           </wt-form-actions>
         </wt-modal>

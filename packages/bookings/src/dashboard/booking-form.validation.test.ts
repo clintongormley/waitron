@@ -2,7 +2,7 @@ import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import { currentLocale, setLocale, codeMessage } from "@waitron/dashboard-kit";
-import { chooseOption, formMessageOf } from "@waitron/ui/src/test-helpers.js";
+import { chooseOptions, formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { BookingForm } from "./booking-form.js";
 
@@ -78,7 +78,7 @@ describe.each(["en", "es"] as const)("booking field validation (%s)", (locale) =
     expect(field(el, "contact-name").error).toBe("");
     expect(await bottom(el)).toBe("");
     await expectDisabled(el, false);
-    await chooseOption(el.shadowRoot!.querySelector("wt-combobox")!, "table");
+    await chooseOptions(el.shadowRoot!.querySelector("wt-combobox")!, ["table"]);
     await el.updateComplete;
     expect(await bottom(el)).toBe("");
   });

@@ -1,3 +1,4 @@
+import { bookingsOnDay, listBookings } from "./booking-list.js";
 import { bookingSlot, keptFor, paintDay } from "./testing/booking-slot.js";
 import { seedPerson } from "@waitron/db/testing/seed.js";
 import { bookingTableNames, decimal } from "@waitron/shared";
@@ -38,9 +39,7 @@ import { BOOKINGS_TABLE_REMOVAL } from "./table-removal.js";
 import {
   cancelBooking,
   completeBooking,
-  bookingsOnDay,
   getBooking,
-  listBookings,
   markNoShow,
   recordBookingAdvance,
   seatBooking,
@@ -715,10 +714,12 @@ describe("a booking's end where its hours are painted", () => {
   it("follows a change of department alone, unless staff set it", async () => {
     const { book, change, second } = await paintedRooms();
     const usual = await book();
-    // Two hours: usual only where nothing is painted.
-    const byHand = await book("16:00");
-    for (const id of [usual, byHand]) await change(id, { departmentId: second });
-    expect([await until(usual), await until(byHand)]).toEqual(["17:00", "16:00"]);
+    // What a booking made before the hours were painted got.
+    const twoHours = await book("16:00");
+    const byHand = await book("16:15");
+    const all = [usual, twoHours, byHand];
+    for (const id of all) await change(id, { departmentId: second });
+    expect(await Promise.all(all.map(until))).toEqual(["17:00", "17:00", "16:15"]);
   });
 });
 

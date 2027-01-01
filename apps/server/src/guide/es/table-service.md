@@ -442,13 +442,26 @@ visitas anteriores. Pulsa la reserva para ver sus datos.
 Elige **Cambiar reserva** para cambiar los comensales, la fecha, la hora o la mesa y después
 **Guardar**. Elige **Cancelar reserva** para cancelarla al momento. Si no tienes **Gestionar
 reservas**, la caja pide el PIN de alguien que lo tenga.
-Si cambias la fecha o la hora, Waitron elige la hora de fin, aunque hayas fijado otra.
+Si cambias la fecha o la hora, se mantiene la hora de fin que alguien haya fijado. Si el grupo llegara a esa hora o más tarde, Waitron elige la hora de fin.
 Si Waitron eligió la mesa, puede elegir otra para la nueva hora de llegada.
 Antes de guardar, revisa las otras reservas de ese día que aparecen debajo de la mesa.
 
 Si **Cancelar reserva** está en gris, la reserva tiene un pago pendiente de usar. Cancélala en el panel,
 en **Reservas**, donde un encargado también puede decidir qué hacer con el dinero
 ([Registrar el pago de una reserva](modules.md#booking-payment-record)).
+
+## Añadir o cambiar una reserva en el panel {#dashboard-booking}
+
+En **Reservas**, elige **Añadir reserva**, o **Editar…** en una reserva.
+
+Con **Waitron elige** en **Mesa**, Waitron escoge las mesas y más tarde puede pasar la reserva a
+otras. Si el cliente pide una zona, elige **Waitron elige en** esa zona. Para que una reserva no se
+mueva, elige tú sus mesas.
+
+Cambia **Hasta** si el grupo se va a quedar más o menos tiempo de lo habitual.
+
+Si una mesa está ocupada, un cuadro ámbar dice quién la tiene. Pulsa la mesa libre que te ofrece, o
+**Guardar de todos modos** para dejar las dos reservas en esa mesa.
 
 ## Configurar las reservas en línea {#online-booking}
 
@@ -1357,8 +1370,8 @@ dará, y deja escribirlos cuando eliges nombres personalizados; **Añadir mesa u
 Si **Guardar** avisa de una reserva, consulta la mesa asignada en **Reservas**. Si la reserva es
 para una de las mesas de una mesa unida, separa las mesas antes de que empiece.
 
-Si **Reservas** indica que una mesa no está en el plano a la hora de la reserva, elige otra mesa o
-cambia la fecha o la hora. Si eliges **Sin mesa**, Waitron busca una mesa al guardar.
+Si **Reservas** indica que una mesa no está en el plano o que su zona está cerrada a la hora de la
+reserva, elige otra mesa o **Waitron elige**, o cambia la fecha o la hora.
 
 En **Reservas**, busca la reserva en el servicio de llegada o en **Otras horas**.
 Si el estado es **Reservada**, **Sin mesa** indica que falta asignar una. Si una mesa tiene dos reservas a la vez,

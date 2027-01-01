@@ -1,9 +1,11 @@
 import {
+  addDay,
   addDecimal,
   bookingTableNames,
   decimal,
   formatMoney,
   formatWeekdayDate,
+  keepsSetEnd,
   MAX_GUEST_COUNT,
 } from "@waitron/shared";
 import {
@@ -133,14 +135,10 @@ export class TillFoundBookingDialog extends LitElement {
         gap: var(--wt-space-4);
         --wt-count-row-inset: 0px;
       }
-      .passed,
-      .end {
+      .passed {
         margin: var(--wt-space-1) 0 0;
         color: var(--wt-color-warning);
         font-size: var(--wt-font-size-sm);
-      }
-      .end {
-        color: var(--wt-color-text-muted);
       }
       dl.details {
         margin-block: 0;
@@ -354,9 +352,12 @@ export class TillFoundBookingDialog extends LitElement {
   #fields(booking: FoundBooking, draft: Draft) {
     const moved = changeOf(booking, draft).bookingTime !== undefined;
     const passed = moved && this.#isOver(draft);
+    const { bookingTime: from, until, dayStart } = booking;
+    const endLost =
+      until !== undefined && !keepsSetEnd({ from, until }, draft.bookingTime, dayStart);
     const end =
-      moved && draft.bookingDate && draft.bookingTime && booking.until
-        ? fill(t("found_booking.stay"), { until: booking.until })
+      moved && !passed && draft.bookingDate && draft.bookingTime && endLost
+        ? fill(t("found_booking.stay"), { until })
         : "";
     const input = (name: "bookingDate" | "bookingTime", type: "date" | "time", label: string) =>
       html`<wt-input
@@ -366,17 +367,19 @@ export class TillFoundBookingDialog extends LitElement {
         required
         .label=${label}
         .value=${draft[name]}
-        .helpText=${type === "time" && !passed ? end : ""}
+        .helpText=${type === "time" ? end : ""}
         .error=${name === "bookingTime" && this.skippedTime ? hoursText(currentLocale(), "attendance.time_skipped") : this.#feedback.attempted && draft[name] === "" ? EMPTY_REQUIRED : ""}
         .disabled=${this.busy}
         @wt-change=${(event: CustomEvent<{ value: string }>) =>
           this.#edit({ [name]: event.detail.value })}
       ></wt-input>`;
     const held = liveTables(booking);
+    const afterMidnight = draft.bookingDate && draft.bookingTime && draft.bookingTime < dayStart;
+    const evening = afterMidnight ? addDay(draft.bookingDate, -1) : draft.bookingDate;
     const offered = this.tables.filter(
       ({ value, onlyOn }) =>
         !onlyOn ||
-        onlyOn === draft.bookingDate ||
+        onlyOn === evening ||
         value === draft.tableId ||
         held.some(({ id }) => id === value),
     );
@@ -398,7 +401,6 @@ export class TillFoundBookingDialog extends LitElement {
         ${input("bookingTime", "time", t("found_booking.time"))}
         <div role="status">
           ${passed ? html`<p class="passed" data-time-passed>${t("found_booking.time_passed")}</p>` : nothing}
-          ${passed && end ? html`<p class="end">${end}</p>` : nothing}
         </div>
       </div>
       <wt-combobox

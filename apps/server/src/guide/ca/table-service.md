@@ -419,13 +419,26 @@ anteriors. Prem la reserva per veure’n les dades.
 Tria **Canvia la reserva** per canviar els comensals, la data, l’hora o la taula i després **Desa**.
 Tria **Cancel·la la reserva** per cancel·lar-la al moment. Si no tens **Gestiona les reserves**, la
 caixa demana el PIN d’algú que tingui aquest permís.
-Si canvies la data o l’hora, Waitron tria l’hora de finalització, encara que n’hagis fixat una altra.
+Si canvies la data o l’hora, es manté l’hora de finalització que algú hagi fixat. Si el grup arribés a aquesta hora o més tard, Waitron tria l’hora de finalització.
 Si Waitron ha triat la taula, pot triar-ne una altra per a la nova hora d’arribada.
 Abans de desar, revisa les altres reserves del dia que apareixen sota la taula.
 
 Si **Cancel·la la reserva** està en gris, la reserva té un pagament pendent d’utilitzar. Cancel·la-la
 al tauler, a **Reserves**, on un encarregat també pot decidir què fer amb els diners
 ([Registra el pagament d’una reserva](modules.md#booking-payment-record)).
+
+## Afegeix o canvia una reserva al tauler {#dashboard-booking}
+
+A **Reserves**, tria **Afegeix una reserva**, o **Edita…** en una reserva.
+
+Amb **Waitron tria** a **Taula**, Waitron escull les taules i més tard pot passar la reserva a unes
+altres. Si el client demana una zona, tria **Waitron tria a** aquella zona. Perquè una reserva no es
+mogui, tria’n tu les taules.
+
+Canvia **Fins a** si el grup s’hi estarà més o menys temps de l’habitual.
+
+Si una taula està ocupada, un quadre ambre diu qui la té. Prem la taula lliure que t’ofereix, o
+**Desa igualment** per deixar les dues reserves en aquella taula.
 
 ## Configura les reserves en línia {#online-booking}
 
@@ -1304,8 +1317,8 @@ demana un.
 Si **Desa** t’avisa d’una reserva, cerca la taula que té assignada a **Reserves**. Si la reserva és d’una
 taula que està ajuntada amb altres, separa-les abans que comenci la reserva.
 
-Si **Reserves** diu que una taula queda fora del plànol de sala a l’hora de la reserva, tria una altra taula o
-canvia’n la data o l’hora. Si tries **Sense taula**, Waitron busca una taula quan deses la reserva.
+Si **Reserves** diu que una taula queda fora del plànol de sala o que la seva zona està tancada a l’hora
+de la reserva, tria una altra taula o **Waitron tria**, o canvia’n la data o l’hora.
 
 A **Reserves**, busca la reserva al servei d’arribada o a **Altres hores**.
 Si l’estat és **Reservada**, **Sense taula** vol dir que encara n’has d’assignar una. Si una taula té dues reserves

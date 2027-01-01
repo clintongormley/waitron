@@ -211,21 +211,44 @@ it("names the automatic group and sends only the changed arrival", async () => {
 });
 
 it.each([
-  ["bookingDate", "2027-01-10"],
-  ["bookingTime", "19:00"],
-])("shows the new stay before saving a different %s", async (name, value) => {
-  const { el } = await opened({ until: "23:30" });
-  await changing(el);
-  const input = field(el, "wt-input", name);
-  const time = field(el, "wt-input", "bookingTime");
-  const original = input.value;
-  expect(time.helpText).toBe("");
-  send(input, "wt-change", { value });
-  await el.updateComplete;
-  expect(time.helpText).toBe("Waitron will choose the end time (was 23:30).");
-  send(input, "wt-change", { value: original });
-  await el.updateComplete;
-  expect(time.helpText).toBe("");
+  ["23:30", "bookingDate", "2027-01-10", false],
+  ["23:30", "bookingTime", "19:00", false],
+  ["23:30", "bookingTime", "23:15", false],
+  ["23:30", "bookingTime", "23:30", true],
+  ["23:30", "bookingTime", "23:45", true],
+  ["00:30", "bookingTime", "23:45", false],
+  ["23:45", "bookingTime", "00:45", true],
+])(
+  "with a set end of %s and %s changed to %s, says the end is lost: %s",
+  async (until, name, value, lost) => {
+    const { el } = await opened({ until, dayStart: "06:00" });
+    await changing(el);
+    const input = field(el, "wt-input", name);
+    const time = field(el, "wt-input", "bookingTime");
+    const original = input.value;
+    expect(time.helpText).toBe("");
+    send(input, "wt-change", { value });
+    await el.updateComplete;
+    expect(time.helpText).toBe(lost ? `Waitron will choose the end time (was ${until}).` : "");
+    send(input, "wt-change", { value: original });
+    await el.updateComplete;
+    expect(time.helpText).toBe("");
+  },
+);
+
+it("says nothing while a set end past midnight stays, moved once and then again", async () => {
+  for (const [saved, next] of [
+    ["22:00", "22:15"],
+    ["22:15", "22:30"],
+  ]) {
+    const { el } = await opened({ bookingTime: `${saved}:00`, until: "00:30", dayStart: "06:00" });
+    await changing(el);
+    const time = field(el, "wt-input", "bookingTime");
+    send(time, "wt-change", { value: next });
+    await el.updateComplete;
+    expect([time.value, time.helpText]).toEqual([next, ""]);
+    cleanupWidgets();
+  }
 });
 
 it("offers the first table separately and leaves the usual stay unexplained", async () => {
@@ -357,6 +380,22 @@ it("offers a table that stands in one service only on its date, unless it is the
   expect(table.value).toBe("spare");
 });
 
+it("offers a table for its last evening after midnight too", async () => {
+  const { el, box } = await opened();
+  box.listed = [{ id: "extra", label: "Extra", onlyOn: "2027-01-09" }];
+  await changing(el);
+  const offered = async (name: "bookingDate" | "bookingTime", value: string) => {
+    send(field(el, "wt-input", name), "wt-change", { value });
+    await el.updateComplete;
+    return field(el, "wt-combobox", "tableId").options.some(({ value }) => value === "extra");
+  };
+  expect(await offered("bookingTime", "00:30")).toBe(false);
+  expect(await offered("bookingDate", "2027-01-10")).toBe(true);
+  expect(await offered("bookingTime", "06:00")).toBe(false);
+  expect(await offered("bookingTime", "")).toBe(false);
+  expect(await offered("bookingDate", "")).toBe(false);
+});
+
 it.each(["bookingDate", "bookingTime"] as const)(
   "marks a time skipped by the clock until %s changes",
   async (name) => {
@@ -381,10 +420,10 @@ it.each(["bookingDate", "bookingTime"] as const)(
 it("says when a changed time is over, by the venue's clock, and still saves it", async () => {
   vi.setSystemTime("2027-01-09T21:30:40.000Z");
   onTestFinished(() => void vi.useRealTimers());
-  const { el, box } = await opened({ until: "23:30" });
+  const { el, box } = await opened({ until: "22:00" });
   await changing(el);
   const time = field(el, "wt-input", "bookingTime");
-  const ends = "Waitron will choose the end time (was 23:30).";
+  const ends = "Waitron will choose the end time (was 22:00).";
   const said = () => words(el.shadowRoot!.querySelector("[data-time-passed]"));
   const type = async (name: "bookingDate" | "bookingTime", value: string) => {
     send(field(el, "wt-input", name), "wt-change", { value });
@@ -399,7 +438,7 @@ it("says when a changed time is over, by the venue's clock, and still saves it",
   expect(words(el.shadowRoot!.querySelector('.fields [role="status"]'))).toBe("");
   expect(await type("bookingTime", "22:29")).toBe("This time has passed.");
   expect(words(el.shadowRoot!.querySelector('.fields [role="status"]'))).toBe(
-    `This time has passed. ${ends}`,
+    "This time has passed.",
   );
   expect(time.helpText).toBe("");
   expect(time.error).toBe("");

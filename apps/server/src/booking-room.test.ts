@@ -4,7 +4,7 @@ import { seedBusinessDay } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { zoneLayoutsOn } from "./floor-layout-due.js";
-import { expect, it, vi } from "vitest";
+import { expect, it, onTestFinished, vi } from "vitest";
 import { moduleCoreServices } from "./parties.js";
 import { OPERATOR, seat, inTx, setupPartyVenue } from "./testing/party-venue.js";
 import { beside } from "./booking-room-beside.js";
@@ -22,6 +22,7 @@ import {
 } from "@waitron/db";
 import { eq } from "drizzle-orm";
 import { createTable } from "./testing/live-table.js";
+import { listTables } from "./tables.js";
 import { defaultLayout } from "./testing/floor-sets.js";
 import { readLayout, saveLayout } from "./floor-plan.js";
 import { resetZone } from "./floor-today-store.js";
@@ -875,4 +876,122 @@ it("combines released and rearranged bookings, then clears the warning when none
     await job.onStop!();
     await runner.stopJobs();
   }
+});
+
+it("never chooses a table deleted from the plan, though it still stands today", async () => {
+  const { venue, zoneId, departmentId, id } = await plannedRoom();
+  const { bookingRoom } = moduleCoreServices(venue.cfg, [], () => now, BOOKINGS_CUSTOMERS);
+  const chosen = async () => {
+    const bookingId = await inTx(venue, async (tx) =>
+      seedBooking(tx, {
+        ...(await bookingSlot(tx, "2026-10-10", "20:00", bookingRoom)),
+        departmentId,
+        createdBy: OPERATOR,
+        partySize: 2,
+        contactName: "Lee",
+        chosenBy: "waitron",
+      }),
+    );
+    await settleBookingDays(suite.db, bookingRoom, now, true, new AbortController().signal);
+    return inTx(venue, async (tx) => {
+      await tx.update(bookings).set({ status: "cancelled" }).where(eq(bookings.id, bookingId));
+      const mine = eq(bookingTables.bookingId, bookingId);
+      return (await tx.select().from(bookingTables).where(mine)).map(({ tableId }) => tableId);
+    });
+  };
+  await inTx(venue, (tx) => resetZone(tx, [], zoneId, now, "due"));
+  expect(await chosen()).toEqual([id("A")]);
+  await inTx(venue, async (tx) => {
+    const layout = await defaultLayout(tx, zoneId);
+    const { revision, tables } = await readLayout(tx, layout);
+    const kept = tables
+      .filter((t) => t.liveTableId !== id("A"))
+      .map((t) => ({ ...t, key: t.id, partKeys: t.partIds, shortName: undefined }));
+    await saveLayout(tx, [], layout, { revision, tables: kept }, now);
+  });
+  expect(await inTx(venue, (tx) => listTables(tx, now))).toContainEqual(
+    expect.objectContaining({ id: id("A"), onlyOn: "2026-10-10" }),
+  );
+  expect(await chosen()).toEqual([id("B")]);
+});
+
+it.each([
+  ["later that day", "2026-10-10T12:00:00Z"],
+  ["within two hours", "2026-10-10T18:00:00Z"],
+])("gives a booking moved to a service without its table another one, %s", async (_, at) => {
+  const venue = await setupPartyVenue(suite.db);
+  const plan = [
+    { key: "a", label: "Lunch only" },
+    { key: "b", label: "Dinner only" },
+  ];
+  const { d, live } = await standardAndDinner(venue, now, plan, {
+    standard: { a: 0 },
+    dinner: { b: 0 },
+  });
+  const core = moduleCoreServices(venue.cfg, [], () => new Date(at));
+  onTestFinished(() => void vi.useRealTimers());
+  vi.setSystemTime(new Date(at));
+  await inTx(venue, async (tx) => {
+    const [type] = await tx
+      .insert(tableTypes)
+      .values({ departmentId: d.departmentId, name: "Four places", seats: 4, lostPerSide: 2 })
+      .returning();
+    await tx.update(floorPlanTables).set({ typeId: type!.id });
+    const id = await seedBooking(tx, {
+      ...(await bookingSlot(tx, "2026-10-10", "14:00:00", core.bookingRoom)),
+      departmentId: d.departmentId,
+      createdBy: OPERATOR,
+      partySize: 2,
+      contactName: "Lee",
+      chosenBy: "waitron",
+      tableId: live("a"),
+    });
+    const patch = { bookingTime: "21:00" };
+    await BOOKINGS_CUSTOMERS.change(tx, id, patch, core.bookingTableOffLayout, core.bookingRoom);
+    const held = await tx
+      .select({ tableId: bookingTables.tableId })
+      .from(bookingTables)
+      .where(eq(bookingTables.bookingId, id));
+    expect(held).toEqual([{ tableId: live("b") }]);
+  });
+});
+
+it("refuses a person's table while its zone is closed, as the room reader closes it", async () => {
+  const { venue, zoneId, departmentId, id } = await plannedRoom();
+  const core = moduleCoreServices(venue.cfg, [], () => now);
+  await inTx(venue, async (tx) => {
+    await replaceZoneClosedWeek(
+      tx,
+      zoneId,
+      [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+        weekday,
+        ranges: [{ startsAt: "19:00", endsAt: "23:00" }],
+      })),
+      1,
+      now,
+    );
+    const bookingId = await seedBooking(tx, {
+      ...(await bookingSlot(tx, "2026-10-11", "13:00:00", core.bookingRoom)),
+      departmentId,
+      createdBy: OPERATOR,
+      partySize: 2,
+      contactName: "Lee",
+      chosenBy: "person",
+      tableId: id("A"),
+    });
+    const change = (bookingTime: string) =>
+      BOOKINGS_CUSTOMERS.change(
+        tx,
+        bookingId,
+        { bookingTime },
+        core.bookingTableOffLayout,
+        core.bookingRoom,
+      );
+    await expect(change("20:30")).rejects.toMatchObject({
+      code: "booking.zone_closed",
+      params: { field: "tableId", closedZoneName: expect.any(String) },
+    });
+    await change("18:00");
+    await change("23:00");
+  });
 });

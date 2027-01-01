@@ -106,6 +106,13 @@ it("places unassigned parties above the room without calling them double booking
   ]);
 });
 
+it("counts a waiting booking whose only table was removed as unassigned", () => {
+  const waiting = { ...stay([]), tables: [{ id: null, name: "Old" }] };
+  expect(timelineLayout(dinner, zones, [waiting]).rows[0]).toMatchObject({ table: null });
+  const seated = { ...waiting, status: "seated" as const };
+  expect(timelineLayout(dinner, zones, [seated]).rows[0]).toMatchObject({ table: { name: "Old" } });
+});
+
 it("keeps the saved name above the zones when a table is missing from this plan", () => {
   const { rows, blocks } = timelineLayout(dinner, zones, [stay(["gone"]), stay(["a"])]);
   expect(rows[0]).toMatchObject({ zone: null, table: { name: "gone" } });

@@ -92,6 +92,8 @@ describe("table CRUD", () => {
         id,
         label: "12",
         zoneId,
+        zone: "Terrace",
+        orderStart: "table",
         planTableId: null,
       }),
     ]);
@@ -136,6 +138,8 @@ describe("a table deleted from the plan while it still stands", () => {
       expect(row(planless)).toBeDefined();
       expect(row(planless)).not.toHaveProperty("onlyOn");
     }
+    const listed = await withTransaction(db, (tx) => listTables(tx, now));
+    expect(listed.find(({ id }) => id === deleted)).toMatchObject({ dayStart: "06:00" });
   });
 });
 
@@ -173,6 +177,14 @@ describe("a joined table's parts", () => {
     const labels = async (options?: { includeDisabled: boolean }) =>
       (await asApp((tx) => listTables(tx, new Date(), options))).map((table) => table.label);
     expect(await labels()).toEqual(["Counter 3", "Counter 4", "Counter 5"]);
+    await asApp((tx) =>
+      tx.update(diningTables).set({ todaySeats: 6 }).where(eq(diningTables.label, "Counter 4")),
+    );
+    expect(await asApp((tx) => listTables(tx, new Date()))).toMatchObject([
+      {},
+      { zone: "Counter", seats: 6 },
+      {},
+    ]);
     expect(await labels({ includeDisabled: true })).toEqual([
       "Counter 3",
       "Counter 4",

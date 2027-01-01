@@ -424,13 +424,26 @@ Press the booking to see its details.
 Choose **Change booking** to change the guests, date, time or table, then **Save**. Choose **Cancel
 booking** to cancel it at once. If you don't have **Manage bookings**, the till asks for the PIN of
 someone who has it.
-If you change the date or time, Waitron chooses the end time, even if you had set a different one.
+If you change the date or time, an end time someone set stays the same. If the party would now arrive at that time or later, Waitron chooses the end time.
 If Waitron chose the table, it may choose a different one for the new arrival time.
 Before you save, check the other bookings listed under the table for that day.
 
 If **Cancel booking** is grey, a payment is waiting on the booking. Cancel it on the dashboard, in
 **Bookings**, where a manager can also deal with the money
 ([Record a booking's payment](modules.md#booking-payment-record)).
+
+## Add or change a booking on the dashboard {#dashboard-booking}
+
+In **Bookings**, choose **Add booking**, or **Edit…** on a booking.
+
+With **Waitron chooses** under **Table**, Waitron picks the tables and may move the booking to others
+later. If the guest asks for a zone, choose **Waitron chooses in** that zone. To keep a booking where
+you want it, choose its tables yourself.
+
+Change **Until** when a party will stay longer or leave sooner than usual.
+
+If a table is taken, an amber box says who has it. Press the free table it offers, or **Save anyway**
+to keep both bookings on that table.
 
 ## Set up online booking {#online-booking}
 
@@ -1309,8 +1322,8 @@ for one.
 If **Save** warns about a booking, find its assigned table in **Bookings**. For a booking on one
 table of a joined table, separate the tables before the booking starts.
 
-If **Bookings** says a table is off the floor plan for your booking time, choose another table or
-change the date or time. If you choose **No table**, Waitron looks for a table when you save.
+If **Bookings** says a table is off the floor plan or its zone is closed at your booking time, choose
+another table or **Waitron chooses**, or change the date or time.
 
 In **Bookings**, look under the service the guest arrives in or under **Other times**.
 On a **Booked** reservation, **No table** means you still need to assign one. If a table is booked twice, the bookings

@@ -16,6 +16,19 @@ import { arrangeRoom, tableZones, type RoomQuestion } from "./arrange/arrange-ro
 import { bookingsWhere, insertTables } from "./booking-rows.js";
 import { bookings, bookingTables } from "./schema/bookings.js";
 
+type BookingRow = Awaited<ReturnType<typeof bookingsWhere>>[number];
+export type RoomGuest = Pick<
+  BookingRow,
+  | "id"
+  | "bookingTime"
+  | "partySize"
+  | "arrivesAt"
+  | "untilAt"
+  | "wantedZoneId"
+  | "chosenBy"
+  | "tables"
+>;
+
 interface RoomDay {
   departmentId: string;
   businessDay: string;
@@ -29,7 +42,8 @@ export function movesFrom(now: Date) {
 
 /**
  * What is booked and in use that day, as `arrangeRoom` takes it. `arrivals` are moments, by any
- * key, whose layout is wanted too. `painted` is the day, where the caller has read it.
+ * key, whose layout is wanted too. `painted` is the day, where the caller has read it. `edited`
+ * stands in for the stored booking with its id, or joins the others.
  */
 export async function readRoom(
   tx: Transaction,
@@ -37,8 +51,9 @@ export async function readRoom(
   { departmentId, businessDay, now }: RoomDay,
   arrivals: Iterable<readonly [string, Date]> = [],
   painted?: DepartmentDay,
+  edited?: RoomGuest,
 ) {
-  const waiting = await bookingsWhere(
+  const stored = await bookingsWhere(
     tx,
     and(
       eq(bookings.departmentId, departmentId),
@@ -46,6 +61,9 @@ export async function readRoom(
       eq(bookings.status, "booked"),
     )!,
   );
+  const waiting: RoomGuest[] = edited
+    ? [...stored.filter((b) => b.id !== edited.id), edited]
+    : stored;
   const { layouts, layoutOf, inUse } = await room.read(tx, {
     departmentId,
     now,
@@ -67,7 +85,7 @@ export async function readRoom(
   }
   const zonesOf = new Map([...layouts].map(([key, layout]) => [key, tableZones(layout)]));
   /** Zones taken out of a profile keep the bookings already made there. */
-  function paintedZones({ id, bookingTime, tables }: (typeof waiting)[number]) {
+  function paintedZones({ id, bookingTime, tables }: RoomGuest) {
     const zones = day && profileAt(day, bookingTime)?.zones;
     if (!zones) return null;
     const zoneOf = zonesOf.get(layoutOf.get(id)!)!;
@@ -99,7 +117,7 @@ export async function readRoom(
       mayMove: b.chosenBy === "waitron" && Date.parse(b.arrivesAt) >= movesFrom(now).getTime(),
     })),
   };
-  return { waiting, layoutOf, question };
+  return { waiting, layoutOf, inUse, question };
 }
 
 export async function settleRoom(

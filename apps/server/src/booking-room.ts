@@ -38,6 +38,10 @@ import {
 export function bookingRoomFor(now: () => Date, customers?: CustomerBookings): BookingRoom {
   return {
     day: (tx, ask) => roomDay(tx, ask.departmentId, now(), ask.businessDay),
+    async closedZones(tx, { departmentId, at }) {
+      const read = await reader(tx, departmentId, now(), [at]);
+      return read(at).shut;
+    },
     async read(tx, ask) {
       const layoutOf = new Map<string, string>();
       const layouts = new Map<string, RoomLayoutRead>();
@@ -231,6 +235,7 @@ async function reader(
     const context = serviceDayContext(clock, day);
     // The diary includes earlier services even when the till has moved on to dinner.
     const states = layouts.get(day)!(moment);
+    const shut: { id: string; name: string }[] = [];
     const sources = areas.flatMap((area) => {
       const zoneId = area.id;
       const closed = closures.get(zoneId)?.get(day) ?? [];
@@ -241,14 +246,16 @@ async function reader(
           const { start, end } = rangeSpanInDay(range, context);
           return start <= minute && minute < end;
         })
-      )
+      ) {
+        shut.push({ id: zoneId, name: area.name });
         return [];
+      }
       const { due } = states.get(zoneId)!;
       const live = day === today && area.today === day && area.setId === (due?.setId ?? null);
       return [{ area, live, plan: planOf.get(due.setId + "/" + zoneId) }];
     });
     const key = JSON.stringify(sources.map(({ area, live, plan }) => [area.id, live, plan?.id]));
-    return { key, build: () => buildRoom(tx, sources, loss) };
+    return { key, shut, build: () => buildRoom(tx, sources, loss) };
   };
 }
 

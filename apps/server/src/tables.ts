@@ -2,12 +2,13 @@
 // its codes.
 import "./errors.js";
 import { and, eq, isNotNull, or, sql } from "drizzle-orm";
-import { compareNamedLabels, AppError } from "@waitron/shared";
+import { compareNamedLabels, cutoverForBusinessDay, AppError } from "@waitron/shared";
 import {
   departments,
   tableInService,
   diningTables,
   floorZones,
+  readVenueClock,
   refusalOn,
   UNIQUE_VIOLATION,
 } from "@waitron/db";
@@ -19,11 +20,17 @@ export interface DiningTable {
   id: string;
   label: string;
   zoneId: string;
+  zone: string;
+  orderStart: "table" | "counter";
+  /** Seats on today's floor, or null when it is not on it. */
+  seats: number | null;
   department: { id: string; name: string };
   planTableId: string | null;
   createdAt: string;
   /** The one business day a table deleted from its zone's plan can still be booked for. */
   onlyOn?: string;
+  /** The local time `onlyOn` starts. */
+  dayStart?: string;
 }
 
 export function tableOnlyOn(tableId: SQLWrapper): SQL<string | null> {
@@ -47,6 +54,9 @@ export async function listTables(
       department: { id: departments.id, name: departments.name },
       label: diningTables.label,
       zoneId: sql<string>`${diningTables.zoneId}`,
+      zone: floorZones.name,
+      orderStart: floorZones.orderStart,
+      seats: diningTables.todaySeats,
       planTableId: diningTables.planTableId,
       createdAt: diningTables.createdAt,
       onlyOn: tableOnlyOn(diningTables.id),
@@ -65,7 +75,11 @@ export async function listTables(
       ),
     )
     .orderBy(diningTables.label);
-  return rows.map(({ onlyOn, ...table }) => ({ ...table, ...(onlyOn !== null && { onlyOn }) }));
+  const clock = rows.some(({ onlyOn }) => onlyOn !== null) ? await readVenueClock(tx) : null;
+  return rows.map(({ onlyOn, ...table }) => ({
+    ...table,
+    ...(onlyOn !== null && { onlyOn, dayStart: cutoverForBusinessDay(clock!, onlyOn) }),
+  }));
 }
 
 export interface FloorZone {

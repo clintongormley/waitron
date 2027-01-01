@@ -1,4 +1,4 @@
-import { arrangeAfterClosure, usualStayAt } from "@waitron/bookings";
+import { arrangeAfterClosure, endSetByHand } from "@waitron/bookings";
 import { VENUE_SERVICE } from "./modules.js";
 import type { Transaction } from "@waitron/db";
 import { readVenueClock, withTransaction } from "@waitron/db";
@@ -10,7 +10,13 @@ import {
   requirePeriod,
   requireUuidParam,
 } from "@waitron/server-kit";
-import { AppError, formatClockTime, MAX_GUEST_COUNT } from "@waitron/shared";
+import {
+  AppError,
+  businessDayAt,
+  cutoverForBusinessDay,
+  formatClockTime,
+  MAX_GUEST_COUNT,
+} from "@waitron/shared";
 import type { Context, Hono } from "hono";
 import { invalid } from "./bill-allocation.js";
 import { bookingAdvanceServices } from "./booking-advance.js";
@@ -159,13 +165,8 @@ export function mountTillBookingApi(
         const { seat, booking } = await found(tx, session, id);
         const [paid] = await seat.withPayments(tx, [booking], core);
         const { bookingDate, bookingTime, partySize, contactName, contactPhone, notes } = booking;
-        const { tables, status, chosenBy, untilAt } = booking;
-        const usual = await usualStayAt(tx, {
-          departmentId: booking.departmentId,
-          businessDay: booking.businessDay,
-          time: bookingTime,
-          arrival: new Date(booking.arrivesAt),
-        });
+        const { tables, status, chosenBy, arrivesAt, untilAt } = booking;
+        const clock = await readVenueClock(tx);
         return {
           booking: {
             id,
@@ -177,9 +178,10 @@ export function mountTillBookingApi(
             notes,
             tables,
             chosenBy,
-            ...(untilAt !== usual.untilAt && {
-              until: formatClockTime(untilAt, (await readVenueClock(tx)).timeZone),
+            ...((await endSetByHand(tx, booking)) && {
+              until: formatClockTime(untilAt, clock.timeZone),
             }),
+            dayStart: cutoverForBusinessDay(clock, businessDayAt(clock, new Date(arrivesAt))),
             status,
             payments: paid!.payments,
           },
