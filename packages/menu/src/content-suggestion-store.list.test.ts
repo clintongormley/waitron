@@ -39,8 +39,19 @@ import {
   type SuggestionVenue,
 } from "../test/suggestion-fixture.js";
 
-import { listTranslationReferences } from "./content-translation-pages.js";
+import { listTranslationItems, listTranslationReferences } from "./content-translation-pages.js";
 import { listTranslationGapCounts } from "./content-translation-report.js";
+
+it("gives a saved form only its own allowed suggestions, excluding stale corrections", async () => {
+  const { cheese } = await storedVenue();
+  const query = { languages: ["en", "ca"], targets: [{ kind: "product" as const, id: cheese }] };
+  const page = await app((tx) => listTranslationItems(tx, query, context, ["product"]));
+  expect(page.offers).toEqual([
+    expect.objectContaining({ itemId: cheese, language: "en", text: "CLIENT-EN Cheese" }),
+  ]);
+  const excluded = await app((tx) => listTranslationItems(tx, query, context, ["menu"]));
+  expect(excluded.offers ?? []).toEqual([]);
+});
 
 it("keeps offered blanks in warnings but out of Missing until discarded", async () => {
   const venue = await storedVenue();
