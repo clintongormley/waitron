@@ -664,29 +664,29 @@ export const ALERT_MESSAGES: Readonly<
     variants: {
       toCloud: {
         mode: "replace",
-        en: "The live backup has not started because the box could not use its Waitron Cloud copy settings.",
-        es: "La copia en directo no se ha iniciado porque el servidor no ha podido usar los ajustes de la copia en Waitron Cloud.",
+        en: "The live backup has not started. This box couldn't use the live backup settings it received from Waitron Cloud, so new changes aren't being saved there. You can keep selling.",
+        es: "La copia en directo no se ha iniciado. Este servidor no ha podido usar los ajustes de la copia en directo que ha recibido de Waitron Cloud, así que los cambios nuevos no se están guardando allí. Puedes seguir vendiendo.",
         "eu-ES":
-          "Zuzeneko kopia ez da hasi, zerbitzariak ezin izan dituelako Waitron Cloud zerbitzuko kopiaren ezarpenak erabili.",
+          "Zuzeneko kopia ez da hasi. Zerbitzari honek ezin izan ditu Waitron Cloud zerbitzutik jasotako zuzeneko kopiaren ezarpenak erabili. Horregatik, aldaketa berriak ez dira han gordetzen ari. Saltzen jarrai dezakezu.",
         "gl-ES":
-          "A copia en directo non se iniciou porque o servidor non puido usar os axustes da copia en Waitron Cloud.",
+          "A copia en directo non se iniciou. Este servidor non puido usar os axustes da copia en directo que recibiu de Waitron Cloud, polo que os cambios novos non se están a gardar alí. Podes seguir vendendo.",
         "ca-ES":
-          "La còpia en directe no s’ha iniciat perquè el servidor no ha pogut fer servir els ajustos de la còpia a Waitron Cloud.",
+          "La còpia en directe no s’ha iniciat. Aquest servidor no ha pogut fer servir els ajustos de la còpia en directe que ha rebut de Waitron Cloud, de manera que els canvis nous no s’hi estan desant. Pots continuar venent.",
         "ca-ES-valencia":
-          "La còpia en directe no s’ha iniciat perquè el servidor no ha pogut usar els ajustos de la còpia en Waitron Cloud.",
+          "La còpia en directe no s’ha iniciat. Este servidor no ha pogut usar els ajustos de la còpia en directe que ha rebut de Waitron Cloud, de manera que els canvis nous no s’hi estan guardant. Pots continuar venent.",
       },
       toSpare: {
         mode: "replace",
-        en: "The copy to the spare box has not started because this box's own configuration could not be used safely. Sales continue. This is a fault in Waitron or this box's installation, and restarting the box does not change it.",
-        es: "La copia en el servidor de reserva no se ha iniciado porque no se ha podido usar de forma segura la configuración del propio servidor. Las ventas continúan. Es un fallo de Waitron o de la instalación de este servidor, y reiniciar el servidor no lo cambia.",
+        en: "The copy to the spare box has not started. This box couldn't use its own settings for copying to the spare box. You can keep selling, but new changes aren't being saved to the spare box. Restarting this box won't fix this.",
+        es: "La copia en el servidor de reserva no se ha iniciado. Este servidor no ha podido usar sus propios ajustes para copiar en el servidor de reserva. Puedes seguir vendiendo, pero los cambios nuevos no se están guardando en el servidor de reserva. Reiniciar este servidor no lo arreglará.",
         "eu-ES":
-          "Ordezko Waitron zerbitzarirako kopia ez da hasi, ezin izan delako zerbitzari honen konfigurazioa modu seguruan erabili. Salmentek aurrera jarraitzen dute. Akatsa Waitronen edo zerbitzari honen instalazioan dago eta zerbitzaria berrabiarazteak ez du konpontzen.",
+          "Ordezko Waitron zerbitzarirako kopia ez da hasi. Zerbitzari honek ezin izan ditu ordezko zerbitzarian kopiatzeko bere ezarpenak erabili. Saltzen jarrai dezakezu, baina aldaketa berriak ez dira ordezko zerbitzarian gordetzen ari. Zerbitzari hau berrabiarazteak ez du arazoa konponduko.",
         "gl-ES":
-          "A copia no servidor de reserva non se iniciou porque non se puido usar con seguridade a configuración deste servidor. As vendas continúan. É un fallo de Waitron ou da instalación deste servidor. Reinicialo non resolve o fallo.",
+          "A copia no servidor de reserva non se iniciou. Este servidor non puido usar os seus propios axustes para copiar no servidor de reserva. Podes seguir vendendo, pero os cambios novos non se están a gardar no servidor de reserva. Reiniciar este servidor non resolverá o problema.",
         "ca-ES":
-          "La còpia al servidor de reserva no s’ha iniciat perquè no s’ha pogut fer servir amb seguretat la configuració del servidor mateix. Les vendes continuen. És una fallada de Waitron o de la instal·lació d’aquest servidor. Reiniciar-lo no ho resol.",
+          "La còpia al servidor de reserva no s’ha iniciat. Aquest servidor no ha pogut fer servir els seus propis ajustos per copiar al servidor de reserva. Pots continuar venent, però els canvis nous no s’estan desant al servidor de reserva. Reiniciar aquest servidor no ho solucionarà.",
         "ca-ES-valencia":
-          "La còpia al servidor de reserva no s’ha iniciat perquè no s’ha pogut fer servir amb seguretat la configuració del servidor mateix. Les vendes continuen. És una fallada de Waitron o de la instal·lació d’este servidor. Reiniciar-lo no ho resol.",
+          "La còpia al servidor de reserva no s’ha iniciat. Este servidor no ha pogut usar els seus propis ajustos per a copiar al servidor de reserva. Pots continuar venent, però els canvis nous no s’estan guardant al servidor de reserva. Reiniciar este servidor no ho solucionarà.",
       },
     },
   },

@@ -175,8 +175,10 @@ export const catalanBackups = {
   "backup.fault.stream_settings_folder.reason":
     "La carpeta de la ubicació de la còpia de seguretat conté una còpia que Waitron no pot fer servir.",
   "backup.fault.stream_settings_spare.first": "La còpia al servidor de reserva no s’ha iniciat",
+  "backup.fault.stream_settings_cloud.reason":
+    "Aquest servidor no ha pogut fer servir els ajustos de la còpia en directe que ha rebut de Waitron Cloud, de manera que els canvis nous no s’hi estan desant. Pots continuar venent.",
   "backup.fault.stream_settings_spare.reason":
-    "No s’ha pogut fer servir amb seguretat la configuració d’aquest servidor. És una fallada de Waitron o de la instal·lació d’aquest servidor. Reiniciar-lo no ho resol.",
+    "Aquest servidor no ha pogut fer servir els seus propis ajustos per copiar al servidor de reserva. Pots continuar venent, però els canvis nous no s’estan desant al servidor de reserva. Reiniciar aquest servidor no ho solucionarà.",
   "backup.fault.location_refused_cloud.first": "Waitron Cloud està rebutjant aquest servidor",
   "backup.fault.location_refused_cloud.reason": "Els canvis nous no arriben a Waitron Cloud.",
   "backup.fault.stream_refused_cloud.reason":
@@ -447,8 +449,10 @@ export const valencianBackups = {
   "backup.fault.stream_refused_spare.first":
     "Este servidor ha deixat de copiar al servidor de reserva",
   "backup.fault.stream_refused.first": "Este servidor ha aturat la còpia en directe",
+  "backup.fault.stream_settings_cloud.reason":
+    "Este servidor no ha pogut usar els ajustos de la còpia en directe que ha rebut de Waitron Cloud, de manera que els canvis nous no s’hi estan guardant. Pots continuar venent.",
   "backup.fault.stream_settings_spare.reason":
-    "No s’ha pogut fer servir amb seguretat la configuració d’este servidor. És una fallada de Waitron o de la instal·lació d’este servidor. Reiniciar-lo no ho resol.",
+    "Este servidor no ha pogut usar els seus propis ajustos per a copiar al servidor de reserva. Pots continuar venent, però els canvis nous no s’estan guardant al servidor de reserva. Reiniciar este servidor no ho solucionarà.",
   "backup.fault.location_refused_cloud.first": "Waitron Cloud està rebutjant este servidor",
   "backup.fault.location_refused_cloud.reason": "Els canvis nous no arriben a Waitron Cloud.",
   "backup.fault.stream_refused_cloud.reason":

@@ -198,8 +198,10 @@ export const galicianBackups = {
   "backup.fault.stream_settings_folder.reason":
     "O cartafol da localización das copias de seguridade contén unha copia que Waitron non pode usar.",
   "backup.fault.stream_settings_spare.first": "A copia no servidor de reserva non se iniciou",
+  "backup.fault.stream_settings_cloud.reason":
+    "Este servidor non puido usar os axustes da copia en directo que recibiu de Waitron Cloud, polo que os cambios novos non se están a gardar alí. Podes seguir vendendo.",
   "backup.fault.stream_settings_spare.reason":
-    "Non se puido usar con seguridade a configuración deste servidor. É un fallo de Waitron ou da instalación deste servidor. Reinicialo non resolve o fallo.",
+    "Este servidor non puido usar os seus propios axustes para copiar no servidor de reserva. Podes seguir vendendo, pero os cambios novos non se están a gardar no servidor de reserva. Reiniciar este servidor non resolverá o problema.",
   "backup.fault.location_refused_cloud.first": "Waitron Cloud está a rexeitar este servidor",
   "backup.fault.location_refused_cloud.reason": "Os cambios novos non chegan a Waitron Cloud.",
   "backup.fault.stream_refused_cloud.reason":

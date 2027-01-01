@@ -192,7 +192,7 @@ const STREAM_FAULTS: Readonly<
         ),
   "backup.stream_settings_unusable": ({ reason, toCloud }, spare) =>
     toCloud
-      ? copy("stopped", first("stream_settings"), why("stream_settings"), "open_cloud")
+      ? copy("stopped", first("stream_settings"), why("stream_settings_cloud"), "open_cloud")
       : copy(
           "stopped",
           first(`stream_settings${spare}`),

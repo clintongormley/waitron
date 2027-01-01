@@ -964,8 +964,8 @@ describe("the copy when it goes to the spare box, not the owner's bucket", () =>
     [
       "backup.stream_settings_unusable",
       {},
-      "The copy to the spare box has not started because this box's own configuration could not be used safely. Sales continue. This is a fault in Waitron or this box's installation, and restarting the box does not change it.",
-      "La copia en el servidor de reserva no se ha iniciado porque no se ha podido usar de forma segura la configuración del propio servidor. Las ventas continúan. Es un fallo de Waitron o de la instalación de este servidor, y reiniciar el servidor no lo cambia.",
+      "The copy to the spare box has not started. This box couldn't use its own settings for copying to the spare box. You can keep selling, but new changes aren't being saved to the spare box. Restarting this box won't fix this.",
+      "La copia en el servidor de reserva no se ha iniciado. Este servidor no ha podido usar sus propios ajustes para copiar en el servidor de reserva. Puedes seguir vendiendo, pero los cambios nuevos no se están guardando en el servidor de reserva. Reiniciar este servidor no lo arreglará.",
     ],
   ])("words %s for the spare, never naming a bucket or the internet", (code, params, en, es) => {
     expect(alertMessage(code, { ...params, toSpare: true }, "en")).toBe(en);

@@ -325,7 +325,9 @@ describe("each block's first line and its button", () => {
 
   it("gives the cause without repeating the failed start", () => {
     const alerts = [alert("backup.stream_settings_unusable", { toCloud: true })];
-    expect(front({ alerts }).continuous?.reason).toBe("Its settings could not be used safely.");
+    expect(front({ alerts }).continuous?.reason).toBe(
+      "This box couldn't use the live backup settings it received from Waitron Cloud, so new changes aren't being saved there. You can keep selling.",
+    );
   });
 
   it("opens Cloud services for a refused Cloud copy without offering personal storage repairs", () => {
@@ -997,6 +999,21 @@ it.each([...LANGUAGES, "eu-ES"])(
   },
 );
 
+it.each([...LANGUAGES, "eu-ES"])(
+  "keeps Cloud and spare settings failures distinct from personal storage in %s",
+  (locale) => {
+    setLocale(locale);
+    const code = "backup.stream_settings_unusable";
+    for (const params of [{ toCloud: true }, { toSpare: true }]) {
+      const found = front({ alerts: [alert(code, params)] });
+      const bell = alertMessage(code, params, locale);
+      expect(bell).toBe(`${found.copy?.line}. ${found.continuous?.reason}`);
+      expect(bell.includes("Waitron Cloud")).toBe(!!params.toCloud);
+      expect(bell).not.toContain(t("backup.front.change_location", locale));
+    }
+  },
+);
+
 describe("in all five languages", () => {
   // The languages, if any, whose words are the page's own and not the bell's.
   it.each<[string, Record<string, unknown>, string[]]>([
@@ -1013,7 +1030,7 @@ describe("in all five languages", () => {
     ["backup.stream_refused", { reason: "pointer_changed", toSpare: true }, []],
     ["backup.stream_settings_unusable", { reason: "folder_in_use" }, LANGUAGES],
     ["backup.stream_settings_unusable", { reason: "config_unsafe" }, []],
-    ["backup.stream_settings_unusable", { toSpare: true }, ["es-ES", "ca-ES", "ca-ES-valencia"]],
+
     ["backup.run_stopped", STATES["disk-low"].alerts[0]!.params, []],
     ["backup.run_stopped", { errorCode: "recovery.state_incomplete" }, []],
   ])("says %s %o in the bell's own words", (code, params, own) => {

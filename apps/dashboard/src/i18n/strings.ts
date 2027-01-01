@@ -3399,8 +3399,10 @@ export const en = {
   "backup.fault.stream_settings_folder.reason":
     "The folder in your backup location holds a copy Waitron cannot use.",
   "backup.fault.stream_settings_spare.first": "The copy to the spare box has not started",
+  "backup.fault.stream_settings_cloud.reason":
+    "This box couldn't use the live backup settings it received from Waitron Cloud, so new changes aren't being saved there. You can keep selling.",
   "backup.fault.stream_settings_spare.reason":
-    "This box's own configuration could not be used safely. This is a fault in Waitron or this box's installation, and restarting the box does not change it.",
+    "This box couldn't use its own settings for copying to the spare box. You can keep selling, but new changes aren't being saved to the spare box. Restarting this box won't fix this.",
   "backup.fault.location_refused_cloud.first": "Waitron Cloud is refusing this box",
   "backup.fault.location_refused_cloud.reason": "New changes are not reaching it.",
   "backup.fault.stream_refused_cloud.reason":
@@ -9167,8 +9169,10 @@ export const es: Record<StringKey, string> = {
     "La carpeta de la ubicación de la copia de seguridad contiene una copia que Waitron no puede usar.",
   "backup.fault.stream_settings_spare.first":
     "La copia en el servidor de reserva no se ha iniciado",
+  "backup.fault.stream_settings_cloud.reason":
+    "Este servidor no ha podido usar los ajustes de la copia en directo que ha recibido de Waitron Cloud, así que los cambios nuevos no se están guardando allí. Puedes seguir vendiendo.",
   "backup.fault.stream_settings_spare.reason":
-    "No se ha podido usar de forma segura la configuración de este servidor. Es un fallo de Waitron o de la instalación de este servidor, y reiniciar el servidor no lo cambia.",
+    "Este servidor no ha podido usar sus propios ajustes para copiar en el servidor de reserva. Puedes seguir vendiendo, pero los cambios nuevos no se están guardando en el servidor de reserva. Reiniciar este servidor no lo arreglará.",
   "backup.fault.location_refused_cloud.first": "Waitron Cloud está rechazando este servidor",
   "backup.fault.location_refused_cloud.reason": "Los cambios nuevos no llegan a Waitron Cloud.",
   "backup.fault.stream_refused_cloud.reason":

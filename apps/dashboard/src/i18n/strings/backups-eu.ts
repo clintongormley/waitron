@@ -204,8 +204,10 @@ export const basqueBackups = {
   "backup.fault.stream_settings_folder.reason":
     "Segurtasun-kopien kokapeneko karpetan Waitronek erabili ezin duen kopia bat dago.",
   "backup.fault.stream_settings_spare.first": "Ordezko Waitron zerbitzarirako kopia ez da hasi",
+  "backup.fault.stream_settings_cloud.reason":
+    "Zerbitzari honek ezin izan ditu Waitron Cloud zerbitzutik jasotako zuzeneko kopiaren ezarpenak erabili. Horregatik, aldaketa berriak ez dira han gordetzen ari. Saltzen jarrai dezakezu.",
   "backup.fault.stream_settings_spare.reason":
-    "Ezin izan da Waitron zerbitzari honen konfigurazioa modu seguruan erabili. Arazoa Waitronena edo zerbitzari honen instalazioarena da, eta zerbitzaria berrabiarazteak ez du konpontzen.",
+    "Zerbitzari honek ezin izan ditu ordezko zerbitzarian kopiatzeko bere ezarpenak erabili. Saltzen jarrai dezakezu, baina aldaketa berriak ez dira ordezko zerbitzarian gordetzen ari. Zerbitzari hau berrabiarazteak ez du arazoa konponduko.",
   "backup.fault.location_refused_cloud.first":
     "Waitron Cloud zerbitzuak ez du zerbitzari hau onartzen",
   "backup.fault.location_refused_cloud.reason": "Aldaketa berriak ez dira iristen.",
