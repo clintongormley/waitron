@@ -495,7 +495,12 @@ export async function closedBillMoney(
 
 // The exceptions accept the risk that the old box paid after its last copy.
 // An outright refusal can leave no provider status and settles only the send it
-// answered. A recorded full return still blocks. Cancelled collections use canRetryCollection.
+// answered. A failed refund still blocks when the provider listed the payment as returned in full.
+// A completed one leaves the rest of its payment refundable, unless it gave back a kept tip, the old box's
+// records so far show its payments differ, its correction is still open here (the old box may have filed
+// it, and this box would then count a second refund on it as filed too), or more went back than its
+// payment holds beside its tips.
+// Cancelled collections use canRetryCollection.
 export function emergencyRefundTenders(tx: Transaction, saleIds: string[]) {
   return new Set(
     tx
@@ -504,9 +509,17 @@ export function emergencyRefundTenders(tx: Transaction, saleIds: string[]) {
     select r.tender_id as id from refunds r
     join handover_activations a on a.source_node_id = r.node_id
     where a.scenario = 'emergency' and r.sale_id in (select value from json_each(${JSON.stringify(saleIds)})) and r.tender_id is not null
-      and (r.state = 'failed' and r.provider_status is not 'completed'
-        and (r.provider_status = 'failed' or r.attested_by is not null or r.sent_at is null
-          or (r.method = 'card' and r.send_count = 1 and r.provider_status is null))
+      and ((r.state = 'failed' and r.provider_status is not 'completed'
+          and (r.provider_status = 'failed' or r.attested_by is not null or r.sent_at is null
+            or (r.method = 'card' and r.send_count = 1 and r.provider_status is null))
+          or r.state = 'completed' and r.kept_tip_amount = 0
+          and not exists (select 1 from handover_payment_differences d where d.sale_id = r.sale_id)
+          and not exists (select 1 from invoice_correction_refunds l join invoice_corrections c on c.id = l.invoice_correction_id
+            where l.tender_refund_id = r.id and c.state = 'open')
+          and not exists (select 1 from tenders t left join bill_advances v on v.advance_sale_id = t.sale_id
+            join bill_payments p on p.id = coalesce(t.bill_payment_id, v.bill_payment_id)
+            where t.id = r.tender_id and ${receivedBeforeTip(sql`p`)} < (select sum(g.applied_amount) from refunds g
+              where g.state = 'completed' and (g.tender_id = t.id or g.bill_payment_id = p.id))))
         and not exists (select 1 from sales s join collection_schedule c on c.order_id = s.working_order_id
           where s.id = r.sale_id and c.cancelled_at is not null)) is not true
   `,

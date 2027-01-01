@@ -463,9 +463,9 @@ cuts the work into pull requests. Every point below is the owner's unless marked
   - Notes given back from it are listed whole under one card, on the receipt, the guest's phone and the
     Dashboard's order, also when several cards' tips were used, unless all of it went back before the
     bill closed.
-  - After an emergency switch, a card that the old box recorded a refund of, or whose tip it used, before
-    the last copy can give nothing more back on the new box for a closed bill, so its tip is not
-    offered there.
+  - After an emergency switch, a card from which the old box gave back or used a tip staff had kept,
+    before the last copy, can give nothing more back on the new box for a closed bill, so its tip is
+    not offered there.
   - A tip the old box used after the last copy on a bill it then closed counts on the new box as cash:
     card 24.90 and cash 2.00 in place of card 26.90. The total and the tips are right if the card was
     also taken after the copy; if it was in the copy, both are too high by the tip used.

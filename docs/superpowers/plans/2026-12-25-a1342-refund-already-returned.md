@@ -22,7 +22,7 @@ Searches: `git grep` for `collection_refund_owed`, `collectionRefundsOwed`, `loo
 | Alert `bill.collection_refund_owed`, and the alerts' `variants` wording | Kept for a refund that failed in the ordinary way. A payment seen returned gets a saved alert, `bill.collection_refunded_elsewhere` |
 | The guest page's sentence for a card refund | Used as it is |
 | `tender.refund_unavailable`, "This payment cannot be refunded here." | Used by tasks 1 to 3. Task 4 gives this case a code of its own, because the sentence gives no reason |
-| `emergencyRefundTenders` / `tender.refunded_on_another_box` (A2235): blocks a payment once the old box's refund has arrived | Kept, not widened. Its sentence, "Another box recorded a refund of this payment", is untrue for a refund made in SumUp's app. It also blocks Card, which must stay |
+| `emergencyRefundTenders` / `tender.refunded_on_another_box` (A2235): blocks a payment once the old box's refund has arrived | Kept, not widened. Its sentence, "Another box recorded a refund of this payment", is untrue for a refund made in SumUp's app. (1 January 2027: A2547 replaced this sentence; see `tender.refunded_on_another_box` in `apps/till/src/i18n/codes.ts`.) It also blocks Card, which must stay |
 | **Refund comparison** on the Dashboard: lists a SumUp refund this box has no record of | Used as it is |
 | Lane J's branch; a manager confirming a waiting refund | Not used. Both save the refund as this box's own |
 

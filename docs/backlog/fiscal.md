@@ -1292,7 +1292,7 @@ switch, or has no sent time. What is still wrong:
 - A set menu taken off and ordered again here before the old box's records are back closes the bill with
   nothing filed. If the old box had taken that menu off, for 14.00, the agency then holds 14.00 too little with
   no alert.
-- Two refusals stay besides the late card refund below, the same on a box that never switched, each met on one of 932 made-up bills: a close with
+- Besides those of a deposit or booking payment in [replication-cloud.md](replication-cloud.md), two refusals stay, the same on a box that never switched, each met on one of 932 made-up bills: a close with
   `sale.correction_reopening_invalid`, and a discount that no longer holds, `adjustment.no_longer_applies` (run).
 - Money given back from a payment on account of a printed, unpaid bill of this kind is filed the same way, but only where
   it would otherwise be refused (the watcher, 31 December 2026, not an owner decision). 5.00 of 15.00 on a 30.00 bill
@@ -1324,8 +1324,9 @@ switch, or has no sent time. What is still wrong:
   - If staff here also gave that 10.00 back in cash, the bill files the deposit's return twice. Giving the whole 20.00
     salad back afterwards leaves minus 10.00 filed, and the guest with 40.00 back of 30.00 paid (on main too). Alerts
     name the double refund and the double correction.
-  - A paid bill reopened with its wine off, nothing owed: Pay asks 10.00. Found here before the records are back,
-    Close is also refused (`sale.correction_history_unusable`) and the bill stays open.
+  - A paid bill reopened with its wine off, nothing owed. Found here before the records are back, Pay asks 0.00, and
+    **Print** or **Close** closes the bill with 20.00 filed. Found once they are back, Pay asks 10.00 that nobody owes:
+    **Print** closes it with 20.00 filed, taking no money.
   - Only 3.00 of a 5.00 deposit, a 20.00 salad then sold here, found here once the old box's records are back: Pay asks
     21.00 where 18.00 is right. A 3.00 discount makes Pay ask 18.00, but 17.00 is then filed for that salad.
 - A 3.00 beer the old box had filed on a 30.00 bill, taken off here once its records are back, closes at the right
@@ -1588,10 +1589,9 @@ a refund, a full invoice, a change of customer, **Close without paying**, or **C
 - _**A booking's payment refunded on both boxes around an emergency switch (A2546).** A closed bill of 7.00 is
   3.00 over in a booking's payment. The old box gives the 3.00 back, and the new box, which has not seen that
   refund, gives it back again: 4.00 is held and filed for a 7.00 meal, and the venue has lost 3.00. When the new
-  box does see the old box's refund, it gives back nothing more of that payment, and what is left of it stays on
-  the Overpaid bills list until you keep it as a tip. If the old box refunded 1.00 of the 3.00 and you keep
-  the remaining 2.00 as a tip on the new box, you cannot undo that tip there. The same restriction on
-  further refunds applies to the tip (A2576, `advance-extra-closed-bill.test.ts`)._
+  box's last copy holds the old box's refund, it can give back what is left of that payment (A2547,
+  `advance-extra-closed-bill.test.ts`), with the exceptions in [replication-cloud.md](replication-cloud.md). An
+  extra it cannot give back stays on the Overpaid bills list until you keep it as a tip._
 - _**Which day the correction counts on.** Sales & takings counts it on the day staff reopened the bill. When the
   box itself reopens a printed or paid bill at the day close, to take off a dish never sent, or corrects a receipt because the old box gave a booking payment back or kept it
   (A2652), it counts on the day of the bill's receipt (A2397; the watcher, 27 December), so both are on one day. Once the report of that day

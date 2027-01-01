@@ -714,8 +714,8 @@ Si el pago no tenía ticket ni factura al devolverlo y SumUp confirma el resulta
 Si el proveedor de pagos aún no puede hacer la devolución, este intento no ha devuelto dinero.
 Puedes cerrar la ventana e iniciar una nueva devolución más tarde.
 
-Tras un traspaso de emergencia, puede que no puedas devolver un pago aquí si el servidor anterior
-registró una devolución de ese pago después de quedar pagada la cuenta. Puedes devolver otros pagos de la cuenta.
+Tras un traspaso de emergencia, puede que no puedas devolver un pago, o lo que quede de él, si el
+servidor anterior registró una devolución de ese pago. Puedes devolver otros pagos de la cuenta.
 
 Cuando termine la devolución, elige **Ver justificante** junto a ella en los pagos de la cuenta.
 Si lo abriste desde **Cobrar**, la parte de un comensal, la revisión de platos, **¿Cobrar otro?**,
@@ -872,8 +872,8 @@ Para devolver solo la propina pagada con tarjeta, elige **Devolver** junto a **P
   saldo que aparece.
 - **Propina** o **Pagado de más**. Devuelve una parte o la totalidad de la propina o del importe pagado de más. Si el método de devolución elegido incluye ambos importes, se devuelve primero la propina. Si al cerrar el día quedó un importe pagado de más, devuélvelo antes de devolver la propina.
 
-Tras un traspaso de emergencia, puede que no puedas devolver un pago aquí si el servidor anterior
-registró una devolución de ese pago después de quedar pagada la cuenta. Puedes devolver otros pagos de la cuenta.
+Tras un traspaso de emergencia, puede que no puedas devolver un pago, o lo que quede de él, si el
+servidor anterior registró una devolución de ese pago.
 
 Si Waitron indica que faltan los artículos del ticket o de la factura, no puede registrar una devolución de platos ni de un importe. No entregues el efectivo.
 

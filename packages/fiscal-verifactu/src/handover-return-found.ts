@@ -122,25 +122,43 @@ export function normalized(table: string, row: ReturnRow, pendingRefund = false)
 }
 
 /** Ends as filed each correction open here whose refund the old box completed too, once another box's
- * correction of the same invoice and amount is back; nothing else ties the two. `refunds` came in this
- * batch, and one of them this box completed too is recorded for the batches after it. */
+ * correction of the same invoice is back, of the same amount or leaving no refund of that invoice
+ * uncorrected; nothing else ties the two. This box can hold that refund as a late one of the request it
+ * counted as failed. `refunds` came in this batch, and one of them this box completed too is recorded
+ * for the batches after it. A late refund's correction not ended so is closed once any correction of
+ * its invoice is back. */
 export function endCorrectionsFiledThere(tx: Transaction, refunds: ReturnRow[], now: Date) {
   const completed = refunds.filter(({ state }) => state === "completed").map(({ id }) => id);
   const came = sql`(select value from json_each(${JSON.stringify(completed)}))`;
   tx.run(sql`insert into returned_refund_matches (returned_refund_id, node_id, refund_id)
-    select r.id, r.node_id, r.id from refunds r
+    select iif(r.id in ${came}, r.id, r.late_refund_of), r.node_id, r.id from refunds r
       join invoice_correction_refunds l on l.tender_refund_id = r.id
       join invoice_corrections c on c.id = l.invoice_correction_id and c.state = 'open'
-    where r.id in ${came} and r.state = 'completed'
+    where (r.id in ${came} or r.late_refund_of in ${came}) and r.state = 'completed'
     on conflict do nothing`);
+  const original = sql`invoice_corrections.original_sale_id`;
+  const uncorrected = sql`(select coalesce(sum(b.applied_amount), 0) from refunds b
+      where b.sale_id = ${original} and b.state = 'completed')
+    + (select sum(o.total) from sales o where ${correctivesOf(sql`o`, original)})`;
   const theirs = sql`(select min(s.id) from sales s join returned_rows b on b.row_id = s.id
-    where ${correctivesOf(sql`s`, sql`invoice_corrections.original_sale_id`)}
-      and s.total = -invoice_corrections.gross
+    where ${correctivesOf(sql`s`, original)}
+      and (s.total = -invoice_corrections.gross or ${uncorrected} = 0)
       and not exists (select 1 from invoice_corrections f where f.corrective_sale_id = s.id))`;
+  const known = sql`(select value from json_each(${JSON.stringify(completed)})
+    union all select returned_refund_id from returned_refund_matches)`;
   tx.run(sql`update invoice_corrections
     set state = 'filed', corrective_sale_id = ${theirs}, ended_at = ${now.toISOString()}
     where state = 'open' and ${theirs} is not null and exists (
-      select 1 from invoice_correction_refunds l where l.invoice_correction_id = invoice_corrections.id
-        and (l.tender_refund_id in ${came} or l.tender_refund_id in (
-          select returned_refund_id from returned_refund_matches)))`);
+      select 1 from invoice_correction_refunds l join refunds r on r.id = l.tender_refund_id
+      where l.invoice_correction_id = invoice_corrections.id
+        and (r.id in ${known} or r.late_refund_of in ${known}))`);
+  // Closed names a person: the one who asked for the refund, as when a card refund fails. A late refund
+  // always has one.
+  tx.run(sql`update invoice_corrections
+    set state = 'closed', ended_by = requested_by, ended_at = ${now.toISOString()}
+    where state = 'open'
+      and exists (select 1 from sales o join returned_rows b on b.row_id = o.id
+        where ${correctivesOf(sql`o`, original)})
+      and exists (select 1 from invoice_correction_refunds l join refunds r on r.id = l.tender_refund_id
+        where l.invoice_correction_id = invoice_corrections.id and r.late_refund_of is not null)`);
 }

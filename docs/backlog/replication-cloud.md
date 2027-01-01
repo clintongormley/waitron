@@ -381,8 +381,8 @@ The warning shows up to 20 entries and counts the rest when their IDs fit. It do
 who kept a tip or when. The tip total can be wrong if the bill history is missing.
 
 After an emergency switch, a refund the old box recorded after settlement blocks more refunds on that payment,
-even if it failed. There are five exceptions.
-The first four exclude cancelled collection orders. The first three (A2668, A2683) count whichever box recorded the answer,
+even if it failed. There are six exceptions.
+All but the fifth exclude cancelled collection orders. The first three (A2668, A2683) count whichever box recorded the answer,
 before or after the last copy. First, the refund was sent and the card company's own record says it failed. Second,
 a manager recorded that the refund was not made, whether or not the copy shows it as sent. Third, the refund failed with
 no send recorded, unless the old box had recorded that the card company listed the whole payment as returned. The new box does not check for that when it asks about the refund.
@@ -413,6 +413,31 @@ The fifth exception is a declined SumUp refund at collection cancellation. Staff
 a refund on that payment has returned its records, unless a payment difference or a full return
 blocks it. If the refund failed here but completed there,
 the accountant can compare the two outcomes in Payment differences when the invoice records match. The excess alert does not cover that difference.
+
+The sixth exception (A2547) is a refund the old box completed: what is left of that payment can be refunded, even if the
+old box never comes back. It still blocks when it gave back a tip staff had kept, when the records back so far show a
+difference in the payments of that receipt, or when more went back than the payment holds beside its tips: 33.00 paid with
+a 3.00 tip, 22.00 refunded there and 10.00 kept here as a tip.
+
+A payment with its own receipt (a deposit or a booking's payment) has more limits, all run on 1 January 2027:
+
+- A refund the old box made on a reopened bill it had not printed at the last copy blocks more of that payment here
+  until **Print** has closed the bill. Otherwise the same money could go back twice. When what is left of the payment is
+  more than the dishes, **Print** is refused too (`bill.overpaid`): 28.00 paid, 10.00 back there, the meal now 15.00.
+  **Keep as tip** then **Print** closes it.
+- If the old box printed that bill after the last copy, and **Print** is pressed here before its records are back, both
+  corrections stand once they are. On a 30.00 bill paid 15.00 by deposit and 15.00 in cash, 10.00 of the deposit
+  refunded there and the meal now 15.00, 5.00 is filed, with the alert that the receipt was corrected twice. This
+  happens whether or not more is refunded here, and did before A2547.
+- When the old box refunded part of it after the last copy, more is refused once its records are back
+  (`sale.correction_history_unusable`), though Pay offers it. In the 28.00 example the bill then closes with 18.00
+  filed for a 15.00 meal.
+- When staff here refund part of it before those records are back, on a bill still reopened, no close was found for
+  the bill afterwards: **Print** and **Close** are refused (`sale.correction_history_unusable`).
+
+A refund the old box made after its last copy is unknown
+here until its records are back, so the same money can go back twice; a bill already closed at the switch does not ask
+**Already refunded?** first.
 If the receiving box lacks a refund made before settlement and the payment is refunded twice
 after an emergency switch, the alert may show too little or never appear.
 
@@ -495,8 +520,9 @@ box taken over last (`newestVersionFirst`), not from the version stored last. Tw
   further customer change or refund of that invoice there is refused with
   `sale.correction_history_unusable` (run, 26 December 2026). A full invoice on which both boxes gave
   money back refuses both too, and a receipt both boxes corrected refuses a further refund, and would
-  still do so if its dishes came back. When only the old box gave money back, every further refund on
-  the main box is refused, as before A2409 (run, 26 December 2026).
+  still do so if its dishes came back. When only the old box gave money back from a
+  receipt or invoice after its last copy, a further refund from that receipt or invoice on the main box is
+  refused the same way, while refunding the closed bill's payment works and files nothing; one it gave back before the copy leaves the rest refundable (run, 1 January 2027).
 - A box that takes charge back under its own id would still count as taken over: it could restate a
   version another box already restated, and the lists could name the wrong invoice for its own
   corrections. The same ordering could select another box’s receipt for a deposit deducted on both

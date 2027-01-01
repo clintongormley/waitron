@@ -1246,9 +1246,9 @@ describe("the document that corrects a refund on a closed bill", () => {
 
 describe("a closed bill copied to another box", () => {
   it.each([
-    ["nothing given back before", "0.00", "8.00", settledAt(700)],
-    ["1.00 of Acme's given back before", "1.00", "5.00", settledAt(900, 900, 900)],
-  ])("%s", async (_, before, offer, end) => {
+    ["nothing given back before", "0.00", "8.00", "8.00", settledAt(700)],
+    ["1.00 of Acme's given back before", "1.00", "7.00", "5.00", settledAt(900, 900, 900)],
+  ])("%s", async (_, before, offer, pressed, end) => {
     const made = await closedOver();
     if (before !== "0.00") ok(await tillRefund(made.bill, made.acme, before, { outside: true }));
     await takeOver(venue(), { scenario: "emergency", standard: true });
@@ -1258,18 +1258,21 @@ describe("a closed bill copied to another box", () => {
       ["cash", offer],
       ["outside_waitron", offer],
     ]);
-    ok(await press(made.bill, "cash", offer));
+    ok(await press(made.bill, "cash", pressed));
     expect(await figures(made)).toEqual(end);
 
     if (before === "0.00") return;
     expect(await listed(made.bill)).toEqual([200]);
-    const refused = { json: { code: "tender.refunded_on_another_box" } };
-    expect(await tillRefund(made.bill, made.acme, "2.00", { outside: true })).toMatchObject(
+    const refused = { json: { code: "bill.overpaid_changed" } };
+    expect(await tillRefund(made.bill, made.acme, "2.01", { outside: true })).toMatchObject(
       refused,
     );
+    ok(await tillRefund(made.bill, made.acme, "2.00", { outside: true }));
+    expect(await figures(made)).toEqual(settledAt(700));
+    expect(await listed(made.bill)).toEqual([]);
     ok(await reopen(made.bill));
     expect(ways(await moneyOf(made.bill))).toEqual([]);
-    expect(await tillRefund(made.bill, made.acme, "2.00", { outside: true })).toMatchObject(
+    expect(await tillRefund(made.bill, made.acme, "0.01", { outside: true })).toMatchObject(
       refused,
     );
   });
@@ -1292,7 +1295,7 @@ describe.each(["partly refunded", "untouched", "kept"] as const)(
       advanceVenue = original;
     });
 
-    it("keeps the excess once and only returns tips on payments the old box never refunded", async () => {
+    it("keeps the excess once and returns the tip once", async () => {
       const { bill, acme } = await closedOver({ guest: "none" });
       const partial = prior === "partly refunded";
       const tip = partial ? "2.00" : "3.00";
@@ -1302,7 +1305,11 @@ describe.each(["partly refunded", "untouched", "kept"] as const)(
       if (prior !== "kept") {
         const balance = await moneyOf(bill);
         expect(balance).toMatchObject({ overpaid: tip, keepAsTip: tip });
-        if (partial) expect(balance.refundDestinations?.overpaid ?? []).toEqual([]);
+        if (partial)
+          expect(balance.refundDestinations?.overpaid).toMatchObject([
+            { method: "cash", maximum: "2.00" },
+            { method: "outside_waitron", maximum: "2.00" },
+          ]);
         ok(
           await dashboard("POST", `${bill}/overpaid/keep-as-tip`, {
             submissionId: randomUUID(),
@@ -1313,10 +1320,11 @@ describe.each(["partly refunded", "untouched", "kept"] as const)(
       expect(await listed(bill)).toEqual([]);
       const balance = await moneyOf(bill);
       expect(balance).toMatchObject({ tips: tip, overpaid: "0.00" });
-      const undo = await undoTip(bill, acme, tip, { outside: true }, venue().appWith({}));
-      if (partial) expect(undo).toMatchObject({ json: { code: "tender.refunded_on_another_box" } });
-      else ok(undo);
-      expect((await moneyOf(bill)).tips).toBe(partial ? tip : "0.00");
+      ok(await undoTip(bill, acme, tip, { outside: true }, venue().appWith({})));
+      expect((await moneyOf(bill)).tips).toBe("0.00");
+      expect(
+        await undoTip(bill, acme, "0.01", { outside: true }, venue().appWith({})),
+      ).toMatchObject({ json: { code: "bill.refund_exceeds_payment" } });
       expect(corrected(acme)).toEqual(partial ? [-100, -200] : [-300]);
     });
   },

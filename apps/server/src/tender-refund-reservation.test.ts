@@ -779,15 +779,15 @@ describe("cash reservation without the optional payments module", () => {
 });
 
 it.each([
-  { scenario: "controlled", local: false, state: "failed", blocked: false },
-  { scenario: "emergency", local: true, state: "failed", blocked: false },
-  { scenario: "emergency", local: false, state: "failed", blocked: false },
-  { scenario: "controlled", local: false, state: "completed", blocked: false },
-  { scenario: "emergency", local: true, state: "completed", blocked: false },
-  { scenario: "emergency", local: false, state: "completed", blocked: true },
+  { scenario: "controlled", local: false, state: "failed" },
+  { scenario: "emergency", local: true, state: "failed" },
+  { scenario: "emergency", local: false, state: "failed" },
+  { scenario: "controlled", local: false, state: "completed" },
+  { scenario: "emergency", local: true, state: "completed" },
+  { scenario: "emergency", local: false, state: "completed" },
 ] as const)(
-  "checks $state refunds after $scenario takeover (local $local)",
-  async ({ scenario, local, state, blocked }) => {
+  "refunds what is left beside a $state refund after $scenario takeover (local $local)",
+  async ({ scenario, local, state }) => {
     const target = await paid("card");
     const sourceNodeId = await seedNode(store.db);
     await prior(target, {
@@ -815,10 +815,9 @@ it.each([
       personId: ACTOR.authorizedBy,
       activatedAt: AT,
     });
-    const result = reserve(target.saleId, request(target.tenderId));
-    if (blocked)
-      await expect(result).rejects.toMatchObject({ code: "tender.refunded_on_another_box" });
-    else await expect(result).resolves.toMatchObject({ refund: { state: "pending" } });
+    await expect(reserve(target.saleId, request(target.tenderId))).resolves.toMatchObject({
+      refund: { state: "pending" },
+    });
   },
 );
 
@@ -906,7 +905,6 @@ describe("a refund the old box recorded before an emergency switch", () => {
 
   it.each([
     ["still waits", { state: "pending", failedAt: null, providerStatus: null }],
-    ["was completed", MADE],
     [
       "failed locally while the card company still showed it under way",
       { providerStatus: "pending" },
@@ -914,7 +912,6 @@ describe("a refund the old box recorded before an emergency switch", () => {
     ["failed after two sends without confirmation", { providerStatus: null, sendCount: 2 }],
     ["was never sent, yet is listed as returned", { ...NEVER_SENT, providerStatus: "completed" }],
     ["is listed as returned", { providerStatus: "completed" }],
-    ["was made, a manager says", { ...DENIED, ...MADE }],
     ["is listed as returned, whatever a manager says", { ...DENIED, providerStatus: "completed" }],
   ] as const)("blocks another when it %s", async (_name, patch) => {
     const target = await paid("card");
@@ -927,17 +924,63 @@ describe("a refund the old box recorded before an emergency switch", () => {
       });
   });
 
-  it("blocks another when the old box also gave cash back in the copy", async () => {
+  const CASH_IN_COPY = {
+    method: "cash",
+    provider: null,
+    providerPaymentRef: null,
+    completedAt: SENT,
+  } as const;
+  describe.each([
+    ["was completed", [{ ...DECLINED, ...MADE }]],
+    ["was made, a manager says", [{ ...DECLINED, ...DENIED, ...MADE }]],
+    ["was declined, and cash given back in the copy", [DECLINED, CASH_IN_COPY]],
+  ])("leaves the 7.00 left of 10.00 when a 3.00 one %s", (_name, made) => {
+    it.each(ways)("reserves %j", async (way) => {
+      const target = await paid("card");
+      const source = await seedNode(store.db);
+      await switchFrom(source, SWITCHED);
+      for (const patch of made) await prior(target, { nodeId: source, ...patch });
+      const ask = (appliedAmount: string) =>
+        reserve(target.saleId, request(target.tenderId, { ...way, appliedAmount }));
+      await expect(ask("7.01")).rejects.toMatchObject({
+        code: "tender.refund_exceeds_payment",
+        params: { applied: "7.00" },
+      });
+      await expect(ask("7.00")).resolves.toMatchObject({
+        refund: { state: "pending", appliedAmount: 700 },
+      });
+    });
+  });
+
+  it.each([
+    ["allows what is left beside a completed one, its box's records missing", false, false],
+    ["allows what is left beside a completed one, those records back", true, false],
+    ["blocks it while only some are back, showing another payment", false, true],
+    ["blocks it once all are back, showing another payment", true, true],
+  ])("%s", async (_name, whole, differs) => {
+    const target = await paid("card");
+    const { saleId } = target;
+    const source = await seedNode(store.db);
+    const { operationId, finish } = await switchFrom(source, SWITCHED);
+    await prior(target, { nodeId: source, ...DECLINED, ...MADE });
+    if (differs)
+      await store.db
+        .insert(handoverPaymentDifferences)
+        .values({ operationId, saleId, differenceKey: "payment", oldBox: [], newBox: [] });
+    if (whole) await finish();
+    const result = reserve(saleId, request(target.tenderId, { appliedAmount: "7.00" }));
+    if (differs)
+      await expect(result).rejects.toMatchObject({ code: "tender.refunded_on_another_box" });
+    else await expect(result).resolves.toMatchObject({ refund: { appliedAmount: 700 } });
+  });
+
+  it("blocks another when the old box gave back a kept tip with it", async () => {
     const target = await paid("card");
     const source = await seedNode(store.db);
     await switchFrom(source, SWITCHED);
-    await prior(target, { nodeId: source, ...DECLINED });
     await prior(target, {
-      nodeId: source,
-      method: "cash",
-      provider: null,
-      providerPaymentRef: null,
-      completedAt: SENT,
+      ...{ nodeId: source, ...DECLINED, ...MADE },
+      ...{ appliedAmount: 0, tipAmount: 50, keptTipAmount: 50 },
     });
     for (const way of ways)
       await expect(reserve(target.saleId, request(target.tenderId, way))).rejects.toMatchObject({
@@ -961,6 +1004,7 @@ describe("a refund the old box recorded before an emergency switch", () => {
     ["a manager says was not made", DENIED],
     ["was never sent", NEVER_SENT],
     ["was refused outright, once", { providerStatus: null }],
+    ["was completed", MADE],
   ])("leaves a cancelled collection order's refund %s to its own rule", async (_by, patch) => {
     const target = await paid("card", {
       collection: true,
