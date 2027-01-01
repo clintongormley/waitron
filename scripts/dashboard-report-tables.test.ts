@@ -28,7 +28,6 @@ const remaining: Record<string, number> = {
   "packages/venue-service/src/dashboard/opening-hours-year.ts": 1,
   "packages/venue-service/src/dashboard/routing-grid.ts": 1,
   "packages/bookings/src/dashboard/online/size-limits-table.ts": 1,
-  "packages/venue-service/src/dashboard/routing-preview.ts": 1,
 };
 
 // Weaker than a rendered check: sees literal opening tags in production TypeScript under

@@ -11,13 +11,7 @@ import type { DashboardRequest, LiveData } from "@waitron/dashboard-kit";
 import type { ResolvedKitchenScreen } from "@waitron/module";
 import type { RouteTarget } from "../routing.js";
 import type { StationDeleteImpact } from "../station-delete-settings.js";
-import type {
-  CellAddress,
-  PeriodLine,
-  RoutingChange,
-  RoutingMove,
-  RoutingView,
-} from "../routing-types.js";
+import type { CellAddress, PeriodLine, RoutingView } from "../routing-types.js";
 
 /** A waiting station and zone no pass device could fire. */
 export interface PassCoverageGap {
@@ -113,13 +107,6 @@ export class PrepStationsApi {
       stationPrinters,
       devices,
     };
-  }
-  preview(change: RoutingChange): Promise<RoutingMove[]> {
-    return this.request<RoutingMove[]>(
-      "/management-api/venue-service/routing/preview",
-      "POST",
-      change.kind === "default" ? { kind: change.kind, target: change.target } : change,
-    );
   }
   /** `printerIds` needs `hardware.manage` as well. */
   async createStation(input: StationInput): Promise<{ id: string }> {

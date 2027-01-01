@@ -1,9 +1,8 @@
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import type { RetiredFallbackPrepStationsView as PrepStationsView } from "../../test/retired-routing-fixture-types.js";
 import { afterEach, describe, expect, it } from "vitest";
-import { userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
-import { LeaveController, NavigationGuard, applyTokens } from "@waitron/ui";
+import { LeaveController, applyTokens } from "@waitron/ui";
 import { setLocale } from "@waitron/dashboard-kit";
 import type { PrepStationsApi } from "./routing-client.js";
 import { PrepStationsScreen } from "./prep-stations-screen.js";
@@ -98,14 +97,6 @@ function deferred() {
   });
   return { promise, resolve, reject };
 }
-const move = {
-  productId: "bread",
-  productName: "Bread",
-  zoneId: "terrace",
-  zoneName: "Terrace",
-  from: { kind: "station", stationId: "bar" },
-  to: { kind: "station", stationId: "kitchen" },
-};
 /** `refresh` holds every read after the first until it settles; a rejected one fails them. */
 async function mount(write?: Promise<void>, refresh?: Promise<void>) {
   history.replaceState(null, "", "/prep-stations/view/routing");
@@ -117,7 +108,6 @@ async function mount(write?: Promise<void>, refresh?: Promise<void>) {
       if (++reads > 1 && refresh) await refresh;
       return structuredClone(view);
     },
-    preview: async () => [move],
     readPassCoverage: async () => [],
     setCell: async (address: unknown, target: unknown) => {
       writes.push({ address, target });
@@ -154,7 +144,13 @@ async function shown(screen: PrepStationsScreen, row: string, zone: string) {
     .dataset.target;
 }
 /** Opens the cell's editor, picks `label` for any other time and saves. */
-async function choose(screen: PrepStationsScreen, row: string, zone: string, label: string) {
+async function choose(
+  screen: PrepStationsScreen,
+  row: string,
+  zone: string,
+  label: string,
+  save = true,
+) {
   await grid(screen).updateComplete;
   cellOf(screen, row, zone).querySelector<HTMLElement>('a[data-test="routing-cell"]')!.click();
   await grid(screen).updateComplete;
@@ -172,16 +168,7 @@ async function choose(screen: PrepStationsScreen, row: string, zone: string, lab
     }),
   );
   await editor.updateComplete;
-  editor.shadowRoot!.querySelector<HTMLElement>('[data-test="save-cell"]')!.click();
-}
-async function preview(screen: PrepStationsScreen) {
-  await expect
-    .poll(() => screen.shadowRoot!.querySelector("[data-test=routing-preview]"))
-    .not.toBeNull();
-  await screen.updateComplete;
-  return screen.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-modal"]>(
-    "[data-test=routing-preview]",
-  )!;
+  if (save) editor.shadowRoot!.querySelector<HTMLElement>('[data-test="save-cell"]')!.click();
 }
 function unload() {
   const event = new Event("beforeunload", { cancelable: true });
@@ -194,12 +181,6 @@ async function question() {
   await q.updateComplete;
   return q;
 }
-async function answer(decision: "keep" | "discard") {
-  const q = await question();
-  expect(q.open).toBe(true);
-  q.shadowRoot!.querySelector<HTMLElement>(`[data-choice=${decision}]`)!.click();
-  await expect.poll(() => q.open).toBe(false);
-}
 function changeTab(screen: PrepStationsScreen, value: string) {
   screen
     .shadowRoot!.querySelector("wt-tabs")!
@@ -209,93 +190,10 @@ const tab = (screen: PrepStationsScreen) =>
   screen.shadowRoot!.querySelector<HTMLElement & { value: string }>("wt-tabs")!.value;
 
 describe("a pending routing cell choice", () => {
-  it("a pending choice asks on tab change and on navigation; Keep retains it, Discard restores without a write", async () => {
-    const { screen, writes } = await mount();
-    await choose(screen, "c:drinks", "terrace", "Kitchen");
-    await preview(screen);
-    expect(unload()).toBe(true);
-
-    changeTab(screen, "stations");
-    await answer("keep");
-    expect(tab(screen)).toBe("routing");
-    expect(screen.shadowRoot!.querySelector("[data-test=routing-preview]")).not.toBeNull();
-    expect(await shown(screen, "c:drinks", "terrace")).toBe("station:kitchen");
-
-    let left = false;
-    const navigation = app.leave.coordinator.request({
-      scopes: "all",
-      reason: "navigation",
-      proceed: () => {
-        left = true;
-      },
-    });
-    await answer("keep");
-    await navigation;
-    expect(left).toBe(false);
-    expect(screen.shadowRoot!.querySelector("[data-test=routing-preview]")).not.toBeNull();
-
-    const discarded = app.leave.coordinator.request({
-      scopes: "all",
-      reason: "navigation",
-      proceed: () => {
-        left = true;
-      },
-    });
-    await answer("discard");
-    await discarded;
-    expect(left).toBe(true);
-    await expect
-      .poll(() => screen.shadowRoot!.querySelector("[data-test=routing-preview]"))
-      .toBeNull();
-    expect(await shown(screen, "c:drinks", "terrace")).toBe("");
-    expect(unload()).toBe(false);
-
-    await choose(screen, "c:drinks", "terrace", "Kitchen");
-    await preview(screen);
-    changeTab(screen, "stations");
-    await answer("discard");
-    await expect.poll(() => tab(screen)).toBe("stations");
-    expect(screen.shadowRoot!.querySelector("[data-test=routing-preview]")).toBeNull();
-    expect(await shown(screen, "c:drinks", "terrace")).toBe("");
-    expect(writes).toEqual([]);
-    expect(unload()).toBe(false);
-  });
-
-  for (const how of ["Escape"] as const) {
-    it(`preview ${how} restores without a second question`, async () => {
-      const { screen, writes } = await mount();
-      await choose(screen, "c:drinks", "every", "Kitchen");
-      await preview(screen);
-      expect(unload()).toBe(true);
-      await userEvent.keyboard("{Escape}");
-      await expect
-        .poll(() => screen.shadowRoot!.querySelector("[data-test=routing-preview]"))
-        .toBeNull();
-      expect((await question()).open).toBe(false);
-      expect(await shown(screen, "c:drinks", "every")).toBe("station:bar");
-      // The editor is still open and still holds the choice, so leaving asks until it is closed.
-      const editor = editorOf(screen)!;
-      expect(editor.open).toBe(true);
-      expect(unload()).toBe(true);
-      const modal = editor.shadowRoot!.querySelector("wt-modal")!;
-      const closed = new Promise((resolve) =>
-        modal.addEventListener("wt-close", resolve, { once: true }),
-      );
-      await userEvent.keyboard("{Escape}");
-      await answer("discard");
-      await closed;
-      await expect.poll(() => editorOf(screen)).toBeNull();
-      expect(unload()).toBe(false);
-      expect(writes).toEqual([]);
-    });
-  }
-
-  it("Confirm commits before a failed refresh", async () => {
+  it("Save commits before a failed refresh", async () => {
     const refresh = deferred();
     const { screen, writes, reads } = await mount(undefined, refresh.promise);
     await choose(screen, "c:drinks", "terrace", "Kitchen");
-    const confirmation = await preview(screen);
-    confirmation.querySelector<HTMLElement>("[data-test=confirm-routing]")!.click();
     expect(screen.blocksNavigation()).toBeInstanceOf(Promise);
     await expect.poll(reads).toBe(2);
     await expect.poll(() => screen.blocksNavigation()).toBe(false);
@@ -337,76 +235,24 @@ describe("a pending routing cell choice", () => {
     expect(writes).toHaveLength(1);
   });
 
-  it("disconnect disposes the pending question", async () => {
-    const { screen } = await mount();
-    await choose(screen, "c:drinks", "terrace", "Kitchen");
-    await preview(screen);
-    changeTab(screen, "stations");
-    expect((await question()).open).toBe(true);
-    screen.remove();
-    await expect.poll(() => app.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
-    expect(unload()).toBe(false);
-  });
-
-  it("Back with a changed cell asks once, and staying keeps the choice and its save preview", async () => {
-    const { screen, writes } = await mount();
-    const guard = new NavigationGuard(window, {
-      isDirty: () => app.leave.coordinator.isDirty(),
-      request: (proceed) =>
-        app.leave.coordinator.request({ scopes: "all", reason: "navigation", proceed }),
-    });
-    try {
-      await choose(screen, "c:drinks", "terrace", "Kitchen");
-      await preview(screen);
-      const address = location.pathname;
-      expect(address).toBe("/prep-stations/view/routing/cell/c%3Adrinks%7Cterrace");
-      history.back();
-      await expect.poll(async () => (await question()).open).toBe(true);
-      await answer("keep");
-      await expect.poll(() => guard.hasPendingNavigation).toBe(false);
-      expect(location.pathname).toBe(address);
-      expect(editorOf(screen)).not.toBeNull();
-      expect(screen.shadowRoot!.querySelector("[data-test=routing-preview]")).not.toBeNull();
-      expect(await shown(screen, "c:drinks", "terrace")).toBe("station:kitchen");
-
-      history.back();
-      await expect.poll(async () => (await question()).open).toBe(true);
-      await answer("discard");
-      await expect.poll(() => location.pathname).toBe("/prep-stations/view/routing");
-      await expect.poll(() => editorOf(screen)).toBeNull();
-      expect((await question()).open).toBe(false);
-      expect(screen.shadowRoot!.querySelector("[data-test=routing-preview]")).toBeNull();
-      expect(writes).toEqual([]);
-    } finally {
-      guard.dispose();
-    }
-  });
-
   for (const refused of [false, true]) {
-    it(`a departed confirmed ${refused ? "refusal" : "save"} cannot change a replacement editor`, async () => {
+    it(`a departed ${refused ? "refusal" : "save"} cannot change a replacement editor`, async () => {
       const write = deferred();
       const { screen, writes } = await mount(write.promise);
       await choose(screen, "c:drinks", "terrace", "Kitchen");
-      const confirmation = await preview(screen);
-      confirmation.querySelector<HTMLElement>("[data-test=confirm-routing]")!.click();
       await expect.poll(() => writes.length).toBe(1);
       screen.remove();
       app.shadowRoot!.append(screen);
       await screen.updateComplete;
       expect(screen.shadowRoot!.querySelector("[data-test=routing-preview]")).toBeNull();
-      await choose(screen, "c:food", "every", "Kitchen");
-      await preview(screen);
+      await choose(screen, "c:food", "every", "Kitchen", false);
       if (refused) write.reject({ code: "route.station_inactive" });
       else write.resolve();
       await new Promise<void>((done) => requestAnimationFrame(() => done()));
       await screen.updateComplete;
-      expect(screen.shadowRoot!.querySelector("[data-test=routing-preview]")).not.toBeNull();
-      expect(await shown(screen, "c:food", "every")).toBe("station:kitchen");
+      expect(editorOf(screen)?.dirty).toBe(true);
       expect(cellError(screen, "c:drinks", "terrace")).toBe("");
       expect(grid(screen).shadowRoot!.textContent).not.toContain("This station is disabled");
-      expect(unload()).toBe(true);
-      changeTab(screen, "stations");
-      await answer("keep");
       expect(writes).toHaveLength(1);
     });
   }

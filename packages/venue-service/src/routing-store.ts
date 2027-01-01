@@ -23,25 +23,19 @@ import {
   parentProducts,
   productWithId,
   readLiveDocuments,
-  readOfferedExtraItemIds,
-  staffPresentationName,
 } from "@waitron/menu";
 import { compareNamedLabels, AppError, normaliseUuid, compareStationNames } from "@waitron/shared";
-import { liveDocumentsByZone, resolveZoneContext } from "./operations.js";
+import { resolveZoneContext } from "./operations.js";
 import {
   cellKey,
   changeReach,
   chooseMaker,
   chooseUncategorisedMaker,
   chooseExtraMaker,
-  chooseExtraMakerBeside,
   closedSendsTo,
-  selectRoutingCell,
   stationStatus,
   targetKey,
-  type ChangeReach,
   type MakerChoice,
-  type ProductFacts,
   type RouteTarget,
   type RoutingRules,
   type StationRules,
@@ -52,17 +46,11 @@ import type {
   CellAddress,
   PeriodLine,
   RoutingCell,
-  RoutingChange,
   RoutingModel,
   RoutingMove,
   ProductItemsRoutingPreview,
 } from "./routing-types.js";
-import {
-  inPeriodOrder,
-  periodProductIds,
-  readPeriods,
-  readRoutingPeriods,
-} from "./routing-periods.js";
+import { periodProductIds, readPeriods, readRoutingPeriods } from "./routing-periods.js";
 import { resolveDepartmentService } from "./menu-timetable.js";
 import "./errors.js";
 import type {
@@ -71,7 +59,7 @@ import type {
   MakerResolver,
   StationTodayState,
 } from "@waitron/module";
-export type { RoutingChange, RoutingModel, RoutingMove } from "./routing-types.js";
+export type { RoutingModel, RoutingMove } from "./routing-types.js";
 
 const storedTarget = (target: RouteTarget) => ({
   stationId: target.kind === "station" ? target.stationId : null,
@@ -285,7 +273,6 @@ function activeProducts(tx: Transaction, routedId?: string) {
     .select({
       id: products.id,
       name: products.name,
-      parentName: parentProducts.name,
       routedId: sql<string>`coalesce(${products.parentId}, ${products.id})`,
       categoryId: effectiveProductColumns.categoryId,
     })
@@ -451,45 +438,6 @@ export async function loadRoutingRules(
   return (await snapshot(tx, businessDay)).rules;
 }
 
-export async function previewRoutingChange(
-  tx: Transaction,
-  change: RoutingChange,
-): Promise<RoutingMove[]> {
-  const { rules } = await snapshot(tx);
-  if (change.kind === "default") {
-    const stationId = normaliseUuid(change.target.stationId, "StationId");
-    await requireActiveStations(tx, [{ kind: "station", stationId }]);
-    return compareRoutingChange(
-      tx,
-      rules,
-      { ...rules, defaultStationId: stationId },
-      await activeProducts(tx),
-      changeReach(rules.parentOf, change.address),
-    );
-  }
-  const { address, target, lines } = await validateRoutingCell(
-    tx,
-    change.address,
-    change.target,
-    change.periods,
-  );
-  const key = cellKey(address);
-  const cells = rules.cells.filter((cell) => cellKey(cell) !== key);
-  if (target !== null) cells.push({ ...address, target });
-  const cellPeriods = new Map(rules.cellPeriods);
-  if (target === null || lines?.length === 0) cellPeriods.delete(key);
-  else if (lines !== undefined)
-    cellPeriods.set(key, new Map(lines.map((line) => [line.periodId, line.target])));
-  const after: RoutingRules = { ...rules, cells: Object.freeze(cells), cellPeriods };
-  return compareRoutingChange(
-    tx,
-    rules,
-    after,
-    await activeProducts(tx),
-    changeReach(rules.parentOf, address),
-  );
-}
-
 export async function previewProductItemsRouting(
   tx: Transaction,
   change: ProductItemsChange,
@@ -529,7 +477,6 @@ async function usualRoutingMoves(
         from,
         to,
         toNoReplacement: noReplacement,
-        periodIds: null,
       });
     }
   }
@@ -552,182 +499,6 @@ export async function readStationDeleteRouting(tx: Transaction, stationId: strin
   return usualRoutingMoves(tx, rules, after, stations);
 }
 
-async function compareRoutingChange(
-  tx: Transaction,
-  rules: RoutingRules,
-  after: RoutingRules,
-  productsToCheck: readonly PreviewProduct[],
-  reach: ChangeReach,
-): Promise<RoutingMove[]> {
-  const zones = await activeZones(tx);
-  const zoneList = (zones.length ? zones : [{ id: null, name: null }]).filter((zone) =>
-    reach.reachesZone(zone.id),
-  );
-  const offers = await readExtraOffers(tx, productsToCheck, zoneList);
-  const compare = (
-    before: RoutingRules,
-    after: RoutingRules,
-    inZones: readonly { id: string | null; name: string | null }[],
-  ): Omit<RoutingMove, "periodIds">[] => {
-    const moves: Omit<RoutingMove, "periodIds">[] = [];
-    const dishChoices = new Map<string, { before: MakerChoice; after: MakerChoice }>();
-    for (const product of productsToCheck) {
-      const facts = rowFacts(product);
-      if (!reach.covers(facts)) continue;
-      for (const zone of inZones) {
-        const previous = chooseMaker(before, facts, zone.id, null);
-        const from = previous.route;
-        const next = chooseMaker(after, facts, zone.id, null);
-        const to = next.route;
-        dishChoices.set(choiceKey(product.id, zone.id), { before: previous, after: next });
-        if (!sameRoute(from, to) || previous.noReplacement !== next.noReplacement)
-          moves.push({
-            productId: product.id,
-            productName: product.name,
-            zoneId: zone.id,
-            zoneName: zone.name,
-            from,
-            to,
-            toNoReplacement: next.noReplacement,
-            ...(product.parentName === null
-              ? {}
-              : { variantOf: { productId: product.routedId, productName: product.parentName } }),
-          });
-      }
-    }
-    moves.push(
-      ...extraMoves({ before, after }, productsToCheck, offers, inZones, reach, dishChoices),
-    );
-    return moves;
-  };
-  const moves: RoutingMove[] = compare(rules, after, zoneList).map((move) => ({
-    ...move,
-    periodIds: null,
-  }));
-  const timedPeriods = await periodsDeciding(tx, [rules, after], {
-    productsToCheck,
-    offers,
-    zoneList,
-    reach,
-  });
-  const sameKey = (move: Omit<RoutingMove, "periodIds">) =>
-    JSON.stringify([
-      move.productId,
-      move.dish?.productId ?? null,
-      move.zoneId,
-      targetKey(move.from),
-      targetKey(move.to),
-      move.toNoReplacement,
-    ]);
-  const allDay = new Set(moves.map(sameKey));
-  const timed = new Map<string, RoutingMove>();
-  for (const { id: periodId, inZones } of timedPeriods)
-    for (const move of compare(during(rules, periodId), during(after, periodId), inZones)) {
-      const same = sameKey(move);
-      if (allDay.has(same)) continue;
-      const merged = timed.get(same);
-      if (merged === undefined) timed.set(same, { ...move, periodIds: [periodId] });
-      else merged.periodIds!.push(periodId);
-    }
-  moves.push(...timed.values());
-  return moves.sort(
-    (a, b) =>
-      a.productName.localeCompare(b.productName) ||
-      (a.dish?.productName ?? "").localeCompare(b.dish?.productName ?? "") ||
-      (a.zoneName ?? "").localeCompare(b.zoneName ?? "") ||
-      a.productId.localeCompare(b.productId) ||
-      (a.dish?.productId ?? "").localeCompare(b.dish?.productId ?? "") ||
-      (a.periodIds?.join() ?? "").localeCompare(b.periodIds?.join() ?? ""),
-  );
-}
-
-/**
- * The periods whose line, in either state, is on the cell that decides a product the preview
- * compares, in a zone of the period's department; each with those zones, in the routing model's
- * period order. A dish the change reaches brings its offered extras, and an extra it reaches its
- * dishes, as `extraMoves` compares them.
- */
-async function periodsDeciding(
-  tx: Transaction,
-  states: readonly RoutingRules[],
-  {
-    productsToCheck,
-    offers,
-    zoneList,
-    reach,
-  }: {
-    productsToCheck: readonly PreviewProduct[];
-    offers: ExtraOffers;
-    zoneList: readonly { id: string | null; name: string | null }[];
-    reach: ChangeReach;
-  },
-): Promise<{ id: string; inZones: { id: string | null; name: string | null }[] }[]> {
-  if (!states.some((state) => state.cellPeriods !== undefined && state.cellPeriods.size > 0))
-    return [];
-  const byId = new Map(productsToCheck.map((product) => [storedUuid(product.id), product]));
-  const compared = new Map<string, ProductFacts>();
-  for (const dish of productsToCheck) {
-    const dishFacts = rowFacts(dish);
-    const dishInReach = reach.covers(dishFacts);
-    if (dishInReach) compared.set(dishFacts.productId, dishFacts);
-    for (const extraId of offers.get(dishFacts.productId)?.keys() ?? []) {
-      const extra = byId.get(extraId);
-      if (extra === undefined) continue;
-      const facts = rowFacts(extra);
-      if (!dishInReach && !reach.covers(facts)) continue;
-      compared.set(dishFacts.productId, dishFacts);
-      compared.set(facts.productId, facts);
-    }
-  }
-  const periods = await readPeriods(tx);
-  const departmentOf = new Map(periods.map((period) => [period.id, period.departmentId]));
-  const zoneDepartment = await zoneDepartments(tx);
-  const named = new Set<string>();
-  for (const zone of zoneList) {
-    const departmentId = zone.id === null ? undefined : zoneDepartment.get(zone.id);
-    if (departmentId === undefined) continue;
-    for (const facts of compared.values())
-      for (const state of states) {
-        const { decidedBy } = selectRoutingCell(
-          state,
-          { kind: "product", productId: facts.routedProductId },
-          zone.id,
-          facts.categoryId,
-        );
-        if (decidedBy?.kind !== "cell") continue;
-        for (const periodId of state.cellPeriods?.get(cellKey(decidedBy.address))?.keys() ?? [])
-          if (departmentOf.get(periodId) === departmentId) named.add(periodId);
-      }
-  }
-  if (named.size === 0) return [];
-  const { clock, moment } = await clockAt(tx, new Date());
-  const dayCutover =
-    moment === null ? clock.dayCutover : serviceDayContext(clock, moment.businessDay).dayCutover;
-  const ordered = await inPeriodOrder(
-    tx,
-    periods.filter((period) => named.has(period.id)),
-    dayCutover,
-  );
-  return ordered.map((period) => ({
-    id: period.id,
-    inZones: zoneList.filter(
-      (zone) => zone.id !== null && zoneDepartment.get(zone.id) === period.departmentId,
-    ),
-  }));
-}
-
-/**
- * The rules as they stand while `periodId` runs, for zones of its department alone: each cell's
- * line for it replaces the cell's own target.
- */
-function during(rules: RoutingRules, periodId: string): RoutingRules {
-  const cells = rules.cells.map((cell) => {
-    const line = rules.cellPeriods?.get(cellKey(cell))?.get(periodId);
-    return line === undefined ? cell : { ...cell, target: line };
-  });
-  return { ...rules, cells: Object.freeze(cells), cellPeriods: undefined };
-}
-
 async function zoneDepartments(tx: Transaction): Promise<Map<string, string>> {
   const rows = await tx
     .select({ zoneId: floorZones.id, departmentId: floorZones.departmentId })
@@ -741,138 +512,6 @@ const rowFacts = (product: { id: string; routedId: string; categoryId: string | 
   routedProductId: storedUuid(product.routedId),
   categoryId: product.categoryId,
 });
-
-const choiceKey = (productId: string, zoneId: string | null) =>
-  `${storedUuid(productId)}\u0000${zoneId ?? ""}`;
-
-type PreviewProduct = {
-  id: string;
-  name: string;
-  parentName: string | null;
-  routedId: string;
-  categoryId: string | null;
-};
-/** By dish, then extra: the zones the extra is offered in with the dish. */
-type ExtraOffers = Map<string, Map<string, Set<string | null>>>;
-
-/**
- * A dish offers an extra when the live menu attaches it, in every zone, or when a published
- * menu a zone serves offers it with the dish, in that zone: an order sells from the published
- * menu, and a menu edit is asked about before it is published.
- */
-async function readExtraOffers(
-  tx: Transaction,
-  dishes: readonly PreviewProduct[],
-  zones: readonly { id: string | null }[],
-): Promise<ExtraOffers> {
-  const extrasByDish = new Map<string, Map<string, Set<string | null>>>();
-  const offer = (dishId: string, extraId: string, zoneIds: readonly (string | null)[]) => {
-    const dish = storedUuid(dishId);
-    const extra = storedUuid(extraId);
-    let extras = extrasByDish.get(dish);
-    if (extras === undefined) extrasByDish.set(dish, (extras = new Map()));
-    let inZones = extras.get(extra);
-    if (inZones === undefined) extras.set(extra, (inZones = new Set()));
-    for (const zoneId of zoneIds) inZones.add(zoneId);
-  };
-  const everyZone = zones.map((zone) => zone.id);
-  // A variant's own attachments are never offered: a menu section refuses a variant as a member
-  // (`menu_section.membership_invalid`) and `listAvailableProducts` lists top-level products alone.
-  const live = await readOfferedExtraItemIds(
-    tx,
-    dishes.flatMap((dish) =>
-      dish.parentName === null ? [{ productId: dish.id, menuItemId: null }] : [],
-    ),
-  );
-  for (const [dishId, itemIds] of live)
-    for (const itemId of itemIds) offer(dishId, itemId, everyZone);
-  // A variant is never an offer of its own, and routes exactly as its parent, the offer's product.
-  for (const [zoneId, menus] of await liveDocumentsByZone(tx))
-    for (const served of menus.flatMap(({ document }) => [
-      ...documentOffers(document),
-      ...documentSetMenuOffers(document),
-    ]))
-      for (const modifier of served.offeredModifiers)
-        if (modifier.kind === "extras")
-          for (const item of modifier.items) offer(served.productId, item.productId, [zoneId]);
-  return extrasByDish;
-}
-
-/**
- * Where each offered extra is made before and after a change. An extra that follows its dish in
- * both states is left out, since the dish's own move already says where it goes.
- */
-function extraMoves(
-  rules: { before: RoutingRules; after: RoutingRules },
-  dishes: readonly PreviewProduct[],
-  extrasByDish: ExtraOffers,
-  zones: readonly { id: string | null; name: string | null }[],
-  reach: ChangeReach,
-  dishChoices: Map<string, { before: MakerChoice; after: MakerChoice }>,
-): Omit<RoutingMove, "periodIds">[] {
-  // Every Active product is a dish here, so an Inactive extra, which cannot be picked whatever a
-  // published menu still lists, is not found.
-  const active = new Map(dishes.map((dish) => [storedUuid(dish.id), dish]));
-  const placeIn = (
-    rules: RoutingRules,
-    dishChoice: MakerChoice,
-    extra: ProductFacts,
-    zoneId: string | null,
-  ): { follows: boolean; target: RouteTarget | null; noReplacement: boolean } => {
-    const made = chooseExtraMakerBeside(rules, dishChoice, extra, zoneId, null)?.outcome;
-    return made?.kind === "made"
-      ? {
-          follows: false,
-          target: { kind: "station", stationId: made.stationId },
-          noReplacement: false,
-        }
-      : { follows: true, target: dishChoice.route, noReplacement: dishChoice.noReplacement };
-  };
-  const moves: Omit<RoutingMove, "periodIds">[] = [];
-  // A dish the change cannot reach keeps its choice, so it is worked out once, for both states.
-  const choiceBeside = (dish: ProductFacts, zoneId: string | null) => {
-    const key = choiceKey(dish.productId, zoneId);
-    let choice = dishChoices.get(key);
-    if (choice === undefined) {
-      const unchanged = chooseMaker(rules.before, dish, zoneId, null);
-      dishChoices.set(key, (choice = { before: unchanged, after: unchanged }));
-    }
-    return choice;
-  };
-  for (const dish of dishes) {
-    const dishFacts = rowFacts(dish);
-    const dishInReach = reach.covers(dishFacts);
-    for (const [extraId, inZones] of extrasByDish.get(dishFacts.productId) ?? []) {
-      const extra = active.get(extraId);
-      if (extra === undefined) continue;
-      const facts = rowFacts(extra);
-      if (!dishInReach && !reach.covers(facts)) continue;
-      for (const zone of zones) {
-        if (!inZones.has(zone.id)) continue;
-        const dishChoice = choiceBeside(dishFacts, zone.id);
-        const from = placeIn(rules.before, dishChoice.before, facts, zone.id);
-        const to = placeIn(rules.after, dishChoice.after, facts, zone.id);
-        if ((from.follows && to.follows) || sameRoute(from.target, to.target)) continue;
-        moves.push({
-          productId: extra.id,
-          productName: staffName(extra),
-          zoneId: zone.id,
-          zoneName: zone.name,
-          from: from.target,
-          to: to.target,
-          toNoReplacement: to.noReplacement,
-          dish: { productId: dish.id, productName: staffName(dish) },
-        });
-      }
-    }
-  }
-  return moves;
-}
-
-const staffName = (row: { name: string; parentName: string | null }) =>
-  row.parentName === null
-    ? row.name
-    : staffPresentationName({ name: row.parentName, variantName: row.name });
 
 const sameRoute = (a: RouteTarget | null, b: RouteTarget | null) => targetKey(a) === targetKey(b);
 

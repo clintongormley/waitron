@@ -37,7 +37,6 @@ const routes = (...names: string[]) => ({
     from: { kind: "station" as const, stationId: "bar" },
     to: { kind: "station" as const, stationId: "k" },
     toNoReplacement: false,
-    periodIds: null,
   })),
 });
 

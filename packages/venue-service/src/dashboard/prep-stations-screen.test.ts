@@ -119,7 +119,6 @@ function api(overrides: Partial<ScreenApi> = {}): ScreenApi {
   const load = overrides.load ?? vi.fn().mockResolvedValue(view);
   return {
     load,
-    preview: vi.fn().mockResolvedValue([]),
     readPassCoverage: vi.fn().mockResolvedValue([]),
     createStation: vi.fn().mockResolvedValue({ id: "created-station" }),
     updateStation: vi.fn(),
@@ -3537,14 +3536,6 @@ it("Stations orders tied station positions by name and omits deleted stations", 
 describe("Routing grid", () => {
   const drinksTerrace = { row: { kind: "category", categoryId: "drinks" }, zoneId: "terrace" };
   const kitchenTarget = { kind: "station", stationId: "kitchen" };
-  const breadMove = {
-    productId: "bread",
-    productName: "Bread",
-    zoneId: "terrace",
-    zoneName: "Terrace",
-    from: { kind: "station", stationId: "bar" },
-    to: { kind: "station", stationId: "kitchen" },
-  };
   /** Drinks go to the Bar everywhere; Kitchen is a second active station. */
   function gridView(): PrepStationsView {
     return {
@@ -3601,7 +3592,6 @@ describe("Routing grid", () => {
     )!;
   const cellCombo = (el: PrepStationsScreen, row: string, zone: string) =>
     gridCombo(gridOf(el), row, zone)!;
-  const shownText = (box: ReturnType<typeof cellCombo>) => box.shown;
   const formActions = (el: PrepStationsScreen) =>
     gridOf(el).shadowRoot!.querySelector<
       HTMLElement & { error: string; updateComplete: Promise<unknown> }
@@ -3843,38 +3833,17 @@ describe("Routing grid", () => {
       expect(routing.querySelector(old)).toBeNull();
   });
 
-  it("the route-change notice fits its content within 640 px", async () => {
-    await page.viewport(1280, 800);
-    const { el } = await mountGrid({ preview: vi.fn().mockResolvedValue([breadMove]) });
-    await chooseCell(el, "c:drinks", "terrace", "Kitchen");
-    const preview = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-modal"]>(
-      '[data-test="routing-preview"]',
-    )!;
-    await preview.updateComplete;
-    const dialog = preview.shadowRoot!.querySelector("dialog")!;
-    expect(dialog.getBoundingClientRect().width).toBeCloseTo(640, 0);
-    expect(dialog.getBoundingClientRect().height).toBeLessThan(400);
-  });
-
-  it("choosing a cell value previews the moves and saves only after confirmation", async () => {
-    const { a, el } = await mountGrid({ preview: vi.fn().mockResolvedValue([breadMove]) });
+  it.each([
+    ["c:drinks", drinksTerrace],
+    ["all", { row: { kind: "all" }, zoneId: "terrace" }],
+    ["no_category", { row: { kind: "no_category" }, zoneId: "terrace" }],
+  ] as const)("saves %s directly and refreshes the grid", async (row, address) => {
+    const { a, el } = await mountGrid();
     const loads = vi.mocked(a.load).mock.calls.length;
-    await chooseCell(el, "c:drinks", "terrace", "Kitchen");
-    expect(a.preview).toHaveBeenCalledWith({
-      kind: "cell",
-      address: drinksTerrace,
-      target: kitchenTarget,
-    });
-    const preview = q(el, '[data-test="routing-preview"]')!;
-    expect(preview.textContent).toContain("Bread");
-    expect(preview.textContent).toContain("Drinks, Terrace: this changes Bar to Kitchen.");
-    expect(cellCombo(el, "c:drinks", "terrace").value).toBe("station:kitchen");
-    expect(a.setCell).not.toHaveBeenCalled();
-    q(el, '[data-test="confirm-routing"]')!.click();
-    await settle(el);
-    expect(a.setCell).toHaveBeenCalledExactlyOnceWith(drinksTerrace, kitchenTarget);
+    await chooseCell(el, row, "terrace", "Kitchen");
+    expect(a.setCell).toHaveBeenCalledExactlyOnceWith(address, kitchenTarget);
     await vi.waitFor(() => expect(vi.mocked(a.load).mock.calls.length).toBeGreaterThan(loads));
-    expect(q(el, '[data-test="routing-preview"]')).toBeNull();
+    expect(cellEditor(el)).toBeNull();
   });
 
   it.each([
@@ -3896,51 +3865,6 @@ describe("Routing grid", () => {
     },
   );
 
-  it.each([
-    ["en", "Cheese — with Burger"],
-    ["es", "Cheese — con Burger"],
-  ] as const)(
-    "the preview names an extra's dish beside the extra (%s)",
-    async (locale, extraCell) => {
-      setLocale(locale);
-      const dishMove = { ...breadMove, productId: "burger", productName: "Burger" };
-      const extraMove = {
-        ...breadMove,
-        productId: "cheese",
-        productName: "Cheese",
-        dish: { productId: "burger", productName: "Burger" },
-      };
-      const { el } = await mountGrid({
-        preview: vi.fn().mockResolvedValue([dishMove, extraMove]),
-      });
-      await chooseCell(el, "c:drinks", "terrace", "Kitchen");
-      const rows = [...q(el, '[data-test="routing-preview"]')!.querySelectorAll("tbody tr")].map(
-        (row) => [...row.querySelectorAll("td")].map((cell) => cell.textContent!.trim()),
-      );
-      expect(rows.map((row) => [row[0], row[2], row[3]])).toEqual([
-        ["Burger", "Bar", "Kitchen"],
-        [extraCell, "Bar", "Kitchen"],
-      ]);
-    },
-  );
-
-  it.each(["Cheese $&", "Cheese {dish}"])(
-    "the preview shows an extra named %s as written",
-    async (name) => {
-      setLocale("en");
-      const extraMove = {
-        ...breadMove,
-        productId: "cheese",
-        productName: name,
-        dish: { productId: "burger", productName: "Burger" },
-      };
-      const { el } = await mountGrid({ preview: vi.fn().mockResolvedValue([extraMove]) });
-      await chooseCell(el, "c:drinks", "terrace", "Kitchen");
-      const cell = q(el, '[data-test="routing-preview"]')!.querySelector("tbody td");
-      expect(cell!.textContent!.trim()).toBe(`${name} — with Burger`);
-    },
-  );
-
   it("after a save, the cell shows what the refresh read rather than the written choice", async () => {
     const saved = gridView();
     saved.routing.cells = [
@@ -3948,9 +3872,8 @@ describe("Routing grid", () => {
       { row: drinksTerrace.row, zoneId: "terrace", target: { kind: "no_preparation" } },
     ] as typeof saved.routing.cells;
     const load = vi.fn().mockResolvedValueOnce(gridView()).mockResolvedValue(saved);
-    const { el } = await mountGrid({ load, preview: vi.fn().mockResolvedValue([breadMove]) });
+    const { el } = await mountGrid({ load });
     await chooseCell(el, "c:drinks", "terrace", "Kitchen");
-    q(el, '[data-test="confirm-routing"]')!.click();
     await settle(el);
     await vi.waitFor(async () => {
       await gridOf(el).updateComplete;
@@ -3958,59 +3881,8 @@ describe("Routing grid", () => {
     });
   });
 
-  it("a No category cell choice previews under the No category name and saves the no_category address", async () => {
-    setLocale("en");
-    const waterMove = { ...breadMove, productId: "water", productName: "Water" };
-    const { a, el } = await mountGrid({ preview: vi.fn().mockResolvedValue([waterMove]) });
-    const address = { row: { kind: "no_category" }, zoneId: "terrace" };
-    await chooseCell(el, "no_category", "terrace", "Kitchen");
-    expect(a.preview).toHaveBeenCalledExactlyOnceWith({
-      kind: "cell",
-      address,
-      target: kitchenTarget,
-    });
-    const preview = q(el, '[data-test="routing-preview"]')!;
-    expect(preview.textContent).toContain("No category, Terrace: this changes Bar to Kitchen.");
-    expect(preview.textContent).toContain("Water");
-    expect(cellCombo(el, "no_category", "terrace").value).toBe("station:kitchen");
-    expect(cellCombo(el, "all", "terrace").value).toBe("");
-    q(el, '[data-test="confirm-routing"]')!.click();
-    await settle(el);
-    expect(a.setCell).toHaveBeenCalledExactlyOnceWith(address, kitchenTarget);
-  });
-
-  it("Cancel on a pending No category choice restores its own saved value, not the All categories cell at the same zone", async () => {
-    const both = gridView();
-    both.routing.cells = [
-      ...both.routing.cells,
-      { row: { kind: "all" }, zoneId: "terrace", target: { kind: "no_preparation" } },
-      { row: { kind: "no_category" }, zoneId: "terrace", target: kitchenTarget },
-    ] as typeof both.routing.cells;
-    const { a, el } = await mountGrid({
-      load: vi.fn().mockResolvedValue(both),
-      preview: vi.fn().mockResolvedValue([breadMove]),
-    });
-    expect(shownText(cellCombo(el, "no_category", "terrace"))).toBe("Kitchen");
-    await chooseCell(el, "no_category", "terrace", "Clear setting");
-    expect(cellCombo(el, "no_category", "terrace").value).toBe("");
-    // Clearing exposes All categories × Terrace; it does not also drop that cell.
-    expect(q(el, '[data-test="routing-preview"]')!.textContent).toContain(
-      "No category, Terrace: this changes Kitchen to No preparation.",
-    );
-    q(el, '[data-test="cancel-routing"]')!.click();
-    await settle(el);
-    await gridOf(el).updateComplete;
-    const box = cellCombo(el, "no_category", "terrace");
-    await box.updateComplete;
-    expect(q(el, '[data-test="routing-preview"]')).toBeNull();
-    expect(box.value).toBe("station:kitchen");
-    expect(shownText(box)).toBe("Kitchen");
-    expect(cellCombo(el, "all", "terrace").value).toBe("no_preparation");
-    expect(a.setCell).not.toHaveBeenCalled();
-  });
-
-  it("a zero-move choice saves directly", async () => {
-    const { a, el } = await mountGrid({ preview: vi.fn().mockResolvedValue([]) });
+  it("saves No preparation, a product station and Clear setting directly", async () => {
+    const { a, el } = await mountGrid();
     await chooseCell(el, "c:drinks", "terrace", "No preparation");
     await vi.waitFor(() =>
       expect(a.setCell).toHaveBeenCalledExactlyOnceWith(drinksTerrace, {
@@ -4032,283 +3904,6 @@ describe("Routing grid", () => {
       ),
     );
     expect(a.setCell).toHaveBeenCalledTimes(3);
-    expect(q(el, '[data-test="routing-preview"]')).toBeNull();
-  });
-
-  it("a product row's choice that moves products saves at once, without the notice", async () => {
-    const { a, el } = await mountGrid({ preview: vi.fn().mockResolvedValue([breadMove]) });
-    const water = { row: { kind: "product", productId: "water" }, zoneId: null };
-    await chooseCell(el, "p:water", "every", "Kitchen");
-    await vi.waitFor(() => expect(a.setCell).toHaveBeenCalledExactlyOnceWith(water, kitchenTarget));
-    expect(a.preview).toHaveBeenCalledExactlyOnceWith({
-      kind: "cell",
-      address: water,
-      target: kitchenTarget,
-    });
-    expect(q(el, '[data-test="routing-preview"]')).toBeNull();
-  });
-
-  it("a preview refused on a product row shows beside its cell and writes nothing", async () => {
-    const { a, el } = await mountGrid({
-      preview: vi.fn().mockRejectedValue({ code: "route.station_inactive" }),
-    });
-    await chooseCell(el, "p:water", "every", "Kitchen");
-    await gridOf(el).updateComplete;
-    await vi.waitFor(() =>
-      expect(cellCombo(el, "p:water", "every").error).toBe(
-        "This station is disabled. Choose an active station.",
-      ),
-    );
-    expect(q(el, '[data-test="routing-preview"]')).toBeNull();
-    expect(a.setCell).not.toHaveBeenCalled();
-  });
-
-  it("a category row's choice that moves products still opens the notice", async () => {
-    const { a, el } = await mountGrid({ preview: vi.fn().mockResolvedValue([breadMove]) });
-    await chooseCell(el, "c:food", "every", "Kitchen");
-    expect(q(el, '[data-test="routing-preview"]')).not.toBeNull();
-    expect(a.setCell).not.toHaveBeenCalled();
-  });
-
-  it("the notice names a category under a parent by its own name", async () => {
-    const nested = gridView();
-    nested.routing.cells = [
-      ...nested.routing.cells,
-      {
-        row: { kind: "category", categoryId: "cocktails" },
-        zoneId: null,
-        target: { kind: "station", stationId: "bar" },
-      },
-    ];
-    const { el } = await mountGrid({
-      load: vi.fn().mockResolvedValue(nested),
-      preview: vi.fn().mockResolvedValue([breadMove]),
-    });
-    await chooseCell(el, "c:cocktails", "every", "Kitchen");
-    const text = q(el, '[data-test="routing-preview"]')!.textContent!;
-    expect(text).toContain("Cocktails, Every zone: this changes Bar to Kitchen.");
-    expect(text).not.toContain("Drinks ›");
-  });
-
-  it("the preview lists each moved product with its old and new destinations, and No replacement for a dead end", async () => {
-    setLocale("en");
-    const { a, el } = await mountGrid({
-      preview: vi.fn().mockResolvedValue([
-        {
-          productId: "bread",
-          productName: "Bread",
-          zoneId: null,
-          zoneName: null,
-          from: null,
-          to: { kind: "no_preparation" },
-        },
-        {
-          productId: "bread",
-          productName: "Bread",
-          zoneId: "terrace",
-          zoneName: "Terrace",
-          from: { kind: "station", stationId: "bar" },
-          to: { kind: "station", stationId: "unknown" },
-        },
-        {
-          productId: "bread",
-          productName: "Bread",
-          zoneId: "terrace",
-          zoneName: "Terrace",
-          from: { kind: "station", stationId: "bar" },
-          to: null,
-          toNoReplacement: true,
-        },
-      ]),
-    });
-    await chooseCell(el, "c:food", "every", "No preparation");
-    const rows = [...el.shadowRoot!.querySelectorAll('[data-test="routing-preview"] tbody tr')];
-    expect(rows.map((row) => row.textContent!.replace(/\s+/g, " ").trim())).toEqual([
-      "Bread Every zone No station No preparation",
-      "Bread Terrace Bar unknown",
-      "Bread Terrace Bar No replacement",
-    ]);
-    expect(a.setCell).not.toHaveBeenCalled();
-  });
-
-  describe("the notice's summary", () => {
-    const lunch = {
-      id: "lunch",
-      departmentId: "dining",
-      departmentName: "Dining",
-      colour: "blue" as const,
-      name: "Lunch",
-      productIds: [],
-    };
-    const barTarget = { kind: "station", stationId: "bar" };
-    const move = (id: string, extra: object = {}) => ({
-      productId: id,
-      productName: id,
-      zoneId: "terrace",
-      zoneName: "Terrace",
-      from: kitchenTarget,
-      to: barTarget,
-      toNoReplacement: false,
-      periodIds: null,
-      ...extra,
-    });
-    const atLunch = { periodIds: ["lunch"] };
-    /** CLANDESTINA, its variant DOUBLE and 13 more products, all moving at Lunch, in the server's order. */
-    const lunchMoves = [
-      move("CLANDESTINA", atLunch),
-      move("CREMA", atLunch),
-      move("DOUBLE", {
-        ...atLunch,
-        variantOf: { productId: "CLANDESTINA", productName: "CLANDESTINA" },
-      }),
-      ...Array.from({ length: 12 }, (_, i) => move(`P${String(i + 1).padStart(2, "0")}`, atLunch)),
-    ];
-    function summaryView(periods = [lunch]): PrepStationsView {
-      const next = gridView();
-      next.routing.periods = periods;
-      next.routing.zones = [
-        { id: "patio", name: "Patio", departmentId: null },
-        { id: "terrace", name: "Terrace", departmentId: null },
-      ];
-      return next;
-    }
-    async function openNotice(moves: object[], periods = [lunch]) {
-      const { el } = await mountGrid({
-        load: vi.fn().mockResolvedValue(summaryView(periods)),
-        preview: vi.fn().mockResolvedValue(moves),
-      });
-      await chooseCell(el, "c:food", "every", "Bar");
-      return { el, preview: q(el, '[data-test="routing-preview"]')! };
-    }
-    const sentences = (preview: Element) =>
-      [...preview.querySelectorAll('[data-test="preview-group"]')].map((p) =>
-        p.textContent!.replace(/\s+/g, " ").trim(),
-      );
-    const rowNames = (preview: Element) =>
-      [...preview.querySelectorAll("tbody tr")].map((row) =>
-        row.querySelector("td")!.textContent!.replace(/\s+/g, " ").trim(),
-      );
-
-    it("counts a variant under its product: one sentence for the group", async () => {
-      setLocale("en");
-      const { preview } = await openNotice(lunchMoves);
-      expect(sentences(preview)).toEqual([
-        "Food, Terrace: 14 products move from Kitchen to Bar during Lunch.",
-      ]);
-    });
-
-    it("one sentence per zone, periods, from and to: no zone first, then the model's zones, all day before timed", async () => {
-      setLocale("en");
-      const { preview } = await openNotice([
-        move("Bread", atLunch),
-        move("Bread"),
-        move("Bread", { zoneId: "patio", zoneName: "Patio", to: null, toNoReplacement: true }),
-        move("Bread", { zoneId: null, zoneName: null, from: null }),
-        move("Cake", { zoneId: null, zoneName: null, from: null }),
-      ]);
-      expect(sentences(preview)).toEqual([
-        "Food, Every zone: 2 products move from No station to Bar.",
-        "Food, Patio: 1 product moves from Kitchen to No replacement.",
-        "Food, Terrace: 1 product moves from Kitchen to Bar.",
-        "Food, Terrace: 1 product moves from Kitchen to Bar during Lunch.",
-      ]);
-    });
-
-    it("groups by which periods, not by how their names read: the same set in any order is one group", async () => {
-      setLocale("en");
-      const dinner = { ...lunch, id: "dinner", name: "Dinner" };
-      const lunchAndDinner = { ...lunch, id: "lunch-and-dinner", name: "Lunch, Dinner" };
-      const periods = [lunch, dinner, lunchAndDinner];
-      const separate = await openNotice(
-        [
-          move("Bread", { periodIds: ["lunch", "dinner"] }),
-          move("Cake", { periodIds: ["lunch-and-dinner"] }),
-        ],
-        periods,
-      );
-      expect(sentences(separate.preview)).toEqual([
-        "Food, Terrace: 1 product moves from Kitchen to Bar during Lunch, Dinner.",
-        "Food, Terrace: 1 product moves from Kitchen to Bar during Lunch, Dinner.",
-      ]);
-      separate.el.remove();
-      const reordered = await openNotice(
-        [
-          move("Bread", { periodIds: ["lunch", "dinner"] }),
-          move("Cake", { periodIds: ["dinner", "lunch"] }),
-        ],
-        periods,
-      );
-      expect(sentences(reordered.preview)).toEqual([
-        "Food, Terrace: 2 products move from Kitchen to Bar during Lunch, Dinner.",
-      ]);
-    });
-
-    it("names a move with no zone the way the first sentence does, in English and Spanish", async () => {
-      const noZone = [move("Bread", { zoneId: null, zoneName: null })];
-      const zoneCells = (preview: Element) =>
-        [...preview.querySelectorAll("tbody tr")].map((row) =>
-          row.querySelectorAll("td")[1]!.textContent!.trim(),
-        );
-      setLocale("en");
-      const en = await openNotice(noZone);
-      expect(sentences(en.preview)).toEqual([
-        "Food, Every zone: 1 product moves from Kitchen to Bar.",
-      ]);
-      expect(zoneCells(en.preview)).toEqual(["Every zone"]);
-      en.el.remove();
-      setLocale("es");
-      const es = await openNotice(noZone);
-      expect(sentences(es.preview)).toEqual([
-        "Food, Todas las zonas: 1 producto pasa de Kitchen a Bar.",
-      ]);
-      expect(zoneCells(es.preview)).toEqual([VENUE_SERVICE_STRINGS.es["routing.every_zone"]]);
-    });
-
-    it("an extra counts once in its group whatever dishes carry it", async () => {
-      setLocale("en");
-      const { preview } = await openNotice([
-        move("Burger"),
-        move("Cheese", { dish: { productId: "Burger", productName: "Burger" } }),
-        move("Cheese", { dish: { productId: "Pizza", productName: "Pizza" } }),
-      ]);
-      expect(sentences(preview)).toEqual(["Food, Terrace: 2 products move from Kitchen to Bar."]);
-    });
-
-    it("keeps the list behind a closed Show products, a variant named after its product", async () => {
-      setLocale("en");
-      const { preview } = await openNotice(lunchMoves);
-      const disclosure = preview.querySelector("wt-disclosure")!;
-      expect(disclosure.heading).toBe("Show products");
-      expect(disclosure.open).toBe(false);
-      const table = disclosure.querySelector("table")!;
-      expect(table.checkVisibility()).toBe(false);
-      disclosure.shadowRoot!.querySelector<HTMLElement>(".header")!.click();
-      await disclosure.updateComplete;
-      expect(table.checkVisibility()).toBe(true);
-      expect(rowNames(preview).slice(0, 3)).toEqual([
-        "CLANDESTINA during Lunch",
-        "CLANDESTINA (DOUBLE) during Lunch",
-        "CREMA during Lunch",
-      ]);
-      expect(rowNames(preview)).toHaveLength(15);
-    });
-
-    it("says it in Spanish", async () => {
-      setLocale("es");
-      const { preview } = await openNotice([...lunchMoves, move("Bread")]);
-      expect(sentences(preview)).toEqual([
-        "Food, Terrace: 1 producto pasa de Kitchen a Bar.",
-        "Food, Terrace: 14 productos pasan de Kitchen a Bar durante Lunch.",
-      ]);
-      expect(preview.querySelector("wt-disclosure")!.heading).toBe(
-        VENUE_SERVICE_STRINGS.es["prep.preview_show_products"],
-      );
-      expect(rowNames(preview).slice(0, 3)).toEqual([
-        "Bread",
-        "CLANDESTINA durante Lunch",
-        "CLANDESTINA (DOUBLE) durante Lunch",
-      ]);
-    });
   });
 
   describe("period lines", () => {
@@ -4345,27 +3940,11 @@ describe("Routing grid", () => {
       return editor;
     }
 
-    it("saving a Lunch line previews it, then writes the periods once confirmed", async () => {
+    it("saves the Lunch line with its usual station", async () => {
       const { a, el } = await mountGrid({
         load: vi.fn().mockResolvedValue(timedView()),
-        preview: vi.fn().mockResolvedValue([{ ...breadMove, periodIds: ["staff", "lunch"] }]),
       });
-      const editor = await saveLunchLine(el);
-      expect(a.preview).toHaveBeenCalledExactlyOnceWith({
-        kind: "cell",
-        address: foodEvery,
-        target: { kind: "station", stationId: "bar" },
-        periods: lunchLine,
-      });
-      const preview = q(el, '[data-test="routing-preview"]')!;
-      // The move happens only during those periods, named in the model's order.
-      expect(preview.querySelector("tbody td")!.textContent!.replace(/\s+/g, " ").trim()).toBe(
-        "Bread during Lunch, Staff lunch",
-      );
-      expect(a.setCell).not.toHaveBeenCalled();
-      expect(editor.isConnected).toBe(true);
-      q(el, '[data-test="confirm-routing"]')!.click();
-      await settle(el);
+      await saveLunchLine(el);
       expect(a.setCell).toHaveBeenCalledExactlyOnceWith(
         foodEvery,
         { kind: "station", stationId: "bar" },
@@ -4374,155 +3953,59 @@ describe("Routing grid", () => {
       await vi.waitFor(() => expect(cellEditor(el)).toBeNull());
     });
 
-    it("says during in Spanish", async () => {
-      setLocale("es");
-      const { el } = await mountGrid({
-        load: vi.fn().mockResolvedValue(timedView()),
-        preview: vi.fn().mockResolvedValue([{ ...breadMove, periodIds: ["lunch"] }]),
-      });
-      await saveLunchLine(el);
-      expect(
-        q(el, '[data-test="routing-preview"]')!
-          .querySelector("tbody td")!
-          .textContent!.replace(/\s+/g, " ")
-          .trim(),
-      ).toBe("Bread durante Lunch");
-    });
-
-    it.each(["preview", "setCell"] as const)(
-      "a route.period_invalid refusal from %s lands under the line its period is in",
-      async (call) => {
-        const refusal = {
-          code: "route.period_invalid",
-          params: { periodId: "lunch", reason: "not_offered" },
-        };
-        const { a, el } = await mountGrid({
-          load: vi.fn().mockResolvedValue(timedView()),
-          preview:
-            call === "preview" ? vi.fn().mockRejectedValue(refusal) : vi.fn().mockResolvedValue([]),
-          setCell: vi.fn().mockRejectedValue(refusal),
-        });
-        const editor = await saveLunchLine(el);
-        await vi.waitFor(() => expect(editor.refusal).toMatchObject(refusal));
-        await editor.updateComplete;
-        const line = editor.shadowRoot!.querySelector<WtCombobox>('[name="line-periods"]')!;
-        expect(line.error).toBe("Lunch offers none of these products.");
-        expect(cellEditor(el)).toBe(editor);
-        expect(a.setCell).toHaveBeenCalledTimes(call === "preview" ? 0 : 1);
-      },
-    );
-
-    it("names a period by its department in the preview where two departments share its name", async () => {
-      const barLunch = {
-        id: "bar-lunch",
-        departmentId: "bar",
-        departmentName: "Bar",
-        colour: "red" as const,
-        name: "Lunch",
-        productIds: ["bread"],
+    it("a route.period_invalid refusal lands under the line its period is in", async () => {
+      const refusal = {
+        code: "route.period_invalid",
+        params: { periodId: "lunch", reason: "not_offered" },
       };
-      const shared = timedView();
-      shared.routing.periods = [lunch, staff, barLunch];
-      const { el } = await mountGrid({
-        load: vi.fn().mockResolvedValue(shared),
-        preview: vi.fn().mockResolvedValue([{ ...breadMove, periodIds: ["bar-lunch", "lunch"] }]),
+      const { a, el } = await mountGrid({
+        load: vi.fn().mockResolvedValue(timedView()),
+        setCell: vi.fn().mockRejectedValue(refusal),
       });
-      await saveLunchLine(el);
-      expect(
-        q(el, '[data-test="routing-preview"]')!
-          .querySelector("tbody td")!
-          .textContent!.replace(/\s+/g, " ")
-          .trim(),
-      ).toBe("Bread during Lunch (Dining), Lunch (Bar)");
+      const editor = await saveLunchLine(el);
+      await vi.waitFor(() => expect(editor.refusal).toMatchObject(refusal));
+      await editor.updateComplete;
+      const line = editor.shadowRoot!.querySelector<WtCombobox>('[name="line-periods"]')!;
+      expect(line.error).toBe("Lunch offers none of these products.");
+      expect(cellEditor(el)).toBe(editor);
+      expect(a.setCell).toHaveBeenCalledTimes(1);
     });
 
-    it.each([
-      ["en", "Food, Every zone: this changes Bar to Bar (Lunch: Kitchen)."],
-      ["es", "Food, Todas las zonas: esto cambia Bar por Bar (Lunch: Kitchen)."],
-    ] as const)(
-      "the notice's first sentence names the lines a choice adds (%s)",
-      async (locale, sentence) => {
-        setLocale(locale);
-        const { el } = await mountGrid({
-          load: vi.fn().mockResolvedValue(timedView()),
-          preview: vi.fn().mockResolvedValue([breadMove]),
-        });
-        await saveLunchLine(el);
-        expect(q(el, '[data-test="routing-preview"]')!.textContent).toContain(sentence);
-      },
-    );
-
-    it("clearing a cell with stored lines names its lines and the inherited ones", async () => {
-      setLocale("en");
-      const lined = timedView();
-      lined.routing.cells = [
-        {
-          row: { kind: "category", categoryId: "drinks" },
-          zoneId: null,
-          target: { kind: "station", stationId: "bar" },
-          periods: [{ periodId: "lunch", target: { kind: "station", stationId: "kitchen" } }],
-        },
-        {
-          row: { kind: "category", categoryId: "cocktails" },
-          zoneId: null,
-          target: { kind: "station", stationId: "kitchen" },
-          periods: [
-            { periodId: "lunch", target: { kind: "station", stationId: "bar" } },
-            { periodId: "staff", target: { kind: "no_preparation" } },
-          ],
-        },
-      ];
-      const { el } = await mountGrid({
-        load: vi.fn().mockResolvedValue(lined),
-        preview: vi.fn().mockResolvedValue([breadMove]),
-      });
-      await chooseCell(el, "c:cocktails", "every", "Clear setting");
-      expect(q(el, '[data-test="routing-preview"]')!.textContent).toContain(
-        "Cocktails, Every zone: this changes Kitchen (Lunch: Bar; Staff lunch: No preparation) to Bar (Lunch: Kitchen).",
-      );
-    });
-
-    it("draws the waiting choice's lines in its cell while its preview is open", async () => {
+    it("draws the waiting choice's lines in its cell while saving", async () => {
+      const write = deferred<void>();
       const { el } = await mountGrid({
         load: vi.fn().mockResolvedValue(timedView()),
-        preview: vi.fn().mockResolvedValue([breadMove]),
+        setCell: vi.fn(() => write.promise),
       });
       await saveLunchLine(el);
-      expect(q(el, '[data-test="routing-preview"]')).not.toBeNull();
       await gridOf(el).updateComplete;
       const button = cellCombo(el, "c:food", "every").button();
       expect([...button.querySelectorAll(".line")].map((line) => line.textContent!.trim())).toEqual(
         ["Lunch: Kitchen"],
       );
+      write.resolve();
+      await settle(el);
     });
 
-    it.each(["button", "link"])(
-      "opens the default by %s and saves directly when nobody moves",
-      async (opening) => {
-        if (opening === "link")
-          history.replaceState(null, "", "/prep-stations/view/routing/cell/default");
-        const { a, el } = await mountGrid({
-          setDefaultStation: vi.fn().mockResolvedValue(undefined),
-        });
-        expect(q(el, '[data-test="default-setting"]')).toBeNull();
-        if (opening === "link")
-          await expect
-            .poll(() => cellEditor(el)?.cell?.address)
-            .toEqual({ row: { kind: "all" }, zoneId: null });
-        const replace = vi.spyOn(history, "replaceState");
-        await chooseCell(el, "all", "every", "Kitchen");
-        expect(a.preview).toHaveBeenCalledExactlyOnceWith({
-          kind: "default",
-          address: { row: { kind: "all" }, zoneId: null },
-          target: kitchenTarget,
-        });
-        expect(a.setDefaultStation).toHaveBeenCalledExactlyOnceWith("kitchen");
-        expect(a.setCell).not.toHaveBeenCalled();
-        await vi.waitFor(() => expect(cellEditor(el)).toBeNull());
-        if (opening === "link")
-          expect(writtenPaths(replace)).toContain("/prep-stations/view/routing");
-      },
-    );
+    it.each(["button", "link"])("opens the default by %s and saves directly", async (opening) => {
+      if (opening === "link")
+        history.replaceState(null, "", "/prep-stations/view/routing/cell/default");
+      const { a, el } = await mountGrid({
+        setDefaultStation: vi.fn().mockResolvedValue(undefined),
+      });
+      expect(q(el, '[data-test="default-setting"]')).toBeNull();
+      if (opening === "link")
+        await expect
+          .poll(() => cellEditor(el)?.cell?.address)
+          .toEqual({ row: { kind: "all" }, zoneId: null });
+      const replace = vi.spyOn(history, "replaceState");
+      await chooseCell(el, "all", "every", "Kitchen");
+      expect(a.setDefaultStation).toHaveBeenCalledExactlyOnceWith("kitchen");
+      expect(a.setCell).not.toHaveBeenCalled();
+      await vi.waitFor(() => expect(cellEditor(el)).toBeNull());
+      if (opening === "link")
+        expect(writtenPaths(replace)).toContain("/prep-stations/view/routing");
+    });
     it("shows a refused default write in the cell and its open editor", async () => {
       const { a, el } = await mountGrid({
         setDefaultStation: vi
@@ -4539,72 +4022,15 @@ describe("Routing grid", () => {
     });
   });
 
-  it("reviews the default change before saving and restores the old cell on cancel", async () => {
-    const { a, el } = await mountGrid({ preview: vi.fn().mockResolvedValue([breadMove]) });
-    await chooseCell(el, "all", "every", "Kitchen");
-    const preview = q(el, '[data-test="routing-preview"]')!;
-    expect(preview.textContent).toContain(
-      "All categories, Every zone: this changes Bar to Kitchen.",
-    );
-    expect(preview.textContent).toContain("Bread");
-    expect(
-      preview.querySelector("wt-button[data-test=confirm-routing]")!.getAttribute("variant"),
-    ).toBe("primary");
-    expect(cellCombo(el, "all", "every").shown).toBe("Kitchen");
-    expect(a.setDefaultStation).not.toHaveBeenCalled();
-    q(el, '[data-test="cancel-routing"]')!.click();
-    await settle(el);
-    expect(cellCombo(el, "all", "every").shown).toBe("Bar");
-    expect(a.setDefaultStation).not.toHaveBeenCalled();
-    expect(cellEditor(el)).not.toBeNull();
-    cellEditor(el)!.shadowRoot!.querySelector<HTMLElement>('[data-test="save-cell"]')!.click();
-    await settle(el);
-    q(el, '[data-test="confirm-routing"]')!.click();
-    await settle(el);
-    expect(a.setDefaultStation).toHaveBeenCalledExactlyOnceWith("kitchen");
-    expect(a.setCell).not.toHaveBeenCalled();
-  });
-
-  it("a preview refused for a disabled station shows in the cell without opening confirmation or writing", async () => {
+  it("a write refused because the station is disabled shows in the cell and once at the bottom; retry stays enabled", async () => {
     const message = "This station is disabled. Choose an active station.";
     const { a, el } = await mountGrid({
-      preview: vi.fn().mockRejectedValue({ code: "route.station_inactive" }),
-    });
-    await chooseCell(el, "c:food", "terrace", "Kitchen");
-    await gridOf(el).updateComplete;
-    const box = cellCombo(el, "c:food", "terrace");
-    await vi.waitFor(() => expect(box.error).toBe(message));
-    expect(box.value).toBe("");
-    expect(q(el, '[data-test="routing-preview"]')).toBeNull();
-    expect(a.setCell).not.toHaveBeenCalled();
-  });
-
-  it("Cancel restores the saved cell value without writing", async () => {
-    const { a, el } = await mountGrid({ preview: vi.fn().mockResolvedValue([breadMove]) });
-    await chooseCell(el, "c:drinks", "every", "Kitchen");
-    expect(cellCombo(el, "c:drinks", "every").value).toBe("station:kitchen");
-    q(el, '[data-test="cancel-routing"]')!.click();
-    await settle(el);
-    await gridOf(el).updateComplete;
-    const box = cellCombo(el, "c:drinks", "every");
-    await box.updateComplete;
-    expect(q(el, '[data-test="routing-preview"]')).toBeNull();
-    expect(box.value).toBe("station:bar");
-    expect(shownText(box)).toBe("Bar");
-    expect(a.setCell).not.toHaveBeenCalled();
-  });
-
-  it("a write refused after the preview (station disabled meanwhile) shows in the cell and once at the bottom; retry stays enabled", async () => {
-    const message = "This station is disabled. Choose an active station.";
-    const { a, el } = await mountGrid({
-      preview: vi.fn().mockResolvedValue([breadMove]),
       setCell: vi
         .fn()
         .mockRejectedValueOnce({ code: "route.station_inactive" })
         .mockResolvedValue(undefined),
     });
     await chooseCell(el, "c:drinks", "terrace", "Kitchen");
-    q(el, '[data-test="confirm-routing"]')!.click();
     await settle(el);
     await gridOf(el).updateComplete;
     const box = cellCombo(el, "c:drinks", "terrace");
@@ -4623,7 +4049,6 @@ describe("Routing grid", () => {
     ).toEqual([]);
     expect(cellCombo(el, "c:drinks", "every").error).toBe("");
     await chooseCell(el, "c:drinks", "terrace", "Kitchen");
-    q(el, '[data-test="confirm-routing"]')!.click();
     await settle(el);
     expect(a.setCell).toHaveBeenCalledTimes(2);
     await gridOf(el).updateComplete;
@@ -4636,11 +4061,9 @@ describe("Routing grid", () => {
       setLocale("en");
       const message = "The change could not be saved.";
       const { el } = await mountGrid({
-        preview: vi.fn().mockResolvedValue([breadMove]),
         setCell: vi.fn().mockRejectedValue({ code }),
       });
       await chooseCell(el, "c:drinks", "terrace", "Kitchen");
-      q(el, '[data-test="confirm-routing"]')!.click();
       await settle(el);
       await gridOf(el).updateComplete;
       await vi.waitFor(() => expect(cellCombo(el, "c:drinks", "terrace").error).toBe(message));
@@ -4657,7 +4080,6 @@ describe("Routing grid", () => {
     const liveData = new LiveData();
     const refused = async (el: PrepStationsScreen) => {
       await chooseCell(el, "c:drinks", "terrace", "Kitchen");
-      q(el, '[data-test="confirm-routing"]')!.click();
       await settle(el);
       await gridOf(el).updateComplete;
       await vi.waitFor(() =>
@@ -4666,7 +4088,6 @@ describe("Routing grid", () => {
     };
     const { a, el } = await mountGrid({
       liveData,
-      preview: vi.fn().mockResolvedValue([breadMove]),
       setCell: vi.fn().mockRejectedValue({ code: "service_zone.not_found" }),
       setDefaultStation: vi.fn().mockResolvedValue(undefined),
     });
@@ -4679,7 +4100,6 @@ describe("Routing grid", () => {
     expect(cellCombo(el, "c:drinks", "terrace").error).toBe("The change could not be saved.");
     expect(formActions(el).error).toBe("Drinks, Terrace: The change could not be saved.");
 
-    vi.mocked(a.preview).mockResolvedValueOnce([]);
     await chooseCell(el, "all", "every", "Kitchen");
     expect(a.setDefaultStation).toHaveBeenCalledExactlyOnceWith("kitchen");
     await settle(el);
@@ -4701,7 +4121,6 @@ describe("Routing grid", () => {
     expect(formActions(el).error).toBe("");
   });
 
-  const foodTerrace = { row: { kind: "category", categoryId: "food" }, zoneId: "terrace" };
   const deferred = <T>() => {
     let resolve!: (value: T) => void;
     const promise = new Promise<T>((r) => (resolve = r));
@@ -4745,7 +4164,6 @@ describe("Routing grid", () => {
     const { a, el } = await mountGrid({
       liveData,
       setCell,
-      preview: vi.fn().mockResolvedValue([breadMove]),
       background: background as unknown as PrepStationsApi,
     });
     await chooseCell(el, "c:drinks", "terrace", "Kitchen");
@@ -4753,12 +4171,8 @@ describe("Routing grid", () => {
     await vi.waitFor(() => expect(background.load).toHaveBeenCalledTimes(1));
     await settle(el);
     await gridOf(el).updateComplete;
-    expect(q(el, '[data-test="routing-preview"]')!.textContent).toContain(
-      "Drinks, Terrace: this changes Bar to Kitchen.",
-    );
     expect(cellCombo(el, "c:drinks", "terrace").value).toBe("station:kitchen");
 
-    q(el, '[data-test="confirm-routing"]')!.click();
     await settle(el);
     liveData.invalidate([{ type: "routing_cells" }]);
     await vi.waitFor(() => expect(background.load).toHaveBeenCalledTimes(2));
@@ -4779,7 +4193,6 @@ describe("Routing grid", () => {
     const { el } = await mountGrid({
       liveData,
       load,
-      preview: vi.fn().mockResolvedValue([breadMove]),
       setCell: vi.fn().mockRejectedValue({ code: "service_zone.not_found" }),
     });
     const pageAlert = () => q(el, '[role="alert"]')?.textContent?.trim() ?? "";
@@ -4797,7 +4210,6 @@ describe("Routing grid", () => {
     expect(pageAlert()).toBe("");
 
     await chooseCell(el, "c:drinks", "terrace", "Kitchen");
-    q(el, '[data-test="confirm-routing"]')!.click();
     await settle(el);
     await vi.waitFor(() =>
       expect(cellCombo(el, "c:drinks", "terrace").error).toBe("The change could not be saved."),
@@ -4812,26 +4224,19 @@ describe("Routing grid", () => {
   });
 
   it("a late read cannot reopen a closed editor or reorder the selection", async () => {
-    const preview = vi.fn().mockResolvedValueOnce([breadMove]).mockResolvedValue([]);
     const liveData = new LiveData();
     const stale = deferred<PrepStationsView>();
     const load = vi.fn(async () => gridView());
-    const { a, el } = await mountGrid({ liveData, load, preview });
+    const { a, el } = await mountGrid({ liveData, load });
     const rowOrder = () =>
       [...gridOf(el).shadowRoot!.querySelectorAll("tbody th")].map((th) =>
         th.textContent!.replace(/\s+/g, " ").trim(),
       );
 
-    await chooseCell(el, "c:drinks", "terrace", "Kitchen");
-    expect(q(el, '[data-test="routing-preview"]')).not.toBeNull();
     load.mockReturnValueOnce(stale.promise).mockImplementation(async () => withCell(kitchenTarget));
     const calls = load.mock.calls.length;
     liveData.invalidate([{ type: "routing_cells" }]);
     await vi.waitFor(() => expect(load.mock.calls.length).toBe(calls + 1));
-    q(el, '[data-test="cancel-routing"]')!.click();
-    await settle(el);
-    expect(q(el, '[data-test="routing-preview"]')).toBeNull();
-
     await chooseCell(el, "c:drinks", "terrace", "Kitchen");
     await vi.waitFor(() =>
       expect(a.setCell).toHaveBeenCalledExactlyOnceWith(drinksTerrace, kitchenTarget),
@@ -4841,49 +4246,15 @@ describe("Routing grid", () => {
       expect(cellCombo(el, "c:drinks", "terrace").value).toBe("station:kitchen");
     });
     const order = rowOrder();
-    // The read that started before Cancel lists the categories in another order.
+    // The read that started before Save lists the categories in another order.
     const reordered = gridView();
     reordered.routing.categories = [...reordered.routing.categories].reverse();
     stale.resolve(reordered);
     await settle(el);
     await gridOf(el).updateComplete;
-    expect(q(el, '[data-test="routing-preview"]')).toBeNull();
     expect(cellCombo(el, "c:drinks", "terrace").value).toBe("station:kitchen");
     expect(rowOrder()).toEqual(order);
     expect(a.setCell).toHaveBeenCalledTimes(1);
-  });
-
-  it("a choice whose No category row a refresh removed while its preview was out is dropped, not saved, when the preview moves nothing", async () => {
-    const liveData = new LiveData();
-    const answer = deferred<unknown[]>();
-    const categorised = gridView();
-    categorised.routing.products = categorised.routing.products.map((product) => ({
-      ...product,
-      categoryId: "food",
-    }));
-    const load = vi.fn(async () => gridView());
-    const { a, el } = await mountGrid({
-      liveData,
-      load,
-      preview: vi.fn().mockReturnValueOnce(answer.promise).mockResolvedValue([breadMove]),
-    });
-    await chooseCell(el, "no_category", "terrace", "Kitchen");
-    load.mockImplementation(async () => categorised);
-    liveData.invalidate([{ type: "products" }]);
-    await vi.waitFor(async () => {
-      await gridOf(el).updateComplete;
-      expect(gridOf(el).shadowRoot!.querySelector('td[data-row="no_category"]')).toBeNull();
-    });
-    answer.resolve([]);
-    await settle(el);
-    await gridOf(el).updateComplete;
-    expect(a.setCell).not.toHaveBeenCalled();
-    expect(q(el, '[data-test="routing-preview"]')).toBeNull();
-    expect(cellCombo(el, "all", "terrace").value).toBe("");
-    await chooseCell(el, "c:food", "terrace", "Kitchen");
-    q(el, '[data-test="confirm-routing"]')!.click();
-    await settle(el);
-    expect(a.setCell).toHaveBeenCalledExactlyOnceWith(foodTerrace, kitchenTarget);
   });
 
   const pageAlert = (el: PrepStationsScreen) => q(el, '[role="alert"]')?.textContent?.trim() ?? "";
@@ -4902,6 +4273,21 @@ describe("Routing grid", () => {
     [...gridOf(el).shadowRoot!.querySelectorAll<HTMLElement>('a[data-test="routing-cell"]')].map(
       (box) => box.dataset.target,
     );
+  async function editTerrace(el: PrepStationsScreen, row: string) {
+    cellCombo(el, row, "terrace").button().click();
+    await gridOf(el).updateComplete;
+    const editor = cellEditor(el)!;
+    await editor.updateComplete;
+    editor.shadowRoot!.querySelector('wt-combobox[name="target"]')!.dispatchEvent(
+      new CustomEvent("wt-change", {
+        detail: { value: "station:kitchen" },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+    await editor.updateComplete;
+    expect(editor.dirty).toBe(true);
+  }
   it.each([
     {
       what: "category",
@@ -4968,20 +4354,18 @@ describe("Routing grid", () => {
       },
     },
   ])(
-    "a choice whose $what a refresh removed while its preview was out says it was not saved ($locale), and the next choice clears that",
+    "a choice whose $what a refresh removed while editing says it was not saved ($locale), and the next choice clears that",
     async ({ row, locale, message, remove }) => {
       setLocale(locale);
       const liveData = new LiveData();
-      const answer = deferred<unknown[]>();
       const removed = gridView();
       remove(removed);
       const load = vi.fn(async () => gridView());
       const { a, el } = await mountGrid({
         liveData,
         load,
-        preview: vi.fn().mockReturnValueOnce(answer.promise).mockResolvedValue([breadMove]),
       });
-      await chooseCell(el, row, "terrace", "Kitchen");
+      await editTerrace(el, row);
       load.mockImplementation(async () => removed);
       liveData.invalidate([{ type: "floor_zones" }, { type: "categories" }, { type: "products" }]);
       await vi.waitFor(async () => {
@@ -4990,11 +4374,10 @@ describe("Routing grid", () => {
           gridOf(el).shadowRoot!.querySelector(`td[data-row="${row}"][data-zone="terrace"]`),
         ).toBeNull();
       });
-      answer.resolve([]);
       await settle(el);
       await gridOf(el).updateComplete;
       expect(a.setCell).not.toHaveBeenCalled();
-      expect(q(el, '[data-test="routing-preview"]')).toBeNull();
+      expect(cellEditor(el)).toBeNull();
       expect(await gridMessage(el)).toBe(message);
       expect(gridOf(el).querySelector("wt-banner")).toBeNull();
       expect(pageAlert(el)).toBe("");
@@ -5011,45 +4394,9 @@ describe("Routing grid", () => {
 
       await chooseCell(el, "c:food", "every", "Kitchen");
       expect(await gridMessage(el)).toBe("");
-      expect(q(el, '[data-test="routing-preview"]')).not.toBeNull();
+      expect(a.setCell).toHaveBeenCalledOnce();
     },
   );
-
-  it("an editor whose zone a refresh removed with its changes unsaved says they were not saved", async () => {
-    setLocale("en");
-    const liveData = new LiveData();
-    const removed = gridView();
-    removed.routing.zones = [];
-    removed.zones = [];
-    const load = vi.fn(async () => gridView());
-    const { a, el } = await mountGrid({ liveData, load });
-    cellCombo(el, "c:drinks", "terrace").button().click();
-    await gridOf(el).updateComplete;
-    const editor = cellEditor(el)!;
-    await editor.updateComplete;
-    const box = editor.shadowRoot!.querySelector<WtCombobox>('wt-combobox[name="target"]')!;
-    box.dispatchEvent(
-      new CustomEvent("wt-change", {
-        detail: { value: "station:kitchen" },
-        bubbles: true,
-        composed: true,
-      }),
-    );
-    await editor.updateComplete;
-    load.mockImplementation(async () => removed);
-    liveData.invalidate([{ type: "floor_zones" }]);
-    await vi.waitFor(async () => {
-      await gridOf(el).updateComplete;
-      expect(cellEditor(el)).toBeNull();
-    });
-    await settle(el);
-    expect(await gridMessage(el)).toBe(
-      "Your choice was not saved: its zone is no longer in the grid.",
-    );
-    expect(gridOf(el).querySelector("wt-banner")).toBeNull();
-    expect(a.preview).not.toHaveBeenCalled();
-    expect(pageAlert(el)).toBe("");
-  });
 
   it.each([
     {
@@ -5074,25 +4421,22 @@ describe("Routing grid", () => {
     async ({ row, message, remove }) => {
       setLocale("en");
       const liveData = new LiveData();
-      const answer = deferred<unknown[]>();
       const removed = gridView();
       remove(removed);
       const load = vi.fn(async () => gridView());
       const { a, el } = await mountGrid({
         liveData,
         load,
-        preview: vi.fn().mockReturnValueOnce(answer.promise).mockResolvedValue([breadMove]),
       });
       const cell = () =>
         gridOf(el).shadowRoot!.querySelector(`td[data-row="${row}"][data-zone="terrace"]`);
-      await chooseCell(el, row, "terrace", "Kitchen");
+      await editTerrace(el, row);
       load.mockImplementation(async () => removed);
       liveData.invalidate([{ type: "floor_zones" }, { type: "products" }]);
       await vi.waitFor(async () => {
         await gridOf(el).updateComplete;
         expect(cell()).toBeNull();
       });
-      answer.resolve([]);
       await settle(el);
       expect(await gridMessage(el)).toBe(message);
 
@@ -5113,125 +4457,6 @@ describe("Routing grid", () => {
     },
   );
 
-  it("reopening an editor owns a new request generation", async () => {
-    setLocale("en");
-    const first = deferred<unknown[]>();
-    const second = deferred<unknown[]>();
-    const preview = vi.fn().mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
-    const { a, el } = await mountGrid({ preview });
-    await chooseCell(el, "c:drinks", "terrace", "Kitchen");
-    const host = el.parentElement!;
-    el.remove();
-    host.append(el);
-    await settle(el);
-    await gridOf(el).updateComplete;
-    await chooseCell(el, "c:food", "terrace", "Kitchen");
-    second.resolve([breadMove]);
-    await vi.waitFor(() => expect(q(el, '[data-test="routing-preview"]')).not.toBeNull());
-    first.resolve([breadMove]);
-    await settle(el);
-    expect(q(el, '[data-test="routing-preview"]')!.textContent).toContain("Food, Terrace:");
-    expect(cellCombo(el, "c:drinks", "terrace").value).toBe("");
-    q(el, '[data-test="confirm-routing"]')!.click();
-    await settle(el);
-    expect(a.setCell).toHaveBeenCalledExactlyOnceWith(foodTerrace, kitchenTarget);
-  });
-
-  it.each([
-    [
-      "zone",
-      (next: PrepStationsView) => {
-        next.routing.zones = [];
-        next.zones = [];
-      },
-    ],
-    [
-      "category",
-      (next: PrepStationsView) => {
-        next.routing.categories = next.routing.categories.filter((c) => c.id !== "drinks");
-        next.routing.cells = [];
-        next.categories = next.categories.filter((c) => c.id !== "drinks");
-      },
-    ],
-  ])(
-    "removing a %s while its editor is open shows the target unavailable and requires cancel or reselection, never saving to a neighbour",
-    async (_what, remove) => {
-      setLocale("en");
-      const liveData = new LiveData();
-      const removed = gridView();
-      remove(removed);
-      const load = vi.fn().mockResolvedValue(gridView());
-      const { a, el } = await mountGrid({
-        liveData,
-        load,
-        preview: vi.fn().mockResolvedValue([breadMove]),
-      });
-      await chooseCell(el, "c:drinks", "terrace", "Kitchen");
-      load.mockResolvedValue(removed);
-      liveData.invalidate([{ type: "floor_zones" }, { type: "categories" }]);
-      await vi.waitFor(() =>
-        expect(
-          el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-form-actions"]>(
-            '[data-test="routing-preview"] wt-form-actions',
-          )?.error,
-        ).toBe("This row or zone is no longer in the grid."),
-      );
-      const confirm = q(el, '[data-test="confirm-routing"]') as HTMLElement & { disabled: boolean };
-      expect(confirm.disabled).toBe(true);
-      confirm.click();
-      await settle(el);
-      expect(a.setCell).not.toHaveBeenCalled();
-      expect(q(el, '[data-test="routing-preview"]')).not.toBeNull();
-
-      q(el, '[data-test="cancel-routing"]')!.click();
-      await settle(el);
-      expect(q(el, '[data-test="routing-preview"]')).toBeNull();
-      await chooseCell(el, "c:food", "every", "Kitchen");
-      expect(
-        el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-form-actions"]>(
-          '[data-test="routing-preview"] wt-form-actions',
-        )!.error,
-      ).toBe("");
-      q(el, '[data-test="confirm-routing"]')!.click();
-      await settle(el);
-      expect(a.setCell).toHaveBeenCalledExactlyOnceWith(
-        { row: { kind: "category", categoryId: "food" }, zoneId: null },
-        kitchenTarget,
-      );
-    },
-  );
-
-  it("a refresh that gives the last uncategorised product a category removes the No category row, which holds no saved choice, while a No category choice is pending: the screen cancels that draft, and nothing is saved to All categories or any other row", async () => {
-    const liveData = new LiveData();
-    const categorised = gridView();
-    categorised.routing.products = categorised.routing.products.map((product) => ({
-      ...product,
-      categoryId: "food",
-    }));
-    const load = vi.fn().mockResolvedValue(gridView());
-    const { a, el } = await mountGrid({
-      liveData,
-      load,
-      preview: vi.fn().mockResolvedValue([breadMove]),
-    });
-    await chooseCell(el, "no_category", "terrace", "Kitchen");
-    expect(q(el, '[data-test="routing-preview"]')).not.toBeNull();
-    load.mockResolvedValue(categorised);
-    liveData.invalidate([{ type: "products" }]);
-    await vi.waitFor(async () => {
-      await gridOf(el).updateComplete;
-      expect(gridOf(el).shadowRoot!.querySelector('td[data-row="no_category"]')).toBeNull();
-    });
-    await settle(el);
-    expect(q(el, '[data-test="routing-preview"]')).toBeNull();
-    expect(cellCombo(el, "all", "terrace").value).toBe("");
-    expect(a.setCell).not.toHaveBeenCalled();
-    await chooseCell(el, "c:food", "terrace", "Kitchen");
-    q(el, '[data-test="confirm-routing"]')!.click();
-    await settle(el);
-    expect(a.setCell).toHaveBeenCalledExactlyOnceWith(foodTerrace, kitchenTarget);
-  });
-
   it.each([
     {
       locale: "en",
@@ -5242,7 +4467,7 @@ describe("Routing grid", () => {
       message: VENUE_SERVICE_STRINGS.es["routing.dropped_no_category"],
     },
   ])(
-    "a pending No category choice whose row a refresh removes closes its preview and says it was not saved ($locale)",
+    "a pending No category choice whose row a refresh removes closes its editor and says it was not saved ($locale)",
     async ({ locale, message }) => {
       setLocale(locale);
       const liveData = new LiveData();
@@ -5255,10 +4480,9 @@ describe("Routing grid", () => {
       const { a, el } = await mountGrid({
         liveData,
         load,
-        preview: vi.fn().mockResolvedValue([breadMove]),
       });
-      await chooseCell(el, "no_category", "terrace", "Kitchen");
-      expect(q(el, '[data-test="routing-preview"]')).not.toBeNull();
+      await editTerrace(el, "no_category");
+      expect(cellEditor(el)).not.toBeNull();
       load.mockResolvedValue(categorised);
       liveData.invalidate([{ type: "products" }]);
       await vi.waitFor(async () => {
@@ -5266,7 +4490,7 @@ describe("Routing grid", () => {
         expect(gridOf(el).shadowRoot!.querySelector('td[data-row="no_category"]')).toBeNull();
       });
       await settle(el);
-      expect(q(el, '[data-test="routing-preview"]')).toBeNull();
+      expect(cellEditor(el)).toBeNull();
       expect(await gridMessage(el)).toBe(message);
       expect(pageAlert(el)).toBe("");
       expect(shownTargets(el)).not.toContain("station:kitchen");

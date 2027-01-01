@@ -28,7 +28,6 @@ it.each(["en", "es"] as const)("names the station and No preparation in %s", (lo
           from: { kind: "station", stationId: "bar" },
           to: { kind: "no_preparation" },
           toNoReplacement: false,
-          periodIds: null,
         },
       ],
     },

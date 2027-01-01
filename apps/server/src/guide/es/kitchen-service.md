@@ -632,8 +632,7 @@ en el idioma de la comanda. Para repetir un trabajo fallido con su texto origina
 
 En **Estaciones de preparación**, abre **Rutas** y selecciona la primera celda de la tabla,
 **Todas las categorías, Todas las zonas**. Elige adónde van los platos sin ruta y pulsa **Guardar**.
-Si aparece una revisión, comprueba qué platos cambian de estación y pulsa **Confirmar**. Para eliminar la estación
-predeterminada, elige antes otra aquí.
+Para eliminar la estación predeterminada, elige antes otra aquí.
 
 Los nombres en negrita muestran las estaciones elegidas en esa celda. Las celdas más claras siguen
 otra elección. Abre una celda para ver de dónde viene su elección o para elegir otra estación.

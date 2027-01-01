@@ -608,7 +608,6 @@ aviso no idioma da comanda. Para repetir un traballo que fallou co texto orixina
 
 En **Estacións de preparación**, abre **Rutas** e selecciona a cela superior esquerda, **Todas as
 categorías, Todas as zonas**. Escolle onde deben ir os pratos sen ruta e selecciona **Garda**.
-Se se abre unha revisión, comproba que pratos cambian de estación e escolle **Confirma**.
 Para eliminar a estación predeterminada, escolle antes outra aquí.
 
 Os nomes en letra grosa indican as estacións escollidas nesa cela. As celas máis claras seguen outro

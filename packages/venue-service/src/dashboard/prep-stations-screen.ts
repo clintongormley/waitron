@@ -1,14 +1,7 @@
 import { RetryFocus } from "./retry-focus.js";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
-import {
-  routingMoveList,
-  routingPreviewTable,
-  routingPreviewStyles,
-  previewFrom,
-  previewTo,
-  previewPeriodNames,
-} from "./routing-preview.js";
+import { routingMoveList, routingPreviewStyles } from "./routing-preview.js";
 import {
   QueryController,
   readFailure,
@@ -26,12 +19,8 @@ import {
   encodePathSegment,
   itemEditLink,
   pageTitleStyles,
-  leaveCoordinatorFor,
   leftToBrowser,
   navigationGuardFor,
-  type DraftScope,
-  type LeaveCoordinator,
-  type LeaveReason,
   UrlStateController,
 } from "@waitron/ui";
 import { keyed } from "lit/directives/keyed.js";
@@ -43,21 +32,8 @@ import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-disclosure.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
-import {
-  cellKey,
-  selectRoutingCell,
-  targetKey,
-  type CellAddress,
-  type RouteTarget,
-  type RoutingModel,
-  type RoutingSelectionRules,
-} from "../routing.js";
-import {
-  DEFAULT_ROUTE_ADDRESS,
-  type RoutingChange,
-  type RoutingMove,
-  type StationTimes,
-} from "../routing-types.js";
+import { cellKey, type CellAddress } from "../routing.js";
+import { DEFAULT_ROUTE_ADDRESS, type StationTimes } from "../routing-types.js";
 import { format } from "./hours-view.js";
 import { listOf } from "./painter-labels.js";
 import { QUERY_DEPENDENCIES } from "./live-queries.js";
@@ -68,14 +44,7 @@ import type {
   PrepStationsView,
 } from "./routing-client.js";
 import "./routing-grid.js";
-import {
-  cellPeriodLines,
-  routeCellAt,
-  routeCellWord,
-  routingLookups,
-  rowInModel,
-  type CellPeriodLines,
-} from "./routing-grid-model.js";
+import { routeCellAt, routeCellWord, rowInModel } from "./routing-grid-model.js";
 import type { RoutingCellChange, RoutingPending, RoutingRefusal } from "./routing-grid.js";
 import { t } from "./strings.js";
 import { ListRefusalActions } from "@waitron/ui/src/list-refusal-actions.js";
@@ -172,9 +141,6 @@ export class PrepStationsScreen extends LitElement {
         justify-content: space-between;
         margin-bottom: var(--wt-space-4);
       }
-      [data-test="routing-preview"] {
-        --wt-modal-compact-width: calc(var(--wt-space-6) * 20);
-      }
       :host > [data-test="pass-coverage"],
       [slot] > [data-test="pass-coverage"],
       [slot] > [data-first-read-failed] {
@@ -216,7 +182,7 @@ export class PrepStationsScreen extends LitElement {
   blocksNavigation(): false | Promise<void> {
     return this.#pendingLinkedSave ?? false;
   }
-  /** Holds navigation until `write` settles, including a cell choice's preview. */
+  /** Holds navigation until `write` settles, including a route change. */
   async #holdNavigation(write: Promise<void>) {
     this.#pendingLinkedSave ??= write;
     try {
@@ -297,18 +263,10 @@ export class PrepStationsScreen extends LitElement {
       this.#clearStationAddress();
     }
   }
-  /** A cell choice whose route-change preview is open. */
-  @state() private pending?: {
-    change: RoutingChange;
-    moves: RoutingMove[];
-    save: () => Promise<unknown>;
-    isCurrent: () => boolean;
-  };
-  /** The grid shows this choice at its address until the preview or save settles. */
   @state() private cellChoice: RoutingPending | null = null;
   @state() private cellRefusal: RoutingRefusal | null = null;
   /**
-   * The refusal `#dropChoice` set, which a refresh that puts its row and zone back in the grid
+   * The refusal `#dropDraft` set, which a refresh that puts its row and zone back in the grid
    * clears.
    */
   #droppedRefusal?: RoutingRefusal;
@@ -324,10 +282,6 @@ export class PrepStationsScreen extends LitElement {
     () => this.api.liveData,
     () => {},
   );
-  #cellScope?: DraftScope<string>;
-  #cellScopeOwner?: object;
-  /** A confirmed choice whose refresh is open: it keeps its committed scope until that settles. */
-  #cellRefreshing?: object;
   /** A written choice the grid keeps showing until a read replaces the model. */
   #writtenChoice?: RoutingPending;
   #cellRun = 0;
@@ -354,71 +308,9 @@ export class PrepStationsScreen extends LitElement {
       };
     },
   );
-  #leave?: LeaveCoordinator;
-
-  /** Dirty from the moment a choice's preview opens until Confirm saves it or Cancel drops it. */
-  #syncCellDraft(): void {
-    const pending = this.pending;
-    if (!pending) {
-      if (this.#cellScopeOwner !== this.#cellRefreshing) this.#releaseCellScope();
-      return;
-    }
-    if (this.#cellScopeOwner === pending) return;
-    this.#releaseCellScope();
-    const saved = targetKey(this.#savedCell(pending.change.address));
-    const chosen = targetKey(pending.change.target);
-    let held = false;
-    this.#cellScopeOwner = pending;
-    this.#leave ??= leaveCoordinatorFor(this);
-    this.#cellScope = this.#leave?.register({
-      id: pending,
-      current: () => (held ? chosen : saved),
-      snapshot: (value) => value,
-      equal: (a, b) => a === b,
-      restore: () => {
-        held = false;
-        if (this.pending === pending) {
-          this.pending = undefined;
-          this.cellChoice = null;
-        }
-      },
-    });
-    held = true;
-    this.#cellScope?.changed();
-  }
-  #releaseCellScope(): void {
-    this.#cellScope?.dispose();
-    this.#cellScope = undefined;
-    this.#cellScopeOwner = undefined;
-  }
-  #leaveCell(reason: LeaveReason, proceed: () => void): void {
-    const scope = this.#cellScope;
-    if (this.busy) return;
-    if (!scope) {
-      proceed();
-      return;
-    }
-    void this.#leave!.request({
-      scopes: [scope.id],
-      reason,
-      proceed: () => {
-        if (this.isConnected && !this.busy) proceed();
-      },
-    });
-  }
-
   #loaded = false;
   protected override willUpdate(changed: PropertyValues<this>) {
     if (!this.isConnected) return;
-    if (
-      this.pending?.change.address.row.kind === "no_category" &&
-      !this.busy &&
-      !this.#addressShown(this.pending.change.address)
-    ) {
-      this.#dropChoice(this.pending.change.address);
-      this.pending = undefined;
-    }
-    this.#syncCellDraft();
     const changedState = changed as Map<PropertyKey, unknown>;
     if (changedState.has("view") && this.#writtenChoice !== undefined) {
       if (this.cellChoice === this.#writtenChoice) this.cellChoice = null;
@@ -476,18 +368,13 @@ export class PrepStationsScreen extends LitElement {
   }
   override disconnectedCallback() {
     this.#cellRun++;
-    if (this.pending !== undefined || this.cellChoice !== null || this.stationAction !== undefined)
-      this.busy = false;
+    if (this.cellChoice !== null || this.stationAction !== undefined) this.busy = false;
     this.#closeStationAction();
     // A pending Add owns its opening until the server answers with the station's id.
     if (this.stationEdit?.station.id !== "") this.stationEditBusy = false;
-    this.pending = undefined;
     this.cellChoice = null;
     this.cellRefusal = null;
     this.#writtenChoice = undefined;
-    this.#cellRefreshing = undefined;
-    this.#releaseCellScope();
-    this.#leave = undefined;
     super.disconnectedCallback();
   }
   async #loadPassCoverage() {
@@ -632,11 +519,6 @@ export class PrepStationsScreen extends LitElement {
       id
     );
   }
-  #targetName(target: RouteTarget): string {
-    return target.kind === "no_preparation"
-      ? t("prep.no_preparation")
-      : this.#stationName(target.stationId);
-  }
   /** The grid's open editor closes once its choice is written. */
   #closeCellEditor(): void {
     this.renderRoot.querySelector("venue-routing-grid")?.closeEditor();
@@ -648,60 +530,34 @@ export class PrepStationsScreen extends LitElement {
     if (zoneId !== null && !model.zones.some((zone) => zone.id === zoneId)) return false;
     return rowInModel(model, row);
   }
-  #savedCell(address: CellAddress): RouteTarget | null {
-    return this.view?.routing.cells.find((cell) => sameAddress(cell, address))?.target ?? null;
-  }
   async #chooseCell({ address, target, periods }: RoutingCellChange) {
-    if (this.busy || this.pending) return;
+    if (this.busy) return;
     const isDefault = sameAddress(address, DEFAULT_ROUTE_ADDRESS);
     if (isDefault && target?.kind !== "station") return;
     const run = ++this.#cellRun;
     const isCurrent = () => this.isConnected && this.#cellRun === run;
     this.cellChoice = periods === undefined ? { address, target } : { address, target, periods };
     this.cellRefusal = null;
-    if (isDefault && target?.kind === "station") {
-      await this.#preview(
-        { kind: "default", address: DEFAULT_ROUTE_ADDRESS, target },
-        () => this.api.setDefaultStation(target.stationId),
-        isCurrent,
-      );
-      return;
-    }
-    await this.#preview(
-      periods === undefined
-        ? { kind: "cell", address, target }
-        : { kind: "cell", address, target, periods },
-      () =>
-        periods === undefined
-          ? this.api.setCell(address, target)
-          : this.api.setCell(address, target, periods),
-      isCurrent,
-    );
-  }
-  /** A product's own choice, or one that moves nothing, is saved at once; otherwise its preview asks first. */
-  async #preview(change: RoutingChange, save: () => Promise<unknown>, isCurrent: () => boolean) {
     this.busy = true;
     this.stationFailure = "";
-    let moves: RoutingMove[];
     try {
-      moves = await this.api.preview(change);
+      if (isDefault && target?.kind === "station")
+        await this.api.setDefaultStation(target.stationId);
+      else if (periods === undefined) await this.api.setCell(address, target);
+      else await this.api.setCell(address, target, periods);
     } catch (error) {
       if (!isCurrent()) return;
-      this.#refuseCell(change.address, error);
+      this.#refuseCell(address, error);
       this.busy = false;
       return;
     }
     if (!isCurrent()) return;
-    this.busy = false;
-    const pending = { change, moves, save, isCurrent };
-    if (moves.length > 0 && change.address.row.kind !== "product") this.pending = pending;
-    else if (this.#addressShown(change.address)) await this.#saveCell(pending);
-    else this.#dropChoice(change.address);
-  }
-  /** A refresh removed the choice's row or zone before it could be saved. */
-  #dropChoice(address: CellAddress): void {
-    this.cellChoice = null;
-    this.#dropDraft(address);
+    this.#closeCellEditor();
+    this.#writtenChoice = this.cellChoice;
+    // Back waits for the write, never for this read.
+    void this.#load().finally(() => {
+      if (isCurrent()) this.busy = false;
+    });
   }
   /**
    * A refresh removed the row or zone of a choice, or of the open editor's unsaved changes. The All
@@ -733,43 +589,6 @@ export class PrepStationsScreen extends LitElement {
       ),
       ...refusalOf(error),
     };
-  }
-  async #saveCell(pending: NonNullable<PrepStationsScreen["pending"]>) {
-    if (this.busy) return;
-    this.busy = true;
-    try {
-      await pending.save();
-    } catch (error) {
-      if (!pending.isCurrent()) return;
-      this.#refuseCell(pending.change.address, error);
-      this.pending = undefined;
-      this.busy = false;
-      return;
-    }
-    if (!pending.isCurrent()) return;
-    this.#closeCellEditor();
-    if (this.#cellScopeOwner === pending) this.#cellScope?.commit(targetKey(pending.change.target));
-    this.#cellRefreshing = pending;
-    this.pending = undefined;
-    this.#writtenChoice = this.cellChoice ?? undefined;
-    // Not awaited: Back waits for the write, never for this read.
-    void this.#load().finally(() => {
-      if (this.#cellRefreshing === pending) {
-        this.#cellRefreshing = undefined;
-        if (this.#cellScopeOwner === pending) this.#releaseCellScope();
-      }
-      if (pending.isCurrent()) this.busy = false;
-    });
-  }
-  async #confirmRouting() {
-    const pending = this.pending;
-    if (pending && this.#addressShown(pending.change.address)) await this.#saveCell(pending);
-  }
-  #cancelRouting() {
-    if (this.busy) return;
-    this.#releaseCellScope();
-    this.pending = undefined;
-    this.cellChoice = null;
   }
   async #openSavedStation(station: PrepStation, opener: HTMLElement) {
     if (this.busy) return;
@@ -1155,178 +974,6 @@ export class PrepStationsScreen extends LitElement {
     this.#stationGone(id);
     await this.#load({ coverage: true });
   }
-  #sentenceLookups:
-    | {
-        model: RoutingModel;
-        locale: string;
-        rules: RoutingSelectionRules;
-        lines: ReturnType<typeof cellPeriodLines>;
-      }
-    | undefined;
-  /** "Drinks, Terrace: this changes Bar to Kitchen (Lunch: Bar)." — the cell before and after. */
-  #cellSentence(change: RoutingChange): string {
-    const model = this.view!.routing;
-    if (change.kind === "default") {
-      return format("routing.preview_change", {
-        row: t("routing.all_categories"),
-        zone: t("routing.every_zone"),
-        from:
-          model.defaultStationId === null
-            ? t("routing.no_station")
-            : this.#stationName(model.defaultStationId),
-        to: this.#targetName(change.target),
-      });
-    }
-    const locale = currentLocale();
-    if (this.#sentenceLookups?.model !== model || this.#sentenceLookups.locale !== locale) {
-      const lookups = routingLookups(model);
-      this.#sentenceLookups = {
-        model,
-        locale,
-        rules: lookups.rules,
-        lines: cellPeriodLines(model, (target) => this.#targetName(target), lookups),
-      };
-    }
-    const { rules, lines } = this.#sentenceLookups;
-    const { row, zoneId } = change.address;
-    const product =
-      row.kind === "product" ? model.products.find((p) => p.id === row.productId) : undefined;
-    const categoryId = product?.categoryId ?? null;
-    const before = selectRoutingCell(rules, row, zoneId, categoryId).target;
-    const after =
-      change.target ?? selectRoutingCell(rules, row, zoneId, categoryId, { skipOwn: true }).target;
-    const stored = model.cells.find((cell) => sameAddress(cell, change.address))?.periods ?? [];
-    const value = (target: RouteTarget | null, { lines }: CellPeriodLines) => {
-      const station = target === null ? t("routing.no_station") : this.#targetName(target);
-      return lines.length === 0
-        ? station
-        : format("routing.preview_value_lines", {
-            station,
-            lines: lines.map((line) => line.text).join("; "),
-          });
-    };
-    return format("routing.preview_change", {
-      row: this.#rowName(row),
-      zone:
-        zoneId === null
-          ? t("routing.every_zone")
-          : (model.zones.find((zone) => zone.id === zoneId)?.name ?? zoneId),
-      from: value(before, lines(row, zoneId)),
-      to: value(
-        after,
-        lines(row, zoneId, { target: change.target, periods: change.periods ?? stored }),
-      ),
-    });
-  }
-  #rowName(row: RoutingChange["address"]["row"]): string {
-    const model = this.view!.routing;
-    return row.kind === "all"
-      ? t("routing.all_categories")
-      : row.kind === "no_category"
-        ? t("routing.no_category")
-        : row.kind === "category"
-          ? (model.categories.find((c) => c.id === row.categoryId)?.name ?? row.categoryId)
-          : (model.products.find((p) => p.id === row.productId)?.name ?? row.productId);
-  }
-  #periodNames(periodIds: readonly string[]): string {
-    return previewPeriodNames(this.view!.routing.periods, periodIds);
-  }
-  #moveFrom(move: RoutingMove): string {
-    return previewFrom(move, (target) => this.#targetName(target));
-  }
-  #moveTo(move: RoutingMove): string {
-    return previewTo(move, (target) => this.#targetName(target));
-  }
-  /**
-   * One sentence per zone, periods, from and to, counting products: a variant counts as its
-   * product, and an extra once whatever dishes carry it.
-   */
-  #moveSummary(moves: readonly RoutingMove[], row: RoutingChange["address"]["row"]): string[] {
-    const zoneOrder = new Map(this.view!.routing.zones.map((zone, index) => [zone.id, index]));
-    const groups = new Map<
-      string,
-      { move: RoutingMove; periods: string | null; products: Set<string> }
-    >();
-    for (const move of moves) {
-      const periods = move.periodIds ? this.#periodNames(move.periodIds) : null;
-      const key = JSON.stringify([
-        move.zoneId,
-        move.periodIds ? [...move.periodIds].sort() : null,
-        move.from,
-        move.to,
-        move.to === null && move.toNoReplacement,
-      ]);
-      const group = groups.get(key) ?? { move, periods, products: new Set<string>() };
-      group.products.add(move.variantOf?.productId ?? move.productId);
-      groups.set(key, group);
-    }
-    const zoneRank = ({ move }: { move: RoutingMove }) =>
-      move.zoneId === null ? -1 : (zoneOrder.get(move.zoneId) ?? zoneOrder.size);
-    return [...groups.values()]
-      .sort(
-        (a, b) =>
-          zoneRank(a) - zoneRank(b) ||
-          Number(a.periods !== null) - Number(b.periods !== null) ||
-          this.#moveFrom(a.move).localeCompare(this.#moveFrom(b.move)) ||
-          this.#moveTo(a.move).localeCompare(this.#moveTo(b.move)),
-      )
-      .map(({ move, periods, products }) =>
-        format(
-          products.size === 1
-            ? periods === null
-              ? "prep.preview_group_one"
-              : "prep.preview_group_one_during"
-            : periods === null
-              ? "prep.preview_group_many"
-              : "prep.preview_group_many_during",
-          {
-            row: this.#rowName(row),
-            zone: move.zoneName ?? t("routing.every_zone"),
-            from: this.#moveFrom(move),
-            to: this.#moveTo(move),
-            count: String(products.size),
-            periods: periods ?? "",
-          },
-        ),
-      );
-  }
-  #previewDialog() {
-    const pending = this.pending;
-    if (!pending) return nothing;
-    const unavailable = !this.#addressShown(pending.change.address);
-    return html`<wt-modal
-      size="compact"
-      open
-      .dismissible=${!this.busy}
-      data-test="routing-preview"
-      heading=${t("prep.preview_title")}
-      @wt-close=${() => this.#cancelRouting()}
-    >
-      <p>${this.#cellSentence(pending.change)}</p>
-      ${this.#moveSummary(pending.moves, pending.change.address.row).map(
-        (sentence) => html`<p data-test="preview-group">${sentence}</p>`,
-      )}
-      <wt-disclosure heading=${t("prep.preview_show_products")}>
-        ${routingPreviewTable({ moves: pending.moves, stations: [...this.view!.routing.stations, ...this.view!.stations], periods: this.view!.routing.periods })}
-      </wt-disclosure>
-      <wt-form-actions slot="footer" .error=${unavailable ? t("routing.target_unavailable") : ""}
-        ><wt-button
-          slot="cancel"
-          variant="secondary"
-          data-test="cancel-routing"
-          ?disabled=${this.busy}
-          @click=${() => this.#cancelRouting()}
-          >${t("prep.cancel")}</wt-button
-        ><wt-button
-          data-test="confirm-routing"
-          variant="primary"
-          ?disabled=${this.busy || unavailable}
-          @click=${() => void this.#holdNavigation(this.#confirmRouting())}
-          >${t("prep.confirm")}</wt-button
-        ></wt-form-actions
-      >
-    </wt-modal>`;
-  }
   #stationActionDialog() {
     const action = this.stationAction;
     if (!action) return nothing;
@@ -1406,17 +1053,13 @@ export class PrepStationsScreen extends LitElement {
                 const tab = PREP_TABS.find((tab) => tab === event.detail.value);
                 if (!tab || tab === this.tab) return;
                 (event.currentTarget as HTMLElementTagNameMap["wt-tabs"]).value = this.tab;
-                const proceed = () => {
-                  this.tab = tab;
-                  this.#url.write({
-                    dashboard: "prep-stations",
-                    view: tab,
-                    station: null,
-                    cell: null,
-                  });
-                };
-                if (this.pending) this.#leaveCell("navigation", proceed);
-                else proceed();
+                this.tab = tab;
+                this.#url.write({
+                  dashboard: "prep-stations",
+                  view: tab,
+                  station: null,
+                  cell: null,
+                });
               }}
             >
               ${
@@ -1485,6 +1128,6 @@ export class PrepStationsScreen extends LitElement {
               </div>
             </wt-tabs>`
           : html`${panel}${failure ? nothing : this.#firstRead.render()}`
-      }${this.#previewDialog()}${this.#stationActionDialog()}${this.#stationEditor()}`;
+      }${this.#stationActionDialog()}${this.#stationEditor()}`;
   }
 }

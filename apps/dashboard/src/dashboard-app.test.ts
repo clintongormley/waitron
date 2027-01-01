@@ -7217,11 +7217,9 @@ describe("dashboard URL navigation", () => {
               ] as never)
             : path === "/management-api/stations/grill" && method === "PATCH"
               ? ((await saveStation()) as never)
-              : path === "/management-api/venue-service/routing/preview"
-                ? ([] as never)
-                : path === "/management-api/venue-service/routing/cell" && method === "PUT"
-                  ? ((await saveCell()) as never)
-                  : stubRequest(path, method, body, options),
+              : path === "/management-api/venue-service/routing/cell" && method === "PUT"
+                ? ((await saveCell()) as never)
+                : stubRequest(path, method, body, options),
     });
     await flush(el);
     return el;

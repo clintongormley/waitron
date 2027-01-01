@@ -36,7 +36,11 @@ import {
 } from "../routing.js";
 import { format } from "./hours-view.js";
 import { OverflowFade } from "./paint-grid-parts.js";
-import { DEFAULT_ROUTE_ADDRESS, type PeriodLine, type RoutingModelCell } from "../routing-types.js";
+import {
+  DEFAULT_ROUTE_ADDRESS,
+  type RoutingCellChange,
+  type RoutingModelCell,
+} from "../routing-types.js";
 import "./routing-cell-editor.js";
 import type { RoutingCellEditorCell, RoutingCellSave } from "./routing-cell-editor.js";
 import {
@@ -73,15 +77,7 @@ export type RoutingRefusal = {
   code?: string;
   params?: Record<string, unknown>;
 };
-/**
- * `periods` is present when the cell had lines or is saved with some; without it the server keeps
- * the stored lines, which are then none.
- */
-export type RoutingCellChange = {
-  address: CellAddress;
-  target: RouteTarget | null;
-  periods?: PeriodLine[];
-};
+export type { RoutingCellChange } from "../routing-types.js";
 /** A choice the host has not saved yet, shown at its address in place of the saved value. */
 export type RoutingPending = RoutingCellChange;
 
@@ -456,7 +452,6 @@ export class RoutingGrid extends LitElement {
   @property({ attribute: false }) model: RoutingView | null = null;
   /** A refused write: its message shows in that cell and once at the bottom of the grid. */
   @property({ attribute: false }) refusal: RoutingRefusal | null = null;
-  /** Set by the host while it previews or saves a choice, and cleared when that settles. */
   @property({ attribute: false }) pending: RoutingPending | null = null;
 
   /** Never written while a search is shown, so clearing the search restores the tree as it was. */

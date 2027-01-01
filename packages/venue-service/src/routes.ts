@@ -69,7 +69,6 @@ import type { ClosedWeekDay, MenuWeekDay } from "./menu-timetable-types.js";
 import {
   clearRoutingCell,
   routingModel,
-  previewRoutingChange,
   previewProductItemsRouting,
   setRoutingCell,
 } from "./routing-store.js";
@@ -77,7 +76,6 @@ import { readHolidays, saveHolidayArea } from "./holidays.js";
 import {
   requireZoneMenu,
   requireCellChange,
-  requirePreviewChange,
   requireProductItemsChange,
 } from "./routing-request.js";
 import {
@@ -636,14 +634,6 @@ export const VENUE_SERVICE_ROUTES: ModuleRoutes = {
             return previewProductItemsRouting(tx, change);
           }),
         );
-      }),
-    );
-
-    app.post("/management-api/venue-service/routing/preview", (c) =>
-      runBodyZone(c, log, async () => {
-        const sessionId = requireManagementSession(c);
-        const change = requirePreviewChange(await readJsonBody<Record<string, unknown>>(c));
-        return c.json(await gated(sessionId, (tx) => previewRoutingChange(tx, change)));
       }),
     );
 

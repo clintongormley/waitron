@@ -639,7 +639,7 @@ amb el text original, torna-la a enviar.
 
 A **Estacions de preparació**, obri **Rutes** i tria la cel·la de dalt a l’esquerra,
 **Totes les categories, Totes les zones**. Tria on han d’anar els plats sense ruta i toca
-**Guarda**. Si s’obri una revisió, comprova quins plats canvien d’estació i tria **Confirma**.
+**Guarda**.
 Per a eliminar l’estació predeterminada, primer tria’n una altra ací.
 
 Els noms en negreta indiquen les estacions triades en aquella cel·la. Les cel·les més clares

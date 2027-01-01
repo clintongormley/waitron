@@ -579,8 +579,8 @@ failed job with its original wording, resend it.
 ## Choose where unrouted dishes go {#default-station}
 
 In **Prep stations**, open **Routes** and select the top-left cell, **All categories, Every zone**.
-Choose where dishes with no route should go and select **Save**. If a review opens, check which
-dishes move and select **Confirm**. To delete the default station, choose another one here first.
+Choose where dishes with no route should go and select **Save**.
+To delete the default station, choose another one here first.
 
 Bold names show stations chosen in that cell. Paler cells follow another setting. Open a cell
 to see where its choice comes from or to choose a different station there. Ctrl-click a cell

@@ -20,7 +20,6 @@ export type {
   RoutingCell,
   RoutingMove,
   ProductItemsRoutingPreview,
-  RoutingChange,
   RoutingDecision,
   RoutingModel,
   RoutingPeriod,
@@ -119,7 +118,6 @@ export function targetKey(target: RouteTarget | null): string {
 export function groupRoutingMoves(moves: readonly RoutingMove[]): RoutingMove[][] {
   const groups = new Map<string, RoutingMove[]>();
   for (const move of moves) {
-    if (move.periodIds !== null || move.dish) continue;
     const key = JSON.stringify([targetKey(move.from), targetKey(move.to)]);
     const group = groups.get(key);
     if (group) group.push(move);

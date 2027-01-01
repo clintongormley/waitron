@@ -2783,16 +2783,8 @@ describe("routing cell route", () => {
     for (const [path, body] of [
       [`${base}/cell`, { address: allEvery, target: noPrep }],
       [`${base}/cell`, { address: allEvery, target: null }],
-      [`${base}/preview`, { kind: "cell", address: allEvery, target: noPrep }],
-      [`${base}/preview`, { kind: "cell", address: allEvery, target: null }],
     ] as const) {
-      const response = await send(
-        fx.app,
-        path.endsWith("cell") ? "PUT" : "POST",
-        path,
-        fx.managerCookie,
-        body,
-      );
+      const response = await send(fx.app, "PUT", path, fx.managerCookie, body);
       expect(response.status).toBe(400);
       expect(await response.json()).toEqual({
         error: { code: "management.request_invalid", params: { field: "address" } },
@@ -2892,76 +2884,6 @@ describe("routing cell route", () => {
     expect(await cellsOf(fx)).toEqual([]);
   });
 
-  it("refuses a preview with a key it does not read, or a malformed address", async () => {
-    const fx = await fixture();
-    await servedZone(fx);
-    const extra = await send(fx.app, "POST", `${base}/preview`, fx.managerCookie, {
-      kind: "cell",
-      address: categoryCell(fx.categoryId),
-      target: noPrep,
-      position: 0,
-    });
-    expect(extra.status).toBe(400);
-    expect(await extra.json()).toEqual({
-      error: { code: "management.request_invalid", params: { field: "position" } },
-    });
-    for (const address of [
-      { row: { kind: "category", categoryId: "bad-id" }, zoneId: null },
-      { row: { kind: "all" }, zoneId: null },
-      { row: { kind: "category", categoryId: fx.categoryId }, zoneId: "terrace" },
-    ]) {
-      const response = await send(fx.app, "POST", `${base}/preview`, fx.managerCookie, {
-        kind: "cell",
-        address,
-        target: noPrep,
-      });
-      expect(response.status, JSON.stringify(address)).toBe(400);
-      expect(await response.json()).toEqual({
-        error: { code: "management.request_invalid", params: { field: "address" } },
-      });
-    }
-  });
-
-  it("answers 400 for a preview naming a zone, subject or station the venue does not hold or has switched off", async () => {
-    const fx = await fixture();
-    await servedZone(fx);
-    const unknown = crypto.randomUUID();
-    const [offStation] = await db
-      .insert(kitchenStations)
-      .values({ name: "Off", active: false })
-      .returning({ id: kitchenStations.id });
-    for (const [address, target, error] of [
-      [
-        { row: { kind: "category", categoryId: fx.categoryId }, zoneId: unknown },
-        noPrep,
-        { code: "service_zone.not_found", params: { zoneId: unknown } },
-      ],
-      [
-        { row: { kind: "category", categoryId: unknown }, zoneId: null },
-        noPrep,
-        { code: "route.subject_not_found", params: { subject: "category", id: unknown } },
-      ],
-      [
-        { row: { kind: "product", productId: unknown }, zoneId: null },
-        noPrep,
-        { code: "route.subject_not_found", params: { subject: "product", id: unknown } },
-      ],
-      [
-        categoryCell(fx.categoryId),
-        { kind: "station", stationId: offStation!.id },
-        { code: "route.station_inactive", params: { stationId: offStation!.id } },
-      ],
-    ] as const) {
-      const response = await send(fx.app, "POST", `${base}/preview`, fx.managerCookie, {
-        kind: "cell",
-        address,
-        target,
-      });
-      expect(response.status, JSON.stringify(error)).toBe(400);
-      expect(await response.json()).toEqual({ error });
-    }
-  });
-
   it("refuses a malformed target: an array, a string, a station without its id, an unknown kind", async () => {
     const fx = await fixture();
     for (const target of [
@@ -2975,19 +2897,16 @@ describe("routing cell route", () => {
       {},
       true,
     ]) {
-      for (const [method, path, body] of [
-        ["PUT", `${base}/cell`, { address: categoryCell(fx.categoryId), target }],
-        ["POST", `${base}/preview`, { kind: "cell", address: categoryCell(fx.categoryId), target }],
-      ] as const) {
-        const response = await send(fx.app, method, path, fx.managerCookie, body);
-        expect(response.status, JSON.stringify(target)).toBe(400);
-        expect(await response.json()).toEqual({
-          error: { code: "management.request_invalid", params: { field: "target" } },
-        });
-      }
+      const response = await send(fx.app, "PUT", `${base}/cell`, fx.managerCookie, {
+        address: categoryCell(fx.categoryId),
+        target,
+      });
+      expect(response.status, JSON.stringify(target)).toBe(400);
+      expect(await response.json()).toEqual({
+        error: { code: "management.request_invalid", params: { field: "target" } },
+      });
     }
-    const missing = await send(fx.app, "POST", `${base}/preview`, fx.managerCookie, {
-      kind: "cell",
+    const missing = await send(fx.app, "PUT", `${base}/cell`, fx.managerCookie, {
       address: categoryCell(fx.categoryId),
     });
     expect(missing.status).toBe(400);
@@ -2997,7 +2916,7 @@ describe("routing cell route", () => {
     expect(await cellsOf(fx)).toEqual([]);
   });
 
-  it("revalidates on save: a station disabled after the preview is refused on the write with route.station_inactive", async () => {
+  it("refuses a disabled station on save with route.station_inactive", async () => {
     const fx = await fixture();
     await lager(fx);
     const [upstairs] = await db
@@ -3008,12 +2927,6 @@ describe("routing cell route", () => {
       address: categoryCell(fx.categoryId),
       target: { kind: "station", stationId: upstairs!.id },
     };
-    const preview = await send(fx.app, "POST", `${base}/preview`, fx.managerCookie, {
-      kind: "cell",
-      ...change,
-    });
-    expect(preview.status).toBe(200);
-    expect(await preview.json()).not.toEqual([]);
     await db
       .update(kitchenStations)
       .set({ active: false })
@@ -3023,46 +2936,6 @@ describe("routing cell route", () => {
     expect(await write.json()).toMatchObject({
       error: { code: "route.station_inactive", params: { stationId: upstairs!.id } },
     });
-    expect(await cellsOf(fx)).toEqual([]);
-  });
-
-  it("previews a cell change without writing", async () => {
-    const fx = await fixture();
-    const productId = await lager(fx);
-    const path = `${base}/preview`;
-    const result = await send(fx.app, "POST", path, fx.managerCookie, {
-      kind: "cell",
-      address: categoryCell(fx.categoryId),
-      target: noPrep,
-    });
-    expect(result.status).toBe(200);
-    expect(await result.json()).toEqual([
-      expect.objectContaining({
-        productId,
-        productName: "Lager",
-        zoneId: fx.zoneId,
-        from: { kind: "station", stationId: fx.stationId },
-        to: { kind: "no_preparation" },
-      }),
-    ]);
-    const clear = await send(fx.app, "POST", path, fx.managerCookie, {
-      kind: "cell",
-      address: categoryCell(fx.categoryId),
-      target: null,
-    });
-    expect(clear.status).toBe(200);
-    expect(await clear.json()).toEqual([]);
-    for (const kind of ["claim", "assignment", "exception", "exception_order", undefined]) {
-      const response = await send(fx.app, "POST", path, fx.managerCookie, {
-        kind,
-        address: categoryCell(fx.categoryId),
-        target: noPrep,
-      });
-      expect(response.status).toBe(400);
-      expect(await response.json()).toEqual({
-        error: { code: "management.request_invalid", params: { field: "kind" } },
-      });
-    }
     expect(await cellsOf(fx)).toEqual([]);
   });
 
@@ -3106,51 +2979,16 @@ describe("routing cell route", () => {
       { kind: "no_category", categoryId: fx.categoryId },
       { kind: "no_category", productId: null },
       { kind: "no_category", zoneId: fx.zoneId },
-    ])
-      for (const [method, path, body] of [
-        ["PUT", `${base}/cell`, { address: { row, zoneId: fx.zoneId }, target: noPrep }],
-        [
-          "POST",
-          `${base}/preview`,
-          { kind: "cell", address: { row, zoneId: null }, target: noPrep },
-        ],
-      ] as const) {
-        const response = await send(fx.app, method, path, fx.managerCookie, body);
-        expect(response.status, `${method} ${JSON.stringify(row)}`).toBe(400);
-        expect(await response.json()).toEqual({
-          error: { code: "management.request_invalid", params: { field: "address" } },
-        });
-      }
-    expect(await cellsOf(fx)).toEqual([]);
-  });
-
-  it("previews a No category cell change without writing", async () => {
-    const fx = await fixture();
-    await servedZone(fx);
-    await lager(fx);
-    const bread = await withTransaction(db, (tx) =>
-      createProduct(tx, {
-        name: "Bread",
-        categoryId: null,
-        pricingUnit: "each",
-        unitPrice: "1.00",
-      }),
-    );
-    const response = await send(fx.app, "POST", `${base}/preview`, fx.managerCookie, {
-      kind: "cell",
-      address: { row: { kind: "no_category" }, zoneId: null },
-      target: noPrep,
-    });
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual([
-      expect.objectContaining({
-        productId: bread.id,
-        productName: "Bread",
-        zoneId: fx.zoneId,
-        from: { kind: "station", stationId: fx.stationId },
-        to: { kind: "no_preparation" },
-      }),
-    ]);
+    ]) {
+      const response = await send(fx.app, "PUT", `${base}/cell`, fx.managerCookie, {
+        address: { row, zoneId: fx.zoneId },
+        target: noPrep,
+      });
+      expect(response.status, JSON.stringify(row)).toBe(400);
+      expect(await response.json()).toEqual({
+        error: { code: "management.request_invalid", params: { field: "address" } },
+      });
+    }
     expect(await cellsOf(fx)).toEqual([]);
   });
 
@@ -3160,7 +2998,6 @@ describe("routing cell route", () => {
     for (const [method, path, body, allowed] of [
       ["GET", base, undefined, 200],
       ["PUT", `${base}/cell`, set, 204],
-      ["POST", `${base}/preview`, { kind: "cell", ...set }, 200],
     ] as const) {
       for (const [cookie, status] of [
         [undefined, 401],
@@ -3189,6 +3026,11 @@ describe("routing cell route", () => {
     const fx = await fixture();
     const id = crypto.randomUUID();
     for (const [method, path, body] of [
+      [
+        "POST",
+        `${base}/preview`,
+        { kind: "default", target: { kind: "station", stationId: fx.stationId } },
+      ],
       ["PUT", `${base}/claims/${fx.categoryId}`, { noPreparation: true }],
       ["DELETE", `${base}/claims/${fx.categoryId}`, undefined],
       ["PUT", `${base}/products/${id}/assignment`, { noPreparation: true }],
@@ -3394,48 +3236,16 @@ describe("a routing cell's period choices on the routes", () => {
       ],
     ];
     for (const [body, field] of refusals) {
-      for (const [method, path, sent] of [
-        ["PUT", `${base}/cell`, body],
-        ["POST", `${base}/preview`, { kind: "cell", ...body }],
-      ] as const) {
-        const response = await send(fx.app, method, path, fx.managerCookie, sent);
-        expect(response.status, `${method} ${JSON.stringify(body)}`).toBe(400);
-        expect(await response.json()).toEqual({
-          error: { code: "management.request_invalid", params: { field } },
-        });
-      }
+      const response = await send(fx.app, "PUT", `${base}/cell`, fx.managerCookie, body);
+      expect(response.status, JSON.stringify(body)).toBe(400);
+      expect(await response.json()).toEqual({
+        error: { code: "management.request_invalid", params: { field } },
+      });
     }
     const model = (await (await send(fx.app, "GET", base, fx.managerCookie)).json()) as {
       cells: unknown[];
     };
     expect(model.cells).toEqual([]);
-  });
-
-  it("previews adding a Lunch line as the cell's products moving during Lunch alone", async () => {
-    const fx = await lunchFixture();
-    await send(fx.app, "PUT", `${base}/cell`, fx.managerCookie, {
-      address: address(fx),
-      target: at(fx.stationId),
-    });
-    const response = await send(fx.app, "POST", `${base}/preview`, fx.managerCookie, {
-      kind: "cell",
-      address: address(fx),
-      target: at(fx.stationId),
-      periods: [{ periodId: fx.lunch, target: at(fx.downstairs) }],
-    });
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual([
-      {
-        productId: fx.lager,
-        productName: "Lager",
-        zoneId: fx.zoneId,
-        zoneName: "Terrace",
-        from: at(fx.stationId),
-        to: at(fx.downstairs),
-        toNoReplacement: false,
-        periodIds: [fx.lunch],
-      },
-    ]);
   });
 });
 
@@ -4247,27 +4057,6 @@ it("A724: the station planning route returns last orders at its period's own end
       },
     ],
   });
-});
-
-it("accepts a default-station preview for an active station only", async () => {
-  const f = await fixture();
-  const path = "/management-api/venue-service/routing/preview";
-  const target = { kind: "station", stationId: f.stationId };
-  const result = await send(f.app, "POST", path, f.managerCookie, { kind: "default", target });
-  expect(result.status).toBe(200);
-
-  const noStation = await send(f.app, "POST", path, f.managerCookie, {
-    kind: "default",
-    target: { kind: "no_preparation" },
-  });
-  expect(noStation.status).toBe(400);
-  expect(await noStation.json()).toMatchObject({ error: { code: "management.request_invalid" } });
-
-  const gone = await send(f.app, "POST", path, f.managerCookie, {
-    kind: "default",
-    target: { ...target, stationId: randomUUID() },
-  });
-  expect(await gone.json()).toMatchObject({ error: { code: "route.station_inactive" } });
 });
 
 describe("folder routing preview route", () => {
