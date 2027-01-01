@@ -528,7 +528,7 @@ describe("the box pages' form style", () => {
 <p><label for="f-email">Email <span class="required">*</span></label></p>
 <p><input type="email" id="f-email" name="email"></p>
 </form>`;
-    const download = renderRestrictedPage({ returnState: "waiting", planned: true }, "en-GB", true);
+    const download = renderRestrictedPage({ returnState: "waiting" }, "en-GB", true);
     const browser = await chromium.launch();
     try {
       for (const [width, colorScheme] of [
@@ -617,11 +617,7 @@ describe("the box pages' form style", () => {
 <p><input type="email" id="f-email" name="email"></p>
 </form>
 `;
-    const downloadPage = renderRestrictedPage(
-      { returnState: "waiting", planned: true },
-      "en-GB",
-      true,
-    );
+    const downloadPage = renderRestrictedPage({ returnState: "waiting" }, "en-GB", true);
     const intro = RESTRICTED_DOWNLOAD_WORDS["en-GB"].waiting;
     const browser = await chromium.launch();
     try {

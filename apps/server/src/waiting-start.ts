@@ -224,7 +224,7 @@ export function startWaiting(deps: WaitingStartDeps): WaitingStart {
       if (carryOnSection === undefined)
         return {
           page: renderRestrictedPage(
-            { planned: false, returnState: null, successorUrl: carryOn.successorUrl, download },
+            { returnState: null, successorUrl: carryOn.successorUrl, download },
             locale,
             secure,
           ),

@@ -248,10 +248,6 @@ export const RESTRICTED_RETURN_WORDS: Readonly<
  */
 export interface RestrictedDownloadWords {
   heading: string;
-  /** After an emergency switch, or a restriction naming no operation. */
-  emergency: string;
-  /** After a planned handover. */
-  planned: string;
   /** On the waiting page, where this box has heard nothing from a box that may have taken over. */
   waiting: string;
   email: string;
@@ -281,10 +277,7 @@ const catalanDownload: RestrictedDownloadWords = {
   throttled: (minutes) =>
     `Hi ha hagut massa intents incorrectes. El bloqueig s’acaba d’aquí a ${minutes === 1 ? "un minut" : `${minutes} minuts`}. No s’ha canviat res.`,
   failed: "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
-  heading: "Descarrega les dades d’aquest servidor",
-  emergency:
-    "Aquest servidor pot tenir dades que el nou servidor principal no té. Pots descarregar-les abans que s’esborri aquest servidor.",
-  planned: "Descarrega els registres de facturació que el nou servidor principal no té.",
+  heading: "Descarrega les factures i la jornada laboral",
   waiting:
     "Si un altre servidor ha pres el relleu mentre aquest estava apagat o sense connexió, pot ser que aquest tingui dades que l’altre no té. Pots descarregar-les abans que s’esborri aquest servidor.",
   action: "Descarrega",
@@ -313,10 +306,7 @@ export const RESTRICTED_DOWNLOAD_WORDS: Readonly<Record<WaitingUiLocale, Restric
       throttled: (minutes) =>
         `Too many incorrect attempts. The lockout ends in ${minutes === 1 ? "a minute" : `${minutes} minutes`}. Nothing was changed.`,
       failed: "Request unsuccessful, please try again.",
-      heading: "Download this box's data",
-      emergency:
-        "This box may hold data that the new main box does not have. To keep it, download it here before this box is wiped.",
-      planned: "Download the invoice records this box holds that the new main box does not.",
+      heading: "Download invoices and working hours",
       waiting:
         "If another box took over running the venue while this box was off or out of reach, this box may hold data that box does not have. To keep it, download it here before this box is wiped.",
       action: "Download",
@@ -340,11 +330,7 @@ export const RESTRICTED_DOWNLOAD_WORDS: Readonly<Record<WaitingUiLocale, Restric
       throttled: (minutes) =>
         `Demasiados intentos incorrectos. El bloqueo termina en ${minutes === 1 ? "un minuto" : `${minutes} minutos`}. No se ha cambiado nada.`,
       failed: "No se pudo completar la solicitud. Inténtalo de nuevo.",
-      heading: "Descargar los datos de este servidor",
-      emergency:
-        "Este servidor puede tener datos que el nuevo servidor principal no tiene. Para conservarlos, descárgalos aquí antes de borrarlo.",
-      planned:
-        "Descarga los registros de facturación que tiene este servidor y que el nuevo servidor principal no tiene.",
+      heading: "Descargar facturas y horas de trabajo",
       waiting:
         "Si otro servidor tomó el relevo mientras este estaba apagado o sin conexión, este servidor puede tener datos que ese no tiene. Para conservarlos, descárgalos aquí antes de borrarlo.",
       action: "Descargar",
@@ -369,11 +355,7 @@ export const RESTRICTED_DOWNLOAD_WORDS: Readonly<Record<WaitingUiLocale, Restric
       throttled: (minutes) =>
         `Okerreko saiakera gehiegi. Blokeoa ${minutes === 1 ? "minutu baten" : `${minutes} minuturen`} buruan amaituko da. Ez da ezer aldatu.`,
       failed: "Eragiketak huts egin du, saiatu berriro.",
-      heading: "Deskargatu Waitron zerbitzari honen datuak",
-      emergency:
-        "Baliteke Waitron zerbitzari honek zerbitzari nagusi berriak ez dituen datuak izatea. Gordetzeko, deskargatu hemen, zerbitzari honetako datuak ezabatu aurretik.",
-      planned:
-        "Deskargatu Waitron zerbitzari honetan dauden eta zerbitzari nagusi berriak ez dituen fakturazio-erregistroak.",
+      heading: "Deskargatu fakturak eta lan-orduak",
       waiting:
         "Waitron zerbitzari hau itzalita edo eskuraezin zegoela beste zerbitzari batek lokalaren kudeaketa hartu bazuen, baliteke hemen besteak ez dituen datuak egotea. Gordetzeko, deskargatu hemen, zerbitzari honetako datuak ezabatu aurretik.",
       action: "Deskargatu",
@@ -401,11 +383,7 @@ export const RESTRICTED_DOWNLOAD_WORDS: Readonly<Record<WaitingUiLocale, Restric
         (minutes === 1 ? "dun minuto" : "de " + minutes + " minutos") +
         ". Non se cambiou nada.",
       failed: "Non se puido completar a solicitude. Téntao de novo.",
-      heading: "Descarga os datos deste servidor",
-      emergency:
-        "Este servidor pode ter datos que o novo servidor principal non ten. Para conservalos, descárgaos aquí antes de borrar este servidor.",
-      planned:
-        "Descarga os rexistros de facturación deste servidor que o novo servidor principal non ten.",
+      heading: "Descarga as facturas e as horas de traballo",
       waiting:
         "Se outro servidor tomou o relevo mentres este estaba apagado ou sen conexión, pode que este teña datos que o outro non ten. Para conservalos, descárgaos aquí antes de borrar este servidor.",
       action: "Descarga",
@@ -427,9 +405,6 @@ export const RESTRICTED_DOWNLOAD_WORDS: Readonly<Record<WaitingUiLocale, Restric
       ...catalanDownload,
       throttled: (minutes) =>
         `Hi ha hagut massa intents incorrectes. El bloqueig s’acaba d’ací a ${minutes === 1 ? "un minut" : `${minutes} minuts`}. No s’ha canviat res.`,
-      heading: "Descarrega les dades d’este servidor",
-      emergency:
-        "Este servidor pot tindre dades que el nou servidor principal no té. Pots descarregar-les abans que s’esborre este servidor.",
       waiting:
         "Si un altre servidor ha pres el relleu mentre este estava apagat o sense connexió, pot ser que este tinga dades que l’altre no té. Pots descarregar-les abans que s’esborre este servidor.",
       insecure: "No es poden descarregar les dades d’este servidor amb una connexió HTTP.",

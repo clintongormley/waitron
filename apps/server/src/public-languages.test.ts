@@ -137,7 +137,7 @@ it.each([...previewLocales, "gl-ES", "eu-ES"] as const)(
     const locale = resolveLoginLocale(language, "en-GB");
     expect(locale).toBe(language);
     expect(RESTRICTED_PAGE_WORDS).toHaveProperty(language);
-    const view = { planned: false, returnState: "hours-refused" } as const;
+    const view = { returnState: "hours-refused" } as const;
     const page = renderRestrictedPage(view, locale, true);
     expect(page).toContain(RESTRICTED_PAGE_WORDS[locale].title);
     expect(page).toContain(escapeHtml(RESTRICTED_RETURN_WORDS[locale]["hours-refused"]));

@@ -87,8 +87,6 @@ export interface OldBoxDownloadState {
 interface RestrictedView {
   follow?: boolean;
   returnState: ReturnState | null;
-  /** Whether this box handed over in a planned handover, not an emergency switch. */
-  planned: boolean;
   download?: OldBoxDownloadState;
   successorUrl?: string;
   handoverPage?: string;
@@ -225,8 +223,6 @@ async function readRestriction(
   return { restriction, operation };
 }
 
-const isPlanned = (operation: HandoverOperation | null) => operation?.scenario === "controlled";
-
 async function readView(
   deps: RestrictedPageDeps,
   requestId: string,
@@ -254,7 +250,6 @@ async function readView(
             progressPage(deps, operation, restriction, read?.chart, returnState),
           ),
     returnState,
-    planned: isPlanned(operation),
     reset,
     follow: !reset && emergencyStop(restriction, read?.chart ?? null),
     ...(download === undefined ? {} : { download }),
@@ -389,7 +384,7 @@ function downloadSection(view: RestrictedView, locale: WaitingUiLocale, secure: 
     return `<section>\n${heading}<p${alert}>${escapeHtml(words.wipeUnderWay)}</p>\n</section>`;
   }
   return `<section>\n${downloadForm(
-    view.planned ? words.planned : words.emergency,
+    undefined,
     locale,
     secure,
     view.download,
@@ -404,7 +399,7 @@ function downloadSection(view: RestrictedView, locale: WaitingUiLocale, secure: 
  * `withPasskey` adds the passkey form and its script, which the page's answer must allow.
  */
 export function downloadForm(
-  introText: string,
+  introText: string | undefined,
   locale: WaitingUiLocale,
   secure: boolean,
   download?: OldBoxDownloadState,
@@ -414,7 +409,7 @@ export function downloadForm(
 ): string {
   const words = RESTRICTED_DOWNLOAD_WORDS[locale];
   const heading = `<h2>${escapeHtml(words.heading)}</h2>\n`;
-  const intro = `<p>${escapeHtml(introText)}</p>\n`;
+  const intro = introText === undefined ? "" : `<p>${escapeHtml(introText)}</p>\n`;
   if (!secure) return `${heading}${intro}<p>${escapeHtml(words.insecure)}</p>\n`;
   const drawn = downloadMessages(download, words);
   // A refused passkey post's line goes above the passkey button, where the script draws its own.
