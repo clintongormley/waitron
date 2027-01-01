@@ -124,6 +124,18 @@ menu. Keep the row and section ids when moving a section. Save replaces the stru
 prices together. Check the returned `dropped` list for entries that could no longer be saved.
 Read and save Home shortcuts separately through the Device Home Page routes below.
 
+Save refuses the whole request, and changes nothing, when an entry names the wrong thing. `field`
+gives its place in the request, such as `rows.0.menuId`:
+
+- A set menu in the address, or sent as an included menu, answers `set_menu.wrong_place` (409). The
+  refusal about the address has no `field`.
+- An ordinary menu sent as a set menu answers `set_menu.not_found` (400).
+- A variant sent as a dish answers `menu_section.membership_invalid` (400).
+- A section, top list or Home page that another menu owns, or this menu's own Home page, answers
+  `menu_section.wrong_role` (400).
+- A price sent twice for one dish or variant answers `product.invalid` (400).
+- A price for another dish's variant answers `product.variant_not_found` (400).
+
 Creating a menu (`POST /management-api/menus`) and renaming one
 (`PATCH /management-api/menus/:id`, with `{ name }`) also refuse a name held by another menu
 with `menu.name_taken` (409, `field: "name"`). You can reuse a deleted menu's name. Comparisons
@@ -276,6 +288,8 @@ were.
   `menu.not_found` (404). An invalid value answers `menu_patch.invalid` (400), with the change
   index in `change`, the affected field in `field` and, for a refused translation or a missing
   picture, the cause in `reason` (for example, `image.not_found`).
+  A change without a target answers the same code with `target` in `field`. If `changes` is not a
+  list, you get `management.request_invalid` (400) with `changes` in `field`.
 
 Tills sell from live versions of active menus. Reading a live version with an unsupported document format refuses
 with `menu.reset_required`. Status reads check their requested menus; preview checks its own menu

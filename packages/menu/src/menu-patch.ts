@@ -67,7 +67,10 @@ function checkedValue(change: number, field: string, value: unknown): unknown {
 }
 
 export function parseMenuPatch(body: unknown): MenuPatchChange[] {
-  return (body as MenuPatchChange[]).map(({ target, field, value }, index) => {
+  if (!Array.isArray(body)) throw new AppError("management.request_invalid", { field: "changes" });
+  return body.map((change: MenuPatchChange | null, index) => {
+    if (!change?.target) throw invalid(index, "target");
+    const { target, field, value } = change;
     // Older windows can still send declaration changes. Reject the whole patch in that case.
     if (!Object.hasOwn(PATCH_FIELDS, target.kind) || !PATCH_FIELDS[target.kind].includes(field))
       throw invalid(index, "field");

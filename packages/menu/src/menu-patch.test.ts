@@ -747,6 +747,24 @@ describe("parseMenuPatch", () => {
     ).toHaveLength(1);
   });
 
+  it("refuses a body that is not a list of changes", () => {
+    for (const body of [undefined, null, "changes", { target: offer, field: "name", value: "A" }])
+      expect(refusal(() => parseMenuPatch(body))).toEqual({
+        code: "management.request_invalid",
+        params: { field: "changes" },
+      });
+  });
+
+  it("refuses a change without a target, naming the change", () => {
+    const untargeted = { field: "name", value: "Lemonade" };
+    const good = { target: offer, ...untargeted };
+    for (const change of [null, 7, "declarations", untargeted, { ...untargeted, target: null }])
+      expect(refusal(() => parseMenuPatch([good, change]))).toEqual({
+        code: "menu_patch.invalid",
+        params: { change: 1, field: "target" },
+      });
+  });
+
   it("refuses a field outside the list, naming the change", () => {
     for (const field of ["unit", "allergens", "dietaryDeclarations", "color", 7]) {
       expect(

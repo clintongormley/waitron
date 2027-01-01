@@ -129,7 +129,7 @@ declare module "@waitron/shared" {
       occurrences: { at: string; offset: string }[];
     };
     /** A patch to a live menu version was refused. `change` is the index of the change; `field` is
-     * "field" or the field's name; `reason` is the code the value's own check threw, or
+     * "target", "field" or the field's name; `reason` is the code the value's own check threw, or
      * `image.not_found` for a picture the media library does not hold, for the dashboard to word. */
     "menu_patch.invalid": { change: number; field: string; reason?: string };
     /** A Device Home Page shortcut names a product or section the menu's working structure does not reach. */

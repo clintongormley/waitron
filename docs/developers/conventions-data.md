@@ -8700,3 +8700,22 @@ existed, Reopen bill.
 
 Removing the path that causes the case, and the exception for money or a tax record left wrong with no
 way for staff to put it right, are the watcher's wording, not the owner's.
+
+## Keep the checks on what a request sends
+
+The owner, 1 January 2027, on checks for things the menu screen never sends: "i think we should
+probably keep these checks. (1) it protects us from losing data in the future when the UI or backend
+changes out of sync with the other and (2) it makes it harder for somebody malicious to send incorrect
+data to our backend".
+
+What it cost: on 31 December 2026 the owner answered "no" to whether the box should check for things
+the screen never sends, and "yes" to no longer checking for things the Patch window can't send. A2734
+(#8141, `3455b52771`) then removed the checks from the menu Save, and A2739 (#8170, `8a607b19bd`) from
+corrections to the live menu. On 1 January 2027 a test sent wrong requests to that code. A set menu sent
+as an ordinary menu was saved, and its dish's 3.50 supplement was wiped without a word. A variant sent
+as a dish and an ordinary menu sent as a set menu were saved too. A2763 put the checks back.
+
+The owner was answering about menu requests. Applying the rule to every request, checking each fact
+once and where, and what may be removed (a second copy of a check, or code for a state the box cannot
+reach) are the words of section 6 of the
+[A2763 spec](../superpowers/specs/2027-01-01-a2763-menu-code-tidy-up-design.md), not the owner's.

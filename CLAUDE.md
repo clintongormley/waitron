@@ -194,6 +194,10 @@ The rest of this section is in `.claude/rules/ui.md`, `.claude/rules/hardware.md
 - **Build from plain, reusable actions, even when that takes an extra step; add a shortcut only for what proves frequent.
   Special code for a rare case is a sign that the design is wrong** (owner, 2027-01-01): remove the path that causes it, unless money or
   a tax record stays wrong with no way for staff to fix it (watcher, 2027-01-01). Nothing guards it. [Receipt](docs/developers/conventions-data.md#rare-cases-get-no-special-code).
+- **Keep the checks on what a request sends, even for values the screen never sends** (owner, 2027-01-01, on menu requests;
+  every request: the A2763 spec, section 6). Check each fact once, where the request arrives or where its row is first read.
+  Remove a check only if another already makes it, or the box cannot reach that state. Nothing guards it.
+  [Receipt](docs/developers/conventions-data.md#keep-the-checks-on-what-a-request-sends).
 
 ### Screens, forms and the dashboard — [conventions-ui.md](docs/developers/conventions-ui.md#root-detail-moved-on-2026-10-26)
 
