@@ -120,7 +120,7 @@ export const galicianSales = {
   "sales.drawer_deleted": "Caixón eliminado",
   "sales.drawer_unassigned": "Este caixón precisa un punto de venda asignado para poder pechalo.",
   "sales.drawer_first": "Primeiro reconto",
-  "sales.drawer_recount": "Novo reconto",
+  "sales.drawer_recount": "Último reconto",
   "sales.drawer_count_detail":
     "{person} · {date} · Contado: {counted} · Agardado: {expected} · Diferenza: {difference}",
   "sales.drawer_finish_detail": "{person} · Para o banco: {bank} · Efectivo restante: {left}",

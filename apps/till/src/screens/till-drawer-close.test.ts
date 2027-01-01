@@ -325,7 +325,7 @@ it("saves the count before showing the difference, allows a recount and saves th
   expect(words(el)).toMatch(/Counted\s*€45\.00\s*Over by\s*€5\.00/);
 });
 
-it("offers Recount again when later cash makes the latest count stale", async () => {
+it("offers Count again when more cash has gone out than was counted", async () => {
   setLocale("en-GB");
   const requests = api();
   requests.readDrawerClose.mockResolvedValue({ ...recounted, available: "-40.00" });
