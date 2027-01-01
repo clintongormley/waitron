@@ -40,7 +40,7 @@ import type { TradingContext } from "./trading-context.js";
 
 /**
  * Tell the kitchen of sent work that moved; nothing when `before` is null. When the kitchen is to
- * be told ({@link kitchenToBeTold}), each item on paper still to serve on `toOrderId` gets a
+ * be told ({@link kitchenToBeTold}), each of `before`'s items on paper now on `toOrderId` and still to serve gets a
  * `moved` notice, at the quantity its ticket asks for, and each station with an active printer that
  * prints MOVED slips ({@link readMovedSlipPrinting}) gets one listing those items.
  */
