@@ -2327,5 +2327,9 @@ it.each([270, 0])("labels ended work owing %i min", async (owedMinutes) => {
   expect(root.querySelector("wt-card")!.textContent.replace(/\s+/g, " ").trim()).toBe(
     "Contract ended Ended 10 Oct 2026.",
   );
+  data.runs.reverse();
+  render(totalsContent(data, "en-GB", "Difference", true), root);
+  const old = root.querySelector(".ended-pay")!.closest("wt-card")!;
+  expect(old.nextElementSibling!.textContent).toContain("Time off owed");
   expect(root.querySelector("wt-button")).toBeNull();
 });

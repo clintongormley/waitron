@@ -825,9 +825,8 @@ it("Open totals and Back keep my week across New Year", async () => {
     period: { start: "2025-12-29", end: "2026-01-05" },
   });
   delete week.totals.tips;
-  f.api.getHours
-    .mockResolvedValueOnce(week)
-    .mockResolvedValue({ ...week, totals: { ...week.totals, tips: 600 } });
+  const held = deferred<PersonHours>();
+  f.api.getHours.mockResolvedValueOnce(week).mockReturnValueOnce(held.promise);
   await open(f.el);
   const { index, pathname: parent } = await pageEntry(/\/view\/hours$/);
   const card = () => screen(f.el)?.querySelector("till-hours-balance");
@@ -836,6 +835,9 @@ it("Open totals and Back keep my week across New Year", async () => {
   await expect.poll(() => location.pathname).toBe(parent + "/window/1");
   expect(dialogOpenUnder(card()!)).toBe(true);
   expect(f.api.getHours.mock.calls.at(-1)).toMatchObject([week.selection, { tips: true }]);
+  const loading = () => card()!.shadowRoot!.querySelector(".first-content-read");
+  await expect.poll(() => loading()?.getBoundingClientRect().height ?? 0).toBeGreaterThan(0);
+  held.resolve({ ...week, totals: { ...week.totals, tips: 600 } });
   await expect.poll(() => card()!.shadowRoot!.textContent).toContain("€6.00");
   expect(card()!.shadowRoot!.textContent).not.toMatch(/Add to payroll|Correct/);
   await pressBack(f.el);

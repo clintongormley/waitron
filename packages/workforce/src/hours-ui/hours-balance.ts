@@ -35,7 +35,7 @@ export function balanceCard(data: PersonHoursTotals, locale: string, action: Tem
     action,
     editing: false,
     body: html`${runs.length ? nothing : words("hours.no_contract")}${runs.map(
-      ({ owed, holidays, ending }) => {
+      ({ owed, holidays, ending }, index) => {
         const { totalMinutes } = owed;
         const first = owed.owed[0];
         let time = length(totalMinutes);
@@ -61,7 +61,7 @@ export function balanceCard(data: PersonHoursTotals, locale: string, action: Tem
           days,
         });
         const note = unknown === null ? "" : words("hours.days_unknown", { year: String(unknown) });
-        return html`${ending && ending < data.today ? html`<div style="color: var(--wt-color-warning)">${words("hours.ended_date", { date: dateLabel(ending) })}</div>` : nothing}${settingsRows(
+        return html`${ending && ending < data.today ? html`<div class=${index ? "ended-date subsequent" : "ended-date"}>${words("hours.ended_date", { date: dateLabel(ending) })}</div>` : nothing}${settingsRows(
           [
             {
               label: totalMinutes < 0 ? words("hours.make_up_today") : words("hours.off_today"),

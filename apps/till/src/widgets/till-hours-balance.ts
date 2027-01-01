@@ -4,12 +4,14 @@ import { baseStyles, settingsCardStyles } from "@waitron/ui";
 import { balanceCard, totalsModal, totalsContent, totalsStyles } from "@waitron/workforce/hours-ui";
 import { hoursText } from "@waitron/workforce/hours-strings";
 import type { PersonHours } from "../api/attendance-api.js";
+import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import { trackDialog } from "./track-dialog.js";
 
 @customElement("till-hours-balance")
 export class TillHoursBalance extends LitElement {
   static override styles = [
     totalsStyles,
+    FirstListRead.styles,
     baseStyles,
     settingsCardStyles,
     css`
@@ -23,6 +25,12 @@ export class TillHoursBalance extends LitElement {
   @property() locale = "";
   @property({ attribute: false }) setOpen!: (open: boolean) => void;
   @state() private opener: HTMLElement | null = null;
+
+  readonly #loading = new FirstListRead(
+    this,
+    () => !!this.opener && this.view.totals.tips === undefined,
+    { locale: () => this.locale },
+  );
 
   override render() {
     const {
@@ -51,7 +59,7 @@ export class TillHoursBalance extends LitElement {
       !opener
         ? nothing
         : totals.tips === undefined
-          ? html`<wt-placeholder></wt-placeholder>`
+          ? this.#loading.render()
           : totalsContent(totals, locale, words("hours.total_difference"), true),
       nothing,
       "",

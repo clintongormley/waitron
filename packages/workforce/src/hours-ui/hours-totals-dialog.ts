@@ -26,6 +26,12 @@ export const totalsStyles = css`
   wt-modal[data-person-totals] {
     --wt-dialog-surface: var(--wt-color-bg);
   }
+  .ended-date {
+    color: var(--wt-color-warning);
+  }
+  .ended-date.subsequent {
+    margin-block: var(--wt-space-3) var(--wt-space-1);
+  }
   .person-totals {
     display: grid;
     gap: var(--wt-space-5);
@@ -661,13 +667,16 @@ export function totalsContent(
     : month.month === today.slice(0, 7)
       ? hoursText(locale, "hours.month_difference")
       : pastDifference;
+  const ended = (run: Run) =>
+    run.ending && run.ending < today ? endedCard(run, actions, locale) : nothing;
   return html`<div class="person-totals">
-    ${own || actions ? runs.map((run) => (run.ending && run.ending < today ? endedCard(run, actions, locale) : nothing)) : nothing}
+    ${actions ? runs.map(ended) : own && runs[0] ? ended(runs[0]) : nothing}
     ${runs.length || own ? monthCard(month, runs[0]?.countFrom ?? month.month + "-01", locale, tips, difference) : nothing}
     ${
       runs.length
         ? runs.map(
-            (run) => html`
+            (run, index) => html`
+              ${own && index > 0 ? ended(run) : nothing}
               ${owedCard(run.owed, run.countFrom, today, locale, actions ? payrollChoice(run, actions, locale) : nothing, actions && run.owed.forPayroll.canAddSeparately ? addButton(run, actions, locale, false) : nothing, !own && choice ? { run, choice } : undefined, run.corrections)}
               ${holidayCard(run.holidays, run.countFrom, today, locale, !!run.ending && run.ending < today, !own && choice ? { run, choice } : undefined, run.corrections, own ? undefined : choice?.changeLeave)}
               ${countsInYear(run) ? yearCard(run.year, year, run.countFrom, locale, year < today.slice(0, 4) || (!!run.ending && run.ending < today), run.paidYear) : nothing}
