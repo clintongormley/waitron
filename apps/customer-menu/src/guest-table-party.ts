@@ -1,3 +1,4 @@
+import { guestTiles } from "./guest-tiles.js";
 import { awaitingChoice } from "./guest-first-order.js";
 import "@waitron/ui/src/components/wt-step-sheet.js";
 import { MAX_GUEST_COUNT, type AllergenCode } from "@waitron/shared";
@@ -140,18 +141,7 @@ export class TableParty {
           ? nothing
           : html`<h3 class="section-title" id="party-count">${text.partyCount}</h3>
               <div class="party-count" role="group" aria-labelledby="party-count">
-                ${Array.from(
-                  { length: 10 },
-                  (_, i) =>
-                    html`<wt-choice-tile
-                      centered
-                      check-position="hidden"
-                      variant="pill"
-                      .label=${i === 9 ? "10+" : String(i + 1)}
-                      .selected=${Math.min(this.#count ?? 0, 10) === i + 1}
-                      @click=${() => count(i + 1)}
-                    ></wt-choice-tile>`,
-                )}
+                ${guestTiles(this.#count, count)}
               </div>
               ${this.#count && this.#count >= 10 ? stepper("guests", text.partyGuests!, this.#count, count, 10, MAX_GUEST_COUNT) : nothing}`
       }
