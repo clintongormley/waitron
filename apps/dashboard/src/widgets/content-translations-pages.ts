@@ -1,3 +1,4 @@
+import type { openTranslationReview } from "./content-translations-review.js";
 import type { ContentLanguages } from "@waitron/shared";
 import {
   translationCellKey,
@@ -27,7 +28,6 @@ export interface TranslationSelection {
   missing: MissingIn;
   kind?: TranslationRef["kind"];
   search?: string;
-  waitingFixes?: true;
   staged?: boolean;
   anchor?: string;
   width?: "phone" | "desktop";
@@ -67,7 +67,6 @@ function advances(next: string, query: TranslationQuery, configuration: string):
       missing: query.missing,
       kind: query.kind ?? null,
       search: query.search?.trim() ?? "",
-      waitingFixes: query.waitingFixes === true,
     })
   )
     return false;
@@ -97,6 +96,25 @@ export class TranslationPages {
     null;
   readError: unknown = null;
   suggestionError: unknown = null;
+  review?: Awaited<ReturnType<typeof openTranslationReview>>;
+  index = 0;
+  async moveTo(index: number): Promise<void> {
+    const review = this.review!;
+    const sequence = ++this.#itemSequence;
+    this.readError = null;
+    this.index = index;
+    this.page = null;
+    this.drafts = new TranslationDrafts(this.#config, []);
+    if (index === review.total) return;
+    try {
+      const current = await review.read(index);
+      if (sequence !== this.#itemSequence) return;
+      this.page = current.page;
+      this.drafts = current.drafts;
+    } catch (error) {
+      if (sequence === this.#itemSequence) this.readError = error;
+    }
+  }
   #config: ContentLanguages;
   #selection: TranslationSelection;
   #active = false;
@@ -125,13 +143,10 @@ export class TranslationPages {
   }
   get suggestionQuery(): ContentSuggestionQuery {
     return this.#suggestionAfter === undefined
-      ? this.#selection.waitingFixes
-        ? { fixesOnly: true }
-        : {}
+      ? {}
       : {
           after: this.#suggestionAfter,
           configuration: this.suggestions?.configuration,
-          ...(this.#selection.waitingFixes ? { fixesOnly: true } : {}),
         };
   }
   receiveCells(page: TranslationCellPage): void {
@@ -186,7 +201,6 @@ export class TranslationPages {
       missing: selection.missing,
       ...(selection.kind ? { kind: selection.kind } : {}),
       ...(selection.search ? { search: selection.search } : {}),
-      ...(selection.waitingFixes ? { waitingFixes: true } : {}),
       ...(this.#cursors[position] === undefined ? {} : { after: this.#cursors[position] }),
     };
   }
@@ -245,14 +259,9 @@ export class TranslationPages {
   }
   async select(selection: Partial<TranslationSelection>): Promise<void> {
     if (!this.#active) return;
-    const wasFixes = this.#selection.waitingFixes === true;
     this.#selection = { ...this.#selection, ...structuredClone(selection) };
-    if (this.#selection.missing.mode !== "all") delete this.#selection.waitingFixes;
     this.#cursors = [undefined];
     await this.#readItems(0);
-    if (wasFixes === (this.#selection.waitingFixes === true)) return;
-    this.#suggestionAfter = undefined;
-    await this.refreshSuggestions();
   }
   async reveal(cell: TranslationCellRef, languageView = false): Promise<void> {
     if (!this.#active) return;
@@ -283,6 +292,16 @@ export class TranslationPages {
       await this.#readItems(this.#position - 1);
   }
   async refresh(): Promise<void> {
+    if (this.review) {
+      if (!this.page) return this.moveTo(this.index);
+      try {
+        this.receiveCells(await this.api.cells(this.drafts.staged()));
+        this.readError = null;
+      } catch (error) {
+        this.readError = error;
+      }
+      return;
+    }
     if (!this.#active) return;
     const sequence = this.#itemSequence + 1;
     await this.#readItems(this.#position);
@@ -423,7 +442,6 @@ export class TranslationPages {
       const page = await this.api.suggestions({
         after: previous.next,
         configuration: previous.configuration,
-        ...(this.#selection.waitingFixes ? { fixesOnly: true } : {}),
       });
       if (current()) await this.#applySuggestions(page, previous.next, current);
     } catch (error) {
@@ -436,9 +454,7 @@ export class TranslationPages {
     const current = () => this.#active && sequence === this.#suggestionSequence;
     try {
       // Only the first page carries the run's progress.
-      const first = await this.api.suggestions(
-        this.#selection.waitingFixes ? { fixesOnly: true } : {},
-      );
+      const first = await this.api.suggestions({});
       if (!current()) return;
       const query = this.suggestionQuery;
       if (query.after !== undefined && query.configuration === first.configuration) {

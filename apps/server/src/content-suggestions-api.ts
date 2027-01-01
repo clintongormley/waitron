@@ -65,19 +65,15 @@ function pageQuery(c: Context): ContentSuggestionQuery {
   const params = new URL(c.req.url).searchParams;
   if (
     [...params.keys()].some(
-      (key) =>
-        !["after", "configuration", "fixesOnly"].includes(key) || params.getAll(key).length !== 1,
+      (key) => !["after", "configuration"].includes(key) || params.getAll(key).length !== 1,
     )
   )
     invalid();
   const after = params.get("after");
   const configuration = params.get("configuration");
-  const fixesOnly = params.get("fixesOnly");
-  if (fixesOnly !== null && fixesOnly !== "1") invalid();
   return {
     ...(after === null ? {} : { after }),
     ...(configuration === null ? {} : { configuration }),
-    ...(fixesOnly === null ? {} : { fixesOnly: true }),
   };
 }
 

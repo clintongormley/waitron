@@ -330,7 +330,7 @@ describe("multilingual item pages", () => {
     });
   });
 
-  it("includes complete waiting-fix rows without changing discovery eligibility", async () => {
+  it("includes complete rows with suggestions without changing discovery eligibility", async () => {
     await seedTaxpayer(suite.db);
     await withTransaction(suite.db, async (tx) => {
       const ids = await fixture(tx);
@@ -356,27 +356,21 @@ describe("multilingual item pages", () => {
         { kind: "unit", itemId: other!.id, placeholder: true },
       ]);
       expect(
-        (
-          await listTranslationItems(
-            tx,
-            query({ missing: { mode: "all" }, waitingFixes: true }),
-            context,
-          )
-        ).rows.map((r) => [r.kind, r.id]),
-      ).toEqual([
-        ["product", ids.product],
-        ["unit", other!.id],
-      ]);
+        (await listTranslationItems(tx, query({ missing: { mode: "all" } }), context)).rows.map(
+          (r) => [r.kind, r.id],
+        ),
+      ).toEqual(
+        expect.arrayContaining([
+          ["product", ids.product],
+          ["unit", other!.id],
+        ]),
+      );
       await tx.update(products).set({ active: false }).where(eq(products.id, ids.product));
       expect(
-        (
-          await listTranslationItems(
-            tx,
-            query({ missing: { mode: "all" }, waitingFixes: true }),
-            context,
-          )
-        ).rows.map((r) => r.kind),
-      ).toEqual(["unit"]);
+        (await listTranslationItems(tx, query({ missing: { mode: "all" } }), context)).rows.map(
+          (r) => [r.kind, r.id],
+        ),
+      ).not.toContainEqual(["product", ids.product]);
       const direct = await listTranslationItems(
         tx,
         {
@@ -493,7 +487,6 @@ describe("multilingual item pages", () => {
     const reordered = JSON.stringify({
       last: { id: savedCursor.last.id, kind: savedCursor.last.kind },
       filter: {
-        waitingFixes: savedCursor.filter.waitingFixes,
         search: savedCursor.filter.search,
         kind: savedCursor.filter.kind,
         missing: savedCursor.filter.missing,

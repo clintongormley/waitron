@@ -473,8 +473,13 @@ On Translations, choose a missing count to open the editor for that language, or
 include names that already have text. The editor puts your main-language names alongside the
 chosen language. Save includes your edits and accepted fixes for that language across pages.
 With Show every language on, it includes your edits across languages too. In either view it
-accepts suggestions only in the editable fields shown on the page. Review keeps its batch of
-up to 100 fields.
+accepts suggestions only in the editable fields shown on the page.
+
+Review opens one item at a time. Save and next submits the visible languages together,
+dismissing suggestions you undid. Skip and the back arrow leave suggestions waiting.
+Corrections to customer names appear alongside other suggestions. The item name links
+to its editor. If a staff spelling note is all that remains, open the language editor
+to see it. The note alone does not put the item in Review.
 
 Accept all reads the offered names across suggestion pages. By default it fills blanks.
 Separate switches include replacements and main-language corrections. Each checked save

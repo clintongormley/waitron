@@ -10,7 +10,6 @@ import {
 import type { TranslationCellEdit } from "./content-translation-types.js";
 type TranslationBatch = { edits: TranslationCellEdit[] };
 import { resolveTranslationCells } from "./content-translation-cells.js";
-import { listTranslationItems } from "./content-translation-pages.js";
 import { saveContentTranslations } from "./content-translations.js";
 import { BATCH_SIZE } from "./batches.js";
 import { pruneSuggestions } from "./content-suggestion-collect.js";
@@ -737,23 +736,9 @@ it.each([
   ["Bre", "Bread"],
   ["Bread", "Bred"],
 ])(
-  "stops showing a corrected staff typo (%s to %s) in the notes, count and filtered editor before pruning",
+  "stops showing a corrected staff typo (%s to %s) in the notes before pruning",
   async (fixWrong, fixRight) => {
     const { bread, cheese } = await storedVenue();
-    const filtered = async () =>
-      (
-        await app((tx) =>
-          listTranslationItems(
-            tx,
-            {
-              languages: ["en"],
-              missing: { mode: "all" },
-              waitingFixes: true,
-            },
-            context,
-          ),
-        )
-      ).rows.map((row) => row.id);
     await app((tx) =>
       tx
         .update(contentSuggestions)
@@ -766,8 +751,7 @@ it.each([
         .set({ name: `STAFF ${fixRight} ${fixWrong}` })
         .where(eq(products.id, bread)),
     );
-    expect(await filtered()).toContain(bread);
-    expect((await page({ fixesOnly: true })).suggestions).toContainEqual(
+    expect((await page()).suggestions).toContainEqual(
       expect.objectContaining({
         itemId: bread,
         fix: { field: "internal", wrong: fixWrong, right: fixRight },
@@ -779,10 +763,10 @@ it.each([
         .set({ name: `STAFF ${fixRight}` })
         .where(eq(products.id, bread)),
     );
-    const notes = await page({ fixesOnly: true });
-    expect.soft(notes.waitingFixes).toBe(1);
-    expect.soft(notes.suggestions.map((row) => row.itemId)).toEqual([cheese]);
-    expect.soft(await filtered()).toEqual([cheese]);
+    const notes = await page();
+    expect
+      .soft(notes.suggestions.filter((row) => row.fix || row.placeholder).map((row) => row.itemId))
+      .toEqual([cheese]);
     expect
       .soft((await page()).suggestions.some((row) => row.fix?.field === "internal"))
       .toBe(false);
@@ -809,7 +793,7 @@ it("prunes an unrelated typo without dropping a current placeholder on the same 
       .where(eq(contentSuggestions.fixField, "internal"));
   });
   const note = async () =>
-    (await page({ fixesOnly: true })).suggestions.find((row) => row.itemId === bread);
+    (await page()).suggestions.find((row) => row.itemId === bread && row.language === null);
   expect.soft(await note()).toMatchObject({ placeholder: true, fix: null });
   await app((tx) => pruneSuggestions(tx, context));
   expect(

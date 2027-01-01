@@ -18,7 +18,7 @@ import {
 } from "../test/suggestion-fixture.js";
 
 const { suite, app } = suggestionSuite();
-const list = (query: { after?: string; configuration?: string; fixesOnly?: true } = {}) =>
+const list = (query: { after?: string; configuration?: string } = {}) =>
   app((tx) => listContentSuggestions(tx, query, context));
 
 it("returns every language with fresh name-cell identity and the current Save token", async () => {
@@ -49,7 +49,6 @@ it("returns every language with fresh name-cell identity and the current Save to
   expect(page.config).toEqual({ defaultLanguage: "ca", languages: ["ca", "es", "en"] });
   expect(page.required).toEqual([]);
   expect(page.configuration).toBe(current.configuration);
-  expect(page.waitingFixes).toBe(0);
   expect(page.run).toBeNull();
   expect(page.next).toBeNull();
   expect(
@@ -207,7 +206,7 @@ it.each(["last-id", "product:", ":id", "dish:id"])(
   },
 );
 
-it.each(["inactive", "wrong role", "disabled generated language", "fixes only"] as const)(
+it.each(["inactive", "wrong role", "disabled generated language"] as const)(
   "advances past a fully filtered stored page: %s",
   async (reason) => {
     const venue = await seedSuggestionVenue(suite.db);
@@ -235,11 +234,10 @@ it.each(["inactive", "wrong role", "disabled generated language", "fixes only"] 
       const kind = reason === "wrong role" ? "variant" : "product";
       return rows.map((row) => `${kind}:${row.itemId}`).sort();
     });
-    const query = reason === "fixes only" ? { fixesOnly: true as const } : {};
-    const first = await list(query);
+    const first = await list();
     expect(first.suggestions).toEqual([]);
     expect(first.next).toBe(stored[99]!);
-    const second = await list({ ...query, after: first.next!, configuration: first.configuration });
+    const second = await list({ after: first.next!, configuration: first.configuration });
     expect(second.suggestions).toEqual([]);
     expect(second.next).toBeNull();
   },
@@ -272,7 +270,7 @@ it("binds continuation to configuration including required languages", async () 
   });
 });
 
-it("counts complete-row fixes and notes independently of run text, cursor and filter", async () => {
+it("shows complete-row fixes and notes alongside translated names", async () => {
   const venue = await seedSuggestionVenue(suite.db);
   const cell = (
     await app((tx) =>
@@ -323,10 +321,9 @@ it("counts complete-row fixes and notes independently of run text, cursor and fi
       { kind: "variant", itemId: venue.wine, language: null, placeholder: true },
     ]),
   );
-  const page = await list({ fixesOnly: true });
-  expect(page.waitingFixes).toBe(4);
+  const page = await list();
   expect(page.run).toBeNull();
-  expect(page.suggestions).toHaveLength(4);
+  expect(page.suggestions).toHaveLength(5);
   const fix = page.suggestions.find((row) => row.language === "ca")!;
   expect(fix).toMatchObject({
     cell: { kind: "product", id: venue.water, language: "ca", field: "name" },
@@ -346,9 +343,8 @@ it("counts complete-row fixes and notes independently of run text, cursor and fi
   ).toBe(true);
   const past = await list({ after: "variant:zzzz", configuration: page.configuration });
   expect(past.suggestions).toEqual([]);
-  expect(past.waitingFixes).toBe(4);
   await app((tx) => tx.update(products).set({ active: false }).where(eq(products.id, venue.water)));
-  expect((await list()).waitingFixes).toBe(2);
+  expect((await list()).suggestions.some((row) => row.itemId === venue.water)).toBe(false);
 });
 
 it.each(
@@ -417,8 +413,7 @@ it("keeps independently fresh corrections for two entered languages on one item"
       context,
     ),
   );
-  const page = await list({ fixesOnly: true });
-  expect(page.waitingFixes).toBe(2);
+  const page = await list();
   expect(page.run).toMatchObject({ waiting: 1, waitingByLanguage: { ca: 1, es: 1 } });
   expect(
     page.suggestions

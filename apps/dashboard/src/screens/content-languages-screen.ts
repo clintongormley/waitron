@@ -1,3 +1,4 @@
+import { suggestionPages } from "../widgets/content-translations-review.js";
 import { focusAsHeading } from "@waitron/ui/src/heading-focus.js";
 import "@waitron/ui/src/components/wt-placeholder.js";
 import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
@@ -160,7 +161,7 @@ export class ContentLanguagesScreen extends LitElement {
   @property({ attribute: false }) api!: DashboardApi;
   @property({ type: Boolean }) canViewVenue = false;
   @state() private allNames = false;
-  @state() private review: "suggestions" | "fixes" | null = null;
+  @state() private review = false;
   @state() private suggestions: ContentSuggestionRead | null = null;
   @state() private suggestionReadError: { error: unknown } | null = null;
   @state() private suggestionActionError = "";
@@ -286,23 +287,17 @@ export class ContentLanguagesScreen extends LitElement {
     this.accepted = "";
     this.confirmationFailed = null;
     try {
-      let page = this.suggestions;
-      const main = page.config.defaultLanguage;
+      const main = this.suggestions.config.defaultLanguage;
       const blanks: TranslationCellEdit[] = [];
       const replacements: TranslationCellEdit[] = [];
       const corrections: TranslationCellEdit[] = [];
-      for (;;) {
+      for await (const page of suggestionPages(this.api, this.suggestions)) {
+        if (connection !== this.#connection) return;
         for (const { offered, cell, expected, fix, text } of page.suggestions) {
           if (!offered || !cell || !expected) continue;
           const group = !fix ? blanks : cell.language === main ? corrections : replacements;
           group.push({ ...cell, expected, text: fix?.right ?? text });
         }
-        if (!page.next) break;
-        page = await this.api.getContentSuggestions({
-          after: page.next,
-          configuration: page.configuration,
-        });
-        if (connection !== this.#connection) return;
       }
       if (blanks.length || replacements.length || corrections.length)
         this.selection = { main, opener, blanks, replacements, corrections };
@@ -350,6 +345,10 @@ export class ContentLanguagesScreen extends LitElement {
           " " +
           fill(left === 1 ? "suggestions.left_one" : "suggestions.left", { count: format(left) });
     }
+    this.#refreshTranslations();
+  }
+
+  #refreshTranslations(): void {
     void this.#watchSuggestions();
     void this.#loadGaps();
   }
@@ -426,14 +425,14 @@ export class ContentLanguagesScreen extends LitElement {
     if (this.#url.read("dashboard") !== "translations") return;
     const code = this.#url.read("language");
     if (code === null) {
-      if (this.review === null) this.translating = false;
+      if (!this.review) this.translating = false;
       return;
     }
     if (!this.config || !this.rules) return;
     const allNames = this.#url.read("view") !== "missing";
     if (
       this.translating &&
-      this.review === null &&
+      !this.review &&
       this.translationLanguage === code &&
       this.allNames === allNames
     )
@@ -446,12 +445,12 @@ export class ContentLanguagesScreen extends LitElement {
       return;
     }
     this.languageLinkUnavailable = false;
-    this.#open(code, allNames, null, this.opener);
+    this.#open(code, allNames, false, this.opener);
   }
 
   #closed(): void {
     this.translating = false;
-    if (this.review === null) {
+    if (!this.review) {
       void this.#languageEntry.close(this.translationLanguage, ["view"]);
     }
   }
@@ -459,7 +458,7 @@ export class ContentLanguagesScreen extends LitElement {
   #open(
     language: string,
     allNames: boolean,
-    review: typeof this.review = null,
+    review = false,
     opener: HTMLElement | null = null,
   ): void {
     if (!this.config || !this.rules) return;
@@ -692,13 +691,11 @@ export class ContentLanguagesScreen extends LitElement {
         .nothing=${this.nothingMissing}
         .error=${this.suggestionActionError + this.#remainder}
         .cloudOrigin=${this.suggestions?.cloudOrigin ?? null}
-        .waitingFixes=${this.suggestions?.waitingFixes ?? 0}
         .loadingNames=${this.accepting && !this.selection}
         .reviewDisabled=${!this.config || !this.rules || (this.accepting && !this.selection)}
         @accept-all=${(event: CustomEvent<HTMLElement>) => void this.#confirmNames(event.detail)}
         @translate-all=${() => void this.#startRun()}
-        @review-suggestions=${() => this.#open(this.config?.defaultLanguage ?? "", true, "suggestions")}
-        @review-fixes=${() => this.#open(this.config?.defaultLanguage ?? "", true, "fixes")}
+        @review-suggestions=${() => this.#open(this.config?.defaultLanguage ?? "", true, true)}
         ><h1 slot="heading">${t("content_languages.title")}</h1>
         <p class="help" slot="intro">
           ${
@@ -770,8 +767,9 @@ export class ContentLanguagesScreen extends LitElement {
                 .language=${this.translationLanguage}
                 .allNames=${this.allNames}
                 .opener=${this.opener}
-                .languageView=${this.review === null}
-                .reviewFixesOnOpen=${this.review === "fixes"}
+                .languageView=${!this.review}
+                .reviewNames=${this.review}
+                @translation-reviewed=${this.#refreshTranslations}
                 @translations-closed=${(event: Event) => {
                   event.stopPropagation();
                   this.#closed();

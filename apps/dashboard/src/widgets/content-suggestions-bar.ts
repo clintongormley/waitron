@@ -9,7 +9,7 @@ import { codeMessage } from "../i18n/codes.js";
 import { numberFormat } from "@waitron/shared";
 import { currentLocale, fill, t } from "../i18n/t.js";
 
-const formatCount = (value: number) =>
+export const formatCount = (value: number) =>
   numberFormat(currentLocale(), { useGrouping: true }).format(value);
 
 export type SuggestionService = "on" | "off" | "not_connected";
@@ -48,9 +48,6 @@ export class ContentSuggestionsBar extends LitElement {
       :host([page]) .lines {
         grid-column: 1 / -1;
         grid-row: 3;
-      }
-      :host([page]) .fixes {
-        justify-self: start;
       }
       :host([page]) .start {
         grid-column: 2;
@@ -96,7 +93,6 @@ export class ContentSuggestionsBar extends LitElement {
   /** The last press was answered with no run: nothing was left to send. */
   @property({ attribute: false }) nothing = false;
   @property({ attribute: false }) cloudOrigin: string | null = null;
-  @property({ type: Number }) waitingFixes = 0;
   @property({ type: Boolean }) loadingNames = false;
   @property({ type: Boolean }) reviewDisabled = false;
   @property({ type: Boolean }) reviewOnly = false;
@@ -189,24 +185,6 @@ export class ContentSuggestionsBar extends LitElement {
       <slot name="heading"></slot>
       <slot name="intro"></slot>
       ${lines.length || this.error ? html`<div class="lines">${lines} ${formMessage(this.error)}</div>` : nothing}
-      ${
-        this.waitingFixes > 0
-          ? html`<wt-button
-              class="fixes"
-              data-test="review-fixes"
-              variant=${this.page || this.reviewDisabled ? "secondary" : "primary"}
-              ?disabled=${this.reviewDisabled}
-              @click=${(event: MouseEvent) => {
-                event.stopPropagation();
-                if (!this.reviewDisabled)
-                  this.dispatchEvent(
-                    new CustomEvent("review-fixes", { bubbles: true, composed: true }),
-                  );
-              }}
-              >${fill("suggestions.waiting_fixes", { count: String(this.waitingFixes) })}</wt-button
-            >`
-          : nothing
-      }
       ${
         this.reviewOnly
           ? nothing

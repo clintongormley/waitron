@@ -73,14 +73,12 @@ export interface ContentSuggestionView {
 export interface ContentSuggestionQuery {
   after?: string;
   configuration?: string;
-  fixesOnly?: true;
 }
 
 export interface ContentSuggestionPage {
   config: ContentLanguages;
   required: string[];
   configuration: string;
-  waitingFixes: number;
   run?: SuggestionRunView | null;
   suggestions: ContentSuggestionView[];
   next: string | null;

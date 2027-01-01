@@ -112,17 +112,13 @@ idioma. Para rellenar solo los campos vacíos, deja los interruptores desactivad
 **Aceptar**. Activa el que corresponda si también quieres sustituir traducciones o corregir
 nombres en el idioma principal.
 
-Elige **Revisar** para abrirlas en el editor. Aparecen como borradores **Sugerido**, dentro del
-mismo límite de 100 campos, sin sustituir el texto que escribiste. Introduce las abreviaturas
-de las unidades y los nombres de las imágenes sin nombre. Nada se guarda hasta elegir
-**Guardar cambios**.
-**Descartar sugerencia** elimina una que no quieras. Cerrar la ventana deja las sugerencias sin
-aceptar disponibles para más tarde.
+Elige **Revisar** para ver un elemento cada vez. En **Idiomas**, elige qué traducciones quieres
+ver junto al idioma principal. Puedes editar una sugerencia en morado o pulsar su flecha para
+recuperar el nombre anterior. **Guardar y siguiente** guarda los nombres de este elemento en los
+idiomas visibles. **Omitir** deja sus sugerencias pendientes. Para corregir un nombre del personal,
+pulsa el nombre del elemento para abrirlo.
 
-Una corrección ortográfica espera a **Usar corrección**. Al elegirla se comprueba el nombre guardado
-antes de incorporar la corrección al editor. Una corrección desactualizada no puede sustituir un
-cambio tuyo. Una corrección del nombre del personal te lleva a su editor. Usa **Todos los nombres**
-para encontrar correcciones de elementos sin traducciones pendientes. Cuando Traducir todo termina,
+Cuando Traducir todo termina,
 aunque sea a medias, la campana de avisos indica cuántos elementos te quedan por revisar.
 Un plato cuenta una sola vez aunque tenga sugerencias en tres idiomas.
 

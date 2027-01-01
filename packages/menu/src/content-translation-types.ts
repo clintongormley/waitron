@@ -51,7 +51,6 @@ export type TranslationQuery =
       kind?: TranslationGapKind;
       search?: string;
       after?: string;
-      waitingFixes?: true;
     };
 export interface TranslationCellPage {
   config: ContentLanguages;

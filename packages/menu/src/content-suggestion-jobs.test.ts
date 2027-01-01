@@ -101,7 +101,7 @@ it.each([
       ]);
     else expect(rows).toEqual([]);
     const page = await app((tx) => listContentSuggestions(tx, {}, context));
-    expect(page.waitingFixes).toBe(
+    expect(page.suggestions.filter((row) => row.placeholder || row.fix).length).toBe(
       change === "unchanged" || (note && change === "clarified") ? 1 : 0,
     );
     expect(page.suggestions.some((row) => row.placeholder)).toBe(change === "unchanged");

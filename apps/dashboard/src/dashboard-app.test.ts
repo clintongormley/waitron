@@ -12939,7 +12939,6 @@ describe("inline translation application leave paths", () => {
           config,
           required: [],
           configuration: "suggestion-config",
-          waitingFixes: 0,
           run: null,
           suggestions: [],
           next: null,

@@ -75,7 +75,6 @@ const suggestions = () => ({
   config,
   required: [],
   configuration: "configuration-one",
-  waitingFixes: 0,
   run: null,
   suggestions: [],
   next: null,
@@ -90,7 +89,6 @@ const cursor = (id: string, query?: TranslationQuery) =>
       missing: query && "missing" in query ? query.missing : { mode: "language", language: "es" },
       kind: query && "kind" in query ? (query.kind ?? null) : null,
       search: query && "search" in query ? (query.search?.trim() ?? "") : "",
-      waitingFixes: false,
     },
     last: { kind: "product", id },
   });

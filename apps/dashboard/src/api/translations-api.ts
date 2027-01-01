@@ -93,7 +93,6 @@ export class TranslationsApi extends CatalogApi {
       if (query.kind !== undefined) params.append("kind", query.kind);
       if (query.search !== undefined) params.append("search", query.search);
       if (query.after !== undefined) params.append("after", query.after);
-      if (query.waitingFixes) params.append("waitingFixes", "1");
     }
     return this.#request(`/management-api/content-translations?${params}`, "GET");
   }
@@ -104,7 +103,6 @@ export class TranslationsApi extends CatalogApi {
     const params = new URLSearchParams();
     if (query.after !== undefined) params.append("after", query.after);
     if (query.configuration !== undefined) params.append("configuration", query.configuration);
-    if (query.fixesOnly) params.append("fixesOnly", "1");
     const suffix = params.size ? `?${params}` : "";
     return this.#request(`/management-api/content-suggestions${suffix}`, "GET");
   }

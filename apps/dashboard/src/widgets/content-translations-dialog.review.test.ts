@@ -1,3 +1,6 @@
+import { TranslationDrafts } from "./content-translations-model.js";
+import type { ContentTranslationWindow } from "./content-translations-window.js";
+import { openTranslationReview } from "./content-translations-review.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { LiveData } from "@waitron/dashboard-kit";
@@ -56,7 +59,6 @@ const suggestions = (): ContentSuggestionRead => ({
   config,
   required: [],
   configuration: "configuration-one",
-  waitingFixes: 0,
   run: null,
   suggestions: [],
   next: "product:next",
@@ -71,7 +73,6 @@ const cursor = (id: string, query?: TranslationQuery) =>
       missing: query && "missing" in query ? query.missing : { mode: "language", language: "es" },
       kind: null,
       search: "",
-      waitingFixes: false,
     },
     last: { kind: "product", id },
   });
@@ -944,4 +945,264 @@ it("still holds the batch as uncertain when a save fails inside the server", asy
     ),
   );
   expect(button(el, "save").textContent).toContain(t("translations.retry_batch"));
+});
+
+it("reviews one of 150 items across suggestion pages and saves only the shown languages", async () => {
+  const refs = Array.from({ length: 150 }, (_, i) => ({ kind: "product" as const, id: String(i) }));
+  const offers = refs.flatMap(({ id }) =>
+    ["es", "fr"].map((language) => ({
+      id: id + language,
+      kind: "product" as const,
+      itemId: id,
+      language,
+      item: { name: "STAFF " + id },
+      text: "Name " + id + language,
+      placeholder: false,
+      fix: null,
+      offered: true,
+      stale: false,
+      cell: cell(id, language),
+      expected: cell(id, language).expected,
+    })),
+  );
+  let changed = false;
+  const api = {
+    saveContentTranslations: vi
+      .fn(async () => ({ saved: [cell("149")] }))
+      .mockRejectedValueOnce(new Error("offline")),
+    getContentTranslationReferences: async () => refs,
+    getContentSuggestions: async ({ after }: { after?: string } = {}) => {
+      const start = Number(after ?? 0);
+      return {
+        ...suggestions(),
+        suggestions: offers
+          .slice(start, start + 100)
+          .map((o) => (changed && o.itemId === "148" ? { ...o, expected: "corrected" } : o)),
+        next: start + 100 < offers.length ? String(start + 100) : null,
+      };
+    },
+    getContentTranslationTargets: async (query: TranslationQuery) => {
+      if (!("targets" in query)) throw new Error("Expected an exact item");
+      return result(
+        query.targets.map(({ id }) => {
+          const item = row(id, query.languages);
+          if (changed && id === "148") item.cells[1]!.expected = "corrected";
+          return item;
+        }),
+      );
+    },
+  };
+  const review = await openTranslationReview(api, config, ["es"]);
+  expect(review.total).toBe(150);
+  const last = await review.read(149);
+  expect(last.item.cells.map((c) => c.language)).toEqual(["en", "es"]);
+  expect(last.drafts.submission().edits).toEqual([
+    expect.objectContaining({ id: "149", language: "es", text: "Name 149es" }),
+  ]);
+  last.drafts.undoSuggestion(last.item.cells[1]!);
+  expect((await review.read(148)).item.id).toBe("148");
+  expect((await review.read(149)).drafts.value(cell("149"))).toBe("Name 149es");
+  const dismissal = last.drafts.submission();
+  await expect(review.save(dismissal)).rejects.toThrow("offline");
+  expect((await review.read(149)).drafts.value(cell("149"))).toBe("Name 149es");
+  await review.save(dismissal);
+  changed = true;
+  expect(api.saveContentTranslations).toHaveBeenLastCalledWith({
+    edits: [
+      expect.objectContaining({ id: "149", language: "es", text: null, suggestionId: "149es" }),
+    ],
+  });
+  expect((await review.read(149)).drafts.staged()).toEqual([]);
+  expect((await review.read(148)).drafts.value(cell("148"))).toBe("Name 148es");
+});
+
+it("keeps Undo when typing over a correction and restores the saved name before saving", async () => {
+  setLocale("en-GB");
+  const saved = cell("one", "en", "Cakee");
+  const cells = [saved, cell("one", "es")];
+  const drafts = new TranslationDrafts(config, cells, [
+    {
+      id: "fix",
+      kind: "product",
+      itemId: saved.id,
+      language: "en",
+      item: { name: "Staff cake" },
+      text: null,
+      placeholder: false,
+      offered: true,
+      stale: false,
+      cell: saved,
+      expected: saved.expected,
+      fix: { field: "en", wrong: "Cakee", right: "Cake" },
+    },
+    {
+      id: "note",
+      kind: "product",
+      itemId: saved.id,
+      language: null,
+      item: { name: "Staff cake" },
+      text: null,
+      placeholder: true,
+      offered: false,
+      stale: false,
+      cell: null,
+      expected: null,
+      fix: null,
+    },
+  ]);
+  const { el } = await mountWidget<ContentTranslationWindow>(
+    "dashboard-content-translation-window",
+    {
+      rows: [{ ...row("one"), cells }],
+      languages: ["en", "es"],
+      anchor: "en",
+      drafts,
+    },
+  );
+  const root = el.shadowRoot!;
+  const field = root.querySelector("wt-input")!;
+  expect(root.querySelector('[lang="es"].language')?.textContent).toContain(
+    t("suggestions.placeholder"),
+  );
+  expect(root.querySelector('[lang="en"].language')?.textContent).not.toContain(
+    t("suggestions.placeholder"),
+  );
+  expect(field.value).toBe("Cake");
+  expect(field.suggestion).toBe("Suggested");
+  expect(root.textContent).toContain("Was: Cakee");
+  await document.fonts.ready;
+  expect(root.querySelector('wt-input[lang="es"]')!.getBoundingClientRect().top).toBe(
+    field.getBoundingClientRect().top,
+  );
+  await userEvent.fill(field.shadowRoot!.querySelector("input")!, "Chocolate cake");
+  expect(field.suggestion).toBe("");
+  expect(drafts.personalSubmission().edits).toHaveLength(1);
+  await userEvent.click(page.getByRole("button", { name: "Undo suggestion" }));
+  expect.soft(root.activeElement).toBe(field);
+  expect(field.value).toBe("Cakee");
+  expect(drafts.personalSubmission().edits).toHaveLength(0);
+  expect(root.textContent).not.toContain("Was: Cakee");
+  expect(field.querySelector("wt-icon-button")).toBeNull();
+  expect(drafts.submission().edits).toEqual([
+    expect.objectContaining({ text: "Cakee", suggestionId: "fix" }),
+  ]);
+});
+
+it("shows every review language in pairs on desktop and a single column on a phone", async () => {
+  const item = row("one");
+  const { el } = await mountWidget<ContentTranslationWindow>(
+    "dashboard-content-translation-window",
+    {
+      rows: [item],
+      languages: config.languages,
+      anchor: "en",
+      drafts: new TranslationDrafts(config, item.cells, []),
+    },
+  );
+  const positions = () =>
+    [...el.shadowRoot!.querySelectorAll("wt-input")].map(
+      (input) => input.getBoundingClientRect().top,
+    );
+  const [main, second, third] = positions();
+  expect
+    .soft(el.shadowRoot!.querySelector("a")!.getBoundingClientRect().top)
+    .toBeLessThan(el.shadowRoot!.querySelector(".item-details")!.getBoundingClientRect().bottom);
+  expect
+    .soft(el.shadowRoot!.querySelector("a")!.getBoundingClientRect().bottom)
+    .toBeGreaterThan(el.shadowRoot!.querySelector(".item-details")!.getBoundingClientRect().top);
+  expect(second).toBe(main);
+  expect(third).toBeGreaterThan(main!);
+  el.width = "phone";
+  await el.updateComplete;
+  const phone = positions();
+  expect(phone).toHaveLength(3);
+  expect(phone[1]).toBeGreaterThan(phone[0]!);
+  expect(phone[2]).toBeGreaterThan(phone[1]!);
+});
+
+it("jumps to the first review language below the phone viewport and clears the line at the end", async () => {
+  setLocale("en-GB");
+  await page.viewport(390, 650);
+  const languages = ["en", "es", "fr", "it", "de", "pt", "nl"];
+  const settings = { ...config, languages };
+  const slow = deferred<void>(),
+    skip = deferred<void>();
+  const { el } = await mountWidget<ContentTranslationsDialog>(
+    "dashboard-content-translations-dialog",
+    {
+      open: true,
+      language: "es",
+      config: settings,
+      reviewNames: true,
+      api: {
+        getContentTranslationReferences: async () =>
+          ["001", "002"].map((id) => ({ kind: "product", id })),
+        getContentSuggestions: async () => ({ ...suggestions(), config: settings, next: null }),
+        getContentTranslationTargets: async ({
+          targets,
+          languages: shown,
+        }: {
+          targets: { id: string }[];
+          languages: string[];
+        }) => {
+          const id = targets[0]!.id;
+          if (id === "002") await skip.promise;
+          if (shown.length === 6) await slow.promise;
+          return { ...result([row(id, shown)]), config: settings };
+        },
+      } as unknown as DashboardApi,
+    },
+  );
+  const actions = el.shadowRoot!.querySelector("wt-form-actions")!;
+  await vi.waitFor(() =>
+    expect(
+      el.shadowRoot!.querySelector("wt-icon-button[data-test=previous]")?.getAttribute("icon"),
+    ).toBe("chevron-left"),
+  );
+  const item = windowFor(el).shadowRoot!;
+  const link = item.querySelector("a")!;
+  const previous = el.shadowRoot!.querySelector("[data-test=previous]")!;
+  const arrow = previous.shadowRoot!.querySelector("button")!;
+  expect(getComputedStyle(arrow).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+  expect.soft(item.textContent).toContain("Product");
+  expect
+    .soft(link.getBoundingClientRect().bottom)
+    .toBeLessThanOrEqual(previous.getBoundingClientRect().top);
+  expect.soft(Number(getComputedStyle(link).fontWeight)).toBeGreaterThan(400);
+  expect.soft(el.shadowRoot!.querySelector("wt-modal")!.heading).toBe("Review translations");
+  expect
+    .soft(
+      windowFor(el)
+        .shadowRoot!.querySelector('[role="group"][aria-label="English (main)"] wt-input')
+        ?.getAttribute("label"),
+    )
+    .toBe("Customer-facing name");
+  const jump = () => actions.shadowRoot!.querySelector("button");
+  await vi.waitFor(() => expect(jump()?.textContent).toContain("Dutch"));
+  expect(jump()!.textContent).not.toContain("English");
+  const first = jump()!.textContent.trim().split(", ")[0];
+  await userEvent.click(jump()!);
+  expect(windowFor(el).shadowRoot!.activeElement?.textContent.trim()).toBe(first);
+  await vi.waitFor(() => expect(jump()).toBeNull());
+  button(el, "skip").click();
+  await vi.waitFor(() => expect(windowFor(el).rows).toHaveLength(0));
+  const picker = el.shadowRoot!.querySelector("wt-combobox")!;
+  const list = picker.shadowRoot!;
+  list.querySelector<HTMLElement>(".trigger")!.click();
+  await vi.waitFor(() => expect(list.querySelector("[role=option]")).toBeTruthy());
+  expect.soft(el.shadowRoot!.querySelector("[data-test=loading]")).toBeTruthy();
+  skip.resolve();
+  await vi.waitFor(() => expect(windowFor(el).rows[0]?.id).toBe("002"));
+  expect.soft(list.querySelector(":popover-open")).toBeTruthy();
+  if (!list.querySelector(":popover-open")) list.querySelector<HTMLElement>(".trigger")!.click();
+  for (const length of [5, 4]) {
+    list.querySelectorAll<HTMLElement>("[role=option]")[length]!.click();
+    await vi.waitFor(() => expect(picker.values).toHaveLength(length));
+    if (length === 5) await vi.waitFor(() => expect(windowFor(el).rows).toHaveLength(0));
+    else slow.resolve();
+    expect(list.querySelector(":popover-open")).toBeTruthy();
+  }
+  await vi.waitFor(() => expect(windowFor(el)?.languages).toHaveLength(5));
+  await vi.waitFor(() => expect(windowFor(el).rows[0]?.id).toBe("002"));
+  await page.viewport(1280, 900);
 });

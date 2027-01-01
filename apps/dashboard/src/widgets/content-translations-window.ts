@@ -1,3 +1,4 @@
+import "@waitron/ui/src/components/wt-icon-button.js";
 import { photoHref, reasonHref } from "@waitron/dashboard-modules";
 import { courseAddress } from "../screens/courses-address.js";
 import { unitAddress } from "../screens/units-address.js";
@@ -161,6 +162,40 @@ export class ContentTranslationWindow extends LitElement {
         align-items: center;
         gap: var(--wt-space-3);
       }
+      :host([width="desktop"]) .row:has(.item-link) {
+        display: grid;
+        grid-template-columns: minmax(0, auto) minmax(35%, 1fr);
+        column-gap: var(--wt-space-3);
+      }
+      .staff-note,
+      .fields.review {
+        grid-column: 1 / -1;
+        margin-block-start: var(--wt-space-3);
+      }
+      .item-link {
+        font-size: var(--wt-font-size-lg);
+        font-weight: var(--wt-font-weight-bold);
+        overflow-wrap: anywhere;
+      }
+      .item-details {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--wt-space-2);
+      }
+      .item-details span {
+        font-size: var(--wt-font-size-sm);
+      }
+      .row:has(.item-link) {
+        border-block-end: 0;
+      }
+      .fields.review .language {
+        gap: var(--wt-space-2);
+      }
+      .fields.review {
+        gap: var(--wt-space-4) var(--wt-space-5);
+        align-items: start;
+      }
       :host([width="phone"]) .fields {
         grid-template-columns: minmax(0, 1fr);
       }
@@ -178,6 +213,10 @@ export class ContentTranslationWindow extends LitElement {
         gap: var(--wt-space-3);
         min-inline-size: 0;
       }
+      .staff-note {
+        color: var(--wt-color-warning);
+        overflow-wrap: anywhere;
+      }
       .image-file {
         color: var(--wt-color-text-muted);
         overflow-wrap: anywhere;
@@ -186,6 +225,7 @@ export class ContentTranslationWindow extends LitElement {
   ];
   @property({ attribute: false }) rows: readonly TranslationItem[] = [];
   @property({ attribute: false }) languages: readonly string[] = [];
+  @property({ attribute: false }) actions?: HTMLElementTagNameMap["wt-form-actions"] | null;
   @property() anchor = "";
   @property({ reflect: true }) main = "";
   @property({ reflect: true }) width: "phone" | "desktop" = "desktop";
@@ -227,8 +267,24 @@ export class ContentTranslationWindow extends LitElement {
   get hasRejectedEdits(): boolean {
     return this.rejected.size > 0;
   }
+  override disconnectedCallback(): void {
+    if (this.actions) this.actions.jumpTargets = [];
+    super.disconnectedCallback();
+  }
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    if (
+      this.actions &&
+      (changed.has("rows") ||
+        changed.has("width") ||
+        changed.has("languages") ||
+        changed.has("actions"))
+    ) {
+      this.actions.jumpTargets =
+        this.width === "phone"
+          ? [...this.renderRoot.querySelectorAll<HTMLElement>(".language > strong")]
+          : [];
+    }
     const held = this.#selection;
     this.#selection = undefined;
     if (held?.node.isConnected && held.node.getRootNode() instanceof ShadowRoot) {
@@ -295,15 +351,33 @@ export class ContentTranslationWindow extends LitElement {
     );
     this.requestUpdate();
   }
+  #restore(cell: TranslationCell): void {
+    if (this.drafts.reviewing) {
+      this.drafts.undoSuggestion(cell);
+      void this.focusCell(cell);
+    } else this.drafts.unstage(cell);
+    const rejected = new Map(this.rejected);
+    rejected.delete(translationCellKey(cell));
+    this.rejected = rejected;
+    this.dispatchEvent(
+      new CustomEvent<TranslationWindowChange>("translation-change", {
+        detail: { cell, value: this.drafts.value(cell), accepted: true },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  }
   override render() {
     if (!this.drafts) return nothing;
-    const languages = translationColumns(
-      this.languages,
-      this.anchor,
-      this.width,
-      this.focused?.language ?? null,
-      this.main || undefined,
-    );
+    const languages = this.drafts.reviewing
+      ? this.languages
+      : translationColumns(
+          this.languages,
+          this.anchor,
+          this.width,
+          this.focused?.language ?? null,
+          this.main || undefined,
+        );
     let rows = this.rows.slice(0, 50);
     const held = this.#focusedRow;
     if (this.focused && held && !rows.some((row) => rowKey(row) === rowKey(held)))
@@ -315,6 +389,10 @@ export class ContentTranslationWindow extends LitElement {
         installedContentLanguagePresentation(),
         standalone,
       );
+    const heading = (language: string) =>
+      language === this.drafts.defaultLanguage
+        ? fill("translations.main_heading", { language: columnName(language) })
+        : columnName(language);
     const mainName = columnName(this.drafts.defaultLanguage, false);
     const regionalBases = new Map(
       languages
@@ -351,8 +429,9 @@ export class ContentTranslationWindow extends LitElement {
           role="group"
           aria-label=${row.parent ? `${row.parent.name} › ${row.name}` : row.name}
         >
-          <p class="name">${row.parent ? `${row.parent.name} › ${row.name}` : row.name}</p>
+          ${this.drafts.reviewing ? nothing : html`<p class="name">${row.parent ? `${row.parent.name} › ${row.name}` : row.name}</p>`}
           <a
+            class=${this.drafts.reviewing ? "item-link" : nothing}
             href=${translationEditorHref(row)}
             aria-label=${`${this.main ? `${t(`content_gaps.kind_${row.kind}`)} · ` : ""}${fill("content_gaps.open_named", { name: row.parent && row.parent.name !== row.name ? `${row.parent.name} › ${row.name}` : row.name })}`}
             @click=${(event: MouseEvent) => {
@@ -367,14 +446,34 @@ export class ContentTranslationWindow extends LitElement {
                 }),
               );
             }}
-            >${this.main ? t(`content_gaps.kind_${row.kind}`) : t("content_gaps.open")}</a
+            >${this.drafts.reviewing ? row.name : this.main ? t(`content_gaps.kind_${row.kind}`) : t("content_gaps.open")}</a
           >
-          <div class="fields" style=${`--translation-columns: ${languages.length}`}>
+          ${
+            this.drafts.reviewing
+              ? html`<div class="item-details">
+                  <span class="image-file"
+                    >${t(`content_gaps.kind_${row.kind}`)}${row.parent && row.parent.name !== row.name ? ` · ${row.parent.name}` : nothing}</span
+                  >
+                  <slot></slot>
+                </div>`
+              : nothing
+          }
+          ${this.drafts.staffFix ? html`<div class="staff-note">${fill("suggestions.fix_internal", { wrong: this.drafts.staffFix.wrong, right: this.drafts.staffFix.right })}</div>` : nothing}
+          <div
+            class=${this.drafts.reviewing ? "fields review" : "fields"}
+            style=${`--translation-columns: ${this.drafts.reviewing ? 2 : languages.length}`}
+          >
             ${repeat(
               languages,
               (language) => language,
               (language) =>
-                html`<div class="language" lang=${language}>
+                html`<div
+                  class="language"
+                  lang=${language}
+                  role=${this.drafts.reviewing ? "group" : nothing}
+                  aria-label=${this.drafts.reviewing ? heading(language) : nothing}
+                >
+                  ${this.drafts.reviewing ? html`<strong tabindex="-1" lang=${currentLocale()}>${heading(language)}</strong>` : nothing}
                   ${
                     language === this.main && this.anchor !== this.main
                       ? html`<div class="main-reference">
@@ -401,12 +500,19 @@ export class ContentTranslationWindow extends LitElement {
                             const fault = this.errors.find(
                               (error) => translationCellKey(error.cell) === key,
                             )?.message;
-                            const active = this.drafts.origin(cell) !== null;
+                            const origin = this.drafts.origin(cell);
+                            const active = origin !== null;
+                            const undo = this.drafts.canUndoSuggestion(cell);
+                            const was = undo && this.drafts.baseline(cell)?.text;
                             const unnamedImage =
                               cell.kind === "image" && cell.effectiveDefaultText === null;
                             const secondaryLanguage = this.main && language !== this.main;
                             const base = regionalBases.get(language);
                             const baseName = base && columnName(base, false);
+                            const fieldName =
+                              row.kind === "unit"
+                                ? t(cell.field === "name" ? "units.name" : "units.abbreviation")
+                                : t("editor.customer_name");
                             const hideLabel =
                               Boolean(this.main) && this.width === "desktop" && row.kind !== "unit";
                             const needsMainImageName = secondaryLanguage && unnamedImage;
@@ -446,8 +552,9 @@ export class ContentTranslationWindow extends LitElement {
                                   name=${`translation-${cell.kind}-${cell.id}-${cell.language}-${cell.field}`}
                                   lang=${language}
                                   ?hide-label=${hideLabel}
-                                  label=${`${columnName(language)}${row.kind === "unit" ? ` · ${t(cell.field === "name" ? "units.name" : "units.abbreviation")}` : ""}`}
+                                  label=${this.drafts.reviewing ? fieldName : `${columnName(language)}${row.kind === "unit" ? ` · ${fieldName}` : ""}`}
                                   placeholder=${inherited ? "" : placeholder}
+                                  .suggestion=${undo && (origin === "suggested" || origin === "fix") ? t("suggestions.suggested") : ""}
                                   .inherited=${inherited}
                                   .value=${this.rejected.get(key) ?? this.drafts.value(cell)}
                                   .error=${fault || (this.rejected.has(key) ? t("translations.input_unavailable") : "")}
@@ -455,41 +562,49 @@ export class ContentTranslationWindow extends LitElement {
                                   @focusin=${() => this.#focus(row, cell)}
                                   @focusout=${() => this.#blur()}
                                   @wt-change=${(event: CustomEvent<{ value: string }>) => this.#edit(cell, event)}
-                                ></wt-input>
+                                >
+                                  ${
+                                    undo
+                                      ? html`<wt-icon-button
+                                          slot="end"
+                                          icon="undo"
+                                          label=${t("suggestions.undo")}
+                                          ?disabled=${this.disabled}
+                                          @click=${() => this.#restore(cell)}
+                                        ></wt-icon-button>`
+                                      : nothing
+                                  }
+                                </wt-input>
                                 ${
-                                  staged.has(key)
+                                  !this.drafts.reviewing && staged.has(key)
                                     ? html`<wt-button
                                         data-unstage=${key}
                                         variant="link"
                                         size=${this.width === "phone" ? "md" : "sm"}
                                         ?disabled=${this.disabled}
                                         aria-label=${fill("translations.unstage_named", { name: row.name, language: columnName(language), field: t(cell.field === "name" ? "units.name" : "units.abbreviation") })}
-                                        @click=${() => {
-                                          this.drafts.unstage(cell);
-                                          const rejected = new Map(this.rejected);
-                                          rejected.delete(key);
-                                          this.rejected = rejected;
-                                          this.dispatchEvent(
-                                            new CustomEvent<TranslationWindowChange>(
-                                              "translation-change",
-                                              {
-                                                detail: {
-                                                  cell,
-                                                  value: this.drafts.value(cell),
-                                                  accepted: true,
-                                                },
-                                                bubbles: true,
-                                                composed: true,
-                                              },
-                                            ),
-                                          );
-                                          this.requestUpdate();
-                                        }}
+                                        @click=${() => this.#restore(cell)}
                                         >${t("translations.unstage")}</wt-button
                                       >`
                                     : nothing
                                 }
                               </div>
+                              ${
+                                this.drafts.unnamed &&
+                                cell.field === "name" &&
+                                !this.drafts.value(cell).trim()
+                                  ? html`<div class="image-file" lang=${currentLocale()}>
+                                      ${t("suggestions.placeholder")}
+                                    </div>`
+                                  : nothing
+                              }
+                              ${
+                                was
+                                  ? html`<div class="image-file">
+                                      ${fill("suggestions.was", { name: was })}
+                                    </div>`
+                                  : nothing
+                              }
                               ${
                                 !cell.eligible
                                   ? html`<p data-unavailable=${key}>

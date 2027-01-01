@@ -30,9 +30,8 @@ import type {
   SuggestionResult,
   SuggestionPage,
 } from "./content-suggestion-types.js";
-import { POSITION, waitingNote } from "./content-translation-candidates.js";
+import { POSITION } from "./content-translation-candidates.js";
 import {
-  liveTranslationRows,
   readTranslationEditorSettings,
   readTranslationSettings,
   resolveTranslationRow,
@@ -490,14 +489,13 @@ export async function listContentSuggestions(
     query === null ||
     typeof query !== "object" ||
     Array.isArray(query) ||
-    Object.keys(query).some((key) => !["after", "configuration", "fixesOnly"].includes(key)) ||
+    Object.keys(query).some((key) => !["after", "configuration"].includes(key)) ||
     (Object.hasOwn(query, "after") &&
       (typeof query.after !== "string" ||
         !query.after.trim() ||
         query.configuration === undefined)) ||
     (Object.hasOwn(query, "configuration") &&
-      (typeof query.configuration !== "string" || !query.configuration)) ||
-    (Object.hasOwn(query, "fixesOnly") && query.fixesOnly !== true)
+      (typeof query.configuration !== "string" || !query.configuration))
   )
     invalidTranslationQuery();
   const settings = await readTranslationEditorSettings(tx, context);
@@ -526,23 +524,13 @@ export async function listContentSuggestions(
     ? read.filter((row) => row.kind !== cut.kind || row.itemId !== cut.itemId)
     : read;
   const last = rows.at(-1);
-  const counts = await tx.execute<{ count: number }>(sql`
-    select count(*) as count from content_suggestions s
-    join (${liveTranslationRows(kinds, settings)}) live
-      on live.kind = s.kind and live.id = s.item_id
-    where ${waitingNote(sql`live.name`)}
-  `);
-  const projected = await projectSuggestions(tx, rows, settings);
-  const suggestions = projected.filter(
-    (view) => !query.fixesOnly || view.fix !== null || view.placeholder,
-  );
+  const suggestions = await projectSuggestions(tx, rows, settings);
   const run = query.after === undefined ? await readSuggestionRun(tx, kinds) : undefined;
   if (run) Object.assign(run, await countOfferedSuggestions(tx, settings, kinds));
   return {
     config,
     required,
     configuration,
-    waitingFixes: counts.rows[0]!.count,
     ...(run === undefined ? {} : { run }),
     suggestions,
     next: cut && last ? suggestionRef({ kind: last.kind, id: last.itemId }) : null,
