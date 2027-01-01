@@ -118,10 +118,9 @@ export function changedRules(before: RuleDifferences, after: RuleDifferences, co
 export function contractChange(
   row: Terms,
   contracts: ContractData["contracts"],
-  profiles: ContractData["profiles"],
+  { profiles, countryCode }: ContractData,
   summary: string,
   hidePay: boolean,
-  countryCode?: string,
 ) {
   const terms = contracts.find((contract) => contract.terms.includes(row))!.terms;
   const previous = terms[terms.indexOf(row) - 1];

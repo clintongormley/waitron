@@ -913,14 +913,7 @@ export class ContractWindow extends LitElement {
                   (row) => {
                     const hide = row === shown && !this.draft.fields.wage && !this.errors.wage;
                     const summary = this.describe(hide ? { ...row, pay: null } : row);
-                    return contractChange(
-                      row,
-                      contracts,
-                      this.loaded.profiles,
-                      summary,
-                      hide,
-                      this.loaded.countryCode,
-                    );
+                    return contractChange(row, contracts, this.loaded, summary, hide);
                   },
                   (row) => {
                     this.correctionFeedback.reset();
