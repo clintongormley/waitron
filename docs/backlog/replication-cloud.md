@@ -344,9 +344,17 @@ staff with report access about the outside refund. By default it reads periods s
 remains open ([A2396](../superpowers/plans/2026-12-26-a2396-found-refunds.md)).
 The check does not look for Stripe refunds.
 **Reopen bill**, at its table or on its receipt in Bills, then **Pay**, takes such money again (A2759).
-A 5.00 refund made in SumUp's own app on a 10.00 card payment with its own receipt also stops **Print**
-while 5.00 of food is left (`advance.exceeds_bill`). Recording it as given back outside Waitron lets the
-bill print, but the closed bill then asks the guest for 5.00 they do not owe (run on `main`, 30 December 2026).
+A 5.00 refund made in SumUp's own app on a 10.00 card payment with its own receipt stops **Print** and
+**Close** on a bill never closed, while 5.00 of food is left. The next day close ends it with 10.00 filed;
+**Reopen bill** and then **Close** file 5.00, as they do on any closed bill (A2770). Recording it as given
+back outside Waitron lets the open bill print, but the closed bill then asks the guest for 5.00 they do not
+owe (run on `main`, 30 December 2026, before A2770; not run since). A closed bill nobody reopens stays filed
+too high, and the alert is the only sign. Where staff had already given the same money back on the closed
+bill, **Reopen bill** and **Close** print two more papers that cancel out. After a switch of boxes, such a
+refund found only by the replaced box leaves the reopened bill stuck: **Close** is refused and 10.00 stays
+filed for 5.00 of food (run, 1 January 2027; no way out found). Two deposits with every dish taken off and
+20.00 returned keep 3.00 filed, as after a late card refund
+([limits](fiscal.md#decisions-and-deliberate-limits)).
 A trial that counted the old box's refund on the new box (24 December 2026, not landed;
 `~/waitron-campaign-j/receipts/a1342-readback/report2`) made both boxes file a correction for the
 one refund, and the old box could then not return its records, because the database allows a SumUp

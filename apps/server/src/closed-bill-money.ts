@@ -322,7 +322,7 @@ const unfiledBackSql = sql`(coalesce((select sum(ur.applied_amount) from invoice
             join refunds ur on ur.id = ul.tender_refund_id
             where uc.original_sale_id = av.id and uc.state <> 'filed' and +ur.state = 'completed'), 0)
           + coalesce((select sum(wr.applied_amount) from refunds wr where wr.sale_id = av.id
-            and wr.late_refund_of is not null and +wr.state = 'completed' and not exists
+            and ${returnedByCardSql(sql`wr`)} and +wr.state = 'completed' and not exists
             (select 1 from invoice_correction_refunds wl where wl.tender_refund_id = wr.id)), 0))`;
 
 /** The money each of the settled bill `bill`'s advances holds over it ({@link overBillSql}), added up. */

@@ -306,7 +306,7 @@ async function reopenedBill(kind: Kind) {
       filed().reduce((sum, { total }) => sum + total, 0),
     ];
   }
-  return { id, deposit, press, count, balance, figures, filed, close, deps: () => deps };
+  return { id, deposit, press, give, count, balance, figures, filed, close, deps: () => deps };
 }
 
 /** Owed, overpaid, offered to refund from the deposit, and filed in all, in euros. */
@@ -559,6 +559,24 @@ const CASES: [name: string, bill: Kind, ...steps: (string | Figures | number)[]]
     "plates",
     "cut 3, cash 7, app refund 5, till cash 3, close",
     [0, 0, 0, 0],
+  ],
+
+  // The same on a bill never closed by staff.
+  [
+    "app 5 on an open bill, whose guest pays the rest",
+    "unpaid",
+    "app refund 5",
+    [10, 0, 5, 10],
+    "pay 10",
+    [0, 0, 5, 15],
+  ],
+  [
+    "app 5 on an open bill, then the day close, Reopen and Close",
+    "unpaid",
+    "cut 2, app refund 5, day close",
+    10,
+    "reopen, close",
+    [0, 0, 5, 5],
   ],
 
   // The late refund reaches the box that was replaced, whose records then come back to the new one.
@@ -868,6 +886,21 @@ it("leaves an app refund's correction to staff when the day close reopened the b
   expect(reopening).toMatchObject({ how: "day_close", filed: expect.any(String) });
   expect(correctionsOf(b.deposit)).toEqual([]);
   expect((await b.figures())[3]).toBe(15);
+});
+
+it.each([
+  ["an open bill", "cut 2, app refund 5", "bill.overpaid_changed"],
+  ["a closed bill", "cut 2, day close, app refund 5", "advance.taken_off_final_invoice"],
+])("refuses to give back again what the card company returned on %s", async (_, steps, code) => {
+  const b = await reopenedBill("unpaid");
+  await b.press(steps);
+  expect.soft((await b.figures())[1]).toBe(0);
+  const stored = () => at.venue.db.select().from(refunds).all();
+  const before = stored();
+  expect(await b.give("deposit", "5.00", true)).toMatchObject({ status: 409, json: { code } });
+  expect(stored()).toEqual(before);
+  if (code === "advance.taken_off_final_invoice") await b.press("reopen, close");
+  expect((await b.figures())[3]).toBe(code === "bill.overpaid_changed" ? 10 : 5);
 });
 
 it("files nothing for an app refund of a payment with no receipt of its own but the meal's difference", async () => {
