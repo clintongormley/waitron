@@ -16,7 +16,7 @@ import { createExtraList, updateExtraList } from "./extras.js";
 import { createOptionList, updateOptionList } from "./options.js";
 import { writeProductModifiers } from "./product-modifiers.js";
 import { setProductVariants } from "./variants.js";
-import { readOfferedExtraItemIds, readOfferedModifiers } from "./offered-modifiers.js";
+import { readOfferedModifiers } from "./offered-modifiers.js";
 import * as extraProjection from "./extra-projection.js";
 import * as productModifiers from "./product-modifiers.js";
 import * as optionsModule from "./options.js";
@@ -471,10 +471,10 @@ describe("an extra that is a parent with Active variants", () => {
   });
 });
 
-describe("the extras items' product ids alone", () => {
+describe("the extras items in a published document", () => {
   // Bacon is Unavailable, which a published document still lists; cheese is Inactive and olives
   // has an Active variant, which it does not.
-  it("are the items a published document lists, keyed as readOfferedModifiers keys them", async () => {
+  it("keeps unavailable items but omits inactive products and products with active variants", async () => {
     await run(async (tx) => {
       await attach(tx, ["options", "extras"]);
       await updateProduct(tx, ids.bacon, { available: false });
@@ -503,17 +503,8 @@ describe("the extras items' product ids alone", () => {
       { productId: ids.cheese, menuItemId: null },
     ];
 
-    const [itemIds, offered] = await run(async (tx) => [
-      await readOfferedExtraItemIds(tx, dishes),
-      await readOfferedModifiers(tx, dishes, { includeEveryModifierItem: true }),
-    ]);
-
-    expect(itemIds).toEqual(
-      new Map([
-        [ids.burger, [ids.bacon]],
-        [offerId, [ids.bacon]],
-        [ids.cheese, []],
-      ]),
+    const offered = await run((tx) =>
+      readOfferedModifiers(tx, dishes, { includeEveryModifierItem: true }),
     );
     expect(
       new Map(
@@ -524,14 +515,22 @@ describe("the extras items' product ids alone", () => {
           ),
         ]),
       ),
-    ).toEqual(itemIds);
+    ).toEqual(
+      new Map([
+        [ids.burger, [ids.bacon]],
+        [offerId, [ids.bacon]],
+        [ids.cheese, []],
+      ]),
+    );
   });
 
   it("gives a dish with no extras list no items", async () => {
-    const itemIds = await run((tx) =>
-      readOfferedExtraItemIds(tx, [{ productId: ids.burger, menuItemId: null }]),
+    const offered = await run((tx) =>
+      readOfferedModifiers(tx, [{ productId: ids.burger, menuItemId: null }], {
+        includeEveryModifierItem: true,
+      }),
     );
-    expect(itemIds).toEqual(new Map([[ids.burger, []]]));
+    expect(offered).toEqual(new Map([[ids.burger, []]]));
   });
 });
 

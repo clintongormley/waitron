@@ -491,9 +491,10 @@ export async function readStationDeleteRouting(tx: Transaction, stationId: strin
   const { rules, stations } = await snapshot(tx);
   const after: RoutingRules = {
     ...rules,
-    activeStationIds: new Set([...rules.activeStationIds].filter((id) => id !== stationId)),
-    cells: rules.cells.filter(
-      ({ target }) => target.kind !== "station" || target.stationId !== stationId,
+    cells: Object.freeze(
+      rules.cells.filter(
+        ({ target }) => target.kind !== "station" || target.stationId !== stationId,
+      ),
     ),
   };
   return usualRoutingMoves(tx, rules, after, stations);

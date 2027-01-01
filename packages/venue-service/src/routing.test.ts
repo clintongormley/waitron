@@ -5,7 +5,6 @@ import {
   changeReach,
   chooseMaker,
   chooseExtraMaker,
-  chooseExtraMakerBeside,
   closedSendsTo,
   followFallbacks,
   folderAncestors,
@@ -1376,35 +1375,6 @@ const chips = { productId: "chips", routedProductId: "chips", categoryId: "sides
 const cheese = { productId: "cheese", routedProductId: "cheese", categoryId: "toppings" };
 const sauce = { productId: "sauce", routedProductId: "sauce", categoryId: "sauces" };
 
-describe("chooseExtraMakerBeside", () => {
-  const dishAt = (route: RouteTarget | null) => ({
-    route,
-    decidedBy: null,
-    fallbacks: [],
-    noReplacement: route === null,
-  });
-  it("gives no extra a maker while its dish has no route", () => {
-    expect(chooseExtraMakerBeside(extrasRules, dishAt(null), chips, null, null)).toBeNull();
-  });
-  it("compares the extra's station with its dish's", () => {
-    expect(
-      chooseExtraMakerBeside(extrasRules, dishAt(station("fryer")), chips, null, null)?.outcome,
-    ).toEqual({ kind: "follows_dish" });
-    expect(
-      chooseExtraMakerBeside(extrasRules, dishAt(station("grill")), chips, null, null),
-    ).toEqual({
-      outcome: { kind: "made", stationId: "fryer" },
-      decidedBy: decidedByCell(category("sides"), null),
-      fallbacks: [],
-    });
-  });
-  it("makes an extra at its own station beside a dish with no preparation", () => {
-    expect(
-      chooseExtraMakerBeside(extrasRules, dishAt(noPreparation), chips, null, null)?.outcome,
-    ).toEqual({ kind: "made", stationId: "fryer" });
-  });
-});
-
 describe("chooseExtraMaker", () => {
   it("splits an extra off when its category's cell names another station", () => {
     expect(chooseExtraMaker(extrasRules, chips, null, null, "grill")).toEqual({
@@ -1676,8 +1646,10 @@ describe("changeReach", () => {
     extra: ProductFacts,
     zoneId: string | null,
   ) => {
-    const made = chooseExtraMakerBeside(rules, dish, extra, zoneId, null)?.outcome;
-    return made?.kind === "made" ? `made:${made.stationId}` : `follows:${targetKey(dish.route)}`;
+    if (dish.route === null) return "no route";
+    const stationId = dish.route.kind === "station" ? dish.route.stationId : null;
+    const made = chooseExtraMaker(rules, extra, zoneId, null, stationId).outcome;
+    return made.kind === "made" ? `made:${made.stationId}` : `follows:${targetKey(dish.route)}`;
   };
 
   it("holds every choice a change can move, for every address and target", () => {

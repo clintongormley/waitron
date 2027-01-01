@@ -192,40 +192,6 @@ export async function readOfferedModifiers(
   return offeredFrom(walked, facts, includeEveryModifierItem);
 }
 
-/**
- * The product ids of the extras items {@link readOfferedModifiers} offers each dish with
- * `includeEveryModifierItem`, keyed the same way, without reading what a till shows of them.
- */
-export async function readOfferedExtraItemIds(
-  tx: Transaction,
-  dishes: readonly ModifierHolder[],
-): Promise<Map<string, string[]>> {
-  const walked = await walkOfferedLists(tx, dishes);
-  const ids = extraItemIds(walked);
-  const offerable = new Set(
-    ids.length === 0
-      ? []
-      : (
-          await tx
-            .select({ id: products.id })
-            .from(products)
-            .where(offerableItems(tx, ids, true))
-        ).map((row) => row.id),
-  );
-  return new Map(
-    [...walked].map(([holder, entries]) => [
-      holder,
-      entries.flatMap((entry) =>
-        entry.kind === "extras"
-          ? entry.list.items.flatMap((item) =>
-              offerable.has(item.productId) ? [item.productId] : [],
-            )
-          : [],
-      ),
-    ]),
-  );
-}
-
 const extraItemIds = (walked: ReadonlyMap<string, WalkedList[]>) => [
   ...new Set(
     [...walked.values()].flatMap((entries) =>

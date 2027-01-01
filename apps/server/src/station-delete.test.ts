@@ -221,14 +221,24 @@ describe("permanent station deletion", () => {
   });
   it("includes where dishes go only in the allowed delete preview", async () => {
     const { v, id } = await fixture();
-    await inTx(v, async (tx) => {
+    const kitchen = await inTx(v, async (tx) => {
       const next = await createStation(tx, { name: "Kitchen" });
       await setDefaultStation(tx, next.id);
       await tx.insert(routingCells).values({ productId: v.productId("Flan"), stationId: id });
+      return next.id;
     });
+    const move = {
+      productId: v.productId("Flan"),
+      from: { kind: "station", stationId: id },
+      to: { kind: "station", stationId: kitchen },
+    };
     expect(await inTx(v, (tx) => readStationDeleteImpact(tx, id))).toMatchObject({
       refusals: [],
-      routes: [{ destination: { kind: "station", name: "Kitchen" } }],
+      routes: {
+        moves: [move, move],
+        zoneCount: 2,
+        stations: expect.arrayContaining([{ id: kitchen, name: "Kitchen" }]),
+      },
     });
     expect(await inTx(v, (tx) => deleteStation(tx, id))).not.toHaveProperty("routes");
   });

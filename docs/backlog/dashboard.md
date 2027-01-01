@@ -347,7 +347,7 @@ registered as `venue-service:week`, and the others register theirs when they exi
 - **Which dialogs take the medium height (A735, owner 2026-10-15).** These short dialogs open at
   `wt-modal`'s `height="medium"`: Add department and Add zone (Add to department shares that
   dialog), the floor plan's Add tables and Add joined table, the Edit dialog of a menu included in
-  another, the Prep stations route-change notice, the printers' Add agent and Calibrate, and
+  another, the printers' Add agent and Calibrate, and
   Pair device (Enable shares that dialog). The Units and Modifiers Delete dialogs do not: depending on
   the data they show a table or nothing, and a fixed height could squeeze the table.
 

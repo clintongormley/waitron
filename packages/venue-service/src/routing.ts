@@ -342,20 +342,6 @@ export function chooseExtraMaker(
   return { outcome, decidedBy, fallbacks };
 }
 
-/** Where an extra goes beside a dish routed as `dish`, or null while the dish has no route: its
- * extras then wait on it. */
-export function chooseExtraMakerBeside(
-  rules: RoutingRules,
-  dish: MakerChoice,
-  extra: ProductFacts,
-  zoneId: string | null,
-  moment: RoutingMoment | null,
-): ExtraChoice | null {
-  if (dish.route === null) return null;
-  const dishStationId = dish.route.kind === "station" ? dish.route.stationId : null;
-  return chooseExtraMaker(rules, extra, zoneId, moment, dishStationId);
-}
-
 export interface ChangeReach {
   readonly reachesZone: (zoneId: string | null) => boolean;
   readonly covers: (product: ProductFacts) => boolean;

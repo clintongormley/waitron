@@ -1052,7 +1052,6 @@ export class PrepStationsScreen extends LitElement {
                 if (event.target !== event.currentTarget) return;
                 const tab = PREP_TABS.find((tab) => tab === event.detail.value);
                 if (!tab || tab === this.tab) return;
-                (event.currentTarget as HTMLElementTagNameMap["wt-tabs"]).value = this.tab;
                 this.tab = tab;
                 this.#url.write({
                   dashboard: "prep-stations",

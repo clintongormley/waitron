@@ -36,7 +36,7 @@ import {
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedVenue } from "@waitron/db/testing/seed.js";
 import {
-  chooseExtraMakerBeside,
+  chooseExtraMaker,
   chooseMaker,
   selectRoutingCell,
   selectionRulesFromModel,
@@ -1137,9 +1137,10 @@ describe("extra maker resolution", () => {
       );
       const rules = await loadRoutingRules(tx, null);
       const dish = chooseMaker(rules, factsOf(f.mojito, f.mojito, f.cocktails), null, null);
+      expect(dish.route).toEqual(station(f.grill));
       expect(
         [factsOf(f.chips, f.chips, f.sides), factsOf(f.cheese, f.cheese, f.toppings)].map((extra) =>
-          chooseExtraMakerBeside(rules, dish, extra, null, null),
+          chooseExtraMaker(rules, extra, null, null, f.grill),
         ),
       ).toEqual([
         {
@@ -1154,7 +1155,7 @@ describe("extra maker resolution", () => {
         },
       ]);
     }));
-  it("gives no extra a maker while its dish's cell's station is closed with no replacement", async () =>
+  it("leaves the dish without a route when its station is closed with no replacement", async () =>
     scoped(async (tx) => {
       const f = await extrasFixture(tx);
       await setCategoryCell(tx, f.cocktails, { kind: "station", stationId: f.grill });
@@ -1168,9 +1169,6 @@ describe("extra maker resolution", () => {
       const rules = await loadRoutingRules(tx, today.businessDay);
       const dish = chooseMaker(rules, factsOf(f.mojito, f.mojito, f.cocktails), null, today.moment);
       expect(dish.route).toBeNull();
-      expect(
-        chooseExtraMakerBeside(rules, dish, factsOf(f.chips, f.chips, f.sides), null, today.moment),
-      ).toBeNull();
     }));
   it("treats a dish with no preparation as having no station when placing an extra", async () =>
     scoped(async (tx) => {
@@ -1457,7 +1455,7 @@ describe("routing from cells", () => {
       ).toEqual({ kind: "made", route: station(f.grill) });
       expect(
         [variant, factsOf(f.cheese, f.cheese, f.toppings)].map((extra) =>
-          chooseExtraMakerBeside(rules, dish, extra, f.terrace, null),
+          chooseExtraMaker(rules, extra, f.terrace, null, f.grill),
         ),
       ).toEqual([
         {
