@@ -4,13 +4,10 @@ import { addDay, businessDayAt, businessDayBounds, type BusinessDayClock } from 
 import { readHolidays } from "@waitron/venue-service";
 import { and, asc, eq, gte, inArray, sql } from "drizzle-orm";
 import { readContractPay } from "./contract-pay.js";
-import { extraHour, holidayDayPay, hoursInYear, roundCents } from "./work-cost.js";
+import { extraHour, holidayDayPay, roundCents } from "./work-cost.js";
 import { readApprovedLeave, type ApprovedDay } from "./approved-leave.js";
 import {
-  contractedWeekMinutes,
   contractHours,
-  calendarDays,
-  unroundedMinutes,
   contractParts,
   defaultDay,
   earlierFigures,
@@ -25,16 +22,9 @@ import type { ContractHours } from "./contract-hours.js";
 import { closedPayrollTotals, combineChanges, payrollAdjustments } from "./hours-totals-payroll.js";
 import { hoursDifferences } from "./hours-differences.js";
 import { difference, hoursOwed, payrollMonth, totalHours } from "./hours-owed.js";
-import type {
-  GivenMonth,
-  HoursOwed,
-  HoursOwedInput,
-  MonthlyExtras,
-  OwedMonth,
-} from "./hours-owed.js";
+import type { GivenMonth, HoursOwed, MonthlyExtras, OwedMonth } from "./hours-owed.js";
 import {
   dayInRun,
-  holidayCalculation,
   holidayBalances,
   runYear,
   yearParts,
@@ -42,7 +32,7 @@ import {
   type HolidayChange,
 } from "./hours-totals-year.js";
 import type { HolidayBooking, PersonMonth, PersonTotals, RunTotals } from "./hours-totals-types.js";
-import { fullTimeMonths, hasAllowance, monthsInYear, sum, yearLimits } from "./hours-year.js";
+import { hasAllowance, monthsInYear, sum, yearLimits } from "./hours-year.js";
 import { nightMinutes } from "./night-minutes.js";
 import type { ClosingPayroll, SavedPayroll } from "./payroll-months.js";
 import { readClosureDates, readSavedPayroll, readPayrollSources } from "./pay-period-reads.js";
@@ -439,7 +429,7 @@ function paidYear(
   };
 }
 
-function runTotals(
+export function runTotals(
   venue: Venue,
   person: Person,
   run: CountedRun,
@@ -488,7 +478,7 @@ function runTotals(
   const counted = months.filter(({ month }) => monthOf(countFrom) <= month && month <= last);
 
   const extraWorked: MonthlyExtras = new Map();
-  const input: HoursOwedInput = {
+  const input: Parameters<typeof hoursOwed>[0] = {
     today,
     ending,
     rotaUntil: venue.rotaUntil,
@@ -695,138 +685,7 @@ function hasBooking(run: Run, bookings?: readonly HolidayBooking[]) {
   );
 }
 
-export async function readSeasonContracts(
-  tx: Transaction,
-  year: number,
-  now: Date,
-  periods: readonly { start: string; end: string }[],
-) {
-  const { venue, persons } = await totalsData(tx, {
-    month: year + "-12",
-    now,
-    policy: await readPaidBreakPolicy(tx),
-  });
-  const { country, publicHolidays, data } = venue;
-  const people = persons.flatMap((person) => {
-    const { personId, leave } = person;
-    const holidays = { used: 0, total: 0, carried: 0 };
-    let missing: { unknown: number; countFrom: string } | undefined;
-    const known: { since?: string } = {};
-    const runs = person.runs.filter(
-      ({ startsOn, ending, countFrom }) =>
-        countFrom <= year + "-12-31" &&
-        startsOn <= year + "-12-31" &&
-        (!ending || ending >= year + "-01-01"),
-    );
-    if (!runs.length) return [];
-    let contractMinutes = 0;
-    let limitMinutes: number | null = null;
-    let ordinaryMinutes = 0;
-    let extraMinutes = 0;
-    const partTime = new Map<string, number>();
-    let paidOnly = true;
-    const current: { balance?: Pick<HoursOwed, "totalMinutes" | "owed"> } = {};
-    const contracts = runs.flatMap((run) => {
-      const { contracts } = run;
-      const annual = yearParts({ ...data, contracts }, personId, {
-        start: year + "-01-01",
-        end: year + 1 + "-01-01",
-      });
-      let runMinutes = 0;
-      for (const { from, before, rules } of annual) {
-        if (
-          (rules.figures ?? country.noProfile).extraHours.kind !== "paid" ||
-          hasAllowance(rules, country)
-        )
-          paidOnly = false;
-        const months = monthsInYear(year, from, before);
-        const minutes = ((hoursInYear(rules, country) ?? 0) * months) / 12;
-        runMinutes += minutes;
-        if (!rules.fullTime) {
-          const share = (rules.figures ?? country.noProfile).maxAdditionalYearBasisPoints;
-          if (share !== null) limitMinutes = (limitMinutes ?? 0) + (minutes * share) / 10000;
-        }
-      }
-      const {
-        totals: { year: annualHours, owed },
-        extraWorked,
-        counted,
-      } = runTotals(venue, person, run, year + "-12");
-      const before = Math.max(0, annualHours.beforeMinutes ?? 0);
-      extraMinutes += before;
-      ordinaryMinutes += annualHours.workedMinutes - annualHours.withoutHoursMinutes - before;
-      for (const { month, parts } of counted) {
-        if (!month.startsWith(year + "-")) continue;
-        const minutes = sum(parts, (part) => (part.fullTime ? 0 : part.workedMinutes));
-        if (minutes) partTime.set(month, (partTime.get(month) ?? 0) + minutes);
-        const extras = extraWorked.get(month)!;
-        extraMinutes += extras.counted;
-        ordinaryMinutes -= extras.over;
-      }
-      if (run.startsOn <= venue.today && (!run.ending || run.ending >= venue.today)) {
-        current.balance = { totalMinutes: owed.totalMinutes, owed: owed.owed };
-      }
-      const eligible = annual.filter(({ rules }) => rules.fullTime && hasAllowance(rules, country));
-      const last = eligible.at(-1);
-      if (last) {
-        const months = sum(eligible, ({ from, before }) => monthsInYear(year, from, before));
-        const { allowanceMinutes } = yearLimits(last.rules, country, months);
-        if (allowanceMinutes) limitMinutes = (limitMinutes ?? 0) + allowanceMinutes;
-      }
-      const { result, brought } = holidayCalculation(venue, person, run, true).holidaysOf(year);
-      if (result.unknown !== null) {
-        missing = { unknown: result.unknown, countFrom: run.countFrom };
-      }
-      holidays.used += result.taken + result.booked;
-      holidays.total += result.forYear + result.corrected;
-      const carried = sum(brought, ({ days }) => Math.max(0, days ?? 0));
-      holidays.carried += carried;
-      const weeklyMinutes = contractedWeekMinutes(annual) ?? 0;
-      if (annualHours.since) known.since = annualHours.since;
-      contractMinutes += annualHours.since
-        ? annualHours.contractMinutes
-        : Math.max(0, runMinutes - unroundedMinutes(weeklyMinutes, carried, 0, country));
-      const parts = periods.flatMap(({ start, end }) =>
-        contractParts({ ...data, contracts }, personId, { start, end: addDay(end, 1) }),
-      );
-      if (!parts.length) return [];
-      const hours = contractHours({ parts, country, publicHolidays, leave });
-      const seasons = periods.map(({ start, end }) => {
-        const lines = hours.parts.filter(({ part }) => part.from >= start && part.from <= end);
-        // Until leave has dates, weight each contract by its days in this season.
-        const days = sum(lines, ({ part }) => calendarDays(part));
-        const weekly = sum(lines, ({ part }) => part.minutesPerWeek * calendarDays(part));
-        return {
-          minutes: sum(lines, (line) => line.minutes),
-          perDay: days ? unroundedMinutes(weekly / days, 1, 0, country) : 0,
-        };
-      });
-      return [{ personId, seasons, unbooked: Math.max(0, result.left) }];
-    });
-    return [
-      {
-        contracts,
-        person: {
-          personId,
-          holidays: { ...holidays, ...missing },
-          ...known,
-          fullTimeMonths: fullTimeMonths(country, partTime),
-          ordinaryMinutes,
-          extraMinutes,
-          balance: paidOnly && !current.balance?.totalMinutes ? null : (current.balance ?? null),
-          contractMinutes: Math.round(contractMinutes),
-          limitMinutes: limitMinutes === null ? null : Math.round(limitMinutes),
-        },
-      },
-    ];
-  });
-  return {
-    contracts: people.flatMap(({ contracts }) => contracts),
-    people: people.map(({ person }) => person),
-  };
-}
-
-async function totalsData(
+export async function totalsData(
   tx: Transaction,
   input: Parameters<typeof readHoursHistory>[1],
   holidaysOnly = false,
