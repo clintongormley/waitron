@@ -9,6 +9,7 @@ import {
 import { AppError, isAppError } from "@waitron/shared";
 import { holdsPayment } from "./bill-payment-rows.js";
 import { readBillEditState } from "./bill-editing.js";
+import { isLeftUnpaid } from "./bill-reopen-state.js";
 import { refuseUnreopenable } from "./bill-reopen.js";
 import { readOrderInvoice } from "./cancel-credit.js";
 import { paidUncorrected } from "./day-close-reopened.js";
@@ -97,7 +98,8 @@ export async function readBillReopening(
     const clearOfHandover =
       partyId !== null ||
       (found.status === "settled" &&
-        (found.collectedAt !== null || (!found.kitchenTicketed && found.scheduled === null)));
+        (found.collectedAt !== null || (!found.kitchenTicketed && found.scheduled === null))) ||
+      (await isLeftUnpaid(tx, billId));
     const mayReopen = clearOfHandover && (await reopenable(tx, billId));
     return {
       reopened: false,

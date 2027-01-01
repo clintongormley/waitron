@@ -458,11 +458,15 @@ describe("a new dish on a reopened bill whose receipt is from an earlier day", (
     expect(
       venue().db.get(sql`select source from sales where working_order_id = ${bill.tabId}`),
     ).toEqual({ source: "business_day_close" });
+
+    ok(await reopenInPlace(venue(), bill.tabId, { approver: settled.ADMIN_PIN() }));
     const before = written(bill);
 
-    expect(
-      await reopenInPlace(venue(), bill.tabId, { approver: settled.ADMIN_PIN() }),
-    ).toMatchObject({ status: 409, json: { code: "bill.left_unpaid" } });
+    // The day close freed its table.
+    expect(await save(bill, [newDish()])).toMatchObject({
+      status: 409,
+      json: { code: "party.not_open" },
+    });
     expect(written(bill)).toEqual(before);
   });
 

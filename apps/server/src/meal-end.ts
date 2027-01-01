@@ -4,6 +4,7 @@ import {
   invoiceDeliveries,
   orderGroups,
   ticketItems,
+  standingDeparture,
   unpaidDepartures,
   workingOrderLines,
   workingOrders,
@@ -283,7 +284,7 @@ async function readFamilyBill(tx: Transaction, partyId: string, billId: string) 
       delivery: workingOrders.invoiceDelivery,
     })
     .from(workingOrders)
-    .leftJoin(unpaidDepartures, eq(unpaidDepartures.workingOrderId, workingOrders.id))
+    .leftJoin(unpaidDepartures, standingDeparture(unpaidDepartures, workingOrders.id))
     .leftJoin(workingOrderLines, eq(workingOrderLines.workingOrderId, workingOrders.id))
     .where(
       and(

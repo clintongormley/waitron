@@ -8,6 +8,7 @@ import {
   kitchenCourses,
   parties,
   lineServiceCancellations,
+  standingDeparture,
   unpaidDepartures,
   persons,
   devices,
@@ -26,7 +27,7 @@ import {
   perDishOptionQuantity,
   type HardwareUnit,
 } from "@waitron/shared";
-import { inArray, and, eq, ne, asc, isNull, sql, or, type SQL, notInArray } from "drizzle-orm";
+import { inArray, and, eq, ne, asc, isNull, sql, or, type SQL } from "drizzle-orm";
 import { initiatedItem, type KitchenPhase, initiatedAt, kitchenPhase } from "./kitchen-phase.js";
 import { leftToServe, type TicketState } from "./kitchen-ticket-state.js";
 import { courseForTill, readCourseFireNowZones } from "./kitchen.js";
@@ -512,10 +513,8 @@ export interface CurrentOrders {
 export function onShownBill(): SQL {
   return and(
     ne(workingOrders.status, "abandoned"),
-    notInArray(
-      workingOrders.id,
-      sql`(select ${unpaidDepartures.workingOrderId} from ${unpaidDepartures})`,
-    ),
+    sql`not exists (select 1 from ${unpaidDepartures}
+      where ${standingDeparture(unpaidDepartures, workingOrders.id)})`,
   )!;
 }
 /**

@@ -4,6 +4,7 @@ import {
   billReopenings,
   parties,
   sales,
+  standingDeparture,
   unpaidDepartures,
   workingOrders,
   type Transaction,
@@ -12,14 +13,14 @@ import { AppError, saleId as brandSaleId, type SaleId, type TableSignal } from "
 import "./errors.js";
 
 /**
- * Whether a Reopen bill request names a table or the counter for the reopened bill, which a bill
+ * Whether a `/split-after-print` request names a table or the counter for the reopened bill, which a bill
  * left unpaid needs once its party has closed and any other bill refuses. `"either"` asks only
  * whether the bill can be reopened at its own table or onto one of those.
  */
 export type ReopenPlace = "named" | "unnamed" | "either";
 
 /**
- * Why Reopen bill refuses the bill `workingOrderId`, of the party `partyId` and printed as
+ * Why `/split-after-print` refuses the bill `workingOrderId`, of the party `partyId` and printed as
  * `invoiceId`, for the bill's own state and `place`; undefined when they admit it. Refusals staff
  * can clear and then reopen (a payment under way, a refund pending, dishes not served) are not read
  * here.
@@ -43,7 +44,7 @@ export async function billReopenRefusal(
 }
 
 /** Whether the bill `workingOrderId` was left unpaid and its party `partyId` has since closed: the
- * one bill Reopen bill takes onto a table or the counter the request names. */
+ * one bill `/split-after-print` takes onto a table or the counter the request names. */
 export async function leftUnpaidPartyClosed(
   tx: Transaction,
   workingOrderId: string,
@@ -53,16 +54,16 @@ export async function leftUnpaidPartyClosed(
     .select({ partyState: parties.state })
     .from(unpaidDepartures)
     .innerJoin(parties, eq(parties.id, partyId))
-    .where(eq(unpaidDepartures.workingOrderId, workingOrderId));
+    .where(standingDeparture(unpaidDepartures, workingOrderId));
   return departure !== undefined && departure.partyState !== "open";
 }
 
-/** Whether an unpaid departure was recorded for the bill. */
+/** Whether the bill is left unpaid ({@link standingDeparture}). */
 export async function isLeftUnpaid(tx: Transaction, billId: string): Promise<boolean> {
   const [departure] = await tx
     .select({ id: unpaidDepartures.id })
     .from(unpaidDepartures)
-    .where(eq(unpaidDepartures.workingOrderId, billId));
+    .where(standingDeparture(unpaidDepartures, billId));
   return departure !== undefined;
 }
 

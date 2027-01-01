@@ -7,6 +7,8 @@ import {
   lineServiceCancellations,
   nowIso,
   orderGroups,
+  reopeningsByPerson,
+  standingDeparture,
   ticketItems,
   unpaidDepartures,
   workingOrderLines,
@@ -156,7 +158,7 @@ export async function recordUnpaidDeparture(
   if (issued === undefined && (await ordersWithUnfiredDish(tx, [req.billId])).has(req.billId))
     throw new AppError("unpaid_departure.unfired_dishes", { workingOrderId: req.billId });
   await refuseBillPaymentInFlight(tx, req.billId, bill.status);
-  // Left unpaid, the bill could not take the correction, which would then never file.
+  // Filing the correction reopens the bill in a person's name, so it would stop reading as left unpaid.
   if (issued !== undefined) await refuseWhileAdvanceCorrectionOpen(tx, req.billId);
   if (await isCancelled(tx, req.billId))
     throw new AppError("unpaid_departure.nothing_outstanding", { partyId });
@@ -239,7 +241,8 @@ export async function leaveUnpaid(
 ): Promise<{ state: "open" | "closed"; departures: RecordedDeparture[] }> {
   const { bill, saleId, due, partyId, expectedEdits, operatorId } = left;
   const billId = bill.workingOrderId;
-  // Written before the kitchen stop's cancellations: `servedOrCharged` compares the two times.
+  // Written before the kitchen stop, which gives its cancellations this row's time, and before the
+  // stamp below: `servedOrCharged` compares the times.
   const departures =
     decimalToCents(due) === 0
       ? []
@@ -312,7 +315,8 @@ export async function leaveUnpaid(
 }
 
 /** Takes the bills' unserved dishes off service: those with a fired kitchen item not `madeHere`, or
- * with `everyDish` all of them, correcting the hold paper of the held ones. */
+ * with `everyDish` all of them, correcting the hold paper of the held ones. On a bill `operatorId`
+ * left unpaid they carry the departure's own time, which is how `servedOrCharged` knows them. */
 export async function stopDepartureKitchen(
   tx: Transaction,
   cfg: TradingContext,
@@ -390,6 +394,7 @@ export async function stopDepartureKitchen(
   for (const billId of cancelledBillIds) {
     const selected = families.filter(({ dish }) => dish.workingOrderId === billId);
     await enqueueServiceCancellation(tx, cfg, billId, selected, work, undefined, hold);
+    const stoppedAt = (await departedAt(tx, billId, operatorId)) ?? nowIso();
     for (const family of selected)
       await writeServiceCancellations(
         tx,
@@ -398,9 +403,27 @@ export async function stopDepartureKitchen(
         (work.get(family.dish.id) ?? []).some(
           (item) => (everyDish || remote.has(item.workingOrderLineId)) && isStarted(item.state),
         ),
+        // A row that already holds a kept charge keeps its time, so it still counts as charged.
+        family.prior?.cancelledAt ?? stoppedAt,
       );
   }
   return { kitchenBillIds, cancelledBillIds };
+}
+
+/** When `personId` recorded the bill as left unpaid, if it still is. */
+async function departedAt(
+  tx: Transaction,
+  billId: string,
+  personId: string | undefined,
+): Promise<string | undefined> {
+  if (personId === undefined) return undefined;
+  const [departure] = await tx
+    .select({ at: unpaidDepartures.recordedAt })
+    .from(unpaidDepartures)
+    .where(
+      and(standingDeparture(unpaidDepartures, billId), eq(unpaidDepartures.recordedBy, personId)),
+    );
+  return departure?.at;
 }
 
 export async function insertDeparture(
@@ -427,6 +450,7 @@ export async function insertDeparture(
       saleId,
       amount: decimalToCents(amount),
       recordedAt: nowIso(),
+      reopenings: reopeningsByPerson(workingOrderId),
     })
     .returning({ id: unpaidDepartures.id });
   await completePrepaidBooking(tx, workingOrderId);

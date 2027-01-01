@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "5fde5e34-e6eb-4859-99b9-873105e27919",
+  "id": "831386a0-ed59-4d0c-9f0a-a05b9494e61d",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -12837,13 +12837,21 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
+        },
+        "reopenings": {
+          "name": "reopenings",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
         }
       },
       "indexes": {
         "unpaid_departures_working_order_key": {
           "name": "unpaid_departures_working_order_key",
           "columns": [
-            "working_order_id"
+            "working_order_id",
+            "reopenings"
           ],
           "isUnique": true
         }
@@ -12934,6 +12942,10 @@
         "unpaid_departures_amount_ck": {
           "name": "unpaid_departures_amount_ck",
           "value": "\"unpaid_departures\".\"amount\" > 0"
+        },
+        "unpaid_departures_reopenings_ck": {
+          "name": "unpaid_departures_reopenings_ck",
+          "value": "typeof(\"unpaid_departures\".\"reopenings\") = 'integer' and \"unpaid_departures\".\"reopenings\" >= 0"
         },
         "unpaid_departures_person_ck": {
           "name": "unpaid_departures_person_ck",

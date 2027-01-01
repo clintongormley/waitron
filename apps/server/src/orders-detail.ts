@@ -24,6 +24,7 @@ import {
   billPayments,
   refunds as refundRows,
   parties,
+  standingDeparture,
   unpaidDepartures,
   receiptReprints,
   printJobs,
@@ -897,7 +898,7 @@ async function readDeparture(tx: Transaction, billId: string): Promise<OrderDepa
       amount: unpaidDepartures.amount,
     })
     .from(unpaidDepartures)
-    .where(eq(unpaidDepartures.workingOrderId, billId));
+    .where(standingDeparture(unpaidDepartures, billId));
   if (departure === undefined) return null;
   const names = await tx
     .select({ id: persons.id, name: persons.displayName })

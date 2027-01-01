@@ -17,6 +17,7 @@ import {
   appendOrderAmendment,
   ticketItems,
   readOrderPlaces,
+  standingDeparture,
   unpaidDepartures,
 } from "@waitron/db";
 import type { TrustedClock } from "@waitron/fiscal";
@@ -593,7 +594,8 @@ export async function listCounterWaiting(deps: WorkingOrderDeps): Promise<Counte
     const waitingIds = sql`(
       select ${workingOrders.id} from ${workingOrders}
       where ${workingOrders.status} = ${"placed"} and ${atCounter}
-        and ${workingOrders.id} not in (select ${unpaidDepartures.workingOrderId} from ${unpaidDepartures})
+        and not exists (select 1 from ${unpaidDepartures}
+          where ${standingDeparture(unpaidDepartures, workingOrders.id)})
       union all
       select ${workingOrders.id} from ${workingOrders} indexed by working_orders_uncollected_idx
       where ${workingOrders.collectedAt} is null and ${workingOrders.status} <> 'abandoned'

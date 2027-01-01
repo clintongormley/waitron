@@ -1151,10 +1151,16 @@ for (const locale of ["en", "es"] as const) {
       });
       for (const name of ["sale_id", "tender_id"])
         refundRows.columns.find((column) => column.name === name)!.notnull = 0;
+      const departures = expected[phase].tables.unpaid_departures!;
       for (const name of ["party_id", "recorded_by", "authorized_by"])
-        expected[phase].tables.unpaid_departures!.columns.find(
-          (column) => column.name === name,
-        )!.notnull = 0;
+        departures.columns.find((column) => column.name === name)!.notnull = 0;
+      departures.columns.push({
+        name: "reopenings",
+        type: "INTEGER",
+        notnull: 1,
+        dflt_value: null,
+        pk: 0,
+      });
       const incidentRows = expected[phase].tables.incidents!;
       expect(incidentRows.rows).toEqual({});
       incidentRows.columns.splice(

@@ -1,4 +1,5 @@
 import {
+  standingDeparture,
   type Transaction,
   workingOrders,
   tableInService,
@@ -249,7 +250,8 @@ export async function listTablesWithState(
       join family f on f.root = pt.party_id
       join working_orders wo
         on wo.party_id = f.id and wo.status <> 'abandoned'
-        and wo.id not in (select working_order_id from unpaid_departures)
+        and not exists (select 1 from unpaid_departures ud
+          where ${standingDeparture(sql`ud`, sql`wo.id`)})
       left join working_order_lines wol
         on wol.working_order_id = wo.id
       left join ticket_items ti

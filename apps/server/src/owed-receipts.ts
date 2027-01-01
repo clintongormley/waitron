@@ -121,7 +121,8 @@ export function listableDocument(q: Transaction, saleId: SQLiteColumn): SQL {
 }
 
 /**
- * Whether a person's unpaid departure left the sale's bill owing, which delivered its receipt then.
+ * Whether a person's unpaid departure ever left the sale's bill owing, reopened since or not, which
+ * delivered its receipt then.
  * The day close's, naming nobody, may not have. `saleId` names `sales.id` or a column equal to it,
  * and the caller's query has `sales` in its FROM.
  */

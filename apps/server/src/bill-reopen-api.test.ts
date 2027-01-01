@@ -13,6 +13,7 @@ import { createPinThrottle } from "@waitron/identity";
 import { AppError, saleId as brandSaleId } from "@waitron/shared";
 import { readBillEditState } from "./bill-editing.js";
 import { reopenBill } from "./bill-reopen.js";
+import { isLeftUnpaid } from "./bill-reopen-state.js";
 import * as kitchenNotes from "./order-kitchen-note.js";
 import * as partyBills from "./till-party-bills.js";
 import { TradingAdmission } from "./trading-admission.js";
@@ -350,23 +351,32 @@ describe("POST /api/working-orders/:id/reopen", () => {
     });
   });
 
-  it("refuses a bill left unpaid, its party closed or still open", async () => {
-    const party = await departed(venue, TORTE);
-    const refusal = { status: 409, code: "bill.left_unpaid" };
-    const partyState = async () =>
-      (
-        await inTx(venue, (tx) =>
-          tx.select({ state: parties.state }).from(parties).where(eq(parties.id, party.partyId)),
-        )
-      )[0]!.state;
-    expect(await partyState()).toBe("closed");
-    await expectRefused(party.tabId, () => reopen(party.tabId), refusal);
-    venue.db.run(
-      sql`update parties set state = 'open', closed_at = null where id = ${party.partyId}`,
-    );
-    expect(await partyState()).toBe("open");
-    await expectRefused(party.tabId, () => reopen(party.tabId), refusal);
-  });
+  it.each([
+    ["closed", { atTable: false }],
+    ["open", {}],
+  ] as const)(
+    "reopens a bill left unpaid as the same bill, its party %s",
+    async (state, atTable) => {
+      const party = await departed(venue, TORTE);
+      if (state === "open")
+        venue.db.run(
+          sql`update parties set state = 'open', closed_at = null where id = ${party.partyId}`,
+        );
+      const [stored] = await inTx(venue, (tx) =>
+        tx.select({ state: parties.state }).from(parties).where(eq(parties.id, party.partyId)),
+      );
+      expect(stored!.state).toBe(state);
+      expect(await inTx(venue, (tx) => isLeftUnpaid(tx, party.tabId))).toBe(true);
+      const before = filed();
+
+      const { status, json } = await reopen(party.tabId);
+
+      expect(status, JSON.stringify(json)).toBe(200);
+      expect(json).toMatchObject({ workingOrderId: party.tabId, status: "open", ...atTable });
+      expect("atTable" in json).toBe("atTable" in atTable);
+      expect(filed()).toEqual(before);
+    },
+  );
 
   it("refuses a bill copied from the old box until staff answer whether its table paid there", async () => {
     const party = await printedTableBill();

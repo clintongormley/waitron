@@ -1,5 +1,5 @@
 import { and, eq, isNull } from "drizzle-orm";
-import { sales, unpaidDepartures, type Transaction } from "@waitron/db";
+import { sales, standingDeparture, unpaidDepartures, type Transaction } from "@waitron/db";
 import { thisInstallation } from "./owed-receipts.js";
 import { servedOrCharged } from "./served-dishes.js";
 
@@ -12,7 +12,7 @@ export async function leftUnservedByDayClose(tx: Transaction, billId: string, no
     .innerJoin(sales, eq(sales.id, unpaidDepartures.saleId))
     .where(
       and(
-        eq(unpaidDepartures.workingOrderId, billId),
+        standingDeparture(unpaidDepartures, billId),
         isNull(unpaidDepartures.recordedBy),
         thisInstallation(nodeId),
       ),

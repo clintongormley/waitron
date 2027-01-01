@@ -381,7 +381,8 @@ export async function prepareCloseWithoutPaying(
   );
   await refuseBillPaymentInFlight(tx, billId, bill.status);
   const issued = (await readIssuedSales(tx, [billId])).get(billId);
-  // Closed first, the bill could not take the correction, which would then never file.
+  // Closed first, a cancelled bill could not take the correction, and one left unpaid would stop
+  // reading as left.
   if (issued !== undefined) await refuseWhileAdvanceCorrectionOpen(tx, billId);
   const money = await readPaid(tx, billId);
   // A cancel opened from Find a bill does not go on to a refund.

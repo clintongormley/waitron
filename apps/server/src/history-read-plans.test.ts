@@ -261,7 +261,17 @@ describe("current service reads with collected history", () => {
     )!;
     const plan = discovery.details.join("\n");
     expect(plan).not.toMatch(/SCAN working_order_lines\b/);
-    expect(plan).not.toContain("CORRELATED SCALAR SUBQUERY");
+    const perBill = plan.match(/CORRELATED SCALAR SUBQUERY[^]*?(?=\nUNION ALL|$)/g) ?? [];
+    expect(perBill.map((lookups) => lookups.replace(/(?<=SUBQUERY) \d+/g, "").split("\n"))).toEqual(
+      [
+        [
+          "CORRELATED SCALAR SUBQUERY",
+          "SEARCH unpaid_departures USING COVERING INDEX unpaid_departures_working_order_key (working_order_id=? AND reopenings=?)",
+          "CORRELATED SCALAR SUBQUERY",
+          "SEARCH br USING INDEX bill_reopenings_working_order_idx (working_order_id=?)",
+        ],
+      ],
+    );
     expect(plan).not.toMatch(
       /SCAN working_orders\b(?! USING INDEX working_orders_uncollected_idx)/,
     );
