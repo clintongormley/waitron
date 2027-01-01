@@ -5,7 +5,15 @@ export const translationDialogStyles = css`
     display: block;
     min-inline-size: 0;
   }
+  wt-modal[data-review-names][height="medium"] {
+    --wt-modal-medium-height: 740px;
+  }
+  .position wt-icon-button::part(button) {
+    background: transparent;
+    border-color: transparent;
+  }
   .position {
+    white-space: nowrap;
     display: flex;
     align-items: center;
     gap: var(--wt-space-2);

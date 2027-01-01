@@ -186,7 +186,14 @@ export class ContentTranslationWindow extends LitElement {
       .item-details span {
         font-size: var(--wt-font-size-sm);
       }
+      .row:has(.item-link) {
+        border-block-end: 0;
+      }
+      .fields.review .language {
+        gap: var(--wt-space-2);
+      }
       .fields.review {
+        gap: var(--wt-space-4) var(--wt-space-5);
         align-items: start;
       }
       :host([width="phone"]) .fields {

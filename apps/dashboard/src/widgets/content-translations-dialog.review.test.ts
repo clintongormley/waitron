@@ -1125,7 +1125,8 @@ it("jumps to the first review language below the phone viewport and clears the l
   await page.viewport(390, 650);
   const languages = ["en", "es", "fr", "it", "de", "pt", "nl"];
   const settings = { ...config, languages };
-  const slow = deferred<void>();
+  const slow = deferred<void>(),
+    skip = deferred<void>();
   const { el } = await mountWidget<ContentTranslationsDialog>(
     "dashboard-content-translations-dialog",
     {
@@ -1134,15 +1135,21 @@ it("jumps to the first review language below the phone viewport and clears the l
       config: settings,
       reviewNames: true,
       api: {
-        getContentTranslationReferences: async ({ languages: shown }: { languages: string[] }) => {
-          if (shown.length === 6) await slow.promise;
-          return [{ kind: "product", id: "001" }];
-        },
+        getContentTranslationReferences: async () =>
+          ["001", "002"].map((id) => ({ kind: "product", id })),
         getContentSuggestions: async () => ({ ...suggestions(), config: settings, next: null }),
-        getContentTranslationTargets: async () => ({
-          ...result([row("001", languages)]),
-          config: settings,
-        }),
+        getContentTranslationTargets: async ({
+          targets,
+          languages: shown,
+        }: {
+          targets: { id: string }[];
+          languages: string[];
+        }) => {
+          const id = targets[0]!.id;
+          if (id === "002") await skip.promise;
+          if (shown.length === 6) await slow.promise;
+          return { ...result([row(id, shown)]), config: settings };
+        },
       } as unknown as DashboardApi,
     },
   );
@@ -1155,6 +1162,8 @@ it("jumps to the first review language below the phone viewport and clears the l
   const item = windowFor(el).shadowRoot!;
   const link = item.querySelector("a")!;
   const previous = el.shadowRoot!.querySelector("[data-test=previous]")!;
+  const arrow = previous.shadowRoot!.querySelector("button")!;
+  expect(getComputedStyle(arrow).backgroundColor).toBe("rgba(0, 0, 0, 0)");
   expect.soft(item.textContent).toContain("Product");
   expect
     .soft(link.getBoundingClientRect().bottom)
@@ -1175,16 +1184,25 @@ it("jumps to the first review language below the phone viewport and clears the l
   await userEvent.click(jump()!);
   expect(windowFor(el).shadowRoot!.activeElement?.textContent.trim()).toBe(first);
   await vi.waitFor(() => expect(jump()).toBeNull());
+  button(el, "skip").click();
+  await vi.waitFor(() => expect(windowFor(el).rows).toHaveLength(0));
   const picker = el.shadowRoot!.querySelector("wt-combobox")!;
   const list = picker.shadowRoot!;
   list.querySelector<HTMLElement>(".trigger")!.click();
   await vi.waitFor(() => expect(list.querySelector("[role=option]")).toBeTruthy());
+  expect.soft(el.shadowRoot!.querySelector("[data-test=loading]")).toBeTruthy();
+  skip.resolve();
+  await vi.waitFor(() => expect(windowFor(el).rows[0]?.id).toBe("002"));
+  expect.soft(list.querySelector(":popover-open")).toBeTruthy();
+  if (!list.querySelector(":popover-open")) list.querySelector<HTMLElement>(".trigger")!.click();
   for (const length of [5, 4]) {
     list.querySelectorAll<HTMLElement>("[role=option]")[length]!.click();
     await vi.waitFor(() => expect(picker.values).toHaveLength(length));
-    if (length === 4) slow.resolve();
+    if (length === 5) await vi.waitFor(() => expect(windowFor(el).rows).toHaveLength(0));
+    else slow.resolve();
     expect(list.querySelector(":popover-open")).toBeTruthy();
   }
   await vi.waitFor(() => expect(windowFor(el)?.languages).toHaveLength(5));
+  await vi.waitFor(() => expect(windowFor(el).rows[0]?.id).toBe("002"));
   await page.viewport(1280, 900);
 });

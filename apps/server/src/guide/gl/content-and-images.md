@@ -110,7 +110,7 @@ corresponda se tamén queres substituír traducións ou corrixir nomes no idioma
 
 Escolle **Revisa** para ver un elemento de cada vez. En **Idiomas**, escolle que traducións
 queres ver xunto ao idioma principal. Edita a suxestión en morado ou preme a frecha para
-recuperar o nome anterior. **Gardar e seguinte** garda os nomes do elemento nos idiomas visibles.
+recuperar o nome anterior. **Garda e seguinte** garda os nomes do elemento nos idiomas visibles.
 **Omite** deixa as suxestións pendentes. Para corrixir un nome do persoal, preme o nome do
 elemento para abrilo.
 

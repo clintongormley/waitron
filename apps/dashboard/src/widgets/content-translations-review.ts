@@ -45,6 +45,7 @@ export async function openTranslationReview(
         0,
         refs.findIndex((ref) => ref.kind === item?.kind && ref.id === item.id),
       ),
+    target: (index: number) => refs[index],
     total: refs.length,
     async save(batch: TranslationBatch) {
       const result = await writer.saveContentTranslations(batch);

@@ -9,7 +9,7 @@ import { codeMessage } from "../i18n/codes.js";
 import { numberFormat } from "@waitron/shared";
 import { currentLocale, fill, t } from "../i18n/t.js";
 
-const formatCount = (value: number) =>
+export const formatCount = (value: number) =>
   numberFormat(currentLocale(), { useGrouping: true }).format(value);
 
 export type SuggestionService = "on" | "off" | "not_connected";

@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { LitElement, html } from "lit";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { LeaveController } from "@waitron/ui";
 import type { ContentSuggestionView, DashboardApi } from "../api/client.js";
 import type {
@@ -503,6 +503,7 @@ function reviewApi() {
 }
 
 it("reviews one item, prompts only for typing, and saves only on Save and next", async () => {
+  await page.viewport(1280, 900);
   setLocale("en-GB");
   const api = reviewApi();
   const { app, form } = await mountWith(api, true);
@@ -511,6 +512,7 @@ it("reviews one item, prompts only for typing, and saves only on Save and next",
     root.querySelector<HTMLElementTagNameMap["wt-button"]>(`[data-test=${name}]`)!;
   const current = () =>
     root.querySelector("dashboard-content-translation-window")!.rows.map(({ id }) => id);
+  expect(root.querySelector("wt-modal")!.height).toBe("medium");
   expect(current()).toEqual(["dish"]);
   expect(button("previous").disabled).toBe(true);
   expect(field(form).value).toBe("Soup");
@@ -550,7 +552,12 @@ it("retries the next read without resending the saved name", async () => {
   const { form } = await mountWith(api, true);
   const root = form.shadowRoot!;
   vi.mocked(api.getContentTranslationTargets).mockRejectedValueOnce({ code: "connection.failed" });
-  root.querySelector<HTMLElement>("wt-button[data-test=save]")!.click();
+  const saving = root.querySelector<HTMLElementTagNameMap["wt-button"]>(
+    "wt-button[data-test=save]",
+  )!;
+  saving.click();
+  await form.updateComplete;
+  expect.soft(saving.loading).toBe(true);
   await vi.waitFor(() => expect(root.querySelector("[data-test=read-error]")).toBeTruthy());
   expect(root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=skip]")!.disabled).toBe(
     true,
