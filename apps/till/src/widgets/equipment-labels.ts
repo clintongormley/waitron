@@ -18,7 +18,7 @@ function optionLabel(item: EquipmentItem): string {
   return item.name;
 }
 
-/** A printer's paper and state; only an A4 printer is ever switched off. */
+/** A printer's paper and state; only an A4 printer is called switched off. */
 function printerTrailing(item: EquipmentItem | null | undefined): string {
   let state: PrinterState | undefined;
   if (item?.kind === "a4" && !item.available) state = "switched_off";
