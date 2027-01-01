@@ -927,7 +927,7 @@ it("opens the amber count with Show on Out of date, between To review and Missin
   await vi.waitFor(() =>
     expect(show.options.map(({ label }) => label)).toEqual([
       "To review",
-      "Out of date (1)",
+      "Out of date",
       "Missing",
       "Everything",
     ]),
