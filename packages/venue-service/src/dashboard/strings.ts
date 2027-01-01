@@ -471,8 +471,8 @@ const en = {
   "prep.delete_station_unsent_lines": "{count} unsent order lines return to normal routing.",
   "prep.delete_station_draft_lines_one": "1 draft line returns to normal routing.",
   "prep.delete_station_draft_lines": "{count} draft lines return to normal routing.",
-  "prep.delete_station_printers_one": "{names}",
-  "prep.delete_station_printers": "{names}",
+  "prep.delete_station_printers_one": "{names} will stop printing tickets for this station.",
+  "prep.delete_station_printers": "{names} will stop printing tickets for this station.",
   "prep.delete_station_made_here_one": "Made here on {names}",
   "prep.delete_station_made_here": "Made here on {names}",
   "prep.delete_station_routing_cells_one": "1 normal routing rule",
@@ -481,8 +481,9 @@ const en = {
   "prep.delete_station_routing_periods": "{count} period routing rules",
   "prep.delete_station_last_orders_one": "Last orders for 1 period",
   "prep.delete_station_last_orders": "Last orders for {count} periods",
-  "prep.delete_station_profile_screens_one": "off the {names} profile",
-  "prep.delete_station_profile_screens": "off the {names} profiles",
+  "prep.delete_station_profile_screens_one":
+    "Devices with the {names} profile will stop showing it.",
+  "prep.delete_station_profile_screens": "Devices with the {names} profiles will stop showing it.",
   "prep.delete_station_staff_roles_one": "off the {names} staff role",
   "prep.delete_station_staff_roles": "off the {names} staff roles",
   "prep.delete_station_daily_states_one": "1 daily station setting",
@@ -1562,8 +1563,8 @@ const es: Record<keyof typeof en, string> = {
     "{count} líneas de pedidos sin enviar vuelven al enrutamiento normal.",
   "prep.delete_station_draft_lines_one": "1 línea de borrador vuelve al enrutamiento normal.",
   "prep.delete_station_draft_lines": "{count} líneas de borradores vuelven al enrutamiento normal.",
-  "prep.delete_station_printers_one": "{names}",
-  "prep.delete_station_printers": "{names}",
+  "prep.delete_station_printers_one": "{names} dejará de imprimir comandas para esta estación.",
+  "prep.delete_station_printers": "{names} dejarán de imprimir comandas para esta estación.",
   "prep.delete_station_made_here_one": "Hecho aquí en {names}",
   "prep.delete_station_made_here": "Hecho aquí en {names}",
   "prep.delete_station_routing_cells_one": "1 regla de enrutamiento normal",
@@ -1572,8 +1573,10 @@ const es: Record<keyof typeof en, string> = {
   "prep.delete_station_routing_periods": "{count} reglas de enrutamiento por periodo",
   "prep.delete_station_last_orders_one": "últimos pedidos de 1 periodo",
   "prep.delete_station_last_orders": "últimos pedidos de {count} periodos",
-  "prep.delete_station_profile_screens_one": "del perfil {names}",
-  "prep.delete_station_profile_screens": "de los perfiles {names}",
+  "prep.delete_station_profile_screens_one":
+    "Los dispositivos con el perfil {names} dejarán de mostrarla.",
+  "prep.delete_station_profile_screens":
+    "Los dispositivos con los perfiles {names} dejarán de mostrarla.",
   "prep.delete_station_staff_roles_one": "del rol de personal {names}",
   "prep.delete_station_staff_roles": "de los roles de personal {names}",
   "prep.delete_station_daily_states_one": "1 ajuste diario de la estación",
@@ -3196,8 +3199,8 @@ const ca = {
   "prep.delete_station_draft_lines_one": "1 línia d’esborrany torna a seguir les rutes habituals.",
   "prep.delete_station_draft_lines":
     "{count} línies d’esborrany tornen a seguir les rutes habituals.",
-  "prep.delete_station_printers_one": "{names}",
-  "prep.delete_station_printers": "{names}",
+  "prep.delete_station_printers_one": "{names} deixarà d’imprimir tiquets per a aquesta estació.",
+  "prep.delete_station_printers": "{names} deixaran d’imprimir tiquets per a aquesta estació.",
   "prep.delete_station_made_here_one": "Preparació aquí a {names}",
   "prep.delete_station_made_here": "Preparació aquí a {names}",
   "prep.delete_station_routing_cells_one": "1 regla de ruta habitual",
@@ -3206,8 +3209,10 @@ const ca = {
   "prep.delete_station_routing_periods": "{count} regles de ruta per període",
   "prep.delete_station_last_orders_one": "últimes comandes d’1 període",
   "prep.delete_station_last_orders": "últimes comandes de {count} períodes",
-  "prep.delete_station_profile_screens_one": "del perfil {names}",
-  "prep.delete_station_profile_screens": "dels perfils {names}",
+  "prep.delete_station_profile_screens_one":
+    "Els dispositius amb el perfil {names} deixaran de mostrar-la.",
+  "prep.delete_station_profile_screens":
+    "Els dispositius amb els perfils {names} deixaran de mostrar-la.",
   "prep.delete_station_staff_roles_one": "del rol de personal {names}",
   "prep.delete_station_staff_roles": "dels rols de personal {names}",
   "prep.delete_station_daily_states_one": "1 ajust diari de l’estació",
@@ -3300,6 +3305,9 @@ const ca = {
 } satisfies Partial<Record<keyof typeof en, string>>;
 
 const valencian = {
+  "prep.delete_station_printers_one": "{names} deixarà d’imprimir tiquets per a esta estació.",
+  "prep.delete_station_printers": "{names} deixaran d’imprimir tiquets per a esta estació.",
+
   "venue.delete_item_staff_roles_one": "Es trau este departament d’1 rol de personal: {names}.",
   "venue.delete_item_staff_roles": "Es trau este departament de {count} rols de personal: {names}.",
   "period.not_yet":
@@ -3909,8 +3917,8 @@ const gl = {
   "prep.delete_station_unsent_lines": "{count} liñas de pedido sen enviar volven á ruta habitual.",
   "prep.delete_station_draft_lines_one": "1 liña de borrador volve á ruta habitual.",
   "prep.delete_station_draft_lines": "{count} liñas de borrador volven á ruta habitual.",
-  "prep.delete_station_printers_one": "{names}",
-  "prep.delete_station_printers": "{names}",
+  "prep.delete_station_printers_one": "{names} deixará de imprimir tíckets para esta estación.",
+  "prep.delete_station_printers": "{names} deixarán de imprimir tíckets para esta estación.",
   "prep.delete_station_made_here_one": "Prepárase aquí en {names}",
   "prep.delete_station_made_here": "Prepárase aquí en {names}",
   "prep.delete_station_routing_cells_one": "1 regra de envío habitual",
@@ -3919,8 +3927,9 @@ const gl = {
   "prep.delete_station_routing_periods": "{count} regras de envío por período",
   "prep.delete_station_last_orders_one": "Últimos pedidos de 1 período",
   "prep.delete_station_last_orders": "Últimos pedidos de {count} períodos",
-  "prep.delete_station_profile_screens_one": "do perfil {names}",
-  "prep.delete_station_profile_screens": "dos perfís {names}",
+  "prep.delete_station_profile_screens_one":
+    "Os dispositivos co perfil {names} deixarán de amosala.",
+  "prep.delete_station_profile_screens": "Os dispositivos cos perfís {names} deixarán de amosala.",
   "prep.delete_station_staff_roles_one": "do rol do persoal {names}",
   "prep.delete_station_staff_roles": "dos roles do persoal {names}",
   "prep.delete_station_daily_states_one": "1 axuste diario da estación",
@@ -5208,8 +5217,10 @@ const eu = {
     "Bidali gabeko {count} eskaera-lerro ohiko ibilbidera itzuliko dira.",
   "prep.delete_station_draft_lines_one": "Zirriborroko lerro bat ohiko ibilbidera itzuliko da.",
   "prep.delete_station_draft_lines": "Zirriborroko {count} lerro ohiko ibilbidera itzuliko dira.",
-  "prep.delete_station_printers_one": "{names}",
-  "prep.delete_station_printers": "{names}",
+  "prep.delete_station_printers_one":
+    "{names} inprimagailuak partida honetako tiketak inprimatzeari utziko dio.",
+  "prep.delete_station_printers":
+    "{names} inprimagailuek partida honetako tiketak inprimatzeari utziko diote.",
   "prep.delete_station_made_here_one": "«Hemen prestatua» aukera ({names})",
   "prep.delete_station_made_here": "«Hemen prestatua» aukera ({names})",
   "prep.delete_station_routing_cells_one": "Ohiko bideratze-arau bat",
@@ -5218,8 +5229,10 @@ const eu = {
   "prep.delete_station_routing_periods": "Zerbitzu-tarteen {count} bideratze-arau",
   "prep.delete_station_last_orders_one": "Zerbitzu-tarte bateko azken eskaerak",
   "prep.delete_station_last_orders": "{count} zerbitzu-tartetako azken eskaerak",
-  "prep.delete_station_profile_screens_one": "«{names}» profila",
-  "prep.delete_station_profile_screens": "«{names}» profilak",
+  "prep.delete_station_profile_screens_one":
+    "{names} profila duten gailuek partida erakusteari utziko diote.",
+  "prep.delete_station_profile_screens":
+    "{names} profilak dituzten gailuek partida erakusteari utziko diote.",
   "prep.delete_station_staff_roles_one": "«{names}» lan-rola",
   "prep.delete_station_staff_roles": "«{names}» lan-rolak",
   "prep.delete_station_daily_states_one": "Partidaren eguneko ezarpen bat",

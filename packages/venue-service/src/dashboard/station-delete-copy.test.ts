@@ -124,3 +124,21 @@ it.each([
     expect(stationDeleteError(new Error("private diagnostic"))).toBe(fallback);
   },
 );
+
+it.each([
+  ["station_printers", "Bar and Grill will stop printing tickets for this station."],
+  ["station_profile_screens", "Devices with the Bar and Grill profiles will stop showing it."],
+])("explains only the affected %s", (key, sentence) => {
+  const targets = [
+    { id: "b", name: "Bar" },
+    { id: "g", name: "Grill" },
+  ];
+  const impact = {
+    target: { id: "s", name: "Station" },
+    refusals: [],
+    ends: [],
+    removes: [{ key, count: 2, targets }],
+  };
+  const copy = stationDeleteCopy("Station", impact, () => {});
+  expect(copy.summary(impact)).toMatchObject({ sentence, paragraphs: [] });
+});

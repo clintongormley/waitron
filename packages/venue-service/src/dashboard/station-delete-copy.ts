@@ -132,22 +132,22 @@ export function stationDeleteCopy(
       const paragraphs = (preview?.routes ?? []).map(routeLine);
       const settings: string[] = [];
       const work: string[] = [];
-      let profiles = "";
       let roles = "";
       for (const item of impact.removes) {
         if (item.key === "station_unsent_lines" || item.key === "station_draft_lines")
           work.push(workLine(item));
-        else if (item.key === "station_profile_screens") profiles = settingLine(item);
+        else if (item.key === "station_printers" || item.key === "station_profile_screens")
+          paragraphs.push(settingLine(item));
         else if (item.key === "staff_roles") roles = settingLine(item);
         else settings.push(settingLine(item));
       }
-      if (settings.length || profiles || roles) {
+      if (settings.length || roles) {
         const other = settings.length
           ? format("prep.delete_other_settings", { settings: listOf(settings) })
           : "";
         paragraphs.push(
           format("prep.delete_settings", {
-            settings: listOf([other, profiles, roles].filter(Boolean)),
+            settings: listOf([other, roles].filter(Boolean)),
           }),
         );
       }

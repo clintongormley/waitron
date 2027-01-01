@@ -67,12 +67,14 @@ it("shows the new destination, removed settings, and unsent work before Delete",
   expect(lines[0]).toBe(
     "Coffee, Drinks, Lunch, Snacks and 2 more go to Kitchen instead, where dishes with no route go.",
   );
-  expect(lines[1]).toBe(
-    "It comes off Thermal printer, Made here on Counter till, 4 normal routing rules, " +
+  expect(lines[1]).toBe("Thermal printer will stop printing tickets for this station.");
+  expect(lines[2]).toBe("Devices with the Kitchen profile will stop showing it.");
+  expect(lines[3]).toBe(
+    "It comes off Made here on Counter till, 4 normal routing rules, " +
       "5 period routing rules, 2 daily station settings and today’s closed-station route from " +
-      "Terrace station and off the Kitchen profile.",
+      "Terrace station.",
   );
-  expect(lines.slice(2)).toEqual([
+  expect(lines.slice(4)).toEqual([
     "3 unsent order lines return to normal routing. 2 draft lines return to normal routing.",
     "This can't be undone.",
   ]);
@@ -517,7 +519,7 @@ it("permanent delete closes after a successful write even when refresh fails", a
   expect(api.deleteStation).toHaveBeenCalledTimes(1);
 });
 
-it("names the affected roles after the printer and profile in one sentence", async () => {
+it("names the affected roles after the printer and profile", async () => {
   const targets = [
     { id: "cook", name: "Chef" },
     { id: "bar", name: "Waiter" },
@@ -537,6 +539,8 @@ it("names the affected roles after the printer and profile in one sentence", asy
   expect(
     [...dialog.shadowRoot!.querySelectorAll(".summary")].map((line) => line.textContent.trim()),
   ).toEqual([
-    "It comes off Thermal, off the Kitchen profile and off the Chef and Waiter staff roles.",
+    "Thermal will stop printing tickets for this station.",
+    "Devices with the Kitchen profile will stop showing it.",
+    "It comes off the Chef and Waiter staff roles.",
   ]);
 });
