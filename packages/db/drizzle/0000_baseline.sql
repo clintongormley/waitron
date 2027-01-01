@@ -1320,6 +1320,7 @@ CREATE TABLE `drawer_entries` (
     )
 );
 --> statement-breakpoint
+CREATE INDEX `drawer_entries_finish_date_idx` ON `drawer_entries` (`recorded_at`) WHERE "drawer_entries"."kind" = 'finish';--> statement-breakpoint
 CREATE INDEX `drawer_entries_first_count_idx` ON `drawer_entries` (`first_count_id`);--> statement-breakpoint
 CREATE INDEX `drawer_entries_waiter_float_idx` ON `drawer_entries` (`waiter_float_id`);--> statement-breakpoint
 CREATE UNIQUE INDEX `drawer_entries_printer_sequence_key` ON `drawer_entries` (`printer_id`,`sequence`);--> statement-breakpoint

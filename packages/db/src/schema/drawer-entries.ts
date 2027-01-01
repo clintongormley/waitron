@@ -51,6 +51,9 @@ export const drawerEntries = table(
       "restrict",
     ),
     foreignKey({ columns: [t.refundId], foreignColumns: [refunds.id] }).onDelete("restrict"),
+    index("drawer_entries_finish_date_idx")
+      .on(t.recordedAt)
+      .where(sql`${t.kind} = 'finish'`),
     index("drawer_entries_first_count_idx").on(t.firstCountId),
     index("drawer_entries_waiter_float_idx").on(t.waiterFloatId),
     foreignKey({ columns: [t.firstCountId], foreignColumns: [t.id] }).onDelete("restrict"),

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "25689db3-5432-40fd-a965-6c07eaf9fc61",
+  "id": "28f9793e-dfae-4fa5-afa3-eeec99f75968",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -8276,6 +8276,14 @@
         }
       },
       "indexes": {
+        "drawer_entries_finish_date_idx": {
+          "name": "drawer_entries_finish_date_idx",
+          "columns": [
+            "recorded_at"
+          ],
+          "isUnique": false,
+          "where": "\"drawer_entries\".\"kind\" = 'finish'"
+        },
         "drawer_entries_first_count_idx": {
           "name": "drawer_entries_first_count_idx",
           "columns": [
