@@ -2,95 +2,67 @@ import type { Transaction } from "@waitron/db";
 import { authorizeManager } from "@waitron/identity";
 import { parseStationTimingPatch } from "@waitron/provisioning";
 import {
+  requireEnum,
+  requireNullableBodyUuid,
+  requireString,
   requireUuidParam,
   type Logger,
   requireManagementSession,
   readJsonBody,
 } from "@waitron/server-kit";
 import {
-  type StationColour,
-  isStationColour,
+  STATION_COLOURS,
+  TICKET_GROUPINGS,
+  BUMP_MODES,
+  CHANGES_AFTER_SENDING,
   AppError,
-  type TicketGrouping,
-  isTicketGrouping,
-  type BumpMode,
-  isBumpMode,
-  type ChangesAfterSending,
-  isChangesAfterSending,
-  isUuid,
 } from "@waitron/shared";
 import type { Hono } from "hono";
 import { createStation, listStations, updateStation, setDefaultStation } from "./kitchen.js";
 import type { ManagementApiDeps } from "./management-api-deps.js";
 import { runBodyPrinters, run } from "./management-api-errors.js";
 import { withVenueAuth, withVenueReadAuth, requireStationId } from "./management-request-fields.js";
+import { object, refuseRetiredFields, invalid } from "./menu-request-fields.js";
 import { readPassCoverage } from "./pass-coverage.js";
 import { readStationDeleteImpact, deleteStation } from "./station-delete.js";
 
-function parseStationColour(value: unknown): StationColour | undefined {
-  if (value === undefined) return undefined;
-  if (!isStationColour(value))
-    throw new AppError("management.request_invalid", { field: "colour" });
-  return value;
-}
-function parseTicketGrouping(value: unknown): TicketGrouping | undefined {
-  if (value === undefined) return undefined;
-  if (!isTicketGrouping(value))
-    throw new AppError("management.request_invalid", { field: "ticketGrouping" });
-  return value;
-}
-function parseBumpMode(value: unknown): BumpMode | undefined {
-  if (value === undefined) return undefined;
-  if (!isBumpMode(value)) throw new AppError("management.request_invalid", { field: "bumpMode" });
-  return value;
-}
-function parseChangesAfterSending(value: unknown): ChangesAfterSending | undefined {
-  if (value === undefined) return undefined;
-  if (!isChangesAfterSending(value)) {
-    throw new AppError("management.request_invalid", { field: "changesAfterSending" });
+function stationFields(value: unknown, creating: boolean) {
+  const body = object(value, "body");
+  if (!creating) refuseRetiredFields(body, ["active"]);
+  const name = creating || body.name !== undefined ? requireString(body.name, "name") : undefined;
+  refuseRetiredFields(body, creating ? ["displayOrder", "isDefault"] : ["displayOrder"]);
+  const fields: Parameters<typeof updateStation>[2] = {};
+  for (const field of [
+    "waitsForPass",
+    "showsRestOfOrder",
+    "printMovedSlips",
+    "printHeldWork",
+  ] as const) {
+    const flag = body[field];
+    if (flag === undefined) continue;
+    if (typeof flag !== "boolean") invalid(field);
+    fields[field] = flag;
   }
-  return value;
+  if (body.colour !== undefined)
+    fields.colour = requireEnum(body.colour, "colour", STATION_COLOURS);
+  if (body.ticketGrouping !== undefined)
+    fields.ticketGrouping = requireEnum(body.ticketGrouping, "ticketGrouping", TICKET_GROUPINGS);
+  if (body.bumpMode !== undefined)
+    fields.bumpMode = requireEnum(body.bumpMode, "bumpMode", BUMP_MODES);
+  if (body.changesAfterSending !== undefined)
+    fields.changesAfterSending = requireEnum(
+      body.changesAfterSending,
+      "changesAfterSending",
+      CHANGES_AFTER_SENDING,
+    );
+  if (body.whenClosedSendsTo !== undefined)
+    fields.whenClosedSendsTo =
+      requireNullableBodyUuid(body.whenClosedSendsTo, "whenClosedSendsTo")?.toLowerCase() ?? null;
+  if (name !== undefined) fields.name = name;
+  if (body.printerIds !== undefined) fields.printerIds = parseStationPrinterIds(body.printerIds);
+  return { fields, thresholds: parseStationTimingPatch(body) };
 }
-function parseStationFlag(body: Record<string, unknown>, field: string): boolean | undefined {
-  const value = body[field];
-  if (value === undefined || typeof value === "boolean") return value;
-  throw new AppError("management.request_invalid", { field });
-}
-function parseAdvancedStationPatch(body: Record<string, unknown>) {
-  const patch: Pick<
-    Parameters<typeof updateStation>[2],
-    | "showsRestOfOrder"
-    | "printMovedSlips"
-    | "printHeldWork"
-    | "ticketGrouping"
-    | "bumpMode"
-    | "changesAfterSending"
-    | "whenClosedSendsTo"
-  > = {};
-  for (const field of ["showsRestOfOrder", "printMovedSlips", "printHeldWork"] as const) {
-    const value = parseStationFlag(body, field);
-    if (value !== undefined) patch[field] = value;
-  }
-  const ticketGrouping = parseTicketGrouping(body.ticketGrouping);
-  if (ticketGrouping !== undefined) patch.ticketGrouping = ticketGrouping;
-  const bumpMode = parseBumpMode(body.bumpMode);
-  if (bumpMode !== undefined) patch.bumpMode = bumpMode;
-  const changesAfterSending = parseChangesAfterSending(body.changesAfterSending);
-  if (changesAfterSending !== undefined) patch.changesAfterSending = changesAfterSending;
-  const { whenClosedSendsTo } = body;
-  if (whenClosedSendsTo !== undefined) {
-    if (
-      whenClosedSendsTo !== null &&
-      (typeof whenClosedSendsTo !== "string" || !isUuid(whenClosedSendsTo))
-    ) {
-      throw new AppError("management.request_invalid", { field: "whenClosedSendsTo" });
-    }
-    patch.whenClosedSendsTo = whenClosedSendsTo?.toLowerCase() ?? null;
-  }
-  return patch;
-}
-function parseStationPrinterIds(value: unknown): string[] | undefined {
-  if (value === undefined) return undefined;
+function parseStationPrinterIds(value: unknown): string[] {
   if (
     !Array.isArray(value) ||
     value.some((id) => typeof id !== "string") ||
@@ -119,26 +91,12 @@ export function mountManagementStationRoutes(
   app.post("/management-api/stations", (c) =>
     runBodyPrinters(c, log, async () => {
       const sessionId = requireManagementSession(c);
-      const body = await readJsonBody<Record<string, unknown>>(c);
-      if (typeof body !== "object" || body === null || Array.isArray(body)) {
-        throw new AppError("management.request_invalid", { field: "body" });
-      }
-      if (typeof body.name !== "string")
-        throw new AppError("management.request_invalid", { field: "name" });
-      if (Object.hasOwn(body, "displayOrder"))
-        throw new AppError("management.request_invalid", { field: "displayOrder" });
-      const isDefault = parseStationFlag(body, "isDefault");
-      const waitsForPass = parseStationFlag(body, "waitsForPass");
-      const colour = parseStationColour(body.colour);
-      const { name } = body;
-      const thresholds = parseStationTimingPatch(body);
-      const printerIds = parseStationPrinterIds(body.printerIds);
-      const advanced = parseAdvancedStationPatch(body);
+      const { fields, thresholds } = stationFields(await readJsonBody(c), true);
+      const { name, colour, waitsForPass, printerIds, ...advanced } = fields;
       const result = await withVenueAuth(deps, sessionId, async (tx) => {
         await authorizeStationPrinters(tx, sessionId, printerIds);
         const station = await createStation(tx, {
-          name,
-          isDefault,
+          name: name!,
           colour,
           thresholds,
           printerIds,
@@ -171,27 +129,8 @@ export function mountManagementStationRoutes(
     runBodyPrinters(c, log, async () => {
       const sessionId = requireManagementSession(c);
       const id = requireStationId(c.req.param("id"));
-      const body = await readJsonBody<Record<string, unknown>>(c);
-      if (typeof body !== "object" || body === null || Array.isArray(body)) {
-        throw new AppError("management.request_invalid", { field: "body" });
-      }
-      if (Object.hasOwn(body, "active"))
-        throw new AppError("management.request_invalid", { field: "active" });
-      const patch: Parameters<typeof updateStation>[2] = {};
-      if (body.name !== undefined) {
-        if (typeof body.name !== "string")
-          throw new AppError("management.request_invalid", { field: "name" });
-        patch.name = body.name;
-      }
-      if (Object.hasOwn(body, "displayOrder"))
-        throw new AppError("management.request_invalid", { field: "displayOrder" });
-      const waitsForPass = parseStationFlag(body, "waitsForPass");
-      if (waitsForPass !== undefined) patch.waitsForPass = waitsForPass;
-      const colour = parseStationColour(body.colour);
-      if (colour !== undefined) patch.colour = colour;
-      Object.assign(patch, parseStationTimingPatch(body), parseAdvancedStationPatch(body));
-      const printerIds = parseStationPrinterIds(body.printerIds);
-      if (printerIds !== undefined) patch.printerIds = printerIds;
+      const { fields, thresholds } = stationFields(await readJsonBody(c), false);
+      const patch = { ...fields, ...thresholds };
       await withVenueAuth(deps, sessionId, async (tx) => {
         await authorizeStationPrinters(tx, sessionId, patch.printerIds);
         await updateStation(tx, id, patch);

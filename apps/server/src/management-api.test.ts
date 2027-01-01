@@ -1000,7 +1000,7 @@ describe("/management-api/tables", () => {
 describe("/management-api/stations (KDS-1 config)", () => {
   async function createStation(
     name: string,
-    extra: { isDefault?: boolean; colour?: string; waitsForPass?: boolean } = {},
+    extra: { colour?: string; waitsForPass?: boolean } = {},
   ): Promise<string> {
     const res = await req(
       "/stations",
@@ -1550,7 +1550,7 @@ describe("/management-api/stations (KDS-1 config)", () => {
     expect(await dup.json()).toMatchObject({ error: { code: "station.name_taken" } });
   });
 
-  it("POST body-shape faults → 400 management.request_invalid (non-object, missing name, bad isDefault)", async () => {
+  it("POST body-shape faults → 400 management.request_invalid (non-object, missing name)", async () => {
     const nullBody = await req("/stations", { method: "POST", body: "null" }, managerCookie);
     expect(nullBody.status).toBe(400);
     expect(await nullBody.json()).toMatchObject({
@@ -1561,21 +1561,35 @@ describe("/management-api/stations (KDS-1 config)", () => {
     expect(await arrayBody.json()).toMatchObject({
       error: { code: "management.request_invalid", params: { field: "body" } },
     });
-    const badDefault = await req(
-      "/stations",
-      { method: "POST", body: JSON.stringify({ name: unique("X"), isDefault: "yes" }) },
-      managerCookie,
-    );
-    expect(badDefault.status).toBe(400);
-    expect(await badDefault.json()).toMatchObject({
-      error: { code: "management.request_invalid", params: { field: "isDefault" } },
-    });
   });
 
-  it("POST { isDefault:true } adopts the default; POST /:id/default flips it atomically to another", async () => {
-    const first = await createStation(unique("Def1"), { isDefault: true });
-    // A second default clears the prior one.
-    const second = await createStation(unique("Def2"), { isDefault: true });
+  it.each([true, false, "yes"])(
+    "refuses isDefault %s without creating a station",
+    async (isDefault) => {
+      const before = await listStations();
+      const response = await req(
+        "/stations",
+        { method: "POST", body: JSON.stringify({ name: unique("Rejected"), isDefault }) },
+        managerCookie,
+      );
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({
+        error: { code: "management.request_invalid", params: { field: "isDefault" } },
+      });
+      expect(await listStations()).toEqual(before);
+    },
+  );
+
+  async function makeDefault(id: string) {
+    const swap = await req(`/stations/${id}/default`, { method: "POST" }, managerCookie);
+    expect(swap.status).toBe(204);
+    expect(await swap.text()).toBe("");
+  }
+
+  it("POST /:id/default switches the default between stations", async () => {
+    const first = await createStation(unique("Def1"));
+    const second = await createStation(unique("Def2"));
+    await makeDefault(second);
     let list = await listStations();
     expect(list.find((s) => s.id === first)!.isDefault).toBe(false);
     expect(list.find((s) => s.id === second)!.isDefault).toBe(true);
@@ -1589,7 +1603,8 @@ describe("/management-api/stations (KDS-1 config)", () => {
   });
 
   it("keeps a station open through default changes until it is deleted", async () => {
-    const first = await createStation(unique("Swap default"), { isDefault: true });
+    const first = await createStation(unique("Swap default"));
+    await makeDefault(first);
     const second = await createStation(unique("Swap closed"));
     // Tuesday 6 October 2026, 12:00 in Madrid.
     const at = new Date("2026-10-06T10:00:00Z");
@@ -1614,7 +1629,8 @@ describe("/management-api/stations (KDS-1 config)", () => {
   it.each(["existing", "new"] as const)(
     "replaces the default using the %s-station action while preserving special days",
     async (choice) => {
-      const kitchen = await createStation(unique("Resume kitchen"), { isDefault: true });
+      const kitchen = await createStation(unique("Resume kitchen"));
+      await makeDefault(kitchen);
       const barName = unique("Resume bar");
       const bar = await createStation(barName);
       // Dates far enough ahead to stay current whenever the suite runs.
@@ -1679,22 +1695,9 @@ describe("/management-api/stations (KDS-1 config)", () => {
       const before = await listStations();
       const keptDate = await readDay(later.id);
       const newName = unique("Resume new default");
-      let next = kitchen;
-      if (choice === "existing") {
-        const swap = await req(`/stations/${kitchen}/default`, { method: "POST" }, managerCookie);
-        expect(swap.status).toBe(204);
-        expect(await swap.text()).toBe("");
-      } else {
-        const created = await req(
-          "/stations",
-          { method: "POST", body: JSON.stringify({ name: newName, isDefault: true }) },
-          managerCookie,
-        );
-        expect(created.status).toBe(201);
-        const body = (await created.json()) as { id: string };
-        expect(body.id).toEqual(expect.any(String));
-        next = body.id;
-      }
+      const next = choice === "existing" ? kitchen : await createStation(newName);
+      expect(next).toEqual(expect.any(String));
+      await makeDefault(next);
       const list = await listStations();
       expect(list.filter((s) => s.isDefault).map((s) => s.id)).toEqual([next]);
       expect(list.find((s) => s.id === bar)).toEqual({
