@@ -492,9 +492,14 @@ describe("invoice receipt API attempt boundary", () => {
     async (wrong) => {
       const ctx = await setup();
       await held(ctx);
-      const other = await withTransaction(suite.db, (tx) =>
-        enqueuePrintJob(tx, ctx.printer.id, new Uint8Array([2]), null),
-      );
+      const other = await withTransaction(suite.db, async (tx) => {
+        const bar = await createPrinter(tx, {
+          name: "Bar",
+          transport: "network_tcp",
+          host: "bar.test",
+        });
+        return enqueuePrintJob(tx, bar.id, new Uint8Array([2]), null);
+      });
 
       await withTransaction(suite.db, (tx) => claimPrintJobs(tx, ctx.otherId, { visibleKeys: [] }));
       expect(
