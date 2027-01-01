@@ -159,7 +159,7 @@ describe("the missing-translations report", () => {
         unitPrice: "2.00",
         available: true,
       });
-      const [small, large] = await setProductVariants(
+      const [small, large, medium] = await setProductVariants(
         tx,
         parent.id,
         [
@@ -169,14 +169,12 @@ describe("the missing-translations report", () => {
         ],
         "es",
       );
-      const medium = (
-        await setProductVariants(
-          tx,
-          parent.id,
-          [small!, { ...variant("STAFF Medium"), customerName: null }],
-          "es",
-        )
-      )[1]!;
+      await setProductVariants(
+        tx,
+        parent.id,
+        [small!, medium!, { ...large!, active: false }],
+        "es",
+      );
       const [list] = await tx
         .insert(optionLists)
         .values({
@@ -230,7 +228,7 @@ describe("the missing-translations report", () => {
         { kind: "product", id: parent.id, name: "STAFF Bread", reason: "absent" },
         {
           kind: "variant",
-          id: medium.id,
+          id: medium!.id,
           name: "STAFF Medium",
           reason: "absent",
           parent: { id: parent.id, name: "STAFF Bread" },

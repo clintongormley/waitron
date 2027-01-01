@@ -134,14 +134,13 @@ describe("site content languages", () => {
         unitPrice,
         available: true,
       });
-      const [kept] = await setProductVariants(
+      const [kept, large] = await setProductVariants(
         tx,
         product.id,
         [variant("Small", "Small cup", "2.00"), variant("Large", "Large cup", "3.00")],
         "en",
       );
-      // Omitting Large makes it Inactive; its row and its English-only customer name stay.
-      await setProductVariants(tx, product.id, [kept!], "en");
+      await setProductVariants(tx, product.id, [kept!, { ...large!, active: false }], "en");
       return { productId: product.id, kept: kept! };
     });
     await expect(

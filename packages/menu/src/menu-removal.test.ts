@@ -499,6 +499,13 @@ async function menusPricing(variantId: string): Promise<string[]> {
   return rows.map((row) => row.menuId).sort();
 }
 
+function removeHalf(r: VariantRemoval) {
+  return app(async (tx) => {
+    const half = (await listProductVariants(tx, r.omelette)).find((v) => v.id === r.omeletteHalf);
+    await setProductVariants(tx, r.omelette, [{ ...half!, active: false }], "en");
+  });
+}
+
 const bothMenus = (r: VariantRemoval) => [r.tapas, r.terrace].sort();
 
 describe("a variant made Inactive loses its price on every menu", () => {
@@ -522,16 +529,7 @@ describe("a variant made Inactive loses its price on every menu", () => {
           await saveProductEditor(tx, r.omelette, { ...value, variants }, "en");
         }),
     ],
-    [
-      "through setProductVariants leaving it out",
-      (r) =>
-        app(async (tx) => {
-          const whole = (await listProductVariants(tx, r.omelette)).find(
-            (variant) => variant.id === r.omeletteWhole,
-          );
-          await setProductVariants(tx, r.omelette, [whole!], "en");
-        }),
-    ],
+    ["through setProductVariants sending it Inactive", removeHalf],
   ];
 
   it.each(ways)(
@@ -571,12 +569,7 @@ describe("a variant made Inactive loses its price on every menu", () => {
       (await app((tx) => listMenuOffers(tx, [menuId])))
         .find((offer) => offer.productId === r.omelette)!
         .variants.map(({ id, menuPrice }) => ({ id, menuPrice }));
-    await app(async (tx) => {
-      const whole = (await listProductVariants(tx, r.omelette)).find(
-        (variant) => variant.id === r.omeletteWhole,
-      );
-      await setProductVariants(tx, r.omelette, [whole!], "en");
-    });
+    await removeHalf(r);
     for (const menuId of [r.tapas, r.terrace]) {
       expect(await variantsPriced(menuId)).toEqual([{ variantId: r.omeletteWhole, price: "6.00" }]);
       expect(await variantsOffered(menuId)).toEqual([{ id: r.omeletteWhole, menuPrice: "6.00" }]);
@@ -612,20 +605,12 @@ describe("saving a product or variant that was Inactive already", () => {
           const value = await readProductEditor(tx, id);
           await saveProductEditor(tx, id, { ...value, active: false }, "en");
         });
-      const keepOnlyWhole = () =>
-        app(async (tx) => {
-          const whole = (await listProductVariants(tx, r.omelette)).find(
-            (variant) => variant.id === r.omeletteWhole,
-          );
-          await setProductVariants(tx, r.omelette, [whole!], "en");
-        });
-
       await editorSave(r.croquette);
       await expect(editorSave(r.croquetteHalf)).rejects.toMatchObject({
         code: "product.deleted",
         params: { productId: r.croquetteHalf },
       });
-      await keepOnlyWhole();
+      await removeHalf(r);
       expect(lists.mock.calls.map(([, ids]) => ids)).toEqual([[r.croquette]]);
       expect(prices.mock.calls.map(([, ids]) => ids)).toEqual([
         [r.croquetteHalf],
@@ -648,7 +633,7 @@ describe("saving a product or variant that was Inactive already", () => {
       await expect(
         app((tx) => updateProduct(tx, r.croquetteHalf, { active: false })),
       ).rejects.toMatchObject({ code: "product.deleted", params: { productId: r.croquetteHalf } });
-      await keepOnlyWhole();
+      await removeHalf(r);
       expect(lists).not.toHaveBeenCalled();
       expect(prices).not.toHaveBeenCalled();
     } finally {

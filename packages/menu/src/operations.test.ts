@@ -1625,7 +1625,7 @@ describe("menu offers nest a product's variants", () => {
   });
 
   it("lists an Unavailable variant as unavailable and leaves an Inactive one out", async () => {
-    const [w125, w175] = await run((tx) =>
+    const [w125, w175, w250] = await run((tx) =>
       setProductVariants(
         tx,
         f.parentId,
@@ -1633,8 +1633,9 @@ describe("menu offers nest a product's variants", () => {
         "en",
       ),
     );
-    // 250 ml is left out of this save, so it becomes Inactive.
-    await run((tx) => setProductVariants(tx, f.parentId, [w125!, w175!], "en"));
+    await run((tx) =>
+      setProductVariants(tx, f.parentId, [w125!, w175!, { ...w250!, active: false }], "en"),
+    );
     expect(await nested()).toEqual([
       { name: "125 ml", unitPrice: "4.00", menuPrice: null, available: true },
       { name: "175 ml", unitPrice: "5.50", menuPrice: null, available: false },
@@ -1661,7 +1662,7 @@ describe("menu offers nest a product's variants", () => {
   });
 
   it("lists top-level products with their active variants nested in order", async () => {
-    const [w125, w175] = await run((tx) =>
+    const [w125, w175, w250] = await run((tx) =>
       setProductVariants(
         tx,
         f.parentId,
@@ -1669,7 +1670,9 @@ describe("menu offers nest a product's variants", () => {
         "en",
       ),
     );
-    await run((tx) => setProductVariants(tx, f.parentId, [w175!, w125!], "en"));
+    await run((tx) =>
+      setProductVariants(tx, f.parentId, [w175!, w125!, { ...w250!, active: false }], "en"),
+    );
     const listed = await run((tx) => listProducts(tx, new Date()));
     expect(listed.map((product) => product.id)).toEqual([f.parentId]);
     expect(
@@ -1835,7 +1838,7 @@ describe("what a menu offers: its structure, Active and Available decide", () =>
   it("lists each Active variant as available as it is itself, and leaves an Inactive one out", async () => {
     const f = await menusFixture(fx.db);
     await run(async (tx) => {
-      const [large, small] = await setProductVariants(
+      const [large, small, jug] = await setProductVariants(
         tx,
         f.lemonade,
         [
@@ -1859,8 +1862,7 @@ describe("what a menu offers: its structure, Active and Available decide", () =>
         ],
         "en",
       );
-      // Jug is left out of this save, so it becomes Inactive.
-      await setProductVariants(tx, f.lemonade, [large!, small!], "en");
+      await setProductVariants(tx, f.lemonade, [large!, small!, { ...jug!, active: false }], "en");
     });
     const expected = [
       ["Large", true],

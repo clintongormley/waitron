@@ -2237,10 +2237,14 @@ describe("mountMenuApi — products", () => {
     ]);
     await withTransaction(suite.db, (tx) => writeMenuVariantPrices(tx, offerId, []));
     const updated = await send(app, "PUT", `/management-api/products/${saved.id}/editor`, {
-      body: { ...value, available: false, kitchenName: null, variants: [] },
+      body: {
+        ...value,
+        available: false,
+        kitchenName: null,
+        variants: saved.variants.map((v) => ({ ...v, active: false })),
+      },
     });
     expect(updated.status).toBe(200);
-    // Left out of the body, both variants are kept, Inactive, and read back so.
     expect(await updated.json()).toMatchObject({
       available: false,
       kitchenName: null,
@@ -2498,7 +2502,7 @@ describe("mountMenuApi — products", () => {
     expect(await variantRow()).toEqual({ category_id: null });
 
     const saveParent = await send(app, "PUT", `/management-api/products/${parent.id}/editor`, {
-      body: await editorBody(app, { name: "Wine", variants: [variant] }),
+      body: await editorBody(app, { name: "Wine", variants: [{ ...variant, id: variantId }] }),
     });
     expect(saveParent.status).toBe(200);
 
