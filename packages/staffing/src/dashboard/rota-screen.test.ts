@@ -80,7 +80,7 @@ async function mount(
             start: "2027-06-01",
             end: "2027-08-31",
             required: yearData?.required === 0 ? {} : { cook: 629 },
-            contracted: yearData?.contracted === 0 ? {} : { cook: 480 },
+            contracted: yearData?.contracted === 0 ? {} : { cook: yearData?.contracted ?? 480 },
           },
           {
             id: "winter",
@@ -1084,6 +1084,23 @@ it("returns a stale leave link to its week and explains the failure", async () =
   await expect.element(page.elementLocator(banner)).toBeVisible();
   expect(banner.message.trim()).not.toBe("");
   expect(screen.shadowRoot!.querySelector("wt-change-leave")).toBeNull();
+});
+
+it("groups thousands of hours with a space in Galician", async () => {
+  const { screen } = await mount(
+    "/rota/view/year/year/2027",
+    managers,
+    rotaWeek,
+    "gl-ES",
+    undefined,
+    {
+      hasContracts: true,
+      required: 600,
+      contracted: 1183 * 60,
+    },
+  );
+  const root = () => screen.renderRoot.querySelector("staffing-year")?.shadowRoot;
+  await expect.poll(() => root()?.querySelector("table")?.textContent).toContain("1\u00a0183 h");
 });
 
 it("compares seasons and steps by calendar year from Month", async () => {

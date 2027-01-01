@@ -3,7 +3,7 @@ import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { currentLocale, QueryController, readFailure } from "@waitron/dashboard-kit";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
-import { formatDateRange } from "@waitron/shared";
+import { formatDateRange, numberFormat } from "@waitron/shared";
 import { baseStyles, periodStepper, periodStepperStyles } from "@waitron/ui";
 import { watchFirstRead, type FirstReadView } from "@waitron/ui/src/first-read.js";
 import {
@@ -217,7 +217,7 @@ export class RotaYear extends LitElement {
     const locale = currentLocale();
     const total = t("staffing.year.total");
     const all = [...seasons, { name: total, start: seasons[0]!.start, end: seasons.at(-1)!.end }];
-    const formatter = new Intl.NumberFormat(locale);
+    const formatter = numberFormat(locale, {});
     const hours = (value: number) => formatter.format(value) + " h";
     const missing = seasons.find((s) => !s.painted);
     const compare = seasons.some((s) => s.painted) && hasContracts;
