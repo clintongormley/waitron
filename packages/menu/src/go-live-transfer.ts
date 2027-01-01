@@ -1,5 +1,5 @@
-/** The import empties tables in the opposite order to filling them, and emptying `section_members`
- * writes a row for each named folder, so this table is emptied after it. */
+/** What going live copies inside one box beyond `MENU_CONFIGURATION_TRANSFER`: the old names beside
+ * translations. */
 export const MENU_BOX_TRANSFER = {
-  tables: [{ name: "translation_sources", before: ["section_members"] }],
+  tables: [{ name: "translation_sources" }],
 } as const;
