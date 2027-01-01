@@ -6,6 +6,8 @@ It replaces the translation editor window and the review of suggestions, and cha
 
 **Pictures:** `~/waitron-campaign-shared/mockups/2026-12-31-translations/pictures/`: 18 scenes, `01` to `11`, in English, light and dark at 1280 and light at 390 (never committed). `07` to `11` were redrawn after the last checks, on the owner's words about the form. Beside them `rules-check.md` ("Verdict: conforms") and `stranger-read.md` ("Verdict: understood"). Where this text and a picture differ, this text wins; the known differences are named below. Spanish is drawn in none of them.
 
+**1 January 2027, form drawings.** The corrections below follow Lane J’s watcher notes at 02:49 and 03:01. See `lane-p-07-11-2.md` beside the pictures. The revised forms await review.
+
 ## Why
 
 A critique of the live screens on 31 December scored them 16 out of 40. On a test venue, 150 names in two languages gave 300 suggestions, in a review window 23,768 px tall in a 781 px space. Accepting them took three rounds of 100. One product cannot be translated on its own, and the reminder goes at the first look. The three worst faults are fixed ahead of this, in A2733.
@@ -43,11 +45,11 @@ One window shows one item (a product, a section, an image, a unit …) with a bl
 
 - **A suggestion** is a field in the suggestion colour with the undo arrow inside it (spoken name "Undo suggestion"; a screen reader also hears "suggested" with the field). Undo puts back what stood there, blank or saved. When a saved text would be replaced it stands under the field: "Was: Ham croquettes" (04). Typing in the field makes it the person's own: the colour goes, the arrow stays. It needs its own two colour tokens in both themes, fill and bottom line: as drawn, three quarters of the prep stations' purple tint over the surface, and their purple dot. The teal label must reach 4.5 on it and the line 3. The field always keeps room for the arrow, so words never run under it.
 - **A blank that is meant to be blank** shows its value after ↳, as today, is not counted as missing and is never filled unasked: a variant's description, which comes from its product as one value for every language; an included folder's name, from its menu; a regional version, from its base language. A language locked on a live menu stays locked, with its reason.
-- **On a phone** the languages still below stand over the foot with an arrow, "English, French": only those not in view, in the window from a form too, until the last one is. Pressing it scrolls to the first of them. (09 lists English though it is in view, and 08 leaves the line out: the text wins.)
-- **Suggest again** asks for new suggestions for every text of the item, the main language included. While anything is blank that is not meant to be, the button says **Translate** instead and asks only for the blank texts; it is the window's main button until something is suggested or typed (07b).
+- **On a phone** the languages still below stand over the foot with an arrow, "English, French": only those not in view, in the window from a form too, until the last one is. Pressing it scrolls to the first of them.
+- **Suggest again** asks for new suggestions for every text of the item, the main language included. **Suggest again** replaces words you had already typed without asking, shows them under the suggestion as “Was: …” and lets you restore them with the undo arrow. While anything is blank that is not meant to be, the button says **Translate** instead and asks only for the blank texts; it is the window's main button until something is suggested or typed (07b).
 - **Opening the window never asks the AI.** A press of Translate or Suggest again does. Without the paid service, neither button is there and everything can still be typed (07c). The page's own lines about connecting to Waitron Cloud stay as today.
 - **Main language:** the AI may suggest a better spelling or name, shown the same way (04).
-- **Nothing is saved** until the button at the right of the foot.
+- On the page, **Save and next** saves your edits. In a form, **Done** returns them to the form and **Save** saves them.
 - A name that does not say what it is keeps today's grey sentence under its blank field.
 
 ## From the page: Review (03 to 06)
@@ -64,13 +66,14 @@ One window shows one item (a product, a section, an image, a unit …) with a bl
 - Running, refusals, consent, the monthly limit and the required-language warning stay as today; while it runs, "You can leave this page." is added. Translate all sends blank texts without a suggestion, and never touches a saved one.
 
 ## In a form (07 to 11)
-- The form has fields for the main language only. Under each field stand the other languages to read, one to a line: the language in grey, then the text, whole, or "Missing" in grey (07, 09c). A blank that is meant to be blank shows its ↳ value. Names stand under the name, descriptions under the description.
-- Under the last of them, one button, always **Edit translations**, in every venue with more than one language. Beside it, in grey, only what the lines cannot say: "Suggestions to review", "Out of date", or "Not saved yet" after Done (09b).
+- The form has fields for the main language only. Under each field stand the other languages to read, one to a line: the language in grey, then the text, whole, or "Missing" in grey (07, 09c). An inherited value appears in grey after ↳ (07f). If the main description is blank, show only languages with descriptions and omit the blank-field hint (07d). On a phone each language stands above its description. Names stand under the name, descriptions under the description.
+- Under the last of them, one button, always **Edit translations**, in every venue with more than one language. Beside it, or below it on a narrow screen, show “Suggestions to review” or “Not saved yet” in grey (09b).
+- Show **Out of date** in amber under the affected language’s text (07e). Include the language in the spoken name of **Keep as it is**. Pressing it clears the warning and button, shows “Not saved yet” and enables **Save**. The form’s **Save** keeps the decision. **Cancel** restores the warning.
 - **Closed (09d),** the product's Details line stays as today: names, then descriptions, cut with "…" at two rows.
 - The button opens the window over the form with every text in every language, as saved or as typed in the form (07b). A suggestion already waiting from Translate all is there. While Translate works, a circle turns in each blank field (08); they come back as suggestions (09).
-- **Done** can be pressed as soon as something is suggested, typed or undone, also while others still load; a suggestion that comes late never replaces typed words. It is grey until then (07b, 08).
+- **Done** can be pressed as soon as something is suggested, typed or undone, also while others still load; a reply never replaces words you typed after you sent the request. It is grey until then (07b, 08) and goes grey again if you restore every original value.
 - **Done** puts the texts in the form; the form's own Save keeps them, and until then "Not saved yet" stands by the button (09b). Cancel leaves the form as it was.
-- When the box refuses a language's text, that language's line under the field turns red with the reason, and the window opens with that field marked.
+- When the box refuses a language's text, show the reason in small red letters under that language’s text and “1 field is not valid.” above the buttons. **Save** keeps its colour. The window opens with that field marked.
 - While Translate all runs, a form's request waits its turn, with the turning circle.
 - Places: products, variants, menus, menu sections, set menus, included folders, options, their labels, extras, courses, names and descriptions changed on a live menu, images, units, reasons for cancellations and discounts. **Not** guest emails, whose messages have their own languages, wording and inserted details, nor receipt headers and footers: they stay as they are.
 - A failure is the red line above the window's foot buttons, and the fields stay open for typing.
