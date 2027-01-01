@@ -1039,7 +1039,6 @@ export class SpecialDayPainter extends LitElement {
   private refusePaint(
     params: {
       field?: unknown;
-      reason?: unknown;
       date?: unknown;
       departmentId?: unknown;
       zoneId?: unknown;

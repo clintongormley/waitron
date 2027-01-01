@@ -786,7 +786,7 @@ describe("a refused save", () => {
       refusals: [
         {
           code: "special_day.invalid",
-          params: { field: "paint.1.ranges.0.startsAt", reason: "step" },
+          params: { field: "paint.1.ranges", reason: "step" },
         },
       ],
     });

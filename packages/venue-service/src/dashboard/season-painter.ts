@@ -631,7 +631,7 @@ export class SeasonPainter extends LitElement {
     sentDays: ReadonlyMap<string, readonly number[]>,
   ) {
     const code = codeOf(error);
-    const params = (error as { params?: { field?: unknown; reason?: unknown } } | null)?.params;
+    const params = (error as { params?: { field?: unknown } } | null)?.params;
     if (code === "hours.clock_changed") {
       this.refused = { message: t(code) };
       return;

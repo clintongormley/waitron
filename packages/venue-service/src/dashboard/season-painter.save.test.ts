@@ -416,7 +416,7 @@ it("ignores a save's late refusal once the painter has stepped to another season
 it.each([
   [
     "menu_timetable.invalid",
-    { field: "departments.0.days.0.slots.0.startsAt", reason: "step" },
+    { field: "departments.0.days.0.slots", reason: "step" },
     "Restaurant, Wednesday: Check this day's time ranges and periods.",
     [["3", "Check this day's time ranges and periods."]],
   ],
