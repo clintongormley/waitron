@@ -503,7 +503,7 @@ export class ContentTranslationWindow extends LitElement {
                             const undo = this.drafts.canUndoSuggestion(cell);
                             const was = undo && this.drafts.baseline(cell)?.text;
                             const mainChanged = cell.was
-                              ? `${fill(cell.field === "name" ? "translations.main_name_changed" : "translations.main_abbreviation_changed", { language: mainName })} ${fill("suggestions.was", { name: cell.was })}`
+                              ? `${fill(cell.field === "name" ? "translations.main_name_changed" : "translations.main_abbreviation_changed", { language: contentLanguageDisplayName(this.drafts.defaultLanguage, currentLocale(), installedContentLanguagePresentation(), false) })} ${fill("suggestions.was", { name: cell.was })}`
                               : "";
                             const unnamedImage =
                               cell.kind === "image" && cell.effectiveDefaultText === null;
