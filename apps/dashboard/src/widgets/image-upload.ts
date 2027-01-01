@@ -4,6 +4,7 @@ import { LitElement, css, html, nothing, unsafeCSS, type PropertyValues } from "
 import { customElement, property, state } from "lit/decorators.js";
 import {
   baseStyles,
+  buttonRowStyles,
   disabledStyles,
   visuallyHiddenStyles,
   currentContentLanguages,
@@ -50,15 +51,11 @@ export interface ImageUploader {
 export class ImageUpload extends LitElement {
   static override styles = [
     baseStyles,
+    buttonRowStyles,
     fieldStyles,
     css`
       :host {
         display: block;
-      }
-      .actions {
-        display: flex;
-        gap: var(--wt-space-2);
-        align-items: center;
       }
       wt-button[aria-invalid="true"]::part(button) {
         border-color: var(--wt-color-danger);
@@ -405,7 +402,7 @@ export class ImageUpload extends LitElement {
 
   #renderFull() {
     return html`<p>${this.label || t("image.label")}</p>
-      <div class="actions">
+      <div class="button-row">
         <wt-button
           data-test="choose-image"
           variant="secondary"
