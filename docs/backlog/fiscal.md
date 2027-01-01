@@ -1319,6 +1319,10 @@ switch, or has no sent time. What is still wrong:
     only 10.00 is filed until staff reopen it and press **Print**, which files the other 10.00.
     Reopened before that 10.00 is paid, Pay asks 20.00 where 10.00 is right. Pressing **Print** first files the other
     10.00 and Pay then asks the right 10.00; taking 10.00 first and then pressing **Print** ends the same.
+  - In the eight bills run for A2766 the closed bill's figure was right, and seven asked too much once reopened. Example:
+    the closed bill says 5.00 is owed and, reopened, Pay asks 15.00. Staff take 5.00 and press **Close**, or **Print** where **Close** is refused, and the right 20.00 is
+    filed. If they took 15.00, no screen says so, and refunding 10.00 puts it right (run; the watcher
+    accepted it on 1 January 2027).
   - Once that 20.00 bill is closed, 4.00 for a snack taken off afterwards should show as 4.00 over. It shows 0.00, and
     giving it back as paid too much is refused (`bill.overpaid_changed`); an ordinary refund of 4.00 works.
   - If staff here also gave that 10.00 back in cash, the bill files the deposit's return twice. Giving the whole 20.00
