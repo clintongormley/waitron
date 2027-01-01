@@ -1473,7 +1473,7 @@ The [plan](../superpowers/plans/2026-12-25-a2397-day-end-closes-every-bill.md) h
 - On a bill printed, reopened or holding money (an advance counts), a dish never sent to the kitchen comes off, on a bill paid in full too: the owner, 25 December, 14:48, "Take it off".
   Also so when a till took the full amount and issued the receipt: the receipt is corrected and what was paid over is listed
   the same morning. The dish stays on when staff corrected that receipt to give money back, unless it was all for
-  other dishes, or while such a correction is unfinished. On a paid bill nobody reopened since, it also stays on when the receipt is from before a restore, a
+  other dishes, or while such a correction is unfinished. On a paid bill that is closed when the day ends, it also stays on when the receipt is from before a restore, a
   takeover by the spare or a change of producer: after an emergency switch or a restore the old box may have filed the
   same correction, and the same check catches the others. Such a bill counts in the night's alert and is under
   **Closed by the box**, but nothing there says that the dish stayed on. With all the money given back by correcting the
@@ -1544,7 +1544,8 @@ That is a bill with a payment, a refund or an advance's correction under way, or
   minute after the report, or an hour after the box starts again. The wait is there because a box that starts the next day
   can find a guest in the middle of an ordinary card payment.
 - Bills left open on purpose do not hold back the report, and none is named (A2397). They are an online
-  order wanted today or later, and a bill with no receipt waiting for **Has this table paid?**.
+  order wanted today or later, a bill with no receipt waiting for **Has this table paid?**, and one whose receipt came
+  back with the old box's records (above).
 - A bill that waits for one of these because a dish on it came from there is named under Alerts and holds back the
   report like a refused one, whether it has no receipt yet or is itself reopened; one that waits for money under way
   on a reopened one is named like a bill with money under way. The email names it only if it has no receipt.
@@ -1566,7 +1567,8 @@ a second receipt would file the meal twice. What to know (run):
 
 - **A held dish on the receipt stays while nobody has answered**, as the old box may have served it and been paid for it
   (the watcher, 27 December; for the owner to confirm at landing). Added after the receipt, it comes off. After **Not
-  paid** it comes off. A paid bill never reopened since the switch keeps it either way (A2397).
+  paid** it comes off. A paid bill that is closed when the day ends keeps it either way, also when staff
+  reopened it and closed it again (A2397).
 - **The same 10.00 dish taken off a 30.00 bill on both boxes, the old box's records back after the night:** the agency holds 10.00
   where 20.00 is right, and `bill.corrected_twice` names the receipt. **Reopen bill**, then **Print**, makes it 20.00,
   also on a bill never paid. Back before the night, nothing is filed twice. After a restore the lost box's
@@ -1574,8 +1576,11 @@ a second receipt would file the meal twice. What to know (run):
 - **The same story when the dish was added or taken off before the switch** is not put right that way. A 6.00 side added to a
   paid 35.00 bill, which both boxes then close: 47.00 is filed where 41.00 is right, Pay asks 12.00 where 6.00 is, and
   **Reopen bill**, then **Print**, files nothing. Alerts names the receipt. What does put it right: **Reopen bill**, discount
-  the side in full, **Print**; then **Reopen bill** again, remove that discount and take the 6.00. Before A2474 the night left
-  such a bill open, at the right 41.00.
+  the side in full, **Print**; then **Reopen bill** again, remove that discount and take the 6.00.
+  For a 10.00 dish taken off a paid 30.00 bill, 10.00 is filed where 20.00 is right: **Reopen bill**, take 1.00 off any dish,
+  **Print**; then **Reopen bill** again, remove that discount and **Print**. Removing the discount before the first **Print**
+  files nothing (run). If the old box also took another dish off after its last copy, take that dish off here too and press
+  **Print** (run). Before A2474 the night left such a bill open, at the right 41.00 or 20.00.
 - **A held dish moved to another printed bill before the switch** counts as on a receipt: a 10.00 dish moved from a 30.00 bill
   to a 10.00 one stays there while nobody has answered, and 40.00 is filed for the two. Staff answer **Not paid**, take it
   off and print.

@@ -1550,8 +1550,8 @@ con los pedidos de mostrador. Los platos que cobra dependen de la cuenta:
 - **Impresa, reabierta o con dinero cobrado:** quedan todos los platos enviados a la cocina. Un plato que no se
   envió, como uno en espera, se quita, aunque en una caja ya se haya cobrado todo el importe: en ese caso, el
   ticket se corrige. El plato sigue en la cuenta si corregiste ese ticket para devolver dinero, salvo que fuera
-  todo por otros platos. También sigue si dejaste esa corrección sin terminar. En una cuenta pagada que nadie ha
-  reabierto, también sigue si, después de emitir el ticket, el local pasó a otro servidor o se hizo una restauración.
+  todo por otros platos. También sigue si dejaste esa corrección sin terminar. En una cuenta pagada que está
+  cerrada al terminar el día, también sigue si, después de emitir el ticket, el local pasó a otro servidor o se hizo una restauración.
 
 Antes de esa hora, marca los platos que has servido y envía los que aún quieras servir: a una cuenta de un día
 anterior no se le pueden añadir más.

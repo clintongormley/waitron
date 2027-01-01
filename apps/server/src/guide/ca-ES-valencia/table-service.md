@@ -1555,7 +1555,7 @@ comandes del Taulell. Els plats que cobra depenen del compte:
   enviat, com ara un en espera, es lleva, encara que en una caixa ja s’haja cobrat tot l’import: en eixe cas, el
   tiquet es corregix. El plat continua al compte si has corregit eixe tiquet per a tornar diners, llevat que
   foren tots per altres plats. També hi continua si vas deixar eixa correcció sense acabar. En un compte
-  pagat que ningú ha reobert, també hi continua si, després d’emetre el tiquet, el local va passar a un altre
+  pagat que està tancat quan acaba la jornada, també hi continua si, després d’emetre el tiquet, el local va passar a un altre
   servidor o es va fer una restauració.
 
 Abans d’eixa hora, marca els plats que has servit i envia els que encara vulgues servir: a un compte d’un dia

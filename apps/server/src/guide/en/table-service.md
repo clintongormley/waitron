@@ -1494,8 +1494,8 @@ Counter orders. The dishes it charges for depend on the bill:
 - **Printed, reopened, or with a payment on it:** every dish sent to the kitchen stays. A dish never sent, such
   as one on hold, comes off, even if a till has already taken the full amount: that receipt is then corrected.
   The dish stays on if you have corrected that receipt to give money back, unless it was all for other
-  dishes. It also stays on if you left that correction unfinished. On a paid bill nobody has reopened, it also stays
-  on if the venue moved to another box or was restored after the receipt was issued.
+  dishes. It also stays on if you left that correction unfinished. On a paid bill that is closed when the day ends, it
+  also stays on if the venue moved to another box or was restored after the receipt was issued.
 
 Before then, mark the dishes you have served and send any you still want: a bill from an earlier day takes no
 more dishes.
