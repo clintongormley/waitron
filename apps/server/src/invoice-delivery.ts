@@ -366,6 +366,20 @@ export function a4DeliveryClaim(claim: InvoiceDeliveryClaim): SQL {
   )!;
 }
 
+export async function claimA4Job(tx: Transaction, jobId: string, holder: string, now: Date) {
+  const [job] = await tx
+    .update(printJobs)
+    .set({
+      status: "printing",
+      attempts: sql`${printJobs.attempts} + 1`,
+      claimedBy: holder,
+      claimedAt: now.toISOString(),
+    })
+    .where(and(eq(printJobs.id, jobId), queuedA4Print()))
+    .returning({ id: printJobs.id });
+  return job !== undefined;
+}
+
 export async function claimInvoiceDelivery(
   tx: Transaction,
   deliveryId: string,
@@ -378,17 +392,7 @@ export async function claimInvoiceDelivery(
     .where(eq(invoiceDeliveries.id, deliveryId));
   if (delivery?.medium !== "a4" || delivery.status !== "queued" || delivery.printJobId === null)
     return undefined;
-  const [job] = await tx
-    .update(printJobs)
-    .set({
-      status: "printing",
-      attempts: sql`${printJobs.attempts} + 1`,
-      claimedBy: holder,
-      claimedAt: now.toISOString(),
-    })
-    .where(and(eq(printJobs.id, delivery.printJobId), queuedA4Print()))
-    .returning({ id: printJobs.id });
-  if (job === undefined) return undefined;
+  if (!(await claimA4Job(tx, delivery.printJobId, holder, now))) return undefined;
   await tx
     .update(invoiceDeliveries)
     .set({ status: "sending" })

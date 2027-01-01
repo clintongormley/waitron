@@ -1,7 +1,8 @@
 import "./errors.js";
 import type { Context, Hono } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
-import { and, eq } from "drizzle-orm";
+import { readReceiptLanguage } from "@waitron/menu";
+import { and, eq, or } from "drizzle-orm";
 import {
   a4HoldCodes,
   invoiceDeliveries,
@@ -197,21 +198,24 @@ export function mountPagePrintApi(app: Hono, deps: PagePrintApiDeps, log: Logger
         await expireInvoiceDeliveryClaims(tx, at);
         const [current] = await tx
           .select({
+            page: printJobs.pageDocument,
             saleId: invoiceDeliveries.saleId,
             designation: invoiceDeliveries.designation,
             format: printers.documentFormat,
             resolutionDpi: printers.resolutionDpi,
           })
-          .from(invoiceDeliveries)
-          .innerJoin(printJobs, eq(printJobs.id, invoiceDeliveries.printJobId))
+          .from(printJobs)
+          .leftJoin(invoiceDeliveries, eq(printJobs.id, invoiceDeliveries.printJobId))
           .innerJoin(printers, and(isA4Printer(), eq(printers.id, printJobs.printerId)))
           .where(
             and(
-              eq(invoiceDeliveries.medium, "a4"),
+              or(
+                eq(printJobs.pageDocument, "test_page"),
+                and(eq(invoiceDeliveries.medium, "a4"), eq(invoiceDeliveries.status, "sending")),
+              ),
               eq(printJobs.id, claim.id),
               eq(printJobs.kind, "a4"),
               eq(printJobs.status, "printing"),
-              eq(invoiceDeliveries.status, "sending"),
               eq(printJobs.claimedBy, claim.holder),
             ),
           );
@@ -219,16 +223,17 @@ export function mountPagePrintApi(app: Hono, deps: PagePrintApiDeps, log: Logger
         return {
           format: current.format!,
           resolutionDpi: current.resolutionDpi!,
-          designation: current.designation,
-          document: await deps.readInvoiceDocument(tx, current.saleId),
+          document:
+            current.page === "test_page"
+              ? sampleDocument(deps.receiptQrText, (await readReceiptLanguage(tx)).locale)
+              : {
+                  ...(await deps.readInvoiceDocument(tx, current.saleId!)),
+                  duplicate: current.designation === "duplicate",
+                },
         };
       });
       if (read === undefined) throw new AppError("invoice_delivery.claim_lost", {});
-      const bytes = await render(
-        { ...read.document, duplicate: read.designation === "duplicate" },
-        read.format,
-        read.resolutionDpi,
-      );
+      const bytes = await render(read.document, read.format, read.resolutionDpi);
       return c.body(new Uint8Array(bytes), 200, {
         "content-type": read.format,
         "cache-control": "no-store",

@@ -153,10 +153,12 @@ async function queueA4(saleId: string, pagePrinterId: string, ms = 0) {
   return delivery.id;
 }
 
-function pull(agentId: string, ms: number, exceptPrinterIds: readonly string[] = []) {
-  return withTransaction(suite.db, (tx) =>
+async function pull(agentId: string, ms: number, exceptPrinterIds: readonly string[] = []) {
+  const { job, busyPrinterIds } = await withTransaction(suite.db, (tx) =>
     claimInvoicePagePrint(tx, agentId, { exceptPrinterIds }, at(ms)),
   );
+  if (job && !("claim" in job)) throw new Error("Expected an invoice");
+  return { job, busyPrinterIds };
 }
 
 async function claim(agentId: string, ms: number) {

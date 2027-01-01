@@ -1,3 +1,5 @@
+import { enqueueA4PrintJob } from "@waitron/printing";
+import { sampleDocument } from "./sample-receipt.js";
 import { dateA4Job, readDeliveryAndClaim } from "./testing/a4-print-job.js";
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import { AsyncResource } from "node:async_hooks";
@@ -363,6 +365,29 @@ describe("agent authentication", () => {
 });
 
 describe("claiming a page job", () => {
+  it("offers a stored sample after invoices and renders it only for its live holder", async () => {
+    const render = vi.fn<Render>(async () => Buffer.from("sample"));
+    const v = await venue({ render });
+    const office = await printer(v.agentOne, { documentFormat: "image/urf", resolutionDpi: 600 });
+    const { jobId } = await withTransaction(suite.db, (tx) =>
+      enqueueA4PrintJob(tx, office, null, at(-1000).toISOString()),
+    );
+    const invoice = await queueA4(await fullInvoice(v), office);
+    expect((await claim(v))?.id).toBe(invoice);
+    expect(await claim(v)).toBeUndefined();
+    expect((await result(v, invoice, { status: "sent" })).status).toBe(204);
+    expect(await claim(v, v.tokenTwo)).toBeUndefined();
+    expect((await claim(v))?.id).toBe(jobId);
+    await lost(await fetchDocument(v, jobId, {}, v.tokenTwo));
+    const page = await fetchDocument(v, jobId, {});
+    expect(page.status).toBe(200);
+    expect(page.headers.get("content-type")).toBe("image/urf");
+    expect(render).toHaveBeenCalledWith(sampleDocument(undefined, "es-ES"), "image/urf", 600);
+    v.state.now = at(60_000);
+    await lost(await fetchDocument(v, jobId, {}));
+    expect(render).toHaveBeenCalledTimes(1);
+  });
+
   it("answers 204 with nothing queued, then hands its own agent one job with the printer's endpoint", async () => {
     const v = await venue();
     const office = await printer(v.agentOne, {
