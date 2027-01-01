@@ -130,9 +130,11 @@ files:
 
 ## 3 · Drawer count
 
-**Drawer and float Finish** send the displayed `counted` and `expected`. Check both inside the transaction, against saved figures on retry. Refuse either mismatch, including €50 replaced by €0 with unchanged expected cash. Refresh before confirming again.
+**Drawer Finish** keeps `confirmSequence` (watcher, 1 January 2027 at 23:14, replacing the two amount checks for drawers). A later count or cash movement changes that number. Refresh before confirming again.
 
-DB `drawer-closes.test.ts` checks `saveDrawerCount` records concurrent counts in order, saves identical amount and `startSequence` only once and refuses starts before the last finish. Server `drawer-close-api.test.ts` checks both mismatches on first and repeated Finish, `drawer-close-report.test.ts` first and last counts. Drop `/recount`, its error and stale hints. Browser `till-drawer-close.test.ts` keeps Count again after matches and beside “The amount exceeds the cash available.”
+**Float Finish** sends the displayed `counted` and `expected`. Check both inside the transaction, against saved figures on retry. Refuse either mismatch, including €50 replaced by €0 with unchanged expected cash. Refresh before confirming again.
+
+DB `drawer-closes.test.ts` checks `saveDrawerCount` records concurrent counts in order, saves identical amount and `startSequence` only once and refuses starts before the last finish. Server `drawer-close-api.test.ts` checks refusal of an older sequence on first and repeated Finish, `drawer-close-report.test.ts` first and last counts. Drop `/recount`, its error and stale hints. Browser `till-drawer-close.test.ts` keeps Count again after matches and beside “The amount exceeds the cash available.”
 
 ```
 Land-check:
