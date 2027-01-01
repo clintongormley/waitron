@@ -165,7 +165,7 @@ export function createContentSuggestionRunner(deps: ContentSuggestionRunnerDeps)
   }
 
   async function abandon(
-    job: SuggestionJobRow,
+    job: Pick<SuggestionJobRow, "id">,
     signal?: AbortSignal,
     atExpiry = false,
   ): Promise<void> {
@@ -187,6 +187,7 @@ export function createContentSuggestionRunner(deps: ContentSuggestionRunnerDeps)
     return new Promise((resolve, reject) => {
       client.throwIfAborted();
       const id = randomUUID();
+      let cleanup = false;
       let started = false;
       let jobId: string | undefined;
       function cancel() {
@@ -194,6 +195,11 @@ export function createContentSuggestionRunner(deps: ContentSuggestionRunnerDeps)
         reject(client.reason);
       }
       async function advance(signal?: AbortSignal): Promise<RunnerStep> {
+        if (cleanup) {
+          await abandon({ id }, signal);
+          drafts.delete(advance);
+          return "again";
+        }
         let finished = false;
         try {
           client.throwIfAborted();
@@ -218,11 +224,11 @@ export function createContentSuggestionRunner(deps: ContentSuggestionRunnerDeps)
           if (!result) throw new AppError("content.suggestion_service_unavailable", {});
           resolve({ names: result.names, placeholder: result.placeholder });
         } catch (error) {
-          if (started && !finished && !submitRefusal(error))
-            await translation.abandon(id, signal).catch(() => undefined);
           reject(error);
+          cleanup = started && !finished && !submitRefusal(error);
         }
         client.removeEventListener("abort", cancel);
+        if (cleanup) await abandon({ id }, signal);
         drafts.delete(advance);
         return "again";
       }

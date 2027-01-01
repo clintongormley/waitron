@@ -34,7 +34,7 @@ async function open(saved = true, api = {}, languages = ["en", "fr"]) {
       text: null,
       effectiveText: null,
       defaultText: null,
-      inheritedText: null,
+      inheritedText: language === "de" ? "Inherited name" : null,
       effectiveDefaultText: null,
       inheritedDefaultText: null,
       staffText: "Staff cup",
@@ -299,10 +299,11 @@ it("cancels the request when the window closes without Done", async () => {
 });
 
 it("keeps regional names editable without asking for them", async () => {
-  const { suggestDraftNames, reply, fields } = await paid(false, ["en", "fr", "en-GB"]);
+  const { suggestDraftNames, reply, fields } = await paid(false, ["en", "fr", "en-GB", "de"]);
   await translate().click();
   expect(suggestDraftNames.mock.calls[0]![0]).toMatchObject({ names: { fr: "" } });
   expect(suggestDraftNames.mock.calls[0]![0]).not.toHaveProperty("names.en-GB");
+  expect(suggestDraftNames.mock.calls[0]![0]).not.toHaveProperty("names.de");
   reply.resolve({ names: { fr: "Cup" } });
   await vi.waitFor(() => expect(translate().query()).toBeNull());
   await userEvent.fill(

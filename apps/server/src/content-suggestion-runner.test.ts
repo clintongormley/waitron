@@ -1584,3 +1584,26 @@ it.each([
     await f.close();
   }
 });
+
+it("ends the failed request but retries cleanup before the next draft", async () => {
+  const f = await connected();
+  try {
+    await venue([]);
+    const runner = createContentSuggestionRunner(deps(f));
+    const failed = runner
+      .draft(OTHER_BODY, new AbortController().signal)
+      .catch((error: unknown) => error);
+    await runner.step();
+    f.offline();
+    await expect(runner.step()).rejects.toMatchObject({ code: "cloud.unavailable" });
+    expect(await failed).toMatchObject({ code: "cloud.unavailable" });
+    f.online();
+    const next = runner.draft(OTHER_BODY, new AbortController().signal);
+    await runner.step();
+    expect(actions(f).at(-1)).toBe(ABANDON);
+    await runToIdle(runner);
+    expect(await next).toMatchObject({ names: { en: "EN STAFF Other" } });
+  } finally {
+    await f.close();
+  }
+});

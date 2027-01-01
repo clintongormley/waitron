@@ -8391,7 +8391,7 @@ it("leaves room for a translation next to a long regional language at phone widt
   expect(list.querySelector("dd")!.clientWidth).toBeGreaterThan(list.clientWidth * 0.4);
 });
 
-it("keeps only the chosen out-of-date name on the product's Save", async () => {
+it.each([false, true])("keeps the chosen names on Save, also keeping Spanish: %s", async (both) => {
   inLocale("en-GB");
   const size = [globalThis.innerWidth, globalThis.innerHeight] as const;
   onTestFinished(() => page.viewport(...size));
@@ -8449,9 +8449,11 @@ it("keeps only the chosen out-of-date name on the product's Save", async () => {
   expect(inputs[2]!.getAttribute("help-text")).toContain("Mug");
   await page.elementLocator(window).getByRole("button", { name: "Cancel" }).click();
   await vi.waitFor(() => expect(window.isConnected).toBe(false));
+  if (both) await page.getByRole("button", { name: /Keep as it is.*Spanish/ }).click();
   save(el);
   expect(submit.mock.calls[0]![0].detail.body.reviewedNames.edits).toEqual([
     { ...target, language: "fr", text: "Old cup", expected: "fr" },
+    ...(both ? [{ ...target, language: "es", text: "Small cup", expected: "es" }] : []),
   ]);
 });
 
