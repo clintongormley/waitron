@@ -5,6 +5,12 @@ export const translationDialogStyles = css`
     display: block;
     min-inline-size: 0;
   }
+  .position {
+    display: flex;
+    align-items: center;
+    gap: var(--wt-space-2);
+    color: var(--wt-color-text-muted);
+  }
   .filters,
   .counts,
   .pages {

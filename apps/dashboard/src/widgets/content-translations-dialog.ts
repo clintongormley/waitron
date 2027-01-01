@@ -915,7 +915,21 @@ export class ContentTranslationsDialog extends LitElement {
               event.stopPropagation();
               reader.focus(event.detail.cell);
             }}
-          ></dashboard-content-translation-window>`
+            >${
+              review
+                ? html`<div class="position">
+                    <wt-icon-button
+                      data-test="previous"
+                      icon="chevron-left"
+                      label=${t("translations.previous")}
+                      ?disabled=${locked || this.reading || !reader.index}
+                      @click=${() => void this.#move(reader.index - 1)}
+                    ></wt-icon-button>
+                    ${fill("translations.position", { position: String(reader.index + 1), total: String(review.total) })}
+                  </div>`
+                : nothing
+            }</dashboard-content-translation-window
+          >`
         : nothing;
     return html`<wt-modal
       data-test="translations-dialog"
@@ -939,16 +953,7 @@ export class ContentTranslationsDialog extends LitElement {
               )}
             </div>`
           : review
-            ? html`<div class="pages">
-                <wt-icon-button
-                  data-test="previous"
-                  icon="chevron-left"
-                  label=${t("translations.previous")}
-                  ?disabled=${locked || this.reading || !reader.index}
-                  @click=${() => void this.#move(reader.index - 1)}
-                ></wt-icon-button>
-                ${fill("translations.position", { position: String(reader.index + 1), total: String(review.total) })}
-              </div>`
+            ? nothing
             : html`<p class="help">${intro}</p>`
       }
       ${

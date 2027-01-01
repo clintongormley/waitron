@@ -162,6 +162,21 @@ export class ContentTranslationWindow extends LitElement {
         align-items: center;
         gap: var(--wt-space-3);
       }
+      .item-link {
+        font-size: var(--wt-font-size-lg);
+        font-weight: var(--wt-font-weight-bold);
+        overflow-wrap: anywhere;
+      }
+      .item-details {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--wt-space-2);
+        margin-block-end: var(--wt-space-3);
+      }
+      .item-details span {
+        font-size: var(--wt-font-size-sm);
+      }
       .fields.review {
         align-items: start;
       }
@@ -398,6 +413,7 @@ export class ContentTranslationWindow extends LitElement {
         >
           ${this.drafts.reviewing ? nothing : html`<p class="name">${row.parent ? `${row.parent.name} › ${row.name}` : row.name}</p>`}
           <a
+            class=${this.drafts.reviewing ? "item-link" : nothing}
             href=${translationEditorHref(row)}
             aria-label=${`${this.main ? `${t(`content_gaps.kind_${row.kind}`)} · ` : ""}${fill("content_gaps.open_named", { name: row.parent && row.parent.name !== row.name ? `${row.parent.name} › ${row.name}` : row.name })}`}
             @click=${(event: MouseEvent) => {
@@ -414,7 +430,16 @@ export class ContentTranslationWindow extends LitElement {
             }}
             >${this.drafts.reviewing ? row.name : this.main ? t(`content_gaps.kind_${row.kind}`) : t("content_gaps.open")}</a
           >
-          ${this.drafts.reviewing && row.parent ? html`<div class="image-file">${row.parent.name}</div>` : nothing}
+          ${
+            this.drafts.reviewing
+              ? html`<div class="item-details">
+                  <span class="image-file"
+                    >${t(`content_gaps.kind_${row.kind}`)}${row.parent && row.parent.name !== row.name ? ` · ${row.parent.name}` : nothing}</span
+                  >
+                  <slot></slot>
+                </div>`
+              : nothing
+          }
           ${this.drafts.staffFix ? html`<div class="staff-note">${fill("suggestions.fix_internal", { wrong: this.drafts.staffFix.wrong, right: this.drafts.staffFix.right })}</div>` : nothing}
           <div
             class=${this.drafts.reviewing ? "fields review" : "fields"}
@@ -546,6 +571,15 @@ export class ContentTranslationWindow extends LitElement {
                                     : nothing
                                 }
                               </div>
+                              ${
+                                this.drafts.unnamed &&
+                                cell.field === "name" &&
+                                !this.drafts.value(cell).trim()
+                                  ? html`<div class="image-file" lang=${currentLocale()}>
+                                      ${t("suggestions.placeholder")}
+                                    </div>`
+                                  : nothing
+                              }
                               ${
                                 was
                                   ? html`<div class="image-file">

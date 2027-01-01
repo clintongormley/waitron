@@ -55,6 +55,7 @@ export class TranslationDrafts {
   #revision = 0;
 
   readonly #reviewing: boolean;
+  readonly unnamed: boolean;
   readonly staffFix?: ContentSuggestionView["fix"];
 
   constructor(
@@ -63,6 +64,7 @@ export class TranslationDrafts {
     offers?: readonly ContentSuggestionView[],
   ) {
     this.#reviewing = offers !== undefined;
+    this.unnamed = offers?.some((offer) => offer.placeholder) ?? false;
     this.#config = structuredClone(config);
     for (const cell of cells) this.#current.set(translationCellKey(cell), structuredClone(cell));
     if (offers) {

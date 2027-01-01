@@ -1025,6 +1025,20 @@ it("keeps Undo when typing over a correction and restores the saved name before 
       expected: saved.expected,
       fix: { field: "en", wrong: "Cakee", right: "Cake" },
     },
+    {
+      id: "note",
+      kind: "product",
+      itemId: saved.id,
+      language: null,
+      item: { name: "Staff cake" },
+      text: null,
+      placeholder: true,
+      offered: false,
+      stale: false,
+      cell: null,
+      expected: null,
+      fix: null,
+    },
   ]);
   const { el } = await mountWidget<ContentTranslationWindow>(
     "dashboard-content-translation-window",
@@ -1037,6 +1051,12 @@ it("keeps Undo when typing over a correction and restores the saved name before 
   );
   const root = el.shadowRoot!;
   const field = root.querySelector("wt-input")!;
+  expect(root.querySelector('[lang="es"].language')?.textContent).toContain(
+    t("suggestions.placeholder"),
+  );
+  expect(root.querySelector('[lang="en"].language')?.textContent).not.toContain(
+    t("suggestions.placeholder"),
+  );
   expect(field.value).toBe("Cake");
   expect(field.suggestion).toBe("Suggested");
   expect(root.textContent).toContain("Was: Cakee");
@@ -1111,6 +1131,14 @@ it("jumps to the first review language below the phone viewport and clears the l
       el.shadowRoot!.querySelector("wt-icon-button[data-test=previous]")?.getAttribute("icon"),
     ).toBe("chevron-left"),
   );
+  const item = windowFor(el).shadowRoot!;
+  const link = item.querySelector("a")!;
+  const previous = el.shadowRoot!.querySelector("[data-test=previous]")!;
+  expect.soft(item.textContent).toContain("Product");
+  expect
+    .soft(link.getBoundingClientRect().bottom)
+    .toBeLessThanOrEqual(previous.getBoundingClientRect().top);
+  expect.soft(Number(getComputedStyle(link).fontWeight)).toBeGreaterThan(400);
   expect.soft(el.shadowRoot!.querySelector("wt-modal")!.heading).toBe("Review translations");
   expect
     .soft(
