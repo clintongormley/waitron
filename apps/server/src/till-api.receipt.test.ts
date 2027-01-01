@@ -1901,7 +1901,7 @@ describe("POST /api/drawer/open — manual opens always require authorization", 
           "openedAt",
         ].sort(),
       );
-      expect(jobs[0]!.claimTokenHash).toBeNull();
+      expect(jobs[0]).not.toHaveProperty("claimTokenHash");
       expect(jobs[0]!.printerHold).toBeNull();
       expect(jobs[0]).toMatchObject({
         reprintDocument: null,
@@ -1927,7 +1927,6 @@ describe("POST /api/drawer/open — manual opens always require authorization", 
           "resendOf",
           "status",
           "attempts",
-          "claimTokenHash",
           "printerHold",
           "printoutKind",
           "lastDeliveryFailure",

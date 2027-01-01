@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "498cba5e-1cc9-4df0-905c-56c01f25b772",
+  "id": "a3d697f4-16ed-4920-919d-8dbf568ad446",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -7041,13 +7041,6 @@
         },
         "claimed_at": {
           "name": "claimed_at",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "claim_token_hash": {
-          "name": "claim_token_hash",
           "type": "text",
           "primaryKey": false,
           "notNull": false,

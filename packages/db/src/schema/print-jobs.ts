@@ -89,8 +89,6 @@ export const printJobs = table(
     // Expiry counts from the last claim or renewal.
     // Drawer claims are not recovered: an uncertain pulse must not repeat.
     claimedAt: tsString("claimed_at"),
-    // An invoice receipt retains its hashed token so a late report can still be authenticated.
-    claimTokenHash: label("claim_token_hash"),
     printerHold: enumType(printHoldCodes)("printer_hold"),
     deliveredAt: tsString("delivered_at"),
     // The job a resend copies, always the first of its chain: a resend of a resend names the same

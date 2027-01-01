@@ -5023,7 +5023,6 @@ describe("createAgent — A4 page jobs", () => {
       await agent.runOnce();
       await settle();
       expect(reportedIds(reportPageJob).slice(3)).toEqual([PAGE_JOB.id, JOB_Y.id]);
-      // Each resend carries its own job's claim token.
       expect(
         vi
           .mocked(c.reportPageJob)
