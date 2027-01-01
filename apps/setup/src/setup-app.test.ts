@@ -3802,7 +3802,11 @@ describe("restore and configuration outcomes", () => {
   });
 
   it.each([
-    ["en-GB", "This file is not a configuration export Waitron can read.", ""],
+    [
+      "en-GB",
+      "This file isn't a configuration export that Waitron can read. Choose the file you saved with Download configuration export.",
+      "",
+    ],
     ["es-ES", setupEs["shell.configuration.unreadable"], ""],
   ])(
     "puts an unreadable configuration export under its file field (%s)",
@@ -3919,7 +3923,7 @@ describe("restore and configuration outcomes", () => {
         "venue",
         "next",
         "This box didn't accept these venue details (provisioning.mystery). Check them, then try again.",
-        "Este servidor no ha aceptado estos datos del local (provisioning.mystery). Revísalos y vuelve a intentarlo.",
+        setupEs["shell.venue_error.other"].replace("{code}", "provisioning.mystery"),
       );
     });
   });
@@ -3981,7 +3985,8 @@ describe("restore and configuration outcomes", () => {
     },
   );
 
-  const UNREADABLE_EN = "This file is not a configuration export Waitron can read.";
+  const UNREADABLE_EN =
+    "This file isn't a configuration export that Waitron can read. Choose the file you saved with Download configuration export.";
 
   it("keeps an unreadable export's refusal cleared by a new file when the language changes", async () => {
     const before = currentLocale();
@@ -4070,11 +4075,16 @@ describe("restore and configuration outcomes", () => {
         code: "contract.overlaps",
         params: { startDate: "2025-01-01", endDate: "2026-01-01" },
       }),
-    ).toBe("This export has two contracts with overlapping dates for the same person.");
+    ).toBe(
+      "This configuration export wasn't imported, because one person has two contracts with overlapping dates. Correct the dates on the original box, then download a new configuration export.",
+    );
   });
 
   it.each([
-    ["en-GB", "This export assigns tables to a counter."],
+    [
+      "en-GB",
+      "This configuration export wasn't imported, because it assigns tables to a counter. Move those tables on the original box, then download a new configuration export.",
+    ],
     ["es-ES", setupEs["shell.configuration.counter_tables"]],
   ] as const)(
     "explains why an export assigning tables to a counter was refused (%s)",
@@ -4145,7 +4155,10 @@ describe("restore and configuration outcomes", () => {
   });
 
   it.each([
-    ["en-GB", "This configuration export is from an older format."],
+    [
+      "en-GB",
+      "This configuration export uses an older format that this box can't import. Update Waitron on the original box, then download a new configuration export.",
+    ],
     ["es-ES", setupEs["shell.configuration.outdated"]],
   ] as const)("explains the retired configuration format (%s)", async (locale, sentence) => {
     try {
@@ -4168,11 +4181,26 @@ describe("restore and configuration outcomes", () => {
   });
 
   it.each([
-    ["artifact", "The box could not accept this configuration file."],
-    ["floor_zones.active", "This export contains a deleted service zone."],
-    ["modules", "The box rejected the configuration import request."],
-    [12, "The box rejected the configuration import request."],
-    [undefined, "The box rejected the configuration import request."],
+    [
+      "artifact",
+      "This box didn't accept this configuration export. Choose the file again, or download a new configuration export from the original box.",
+    ],
+    [
+      "floor_zones.active",
+      "This configuration export wasn't imported, because it contains a deleted service zone. Correct this on the original box, then download a new configuration export.",
+    ],
+    [
+      "modules",
+      "This configuration export wasn't imported, because this box didn't accept what it contains. Download a new configuration export from the original box, then try again.",
+    ],
+    [
+      12,
+      "This configuration export wasn't imported, because this box didn't accept what it contains. Download a new configuration export from the original box, then try again.",
+    ],
+    [
+      undefined,
+      "This configuration export wasn't imported, because this box didn't accept what it contains. Download a new configuration export from the original box, then try again.",
+    ],
   ])("explains a refused configuration import request (%s)", async (field, message) => {
     const el = await mountSetupApp(
       stubApi({
@@ -4227,22 +4255,22 @@ describe("restore and configuration outcomes", () => {
     [
       "en-GB",
       "category.name_taken",
-      "The export has two categories named “Bebidas” in the same place.",
+      "This configuration export wasn't imported, because it has two categories named “Bebidas” in the same place. Rename one on the original box, then download a new configuration export.",
     ],
     [
       "en-GB",
       "product.name_taken",
-      "The export has two active products or variants named “Bebidas”.",
+      "This configuration export wasn't imported, because it has two active products or variants named “Bebidas”. Rename one on the original box, then download a new configuration export.",
     ],
     [
       "es-ES",
       "category.name_taken",
-      "La exportación tiene dos categorías llamadas «Bebidas» en el mismo lugar.",
+      setupEs["shell.configuration.category_name_taken"].replace("{name}", "Bebidas"),
     ],
     [
       "es-ES",
       "product.name_taken",
-      "La exportación tiene dos productos o variantes activos llamados «Bebidas».",
+      setupEs["shell.configuration.product_name_taken"].replace("{name}", "Bebidas"),
     ],
   ] as const)(
     "names the duplicate when setup refuses a configuration export for it (%s, %s)",
@@ -4267,24 +4295,44 @@ describe("restore and configuration outcomes", () => {
   );
 
   it.each([
-    ["backup.artifact_invalid", 422, "This file is not a configuration export Waitron can read."],
-    ["backup.archive_invalid", 422, "This file is not a configuration export Waitron can read."],
-    ["image.invalid_metadata", 400, "This export contains image details Waitron does not accept."],
+    [
+      "backup.artifact_invalid",
+      422,
+      "This file isn't a configuration export that Waitron can read. Choose the file you saved with Download configuration export.",
+    ],
+    [
+      "backup.archive_invalid",
+      422,
+      "This file isn't a configuration export that Waitron can read. Choose the file you saved with Download configuration export.",
+    ],
+    [
+      "image.invalid_metadata",
+      400,
+      "This configuration export wasn't imported, because Waitron doesn't accept the details of one of its images. Replace that image on the original box, then download a new configuration export.",
+    ],
     [
       "content.language_invalid",
       400,
-      "This export contains a language setting Waitron does not accept.",
+      "This configuration export wasn't imported, because Waitron doesn't accept one of its language settings. Correct it on the original box, then download a new configuration export.",
     ],
     [
       "content.languages_invalid",
       400,
-      "This export contains a language setting Waitron does not accept.",
+      "This configuration export wasn't imported, because Waitron doesn't accept one of its language settings. Correct it on the original box, then download a new configuration export.",
     ],
-    ["venue.detail_invalid", 400, "This export contains venue details Waitron does not accept."],
+    [
+      "venue.detail_invalid",
+      400,
+      "This configuration export wasn't imported, because Waitron doesn't accept some of its venue details. Correct them on the original box, then download a new configuration export.",
+    ],
     ["setup.not_ready", 503, "The box isn't ready yet."],
     ["setup.already_provisioning", 409, "Setup is already in progress on this box."],
     ["storage.disk_full", 507, "The box's disk is full."],
-    ["restore.archive_resource_limit", 507, "This export exceeds the box's import limits."],
+    [
+      "restore.archive_resource_limit",
+      507,
+      "This configuration export wasn't imported, because it's too large for this box.",
+    ],
   ] as const)(
     "explains why Setup refused the configuration import (%s, %i)",
     async (code, status, message) => {
@@ -4329,7 +4377,7 @@ describe("restore and configuration outcomes", () => {
     configurationRequest(el, new File(["encrypted"], "prepared.waitron-config"), "passphrase");
     await flush(el);
     expect(await bottomOf(await screenHost(el, "live-source"))).toBe(
-      "This export refers to a deleted department.",
+      "This configuration export wasn't imported, because it refers to a deleted department or service zone. Correct this on the original box, then download a new configuration export.",
     );
   });
 
@@ -4344,7 +4392,7 @@ describe("restore and configuration outcomes", () => {
     configurationRequest(el, new File(["encrypted"], "prepared.waitron-config"), "passphrase");
     await flush(el);
     expect(await bottomOf(await screenHost(el, "live-source"))).toBe(
-      "This export contains duplicate names.",
+      "This configuration export wasn't imported, because it contains duplicate names. Rename them on the original box, then download a new configuration export.",
     );
   });
 });
@@ -6507,7 +6555,10 @@ describe("application unsaved changes renderer", () => {
 });
 
 it.each([
-  ["en-GB", "This export refers to a deleted department."],
+  [
+    "en-GB",
+    "This configuration export wasn't imported, because it refers to a deleted department or service zone. Correct this on the original box, then download a new configuration export.",
+  ],
   ["es-ES", setupEs["shell.configuration.department_deleted"]],
 ] as const)(
   "explains a deleted-department export refusal without staging it (%s)",

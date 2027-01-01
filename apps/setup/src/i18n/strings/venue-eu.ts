@@ -138,7 +138,8 @@ export const venueEu: Record<keyof typeof venueEn, string> = {
   "venue.hint.address_line1": "Kalea eta eraikinaren zenbakia",
   "venue.hint.address_line2": "Solairua, atea edo beste xehetasun bat",
   "venue.address_lookup.unavailable": "Ezin izan da helbide hau automatikoki bete. Idatzi eskuz.",
-  "venue.address_lookup.other_country": "Helbide hori ez dago herrialde honetan: {country}.",
+  "venue.address_lookup.other_country":
+    "Helbide hau ez dago herrialde honetan: {country}. Aukeratu beste helbide bat.",
   "venue.hint.postal_code": "Probintzia proposatzeko erabiltzen da",
   "venue.hint.city": "Herria edo hiria",
   "venue.help.province":

@@ -138,7 +138,8 @@ export const venueGl: Record<keyof typeof venueEn, string> = {
   "venue.hint.address_line2": "Piso, porta ou outro detalle",
   "venue.address_lookup.unavailable":
     "Non se puido completar este enderezo automaticamente. Escríbeo á man.",
-  "venue.address_lookup.other_country": "Ese enderezo non está en {country}.",
+  "venue.address_lookup.other_country":
+    "Este enderezo non está en {country}. Escolle outro enderezo.",
   "venue.hint.postal_code": "Serve para propoñer a provincia",
   "venue.hint.city": "Poboa ou cidade",
   "venue.help.province":

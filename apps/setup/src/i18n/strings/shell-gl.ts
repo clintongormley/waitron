@@ -155,43 +155,47 @@ export const shellGl: Record<keyof typeof shellEn, string> = {
   "shell.cloud.restore_unavailable":
     "A recuperación desde Cloud non está dispoñible. Se aínda queda gardada unha restauración anterior, executarase cando arranque o servidor.",
   "shell.cloud.request_invalid": "O servidor rexeitou os datos.",
-  "shell.configuration.outdated": "Esta exportación de configuración usa un formato anterior.",
+  "shell.configuration.outdated":
+    "Esta exportación de configuración usa un formato anterior que este servidor non pode importar. Actualiza Waitron no servidor orixinal e descarga unha nova exportación de configuración.",
   "shell.configuration.newer":
     "Esta exportación vén dunha versión máis recente de Waitron. Actualiza o software deste servidor e volve cargar a exportación.",
   "shell.configuration.passphrase_invalid": "Esta frase de contrasinal non abre a exportación.",
-  "shell.configuration.counter_tables": "Esta exportación asigna mesas a un mostrador.",
+  "shell.configuration.counter_tables":
+    "Non se importou esta exportación de configuración porque asigna mesas a un mostrador. Move esas mesas no servidor orixinal e descarga unha nova exportación de configuración.",
   "shell.configuration.failed": "Non se puido completar a solicitude. Téntao de novo.",
   "shell.configuration.request_invalid":
-    "O servidor rexeitou a solicitude para importar a configuración.",
+    "Este servidor non aceptou o contido da exportación de configuración e non a importou. Descarga unha nova exportación de configuración do servidor orixinal e téntao de novo.",
   "shell.configuration.department_deleted":
-    "Esta exportación fai referencia a un departamento eliminado.",
+    "Non se importou esta exportación de configuración porque fai referencia a un departamento ou unha zona de servizo eliminados. Corríxeo no servidor orixinal e descarga unha nova exportación de configuración.",
   "shell.configuration.contract_overlaps":
-    "Esta exportación contén dous contratos da mesma persoa con datas que se solapan.",
-  "shell.configuration.zone_deleted": "Esta exportación contén unha zona de servizo eliminada.",
+    "Non se importou esta exportación de configuración porque unha persoa ten dous contratos con datas que se solapan. Corrixe as datas no servidor orixinal e descarga unha nova exportación de configuración.",
+  "shell.configuration.zone_deleted":
+    "Non se importou esta exportación de configuración porque contén unha zona de servizo eliminada. Corríxeo no servidor orixinal e descarga unha nova exportación de configuración.",
   "shell.configuration.file_rejected":
-    "O servidor non puido aceptar este ficheiro de configuración.",
+    "Este servidor non aceptou esta exportación de configuración. Volve escoller o ficheiro ou descarga unha nova exportación de configuración do servidor orixinal.",
   "shell.configuration.language_invalid":
-    "Esta exportación contén un axuste de idioma que Waitron non acepta.",
+    "Non se importou esta exportación de configuración porque Waitron non acepta un dos axustes de idioma. Corríxeo no servidor orixinal e descarga unha nova exportación de configuración.",
   "shell.configuration.image_invalid":
-    "Esta exportación contén datos de imaxe que Waitron non acepta.",
+    "Non se importou esta exportación de configuración porque Waitron non acepta os datos dunha das imaxes. Substitúe esa imaxe no servidor orixinal e descarga unha nova exportación de configuración.",
   "shell.configuration.venue_invalid":
-    "Esta exportación contén datos do local que Waitron non acepta.",
-  "shell.configuration.duplicate_names": "Esta exportación contén nomes duplicados.",
+    "Non se importou esta exportación de configuración porque Waitron non acepta algúns datos do local. Corríxeos no servidor orixinal e descarga unha nova exportación de configuración.",
+  "shell.configuration.duplicate_names":
+    "Non se importou esta exportación de configuración porque contén nomes duplicados. Cámbiaos no servidor orixinal e descarga unha nova exportación de configuración.",
   "shell.configuration.disk_full": "O disco do servidor está cheo.",
   "shell.configuration.import_limit":
-    "Esta exportación supera os límites de importación do servidor.",
+    "Non se importou esta exportación de configuración porque é demasiado grande para este servidor.",
   "shell.configuration.unreadable":
-    "Este ficheiro non é unha exportación de configuración que Waitron poida ler.",
+    "Este ficheiro non é unha exportación de configuración que Waitron poida ler. Escolle o ficheiro que gardaches con «Descarga a configuración».",
   "shell.configuration.category_name_taken":
-    "A exportación ten dúas categorías chamadas «{name}» no mesmo lugar.",
+    "Non se importou esta exportación de configuración porque hai dúas categorías co nome «{name}» no mesmo lugar. Cambia o nome dunha no servidor orixinal e descarga unha nova exportación de configuración.",
   "shell.configuration.product_name_taken":
-    "A exportación ten dous produtos ou variantes activos chamados «{name}».",
+    "Non se importou esta exportación de configuración porque hai dous produtos ou variantes activos co nome «{name}». Cambia o nome dun no servidor orixinal e descarga unha nova exportación de configuración.",
   "shell.configuration.privacy_notice_url_invalid":
-    "A páxina web do aviso de privacidade desta exportación non é un enderezo que Waitron acepte.",
+    "Non se importou esta exportación de configuración porque Waitron non acepta o enderezo da páxina web do aviso de privacidade. Corrixe o enderezo no servidor orixinal e descarga unha nova exportación de configuración.",
   "shell.configuration.privacy_notice_url_too_long":
-    "A páxina web do aviso de privacidade desta exportación é máis longa do que Waitron acepta.",
+    "Non se importou esta exportación de configuración porque o enderezo da páxina web do aviso de privacidade é demasiado longo. Acúrtao no servidor orixinal e descarga unha nova exportación de configuración.",
   "shell.configuration.privacy_email_invalid":
-    "O correo electrónico de privacidade desta exportación non é un enderezo que Waitron acepte.",
+    "Non se importou esta exportación de configuración porque Waitron non acepta o enderezo de correo de privacidade. Corrixe o enderezo no servidor orixinal e descarga unha nova exportación de configuración.",
   "shell.configuration.privacy_email_too_long":
-    "O correo electrónico de privacidade desta exportación é máis longo do que Waitron acepta.",
+    "Non se importou esta exportación de configuración porque o enderezo de correo de privacidade é demasiado longo. Acúrtao no servidor orixinal e descarga unha nova exportación de configuración.",
 };

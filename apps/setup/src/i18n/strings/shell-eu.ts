@@ -161,43 +161,46 @@ export const shellEu: Record<keyof typeof shellEn, string> = {
   "shell.cloud.restore_unavailable":
     "Cloudetik berreskuratzea ez dago erabilgarri. Aurreko leheneratze-aukera bat gordeta badago oraindik, Waitron zerbitzaria abiaraztean gauzatuko da.",
   "shell.cloud.request_invalid": "Waitron zerbitzariak ez ditu datuak onartu.",
-  "shell.configuration.outdated": "Esportatutako konfigurazio honek formatu zaharragoa du.",
+  "shell.configuration.outdated":
+    "Esportatutako konfigurazio honek formatu zaharra du eta zerbitzari honek ezin du inportatu. Eguneratu Waitron jatorrizko zerbitzarian eta deskargatu berriro esportatutako ezarpenak.",
   "shell.configuration.newer": "Esportazio hau Waitronen bertsio berriago batekoa da.",
   "shell.configuration.passphrase_invalid": "Pasaesaldi honek ez du esportazioa irekitzen.",
   "shell.configuration.counter_tables":
-    "Esportazio honek mahaiak esleitzen dizkio mostradore bati.",
+    "Ez da esportatutako konfigurazioa inportatu, mahaiak barra bati esleituta daudelako. Aldatu mahai horiek lekuz jatorrizko zerbitzarian eta deskargatu berriro esportatutako ezarpenak.",
   "shell.configuration.failed": "Eragiketak huts egin du, saiatu berriro.",
   "shell.configuration.request_invalid":
-    "Waitron zerbitzariak ez du onartu konfigurazioa inportatzeko eskaera.",
+    "Zerbitzari honek ez du esportatutako konfigurazioa inportatu, ez duelako haren edukia onartu. Deskargatu berriro esportatutako ezarpenak jatorrizko zerbitzaritik eta saiatu berriro.",
   "shell.configuration.department_deleted":
-    "Esportazio honek ezabatutako sail bati egiten dio erreferentzia.",
+    "Ez da esportatutako konfigurazioa inportatu, ezabatutako sail edo zerbitzu-eremu bati egiten diolako erreferentzia. Zuzendu hori jatorrizko zerbitzarian eta deskargatu berriro esportatutako ezarpenak.",
   "shell.configuration.contract_overlaps":
-    "Esportazio honetan pertsona beraren bi kontraturen datak gainjartzen dira.",
-  "shell.configuration.zone_deleted": "Esportazio honek ezabatutako zerbitzu-eremu bat dauka.",
+    "Ez da esportatutako konfigurazioa inportatu, pertsona batek aldi berean indarrean dauden bi kontratu dituelako. Zuzendu datak jatorrizko zerbitzarian eta deskargatu berriro esportatutako ezarpenak.",
+  "shell.configuration.zone_deleted":
+    "Ez da esportatutako konfigurazioa inportatu, ezabatutako zerbitzu-eremu bat duelako. Zuzendu hori jatorrizko zerbitzarian eta deskargatu berriro esportatutako ezarpenak.",
   "shell.configuration.file_rejected":
-    "Waitron zerbitzariak ezin izan du konfigurazio-fitxategi hau onartu.",
+    "Zerbitzari honek ez du esportatutako konfigurazio hau onartu. Aukeratu fitxategia berriro edo deskargatu berriro esportatutako ezarpenak jatorrizko zerbitzaritik.",
   "shell.configuration.language_invalid":
-    "Esportazio honek Waitronek onartzen ez duen hizkuntza-ezarpen bat dauka.",
+    "Ez da esportatutako konfigurazioa inportatu, Waitronek ez duelako hizkuntza-ezarpenetako bat onartzen. Zuzendu ezarpen hori jatorrizko zerbitzarian eta deskargatu berriro esportatutako ezarpenak.",
   "shell.configuration.image_invalid":
-    "Esportazio honek Waitronek onartzen ez dituen irudi-datuak dauzka.",
+    "Ez da esportatutako konfigurazioa inportatu, Waitronek ez dituelako irudietako baten datuak onartzen. Ordeztu irudi hori jatorrizko zerbitzarian eta deskargatu berriro esportatutako ezarpenak.",
   "shell.configuration.venue_invalid":
-    "Esportazio honek Waitronek onartzen ez dituen lokalaren datuak dauzka.",
-  "shell.configuration.duplicate_names": "Esportazio honetan izenak errepikatuta daude.",
+    "Ez da esportatutako konfigurazioa inportatu, Waitronek ez dituelako lokalaren datu batzuk onartzen. Zuzendu datu horiek jatorrizko zerbitzarian eta deskargatu berriro esportatutako ezarpenak.",
+  "shell.configuration.duplicate_names":
+    "Ez da esportatutako konfigurazioa inportatu, izen errepikatuak dituelako. Aldatu izen horiek jatorrizko zerbitzarian eta deskargatu berriro esportatutako ezarpenak.",
   "shell.configuration.disk_full": "Waitron zerbitzariaren diskoa beteta dago.",
   "shell.configuration.import_limit":
-    "Esportazio honek Waitron zerbitzariaren inportazio-mugak gainditzen ditu.",
+    "Ez da esportatutako konfigurazioa inportatu, handiegia delako zerbitzari honetarako.",
   "shell.configuration.unreadable":
-    "Fitxategi hau ez da Waitronek irakur dezakeen konfigurazio-esportazio bat.",
+    "Fitxategi hau ez da Waitronek irakur dezakeen konfigurazio-esportazio bat. Aukeratu «Deskargatu esportatutako ezarpenak» erabiliz gordetako fitxategia.",
   "shell.configuration.category_name_taken":
-    "Esportazioan «{name}» izeneko bi kategoria daude toki berean.",
+    "Ez da esportatutako konfigurazioa inportatu, toki berean «{name}» izeneko bi kategoria daudelako. Aldatu baten izena jatorrizko zerbitzarian eta deskargatu berriro esportatutako ezarpenak.",
   "shell.configuration.product_name_taken":
-    "Esportazioan «{name}» izeneko bi produktu edo aldaera aktibo daude.",
+    "Ez da esportatutako konfigurazioa inportatu, «{name}» izeneko bi produktu edo aldaera aktibo daudelako. Aldatu baten izena jatorrizko zerbitzarian eta deskargatu berriro esportatutako ezarpenak.",
   "shell.configuration.privacy_notice_url_invalid":
-    "Esportazio honetako pribatutasun-oharraren web-helbidea ez du Waitronek onartzen.",
+    "Ez da esportatutako konfigurazioa inportatu, Waitronek ez duelako pribatutasun-oharraren web-orriaren helbidea onartzen. Zuzendu helbidea jatorrizko zerbitzarian eta deskargatu berriro esportatutako ezarpenak.",
   "shell.configuration.privacy_notice_url_too_long":
-    "Esportazio honetako pribatutasun-oharraren web-helbidea luzeegia da Waitronentzat.",
+    "Ez da esportatutako konfigurazioa inportatu, pribatutasun-oharraren web-orriaren helbidea luzeegia delako. Laburtu helbidea jatorrizko zerbitzarian eta deskargatu berriro esportatutako ezarpenak.",
   "shell.configuration.privacy_email_invalid":
-    "Esportazio honetako pribatutasuneko helbide elektronikoa ez du Waitronek onartzen.",
+    "Ez da esportatutako konfigurazioa inportatu, Waitronek ez duelako pribatutasuneko helbide elektronikoa onartzen. Zuzendu helbidea jatorrizko zerbitzarian eta deskargatu berriro esportatutako ezarpenak.",
   "shell.configuration.privacy_email_too_long":
-    "Esportazio honetako pribatutasuneko helbide elektronikoa luzeegia da Waitronentzat.",
+    "Ez da esportatutako konfigurazioa inportatu, pribatutasuneko helbide elektronikoa luzeegia delako. Laburtu helbidea jatorrizko zerbitzarian eta deskargatu berriro esportatutako ezarpenak.",
 };

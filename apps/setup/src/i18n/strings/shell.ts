@@ -161,40 +161,49 @@ export const shellEn = {
     "Cloud recovery is unavailable. If an earlier restore choice is still saved, it will run when the box starts.",
   "shell.cloud.request_invalid": "The box rejected the details.",
 
-  "shell.configuration.outdated": "This configuration export is from an older format.",
+  "shell.configuration.outdated":
+    "This configuration export uses an older format that this box can't import. Update Waitron on the original box, then download a new configuration export.",
   "shell.configuration.newer":
     "This export comes from a newer version of Waitron. Update the software on this box then load the export again.",
   "shell.configuration.passphrase_invalid": "This passphrase does not open the export.",
-  "shell.configuration.counter_tables": "This export assigns tables to a counter.",
+  "shell.configuration.counter_tables":
+    "This configuration export wasn't imported, because it assigns tables to a counter. Move those tables on the original box, then download a new configuration export.",
   "shell.configuration.failed": "Request unsuccessful, please try again.",
-  "shell.configuration.request_invalid": "The box rejected the configuration import request.",
-  "shell.configuration.department_deleted": "This export refers to a deleted department.",
+  "shell.configuration.request_invalid":
+    "This configuration export wasn't imported, because this box didn't accept what it contains. Download a new configuration export from the original box, then try again.",
+  "shell.configuration.department_deleted":
+    "This configuration export wasn't imported, because it refers to a deleted department or service zone. Correct this on the original box, then download a new configuration export.",
   "shell.configuration.contract_overlaps":
-    "This export has two contracts with overlapping dates for the same person.",
-  "shell.configuration.zone_deleted": "This export contains a deleted service zone.",
-  "shell.configuration.file_rejected": "The box could not accept this configuration file.",
+    "This configuration export wasn't imported, because one person has two contracts with overlapping dates. Correct the dates on the original box, then download a new configuration export.",
+  "shell.configuration.zone_deleted":
+    "This configuration export wasn't imported, because it contains a deleted service zone. Correct this on the original box, then download a new configuration export.",
+  "shell.configuration.file_rejected":
+    "This box didn't accept this configuration export. Choose the file again, or download a new configuration export from the original box.",
   "shell.configuration.language_invalid":
-    "This export contains a language setting Waitron does not accept.",
+    "This configuration export wasn't imported, because Waitron doesn't accept one of its language settings. Correct it on the original box, then download a new configuration export.",
   "shell.configuration.image_invalid":
-    "This export contains image details Waitron does not accept.",
+    "This configuration export wasn't imported, because Waitron doesn't accept the details of one of its images. Replace that image on the original box, then download a new configuration export.",
   "shell.configuration.venue_invalid":
-    "This export contains venue details Waitron does not accept.",
-  "shell.configuration.duplicate_names": "This export contains duplicate names.",
+    "This configuration export wasn't imported, because Waitron doesn't accept some of its venue details. Correct them on the original box, then download a new configuration export.",
+  "shell.configuration.duplicate_names":
+    "This configuration export wasn't imported, because it contains duplicate names. Rename them on the original box, then download a new configuration export.",
   "shell.configuration.disk_full": "The box's disk is full.",
-  "shell.configuration.import_limit": "This export exceeds the box's import limits.",
-  "shell.configuration.unreadable": "This file is not a configuration export Waitron can read.",
+  "shell.configuration.import_limit":
+    "This configuration export wasn't imported, because it's too large for this box.",
+  "shell.configuration.unreadable":
+    "This file isn't a configuration export that Waitron can read. Choose the file you saved with Download configuration export.",
   "shell.configuration.category_name_taken":
-    "The export has two categories named “{name}” in the same place.",
+    "This configuration export wasn't imported, because it has two categories named “{name}” in the same place. Rename one on the original box, then download a new configuration export.",
   "shell.configuration.product_name_taken":
-    "The export has two active products or variants named “{name}”.",
+    "This configuration export wasn't imported, because it has two active products or variants named “{name}”. Rename one on the original box, then download a new configuration export.",
   "shell.configuration.privacy_notice_url_invalid":
-    "This export's privacy notice web page is not an address Waitron accepts.",
+    "This configuration export wasn't imported, because Waitron doesn't accept the address of its privacy notice web page. Correct the address on the original box, then download a new configuration export.",
   "shell.configuration.privacy_notice_url_too_long":
-    "This export's privacy notice web page is longer than Waitron accepts.",
+    "This configuration export wasn't imported, because the address of its privacy notice web page is too long. Shorten the address on the original box, then download a new configuration export.",
   "shell.configuration.privacy_email_invalid":
-    "This export's privacy email is not an address Waitron accepts.",
+    "This configuration export wasn't imported, because Waitron doesn't accept its privacy email address. Correct the address on the original box, then download a new configuration export.",
   "shell.configuration.privacy_email_too_long":
-    "This export's privacy email is longer than Waitron accepts.",
+    "This configuration export wasn't imported, because its privacy email address is too long. Shorten the address on the original box, then download a new configuration export.",
 } as const;
 
 export const shellEs: Record<keyof typeof shellEn, string> = {
@@ -370,44 +379,49 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
     "La recuperación desde Cloud no está disponible. Si sigue guardada una restauración anterior, se ejecutará cuando arranque el servidor.",
   "shell.cloud.request_invalid": "El servidor ha rechazado los datos.",
 
-  "shell.configuration.outdated": "Esta exportación de configuración usa un formato anterior.",
+  "shell.configuration.outdated":
+    "Esta exportación de configuración usa un formato anterior que este servidor no puede importar. Actualiza Waitron en el servidor original y descarga una nueva exportación de configuración.",
   "shell.configuration.newer":
     "Esta exportación viene de una versión más reciente de Waitron. Actualiza el software de este servidor y vuelve a cargar la exportación.",
   "shell.configuration.passphrase_invalid": "Esta frase de contraseña no abre la exportación.",
-  "shell.configuration.counter_tables": "Esta exportación asigna mesas a un mostrador.",
+  "shell.configuration.counter_tables":
+    "Esta exportación de configuración no se ha importado, porque asigna mesas a un mostrador. Mueve esas mesas en el servidor original y descarga una nueva exportación de configuración.",
   "shell.configuration.failed": "No se pudo completar la solicitud. Inténtalo de nuevo.",
   "shell.configuration.request_invalid":
-    "El servidor ha rechazado la solicitud para importar la configuración.",
+    "Esta exportación de configuración no se ha importado, porque este servidor no ha aceptado su contenido. Descarga una nueva del servidor original y vuelve a intentarlo.",
   "shell.configuration.department_deleted":
-    "Esta exportación hace referencia a un departamento eliminado.",
+    "Esta exportación de configuración no se ha importado, porque hace referencia a un departamento o una zona de servicio eliminados. Corrígelo en el servidor original y descarga una nueva exportación de configuración.",
   "shell.configuration.contract_overlaps":
-    "Esta exportación contiene dos contratos de la misma persona con fechas que se solapan.",
-  "shell.configuration.zone_deleted": "Esta exportación contiene una zona de servicio eliminada.",
-  "shell.configuration.file_rejected": "El servidor no pudo aceptar este archivo de configuración.",
+    "Esta exportación de configuración no se ha importado, porque una persona tiene dos contratos con fechas que se solapan. Corrige las fechas en el servidor original y descarga una nueva exportación de configuración.",
+  "shell.configuration.zone_deleted":
+    "Esta exportación de configuración no se ha importado, porque contiene una zona de servicio eliminada. Corrígelo en el servidor original y descarga una nueva exportación de configuración.",
+  "shell.configuration.file_rejected":
+    "Este servidor no ha aceptado esta exportación de configuración. Vuelve a elegir el archivo o descarga una nueva exportación de configuración del servidor original.",
   "shell.configuration.language_invalid":
-    "Esta exportación contiene un ajuste de idioma que Waitron no acepta.",
+    "Esta exportación de configuración no se ha importado, porque Waitron no acepta uno de sus ajustes de idioma. Corrígelo en el servidor original y descarga una nueva exportación de configuración.",
   "shell.configuration.image_invalid":
-    "Esta exportación contiene datos de imagen que Waitron no acepta.",
+    "Esta exportación de configuración no se ha importado, porque Waitron no acepta los datos de una de sus imágenes. Sustituye esa imagen en el servidor original y descarga una nueva exportación de configuración.",
   "shell.configuration.venue_invalid":
-    "Esta exportación contiene datos del local que Waitron no acepta.",
-  "shell.configuration.duplicate_names": "Esta exportación contiene nombres duplicados.",
+    "Esta exportación de configuración no se ha importado, porque Waitron no acepta algunos de sus datos del local. Corrígelos en el servidor original y descarga una nueva exportación de configuración.",
+  "shell.configuration.duplicate_names":
+    "Esta exportación de configuración no se ha importado, porque contiene nombres duplicados. Cámbialos en el servidor original y descarga una nueva exportación de configuración.",
   "shell.configuration.disk_full": "El disco del servidor está lleno.",
   "shell.configuration.import_limit":
-    "Esta exportación supera los límites de importación del servidor.",
+    "Esta exportación de configuración no se ha importado, porque es demasiado grande para este servidor.",
   "shell.configuration.unreadable":
-    "Este archivo no es una exportación de configuración que Waitron pueda leer.",
+    "Este archivo no es una exportación de configuración que Waitron pueda leer. Elige el archivo que guardaste con «Descargar configuración».",
   "shell.configuration.category_name_taken":
-    "La exportación tiene dos categorías llamadas «{name}» en el mismo lugar.",
+    "Esta exportación de configuración no se ha importado, porque tiene dos categorías llamadas «{name}» en el mismo lugar. Cambia el nombre de una en el servidor original y descarga una nueva exportación de configuración.",
   "shell.configuration.product_name_taken":
-    "La exportación tiene dos productos o variantes activos llamados «{name}».",
+    "Esta exportación de configuración no se ha importado, porque tiene dos productos o variantes activos llamados «{name}». Cambia el nombre de uno en el servidor original y descarga una nueva exportación de configuración.",
   "shell.configuration.privacy_notice_url_invalid":
-    "La página web del aviso de privacidad de esta exportación no es una dirección que Waitron acepte.",
+    "Esta exportación de configuración no se ha importado, porque Waitron no acepta la dirección de la página web de su aviso de privacidad. Corrige la dirección en el servidor original y descarga una nueva exportación de configuración.",
   "shell.configuration.privacy_notice_url_too_long":
-    "La página web del aviso de privacidad de esta exportación es más larga de lo que Waitron acepta.",
+    "Esta exportación de configuración no se ha importado, porque la dirección de la página web de su aviso de privacidad es demasiado larga. Acórtala en el servidor original y descarga una nueva exportación de configuración.",
   "shell.configuration.privacy_email_invalid":
-    "El correo de privacidad de esta exportación no es una dirección que Waitron acepte.",
+    "Esta exportación de configuración no se ha importado, porque Waitron no acepta su correo de privacidad. Corrige el correo en el servidor original y descarga una nueva exportación de configuración.",
   "shell.configuration.privacy_email_too_long":
-    "El correo de privacidad de esta exportación es más largo de lo que Waitron acepta.",
+    "Esta exportación de configuración no se ha importado, porque su correo de privacidad es demasiado largo. Acórtalo en el servidor original y descarga una nueva exportación de configuración.",
 };
 
 export const shellCa: Record<keyof typeof shellEn, string> = {
@@ -581,47 +595,90 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
     "La recuperació des de Cloud no està disponible. Si encara hi ha una restauració pendent, s’executarà en arrencar el servidor.",
   "shell.cloud.request_invalid": "El servidor ha rebutjat les dades.",
 
-  "shell.configuration.outdated": "El fitxer de configuració té un format antic.",
+  "shell.configuration.outdated":
+    "Aquesta exportació de configuració fa servir un format antic que aquest servidor no pot importar. Actualitza Waitron al servidor original i descarrega una nova exportació de configuració.",
   "shell.configuration.newer":
     "El fitxer prové d’una versió més nova de Waitron. Actualitza el programari del servidor i torna a carregar el fitxer.",
   "shell.configuration.passphrase_invalid": "La frase de pas no obre el fitxer exportat.",
-  "shell.configuration.counter_tables": "El fitxer exportat assigna taules a una barra.",
+  "shell.configuration.counter_tables":
+    "No s’ha importat aquesta exportació de configuració perquè assigna taules a un taulell. Mou aquestes taules al servidor original i descarrega una nova exportació de configuració.",
   "shell.configuration.failed": "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
   "shell.configuration.request_invalid":
-    "El servidor ha rebutjat la sol·licitud per importar la configuració.",
+    "Aquest servidor no ha acceptat el contingut de l’exportació de configuració i no l’ha importada. Descarrega una nova exportació de configuració del servidor original i torna-ho a provar.",
   "shell.configuration.department_deleted":
-    "El fitxer exportat fa referència a un departament eliminat.",
+    "No s’ha importat aquesta exportació de configuració perquè fa referència a un departament o una zona de servei eliminats. Corregeix-ho al servidor original i descarrega una nova exportació de configuració.",
   "shell.configuration.contract_overlaps":
-    "El fitxer exportat conté dos contractes de la mateixa persona amb dates que se solapen.",
-  "shell.configuration.zone_deleted": "El fitxer exportat conté una zona de servei eliminada.",
+    "No s’ha importat aquesta exportació de configuració perquè una persona té dos contractes amb dates que se superposen. Corregeix les dates al servidor original i descarrega una nova exportació de configuració.",
+  "shell.configuration.zone_deleted":
+    "No s’ha importat aquesta exportació de configuració perquè conté una zona de servei eliminada. Corregeix-ho al servidor original i descarrega una nova exportació de configuració.",
   "shell.configuration.file_rejected":
-    "El servidor no ha pogut acceptar aquest fitxer de configuració.",
+    "Aquest servidor no ha acceptat aquesta exportació de configuració. Torna a triar el fitxer o descarrega una nova exportació de configuració del servidor original.",
   "shell.configuration.language_invalid":
-    "El fitxer exportat conté un ajust de llengua que Waitron no accepta.",
+    "No s’ha importat aquesta exportació de configuració perquè Waitron no accepta un dels ajustos d’idioma. Corregeix-lo al servidor original i descarrega una nova exportació de configuració.",
   "shell.configuration.image_invalid":
-    "El fitxer exportat conté dades d’imatge que Waitron no accepta.",
+    "No s’ha importat aquesta exportació de configuració perquè Waitron no accepta les dades d’una de les imatges. Substitueix la imatge al servidor original i descarrega una nova exportació de configuració.",
   "shell.configuration.venue_invalid":
-    "El fitxer exportat conté dades del local que Waitron no accepta.",
-  "shell.configuration.duplicate_names": "El fitxer exportat conté noms duplicats.",
+    "No s’ha importat aquesta exportació de configuració perquè Waitron no accepta algunes dades del local. Corregeix-les al servidor original i descarrega una nova exportació de configuració.",
+  "shell.configuration.duplicate_names":
+    "No s’ha importat aquesta exportació de configuració perquè conté noms duplicats. Canvia’ls al servidor original i descarrega una nova exportació de configuració.",
   "shell.configuration.disk_full": "El disc del servidor és ple.",
   "shell.configuration.import_limit":
-    "El fitxer exportat supera els límits d’importació del servidor.",
-  "shell.configuration.unreadable": "Waitron no pot llegir el fitxer com a configuració exportada.",
+    "No s’ha importat aquesta exportació de configuració perquè és massa gran per a aquest servidor.",
+  "shell.configuration.unreadable":
+    "Aquest fitxer no és una exportació de configuració que Waitron pugui llegir. Tria el fitxer que vas desar amb «Descarrega la configuració».",
   "shell.configuration.category_name_taken":
-    "Hi ha dues categories amb el nom «{name}» al mateix lloc del fitxer exportat.",
+    "No s’ha importat aquesta exportació de configuració perquè hi ha dues categories amb el nom «{name}» al mateix lloc. Canvia el nom d’una al servidor original i descarrega una nova exportació de configuració.",
   "shell.configuration.product_name_taken":
-    "Hi ha dos productes o variants actius amb el nom «{name}» al fitxer exportat.",
+    "No s’ha importat aquesta exportació de configuració perquè hi ha dos productes o variants actius amb el nom «{name}». Canvia el nom d’un al servidor original i descarrega una nova exportació de configuració.",
   "shell.configuration.privacy_notice_url_invalid":
-    "L’adreça web de l’avís de privadesa del fitxer exportat no és vàlida per a Waitron.",
+    "No s’ha importat aquesta exportació de configuració perquè Waitron no accepta l’adreça de la pàgina web de l’avís de privadesa. Corregeix l’adreça al servidor original i descarrega una nova exportació de configuració.",
   "shell.configuration.privacy_notice_url_too_long":
-    "L’adreça web de l’avís de privadesa del fitxer exportat és massa llarga per a Waitron.",
+    "No s’ha importat aquesta exportació de configuració perquè l’adreça de la pàgina web de l’avís de privadesa és massa llarga. Escurça-la al servidor original i descarrega una nova exportació de configuració.",
   "shell.configuration.privacy_email_invalid":
-    "L’adreça electrònica de privadesa del fitxer exportat no és vàlida per a Waitron.",
+    "No s’ha importat aquesta exportació de configuració perquè Waitron no accepta l’adreça electrònica de privadesa. Corregeix l’adreça al servidor original i descarrega una nova exportació de configuració.",
   "shell.configuration.privacy_email_too_long":
-    "L’adreça electrònica de privadesa del fitxer exportat és massa llarga per a Waitron.",
+    "No s’ha importat aquesta exportació de configuració perquè l’adreça electrònica de privadesa és massa llarga. Escurça-la al servidor original i descarrega una nova exportació de configuració.",
 };
 
 export const shellValencia = {
+  "shell.configuration.outdated":
+    "Esta exportació de configuració fa servir un format antic que este servidor no pot importar. Actualitza Waitron al servidor original i descarrega una nova exportació de configuració.",
+  "shell.configuration.counter_tables":
+    "No s’ha importat esta exportació de configuració perquè assigna taules a un taulell. Mou estes taules al servidor original i descarrega una nova exportació de configuració.",
+  "shell.configuration.request_invalid":
+    "Este servidor no ha acceptat el contingut de l’exportació de configuració i no l’ha importada. Descarrega una nova exportació de configuració del servidor original i torna-ho a provar.",
+  "shell.configuration.department_deleted":
+    "No s’ha importat esta exportació de configuració perquè fa referència a un departament o una zona de servei eliminats. Corregix-ho al servidor original i descarrega una nova exportació de configuració.",
+  "shell.configuration.contract_overlaps":
+    "No s’ha importat esta exportació de configuració perquè una persona té dos contractes amb dates que se superposen. Corregix les dates al servidor original i descarrega una nova exportació de configuració.",
+  "shell.configuration.zone_deleted":
+    "No s’ha importat esta exportació de configuració perquè conté una zona de servei eliminada. Corregix-ho al servidor original i descarrega una nova exportació de configuració.",
+  "shell.configuration.file_rejected":
+    "Este servidor no ha acceptat esta exportació de configuració. Torna a triar el fitxer o descarrega una nova exportació de configuració del servidor original.",
+  "shell.configuration.language_invalid":
+    "No s’ha importat esta exportació de configuració perquè Waitron no accepta un dels ajustos d’idioma. Corregix-lo al servidor original i descarrega una nova exportació de configuració.",
+  "shell.configuration.image_invalid":
+    "No s’ha importat esta exportació de configuració perquè Waitron no accepta les dades d’una de les imatges. Substituïx la imatge al servidor original i descarrega una nova exportació de configuració.",
+  "shell.configuration.venue_invalid":
+    "No s’ha importat esta exportació de configuració perquè Waitron no accepta algunes dades del local. Corregix-les al servidor original i descarrega una nova exportació de configuració.",
+  "shell.configuration.duplicate_names":
+    "No s’ha importat esta exportació de configuració perquè conté noms duplicats. Canvia’ls al servidor original i descarrega una nova exportació de configuració.",
+  "shell.configuration.category_name_taken":
+    "No s’ha importat esta exportació de configuració perquè hi ha dos categories amb el nom «{name}» al mateix lloc. Canvia el nom d’una al servidor original i descarrega una nova exportació de configuració.",
+  "shell.configuration.product_name_taken":
+    "No s’ha importat esta exportació de configuració perquè hi ha dos productes o variants actius amb el nom «{name}». Canvia el nom d’un al servidor original i descarrega una nova exportació de configuració.",
+  "shell.configuration.import_limit":
+    "No s’ha importat esta exportació de configuració perquè és massa gran per a este servidor.",
+  "shell.configuration.unreadable":
+    "Este fitxer no és una exportació de configuració que Waitron puga llegir. Tria el fitxer que vas guardar amb «Descarrega la configuració».",
+  "shell.configuration.privacy_notice_url_invalid":
+    "No s’ha importat esta exportació de configuració perquè Waitron no accepta l’adreça de la pàgina web de l’avís de privadesa. Corregix l’adreça al servidor original i descarrega una nova exportació de configuració.",
+  "shell.configuration.privacy_notice_url_too_long":
+    "No s’ha importat esta exportació de configuració perquè l’adreça de la pàgina web de l’avís de privadesa és massa llarga. Escurça-la al servidor original i descarrega una nova exportació de configuració.",
+  "shell.configuration.privacy_email_invalid":
+    "No s’ha importat esta exportació de configuració perquè Waitron no accepta l’adreça electrònica de privadesa. Corregix l’adreça al servidor original i descarrega una nova exportació de configuració.",
+  "shell.configuration.privacy_email_too_long":
+    "No s’ha importat esta exportació de configuració perquè l’adreça electrònica de privadesa és massa llarga. Escurça-la al servidor original i descarrega una nova exportació de configuració.",
   "shell.restore.space":
     "El servidor no té prou espai lliure per a restaurar la còpia, o no ha pogut mesurar l'espai lliure.",
   "shell.restore.successor_unconfirmed":

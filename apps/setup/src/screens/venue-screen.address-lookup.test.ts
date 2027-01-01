@@ -372,7 +372,7 @@ describe("the venue screen's address search", () => {
     await choose(el, { ...MADRID, countryCode: "PT", postalCode: "1100-148" });
     expect(value(el, "addressLine1")).toBe("Mine");
     expect(value(el, "postalCode")).toBe("");
-    expect(lookup(el)!.message).toBe("That address is not in Spain.");
+    expect(lookup(el)!.message).toBe("This address isn't in Spain. Choose another address.");
     await choose(el, MADRID);
     expect(lookup(el)!.message).toBe("");
   });
@@ -381,7 +381,7 @@ describe("the venue screen's address search", () => {
     const el = await mount({ addressProvider: providerFor(MADRID) });
     const name = lookup(el, "name")!;
     await choose(el, { ...MADRID, countryCode: "PT" }, "name");
-    expect(name.message).toContain("That address is not in Spain");
+    expect(name.message).toContain("This address isn't in Spain");
     expect(lookup(el)!.message).toBe("");
     expect(value(el, "addressLine1")).toBe("");
 
@@ -583,7 +583,7 @@ describe("the venue screen's address search", () => {
     const field = lookup(el)!;
     const status = () =>
       field.shadowRoot!.querySelector('[role="status"]')?.textContent?.trim() ?? "";
-    expect(status()).toBe("That address is not in Spain.");
+    expect(status()).toBe("This address isn't in Spain. Choose another address.");
     field.delay = 0;
     const input = field.shadowRoot!.querySelector("input")!;
     await userEvent.fill(input, "Nowhere street");
@@ -595,6 +595,6 @@ describe("the venue screen's address search", () => {
     const el = await mount({ addressProvider: providerFor(MADRID) });
     expect(lookup(el)!.label).toBe(t("venue.label.address_line1"));
     await choose(el, { ...MADRID, countryCode: "PT" });
-    expect(lookup(el)!.message).toBe("Esa dirección no está en España.");
+    expect(lookup(el)!.message).toBe("Esta dirección no está en España. Elige otra dirección.");
   });
 });

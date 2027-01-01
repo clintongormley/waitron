@@ -143,7 +143,7 @@ export const venueEn = {
   "venue.hint.address_line2": "Floor, unit or other detail",
   "venue.address_lookup.unavailable":
     "This address couldn't be filled in automatically. Type it yourself.",
-  "venue.address_lookup.other_country": "That address is not in {country}.",
+  "venue.address_lookup.other_country": "This address isn't in {country}. Choose another address.",
   "venue.hint.postal_code": "Used to suggest the province",
   "venue.hint.city": "Town or city",
   "venue.help.province":
@@ -415,7 +415,8 @@ export const venueEs: Record<keyof typeof venueEn, string> = {
   "venue.hint.address_line2": "Piso, puerta u otro detalle",
   "venue.address_lookup.unavailable":
     "Esta dirección no se ha podido rellenar automáticamente. Escríbela tú.",
-  "venue.address_lookup.other_country": "Esa dirección no está en {country}.",
+  "venue.address_lookup.other_country":
+    "Esta dirección no está en {country}. Elige otra dirección.",
   "venue.hint.postal_code": "Sirve para proponer la provincia",
   "venue.hint.city": "Pueblo o ciudad",
   "venue.help.province":
@@ -691,7 +692,7 @@ export const venueCa: Record<keyof typeof venueEn, string> = {
   "venue.hint.address_line2": "Pis, porta o altres detalls",
   "venue.address_lookup.unavailable":
     "No s’ha pogut emplenar aquesta adreça automàticament. Escriu-la a mà.",
-  "venue.address_lookup.other_country": "L’adreça no és a {country}.",
+  "venue.address_lookup.other_country": "Aquesta adreça no és a {country}. Tria una altra adreça.",
   "venue.hint.postal_code": "Waitron proposa la província a partir del codi postal",
   "venue.hint.city": "Poble o ciutat",
   "venue.help.province":
@@ -824,6 +825,7 @@ export const venueCa: Record<keyof typeof venueEn, string> = {
 };
 
 export const venueValencia = {
+  "venue.address_lookup.other_country": "Esta adreça no és a {country}. Tria una altra adreça.",
   "cert_help.transfer":
     "Si tens el certificat en un altre ordinador, exporta’l allí i passa el fitxer al dispositiu que fas servir ara.",
   "cert_help.windows.step3":
