@@ -1491,11 +1491,13 @@ it("keeps each person's booked and carried holidays in past years on desktop and
         { name: "Jo", totalMinutes: -1620, extraMinutes: 0, by: null },
         { name: "Lee", totalMinutes: 180, extraMinutes: 540, by: "2026-12-15" },
         { name: "Pat", totalMinutes: 120, extraMinutes: 660, by: "2027-01-13" },
+        { name: "Jan", totalMinutes: 0, extraMinutes: 601, by: null },
       ].map(({ name, totalMinutes, extraMinutes, by }) => ({
         personId: name,
         name,
-        fullTimeMonths: [],
-        ordinaryMinutes: 600,
+        fullTimeMonths:
+          name === "Jan" ? [{ month: "2026-08", minutes: 10630, fullTimeMinutes: 10629 }] : [],
+        ordinaryMinutes: name === "Jan" ? 10029 : 600,
         extraMinutes,
         balance: { totalMinutes, owed: by ? [{ minutes: totalMinutes, by }] : [] },
         contractMinutes: 60000,
@@ -1538,11 +1540,15 @@ it("keeps each person's booked and carried holidays in past years on desktop and
     expect(color("27 h to make up")).toBe("rgb(80, 85, 90)");
     expect(color("9 / 10 h")).toBe("rgb(180, 95, 10)");
     expect(color("11 / 10 h")).toBe("rgb(165, 20, 35)");
+    expect(color("10 h 1 min / 10 h")).toBe("rgb(165, 20, 35)");
+    expect(color("Part time, but 177 h 10 min in August. Full time is 177 h 9 min.")).toBe(
+      "rgb(165, 20, 35)",
+    );
   };
   checkWarnings(Array.from(table()!.querySelectorAll("td span, td small")));
   screen.style.width = "390px";
   const cards = () => root.querySelectorAll("wt-sum-lines");
-  await expect.poll(() => cards().length).toBe(6);
+  await expect.poll(() => cards().length).toBe(7);
   checkWarnings(
     Array.from(cards()).flatMap((card) =>
       Array.from(card.shadowRoot!.querySelectorAll("dd, small")),

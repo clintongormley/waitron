@@ -261,8 +261,13 @@ export class RotaYear extends LitElement {
         days: format(used) + " / " + format(total) + (carried ? " + " + format(carried) : ""),
       });
     const hours = (minutes: number) => format(Math.round(minutes / 60));
-    const used = (minutes: number, limit: number | null) =>
-      hours(minutes) + (limit === null ? "" : " / " + hours(limit)) + " h";
+    const exact = (minutes: number) => formatDayLength(minutes, currentLocale());
+    const hidesDifference = (a: number, b: number) => a !== b && hours(a) === hours(b);
+    const used = (minutes: number, limit: number | null) => {
+      if (limit === null) return hours(minutes) + " h";
+      if (hidesDifference(minutes, limit)) return exact(minutes) + " / " + exact(limit);
+      return hours(minutes) + " / " + hours(limit) + " h";
+    };
     type Figure = Omit<SumLine, "label">;
     const timeOff = ({ balance }: Person): Figure => {
       if (!balance) return { value: "—" };
@@ -283,13 +288,16 @@ export class RotaYear extends LitElement {
     };
     const monthWarning = (fullTimeMonths: Person["fullTimeMonths"]) =>
       fullTimeMonths
-        .map(({ month, minutes, fullTimeMinutes }) =>
-          tf("staffing.year.full_month", {
-            time: used(minutes, null),
+        .map(({ month, minutes, fullTimeMinutes }) => {
+          const duration = hidesDifference(minutes, fullTimeMinutes)
+            ? exact
+            : (value: number) => hours(value) + " h";
+          return tf("staffing.year.full_month", {
+            time: duration(minutes),
             month: formatMonthName(Number(month.slice(5)), currentLocale()),
-            full: used(fullTimeMinutes, null),
-          }),
-        )
+            full: duration(fullTimeMinutes),
+          });
+        })
         .join(" ");
     const figures: {
       key: string;
