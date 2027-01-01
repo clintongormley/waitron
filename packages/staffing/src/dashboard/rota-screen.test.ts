@@ -1,4 +1,5 @@
 // Rota connects addresses, permissions and navigation to Week, Month and the editors.
+import type { StaffingYear } from "./client.js";
 import type { Cost } from "@waitron/workforce";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -70,6 +71,7 @@ async function mount(
       };
     if (url.pathname.endsWith("/staffing/year"))
       return {
+        people: [] as StaffingYear["people"],
         hasContracts: yearData?.hasContracts ?? true,
         roles: [{ id: "cook", name: "Kitchen" }],
         seasons: [
@@ -1404,7 +1406,7 @@ it("shows a wait and then an explanation for a year with no seasons left", async
   });
   request.mockImplementationOnce(async () => {
     await wait;
-    return { seasons: [], roles: [], hasContracts: false };
+    return { seasons: [], roles: [], hasContracts: false, people: [] };
   });
   await page.elementLocator(year()).getByRole("button", { name: "Previous year" }).click();
   try {
@@ -1430,4 +1432,32 @@ it("leaves Winter and the total open when only Summer has staffing", async () =>
   expect(root()!.textContent).toContain("2 h short");
   expect(root()!.textContent).not.toContain("spare");
   expect(root()!.textContent!.match(/—/g)).toHaveLength(4);
+});
+
+it("keeps each person's booked and carried holidays in past years on desktop and phone", async () => {
+  const { screen, request } = await mount("/rota/view/year/year/2027");
+  screen.style.width = "1280px";
+  const year = () => screen.renderRoot.querySelector("staffing-year")!;
+  await expect.poll(() => year()?.shadowRoot?.textContent).toContain("2 h short");
+  request.mockImplementationOnce(async () => ({
+    seasons: [],
+    roles: [],
+    hasContracts: false,
+    people: [
+      { personId: "a", name: "Alex", holidays: { used: 18, total: 30, carried: 4 } },
+      { personId: "b", name: "Sam", holidays: { used: 10, total: 24, carried: 0 } },
+    ],
+  }));
+  await page.elementLocator(year()).getByRole("button", { name: "Previous year" }).click();
+  const root = year().shadowRoot!;
+  const table = () => root.querySelector("wt-data-table")?.shadowRoot;
+  await expect.poll(() => table()?.textContent ?? "").toContain("18 / 30 + 4 days");
+  expect(table()!.textContent).toContain("10 / 24 days");
+  expect(root.textContent).not.toContain("No seasons remain");
+  screen.style.width = "390px";
+  const cards = () => root.querySelectorAll("wt-sum-lines");
+  await expect.poll(() => cards().length).toBe(2);
+  expect(cards()[0]!.shadowRoot!.textContent).toContain("18 / 30 + 4 days");
+  expect(cards()[1]!.shadowRoot!.textContent).toContain("10 / 24 days");
+  expect(screen.scrollWidth).toBeLessThanOrEqual(390);
 });

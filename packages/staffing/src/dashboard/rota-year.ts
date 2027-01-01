@@ -1,10 +1,16 @@
 import { contractsHref } from "@waitron/workforce/dashboard/contracts-address";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { currentLocale, QueryController, readFailure } from "@waitron/dashboard-kit";
+import {
+  currentLocale,
+  QueryController,
+  readFailure,
+  tableNoMatches,
+  t as tableText,
+} from "@waitron/dashboard-kit";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { formatDateRange, numberFormat } from "@waitron/shared";
-import { baseStyles, periodStepper, periodStepperStyles } from "@waitron/ui";
+import { type DataTableColumn, baseStyles, periodStepper, periodStepperStyles } from "@waitron/ui";
 import { watchFirstRead, type FirstReadView } from "@waitron/ui/src/first-read.js";
 import {
   listReadShapes,
@@ -76,6 +82,11 @@ export class RotaYear extends LitElement {
       }
       h3 small {
         display: inline;
+      }
+      wt-sum-lines {
+        display: block;
+        border-top: 1px solid var(--wt-color-border);
+        padding: var(--wt-space-2) var(--wt-space-3);
       }
       .phone thead th {
         font-weight: normal;
@@ -207,9 +218,57 @@ export class RotaYear extends LitElement {
         })}
       </div>
       ${error ? firstReadNotice(error.unreachable ? "unreachable" : { failed: error.message }, readStateCopy(locale), () => this.watch(true), true) : nothing}
-      ${this.read ? this.table(this.read) : error || this.stage === "quiet" ? nothing : html`<div class="first-content-read">${listReadShapes()}${firstReadNotice(this.stage, readStateCopy(locale))}</div>`}`;
+      ${this.read ? html`${this.table(this.read)}${this.people(this.read.people)}` : error || this.stage === "quiet" ? nothing : html`<div class="first-content-read">${listReadShapes()}${firstReadNotice(this.stage, readStateCopy(locale))}</div>`}`;
   }
-  private table({ seasons, roles, hasContracts }: StaffingYear) {
+  private people(people: StaffingYear["people"]) {
+    if (!people.length) return nothing;
+    type Person = StaffingYear["people"][number];
+    const title = t("staffing.year.people");
+    const label = t("staffing.year.holidays");
+    const { format } = numberFormat(currentLocale(), {});
+    const holidays = ({ holidays: { used, total, carried } }: Person) =>
+      tf("staffing.year.days", {
+        days: format(used) + " / " + format(total) + (carried ? " + " + format(carried) : ""),
+      });
+    const columns: DataTableColumn<Person>[] = [
+      { key: "name", label: t("staffing.role.column.name"), cell: (p) => p.name },
+      { key: "holidays", label, cell: holidays, align: "end", choosable: "shown" },
+    ];
+    return html`<h2>${title}</h2>
+      ${
+        this.phone
+          ? people.map(
+              (p) =>
+                html`<div class="sheet">
+                  <h3>${p.name}</h3>
+                  <wt-sum-lines
+                    .label=${p.name}
+                    .lines=${[{ label, value: holidays(p) }]}
+                  ></wt-sum-lines>
+                </div>`,
+            )
+          : html`<wt-data-table
+              aria-label=${title}
+              viewKey="waitron.staffing.year"
+              customiseColumnsLabel=${tableText("table.customise_columns")}
+              customiseLabel=${tableText("table.customise")}
+              restoreColumnsLabel=${tableText("table.restore_columns")}
+              doneLabel=${tableText("table.done")}
+              moveColumnLabel=${tableText("table.move_column")}
+              showColumnLabel=${tableText("table.show_column")}
+              hideColumnLabel=${tableText("table.hide_column")}
+              alwaysShownColumnLabel=${tableText("table.column_always_shown")}
+              lastShownColumnLabel=${tableText("table.column_last_shown")}
+              columnPositionLabel=${tableText("table.column_position")}
+              noMatchesMessage=${tableNoMatches()}
+              .columns=${columns}
+              .rows=${people}
+              .rowKey=${(p: Person) => p.personId}
+            ></wt-data-table>`
+      }`;
+  }
+  private table({ seasons, roles, hasContracts, people }: StaffingYear) {
+    if (!seasons.length && people.length) return nothing;
     if (!seasons.length)
       return html`<wt-card
         >${emptyReadMessage(tf("staffing.year.empty", { year: this.year }))}</wt-card
