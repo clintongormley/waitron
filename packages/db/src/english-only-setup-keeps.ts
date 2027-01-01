@@ -32,11 +32,11 @@ export const SETUP_KEEPS = {
   "apps/setup/src/server-fields.test.ts": { reason: SETUP_WORDING, findings: 3 },
   "apps/setup/src/setup-app-first-fiscal.a11y.test.ts": { reason: SETUP_WORDING, findings: 1 },
   "apps/setup/src/setup-app-first-fiscal.test.ts": { reason: SETUP_WORDING, findings: 2 },
-  "apps/setup/src/setup-app-resolution.test.ts": { reason: SETUP_WORDING, findings: 35 },
+  "apps/setup/src/setup-app-resolution.test.ts": { reason: SETUP_WORDING, findings: 34 },
   "apps/setup/src/setup-app.test.ts": {
     reason:
       "checks translated refusals, plural forms, the Spanish language name and restore countdowns",
-    findings: 7,
+    findings: 5,
   },
   "apps/setup/src/setup-app.theme.test.ts": { reason: SETUP_WORDING, findings: 1 },
 };

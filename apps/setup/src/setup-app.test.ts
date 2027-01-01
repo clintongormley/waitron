@@ -661,7 +661,7 @@ describe("setup-app", () => {
     expect(body).not.toContain(
       "Setup isn't available at this address. This box may already be set up, or this address may belong to another site. Check the address, then reload this page.",
     );
-    expect(body).toContain("This page could not check the setup status.");
+    expect(body).toContain("This page couldn't check where this setup is. Try again.");
     expect(body).not.toContain("Can't reach the box.");
   });
 

@@ -566,7 +566,7 @@ it.each(["claimed", "consumption-intent"])(
     const owner = await screen(app, "first-owner");
     await expect.poll(() => enabled(owner, "reconnect-first")).toBe(true);
     const words = owner.querySelector("[data-first-read-failed] [role=alert]")!.textContent;
-    expect(words).toBe("This page could not read the next step of this setup.");
+    expect(words).toBe("This page couldn't read the next step of this setup. Try again.");
     owner.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
     await expect.poll(() => owner.querySelector("wt-placeholder")).not.toBeNull();
     expect(getComputedStyle(owner.querySelector(".read-list-shapes")!).borderTopWidth).toBe("0px");
@@ -584,7 +584,7 @@ it("shows why details cannot be edited when a reloaded tab returns from the cert
   emit(app, "setup-goto", { screen: "venue" });
   const owner = await screen(app, "first-owner");
   const words = owner.querySelector<HTMLElement & { error: string }>("wt-form-actions")!.error;
-  expect(words).toBe("Setup details are frozen.");
+  expect(words).toBe("This setup has already started, so its details can't be changed.");
   expect(enabled(owner, "abandon-attempt")).toBe(true);
   owner.querySelector<HTMLElement>("[data-test=reconnect-first]")!.click();
   await screen(app, "cert");
@@ -603,14 +603,14 @@ it("the words for a reloaded tab whose next-step read fails, and for frozen deta
     await expect.poll(() => enabled(owner, "reconnect-first")).toBe(true);
     await app.updateComplete;
     expect(owner.querySelector("[data-first-read-failed] [role=alert]")!.textContent).toBe(
-      "Esta página no pudo leer el siguiente paso de esta configuración.",
+      "Esta página no ha podido leer el siguiente paso de esta configuración. Vuelve a intentarlo.",
     );
     owner.querySelector<HTMLElement>("[data-test=reconnect-first]")!.click();
     await screen(app, "cert");
     emit(app, "setup-goto", { screen: "venue" });
     const frozen = await screen(app, "first-owner");
     expect(frozen.querySelector<HTMLElement & { error: string }>("wt-form-actions")!.error).toBe(
-      "Los datos están fijados.",
+      "Esta configuración ya ha empezado, así que sus datos no se pueden cambiar.",
     );
   } finally {
     setLocale("en-GB");
@@ -1108,7 +1108,7 @@ async function checkActivationReply(scenario: (typeof activationReplies)[number]
     .toBe(
       status === "activation-started"
         ? "Request unsuccessful, please try again."
-        : "The box did not confirm the result of the setup request.",
+        : "The box didn't confirm whether it carried out this request. Reload this page to check.",
     );
   expect(requests.filter((r) => r.path.endsWith("/provision"))).toHaveLength(1);
   expect(requests.find((r) => r.path.endsWith("/provision"))!.body).toEqual({
@@ -1291,9 +1291,9 @@ it("abandons an unconsumed attempt explicitly and collects fresh details before 
   await screen(app, "review");
   emit(app, "setup-goto", { screen: "venue" });
   const owner = await screen(app, "first-owner");
-  expect(
-    (owner.querySelector("wt-form-actions") as HTMLElement & { error: string }).error,
-  ).toContain("frozen");
+  expect((owner.querySelector("wt-form-actions") as HTMLElement & { error: string }).error).toBe(
+    "This setup has already started, so its details can't be changed.",
+  );
   owner.querySelector<HTMLElement>("[data-test=abandon-attempt]")!.click();
   await expect.poll(() => owner.querySelector("[data-test=replace-attempt]")).not.toBeNull();
   owner.querySelector<HTMLElement>("[data-test=replace-attempt]")!.click();
@@ -1374,9 +1374,9 @@ it("refuses a scope edit after claim and keeps the frozen venue details", async 
   await screen(app, "cert");
   emit(app, "setup-patch", { patch: { venue: { legalName: "Another venue" } } });
   const owner = await screen(app, "first-owner");
-  expect(
-    (owner.querySelector("wt-form-actions") as HTMLElement & { error: string }).error,
-  ).toContain("frozen");
+  expect((owner.querySelector("wt-form-actions") as HTMLElement & { error: string }).error).toBe(
+    "This setup has already started, so its details can't be changed.",
+  );
   expect(
     (app as unknown as { draft: { venue: { legalName: string } } }).draft.venue.legalName,
   ).toBe(venue.legalName);
@@ -2512,7 +2512,9 @@ it.each(["reload", "reconnect", "start empty", "unchanged email", "offline recip
       offline = false;
       expect
         .soft(ownerWords(owner))
-        .toBe("The box did not confirm the result of the setup request.");
+        .toBe(
+          "The box didn't confirm whether it carried out this request. Reload this page to check.",
+        );
       owner.querySelector<HTMLElement>("[data-test=reconnect-first]")!.click();
       const email = await screen(app, "email");
       expect(email.shadowRoot!.querySelector("[data-test=next]")?.hasAttribute("disabled")).toBe(

@@ -98,7 +98,7 @@ it("mounts only a server-selected module and omits the separate Review button", 
   expect(failed).toBe(true);
   expect(el.shadowRoot!.querySelector("test-example-initial-setup")).toBeNull();
   expect(el.shadowRoot!.querySelector('[role="alert"]')?.textContent).toBe(
-    "This setup screen is unavailable.",
+    "This setup page couldn't be loaded. Reload this page to try again.",
   );
 });
 it("refuses a public request that omits the selected module", async () => {

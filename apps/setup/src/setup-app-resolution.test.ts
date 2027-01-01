@@ -172,21 +172,29 @@ it("Start again's confirmation words are the design's, in English and Spanish", 
     ])
       expect(Object.hasOwn(shell, key)).toBe(false);
   expect(en.keptFault).toBe(
-    "The setup database holds records that Waitron never deletes. An unfinished setup should hold none, so this is a fault in Waitron. Deleting this setup is not offered.",
+    "This setup's database holds records that must never be deleted, so this setup can't be deleted. An unfinished setup shouldn't have any: this is a fault in Waitron.",
   );
   expect(es.keptFault).toBe(
-    "La base de datos de configuración guarda registros que Waitron nunca borra. Una configuración sin terminar no debería tener ninguno, así que es un fallo de Waitron. No se ofrece borrar esta configuración.",
+    "La base de datos de esta configuración contiene registros que nunca se deben borrar, así que esta configuración no se puede borrar. Una configuración sin terminar no debería tener ninguno: es un fallo de Waitron.",
   );
-  expect(en.setupFinished).toBe("This setup already finished, so deleting it is not offered.");
-  expect(es.setupFinished).toBe("Esta configuración ya terminó, así que no se ofrece borrarla.");
+  expect(en.setupFinished).toBe(
+    "This setup has already finished, so it can't be deleted. Press Reconnect to continue.",
+  );
+  expect(es.setupFinished).toBe(
+    "Esta configuración ya ha terminado, así que no se puede borrar. Pulsa «Reconectar» para continuar.",
+  );
   expect(en.wipeUnavailable).toBe(
-    "This box cannot confirm that deleting this setup is safe, so it is not offered.",
+    "This box couldn't confirm that deleting this setup is safe, so nothing was deleted. Press Reconnect to check again.",
   );
   expect(es.wipeUnavailable).toBe(
-    "Este servidor no puede confirmar que borrar esta configuración sea seguro, así que no se ofrece.",
+    "Este servidor no ha podido confirmar que borrar esta configuración sea seguro, así que no se ha borrado nada. Pulsa «Reconectar» para volver a comprobarlo.",
   );
-  expect(en.heldChanged).toBe("The setup changed after this page read it.");
-  expect(es.heldChanged).toBe("La configuración cambió después de que esta página la leyera.");
+  expect(en.heldChanged).toBe(
+    "This request wasn't carried out. This setup may have changed after this page last read it. Press Reconnect to see where this setup is now.",
+  );
+  expect(es.heldChanged).toBe(
+    "Esta petición no se ha llevado a cabo. Puede que esta configuración haya cambiado después de que esta página la leyera por última vez. Pulsa «Reconectar» para ver en qué punto está.",
+  );
   expect(en.setupDatabaseUnreadable).toBe("The previous setup process was unsuccessful.");
   expect(es.setupDatabaseUnreadable).toBe("El proceso de configuración anterior no tuvo éxito.");
   expect(initialOwnerStrings.en.retireConfirmed).toBe("Delete the old attempt and start again.");
@@ -595,7 +603,7 @@ it("a connection check refused storage.disk_full keeps the connection-failure wo
   const screen = () => q<HTMLElement & { errorMessage?: string }>(app, "screen-connection");
   await expect
     .poll(() => screen()?.errorMessage)
-    .toBe("This page could not check the setup status.");
+    .toBe("This page couldn't check where this setup is. Try again.");
   expect(q(app, "screen-first-owner")).toBeNull();
 });
 
@@ -932,7 +940,7 @@ it.each(stopReplyFailures)(
       .poll(() => formErrors(app).filter(Boolean))
       .toEqual([
         unanswered
-          ? "The box gave no readable reply to the stop request. It is unclear whether the setup stopped."
+          ? "The box's reply couldn't be read, so this setup may or may not have stopped. Press Reconnect to check."
           : "Request unsuccessful, please try again.",
       ]);
     expect(stopRequests(requests)).toHaveLength(1);
@@ -959,7 +967,7 @@ it.each(stopReplyFailures)(
       .poll(() => formErrors(app).filter(Boolean))
       .toEqual([
         unanswered
-          ? "The box gave no readable reply when this page checked the setup. No stop was sent."
+          ? "The box's reply couldn't be read, so this page didn't stop this setup. Press Reconnect to try again."
           : "Request unsuccessful, please try again.",
       ]);
     expect(reads).toBe(2);
@@ -1010,16 +1018,16 @@ it("the stop confirmation says it cannot be undone and ends the setup for whoeve
   expect(en.stopped).toBe("This setup is stopped, and nothing is deleted.");
   expect(es.stopped).toBe("Esta configuración está detenida y no se ha borrado nada.");
   expect(en.stopNotAccepted).toBe(
-    "The box did not accept a stop from this page, so nothing changed. It stops a setup only from its own page over a secure connection, so from this page Start again and Recover from backup are refused the same way.",
+    "The box didn't stop this setup, because the request didn't come from the box's own page over a secure connection. Nothing was changed. Set up the secure connection, then try again.",
   );
   expect(es.stopNotAccepted).toBe(
-    "El servidor no aceptó detener la configuración desde esta página, así que no cambió nada. Solo la detiene desde su propia página con una conexión segura, así que desde esta página Empezar de nuevo y Recuperar desde una copia se rechazan igual.",
+    "El servidor no ha detenido esta configuración, porque la petición no venía de la página del propio servidor con una conexión segura. No se ha cambiado nada. Configura la conexión segura y vuelve a intentarlo.",
   );
   expect(es.stopReadUnanswered).toBe(
-    "El servidor no dio una respuesta legible al consultar la configuración. No se envió ninguna solicitud para detenerla.",
+    "No se ha podido leer la respuesta del servidor, así que esta página no ha detenido esta configuración. Pulsa «Reconectar» para volver a intentarlo.",
   );
   expect(es.stopUnanswered).toBe(
-    "El servidor no dio una respuesta legible a la solicitud de detener la configuración. No se sabe si se detuvo.",
+    "No se ha podido leer la respuesta del servidor, así que esta configuración puede haberse detenido o no. Pulsa «Reconectar» para comprobarlo.",
   );
 });
 
@@ -1027,7 +1035,7 @@ it.each([
   ["en-GB", initialOwnerStrings.en.wipeFault, initialOwnerStrings.en.stopped],
   [
     "ca-ES-valencia",
-    "Un error de Waitron impedix esborrar la configuració.",
+    "Un error de Waitron impedix esborrar esta configuració. No s’ha canviat res.",
     "La configuració s’ha parat i no s’ha esborrat res.",
   ],
 ] as const)(
@@ -1056,7 +1064,7 @@ it.each([
   ["en-GB", initialOwnerStrings.en.heldChanged, initialOwnerStrings.en.stopped],
   [
     "ca-ES",
-    "La configuració ha canviat des que aquesta pàgina la va llegir.",
+    "No s’ha executat aquesta petició. Pot ser que la configuració hagi canviat des de l’última lectura. Prem «Torna a connectar» per veure en quin punt es troba.",
     "La configuració s’ha aturat i no s’ha esborrat res.",
   ],
 ] as const)(
