@@ -38,6 +38,15 @@ const REFUND_NOT_FOUND = {
   "gl-ES": "Non se atopou esa devolución.",
 };
 
+const REFUND_UNAVAILABLE = {
+  "eu-ES": "Ordainketa hau ezin da hemen itzuli.",
+  en: "This payment cannot be refunded here.",
+  es: "Este pago no se puede devolver aquí.",
+  "ca-ES": "Aquí no es pot retornar el pagament.",
+  "ca-ES-valencia": "Ací no es pot retornar el pagament.",
+  "gl-ES": "Aquí non se pode devolver este pagamento.",
+};
+
 // An operator must never see a raw wire code: a code missing from this table degrades to the GENERIC
 // sentence. Add new codes with BOTH columns.
 const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffText> = {
@@ -1723,22 +1732,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES":
       "Non se pode imprimir, cobrar nin pechar a conta mentres haxa unha devolución en curso do pagamento a conta{invoiceNumber}.",
   },
-  "tender.refunded_on_another_box": {
-    "eu-ES": "Ordainketa honetatik ezin da hemen gehiago itzuli.",
-    en: "No more of this payment can be refunded here.",
-    es: "No se puede devolver aquí más de este pago.",
-    "ca-ES": "Aquí no es pot retornar més d’aquest pagament.",
-    "ca-ES-valencia": "Ací no es pot retornar més d’este pagament.",
-    "gl-ES": "Aquí non se pode devolver máis deste pagamento.",
-  },
-  "tender.refund_unavailable": {
-    "eu-ES": "Ordainketa hau ezin da hemen itzuli.",
-    en: "This payment cannot be refunded here.",
-    es: "Este pago no se puede devolver aquí.",
-    "ca-ES": "Aquí no es pot retornar el pagament.",
-    "ca-ES-valencia": "Ací no es pot retornar el pagament.",
-    "gl-ES": "Aquí non se pode devolver este pagamento.",
-  },
+  "tender.refunded_on_another_box": REFUND_UNAVAILABLE,
+  "tender.refund_unavailable": REFUND_UNAVAILABLE,
   "bill.refund_not_found": REFUND_NOT_FOUND,
   "tender.refund_not_found": REFUND_NOT_FOUND,
   "payment.not_refundable": {
