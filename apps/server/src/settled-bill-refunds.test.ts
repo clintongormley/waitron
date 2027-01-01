@@ -399,8 +399,9 @@ describe("Finish table on a settled bill a refund left owing", () => {
 
   it("then reopens, and €10 cash closes the bill with nothing filed or numbered", async () => {
     const { tabId, partyId } = await owingTen();
-    expect((await servedThenFinish(partyId, tabId)).status).toBe(200);
     const before = await issuedSoFar();
+    expect((await servedThenFinish(partyId, tabId)).status).toBe(200);
+    expect(await issuedSoFar()).toEqual(before);
 
     const reopened = await reopenInPlace(venue, tabId);
     expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
@@ -419,7 +420,7 @@ describe("Finish table on a settled bill a refund left owing", () => {
     expect(await issuedSoFar()).toEqual(before);
   });
 
-  it("finishes once what it owes is recorded unpaid", async () => {
+  it("still finishes after what it owes is recorded unpaid", async () => {
     const { tabId, partyId } = await owingTen();
     expect((await serve(venue, { partyId }, tabId)).status).toBe(200);
 

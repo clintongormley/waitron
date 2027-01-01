@@ -301,6 +301,14 @@ describe("A2759 Reopen bill in the foot of a closed bill that still owes", () =>
     },
   );
 
+  it("gives Finish table 1.3 times Reopen bill's width", async () => {
+    const { el } = await opened(390, shown());
+    const [reopen, finish] = [foot(el, "reopen")!, foot(el, "finish")!].map(
+      (button) => button.getBoundingClientRect().width,
+    );
+    expect(finish! / reopen!).toBeCloseTo(1.3, 2);
+  });
+
   it("stands alone, filled and across the foot, while another bill is open", async () => {
     const { el } = await opened(390, shown({ bills: [owing, other] }));
     expect(buttons(el)).toEqual([["reopen", "Reopen bill", "primary"]]);
@@ -339,6 +347,12 @@ describe("A2759 Reopen bill in the foot of a closed bill that still owes", () =>
   it("is drawn for someone who takes payments and no orders", async () => {
     const { el } = await opened(390, shown({ draftStore: null, bills: [owing, other] }));
     expect(buttons(el)).toEqual([["reopen", "Reopen bill", "primary"]]);
+  });
+
+  it("is greyed with Finish table while a new bill is opening", async () => {
+    const { el } = await opened(390, shown({ newBillBusy: true }));
+    expect(foot(el, "reopen")).toHaveProperty("disabled", true);
+    expect(foot(el, "finish")).toHaveProperty("disabled", true);
   });
 
   it("is greyed while the box answers, and hands the keyboard's focus to the bill's menu", async () => {

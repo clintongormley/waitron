@@ -295,8 +295,10 @@ export class TableOrderBillDocuments {
     );
   }
 
-  /** Close, at the order's foot of a reopened bill still to be settled. */
+  /** At the order's foot: Close on a reopened bill still to be settled, Reopen bill on a closed one
+   * that owes. */
   reopenedFoot(bill: PartyBill): ReopenedFoot | undefined {
+    if (bill.status === "settled") return this.#reopenFoot(bill);
     if (!this.#closesReopened(bill)) return undefined;
     const { host } = this.options;
     const id = bill.workingOrderId;
@@ -306,17 +308,12 @@ export class TableOrderBillDocuments {
     };
   }
 
-  /** Reopen bill at the order's foot, on a closed bill with money still owed. */
-  reopenFoot(bill: PartyBill): ReopenedFoot | undefined {
-    const { host } = this.options;
-    if (
-      bill.status !== "settled" ||
-      compareDecimal(decimal(bill.outstanding), decimal("0")) <= 0 ||
-      !this.#reopens(bill)
-    )
+  #reopenFoot(bill: PartyBill): ReopenedFoot | undefined {
+    if (compareDecimal(decimal(bill.outstanding), decimal("0")) <= 0 || !this.#reopens(bill))
       return undefined;
     return {
-      waiting: host.busy,
+      reopens: true,
+      waiting: this.options.host.busy,
       onPress: () =>
         this.options.dispatch("split-after-print-bill", { workingOrderId: bill.workingOrderId }),
     };
@@ -424,9 +421,8 @@ export class TableOrderBillDocuments {
 
   refocusAfterChoice(): void {
     const root = this.options.host.renderRoot as ShadowRoot;
-    const closing = root.activeElement?.closest<HTMLElementTagNameMap["wt-button"]>(
-      '[data-foot="reopened-close"], [data-foot="reopen"]',
-    );
+    const closing =
+      root.activeElement?.closest<HTMLElementTagNameMap["wt-button"]>('[data-foot^="reopen"]');
     const page = root.querySelector("till-close-bill-dialog") !== null;
     const left = this.#closePage && !page && root.activeElement === null;
     this.#closePage = page;

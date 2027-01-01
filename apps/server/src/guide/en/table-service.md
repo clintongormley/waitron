@@ -188,7 +188,7 @@ lists it on the refund day. That path has not yet been tested with SumUp.
 If the payment check that runs each night finds a refund made in your card provider’s app that Waitron did not have, **Alerts**
 on the dashboard names the provider, the amount and the receipt or full invoice, for example **SumUp refunded €26.70 on receipt A/118.**
 If SumUp confirms a refund you recorded as unsuccessful, you may also see this alert. Check whether the guest got the money twice, for example once by card and once in cash.
-If the guest still owes that money, choose **Reopen bill**, at the table while it is open, otherwise on the receipt in **Bills**. Then take it with **Pay**.
+If the guest still owes that money, choose **Reopen bill** at the table if it is still open or, if not, on the receipt in **Bills**. Then take it with **Pay**.
 
 ## Choose documents after paying {#settlement-document}
 

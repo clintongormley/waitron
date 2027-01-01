@@ -41,11 +41,14 @@ export interface OrderFoot {
   readonly onFinish?: () => void;
   /** The ways to close a bill with nothing left to pay, in place of Pay and Send. */
   readonly closes?: ClosingFoot | undefined;
-  /** Close on a reopened bill still to be settled, in Send's place. */
+  /** Close on a reopened bill still to be settled, or Reopen bill on a closed one that owes, in
+   * Send's place or beside Finish table. */
   readonly reopened?: ReopenedFoot | undefined;
 }
 
 export interface ReopenedFoot {
+  /** Reopen bill instead of Close. */
+  readonly reopens?: true;
   readonly waiting: boolean;
   onPress(): void;
 }
@@ -142,8 +145,7 @@ export const orderFootStyles = css`
   .foot-bar [data-selected-station],
   .foot-bar .send,
   .foot-bar [data-foot^="close-"],
-  .foot-bar [data-foot="reopened-close"],
-  .foot-bar [data-foot="reopen"],
+  .foot-bar [data-foot^="reopen"],
   .foot-bar [data-pay-and-send],
   [data-counter-order-foot]:not(:has([data-foot="send"])) [data-foot="pay"] {
     flex: 1 1 auto;
@@ -211,7 +213,8 @@ export const orderFootStyles = css`
       [data-foot="pay"],
       [data-foot="send"],
       [data-foot^="close-"],
-      [data-foot="reopened-close"]
+      [data-foot^="reopen"],
+      [data-foot="finish"]
     ) {
     flex: 1 1 0;
     --wt-action-padding: 0 var(--wt-space-2);
@@ -295,17 +298,17 @@ function closingButtons(closes: ClosingFoot, busy: boolean): TemplateResult {
 }
 
 function reopenedButton(
-  { waiting, onPress }: ReopenedFoot,
+  { reopens, waiting, onPress }: ReopenedFoot,
   busy: boolean,
   alone: boolean,
 ): TemplateResult {
   const off = busy || waiting;
   return html`<wt-button
-    data-foot="reopened-close"
+    data-foot=${reopens ? "reopen" : "reopened-close"}
     variant=${alone && !off ? "primary" : "secondary"}
     .disabled=${off}
     @click=${() => !off && onPress()}
-    >${t("bill_pay.close")}</wt-button
+    >${t(reopens ? "split.action" : "bill_pay.close")}</wt-button
   >`;
 }
 
@@ -350,14 +353,14 @@ export function renderOrderFoot(foot: OrderFoot): TemplateResult {
         >`;
   const send =
     foot.onFinish !== undefined
-      ? html`<wt-button
-          class="send"
-          data-foot="finish"
-          variant="primary"
-          .disabled=${busy}
-          @click=${run(foot.onFinish)}
-          >${t("table.finish")}</wt-button
-        >`
+      ? html`${foot.reopened ? reopenedButton(foot.reopened, busy, false) : nothing}<wt-button
+            class="send"
+            data-foot="finish"
+            variant="primary"
+            .disabled=${busy}
+            @click=${run(foot.onFinish)}
+            >${t("table.finish")}</wt-button
+          >`
       : foot.reopened
         ? reopenedButton(foot.reopened, busy, foot.payAmount === null)
         : foot.sendCount === null
@@ -381,7 +384,7 @@ export function renderOrderFoot(foot: OrderFoot): TemplateResult {
     part="order-foot"
     data-order-foot-bar
     ?data-counter-order-foot=${foot.counter}
-    ?data-table-choice=${foot.closes ? foot.closes.print && foot.closes.email : !foot.counter && foot.payAmount !== null && send !== nothing}
+    ?data-table-choice=${foot.closes ? foot.closes.print && foot.closes.email : !foot.counter && (foot.onFinish ? foot.reopened !== undefined : foot.payAmount !== null && send !== nothing)}
     ?data-counter-choice=${foot.counter && !foot.closes && (!foot.counterRound || foot.payUnavailable) && foot.payAmount !== null && foot.sendCount !== null}
     ?data-counter-round-foot=${foot.counterRound}
     layout="row"

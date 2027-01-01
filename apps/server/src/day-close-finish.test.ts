@@ -723,7 +723,10 @@ describe("the table of a bill the day close is done with", () => {
     const app = appAt({ ...clock, now: () => ({ ...clock.now(), instant: at }) });
     expect(await reopenInPlace(venue(), tabId, { app })).toMatchObject({ status: 403 });
     ok(await reopenInPlace(venue(), tabId, { app, approver: settled.ADMIN_PIN() }));
-    await takeCashContribution(venue(), tabId, "10.00");
+    const paymentId = await takeCashContribution({ ...venue(), app }, tabId, "10.00");
+    expect(
+      venue().db.all(sql`select received_at from bill_payments where id = ${paymentId}`),
+    ).toEqual([{ received_at: at.toISOString() }]);
     expect(steps.billOf(tabId).status).toBe("settled");
     expect(filed(tabId)).toEqual([3000]);
   });
