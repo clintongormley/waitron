@@ -240,11 +240,11 @@ describe("the running server's undelivered invoice alert", () => {
         headers: agentAuth,
       });
       expect(claimed.status).toBe(200);
-      const job = (await claimed.json()) as { id: string; generation: number; token: string };
+      const job = (await claimed.json()) as { id: string };
       const renewed = await fetch(`${base}/print-api/agent/page-jobs/${job.id}/renew`, {
         method: "POST",
         headers: agentAuth,
-        body: JSON.stringify({ generation: job.generation, token: job.token, hold: "paper_out" }),
+        body: JSON.stringify({ hold: "paper_out" }),
       });
       expect(renewed.status).toBe(204);
       const due = new Date(Date.now() - 3 * 60_000).toISOString();

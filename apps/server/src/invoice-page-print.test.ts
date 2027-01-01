@@ -26,7 +26,6 @@ import { venueModuleConfig } from "./provision.js";
 import {
   expireInvoiceDeliveryClaims,
   reserveInvoiceDelivery,
-  tokenHash,
   type InvoiceDeliveryClaim,
 } from "./invoice-delivery.js";
 import { claimInvoiceReceipt, resendInvoicePrintJob } from "./invoice-print.js";
@@ -222,7 +221,6 @@ it("reserves a payload-free job and stores the office printer claim on it", asyn
     status: "printing",
     claimedBy: v.agentOne,
     claimedAt: expect.any(String),
-    claimTokenHash: tokenHash(pulled!.claim.token),
     attempts: 1,
   });
   const [stored] = await suite.db
@@ -271,7 +269,7 @@ describe("claiming an A4 delivery", () => {
 
     expect(job).toEqual({
       jobId: (await row(oldest)).printJobId,
-      claim: { deliveryId: oldest, generation: 1, token: expect.any(String), holder: v.agentOne },
+      claim: { deliveryId: oldest, generation: 1, holder: v.agentOne },
       saleId: oldestSale,
       designation: "original",
       printer: {
@@ -325,7 +323,7 @@ describe("claiming an A4 delivery", () => {
     const job = await claim(v.agentTwo, 1_000);
     expect(job?.claim).toMatchObject({ deliveryId: id, holder: v.agentTwo });
     expect(await claim(v.agentTwo, 1_000)).toBeUndefined();
-    expect(await row(unclaimed)).toMatchObject({ status: "queued", claimTokenHash: null });
+    expect(await row(unclaimed)).toMatchObject({ status: "queued", claimedBy: null });
   });
 
   it("fails a queued delivery whose printer is disabled without claiming it, and hands out the next", async () => {
@@ -420,14 +418,13 @@ describe("renewing an A4 claim", () => {
     expect(await row(id)).toMatchObject({ status: "unknown", claimedAt: at(0).toISOString() });
   });
 
-  it("refuses a renewal with another token, generation or holder, or after the report", async () => {
+  it("refuses a renewal with another generation or holder, or after the report", async () => {
     const v = await venue();
     const office = await printer(v.agentOne);
     const id = await queueA4(await fullInvoice(v.nodeId), office);
     const job = await claim(v.agentOne, 0);
     const held = job!.claim;
 
-    expect(await renew({ ...held, token: randomUUID() }, 10_000)).toBe("lost");
     expect(await renew({ ...held, generation: held.generation + 1 }, 10_000)).toBe("lost");
     expect(await renew({ ...held, holder: v.agentTwo }, 10_000)).toBe("lost");
     expect(await renew({ ...held, deliveryId: randomUUID() }, 10_000)).toBe("lost");
@@ -470,7 +467,6 @@ describe("renewing an A4 claim", () => {
         deliveryId: delivery.id,
         generation: delivery.generation,
         holder: v.agentOne,
-        token: randomUUID(),
       };
     });
     const before = await row(held.deliveryId);
@@ -543,9 +539,6 @@ describe("reporting an A4 delivery", () => {
     const waiting = await row(other);
     const lost = { updated: false, historical: false, repeated: false };
 
-    expect(await report({ ...job!.claim, token: randomUUID() }, { status: "sent" }, 6_000)).toEqual(
-      lost,
-    );
     expect(await report({ ...job!.claim, holder: v.agentTwo }, { status: "sent" }, 6_000)).toEqual(
       lost,
     );
@@ -628,7 +621,7 @@ describe("reporting an A4 delivery", () => {
     });
   });
 
-  it("keeps the same agent's old token as history only after a reclaim", async () => {
+  it("keeps the same agent's old job as history only after a reclaim", async () => {
     const v = await venue();
     const office = await printer(v.agentOne);
     const saleId = await fullInvoice(v.nodeId);
@@ -890,7 +883,7 @@ describe("the hold a renewal reports", () => {
     const held = job!.claim;
     expect(await renew(held, 10_000, "paper_out")).toBe("renewed");
 
-    expect(await renew({ ...held, token: randomUUID() }, 20_000, "paper_jam")).toBe("lost");
+    expect(await renew({ ...held, deliveryId: randomUUID() }, 20_000, "paper_jam")).toBe("lost");
     expect(await renew({ ...held, holder: v.agentTwo }, 20_000, null)).toBe("lost");
     expect(await row(id)).toMatchObject({
       claimedAt: at(10_000).toISOString(),

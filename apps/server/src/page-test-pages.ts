@@ -1,11 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { A4HoldCode } from "@waitron/db";
 import { steadyNow } from "@waitron/shared";
-import {
-  INVOICE_DELIVERY_LEASE_MS,
-  tokenHash,
-  type InvoiceDeliveryClaim,
-} from "./invoice-delivery.js";
+import { INVOICE_DELIVERY_LEASE_MS, type InvoiceDeliveryClaim } from "./invoice-delivery.js";
 import type { A4DeliveryOutcome } from "./invoice-page-print.js";
 import type { PageFormat } from "./page-print-api.js";
 
@@ -33,7 +29,6 @@ interface TestPage extends TestPageView {
   reported?: true;
   claim?: {
     agentId: string;
-    tokenHash: string;
     format: PageFormat;
     resolutionDpi: number;
     touchedAt: number;
@@ -87,8 +82,7 @@ export function createPageTestPages(steady: () => number = steadyNow, onHoldChan
       if (
         page.id === claim.deliveryId &&
         page.claim?.agentId === claim.holder &&
-        claim.generation === 1 &&
-        page.claim.tokenHash === tokenHash(claim.token)
+        claim.generation === 1
       ) {
         return page;
       }
@@ -162,7 +156,7 @@ export function createPageTestPages(steady: () => number = steadyNow, onHoldChan
         resolutionDpi: number;
       }[],
       busyPrinterIds: readonly string[] = [],
-    ): { id: string; generation: 1; token: string; pagePrinterId: string } | undefined {
+    ): { id: string; generation: 1; pagePrinterId: string } | undefined {
       const at = settle();
       let next: TestPage | undefined;
       for (const printer of printers) {
@@ -179,17 +173,15 @@ export function createPageTestPages(steady: () => number = steadyNow, onHoldChan
       }
       if (next === undefined) return undefined;
       const printer = printers.find(({ id }) => id === next.pagePrinterId)!;
-      const token = randomUUID();
       next.status = "printing";
       next.claim = {
         agentId,
-        tokenHash: tokenHash(token),
         format: printer.documentFormat,
         resolutionDpi: printer.resolutionDpi,
         touchedAt: at,
         hold: null,
       };
-      return { id: next.id, generation: 1, token, pagePrinterId: next.pagePrinterId };
+      return { id: next.id, generation: 1, pagePrinterId: next.pagePrinterId };
     },
 
     /** The captured rendering inputs while the claimed page is still printing. */

@@ -3990,7 +3990,6 @@ describe("createAgent — Bluetooth commands", () => {
 describe("createAgent — A4 page jobs", () => {
   const PAGE_JOB: PageJob = {
     id: "0f8fad5b-d9cb-469f-a165-70867728950e",
-    token: "7c9e6679-7425-40de-944b-e07fc1f90ae7",
     printer: {
       id: "p-office",
       host: "192.168.20.40",
@@ -4875,7 +4874,6 @@ describe("createAgent — A4 page jobs", () => {
     const JOB_Y: PageJob = {
       ...PAGE_JOB,
       id: "9b2d1c4e-5f6a-4b7c-8d9e-0a1b2c3d4e5f",
-      token: "3e7a9c1b-2d4f-4a6b-8c0d-1e2f3a4b5c6d",
       printer: { ...PAGE_JOB.printer, id: "p-office-2", host: "192.168.20.41" },
     };
     const TARGET_Y = { ...TARGET, host: "192.168.20.41" };
@@ -5245,7 +5243,6 @@ describe("createAgent — A4 page jobs", () => {
       const JOB_Y: PageJob = {
         ...PAGE_JOB,
         id: "9b2d1c4e-5f6a-4b7c-8d9e-0a1b2c3d4e5f",
-        token: "3e7a9c1b-2d4f-4a6b-8c0d-1e2f3a4b5c6d",
         printer: { ...PAGE_JOB.printer, id: "p-office-2", host: "192.168.20.41" },
       };
       const { printPage, job } = holdingPrinters();

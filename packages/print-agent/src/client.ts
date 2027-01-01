@@ -150,7 +150,6 @@ export type PageHold = (typeof PAGE_HOLDS)[number];
 /** An A4 invoice this agent holds a claim on, and the office printer it goes to. */
 export interface PageJob {
   id: string;
-  token: string;
   printer: {
     id: string;
     host: string;
@@ -460,8 +459,6 @@ async function parsePageJob(response: Response): Promise<PageJob | null | undefi
   if (
     typeof b.id !== "string" ||
     !UUID.test(b.id) ||
-    typeof b.token !== "string" ||
-    !UUID.test(b.token) ||
     typeof printer.id !== "string" ||
     typeof printer.host !== "string" ||
     printer.host.length === 0 ||
@@ -482,7 +479,6 @@ async function parsePageJob(response: Response): Promise<PageJob | null | undefi
     return undefined;
   return {
     id: b.id,
-    token: b.token,
     printer: {
       id: printer.id,
       host: printer.host,
@@ -657,7 +653,7 @@ export function createClient(opts: {
         opts.fetch,
         `${url}/print-api/agent/page-jobs/${job.id}/document`,
         PAGE_DOCUMENT_TIMEOUT_MS,
-        claimed(token, job, {}),
+        pageRequest(token, {}),
         async (response) => new Uint8Array(await response.arrayBuffer()),
         claimLost,
       );
@@ -667,7 +663,7 @@ export function createClient(opts: {
         opts.fetch,
         `${url}/print-api/agent/page-jobs/${job.id}/renew`,
         timeoutMs,
-        claimed(token, job, { hold }),
+        pageRequest(token, { hold }),
         parseVoid,
         claimLost,
       );
@@ -678,7 +674,7 @@ export function createClient(opts: {
         opts.fetch,
         `${url}/print-api/agent/page-jobs/${job.id}/result`,
         timeoutMs,
-        claimed(token, job, outcome),
+        pageRequest(token, outcome),
         parseVoid,
         claimLost,
       );
@@ -687,10 +683,10 @@ export function createClient(opts: {
   };
 }
 
-function claimed(token: string, job: PageJob, extra: object) {
+function pageRequest(token: string, body: object) {
   return {
     method: "POST",
     headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
-    body: JSON.stringify({ token: job.token, ...extra }),
+    body: JSON.stringify(body),
   };
 }

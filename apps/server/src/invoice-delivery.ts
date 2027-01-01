@@ -1,6 +1,6 @@
 import { releaseCollectionNumber } from "./joined-receipt.js";
 import "./errors.js";
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { and, desc, eq, inArray, lte, isNull, gt, or, sql, type SQL } from "drizzle-orm";
 import {
   enqueueMail,
@@ -311,7 +311,6 @@ function queueInvoiceEmail(
 export type InvoiceDeliveryClaim = {
   deliveryId: string;
   generation: number;
-  token: string;
   holder: string;
 };
 type InvoiceReceiptClaim = { printJobId: string; holder: string };
@@ -340,10 +339,6 @@ function claimLapsed(now: Date): SQL {
   )!;
 }
 
-export function tokenHash(token: string): string {
-  return createHash("sha256").update(token).digest("hex");
-}
-
 export function queuedA4Print(): SQL {
   return and(eq(printJobs.kind, "a4"), eq(printJobs.status, "queued"))!;
 }
@@ -367,8 +362,7 @@ export function a4DeliveryClaim(claim: InvoiceDeliveryClaim): SQL {
     eq(invoiceDeliveries.id, claim.deliveryId),
     eq(invoiceDeliveries.generation, claim.generation),
     sql`exists (select 1 from ${printJobs} where ${printJobs.id} = ${invoiceDeliveries.printJobId}
-      and ${printJobs.kind} = 'a4' and ${printJobs.claimedBy} = ${claim.holder}
-      and ${printJobs.claimTokenHash} = ${tokenHash(claim.token)})`,
+      and ${printJobs.kind} = 'a4' and ${printJobs.claimedBy} = ${claim.holder})`,
   )!;
 }
 
@@ -384,13 +378,11 @@ export async function claimInvoiceDelivery(
     .where(eq(invoiceDeliveries.id, deliveryId));
   if (delivery?.medium !== "a4" || delivery.status !== "queued" || delivery.printJobId === null)
     return undefined;
-  const token = randomUUID();
   const [job] = await tx
     .update(printJobs)
     .set({
       status: "printing",
       attempts: sql`${printJobs.attempts} + 1`,
-      claimTokenHash: tokenHash(token),
       claimedBy: holder,
       claimedAt: now.toISOString(),
     })
@@ -401,7 +393,7 @@ export async function claimInvoiceDelivery(
     .update(invoiceDeliveries)
     .set({ status: "sending" })
     .where(eq(invoiceDeliveries.id, deliveryId));
-  return { deliveryId, generation: delivery.generation, token, holder };
+  return { deliveryId, generation: delivery.generation, holder };
 }
 
 export function activePrintClaims() {

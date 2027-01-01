@@ -543,7 +543,7 @@ describe("page-printer management routes", () => {
     const page = testPages.claim(agentId, [
       { id, agentId, active: true, documentFormat: "application/pdf", resolutionDpi: 600 },
     ]);
-    const claim = { deliveryId: page!.id, token: page!.token, generation: 1, holder: agentId };
+    const claim = { deliveryId: page!.id, generation: 1, holder: agentId };
     expect(testPages.renew(claim, "cover_open")).toBe(true);
     const response = await send(app, "GET", "/management-api/page-printers?jobSummary=1", {
       cookie: managerCookie,

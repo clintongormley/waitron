@@ -610,16 +610,15 @@ describe("invoice delivery claims", () => {
     expect(await due(expired)).toBe(false);
   });
 
-  it("claims once, hashes its fresh token and excludes another worker before expiry", async () => {
+  it("claims once and excludes another worker before expiry", async () => {
     const { delivery } = await queuedPrint();
     const held = await claim(delivery.id);
     expect(held).toMatchObject({ deliveryId: delivery.id, generation: 1, holder: "server-one" });
-    expect(held!.token).toMatch(/^[0-9a-f-]{36}$/);
     expect(await claim(delivery.id, "server-two")).toBeUndefined();
     expect(await rows()).toMatchObject([{ status: "sending" }]);
     const job = await printOf(delivery.id);
     expect(job).toMatchObject({ attempts: 1, claimedAt: start.toISOString() });
-    expect(job.claimTokenHash).not.toBe(held!.token);
+    expect(job.claimedBy).toBe("server-one");
   });
 
   it("keeps a queued print reserved against another delivery", async () => {
@@ -671,7 +670,7 @@ describe("invoice delivery claims", () => {
     });
   });
 
-  it.each(["deliveryId", "generation", "token", "holder"] as const)(
+  it.each(["deliveryId", "generation", "holder"] as const)(
     "ignores a report with the wrong %s",
     async (field) => {
       const { delivery } = await queuedPrint();
@@ -753,7 +752,7 @@ describe("invoice delivery claims", () => {
         retryState === "queued" ? undefined : (await claim(next.id, "server-one", expired))!;
       if (retry !== undefined) {
         expect(retry).toMatchObject({ generation: 2, holder: "server-one" });
-        expect(retry.token).not.toBe(held.token);
+        expect(retry.deliveryId).not.toBe(held.deliveryId);
         if (retryState === "sent" || retryState === "failed") {
           await withTransaction(suite.db, (tx) =>
             reportInvoiceDelivery(

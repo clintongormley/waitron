@@ -239,7 +239,6 @@ function row(id: string) {
 
 type Job = {
   id: string;
-  token: string;
   printer: {
     id: string;
     host: string;
@@ -268,8 +267,6 @@ async function claim(v: Venue, token = v.tokenOne): Promise<Job | undefined> {
   expect(res.status).toBe(200);
   return (await res.json()) as Job;
 }
-
-const held = (job: Job) => ({ token: job.token });
 
 function fetchDocument(v: Venue, id: string, body: unknown, token = v.tokenOne) {
   return post(v, `/print-api/agent/page-jobs/${id}/document`, token, body);
@@ -338,7 +335,6 @@ describe("agent authentication", () => {
     const office = await printer(v.agentOne);
     const id = await queueA4(await fullInvoice(v), office);
     const before = await row(id);
-    const claimBody = { token: randomUUID() };
     const [revoked] = await suite.db
       .insert(printAgents)
       .values({
@@ -351,9 +347,9 @@ describe("agent authentication", () => {
     for (const bearer of [undefined, `${v.agentOne}.wrong-secret`, `${revoked!.id}.${SECRET}`]) {
       for (const [path, body] of [
         ["/print-api/agent/page-jobs/claim", undefined],
-        [`/print-api/agent/page-jobs/${id}/document`, claimBody],
-        [`/print-api/agent/page-jobs/${id}/renew`, claimBody],
-        [`/print-api/agent/page-jobs/${id}/result`, { ...claimBody, status: "sent" }],
+        [`/print-api/agent/page-jobs/${id}/document`, {}],
+        [`/print-api/agent/page-jobs/${id}/renew`, {}],
+        [`/print-api/agent/page-jobs/${id}/result`, { status: "sent" }],
       ] as const) {
         const res = await post(v, path, bearer, body);
         expect(res.status).toBe(401);
@@ -385,7 +381,6 @@ describe("claiming a page job", () => {
 
     expect(job).toEqual({
       id,
-      token: expect.any(String),
       printer: {
         id: office,
         host: "192.0.2.40",
@@ -435,36 +430,35 @@ describe("claiming a page job", () => {
     const answers = await Promise.all([claim(v), claim(v)]);
 
     expect(answers.map((job) => job?.id ?? "nothing").sort()).toEqual([first, "nothing"].sort());
-    expect(await row(second)).toMatchObject({ status: "queued", claimTokenHash: null });
+    expect(await row(second)).toMatchObject({ status: "queued", claimedBy: null });
   });
 });
 
 describe("renewing a page job", () => {
-  it("keeps the claim alive past 60 s, and refuses another token or agent", async () => {
+  it("keeps the claim alive past 60 s, and refuses another agent", async () => {
     const v = await venue();
     const office = await printer(v.agentOne);
     const id = await queueA4(await fullInvoice(v), office);
-    const job = (await claim(v))!;
+    expect((await claim(v))?.id).toBe(id);
 
     v.state.now = at(40_000);
-    expect((await renew(v, id, held(job))).status).toBe(204);
+    expect((await renew(v, id, {})).status).toBe(204);
     v.state.now = at(90_000);
-    expect((await renew(v, id, held(job))).status).toBe(204);
+    expect((await renew(v, id, {})).status).toBe(204);
     expect(await row(id)).toMatchObject({ status: "sending", claimedAt: at(90_000).toISOString() });
-    expect((await fetchDocument(v, id, held(job))).status).toBe(200);
+    expect((await fetchDocument(v, id, {})).status).toBe(200);
 
-    await lost(await renew(v, id, { ...held(job), token: randomUUID() }));
-    await lost(await renew(v, id, held(job), v.tokenTwo));
-    await lost(await renew(v, randomUUID(), held(job)));
+    await lost(await renew(v, id, {}, v.tokenTwo));
+    await lost(await renew(v, randomUUID(), {}));
   });
 
   it("keeps a renewed claim live when a claim poll runs while the renewal waits to commit", async () => {
     const v = await venue();
     const office = await printer(v.agentOne);
     const id = await queueA4(await fullInvoice(v), office);
-    const job = (await claim(v))!;
+    expect((await claim(v))?.id).toBe(id);
     v.state.now = at(40_000);
-    expect((await renew(v, id, held(job))).status).toBe(204);
+    expect((await renew(v, id, {})).status).toBe(204);
 
     let release!: () => void;
     const gate = new Promise<void>((resolve) => {
@@ -490,7 +484,7 @@ describe("renewing a page job", () => {
     let poll: Promise<Response>;
     try {
       const renewRead = read(95_000);
-      renewal = Promise.resolve(renew(v, id, held(job)));
+      renewal = Promise.resolve(renew(v, id, {}));
       await within(renewRead());
       const pollRead = read(101_000);
       poll = Promise.resolve(post(v, "/print-api/agent/page-jobs/claim", v.tokenOne));
@@ -502,39 +496,30 @@ describe("renewing a page job", () => {
     expect((await renewal).status).toBe(204);
     expect((await poll).status).toBe(204);
     expect(await row(id)).toMatchObject({ status: "sending", claimedAt: at(95_000).toISOString() });
-    expect((await fetchDocument(v, id, held(job))).status).toBe(200);
+    expect((await fetchDocument(v, id, {})).status).toBe(200);
   });
 
   it("answers lost once the lease has run out without renewal", async () => {
     const v = await venue();
     const office = await printer(v.agentOne);
     const id = await queueA4(await fullInvoice(v), office);
-    const job = (await claim(v))!;
+    expect((await claim(v))?.id).toBe(id);
 
     v.state.now = at(60_000);
-    await lost(await renew(v, id, held(job)));
+    await lost(await renew(v, id, {}));
     expect(await row(id)).toMatchObject({ status: "unknown", failureCode: "timeout" });
   });
 
-  it("refuses a malformed claim and never reads one from the URL", async () => {
+  it("refuses a missing JSON body or malformed job id", async () => {
     const v = await venue();
     const office = await printer(v.agentOne);
     const id = await queueA4(await fullInvoice(v), office);
-    const job = (await claim(v))!;
-    const query = `?token=${job.token}`;
-
-    for (const body of [{}, { token: 1 }, { token: "not-a-uuid" }]) {
-      const res = await renew(v, id, body);
-      expect(res.status).toBe(400);
-      expect(await res.json()).toEqual({
-        error: { code: "management.request_invalid", params: { field: "claim" } },
-      });
-    }
+    expect((await claim(v))?.id).toBe(id);
     for (const step of ["renew", "document"]) {
-      const res = await post(v, `/print-api/agent/page-jobs/${id}/${step}${query}`, v.tokenOne);
+      const res = await post(v, `/print-api/agent/page-jobs/${id}/${step}`, v.tokenOne);
       expect(res.status).toBe(400);
     }
-    const bad = await renew(v, "not-a-uuid", held(job));
+    const bad = await renew(v, "not-a-uuid", {});
     expect(bad.status).toBe(400);
     expect(await row(id)).toMatchObject({ status: "sending", claimedAt: at(0).toISOString() });
   });
@@ -545,22 +530,22 @@ describe("the hold a renewal reports", () => {
     const v = await venue();
     const office = await printer(v.agentOne);
     const id = await queueA4(await fullInvoice(v), office);
-    const job = (await claim(v))!;
+    expect((await claim(v))?.id).toBe(id);
 
     v.state.now = at(20_000);
-    expect((await renew(v, id, { ...held(job), hold: "paper_out" })).status).toBe(204);
+    expect((await renew(v, id, { hold: "paper_out" })).status).toBe(204);
     expect(await row(id)).toMatchObject({
       status: "sending",
       claimedAt: at(20_000).toISOString(),
       printerHold: "paper_out",
     });
     v.state.now = at(40_000);
-    expect((await renew(v, id, { ...held(job), hold: null })).status).toBe(204);
+    expect((await renew(v, id, { hold: null })).status).toBe(204);
     expect((await row(id)).printerHold).toBeNull();
-    expect((await renew(v, id, { ...held(job), hold: "paper_jam" })).status).toBe(204);
+    expect((await renew(v, id, { hold: "paper_jam" })).status).toBe(204);
     expect((await row(id)).printerHold).toBe("paper_jam");
     v.state.now = at(60_000);
-    expect((await renew(v, id, held(job))).status).toBe(204);
+    expect((await renew(v, id, {})).status).toBe(204);
     expect(await row(id)).toMatchObject({
       claimedAt: at(60_000).toISOString(),
       printerHold: null,
@@ -571,9 +556,9 @@ describe("the hold a renewal reports", () => {
     const v = await venue();
     const office = await printer(v.agentOne);
     const id = await queueA4(await fullInvoice(v), office);
-    const job = (await claim(v))!;
+    expect((await claim(v))?.id).toBe(id);
     v.state.now = at(10_000);
-    expect((await renew(v, id, { ...held(job), hold: "paper_out" })).status).toBe(204);
+    expect((await renew(v, id, { hold: "paper_out" })).status).toBe(204);
 
     v.state.now = at(20_000);
     for (const hold of [
@@ -585,7 +570,7 @@ describe("the hold a renewal reports", () => {
       false,
       {},
     ]) {
-      const res = await renew(v, id, { ...held(job), hold });
+      const res = await renew(v, id, { hold });
       expect(res.status).toBe(400);
       expect(await res.json()).toEqual({
         error: { code: "management.request_invalid", params: { field: "hold" } },
@@ -602,12 +587,12 @@ describe("the hold a renewal reports", () => {
     const v = await venue();
     const office = await printer(v.agentOne);
     const id = await queueA4(await fullInvoice(v), office);
-    const job = (await claim(v))!;
+    expect((await claim(v))?.id).toBe(id);
     v.state.now = at(20_000);
-    expect((await renew(v, id, { ...held(job), hold: "paper_out" })).status).toBe(204);
+    expect((await renew(v, id, { hold: "paper_out" })).status).toBe(204);
 
     v.state.now = at(30_000);
-    expect((await result(v, id, { ...held(job), status: "sent" })).status).toBe(204);
+    expect((await result(v, id, { status: "sent" })).status).toBe(204);
     expect(await row(id)).toMatchObject({ status: "sent", printerHold: "paper_out" });
   });
 });
@@ -617,18 +602,17 @@ describe("reporting a page job", () => {
     const v = await venue();
     const office = await printer(v.agentOne);
     const id = await queueA4(await fullInvoice(v), office);
-    const job = (await claim(v))!;
+    expect((await claim(v))?.id).toBe(id);
 
     v.state.now = at(5_000);
-    expect((await result(v, id, { ...held(job), status: "sent" })).status).toBe(204);
+    expect((await result(v, id, { status: "sent" })).status).toBe(204);
     const done = await row(id);
     expect(done).toMatchObject({ status: "sent", reportedOutcome: "sent" });
     v.state.now = at(6_000);
-    expect((await result(v, id, { ...held(job), status: "sent" })).status).toBe(204);
+    expect((await result(v, id, { status: "sent" })).status).toBe(204);
     expect(
       (
         await result(v, id, {
-          ...held(job),
           status: "unknown",
           failureCode: "printer_aborted",
         })
@@ -641,14 +625,13 @@ describe("reporting a page job", () => {
     const v = await venue();
     const office = await printer(v.agentOne);
     const id = await queueA4(await fullInvoice(v), office);
-    const job = (await claim(v))!;
-
-    await lost(await result(v, id, { ...held(job), token: randomUUID(), status: "sent" }));
-    await lost(await result(v, id, { ...held(job), status: "sent" }, v.tokenTwo));
+    await lost(await result(v, id, { status: "sent" }));
+    expect((await row(id)).status).toBe("queued");
+    expect((await claim(v))?.id).toBe(id);
+    await lost(await result(v, id, { status: "sent" }, v.tokenTwo));
     expect((await row(id)).status).toBe("sending");
 
     const failed = await result(v, id, {
-      ...held(job),
       status: "failed",
       failureCode: "printer_refused",
     });
@@ -664,16 +647,15 @@ describe("reporting a page job", () => {
     const v = await venue();
     const office = await printer(v.agentOne);
     const sentId = await queueA4(await fullInvoice(v), office);
-    const sentJob = (await claim(v))!;
+    expect((await claim(v))?.id).toBe(sentId);
     v.state.now = at(2_000);
-    expect((await result(v, sentId, { ...held(sentJob), status: "sent" })).status).toBe(204);
+    expect((await result(v, sentId, { status: "sent" })).status).toBe(204);
 
     v.state.now = at(3_000);
     const failedId = await queueA4(await fullInvoice(v, "Tea"), office, 3_000);
-    const failedJob = (await claim(v))!;
+    expect((await claim(v))?.id).toBe(failedId);
     v.state.now = at(5_000);
     const refused = await result(v, failedId, {
-      ...held(failedJob),
       status: "failed",
       failureCode: "printer_unreachable",
     });
@@ -709,7 +691,7 @@ describe("reporting a page job", () => {
     const v = await venue();
     const office = await printer(v.agentOne);
     const id = await queueA4(await fullInvoice(v), office);
-    const job = (await claim(v))!;
+    expect((await claim(v))?.id).toBe(id);
 
     for (const [outcome, field] of [
       [{ status: "done" }, "status"],
@@ -725,7 +707,7 @@ describe("reporting a page job", () => {
       [{ status: "failed", failureCode: "printer_aborted" }, "failureCode"],
       [{ status: "sent", failureCode: "timeout" }, "failureCode"],
     ] as const) {
-      const res = await result(v, id, { ...held(job), ...outcome });
+      const res = await result(v, id, { ...outcome });
       expect(res.status).toBe(400);
       expect(await res.json()).toEqual({
         error: { code: "management.request_invalid", params: { field } },
@@ -744,9 +726,9 @@ describe("reporting a page job", () => {
     const v = await venue();
     const office = await printer(v.agentOne);
     const id = await queueA4(await fullInvoice(v), office);
-    const job = (await claim(v))!;
+    expect((await claim(v))?.id).toBe(id);
 
-    expect((await result(v, id, { ...held(job), status, failureCode })).status).toBe(204);
+    expect((await result(v, id, { status, failureCode })).status).toBe(204);
     expect(await row(id)).toMatchObject({
       reportedOutcome: status,
       reportedFailureCode: failureCode,
@@ -772,17 +754,17 @@ describe("reporting a page job", () => {
     const office = await printer(v.agentOne);
     const saleId = await fullInvoice(v);
     const first = await queueA4(saleId, office);
-    const old = (await claim(v))!;
+    expect((await claim(v))?.id).toBe(first);
     v.state.now = at(61_000);
-    await lost(await renew(v, first, held(old)));
+    await lost(await renew(v, first, {}));
     const retry = await queueA4(saleId, office, 61_000);
     const fresh = (await claim(v))!;
     expect(fresh.id).toBe(retry);
 
-    expect((await result(v, first, { ...held(old), status: "sent" })).status).toBe(204);
+    expect((await result(v, first, { status: "sent" })).status).toBe(204);
     expect(await row(first)).toMatchObject({ status: "unknown", reportedOutcome: "sent" });
     expect(await row(retry)).toMatchObject({ status: "sending", reportedOutcome: null });
-    expect((await renew(v, retry, held(fresh))).status).toBe(204);
+    expect((await renew(v, retry, {})).status).toBe(204);
   });
 });
 
@@ -812,7 +794,6 @@ describe("the print agent's own client", () => {
     const job = claimed.value;
     expect(job).toEqual({
       id,
-      token: expect.any(String),
       printer: {
         id: office,
         host: expect.any(String),
@@ -858,8 +839,8 @@ it("redraws the queued A4 preview with the linked sale and its recorded copy mar
   await fullInvoice(v, "Tomato soup");
   const saleId = await fullInvoice(v, "Orange juice");
   const original = await queueA4(saleId, office);
-  const job = (await claim(v))!;
-  expect((await result(v, original, { ...held(job), status: "sent" })).status).toBe(204);
+  expect((await claim(v))?.id).toBe(original);
+  expect((await result(v, original, { status: "sent" })).status).toBe(204);
   const copy = await queueA4(saleId, office, 1000);
   const session = await withTransaction(suite.db, async (tx) => {
     const [person] = await seedPersons(tx, {
@@ -910,9 +891,9 @@ describe("fetching a page job's document", () => {
     const office = await printer(v.agentOne, { documentFormat: format, resolutionDpi: dpi });
     const saleId = await fullInvoice(v);
     const id = await queueA4(saleId, office);
-    const job = (await claim(v))!;
+    expect((await claim(v))?.id).toBe(id);
 
-    const res = await fetchDocument(v, id, held(job));
+    const res = await fetchDocument(v, id, {});
 
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe(format);
@@ -952,13 +933,13 @@ describe("fetching a page job's document", () => {
     });
     const office = await printer(v.agentOne);
     deliveryId = await queueA4(await fullInvoice(v), office);
-    const job = (await claim(v))!;
+    expect((await claim(v))?.id).toBe(deliveryId);
     expect(seen).toEqual([]);
     owed = "0.50";
 
-    expect((await fetchDocument(v, deliveryId, held(job))).status).toBe(200);
+    expect((await fetchDocument(v, deliveryId, {})).status).toBe(200);
     owed = "0.25";
-    expect((await fetchDocument(v, deliveryId, held(job))).status).toBe(200);
+    expect((await fetchDocument(v, deliveryId, {})).status).toBe(200);
 
     expect(seen).toEqual(["sending", "sending"]);
     expect(rendered.map((document) => document.result.owed)).toEqual(["0.50", "0.25"]);
@@ -980,7 +961,7 @@ describe("fetching a page job's document", () => {
     const job = (await claim(v))!;
     expect(job.id).toBe(id);
 
-    expect((await fetchDocument(v, id, held(job))).status).toBe(500);
+    expect((await fetchDocument(v, id, {})).status).toBe(500);
 
     expect(rendered).toBe(0);
     expect(await row(id)).toMatchObject({ status: "sending" });
@@ -991,13 +972,13 @@ describe("fetching a page job's document", () => {
     const office = await printer(v.agentOne);
     const saleId = await fullInvoice(v);
     const original = await queueA4(saleId, office);
-    const first = (await claim(v))!;
-    expect((await result(v, original, { ...held(first), status: "sent" })).status).toBe(204);
+    expect((await claim(v))?.id).toBe(original);
+    expect((await result(v, original, { status: "sent" })).status).toBe(204);
     const duplicate = await queueA4(saleId, office);
     expect(await row(duplicate)).toMatchObject({ designation: "duplicate" });
-    const job = (await claim(v))!;
+    expect((await claim(v))?.id).toBe(duplicate);
 
-    const res = await fetchDocument(v, duplicate, held(job));
+    const res = await fetchDocument(v, duplicate, {});
 
     expect(res.status).toBe(200);
     const bytes = Buffer.from(await res.arrayBuffer());
@@ -1029,8 +1010,8 @@ describe("fetching a page job's document", () => {
     );
 
     expect(await row(page)).toMatchObject({ status: "queued", designation: "duplicate" });
-    const job = (await claim(v))!;
-    const res = await fetchDocument(v, page, held(job));
+    expect((await claim(v))?.id).toBe(page);
+    const res = await fetchDocument(v, page, {});
     expect(res.status).toBe(200);
     expect(await pdfText(Buffer.from(await res.arrayBuffer()))).toContain("DUPLICADO");
   });
@@ -1046,22 +1027,21 @@ describe("fetching a page job's document", () => {
     const office = await printer(v.agentOne);
     const saleId = await fullInvoice(v);
     const first = await queueA4(saleId, office);
-    const job = (await claim(v))!;
+    expect((await claim(v))?.id).toBe(first);
 
-    await lost(await fetchDocument(v, first, { ...held(job), token: randomUUID() }));
-    await lost(await fetchDocument(v, first, held(job), v.tokenTwo));
+    await lost(await fetchDocument(v, first, {}, v.tokenTwo));
     v.state.now = at(60_000);
-    await lost(await fetchDocument(v, first, held(job)));
+    await lost(await fetchDocument(v, first, {}));
     expect(await row(first)).toMatchObject({ status: "unknown" });
 
     const retry = await queueA4(saleId, office, 60_000);
     const fresh = (await claim(v))!;
     expect(fresh.id).toBe(retry);
-    expect((await result(v, first, { ...held(job), status: "sent" })).status).toBe(204);
-    await lost(await fetchDocument(v, first, held(job)));
-    expect((await fetchDocument(v, retry, held(fresh))).status).toBe(200);
-    expect((await result(v, retry, { ...held(fresh), status: "sent" })).status).toBe(204);
-    await lost(await fetchDocument(v, retry, held(fresh)));
+    expect((await result(v, first, { status: "sent" })).status).toBe(204);
+    await lost(await fetchDocument(v, first, {}));
+    expect((await fetchDocument(v, retry, {})).status).toBe(200);
+    expect((await result(v, retry, { status: "sent" })).status).toBe(204);
+    await lost(await fetchDocument(v, retry, {}));
 
     const direct = await queueA4(await fullInvoice(v, "Tea"), office, 60_000);
     const { job: directJob } = await withTransaction(suite.db, (tx) =>
@@ -1069,28 +1049,19 @@ describe("fetching a page job's document", () => {
     );
     expect(directJob?.jobId).toBe(direct);
     expect(rendered).toBe(1);
-    expect((await fetchDocument(v, direct, { token: directJob!.claim.token })).status).toBe(200);
+    expect((await fetchDocument(v, direct, {})).status).toBe(200);
     expect(rendered).toBe(2);
   });
 
-  it("gives no bytes after the stored token or agent changes", async () => {
+  it("gives no bytes after the stored agent changes", async () => {
     const v = await venue({ render: async () => Buffer.from("bytes") });
     const office = await printer(v.agentOne);
     const id = await queueA4(await fullInvoice(v), office);
-    const job = (await claim(v))!;
-    expect((await fetchDocument(v, id, held(job))).status).toBe(200);
+    expect((await claim(v))?.id).toBe(id);
+    expect((await fetchDocument(v, id, {})).status).toBe(200);
 
-    const recorded = (await row(id)).claimTokenHash;
-    await suite.db
-      .update(printJobs)
-      .set({ claimTokenHash: "another claim" })
-      .where(eq(printJobs.id, id));
-    await lost(await fetchDocument(v, id, held(job)));
-    await suite.db
-      .update(printJobs)
-      .set({ claimTokenHash: recorded, claimedBy: v.agentTwo })
-      .where(eq(printJobs.id, id));
-    await lost(await fetchDocument(v, id, held(job)));
+    await suite.db.update(printJobs).set({ claimedBy: v.agentTwo }).where(eq(printJobs.id, id));
+    await lost(await fetchDocument(v, id, {}));
   });
 
   it("renders in the current format and resolution after a re-point, and the old agent still renews and reports", async () => {
@@ -1135,7 +1106,7 @@ describe("fetching a page job's document", () => {
     ).toMatchObject({ agentId: v.agentTwo, documentFormat: "image/urf", resolutionDpi: 600 });
 
     v.state.now = at(2_000);
-    const res = await fetchDocument(v, id, held(job));
+    const res = await fetchDocument(v, id, {});
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe("image/urf");
     const bytes = Buffer.from(await res.arrayBuffer());
@@ -1146,8 +1117,8 @@ describe("fetching a page job's document", () => {
     expect(bytes.equals(expected)).toBe(true);
 
     v.state.now = at(30_000);
-    expect((await renew(v, id, held(job))).status).toBe(204);
-    expect((await result(v, id, { ...held(job), status: "sent" })).status).toBe(204);
+    expect((await renew(v, id, {})).status).toBe(204);
+    expect((await result(v, id, { status: "sent" })).status).toBe(204);
     expect((await row(id)).status).toBe("sent");
   });
 
@@ -1174,9 +1145,9 @@ describe("fetching a page job's document", () => {
       resolutionDpi: 600,
     });
     const id = await queueA4(await fullInvoice(v), office);
-    const job = (await claim(v))!;
+    expect((await claim(v))?.id).toBe(id);
 
-    const fetching = Promise.resolve(fetchDocument(v, id, held(job)));
+    const fetching = Promise.resolve(fetchDocument(v, id, {}));
     try {
       await within(
         Promise.race([
@@ -1195,7 +1166,7 @@ describe("fetching a page job's document", () => {
     const res = await fetching;
     expect(res.status).toBe(200);
     expect(await res.text()).toBe("rendered 1");
-    expect(await (await fetchDocument(v, id, held(job))).text()).toBe("rendered 2");
+    expect(await (await fetchDocument(v, id, {})).text()).toBe("rendered 2");
     expect(renders).toEqual([
       { format: "image/urf", resolutionDpi: 600, duplicate: false },
       { format: "image/urf", resolutionDpi: 600, duplicate: false },

@@ -239,7 +239,7 @@ function heldTestPage(pagePrinterId: string, hold: A4HoldCode, now: Date): PageT
       resolutionDpi: 600,
     },
   ])!;
-  pages.renew({ deliveryId: job.id, generation: 1, token: job.token, holder: "agent" }, hold);
+  pages.renew({ deliveryId: job.id, generation: 1, holder: "agent" }, hold);
   return pages;
 }
 

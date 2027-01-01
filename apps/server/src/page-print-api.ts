@@ -15,18 +15,14 @@ import {
 import { AppError } from "@waitron/shared";
 import {
   createErrorBoundary,
-  readJsonBody,
+  readRawJsonBody,
   requireEnum,
   requireUuidParam,
 } from "@waitron/server-kit";
 import type { Logger } from "./logger.js";
+import { asObject } from "./bill-payments-api.js";
 import { requireAgent } from "./print-agent-session.js";
-import { isUuid } from "./till-session.js";
-import {
-  expireInvoiceDeliveryClaims,
-  tokenHash,
-  type InvoiceDeliveryClaim,
-} from "./invoice-delivery.js";
+import { expireInvoiceDeliveryClaims, type InvoiceDeliveryClaim } from "./invoice-delivery.js";
 import {
   claimInvoicePagePrint,
   renewInvoicePagePrint,
@@ -82,32 +78,22 @@ export const renderInvoicePage: RenderInvoicePage = async (document, format, res
   );
 };
 
-function readPageClaim(body: Record<string, unknown>, id: string, holder: string) {
-  const { token } = body;
-  if (typeof token !== "string" || !isUuid(token)) {
-    throw new AppError("management.request_invalid", { field: "claim" });
-  }
-  return { id, token, holder };
-}
+type PageClaim = { id: string; holder: string };
 
-function testPageClaim({
-  id,
-  token,
-  holder,
-}: ReturnType<typeof readPageClaim>): InvoiceDeliveryClaim {
-  return { deliveryId: id, generation: 1, token, holder };
+function testPageClaim({ id, holder }: PageClaim): InvoiceDeliveryClaim {
+  return { deliveryId: id, generation: 1, holder };
 }
 
 async function deliveryClaim(
   tx: Transaction,
-  { id, token, holder }: ReturnType<typeof readPageClaim>,
+  { id, holder }: PageClaim,
 ): Promise<InvoiceDeliveryClaim> {
   const [delivery] = await tx
     .select({ deliveryId: invoiceDeliveries.id, generation: invoiceDeliveries.generation })
     .from(invoiceDeliveries)
     .where(and(eq(invoiceDeliveries.medium, "a4"), eq(invoiceDeliveries.printJobId, id)));
   if (!delivery) throw new AppError("invoice_delivery.claim_lost", {});
-  return { ...delivery, token, holder };
+  return { ...delivery, holder };
 }
 
 /** What an agent may report; `printer_disabled` and `switched` are the server's own. */
@@ -142,8 +128,8 @@ export function mountPagePrintApi(app: Hono, deps: PagePrintApiDeps, log: Logger
   const claimFrom = async (c: Context) => {
     const { agentId } = await requireAgent({ db: deps.db }, c);
     const id = requireUuidParam(c.req.param("id")!, "PrintJobId");
-    const body = await readJsonBody<Record<string, unknown>>(c);
-    return { claim: readPageClaim(body, id, agentId), body };
+    const body = asObject(await readRawJsonBody<unknown>(c));
+    return { claim: { id, holder: agentId }, body };
   };
 
   app.post("/print-api/agent/page-jobs/claim", (c) =>
@@ -172,7 +158,6 @@ export function mountPagePrintApi(app: Hono, deps: PagePrintApiDeps, log: Logger
         const { page, printer } = job;
         return c.json({
           id: page.id,
-          token: page.token,
           printer: {
             id: printer.id,
             host: printer.host,
@@ -186,7 +171,6 @@ export function mountPagePrintApi(app: Hono, deps: PagePrintApiDeps, log: Logger
       }
       return c.json({
         id: job.jobId,
-        token: job.claim.token,
         printer: job.printer,
       });
     }),
@@ -228,7 +212,6 @@ export function mountPagePrintApi(app: Hono, deps: PagePrintApiDeps, log: Logger
               eq(printJobs.kind, "a4"),
               eq(printJobs.status, "printing"),
               eq(invoiceDeliveries.status, "sending"),
-              eq(printJobs.claimTokenHash, tokenHash(claim.token)),
               eq(printJobs.claimedBy, claim.holder),
             ),
           );
