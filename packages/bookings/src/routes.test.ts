@@ -352,7 +352,7 @@ describe("Bookings API (routes, gates and request screens)", () => {
     expect(calls).toEqual([{ departmentId: department!.id, businessDay: "2026-08-20" }]);
   });
 
-  it("keeps both automatic tables when the form echoes the first with a corrected phone", async () => {
+  it("keeps both automatic tables when an edit resends the first with a corrected phone", async () => {
     const { ctx, managerCookie, core } = await setupVenue();
     const app = mountApp(ctx);
     const tableId = await seedTable();
@@ -448,6 +448,19 @@ describe("Bookings API (routes, gates and request screens)", () => {
     expect(await res.json()).toEqual({
       error: { code: "booking.not_found", params: { bookingId: id } },
     });
+  });
+
+  it("keeps two people's different changes, each sent as the Dashboard's window sends it", async () => {
+    const { ctx, managerCookie } = await setupVenue();
+    const app = mountApp(ctx);
+    const id = await createBooking(app, managerCookie);
+    for (const body of [{ partySize: 3 }, { bookingDate: "2026-08-20", bookingTime: "22:15" }]) {
+      const res = await send(app, "PATCH", `/management-api/bookings/${id}`, managerCookie, body);
+      expect(res.status).toBe(204);
+    }
+    expect(await listOn(app, managerCookie, "2026-08-20")).toMatchObject([
+      { id, partySize: 3, bookingTime: "22:15:00" },
+    ]);
   });
 
   it("runs the manager happy path: create → list → patch → seat → read-back", async () => {

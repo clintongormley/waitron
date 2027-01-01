@@ -548,7 +548,7 @@ describe("booking-form", () => {
     await click(el, "confirm");
     const { detail } = await done;
     expect(detail.id).toBe("bk-1");
-    expect(detail.patch).toMatchObject({ bookingTime: "13:30", partySize: 3 });
+    expect(detail.patch).toStrictEqual({ partySize: 3 });
   });
 
   it("blocks and marks the field when a required field is empty", async () => {

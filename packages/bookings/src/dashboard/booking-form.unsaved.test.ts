@@ -267,14 +267,16 @@ it.each([false, true])("commits accepted %s writes before a refused list refresh
     {
       path: edit ? "/management-api/bookings/booking-one" : "/management-api/bookings",
       method: edit ? "PATCH" : "POST",
-      body: {
-        bookingDate: "2026-08-20",
-        bookingTime: "20:00",
-        partySize: 4,
-        contactName: "Ortega",
-        contactPhone: null,
-        notes: null,
-      },
+      body: edit
+        ? { contactName: "Ortega" }
+        : {
+            bookingDate: "2026-08-20",
+            bookingTime: "20:00",
+            partySize: 4,
+            contactName: "Ortega",
+            contactPhone: null,
+            notes: null,
+          },
     },
   ]);
   await expect
@@ -315,14 +317,7 @@ it("commits only the submitted snapshot when newer input arrives during a write"
   await expect.poll(() => form.busy).toBe(false);
   expect(form.open).toBe(true);
   expect(input(form, "notes").value).toBe("Newer note");
-  expect(writes[0]!.body).toEqual({
-    bookingDate: "2026-08-20",
-    bookingTime: "20:00",
-    partySize: 4,
-    contactName: "Morgan",
-    contactPhone: null,
-    notes: "Submitted note",
-  });
+  expect(writes[0]!.body).toEqual({ notes: "Submitted note" });
   expect(unload()).toBe(true);
   await field(form, "notes", "Submitted note");
   expect(unload()).toBe(false);
@@ -394,14 +389,7 @@ it("an earlier successful write cannot close a replacement booking editor", asyn
     {
       path: "/management-api/bookings/booking-one",
       method: "PATCH",
-      body: {
-        bookingDate: "2026-08-20",
-        bookingTime: "20:00",
-        partySize: 4,
-        contactName: "Morgan",
-        contactPhone: null,
-        notes: "First booking submitted",
-      },
+      body: { notes: "First booking submitted" },
     },
   ]);
   expect(unload()).toBe(true);

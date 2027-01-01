@@ -297,14 +297,15 @@ export class BookingForm extends LitElement {
     this.#asked = undefined;
   }
 
-  /** The tables saving sends: none where staff did not change them. */
+  /** The tables saving sends: only where staff changed them or the department. */
   #changedChoice(): ReturnType<typeof sentChoice> {
     const saved = this.booking ? this.#baseline : undefined;
     const moved = saved !== undefined && saved.departmentId !== this.departmentId;
     return moved || !sameChoice(this.choice, saved?.choice ?? []) ? sentChoice(this.choice) : {};
   }
 
-  /** What saving sends of the booking's place: until and tables only where staff changed them. */
+  /** What saving may send of the booking's place: until only where staff typed it, tables only where
+   * staff changed them or the department. */
   #place() {
     return {
       bookingDate: this.date,
@@ -314,6 +315,29 @@ export class BookingForm extends LitElement {
       ...(this.#departments.size > 1 ? { departmentId: this.departmentId } : {}),
       ...this.#changedChoice(),
     };
+  }
+
+  /** An edit sends only what differs from the values this window opened with or last saved. Until
+   * is a clock time after the arrival, so it never goes without it. */
+  #patch(body: BookingInput): BookingPatch {
+    const saved = this.#baseline!;
+    const now = this.#value();
+    const same = (...fields: (keyof BookingDraft)[]) =>
+      fields.every((field) => comparable({ ...saved, [field]: now[field] }) === comparable(saved));
+    const patch: BookingPatch = { ...body };
+    if (same("date", "time", "until")) {
+      delete patch.bookingDate;
+      delete patch.bookingTime;
+    }
+    for (const field of [
+      "partySize",
+      "departmentId",
+      "contactName",
+      "contactPhone",
+      "notes",
+    ] as const)
+      if (same(field)) delete patch[field];
+    return patch;
   }
 
   get #slot(): BookingPreviewInput {
@@ -420,6 +444,7 @@ export class BookingForm extends LitElement {
           this.#baseline = { ...submitted };
           scope?.commit(submitted);
           if (scope?.isDirty()) {
+            if (this.booking && submitted.until !== "") this.#handOverUntil(submitted, scope);
             if (holdsNoTable(this.choice) && !holdsNoTable(submitted.choice)) {
               this.#choose(submitted.departmentId === this.departmentId ? submitted.choice : []);
               // The question may read as it did, and its answer was just cleared.
@@ -434,6 +459,21 @@ export class BookingForm extends LitElement {
         return true;
       },
     };
+  }
+
+  /** An end the box holds is not a typed one: the box applies its own rule to it, and the field
+   * shows it from `answer`. */
+  #handOverUntil(submitted: BookingDraft, scope: DraftScope<BookingDraft>): void {
+    if (!this.answer?.lostUntil)
+      this.answer = {
+        ...(this.answer ?? savedAnswer(this.booking, [])!),
+        until: submitted.until,
+      };
+    if (this.until === submitted.until) this.until = "";
+    // The question may read as it did, and its answer may be from before the save.
+    else if (this.until === "") this.#stopAsking();
+    this.#baseline = { ...submitted, until: "" };
+    scope.commit(this.#baseline);
   }
 
   override willUpdate(changed: PropertyValues): void {
@@ -627,7 +667,7 @@ export class BookingForm extends LitElement {
     if (this.booking) {
       this.dispatchEvent(
         new CustomEvent<UpdateBookingDetail>("update-booking", {
-          detail: { id: this.booking.id, patch: body },
+          detail: { id: this.booking.id, patch: this.#patch(body) },
           bubbles: true,
           composed: true,
         }),
