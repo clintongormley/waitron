@@ -76,7 +76,6 @@ export const basqueSignInAndShell = {
   "login.passkey_forgotten":
     "Sarbide-gako hau jada ez dago Waitronen erregistratuta. Nabigatzaileari ezabatzeko eskatu zaio.",
   "login.reset_by_email": "Pasahitza ahaztu dut",
-  "login.reset_by_email_hint": "Jaso aldi baterako pasahitza posta elektronikoz.",
   "login.reset_sent":
     "{email} helbideak Waitron kontu bat badu, aldi baterako pasahitza bidaliko dizugu.",
   "login.repeat_password": "Idatzi berriro",

@@ -104,7 +104,6 @@ export const basqueMenuEditor = {
   "menu_preview.field_options": "aukerak",
   "menu_preview.field_color": "kolorea",
   "menu_preview.field_direct": "karpeta gisa edo zuzenean agertzen den",
-  "menu_preview.shown_directly": "{name}: zuzenean ageri da",
   "menu_preview.source_shared_product": "partekatutako produktua",
   "menu_preview.source_included_menu": "txertatutako karta",
   "menu_preview.also_on": "karta hauetan ere bai: {menus}",

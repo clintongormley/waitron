@@ -153,7 +153,6 @@ export const basquePay = {
   "bill_pay.read_failed": "Ezin izan dira kontuko ordainketak berriro irakurri.",
   "bill_pay.invoice_unanswered":
     "Waitron zerbitzariak ez du erantzun. Ezin izan da faktura-aldaketa baieztatu.",
-  "bill_pay.paid_part": "{quantity} guztira · {paid} ordainduta",
   "bill_pay.payments": "Kontu honetako ordainketak",
   "bill_pay.view_payments": "Ikusi ordainketak",
   "bill_pay.payment": "{n}. ordainketa: {method}",

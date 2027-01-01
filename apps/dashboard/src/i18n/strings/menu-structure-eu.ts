@@ -2,12 +2,10 @@ import type { StringKey } from "../strings.js";
 
 export const basqueMenuStructure = {
   "members.actions": "Ekintzak",
-  "members.kind": "Mota",
   "members.kind_product": "Produktua",
   "members.kind_section": "Atala",
   "members.missing": "Jada ez dago erabilgarri",
   "members.name": "Izena",
-  "members.remove_from": "Kendu «{list}» zerrendatik",
   "action.delete_changes": "Zer aldatuko da",
   "action.moved_into": "«{item}» «{section}» atalera eraman da",
   "action.moved_out": "«{item}» ataletik atera da eta orain «{list}» zerrendan dago",
@@ -121,7 +119,6 @@ export const basqueMenuStructure = {
   "menus.cancel_selection": "Utzi hautapena",
   "menus.move_selected_confirm": "Eraman",
   "menus.move_top_level": "Goiko maila",
-  "menus.remove_selected": "Kendu kartatik",
   "menus.remove_selected_heading": "{count} elementu kendu?",
   "menus.remove_selected_heading_one": "Elementu bat kendu?",
   "menus.remove_selected_from": "{name}, «{list}» zerrendatik",
@@ -151,13 +148,9 @@ export const basqueMenuStructure = {
   "menus.empty_section": "Atal hau hutsik dago.",
   "menus.delete_sections_heading": "{count} atal ezabatu?",
   "menus.delete_sections_heading_one": "Atal bat ezabatu?",
-  "menus.delete_sections_item": "«{name}» eta barruko {count} atalak",
-  "menus.delete_sections_item_one": "«{name}» eta barruko atala",
   "menus.delete_sections_note": "Produktuak mantenduko dira.",
   "menus.delete_sections_note_one": "Produktuak mantenduko dira.",
-  "menus.filter_available_all": "Edozein erabilgarritasun",
   "menus.choose_menu": "Aukeratu karta bat",
-  "menus.delete_section_one": "«{name}» eta barruko atala ezabatu? Produktuak mantenduko dira.",
   "menus.included_in": "Hemen txertatuta",
   "menus.clash": "gatazka",
   "menus.clashes": "gatazka",
@@ -167,9 +160,6 @@ export const basqueMenuStructure = {
   "menus.section_unavailable": "Atal hau ez dago erabilgarri karta honetan.",
   "menus.product_link_unavailable": "Produktu hau jada ez dago erabilgarri.",
   "menus.include_unavailable": "Txertatutako karta hau jada ez dago erabilgarri.",
-  "menus.delete_section": "Ezabatu atala",
-  "menus.delete_section_note":
-    "«{name}» eta barruko {count} atalak ezabatu? Produktuak mantenduko dira.",
   "menus.menu_prefix": "Karta: {name}",
   "menus.section_count": "{count} atal",
   "menus.section_count_one": "Atal bat",
@@ -183,17 +173,9 @@ export const basqueMenuStructure = {
   "menus.include_use_image": "Erabili txertatutako kartaren irudia",
   "menus.include_direct_hint":
     "Desaktibatuz gero, atalak eta produktuak zuzenean agertuko dira zerrendan, beren ordenan.",
-  "menus.include_names_required":
-    "Bezeroek ikusten duten karpetaren izena falta da hizkuntza nagusian.",
-  "menus.include_image_invalid": "Karpetaren irudia ez dago liburutegian.",
-  "menus.include_color_invalid": "Ez da karpetaren kolorea onartu.",
   "menus.new_section_heading": "Gehitu atala «{list}» zerrendari",
-  "menus.section_not_added": "«{name}» sortu da, baina ezin izan da zerrendara gehitu.",
-  "menus.section_not_added_to": "«{name}» sortu da, baina ezin izan da «{list}» zerrendara gehitu.",
   "menus.list_gone":
     "Beste aldaketa batek «{name}» editatzen ari zinen lekutik kendu du eta leihoa itxi da.",
-  "menus.list_gone_saved":
-    "«{name}» aldatu eta gorde da, baina beste aldaketa batek editatzen ari zinen lekutik kendu du.",
   "menus.change_not_saved": "Ez da aldaketa gorde («{name}»). {reason}",
   "menus.tab_customer_menu": "Bezeroentzako karta",
   "menus.review_publish": "Berrikusi eta argitaratu",

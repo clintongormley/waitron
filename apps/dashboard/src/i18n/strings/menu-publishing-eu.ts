@@ -5,12 +5,8 @@ export const basqueMenuPublishing = {
   "menu_publications.load_failed": "Ezin izan dira argitalpenak kargatu.",
   "menu_publications.version_column": "Bertsioa",
   "menu_publications.time_column": "Argitalpena",
-  "menu_publications.state_column": "Egoera",
   "menu_publications.actions": "Ekintzak",
   "menu_publications.version": "{number}. bertsioa",
-  "menu_publications.state_queued": "Programatuta",
-  "menu_publications.state_cancelled": "Bertan behera utzita",
-  "menu_publications.state_activated": "Argitaratuta",
   "menu_publications.time": "{date}, {time}",
   "menu_publications.repeated_time": "{time} (UTC{offset})",
   "menu_publications.cancel": "Utzi bertsio hau bertan behera",
@@ -45,7 +41,6 @@ export const basqueMenuPublishing = {
   "menu_publications.in_the_way_now":
     "{number}. bertsioa lehenago argitaratu behar da (programatutako unea: {time}).",
   "menu_publications.in_the_way_now_many": "Bertsio hauek lehenago argitaratu behar dira: {list}.",
-  "menu_publications.move": "Aldatu ordua",
   "menu_publications.move_dialog": "Aldatu ordua…",
   "menu_publications.move_heading": "Aldatu {number}. bertsioaren ordua",
   "menu_publications.move_intro":

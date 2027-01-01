@@ -25,7 +25,6 @@ export const catalanReceiptsAndPurchases = {
   "receipts.preview_language": "Idioma de la vista prèvia",
   "receipts.translation_warning": "Falta part del text del tiquet en aquest idioma.",
   "receipts.trim_too_long": "El límit és de {max} caràcters.",
-  "receipt.header_subtitle": "Eslògan",
   "receipt.footer_message": "Missatge al peu",
   "purchase.title": catalanSignInAndShell["nav.purchases"],
   "purchase.actions": "Accions de la factura",

@@ -5,12 +5,8 @@ export const catalanMenuPublishing = {
   "menu_publications.load_failed": "No s’han pogut carregar les publicacions.",
   "menu_publications.version_column": "Versió",
   "menu_publications.time_column": "Es publica",
-  "menu_publications.state_column": "Estat",
   "menu_publications.actions": "Accions",
   "menu_publications.version": "Versió {number}",
-  "menu_publications.state_queued": "Programada",
-  "menu_publications.state_cancelled": "Cancel·lada",
-  "menu_publications.state_activated": "Publicada",
   "menu_publications.time": "{date}, {time}",
   "menu_publications.repeated_time": "{time} (UTC{offset})",
   "menu_publications.cancel": "Cancel·la",
@@ -46,7 +42,6 @@ export const catalanMenuPublishing = {
   "menu_publications.in_the_way_now":
     "La versió {number}, amb publicació prevista el dia {time}, s’ha de publicar primer.",
   "menu_publications.in_the_way_now_many": "Les versions {list} s’han de publicar primer.",
-  "menu_publications.move": "Canvia l’hora",
   "menu_publications.move_dialog": "Canvia l’hora…",
   "menu_publications.move_heading": "Canvia l’hora de la versió {number}",
   "menu_publications.move_intro":

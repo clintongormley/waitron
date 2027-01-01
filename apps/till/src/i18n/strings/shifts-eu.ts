@@ -12,8 +12,6 @@ export const basqueShifts = {
   "hours.refresh": "Freskatu",
   "hours.breaks": "Atsedenaldiak",
   "attendance.check_reason": "Ez da aldaketaren arrazoia onartu.",
-  "attendance.recorded": "Erregistratuta",
-  "attendance.stale": "Zure orduak aldatu egin dira.",
   "clock.working": "Lanean",
   "clock.working_since": "Lanean {time} orduaz geroztik",
   "clock.out_title": "Irteera erregistratu eta saioa amaitu?",

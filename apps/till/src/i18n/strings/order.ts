@@ -326,8 +326,6 @@ export const catalanOrderEntry = {
   "set_menu.not_cheapest":
     "Pot ser que aquests menús no siguin l’opció més econòmica per a aquest compte.",
   "set_menu.one": "1 menú tancat",
-  "set_menu.open": "Obert",
-  "set_menu.open_places": "Oberts: {places}",
   "set_menu.still_to_order": "pendent de demanar",
   "set_menu.tag": "menú",
   "set_menu.unsent": "pendent d’enviar",
@@ -651,7 +649,6 @@ export const catalanOrderEntry = {
   "table.split_pick_hint": "Marca què va amb {table}. La resta es queda a {kept}.",
   "table.split_presented": "Presentat: el compte es mou sencer o es queda.",
   "table.split_quantity": "Quantitat",
-  "table.split_quantity_whole_error": "Tria una quantitat entera entre 1 i la quantitat demanada",
   "table.split_read_failed": "No s’han pogut carregar els comptes d’aquesta taula.",
   "table.split_table_heading": "Separa una taula de {party}:",
   "table.split_take_over_first":

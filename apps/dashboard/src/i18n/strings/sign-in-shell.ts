@@ -76,7 +76,6 @@ export const catalanSignInAndShell = {
   "login.passkey_forgotten":
     "Aquesta clau d’accés ja no està registrada a Waitron. S’ha demanat al navegador que la suprimeixi.",
   "login.reset_by_email": "He oblidat la contrasenya",
-  "login.reset_by_email_hint": "Rep una contrasenya temporal per correu.",
   "login.reset_sent":
     "Si hi ha un compte de Waitron per a {email}, rebràs una contrasenya temporal.",
   "login.repeat_password": "Torna-la a escriure",
@@ -350,7 +349,6 @@ export const valencianSignInAndShell = {
   "login.passkey_unknown": "Esta clau d’accés ja no està registrada en Waitron.",
   "login.passkey_forgotten":
     "Esta clau d’accés ja no està registrada en Waitron. S’ha demanat al navegador que la suprimisca.",
-  "login.reset_by_email_hint": "Rep una contrasenya temporal per correu.",
   "login.reset_sent":
     "Si hi ha un compte de Waitron per a {email}, rebràs una contrasenya temporal.",
   "login.save_password": "Guarda la contrasenya",

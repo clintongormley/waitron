@@ -5,12 +5,8 @@ export const galicianMenuPublishing = {
   "menu_publications.load_failed": "Non se puideron cargar as publicacións.",
   "menu_publications.version_column": "Versión",
   "menu_publications.time_column": "Publícase",
-  "menu_publications.state_column": "Estado",
   "menu_publications.actions": "Accións",
   "menu_publications.version": "Versión {number}",
-  "menu_publications.state_queued": "Programada",
-  "menu_publications.state_cancelled": "Cancelada",
-  "menu_publications.state_activated": "Publicada",
   "menu_publications.time": "{date}, {time}",
   "menu_publications.repeated_time": "{time} (UTC{offset})",
   "menu_publications.cancel": "Cancela esta versión",
@@ -44,7 +40,6 @@ export const galicianMenuPublishing = {
   "menu_publications.in_the_way_now":
     "A versión {number}, con publicación prevista para o día {time}, debe publicarse antes.",
   "menu_publications.in_the_way_now_many": "As versións {list} deben publicarse antes.",
-  "menu_publications.move": "Cambia a hora",
   "menu_publications.move_dialog": "Cambia a hora…",
   "menu_publications.move_heading": "Cambia a hora da versión {number}",
   "menu_publications.move_intro":

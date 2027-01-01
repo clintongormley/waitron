@@ -159,7 +159,6 @@ export const catalanKitchen = {
   "station.state.ready": "A punt",
   "station.table_changed": "No s’ha pogut fer l’acció. La pantalla s’ha actualitzat.",
   "station.table_changed_named": "{table} ha canviat.",
-  "station.table_changed_unnamed": "Una taula ha canviat.",
   "station.title": "Estacions",
   "station.settings_caption":
     "Les estacions en seguiment apareixen a les comandes, només per consultar-les",
@@ -437,7 +436,6 @@ export const galicianKitchen = {
   "station.state.ready": "Listo",
   "station.table_changed": "Non se puido completar a acción. Actualizouse a pantalla.",
   "station.table_changed_named": "{table} cambiou.",
-  "station.table_changed_unnamed": "Unha mesa cambiou.",
   "station.title": "Estacións",
   "station.settings_caption": "As estacións en seguimento móstranse nos pedidos, só para consulta",
   "station.settings_controlled": "{count} a cargo",
@@ -657,7 +655,6 @@ export const basqueKitchen = {
   "station.state.ready": "Prest",
   "station.table_changed": "Ezin izan da ekintza burutu. Pantaila eguneratu da.",
   "station.table_changed_named": "{table} aldatu da.",
-  "station.table_changed_unnamed": "Mahai bat aldatu da.",
   "station.title": "Sukaldeko partidak",
   "station.settings_caption":
     "Jarraipena egiten diezun partidak txarteletan agertzen dira, ikusteko soilik",

@@ -166,7 +166,6 @@ export const galicianPay = {
   "bill_pay.not_received": "Fallou a solicitude de pagamento.",
   "bill_pay.not_checked":
     "O servidor non puido comprobar este pagamento. Pode que o primeiro pagamento se completase.",
-  "bill_pay.paid_part": "Pagáronse {paid} de {quantity}",
   "bill_pay.paying_portions": "Pratos que se pagan",
   "bill_pay.payment": "Pagamento {n}: {method}",
   "bill_pay.payment_failed": "O pagamento consta como non cobrado.",

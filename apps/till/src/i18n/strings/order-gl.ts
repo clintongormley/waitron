@@ -307,8 +307,6 @@ export const galicianOrderEntry = {
   "set_menu.not_cheapest":
     "Pode que estes menús pechados non sexan a opción máis económica para esta conta.",
   "set_menu.one": "1 menú pechado",
-  "set_menu.open": "Libre",
-  "set_menu.open_places": "Libres: {places}",
   "set_menu.still_to_order": "por pedir",
   "set_menu.tag": "menú pechado",
   "set_menu.unsent": "sen enviar",
@@ -621,7 +619,6 @@ export const galicianOrderEntry = {
   "table.split_pick_hint": "Marca o que vai con {table}. O resto queda en {kept}.",
   "table.split_presented": "Conta presentada: ou vai enteira ou queda.",
   "table.split_quantity": "Cantidade",
-  "table.split_quantity_whole_error": "Escolle unha cantidade enteira entre 1 e a cantidade pedida",
   "table.split_read_failed": "Non se puideron cargar as contas desta mesa.",
   "table.split_table_heading": "Separa unha mesa de {party}:",
   "table.split_take_over_first":

@@ -175,10 +175,8 @@ export const basqueCloudServices = {
   "cloud.signup": "Sortu Cloudeko kontua",
   "cloud.emergency_print_pack": "Inprimatu berreskuratze-paketea",
   "members.name": "Izena",
-  "members.kind": "Mota",
   "members.kind_product": "Produktua",
   "members.kind_section": "Atala",
   "members.missing": "Jada ez dago erabilgarri",
   "members.actions": "Ekintzak",
-  "members.remove_from": "Kendu «{list}» zerrendatik",
 };

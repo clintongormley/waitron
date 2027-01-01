@@ -55,7 +55,6 @@ export const catalanTableAllergies = {
   "diet.vegetarian": dietName("vegetarian", "ca-ES"),
   "diet.halal": dietName("halal", "ca-ES"),
   "diet.kosher": dietName("kosher", "ca-ES"),
-  "diet.filter.label": "Filtre dietètic",
   "diet.filter.no_meat": dietName("no_meat", "ca-ES"),
   "diet.filter.no_fish": dietName("no_fish", "ca-ES"),
 } satisfies Partial<Record<StringKey, string>>;
@@ -120,7 +119,6 @@ export const galicianTableAllergies = {
   "allergens.sent_not_recorded": "A declaración non se rexistrou ao enviar o prato.",
   "allergens.as_served_none": "Ningún alérxeno declarado",
   "allergens.extras_not_reviewed": "Pendente de revisar: {extras}",
-  "diet.filter.label": "Filtro dietético",
   "diet.vegan": dietName("vegan", "gl-ES"),
   "diet.vegetarian": dietName("vegetarian", "gl-ES"),
   "diet.halal": dietName("halal", "gl-ES"),
@@ -178,7 +176,6 @@ export const basqueTableAllergies = {
   "allergy.unknown": "Berrikusi gabe",
   "allergy.who": "Nor",
   "allergy.whose": "Zein plater dira mahaikide honentzat: {who}?",
-  "diet.filter.label": "Dieta-iragazkia",
   "diet.filter.no_fish": dietName("no_fish", "eu-ES"),
   "diet.filter.no_meat": dietName("no_meat", "eu-ES"),
   "diet.halal": dietName("halal", "eu-ES"),

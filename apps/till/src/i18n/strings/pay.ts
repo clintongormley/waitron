@@ -113,7 +113,6 @@ export const catalanPay = {
   "bill_pay.not_received": "La sol·licitud de pagament ha fallat.",
   "bill_pay.not_checked":
     "El servidor no ha pogut comprovar el pagament. És possible que s’hagi fet el primer cobrament.",
-  "bill_pay.paid_part": "{paid} de {quantity} pagats",
   "bill_pay.paying_portions": "Plats que es cobren",
   "bill_pay.receipt_for_amount": "Tiquet d’aquest import",
   "bill_pay.payment": "Pagament {n}: {method}",
