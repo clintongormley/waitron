@@ -2624,6 +2624,7 @@ describe("clock compatibility reads special-day paint", () => {
       }
     });
     expect(statements.filter((text) => text.includes('"special_day_dates"'))).not.toEqual([]);
+    expect(statements.filter((text) => text.includes('from "opening_hours"'))).toHaveLength(1);
   });
 });
 

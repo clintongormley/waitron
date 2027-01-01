@@ -1,5 +1,5 @@
 import type { BusinessDayScheduleStatus } from "./service-day-context.js";
-import { asc, eq, isNotNull, sql } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 import {
   departments,
   floorZones,
@@ -66,52 +66,15 @@ export async function businessDayClockConflicts(
   conflictCount: number;
   unlistedCount: number;
 }> {
-  const seasonPeriods = await tx
+  const hours = await tx
     .select({
-      departmentId: sql<string>`${openingHours.departmentId}`,
-      departmentName: departments.name,
-      periodName: menuPeriods.name,
       weekday: openingHours.weekday,
       seasonId: openingHours.seasonId,
-      periodId: menuPeriods.id,
-      startsAt: openingHours.startsAt,
-      endsAt: openingHours.endsAt,
-    })
-    .from(openingHours)
-    .innerJoin(menuPeriods, eq(menuPeriods.id, openingHours.periodId))
-    .innerJoin(departments, eq(departments.id, openingHours.departmentId))
-    .where(isNotNull(openingHours.seasonId))
-    .orderBy(asc(openingHours.id));
-  const seasonClosures = await tx
-    .select({
-      departmentId: floorZones.departmentId,
-      departmentName: departments.name,
-      zoneName: floorZones.name,
-      zoneId: floorZones.id,
-      weekday: openingHours.weekday,
-      seasonId: openingHours.seasonId,
-      startsAt: openingHours.startsAt,
-      endsAt: openingHours.endsAt,
-    })
-    .from(openingHours)
-    .innerJoin(floorZones, eq(floorZones.id, openingHours.zoneId))
-    .innerJoin(departments, eq(departments.id, floorZones.departmentId))
-    .where(isNotNull(openingHours.seasonId))
-    .orderBy(asc(openingHours.id));
-  const specialDayList = await tx
-    .select({
-      dateId: specialDayDates.id,
+      specialDayDateId: openingHours.specialDayDateId,
       specialDayId: specialDays.id,
-      name: specialDays.name,
+      specialDayName: specialDays.name,
       date: specialDayDates.date,
       repeats: specialDays.repeatsYearly,
-    })
-    .from(specialDayDates)
-    .innerJoin(specialDays, eq(specialDays.id, specialDayDates.specialDayId))
-    .orderBy(asc(specialDayDates.date), asc(specialDayDates.id));
-  const specialPaint = await tx
-    .select({
-      dateId: openingHours.specialDayDateId,
       departmentId: sql<string>`coalesce(${openingHours.departmentId}, ${floorZones.departmentId})`,
       departmentName: departments.name,
       zoneId: floorZones.id,
@@ -128,29 +91,8 @@ export async function businessDayClockConflicts(
       eq(departments.id, sql`coalesce(${openingHours.departmentId}, ${floorZones.departmentId})`),
     )
     .leftJoin(menuPeriods, eq(menuPeriods.id, openingHours.periodId))
-    .where(isNotNull(openingHours.specialDayDateId));
-  const specialDayOf = new Map(specialDayList.map((day) => [day.dateId, day]));
-  const specialPlacements: Placement[] = specialPaint.flatMap((row) => {
-    const day = specialDayOf.get(row.dateId!);
-    if (day === undefined) return [];
-    return [
-      {
-        departmentId: row.departmentId,
-        departmentName: row.departmentName,
-        ...(row.zoneId === null ? {} : { zoneId: row.zoneId, zoneName: row.zoneName! }),
-        ...(row.periodId === null ? {} : { periodId: row.periodId, periodName: row.periodName! }),
-        specialDayId: day.specialDayId,
-        specialDayName: day.name,
-        specialDayDateId: day.dateId,
-        weekday: null,
-        seasonId: null,
-        date: day.date,
-        repeats: day.repeats,
-        startsAt: row.startsAt,
-        endsAt: row.endsAt,
-      },
-    ];
-  });
+    .leftJoin(specialDayDates, eq(specialDayDates.id, openingHours.specialDayDateId))
+    .leftJoin(specialDays, eq(specialDays.id, specialDayDates.specialDayId));
   const seasonList = await tx
     .select({ id: seasons.id, name: seasons.name, startsOn: seasons.startsOn })
     .from(seasons)
@@ -158,13 +100,15 @@ export async function businessDayClockConflicts(
   const seasonById = new Map<string | null, { index: number; name: string }>(
     seasonList.map((season, index) => [season.id, { index, name: season.name }]),
   );
-  const noSpecialDay = { specialDayId: null, specialDayName: null, specialDayDateId: null };
-  const undated = { date: null, repeats: false, ...noSpecialDay };
-  const periods: Placement[] = seasonPeriods.map((row) => ({ ...row, ...undated }));
-  const closures: Placement[] = seasonClosures.map((row) => ({ ...row, ...undated }));
   const groups = new Map<string, Placement[]>();
   const orderOf = new Map<string, (string | number)[]>();
-  for (const placement of [...periods, ...closures, ...specialPlacements]) {
+  for (const { zoneId, zoneName, periodId, periodName, repeats, ...row } of hours) {
+    const placement: Placement = {
+      ...row,
+      repeats: repeats ?? false,
+      ...(zoneId === null ? {} : { zoneId, zoneName: zoneName! }),
+      ...(periodId === null ? {} : { periodId, periodName: periodName! }),
+    };
     if (
       placement.date !== null &&
       !placement.repeats &&
