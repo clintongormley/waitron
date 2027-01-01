@@ -394,7 +394,6 @@ export async function moveAllergyDraftTicks(
       .update(allergyLineTicks)
       .set({ draftLineId: null, workingLineId: line.workingLineId })
       .where(eq(allergyLineTicks.id, id));
-    byDraft.delete(line.draftLineId);
   }
 }
 
