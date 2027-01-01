@@ -14,6 +14,7 @@ import {
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { filedInvoiceOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { captureAlerts } from "@waitron/payments/test/capture-alerts.js";
 import {
   SumUpCloudProvider,
@@ -31,7 +32,7 @@ import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import { attestTenderRefund } from "./tender-refund-sends.js";
 import { addDish } from "./testing/added-dish.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
-import { bookedParty } from "./testing/booked-party.js";
+import { ACME, bookedParty } from "./testing/booked-party.js";
 import { inTx, refundAsManager, send, takeContribution } from "./testing/bill-venue.js";
 import { newDayCloseJob } from "./testing/day-close-job.js";
 import { dayCloseReopenedSteps } from "./testing/day-close-reopened-steps.js";
@@ -89,12 +90,15 @@ function connect(events: NonNullable<SumUpTransaction["refundEvents"]>) {
   return { admission, db, backend, clock, cfg, refundProviderFor: async () => card };
 }
 
+const FULL = { invoiceType: "F1", recipient: ACME };
 /** Each bill has a 10.00 card deposit and is then paid whole. A plate is 5.00, the snack 4.00. */
 const BILLS = {
   snack: { dishes: [PLATE, PLATE, "Snack"], rest: "4.00" },
   plates: { dishes: [PLATE, PLATE, PLATE], rest: "5.00" },
   "two deposits": { dishes: [PLATE, PLATE, PLATE], rest: "2.00", second: "3.00" },
   "two VAT rates": { dishes: [PLATE, "Wine"], rest: "5.00", takeaway: true },
+  /** Its deposit has a full invoice. */
+  "full invoice": { dishes: [PLATE, PLATE, PLATE], rest: "5.00", invoice: FULL },
   /** Not paid beyond its deposit, so never closed. */
   unpaid: { dishes: [PLATE, PLATE, PLATE], rest: undefined },
   "booking payment": { dishes: [PLATE, PLATE, PLATE], rest: "2.00", booking: "3.00" },
@@ -125,14 +129,14 @@ async function unfiled(step: () => Promise<unknown>) {
 
 /** One of {@link BILLS}, paid whole and reopened, and what staff and the card company do to it. */
 async function reopenedBill(kind: Kind) {
-  const { dishes, rest, second, booking, takeaway } = {
-    ...{ second: undefined, booking: undefined, takeaway: false },
+  const { dishes, rest, second, booking, takeaway, invoice } = {
+    ...{ second: undefined, booking: undefined, takeaway: false, invoice: undefined },
     ...BILLS[kind],
   };
   const id = booking
     ? await withBookingPayment(dishes, booking)
     : await on.advances[takeaway ? "seatedTakeaway" : "seated"](...dishes);
-  const deposit = await on.advances.cardDeposit(id, "10.00", "reader");
+  const deposit = await on.advances.cardDeposit(id, "10.00", "reader", invoice);
   if (second) await on.advances.advance(id, second);
   if (rest) {
     await takeContribution(at.venue, id, rest);
@@ -260,7 +264,9 @@ async function reopenedBill(kind: Kind) {
     /** On the next day, which takes a manager's PIN. */
     async "reopen by PIN"() {
       const app = at.venue.appAt(await clockDayAfter(at.venue, id));
-      expect((await reopenInPlace(at.venue, id, { app })).status).not.toBe(200);
+      expect((await reopenInPlace(at.venue, id, { app })).json).toMatchObject({
+        code: "authorization.not_permitted",
+      });
       return reopenInPlace(at.venue, id, {
         app,
         approver: { personId: at.venue.adminId, pin: "1234" },
@@ -824,8 +830,8 @@ const correctionsOf = (deposit: string) =>
   at.venue.db.all(sql`select s.total, s.source, s.authorized_by as authorizedBy,
       c.requested_by as requestedBy,
       (select count(*) from print_jobs p where p.sale_id = s.id) as prints,
-      (select count(*) from invoice_deliveries d where d.sale_id = s.id and d.status <> 'sent')
-        as unsent
+      (select count(*) from invoice_deliveries d where d.sale_id = s.id and d.status = 'failed')
+        as failed
     from sales s join invoice_corrections c on c.corrective_sale_id = s.id
     where s.corrects_sale_id = ${deposit} order by s.rowid`);
 
@@ -857,13 +863,30 @@ it.each([
     expect(by.reopened).not.toBe(at.venue.adminId);
     expect(correctionsOf(b.deposit)).toEqual([
       {
-        ...{ total: -500, source, prints: Number(prints), unsent: Number(!prints) },
+        ...{ total: -500, source, prints: Number(prints), failed: Number(!prints) },
         ...{ requestedBy: by.reopened, authorizedBy: by.approved ?? by.reopened },
       },
     ]);
     expect(on.onAdvance.filedByRate(b.id)).toEqual({ "10.00": 500 });
   },
 );
+
+it("prints the correction the day close files of a deposit's full invoice on the venue's invoice printer", async () => {
+  const b = await reopenedBill("full invoice");
+  const { id: printerId } = await receiptPrinter(at.venue);
+  await chooseVenuePrinters(at.venue, { receiptPrinterId: null, invoicePrinterId: printerId });
+  await b.press("cut 2, day close, app refund 5, reopen, till cash 5, next day close");
+  const { id, vat } = at.venue.db.get<{ id: string; vat: string }>(sql`
+    select id, vat_breakdown as vat from sales where corrects_sale_id = ${b.deposit}`)!;
+  expect(JSON.parse(vat)).toEqual([{ rate: "10.00", base: "-4.55", tax: "-0.45" }]);
+  expect(filedInvoiceOf(at.venue.db, id)).toMatchObject({
+    corrects: [{ number: await on.advances.numberOf(b.deposit) }],
+  });
+  expect(at.venue.db.select().from(printJobs).where(eq(printJobs.saleId, id)).all()).toMatchObject([
+    { printerId },
+  ]);
+  expect(correctionsOf(b.deposit)).toMatchObject([{ failed: 0 }]);
+});
 
 it.each([
   ["late, then app", "arrive, app refund 5, reopen"],

@@ -338,7 +338,8 @@ export async function deliverPartialCorrective(
 /**
  * Sends the corrective that `correction` filed by {@link deliverPartialCorrective}. With no device in
  * `cfg` it can print on the venue's printers. A full invoice's correction opened on the Dashboard
- * holds a way only when that is email, so without one its way is worked out now, from `cfg`.
+ * or by the day close holds a way only when that is email, so without one its way is worked out now,
+ * from `cfg`.
  */
 export async function deliverCorrection(
   tx: Transaction,
@@ -355,17 +356,14 @@ export async function deliverCorrection(
     personAsked: boolean;
   },
 ): Promise<void> {
-  const fromDashboard = cfg.origin.source === "dashboard";
-  const venue =
-    fromDashboard || cfg.origin.source === "business_day_close"
-      ? await venuePrintersOrNone(tx)
-      : undefined;
+  const noTill = cfg.origin.source === "dashboard" || cfg.origin.source === "business_day_close";
+  const venue = noTill ? await venuePrintersOrNone(tx) : undefined;
   let { delivery } = correction;
   if (
     delivery === null &&
     filed.fullInvoice &&
     cfg.origin.source !== "customer" &&
-    (fromDashboard || correction.source === "dashboard")
+    (noTill || correction.source === "dashboard")
   )
     delivery = await readShownCorrectiveDelivery(
       tx,
