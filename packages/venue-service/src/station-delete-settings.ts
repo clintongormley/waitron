@@ -20,8 +20,7 @@ import {
 } from "@waitron/shared";
 import { staffRoleRemovals } from "./service-delete-settings.js";
 import { readDevicesKitchenScreens } from "./kitchen-screens.js";
-import { previewStationRoutingRemoval } from "./routing-store.js";
-import type { StationDeleteRoute } from "./station-delete-routing.js";
+import type { ProductItemsRoutingPreview } from "./routing-types.js";
 import "./errors.js";
 
 type StationScreenTarget = DeleteTarget & { profileId: string };
@@ -33,7 +32,7 @@ export type StationDeleteImpact = Omit<DeleteImpact, "refusals"> & {
   refusals: (Omit<DeleteImpactRefusal, "targets"> & {
     targets: (DeleteTarget & { profileId?: string })[];
   })[];
-  routes?: StationDeleteRoute[];
+  routes?: ProductItemsRoutingPreview;
 };
 
 async function routingRowsToRemove(tx: Transaction, id: string) {
@@ -160,17 +159,6 @@ export async function readStationDeleteSettings(
   const { impact } = await settings(tx, id);
   impact.removes.push(...(await staffRoleRemovals(tx, "station", id)));
   return impact;
-}
-
-export async function readStationDeleteRouting(tx: Transaction, id: string) {
-  const { cells, periods } = await routingRowsToRemove(tx, id);
-  if (cells.length === 0 && periods.length === 0) return [];
-  return previewStationRoutingRemoval(
-    tx,
-    id,
-    new Set(cells.map((row) => row.id)),
-    new Set(periods.map((row) => row.id)),
-  );
 }
 
 export async function clearStationDeleteSettings(tx: Transaction, id: string): Promise<void> {

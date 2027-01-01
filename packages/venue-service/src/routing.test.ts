@@ -5,10 +5,10 @@ import {
   changeReach,
   chooseMaker,
   chooseExtraMaker,
-  chooseExtraMakerBeside,
   closedSendsTo,
   followFallbacks,
   folderAncestors,
+  groupRoutingMoves,
   rowKey,
   selectRoutingCell,
   stationStatus,
@@ -20,6 +20,7 @@ import {
   type RouteTarget,
   type RoutingCell,
   type RoutingMoment,
+  type RoutingMove,
   type RoutingRow,
   type RoutingRules,
   type StationTiming,
@@ -35,6 +36,33 @@ type FormerStationTiming = StationTiming & {
 
 const station = (stationId: string) => ({ kind: "station" as const, stationId });
 const noPreparation = { kind: "no_preparation" as const };
+
+it("groups usual moves by both ends across zones", () => {
+  const coffee: RoutingMove = {
+    productId: "coffee",
+    productName: "Coffee",
+    zoneId: "hall",
+    zoneName: "Hall",
+    from: station("bar"),
+    to: station("kitchen"),
+    toNoReplacement: false,
+  };
+  const milk = {
+    ...coffee,
+    productId: "milk",
+    productName: "Milk",
+    zoneId: "deck",
+    zoneName: "Deck",
+  };
+  const otherOrigin = { ...milk, zoneId: "hall", zoneName: "Hall", from: station("cafe") };
+  const stops = { ...coffee, zoneId: "deck", zoneName: "Deck", to: noPreparation };
+  expect(groupRoutingMoves([coffee, otherOrigin, stops, milk])).toEqual([
+    [coffee, milk],
+    [otherOrigin],
+    [stops],
+  ]);
+});
+
 const all: RoutingRow = { kind: "all" };
 const category = (categoryId: string): RoutingRow => ({ kind: "category", categoryId });
 const product = (productId: string): RoutingRow => ({ kind: "product", productId });
@@ -1347,35 +1375,6 @@ const chips = { productId: "chips", routedProductId: "chips", categoryId: "sides
 const cheese = { productId: "cheese", routedProductId: "cheese", categoryId: "toppings" };
 const sauce = { productId: "sauce", routedProductId: "sauce", categoryId: "sauces" };
 
-describe("chooseExtraMakerBeside", () => {
-  const dishAt = (route: RouteTarget | null) => ({
-    route,
-    decidedBy: null,
-    fallbacks: [],
-    noReplacement: route === null,
-  });
-  it("gives no extra a maker while its dish has no route", () => {
-    expect(chooseExtraMakerBeside(extrasRules, dishAt(null), chips, null, null)).toBeNull();
-  });
-  it("compares the extra's station with its dish's", () => {
-    expect(
-      chooseExtraMakerBeside(extrasRules, dishAt(station("fryer")), chips, null, null)?.outcome,
-    ).toEqual({ kind: "follows_dish" });
-    expect(
-      chooseExtraMakerBeside(extrasRules, dishAt(station("grill")), chips, null, null),
-    ).toEqual({
-      outcome: { kind: "made", stationId: "fryer" },
-      decidedBy: decidedByCell(category("sides"), null),
-      fallbacks: [],
-    });
-  });
-  it("makes an extra at its own station beside a dish with no preparation", () => {
-    expect(
-      chooseExtraMakerBeside(extrasRules, dishAt(noPreparation), chips, null, null)?.outcome,
-    ).toEqual({ kind: "made", stationId: "fryer" });
-  });
-});
-
 describe("chooseExtraMaker", () => {
   it("splits an extra off when its category's cell names another station", () => {
     expect(chooseExtraMaker(extrasRules, chips, null, null, "grill")).toEqual({
@@ -1647,8 +1646,10 @@ describe("changeReach", () => {
     extra: ProductFacts,
     zoneId: string | null,
   ) => {
-    const made = chooseExtraMakerBeside(rules, dish, extra, zoneId, null)?.outcome;
-    return made?.kind === "made" ? `made:${made.stationId}` : `follows:${targetKey(dish.route)}`;
+    if (dish.route === null) return "no route";
+    const stationId = dish.route.kind === "station" ? dish.route.stationId : null;
+    const made = chooseExtraMaker(rules, extra, zoneId, null, stationId).outcome;
+    return made.kind === "made" ? `made:${made.stationId}` : `follows:${targetKey(dish.route)}`;
   };
 
   it("holds every choice a change can move, for every address and target", () => {
@@ -1674,12 +1675,7 @@ describe("changeReach", () => {
               const choice = choices.get(p.productId)!;
               if (sameChoice(choice.before, choice.after)) continue;
               dishMoves++;
-              expect([address, p.productId, zoneId, reach.reachesZone(zoneId)]).toEqual([
-                address,
-                p.productId,
-                zoneId,
-                true,
-              ]);
+              if (address.zoneId !== null) expect(zoneId).toBe(address.zoneId);
               expect([address, p.productId, zoneId, reach.covers(p)]).toEqual([
                 address,
                 p.productId,
@@ -1696,12 +1692,13 @@ describe("changeReach", () => {
                 )
                   continue;
                 extraMoves++;
+                if (address.zoneId !== null) expect(zoneId).toBe(address.zoneId);
                 expect([
                   address,
                   dish.productId,
                   extra.productId,
                   zoneId,
-                  reach.reachesZone(zoneId) && (reach.covers(dish) || reach.covers(extra)),
+                  reach.covers(dish) || reach.covers(extra),
                 ]).toEqual([address, dish.productId, extra.productId, zoneId, true]);
               }
           }
@@ -1712,18 +1709,15 @@ describe("changeReach", () => {
     expect(extraMoves).toBeGreaterThan(1000);
   });
 
-  it("does not reach a sibling product, another zone, or another branch of the tree", () => {
+  it("does not reach a sibling product or another branch of the tree", () => {
     const p1InZ1 = changeReach(tree, { row: product("p1"), zoneId: "z1" });
     expect(menu.filter((p) => p1InZ1.covers(p)).map((p) => p.productId)).toEqual(["p1", "v1"]);
-    expect(columns.filter((zoneId) => p1InZ1.reachesZone(zoneId))).toEqual(["z1"]);
     const a1 = changeReach(tree, { row: category("a1"), zoneId: null });
     expect(menu.filter((p) => a1.covers(p)).map((p) => p.productId)).toEqual(["p1", "p2", "v1"]);
-    expect(columns.filter((zoneId) => a1.reachesZone(zoneId))).toEqual(columns);
     const loose = changeReach(tree, { row: { kind: "no_category" }, zoneId: "z2" });
     expect(menu.filter((p) => loose.covers(p)).map((p) => p.productId)).toEqual(["p6", "p7", "v6"]);
     const everything = changeReach(tree, { row: all, zoneId: "z3" });
     expect(menu.every((p) => everything.covers(p))).toBe(true);
-    expect(columns.filter((zoneId) => everything.reachesZone(zoneId))).toEqual(["z3"]);
   });
 });
 

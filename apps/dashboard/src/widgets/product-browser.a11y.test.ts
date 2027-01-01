@@ -137,11 +137,10 @@ describe.each(["light", "dark"] as const)("menu browser (%s)", (theme) => {
                   from: { kind: "station", stationId: "bar" },
                   to: { kind: "no_preparation" },
                   toNoReplacement: false,
-                  periodIds: null,
                 },
               ],
               stations: [{ id: "bar", name: "Bar" }],
-              periods: [],
+              zoneCount: 0,
             }),
             createCategory: vi.fn(),
             summariseFolders: vi

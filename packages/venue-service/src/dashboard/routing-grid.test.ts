@@ -1672,7 +1672,7 @@ describe("venue-routing-grid", () => {
       await pick(editor, "target", "Kitchen");
       el.refusal = {
         address: drinks,
-        message: "The change could not be saved.",
+        message: "Request unsuccessful, please try again.",
         code: "route.period_invalid",
         params: { periodId: "lunch", reason: "not_offered" },
       };
@@ -2650,9 +2650,9 @@ describe("one period", () => {
     ];
     const { el } = await mountExpanded(model);
     await choosePeriod(el, "lunch");
-    el.refusal = { address: sweetsEvery, message: "The change could not be saved." };
+    el.refusal = { address: sweetsEvery, message: "Request unsuccessful, please try again." };
     await el.updateComplete;
-    expect(errorOf(el, "c:sweets", "every")).toBe("The change could not be saved.");
+    expect(errorOf(el, "c:sweets", "every")).toBe("Request unsuccessful, please try again.");
     expect(drawn(el, "c:sweets", "every")).toEqual({
       text: "Old kitchen (Disabled)",
       style: "set",

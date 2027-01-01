@@ -152,14 +152,24 @@ async function active() {
   return (await suite.db.select().from(kitchenStations).where(eq(kitchenStations.id, grill)))[0]!
     .active;
 }
-const burgerFallback = {
-  names: ["Burger"],
-  zones: [],
-  periods: [],
-  destination: { kind: "station", name: "Bar" },
-  source: { kind: "default" },
-  fromOtherStation: false,
-};
+const burgerFallback = () => ({
+  zoneCount: 2,
+  stations: expect.arrayContaining([
+    { id: grill, name: "Grill" },
+    { id: bar, name: "Bar" },
+  ]),
+  moves: expect.arrayContaining(
+    [v.tables.zoneId, v.counter.zoneId].map((zoneId) => ({
+      productId: v.productId("Burger"),
+      productName: "Burger",
+      zoneId,
+      zoneName: expect.any(String),
+      from: { kind: "station", stationId: grill },
+      to: { kind: "station", stationId: bar },
+      toNoReplacement: false,
+    })),
+  ),
+});
 it.each(["queued", "preparing", "ready", "held"] as const)(
   "Delete impact distinguishes preparation from ready %s work",
   async (state) => {
@@ -184,7 +194,7 @@ it.each(["queued", "preparing", "ready", "held"] as const)(
             ],
       ends: [],
       removes: [{ key: "station_routing_cells", count: 1, targets: [] }],
-      ...(state === "ready" ? { routes: [burgerFallback] } : {}),
+      ...(state === "ready" ? { routes: burgerFallback() } : {}),
     });
     expect(await active()).toBe(true);
   },
@@ -214,7 +224,7 @@ it.each(["served", "collected", "abandoned", "made_here", "another_station"] as 
       ends: [],
       removes:
         kind === "another_station" ? [] : [{ key: "station_routing_cells", count: 1, targets: [] }],
-      ...(kind === "another_station" ? {} : { routes: [burgerFallback] }),
+      ...(kind === "another_station" ? {} : { routes: burgerFallback() }),
     });
   },
 );

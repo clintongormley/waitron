@@ -473,7 +473,7 @@ it("puts a refusal naming no shown line at the bottom", async () => {
   const el = await mount();
   el.refusal = { code: "route.period_invalid", params: { periodId: "gone", reason: "repeated" } };
   await el.updateComplete;
-  expect(bottom(el)).toBe("The change could not be saved.");
+  expect(bottom(el)).toBe("Request unsuccessful, please try again.");
   el.refusal = { code: "route.station_inactive", params: { stationId: "off" } };
   await el.updateComplete;
   expect(bottom(el)).toBe("This station is disabled. Choose an active station.");

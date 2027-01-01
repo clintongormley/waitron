@@ -1,7 +1,7 @@
 import type { ProductItemsChange } from "@waitron/menu";
 import {
   routingPreviewStyles,
-  routingPreviewTable,
+  routingMoveList,
 } from "@waitron/venue-service/dashboard/routing-preview";
 import type { ProductItemsRoutingPreview } from "@waitron/venue-service/routing";
 import { css, html, nothing, type LitElement } from "lit";
@@ -83,7 +83,7 @@ export class ProductMovePreview {
   render() {
     return html`<div class="folder-routing-preview" data-test="folder-routing-preview">
       ${this.#busy ? this.#firstRead.render() : nothing}
-      ${this.preview ? routingPreviewTable(this.preview) : nothing}
+      ${this.preview ? routingMoveList(this.preview) : nothing}
       ${
         this.#failure
           ? dashboardReadNotice(this.#failure.error, () => this.read(), t("folders.preview_error"))

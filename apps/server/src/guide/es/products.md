@@ -194,7 +194,8 @@ influye en qué estación de preparación recibe un plato, como se explica más 
 
 Para soltar elementos en una subcategoría, abre las categorías superiores antes de empezar a arrastrar.
 Al soltar productos o categorías, se abre la ventana de **Mover a…** con el destino seleccionado.
-Revisa los cambios de estación de preparación, si los hay, y elige **Mover** para guardar.
+Abre cada cambio de estación para ver a qué productos y zonas afecta. La lista solo muestra
+las estaciones habituales. Elige **Mover** para guardar.
 También puedes soltar los elementos en **Todos los productos** para sacarlos de su categoría.
 Revisa también los cambios de estación al abrir **Mover a…** desde la barra de herramientas.
 

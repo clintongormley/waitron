@@ -23,6 +23,23 @@ async function ready(dialog: HTMLElementTagNameMap["wt-delete-dialog"]) {
   await dialog.updateComplete;
 }
 
+const routes = (...names: string[]) => ({
+  zoneCount: 1,
+  stations: [
+    { id: "bar", name: "Bar" },
+    { id: "k", name: "Kitchen" },
+  ],
+  moves: names.map((productName) => ({
+    productId: productName,
+    productName,
+    zoneId: "t",
+    zoneName: "Terrace",
+    from: { kind: "station" as const, stationId: "bar" },
+    to: { kind: "station" as const, stationId: "k" },
+    toNoReplacement: false,
+  })),
+});
+
 it("shows the new destination, removed settings, and unsent work before Delete", async () => {
   const counted = (key: string, count: number) => ({ key, count, targets: [] });
   const named = (key: string, name: string) => ({
@@ -32,16 +49,7 @@ it("shows the new destination, removed settings, and unsent work before Delete",
   });
   const impact: StationDeleteImpact = {
     ...allowedImpact,
-    routes: [
-      {
-        names: ["Coffee", "Drinks", "Lunch", "Snacks", "Wine", "Desserts"],
-        zones: [],
-        periods: [],
-        destination: { kind: "station", name: "Kitchen" },
-        source: { kind: "default" },
-        fromOtherStation: false,
-      },
-    ],
+    routes: routes("Coffee", "Drinks", "Lunch", "Snacks", "Wine", "Desserts"),
     removes: [
       counted("station_unsent_lines", 3),
       counted("station_draft_lines", 2),
@@ -64,69 +72,50 @@ it("shows the new destination, removed settings, and unsent work before Delete",
   const lines = [...root.querySelectorAll(".summary, [data-irreversible]")].map((line) =>
     line.textContent!.trim().replace(/\s+/g, " "),
   );
-  expect(lines[0]).toBe(
-    "Coffee, Drinks, Lunch, Snacks and 2 more go to Kitchen instead, where dishes with no route go.",
+  const list = root
+    .querySelector<HTMLSlotElement>('slot[name="station-moves"]')!
+    .assignedElements()[0]!;
+  expect(list.textContent).toContain("These products change station.");
+  const group = list.querySelector("wt-disclosure")!;
+  expect(group.heading).toBe("Bar → Kitchen");
+  expect(group.summary).toBe("6 products");
+  await group.updateComplete;
+  expect(getComputedStyle(group.shadowRoot!.querySelector("button")!).paddingInlineStart).toBe(
+    "0px",
   );
-  expect(lines[1]).toBe(
-    "It comes off Thermal printer, Made here on Counter till, 4 normal routing rules, " +
+  await userEvent.click(group.shadowRoot!.querySelector("button")!);
+  const rows = () => group.querySelector("wt-data-table")?.shadowRoot?.textContent;
+  await expect.poll(rows).toContain("Wine");
+  expect(rows()).toContain("Every zone");
+  expect(lines[1]).toBe("Thermal printer will stop printing tickets for this station.");
+  expect(lines[2]).toBe("Devices with the Kitchen profile will stop showing it.");
+  expect(lines[3]).toBe(
+    "It comes off Made here on Counter till, " +
       "5 period routing rules, 2 daily station settings and today’s closed-station route from " +
-      "Terrace station and off the Kitchen profile.",
+      "Terrace station.",
   );
-  expect(lines.slice(2)).toEqual([
+  expect(lines.slice(4)).toEqual([
     "3 unsent order lines return to normal routing. 2 draft lines return to normal routing.",
     "This can't be undone.",
   ]);
   expect(root.textContent).not.toContain("private-id");
 });
 
-it("explains which surviving rules send dishes to their new station", async () => {
-  const destination = { kind: "station", name: "Kitchen" } as const;
-  const everywhere = { zones: [], periods: [], fromOtherStation: false, destination };
-  const drinks = { kind: "category", name: "Drinks", zone: null } as const;
-  const impact: StationDeleteImpact = {
-    ...allowedImpact,
-    routes: [
-      {
-        ...everywhere,
-        names: [drinks.name],
-        periods: ["Lunch"],
-        source: drinks,
-      },
-      {
-        ...everywhere,
-        names: ["Tea"],
-        source: drinks,
-      },
-      {
-        ...everywhere,
-        names: ["Cake", "Soup"],
-        zones: ["Terrace"],
-        source: { kind: "all", zone: "Terrace" },
-      },
-      {
-        ...everywhere,
-        names: ["Bread"],
-        source: { kind: "no_category", zone: null },
-      },
-    ],
-    removes: [{ key: "station_unsent_lines", count: 1, targets: [] }],
-  };
+it("omits the list when no usual route changes", async () => {
   const { screen } = await mountDelete({
-    getStationDeleteImpact: vi.fn().mockResolvedValue(impact),
+    getStationDeleteImpact: vi.fn().mockResolvedValue({
+      ...allowedImpact,
+      routes: routes(),
+      removes: [{ key: "station_unsent_lines", count: 1, targets: [] }],
+    }),
   });
   const dialog = await openDelete(screen);
   await ready(dialog);
+  expect(dialog.querySelector("wt-disclosure")).toBeNull();
+  expect(dialog.shadowRoot!.querySelector('[name="station-moves"]')).toBeNull();
   expect(
-    [...dialog.shadowRoot!.querySelectorAll(".summary")].map((line) =>
-      line.textContent!.trim().replace(/\s+/g, " "),
-    ),
-  ).toEqual([
-    "During Lunch, Drinks goes to Kitchen instead, the station chosen for Drinks in all zones.",
-    "Tea goes to Kitchen instead, the station chosen for Drinks.",
-    "Cake and Soup in Terrace go to Kitchen instead, the station chosen for All categories in Terrace.",
-    "Bread goes to Kitchen instead, the station chosen for No category.",
-    "1 unsent order line returns to normal routing.",
-  ]);
+    [...dialog.shadowRoot!.querySelectorAll(".summary")].map((line) => line.textContent!.trim()),
+  ).toEqual(["1 unsent order line returns to normal routing."]);
 });
 
 it.each([
@@ -341,20 +330,11 @@ it("permanent delete reads routes once the first live blocker clears and disable
   const cleared: StationDeleteImpact = {
     ...allowedImpact,
     removes: [{ key: "station_routing_cells", count: 1, targets: [] }],
-    routes: [
-      {
-        names: ["Coffee"],
-        zones: [],
-        periods: [],
-        fromOtherStation: false,
-        destination: { kind: "station", name: "Kitchen" },
-        source: { kind: "default" },
-      },
-    ],
+    routes: routes("Coffee"),
   };
   impact = cleared;
   liveData.invalidate([{ type: "ticket_items" }]);
-  await expect.poll(() => dialog.shadowRoot!.textContent).toContain("Coffee goes to Kitchen");
+  await expect.poll(() => dialog.querySelector("wt-disclosure")?.heading).toBe("Bar → Kitchen");
   expect(request).toHaveBeenLastCalledWith(
     "/management-api/stations/bar/delete-impact",
     "GET",
@@ -373,10 +353,11 @@ it("permanent delete reads routes once the first live blocker clears and disable
     { passive: true },
   );
   expect(button(dialog).disabled).toBe(true);
+  expect(dialog.querySelector("wt-disclosure")).toBeNull();
   impact = { ...allowedImpact, removes: cleared.removes };
   liveData.invalidate([{ type: "device_profiles" }]);
   await expect.poll(() => dialog.impact?.refusals.length).toBe(0);
-  expect(dialog.shadowRoot!.textContent).toContain("Coffee goes to Kitchen");
+  expect(dialog.querySelector("wt-disclosure")?.heading).toBe("Bar → Kitchen");
   expect(button(dialog).disabled).toBe(false);
 });
 it("permanent delete refreshes a refusal created after the read", async () => {
@@ -517,7 +498,7 @@ it("permanent delete closes after a successful write even when refresh fails", a
   expect(api.deleteStation).toHaveBeenCalledTimes(1);
 });
 
-it("names the affected roles after the printer and profile in one sentence", async () => {
+it("names the affected roles after the printer and profile", async () => {
   const targets = [
     { id: "cook", name: "Chef" },
     { id: "bar", name: "Waiter" },
@@ -537,6 +518,8 @@ it("names the affected roles after the printer and profile in one sentence", asy
   expect(
     [...dialog.shadowRoot!.querySelectorAll(".summary")].map((line) => line.textContent.trim()),
   ).toEqual([
-    "It comes off Thermal, off the Kitchen profile and off the Chef and Waiter staff roles.",
+    "Thermal will stop printing tickets for this station.",
+    "Devices with the Kitchen profile will stop showing it.",
+    "It comes off the Chef and Waiter staff roles.",
   ]);
 });

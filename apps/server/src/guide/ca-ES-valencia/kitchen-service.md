@@ -616,8 +616,9 @@ les estacions, les zones, els dispositius o els perfils.
 
 ## Elimina una estació de preparació {#delete-prep-station}
 
-Tria **Elimina** al menú de la fila de l’estació. Abans de confirmar, comprova on aniran els
-plats i quins ajustos s’esborraran. Seguix els enllaços de **Motius pels quals no es pot eliminar**
+Tria **Elimina** al menú de la fila de l’estació. Obri cada canvi d’estació per a vore quins productes
+i zones afecta. La llista només mostra les estacions habituals. Abans de confirmar, comprova
+quins ajustos s’esborraran. Seguix els enllaços de **Motius pels quals no es pot eliminar**
 per a canviar la ruta o el perfil de dispositiu. Acaba els plats que encara estiguen en espera
 o en preparació i torna-ho a provar.
 
@@ -638,7 +639,7 @@ amb el text original, torna-la a enviar.
 
 A **Estacions de preparació**, obri **Rutes** i tria la cel·la de dalt a l’esquerra,
 **Totes les categories, Totes les zones**. Tria on han d’anar els plats sense ruta i toca
-**Guarda**. Si s’obri una revisió, comprova quins plats canvien d’estació i tria **Confirma**.
+**Guarda**.
 Per a eliminar l’estació predeterminada, primer tria’n una altra ací.
 
 Els noms en negreta indiquen les estacions triades en aquella cel·la. Les cel·les més clares

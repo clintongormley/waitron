@@ -182,8 +182,9 @@ arrastralos a unha categoría, cambia primeiro a **Árbore**. A categoría princ
 a decidir a que estación de preparación vai o prato.
 
 Abre as categorías superiores antes de arrastrar a unha subcategoría. Ao soltar produtos ou
-categorías ábrese a xanela de movemento co destino seleccionado. Revisa os cambios de estación
-de preparación e escolle **Move** para gardar. Solta os elementos sobre **Todos os produtos**
+categorías ábrese a xanela de movemento co destino seleccionado. Abre cada cambio de estación
+para ver a que produtos e zonas afecta. A lista só mostra as estacións habituais. Escolle
+**Move** para gardar. Solta os elementos sobre **Todos os produtos**
 para sacalos da súa categoría. Revisa tamén os cambios de estación cando abras **Move a…**
 na barra de ferramentas.
 

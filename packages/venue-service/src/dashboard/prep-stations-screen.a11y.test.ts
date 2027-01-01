@@ -59,8 +59,6 @@ describe.each(["light", "dark"] as const)("prep stations accessibility (%s)", (t
     "editor",
     "invalid",
     "grid",
-    "grid-preview",
-    "grid-preview-products-shown",
     "grid-refusal",
     "grid-disabled-target",
     "grid-dropped",
@@ -69,31 +67,8 @@ describe.each(["light", "dark"] as const)("prep stations accessibility (%s)", (t
     await mountThemed("<div></div>", theme);
     const el = document.createElement("dashboard-prep-stations-screen") as PrepStationsScreen;
     el.api = {
-      readPassCoverage: vi.fn().mockResolvedValue([]),
-      preview: vi.fn().mockResolvedValue(
-        state === "grid-dropped"
-          ? []
-          : [
-              {
-                productId: "cola",
-                productName: "Cola",
-                zoneId: "terrace",
-                zoneName: "Terrace",
-                from: { kind: "station", stationId: "bar" },
-                to: { kind: "no_preparation" },
-              },
-              {
-                productId: "ice",
-                productName: "Ice",
-                zoneId: "terrace",
-                zoneName: "Terrace",
-                from: { kind: "station", stationId: "bar" },
-                to: { kind: "no_preparation" },
-                dish: { productId: "cola", productName: "Cola" },
-              },
-            ],
-      ),
       setCell: vi.fn().mockRejectedValue({ code: "route.station_inactive" }),
+      readPassCoverage: vi.fn().mockResolvedValue([]),
       load: vi.fn().mockResolvedValue(
         state === "empty"
           ? empty
@@ -181,7 +156,7 @@ describe.each(["light", "dark"] as const)("prep stations accessibility (%s)", (t
       expect(el.shadowRoot!.querySelector('[data-test="route-tester"]')).toBeNull();
       if (state === "grid-disabled-target")
         expect(grid.shadowRoot!.querySelector('[data-test="disabled-target"]')).not.toBeNull();
-      if (state.startsWith("grid-preview") || state === "grid-refusal") {
+      if (state === "grid-refusal") {
         grid.dispatchEvent(
           new CustomEvent("routing-cell-change", {
             detail: {
@@ -190,20 +165,11 @@ describe.each(["light", "dark"] as const)("prep stations accessibility (%s)", (t
             },
           }),
         );
-        await vi.waitFor(() =>
-          expect(el.shadowRoot!.querySelector('[data-test="routing-preview"]')).not.toBeNull(),
-        );
-      }
-      if (state === "grid-preview-products-shown") {
-        const disclosure = el.shadowRoot!.querySelector("wt-disclosure")!;
-        disclosure.open = true;
-        await disclosure.updateComplete;
-        expect(disclosure.querySelector("table")!.checkVisibility()).toBe(true);
       }
       if (state === "grid-dropped") {
-        // A zone the grid no longer draws, as when a refresh removed it during the preview.
+        // A zone the grid no longer draws, as when a refresh removed it during editing.
         grid.dispatchEvent(
-          new CustomEvent("routing-cell-change", {
+          new CustomEvent("routing-draft-lost", {
             detail: {
               address: { row: { kind: "category", categoryId: "drinks" }, zoneId: "gone" },
               target: { kind: "no_preparation" },
@@ -220,7 +186,6 @@ describe.each(["light", "dark"] as const)("prep stations accessibility (%s)", (t
         expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
       }
       if (state === "grid-refusal") {
-        el.shadowRoot!.querySelector<HTMLElement>('[data-test="confirm-routing"]')!.click();
         await vi.waitFor(() =>
           expect(
             grid.shadowRoot!.querySelector<HTMLElement & { error: string }>("wt-form-actions")!

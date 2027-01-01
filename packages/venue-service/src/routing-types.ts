@@ -54,20 +54,11 @@ export type PeriodLine = { periodId: string; target: RouteTarget };
  * `target: null` clears the cell; No preparation is an explicit saved value. `periods` replaces
  * the cell's period lines; omitted, the stored lines stay.
  */
-export type RoutingCellPreview = {
-  kind: "cell";
+export type RoutingCellChange = {
   address: CellAddress;
   target: RouteTarget | null;
-  periods?: readonly PeriodLine[];
+  periods?: PeriodLine[];
 };
-
-export type RoutingChange =
-  | RoutingCellPreview
-  | {
-      kind: "default";
-      address: typeof DEFAULT_ROUTE_ADDRESS;
-      target: Extract<RouteTarget, { kind: "station" }>;
-    };
 
 export interface RoutingMove {
   productId: string;
@@ -77,18 +68,12 @@ export interface RoutingMove {
   from: RouteTarget | null;
   to: RouteTarget | null;
   toNoReplacement: boolean;
-  /** Present only on a variant's own move: the product it is a variant of. */
-  variantOf?: { productId: string; productName: string };
-  /** Present only on an extra's move: the dish that offers it. */
-  dish?: { productId: string; productName: string };
-  /** The periods during which the move happens; null: at any other time. */
-  periodIds: string[] | null;
 }
 
 export interface ProductItemsRoutingPreview {
+  zoneCount: number;
   moves: RoutingMove[];
   stations: { id: string; name: string }[];
-  periods: { id: string; name: string; departmentName: string }[];
 }
 
 /** A period a routing line can name, with the products its menus reach, variants by parent. */

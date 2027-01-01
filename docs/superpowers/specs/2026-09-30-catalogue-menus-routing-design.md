@@ -540,6 +540,8 @@ Preparation routing. It holds:
   Claims are added by picking from the unassigned list.
 - **The unassigned list** (§5.5).
 - **Exceptions** (§5.6).
+- _2027-01-01. [A2769, part 3](2027-01-01-a2769-simpler-prep-stations-design.md#3-one-list-of-what-would-move)
+  replaces the following preview. You save a route directly in the editor._
 - **A preview before a routing change is saved.** It lists the products whose station would change.
   This carries forward the menus design's §10.5 requirement: a claim moved during service reroutes
   tonight's orders, and the preview is the protection.

@@ -3,13 +3,7 @@ import { requireUuidParam, requireBodyUuid, requireNullableBodyUuid } from "@wai
 import { AppError } from "@waitron/shared";
 import { isRecord, onlyKeys } from "./request-keys.js";
 import type { RouteTarget } from "./routing.js";
-import {
-  DEFAULT_ROUTE_ADDRESS,
-  type CellAddress,
-  type PeriodLine,
-  type RoutingCellPreview,
-  type RoutingChange,
-} from "./routing-types.js";
+import { type CellAddress, type PeriodLine, type RoutingCellChange } from "./routing-types.js";
 
 const ADDRESS_ROW_KEYS = {
   all: ["kind"],
@@ -75,7 +69,7 @@ function requireCellPeriods(
   });
 }
 
-export function requireCellChange(body: Record<string, unknown>): Omit<RoutingCellPreview, "kind"> {
+export function requireCellChange(body: Record<string, unknown>): RoutingCellChange {
   const address = requireCellAddress(body.address);
   const target = requireCellTarget(body);
   const periods = requireCellPeriods(body, target);
@@ -97,19 +91,6 @@ export function requireProductItemsChange(body: Record<string, unknown>): Produc
   };
   const selection = { productIds: ids("productIds"), categoryIds: ids("categoryIds") };
   return { kind: "move", selection, to: requireNullableBodyUuid(body.to, "to") };
-}
-
-export function requirePreviewChange(body: Record<string, unknown>): RoutingChange {
-  if (body.kind === "default") {
-    onlyKeys(body, ["kind", "target"]);
-    const target = requireRouteTarget(body.target, "target");
-    if (target.kind !== "station")
-      throw new AppError("management.request_invalid", { field: "target" });
-    return { kind: "default", address: DEFAULT_ROUTE_ADDRESS, target };
-  }
-  if (body.kind !== "cell") throw new AppError("management.request_invalid", { field: "kind" });
-  onlyKeys(body, ["kind", "address", "target", "periods"]);
-  return { kind: "cell", ...requireCellChange(body) };
 }
 
 export function requireZoneMenu(pair: string) {

@@ -302,10 +302,10 @@ the change (plan PR 8 Decision 1).
   the Routes grid shows each match under every category above it, because those rows carry the
   stations being inherited.
 
-- **A product's own routing choice never asks (A507, owner 2026-10-11).** What changes is the
-  product clicked, its own variants and the extras that move with it as their dish, which the
-  person already chose. It saves at once; a category, All categories or No category choice that
-  moves products still opens the "Review route change" notice.
+- **Save routes directly (A2769, owner 2027-01-01).** When you save a route for a product, a
+  category, All categories or No category, or change the default station, the editor saves your
+  choice without a second question. Move and Delete show which products change station at the
+  usual times. See [part 3 of the design](../superpowers/specs/2027-01-01-a2769-simpler-prep-stations-design.md#3-one-list-of-what-would-move).
 
 - **Prep station colours and the Routes grid's painting (A584, owner 2026-10-13).** The owner's
   decisions: (1) a station picks its colour from a larger set than the six menu periods use ("offer

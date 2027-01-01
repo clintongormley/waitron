@@ -136,7 +136,7 @@ venue-details/time-zone-repair
 venue-service/departments venue-service/departments/:departmentId/menu-periods
 venue-service/floor-plan-sets venue-service/floor-plan-sets/:setId/copy
 venue-service/floor-plan-sets/:setId/delete venue-service/floor-plan-sets/:setId/make-default
-venue-service/menu-periods/:periodId/delete venue-service/routing/preview
+venue-service/menu-periods/:periodId/delete
 venue-service/routing/product-items-preview venue-service/special-days venue-service/zones
 zones/:id/table-codes
 `,

@@ -278,37 +278,6 @@ it("setCell sends PUT …/routing/cell with address and target (or null)", async
     ["/management-api/venue-service/routing/cell", "PUT", { address, target: null }],
   ]);
 });
-it("preview sends POST with kind cell", async () => {
-  const move = {
-    productId: "bread",
-    productName: "Bread",
-    zoneId: null,
-    zoneName: null,
-    from: null,
-    to: { kind: "station", stationId: "bar" },
-  };
-  const request = vi.fn(async () => [move]);
-  const api = new PrepStationsApi(request as DashboardRequest).background;
-  const change = {
-    kind: "cell",
-    address: { row: { kind: "category", categoryId: "drinks" }, zoneId: "terrace" },
-    target: { kind: "station", stationId: "bar" },
-  } as const;
-  await expect(api.preview(change)).resolves.toEqual([move]);
-  expect(request.mock.calls).toEqual([
-    ["/management-api/venue-service/routing/preview", "POST", change],
-  ]);
-});
-it("sends only the kind and target for a default preview", async () => {
-  const request = vi.fn(async () => []);
-  const api = new PrepStationsApi(request as DashboardRequest);
-  const target = { kind: "station", stationId: "bar" } as const;
-  await api.preview({ kind: "default", address: { row: { kind: "all" }, zoneId: null }, target });
-  expect(request.mock.calls).toEqual([
-    ["/management-api/venue-service/routing/preview", "POST", { kind: "default", target }],
-  ]);
-});
-
 it("creates station and its timing thresholds with one POST", async () => {
   const request = vi.fn(async () => ({ id: "new-bar" }));
   const api = new PrepStationsApi(request as DashboardRequest);

@@ -7,6 +7,7 @@ import type {
   RoutingCell,
   RoutingDecision,
   RoutingModel,
+  RoutingMove,
   RoutingRow,
   RoutingSelectionRules,
   SelectedCell,
@@ -19,7 +20,6 @@ export type {
   RoutingCell,
   RoutingMove,
   ProductItemsRoutingPreview,
-  RoutingChange,
   RoutingDecision,
   RoutingModel,
   RoutingPeriod,
@@ -113,6 +113,17 @@ export const cellKey = ({ row, zoneId }: CellAddress): string =>
 export function targetKey(target: RouteTarget | null): string {
   if (target === null) return "";
   return target.kind === "no_preparation" ? "no_preparation" : `station:${target.stationId}`;
+}
+
+export function groupRoutingMoves(moves: readonly RoutingMove[]): RoutingMove[][] {
+  const groups = new Map<string, RoutingMove[]>();
+  for (const move of moves) {
+    const key = JSON.stringify([targetKey(move.from), targetKey(move.to)]);
+    const group = groups.get(key);
+    if (group) group.push(move);
+    else groups.set(key, [move]);
+  }
+  return [...groups.values()];
 }
 
 export function parseTargetKey(key: string): RouteTarget | null {
@@ -331,42 +342,24 @@ export function chooseExtraMaker(
   return { outcome, decidedBy, fallbacks };
 }
 
-/** Where an extra goes beside a dish routed as `dish`, or null while the dish has no route: its
- * extras then wait on it. */
-export function chooseExtraMakerBeside(
-  rules: RoutingRules,
-  dish: MakerChoice,
-  extra: ProductFacts,
-  zoneId: string | null,
-  moment: RoutingMoment | null,
-): ExtraChoice | null {
-  if (dish.route === null) return null;
-  const dishStationId = dish.route.kind === "station" ? dish.route.stationId : null;
-  return chooseExtraMaker(rules, extra, zoneId, moment, dishStationId);
-}
-
 export interface ChangeReach {
-  readonly reachesZone: (zoneId: string | null) => boolean;
   readonly covers: (product: ProductFacts) => boolean;
 }
 
 /**
- * The zones and products whose `chooseMaker` can read the cell at `address`. `covers` compares
+ * The products whose `chooseMaker` can read the cell at `address`. `covers` compares
  * ids as given, as `selectRoutingCell` does.
  */
 export function changeReach(
   parentOf: ReadonlyMap<string, string | null>,
-  { row, zoneId }: CellAddress,
+  { row }: CellAddress,
 ): ChangeReach {
-  const reachesZone = (zone: string | null) => zoneId === null || zone === zoneId;
-  if (row.kind === "all") return { reachesZone, covers: () => true };
-  if (row.kind === "no_category")
-    return { reachesZone, covers: (product) => product.categoryId === null };
+  if (row.kind === "all") return { covers: () => true };
+  if (row.kind === "no_category") return { covers: (product) => product.categoryId === null };
   if (row.kind === "product")
-    return { reachesZone, covers: (product) => product.routedProductId === row.productId };
+    return { covers: (product) => product.routedProductId === row.productId };
   const under = new Map<string, boolean>();
   return {
-    reachesZone,
     covers: ({ categoryId }) => {
       if (categoryId === null) return false;
       let found = under.get(categoryId);

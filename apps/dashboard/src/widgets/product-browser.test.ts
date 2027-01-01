@@ -89,7 +89,9 @@ export const PRODUCTS = [
 ];
 export async function mountBrowser(overrides: Partial<ProductBrowser> = {}) {
   const api = {
-    previewProductItemsRouting: vi.fn().mockResolvedValue({ moves: [], stations: [], periods: [] }),
+    previewProductItemsRouting: vi
+      .fn()
+      .mockResolvedValue({ zoneCount: 0, moves: [], stations: [] }),
     moveProductItems: vi.fn().mockResolvedValue(undefined),
     deleteProductItems: vi.fn().mockResolvedValue(undefined),
     countProductMenus: vi.fn().mockResolvedValue(0),
@@ -424,6 +426,7 @@ it("a real pointer drop previews a product's station change before moving it", a
     dialog(el)!.querySelector<HTMLElementTagNameMap["wt-button"]>('[data-test="confirm"]')!;
   expect(confirm.disabled).toBe(true);
   resolvePreview({
+    zoneCount: 2,
     moves: [
       {
         productId: "bread",
@@ -433,20 +436,21 @@ it("a real pointer drop previews a product's station change before moving it", a
         from: { kind: "station", stationId: "bar" },
         to: { kind: "station", stationId: "kitchen" },
         toNoReplacement: false,
-        periodIds: null,
       },
     ],
     stations: [
       { id: "bar", name: "Bar" },
       { id: "kitchen", name: "Kitchen" },
     ],
-    periods: [],
   });
   await vi.waitFor(() => expect(confirm.disabled).toBe(false));
   const changes = dialog(el)!.querySelector('[data-test="routing-preview-table"]')!;
-  expect(changes.textContent).toContain("Bread");
-  expect(changes.textContent).toContain("Bar");
-  expect(changes.textContent).toContain("Kitchen");
+  const group = changes.querySelector("wt-disclosure")!;
+  expect(group).toMatchObject({ heading: "Bar → Kitchen", summary: "1 product", open: false });
+  await userEvent.click(group.shadowRoot!.querySelector("button")!);
+  await expect
+    .poll(() => group.querySelector("wt-data-table")?.shadowRoot?.textContent)
+    .toContain("Bread");
   expect(el.api.moveProductItems).not.toHaveBeenCalled();
   await confirm.updateComplete;
   await userEvent.click(confirm);
@@ -568,30 +572,36 @@ it("previews a mixed drop in Food before moving the selected group", async () =>
     selection: { productIds: ["bread"], categoryIds: ["d"] },
     to: "f",
   });
+  const cola = {
+    productId: "cola",
+    productName: "Cola",
+    zoneId: "z",
+    zoneName: "Patio",
+    from: { kind: "station", stationId: "bar" },
+    to: { kind: "station", stationId: "kitchen" },
+    toNoReplacement: false,
+  } as const;
   resolvePreview({
+    zoneCount: 2,
     moves: [
-      {
-        productId: "cola",
-        productName: "Cola",
-        zoneId: "z",
-        zoneName: "Patio",
-        from: { kind: "station", stationId: "bar" },
-        to: { kind: "station", stationId: "kitchen" },
-        toNoReplacement: false,
-        periodIds: ["lunch"],
-      },
+      cola,
+      { ...cola, zoneId: "h", zoneName: "Room" },
+      { ...cola, productId: "bread", productName: "Bread" },
     ],
     stations: [
       { id: "bar", name: "Bar" },
       { id: "kitchen", name: "Kitchen" },
     ],
-    periods: [{ id: "lunch", name: "Lunch", departmentName: "Dining" }],
   });
   await vi.waitFor(() => expect(confirm.disabled).toBe(false));
   const changes = dialog(el)!.querySelector('[data-test="routing-preview-table"]')!;
-  expect(changes.textContent).toContain("Cola");
-  expect(changes.textContent).toContain("Bar");
-  expect(changes.textContent).toContain("Kitchen");
+  const group = changes.querySelector("wt-disclosure")!;
+  expect(changes.textContent).toContain("These products change station.");
+  expect(group).toMatchObject({ heading: "Bar → Kitchen", summary: "2 products", open: false });
+  await userEvent.click(group.shadowRoot!.querySelector("button")!);
+  await expect
+    .poll(() => group.querySelector("wt-data-table")?.shadowRoot?.textContent)
+    .toMatch(/Bread.*Patio.*Cola.*Every zone/s);
   await press(el, "confirm");
   await vi.waitFor(() => expect(count(el)).toBe("0 selected"));
   expect(el.api.moveProductItems).toHaveBeenCalledExactlyOnceWith(
@@ -3273,7 +3283,7 @@ it("previews a product-only Move to the top level before allowing confirmation",
     selection: { productIds: ["cola"], categoryIds: [] },
     to: null,
   });
-  resolvePreview({ moves: [], stations: [], periods: [] });
+  resolvePreview({ zoneCount: 0, moves: [], stations: [] });
   await vi.waitFor(() => expect(confirm.disabled).toBe(false));
   expect(el.api.moveProductItems).not.toHaveBeenCalled();
   await press(el, "confirm");
@@ -6176,41 +6186,44 @@ it("previews the current folder move, ignores replaced reads and waits before co
   expect(confirm().disabled).toBe(true);
   await destination(el, "top");
   await vi.waitFor(() => expect(reads).toHaveLength(2));
-  reads[0]!({ moves: [], stations: [], periods: [] });
+  reads[0]!({ zoneCount: 0, moves: [], stations: [] });
   await el.updateComplete;
   expect(confirm().disabled).toBe(true);
+  const cola = {
+    productId: "cola",
+    productName: "Cola",
+    zoneId: "z",
+    zoneName: "Patio",
+    from: { kind: "station", stationId: "bar" },
+    to: { kind: "station", stationId: "kitchen" },
+    toNoReplacement: false,
+  } as const;
   reads[1]!({
-    moves: [
-      {
-        productId: "cola",
-        productName: "Cola",
-        zoneId: "z",
-        zoneName: "Patio",
-        from: { kind: "station", stationId: "bar" },
-        to: { kind: "station", stationId: "kitchen" },
-        toNoReplacement: false,
-        periodIds: ["lunch"],
-      },
-    ],
+    zoneCount: 2,
+    moves: [cola, { ...cola, zoneId: "h", zoneName: "Room", to: { kind: "no_preparation" } }],
     stations: [
       { id: "bar", name: "Bar" },
       { id: "kitchen", name: "Kitchen" },
     ],
-    periods: [{ id: "lunch", name: "Lunch", departmentName: "Dining" }],
   });
   await vi.waitFor(() => expect(confirm().disabled).toBe(false));
   const preview = el.shadowRoot!.querySelector('[data-test="routing-preview-table"]')!;
-  expect(preview.textContent).toContain("Cola");
-  expect(preview.textContent).toContain("Lunch");
-  expect(preview.textContent).toContain("Patio");
-  expect(preview.textContent).toContain("Bar");
-  expect(preview.textContent).toContain("Kitchen");
+  expect(preview.textContent).toContain("This product changes station.");
+  const group = preview.querySelector("wt-disclosure")!;
+  expect([...preview.querySelectorAll("wt-disclosure")].map((row) => row.heading)).toEqual([
+    "Bar → Kitchen",
+    "Bar → No preparation",
+  ]);
+  await userEvent.click(group.shadowRoot!.querySelector("button")!);
+  const rows = () => group.querySelector("wt-data-table")?.shadowRoot?.textContent;
+  await expect.poll(rows).toContain("Cola");
+  expect(rows()).toContain("Patio");
   expect(liveData.interests).not.toContainEqual({ type: "routing_cells" });
   el.categories = [...el.categories];
   await vi.waitFor(() => expect(reads).toHaveLength(3));
   expect(confirm().disabled).toBe(true);
-  expect(el.shadowRoot!.querySelector("wt-modal")!.getAttribute("size")).toBe("wide");
-  reads[2]!({ moves: [], stations: [], periods: [] });
+  expect(el.shadowRoot!.querySelector("wt-modal")!.getAttribute("size")).toBe("compact");
+  reads[2]!({ zoneCount: 0, moves: [], stations: [] });
   await vi.waitFor(() => expect(confirm().disabled).toBe(false));
   await userEvent.click(confirm());
   await vi.waitFor(() =>
@@ -6324,13 +6337,12 @@ it("shows grey shapes while a destination's preview loads, never the previous de
     from: null,
     to: { kind: "station" as const, stationId: "kitchen" },
     toNoReplacement: false,
-    periodIds: null,
   };
   vi.mocked(el.api.previewProductItemsRouting)
     .mockResolvedValueOnce({
+      zoneCount: 2,
       moves: [cola],
       stations: [{ id: "kitchen", name: "Kitchen" }],
-      periods: [],
     })
     .mockReturnValueOnce(new Promise(() => {}));
   await selectKeys(el, ["folder:d"]);
@@ -6350,6 +6362,7 @@ it("shows grey shapes while a destination's preview loads, never the previous de
 it("keeps the preview and Move when the same destination is picked again", async () => {
   const el = await mountBrowser();
   vi.mocked(el.api.previewProductItemsRouting).mockResolvedValue({
+    zoneCount: 2,
     moves: [
       {
         productId: "cola",
@@ -6359,11 +6372,9 @@ it("keeps the preview and Move when the same destination is picked again", async
         from: null,
         to: { kind: "station", stationId: "kitchen" },
         toNoReplacement: false,
-        periodIds: null,
       },
     ],
     stations: [{ id: "kitchen", name: "Kitchen" }],
-    periods: [],
   });
   await selectKeys(el, ["folder:d"]);
   await press(el, "move");
@@ -6405,9 +6416,9 @@ it("draws a live product update once while no Move window is open", async () => 
 it("says no product changes in the Move folder window as the shared sentence", async () => {
   const el = await mountBrowser();
   vi.mocked(el.api.previewProductItemsRouting).mockResolvedValue({
+    zoneCount: 2,
     moves: [],
     stations: [],
-    periods: [],
   });
   await selectKeys(el, ["folder:d"]);
   await press(el, "move");
@@ -6417,7 +6428,7 @@ it("says no product changes in the Move folder window as the shared sentence", a
       '[data-test="folder-routing-preview"] .empty-read-message',
     );
   await vi.waitFor(() => expect(sentence()).not.toBeNull());
-  expect(sentence()!.textContent).toBe("No product changes where it is made.");
+  expect(sentence()!.textContent).toBe("No product changes its usual station.");
   expect(getComputedStyle(sentence()!).textAlign).toBe("center");
 });
 
@@ -6447,6 +6458,7 @@ it("retries a failed folder preview without saving and lets a refused destinatio
   const el = await mountBrowser();
   vi.mocked(el.api.previewProductItemsRouting).mockRejectedValueOnce(new Error("offline"));
   vi.mocked(el.api.previewProductItemsRouting).mockResolvedValueOnce({
+    zoneCount: 2,
     moves: [
       {
         productId: "cola",
@@ -6456,11 +6468,9 @@ it("retries a failed folder preview without saving and lets a refused destinatio
         from: null,
         to: { kind: "station", stationId: "kitchen" },
         toNoReplacement: false,
-        periodIds: null,
       },
     ],
     stations: [{ id: "kitchen", name: "Kitchen" }],
-    periods: [],
   });
   await selectKeys(el, ["folder:d"]);
   await press(el, "move");
@@ -6501,7 +6511,7 @@ it("retries a failed folder preview without saving and lets a refused destinatio
   );
   await destination(el, "f");
   expect(el.shadowRoot!.textContent).not.toContain(codeMessage("category.name_taken"));
-  resolvePreview({ moves: [], stations: [], periods: [] });
+  resolvePreview({ zoneCount: 0, moves: [], stations: [] });
   await vi.waitFor(() => expect(operationConfirm(el)!.disabled).toBe(false));
 });
 

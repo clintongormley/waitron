@@ -2,21 +2,16 @@ import { deletePeriod } from "./period-delete.js";
 import { seedPerson, seedBusinessDay, seedActivityActor } from "@waitron/db/testing/seed.js";
 import { sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { beforeEach, beforeAll, describe, expect, it, vi } from "vitest";
 import {
-  addMember,
   createMenu,
   createCategory,
   addProductToMenu,
-  buildMenuDocument,
   removeMember,
-  requireMenuRoot,
   createExtraList,
   createProduct,
   customItemProduct,
-  menuDocumentHash,
-  publishMenu,
   updateProduct,
   writeProductModifiers,
   sectionMembers,
@@ -28,7 +23,6 @@ import {
   categories,
   departments,
   floorZones,
-  kitchenCourses,
   kitchenStations,
   products,
   routingCellPeriods,
@@ -42,22 +36,19 @@ import {
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedVenue } from "@waitron/db/testing/seed.js";
 import {
-  chooseExtraMakerBeside,
+  chooseExtraMaker,
   chooseMaker,
   selectRoutingCell,
   selectionRulesFromModel,
-  targetKey,
   type MakerChoice,
   type ProductFacts,
   type RouteTarget,
-  type RoutingRules,
   type RoutingModel,
   type RoutingMoment,
   type RoutingRow,
 } from "./routing.js";
 import {
   loadRoutingRules,
-  previewRoutingChange,
   previewProductItemsRouting,
   resolveMakers,
   resolveExtraMakers,
@@ -71,18 +62,17 @@ import * as timetable from "./menu-timetable.js";
 import * as periodReads from "./routing-periods.js";
 import { readBusinessDayScheduleRevision } from "./business-day-schedule.js";
 import { VENUE_SERVICE_CONFIGURATION_TRANSFER } from "./configuration-transfer.js";
-import { configureZone, createDepartment, listZoneOffers } from "./operations.js";
+import { configureZone, createDepartment } from "./operations.js";
 import {
   replaceMenuWeek,
   resolveDepartmentService,
   saveMenuPeriod,
   updateMenuPeriod,
 } from "./menu-timetable.js";
-import type { CellAddress, RoutingCell, RoutingMove } from "./routing-types.js";
+import type { CellAddress, RoutingCell } from "./routing-types.js";
 import { closeStationForToday, setStationToday } from "./station-times.js";
 import { saveSpecialDay } from "./special-days.js";
 import { ensureDefaultSeasons } from "./seasons.js";
-import { offerMenuThroughZone } from "./testing/zone-menus.js";
 
 const suite = useVenueDb({
   migrations: [CORE_MIGRATIONS],
@@ -985,1141 +975,6 @@ describe("resolveMakers", () => {
       );
     }));
 });
-describe("routing previews", () => {
-  const storedCells = (tx: Transaction) => tx.select().from(routingCells).orderBy(routingCells.id);
-  const allCategories = { kind: "all" as const };
-
-  it.each([true, false])(
-    "previews only work whose destination changes (active zone: %s)",
-    async (active) =>
-      scoped(async (tx) => {
-        const f = await fixture(tx);
-        if (!active)
-          await tx.update(floorZones).set({ active }).where(eq(floorZones.id, f.terrace));
-        await setCategoryCell(tx, f.drinks, station(f.bar));
-        const before = await storedCells(tx);
-        const moves = await previewRoutingChange(tx, {
-          kind: "default",
-          address: { row: { kind: "all" }, zoneId: null },
-          target: { kind: "station", stationId: f.terraceBar },
-        });
-        expect(moves).toEqual([
-          {
-            productId: f.bread,
-            productName: "Bread",
-            zoneId: active ? f.terrace : null,
-            zoneName: active ? "Terrace" : null,
-            from: station(f.bar),
-            to: station(f.terraceBar),
-            toNoReplacement: false,
-            periodIds: null,
-          },
-        ]);
-        expect(await storedCells(tx)).toEqual(before);
-        expect((await loadRoutingRules(tx, null)).defaultStationId).toBe(f.bar);
-      }),
-  );
-
-  it("marks a disabled-station preview as no replacement when no default remains", async () =>
-    scoped(async (tx) => {
-      const f = await fixture(tx);
-      await tx
-        .update(kitchenStations)
-        .set({ isDefault: false })
-        .where(eq(kitchenStations.id, f.bar));
-      await setCategoryCell(tx, f.drinks, station(f.terraceBar));
-      await setCategoryCell(tx, f.cocktails, station(f.bar));
-      await tx
-        .update(kitchenStations)
-        .set({ active: false })
-        .where(eq(kitchenStations.id, f.terraceBar));
-      const before = await storedCells(tx);
-      const moves = await previewRoutingChange(tx, {
-        kind: "cell",
-        address: { row: categoryRow(f.cocktails), zoneId: null },
-        target: null,
-      });
-      expect(moves.filter((move) => move.productId === f.mojito)).toEqual([
-        {
-          productId: f.mojito,
-          productName: "Mojito",
-          zoneId: f.terrace,
-          zoneName: "Terrace",
-          from: station(f.bar),
-          to: null,
-          toNoReplacement: true,
-          periodIds: null,
-        },
-      ]);
-      expect(await storedCells(tx)).toEqual(before);
-    }));
-  it("reports a preview from no replacement to no default station", async () =>
-    scoped(async (tx) => {
-      const f = await fixture(tx);
-      await setCategoryCell(tx, f.drinks, station(f.terraceBar));
-      await tx
-        .update(kitchenStations)
-        .set({ active: false })
-        .where(inArray(kitchenStations.id, [f.bar, f.terraceBar]));
-      const moves = await previewRoutingChange(tx, {
-        kind: "cell",
-        address: { row: categoryRow(f.drinks), zoneId: null },
-        target: null,
-      });
-      expect(moves.filter((move) => move.productId === f.mojito)).toEqual([
-        expect.objectContaining({
-          zoneId: f.terrace,
-          from: null,
-          to: null,
-          toNoReplacement: false,
-          periodIds: null,
-        }),
-      ]);
-    }));
-  it("previews a zone cell over a saved broader cell without writing it", async () =>
-    scoped(async (tx) => {
-      const f = await fixture(tx);
-      await setCategoryCell(tx, f.food, noPrep);
-      const before = await storedCells(tx);
-      const moves = await previewRoutingChange(tx, {
-        kind: "cell",
-        address: { row: categoryRow(f.cocktails), zoneId: f.terrace },
-        target: noPrep,
-      });
-      expect(moves.filter((move) => move.productId === f.mojito)).toEqual([
-        expect.objectContaining({
-          zoneId: f.terrace,
-          from: station(f.bar),
-          to: noPrep,
-          toNoReplacement: false,
-          periodIds: null,
-        }),
-      ]);
-      expect(await storedCells(tx)).toEqual(before);
-    }));
-
-  it("previews a revised product cell without writing it", async () =>
-    scoped(async (tx) => {
-      const f = await fixture(tx);
-      const address: CellAddress = { row: productRow(f.bread), zoneId: null };
-      await setRoutingCell(tx, address, noPrep);
-      const before = await storedCells(tx);
-      const moves = await previewRoutingChange(tx, {
-        kind: "cell",
-        address,
-        target: station(f.terraceBar),
-      });
-      expect(moves.filter((move) => move.productId === f.bread)).toEqual([
-        expect.objectContaining({
-          zoneId: f.terrace,
-          from: noPrep,
-          to: station(f.terraceBar),
-          toNoReplacement: false,
-          periodIds: null,
-        }),
-      ]);
-      expect(await storedCells(tx)).toEqual(before);
-    }));
-
-  it("previews a product cell in place of its stored value, as one cell", async () =>
-    scoped(async (tx) => {
-      const f = await fixture(tx);
-      await setRoutingCell(tx, { row: productRow(f.bread), zoneId: f.terrace }, station(f.bar));
-      const before = await storedCells(tx);
-      const moves = await previewRoutingChange(tx, {
-        kind: "cell",
-        address: { row: productRow(f.bread.toUpperCase()), zoneId: f.terrace.toUpperCase() },
-        target: station(f.terraceBar.toUpperCase()),
-      });
-      expect(moves.filter((move) => move.productId === f.bread)).toEqual([
-        expect.objectContaining({
-          zoneId: f.terrace,
-          from: station(f.bar),
-          to: station(f.terraceBar),
-          toNoReplacement: false,
-          periodIds: null,
-        }),
-      ]);
-      expect(before).toHaveLength(1);
-      expect(await storedCells(tx)).toEqual(before);
-    }));
-
-  it("shows the default after clearing a category cell without removing the stored cell", async () =>
-    scoped(async (tx) => {
-      const f = await fixture(tx);
-      await setCategoryCell(tx, f.drinks, noPrep);
-      const before = await storedCells(tx);
-      const moves = await previewRoutingChange(tx, {
-        kind: "cell",
-        address: { row: categoryRow(f.drinks), zoneId: null },
-        target: null,
-      });
-      expect(moves.filter((move) => move.productId === f.mojito)).toEqual([
-        expect.objectContaining({
-          zoneId: f.terrace,
-          from: noPrep,
-          to: station(f.bar),
-        }),
-      ]);
-      expect(await storedCells(tx)).toEqual(before);
-    }));
-
-  it("previews clearing a cell, exposing the parent's zone cell", async () =>
-    scoped(async (tx) => {
-      const f = await fixture(tx);
-      const [inside] = await tx
-        .insert(floorZones)
-        .values({ orderStart: "table", ...f.cfg, departmentId: f.department, name: "Inside" })
-        .returning();
-      await setRoutingCell(
-        tx,
-        { row: categoryRow(f.drinks), zoneId: f.terrace },
-        station(f.terraceBar),
-      );
-      const productEveryZone: CellAddress = { row: productRow(f.mojito), zoneId: null };
-      await setRoutingCell(tx, productEveryZone, noPrep);
-      const before = await storedCells(tx);
-      const moves = await previewRoutingChange(tx, {
-        kind: "cell",
-        address: productEveryZone,
-        target: null,
-      });
-      expect(moves).toEqual([
-        {
-          productId: f.variant,
-          productName: "Large",
-          zoneId: inside!.id,
-          zoneName: "Inside",
-          from: noPrep,
-          to: station(f.bar),
-          toNoReplacement: false,
-          periodIds: null,
-          variantOf: { productId: f.mojito, productName: "Mojito" },
-        },
-        {
-          productId: f.variant,
-          productName: "Large",
-          zoneId: f.terrace,
-          zoneName: "Terrace",
-          from: noPrep,
-          to: station(f.terraceBar),
-          toNoReplacement: false,
-          periodIds: null,
-          variantOf: { productId: f.mojito, productName: "Mojito" },
-        },
-        {
-          productId: f.mojito,
-          productName: "Mojito",
-          zoneId: inside!.id,
-          zoneName: "Inside",
-          from: noPrep,
-          to: station(f.bar),
-          toNoReplacement: false,
-          periodIds: null,
-        },
-        {
-          productId: f.mojito,
-          productName: "Mojito",
-          zoneId: f.terrace,
-          zoneName: "Terrace",
-          from: noPrep,
-          to: station(f.terraceBar),
-          toNoReplacement: false,
-          periodIds: null,
-        },
-      ]);
-      expect(await storedCells(tx)).toEqual(before);
-      expect(
-        await previewRoutingChange(tx, {
-          kind: "cell",
-          address: { row: productRow(f.bread), zoneId: null },
-          target: null,
-        }),
-      ).toEqual([]);
-    }));
-
-  it("refuses the All categories × Every zone address, a variant and an unknown subject, writing nothing", async () =>
-    scoped(async (tx) => {
-      const f = await fixture(tx);
-      await setCategoryCell(tx, f.drinks, noPrep);
-      const before = await storedCells(tx);
-      for (const target of [station(f.terraceBar), null])
-        await expect(
-          previewRoutingChange(tx, {
-            kind: "cell",
-            address: { row: allCategories, zoneId: null },
-            target,
-          }),
-        ).rejects.toMatchObject({
-          code: "management.request_invalid",
-          params: { field: "address" },
-        });
-      for (const productId of [randomUUID(), f.variant])
-        await expect(
-          previewRoutingChange(tx, {
-            kind: "cell",
-            address: { row: productRow(productId), zoneId: null },
-            target: noPrep,
-          }),
-        ).rejects.toMatchObject({
-          code: "route.subject_not_found",
-          params: { subject: "product", id: productId },
-        });
-      const categoryId = randomUUID();
-      await expect(
-        previewRoutingChange(tx, {
-          kind: "cell",
-          address: { row: categoryRow(categoryId), zoneId: null },
-          target: null,
-        }),
-      ).rejects.toMatchObject({
-        code: "route.subject_not_found",
-        params: { subject: "category", id: categoryId },
-      });
-      expect(await storedCells(tx)).toEqual(before);
-    }));
-
-  it("previews setting a cell in every active zone without writing it", async () =>
-    scoped(async (tx) => {
-      const f = await fixture(tx);
-      const [inside] = await tx
-        .insert(floorZones)
-        .values({ orderStart: "table", ...f.cfg, departmentId: f.department, name: "Inside" })
-        .returning();
-      await createMenu(tx, { name: "Drinks menu" });
-      const lager = await createProduct(tx, {
-        name: "Lager",
-        categoryId: f.beer,
-        pricingUnit: "each",
-        unitPrice: "3.00",
-      });
-      await setCategoryCell(tx, f.drinks, station(f.bar));
-      const before = await storedCells(tx);
-      const moves = await previewRoutingChange(tx, {
-        kind: "cell",
-        address: { row: categoryRow(f.drinks), zoneId: null },
-        target: station(f.terraceBar),
-      });
-      expect(moves.filter((m) => m.productId === f.mojito && m.zoneId === f.terrace)).toEqual([
-        {
-          productId: f.mojito,
-          productName: "Mojito",
-          zoneId: f.terrace,
-          zoneName: "Terrace",
-          from: station(f.bar),
-          to: station(f.terraceBar),
-          toNoReplacement: false,
-          periodIds: null,
-        },
-      ]);
-      expect(moves.some((m) => m.productId === f.variant && m.zoneId === f.terrace)).toBe(true);
-      expect(moves.filter((m) => m.productId === lager.id)).toEqual([
-        {
-          productId: lager.id,
-          productName: "Lager",
-          zoneId: inside!.id,
-          zoneName: "Inside",
-          from: station(f.bar),
-          to: station(f.terraceBar),
-          toNoReplacement: false,
-          periodIds: null,
-        },
-        {
-          productId: lager.id,
-          productName: "Lager",
-          zoneId: f.terrace,
-          zoneName: "Terrace",
-          from: station(f.bar),
-          to: station(f.terraceBar),
-          toNoReplacement: false,
-          periodIds: null,
-        },
-      ]);
-      expect(moves.some((m) => m.productId === f.bread)).toBe(false);
-      expect(await storedCells(tx)).toEqual(before);
-    }));
-  it("rejects an inactive destination with the write code", async () =>
-    scoped(async (tx) => {
-      const f = await fixture(tx);
-      await expect(
-        previewRoutingChange(tx, {
-          kind: "cell",
-          address: { row: categoryRow(f.drinks), zoneId: null },
-          target: station(f.switchedOff),
-        }),
-      ).rejects.toMatchObject({
-        code: "route.station_inactive",
-        params: { stationId: f.switchedOff },
-      });
-    }));
-  it("previews setting and clearing a No category cell: only uncategorised products and their variants move", async () =>
-    scoped(async (tx) => {
-      const f = await fixture(tx);
-      const half = await breadVariant(tx, f);
-      await setRoutingCell(tx, { row: { kind: "all" }, zoneId: f.terrace }, station(f.terraceBar));
-      const categorised = [f.mojito, f.variant];
-      const address: CellAddress = { row: noCategoryRow, zoneId: f.terrace };
-      const before = await storedCells(tx);
-      const set = await previewRoutingChange(tx, {
-        kind: "cell",
-        address,
-        target: noPrep,
-      });
-      expect(set).toEqual([
-        {
-          productId: f.bread,
-          productName: "Bread",
-          zoneId: f.terrace,
-          zoneName: "Terrace",
-          from: station(f.terraceBar),
-          to: noPrep,
-          toNoReplacement: false,
-          periodIds: null,
-        },
-        {
-          productId: half,
-          productName: "Half",
-          zoneId: f.terrace,
-          zoneName: "Terrace",
-          from: station(f.terraceBar),
-          to: noPrep,
-          toNoReplacement: false,
-          periodIds: null,
-          variantOf: { productId: f.bread, productName: "Bread" },
-        },
-      ]);
-      expect(set.filter((m) => categorised.includes(m.productId))).toEqual([]);
-      expect(await storedCells(tx)).toEqual(before);
-      await setRoutingCell(tx, address, noPrep);
-      const stored = await storedCells(tx);
-      const cleared = await previewRoutingChange(tx, {
-        kind: "cell",
-        address,
-        target: null,
-      });
-      expect(cleared).toEqual([
-        expect.objectContaining({ productId: f.bread, from: noPrep, to: station(f.terraceBar) }),
-        expect.objectContaining({ productId: half, from: noPrep, to: station(f.terraceBar) }),
-      ]);
-      expect(cleared.filter((m) => categorised.includes(m.productId))).toEqual([]);
-      expect(await storedCells(tx)).toEqual(stored);
-    }));
-
-  it("does not count the hidden products behind a custom item in a default-row preview", async () =>
-    scoped(async (tx) => {
-      const f = await fixture(tx);
-      await customItemProduct(tx, 2100);
-      await customItemProduct(tx, null);
-      const moves = await previewRoutingChange(tx, {
-        kind: "cell",
-        address: { row: { kind: "all" }, zoneId: f.terrace },
-        target: noPrep,
-      });
-      expect(moves.map(({ productId }) => productId)).toEqual([f.bread, f.variant, f.mojito]);
-    }));
-
-  it("previews a no-change write as no moves", async () =>
-    scoped(async (tx) => {
-      const f = await fixture(tx);
-      const address: CellAddress = { row: categoryRow(f.drinks), zoneId: f.terrace };
-      await setRoutingCell(tx, address, station(f.bar));
-      expect(
-        await previewRoutingChange(tx, { kind: "cell", address, target: station(f.bar) }),
-      ).toEqual([]);
-    }));
-  it("uses one zone-less comparison when every service zone is off", async () =>
-    scoped(async (tx) => {
-      const f = await fixture(tx);
-      await tx.update(floorZones).set({ active: false }).where(eq(floorZones.id, f.terrace));
-      const moves = await previewRoutingChange(tx, {
-        kind: "cell",
-        address: { row: categoryRow(f.drinks), zoneId: null },
-        target: station(f.terraceBar),
-      });
-      expect(moves.filter((m) => m.productId === f.mojito)).toEqual([
-        expect.objectContaining({ productId: f.mojito, zoneId: null, zoneName: null }),
-      ]);
-    }));
-
-  describe("an extra and its dish", () => {
-    async function withExtras(tx: Transaction, listActive = true) {
-      const f = await fixture(tx);
-      const product = async (name: string, categoryId: string | null) =>
-        (
-          await createProduct(tx, {
-            name,
-            categoryId,
-            pricingUnit: "each",
-            unitPrice: "3.00",
-          })
-        ).id;
-      const burger = await product("Burger", f.food);
-      const cheese = await product("Cheese", null);
-      const list = await createExtraList(
-        tx,
-        {
-          name: "Toppings",
-          minPicks: 0,
-          maxPicks: 2,
-          active: listActive,
-          items: [{ productId: cheese, price: "0.50" }],
-        },
-        "en",
-      );
-      await writeProductModifiers(tx, burger, [{ kind: "extras", id: list.id }]);
-      await setRoutingCell(tx, { row: productRow(burger), zoneId: null }, station(f.terraceBar));
-      return { ...f, burger, cheese, toppings: list.id, product };
-    }
-    const extraMoves = (moves: RoutingMove[]) => moves.filter((move) => move.dish !== undefined);
-    /** Adds `dishes` to the fixture's menu, serves it through Terrace's department and publishes it. */
-    async function serveAndPublish(
-      tx: Transaction,
-      f: Awaited<ReturnType<typeof withExtras>>,
-      dishes: readonly string[],
-    ) {
-      await offerMenuThroughZone(tx, f.terrace, f.menu);
-      for (const productId of dishes) await addProductToMenu(tx, { menuId: f.menu, productId });
-      const { document } = await buildMenuDocument(tx, f.menu);
-      await publishMenu(tx, f.menu, menuDocumentHash(document), "person-1");
-    }
-    const cheeseToBar = (f: { cheese: string; bar: string }) =>
-      ({
-        kind: "cell",
-        address: { row: productRow(f.cheese), zoneId: null },
-        target: station(f.bar),
-      }) as const;
-
-    it("lists an extra that stops following its dish when its own cell names the default station", async () =>
-      scoped(async (tx) => {
-        const f = await withExtras(tx);
-        const moves = await previewRoutingChange(tx, cheeseToBar(f));
-        expect(extraMoves(moves)).toEqual([
-          {
-            productId: f.cheese,
-            productName: "Cheese",
-            zoneId: f.terrace,
-            zoneName: "Terrace",
-            from: station(f.terraceBar),
-            to: station(f.bar),
-            toNoReplacement: false,
-            periodIds: null,
-            dish: { productId: f.burger, productName: "Burger" },
-          },
-        ]);
-      }));
-
-    it("names a variant's product on the variant's own move, never on its product's or an extra's", async () =>
-      scoped(async (tx) => {
-        const f = await withExtras(tx);
-        const lime = await f.product("Lime", f.cocktails);
-        const garnish = await createExtraList(
-          tx,
-          {
-            name: "Garnish",
-            minPicks: 0,
-            maxPicks: 1,
-            items: [{ productId: lime, price: "0.20" }],
-          },
-          "en",
-        );
-        await writeProductModifiers(tx, f.burger, [{ kind: "extras", id: garnish.id }]);
-        const [downstairs] = await tx
-          .insert(kitchenStations)
-          .values({ ...f.cfg, name: "Downstairs bar" })
-          .returning();
-        const moves = await previewRoutingChange(tx, {
-          kind: "cell",
-          address: { row: categoryRow(f.cocktails), zoneId: null },
-          target: station(downstairs!.id),
-        });
-        const variantMoves = moves.filter((move) => move.productId === f.variant);
-        const mojitoMoves = moves.filter((move) => move.productId === f.mojito);
-        expect(variantMoves).not.toEqual([]);
-        expect(mojitoMoves).not.toEqual([]);
-        expect(extraMoves(moves)).not.toEqual([]);
-        for (const move of variantMoves)
-          expect(move.variantOf).toEqual({ productId: f.mojito, productName: "Mojito" });
-        for (const move of [...mojitoMoves, ...extraMoves(moves)])
-          expect(move).not.toHaveProperty("variantOf");
-      }));
-
-    it("lists an extra's move during a period its dish's cell has a line for", async () =>
-      scoped(async (tx) => {
-        const f = await withExtras(tx);
-        const [downstairs] = await tx
-          .insert(kitchenStations)
-          .values({ ...f.cfg, name: "Downstairs bar" })
-          .returning();
-        const lunch = (
-          await saveMenuPeriod(tx, f.department, {
-            name: "Lunch",
-            menuId: f.menu,
-            staffMenuIds: [],
-          })
-        ).id;
-        const [burgerCell] = await tx
-          .select({ id: routingCells.id })
-          .from(routingCells)
-          .where(eq(routingCells.productId, f.burger));
-        await tx
-          .insert(routingCellPeriods)
-          .values({ cellId: burgerCell!.id, periodId: lunch, stationId: downstairs!.id });
-        const address: CellAddress = { row: productRow(f.cheese), zoneId: null };
-        await setRoutingCell(tx, address, station(f.bar));
-        const moves = await previewRoutingChange(tx, {
-          kind: "cell",
-          address,
-          target: null,
-        });
-        expect(
-          extraMoves(moves).map((move) => [move.productId, move.from, move.to, move.periodIds]),
-        ).toEqual([
-          [f.cheese, station(f.bar), station(f.terraceBar), null],
-          [f.cheese, station(f.bar), station(downstairs!.id), [lunch]],
-        ]);
-      }));
-
-    it("lists an extra's move during a period its own cell has a line for", async () =>
-      scoped(async (tx) => {
-        const f = await withExtras(tx);
-        const [downstairs] = await tx
-          .insert(kitchenStations)
-          .values({ ...f.cfg, name: "Downstairs bar" })
-          .returning();
-        const lunch = (
-          await saveMenuPeriod(tx, f.department, {
-            name: "Lunch",
-            menuId: f.menu,
-            staffMenuIds: [],
-          })
-        ).id;
-        const address: CellAddress = { row: productRow(f.cheese), zoneId: null };
-        await setRoutingCell(tx, address, station(f.bar));
-        const [cheeseCell] = await tx
-          .select({ id: routingCells.id })
-          .from(routingCells)
-          .where(eq(routingCells.productId, f.cheese));
-        await tx
-          .insert(routingCellPeriods)
-          .values({ cellId: cheeseCell!.id, periodId: lunch, stationId: downstairs!.id });
-        const moves = await previewRoutingChange(tx, {
-          kind: "cell",
-          address,
-          target: station(f.bar),
-          periods: [],
-        });
-        expect(
-          extraMoves(moves).map((move) => [move.productId, move.from, move.to, move.periodIds]),
-        ).toEqual([[f.cheese, station(downstairs!.id), station(f.bar), [lunch]]]);
-      }));
-
-    it("lists an extra that goes back to following its dish when its cell is cleared", async () =>
-      scoped(async (tx) => {
-        const f = await withExtras(tx);
-        const address: CellAddress = { row: productRow(f.cheese), zoneId: null };
-        await setRoutingCell(tx, address, station(f.bar));
-        const moves = await previewRoutingChange(tx, {
-          kind: "cell",
-          address,
-          target: null,
-        });
-        expect(extraMoves(moves)).toEqual([
-          {
-            productId: f.cheese,
-            productName: "Cheese",
-            zoneId: f.terrace,
-            zoneName: "Terrace",
-            from: station(f.bar),
-            to: station(f.terraceBar),
-            toNoReplacement: false,
-            periodIds: null,
-            dish: { productId: f.burger, productName: "Burger" },
-          },
-        ]);
-      }));
-
-    it("lists no extra move when the extra follows its dish before and after", async () =>
-      scoped(async (tx) => {
-        const f = await withExtras(tx);
-        const moves = await previewRoutingChange(tx, {
-          kind: "cell",
-          address: { row: productRow(f.burger), zoneId: null },
-          target: station(f.bar),
-        });
-        expect(moves.filter((move) => move.productId === f.burger)).toEqual([
-          expect.objectContaining({ from: station(f.terraceBar), to: station(f.bar) }),
-        ]);
-        expect(extraMoves(moves)).toEqual([]);
-      }));
-
-    it("lists no extra move when the extra's cell names its dish's own station", async () =>
-      scoped(async (tx) => {
-        const f = await withExtras(tx);
-        const moves = await previewRoutingChange(tx, {
-          kind: "cell",
-          address: { row: productRow(f.cheese), zoneId: null },
-          target: station(f.terraceBar),
-        });
-        expect(extraMoves(moves)).toEqual([]);
-      }));
-
-    it("lists no extra move for an extras list that is Inactive", async () =>
-      scoped(async (tx) => {
-        const f = await withExtras(tx, false);
-        const moves = await previewRoutingChange(tx, cheeseToBar(f));
-        expect(extraMoves(moves)).toEqual([]);
-      }));
-
-    it("lists an extra the published menu still offers after its list is detached from the dish", async () =>
-      scoped(async (tx) => {
-        const f = await withExtras(tx);
-        await serveAndPublish(tx, f, [f.burger]);
-        await writeProductModifiers(tx, f.burger, []);
-        const served = (await listZoneOffers(tx, f.terrace)).offers;
-        expect(
-          served.flatMap((offer) =>
-            offer.offeredModifiers.flatMap((entry) =>
-              entry.kind === "extras"
-                ? entry.items.map((item) => [offer.productId, item.productId])
-                : [],
-            ),
-          ),
-        ).toEqual([[f.burger, f.cheese]]);
-        const moves = await previewRoutingChange(tx, cheeseToBar(f));
-        expect(extraMoves(moves)).toEqual([
-          {
-            productId: f.cheese,
-            productName: "Cheese",
-            zoneId: f.terrace,
-            zoneName: "Terrace",
-            from: station(f.terraceBar),
-            to: station(f.bar),
-            toNoReplacement: false,
-            periodIds: null,
-            dish: { productId: f.burger, productName: "Burger" },
-          },
-        ]);
-      }));
-
-    it("lists no extra move for an extra made Inactive since the menu was published", async () =>
-      scoped(async (tx) => {
-        const f = await withExtras(tx);
-        await serveAndPublish(tx, f, [f.burger]);
-        await tx.update(products).set({ active: false }).where(eq(products.id, f.cheese));
-        const moves = await previewRoutingChange(tx, cheeseToBar(f));
-        expect(extraMoves(moves)).toEqual([]);
-      }));
-
-    it("lists an extra only a published menu offers in the zones that serve that menu", async () =>
-      scoped(async (tx) => {
-        const f = await withExtras(tx);
-        const [patio] = await tx
-          .insert(floorZones)
-          .values({ orderStart: "table", ...f.cfg, departmentId: f.department, name: "Patio" })
-          .returning();
-        const takeaway = await createDepartment(tx, {
-          name: "Takeaway",
-        });
-        await configureZone(tx, { zoneId: patio!.id, departmentId: takeaway.id });
-        await serveAndPublish(tx, f, [f.burger]);
-        await writeProductModifiers(tx, f.burger, []);
-        const moves = await previewRoutingChange(tx, cheeseToBar(f));
-        expect(extraMoves(moves)).toEqual([
-          expect.objectContaining({ productId: f.cheese, zoneId: f.terrace }),
-        ]);
-      }));
-
-    it("lists an extra from a published set-menu copy only in a zone that serves it", async () =>
-      scoped(async (tx) => {
-        const f = await withExtras(tx);
-        const course = await tx.insert(kitchenCourses).values({ name: "Mains" }).returning();
-        await tx.update(products).set({ courseId: course[0]!.id }).where(eq(products.id, f.burger));
-        const set = await createMenu(tx, {
-          name: "Daily menu",
-          kind: "set_menu",
-          setPrice: "14.00",
-        });
-        await addProductToMenu(tx, { menuId: set.id, productId: f.burger });
-        await addMember(tx, await requireMenuRoot(tx, f.menu), {
-          kind: "set_menu",
-          menuId: set.id,
-        });
-        await serveAndPublish(tx, f, []);
-        await writeProductModifiers(tx, f.burger, []);
-        expect(extraMoves(await previewRoutingChange(tx, cheeseToBar(f)))).toEqual([
-          expect.objectContaining({ productId: f.cheese, zoneId: f.terrace }),
-        ]);
-      }));
-
-    it("reads what the published menus offer in the same number of queries for more dishes and zones", async () =>
-      scoped(async (tx) => {
-        const f = await withExtras(tx);
-        await serveAndPublish(tx, f, [f.burger]);
-        const session = (
-          tx as unknown as { session: { prepareQuery: (...args: never[]) => unknown } }
-        ).session;
-        const reads = async () => {
-          const prepared = vi.spyOn(session, "prepareQuery");
-          try {
-            const moves = await previewRoutingChange(tx, cheeseToBar(f));
-            return { reads: prepared.mock.calls.length, extraMoves: extraMoves(moves).length };
-          } finally {
-            prepared.mockRestore();
-          }
-        };
-        const oneDish = await reads();
-        expect(oneDish.extraMoves).toBe(1);
-
-        const [patio] = await tx
-          .insert(floorZones)
-          .values({ orderStart: "table", ...f.cfg, departmentId: f.department, name: "Patio" })
-          .returning();
-        await configureZone(tx, { zoneId: patio!.id, departmentId: f.department });
-        const dishes = [await f.product("Soup", f.food), await f.product("Pie", f.food)];
-        for (const dish of dishes) {
-          await writeProductModifiers(tx, dish, [{ kind: "extras", id: f.toppings }]);
-          await setRoutingCell(tx, { row: productRow(dish), zoneId: null }, station(f.terraceBar));
-        }
-        const second = await createMenu(tx, { name: "Second menu" });
-        await offerMenuThroughZone(tx, patio!.id, second.id, { displayOrder: 1 });
-        await addProductToMenu(tx, { menuId: second.id, productId: dishes[1]! });
-        const { document } = await buildMenuDocument(tx, second.id);
-        await publishMenu(tx, second.id, menuDocumentHash(document), "person-1");
-        await serveAndPublish(tx, f, [dishes[0]!]);
-        expect(await reads()).toEqual({ reads: oneDish.reads, extraMoves: 6 });
-      }));
-
-    it("lists no extra move while the dish's station is switched off with no replacement", async () =>
-      scoped(async (tx) => {
-        const f = await withExtras(tx);
-        await tx
-          .update(kitchenStations)
-          .set({ active: false })
-          .where(eq(kitchenStations.id, f.terraceBar));
-        const moves = await previewRoutingChange(tx, cheeseToBar(f));
-        expect(extraMoves(moves)).toEqual([]);
-      }));
-
-    it("marks an extra that comes to wait on a dish with no replacement station", async () =>
-      scoped(async (tx) => {
-        const f = await withExtras(tx);
-        await tx
-          .update(kitchenStations)
-          .set({ isDefault: false })
-          .where(eq(kitchenStations.id, f.bar));
-        const [pass] = await tx
-          .insert(kitchenStations)
-          .values({ ...f.cfg, name: "Pass" })
-          .returning();
-        await setCategoryCell(tx, f.food, station(pass!.id));
-        await tx
-          .update(kitchenStations)
-          .set({ active: false })
-          .where(eq(kitchenStations.id, pass!.id));
-        await setRoutingCell(tx, { row: productRow(f.cheese), zoneId: null }, station(f.bar));
-        const moves = await previewRoutingChange(tx, {
-          kind: "cell",
-          address: { row: productRow(f.burger), zoneId: null },
-          target: null,
-        });
-        expect(extraMoves(moves)).toEqual([
-          {
-            productId: f.cheese,
-            productName: "Cheese",
-            zoneId: f.terrace,
-            zoneName: "Terrace",
-            from: station(f.bar),
-            to: null,
-            toNoReplacement: true,
-            periodIds: null,
-            dish: { productId: f.burger, productName: "Burger" },
-          },
-        ]);
-      }));
-
-    it("orders one extra's moves by the name of its dish", async () =>
-      scoped(async (tx) => {
-        const f = await withExtras(tx);
-        const soup = await f.product("Soup", f.food);
-        await writeProductModifiers(tx, soup, [{ kind: "extras", id: f.toppings }]);
-        await setRoutingCell(tx, { row: productRow(soup), zoneId: null }, station(f.terraceBar));
-        const moves = await previewRoutingChange(tx, cheeseToBar(f));
-        expect(extraMoves(moves).map((move) => move.dish)).toEqual([
-          { productId: f.burger, productName: "Burger" },
-          { productId: soup, productName: "Soup" },
-        ]);
-      }));
-
-    it("names an extra that is a variant by its product and its variant", async () =>
-      scoped(async (tx) => {
-        const f = await withExtras(tx);
-        const sides = (await createCategory(tx, { name: "Sides" })).id;
-        const large = async (name: string) => {
-          const [variant] = await tx
-            .insert(products)
-            .values({
-              parentId: await f.product(name, sides),
-              name: "Large",
-              categoryId: null,
-            })
-            .returning();
-          return variant!.id;
-        };
-        const sizes = await createExtraList(
-          tx,
-          {
-            name: "Sizes",
-            minPicks: 0,
-            maxPicks: 2,
-            active: true,
-            items: [
-              { productId: await large("Olives"), price: "1.00" },
-              { productId: await large("Chips"), price: "1.00" },
-            ],
-          },
-          "en",
-        );
-        await writeProductModifiers(tx, f.burger, [{ kind: "extras", id: sizes.id }]);
-        const moves = await previewRoutingChange(tx, {
-          kind: "cell",
-          address: { row: categoryRow(sides), zoneId: null },
-          target: station(f.bar),
-        });
-        expect(extraMoves(moves).map((move) => [move.productName, move.dish])).toEqual([
-          ["Chips (Large)", { productId: f.burger, productName: "Burger" }],
-          ["Olives (Large)", { productId: f.burger, productName: "Burger" }],
-        ]);
-      }));
-  });
-
-  it("reports exactly what working out every product in every zone reports, for every kind of change", async () =>
-    scoped(async (tx) => {
-      await seedVenue(tx, {
-        name: "Venue",
-        invoiceLocales: ["en-GB"],
-      });
-      const cfg = {};
-      const zone = async (name: string) => {
-        const department = await createDepartment(tx, {
-          name: `${name} service`,
-        });
-        const [row] = await tx
-          .insert(floorZones)
-          .values({ orderStart: "table", ...cfg, name, departmentId: department.id })
-          .returning();
-        await configureZone(tx, { zoneId: row!.id, departmentId: department.id });
-        return row!.id;
-      };
-      const terrace = await zone("Terrace");
-      const patio = await zone("Patio");
-      const [bar, kitchen, grill, fryer, pass] = await tx
-        .insert(kitchenStations)
-        .values([
-          { ...cfg, name: "Bar", isDefault: true },
-          { ...cfg, name: "Kitchen" },
-          { ...cfg, name: "Grill" },
-          { ...cfg, name: "Fryer" },
-          { ...cfg, name: "Pass" },
-        ])
-        .returning();
-      const food = (await createCategory(tx, { name: "Food" })).id;
-      const mains = (await createCategory(tx, { name: "Mains", parentId: food })).id;
-      const grills = (await createCategory(tx, { name: "Grills", parentId: mains })).id;
-      const drinks = (await createCategory(tx, { name: "Drinks" })).id;
-      const sides = (await createCategory(tx, { name: "Sides" })).id;
-      const menu = await createMenu(tx, { name: "Menu" });
-      const product = async (name: string, categoryId: string | null) =>
-        (
-          await createProduct(tx, {
-            name,
-            categoryId,
-            pricingUnit: "each",
-            unitPrice: "3.00",
-          })
-        ).id;
-      const variant = async (parentId: string, name: string, categoryId: string | null) => {
-        const [row] = await tx.insert(products).values({ parentId, name, categoryId }).returning();
-        return row!.id;
-      };
-      const steak = await product("Steak", grills);
-      const pasta = await product("Pasta", mains);
-      const salad = await product("Salad", food);
-      const wine = await product("Wine", drinks);
-      const bread = await product("Bread", null);
-      const chips = await product("Chips", sides);
-      const cheese = await product("Cheese", null);
-      const sauce = await product("Sauce", grills);
-      const retired = await product("Retired", grills);
-      await updateProduct(tx, retired, { active: false });
-      const bigSteak = await variant(steak, "Large", null);
-      const halfBread = await variant(bread, "Half", food);
-      const list = async (name: string, items: readonly string[]) =>
-        (
-          await createExtraList(
-            tx,
-            {
-              name,
-              minPicks: 0,
-              maxPicks: 2,
-              active: true,
-              items: items.map((productId) => ({ productId, price: "0.50" })),
-            },
-            "en",
-          )
-        ).id;
-      await writeProductModifiers(tx, steak, [
-        { kind: "extras", id: await list("Toppings", [chips, cheese]) },
-      ]);
-      // Pasta offers Sauce only through the menu Terrace serves: detached since it was published.
-      await writeProductModifiers(tx, pasta, [
-        { kind: "extras", id: await list("Sauces", [sauce]) },
-      ]);
-      await offerMenuThroughZone(tx, terrace, menu.id);
-      await addProductToMenu(tx, { menuId: menu.id, productId: pasta });
-      const { document } = await buildMenuDocument(tx, menu.id);
-      await publishMenu(tx, menu.id, menuDocumentHash(document), "person-1");
-      await writeProductModifiers(tx, pasta, []);
-
-      await setRoutingCell(tx, { row: categoryRow(food), zoneId: null }, station(kitchen!.id));
-      await setRoutingCell(tx, { row: categoryRow(grills), zoneId: terrace }, station(grill!.id));
-      await setRoutingCell(tx, { row: categoryRow(drinks), zoneId: null }, station(pass!.id));
-      await setRoutingCell(tx, { row: productRow(chips), zoneId: null }, station(fryer!.id));
-      await setRoutingCell(tx, { row: noCategoryRow, zoneId: patio }, station(kitchen!.id));
-      await setRoutingCell(tx, { row: allCategories, zoneId: terrace }, noPrep);
-      await tx
-        .update(kitchenStations)
-        .set({ active: false })
-        .where(inArray(kitchenStations.id, [fryer!.id, pass!.id]));
-
-      const active: readonly ProductFacts[] = [
-        { productId: steak, routedProductId: steak, categoryId: grills },
-        { productId: pasta, routedProductId: pasta, categoryId: mains },
-        { productId: salad, routedProductId: salad, categoryId: food },
-        { productId: wine, routedProductId: wine, categoryId: drinks },
-        { productId: bread, routedProductId: bread, categoryId: null },
-        { productId: chips, routedProductId: chips, categoryId: sides },
-        { productId: cheese, routedProductId: cheese, categoryId: null },
-        { productId: sauce, routedProductId: sauce, categoryId: grills },
-        { productId: bigSteak, routedProductId: steak, categoryId: grills },
-        { productId: halfBread, routedProductId: bread, categoryId: null },
-      ];
-      const offers: readonly [string, string, readonly string[]][] = [
-        [steak, chips, [terrace, patio]],
-        [steak, cheese, [terrace, patio]],
-        [pasta, sauce, [terrace]],
-      ];
-      const facts = (id: string) => active.find((p) => p.productId === id)!;
-      const moveKey = (move: {
-        productId: string;
-        dish?: { productId: string };
-        zoneId: string | null;
-        from: RouteTarget | null;
-        to: RouteTarget | null;
-        toNoReplacement: boolean;
-      }) =>
-        JSON.stringify([
-          move.productId,
-          move.dish?.productId ?? null,
-          move.zoneId,
-          targetKey(move.from),
-          targetKey(move.to),
-          move.toNoReplacement,
-        ]);
-      const placement = (rules: RoutingRules, dish: MakerChoice, extra: string, zoneId: string) => {
-        const made = chooseExtraMakerBeside(rules, dish, facts(extra), zoneId, null)?.outcome;
-        return made?.kind === "made"
-          ? { follows: false, target: station(made.stationId), noReplacement: false }
-          : { follows: true, target: dish.route, noReplacement: dish.noReplacement };
-      };
-      const reference = (before: RoutingRules, after: RoutingRules) => {
-        const keys: string[] = [];
-        for (const zoneId of [terrace, patio]) {
-          for (const p of active) {
-            const from = chooseMaker(before, p, zoneId, null);
-            const to = chooseMaker(after, p, zoneId, null);
-            if (
-              targetKey(from.route) !== targetKey(to.route) ||
-              from.noReplacement !== to.noReplacement
-            )
-              keys.push(
-                moveKey({
-                  ...p,
-                  zoneId,
-                  from: from.route,
-                  to: to.route,
-                  toNoReplacement: to.noReplacement,
-                }),
-              );
-          }
-          for (const [dish, extra, inZones] of offers) {
-            if (!inZones.includes(zoneId)) continue;
-            const from = placement(
-              before,
-              chooseMaker(before, facts(dish), zoneId, null),
-              extra,
-              zoneId,
-            );
-            const to = placement(
-              after,
-              chooseMaker(after, facts(dish), zoneId, null),
-              extra,
-              zoneId,
-            );
-            if ((from.follows && to.follows) || targetKey(from.target) === targetKey(to.target))
-              continue;
-            keys.push(
-              moveKey({
-                productId: extra,
-                dish: { productId: dish },
-                zoneId,
-                from: from.target,
-                to: to.target,
-                toNoReplacement: to.noReplacement,
-              }),
-            );
-          }
-        }
-        return keys.sort();
-      };
-
-      const rows = [
-        productRow(steak),
-        productRow(chips),
-        categoryRow(food),
-        categoryRow(grills),
-        noCategoryRow,
-        allCategories,
-      ];
-      const targets: (RouteTarget | null)[] = [station(bar!.id), station(grill!.id), noPrep, null];
-      let dishMoves = 0;
-      let extraMoveCount = 0;
-      for (const row of rows)
-        for (const zoneId of [terrace, patio, null]) {
-          if (row.kind === "all" && zoneId === null) continue;
-          const address: CellAddress = { row, zoneId };
-          for (const target of targets) {
-            const moves = await previewRoutingChange(tx, { kind: "cell", address, target });
-            const before = await loadRoutingRules(tx, null);
-            const saved = await tx.select().from(routingCells);
-            if (target === null) await clearRoutingCell(tx, address);
-            else await setRoutingCell(tx, address, target);
-            const after = await loadRoutingRules(tx, null);
-            await tx.delete(routingCells);
-            await tx.insert(routingCells).values(saved);
-            expect([address, target, moves.map(moveKey).sort()]).toEqual([
-              address,
-              target,
-              reference(before, after),
-            ]);
-            dishMoves += moves.filter((move) => move.dish === undefined).length;
-            extraMoveCount += moves.filter((move) => move.dish !== undefined).length;
-          }
-        }
-      expect(dishMoves).toBeGreaterThan(50);
-      expect(extraMoveCount).toBeGreaterThan(5);
-    }));
-});
-
 /** Where the mojito is made with no zone at `at`, and the Terrace Bar's state then. */
 async function routedAt(tx: Transaction, f: Awaited<ReturnType<typeof fixture>>, at: Date) {
   const resolver = await routingAt(tx, at);
@@ -2282,9 +1137,10 @@ describe("extra maker resolution", () => {
       );
       const rules = await loadRoutingRules(tx, null);
       const dish = chooseMaker(rules, factsOf(f.mojito, f.mojito, f.cocktails), null, null);
+      expect(dish.route).toEqual(station(f.grill));
       expect(
         [factsOf(f.chips, f.chips, f.sides), factsOf(f.cheese, f.cheese, f.toppings)].map((extra) =>
-          chooseExtraMakerBeside(rules, dish, extra, null, null),
+          chooseExtraMaker(rules, extra, null, null, f.grill),
         ),
       ).toEqual([
         {
@@ -2299,7 +1155,7 @@ describe("extra maker resolution", () => {
         },
       ]);
     }));
-  it("gives no extra a maker while its dish's cell's station is closed with no replacement", async () =>
+  it("leaves the dish without a route when its station is closed with no replacement", async () =>
     scoped(async (tx) => {
       const f = await extrasFixture(tx);
       await setCategoryCell(tx, f.cocktails, { kind: "station", stationId: f.grill });
@@ -2313,9 +1169,6 @@ describe("extra maker resolution", () => {
       const rules = await loadRoutingRules(tx, today.businessDay);
       const dish = chooseMaker(rules, factsOf(f.mojito, f.mojito, f.cocktails), null, today.moment);
       expect(dish.route).toBeNull();
-      expect(
-        chooseExtraMakerBeside(rules, dish, factsOf(f.chips, f.chips, f.sides), null, today.moment),
-      ).toBeNull();
     }));
   it("treats a dish with no preparation as having no station when placing an extra", async () =>
     scoped(async (tx) => {
@@ -2602,7 +1455,7 @@ describe("routing from cells", () => {
       ).toEqual({ kind: "made", route: station(f.grill) });
       expect(
         [variant, factsOf(f.cheese, f.cheese, f.toppings)].map((extra) =>
-          chooseExtraMakerBeside(rules, dish, extra, f.terrace, null),
+          chooseExtraMaker(rules, extra, f.terrace, null, f.grill),
         ),
       ).toEqual([
         {
@@ -3301,21 +2154,12 @@ describe("saving a cell's period choices", () => {
         })
         .returning();
       const address: CellAddress = { row: categoryRow(f.cocktails), zoneId: garden!.id };
-      for (const write of [
-        () =>
-          setRoutingCell(tx, address, station(f.upstairs), [line(f.lunch, station(f.downstairs))]),
-        () =>
-          previewRoutingChange(tx, {
-            kind: "cell",
-            address,
-            target: station(f.upstairs),
-            periods: [line(f.lunch, station(f.downstairs))],
-          }),
-      ])
-        await expect(write()).rejects.toMatchObject({
-          code: "service_zone.not_found",
-          params: { zoneId: garden!.id },
-        });
+      await expect(
+        setRoutingCell(tx, address, station(f.upstairs), [line(f.lunch, station(f.downstairs))]),
+      ).rejects.toMatchObject({
+        code: "service_zone.not_found",
+        params: { zoneId: garden!.id },
+      });
       expect(await storedLines(tx)).toEqual([]);
       expect(
         await tx.select().from(routingCells).where(eq(routingCells.zoneId, garden!.id)),
@@ -3760,173 +2604,6 @@ describe("saving a cell's period choices", () => {
       );
     }));
 
-  it("previews adding a Lunch line as moves during Lunch alone, merging periods that move alike", async () =>
-    scoped(async (tx) => {
-      const f = await choicesFixture(tx);
-      await setRoutingCell(tx, everyZone(f), station(f.upstairs));
-      const summary = (moves: RoutingMove[]) =>
-        moves.map((move) => [move.productId, move.zoneId, move.from, move.to, move.periodIds]);
-      const lunchOnly = await previewRoutingChange(tx, {
-        kind: "cell",
-        address: everyZone(f),
-        target: station(f.upstairs),
-        periods: [line(f.lunch, station(f.downstairs))],
-      });
-      expect(summary(lunchOnly)).toEqual(
-        [f.daiquiri, f.variant, f.mojito].map((productId) => [
-          productId,
-          f.terrace,
-          station(f.upstairs),
-          station(f.downstairs),
-          [f.lunch],
-        ]),
-      );
-      const both = await previewRoutingChange(tx, {
-        kind: "cell",
-        address: everyZone(f),
-        target: station(f.bar),
-        periods: [line(f.lunch, station(f.downstairs)), line(f.staffLunch, station(f.downstairs))],
-      });
-      expect(
-        both
-          .filter((move) => move.productId === f.mojito)
-          .map((move) => [
-            move.zoneId,
-            move.from,
-            move.to,
-            move.periodIds && [...move.periodIds].sort(),
-          ]),
-      ).toEqual(
-        expect.arrayContaining([
-          [f.terrace, station(f.upstairs), station(f.downstairs), [f.lunch, f.staffLunch].sort()],
-          [f.terrace, station(f.upstairs), station(f.bar), null],
-          [f.patio, station(f.upstairs), station(f.bar), null],
-        ]),
-      );
-      expect(both.filter((move) => move.productId === f.mojito)).toHaveLength(3);
-      await setRoutingCell(tx, everyZone(f), station(f.upstairs), [
-        line(f.lunch, station(f.downstairs)),
-      ]);
-      const dropped = await previewRoutingChange(tx, {
-        kind: "cell",
-        address: everyZone(f),
-        target: station(f.upstairs),
-        periods: [],
-      });
-      expect(summary(dropped.filter((move) => move.productId === f.mojito))).toEqual([
-        [f.mojito, f.terrace, station(f.downstairs), station(f.upstairs), [f.lunch]],
-      ]);
-      const kept = await previewRoutingChange(tx, {
-        kind: "cell",
-        address: everyZone(f),
-        target: station(f.upstairs),
-      });
-      expect(kept).toEqual([]);
-    }));
-
-  it("previews pinning a zone cell that leaves out an inherited Lunch line as a move during Lunch", async () =>
-    scoped(async (tx) => {
-      const f = await choicesFixture(tx);
-      await setRoutingCell(tx, everyZone(f), station(f.upstairs), [
-        line(f.lunch, station(f.downstairs)),
-      ]);
-      await setRoutingCell(tx, { row: productRow(f.bread), zoneId: null }, station(f.bar), [
-        line(f.brunch, station(f.downstairs)),
-      ]);
-      const moves = await previewRoutingChange(tx, {
-        kind: "cell",
-        address: terraceCell(f),
-        target: station(f.bar),
-        periods: [],
-      });
-      // Brunch, named only by Bread's cell, adds no copy of the untimed moves.
-      expect(
-        moves.map((move) => [move.productId, move.zoneId, move.from, move.to, move.periodIds]),
-      ).toEqual(
-        [f.daiquiri, f.variant, f.mojito].flatMap((productId) => [
-          [productId, f.terrace, station(f.upstairs), station(f.bar), null],
-          [productId, f.terrace, station(f.downstairs), station(f.bar), [f.lunch]],
-        ]),
-      );
-    }));
-
-  it("previews clearing a pinned zone cell whose parent has a Lunch line as a move during Lunch", async () =>
-    scoped(async (tx) => {
-      const f = await choicesFixture(tx);
-      await setRoutingCell(tx, everyZone(f), station(f.upstairs), [
-        line(f.lunch, station(f.downstairs)),
-      ]);
-      await setRoutingCell(tx, { row: productRow(f.bread), zoneId: null }, station(f.bar), [
-        line(f.brunch, station(f.downstairs)),
-      ]);
-      await setRoutingCell(tx, terraceCell(f), station(f.upstairs));
-      const moves = await previewRoutingChange(tx, {
-        kind: "cell",
-        address: terraceCell(f),
-        target: null,
-      });
-      expect(
-        moves.map((move) => [move.productId, move.zoneId, move.from, move.to, move.periodIds]),
-      ).toEqual(
-        [f.daiquiri, f.variant, f.mojito].map((productId) => [
-          productId,
-          f.terrace,
-          station(f.upstairs),
-          station(f.downstairs),
-          [f.lunch],
-        ]),
-      );
-    }));
-
-  it("lists an all-day move once, not again under a period another product's cell names", async () =>
-    scoped(async (tx) => {
-      const f = await choicesFixture(tx);
-      await setRoutingCell(tx, everyZone(f), station(f.upstairs), [
-        line(f.lunch, station(f.downstairs)),
-      ]);
-      const moves = await previewRoutingChange(tx, {
-        kind: "cell",
-        address: { row: { kind: "all" }, zoneId: f.terrace },
-        target: station(f.downstairs),
-      });
-      expect(
-        moves.map((move) => [move.productId, move.zoneId, move.from, move.to, move.periodIds]),
-      ).toEqual([[f.bread, f.terrace, station(f.bar), station(f.downstairs), null]]);
-    }));
-
-  it("lists a merged move's periods in the routing model's period order", async () =>
-    scoped(async (tx) => {
-      const f = await choicesFixture(tx);
-      // Whichever id sorts first runs later in the week, so id order and period order disagree.
-      const [late, early] = [f.lunch, f.staffLunch].sort();
-      await replaceMenuWeek(
-        tx,
-        f.department,
-        [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
-          weekday,
-          slots: [
-            { periodId: early!, startsAt: "11:00", endsAt: "12:00" },
-            { periodId: late!, startsAt: "12:00", endsAt: "13:00" },
-          ],
-        })),
-        new Date("2026-10-02T10:00:00Z"),
-        1,
-      );
-      const order = (await routingModel(tx, at)).periods
-        .map((period) => period.id)
-        .filter((id) => id === early || id === late);
-      expect(order).toEqual([early, late]);
-      await setRoutingCell(tx, everyZone(f), station(f.upstairs));
-      const moves = await previewRoutingChange(tx, {
-        kind: "cell",
-        address: everyZone(f),
-        target: station(f.upstairs),
-        periods: [line(late!, station(f.downstairs)), line(early!, station(f.downstairs))],
-      });
-      const mojito = moves.filter((move) => move.productId === f.mojito);
-      expect(mojito.map((move) => move.periodIds)).toEqual([order]);
-    }));
-
   it("orders periods by their earliest start across every season's week", async () =>
     scoped(async (tx) => {
       const f = await choicesFixture(tx);
@@ -4050,7 +2727,7 @@ it("A725 Routes station names use Spanish alphabetical order", async () => {
 });
 
 describe("folder routing previews", () => {
-  it("finds newly inherited period routes for products and variants without writing", async () =>
+  it("ignores period-only changes and shows a usual move once for the whole product without writing", async () =>
     scoped(async (tx) => {
       const f = await fixture(tx);
       await addProductToMenu(tx, { menuId: f.menu, productId: f.mojito });
@@ -4071,20 +2748,8 @@ describe("folder routing previews", () => {
         selection: { productIds: [], categoryIds: [f.cocktails] },
         to: f.food,
       });
-      expect(
-        preview.moves.map((move) => [
-          move.productId,
-          move.zoneId,
-          move.from,
-          move.to,
-          move.periodIds,
-        ]),
-      ).toEqual([
-        [f.variant, f.terrace, station(f.bar), station(f.terraceBar), [lunch]],
-        [f.mojito, f.terrace, station(f.bar), station(f.terraceBar), [lunch]],
-      ]);
-      expect(preview.moves[0]!.variantOf).toEqual({ productId: f.mojito, productName: "Mojito" });
-      expect(preview.periods).toEqual([{ id: lunch, name: "Lunch", departmentName: "Dining" }]);
+      expect(preview.moves).toEqual([]);
+      expect(preview.zoneCount).toBe(1);
       expect(preview.stations).toContainEqual({ id: f.terraceBar, name: "Terrace Bar" });
       expect(await loadRoutingRules(tx, null)).toEqual(before);
       await addProductToMenu(tx, { menuId: f.menu, productId: f.bread });
@@ -4093,17 +2758,26 @@ describe("folder routing previews", () => {
         selection: { productIds: [f.bread], categoryIds: [f.beer] },
         to: f.food,
       });
-      expect(direct.moves).toEqual([
+      expect(direct.moves).toEqual([]);
+      await setCategoryCell(tx, f.cocktails, noPrep);
+      const usual = await previewProductItemsRouting(tx, {
+        kind: "move",
+        selection: { productIds: [f.mojito], categoryIds: [] },
+        to: f.food,
+      });
+      expect(usual.moves).toEqual([
         expect.objectContaining({
-          productId: f.bread,
-          from: station(f.bar),
-          to: station(f.terraceBar),
-          periodIds: [lunch],
+          productId: f.mojito,
+          productName: "Mojito",
+          zoneId: f.terrace,
+          zoneName: "Terrace",
+          from: noPrep,
+          to: station(f.bar),
         }),
       ]);
     }));
 
-  it("compares changed extra category facts beside an unchanged dish and a top-level product move", async () =>
+  it("lists an extra on its own route only", async () =>
     scoped(async (tx) => {
       const f = await fixture(tx);
       const cheese = (
@@ -4133,11 +2807,8 @@ describe("folder routing previews", () => {
         selection: { productIds: [cheese], categoryIds: [f.beer] },
         to: null,
       });
-      expect(
-        preview.moves.map((move) => [move.productId, move.dish?.productId, move.from, move.to]),
-      ).toEqual([
-        [cheese, undefined, station(f.terraceBar), noPrep],
-        [cheese, f.mojito, station(f.terraceBar), station(f.bar)],
+      expect(preview.moves.map((move) => [move.productId, move.from, move.to])).toEqual([
+        [cheese, station(f.terraceBar), noPrep],
       ]);
     }));
 });
