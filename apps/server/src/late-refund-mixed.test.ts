@@ -523,7 +523,7 @@ it("filters and sorts the Bills list by what a late refund leaves a reopened bil
   await b.press("cut 2, card 10, day close, arrive, reopen");
   const { db } = at.venue;
   const { id: saleId } = db.select().from(sales).where(eq(sales.workingOrderId, b.id)).get()!;
-  const left = { workingOrderId: b.id, saleId, amount: 500, reason: "Left" };
+  const left = { workingOrderId: b.id, saleId, amount: 500, reason: "Left", reopenings: 1 };
   db.insert(unpaidDepartures)
     .values({ ...left, source: "business_day_close" })
     .run();
