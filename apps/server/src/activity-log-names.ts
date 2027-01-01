@@ -1,5 +1,8 @@
-import { inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import {
+  menus,
+  menuVersions,
+  products,
   roles,
   parties,
   statementChunks,
@@ -14,11 +17,15 @@ import { partyTablesName } from "@waitron/shared";
 import { readPartyTables } from "./orders-list.js";
 
 export async function activityNames(tx: Transaction, entries: readonly ActivityEntry[]) {
+  const productIds = new Set<string>();
+  const versions = new Set<string>();
   const answers = new Set<string>();
   const stations = new Set<string>();
   const zones = new Set<string>();
   const approvers = new Set<string>();
   for (const entry of entries) {
+    if (entry.kind === "product.takeaway_vat_corrected") productIds.add(entry.subjectId);
+    if (entry.kind === "menu_edition.rescheduled") versions.add(entry.subjectId);
     if (entry.kind === "party.allergy_answered") answers.add(entry.subjectId);
     if (entry.kind === "zone.closed_action_confirmed") zones.add(entry.subjectId);
     if (entry.kind === "station.closed_for_day" || entry.kind === "station.reopened") {
@@ -29,18 +36,30 @@ export async function activityNames(tx: Transaction, entries: readonly ActivityE
   }
 
   async function names(
-    table: typeof floorZones | typeof kitchenStations | typeof persons,
+    table: typeof products | typeof floorZones | typeof kitchenStations | typeof persons,
     ids: Set<string>,
   ) {
-    if (!ids.size) return new Map<string, string>();
+    const result = new Map<string, string>();
     const name = "displayName" in table ? table.displayName : table.name;
-    const rows = await tx
-      .select({ id: table.id, name })
-      .from(table)
-      .where(inArray(table.id, [...ids]));
-    return new Map(rows.map((row) => [row.id, row.name]));
+    for (const batch of statementChunks(table, [...ids])) {
+      const rows = await tx
+        .select({ id: table.id, name })
+        .from(table)
+        .where(inArray(table.id, batch));
+      for (const row of rows) result.set(row.id, row.name);
+    }
+    return result;
   }
 
+  const editions = new Map<string, string>();
+  for (const ids of statementChunks(menuVersions, [...versions])) {
+    const rows = await tx
+      .select({ id: menuVersions.id, name: menus.name })
+      .from(menuVersions)
+      .innerJoin(menus, eq(menus.id, menuVersions.menuId))
+      .where(inArray(menuVersions.id, ids));
+    for (const row of rows) editions.set(row.id, row.name);
+  }
   const tables = new Map<string, string>();
   const orders = new Map<string, number>();
   for (const ids of statementChunks(parties, [...answers])) {
@@ -73,6 +92,8 @@ export async function activityNames(tx: Transaction, entries: readonly ActivityE
     ? await tx.select({ id: roles.id, name: roles.name, builtInKey: roles.builtInKey }).from(roles)
     : [];
   return {
+    editions,
+    products: await names(products, productIds),
     accessRoles,
     tables,
     orders,

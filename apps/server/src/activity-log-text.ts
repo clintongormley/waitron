@@ -4,6 +4,8 @@ import {
   PERMISSION_LABELS,
   shownRoleName,
   formatAbsoluteDate,
+  formatAbsoluteTime,
+  formatPercent,
   formatMonthInSentence,
   formatDateRange,
   type SupportedLocale,
@@ -19,6 +21,24 @@ export function activityText(
 ) {
   const words = activityWords[locale];
   switch (entry.kind) {
+    case "product.takeaway_vat_corrected":
+      return {
+        group: "products",
+        sentence: words.vat(
+          names?.products.get(entry.subjectId) ?? words.product,
+          formatPercent(Number(entry.data.rate), locale),
+          formatAbsoluteDate(entry.data.from, locale),
+        ),
+      };
+    case "menu_edition.rescheduled":
+      return {
+        group: "products",
+        sentence: words.moved(
+          names?.editions.get(entry.subjectId) ?? words.menu,
+          formatAbsoluteTime(entry.data.from, locale, { timeZone }),
+          formatAbsoluteTime(entry.data.to, locale, { timeZone }),
+        ),
+      };
     case "person.email_changed":
       return {
         group: "staff",

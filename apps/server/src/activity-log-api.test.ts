@@ -1,3 +1,5 @@
+import { createMenu, addProductToMenu } from "@waitron/menu";
+import { publishWorkingMenu } from "./testing/publish-menu.js";
 import {
   seedKitchenStation,
   seedPerson,
@@ -8,6 +10,7 @@ import {
 import {
   CORE_MIGRATIONS,
   activityLog,
+  products,
   parties,
   partyTables,
   persons,
@@ -397,4 +400,41 @@ it("finds added and removed permissions by the label staff see, never by the sto
     { sentence, detail: "Added: Give cash refunds" },
   ]);
   expect((await (await get("search=sale.refund")).json()).total).toBe(0);
+});
+
+it("shows staff product names and both menu start times in the venue time zone", async () => {
+  const { get, personId } = await fixture();
+  await withTransaction(suite.db, async (tx) => {
+    const [product] = await tx
+      .insert(products)
+      .values({
+        unitPrice: 100,
+        name: "Lemonade",
+        customerName: { "en-GB": "Fresh lemonade" },
+        kitchenName: "Lemon",
+      })
+      .returning();
+    const menu = await createMenu(tx, { name: "Winter menu" });
+    await addProductToMenu(tx, { menuId: menu.id, productId: product!.id });
+    const version = await publishWorkingMenu(tx, menu.id);
+    await recordActivity(tx, {
+      kind: "product.takeaway_vat_corrected",
+      personId,
+      subjectId: product!.id,
+      data: { from: "2026-12-01", rate: "10.00", recordingId: "private" },
+    });
+    await recordActivity(tx, {
+      kind: "menu_edition.rescheduled",
+      personId,
+      subjectId: version,
+      data: { from: "2027-01-02T07:00:00Z", to: "2027-01-03T07:00:00Z" },
+    });
+  });
+  expect(await (await get("group=products")).json()).toMatchObject({
+    total: 2,
+    rows: [
+      { sentence: "Moved the start of Winter menu from 2 Jan 2027 08:00 to 3 Jan 2027 08:00" },
+      { sentence: "Corrected the takeaway VAT of Lemonade to 10% from 1 Dec 2026" },
+    ],
+  });
 });

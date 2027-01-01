@@ -1,6 +1,12 @@
 import type { SupportedLocale } from "@waitron/shared";
 
-const catalanStaff = {
+const catalanStaffAndProducts = {
+  product: "un producte",
+  menu: "una carta",
+  vat: (name: string, rate: string, date: string) =>
+    `IVA per emportar de ${name} corregit al ${rate} des del ${date}`,
+  moved: (name: string, from: string, to: string) =>
+    `Inici de ${name} canviat del ${from} al ${to}`,
   staffMember: "una persona",
   emailChanged: (who: string) => `Correu de ${who} canviat`,
   "access_role.created": (role: string) => `Rol ${role} creat`,
@@ -25,6 +31,12 @@ const catalanStaff = {
 
 export const activityWords = {
   "en-GB": {
+    product: "a product",
+    menu: "a menu",
+    vat: (name: string, rate: string, date: string) =>
+      `Corrected the takeaway VAT of ${name} to ${rate} from ${date}`,
+    moved: (name: string, from: string, to: string) =>
+      `Moved the start of ${name} from ${from} to ${to}`,
     staffMember: "a staff member",
     emailChanged: (who: string) => `Changed ${who}'s email`,
     "access_role.created": (role: string) => `Created the role ${role}`,
@@ -119,6 +131,12 @@ export const activityWords = {
     download: "Downloaded a backup",
   },
   "es-ES": {
+    product: "un producto",
+    menu: "una carta",
+    vat: (name: string, rate: string, date: string) =>
+      `IVA para llevar de ${name} corregido al ${rate} desde el ${date}`,
+    moved: (name: string, from: string, to: string) =>
+      `Inicio de ${name} cambiado del ${from} al ${to}`,
     staffMember: "una persona",
     emailChanged: (who: string) => `Correo de ${who} cambiado`,
     "access_role.created": (role: string) => `Rol ${role} creado`,
@@ -211,7 +229,7 @@ export const activityWords = {
     download: "Copia de seguridad descargada",
   },
   "ca-ES": {
-    ...catalanStaff,
+    ...catalanStaffAndProducts,
     guest: "Client",
     phone: "Des del seu mòbil",
     order: "comanda",
@@ -286,7 +304,7 @@ export const activityWords = {
     download: "Còpia de seguretat baixada",
   },
   "ca-ES-valencia": {
-    ...catalanStaff,
+    ...catalanStaffAndProducts,
     guest: "Client",
     phone: "Des del seu mòbil",
     order: "comanda",
@@ -361,6 +379,12 @@ export const activityWords = {
     download: "Còpia de seguretat baixada",
   },
   "gl-ES": {
+    product: "un produto",
+    menu: "unha carta",
+    vat: (name: string, rate: string, date: string) =>
+      `IVE para levar de ${name} corrixido ao ${rate} desde o ${date}`,
+    moved: (name: string, from: string, to: string) =>
+      `Inicio de ${name} cambiado do ${from} ao ${to}`,
     staffMember: "unha persoa",
     emailChanged: (who: string) => `Correo de ${who} cambiado`,
     "access_role.created": (role: string) => `Rol ${role} creado`,
