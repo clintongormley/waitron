@@ -21,7 +21,6 @@ export type OriginalReceiptPrint =
        */
       printerWithdrawn?: true;
       fallback?: InvoiceFallback;
-      handover?: { personId: string; confirmedAt: string };
     };
 /**
  * What an office printer can be holding an A4 for (`a4HoldCodes`, `packages/db`, pinned to this
@@ -167,13 +166,6 @@ export class InvoiceDeliveryApi extends CustomerChangeApi {
   getReceiptPrintStatus(workingOrderId: string): Promise<OriginalReceiptPrint> {
     return this.#request<OriginalReceiptPrint>(`/api/sales/${workingOrderId}/receipt`, "GET");
   }
-  confirmReceiptHandover(workingOrderId: string): Promise<OriginalReceiptPrint> {
-    return this.#request<OriginalReceiptPrint>(
-      `/api/sales/${workingOrderId}/receipt/handover`,
-      "POST",
-      {},
-    );
-  }
   retryReceipt(workingOrderId: string): Promise<{ jobId: string }> {
     return this.#request<{ jobId: string }>(
       `/api/sales/${workingOrderId}/receipt/retry`,
@@ -307,13 +299,6 @@ export class InvoiceDeliveryApi extends CustomerChangeApi {
   retryTransactionReceipt(saleId: string): Promise<{ jobId: string }> {
     return this.#request(
       `/api/transactions/${encodeURIComponent(saleId)}/receipt-print/retry`,
-      "POST",
-      {},
-    );
-  }
-  confirmTransactionReceiptHandover(saleId: string): Promise<OriginalReceiptPrint> {
-    return this.#request(
-      `/api/transactions/${encodeURIComponent(saleId)}/receipt-print/handover`,
       "POST",
       {},
     );

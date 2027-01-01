@@ -1419,6 +1419,19 @@ it("keeps the address Pay held when the refund leaves the bill open", async () =
   expect(emailed(api)).toEqual([["wo-4", ana]]);
 });
 
+it("keeps the address Pay held when a booking's correction goes out and the bill stays open", async () => {
+  const { el, api } = await openBooking({ requestEmailDelivery: answers({ status: "queued" }) });
+  holdFromPay(el);
+  await openRefund(el);
+  await typeAddress(el, eva);
+  await refundAndClose(el);
+  expect(receipts()).toEqual([toEva]);
+  expect(emailed(api)).toEqual([]);
+  const { viewOptions } = el as unknown as { viewOptions: TillApp["viewOptions"] };
+  await viewOptions.documentDelivery().printOwedReceipt("wo-4");
+  expect(emailed(api)).toEqual([["wo-4", ana]]);
+});
+
 it.each(["cash", "card"] as const)(
   "keeps the Counter order open without offering the booking address for a €10 guest %s refund",
   async (method) => {

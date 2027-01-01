@@ -116,7 +116,7 @@ export const basqueSettlement = {
   "invoice.receipt_instead_on": "Inprimatu hemen horren ordez: {printer}",
   "invoice.print_original": "Inprimatu jatorrizkoa",
   "invoice.check_print": "Egiaztatu inprimatze-egoera",
-  "invoice.print_done": "Inprimatu da. Eman jatorrizkoa bezeroari.",
+  "invoice.print_done": "Inprimatu da.",
   "invoice.print_failed": "Inprimatzeak huts egin du.",
   "invoice.print_failed_deleted":
     "Inprimagailua ezabatu da. Waitron ez da berriro saiatuko jatorrizkoa bertan inprimatzen.",
@@ -143,10 +143,6 @@ export const basqueSettlement = {
   "invoice.cancellation_may_not_be_delivered":
     "Baliteke baliogabetze-faktura entregatu gabe egotea",
   "invoice.cancellation_delivered": "Baliogabetze-faktura entregatuta",
-  "invoice.confirm_handover": "Jatorrizkoa bezeroari eman diot",
-  "invoice.handover_confirmed": "Bezeroari eman zaiola baieztatu da",
-  "invoice.print_completed": "Inprimatu da.",
-  "invoice.handover_failed": "Ezin izan da baieztatu bezeroari eman zaion.",
   "invoice.delivery_waiting_office": "Bulegoko inprimagailuaren zain.",
   "invoice.delivery_sending": "Faktura bidaltzen.",
   "invoice.delivery_sent_a4": "A4 formatuan inprimatuta.",

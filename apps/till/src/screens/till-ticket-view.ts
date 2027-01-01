@@ -14,6 +14,7 @@ import {
   isCorrectiveFullInvoice,
   deliveryWords,
   invoicePrintDestination,
+  invoicePrinted,
   originalEmailEnded,
   receiptEmailUnknown,
   receiptUndelivered,
@@ -578,15 +579,9 @@ export class TillTicketView extends LitElement {
       : this.originalReceiptPrint?.printerName;
   }
 
-  get #handoverConfirmed(): boolean {
-    return (
-      this.originalReceiptPrint?.status !== "not_queued" &&
-      Boolean(this.originalReceiptPrint?.handover)
-    );
-  }
-
   get #mayHaveArrived(): boolean {
     return (
+      !invoicePrinted(this) &&
       this.deliveries?.originalCompleted === false &&
       this.deliveries.history.some((attempt) => attempt.lateSuccess)
     );
@@ -603,12 +598,6 @@ export class TillTicketView extends LitElement {
     const receipt = !deliversAsFullInvoice(this.result);
     const words = ticketDeliveryWords(this, mayHaveArrived, this.autoRefreshDelivery);
     const currentStatus = status?.current?.status;
-    // A confirmed handover resolves doubt even if the delivery read predates it.
-    const doubtAnswered =
-      mayHaveArrived &&
-      this.#handoverConfirmed &&
-      (currentStatus === "failed" ||
-        (currentStatus === "unknown" && status?.current?.printerHold === null));
     const insteadPrinter = this.receiptCopiesOnly
       ? (this.#retainedReceiptPrinterName() ?? this.receiptEquipment?.resolved?.name)
       : undefined;
@@ -618,8 +607,7 @@ export class TillTicketView extends LitElement {
         : null;
     const askToCheck =
       mayHaveArrived &&
-      (currentStatus === "failed" || currentStatus === "unknown" || instead != null) &&
-      !this.#handoverConfirmed;
+      (currentStatus === "failed" || currentStatus === "unknown" || instead != null);
     const busy = this.deliveryBusy || this.originalReceiptBusy;
     const email = this.emailAction();
     const emailAgainId =
@@ -633,7 +621,7 @@ export class TillTicketView extends LitElement {
         ? deliveryWords(lastEmail, false)
         : undefined;
     return html`
-      ${words === undefined || doubtAnswered ? nothing : html`<p role="status" data-test="delivery-status">${words}</p>`}
+      ${words === undefined ? nothing : html`<p role="status" data-test="delivery-status">${words}</p>`}
       ${
         emailAddress === undefined
           ? nothing
@@ -741,11 +729,6 @@ export class TillTicketView extends LitElement {
       : nothing;
   }
 
-  protected get receiptNeedsHandover(): boolean {
-    const receipt = this.originalReceiptPrint;
-    return deliversAsFullInvoice(this.result) && receipt?.status === "done" && !receipt.handover;
-  }
-
   protected renderOriginalDelivery({
     includeRetry = false,
     showPrintReprint = false,
@@ -761,12 +744,13 @@ export class TillTicketView extends LitElement {
       : nothing;
     const receiptBusy = this.originalReceiptBusy || this.deliveryBusy;
     const delivered =
-      (notQueued && this.deliveries?.originalCompleted === true) || failedButDelivered;
+      invoicePrinted(this) ||
+      (notQueued && this.deliveries?.originalCompleted === true) ||
+      failedButDelivered;
     const uncertain =
       this.#mayHaveArrived || (attempt?.designation === "original" && attempt.status === "unknown");
     const warning =
       !delivered &&
-      !this.#handoverConfirmed &&
       (this.#mayHaveArrived ||
         (failedReceipt && !failedButSuperseded) ||
         receiptUndelivered(this) ||
@@ -780,12 +764,7 @@ export class TillTicketView extends LitElement {
       notQueued && !this.originalReceiptReadFailed && this.closingQueuesOriginal();
     // Make it a full invoice's line already says where the invoice is; "not delivered" beside it
     // reads as a fault.
-    const lineSaysIt =
-      this.fullInvoiceLine !== "" &&
-      !warning &&
-      !delivered &&
-      !uncertain &&
-      !this.#handoverConfirmed;
+    const lineSaysIt = this.fullInvoiceLine !== "" && !warning && !delivered && !uncertain;
     if (closingPrints && !deliversAsFullInvoice(this.result)) return this.renderDelivery();
     const statusShown = printStatusShown(this, this.printAgainOn, failedButSuperseded);
     return html`
@@ -806,7 +785,7 @@ export class TillTicketView extends LitElement {
                 deliversAsFullInvoice(this.result) && !lineSaysIt
                   ? html`<p role="status">
                       <strong
-                        >${this.#handoverConfirmed ? t("invoice.handover_confirmed") : t(`invoice.${isCorrectiveFullInvoice(this.result) ? (this.result!.cancellation ? "cancellation_" : "corrective_") : ""}${delivered ? "delivered" : uncertain ? "may_not_be_delivered" : "not_delivered"}`)}</strong
+                        >${t(`invoice.${isCorrectiveFullInvoice(this.result) ? (this.result!.cancellation ? "cancellation_" : "corrective_") : ""}${delivered ? "delivered" : uncertain ? "may_not_be_delivered" : "not_delivered"}`)}</strong
                       >
                     </p>`
                   : nothing
@@ -829,17 +808,6 @@ export class TillTicketView extends LitElement {
                     )
               }
               ${retryFirst ? retry : nothing} ${this.renderDelivery()}
-              ${
-                this.receiptNeedsHandover
-                  ? html`<wt-button
-                      variant="primary"
-                      data-test="confirm-handover"
-                      ?disabled=${receiptBusy}
-                      @click=${() => this.dispatchEvent(new CustomEvent("confirm-handover", { bubbles: true, composed: true }))}
-                      >${t("invoice.confirm_handover")}</wt-button
-                    >`
-                  : nothing
-              }
               ${
                 closingPrints ||
                 this.autoRefreshDelivery ||

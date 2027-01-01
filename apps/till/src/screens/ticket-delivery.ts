@@ -106,13 +106,20 @@ export function failedPrintSuperseded(ticket: TicketOriginal): boolean {
   );
 }
 
-/** Whether a receipt's original has gone out since its latest attempt failed or ended unknown, so
- * that neither is said any more. A full invoice still says so. */
-export function receiptWentOutSince({ result, deliveries }: TicketOriginal): boolean {
-  const current = deliveries?.current;
+/** Whether a full invoice's original has printed: the printer accepted it. */
+export function invoicePrinted({ result, originalReceiptPrint }: TicketOriginal): boolean {
+  return deliversAsFullInvoice(result) && originalReceiptPrint?.status === "done";
+}
+
+/** Whether the original has gone out since its latest attempt failed or ended unknown, so that
+ * neither is said any more. A full invoice still says so of a page an office printer holds, which
+ * may come out as a second original. */
+export function receiptWentOutSince(ticket: TicketOriginal): boolean {
+  const current = ticket.deliveries?.current;
   return (
-    !deliversAsFullInvoice(result) &&
-    deliveries?.originalCompleted === true &&
+    (deliversAsFullInvoice(ticket.result)
+      ? invoicePrinted(ticket) && !(current?.status === "unknown" && current.printerHold !== null)
+      : ticket.deliveries?.originalCompleted === true) &&
     current?.designation === "original" &&
     (current.status === "failed" || current.status === "unknown")
   );

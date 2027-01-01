@@ -414,7 +414,6 @@ export class TillSettlementDocumentDialog extends TillTicketView {
     text: string;
     state?: "done" | "failed" | "pending" | "options" | "loading" | "unread";
   } {
-    if (this.receiptNeedsHandover) return { text: t("invoice.print_done") };
     const original = this.deliveries?.history.find(
       (attempt) => attempt.designation === "original" && attempt.status === "sent",
     );
@@ -501,7 +500,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
       ${
         state !== "done" &&
         state !== "pending" &&
-        (this.canPrintReceipt || this.receiptNeedsHandover || this.emailAction() !== null)
+        (this.canPrintReceipt || this.emailAction() !== null)
           ? html`<wt-button
               variant="link"
               class="receipt-status"

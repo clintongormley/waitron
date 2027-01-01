@@ -374,28 +374,18 @@ describe.each(["light", "dark"] as const)("till-ticket-view a11y (%s theme)", (t
     await expectNoA11yViolations(host);
   });
 
-  it.each([false, true])(
-    "has no violations with F1 handover confirmed=%s and no printing capability",
-    async (confirmed) => {
-      const { host } = await mountWidget<TillTicketView>(
-        "till-ticket-view",
-        {
-          result: { ...result, invoiceType: "F1" },
-          canPrintReceipt: false,
-          originalReceiptPrint: {
-            status: "done",
-            jobId: "original",
-            canRetry: false,
-            ...(confirmed
-              ? { handover: { personId: "staff", confirmedAt: "2026-08-05T12:40:00.000Z" } }
-              : {}),
-          },
-        },
-        theme,
-      );
-      await expectNoA11yViolations(host);
-    },
-  );
+  it("has no violations with a printed F1 and no printing capability", async () => {
+    const { host } = await mountWidget<TillTicketView>(
+      "till-ticket-view",
+      {
+        result: { ...result, invoiceType: "F1" },
+        canPrintReceipt: false,
+        originalReceiptPrint: { status: "done", jobId: "original", canRetry: false },
+      },
+      theme,
+    );
+    await expectNoA11yViolations(host);
+  });
 
   it.each(
     deliveryStates.flatMap((state) =>

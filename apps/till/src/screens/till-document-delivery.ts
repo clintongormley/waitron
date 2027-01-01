@@ -13,7 +13,6 @@ import { codeMessage } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
 import type { CounterError } from "../state/counter-error.js";
 import { resendUnanswered } from "../state/draft-request.js";
-import { counterError } from "../state/refusal-errors.js";
 import { reprintErrorKey } from "../state/sale-refusals.js";
 import { UnprintedReceipts, type BillPlace } from "../state/unprinted-receipts.js";
 import type {
@@ -885,37 +884,6 @@ export class TillDocumentDelivery {
       invoiceDeliveryRefusal: refusal.code === undefined ? {} : { code: refusal.code },
     });
   };
-
-  async confirmReceiptHandover(): Promise<void> {
-    const target = this.ticketDeliveryTarget();
-    const print = this.#view.originalReceiptPrint;
-    if (
-      target === undefined ||
-      !deliversAsFullInvoice(this.callbacks.result()) ||
-      print?.status !== "done" ||
-      print.handover !== undefined ||
-      this.#view.originalReceiptBusy ||
-      this.#view.invoiceDeliveryBusy
-    )
-      return;
-    const session = this.callbacks.operatorSession();
-    const visit = this.#receiptPrintVisit;
-    this.#update({ originalReceiptBusy: true });
-    this.callbacks.reportError(undefined);
-    try {
-      const confirmed = await (target.transaction
-        ? this.callbacks.api().confirmTransactionReceiptHandover(target.id)
-        : this.callbacks.api().confirmReceiptHandover(target.id));
-      if (!this.#ticketIsCurrent(target, session, visit)) return;
-      this.#update({ originalReceiptPrint: confirmed });
-    } catch (error) {
-      if (this.#ticketIsCurrent(target, session, visit))
-        this.callbacks.reportError(counterError(error, "invoice.handover_failed"));
-    } finally {
-      if (this.#ticketIsCurrent(target, session, visit))
-        this.#update({ originalReceiptBusy: false });
-    }
-  }
 
   async onPrintReceipt(
     retry = false,
