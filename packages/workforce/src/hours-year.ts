@@ -232,7 +232,8 @@ export function yearHours(input: {
       if (month > until) return 0;
       const eligible = parts.filter((part) => part.allowanceMinutes !== 0);
       if (!eligible.length) return 0;
-      return input.extraWorked?.get(month)?.counted ?? Math.max(0, sum(eligible, difference));
+      const extras = input.extraWorked?.get(month);
+      return extras?.projected ?? extras?.counted ?? Math.max(0, sum(eligible, difference));
     });
 
   const holidayDays = Math.max(0, holidays.left);

@@ -512,14 +512,15 @@ export function runTotals(
     ),
   };
   const owed = hoursOwed(input, extraWorked);
-  // Open months count only hours already worked. Payroll has yet to settle them.
+  // Only the Hours warning includes published shifts. Year counts work already done.
   let short = sum(owed.makeUp, (entry) => entry.minutes);
   for (const { month, parts } of counted) {
     if (extraWorked.has(month)) continue;
     const worked = sum(parts, (part) => difference({ ...part, rotaMinutes: 0 }));
     const over = Math.max(0, worked - short);
+    const projected = Math.max(0, sum(parts, difference) - short);
     short = Math.max(0, short - worked);
-    extraWorked.set(month, { over, counted: over });
+    extraWorked.set(month, { over, counted: over, projected });
   }
   return {
     extraWorked,

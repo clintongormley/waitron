@@ -18,7 +18,7 @@ export interface MonthPart {
   rotaMinutes: number;
   contractMinutes: number;
 }
-export type MonthlyExtras = Map<string, { over: number; counted: number }>;
+export type MonthlyExtras = Map<string, { over: number; counted: number; projected?: number }>;
 
 export interface OwedMonth {
   /** "2026-12" */

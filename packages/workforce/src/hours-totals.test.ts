@@ -864,6 +864,35 @@ describe("the year", () => {
     return people[0]!;
   }
 
+  it.each([
+    [60, false],
+    [80, true],
+  ] as const)(
+    "with %i hours, warns in Hours when the published rota crosses the limit while Year keeps worked hours",
+    async (hours, past) => {
+      const { personId } = await counted({
+        from: "2026-01-01",
+        figures: { yearToleranceBasisPoints: 100 },
+      });
+      await work(personId, "2026-01-01", "177:49");
+      await close("2026-01");
+      await work(personId, "2026-02-01", "90");
+      const february = () => totals(personId, "2026-02", at("2026-02-15"));
+
+      for (let day = 16; day < 16 + hours / 10; day++) {
+        await plan(personId, `2026-02-${day}`, "09:00", "19:15");
+      }
+      await publish("2026-02-16", "2026-02-23");
+      const projected = await february();
+      expect(projected.month.rotaMinutes).toBe(mins(String(hours)));
+      expect(await rotaYear("2026-02-15")).toMatchObject({
+        extraMinutes: mins("14"),
+        limitMinutes: mins("18"),
+      });
+      expect(projected.runs[0]!.year.past).toBe(past);
+    },
+  );
+
   it("frees paid allowance in both the Rota year and Hours", async () => {
     const { personId, employmentId } = await counted({
       from: "2026-01-01",
