@@ -125,8 +125,8 @@ export function normalized(table: string, row: ReturnRow, pendingRefund = false)
  * correction of the same invoice is back, of the same amount or leaving no refund of that invoice
  * uncorrected; nothing else ties the two. This box can hold that refund as a late one of the request it
  * counted as failed. `refunds` came in this batch, and one of them this box completed too is recorded
- * for the batches after it. A late refund's correction is closed instead when the corrections back
- * leave nothing of its invoice to correct. */
+ * for the batches after it. A late refund's correction not ended so is closed once any correction of
+ * its invoice is back. */
 export function endCorrectionsFiledThere(tx: Transaction, refunds: ReturnRow[], now: Date) {
   const completed = refunds.filter(({ state }) => state === "completed").map(({ id }) => id);
   const came = sql`(select value from json_each(${JSON.stringify(completed)}))`;
@@ -157,7 +157,8 @@ export function endCorrectionsFiledThere(tx: Transaction, refunds: ReturnRow[], 
   tx.run(sql`update invoice_corrections
     set state = 'closed', ended_by = requested_by, ended_at = ${now.toISOString()}
     where state = 'open'
-      and (select sum(o.total) from sales o where o.id = ${original} or ${correctivesOf(sql`o`, original)}) = 0
+      and exists (select 1 from sales o join returned_rows b on b.row_id = o.id
+        where ${correctivesOf(sql`o`, original)})
       and exists (select 1 from invoice_correction_refunds l join refunds r on r.id = l.tender_refund_id
         where l.invoice_correction_id = invoice_corrections.id and r.late_refund_of is not null)`);
 }

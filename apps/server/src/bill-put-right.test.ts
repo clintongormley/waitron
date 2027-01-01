@@ -505,13 +505,19 @@ const cashWhileUnlisted: Step = async (box, billId) => {
 };
 const cashThere = steps(countFailed, cashWhileUnlisted, print);
 const foundHere = steps(countFailed, checkRefunds);
-it.each<[string, Step, string]>([
+const paidOrNot = [
   ["once its 10.00 is paid", pay("10.00"), "0.00"],
   ["unpaid, still asking 10.00", print, "10.00"],
-])(
-  "closes a bill whose deposit went back in cash there and by card with 20.00 filed: %s",
-  async (_, finish, owed) => {
-    const { box, billId } = await switched({ ...lateWine, there: cashThere, here: foundHere });
+] as const;
+it.each(
+  ["10.00", "15.00", "20.00"].flatMap((deposit) =>
+    paidOrNot.map((row) => [deposit, ...row] as const),
+  ),
+)(
+  "closes a bill whose %s deposit gave 10.00 back in cash there and by card with 20.00 filed: %s",
+  async (deposit, _, finish, owed) => {
+    const bill = { ...lateWine, deposit, there: cashThere, here: foundHere };
+    const { box, billId } = await switched(bill);
     await answerNotPaid(box, billId);
     expect(await money(box, billId)).toBe("open 20.00, 10.00 owed, 0.00 over");
     await finish(box, billId);
@@ -525,11 +531,8 @@ it.each<[string, Step, string]>([
   },
 );
 
-it.each<[string, Partial<Parameters<typeof switched>[0]>]>([
-  ["5.00 of its receipt still stands", { deposit: "15.00" }],
-  ["the card company has not answered", { here: undefined }],
-])("leaves the correction of a deposit's late refund open when %s", async (_, bill) => {
-  const { box } = await switched({ ...lateWine, there: cashThere, here: foundHere, ...bill });
+it("leaves the correction of a deposit's late refund open when the card company has not answered", async () => {
+  const { box } = await switched({ ...lateWine, there: cashThere });
   const open = box.venue.db.all(sql`select id from invoice_corrections where state = 'open'`);
   expect(open).toHaveLength(1);
 });
