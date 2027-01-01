@@ -762,16 +762,16 @@ export const ALERT_MESSAGES: Readonly<
       "El servidor no ha pogut actualitzar la còpia xifrada de les seues claus i ajustos que guarda amb les teues dades. Un servidor reconstruït des de la ubicació de la còpia de seguretat podria tornar amb claus i ajustos desactualitzats, o sense si no s’han guardat mai. {errorCode:sealed_state}",
   },
   "backup.recovery_pack_not_received": {
-    en: "The recovery pack has not been downloaded, printed or copied. You need it to open your backups.",
-    es: "El paquete de recuperación no se ha descargado, impreso ni copiado. Lo necesitas para abrir tus copias de seguridad.",
+    en: "The recovery pack hasn't been downloaded, printed or copied. You need the recovery pack to open your backups on another box. Download a new recovery pack from Overview.",
+    es: "El paquete de recuperación no se ha descargado, impreso ni copiado. Necesitas el paquete de recuperación para abrir tus copias en otro servidor. Descarga un paquete de recuperación nuevo desde Resumen.",
     "eu-ES":
-      "Berreskuratze-paketea ez da deskargatu, inprimatu edo kopiatu. Segurtasun-kopiak irekitzeko behar duzu.",
+      "Berreskuratze-paketea ez da deskargatu, inprimatu edo kopiatu. Berreskuratze-paketea behar duzu segurtasun-kopiak beste zerbitzari batean irekitzeko. Deskargatu berreskuratze-pakete berri bat Laburpena orritik.",
     "gl-ES":
-      "O paquete de recuperación non se descargou, imprimiu nin copiou. Necesítalo para abrir as copias de seguridade.",
+      "O paquete de recuperación non se descargou, imprimiu nin copiou. Necesitas o paquete de recuperación para abrir as copias noutro servidor. Descarga un paquete de recuperación novo desde Resumo.",
     "ca-ES":
-      "El paquet de recuperació no s’ha descarregat, imprès ni copiat. El necessites per obrir les còpies de seguretat.",
+      "El paquet de recuperació no s’ha descarregat, imprès ni copiat. Necessites el paquet de recuperació per obrir les còpies en un altre servidor. Descarrega un paquet de recuperació nou des de Visió general.",
     "ca-ES-valencia":
-      "El paquet de recuperació no s’ha descarregat, imprés ni copiat. El necessites per a obrir les còpies de seguretat.",
+      "El paquet de recuperació no s’ha descarregat, imprés ni copiat. Necessites el paquet de recuperació per a obrir les còpies en un altre servidor. Descarrega un paquet de recuperació nou des de Visió general.",
   },
   "storage.space_low": {
     en: "The box has {freeBytes:bytes} of disk space left. Everything still works, but if it fills up nothing can be saved. See what is using it on the Box status page.",

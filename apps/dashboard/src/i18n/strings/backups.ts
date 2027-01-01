@@ -106,11 +106,11 @@ export const catalanBackups = {
   "backup.front.running": "S’està fent la còpia…",
   "backup.front.started": "Inici: {time}",
   "backup.front.print": "Imprimeix",
-  "backup.front.pack_made": "Fet el {date}",
-  "backup.front.pack_not_made": "Encara no n’hi ha",
+  "backup.front.pack_made": "Generat el {date}",
+  "backup.front.pack_not_made": "Encara no s’ha generat",
   "backup.front.pack_out_of_date": "No està al dia",
   "backup.front.pack_keep":
-    "Les còpies més antigues només s’obren amb els paquets anteriors al {date}.",
+    "Les còpies desades abans del {date} només s’obren amb un paquet de recuperació anterior a aquesta data.",
   "backup.front.more": "Més",
   "backup.fault.up_to_date.first": "Còpies al dia",
   "backup.fault.copy_up_to_date.first": "Còpia en directe al dia",
@@ -181,11 +181,20 @@ export const catalanBackups = {
   "backup.fault.stream_behind_spare.first":
     "La còpia al servidor de reserva porta {seconds} segons de retard",
   "backup.fault.older_key.first":
-    "Les còpies del servidor encara fan servir la clau de les còpies anterior a l’últim canvi",
+    "Les còpies encara fan servir la clau anterior perquè aquest servidor no ha pogut carregar la nova",
   "backup.fault.no_master_key.first": "No hi ha clau mestra",
-  "backup.fault.pack_copies.reason": "No diu on són ara les teves còpies.",
-  "backup.fault.pack_cloud.reason": "No té el codi QR de Waitron Cloud.",
-  "backup.fault.pack_unreadable.reason": "El servidor no pot llegir on són ara les teves còpies.",
+  "backup.fault.pack_copies.reason":
+    "Les ubicacions de les còpies han canviat des que es va generar aquest paquet de recuperació. Aquest paquet encara obre les teves còpies, però pot ser que no indiqui les ubicacions actuals. Imprimeix un paquet de recuperació actualitzat.",
+  "backup.fault.pack_cloud.reason":
+    "Aquest paquet de recuperació no conté el codi QR per posar en marxa el local a Waitron Cloud. Imprimeix un paquet de recuperació actualitzat.",
+  "backup.fault.pack_unreadable.reason":
+    "Aquest servidor no ha pogut llegir els ajustos desats de les còpies i no pot comprovar si aquest paquet de recuperació indica les ubicacions correctes. Aquest paquet encara obre les teves còpies. Torna a desar els ajustos de les còpies per solucionar-ho.",
+  "backup.fault.older_key.reason":
+    "Les còpies es continuen desant. Reinicia aquest servidor o torna a desar els ajustos de les còpies programades per carregar la clau nova.",
+  "backup.fault.pack_not_received.reason":
+    "Necessites el paquet de recuperació per obrir les còpies en un altre servidor. Descarrega un paquet de recuperació nou des de Visió general.",
+  "go_live.pack_not_received":
+    "El paquet de recuperació no s’ha descarregat, imprès ni copiat. El necessites per obrir les còpies de seguretat.",
   "backup.fault.pack_not_received.first":
     "El paquet de recuperació no s’ha descarregat, imprès ni copiat",
   "backup.fault.sealed_state.first":
@@ -406,8 +415,22 @@ export const valencianBackups = {
     "Este servidor no hi pot contactar o el servidor de reserva el rebutja.",
   "backup.fault.stream_paused_spare.reason":
     "Ha passat tant de temps sense que este servidor hi poguera contactar que ha deixat de copiar per protegir el disc.",
-  "backup.fault.pack_copies.reason": "No diu on estan ara les teues còpies.",
-  "backup.fault.pack_unreadable.reason": "El servidor no pot llegir on estan ara les teues còpies.",
+  "backup.fault.pack_copies.reason":
+    "Les ubicacions de les còpies han canviat des que es va generar este paquet de recuperació. Este paquet encara obre les teues còpies, però pot ser que no indique les ubicacions actuals. Imprimix un paquet de recuperació actualitzat.",
+  "backup.fault.pack_unreadable.reason":
+    "Este servidor no ha pogut llegir els ajustos guardats de les còpies i no pot comprovar si este paquet de recuperació indica les ubicacions correctes. Este paquet encara obre les teues còpies. Torna a guardar els ajustos de les còpies per a solucionar-ho.",
+  "backup.front.pack_keep":
+    "Les còpies guardades abans del {date} només s’obren amb un paquet de recuperació anterior a esta data.",
+  "backup.fault.pack_cloud.reason":
+    "Este paquet de recuperació no conté el codi QR per a posar en marxa el local a Waitron Cloud. Imprimix un paquet de recuperació actualitzat.",
+  "backup.fault.older_key.first":
+    "Les còpies encara fan servir la clau anterior perquè este servidor no ha pogut carregar la nova",
+  "backup.fault.older_key.reason":
+    "Les còpies es continuen guardant. Reinicia este servidor o torna a guardar els ajustos de les còpies programades per a carregar la clau nova.",
+  "backup.fault.pack_not_received.reason":
+    "Necessites el paquet de recuperació per a obrir les còpies en un altre servidor. Descarrega un paquet de recuperació nou des de Visió general.",
+  "go_live.pack_not_received":
+    "El paquet de recuperació no s’ha descarregat, imprés ni copiat. El necessites per a obrir les còpies de seguretat.",
   "backup.fault.pack_not_received.first":
     "El paquet de recuperació no s’ha descarregat, imprés ni copiat",
   "backup.fault.sealed_state.first":

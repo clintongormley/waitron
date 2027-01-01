@@ -493,7 +493,10 @@ export function packAction(
 function keyFaults(pack: RecoveryPackStatus, noKey: string | null): Fault[] {
   return [
     ...(noKey !== null && pack.backupKey === null ? [amber(noKey, "open_keys")] : []),
-    ...when(pack.backupsUseOlderKey, amber(first("older_key"), "open_keys")),
+    ...when(
+      pack.backupsUseOlderKey,
+      amber(`${first("older_key")}. ${why("older_key")}`, "open_keys"),
+    ),
     ...when(
       onOldMasterKey(pack),
       amber(withoutStop(t("recovery_pack.backup_key_old_master_key")), "open_keys"),
@@ -514,7 +517,7 @@ function otherAlert({ code, params, severity }: Told): Fault {
   const tell = severity === "error" ? red : amber;
   // The alerts screen only leads back here.
   if (code === "backup.recovery_pack_not_received")
-    return tell(first("pack_not_received"), "make_master_key");
+    return tell(`${first("pack_not_received")}. ${why("pack_not_received")}`, "make_master_key");
   if (name) return ofCopy(tell(first(name), "open_alerts"));
   return tell(withoutStop(alertMessage(code, params, currentLocale())), "open_alerts");
 }

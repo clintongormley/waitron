@@ -188,7 +188,7 @@ describe("each block's first line and its button", () => {
       "new key not loaded",
       "backups",
       "warning",
-      "The box's backups still use the backup key from before the last change",
+      "Backups still use the old backup key because this box couldn't load the new one. Backups are still being saved. Restart this box, or save the scheduled backup settings again, to load the new backup key.",
       "open_keys",
     ],
     [
@@ -245,7 +245,7 @@ describe("each block's first line and its button", () => {
     setLocale(locale);
     const code = "backup.recovery_pack_not_received";
     const found = front({ alerts: [alert(code)] });
-    const says = alertMessage(code, {}, locale).split(". ")[0];
+    const says = alertMessage(code, {}, locale);
     expect(line(found)).toEqual(["danger", says, "make_master_key"]);
     expect(filled(found)).toEqual(["make_master_key"]);
   });
@@ -856,8 +856,10 @@ describe("the live backup's row", () => {
 });
 
 describe("the recovery pack's row", () => {
-  const COPIES = "It does not say where your copies are now.";
-  const CLOUD = "It has no Waitron Cloud QR code.";
+  const COPIES =
+    "The backup locations have changed since this recovery pack was generated. This recovery pack still opens your backups, but may not list the current locations. Print an updated recovery pack.";
+  const CLOUD =
+    "This recovery pack doesn't contain the QR code for starting your venue in Waitron Cloud. Print an updated recovery pack.";
   it.each<[string, Partial<RecoveryPackStatus>, object]>([
     ["never made", { latest: null }, { madeAt: null, badge: null, reason: null }],
     [
@@ -868,7 +870,11 @@ describe("the recovery pack's row", () => {
     [
       "with places the box cannot read",
       { copiesChanged: null },
-      { badge: null, reason: "The box cannot read where your copies are now." },
+      {
+        badge: null,
+        reason:
+          "This box couldn't read the saved backup settings, so it can't check that this recovery pack lists the correct backup locations. This recovery pack still opens your backups. Save the backup settings again to fix this.",
+      },
     ],
     [
       "with an earlier key to keep",

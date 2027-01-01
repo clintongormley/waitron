@@ -276,7 +276,8 @@ const refundAlert: AlertView = {
   since: "2026-12-14T12:00:00.000Z",
   area: "payments",
 };
-const PACK_TEXT = "The recovery pack has not been downloaded, printed or copied.";
+const PACK_TEXT =
+  "The recovery pack hasn't been downloaded, printed or copied. You need the recovery pack to open your backups on another box. Download a new recovery pack from Overview.";
 
 /** The restaurant's new pack page, with the missing pack's alert raised since it opened. */
 async function onPackPage() {

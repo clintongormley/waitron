@@ -127,10 +127,11 @@ export const galicianBackups = {
   "backup.front.running": "Facendo a copia…",
   "backup.front.started": "Inicio: {time}",
   "backup.front.print": "Imprime",
-  "backup.front.pack_made": "Creado o {date}",
-  "backup.front.pack_not_made": "Aínda non hai",
+  "backup.front.pack_made": "Xerado o {date}",
+  "backup.front.pack_not_made": "Aínda non se xerou",
   "backup.front.pack_out_of_date": "Non está ao día",
-  "backup.front.pack_keep": "As copias máis antigas só se abren cos paquetes anteriores ao {date}.",
+  "backup.front.pack_keep":
+    "As copias gardadas antes do {date} só se abren cun paquete de recuperación anterior a esa data.",
   "backup.front.more": "Máis",
   "backup.fault.up_to_date.first": "Copias ao día",
   "backup.fault.copy_up_to_date.first": "Copia en directo ao día",
@@ -202,11 +203,20 @@ export const galicianBackups = {
   "backup.fault.stream_behind_spare.first":
     "A copia no servidor de reserva leva {seconds} segundos de atraso",
   "backup.fault.older_key.first":
-    "As copias de seguridade seguen usando a chave anterior ao último cambio",
+    "As copias seguen usando a chave anterior porque este servidor non puido cargar a nova",
   "backup.fault.no_master_key.first": "Non hai chave mestra",
-  "backup.fault.pack_copies.reason": "Non di onde están agora as túas copias.",
-  "backup.fault.pack_cloud.reason": "Fáltalle o código QR de Waitron Cloud.",
-  "backup.fault.pack_unreadable.reason": "O servidor non pode ler onde están agora as túas copias.",
+  "backup.fault.pack_copies.reason":
+    "As localizacións das copias cambiaron desde que se xerou este paquete de recuperación. Este paquete segue abrindo as túas copias, pero pode que non indique as localizacións actuais. Imprime un paquete de recuperación actualizado.",
+  "backup.fault.pack_cloud.reason":
+    "Este paquete de recuperación non contén o código QR para poñer en marcha o local en Waitron Cloud. Imprime un paquete de recuperación actualizado.",
+  "backup.fault.pack_unreadable.reason":
+    "Este servidor non puido ler os axustes gardados das copias e non pode comprobar se este paquete de recuperación indica as localizacións correctas. Este paquete segue abrindo as túas copias. Volve gardar os axustes das copias para solucionalo.",
+  "backup.fault.older_key.reason":
+    "As copias séguense gardando. Reinicia este servidor ou volve gardar os axustes das copias programadas para cargar a chave nova.",
+  "backup.fault.pack_not_received.reason":
+    "Necesitas o paquete de recuperación para abrir as copias noutro servidor. Descarga un paquete de recuperación novo desde Resumo.",
+  "go_live.pack_not_received":
+    "O paquete de recuperación non se descargou, imprimiu nin copiou. Necesítalo para abrir as copias de seguridade.",
   "backup.fault.pack_not_received.first":
     "O paquete de recuperación non se descargou, imprimiu nin copiou",
   "backup.fault.sealed_state.first":

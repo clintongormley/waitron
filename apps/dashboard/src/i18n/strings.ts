@@ -3333,10 +3333,11 @@ export const en = {
   "backup.front.running": "Backing up…",
   "backup.front.started": "Started: {time}",
   "backup.front.print": "Print",
-  "backup.front.pack_made": "Made {date}",
-  "backup.front.pack_not_made": "Not made yet",
+  "backup.front.pack_made": "Generated {date}",
+  "backup.front.pack_not_made": "Not generated yet",
   "backup.front.pack_out_of_date": "Out of date",
-  "backup.front.pack_keep": "Older backups open only with the packs from before {date}.",
+  "backup.front.pack_keep":
+    "Backups saved before {date} only open with a recovery pack from before that date.",
   "backup.front.more": "More",
   "backup.fault.up_to_date.first": "Backups up to date",
   "backup.fault.copy_up_to_date.first": "Live backup up to date",
@@ -3403,13 +3404,22 @@ export const en = {
   "backup.fault.stream_behind.reason": "Your most recent sales are not in it yet.",
   "backup.fault.stream_behind_spare.first": "The copy on the spare box is {seconds} seconds behind",
   "backup.fault.older_key.first":
-    "The box's backups still use the backup key from before the last change",
+    "Backups still use the old backup key because this box couldn't load the new one",
   "backup.fault.no_master_key.first": "No master key",
-  "backup.fault.pack_copies.reason": "It does not say where your copies are now.",
-  "backup.fault.pack_cloud.reason": "It has no Waitron Cloud QR code.",
-  "backup.fault.pack_unreadable.reason": "The box cannot read where your copies are now.",
+  "backup.fault.pack_copies.reason":
+    "The backup locations have changed since this recovery pack was generated. This recovery pack still opens your backups, but may not list the current locations. Print an updated recovery pack.",
+  "backup.fault.pack_cloud.reason":
+    "This recovery pack doesn't contain the QR code for starting your venue in Waitron Cloud. Print an updated recovery pack.",
+  "backup.fault.pack_unreadable.reason":
+    "This box couldn't read the saved backup settings, so it can't check that this recovery pack lists the correct backup locations. This recovery pack still opens your backups. Save the backup settings again to fix this.",
+  "backup.fault.older_key.reason":
+    "Backups are still being saved. Restart this box, or save the scheduled backup settings again, to load the new backup key.",
+  "backup.fault.pack_not_received.reason":
+    "You need the recovery pack to open your backups on another box. Download a new recovery pack from Overview.",
+  "go_live.pack_not_received":
+    "The recovery pack has not been downloaded, printed or copied. You need it to open your backups.",
   "backup.fault.pack_not_received.first":
-    "The recovery pack has not been downloaded, printed or copied",
+    "The recovery pack hasn't been downloaded, printed or copied",
   "backup.fault.sealed_state.first":
     "The box could not update the locked copy of its own keys and settings that it keeps with your data",
   "backup.fault.old_copies_kept.first": "Your backup location is not being tidied",
@@ -9070,11 +9080,11 @@ export const es: Record<StringKey, string> = {
   "backup.front.running": "Haciendo la copia…",
   "backup.front.started": "Inicio: {time}",
   "backup.front.print": "Imprimir",
-  "backup.front.pack_made": "Hecho el {date}",
-  "backup.front.pack_not_made": "Todavía no hay",
+  "backup.front.pack_made": "Generado el {date}",
+  "backup.front.pack_not_made": "Todavía no se ha generado",
   "backup.front.pack_out_of_date": "No está al día",
   "backup.front.pack_keep":
-    "Las copias más antiguas solo se abren con los paquetes anteriores al {date}.",
+    "Las copias guardadas antes del {date} solo se abren con un paquete de recuperación anterior a esa fecha.",
   "backup.front.more": "Más",
   "backup.fault.up_to_date.first": "Copias al día",
   "backup.fault.copy_up_to_date.first": "Copia en directo al día",
@@ -9148,11 +9158,20 @@ export const es: Record<StringKey, string> = {
   "backup.fault.stream_behind_spare.first":
     "La copia en el servidor de reserva lleva {seconds} segundos de retraso",
   "backup.fault.older_key.first":
-    "Las copias del servidor siguen usando la clave de las copias anterior al último cambio",
+    "Las copias siguen usando la clave anterior porque este servidor no ha podido cargar la nueva",
   "backup.fault.no_master_key.first": "No hay clave maestra",
-  "backup.fault.pack_copies.reason": "No dice dónde están ahora tus copias.",
-  "backup.fault.pack_cloud.reason": "Le falta el código QR de Waitron Cloud.",
-  "backup.fault.pack_unreadable.reason": "El servidor no puede leer dónde están ahora tus copias.",
+  "backup.fault.pack_copies.reason":
+    "Las ubicaciones de las copias han cambiado desde que se generó este paquete de recuperación. Este paquete sigue abriendo tus copias, pero puede que no indique las ubicaciones actuales. Imprime un paquete de recuperación actualizado.",
+  "backup.fault.pack_cloud.reason":
+    "Este paquete de recuperación no contiene el código QR para poner en marcha el local en Waitron Cloud. Imprime un paquete de recuperación actualizado.",
+  "backup.fault.pack_unreadable.reason":
+    "Este servidor no ha podido leer los ajustes guardados de las copias, así que no puede comprobar si este paquete de recuperación indica las ubicaciones correctas. Este paquete de recuperación sigue abriendo tus copias. Vuelve a guardar los ajustes de las copias para arreglarlo.",
+  "backup.fault.older_key.reason":
+    "Las copias se siguen guardando. Reinicia este servidor, o vuelve a guardar los ajustes de las copias programadas, para cargar la clave nueva.",
+  "backup.fault.pack_not_received.reason":
+    "Necesitas el paquete de recuperación para abrir tus copias en otro servidor. Descarga un paquete de recuperación nuevo desde Resumen.",
+  "go_live.pack_not_received":
+    "El paquete de recuperación no se ha descargado, impreso ni copiado. Lo necesitas para abrir tus copias de seguridad.",
   "backup.fault.pack_not_received.first":
     "El paquete de recuperación no se ha descargado, impreso ni copiado",
   "backup.fault.sealed_state.first":

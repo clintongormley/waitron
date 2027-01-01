@@ -134,7 +134,7 @@ export const basqueBackups = {
   "backup.front.pack_not_made": "Oraindik sortu gabe",
   "backup.front.pack_out_of_date": "Zaharkituta",
   "backup.front.pack_keep":
-    "Kopia zaharragoak data honen aurretik sortutako paketeekin soilik ireki daitezke: {date}.",
+    "{date} baino lehen gordetako segurtasun-kopiak data horren aurreko berreskuratze-pakete batekin bakarrik ireki daitezke.",
   "backup.front.more": "Gehiago",
   "backup.fault.up_to_date.first": "Segurtasun-kopiak egunean daude",
   "backup.fault.copy_up_to_date.first": "Zuzeneko kopia egunean dago",
@@ -210,12 +210,20 @@ export const basqueBackups = {
   "backup.fault.stream_behind_spare.first":
     "Ordezko Waitron zerbitzariko kopiak {seconds} segundoko atzerapena du",
   "backup.fault.older_key.first":
-    "Waitron zerbitzariko segurtasun-kopiek azken aldaketaren aurreko gakoa erabiltzen dute oraindik",
+    "Segurtasun-kopiek aurreko gakoa erabiltzen dute oraindik, zerbitzari honek ezin izan duelako berria kargatu",
   "backup.fault.no_master_key.first": "Ez dago gako nagusirik",
-  "backup.fault.pack_copies.reason": "Ez du adierazten non dauden orain kopiak.",
-  "backup.fault.pack_cloud.reason": "Ez du Waitron Clouden QR koderik.",
+  "backup.fault.pack_copies.reason":
+    "Segurtasun-kopien kokalekuak aldatu dira berreskuratze-pakete hau sortu zenetik. Pakete honek segurtasun-kopiak irekitzen ditu oraindik, baina baliteke egungo kokalekuak ez adieraztea. Inprimatu berreskuratze-pakete eguneratu bat.",
+  "backup.fault.pack_cloud.reason":
+    "Berreskuratze-pakete honek ez dauka lokala Waitron Clouden abiarazteko QR kodea. Inprimatu berreskuratze-pakete eguneratu bat.",
   "backup.fault.pack_unreadable.reason":
-    "Waitron zerbitzariak ezin du irakurri non dauden orain kopiak.",
+    "Zerbitzari honek ezin izan ditu irakurri segurtasun-kopien gordetako ezarpenak. Horregatik, ezin du egiaztatu berreskuratze-pakete honek kokaleku zuzenak adierazten dituen. Pakete honek segurtasun-kopiak irekitzen ditu oraindik. Gorde berriro segurtasun-kopien ezarpenak arazoa konpontzeko.",
+  "backup.fault.older_key.reason":
+    "Segurtasun-kopiak gordetzen jarraitzen du zerbitzariak. Gako berria kargatzeko, berrabiarazi zerbitzari hau edo gorde berriro programatutako segurtasun-kopien ezarpenak.",
+  "backup.fault.pack_not_received.reason":
+    "Berreskuratze-paketea behar duzu segurtasun-kopiak beste zerbitzari batean irekitzeko. Deskargatu berreskuratze-pakete berri bat Laburpena orritik.",
+  "go_live.pack_not_received":
+    "Berreskuratze-paketea ez da deskargatu, inprimatu edo kopiatu. Segurtasun-kopiak irekitzeko behar duzu.",
   "backup.fault.pack_not_received.first":
     "Berreskuratze-paketea ez da deskargatu, inprimatu edo kopiatu",
   "backup.fault.sealed_state.first":

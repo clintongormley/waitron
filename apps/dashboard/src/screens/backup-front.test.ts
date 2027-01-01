@@ -115,7 +115,7 @@ it("says backups are up to date, with each copy's time, and offers no button to 
   expect(["continuous", "scheduled", "pack"].map((name) => says(el, name))).toEqual([
     ["Last confirmed copy", "0 min ago", ""],
     ["Last backup", "Today 01:52", ""],
-    ["Recovery pack", "Made 20 Dec 2026", ""],
+    ["Recovery pack", "Generated 20 Dec 2026", ""],
   ]);
 });
 
@@ -176,21 +176,21 @@ it.each<[State, string, string, string]>([
     `Off-box storage Yesterday 01:52 Failed ${SLOW} On this box Today 01:52`,
   ],
   ["only-on-box", "scheduled", "", "Off-box storage Not configured On this box Today 01:52"],
-  ["never-set-up", "pack", "", "Not made yet"],
-  ["no-master-key", "pack", "Made 20 Dec 2026", "No master key"],
+  ["never-set-up", "pack", "", "Not generated yet"],
+  ["no-master-key", "pack", "Generated 20 Dec 2026", "No master key"],
   [
     "pack-old",
     "pack",
-    "Made 20 Dec 2026",
-    "Out of date It does not say where your copies are now.",
+    "Generated 20 Dec 2026",
+    "Out of date The backup locations have changed since this recovery pack was generated. This recovery pack still opens your backups, but may not list the current locations. Print an updated recovery pack.",
   ],
   [
     "pack-keep",
     "pack",
-    "Made 20 Dec 2026",
-    "Older backups open only with the packs from before 20 Dec 2026.",
+    "Generated 20 Dec 2026",
+    "Backups saved before 20 Dec 2026 only open with a recovery pack from before that date.",
   ],
-])("%s: the %s row says %s, then %s", async (state, name, value, below) => {
+])("%s: the %s row shows the value and explanation", async (state, name, value, below) => {
   const { el } = await mountState(state);
   expect(says(el, name).slice(1)).toEqual([value, below]);
 });
@@ -334,7 +334,7 @@ it("a change in one block leaves the other's first line alone", async () => {
 
 it("puts Make a new master key in the recovery pack's block, under both badges", async () => {
   const { el } = await mount({ pack: pack({ latest: null, masterKey: null }) });
-  await vi.waitFor(() => expect(says(el, "pack")[2]).toBe("Not made yet No master key"));
+  await vi.waitFor(() => expect(says(el, "pack")[2]).toBe("Not generated yet No master key"));
   const badges = [...block(el, "pack")!.querySelectorAll("wt-lozenge")];
   expect(badges.map((badge) => badge.getAttribute("tone"))).toEqual(["warning", "warning"]);
   expect(buttonsOf(block(el, "pack"))).toEqual(["Make a new master key*"]);
@@ -512,7 +512,7 @@ it("one failed-load panel replaces both blocks, and Try again repeats only the r
   await vi.waitFor(() => expect(panels()).toHaveLength(1));
   expect(words(q(el, "[role=alert]"))).toBe(readStateCopy("en-GB").unreachable);
   expect(first(el)).toBe("");
-  expect(says(el, "pack")[1]).toBe("Made 20 Dec 2026");
+  expect(says(el, "pack")[1]).toBe("Generated 20 Dec 2026");
   q(el, "[data-first-read-retry]")!.focus();
   await userEvent.keyboard("{Enter}");
   await vi.waitFor(() => expect(listAlerts).toHaveBeenCalledTimes(2));
