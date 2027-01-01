@@ -296,7 +296,12 @@ export async function listTranslationReferences(
   )
     invalid();
   const { filter } = checked;
-  const source = filtered(filter, settings, kinds, filter.languages);
+  const source = filtered(
+    { ...filter, languages: [...new Set([settings.config.defaultLanguage, ...filter.languages])] },
+    settings,
+    kinds,
+    mainContentLanguages(filter.languages),
+  );
   const { rows } = await tx.execute<Pick<ItemRow, "kind" | "id">>(
     sql`${source} select kind, id from filtered order by position, id`,
   );

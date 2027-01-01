@@ -35,7 +35,8 @@ export function translationFilters(
       @wt-change=${(event: CustomEvent<{ values: string[] }>) => {
         event.stopPropagation();
         (event.currentTarget as HTMLElementTagNameMap["wt-combobox"]).values = values;
-        change({ languages: event.detail.values });
+        const selected = event.detail.values;
+        change({ languages: selected.length === choices.length ? config.languages : selected });
       }}
     ></wt-combobox>
     <wt-combobox

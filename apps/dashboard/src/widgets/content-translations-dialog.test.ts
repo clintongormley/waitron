@@ -482,6 +482,27 @@ describe("translation dialog", () => {
       "Nada coincide con tu búsqueda ni con tus filtros.",
     );
   });
+  it("includes the main language again when all languages are ticked", async () => {
+    const read = vi.fn(async () => [{ kind: "product", id: "one" }]);
+    const { el } = await mount([target()], { getContentTranslationReferences: read });
+    for (const values of [[], ["es"]]) {
+      q(el, "wt-combobox[multiple]")!.dispatchEvent(
+        new CustomEvent("wt-change", { detail: { values } }),
+      );
+      await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(2 + values.length));
+      await vi.waitFor(() => expect(field(el, "one", "en")).toBeTruthy());
+    }
+    expect(read).toHaveBeenLastCalledWith({ languages: ["en", "es"], show: "missing" });
+    await click(el, "skip");
+    const done = t("translations.review_complete");
+    await vi.waitFor(() => expect(q(el, "[data-test=complete]")?.textContent).toContain(done));
+  });
+  it("reads suggestions once for a burst of search text", async () => {
+    const { el, api } = await mount();
+    for (const text of ["s", "so", "sou", "soup"]) await searchFor(el, text);
+    await vi.waitFor(() => expect(api.getContentTranslationTargets).toHaveBeenCalledTimes(2));
+    expect(api.getContentSuggestions).toHaveBeenCalledTimes(2);
+  });
   it("trims outer spaces in search and follows the returned item order", async () => {
     let rows: TranslationItem[] = [];
     const read = vi.fn(async () => rows.map(({ kind, id }) => ({ kind, id })));
@@ -865,16 +886,41 @@ async function mountLive(
   });
 }
 describe("translation live review", () => {
+  it("compares the draft when the venue adds a language", async () => {
+    const f = liveFixture(),
+      { el } = await mountLive(f);
+    await edit(el, "one", "Soup");
+    f.cells.mockResolvedValueOnce({
+      config: { ...config, languages: [...config.languages, "fr"] },
+      configuration: "new",
+      required: [],
+      cells: [cell("one", "es", { expected: "new" })],
+    });
+    f.liveData.invalidate([{ type: "products" }]);
+    await vi.waitFor(() => expect(review(el)?.textContent).toContain("Soup"));
+  });
+  it("retries the item after clearing the last edit while offline", async () => {
+    const f = liveFixture(),
+      { el } = await mountLive(f);
+    await edit(el, "one", "Soup");
+    f.cells.mockRejectedValueOnce(Error("offline"));
+    f.liveData.invalidate([{ type: "products" }]);
+    await vi.waitFor(() => expect(q(el, "[data-first-read-retry]")).toBeTruthy());
+    await edit(el, "one", "");
+    q(el, "[data-first-read-retry]")!.click();
+    await vi.waitFor(() => expect(q(el, "[data-test=read-error]")).toBeNull());
+    expect(f.cells).not.toHaveBeenCalledWith([]);
+  });
   it("keeps the focused personal field through a live change and requires Keep for a concurrent fill", async () => {
     const f = liveFixture(),
-      { el, api } = await mount(f.rows, {
-        liveData: f.liveData,
-        getContentTranslationCells: f.cells,
-      });
+      { el, api } = await mountLive(f);
     await edit(el, "one", "My draft");
     const held = field(el, "one"),
       input = held.shadowRoot!.querySelector("input")!;
     await userEvent.click(input);
+    el.language = "en";
+    await settled(el);
+    expect(field(el, "one")?.value).toBe("My draft");
     f.current = cell("one", "es", {
       text: "Their name",
       effectiveText: "Their name",
@@ -987,11 +1033,7 @@ it("live read recovery preserves an action refusal and a retry sends the same dr
     .fn()
     .mockRejectedValueOnce({ code: "content.translation_stale" })
     .mockImplementation(accepted);
-  const { el } = await mount(f.rows, {
-    liveData: f.liveData,
-    getContentTranslationCells: f.cells,
-    saveContentTranslations: save,
-  });
+  const { el } = await mountLive(f, { saveContentTranslations: save });
   await edit(el, "one", "Draft");
   await click(el, "save");
   await vi.waitFor(() =>

@@ -72,7 +72,7 @@ Pots traduir-los per separat o deixar-los en blanc. Si falta un dels dos camps e
 la unitat compta com a pendent una sola vegada, encara que faltin tots dos. Waitron posa el nom a
 les unitats integrades, com ara els quilograms, i per això no apareixen a la pàgina **Traduccions**.
 
-Amb **Mostra**, **Tipus** i **Cerca noms** pots trobar els noms que vols. Tria **Menú** per als
+Amb **Mostra**, **Tipus** i **Cerca** pots trobar els noms que vols. Tria **Menú** per als
 textos d’un menú, **Pas del menú** per als passos, **Imatge** per a la biblioteca d’imatges o
 **Motiu** per a Cancel·lacions i descomptes. Per editar els passos cal **Canvia la configuració del
 local** i per editar els motius cal **Gestiona els descomptes**. Cerca les imatges sense nom

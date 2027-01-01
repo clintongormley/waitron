@@ -916,13 +916,17 @@ it("combines Show, Kind and Search and ends Everything with Save alone", async (
   await change("kind", "product");
   await change("search", "one");
   const filter = { languages: ["en", "es"], kind: "product", search: "one" };
-  expect(api.getContentTranslationReferences).toHaveBeenLastCalledWith({
-    ...filter,
-    show: "missing",
-  });
+  await vi.waitFor(() =>
+    expect(api.getContentTranslationReferences).toHaveBeenLastCalledWith({
+      ...filter,
+      show: "missing",
+    }),
+  );
+  await change("search", "one more");
   await change("show", "everything");
   expect(api.getContentTranslationReferences).toHaveBeenLastCalledWith({
     ...filter,
+    search: "one more",
     show: "everything",
   });
   expect(root.querySelector("[data-test=skip]")).toBeNull();

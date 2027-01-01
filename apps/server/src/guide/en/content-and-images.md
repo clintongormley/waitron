@@ -70,7 +70,7 @@ names and abbreviations are optional and independent. The missing-name count inc
 when either field is blank in that language, counting it once when both are blank. Waitron names its
 built-in units, such as kilograms, so they do not appear on the Translations page.
 
-Use **Show**, **Kind** and **Search names** to find the names you want. Choose **Set menu** for
+Use **Show**, **Kind** and **Search** to find the names you want. Choose **Set menu** for
 the wording on a set menu, **Course** for a course name, **Image** for the Image library or **Reason**
 for Cancellations and discounts. To edit courses, you need **Change venue settings**. To edit
 reasons, you need **Manage discounts**. Find unnamed images by their file names

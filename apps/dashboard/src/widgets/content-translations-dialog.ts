@@ -86,6 +86,8 @@ export class ContentTranslationsDialog extends LitElement {
   #kinds: readonly TranslationRef["kind"][] = [];
   #generation = 0;
   #readSequence = 0;
+  #searchTimer?: number;
+  #pendingSearch?: string;
   #personal = "";
   #scope?: DraftScope<Batch>;
   #leave?: LeaveCoordinator;
@@ -115,6 +117,8 @@ export class ContentTranslationsDialog extends LitElement {
     if (this.open && this.reader) void this.#resume();
   }
   override disconnectedCallback(): void {
+    clearTimeout(this.#searchTimer);
+    this.#pendingSearch = undefined;
     this.#generation++;
     this.#queries.release("translations");
     this.#scope?.dispose();
@@ -127,8 +131,10 @@ export class ContentTranslationsDialog extends LitElement {
   protected override willUpdate(changed: Map<PropertyKey, unknown>): void {
     if (
       changed.has("open") ||
-      (this.open && ["initialShow", "reviewLanguage", "language"].some((key) => changed.has(key)))
+      (this.open && ["initialShow", "reviewLanguage"].some((key) => changed.has(key)))
     ) {
+      clearTimeout(this.#searchTimer);
+      this.#pendingSearch = undefined;
       this.#generation++;
       this.reader?.close();
       this.reader = undefined;
@@ -608,13 +614,25 @@ export class ContentTranslationsDialog extends LitElement {
                 languages: this.#reviewLanguages ?? config.languages,
                 show: this.#show,
                 kind: this.kind as TranslationRef["kind"],
-                search: this.search,
+                search: this.#pendingSearch ?? this.search,
               },
               this.#kinds,
               review?.total,
               locked,
               (code) => this.#name(code),
-              (update) => void this.#move(0, update),
+              (update) => {
+                clearTimeout(this.#searchTimer);
+                const apply = () => {
+                  const search = this.#pendingSearch;
+                  this.#pendingSearch = undefined;
+                  void this.#move(0, { search, ...update });
+                };
+                if (update.search === undefined) apply();
+                else {
+                  this.#pendingSearch = update.search;
+                  this.#searchTimer = window.setTimeout(apply, 200);
+                }
+              },
             )
           : nothing
       }
@@ -624,7 +642,7 @@ export class ContentTranslationsDialog extends LitElement {
               ${emptyReadMessage(
                 !review.total && (this.search.trim() || this.kind || this.#show === "everything")
                   ? tableNoMatches()
-                  : this.#show === "missing"
+                  : !review.total && this.#show === "missing"
                     ? t("content_gaps.none")
                     : t("translations.review_complete"),
               )}

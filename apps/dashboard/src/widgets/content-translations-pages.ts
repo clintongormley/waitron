@@ -58,8 +58,7 @@ export class TranslationPages {
     }
   }
   #receiveCells(page: TranslationCellPage): void {
-    if (!this.page || page.configuration !== this.page.configuration)
-      throw new Error("Translation cells changed configuration");
+    if (!this.page) return;
     const retained = this.drafts.staged().flatMap((ref) => {
       const cell = this.drafts.current(ref);
       return cell ? [cell] : [];
@@ -71,13 +70,22 @@ export class TranslationPages {
       ]),
     );
     this.drafts.receive({ ...page, cells: [...values.values()] });
-    this.page = updatedPage(this.page, page.cells);
+    this.page = updatedPage(
+      {
+        ...this.page,
+        config: page.config,
+        configuration: page.configuration,
+        required: page.required,
+      },
+      page.cells,
+    );
   }
   async refresh(): Promise<void> {
-    if (!this.page) return this.moveTo(this.index);
+    const staged = this.drafts.staged();
+    if (!this.page || !staged.length) return this.moveTo(this.index);
     const sequence = ++this.#itemSequence;
     try {
-      const fresh = await this.api.getContentTranslationCells(this.drafts.staged());
+      const fresh = await this.api.getContentTranslationCells(staged);
       if (sequence !== this.#itemSequence) return;
       this.#receiveCells(fresh);
       this.readError = null;

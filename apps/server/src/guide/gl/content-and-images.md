@@ -73,7 +73,7 @@ Dálle a cada unidade que engadas un nome e unha abreviatura para o persoal, por
 como pendente. Se faltan os dous, conta unha soa vez. Waitron ponlles nome ás súas unidades
 integradas, como os quilogramos, e por iso non aparecen na páxina **Traducións**.
 
-Usa **Amosa**, **Tipo** e **Busca nomes** para atopar o que queres traducir. Escolle
+Usa **Amosa**, **Tipo** e **Busca** para atopar o que queres traducir. Escolle
 **Menú pechado** para os textos dun menú pechado, **Quenda de pratos** para o nome dunha quenda,
 **Imaxe** para a biblioteca de imaxes ou **Motivo** para as anulacións e os descontos. Para editar
 as quendas precisas o permiso **Cambia a configuración do local** e para editar os motivos,
