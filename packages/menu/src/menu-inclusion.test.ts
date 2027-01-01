@@ -16,7 +16,6 @@ function productPlaces(graph: SectionGraph, menuId: string, productId: string) {
   const paths = placementsByProduct(graph, graph.rootByMenu.get(menuId)!).get(productId)!;
   return placesOf(
     graph,
-    includedMenus(graph, menuId),
     activePlacements(
       graph,
       paths.map((path) => path.slice(1)),
@@ -62,7 +61,7 @@ describe("menu inclusions and owned sections", () => {
     await expect(app((tx) => addMember(tx, f.br, section(f.br)))).rejects.toMatchObject({
       code: "menu_section.member_cycle",
     });
-    const { includedMenus, includableMenus } = await import("./menu-inclusion.js");
+    const { includableMenus } = await import("./menu-inclusion.js");
     const graph = await app(loadSectionGraph);
     expect(includableMenus(graph, f.b)).not.toContain(f.a);
     expect(includableMenus(graph, f.b)).not.toContain(f.b);
@@ -161,7 +160,6 @@ describe("menu inclusions and owned sections", () => {
     expect((await app((tx) => readMenuStructure(tx, f.b))).includedBy).toEqual([
       { id: f.a, name: "Evening" },
     ]);
-    const { includedMenus } = await import("./menu-inclusion.js");
     expect(includedMenus(await app(loadSectionGraph), f.a)).toEqual([]);
     await fx.db.execute(sql`update menus set active = 1 where id = ${f.b}`);
     expect(includedMenus(await app(loadSectionGraph), f.a)).toEqual([f.b]);

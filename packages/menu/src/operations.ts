@@ -701,11 +701,10 @@ async function offersOn(
     if (held !== undefined) return held;
     const result = new Map<string, MenuOffer>();
     byMenu.set(menuId, result);
-    const children = includedMenus(graph, menuId);
-    for (const id of children) combine(id);
+    for (const id of includedMenus(graph, menuId)) combine(id);
     if (!graph.menu(menuId)?.active) return result;
     for (const offer of raw.filter((offer) => offer.menuId === menuId)) {
-      const places = placesOf(graph, children, offer.placements);
+      const places = placesOf(graph, offer.placements);
       if (!places.own && places.via.length === 0) continue;
       const row = rowsById.get(offer.id)!;
       const included = places.via.flatMap((id) => {

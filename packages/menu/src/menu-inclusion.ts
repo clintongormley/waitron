@@ -35,7 +35,7 @@ export function activePlacements(graph: SectionGraph, paths: string[][]) {
   );
 }
 
-export function placesOf(graph: SectionGraph, included: readonly string[], paths: string[][]) {
+export function placesOf(graph: SectionGraph, paths: string[][]) {
   let own = false;
   const via = new Set<string>();
   for (const path of paths) {
@@ -43,7 +43,7 @@ export function placesOf(graph: SectionGraph, included: readonly string[], paths
     if (root === undefined) own = true;
     else via.add(graph.ownerMenu(root)!);
   }
-  return { own, via: included.filter((id) => via.has(id)) };
+  return { own, via: [...via] };
 }
 
 export function includableMenus(graph: SectionGraph, menuId: string): string[] {

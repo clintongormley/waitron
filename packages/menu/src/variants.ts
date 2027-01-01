@@ -15,7 +15,6 @@ import type {
   Decimal,
   ProductPresentation,
   MenuOffer,
-  MenuPriceVariant,
   MenuVariant,
   ProductVariant,
   ProductVariantInput,
@@ -27,7 +26,6 @@ import {
 } from "./optional-translations.js";
 import { reachableMenuItem } from "./menu-structure.js";
 import { refuseSetMenu } from "./set-menus.js";
-import { batches } from "./batches.js";
 import { dropMenuPrices, dropProductMenuPrices } from "./menu-removal.js";
 import { assertOffPublishedMenus, removeFromExtraLists } from "./delete.js";
 import { isProductPrice } from "./price-limits.js";
@@ -347,48 +345,20 @@ export async function listMenuVariants(
 }
 
 async function menuVariantsOf(tx: Transaction, menuItemId: string): Promise<MenuVariant[]> {
-  return ((await menuVariantsOfItems(tx, [menuItemId])).get(menuItemId) ?? []).map(
-    ({ variantId, price }) => ({ variantId, price }),
-  );
-}
-
-/**
- * This menu's settings for the Active variants of each menu item's product, keyed by menu-item id,
- * in variant order, in one query per batch of ids.
- */
-export async function menuVariantsOfItems(
-  tx: Transaction,
-  menuItemIds: readonly string[],
-): Promise<Map<string, MenuPriceVariant[]>> {
-  const grouped = new Map<string, MenuPriceVariant[]>();
-  for (const batch of batches(menuItemIds))
-    for (const row of await tx
-      .select({
-        menuItemId: menuItems.id,
-        variantId: products.id,
-        price: menuItemVariantOverrides.price,
-        available: products.available,
-      })
-      .from(menuItems)
-      .innerJoin(products, eq(products.parentId, menuItems.productId))
-      .leftJoin(
-        menuItemVariantOverrides,
-        and(
-          eq(menuItemVariantOverrides.menuItemId, menuItems.id),
-          eq(menuItemVariantOverrides.variantId, products.id),
-        ),
-      )
-      .where(and(inArray(menuItems.id, batch), eq(products.active, true)))
-      .orderBy(menuItems.id, products.variantOrder, products.id)) {
-      const held = grouped.get(row.menuItemId) ?? [];
-      held.push({
-        variantId: row.variantId,
-        price: priceOrNull(row.price),
-        available: row.available,
-      });
-      grouped.set(row.menuItemId, held);
-    }
-  return grouped;
+  const rows = await tx
+    .select({ variantId: products.id, price: menuItemVariantOverrides.price })
+    .from(menuItems)
+    .innerJoin(products, eq(products.parentId, menuItems.productId))
+    .leftJoin(
+      menuItemVariantOverrides,
+      and(
+        eq(menuItemVariantOverrides.menuItemId, menuItems.id),
+        eq(menuItemVariantOverrides.variantId, products.id),
+      ),
+    )
+    .where(and(eq(menuItems.id, menuItemId), eq(products.active, true)))
+    .orderBy(products.variantOrder, products.id);
+  return rows.map(({ variantId, price }) => ({ variantId, price: priceOrNull(price) }));
 }
 
 /**
