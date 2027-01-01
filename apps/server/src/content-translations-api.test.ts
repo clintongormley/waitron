@@ -31,7 +31,7 @@ import {
   withPassiveManagementRead,
 } from "@waitron/identity";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
-import { HARDWARE_UNITS } from "@waitron/shared";
+import { HARDWARE_UNITS, TRANSLATION_GAP_KINDS } from "@waitron/shared";
 import { readImage, uploadImage } from "@waitron/media";
 import { samplePreparedImage } from "@waitron/media/testing/sample-image.js";
 import {
@@ -308,8 +308,21 @@ it("reads course and reason targets and cells with form access alone, keeping me
     const cells = new URLSearchParams({ cell: JSON.stringify([kind, id, "en", "name"]) });
     const response = await send("GET", undefined, managerCookie, path + "/cells?" + cells);
     expect(await response.json()).toMatchObject({ cells: [{ kind, id }] });
-    cells.append("cell", JSON.stringify(["product", "other", "en", "name"]));
-    for (const suffix of [query + "&target=product:other", "/cells?" + cells])
+  }
+  for (const kind of TRANSLATION_GAP_KINDS) {
+    if (kind === "course" || kind === "adjustment_reason") continue;
+    const target = `&target=${kind}:other`;
+    const cells = new URLSearchParams();
+    for (const [type, id] of [
+      ["course", "first"],
+      [kind, "other"],
+    ])
+      cells.append("cell", JSON.stringify([type, id, "en", "name"]));
+    for (const suffix of [
+      "?language=en" + target,
+      "?language=en&target=course:first" + target,
+      "/cells?" + cells,
+    ])
       await error(
         await send("GET", undefined, managerCookie, path + suffix),
         403,
