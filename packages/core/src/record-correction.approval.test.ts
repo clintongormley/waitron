@@ -990,3 +990,127 @@ describe("a late card refund beside other money given back on a EUR 65.00 receip
       );
   });
 });
+
+describe("a refund made in the card company's app, which names nobody, on a EUR 65.00 receipt", () => {
+  type Found = Partial<typeof refunds.$inferInsert>;
+  /** An app refund of `cents` toward the correction `correctionId`, which it opened unless `joined`. */
+  const findRefund = async (
+    correctionId: string,
+    paid: { saleId: SaleId; tenderId: string },
+    cents: number,
+    { joined = false, fault }: { joined?: boolean; fault?: Found } = {},
+  ) => {
+    const [correction] = await suite.db
+      .select()
+      .from(invoiceCorrections)
+      .where(eq(invoiceCorrections.id, correctionId));
+    const [refund] = await suite.db
+      .insert(refunds)
+      .values({
+        saleId: paid.saleId,
+        tenderId: paid.tenderId,
+        submissionId: joined ? crypto.randomUUID() : correction!.submissionId,
+        fingerprint: "found",
+        reason: "Refund made at the card provider",
+        appliedAmount: cents,
+        source: "payment_check",
+        nodeId,
+        method: "card",
+        provider: "sumup",
+        providerPaymentRef: "payment",
+        providerRefundRef: "found",
+        providerStatus: "completed",
+        state: "completed",
+        completedAt: AT,
+        ...fault,
+      })
+      .returning();
+    await suite.db.insert(invoiceCorrectionRefunds).values({
+      invoiceCorrectionId: correctionId,
+      tenderRefundId: refund!.id,
+      requestId: crypto.randomUUID(),
+    });
+  };
+  const refuses = (id: string, billPaymentId: string, total: string) =>
+    expect(authorize(id, billPaymentId, total)).rejects.toMatchObject(
+      approvalInvalid(id, "no_advance_refund"),
+    );
+
+  it.each([
+    ["the manager who approved it", () => approverId],
+    ["the staff member who asked for it", () => requesterId],
+  ])("is accepted to the cent in the correction's name, %s", async (_, name) => {
+    const paid = await payAdvance(input.correctsSaleId);
+    const id = await openCorrection({ approver: name(), gross: 5000 });
+    await findRefund(id, paid, 5000);
+    await refuses(id, paid.billPaymentId, "-50.01");
+    await refuses(id, paid.billPaymentId, "-49.99");
+    await expect(authorize(id, paid.billPaymentId, "-50.00")).resolves.toEqual({
+      authorizedBy: name(),
+    });
+  });
+
+  it("counts for what the receipt holds when more than that came back", async () => {
+    const paid = await payAdvance(input.correctsSaleId);
+    const id = await openCorrection({ gross: 6500 });
+    await findRefund(id, paid, 6600);
+    await refuses(id, paid.billPaymentId, "-66.00");
+    await expect(authorize(id, paid.billPaymentId, "-65.00")).resolves.toEqual({
+      authorizedBy: approverId,
+    });
+  });
+
+  it("is added to the cash given back before it", async () => {
+    const paid = await payAdvance(input.correctsSaleId);
+    const id = await openCorrection({ gross: 2000 });
+    await refundToward(id, paid, 2000);
+    await findRefund(id, paid, 3000, { joined: true });
+    await refuses(id, paid.billPaymentId, "-30.00");
+    await expect(authorize(id, paid.billPaymentId, "-50.00")).resolves.toEqual({
+      authorizedBy: approverId,
+    });
+  });
+
+  it.each<[string, () => Found]>([
+    ["the card company has not completed", () => ({ providerStatus: null })],
+    ["of another sale", () => ({ saleId: otherSaleId })],
+  ])("is refused when it is one %s", async (_, fault) => {
+    const paid = await payAdvance(input.correctsSaleId);
+    const id = await openCorrection({ gross: 5000 });
+    await findRefund(id, paid, 5000, { fault: fault() });
+    await refuses(id, paid.billPaymentId, "-50.00");
+  });
+
+  it("is refused toward the correction of the bill's other deposit", async () => {
+    const paid = await payAdvance(input.correctsSaleId);
+    const other = await payAdvance(otherSaleId, paid.workingOrderId);
+    const id = await openCorrection({ gross: 5000 });
+    await findRefund(id, { ...other, saleId: paid.saleId }, 5000);
+    await refuses(id, paid.billPaymentId, "-50.00");
+    await refuses(id, other.billPaymentId, "-50.00");
+  });
+
+  it("is refused when the correction asks for another amount", async () => {
+    const paid = await payAdvance(input.correctsSaleId);
+    const id = await openCorrection({ gross: 4000 });
+    await findRefund(id, paid, 5000);
+    await refuses(id, paid.billPaymentId, "-40.00");
+    await refuses(id, paid.billPaymentId, "-50.00");
+  });
+
+  it.each([
+    ["matches its original", "late", true],
+    ["is of another amount than its original", "amount", false],
+    ["has another approver than its original", "approver", false],
+  ])("leaves a late refund beside it checked, one that %s", async (_, late, accepted) => {
+    const paid = await payAdvance(input.correctsSaleId);
+    const id = await openCorrection({ approver: requesterId, gross: 2000 });
+    await refundToward(id, paid, 2000, "completed", requesterId, late);
+    await findRefund(id, paid, 3000, { joined: true });
+    if (accepted)
+      await expect(authorize(id, paid.billPaymentId, "-50.00")).resolves.toEqual({
+        authorizedBy: requesterId,
+      });
+    else await refuses(id, paid.billPaymentId, "-50.00");
+  });
+});
