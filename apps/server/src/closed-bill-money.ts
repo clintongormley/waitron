@@ -186,7 +186,7 @@ export function keptCentsSql(sale: SQL, bill: SQL, advancesOf = bill, counted = 
       and not exists(select 1 from bill_advances ka where ka.bill_payment_id = kp.id)))`;
 }
 
-/** What the completed refund `r` takes off its deposit through its correction `c`, in cents: a late
+/** What the completed refund `r` takes off its receipt through its correction `c`, in cents: a late
  * refund that opened its own correction can have given back more than was left to take off. */
 export const takenOffSql = (r: SQL, c: SQL) =>
   sql<number>`iif(${r}.late_refund_of is not null and ${c}.submission_id = ${r}.submission_id, ${c}.gross, ${r}.applied_amount)`;
