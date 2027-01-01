@@ -1,0 +1,176 @@
+# A2771 entry 5: the Returned invoices list, the list of past switches and the warning go
+
+Lane O, 1 January 2027. Status: plan, not built. Branch `refactor/o-a2771-returned-list`, on main `7762cc8833`.
+Owner, 1 January 2027, 17:58: "Yes, delete all three (Recommended)". The Servers page and the alert for a refusal stay.
+Question and answer: `~/waitron-campaign-shared/desk/done/20270101-1614-o-a2771-returned-invoices-and-warning.md`.
+
+**Old box**: the main box that died. **New box**: the spare that took over. **Returned**: sent by the old box to the new one after it came back.
+
+## One thing the owner's question did not say
+
+The page of past switches (**System → Handover intervals**) holds four lists, not two:
+
+| On the page today | After |
+| --- | --- |
+| The past switches: both boxes, times, reason | goes |
+| **Returned invoices** | goes |
+| **Bills from before a switch or restore**, with its spreadsheet | **stays**: owner, 30 November (C6, for the accountant) |
+| **Payment differences** | **stays**: owner, 22 December ("Yes, list it"); an alert opens it |
+
+So the page keeps its place in the menu and its address, loses its two upper lists, and takes the name of the list that is left: **Bills from before a switch or restore**. The rest of the page goes when entries 3 and 8 of A2771 are decided. Nothing new is drawn: the 22 December drawing shows these two lists alone.
+
+## Before and after
+
+After a switch the old box returns three receipts: €12.00, €30.00 and €8.50.
+
+- **Staff and managers, before:** from the first switch on, Sales and VAT show a warning with a link, for ever. **After:** no warning. On the day the receipts arrive, Sales and the day's report still say "Includes older sales of €50.50 synced from the old box".
+- **The accountant, before:** the three receipts are in the ordinary lists and again in Returned invoices. **After:** only in the ordinary lists, once each, with the same amounts.
+
+| Lost | Where it can still be seen |
+| --- | --- |
+| The three receipts as a list of their own, with a search | **Invoices** and the accountant's spreadsheet list each one, under the old box's series. Nothing there says "returned" |
+| The day each one arrived | The day's total on Sales, when one day is chosen. Not for each receipt, and not for a range of dates |
+| Each receipt's place in the filing chain, and its installation name | The stored record. **Fiscal filing** shows the installation name of an invoice it lists |
+| When each switch happened, the last sale in the copy, and the typed reason | Nowhere on a screen. It stays stored in `handover_activations` |
+| "Takings may be missing" on Sales and VAT **while the old box is still away** | Only its row on **Servers**, which needs **Manage boxes**. A person who may only see reports no longer learns it |
+| "Inventory receipt confirmed" | The **Servers** row stops saying **Waiting for the old main box…** |
+
+No amount, invoice, filing or report figure changes.
+
+## Reuse search
+
+Run in the worktree: `git grep` for `returned_invoice_records`, `[rR]eturnedInvoices?`, `handover-intervals`, `handover_intervals`, `handover_warning`, `handoverOutage`, `returned_rows`, `servers#reconciliation`, `handoverActivations`, `correctiveNames`, `onConnectionFailure`.
+
+| Found | Used? |
+| --- | --- |
+| `returned_rows` (`packages/db/src/schema/returned-rows.ts`): every returned sale, payment, refund and cancellation, with its arrival time. About a dozen product files read it, among them the day's report | **Used** by the refund check, in place of the second list of the same facts |
+| `renderFromOldBox` (`apps/dashboard/src/widgets/metric-row.ts`): the "synced from the old box" line on Sales | **Used as it is.** It is why the warning can go |
+| `dashboard-copied-bills-list`: draws both lists that stay, with its own loading, failure and retry | **Used as the page itself**; the wrapper screen goes |
+| `correctiveNames` (`apps/server/src/corrective-to-zero.ts`) | **Stays.** The alert for an undelivered receipt reads it too |
+| `latestTakeoverFrom`, `emergencyCopyFrom` (`apps/server/src/handover-intervals.ts`) | **Stay.** The wipe and the old box's file read them (entry 4's plan touches the same file) |
+
+## The refund check
+
+**Which.** `reserveTenderRefund` in `apps/server/src/tender-refund-reservation.ts:295-304`. A receipt can come back without its dishes. Without dishes Waitron works out that nothing needs correcting, so a refund made from a bill would give money back with no correction filed. The check refuses: `sale.correction_not_admitted`, reason `missing_lines`.
+
+**Reads today:** `hasReturnedInvoices(tx, saleId)`, that is `returned_invoice_records` joined to the filed records. It is skipped when the fiscal module has no such method.
+**Reads after:** `returned_rows`, row id = the sale's id. Same refusal, same place, same transaction, no longer skippable.
+
+**Why no second refund becomes possible.** The return writes the sale and its `returned_rows` line together (`insertReturned`, `packages/fiscal-verifactu/src/handover-return.ts:242`). **Run** in a throwaway copy of main `7762cc8833` with the new read in place (`~/waitron-campaign-o/receipts/a2771/returned-list/`):
+
+- 718 existing return, switch and refund tests pass (203 in `fiscal-verifactu`, 515 in `server`).
+- A €20.00 receipt without dishes, the old box having given back nothing, €5.00 or €20.00, and six tries here (€5.00, €10.00 and €20.00, from the bill and not): all 18 refused, by this check or by `tender.refunded_on_another_box`. Today's code answers the same. **With the check taken out, €5.00 is reserved**, so it is needed.
+- After each of the 259 batches the tests returned, both lists were compared. After four of them a sale was in `returned_rows` only: there the new check is stricter, and it still acts only when the dishes are missing. Once a sale was in the old list only: this box already held the receipt and the old box's **cancellation** came back. Such a receipt is still refused, by `tender.refund_unavailable`, since a cancelled receipt has nothing to refund (run: six tries, six refusals).
+
+**A trap for the builder:** `apps/server/src/invoice-correction-api.test.ts:923` marks a receipt as returned by writing `returned_invoice_records` itself. It must write `returned_rows` instead, or it passes while testing nothing.
+
+## What goes
+
+Lines counted in the worktree; "about" where part of a file goes.
+
+| Product file | Out |
+| --- | --- |
+| `apps/dashboard/src/screens/handover-intervals-screen.ts` | 451, whole file |
+| `apps/dashboard/src/widgets/handover-report-warning.ts` | 120, whole file |
+| `apps/dashboard/src/i18n/strings.ts`, `strings/{handover-intervals,sales,sign-in-shell}{,-eu,-gl}.ts`: `returned_invoices.*` 155, `handover_intervals.*` 98 but for the time zone and guide words, `handover_warning.*` 44 | about 290 |
+| `packages/fiscal-verifactu/src/returned-invoices.ts` (all but `absentInvoiceIds` and `markReturnedInvoices`) | about 89 of 119 |
+| `apps/server/src/report-api.ts`: routes `reports/handover-warning`, `reports/returned-invoices`, `reports/handover-intervals` | about 88 |
+| `apps/dashboard/src/api/reporting-api.ts`, `live-queries.ts` | about 83 |
+| `packages/fiscal/src/backend.ts`, `index.ts`; `packages/fiscal-verifactu/src/backend.ts` | about 46 |
+| `apps/dashboard/src/widgets/copied-bills-list.ts`: the parts that reported to the wrapper | about 35 |
+| `apps/server/src/handover-intervals.ts`: `readHandoverIntervals` | about 31 |
+| `dashboard-sales-screen.ts`, `vat-return-screen.ts`, `boot.ts`, `cloud-remote-management.ts` (three addresses off its list), `dashboard-app.ts` | about 25 |
+| **Product** | **about 1,250 out, about 70 in** |
+
+Guides, `servers.md#reconciliation` in English, Spanish, Catalan, Valencian and Galician, with one line each in `servers.md#handed-over` and `backup-recovery.md`: about 145 out, 35 in. There is no Basque guide. The anchor stays, because `backup-recovery.md` links to it. The link to `#handed-over` leaves all five together, or `guide-content.test.ts` fails.
+
+**Tests, about 3,250 out, about 220 in.** They go because what they test goes:
+
+- Whole files: `handover-intervals-screen.test.ts` (1,500) and its `.a11y` (319), `handover-report-warning.test.ts` (136) and its `.a11y` (62), `report-api.handover-intervals.test.ts` (267), `report-api.returned-invoices.test.ts` (207), `boot.returned-invoices.test.ts` (101).
+- Parts: `returned-invoices.test.ts` from line 146 (about 290; the three tests that the mark is written stay); four tests in `copied-bills-list.test.ts` on reporting to the wrapper (lines 342, 403, 425, 443); the warning's tests in `dashboard-sales-screen.test.ts` and `vat-return-screen.test.ts`; three in `api/client.test.ts`, one in `api/live-queries.test.ts`; nine rows in `i18n/t.test.ts`; "a returned invoice is found by either form of the number" in `filed-installation.test.ts`; the wording cases in `scripts/staff-catalogues.test.ts`.
+- **Kept, rewritten to ask `correctiveNames` directly:** `returned-corrective-names.test.ts`. Its expected names do not change.
+- **Kept, reading the table directly:** two checks in `return-records.real.test.ts` (lines 208 and 618) on which records were marked.
+- Three lines leave `apps/server/test-durations.json`. `scripts/dashboard-client-split.json` names some of these calls too; no program reads it, so it is left alone.
+
+**Docs in the same change:** `docs/backlog/replication-cloud.md` (lines 42, 55, 471, 600), `docs/backlog.md` (708, 962), `docs/backlog/fiscal.md` (1688), `docs/developers/conventions-data.md` (7136), `design-system.md` (744), `testing-guide.md` (4065).
+
+## What stays, and why
+
+- **The table `returned_invoice_records` and the line that fills it** (about 40 lines). After this nothing shows it; only the backup check still reads it, for broken links. Dropping it changes the database: a new baseline and every venue reset. It goes with the next change in A2771 that alters that baseline (entry 8 or 10).
+- **The refusal for a refund on a receipt without dishes.** No check on an incoming request is removed. Three read-only addresses go, with their own checks, because nothing is left behind them to protect; they then answer 404.
+- **The page's address `/handover-intervals`**, so `handover.payment_difference` (`packages/db/src/alerts.ts:13`) and the outside address list in `cloud-remote.ts` need no change. It keeps `report.view`.
+- `handover.return_stopped`, the Servers row, **Will not return**, and the arrival day in every report.
+- No permission or error code goes. No email links to what goes (searched).
+
+**Database:** no table changed. **Fiscal paths:** yes, `packages/fiscal/*`, `packages/fiscal-verifactu/*` and `apps/server/src/*refund*`, so full review, lane L reads the refund check, and the owner lands it.
+
+## Current design
+
+- **Bills from before a switch or restore, and Payment differences:** `mockups/from-lanes/k-a2270/revised/second/drawings/report-1440-*` and `…/revised/phone/drawings/`. Owner, 22 December 2026, with two changes: no "The new box kept its own figures.", and the alert's button reads "View payment differences". Rules: DESIGN.md lines 1625 and 1626, `docs/design/dashboard-money.md:50`. Set aside: frame 3 of `2026-11-30-a1660-bills-after-switch` (older; it drew the list on Servers).
+- **Sales and VAT:** as built on main, without the notice. Nothing moves except upwards.
+- `Design rule change:` lines for lane P: 1519, 1534 and 1535 stop naming Handover intervals (the page has one read, so its failure is drawn in its table); 1625 and 1626 take the new page name; the heading **Payment differences** is the page's second level, at the size it has now.
+
+## Pieces used
+
+- Page title: `pageTitleStyles`. Tables, loading, empty and failed: `wt-data-table` with `dashboardReadError`. Buttons: `wt-button`. Two invoices: `wt-lozenge`. Refused download: `formMessage`. Times: `formatRecentMinute`, `formatVenueZone`. Money: `formatMoney`. All as they are in `copied-bills-list.ts` today.
+- No new piece, format or sentence. The menu entry and title use the words of `copied_bills.title`, which exist in all six languages. They are longer than "Handover intervals", so the menu is pictured at 390 and 1280, in Spanish and Basque too.
+
+## Steps, each test first
+
+1. **The refund check.** In `return-records.real.test.ts`, "returns a cash kept tip…", take `hasReturnedInvoices` off the backend handed to `reserveTenderRefund`. Fails first at `await expect(reserve("10.00", "0.00")).rejects.toMatchObject({ code: "sale.correction_not_admitted" })`, which gets another code, and the next line, the same from a bill, reserves the money (run: €5.00 reserved). The override leaves the test with the method. Add the case where the old box had already given back €5.00 or €20.00: €5.00, €10.00 and €20.00 are each refused and `refunds` is unchanged; and the case of a receipt this box held whose cancellation came back. Keep the case that must still be served: €1.00 on this box's own receipt. Then read `returned_rows`. Fix the fixture in `invoice-correction-api.test.ts:923`. Prove by deletion: without the check the first case fails again.
+2. **Nothing else is lost.** In the same suite, one returned €20.00 receipt is in Invoices, in VAT and in the accountant's spreadsheet, once each. This passes before and after; it is the control for step 4.
+3. **The screens.** Sales: with an API that has no `getHandoverWarning`, the page shows its totals and no `dashboard-handover-report-warning`; fails first on that element. VAT: the same. `dashboard-app.handover-intervals.test.ts`: the page's `h1` is "Bills from before a switch or restore" and there is no "Returned invoices"; fails first on the `h1`. Its four cases stay: who may open it, and the alert that moves focus to **Payment differences**. `copied-bills-list.test.ts`: a box that cannot be reached shows one failure in the table, and Try again reads once. Then delete.
+4. **The server.** One test that the three addresses answer 404 to an administrator; fails first with 200. Then delete the routes, the reads, the seat in `packages/fiscal` and the three entries in `cloud-remote-management.ts`.
+5. **Words and guides**, in the same commit as their screens. `git grep -nE "handover_intervals|handover_warning|returned_invoices\."` prints nothing outside `docs/superpowers`: the two words that stay (time zone, guide link) and the menu entry take `copied_bills` names.
+6. **Checks:** the focused suites of steps 1 to 4, all of `scripts/` that lane rules name for a Dashboard screen, `guide-content.test.ts`, `scripts/guide-links.test.ts`, `scripts/live-subscriptions.test.ts`, `scripts/staff-catalogues.test.ts`, types of `dashboard`, `server`, `fiscal`, `fiscal-verifactu`. Pictures of the page, Sales and VAT, light and dark, 390 and 1280; the cheap first read; lane P.
+
+Built locally only: the watcher's hold on clean-up pull requests (16:34) covers it.
+
+## Land-check for the one pull request
+
+One pull request: the page, its addresses and the check behind them stop working together.
+
+```
+Land-check:
+product: 40-130
+tests: 130-340
+files:
+- apps/dashboard/src/screens/handover-intervals-screen*
+- apps/dashboard/src/screens/dashboard-sales-screen*
+- apps/dashboard/src/screens/vat-return-screen*
+- apps/dashboard/src/widgets/handover-report-warning*
+- apps/dashboard/src/widgets/copied-bills-list*
+- apps/dashboard/src/dashboard-app*
+- apps/dashboard/src/api/*
+- apps/dashboard/src/i18n/*
+- apps/server/src/report-api*
+- apps/server/src/handover-intervals.ts
+- apps/server/src/boot.ts
+- apps/server/src/boot.returned-invoices.test.ts
+- apps/server/src/cloud-remote-management*
+- apps/server/src/tender-refund-reservation*
+- apps/server/src/return-records.real.test.ts
+- apps/server/src/returned-corrective-names.test.ts
+- apps/server/src/invoice-correction-api.test.ts
+- apps/server/src/guide/*
+- apps/server/test-durations.json
+- packages/fiscal/src/backend.ts
+- packages/fiscal/src/index.ts
+- packages/fiscal-verifactu/src/backend.ts
+- packages/fiscal-verifactu/src/returned-invoices*
+- packages/fiscal-verifactu/src/filed-installation.test.ts
+- scripts/staff-catalogues.test.ts
+- docs/*
+```
+
+## What this plan does not do
+
+- It does not touch the question "Has this table paid?", the bills list or Payment differences (entries 2, 3 and 8).
+- It adds no mark for returned receipts in Invoices or the spreadsheet, and no new notice while the old box is away.
+- It does not change the return itself.
+
+## Open questions, with my recommendation
+
+1. **The page stays, renamed, until entries 3 and 8 are decided. Tell the owner?** Yes, in one line: two lists they asked for live on it. The other way is to wait for 3 and 8 and delete the page once. I would not wait: the warning is what people see every day.
+2. **While the old box is away, a person who may only see reports no longer learns that takings may be missing. Accept?** Yes. The owner turned down "only make the warning go away once the old box is back", and managers see the Servers row. It belongs in the same line to the owner.
+3. **Keep `returned_invoice_records` for now?** Yes, as above.
