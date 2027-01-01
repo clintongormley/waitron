@@ -1,6 +1,9 @@
 import { billShare } from "./testing/bill-payment-fixture.js";
 import { seedPersons, setBuiltInRoleForTest } from "@waitron/identity/test/person-rows.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
+import { leaveUnpaidOnTill } from "./testing/cancel-bill.js";
+import { markServedAtTable } from "./testing/serve-line.js";
+import { send, type Answer } from "./testing/bill-venue.js";
 import { closingEditsForTest } from "./testing/party-close-fixture.js";
 import { readBillEditState } from "./bill-editing.js";
 import { saveDraftForTest as saveDraft } from "./testing/draft-command-fixture.js";
@@ -88,7 +91,7 @@ function login(app: Hono, pin = "1234", personId = OPERATOR) {
   });
 }
 describe("till attendance recorder admission", () => {
-  it.each(["finish", "unpaid-departure"] as const)(
+  it.each(["finish", "close-without-paying"] as const)(
     "explicit disposal before %s retains the admitted draft actor",
     async (path) => {
       const { partyId, tabId } = await seat(v, await v.table("Closing attendance"));
@@ -132,30 +135,33 @@ describe("till attendance recorder admission", () => {
       });
       expect(discarded.status).toBe(200);
       expect(await discarded.json()).toMatchObject({ draft: null });
-      if (path === "unpaid-departure") {
+      const untrusted = { personId: "untrusted person", at: "2026-10-15T20:00:00Z" };
+      let answer: Answer;
+      if (path === "close-without-paying") {
         await order(v, tabId, "Burger");
         await placeByHand(v, tabId);
+        markServedAtTable(suite, tabId);
         await issueOrderInvoice(
           { admission: testTradingAdmission(), db: suite.db, backend: v.backend, clock: v.clock },
           v.cfg,
           tabId,
           OPERATOR,
         );
+        const till = { app: api, cookie: `${cookie}; ${sessionCookie}`, db: suite.db };
+        answer = await leaveUnpaidOnTill(till, tabId, untrusted);
+      } else {
+        const expectedEdits = await withTransaction(suite.db, (tx) =>
+          closingEditsForTest(tx, partyId),
+        );
+        answer = await send(
+          api,
+          `${cookie}; ${sessionCookie}`,
+          "POST",
+          `/api/parties/${partyId}/finish`,
+          { billId: tabId, expectedPartyRevision: 0, expectedEdits, ...untrusted },
+        );
       }
-      const response = await api.request(`/api/parties/${partyId}/${path}`, {
-        method: "POST",
-        headers: { cookie: `${cookie}; ${sessionCookie}`, "content-type": "application/json" },
-        body: JSON.stringify({
-          billId: tabId,
-          expectedPartyRevision: 0,
-          expectedEdits: await withTransaction(suite.db, (tx) => closingEditsForTest(tx, partyId)),
-          reason: "Guests left",
-          personId: "untrusted person",
-          at: "2026-10-15T20:00:00Z",
-        }),
-      });
-      expect(response.status).toBe(200);
-      expect(await response.json()).toMatchObject({ state: "closed" });
+      expect(answer).toMatchObject({ status: 200, json: { state: "closed" } });
       expect(
         (await suite.db.select().from(staffActivity)).map((row) => [row.personId, row.lastAt]),
       ).toEqual([[OPERATOR, "2026-10-14T13:00:00.000Z"]]);

@@ -7,6 +7,8 @@ import { filedInvoicesOf } from "@waitron/fiscal-verifactu/test/invoice-records.
 import { advanceBills, provisionAdvanceVenue, type AdvanceVenue } from "./testing/advance-bills.js";
 import { observedBillActionBody } from "./testing/bill-action-fixture.js";
 import { inTx, send, statusOf, type Answer } from "./testing/bill-venue.js";
+import { leaveUnpaidOnTill } from "./testing/cancel-bill.js";
+import { markServedAtTable } from "./testing/serve-line.js";
 import * as fixture from "./testing/split-after-print-fixture.js";
 import "./errors.js";
 
@@ -123,20 +125,9 @@ describe("the other actions of a reopened bill with an advance", () => {
 
   it("its party leaving unpaid files its receipt at 90.00, the 30.00 advance taken off 120.00", async () => {
     const y = await reopenedWithAdvance("Tasting menu");
-    const partyId = await partyOf(y);
+    markServedAtTable(venue(), y);
 
-    const left = await send(
-      venue().app,
-      venue().cookie,
-      "POST",
-      `/api/parties/${partyId}/unpaid-departure`,
-      {
-        billId: y,
-        expectedPartyRevision: fixture.revisionOf(venue(), partyId),
-        reason: "Left without paying",
-        override: supervisor(),
-      },
-    );
+    const left = await leaveUnpaidOnTill(venue(), y, { override: supervisor() });
 
     expect(left.status, JSON.stringify(left.json)).toBe(200);
     const receipts = await inTx(venue(), (tx) =>

@@ -49,11 +49,13 @@ import {
   type AdvanceVenue,
 } from "./testing/advance-bills.js";
 import { billRefundFields } from "./testing/bill-payment-fixture.js";
+import { leaveUnpaidOnTill } from "./testing/cancel-bill.js";
 import { cancelItemHttp } from "./testing/cancel-line.js";
 import { inTx, paymentRows, refundsSeenOn, send, statusOf } from "./testing/bill-venue.js";
 import { enrolDeviceForTest } from "./testing/enrol.js";
 import { adminTillCookie, makeFullInvoice } from "./testing/full-invoice-give-back.js";
 import { openCorrection } from "./testing/invoice-correction.js";
+import { markServedAtTable } from "./testing/serve-line.js";
 import { storedAndFiledFigures } from "./testing/stored-and-filed-figures.js";
 import { BASIC_ACTIONS } from "./testing/session-device.js";
 import { SESSION_COOKIE } from "./till-session.js";
@@ -1051,22 +1053,8 @@ describe("Giving back an advance on a bill printed, or reopened, after it was ta
 
   /** Records that the party of the printed bill `billId` left without paying. */
   async function leftUnpaid(billId: string): Promise<void> {
-    const { partyId } = await partyOf(billId);
-    const [party] = venue().db.all<{ revision: number }>(
-      sql`select revision from parties where id = ${partyId}`,
-    );
-    const left = await send(
-      venue().app,
-      venue().cookie,
-      "POST",
-      `/api/parties/${partyId}/unpaid-departure`,
-      {
-        billId,
-        expectedPartyRevision: party!.revision,
-        reason: "Left without paying",
-        override: supervisor(),
-      },
-    );
+    markServedAtTable(venue(), billId);
+    const left = await leaveUnpaidOnTill(venue(), billId, { override: supervisor() });
     expect(left.status, JSON.stringify(left.json)).toBe(200);
   }
 

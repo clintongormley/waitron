@@ -1,3 +1,5 @@
+import { leaveUnpaidOnTill } from "./testing/cancel-bill.js";
+import { serveSent } from "./testing/serve-line.js";
 import { cancelItemHttp } from "./testing/cancel-line.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { closingEditsForTest } from "./testing/party-close-fixture.js";
@@ -672,21 +674,12 @@ describe("placing and collecting a ticket-then-pay counter order", () => {
 
 describe("an unpaid departure", () => {
   it("is refused when a bill it would invoice is over the limit, leaving the party open", async () => {
-    const { partyId, tabId } = await seated(venue.app, { Batch: 1, Cent: 1 });
+    const { tabId } = await seated(venue.app, { Batch: 1, Cent: 1 });
+    serveSent(venue, tabId);
     const before = written();
-    const answer = await send(
-      limited,
-      venue.cookie,
-      "POST",
-      `/api/parties/${partyId}/unpaid-departure`,
-      {
-        billId: tabId,
-        expectedEdits: await closingEditsForTest(venue.db, partyId),
-        expectedPartyRevision: partyRevision(partyId),
-        reason: "They left",
-        override: { personId: venue.adminId, pin: "1234" },
-      },
-    );
+    const answer = await leaveUnpaidOnTill({ ...venue, app: limited }, tabId, {
+      override: { personId: venue.adminId, pin: "1234" },
+    });
     expect(answer.status).toBe(409);
     expect(answer.json.code).toBe(REFUSED.code);
     expect(written()).toEqual(before);

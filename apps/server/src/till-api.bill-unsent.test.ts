@@ -21,8 +21,9 @@ import {
   send,
   type BillVenue,
 } from "./testing/bill-venue.js";
+import { leaveUnpaidOnTill } from "./testing/cancel-bill.js";
+import { serveSent } from "./testing/serve-line.js";
 import { observedDraftCommandBody } from "./testing/draft-command-fixture.js";
-import { closingEditsForTest } from "./testing/party-close-fixture.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import { partyBillEditsForTest } from "./testing/table-action-fixture.js";
 
@@ -119,11 +120,8 @@ it("reports a bill's unsent dishes beside a bill presented for payment", async (
 it("reports a bill's unsent dishes when the table's other bill was left unpaid", async () => {
   const { partyId, first, second } = await table(true);
   await saveDraft(partyId, second!, ["Small beer"]);
-  const departed = await request("POST", `/api/parties/${partyId}/unpaid-departure`, {
-    billId: first,
-    expectedPartyRevision: await revisionOf(partyId),
-    expectedEdits: await inTx(venue, (tx) => closingEditsForTest(tx, partyId)),
-    reason: "Guests left without paying",
+  serveSent(venue, first);
+  const departed = await leaveUnpaidOnTill(venue, first, {
     override: { personId: venue.adminId, pin: "1234" },
   });
   expect(departed.status, JSON.stringify(departed.json)).toBe(200);

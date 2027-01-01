@@ -1,7 +1,11 @@
 import { offerProducts } from "./testing/zone-offers.js";
-import { cancelBillRequest, closeWithoutPayingPath } from "./testing/cancel-bill.js";
+import {
+  cancelBillRequest,
+  closeWithoutPayingPath,
+  leaveUnpaidOnTill,
+} from "./testing/cancel-bill.js";
+import { markServedAtTable } from "./testing/serve-line.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
-import { closingEditsForTest } from "./testing/party-close-fixture.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Hono } from "hono";
@@ -180,30 +184,21 @@ describe("accepted till order command attendance", () => {
     },
   );
   it.each([false, true])(
-    "the real unpaid-departure route captures its admitted placement atomically (recorder refused: %s)",
+    "leaving a bill unpaid captures its admitted placement atomically (recorder refused: %s)",
     async (refused) => {
-      const party = await seatedWith(v, "House salad"),
-        before = await state();
+      const party = await seatedWith(v, "House salad");
+      markServedAtTable(v, party.tabId);
+      const before = await state();
       const recorder: AttendanceRecorder = async (tx, fact) => {
         await recordAttendanceFact(tx, fact);
         if (refused)
           throw new AppError("attendance.invalid", { reason: "departure capture refused" });
       };
-      const response = await send(
-        api(recorder),
-        v.cookie,
-        "POST",
-        `/api/parties/${party.partyId}/unpaid-departure`,
-        {
-          billId: party.tabId,
-          expectedEdits: await closingEditsForTest(suite.db, party.partyId),
-          expectedPartyRevision: party.revision,
-          reason: "Guests left",
-          operatorId: v.adminId,
-          at: "2026-01-06T22:00:00Z",
-          override: { personId: v.adminId, pin: "1234" },
-        },
-      );
+      const response = await leaveUnpaidOnTill({ ...v, app: api(recorder) }, party.tabId, {
+        override: { personId: v.adminId, pin: "1234" },
+        operatorId: v.adminId,
+        at: "2026-01-06T22:00:00Z",
+      });
       if (refused) {
         expect(response).toMatchObject({ status: 400, json: { code: "attendance.invalid" } });
         expect(await state()).toEqual(before);
