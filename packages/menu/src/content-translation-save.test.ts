@@ -670,7 +670,7 @@ describe("translation cell batch boundaries", () => {
     await expect(save(batch)).rejects.toMatchObject({ code: "content.translation_batch_invalid" });
     expect(await snapshot()).toEqual(before);
   });
-  it("accepts 100 distinct cells on one item, refuses 101 before accepting retry", async () => {
+  it("saves 101 fields on one item together and accepts an exact retry", async () => {
     const ids = await fixture();
     const languages = [
       "es",
@@ -685,15 +685,12 @@ describe("translation cell batch boundaries", () => {
       ...(await edits(refs.slice(0, 100), "Translated")),
       ...(await edits(refs.slice(100), "Translated")),
     ];
-    const first = await save({ edits: all.slice(0, 100) });
-    expect(first.saved).toHaveLength(100);
+    const first = await save({ edits: all });
+    expect(first.saved).toHaveLength(101);
     expect(first.saved.every((c) => c.text === "Translated")).toBe(true);
     const before = await snapshot();
-    await expect(save({ edits: all })).rejects.toMatchObject({
-      code: "content.translation_batch_invalid",
-    });
+    expect(await save({ edits: all })).toEqual(first);
     expect(await snapshot()).toEqual(before);
-    expect(await save({ edits: all.slice(0, 100) })).toEqual(first);
   });
   it("validates a later final map before writing an earlier group or deleting its suggestion", async () => {
     const ids = await fixture();

@@ -158,7 +158,7 @@ export class TranslationDrafts {
     const personalCount = [...this.#drafts.values()].filter(
       (draft) => draft.origin !== "suggested",
     ).length;
-    if (different && !previous && personalCount >= 101) return false;
+    if (!this.#reviewing && different && !previous && personalCount >= 101) return false;
     const revision = ++this.#revision;
     this.#inputs.set(key, {
       value: text,
@@ -181,6 +181,7 @@ export class TranslationDrafts {
     return true;
   }
   #makeRoom(keep?: string): void {
+    if (this.#reviewing) return;
     const dishes = [...this.#drafts.values()].map((draft) => itemKey(draft.base)).reverse();
     for (const dish of [...dishes.filter((other) => other !== keep), ...(keep ? [keep] : [])]) {
       if (this.#drafts.size <= 100) break;
@@ -289,7 +290,8 @@ export class TranslationDrafts {
     }
     for (const [key, dish] of dishes) {
       const waits =
-        this.#drafts.size + dish.length > 100 || dish.some(([view]) => this.#waiting.has(view.id));
+        (!this.#reviewing && this.#drafts.size + dish.length > 100) ||
+        dish.some(([view]) => this.#waiting.has(view.id));
       if (waits) this.#takeBack(key);
       for (const [view, current] of dish) {
         if (waits) this.#waiting.add(view.id);
@@ -311,7 +313,12 @@ export class TranslationDrafts {
       return "stale";
     const observed = this.#current.get(key);
     if (observed && !sameValue(observed.owners, current.owners)) return "stale";
-    if (!this.#drafts.has(key) && this.#drafts.size - this.suggestedCount >= 100) return "full";
+    if (
+      !this.#reviewing &&
+      !this.#drafts.has(key) &&
+      this.#drafts.size - this.suggestedCount >= 100
+    )
+      return "full";
     this.#current.set(key, structuredClone(current));
     this.#drafts.set(key, {
       base: structuredClone(current),
@@ -418,7 +425,7 @@ export class TranslationDrafts {
     for (const [index, draft] of this.#selected(select).entries()) {
       const cell = reference(draft.base);
       if (this.changed(cell)) faults.push({ cell, message: "review" });
-      if (index >= 100) faults.push({ cell, message: "capacity" });
+      if (!this.#reviewing && index >= 100) faults.push({ cell, message: "capacity" });
       if (new TextEncoder().encode(draft.value.trim()).length > 4096)
         faults.push({ cell, message: "name_bytes" });
     }

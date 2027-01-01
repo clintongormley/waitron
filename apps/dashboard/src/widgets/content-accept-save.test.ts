@@ -1,3 +1,4 @@
+import { contentLanguageChoices } from "@waitron/shared";
 import { expect, it } from "vitest";
 import type { TranslationCellEdit } from "@waitron/menu/src/content-translation-types.js";
 import { saveAcceptedNames } from "./content-accept-save.js";
@@ -13,8 +14,11 @@ function names(count: number, language = "fr"): TranslationCellEdit[] {
   }));
 }
 
-it("saves all 300 names in whole items even when languages arrive on separate pages", async () => {
-  const edits = [...names(150), ...names(150, "de")];
+it("saves whole items including one with 101 names even when languages arrive on separate pages", async () => {
+  const large = contentLanguageChoices("en")
+    .slice(0, 101)
+    .map(({ code }) => ({ ...names(1, code)[0]!, id: "large" }));
+  const edits = [...names(150), ...names(150, "de"), ...large];
   const sent: TranslationCellEdit[][] = [];
   const result = await saveAcceptedNames(
     edits,
@@ -23,10 +27,11 @@ it("saves all 300 names in whole items even when languages arrive on separate pa
     },
     async () => ({ cells: [] }),
   );
-  expect(sent.map((part) => part.length)).toEqual([100, 100, 100]);
+  expect(sent.map((part) => part.length)).toEqual([100, 100, 100, 101]);
   expect(sent.flat()).toEqual(expect.arrayContaining(edits));
-  for (const part of sent) expect(new Set(part.map((edit) => edit.id)).size).toBe(50);
-  expect(result).toEqual({ accepted: 300 });
+  expect(sent[3]).toEqual(large);
+  for (const part of sent.slice(0, 3)) expect(new Set(part.map((edit) => edit.id)).size).toBe(50);
+  expect(result).toEqual({ accepted: 401 });
 });
 
 it("leaves room for every language of the next item and stops on a refused part", async () => {

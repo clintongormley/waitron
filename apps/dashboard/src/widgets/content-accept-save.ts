@@ -30,7 +30,7 @@ function* parts(edits: TranslationCellEdit[]) {
       part = [];
       bytes = envelope;
     }
-    if (item.length > 100 || envelope + size > 262144) {
+    if (envelope + size > 262144) {
       yield null;
       return;
     }

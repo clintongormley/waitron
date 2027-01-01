@@ -399,7 +399,7 @@ export class ContentTranslationWindow extends LitElement {
         .filter(isRegionalContentLanguage)
         .map((language) => [language, contentLanguageCode(language)]),
     );
-    const overflow = this.drafts.staged().length > 100;
+    const overflow = !this.drafts.reviewing && this.drafts.staged().length > 100;
     const staged = new Set(this.drafts.staged().map(translationCellKey));
     return html`${
       this.main && rows.length

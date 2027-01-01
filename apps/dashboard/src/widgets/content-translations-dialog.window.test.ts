@@ -1,3 +1,4 @@
+import { contentLanguageChoices } from "@waitron/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { registerIcons } from "@waitron/ui";
@@ -172,6 +173,41 @@ it("shows the inherited regional name again after switching to the base language
 });
 
 describe("one-item multilingual translation editor", () => {
+  it("keeps all the suggestions for one item when editing past the hundredth name", async () => {
+    const languages = contentLanguageChoices("en")
+      .map((c) => c.code)
+      .slice(0, 102);
+    const settings = { defaultLanguage: languages[0]!, languages };
+    const item = row("001", languages);
+    const offers = item.cells.slice(2).map((c) => ({
+      id: c.language,
+      kind: c.kind,
+      itemId: c.id,
+      language: c.language,
+      item: { name: item.name },
+      text: "Suggested",
+      placeholder: false,
+      fix: null,
+      offered: true,
+      stale: false,
+      cell: c,
+      expected: c.expected,
+    }));
+    const { el, api } = await mount(
+      {
+        getContentTranslationTargets: async () => ({ ...result([item]), config: settings }),
+        getContentSuggestions: async () => ({ ...suggestions(), suggestions: offers }),
+      },
+      settings,
+    );
+    await edit(el, "Soup", "001", languages[1]!);
+    expect(button(el, "save").disabled).toBe(false);
+    button(el, "save").click();
+    await vi.waitFor(() => expect(api.saveContentTranslations).toHaveBeenCalledOnce());
+    const sent = api.saveContentTranslations.mock.calls[0]![0].edits;
+    expect(sent).toHaveLength(101);
+    expect(sent).toContainEqual(expect.objectContaining({ language: languages[1], text: "Soup" }));
+  });
   it("saves edits in the second and ninth languages together", async () => {
     const settings = {
       defaultLanguage: "en",

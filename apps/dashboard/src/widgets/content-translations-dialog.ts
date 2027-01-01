@@ -1047,7 +1047,7 @@ export class ContentTranslationsDialog extends LitElement {
                 data-test="save"
                 variant=${action.variant}
                 ?loading=${this.reviewNames && this.busy}
-                ?disabled=${action.unchanged || this.loading || (!this.reviewNames && this.busy) || this.reading || this.batchReview.length > 0 || count > 100 || Boolean(this.#window()?.hasRejectedEdits) || (!this.uncertain && this.attempted && faults.some((fault) => !this.refused.includes(fault)))}
+                ?disabled=${action.unchanged || this.loading || (!this.reviewNames && this.busy) || this.reading || this.batchReview.length > 0 || (!this.reviewNames && count > 100) || Boolean(this.#window()?.hasRejectedEdits) || (!this.uncertain && this.attempted && faults.some((fault) => !this.refused.includes(fault)))}
                 @click=${() => void this.#save()}
                 >${t(this.uncertain ? "translations.retry_batch" : last ? "action.save" : this.reviewNames ? "translations.save_next" : "translations.save")}</wt-button
               >`

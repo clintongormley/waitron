@@ -1,3 +1,4 @@
+import { contentLanguageChoices } from "@waitron/shared";
 import { describe, expect, it } from "vitest";
 import type {
   TranslationCell,
@@ -39,6 +40,7 @@ describe("multilingual translation transport", () => {
     "reads nine languages with unit abbreviations, configuration changed %s",
     async (changed) => {
       const languages = ["en", "es", "gl", "ca", "de", "fr", "it", "pt", "nl"];
+      const sizes: number[] = [];
       const target = { kind: "unit" as const, id: "u" };
       const api = new DashboardApi("", async (path) => {
         const url = new URL(path, "https://example.test");
@@ -46,6 +48,7 @@ describe("multilingual translation transport", () => {
         const config = { defaultLanguage: "en", languages };
         if (url.pathname.endsWith("/cells")) {
           const cells = params.getAll("cell").map((key) => JSON.parse(key) as string[]);
+          sizes.push(cells.length);
           return Response.json({
             ...emptyPage,
             config,
@@ -82,6 +85,12 @@ describe("multilingual translation transport", () => {
         return;
       }
       const page = await read;
+      const refs = contentLanguageChoices("en")
+        .slice(0, 101)
+        .map(({ code }) => ({ ...target, language: code, field: "name" as const }));
+      const refreshed = await api.getContentTranslationCells(refs);
+      expect(sizes).toEqual([2, 100, 1]);
+      expect(refreshed.cells.map((c) => c.language)).toEqual(refs.map((c) => c.language));
       expect(page.rows[0]?.name).toBe("Weight");
       expect(page.rows[0]?.cells.map((c) => c.text)).toEqual(
         languages.flatMap((l) => [l + "-name", l + "-abbreviation"]),

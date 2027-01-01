@@ -491,7 +491,7 @@ to see it. The note alone does not put the item in Review.
 
 Accept all reads the offered names across suggestion pages. By default it fills blanks.
 Separate switches include replacements and main-language corrections. Each checked save
-keeps an item together and sends up to 100 fields. If a later save fails, earlier saves stand.
+keeps an item together. If a later save fails, earlier saves stand.
 
 The Translations page reads count summaries through
 `GET /management-api/content-translation-gaps`. The editor reads one item at a time through
@@ -508,7 +508,8 @@ It returns the kind and ID of each permitted match in kind order, then by ID. Ch
 for gaps in those languages or `show=everything` for all matches. Repeat `language` for
 each selected language. You can also narrow the list by `kind` and `search`.
 
-One batch admits at most 100 changed fields, with a unit name and abbreviation counted separately.
+You can save more than 100 fields together for one item. A save spanning several items
+admits at most 100 fields. Both have a 262144-byte request limit.
 The Save route bounds each raw non-null value at 4096 UTF-8 bytes before trimming; the editor
 sends trimmed values. The ordinary map validator trims before applying its normalized-value
 bound. A direct API caller must account for surrounding spaces in the raw Save limit.
