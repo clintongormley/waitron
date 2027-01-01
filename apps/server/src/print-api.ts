@@ -286,11 +286,7 @@ export function mountPrintApi(app: Hono, deps: PrintApiDeps, log: Logger): void 
           .from(printJobs)
           .innerJoin(printers, and(isA4Printer(), eq(printers.id, printJobs.printerId)))
           .where(
-            and(
-              eq(printers.agentId, agentId),
-              eq(printJobs.kind, "a4"),
-              inArray(printJobs.status, ["queued", "printing"]),
-            ),
+            and(eq(printers.agentId, agentId), inArray(printJobs.status, ["queued", "printing"])),
           )
           .limit(1);
         // Pending pages and discovery retain their two-second maintenance cadence on this same hold.
