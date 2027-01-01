@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, lt, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import {
   devices,
@@ -17,7 +17,7 @@ import {
 } from "@waitron/shared";
 
 const recount = alias(drawerEntries, "recount");
-const newerRecount = alias(drawerEntries, "newer_recount");
+const linked = alias(drawerEntries, "linked");
 const finish = alias(drawerEntries, "finish");
 const firstPerson = alias(persons, "first_person");
 const recountPerson = alias(persons, "recount_person");
@@ -40,24 +40,64 @@ function count(row: Entry, person: string) {
   };
 }
 
-async function readRows(tx: Transaction, nodeIds: readonly string[], filter: Filter) {
-  const related = (
-    entry: typeof recount | typeof newerRecount | typeof finish,
-    kind: "recount" | "finish",
-  ) =>
-    and(
-      eq(entry.firstCountId, drawerEntries.id),
-      eq(entry.printerId, drawerEntries.printerId),
-      eq(entry.kind, kind),
-      inArray(entry.nodeId, nodeIds),
+function countIds(
+  tx: Transaction,
+  nodeIds: readonly string[],
+  filter: Extract<Filter, { startAt: string }>,
+) {
+  const finishes = tx
+    .select({ id: finish.firstCountId })
+    .from(finish)
+    .where(
+      and(
+        eq(finish.kind, "finish"),
+        inArray(finish.nodeId, nodeIds),
+        gte(finish.recordedAt, filter.startAt),
+        lt(finish.recordedAt, filter.endAt),
+      ),
     );
+
+  // A pending count has no report date yet. Seek from each drawer's last close.
+  const last = tx
+    .select({ sequence: finish.sequence })
+    .from(finish)
+    .where(
+      and(
+        eq(finish.printerId, printers.id),
+        eq(finish.kind, "finish"),
+        inArray(finish.nodeId, nodeIds),
+      ),
+    )
+    .orderBy(desc(finish.sequence))
+    .limit(1);
+  const pending = tx
+    .select({ id: drawerEntries.id })
+    .from(printers)
+    .crossJoin(drawerEntries)
+    .where(
+      and(
+        eq(drawerEntries.printerId, printers.id),
+        gt(drawerEntries.sequence, sql`coalesce((${last}), 0)`),
+        eq(drawerEntries.kind, "count"),
+      ),
+    );
+  return finishes.unionAll(pending);
+}
+
+async function readRows(tx: Transaction, nodeIds: readonly string[], filter: Filter) {
+  // Without an explicit index SQLite looks through the drawer's whole history for each count.
+  const related = (kind: "recount" | "finish") => sql`(
+    select ${linked.id} from ${drawerEntries} as ${linked} indexed by drawer_entries_first_count_idx
+    where ${linked.firstCountId} = ${drawerEntries.id}
+      and ${linked.printerId} = ${drawerEntries.printerId}
+      and ${linked.kind} = ${kind}
+      and ${inArray(linked.nodeId, nodeIds)}
+    order by ${linked.sequence} desc limit 1
+  )`;
   const selection =
     "finishId" in filter
       ? eq(finish.id, filter.finishId)
-      : or(
-          isNull(finish.id),
-          and(gte(finish.recordedAt, filter.startAt), lt(finish.recordedAt, filter.endAt)),
-        );
+      : inArray(drawerEntries.id, countIds(tx, nodeIds, filter));
   return tx
     .select({
       first: drawerEntries,
@@ -76,22 +116,11 @@ async function readRows(tx: Transaction, nodeIds: readonly string[], filter: Fil
     .from(drawerEntries)
     .innerJoin(printers, and(eq(printers.id, drawerEntries.printerId), isReceiptPrinter()))
     .innerJoin(firstPerson, eq(firstPerson.id, drawerEntries.personId))
-    .leftJoin(recount, related(recount, "recount"))
-    .leftJoin(
-      newerRecount,
-      and(related(newerRecount, "recount"), gt(newerRecount.sequence, recount.sequence)),
-    )
+    .leftJoin(recount, eq(recount.id, related("recount")))
     .leftJoin(recountPerson, eq(recountPerson.id, recount.personId))
-    .leftJoin(finish, related(finish, "finish"))
+    .leftJoin(finish, eq(finish.id, related("finish")))
     .leftJoin(finishPerson, eq(finishPerson.id, finish.personId))
-    .where(
-      and(
-        eq(drawerEntries.kind, "count"),
-        inArray(drawerEntries.nodeId, nodeIds),
-        selection,
-        isNull(newerRecount.id),
-      ),
-    )
+    .where(and(eq(drawerEntries.kind, "count"), inArray(drawerEntries.nodeId, nodeIds), selection))
     .orderBy(desc(reportDate), desc(drawerEntries.sequence), asc(drawerEntries.id));
 }
 
