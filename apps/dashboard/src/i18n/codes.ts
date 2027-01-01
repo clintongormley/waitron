@@ -1092,14 +1092,11 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "«Traduce todo» xa está en marcha.",
   },
   "content.suggestion_consent_required": {
-    "eu-ES":
-      "Waitron Cloud kontuak ez du oraindik baimenik eman kartako izenak itzulpen-hornitzaileei bidaltzeko.",
-    en: "Your Waitron Cloud account must first agree to menu names going to its translation providers.",
-    es: "Tu cuenta de Waitron Cloud debe aceptar primero que los nombres de la carta se envíen a sus proveedores de traducción.",
-    "ca-ES":
-      "El compte de Waitron Cloud encara no ha autoritzat l’enviament dels noms de la carta als seus proveïdors de traducció.",
-    "gl-ES":
-      "A conta de Waitron Cloud aínda non autorizou o envío dos nomes da carta aos seus provedores de tradución.",
+    "eu-ES": "Waitron Clouden oraindik ez da baimendu karta itzultzea.",
+    en: "Menu translation is not allowed yet in Waitron Cloud.",
+    es: "La traducción de la carta aún no está permitida en Waitron Cloud.",
+    "ca-ES": "La traducció de la carta encara no està permesa a Waitron Cloud.",
+    "gl-ES": "A tradución da carta aínda non está permitida en Waitron Cloud.",
   },
   "content.suggestion_languages_limit": {
     "eu-ES": "«Itzuli dena» aukerak gehienez 20 hizkuntza onartzen ditu.",
