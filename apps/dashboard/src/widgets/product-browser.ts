@@ -747,7 +747,6 @@ export class ProductBrowser extends LitElement {
       { value: "top", label: t("categories.none") },
       ...categoryTree(this.categories).filter(({ value }) => !excluded.has(value)),
     ];
-    const hasMoves = Boolean(this.#preview.preview?.moves.length);
     const blocked = !this.#preview.ready || !this.destination;
     const bottom = this.#operationFeedback.message(
       { action: this.operationError, preview: this.#preview.refusal },
@@ -755,8 +754,7 @@ export class ProductBrowser extends LitElement {
       "",
     );
     return html`<wt-modal
-      size=${hasMoves ? "wide" : "compact"}
-      .height=${hasMoves ? "medium" : undefined}
+      size="compact"
       .open=${true}
       .heading=${countOf("folders.move_heading", count)}
       .dismissible=${!this.operationBusy}
