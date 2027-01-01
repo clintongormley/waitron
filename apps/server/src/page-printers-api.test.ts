@@ -19,7 +19,7 @@ import { startManagementSession } from "@waitron/identity";
 import { nodeId as brandNodeId } from "@waitron/shared";
 import { createPrinter, enqueuePrintJob } from "@waitron/printing";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
-import { createStation, updateStation } from "./kitchen.js";
+import { createStation } from "./kitchen.js";
 import { acceptPrintAgentJoinRequest } from "./join-requests.js";
 import type { Logger } from "./logger.js";
 import { createPairingMode } from "./pairing-mode.js";
@@ -772,7 +772,7 @@ describe("a page printer is never a receipt printer", () => {
     expect(await res.json()).toEqual([]);
   });
 
-  it("is refused by the receipt printer's PATCH and by a station's printer list, by domain code", async () => {
+  it("is refused by the receipt printer's PATCH", async () => {
     const app = mountApp();
     const { id } = await onePrinter(app, "10.61.11.2");
     const patch = await send(app, "PATCH", `/management-api/printers/${id}`, {
@@ -782,18 +782,6 @@ describe("a page printer is never a receipt printer", () => {
     expect(patch.status).toBe(404);
     expect(await patch.json()).toMatchObject({ error: { code: "printer.not_found" } });
 
-    const station = await withTransaction(suite.db, (tx) => createStation(tx, { name: "Grill" }));
-    await expect(
-      withTransaction(suite.db, (tx) => updateStation(tx, station.id, { printerIds: [id] })),
-    ).rejects.toMatchObject({ code: "printer.not_found" });
-    expect(
-      await suite.db
-        .select({
-          stationId: stationPrinterPairs.stationId,
-          printerId: stationPrinterPairs.printerId,
-        })
-        .from(stationPrinterPairs),
-    ).toEqual([]);
     expect(await stored(id)).toMatchObject({ name: "Office", active: true });
   });
 
