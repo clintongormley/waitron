@@ -3,7 +3,9 @@ import { collectionReleaseJob } from "./collection-release-job.js";
 import { markIncidentHandled } from "@waitron/core";
 import { mountReportApi } from "./report-api.js";
 import { unzipSync } from "fflate";
-import { sheetNamed, worksheetRows } from "./testing/xlsx-rows.js";
+import { sheetNamed, worksheetRows, worksheetText } from "./testing/xlsx-rows.js";
+import { listAccountantExport, renderAccountantWorkbook } from "./accountant-export.js";
+import { listTaxOfficeInvoices } from "./tax-office-list.js";
 import { randomUUID } from "node:crypto";
 import { deviceOrigin } from "@waitron/shared";
 import { VerifactuBackend } from "@waitron/fiscal-verifactu";
@@ -11,7 +13,6 @@ import { reserveTenderRefund } from "./tender-refund-reservation.js";
 import { systemClock } from "./till-backend.js";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { returnedInvoices } from "@waitron/fiscal-verifactu/src/returned-invoices.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
@@ -206,15 +207,8 @@ it("returns a real fiscal tail between isolated boxes and files it through the r
     originals.records,
   );
   expect(
-    (
-      await withTransaction(current.db, (tx) =>
-        returnedInvoices(tx, { search: "", page: 0, sortKey: "", sortDirection: "descending" }),
-      )
-    ).rows.map((row) => ({
-      id: row.recordId,
-      invoice: row.invoiceNumber,
-      receivedAt: row.receivedAt,
-    })),
+    current.db.all(sql`select r.id, r.num_serie_factura as invoice, m.received_at as receivedAt
+      from returned_invoice_records m join verifactu_records r on r.id = m.record_id`),
   ).toEqual([{ id: originals.records[0]!.id, invoice: "Source/1", receivedAt: now.toISOString() }]);
   expect(wakes).toBe(1);
   await old.db.insert(tenders).values({
@@ -615,13 +609,9 @@ it.each([
       }),
     ).toBe("confirmed");
     expect(requests).toHaveLength(1);
-    expect(
-      (
-        await withTransaction(current.db, (tx) =>
-          returnedInvoices(tx, { search: "", page: 0, sortKey: "", sortDirection: "descending" }),
-        )
-      ).rows,
-    ).toHaveLength(holding === "one record" ? 1 : 0);
+    expect(current.db.all(sql`select record_id from returned_invoice_records`)).toHaveLength(
+      holding === "one record" ? 1 : 0,
+    );
     expect((await readHandoverOperation(current.node, receiverId, operationId))?.state).toBe(
       "return_complete",
     );
@@ -1114,6 +1104,23 @@ it("counts returned VAT and settled payments without changing the new main's own
     computeVatReturn(tx, { year: 2026, period: { kind: "month", month: 7 } }),
   );
   expect(vat.byRate).toEqual([{ rate: "21.00", base: "204.04", tax: "42.86" }]);
+  const day = { from: clock.businessDay, to: clock.businessDay };
+  const office = await withTransaction(current.db, (tx) =>
+    listTaxOfficeInvoices(tx, { issued: { ...day, timeZone: clock.timeZone }, limit: 50 }),
+  );
+  expect(office.rows.map((row) => [row.id, row.number, row.total])).toEqual(
+    expect.arrayContaining([
+      [sale!.id, "GSource/1", "123.45"],
+      [ownSale!.id, "GReceiver/1", "123.45"],
+    ]),
+  );
+  expect(office.rows).toHaveLength(2);
+  const workbook = await renderAccountantWorkbook(
+    await withTransaction(current.db, (tx) => listAccountantExport(tx, day)),
+    "en",
+  );
+  const numbers = worksheetRows(worksheetText(workbook)).map((cells) => cells.join("|"));
+  expect(numbers.filter((line) => line.includes("GSource/1"))).toHaveLength(1);
   expect(mapModelo303(vat).boxes).toMatchObject({
     "07": "204.04",
     "09": "42.86",

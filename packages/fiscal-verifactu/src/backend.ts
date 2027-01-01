@@ -3,7 +3,6 @@ import { creditAdmissionFor, recordCredit } from "./credit-record.js";
 import { refuseMalformedOperationDate } from "./operation-date.js";
 import { correctionRecordType } from "./correction-record-type.js";
 import { restatementFields, restatementFor } from "./restatement-record.js";
-import { hasReturnedInvoices, returnedInvoices } from "./returned-invoices.js";
 import { filedFiguresFor } from "./filed-figures.js";
 import { readDeviceReceiptEvidence } from "./device-receipt-evidence.js";
 import { toDetalleDesglose } from "./detalle-desglose.js";
@@ -549,14 +548,6 @@ export class VerifactuBackend implements FiscalBackend {
     credit: { creditedSaleId: SaleId; operationDate?: string },
   ): Promise<FiscalRecordRef> {
     return recordCredit(tx, sale, credit, (t, s, filing) => this.recordSale(t, s, filing));
-  }
-
-  hasReturnedInvoices(tx: Transaction, saleId?: SaleId) {
-    return hasReturnedInvoices(tx, saleId);
-  }
-
-  returnedInvoices(tx: Transaction, page: Parameters<typeof returnedInvoices>[1]) {
-    return returnedInvoices(tx, page);
   }
 
   filedFiguresFor(

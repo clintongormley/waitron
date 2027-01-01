@@ -1,22 +1,16 @@
 import { eq, sql } from "drizzle-orm";
-import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import { invoiceSeries, sales, withTransaction } from "@waitron/db";
 import { seedDevice, seedNode } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { VERIFACTU_HANDOVER } from "@waitron/fiscal-verifactu/src/handover-summary.js";
-import { returnedInvoices } from "@waitron/fiscal-verifactu/src/returned-invoices.js";
 import { copyReturnFiscalMetadata } from "@waitron/fiscal-verifactu/src/testing/returned-invoice.js";
-import { startManagementSession } from "@waitron/identity";
-import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import type { CanonicalValue } from "@waitron/membership";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import type { ReturnedRecordsOwner } from "@waitron/module";
-import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
-import { cancelsWhatItCorrects } from "./corrective-to-zero.js";
+import { cancelsWhatItCorrects, correctiveNames } from "./corrective-to-zero.js";
 import { parseTransactionsQuery } from "./find-bill-query.js";
 import { readFindTransactions } from "./find-bill-transactions.js";
-import { mountReportApi } from "./report-api.js";
 import { advanceBills, printed, spanish } from "./testing/advance-bills.js";
 import { seatedWith } from "./testing/bill-venue.js";
 import { cancelLine } from "./testing/cancel-line.js";
@@ -90,26 +84,18 @@ async function findABillNames(): Promise<Record<string, string>> {
   return Object.fromEntries(page.rows.map((row) => [row.invoiceNumber, row.type]));
 }
 
-/** The invoice numbers the dashboard's returned invoices report marks as a cancellation. */
-async function dashboardCancellations(nodeId: string): Promise<string[]> {
-  const token = await withTransaction(current.db, async (tx) => {
-    const [person] = await seedPersons(tx, { displayName: "Report reader", role: "admin" });
-    return (await startManagementSession(tx, { method: "password", personId: person!.id })).token;
-  });
-  const app = new Hono();
-  mountReportApi(
-    app,
-    { db: current.db, cfg: { nodeId }, venueLocale: "en-GB", returnedInvoices },
-    () => {},
+/** The invoice numbers `correctiveNames` calls a cancellation. */
+async function dashboardCancellations(): Promise<string[]> {
+  const held = current.db.all<{ id: string; number: string }>(sql`
+    select s.id, i.code || '/' || s.invoice_number as number
+    from sales s join invoice_series i on i.id = s.series_id`);
+  const names = await withTransaction(current.db, (tx) =>
+    correctiveNames(
+      tx,
+      held.map(({ id }) => id),
+    ),
   );
-  const answer = await app.request("/management-api/reports/returned-invoices", {
-    headers: { cookie: `${MANAGEMENT_COOKIE}=${token}` },
-  });
-  expect(answer.status).toBe(200);
-  const { rows } = (await answer.json()) as {
-    rows: { invoiceNumber: string; cancellation?: true }[];
-  };
-  return rows.filter((row) => row.cancellation).map((row) => row.invoiceNumber);
+  return held.filter(({ id }) => names.get(id) === "cancellation").map(({ number }) => number);
 }
 
 /** The receipt's correctives as the old box holds them, in the order it wrote them. */
@@ -127,15 +113,15 @@ function correctivesOf(bill: string) {
     .orderBy(sql`${sales}.rowid`);
 }
 
-/** What this box calls `correctives`: each one's type in Find a bill, and the numbers the dashboard's
- * report and the till's ticket call a cancellation. */
-async function namesHere(nodeId: string, correctives: { id: string; number: string }[]) {
+/** What this box calls `correctives`: each one's type in Find a bill, and the numbers
+ * `correctiveNames` and the till's ticket call a cancellation. */
+async function namesHere(correctives: { id: string; number: string }[]) {
   const till: string[] = [];
   for (const { id, number } of correctives)
     if (await withTransaction(current.db, (tx) => cancelsWhatItCorrects(tx, id))) till.push(number);
   return {
     findABill: await findABillNames(),
-    dashboard: await dashboardCancellations(nodeId),
+    dashboard: await dashboardCancellations(),
     till,
   };
 }
@@ -151,7 +137,7 @@ it("names a give-back of all but what an advance paid by the receipt's total, it
 
   const correctives = await correctivesOf(tabId);
   const { number } = correctives[0]!;
-  expect(await namesHere(venue.cfg.nodeId, correctives)).toEqual({
+  expect(await namesHere(correctives)).toEqual({
     findABill: { [number]: "cancellation" },
     dashboard: [number],
     till: [number],
@@ -178,7 +164,7 @@ it("names a give-back of a whole meal an advance paid for, which came back at 0.
       .get(sql`select total, (select count(*) from sale_lines l where l.sale_id = s.id) as lines
       from sales s where s.id = ${id}`),
   ).toEqual({ total: 0, lines: 0 });
-  const names = await namesHere(venue.cfg.nodeId, correctives);
+  const names = await namesHere(correctives);
   expect(names.findABill[number]).toBe("cancellation");
   expect(names.dashboard).toContain(number);
   expect(names.till).toEqual([number]);
@@ -241,7 +227,7 @@ describe.each([
 
       const correctives = await correctivesOf(bill);
       const [earlier, later] = correctives.map(({ number }) => number);
-      expect(await namesHere(firstBox, correctives)).toEqual({
+      expect(await namesHere(correctives)).toEqual({
         findABill: { [earlier!]: "correction", [later!]: "cancellation" },
         dashboard: [later],
         till: [later],

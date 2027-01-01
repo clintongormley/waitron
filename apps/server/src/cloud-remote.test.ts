@@ -377,9 +377,7 @@ it("keeps joining, handover, spare boxes and printer discovery on site", async (
     const reply = await staff.request(origin + "/management-api/" + operation, { method });
     expect.soft(reply.status, operation).toBe(404);
   }
-  expect((await staff.request(origin + "/management-api/reports/handover-warning")).status).toBe(
-    200,
-  );
+  expect((await staff.request(origin + "/management-api/reports/overview")).status).toBe(200);
 });
 
 it("keeps local network controls and unlisted box and backup operations off the staff entrance", async () => {
