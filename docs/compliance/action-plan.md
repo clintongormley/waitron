@@ -74,8 +74,9 @@ Written **2026-07-26**. Plain action list; the reasoning and sources are in
 >   server of its own will send its email through Cloud. So the terms it accepts when it connects
 >   must cover those emails. This is not on for any restaurant yet.
 > - Must the privacy notice say how long each translation company may keep the menu text?
->   The page where a restaurant allows menu translation does not name the companies or say when
->   Cloud deletes its copy. Should the notice give both details and explain that OpenAI keeps
+>   The [draft notice](https://github.com/waitron-io/waitron-cloud/blob/beb56c384c1a097e8826e3003c3eaf9e34f73e57/docs/cloud-processing-annexes.md#L86)
+>   names the companies and says when Cloud deletes its copy. The page where a restaurant
+>   allows menu translation leaves those details to the notice. Must it also say that OpenAI keeps
 >   its abuse monitoring logs, which may hold what it was sent, for "up to 30 days,
 >   unless longer retention is required by law" or needed to prevent harm?
 >   ([OpenAI's data page](https://developers.openai.com/api/docs/guides/your-data), read on

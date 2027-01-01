@@ -1100,6 +1100,12 @@ it("words each Translate all code in both languages", () => {
   ])
     for (const locale of ["en", "es"] as const)
       expect(codeMessage(code, locale)).not.toBe(codeMessage("unknown.code", locale));
+  expect(codeMessage("content.suggestion_consent_required", "en")).toBe(
+    "Menu translation is not allowed yet in Waitron Cloud.",
+  );
+  expect(codeMessage("content.suggestion_consent_required", "es")).toBe(
+    "La traducción de la carta aún no está permitida en Waitron Cloud.",
+  );
   expect(codeMessage("content.suggestion_limit_reached", "en")).toBe(
     "This month's translation limit is reached.",
   );
