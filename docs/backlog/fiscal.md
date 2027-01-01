@@ -1473,7 +1473,7 @@ The [plan](../superpowers/plans/2026-12-25-a2397-day-end-closes-every-bill.md) h
 - On a bill printed, reopened or holding money (an advance counts), a dish never sent to the kitchen comes off, on a bill paid in full too: the owner, 25 December, 14:48, "Take it off".
   Also so when a till took the full amount and issued the receipt: the receipt is corrected and what was paid over is listed
   the same morning. The dish stays on when staff corrected that receipt to give money back, unless it was all for
-  other dishes, or while such a correction is unfinished. It also stays on when the receipt is from before a restore, a
+  other dishes, or while such a correction is unfinished. On a paid bill nobody reopened since, it also stays on when the receipt is from before a restore, a
   takeover by the spare or a change of producer: after an emergency switch or a restore the old box may have filed the
   same correction, and the same check catches the others. Such a bill counts in the night's alert and is under
   **Closed by the box**, but nothing there says that the dish stayed on. With all the money given back by correcting the
@@ -1515,7 +1515,7 @@ The [plan](../superpowers/plans/2026-12-25-a2397-day-end-closes-every-bill.md) h
 - A bill from an earlier day takes no more dishes: the table's Send, a held dish, the Counter's send and the guest's phone
   answer `bill.reopened_away`. An online order counts on the day it is wanted. While the box's time is not confirmed the
   dish is still sent, so that orders reach the kitchen.
-- Still left open: an online order wanted today or later, a bill waiting for **Has this table paid?**, and one with a
+- Still left open: an online order wanted today or later, a bill with no receipt waiting for **Has this table paid?**, and one with a
   payment, a refund or an advance's correction under way. The last is looked at again each minute, and holds
   back the daily report for up to an hour (A2418, below).
 - A paid bill reopened after the day began, given a sent dish, and closed first because an older reopened bill holds one
@@ -1543,10 +1543,8 @@ That is a bill with a payment, a refund or an advance's correction under way, or
   under way is named once every look for an hour has found the same payment, refund or correction under way: about a
   minute after the report, or an hour after the box starts again. The wait is there because a box that starts the next day
   can find a guest in the middle of an ordinary card payment.
-- Bills left open on purpose do not hold back the report, and only one kind is named: a reopened bill whose receipt
-  another installation issued, changed here and owing nothing (below) (A2397, A2369). They are an online order wanted today or later,
-  a bill waiting for **Has this table paid?**, and one printed or reopened whose receipt another installation issued (below,
-  with one exception).
+- Bills left open on purpose do not hold back the report, and none is named (A2397). They are an online
+  order wanted today or later, and a bill with no receipt waiting for **Has this table paid?**.
 - A bill that waits for one of these because a dish on it came from there is named under Alerts and holds back the
   report like a refused one, whether it has no receipt yet or is itself reopened; one that waits for money under way
   on a reopened one is named like a bill with money under way. The email names it only if it has no receipt.
@@ -1560,10 +1558,10 @@ open one with a card payment or refund under way, which it looks at again each m
 an hour, and Alerts then names the bill._
 
 **The day close also closes the old box's bills that have a receipt (A2474; the owner, 26 December 2026: "no exception
-for reopened bills from the old box, close them and flag them in a report").** That holds after an emergency switch, a planned
-one (not run), a restore and a change of producer, whether or not somebody answered **Has this table paid?**. The day
-close files through the same close as **Print**, and all stand under **Closed by the box**. A bill that still owes is left unpaid and keeps
-the question and its table. A bill with no receipt that nobody answered for stays open: the old box may have sold it, and
+for reopened bills from the old box, close them and flag them in a report").** That holds after an emergency switch (run), and after
+a planned one, a restore or a change of producer (read: the tests only retire the invoice series or set the restore's mark), whether or not somebody answered **Has this table paid?**. The day
+close files through the same close as **Print**, and all stand under **Closed by the box**. A bill that still owes is left unpaid; one
+nobody answered for also keeps the question and its table. A bill with no receipt that nobody answered for stays open: the old box may have sold it, and
 a second receipt would file the meal twice. What to know (run):
 
 - **A held dish on the receipt stays while nobody has answered**, as the old box may have served it and been paid for it

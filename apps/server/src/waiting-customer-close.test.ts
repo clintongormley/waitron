@@ -78,7 +78,6 @@ useVenueDb({
   },
 });
 
-// The day close passes over a bill a restore marked, so no test's bill reaches the next test's.
 afterEach(() => keepFromNextDayClose(main.venue));
 
 const on = (box: AdvanceVenue) => dayCloseReopenedSteps(() => box);

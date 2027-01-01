@@ -148,7 +148,7 @@ it.each([
   ["never paid", "the same dish", "Croquettes", "before", [3000, -1000], "20.00", 0],
   ["never paid", "the same dish", "Croquettes", "after", [3000, -1000, -1000], "10.00", 1],
 ] as const)(
-  "closes a bill %s, the Croquettes off on the old box and %s off here, filing what Print files: %s, records back %s the close",
+  "closes a bill %s, the Croquettes off on the old box and %s off here (%s), records back %s the close",
   async (state, _, dish, returned, filed, agencyHolds, alerts) => {
     const old = await provisionOldBox(main.db);
     const { tabId: billId } = await on(old).printedUnpaid("unserved");
