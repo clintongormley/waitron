@@ -497,7 +497,8 @@ export async function closedBillMoney(
 // An outright refusal can leave no provider status and settles only the send it
 // answered. A failed refund still blocks when the provider listed the payment as returned in full.
 // A completed one leaves the rest of its payment refundable, unless it gave back a kept tip, the old box's
-// records so far show its payments differ, or more went back than its payment holds beside its tips.
+// records so far show its payments differ, its correction is still open here (that box may have filed it,
+// and would count a second refund on it as filed too), or more went back than its payment holds beside its tips.
 // Cancelled collections use canRetryCollection.
 export function emergencyRefundTenders(tx: Transaction, saleIds: string[]) {
   return new Set(
@@ -512,6 +513,8 @@ export function emergencyRefundTenders(tx: Transaction, saleIds: string[]) {
             or (r.method = 'card' and r.send_count = 1 and r.provider_status is null))
           or r.state = 'completed' and r.kept_tip_amount = 0
           and not exists (select 1 from handover_payment_differences d where d.sale_id = r.sale_id)
+          and not exists (select 1 from invoice_correction_refunds l join invoice_corrections c on c.id = l.invoice_correction_id
+            where l.tender_refund_id = r.id and c.state = 'open')
           and not exists (select 1 from tenders t left join bill_advances v on v.advance_sale_id = t.sale_id
             join bill_payments p on p.id = coalesce(t.bill_payment_id, v.bill_payment_id)
             where t.id = r.tender_id and ${receivedBeforeTip(sql`p`)} < (select sum(g.applied_amount) from refunds g

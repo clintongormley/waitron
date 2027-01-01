@@ -137,6 +137,85 @@ it.each(WAYS)(
   },
 );
 
+/** A 30.00 bill, 15.00 of it paid by a payment with a receipt of its own and 15.00 in cash. */
+const PREPAID = {
+  async deposit(old: AdvanceVenue) {
+    const { seated, cardDeposit } = on(old).advances;
+    const billId = await seated("Salad bowl", "Wine");
+    return { billId, saleId: await cardDeposit(billId, "15.00", "reader") };
+  },
+  async "booking payment"(old: AdvanceVenue) {
+    const booked = { dishes: ["Salad bowl", "Wine"], amount: "15.00", invoice: "ticket" } as const;
+    const { billId, advanceSaleId } = await bookedParty(old, "Set dinner", booked);
+    const path = `/api/working-orders/${billId}/booking-payments`;
+    const ask = { submissionId: randomUUID(), advanceSaleId };
+    on(old).ok(await send(old.venue.app, old.venue.cookie, "POST", path, ask));
+    return { billId, saleId: advanceSaleId };
+  },
+};
+/** The old box gave 10.00 of that payment back for the wine, and printed before or after the last
+ * copy. Here the salad is then discounted 5.00. */
+async function prepaid(by: keyof typeof PREPAID, printed: "before" | "after") {
+  const old = await provisionOldBox(main.db);
+  const { billId, saleId } = await PREPAID[by](old);
+  await on(old).advances.payRest(billId, "15.00");
+  await steps(reopen, takeOff("Wine"))(old, billId);
+  const { payments } = await on(old).onAdvance.balance(billId);
+  const { id } = payments.find((paid) => paid.saleId === saleId)!;
+  const from = (box: AdvanceVenue, paymentId: string, amount: string) =>
+    on(box).settled.refund(billId, paymentId, amount, { overpaid: true, ...OUTSIDE });
+  on(old).ok(await from(old, id, "10.00"));
+  if (printed === "before") await print(old, billId);
+  const box = await takeOverOnCopy(old);
+  if (printed === "after") {
+    await print(old, billId);
+    await answerNotPaid(box, billId);
+  } else await reopen(box, billId);
+  await on(box).onAdvance.discount(billId, "Salad bowl", "5.00");
+  expect(await money(box, billId)).toBe("open 15.00, -5.00 owed, 5.00 over");
+  const cash = payments.find((paid) => paid.saleId !== saleId)!.id;
+  return {
+    ...{ old, box, billId },
+    fromCash: () => from(box, cash, "5.00"),
+    fromPrepaid: () => from(box, id, "5.00"),
+  };
+}
+const REFUSED = { status: 409, json: { code: "tender.refunded_on_another_box" } };
+
+it.each(["deposit", "booking payment"] as const)(
+  "gives 15.00 back in all when the old box's 10.00 of a %s is still being corrected here",
+  async (by) => {
+    const { old, box, billId, fromCash, fromPrepaid } = await prepaid(by, "after");
+    expect(await fromPrepaid()).toMatchObject(REFUSED);
+    on(box).ok(await fromCash());
+    await returnedTo(box, old);
+    expect(await money(box, billId)).toBe("open 15.00, 0.00 owed, 0.00 over");
+    await print(box, billId);
+    expect(await money(box, billId)).toBe("settled 15.00, 0.00 owed, 0.00 over");
+    expect(await agencyHolds(box)).toBe("15.00");
+  },
+);
+
+it.each([
+  ["deposit", "after"],
+  ["booking payment", "after"],
+  ["deposit", "before"],
+  ["booking payment", "before"],
+] as const)(
+  "gives 5.00 more of a %s back here once the old box's 10.00 is corrected, printed %s the last copy",
+  async (by, printed) => {
+    const { box, billId, fromPrepaid } = await prepaid(by, printed);
+    if (printed === "after") {
+      expect(await fromPrepaid()).toMatchObject(REFUSED);
+      await steps(print, reopen)(box, billId);
+    }
+    on(box).ok(await fromPrepaid());
+    expect(await money(box, billId)).toBe("open 15.00, 0.00 owed, 0.00 over");
+    await print(box, billId);
+    expect(await agencyHolds(box)).toBe("15.00");
+  },
+);
+
 const pay =
   (amount: string, how?: Record<string, unknown>): Step =>
   async (box, billId) =>
