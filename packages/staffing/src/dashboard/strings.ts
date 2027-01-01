@@ -156,6 +156,7 @@ const en = {
   "staffing.year.worked": "Contract hours worked",
   "staffing.year.extra": "Extra hours",
   "staffing.year.by": "{time} by {date}",
+  "staffing.year.full_month": "Part time, but {time} in {month}. Full time is {full}.",
   "staffing.year.late": "{time} were due by {date}",
   "staffing.year.days": "{days} days",
   "staffing.year.required": "Required",
@@ -549,6 +550,8 @@ const es: Record<keyof typeof en, string> = {
   "staffing.year.worked": "Horas de contrato trabajadas",
   "staffing.year.extra": "Horas extra",
   "staffing.year.by": "{time} hasta el {date}",
+  "staffing.year.full_month":
+    "Jornada parcial, pero {time} en {month}. La jornada completa es de {full}.",
   "staffing.year.late": "{time} vencieron el {date}",
   "staffing.year.days": "{days} días",
   "staffing.year.required": "Necesarias",
@@ -946,6 +949,8 @@ const eu: Record<keyof typeof en, string> = {
   "staffing.year.worked": "Egindako kontratu-orduak",
   "staffing.year.extra": "Aparteko orduak",
   "staffing.year.by": "{time} {date} arte",
+  "staffing.year.full_month":
+    "Lanaldi partziala, baina {time} {month} hilabetean. Lanaldi osoa {full} da.",
   "staffing.year.late": "{time} emateko epea {date} amaitu zen",
   "staffing.year.days": "{days} egun",
   "staffing.year.required": "Beharrezkoak",
@@ -1337,6 +1342,8 @@ const gl: Record<keyof typeof en, string> = {
   "staffing.year.worked": "Horas de contrato traballadas",
   "staffing.year.extra": "Horas extra",
   "staffing.year.by": "{time} ata o {date}",
+  "staffing.year.full_month":
+    "Xornada parcial, pero {time} en {month}. A xornada completa é de {full}.",
   "staffing.year.late": "{time} venceron o {date}",
   "staffing.year.days": "{days} días",
   "staffing.year.required": "Necesarias",
@@ -1728,6 +1735,8 @@ const ca: Record<keyof typeof en, string> = {
   "staffing.year.worked": "Hores de contracte treballades",
   "staffing.year.extra": "Hores extra",
   "staffing.year.by": "{time} fins al {date}",
+  "staffing.year.full_month":
+    "Jornada parcial, però {time} el mes de {month}. La jornada completa és de {full}.",
   "staffing.year.late": "{time} van vèncer el {date}",
   "staffing.year.days": "{days} dies",
   "staffing.year.required": "Necessàries",

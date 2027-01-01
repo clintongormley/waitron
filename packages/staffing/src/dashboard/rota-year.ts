@@ -9,7 +9,13 @@ import {
   t as tableText,
 } from "@waitron/dashboard-kit";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
-import { addDay, formatDateRange, formatDayLength, numberFormat } from "@waitron/shared";
+import {
+  addDay,
+  formatDateRange,
+  formatDayLength,
+  formatMonthName,
+  numberFormat,
+} from "@waitron/shared";
 import {
   type DataTableColumn,
   type SumLine,
@@ -284,7 +290,17 @@ export class RotaYear extends LitElement {
       {
         key: "extra",
         label: t("staffing.year.extra"),
-        line: ({ extraMinutes, limitMinutes }) => ({
+        line: ({ extraMinutes, limitMinutes, fullTimeMonths }) => ({
+          detail: fullTimeMonths
+            .map(({ month, minutes, fullTimeMinutes }) =>
+              tf("staffing.year.full_month", {
+                time: used(minutes, null),
+                month: formatMonthName(Number(month.slice(5)), currentLocale()),
+                full: used(fullTimeMinutes, null),
+              }),
+            )
+            .join(" "),
+          detailTone: "danger",
           value: used(extraMinutes, limitMinutes),
           tone:
             limitMinutes === null

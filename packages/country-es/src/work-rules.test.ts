@@ -44,6 +44,7 @@ it("starts a Spanish profile with a zero extra-hour limit and gives time off, un
     allowanceDefault: { partTime: false, fullTime: true, paid: false },
     socialSecurityBasisPoints: 3223,
     breakRule: { minutes: 15, overMinutes: 360, counts: false },
+    partTimeFullTimePeriod: "month",
     fullTimeWeekMinutes: 2400,
     leave: {
       countedIn: "calendar_days",

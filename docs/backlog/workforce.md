@@ -44,7 +44,7 @@ Keep saved periods and snapshots intact. The
 
 ## A2738. The year on the Rota
 
-Warn when a part-timer reaches full-time hours in a month. Show the weekly and yearly limits,
+Include planned shifts in the part-time monthly warning. Show the weekly and yearly limits,
 paid extra hours and both deadlines in the window behind a person’s hours. Show "On leave" on the
 Rota and use the new words for broken rules and wishes. Labour questions L10 and L11 do not hold it up.
 Approved design: [the rota planner and the year](../superpowers/specs/2026-12-31-rota-planner-design.md#the-year).

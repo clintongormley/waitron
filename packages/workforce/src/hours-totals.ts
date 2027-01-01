@@ -35,7 +35,7 @@ import {
   type HolidayChange,
 } from "./hours-totals-year.js";
 import type { HolidayBooking, PersonMonth, PersonTotals, RunTotals } from "./hours-totals-types.js";
-import { hasAllowance, monthsInYear, sum, yearLimits } from "./hours-year.js";
+import { fullTimeMonths, hasAllowance, monthsInYear, sum, yearLimits } from "./hours-year.js";
 import { nightMinutes } from "./night-minutes.js";
 import type { ClosingPayroll, SavedPayroll } from "./payroll-months.js";
 import { readClosureDates, readSavedPayroll, readPayrollSources } from "./pay-period-reads.js";
@@ -699,6 +699,7 @@ export async function readSeasonContracts(
     let limitMinutes: number | null = null;
     let ordinaryMinutes = 0;
     let extraMinutes = 0;
+    const partTime = new Map<string, number>();
     let paidOnly = true;
     const balance = { totalMinutes: 0, owed: [] as HoursOwed["owed"][number][] };
     const contracts = runs.flatMap((run) => {
@@ -725,6 +726,11 @@ export async function readSeasonContracts(
         totals: { year: annualHours, owed },
         counted,
       } = runTotals(venue, person, run, year + "-12");
+      for (const { month, parts } of counted) {
+        if (!month.startsWith(year + "-")) continue;
+        const minutes = sum(parts, (part) => (part.fullTime ? 0 : part.workedMinutes));
+        if (minutes) partTime.set(month, (partTime.get(month) ?? 0) + minutes);
+      }
       const extra =
         Math.max(0, annualHours.beforeMinutes ?? 0) +
         sum(counted, ({ month, parts }) =>
@@ -773,6 +779,7 @@ export async function readSeasonContracts(
         person: {
           personId,
           holidays,
+          fullTimeMonths: fullTimeMonths(country, partTime),
           ordinaryMinutes,
           extraMinutes,
           balance: paidOnly && !balance.totalMinutes ? null : balance,

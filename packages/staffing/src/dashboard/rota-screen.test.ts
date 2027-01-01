@@ -1447,6 +1447,7 @@ it("keeps each person's booked and carried holidays in past years on desktop and
       {
         personId: "a",
         name: "Alex",
+        fullTimeMonths: [],
         ordinaryMinutes: 36300,
         extraMinutes: 1560,
         balance: {
@@ -1463,6 +1464,7 @@ it("keeps each person's booked and carried holidays in past years on desktop and
       {
         personId: "b",
         name: "Sam",
+        fullTimeMonths: [{ month: "2026-07", minutes: 10800, fullTimeMinutes: 10629 }],
         ordinaryMinutes: 12000,
         extraMinutes: 120,
         balance: null,
@@ -1478,6 +1480,7 @@ it("keeps each person's booked and carried holidays in past years on desktop and
       ].map(({ name, totalMinutes, extraMinutes, by }) => ({
         personId: name,
         name,
+        fullTimeMonths: [],
         ordinaryMinutes: 600,
         extraMinutes,
         balance: { totalMinutes, owed: by ? [{ minutes: totalMinutes, by }] : [] },
@@ -1509,6 +1512,7 @@ it("keeps each person's booked and carried holidays in past years on desktop and
       expect(match, text).toBeDefined();
       return getComputedStyle(match!).color;
     };
+    expect(color("Part time, but 180 h in July. Full time is 177 h.")).toBe("rgb(165, 20, 35)");
     expect(color("3 h were due by 15 Dec")).toBe("rgb(165, 20, 35)");
     expect(color("2 h by 13 Jan")).toBe("rgb(180, 95, 10)");
     expect(color("27 h to make up")).toBe("rgb(80, 85, 90)");

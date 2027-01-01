@@ -892,6 +892,16 @@ describe("the year", () => {
     expect((await selected()).contractHolidayDays).toBe(22);
   });
 
+  it("warns when part-time work reaches a full month, counting only worked time", async () => {
+    const { personId } = await counted({ from: "2026-01-01", hours: "30" });
+    await work(personId, "2026-01-01", "177:08");
+    await work(personId, "2026-02-01", "160");
+    const { people } = await run((tx) => api.readSeasonContracts(tx, 2026, at("2026-12-28"), []));
+    expect(people[0]!.fullTimeMonths).toEqual([
+      { month: "2026-02", minutes: 9600, fullTimeMinutes: 9600 },
+    ]);
+  });
+
   it("has Sofia's hours before 1 November when they are typed, or starts that day", async () => {
     const before = { countFrom: "2026-11-01", holidayDays: 26 };
     const typed = { ...before, workedMinutes: mins("1500") };
