@@ -504,7 +504,7 @@ falla, tria **Torna a imprimir** o, si no hi surt cap impressora de tiquets, **T
 Si el correu està configurat, des de **Comptes** també pots enviar per correu un tiquet o una factura
 completa que no hagi arribat al client, inclosos els propis d’un comensal, si s’hi ofereix l’enviament
 per correu. També ho pots fer si, al cap
-d’un minut, cap impressora de tiquets no l’ha recollit, no es pot connectar amb la seva o la impressió s’ha quedat a mitges. El correu
+d’un minut, cap impressora de tiquets no ha recollit el document, no es pot connectar amb la seva o la impressió s’ha quedat a mitges. El correu
 cancel·la la impressió pendent, de manera que no sortirà més tard. **Comptes** mostra **No s’ha lliurat.** en un tiquet
 així, tret que n’hagi fallat la impressió. També pot aparèixer a **Avisos** del tauler.
 
@@ -520,8 +520,8 @@ potser no ha arribat, quan no hi havia cap impressora per a ell, quan la impress
 no ha pogut imprimir el tiquet d’un compte impagat o quan encara no s’ha imprès el tiquet d’un compte que continuava obert al final de la
 jornada. **Ves a Comandes** obre la comanda corresponent, des d’on el pots imprimir.
 El tiquet o la factura completa del pagament d’una reserva, i la rectificació que s’emet quan tries
-**No s’ha presentat**, **Cancel·la la reserva** o **Retornar…**, també tenen un avís si no s’han pogut imprimir o enviar per correu. Si és el pagament, **Ves a Comandes** l’obre i des d’allà el pots imprimir, tret
-que sigui una factura completa que encara espera la seva impressora.
+**No s’ha presentat**, **Cancel·la la reserva** o **Retornar…**, també tenen un avís si no s’han pogut imprimir o enviar per correu. Si és el pagament, **Ves a Comandes** l’obre i des d’allà el pots imprimir.
+Si és una factura completa que encara espera la seva impressora, obre-la a **Comptes** en una caixa.
 Si l’avís és d’un tiquet rectificatiu, un tiquet
 rectificatiu per substitució, un tiquet d’anul·lació o un abonament d’un tiquet, no hi ha cap botó. Obre el document a **Comptes** en una caixa per imprimir-lo o enviar-lo per correu. Cada avís desapareix quan envies el document a imprimir
 o per correu, i torna si això falla. Si surt una còpia marcada, desapareix quan s’ha imprès la còpia.

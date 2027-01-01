@@ -547,8 +547,8 @@ aviso si el correo de un ticket falla o puede que no haya llegado, si no había
 impresora para él, si la impresora no pudo imprimir el ticket de una cuenta que quedó sin
 pagar, o si no se ha impreso el de una cuenta que seguía abierta al terminar el día de trabajo: **Ir a Pedidos** abre su pedido, donde puedes imprimirlo.
 El ticket o la factura completa del pago de una reserva, y la corrección que se emite al elegir
-**No presentada**, **Cancelar reserva** o **Devolver…**, también tienen un aviso si no se han podido imprimir o enviar por correo. Si es el pago, **Ir a Pedidos** lo abre y ahí puedes imprimirlo, salvo
-que sea una factura completa que aún espera a su impresora.
+**No presentada**, **Cancelar reserva** o **Devolver…**, también tienen un aviso si no se han podido imprimir o enviar por correo. Si es el pago, **Ir a Pedidos** lo abre y ahí puedes imprimirlo.
+Si es una factura completa que aún espera a su impresora, ábrela en **Cuentas** en una caja.
 El aviso de una corrección de ticket, una corrección de ticket por sustitución, un ticket de anulación o
 un abono de un ticket no tiene botón: abre el documento en **Cuentas** en una caja para
 imprimirlo o enviarlo por correo. Cada aviso desaparece cuando envías su documento a imprimir o por correo,

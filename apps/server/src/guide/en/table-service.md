@@ -527,8 +527,8 @@ could not print the receipt of a bill left unpaid, or when a bill still open at 
 business day has not had its receipt printed: **Go to Orders** opens its order, where you can print it.
 A booking payment's receipt or full invoice, and the correction that **No-show**, **Cancel booking** or
 **Refund…** issues for it, have an alert too when they could not be printed or emailed.
-For the payment, **Go to Orders** opens it, where you can print it, unless it is a full invoice still
-waiting for its printer.
+For the payment, **Go to Orders** opens it, where you can print it. If it is a full invoice still
+waiting for its printer, open it in **Bills** on a till instead.
 An alert for a receipt correction, a replacement
 receipt correction, a cancellation receipt or a credit of a receipt has no button: open it in **Bills** on a till to print or email it. Each alert goes once you send its document
 to print or by email, and comes back if that fails. If a marked copy prints, the alert goes once that copy has printed.

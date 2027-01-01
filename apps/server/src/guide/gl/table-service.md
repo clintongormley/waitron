@@ -560,7 +560,7 @@ escolle **Imprime de novo** ou, se non aparece ningunha impresora de tíckets,
 Se o correo está configurado, desde **Contas** tamén podes enviar por correo un tícket ou unha factura
 completa que non chegou ao cliente, incluídos os propios dun comensal, se alí se ofrece o envío por
 correo. Tamén podes facelo se,
-pasado un minuto, ningunha impresora de tíckets o recolleu, non se pode conectar coa súa ou a impresión quedou a medias. O
+pasado un minuto, ningunha impresora de tíckets recolleu o documento, non se pode conectar coa súa ou a impresión quedou a medias. O
 correo cancela a impresión pendente, así que non sairá máis tarde. **Contas** mostra **Non se entregou.**
 nun tícket así, agás se fallou a súa impresión. Tamén pode aparecer en **Avisos** do panel de control.
 
@@ -583,7 +583,7 @@ aberta co tícket sen imprimir. **Vai a Pedidos** abre o pedido para que poidas 
 O tícket ou a factura completa do pagamento dunha reserva, e a corrección que se emite ao escoller
 **Non se presentou**, **Cancela a reserva** ou **Devolver…**, tamén teñen un aviso se non se puideron imprimir
 ou enviar por correo. Se é o pagamento, **Vai a Pedidos** ábreo e alí podes
-imprimilo, agás que sexa unha factura completa que aínda agarda pola súa impresora.
+imprimilo. Se é unha factura completa que aínda agarda pola súa impresora, ábrea en **Contas** nun punto de venda.
 
 Os avisos de corrección dun tícket, de corrección dun tícket substitutivo, de tícket de anulación
 ou de abono dun tícket non teñen botón. Abre o documento en **Contas**
