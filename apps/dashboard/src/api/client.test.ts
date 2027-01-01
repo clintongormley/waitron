@@ -1616,7 +1616,7 @@ describe("DashboardApi — floor plan (zones + tables)", () => {
   });
 });
 
-describe("DashboardApi — kitchen stations + routing", () => {
+describe("DashboardApi — kitchen stations and courses", () => {
   it("listStations GETs /management-api/stations with credentials", async () => {
     const rows = [{ id: "s1", name: "Kitchen", displayOrder: 0, isDefault: true, active: true }];
     const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(rows));
@@ -1626,85 +1626,6 @@ describe("DashboardApi — kitchen stations + routing", () => {
       method: "GET",
       credentials: "include",
       signal: expect.any(AbortSignal),
-    });
-  });
-
-  it("createStation POSTs { name } and returns the id (201)", async () => {
-    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse({ id: "s1" }, true, 201));
-    const api = new DashboardApi("", fetchImpl);
-    expect(await api.createStation({ name: "Grill" })).toEqual({ id: "s1" });
-    expect(fetchImpl).toHaveBeenCalledWith("/management-api/stations", {
-      method: "POST",
-      credentials: "include",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ name: "Grill" }),
-    });
-  });
-
-  it("createStation carries isDefault without manual order", async () => {
-    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse({ id: "s2" }, true, 201));
-    const api = new DashboardApi("", fetchImpl);
-    expect(await api.createStation({ name: "Bar", isDefault: true })).toEqual({
-      id: "s2",
-    });
-    expect(fetchImpl).toHaveBeenCalledWith("/management-api/stations", {
-      method: "POST",
-      credentials: "include",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ name: "Bar", isDefault: true }),
-    });
-  });
-
-  it("updateStation PATCHes the addressed station's mutable slice (empty 204 body)", async () => {
-    const fetchImpl = vi.fn().mockResolvedValue(emptyResponse());
-    const api = new DashboardApi("", fetchImpl);
-    await expect(api.updateStation("s1", { name: "Pass" })).resolves.toBeUndefined();
-    expect(fetchImpl).toHaveBeenCalledWith("/management-api/stations/s1", {
-      method: "PATCH",
-      credentials: "include",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ name: "Pass" }),
-    });
-  });
-
-  it("deleteStation DELETEs the station and returns its complete impact", async () => {
-    const impact = { target: { id: "s1", name: "Station" }, refusals: [], ends: [], removes: [] };
-    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(impact));
-    const api = new DashboardApi("", fetchImpl);
-    await expect(api.deleteStation("s1")).resolves.toEqual(impact);
-    expect(fetchImpl).toHaveBeenCalledWith("/management-api/stations/s1", {
-      method: "DELETE",
-      credentials: "include",
-    });
-  });
-
-  it("setDefaultStation POSTs the station's default route (empty 204 body)", async () => {
-    const fetchImpl = vi.fn().mockResolvedValue(emptyResponse());
-    const api = new DashboardApi("", fetchImpl);
-    await expect(api.setDefaultStation("s1")).resolves.toBeUndefined();
-    expect(fetchImpl).toHaveBeenCalledWith("/management-api/stations/s1/default", {
-      method: "POST",
-      credentials: "include",
-    });
-  });
-
-  it("createStation rejects with { code } on a non-2xx (name already taken)", async () => {
-    const fetchImpl = vi
-      .fn()
-      .mockResolvedValue(jsonResponse({ error: { code: "station.name_taken" } }, false, 409));
-    const api = new DashboardApi("", fetchImpl);
-    await expect(api.createStation({ name: "Kitchen" })).rejects.toMatchObject({
-      code: "station.name_taken",
-    });
-  });
-
-  it("setDefaultStation rejects with { code } on a non-2xx (station not found)", async () => {
-    const fetchImpl = vi
-      .fn()
-      .mockResolvedValue(jsonResponse({ error: { code: "station.not_found" } }, false, 404));
-    const api = new DashboardApi("", fetchImpl);
-    await expect(api.setDefaultStation("nope")).rejects.toMatchObject({
-      code: "station.not_found",
     });
   });
 

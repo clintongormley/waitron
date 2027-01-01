@@ -2,8 +2,6 @@ import type { DashboardRequest } from "@waitron/dashboard-kit";
 import type { DeleteImpact } from "@waitron/shared";
 import { EmailThemeApi } from "./email-theme-api.js";
 
-// ── Kitchen-station + routing types ──────────────────────────────────────────────────────────────
-
 export interface Station {
   id: string;
   name: string;
@@ -38,46 +36,9 @@ export class KitchenApi extends EmailThemeApi {
     super(request);
     this.#request = request;
   }
-  // ── Kitchen stations + routing ─────────────────────────────────────────────────────────────────
 
   listStations(): Promise<Station[]> {
     return this.#request<Station[]>("/management-api/stations", "GET");
-  }
-  createStation(input: {
-    name: string;
-    isDefault?: boolean;
-    warmAfterMinutes?: number;
-    overdueAfterMinutes?: number;
-    forgottenAfterMinutes?: number;
-  }): Promise<{ id: string }> {
-    return this.#request<{ id: string }>("/management-api/stations", "POST", input);
-  }
-  updateStation(
-    id: string,
-    patch: {
-      name?: string;
-      showsRestOfOrder?: boolean;
-      warmAfterMinutes?: number;
-      overdueAfterMinutes?: number;
-      forgottenAfterMinutes?: number;
-    },
-  ): Promise<void> {
-    return this.#request<void>(`/management-api/stations/${id}`, "PATCH", patch);
-  }
-  getStationDeleteImpact(id: string): Promise<DeleteImpact> {
-    return this.#request<DeleteImpact>(
-      `/management-api/stations/${encodeURIComponent(id)}/delete-impact`,
-      "GET",
-    );
-  }
-  deleteStation(id: string): Promise<DeleteImpact> {
-    return this.#request<DeleteImpact>(
-      `/management-api/stations/${encodeURIComponent(id)}`,
-      "DELETE",
-    );
-  }
-  setDefaultStation(id: string): Promise<void> {
-    return this.#request<void>(`/management-api/stations/${id}/default`, "POST");
   }
   // ── Kitchen courses + fire control ─────────────────────────────────────────────────────────────
 
