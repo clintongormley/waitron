@@ -130,6 +130,8 @@ export class RotaScreen extends LitElement {
     // A published week closes the editor. Let it release its draft before navigating.
     await this.renderRoot.querySelector<RotaView>("staffing-rota")?.editorUpdated();
     if (this.url.read("shift") === id) await this.closeShift();
+    await this.updateComplete;
+    if (document.activeElement === document.body) this.renderRoot.querySelector("h1")?.focus();
   };
 
   private readonly leaveHistory = new DialogEntryHistory(this.url, "leave");

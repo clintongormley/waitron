@@ -572,6 +572,7 @@ it.each([
     await expect.poll(() => location.pathname).toBe(shiftWeek + "station%3Akitchen");
     expect(editor(screen)!.open).toBe(false);
     expect(screen.blocksNavigation()).toBe(false);
+    await expect.poll(() => screen.shadowRoot!.activeElement?.localName).toBe("h1");
   }
 });
 
