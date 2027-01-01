@@ -7,6 +7,7 @@ import * as handover from "./handover-gate.js";
 import { outsideCookie } from "./testing/fresh-management-sign-in.js";
 import * as cloudApi from "./cloud-api.js";
 import * as management from "./management-api.js";
+import * as bookingMail from "./booking-mail.js";
 import * as menuView from "./customer-menu-public-view.js";
 import { guestOrderHost } from "../scripts/a1751/guest-order-host.js";
 import { installationFixture } from "../test/cloud-installation-fixture.js";
@@ -250,6 +251,7 @@ async function expectGuestBoot(
   const cloud = vi.spyOn(cloudApi, "mountCloudApi");
   const dashboard = vi.spyOn(management, "mountManagementApi");
   const view = vi.spyOn(menuView, "createPublicMenuView");
+  const bookingMails = vi.spyOn(bookingMail, "bookingMails");
   const origin = vi.spyOn(cloudClient, "loadCloudOrigin").mockReturnValue(f.options.origin);
   let worker: Parameters<typeof jobs.cloudConnectionJob>[0] | undefined;
   const realJob = jobs.cloudConnectionJob;
@@ -439,6 +441,9 @@ async function expectGuestBoot(
     expect(published.body).toContain(`"cloudOrigin":"${f.options.origin}"`);
     expect(published.body).toContain("Coffee");
     expect(published.body).not.toContain('"ordering":');
+    const links = bookingMails.mock.calls[0]![0].links;
+    expect(await links?.origin()).toBe(ordering ? "https://menu.example.test" : undefined);
+    expect(links !== undefined).toBe(ordering);
     const table = await read("/_order/t/" + visitor.code);
     expect(table.status).toBe(ordering ? 200 : 404);
     if (ordering) {
@@ -592,6 +597,7 @@ async function expectGuestBoot(
     cloud.mockRestore();
     dashboard.mockRestore();
     view.mockRestore();
+    bookingMails.mockRestore();
     origin.mockRestore();
     await f.close();
     await rm(control, { recursive: true, force: true });

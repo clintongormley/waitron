@@ -341,7 +341,10 @@ for a service.
 Guests cannot book online yet. The box has the addresses where a guest books a table, sends a
 request, and reads, changes or cancels the booking by its private link, but they answer 404 until
 part 16 of the guest's page plan switches them on. The page's Book button, the page behind the
-private link, the emails and the staff's answers to requests are parts 9b, 10, 8 and 11.
+private link and the staff's answers to requests are parts 9b, 10 and 11. The emails about a guest's
+own booking, and about a change or cancellation by staff, are built; they carry their links only on
+a box where the addresses are switched on. The emails that answer a request come with part 11, and
+the confirmation of a booking staff save with an email comes with part 12.
 
 One gap in the diary, found while reviewing the Dashboard's booking window (31 December 2026):
 

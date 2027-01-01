@@ -26,8 +26,8 @@ function guestCancelsTo({ status, untilAt }: Booking, now: Date) {
   return now.getTime() < Date.parse(untilAt) ? CLOSED_BY_GUEST[status] : undefined;
 }
 
-function changeableUntil(
-  { status, arrivesAt }: Booking,
+export function changeableUntil(
+  { status, arrivesAt }: Pick<Booking, "status" | "arrivesAt">,
   now: Date,
   lastChangeMinutes: number | null,
 ) {

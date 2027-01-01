@@ -4,6 +4,7 @@ import { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   bookings,
+  BOOKINGS_GUEST_SAVES,
   BOOKINGS_PERMISSIONS,
   BOOKINGS_ROUTES,
   bookingTables,
@@ -38,6 +39,7 @@ import type { CoreServices } from "@waitron/module";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { writeDepartmentReceipt } from "@waitron/venue-service";
 import { bookingMails } from "./booking-mail.js";
+import { authenticateBookingKey } from "./booking-public/key.js";
 import { bookingRoom } from "./booking-room.js";
 import type { CloudEmailGrant } from "./cloud-email.js";
 import { abandonMailClaims, runMailPass, type MailSenderDeps } from "./mail-sender.js";
@@ -134,7 +136,7 @@ async function staffBook(slot: { bookingTime: string; until?: string }) {
 
 const deps = (extra: Partial<MailSenderDeps> = {}): MailSenderDeps => ({
   db: suite.db,
-  owners: bookingMails(log),
+  owners: bookingMails({ db: suite.db, log }),
   signal: new AbortController().signal,
   isPrimary: () => true,
   now: () => new Date(),
@@ -146,6 +148,44 @@ const deps = (extra: Partial<MailSenderDeps> = {}): MailSenderDeps => ({
   send,
   ...extra,
 });
+const ring = { current: { version: 1, key: Buffer.alloc(32, 7) } };
+const ORIGIN = "https://menu.example.test";
+type Links = NonNullable<Parameters<typeof bookingMails>[0]["links"]>;
+const linked = (links: Partial<Links> = {}) => ({
+  owners: bookingMails({
+    db: suite.db,
+    log,
+    links: { ring, origin: async () => ORIGIN, ...links },
+  }),
+});
+const online = (
+  id: string,
+  doc: { address?: string; lastChangeMinutes?: number; lateMinutes?: number } = {},
+) =>
+  scoped((tx) =>
+    saveSettings(tx, ONLINE_BOOKING_SETTINGS, {
+      personId: null,
+      expectedRevision: 0,
+      doc: {
+        [id]: {
+          enabled: true,
+          opens: { kind: "daily", days: 60 },
+          lastBookingMinutes: 60,
+          lastChangeMinutes: 120,
+          lateMinutes: 15,
+          message: {},
+          ...doc,
+        },
+      },
+    }),
+  );
+const urls = () => sent().map(({ text }) => /https:\S+/.exec(String(text))?.[0]);
+const opened = (url: string | undefined) =>
+  scoped((tx) => {
+    expect(url).toContain(`${ORIGIN}/_book/b/`);
+    const key = new URL(url!).pathname.slice("/_book/b/".length);
+    return authenticateBookingKey(tx, ring, BOOKINGS_GUEST_SAVES, key, new Date());
+  });
 /** The sender works through everything due at `at`. */
 async function sendAt(at: string, extra?: Partial<MailSenderDeps>) {
   vi.setSystemTime(new Date(at));
@@ -160,8 +200,7 @@ const mails = () =>
 
 const WHEN = "Tue 12 Jan 2027 21:00\u2060–\u206023:00";
 const VENUE = "Address  Calle Mayor 1, 28013 Madrid\nPhone  +34 910 000 000";
-const RULES =
-  "You can change this booking until 19:00 on Tue 12 Jan. If you’re late, we hold your table for 15 minutes.";
+const RULES = "If you’re late, we hold your table for 15 minutes.";
 const BOOKED = `When  ${WHEN}\nGuests  4\nArea  Terrace\nName  Laura Vega\n${VENUE}`;
 const REFUSED = `You\u00a0asked\u00a0for  ${WHEN}\nGuests  4\nPhone  +34 910 000 000`;
 const TEXTS: [Exclude<BookingMailKind, "booking_reminder">, string, string, string][] = [
@@ -258,6 +297,7 @@ describe("a booking guest's emails", () => {
   });
 
   it("shows both dates for 00:15 after Saturday's service, and no end without one", async () => {
+    await online(departmentId, { address: "green" });
     await queue(
       await book({
         businessDay: "2027-01-16",
@@ -269,7 +309,7 @@ describe("a booking guest's emails", () => {
       }),
       "booking_confirmed",
     );
-    await sendAt(NOW);
+    await sendAt(NOW, linked());
     expect(String(sent()[0]!.text).split("\n")).toEqual(
       expect.arrayContaining([
         "You can change this booking until 22:15 on Sat 16 Jan. If you’re late, we hold your table for 15 minutes.",
@@ -306,27 +346,12 @@ describe("a booking guest's emails", () => {
   });
 
   it("uses the department's own rules, and leaves out a change time that has passed", async () => {
-    await scoped((tx) =>
-      saveSettings(tx, ONLINE_BOOKING_SETTINGS, {
-        personId: null,
-        expectedRevision: 0,
-        doc: {
-          [departmentId]: {
-            enabled: true,
-            opens: { kind: "daily", days: 60 },
-            lastBookingMinutes: 60,
-            lastChangeMinutes: 1440,
-            lateMinutes: 20,
-            message: {},
-          },
-        },
-      }),
-    );
+    await online(departmentId, { address: "green", lastChangeMinutes: 1440, lateMinutes: 20 });
     const id = await book();
     await queue(id, "booking_changed");
-    await sendAt("2027-01-11T19:59:59.999Z");
+    await sendAt("2027-01-11T19:59:59.999Z", linked());
     await queue(id, "booking_changed");
-    await sendAt("2027-01-11T20:00:00.000Z");
+    await sendAt("2027-01-11T20:00:00.000Z", linked());
     const rules = sent()
       .filter(({ subject }) => subject === "Your booking has changed")
       .map(({ text }) => String(text).split("\n")[3]);
@@ -494,7 +519,7 @@ describe("a booking guest's emails", () => {
       claimedAt: NOW,
       attempts: 1,
     });
-    expect(await scoped((tx) => abandonMailClaims(tx, bookingMails(log), new Date()))).toBe(1);
+    expect(await scoped((tx) => abandonMailClaims(tx, deps().owners, new Date()))).toBe(1);
     await sendAt("2027-01-10T12:05:00.000Z");
     expect(send).not.toHaveBeenCalled();
     expect(await mails()).toEqual([{ kind: "booking_requested", status: "unknown" }]);
@@ -504,6 +529,7 @@ describe("a booking guest's emails", () => {
     const id = await book();
     const read = () => suite.db.select().from(bookings).where(eq(bookings.id, id));
     const before = await read();
+    await online(departmentId, { address: "green" });
     await queue(id, "booking_confirmed");
     send.mockResolvedValue({
       status: "rejected",
@@ -512,7 +538,7 @@ describe("a booking guest's emails", () => {
       addressRefused: true,
     });
     for (const minute of ["00", "01", "03", "07", "17"])
-      await sendAt(`2027-01-10T12:${minute}:00.000Z`);
+      await sendAt(`2027-01-10T12:${minute}:00.000Z`, linked());
     expect(send).toHaveBeenCalledTimes(5);
     expect(
       await suite.db.select().from(outgoingMail).where(eq(outgoingMail.kind, "booking_confirmed")),
@@ -524,7 +550,8 @@ describe("a booking guest's emails", () => {
       },
     ]);
     expect(await read()).toEqual(before);
-    for (const secret of [...PRIVATE, "Laura"])
+    const key = new URL(urls()[0]!).pathname.split("/").at(-1)!;
+    for (const secret of [...PRIVATE, "Laura", key])
       expect(JSON.stringify(log.mock.calls)).not.toContain(secret);
   });
 
@@ -539,6 +566,104 @@ describe("a booking guest's emails", () => {
     expect(sent()[0]!.html!.toString().includes("cid:logo@waitron")).toBe(logo === "shown");
     expect(sent()[0]!.attachments?.length).toBe(logo === "shown" ? 1 : undefined);
     if (logo !== "shown") expect(log).toHaveBeenCalledWith("warn", "box_email.logo_unavailable");
+  });
+});
+
+describe("the link in a booking guest's email", () => {
+  /** Sends `kind` last, with `links`, and answers its booking. */
+  const sendKind = async (kind: BookingMailKind, links = linked(), language?: string | null) => {
+    const reminder = kind === "booking_reminder";
+    const status = TEXTS.find((row) => row[0] === kind)?.[1] ?? "booked";
+    const id = await book({
+      status: status as "booked",
+      ...(language !== undefined && { language }),
+    });
+    await queue(id, reminder ? "booking_confirmed" : kind);
+    if (reminder) await sendAt(NOW);
+    send.mockClear();
+    await sendAt(reminder ? "2027-01-11T09:00:00.000Z" : NOW, links);
+    return id;
+  };
+
+  it.each([
+    ["booking_confirmed", "View booking"],
+    ["booking_changed", "View booking"],
+    ["booking_requested", "View request"],
+    ["booking_reminder", "View booking"],
+  ] as const)("opens the guest's own booking from %s", async (kind, label) => {
+    await online(departmentId, { address: "green" });
+    const id = await sendKind(kind);
+    expect(await opened(urls()[0])).toEqual({ bookingId: id });
+    expect(sent()[0]!.html).toContain(`href="${urls()[0]}"`);
+    expect(sent()[0]!.html).toContain(label);
+  });
+
+  it.each([
+    ["ca-ES-valencia", "ca-ES-valencia", "ca-ES-valencia"],
+    ["fr", "es", "es-ES"],
+    [null, "es", "es-ES"],
+  ])("opens it in the email's language when the booking's is %s", async (language, used, tag) => {
+    await online(departmentId, { address: "green" });
+    await sendKind("booking_confirmed", linked(), language);
+    expect(sent()[0]!.html).toContain(`<html lang="${tag}">`);
+    expect(new URL(urls()[0]!).search).toBe(`?lang=${used}`);
+    expect(sent()[0]!.html).toContain(`href="${urls()[0]}"`);
+  });
+
+  it.each(["booking_cancelled", "booking_declined"] as const)(
+    "opens the booking page from %s, which needs no key",
+    async (kind) => {
+      await online(departmentId, { address: "green" });
+      await sendKind(kind, linked({ ring: { current: { version: 1, key: Buffer.alloc(1) } } }));
+      expect(urls()).toEqual([`${ORIGIN}/_book/green`]);
+      expect(sent()[0]!.html).toContain("Book a table");
+    },
+  );
+
+  it("uses another department's address, with no time to change until", async () => {
+    const other = randomUUID();
+    await suite.db
+      .insert(departments)
+      .values({ id: other, name: "Bar", tradingName: "Bar", isDefault: false });
+    await online(other, { address: "bar" });
+    const id = await sendKind("booking_confirmed");
+    expect(await opened(urls()[0])).toEqual({ bookingId: id });
+    expect(sent()[0]!.text).not.toContain("You can change");
+    await sendKind("booking_cancelled");
+    expect(urls()).toEqual([`${ORIGIN}/_book/bar`]);
+  });
+
+  const unavailable = [["warn", "booking.link_unavailable"]];
+  it.each<[string, string | undefined, Partial<Links>, unknown[]]>([
+    ["no department has an address", undefined, {}, []],
+    [
+      "the venue has no public address",
+      "green",
+      {
+        origin: async () => undefined,
+        ring: { current: { version: 1, key: Buffer.alloc(1) } },
+      },
+      [],
+    ],
+    [
+      "the public address cannot be read",
+      "green",
+      { origin: () => Promise.reject(new Error("private detail")) },
+      unavailable,
+    ],
+    [
+      "the key cannot be made",
+      "green",
+      { ring: { current: { version: 1, key: Buffer.alloc(1) } } },
+      unavailable,
+    ],
+  ])("is left out when %s, and the email still goes", async (_, address, links, logged) => {
+    await online(departmentId, address ? { address } : {});
+    await sendKind("booking_confirmed", linked(links));
+    expect(sent()).toHaveLength(1);
+    expect(sent()[0]!.text).toContain(`\n\n${RULES}\n\n`);
+    expect(sent()[0]!.html).not.toContain("<a ");
+    expect(log.mock.calls).toEqual(logged);
   });
 });
 
@@ -557,10 +682,16 @@ describe("through Cloud", () => {
       .mockResolvedValue({ status: "sent" });
     const reminder = kind === "booking_reminder";
     const status = TEXTS.find((row) => row[0] === kind)?.[1] ?? "booked";
+    await online(departmentId, { address: "green" });
     const id = await book({ status: status as "booked", language: "ca-ES" });
     const message = kind === "booking_declined" ? "Sorry & thanks" : undefined;
     await queue(id, reminder ? "booking_confirmed" : kind, message);
-    await sendAt(reminder ? "2027-01-11T09:00:00.000Z" : NOW, cloud(sendCloudEmail));
+    await sendAt(reminder ? "2027-01-11T09:00:00.000Z" : NOW, {
+      ...cloud(sendCloudEmail),
+      ...linked(),
+    });
+    const again = kind === "booking_cancelled" || kind === "booking_declined";
+    const own = !again && kind !== "booking_missed";
     expect(send).not.toHaveBeenCalled();
     expect(sendCloudEmail.mock.calls.at(-1)![2]).toEqual({
       class: kind,
@@ -580,7 +711,11 @@ describe("through Cloud", () => {
         area: "Terrace",
         venueAddress: "Calle Mayor 1, 28013 Madrid",
         venuePhone: "+34 910 000 000",
-        changeUntil: "2027-01-12T18:00:00.000Z",
+        ...(own && {
+          bookingUrl: expect.stringMatching(/^https:\/\/menu\.example\.test\/_book\/b\/[\w.-]+$/),
+        }),
+        ...(own && kind !== "booking_requested" && { changeUntil: "2027-01-12T18:00:00.000Z" }),
+        ...(again && { bookAgainUrl: `${ORIGIN}/_book/green` }),
         ...(message && { message }),
       },
     });

@@ -2287,7 +2287,11 @@ async function bootServer(
     const owners = [
       invoiceOwner,
       collectionReadyMail(log),
-      ...bookingMails(log),
+      ...bookingMails({
+        db,
+        log,
+        links: seams.guestBooking && { ring, origin: customerMenuOrigin },
+      }),
       dailyReportOwner,
       securityChangeMail({ venueLocale, readTimeZone: () => readVenueTimeZone(db) }),
       emailChangedMail({ venueLocale, readTimeZone: () => readVenueTimeZone(db) }),
