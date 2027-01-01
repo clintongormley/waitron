@@ -65,21 +65,24 @@ function assertWeek(week: readonly unknown[]): void {
   if (week.length !== 7) throw new Error("a season week has seven days");
 }
 
-/** Season weeks already holding `week`, so a rewrite changes no answer. */
-export function seasonsHolding<T extends { startsAt: string; endsAt: string; periodId?: string }>(
-  stored: ReadonlyMap<string, readonly (readonly T[])[]> | undefined,
-  seasonIds: readonly string[],
-  week: readonly (readonly T[])[],
-): Set<string> {
-  return new Set(
-    seasonIds.filter((seasonId) => {
-      const held = stored?.get(seasonId);
-      return (
-        held !== undefined &&
-        week.every((ranges, weekday) => sameScheduleRanges(held[weekday] ?? [], ranges))
-      );
-    }),
-  );
+export function stageWeek<T extends ClosedRange & { periodId?: string }>(
+  targets: readonly Season[],
+  stored: ReadonlyMap<string, T[][]> | undefined,
+  days: readonly T[][],
+  write: (ids: string[], week: T[][]) => Promise<void>,
+) {
+  const join = (ranges: T[]) => joinTouching(ranges, (a, b) => a.periodId === b.periodId);
+  const week = days.map(join);
+  const ids: string[] = [];
+  let changed = false;
+  for (const { id } of targets) {
+    const held = stored?.get(id);
+    if (week.every((ranges, day) => sameScheduleRanges(held?.[day] ?? [], ranges))) continue;
+    ids.push(id);
+    // Joining adjacent stored ranges can change the rows without changing the hours.
+    changed ||= week.some((ranges, day) => !sameScheduleRanges(join(held?.[day] ?? []), ranges));
+  }
+  return { changed, write: () => write(ids, week) };
 }
 
 export async function writeDepartmentSeasonWeeks(
@@ -91,29 +94,7 @@ export async function writeDepartmentSeasonWeeks(
   assertWeek(week);
   if (week.some((day) => day.some((range) => typeof range.periodId !== "string")))
     throw new Error("a season week takes periods only");
-  if (seasonIds.length === 0) return;
-  await tx
-    .delete(openingHours)
-    .where(
-      and(
-        eq(openingHours.departmentId, departmentId),
-        inArray(openingHours.seasonId, [...seasonIds]),
-      ),
-    );
-  const ranges = seasonIds.flatMap((seasonId) =>
-    WEEKDAYS.flatMap((weekday) =>
-      week[weekday]!.map((range) => ({
-        departmentId,
-        seasonId,
-        weekday,
-        kind: "period" as const,
-        periodId: range.periodId,
-        startsAt: storedTime(range.startsAt),
-        endsAt: storedTime(range.endsAt),
-      })),
-    ),
-  );
-  if (ranges.length > 0) await insertInChunks(tx, openingHours, ranges);
+  return writeSeasonWeeks(tx, "departmentId", departmentId, seasonIds, week);
 }
 
 export async function writeZoneSeasonWeeks(
@@ -123,28 +104,41 @@ export async function writeZoneSeasonWeeks(
   week: readonly (readonly ClosedRange[])[],
 ): Promise<void> {
   assertWeek(week);
+  return writeSeasonWeeks(tx, "zoneId", zoneId, seasonIds, week);
+}
+
+type WeekOwner = "departmentId" | "zoneId";
+
+async function writeSeasonWeeks(
+  tx: Transaction,
+  owner: WeekOwner,
+  id: string,
+  seasonIds: readonly string[],
+  week: readonly (readonly (ClosedRange & { periodId?: string })[])[],
+): Promise<void> {
   if (seasonIds.length === 0) return;
   await tx
     .delete(openingHours)
-    .where(and(eq(openingHours.zoneId, zoneId), inArray(openingHours.seasonId, [...seasonIds])));
+    .where(and(eq(openingHours[owner], id), inArray(openingHours.seasonId, [...seasonIds])));
   const ranges = seasonIds.flatMap((seasonId) =>
     WEEKDAYS.flatMap((weekday) =>
       week[weekday]!.map((range) => ({
-        zoneId,
+        ...(owner === "departmentId"
+          ? { departmentId: id, kind: "period" as const, periodId: range.periodId }
+          : { zoneId: id, kind: "closed" as const }),
         seasonId,
         weekday,
-        kind: "closed" as const,
         startsAt: storedTime(range.startsAt),
         endsAt: storedTime(range.endsAt),
       })),
     ),
   );
-  if (ranges.length > 0) await tx.insert(openingHours).values(ranges);
+  await insertInChunks(tx, openingHours, ranges);
 }
 
 /** Each (owner, season) pair with a written week, its ranges sorted from the changeover. */
 function groupWeeks<T extends { startsAt: string; endsAt: string }>(
-  rows: readonly { ownerId: string; seasonId: string; weekday: number; range: T | null }[],
+  rows: readonly { ownerId: string; seasonId: string; weekday: number; range: T }[],
   cutover: string,
 ): Map<string, Map<string, T[][]>> {
   const weeks = new Map<string, Map<string, T[][]>>();
@@ -153,7 +147,7 @@ function groupWeeks<T extends { startsAt: string; endsAt: string }>(
     weeks.set(row.ownerId, owner);
     const week = owner.get(row.seasonId) ?? WEEKDAYS.map((): T[] => []);
     owner.set(row.seasonId, week);
-    if (row.range !== null) week[row.weekday]!.push(row.range);
+    week[row.weekday]!.push(row.range);
   }
   for (const owner of weeks.values())
     for (const week of owner.values())
@@ -188,42 +182,10 @@ export async function readDepartmentSeasonWeeks(
   cutover?: string,
   only?: SeasonDays,
 ): Promise<Map<string, Map<string, ServiceRange[][]>>> {
-  if (departmentIds?.length === 0 || emptyFilter(only)) return new Map();
-  const dayCutover = cutover ?? (await readVenueClock(tx)).dayCutover;
-  const rows = await tx
-    .select({
-      departmentId: openingHours.departmentId,
-      seasonId: openingHours.seasonId,
-      weekday: openingHours.weekday,
-      periodId: openingHours.periodId,
-      startsAt: openingHours.startsAt,
-      endsAt: openingHours.endsAt,
-    })
-    .from(openingHours)
-    .innerJoin(seasons, eq(seasons.id, openingHours.seasonId))
-    .where(
-      and(
-        isNotNull(openingHours.departmentId),
-        departmentIds === undefined
-          ? undefined
-          : inArray(openingHours.departmentId, [...departmentIds]),
-        only === undefined ? undefined : inArray(openingHours.seasonId, [...only.seasonIds]),
-        only === undefined ? undefined : inArray(openingHours.weekday, [...only.weekdays]),
-      ),
-    );
-  return groupWeeks(
-    rows.map((row) => ({
-      ownerId: row.departmentId!,
-      seasonId: row.seasonId!,
-      weekday: row.weekday!,
-      range: {
-        periodId: row.periodId!,
-        startsAt: wireTime(row.startsAt),
-        endsAt: wireTime(row.endsAt),
-      },
-    })),
-    dayCutover,
-  );
+  return readSeasonWeeks(tx, "departmentId", departmentIds, cutover, only, (range, periodId) => ({
+    ...range,
+    periodId: periodId!,
+  }));
 }
 
 /** With `only`, each read week holds just those weekdays' ranges, the rest left empty. */
@@ -233,11 +195,23 @@ export async function readZoneSeasonWeeks(
   cutover?: string,
   only?: SeasonDays,
 ): Promise<Map<string, Map<string, ClosedRange[][]>>> {
-  if (zoneIds?.length === 0 || emptyFilter(only)) return new Map();
+  return readSeasonWeeks(tx, "zoneId", zoneIds, cutover, only, (range) => range);
+}
+
+async function readSeasonWeeks<T extends ClosedRange>(
+  tx: Transaction,
+  owner: WeekOwner,
+  ids: readonly string[] | undefined,
+  cutover: string | undefined,
+  only: SeasonDays | undefined,
+  parse: (range: ClosedRange, periodId: string | null) => T,
+): Promise<Map<string, Map<string, T[][]>>> {
+  if (ids?.length === 0 || emptyFilter(only)) return new Map();
   const dayCutover = cutover ?? (await readVenueClock(tx)).dayCutover;
   const rows = await tx
     .select({
-      zoneId: openingHours.zoneId,
+      ownerId: openingHours[owner],
+      periodId: openingHours.periodId,
       seasonId: openingHours.seasonId,
       weekday: openingHours.weekday,
       startsAt: openingHours.startsAt,
@@ -247,21 +221,21 @@ export async function readZoneSeasonWeeks(
     .innerJoin(seasons, eq(seasons.id, openingHours.seasonId))
     .where(
       and(
-        isNotNull(openingHours.zoneId),
-        zoneIds === undefined ? undefined : inArray(openingHours.zoneId, [...zoneIds]),
+        isNotNull(openingHours[owner]),
+        ids === undefined ? undefined : inArray(openingHours[owner], [...ids]),
         only === undefined ? undefined : inArray(openingHours.seasonId, [...only.seasonIds]),
         only === undefined ? undefined : inArray(openingHours.weekday, [...only.weekdays]),
       ),
     );
   return groupWeeks(
     rows.map((row) => ({
-      ownerId: row.zoneId!,
+      ownerId: row.ownerId!,
       seasonId: row.seasonId!,
       weekday: row.weekday!,
-      range:
-        row.startsAt === null
-          ? null
-          : { startsAt: wireTime(row.startsAt), endsAt: wireTime(row.endsAt!) },
+      range: parse(
+        { startsAt: wireTime(row.startsAt), endsAt: wireTime(row.endsAt) },
+        row.periodId,
+      ),
     })),
     dayCutover,
   );

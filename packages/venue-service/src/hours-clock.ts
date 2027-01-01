@@ -21,12 +21,13 @@ export function venueLocalMoment(at: Date, clock: BusinessDayClock): VenueLocalM
   return { civilDate: civilDateOf(at, clock.timeZone), ...moment };
 }
 
-export function isReadableZone(timeZone: string): boolean {
+// The cutover for a given date does not depend on the zone. Use the stored clock to find today.
+export function wallClock(stored: BusinessDayClock): BusinessDayClock {
   try {
-    validateTimeZone(timeZone);
-    return true;
+    validateTimeZone(stored.timeZone);
+    return stored;
   } catch {
-    return false;
+    return { ...stored, timeZone: "UTC" };
   }
 }
 

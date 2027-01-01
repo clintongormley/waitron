@@ -11,7 +11,13 @@ import {
   openingHours,
   type Transaction,
 } from "@waitron/db";
-import { AppError, isUuid, type BusinessDayClock, type ErrorParams } from "@waitron/shared";
+import {
+  AppError,
+  cutoverForBusinessDay,
+  isUuid,
+  type BusinessDayClock,
+  type ErrorParams,
+} from "@waitron/shared";
 import { assertBusinessDayScheduleWrite, writeHours } from "./business-day-schedule.js";
 import type { PaintRange, ZonePaint } from "./day-paint.js";
 import { venueLocalMoment } from "./hours-clock.js";
@@ -35,10 +41,10 @@ import {
   type SpecialDayOccurrence,
 } from "./special-day-occurrences.js";
 export type { SpecialDayOccurrence } from "./special-day-occurrences.js";
-import { storedTime, wireTime } from "./operations.js";
+import { storedTime } from "./operations.js";
 import { readHolidayDates, type HolidayReads } from "./holidays.js";
 import { joinTouching } from "./season-weeks.js";
-import { inForceClock, scheduleCutovers, settledClock } from "./service-day-context.js";
+import { inForceClock, settledClock } from "./service-day-context.js";
 import { parseRanges, type ClosedRange, type AtPosition } from "./service-day.js";
 import "./errors.js";
 
@@ -200,13 +206,14 @@ export async function specialDayOccurrences(
       ? []
       : [{ specialDayId, name, dateId, holidayName, date: date!, closedAllDay: closedAllDay! }],
   );
-  if (!dates.length) return { name: first.name, occurrences: [], shownDates: undefined };
+  const day = { name: first.name, repeatsYearly: first.repeats, dates };
+  if (!dates.length) return { ...day, occurrences: [], shownDates: undefined };
   const occurrence = await occurrencesOf(
     tx,
     dates.map((d) => d.dateId),
   );
   const shownDates = first.repeats ? await editorDates(tx, dates, pressed) : undefined;
-  return { name: first.name, shownDates, occurrences: dates.map(occurrence) };
+  return { ...day, shownDates, occurrences: dates.map(occurrence) };
 }
 
 /** Each special-day date that stands on `from` or a later day, by id: its special day's name and the
@@ -334,15 +341,14 @@ interface ParsedEntry<T> {
   refuse: (path: string, extra: Refusal) => never;
 }
 
-type CutoversOf = (date: LocalDate) => string[];
+type CutoverOf = (date: LocalDate) => string;
 
-const cutoversFor =
-  (
-    clocks: { settled: BusinessDayClock; inForce: BusinessDayClock },
-    repeats: boolean,
-  ): CutoversOf =>
+const cutoverFor =
+  (clocks: { settled: BusinessDayClock; inForce: BusinessDayClock }, repeats: boolean): CutoverOf =>
   (date) =>
-    repeats ? scheduleCutovers(clocks.inForce) : scheduleCutovers(clocks.settled, date);
+    repeats
+      ? clocks.inForce.dayCutover
+      : cutoverForBusinessDay({ ...clocks.settled, timeZone: "UTC" }, date);
 
 function readPaintRange(
   entry: Record<string, unknown>,
@@ -361,24 +367,21 @@ function readZoneRange(entry: Record<string, unknown>, at: string, range: Closed
   return { kind, ...range };
 }
 
-/** Parses one owner's ranges on one date under every changeover `cutoversOf` gives that date. */
 function parseOwnRanges<T extends ClosedRange>(
   ranges: unknown,
   field: string,
-  cutoversOf: CutoversOf,
+  cutoverOf: CutoverOf,
   date: LocalDate,
   refuse: (at: string, extra: Refusal) => never,
   read: (entry: Record<string, unknown>, at: string, range: ClosedRange) => T,
 ): AtPosition<T>[] {
-  return cutoversOf(date).map((cutover) =>
-    parseRanges(
-      ranges,
-      field,
-      cutover,
-      (at, reason) => refuse(at, reason === undefined ? {} : { reason }),
-      (item, at, range, index): AtPosition<T> => ({ ...read(item, at, range), position: index }),
-    ),
-  )[0]!;
+  return parseRanges(
+    ranges,
+    field,
+    cutoverOf(date),
+    (at, reason) => refuse(at, reason === undefined ? {} : { reason }),
+    (item, at, range, index): AtPosition<T> => ({ ...read(item, at, range), position: index }),
+  );
 }
 
 /** Each entry of a `paint` or `zonePaint` list, refusing a date the input lacks and a second entry
@@ -388,7 +391,7 @@ function parseEntries<T extends ClosedRange>(
   value: unknown,
   list: "paint" | "zonePaint",
   ownerKey: "departmentId" | "zoneId",
-  cutoversOf: CutoversOf,
+  cutoverOf: CutoverOf,
   dates: ReadonlySet<LocalDate>,
   read: (entry: Record<string, unknown>, at: string, range: ClosedRange) => T,
 ): ParsedEntry<T>[] {
@@ -405,7 +408,7 @@ function parseEntries<T extends ClosedRange>(
     const key = `${ownerId.toLowerCase()}|${date}`;
     if (seen.has(key)) invalid(field, { reason: "overlap" });
     seen.add(key);
-    const ranges = parseOwnRanges(entry.ranges, `${field}.ranges`, cutoversOf, date, invalid, read);
+    const ranges = parseOwnRanges(entry.ranges, `${field}.ranges`, cutoverOf, date, invalid, read);
     return {
       ownerId: ownerId.toLowerCase(),
       date,
@@ -424,7 +427,7 @@ function checkRetainedRanges<T extends ClosedRange>(
   ownerKey: "departmentId" | "zoneId",
   supplied: readonly ParsedEntry<unknown>[],
   dates: ReadonlySet<LocalDate>,
-  cutoversOf: CutoversOf,
+  cutoverOf: CutoverOf,
   read: (entry: Record<string, unknown>, at: string, range: ClosedRange) => T,
 ): void {
   const named = new Set(supplied.map((entry) => `${entry.ownerId}|${entry.date}`));
@@ -432,7 +435,7 @@ function checkRetainedRanges<T extends ClosedRange>(
     if (!dates.has(date) || named.has(`${ownerId}|${date}`)) continue;
     const refuse = (_path: string, extra: Refusal): never =>
       invalid(list, { [ownerKey]: ownerId, date, ...extra });
-    parseOwnRanges(ranges, list, cutoversOf, date, refuse, read);
+    parseOwnRanges(ranges, list, cutoverOf, date, refuse, read);
   }
 }
 
@@ -458,24 +461,17 @@ function parseInput(
       invalid(`dates.${index}.date`, { reason: "overlap" });
   });
   const held = new Set(dates.map((entry) => entry.date));
-  const cutoversOf = cutoversFor(clocks, repeatsYearly);
-  const paint = parseEntries(
-    input.paint,
-    "paint",
-    "departmentId",
-    cutoversOf,
-    held,
-    readPaintRange,
-  );
+  const cutoverOf = cutoverFor(clocks, repeatsYearly);
+  const paint = parseEntries(input.paint, "paint", "departmentId", cutoverOf, held, readPaintRange);
   const zonePaint = parseEntries(
     input.zonePaint,
     "zonePaint",
     "zoneId",
-    cutoversOf,
+    cutoverOf,
     held,
     readZoneRange,
   );
-  return { name: name.trim(), repeatsYearly, dates, held, cutoversOf, paint, zonePaint };
+  return { name: name.trim(), repeatsYearly, dates, held, cutoverOf, paint, zonePaint };
 }
 
 /** Refuses the first painted department, then the first painted zone, in request order, that is not
@@ -596,11 +592,8 @@ async function assertDatesFree(
     }
 }
 
-async function requireSpecialDay(tx: Transaction, id: string) {
-  const [row] = await tx.select().from(specialDays).where(eq(specialDays.id, id));
-  if (row === undefined) throw new AppError("special_day.not_found", { specialDayId: id });
-  return row;
-}
+const missingSpecialDay = (specialDayId: string) =>
+  new AppError("special_day.not_found", { specialDayId });
 
 const storedDate = (row: {
   date: LocalDate;
@@ -631,84 +624,28 @@ export async function readSpecialDay(
   id: string,
   pressed?: LocalDate,
 ): Promise<SpecialDayDetail> {
-  const day = await requireSpecialDay(tx, id);
-  const dates = await tx
-    .select({
-      id: specialDayDates.id,
-      date: specialDayDates.date,
-      closedAllDay: specialDayDates.closedAllDay,
-      holidayName: specialDayDates.holidayName,
-    })
-    .from(specialDayDates)
-    .where(eq(specialDayDates.specialDayId, id))
-    .orderBy(asc(specialDayDates.date));
-  const dateOf = new Map(dates.map((row) => [row.id, row.date]));
+  const day = await specialDayOccurrences(tx, id, pressed);
+  if (!day) throw missingSpecialDay(id);
   const detail: SpecialDayDetail = {
-    id: day.id,
+    id,
     name: day.name,
     repeatsYearly: day.repeatsYearly,
-    dates: dates.map(storedDate),
+    dates: day.dates.map(storedDate),
     paint: [],
     zonePaint: [],
   };
-  if (dates.length === 0) return detail;
-  if (day.repeatsYearly && pressed) detail.shownDates = await editorDates(tx, dates, pressed);
-  const dateIds = [...dateOf.keys()];
-  const paint = await tx
-    .select({
-      dateId: openingHours.specialDayDateId,
-      departmentId: openingHours.departmentId,
-      periodId: openingHours.periodId,
-      startsAt: openingHours.startsAt,
-      endsAt: openingHours.endsAt,
-    })
-    .from(openingHours)
-    .where(
-      and(isNotNull(openingHours.departmentId), inArray(openingHours.specialDayDateId, dateIds)),
-    )
-    .orderBy(asc(openingHours.departmentId), asc(openingHours.startsAt));
-  const zonePaint = await tx
-    .select({
-      dateId: openingHours.specialDayDateId,
-      zoneId: sql<string>`${openingHours.zoneId}`,
-      kind: sql<ZonePaint["kind"]>`${openingHours.kind}`,
-      startsAt: openingHours.startsAt,
-      endsAt: openingHours.endsAt,
-    })
-    .from(openingHours)
-    .where(and(isNotNull(openingHours.zoneId), inArray(openingHours.specialDayDateId, dateIds)))
-    .orderBy(asc(openingHours.zoneId), asc(openingHours.startsAt));
-  const group = <T>(rows: readonly { dateId: string | null; ownerId: string; range: T }[]) => {
-    const byKey = new Map<string, { ownerId: string; date: LocalDate; ranges: T[] }>();
-    for (const row of rows) {
-      const date = dateOf.get(row.dateId!)!;
-      const key = `${date}|${row.ownerId}`;
-      const entry = byKey.get(key) ?? { ownerId: row.ownerId, date, ranges: [] };
-      byKey.set(key, entry);
-      entry.ranges.push(row.range);
-    }
-    return [...byKey.values()].sort((a, b) =>
-      a.date === b.date ? (a.ownerId < b.ownerId ? -1 : 1) : a.date < b.date ? -1 : 1,
-    );
-  };
-  detail.paint = group(
-    paint.map((row) => ({
-      dateId: row.dateId,
-      ownerId: row.departmentId!,
-      range: {
-        periodId: row.periodId,
-        startsAt: wireTime(row.startsAt),
-        endsAt: wireTime(row.endsAt),
-      },
-    })),
-  ).map(({ ownerId, date, ranges }) => ({ departmentId: ownerId, date, ranges }));
-  detail.zonePaint = group(
-    zonePaint.map((row) => ({
-      dateId: row.dateId,
-      ownerId: row.zoneId,
-      range: { kind: row.kind, startsAt: wireTime(row.startsAt), endsAt: wireTime(row.endsAt) },
-    })),
-  ).map(({ ownerId, date, ranges }) => ({ zoneId: ownerId, date, ranges }));
+  if (day.shownDates) detail.shownDates = day.shownDates;
+  const ordered = <T extends { startsAt: string }>(owners: ReadonlyMap<string, T[]>) =>
+    [...owners.keys()].sort().map((id) => ({
+      id,
+      ranges: [...owners.get(id)!].sort((a, b) => a.startsAt.localeCompare(b.startsAt)),
+    }));
+  for (const { storedDate: date, paint, zonePaint } of day.occurrences) {
+    for (const { id: departmentId, ranges } of ordered(paint))
+      detail.paint.push({ departmentId, date, ranges });
+    for (const { id: zoneId, ranges } of ordered(zonePaint))
+      detail.zonePaint.push({ zoneId, date, ranges });
+  }
   return detail;
 }
 
@@ -776,7 +713,7 @@ async function writeSpecialDay(
     "departmentId",
     parsed.paint,
     parsed.held,
-    parsed.cutoversOf,
+    parsed.cutoverOf,
     readPaintRange,
   );
   checkRetainedRanges(
@@ -788,7 +725,7 @@ async function writeSpecialDay(
     "zoneId",
     parsed.zonePaint,
     parsed.held,
-    parsed.cutoversOf,
+    parsed.cutoverOf,
     readZoneRange,
   );
   const keptNames = new Map(
@@ -897,7 +834,11 @@ export async function deleteSpecialDay(
   expectedClockRevision: number,
 ): Promise<void> {
   await writeHours(tx, { at, changeKind: "time", expectedClockRevision }, async () => {
-    await requireSpecialDay(tx, id);
+    const [day] = await tx
+      .select({ id: specialDays.id })
+      .from(specialDays)
+      .where(eq(specialDays.id, id));
+    if (!day) throw missingSpecialDay(id);
     await tx.delete(specialDays).where(eq(specialDays.id, id));
   });
 }

@@ -37,12 +37,12 @@ export function rangeSpanInDay(
   return span;
 }
 
-export function rangeInForce(
-  ranges: readonly ServiceRange[],
+export function rangeInForce<T extends Pick<ServiceRange, "startsAt" | "endsAt">>(
+  ranges: readonly T[],
   minute: number,
   cutover: string,
   context?: Pick<ServiceDayContext, "dayCutover" | "endMinute">,
-): ServiceRange | null {
+): T | null {
   return (
     ranges.find((range) => {
       const { start, end } =

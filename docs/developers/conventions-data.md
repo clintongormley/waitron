@@ -748,6 +748,9 @@ is in production" below).
   before or after, or open or close at a minute the clock skips (`assertDemotedStationHours`,
   `hours.ts`). When the venue's clock cannot be read, only the clash is checked, on every special
   date. The refusal names the special date to move or delete.
+  **2026-10-10, A366-4B (#1497).** Commit `3c010e07a6` removed this check along with station hours.
+  `packages/venue-service/src/calendar-without-station-hours.test.ts` checks that the calendar and
+  opening hours still load without the old tables.
 - A cell's periods are replaced by deleting and inserting the whole set, so a reordering cannot trip
   the position index midway ("Editing rows one at a time can break a unique index the final state
   satisfies" above).
@@ -1120,6 +1123,10 @@ calendar.
   that would leave a slot overlapping a neighbouring day's across a midnight (`overlap`), or a copied
   or moved slot opening or closing at a minute the clock skips there (`clock_skips`). A duplicate's
   copies are checked together, after every target exists.
+  **2026-10-13, A506-5 (#1603).** Commit `15de79d243` removed the calendar participant and its
+  skipped-hour refusal with the old timetable model.
+  **2027-01-01, A2769 (#8231).** This later change removed the separate refusal for special-day
+  hours. See [Special days](#special-days) for the Madrid example and the transfer test.
 - A special date with no `menu_day_timetables` row for a department follows that department's
   week. A row with no slots on a special date replaces the week with the all-day menu.
 - A zone's override names a named period, not a slot, so it holds on every day and special date

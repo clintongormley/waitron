@@ -1,3 +1,4 @@
+import { readSpecialDay } from "./special-days.js";
 import { sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
@@ -830,6 +831,23 @@ describe("readSpecialDayPlan", () => {
         spy.mockRestore();
       }
     });
+
+  it("reads a special day for editing in two queries with owners and times in order", async () => {
+    const v = await venue();
+    const date = "2030-12-13";
+    const early = { periodId: null, startsAt: "12:00", endsAt: "13:00" };
+    const late = { periodId: null, startsAt: "20:00", endsAt: "21:00" };
+    const zones = [v.sala, v.terraza].sort();
+    const closed: ZoneSlot = { kind: "closed", startsAt: "15:00", endsAt: "16:00" };
+    const id = await specialDay(v, date, {
+      paint: { [v.departmentId]: [late, early] },
+      zonePaint: { [zones[1]!]: [closed], [zones[0]!]: [closed] },
+    });
+    const { result, texts } = await paintStatements((tx) => readSpecialDay(tx, id));
+    expect(result.paint).toEqual([{ departmentId: v.departmentId, date, ranges: [early, late] }]);
+    expect(result.zonePaint).toEqual(zones.map((zoneId) => ({ zoneId, date, ranges: [closed] })));
+    expect(texts).toHaveLength(2);
+  });
 
   it("plans each of its dates by its own paint, even where another special day repeats onto one", async () => {
     const v = await venue();
