@@ -1282,7 +1282,6 @@ async function bootServer(
     log,
     now,
     health,
-    modules: enabledAtStart,
     cors: corsForVenue(allowOrigin),
     pageCheck: ownPageCheck,
     store: seams.stream?.store,

@@ -3,7 +3,6 @@ import type { StartedServer } from "./boot.js";
 import { readHandoverRestriction, type HandoverRestriction } from "@waitron/node-db";
 import type { KeyRing } from "@waitron/credentials";
 import { readNodeMembership, type Database, type NodeDatabase } from "@waitron/db";
-import type { WaitronModule } from "@waitron/module";
 import type { Context, Hono, MiddlewareHandler } from "hono";
 import { closeListener } from "./close-listener.js";
 import type { ServerConfig } from "./config.js";
@@ -45,7 +44,6 @@ export interface WaitingDeps {
   log: Logger;
   now: () => Date;
   health: HealthState;
-  modules: readonly WaitronModule[];
   cors: MiddlewareHandler;
   pageCheck: MiddlewareHandler;
   restoreApp?: () => Hono;
@@ -115,7 +113,6 @@ export function openStartupWait(deps: WaitingDeps, wait: Wait) {
             db,
             ...(wait.kind === "shutdown" ? { shutdown: wait.clear } : {}),
             credentialKeyRing: ring,
-            modules: deps.modules,
             readNewerMain: () =>
               readNewerBucketMain({
                 db,
@@ -126,11 +123,6 @@ export function openStartupWait(deps: WaitingDeps, wait: Wait) {
                 emergencySuccessorId: emergency?.successorNodeId,
               }),
             ...(deps.secure === undefined ? {} : { secure: deps.secure }),
-            passkey: {
-              rpId: config.managementRpId,
-              managementOrigin: config.managementOrigin,
-              nodeId,
-            },
           },
         }),
     routes: [

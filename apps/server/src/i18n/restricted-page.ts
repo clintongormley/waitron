@@ -243,13 +243,11 @@ export const RESTRICTED_RETURN_WORDS: Readonly<
 };
 
 /**
- * The download section of the restricted page (`../restricted-page.ts`) and the waiting page
- * (`../waiting-start.ts`), posted to `../old-box-data-page.ts`.
+ * The download section of the restricted page (`../restricted-page.ts`), posted to
+ * `../old-box-data-page.ts`.
  */
 export interface RestrictedDownloadWords {
   heading: string;
-  /** On the waiting page, where this box has heard nothing from a box that may have taken over. */
-  waiting: string;
   email: string;
   password: string;
   totp: string;
@@ -278,8 +276,6 @@ const catalanDownload: RestrictedDownloadWords = {
     `Hi ha hagut massa intents incorrectes. El bloqueig s’acaba d’aquí a ${minutes === 1 ? "un minut" : `${minutes} minuts`}. No s’ha canviat res.`,
   failed: "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
   heading: "Descarrega les factures i la jornada laboral",
-  waiting:
-    "Si un altre servidor ha pres el relleu mentre aquest estava apagat o sense connexió, pot ser que aquest tingui dades que l’altre no té. Pots descarregar-les abans que s’esborri aquest servidor.",
   action: "Descarrega",
   insecure: "No es poden descarregar les dades d’aquest servidor amb una connexió HTTP.",
   wipeUnderWay: "No es poden descarregar les dades perquè el servidor s’està esborrant.",
@@ -307,8 +303,6 @@ export const RESTRICTED_DOWNLOAD_WORDS: Readonly<Record<WaitingUiLocale, Restric
         `Too many incorrect attempts. The lockout ends in ${minutes === 1 ? "a minute" : `${minutes} minutes`}. Nothing was changed.`,
       failed: "Request unsuccessful, please try again.",
       heading: "Download invoices and working hours",
-      waiting:
-        "If another box took over running the venue while this box was off or out of reach, this box may hold data that box does not have. To keep it, download it here before this box is wiped.",
       action: "Download",
       insecure: "This box's data cannot be downloaded over HTTP.",
       wipeUnderWay: "This box is being wiped, so its data can no longer be downloaded.",
@@ -331,8 +325,6 @@ export const RESTRICTED_DOWNLOAD_WORDS: Readonly<Record<WaitingUiLocale, Restric
         `Demasiados intentos incorrectos. El bloqueo termina en ${minutes === 1 ? "un minuto" : `${minutes} minutos`}. No se ha cambiado nada.`,
       failed: "No se pudo completar la solicitud. Inténtalo de nuevo.",
       heading: "Descargar facturas y horas de trabajo",
-      waiting:
-        "Si otro servidor tomó el relevo mientras este estaba apagado o sin conexión, este servidor puede tener datos que ese no tiene. Para conservarlos, descárgalos aquí antes de borrarlo.",
       action: "Descargar",
       insecure: "No se pueden descargar los datos de este servidor por HTTP.",
       wipeUnderWay: "Este servidor se está borrando, así que ya no se pueden descargar sus datos.",
@@ -356,8 +348,6 @@ export const RESTRICTED_DOWNLOAD_WORDS: Readonly<Record<WaitingUiLocale, Restric
         `Okerreko saiakera gehiegi. Blokeoa ${minutes === 1 ? "minutu baten" : `${minutes} minuturen`} buruan amaituko da. Ez da ezer aldatu.`,
       failed: "Eragiketak huts egin du, saiatu berriro.",
       heading: "Deskargatu fakturak eta lan-orduak",
-      waiting:
-        "Waitron zerbitzari hau itzalita edo eskuraezin zegoela beste zerbitzari batek lokalaren kudeaketa hartu bazuen, baliteke hemen besteak ez dituen datuak egotea. Gordetzeko, deskargatu hemen, zerbitzari honetako datuak ezabatu aurretik.",
       action: "Deskargatu",
       insecure: "Ezin dira Waitron zerbitzari honetako datuak HTTP bidez deskargatu.",
       wipeUnderWay:
@@ -384,8 +374,6 @@ export const RESTRICTED_DOWNLOAD_WORDS: Readonly<Record<WaitingUiLocale, Restric
         ". Non se cambiou nada.",
       failed: "Non se puido completar a solicitude. Téntao de novo.",
       heading: "Descarga as facturas e as horas de traballo",
-      waiting:
-        "Se outro servidor tomou o relevo mentres este estaba apagado ou sen conexión, pode que este teña datos que o outro non ten. Para conservalos, descárgaos aquí antes de borrar este servidor.",
       action: "Descarga",
       insecure: "Non se poden descargar os datos deste servidor por HTTP.",
       wipeUnderWay: "Estanse a borrar os datos deste servidor e xa non se poden descargar.",
@@ -405,8 +393,6 @@ export const RESTRICTED_DOWNLOAD_WORDS: Readonly<Record<WaitingUiLocale, Restric
       ...catalanDownload,
       throttled: (minutes) =>
         `Hi ha hagut massa intents incorrectes. El bloqueig s’acaba d’ací a ${minutes === 1 ? "un minut" : `${minutes} minuts`}. No s’ha canviat res.`,
-      waiting:
-        "Si un altre servidor ha pres el relleu mentre este estava apagat o sense connexió, pot ser que este tinga dades que l’altre no té. Pots descarregar-les abans que s’esborre este servidor.",
       insecure: "No es poden descarregar les dades d’este servidor amb una connexió HTTP.",
       busy: "Este servidor ja està creant el fitxer.",
       signInRefused:

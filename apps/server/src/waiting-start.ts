@@ -4,7 +4,6 @@ import type { Context } from "hono";
 import type { Database, NodeDatabase } from "@waitron/db";
 
 import type { SignedMembershipDocument } from "@waitron/membership";
-import type { WaitronModule } from "@waitron/module";
 import { codeOf } from "@waitron/server-kit";
 import type { NewerBucketMain } from "./stream-host.js";
 import type { StartedServer } from "./boot.js";
@@ -15,13 +14,10 @@ import { isSecure } from "./encrypted-connection.js";
 import { createHandoverGate } from "./handover-gate.js";
 import { stepDown, type StepDownRequest, type StepDownResult } from "./handover-stepdown.js";
 import { healthApp, type HealthState } from "./health.js";
-import { RESTRICTED_DOWNLOAD_WORDS } from "./i18n/restricted-page.js";
 import { WAITING_PAGE_WORDS, type WaitingUiLocale } from "./i18n/waiting-page.js";
 import type { Logger } from "./logger.js";
 import { mountNodeApi } from "./node-api.js";
-import { oldBoxDataRoute, type OldBoxDataDeps } from "./old-box-data-page.js";
-import { createPasswordThrottle } from "./password-throttle.js";
-import { downloadForm, renderRestrictedPage, type OldBoxDownloadState } from "./restricted-page.js";
+import { renderRestrictedPage } from "./restricted-page.js";
 import type { StartPeerCheckOutcome } from "./start-peer-check.js";
 import { escapeHtml } from "./html-page.js";
 import {
@@ -29,7 +25,6 @@ import {
   renderBucketWaitingPage,
   renderWaitingPage,
   WAITING_HEADER,
-  waitingPageAnswer,
   waitingPageRoute,
   type WaitingPageSection,
 } from "./waiting-page.js";
@@ -66,8 +61,7 @@ export interface WaitingStartDeps {
   /** The page's name for each box (`readBoxAddresses`: its address, never its venue name). */
   addressesOf: (ids: readonly string[]) => Promise<readonly (string | null)[]>;
   /**
-   * Signs in the person who carries on as the main box or downloads this box's data; without it the
-   * page offers neither form.
+   * Signs in the person who carries on as the main box; without it the page offers no form.
    */
   carryOn?: {
     restoreApp?: () => Hono;
@@ -76,17 +70,10 @@ export interface WaitingStartDeps {
     emergency?: import("@waitron/node-db").HandoverRestriction;
     db: Database;
     credentialKeyRing: KeyRing;
-    /** What this box's data download asks for its invoice records. */
-    modules: readonly WaitronModule[];
     readNewerMain?: () => Promise<NewerBucketMain | null>;
     shutdown?: () => Promise<void>;
     /** Whether a request reached the box over HTTPS from the page; tests replace it. */
     secure?: (c: Context) => boolean;
-    /**
-     * Offers the download's passkey sign-in; without it the download asks for email and password
-     * only.
-     */
-    passkey?: OldBoxDataDeps["passkey"];
   };
   /** The peer routes, mounted on the waiting start's own app. */
   routes: ((app: Hono, hooks: WaitingHooks) => void)[];
@@ -165,28 +152,17 @@ export function startWaiting(deps: WaitingStartDeps): WaitingStart {
   let section: WaitingPageSection | undefined;
   if (deps.carryOn !== undefined) {
     const { carryOn } = deps;
-    const throttle = createPasswordThrottle();
     const livePage = (
       c: Context,
       locale: WaitingUiLocale,
       destination: string,
       lastSale: string,
-      download?: OldBoxDownloadState,
       refused = false,
     ) => {
       if (!reply) return undefined;
       const secure = (carryOn.secure ?? isSecure)(c);
       c.header(WAITING_HEADER, reply.main ?? "answered");
-      const form = downloadForm(
-        RESTRICTED_DOWNLOAD_WORDS[locale].waiting,
-        locale,
-        secure,
-        download,
-        destination,
-        carryOn.passkey !== undefined,
-        "secondary",
-      );
-      return renderWaitingPage("", locale, form, destination, {
+      return renderWaitingPage("", locale, "", destination, {
         ...reply,
         lastSale,
         secure,
@@ -210,7 +186,6 @@ export function startWaiting(deps: WaitingStartDeps): WaitingStart {
             addressesOf: deps.addressesOf,
             chartTerm: async () => (await deps.readMembership())?.body.term ?? 0,
             beginCarryOn: () => beginCarryOn(),
-            throttle,
             log,
           });
     const below = async (
@@ -218,48 +193,33 @@ export function startWaiting(deps: WaitingStartDeps): WaitingStart {
       other: string,
       locale: WaitingUiLocale,
       destination: string,
-      download?: OldBoxDownloadState,
     ): Promise<string | { page: string }> => {
       const secure = (carryOn.secure ?? isSecure)(c);
       if (carryOnSection === undefined)
         return {
           page: renderRestrictedPage(
-            { returnState: null, successorUrl: carryOn.successorUrl, download },
+            { returnState: null, successorUrl: carryOn.successorUrl, noDownload: true },
             locale,
             secure,
           ),
         };
       let drawn: { section: string; sale: string; blocked?: boolean } | { page: string };
-      let downloadAction: "primary" | "secondary" = "secondary";
       try {
-        drawn = await carryOnSection(c, other, locale, destination, download);
+        drawn = await carryOnSection(c, other, locale, destination);
       } catch (error) {
         if (carryOn.shutdown !== undefined) throw error;
         log("warn", "waiting_page.section_failed", failureFields(error));
-        downloadAction = "primary";
         drawn = {
           sale: "",
           section: `<p>${escapeHtml(WAITING_PAGE_WORDS[locale].carryOn.unavailable)}</p>\n`,
         };
       }
       if ("page" in drawn) return drawn;
-      const intro = RESTRICTED_DOWNLOAD_WORDS[locale].waiting;
-      const sectionHtml =
-        drawn.section +
-        downloadForm(
-          intro,
-          locale,
-          secure,
-          download,
-          destination,
-          carryOn.passkey !== undefined,
-          downloadAction,
-        );
       return {
         page: renderWaitingPage(
           other,
           locale,
-          sectionHtml,
+          drawn.section,
           destination,
           waitingForSpare(other, locale) ? "spare" : undefined,
           drawn.sale,
@@ -268,25 +228,6 @@ export function startWaiting(deps: WaitingStartDeps): WaitingStart {
       };
     };
     if (carryOn.shutdown === undefined || carryOnSection !== undefined) section = below;
-    if (carryOn.shutdown === undefined)
-      oldBoxDataRoute({
-        venue: carryOn.db,
-        log,
-        modules: carryOn.modules,
-        totpKeyRing: carryOn.credentialKeyRing,
-        secure: carryOn.secure,
-        passkey: carryOn.passkey,
-        throttle,
-        answer: (c, status, download) =>
-          waitingPageAnswer(
-            c,
-            () => deps.addressesOf(waitingOn),
-            log,
-            (c, other, locale, destination) => below(c, other, locale, destination, download),
-            status,
-            download.returnTo ?? "/",
-          ),
-      })(app);
   }
   if (deps.bucketDeadline !== undefined)
     section = async (_c, _other, locale, destination) => ({

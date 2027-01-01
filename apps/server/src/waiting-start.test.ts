@@ -5,9 +5,6 @@ import {
   seedSale,
   seedVenueWithSeries,
 } from "@waitron/reporting/test/fixtures.js";
-import { VERIFACTU_HANDOVER } from "@waitron/fiscal-verifactu";
-import type { WaitronModule } from "@waitron/module";
-import { strFromU8, unzipSync } from "fflate";
 import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js";
 import { randomUUID } from "node:crypto";
 import { Socket } from "node:net";
@@ -34,9 +31,7 @@ import {
   loginManager,
   persons,
   startManagementSession,
-  webauthnCredentials,
 } from "@waitron/identity";
-import { signingPasskey } from "@waitron/identity/test/passkey-signer.js";
 import type { MembershipNode, SignedMembershipDocument } from "@waitron/membership";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import {
@@ -60,10 +55,7 @@ import { createHealthState } from "./health.js";
 import { DECLARATION_PAGE_WORDS } from "./i18n/declaration-page.js";
 import { WAITING_PAGE_WORDS } from "./i18n/waiting-page.js";
 import { escapeHtml } from "./html-page.js";
-import { OLD_BOX_DATA_WORDS } from "./i18n/old-box-data.js";
-import { RESTRICTED_DOWNLOAD_WORDS, RESTRICTED_MAIN_BOX_WORDS } from "./i18n/restricted-page.js";
-import { insertFiscalRecord, seedFiscalParents } from "./testing/fiscal-fixtures.js";
-import { row } from "./testing/xlsx-rows.js";
+import { RESTRICTED_MAIN_BOX_WORDS } from "./i18n/restricted-page.js";
 import { requireManagementChangeFromOwnPage } from "./own-page.js";
 import type { StartPeerCheckOutcome } from "./start-peer-check.js";
 import { readBoxAddresses } from "./restricted-page.js";
@@ -111,13 +103,6 @@ const WAIT: StartPeerCheckOutcome = {
 const PROCEED: StartPeerCheckOutcome = { result: "proceed", successorNodeId: null };
 
 const migrations = migrationOptionsFor(manifestSets(), null);
-
-const fiscal: WaitronModule = {
-  name: "fiscal",
-  version: "1.0.0",
-  tier: "mandatory",
-  handover: VERIFACTU_HANDOVER,
-};
 
 function harness(recheck: WaitingStartDeps["recheck"], extra: Partial<WaitingStartDeps> = {}) {
   let app: Hono | undefined;
@@ -815,9 +800,6 @@ describe("the waiting start", () => {
         carryOn: {
           db: suite.db,
           credentialKeyRing: TOTP_KEY_RING,
-          modules: [fiscal],
-          // The page is asked at https://box.test, so the passkey answer comes from that origin.
-          passkey: { rpId: "box.test", managementOrigin: "https://box.test", nodeId: NODE_ID },
         },
       });
     });
@@ -864,7 +846,7 @@ describe("the waiting start", () => {
         node: suite.node,
         nodeId: local.nodeId,
         intervalMs: 60_000,
-        carryOn: { db: suite.db, credentialKeyRing: TOTP_KEY_RING, modules: [] },
+        carryOn: { db: suite.db, credentialKeyRing: TOTP_KEY_RING },
       });
       const bill = {
         invoiceNumber: 1,
@@ -932,7 +914,7 @@ describe("the waiting start", () => {
       h = harness(async () => (live ? { ...WAIT, peerAnswered: true, reply } : WAIT), {
         node: suite.node,
         intervalMs: 60_000,
-        carryOn: { db: suite.db, credentialKeyRing: TOTP_KEY_RING, modules: [] },
+        carryOn: { db: suite.db, credentialKeyRing: TOTP_KEY_RING },
       });
       const refused = await post({ ...ADMIN, ...BOTH });
       expect(refused.status).toBe(409);
@@ -946,7 +928,6 @@ describe("the waiting start", () => {
         expect(shown).toContain("<h1>Another main box is still live</h1>");
         expect(shown).toContain('class="box-button" href="https://spare.example:9443"');
         expect(shown).toContain("/help/en/servers#remove-a-spare");
-        expect(shown).toContain('action="/old-box-data"');
         expect(shown).not.toContain('action="/carry-on"');
       }
       expect(await events()).toEqual([]);
@@ -956,13 +937,13 @@ describe("the waiting start", () => {
       expect(await events()).toHaveLength(1);
     });
 
-    it("offers only Download when the answer does not establish a main box", async () => {
+    it("offers no takeover when the answer does not establish a main box", async () => {
       await h.waiting.server.close();
       const reply = { urls: ["https://spare.example:9443"] };
       h = harness(async () => ({ ...WAIT, peerAnswered: true, reply }), {
         node: suite.node,
         intervalMs: 60_000,
-        carryOn: { db: suite.db, credentialKeyRing: TOTP_KEY_RING, modules: [] },
+        carryOn: { db: suite.db, credentialKeyRing: TOTP_KEY_RING },
       });
       const refused = await post({ ...ADMIN, ...BOTH });
       expect(refused.status).toBe(409);
@@ -971,7 +952,6 @@ describe("the waiting start", () => {
         expect(html).toContain(
           'This box is not taking sales. If the other box <span class="box-name">(<strong>spare.example:9443</strong>)</span> is off, this box can take over.',
         );
-        expect(html).toContain('action="/old-box-data"');
         expect(html).not.toContain('action="/carry-on"');
         expect(html).not.toContain("Use this box instead");
       }
@@ -986,7 +966,7 @@ describe("the waiting start", () => {
       h = harness(check, {
         node: suite.node,
         intervalMs: 60_000,
-        carryOn: { db: suite.db, credentialKeyRing: TOTP_KEY_RING, modules: [] },
+        carryOn: { db: suite.db, credentialKeyRing: TOTP_KEY_RING },
       });
       const failed = await post({ ...ADMIN, ...BOTH });
       expect(failed.status).toBe(500);
@@ -1004,7 +984,6 @@ describe("the waiting start", () => {
         carryOn: {
           db: suite.db,
           credentialKeyRing: TOTP_KEY_RING,
-          modules: [],
           readNewerMain: async () =>
             newer
               ? { successorNodeId: SPARE_ID, membershipTerm: 4, contactUrl: "https://m2.test" }
@@ -1080,7 +1059,7 @@ describe("the waiting start", () => {
             .map((route) => `${route.method} ${route.path}`),
         ),
       ];
-      expect(writes).toEqual(expect.arrayContaining(["POST /carry-on", "POST /old-box-data"]));
+      expect(writes).toEqual(expect.arrayContaining(["POST /carry-on"]));
       const uncovered: string[] = [];
       for (const write of writes) {
         const [method, path] = write.split(" ") as [string, string];
@@ -1303,10 +1282,9 @@ describe("the waiting start", () => {
       );
     });
 
-    it.each(regionalLocales)("renders both HTTPS forms in the %s preview", async (locale) => {
+    it.each(regionalLocales)("renders the HTTPS form in the %s preview", async (locale) => {
       const shown = await page(true, locale);
       const { carryOn } = WAITING_PAGE_WORDS[locale];
-      const download = RESTRICTED_DOWNLOAD_WORDS[locale];
       expect.soft(shown).toContain(`<html lang="${locale}">`);
       expect.soft(shown).toContain(`<h1>${escapeHtml(carryOn.spareTitle)}</h1>`);
       expect
@@ -1317,13 +1295,6 @@ describe("the waiting start", () => {
       expect.soft(shown).toContain('action="/carry-on"');
       expect.soft(shown).toContain(`<button type="submit">${escapeHtml(carryOn.action)}</button>`);
       expect.soft(shown).toContain(`<label for="carry-on-email">${escapeHtml(carryOn.email)}`);
-      expect.soft(shown).toContain('action="/old-box-data"');
-      expect
-        .soft(shown)
-        .toContain(
-          `<button class="secondary" type="submit">${escapeHtml(download.action)}</button>`,
-        );
-      expect.soft(shown).toContain(`<label for="old-box-data-email">${escapeHtml(download.email)}`);
     });
 
     it("draws its whole page in the box pages' typeface and colours", async () => {
@@ -1451,7 +1422,6 @@ describe("the waiting start", () => {
         carryOn: {
           db: suite.db,
           credentialKeyRing: TOTP_KEY_RING,
-          modules: [],
           shutdown: async () => {},
         },
       });
@@ -1545,7 +1515,7 @@ describe("the waiting start", () => {
         node: suite.node,
         intervalMs: 60_000,
         addressesOf: (ids) => readBoxAddresses(suite.db, ids),
-        carryOn: { db: suite.db, credentialKeyRing: TOTP_KEY_RING, modules: [] },
+        carryOn: { db: suite.db, credentialKeyRing: TOTP_KEY_RING },
       });
       await holdChart();
       await withNodeTransaction(suite.node, (tx) =>
@@ -1594,7 +1564,7 @@ describe("the waiting start", () => {
         node: suite.node,
         intervalMs: 60_000,
         addressesOf: (ids) => readBoxAddresses(suite.db, ids),
-        carryOn: { db: suite.db, credentialKeyRing: TOTP_KEY_RING, modules: [] },
+        carryOn: { db: suite.db, credentialKeyRing: TOTP_KEY_RING },
       });
       await holdChart();
       const english = await page();
@@ -1629,7 +1599,7 @@ describe("the waiting start", () => {
       h = harness(recheck, {
         node: suite.node,
         intervalMs: 1,
-        carryOn: { db: suite.db, credentialKeyRing: TOTP_KEY_RING, modules: [] },
+        carryOn: { db: suite.db, credentialKeyRing: TOTP_KEY_RING },
         onCarryOn: (stage) => {
           if (stage === "turn") answer(outcome);
         },
@@ -1648,7 +1618,6 @@ describe("the waiting start", () => {
           carryOn: {
             db: suite.db,
             credentialKeyRing: TOTP_KEY_RING,
-            modules: [],
             emergency: (await readHandoverRestriction(suite.node, NODE_ID)) ?? undefined,
           },
         });
@@ -1714,7 +1683,7 @@ describe("the waiting start", () => {
       h = harness(() => new Promise(() => {}), {
         node: suite.node,
         intervalMs: 60_000,
-        carryOn: { db: suite.db, credentialKeyRing: TOTP_KEY_RING, modules: [] },
+        carryOn: { db: suite.db, credentialKeyRing: TOTP_KEY_RING },
         routes: [
           (app, hooks) =>
             app.post("/step", async (c) =>
@@ -1755,7 +1724,7 @@ describe("the waiting start", () => {
       h = harness(() => Promise.resolve(WAIT), {
         node: suite.node,
         intervalMs: 60_000,
-        carryOn: { db: suite.db, credentialKeyRing: TOTP_KEY_RING, modules: [] },
+        carryOn: { db: suite.db, credentialKeyRing: TOTP_KEY_RING },
         routes: [
           (app, hooks) =>
             app.post("/step", async (c) => {
@@ -1807,7 +1776,6 @@ describe("the waiting start", () => {
         carryOn: {
           db: suite.db,
           credentialKeyRing: TOTP_KEY_RING,
-          modules: [],
           // Read after the person signed in and before the decision is recorded.
           readNewerMain: async () => (status === 409 && (await recordSuccessor()), null),
         },
@@ -1891,387 +1859,50 @@ describe("the waiting start", () => {
       expect(await events()).toEqual([]);
     });
 
-    describe("downloading this box's data", () => {
-      const download = (fields: Record<string, string>, origin = "https://box.test") =>
-        h.app().request(
-          "https://box.test/old-box-data",
-          {
-            method: "POST",
-            headers: {
-              "content-type": "application/x-www-form-urlencoded",
-              "accept-language": "en-GB",
-              origin,
-              "sec-fetch-site": origin === "https://box.test" ? "same-origin" : "cross-site",
-            },
-            body: new URLSearchParams(fields).toString(),
-          },
-          tls(),
-        );
-      const words = RESTRICTED_DOWNLOAD_WORDS["en-GB"];
-
-      it("the page offers the download below the carry-on form over HTTPS, and the https:// line over HTTP", async () => {
-        const shown = await page();
-        expect(shown).toContain(
-          `<details class="others"><summary>${escapeHtml(words.heading)}</summary>`,
-        );
-        expect(shown.indexOf("</details>")).toBeGreaterThan(
-          shown.indexOf('id="old-box-data-password"'),
-        );
-        expect(shown).toContain(
-          "If another box took over running the venue while this box was off or out of reach, this box may hold data that box does not have. To keep it, download it here before this box is wiped.",
-        );
-        expect(shown).toContain(
-          '<form method="post" action="/old-box-data" class="box-form" novalidate>',
-        );
-        expect(shown).toContain('id="old-box-data-email"');
-        expect(shown).toContain('id="old-box-data-password"');
-        expect(shown).toContain(`<button class="secondary" type="submit">${words.action}</button>`);
-        expect(shown.indexOf('action="/carry-on"')).toBeGreaterThan(-1);
-        expect(shown.indexOf('action="/carry-on"')).toBeLessThan(
-          shown.indexOf('action="/old-box-data"'),
-        );
-        const plain = await page(false);
-        expect(plain).toContain(`<h2>${escapeHtml(words.heading)}</h2>`);
-        expect(plain).toContain(escapeHtml(words.insecure));
-        expect(plain).not.toContain('action="/old-box-data"');
-      });
-
-      it("offers the passkey sign-in below the password form over HTTPS, and no passkey form over HTTP or without a passkey setting", async () => {
-        const answer = await h
-          .app()
-          .request("https://box.test/", { headers: { "accept-language": "en-GB" } }, tls());
-        // The page's inline passkey script runs only while no policy blocks it.
-        expect(answer.headers.get("content-security-policy")).toBeNull();
-        const shown = await answer.text();
-        expect(shown).toContain(
-          '<form method="post" action="/old-box-data" class="box-form" id="old-box-data-passkey-form">',
-        );
-        expect(shown).toContain(
-          `<button type="button" class="secondary" id="old-box-data-passkey" data-failed="${escapeHtml(words.passkeyCancelled)}" hidden>${escapeHtml(words.passkeyAction)}</button>`,
-        );
-        expect(shown.indexOf('id="old-box-data-password"')).toBeGreaterThan(-1);
-        expect(shown.indexOf('id="old-box-data-password"')).toBeLessThan(
-          shown.indexOf('id="old-box-data-passkey-form"'),
-        );
-        expect(await page(false)).not.toContain("old-box-data-passkey");
-
-        await h.waiting.server.close();
-        h = harness(() => new Promise(() => {}), {
-          node: suite.node,
-          intervalMs: 60_000,
-          carryOn: { db: suite.db, credentialKeyRing: TOTP_KEY_RING, modules: [fiscal] },
-        });
-        const withoutPasskey = await page();
-        expect(withoutPasskey).toContain('id="old-box-data-password"');
-        expect(withoutPasskey).not.toContain("old-box-data-passkey");
-        const options = await h.app().request(
-          "https://box.test/old-box-data/passkey-options",
-          {
-            method: "POST",
-            headers: { origin: "https://box.test", "sec-fetch-site": "same-origin" },
-          },
-          tls(),
-        );
-        expect(options.status).toBe(404);
-      });
-
-      describe("with a passkey", () => {
-        async function passkeyForAdmin(): Promise<ReturnType<typeof signingPasskey>> {
-          const passkey = signingPasskey("box.test");
-          await withTransaction(suite.db, (tx) =>
-            tx.insert(webauthnCredentials).values({
-              personId: adminId,
-              credentialId: passkey.credentialId,
-              publicKey: passkey.publicKey,
-              counter: 0,
-            }),
-          );
-          return passkey;
-        }
-        async function challenge(): Promise<string> {
-          const options = await h.app().request(
-            "https://box.test/old-box-data/passkey-options",
-            {
-              method: "POST",
-              headers: { origin: "https://box.test", "sec-fetch-site": "same-origin" },
-            },
-            tls(),
-          );
-          expect(options.status).toBe(200);
-          const body = (await options.json()) as { challenge: string; rpId: string };
-          expect(body.rpId).toBe("box.test");
-          expect(body.challenge).toMatch(/^[\w-]{16,}$/);
-          return body.challenge;
-        }
-
-        it("downloads this box's data for an administrator's passkey answer", async () => {
-          const passkey = await passkeyForAdmin();
-          const answer = passkey.assert(await challenge(), "https://box.test");
-          const response = await download({ passkey: JSON.stringify(answer) });
-          expect(response.status).toBe(200);
-          expect(response.headers.get("content-type")).toBe(
-            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-          );
-          const sheets = unzipSync(new Uint8Array(await response.arrayBuffer()));
-          expect(sheets["xl/worksheets/sheet1.xml"]).toBeDefined();
-          await stillWaiting();
-        });
-
-        /** The passkey form's hidden fields as drawn; its script fills `passkey` and posts them with
-         * `form.submit()` (values not unescaped: the destinations here hold nothing `escapeHtml`
-         * changes). */
-        const passkeyFormFields = (html: string): Record<string, string> => {
-          const start = html.indexOf('id="old-box-data-passkey-form"');
-          expect(start).toBeGreaterThan(-1);
-          const form = html.slice(start, html.indexOf("</form>", start));
-          return Object.fromEntries(
-            [...form.matchAll(/<input type="hidden" name="(\w+)"(?: value="([^"]*)")?>/g)].map(
-              ([, name, value]) => [name!, value ?? ""],
-            ),
-          );
-        };
-
-        it("a refused passkey answer draws the waiting page with the refusal above the passkey button, keeping the till destination", async () => {
-          const till = "/app/tabs/counter?view=all";
-          const opened = await (
-            await h
-              .app()
-              .request(
-                `https://box.test${till}`,
-                { headers: { "accept-language": "en-GB", accept: "text/html" } },
-                tls(),
-              )
-          ).text();
-          const fields = passkeyFormFields(opened);
-          expect(fields.returnTo).toBe(till);
-          const answer = signingPasskey("box.test").assert(await challenge(), "https://box.test");
-          const response = await download({ ...fields, passkey: JSON.stringify(answer) });
-          expect(response.status).toBe(401);
-          const html = await response.text();
-          expect(html).toContain("<h1>This box cannot reach the spare box</h1>");
-          expect(html).toContain('action="/carry-on"');
-          expect(html).toContain(`const destination = ${JSON.stringify(till)};`);
-          expect(passkeyFormFields(html).returnTo).toBe(till);
-          const section = html
-            .slice(html.indexOf("<section"))
-            .replace(/<script>[\s\S]*?<\/script>/g, "");
-          expect(section).toContain(
-            `${formLine(words.passkeyRefused, "old-box-data-passkey-message")}\n<p><button type="button" class="secondary" id="old-box-data-passkey"`,
-          );
-          expect(section).not.toContain("old-box-data-message");
-          await stillWaiting();
-        });
-      });
-
-      it("draws the carry-on and download blocks in the waiting page's one section, over HTTPS and HTTP", async () => {
+    it("offers no download of this box's data, whether it waits or names the box that replaced it", async () => {
+      const expectNoDownload = async (title: string) => {
         for (const secure of [true, false]) {
           const shown = await page(secure);
-          expect(shown.match(/<section[\s>]/g), `${secure}`).toHaveLength(1);
-          expect(shown.indexOf("</section>"), `${secure}`).toBeGreaterThan(
-            shown.indexOf(secure ? "</details>" : `<h2>${escapeHtml(words.heading)}</h2>`),
-          );
+          expect(shown).toContain(`<h1>${title}</h1>`);
+          expect(shown).not.toContain("old-box-data");
+          expect(shown).not.toContain("ownload");
         }
-      });
-
-      it("answers an administrator with a workbook listing every invoice record this box holds, uncompared", async () => {
-        const venue = await seedVenueWithSeries(suite.db);
-        const saleId = await seedSale(suite.db, venue, {
-          invoiceNumber: 1,
-          issuedAt: "2026-11-20T10:00:00.000Z",
-          total: "12.10",
-          lines: [{ vatRate: "21.00", lineTotal: "10.00" }],
-        });
-        await insertFiscalRecord(
-          suite.db,
-          await seedFiscalParents(suite.db, {
-            ids: { nodeId: venue.nodeId, seriesId: venue.seriesId, saleId },
-            reuseExistingParents: true,
-            skipSale: true,
-          }),
-        );
-        const answer = await download(ADMIN);
-        expect(answer.status).toBe(200);
-        expect(answer.headers.get("content-type")).toBe(
-          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        );
-        const sheets = unzipSync(new Uint8Array(await answer.arrayBuffer()));
-        // Not a planned handover, so the "since" tabs follow the invoices.
-        expect(sheets["xl/worksheets/sheet2.xml"]).toBeDefined();
-        const xml = strFromU8(sheets["xl/worksheets/sheet1.xml"]!);
-        const [before, after] = OLD_BOX_DATA_WORDS.en.uncomparedIntro.split("{time}");
-        expect(row(xml, 1)[0]).toContain(before!.trim());
-        expect(row(xml, 1)[0]).toContain(after!.trim());
-        expect(row(xml, 1)[0]).not.toContain("{time}");
-        expect(row(xml, 3)[0]).toBe(saleId);
-        await stillWaiting();
-      });
-
-      it("a refused download answers the waiting page, its carry-on form still drawn", async () => {
-        const wrong = await download({ ...ADMIN, password: "notThePassword" });
-        expect(wrong.status).toBe(401);
-        const wrongPage = await wrong.text();
-        expect(wrongPage).toContain("<h1>This box cannot reach the spare box</h1>");
-        expect(wrongPage).toContain('action="/carry-on"');
-        expect(wrongPage).toContain('<details class="others" open>');
-        expect(
-          wrongPage.split('<details class="others" open>')[1]!.split("</details>")[0],
-        ).toContain(escapeHtml(words.signInRefused));
-        expect(wrongPage).toContain('value="owner@example.test"');
-
-        await seedPersons(suite.db, {
-          displayName: "Signed-in Manager",
-          role: "manager",
-          email: "manager@example.test",
-          passwordHash: fixturePasswordHash("managerPass1"),
-        });
-        const manager = await download({
-          email: "manager@example.test",
-          password: "managerPass1",
-        });
-        expect(manager.status).toBe(403);
-        const managerPage = await manager.text();
-        expect(managerPage).toContain("<h1>This box cannot reach the spare box</h1>");
-        expect(managerPage).toContain(escapeHtml(words.notPermitted));
-
-        const elsewhere = await download(ADMIN, "https://elsewhere.test");
-        expect(elsewhere.status).toBe(403);
-        const elsewherePage = await elsewhere.text();
-        expect(elsewherePage).toContain("<h1>This box cannot reach the spare box</h1>");
-        expect(elsewherePage).toContain(escapeHtml(words.otherPage));
-        expect(elsewherePage).toContain('const destination = "/";');
-        await stillWaiting();
-        expect(await events()).toEqual([]);
-      });
-
-      it("counts wrong carry-on passwords against the download's attempts for the same email", async () => {
-        for (let attempt = 0; attempt < 4; attempt += 1)
-          expect((await post({ ...ADMIN, password: "notThePassword", ...BOTH })).status).toBe(401);
-        const throttled = await download(ADMIN);
-        expect(throttled.status).toBe(429);
-        expect(await throttled.text()).toContain(escapeHtml(words.throttled(1)));
-        await stillWaiting();
-      });
-
-      it("counts one email's attempts together however its accent is typed", async () => {
-        const composed = "jos\u00e9@example.test";
-        const decomposed = "jose\u0301@example.test";
-        for (let attempt = 0; attempt < 4; attempt += 1)
-          expect((await download({ email: composed, password: "notThePassword" })).status).toBe(
-            401,
-          );
-        const throttled = await post({ email: decomposed, password: "notThePassword", ...BOTH });
-        expect(throttled.status).toBe(429);
-        await stillWaiting();
-      });
-
-      it("a refused download keeps the till destination the page was opened at", async () => {
-        const till = "/app/tabs/counter?view=all";
-        const kept = `name="returnTo" value="${escapeHtml(till)}"`;
-        const opened = await (
-          await h
+        for (const path of ["/old-box-data", "/old-box-data/passkey-options"]) {
+          const posted = await h
             .app()
             .request(
-              `https://box.test${till}`,
-              { headers: { "accept-language": "en-GB", accept: "text/html" } },
+              `https://box.test${path}`,
+              { method: "POST", headers: { origin: "https://box.test" } },
               tls(),
-            )
-        ).text();
-        const [openedCarryOn, openedDownload] = opened.split('action="/old-box-data"');
-        expect(openedCarryOn).toContain(kept);
-        expect(openedDownload).toContain(kept);
-
-        const refused = await download({ ...ADMIN, password: "notThePassword", returnTo: till });
-        expect(refused.status).toBe(401);
-        const html = await refused.text();
-        expect(html).toContain(escapeHtml(words.signInRefused));
-        const [carryOnPart, downloadPart] = html.split('action="/old-box-data"');
-        expect(carryOnPart).toContain(kept);
-        expect(downloadPart).toContain(kept);
-        expect(html).toContain(`const destination = ${JSON.stringify(till)};`);
-
-        const empty = await download({ email: "", password: "", returnTo: till });
-        expect(empty.status).toBe(400);
-        const emptyPage = await empty.text();
-        expect.soft(emptyPage).toMatch(/id="old-box-data-email"[^>]*autofocus/);
-        expect.soft(emptyPage).toMatch(/id="old-box-data-password"[^>]*aria-invalid="true">/);
-        const missing = await download({ email: ADMIN.email, returnTo: till });
-        expect(missing.status).toBe(400);
-        const missingPage = await missing.text();
-        expect(missingPage).toContain(kept);
-        expect(missingPage).toMatch(/id="old-box-data-password"[^>]*aria-invalid="true">/);
-        expect(missingPage).not.toContain('id="old-box-data-message"');
-
-        const outside = await download({
-          ...ADMIN,
-          password: "notThePassword",
-          returnTo: "//elsewhere.example/app/",
-        });
-        expect(outside.status).toBe(401);
-        const outsideHtml = await outside.text();
-        expect(outsideHtml).not.toContain("elsewhere.example");
-        expect(outsideHtml).toContain('const destination = "/";');
+            );
+          expect(posted.status).toBe(404);
+        }
+      };
+      await expectNoDownload("This box cannot reach the spare box");
+      await h.waiting.server.close();
+      h = harness(() => new Promise(() => {}), {
+        node: suite.node,
+        intervalMs: 60_000,
+        carryOn: {
+          db: suite.db,
+          credentialKeyRing: TOTP_KEY_RING,
+          successorUrl: "https://main.test",
+        },
       });
+      await expectNoDownload("This box no longer runs the venue");
+    });
 
-      it("with this box's own records unreadable, the page and a refused download still offer the download", async () => {
-        await h.waiting.server.close();
-        const log = vi.fn();
-        const unreadable = Object.assign(new Error("disk I/O error"), { code: "EIO" });
-        h = harness(() => new Promise(() => {}), {
-          node: {
-            select: () => {
-              throw unreadable;
-            },
-          } as never,
-          intervalMs: 60_000,
-          carryOn: { db: suite.db, credentialKeyRing: TOTP_KEY_RING, modules: [] },
-          log,
-        });
-        const unavailable = `<p>${escapeHtml(WAITING_PAGE_WORDS["en-GB"].carryOn.unavailable)}</p>`;
-        const shown = await page();
-        expect(shown).toContain(unavailable);
-        expect(shown).not.toContain("<details");
-        expect(shown).toContain(`<button type="submit">${words.action}</button>`);
-        expect(shown).not.toContain('action="/carry-on"');
-        expect(shown).toContain('action="/old-box-data"');
-        expect(log).toHaveBeenCalledWith("warn", "waiting_page.section_failed", {
-          errorCode: "unknown",
-          errno: "EIO",
-        });
+    it("draws the carry-on block in the page's one section, over HTTPS and HTTP", async () => {
+      for (const secure of [true, false])
+        expect((await page(secure)).match(/<section[\s>]/g), `${secure}`).toHaveLength(1);
+    });
 
-        const refused = await download({ ...ADMIN, password: "notThePassword" });
-        expect(refused.status).toBe(401);
-        const html = await refused.text();
-        expect(html).toContain("<h1>This box cannot reach the spare box</h1>");
-        expect(html).toContain(unavailable);
-        expect(html).toContain(escapeHtml(words.signInRefused));
-        expect(html).toContain('action="/old-box-data"');
-        expect(html).toContain('value="owner@example.test"');
-      });
-
-      it("a refused download answers the waiting page when the box names cannot be read", async () => {
-        await h.waiting.server.close();
-        const log = vi.fn();
-        h = harness(() => new Promise(() => {}), {
-          node: suite.node,
-          intervalMs: 60_000,
-          addressesOf: () => {
-            throw Object.assign(new Error("disk I/O error"), { code: "EIO" });
-          },
-          carryOn: { db: suite.db, credentialKeyRing: TOTP_KEY_RING, modules: [] },
-          log,
-        });
-        const refused = await download({ ...ADMIN, password: "notThePassword" });
-        expect(refused.status).toBe(401);
-        expect(refused.headers.get("x-waitron-waiting")).toBe("1");
-        const html = await refused.text();
-        expect(html).toContain("<h1>This box cannot reach the other box</h1>");
-        expect(html).toContain("If the other box is off, this box can take over.");
-        expect(html).toContain("The other box is switched off or unplugged from the network");
-        expect(html).toContain(escapeHtml(words.signInRefused));
-        expect(log).toHaveBeenCalledWith("warn", "waiting_page.names_failed", {
-          errorCode: "unknown",
-        });
-      });
+    it("counts one email's attempts together however its accent is typed", async () => {
+      const wrong = { password: "notThePassword", ...BOTH };
+      for (let attempt = 0; attempt < 4; attempt += 1)
+        expect((await post({ email: "jos\u00e9@example.test", ...wrong })).status).toBe(401);
+      expect((await post({ email: "jose\u0301@example.test", ...wrong })).status).toBe(429);
+      await stillWaiting();
     });
 
     it("a sign-in whose form cannot be read answers the failure sentence, logged, and still waits", async () => {
@@ -2280,7 +1911,7 @@ describe("the waiting start", () => {
       h = harness(() => new Promise(() => {}), {
         node: suite.node,
         intervalMs: 60_000,
-        carryOn: { db: suite.db, credentialKeyRing: TOTP_KEY_RING, modules: [] },
+        carryOn: { db: suite.db, credentialKeyRing: TOTP_KEY_RING },
         log,
       });
       const answer = await h.app().request(
@@ -2322,7 +1953,6 @@ describe("the waiting start", () => {
         carryOn: {
           db: undefined as never,
           credentialKeyRing: TOTP_KEY_RING,
-          modules: [],
           secure: () => true,
         },
         log,

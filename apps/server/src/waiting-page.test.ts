@@ -14,7 +14,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { setupVenue } from "./testing/venue-fixtures.js";
 import { renderWaitingPage, waitingPageRoute } from "./waiting-page.js";
 import { chromium } from "playwright";
-import { downloadForm, readBoxAddresses } from "./restricted-page.js";
+import { readBoxAddresses, renderRestrictedPage } from "./restricted-page.js";
 
 async function page(names: readonly (string | null)[], language: string): Promise<string> {
   const app = new Hono();
@@ -227,21 +227,14 @@ describe("the waiting page", () => {
     expect(response.headers.get("content-type")).not.toContain("text/html");
   });
 
-  it("refreshes after downloading even if the browser fills the closed form again", async () => {
+  it("leaves the replaced box's page after a download, its sign-in cleared", async () => {
     const browser = await chromium.launch({ headless: true });
     try {
       const tab = await browser.newPage();
       const now = Date.now();
       await tab.clock.install({ time: now });
       await tab.clock.pauseAt(now + 60000);
-      const form = downloadForm("", "en-GB", true, undefined, "/", true, "secondary");
-      const html = renderWaitingPage("Spare", "en-GB", form, "/", {
-        urls: ["https://main.example/"],
-        main: "manual",
-        lastSale: "",
-        refused: false,
-        secure: true,
-      });
+      const html = renderRestrictedPage({ follow: true, returnState: null }, "en-GB", true);
       await tab.route("https://box.example/", (route) =>
         route.fulfill({
           contentType: "text/html",
@@ -256,20 +249,17 @@ describe("the waiting page", () => {
         }),
       );
       await tab.goto("https://box.example/");
-      await tab.locator("summary").click();
       const email = tab.locator("#old-box-data-email");
       const password = tab.locator("#old-box-data-password");
       await email.fill("owner@example.com");
       await password.fill("secret");
       const posted = tab.waitForRequest("**/old-box-data");
       const saved = tab.waitForEvent("download");
-      await tab.locator('details button[type="submit"]').click();
+      await tab.locator('button[type="submit"]').click();
       await saved;
       expect((await posted).postData()).toContain("password=secret");
       expect.soft(await password.inputValue()).toBe("");
       expect.soft(await email.inputValue()).toBe("");
-      await email.fill("saved@example.com");
-      await tab.locator("summary").click();
       const refreshed = tab.waitForRequest((r) => r.isNavigationRequest(), { timeout: 3000 });
       await tab.clock.fastForward(5000);
       expect((await refreshed).url()).toBe("https://box.example/");
