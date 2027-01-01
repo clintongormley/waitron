@@ -1,5 +1,6 @@
 import { kitchenTicketWords } from "./i18n/kitchen-ticket.js";
 import { reprintOrderTickets } from "./kitchen-ticket-reprint.js";
+import * as corrections from "./kitchen-ticket-corrections.js";
 import { moveBill, moveSettledBillToCounter } from "./move-bill.js";
 import { copyAllergyWorkingTicks, resolveKitchenAllergyBlocks } from "./kitchen-allergy.js";
 import { ticketItemsWithBill } from "./testing/ticket-items-with-bill.js";
@@ -884,9 +885,7 @@ describe("A669 notices", () => {
 });
 
 describe("A803 portions", () => {
-  /** "2 × Burger" sent and ticked for the guest: with `bound`, as a sent table order stores it
-   * (two portions); otherwise as two unbound one-Burger lines, the grouped shape. */
-  async function sentTwo(bound: boolean) {
+  async function sentBurgers(bound: boolean, count = 2) {
     const tableId = await v.table(`Portions ${randomUUID().slice(0, 8)}`);
     const p = await seat(v, tableId);
     const burger = { menuItemId: v.item("Burger"), note: "Dish note" };
@@ -904,7 +903,7 @@ describe("A803 portions", () => {
             expectedPartyRevision: p.revision,
             operatorId: OPERATOR,
             expectedEdit: await readBillEditState(tx, p.tabId),
-            groups: [{ release: "fire", lines: [{ ...burger, quantity: "2" }] }],
+            groups: [{ release: "fire", lines: [{ ...burger, quantity: String(count) }] }],
             allergy: allergy(1),
           })
         : placeGroupedRound(
@@ -913,13 +912,10 @@ describe("A803 portions", () => {
             p,
             {
               release: "fire",
-              lines: [
-                { ...burger, quantity: "1" },
-                { ...burger, quantity: "1" },
-              ],
+              lines: Array.from({ length: count }, () => ({ ...burger, quantity: "1" })),
             },
             OPERATOR,
-            allergy(2),
+            allergy(count),
           ),
     );
     const lines = await v.db
@@ -927,7 +923,7 @@ describe("A803 portions", () => {
       .from(workingOrderLines)
       .where(eq(workingOrderLines.workingOrderId, p.tabId))
       .orderBy(workingOrderLines.lineNo);
-    expect(lines).toHaveLength(2);
+    expect(lines).toHaveLength(count);
     expect(
       await inTx(v, (tx) =>
         readWholePortionLines(
@@ -954,7 +950,7 @@ describe("A803 portions", () => {
     );
 
   it("A803 portions: a guest edit on two identical portions records one notice of 2", async () => {
-    const p = await sentTwo(true);
+    const p = await sentBurgers(true);
     await edit(p, patch(p, { note: "Fresh tools" }));
     expect(await shown()).toEqual([
       { kind: "allergy_changed", quantity: "2.000", lineName: "BURG" },
@@ -962,7 +958,7 @@ describe("A803 portions", () => {
   });
 
   it("A803 portions: the same two dishes unbound keep a notice each, as today", async () => {
-    const p = await sentTwo(false);
+    const p = await sentBurgers(false);
     const record = vi.spyOn(VENUE_SERVICE, "recordKitchenNotices");
     try {
       await edit(p, patch(p, { note: "Fresh tools" }));
@@ -976,8 +972,45 @@ describe("A803 portions", () => {
     ]);
   });
 
+  it("keeps Ann, Bea, Ann in order when matching warnings are separated", async () => {
+    const p = await sentBurgers(false, 3);
+    // The ticket query has no ordering. Give the notice writer a known order.
+    const fold = corrections.foldPortionNotices;
+    const spy = vi.spyOn(corrections, "foldPortionNotices");
+    try {
+      spy.mockImplementation((tx, cfg, items, sameAs) =>
+        fold(
+          tx,
+          cfg,
+          [...items].sort(
+            (a, b) =>
+              p.lineIds.indexOf(a.workingOrderLineId) - p.lineIds.indexOf(b.workingOrderLineId),
+          ),
+          sameAs,
+        ),
+      );
+      await edit(p, {
+        party: {
+          answer: "allergies",
+          guests: [
+            { ...p.guest, who: "Ann" },
+            { ...guest, who: "Bea" },
+          ],
+        },
+        ticks: [{ line: { kind: "working", id: p.lineIds[1]! }, guestIndex: 1 }],
+      });
+    } finally {
+      spy.mockRestore();
+    }
+    expect(await notices()).toMatchObject([
+      { allergyBlock: { who: "Ann" } },
+      { allergyBlock: { who: "Bea" } },
+      { allergyBlock: { who: "Ann" } },
+    ]);
+  });
+
   it("A803 portions: identical portions given different instructions keep a notice each", async () => {
-    const p = await sentTwo(true);
+    const p = await sentBurgers(true);
     await edit(p, {
       party: {
         answer: "allergies",
@@ -1002,7 +1035,7 @@ describe("A803 portions", () => {
   });
 
   it("A803 portions: moving two identical, corrected portions to another station tells each station once", async () => {
-    const p = await sentTwo(true);
+    const p = await sentBurgers(true);
     await edit(p, patch(p, { note: "Fresh tools" }));
     const next = await inTx(v, (tx) => createStation(tx, { name: "Next cook" }));
     await inTx(v, (tx) =>
