@@ -6429,6 +6429,9 @@ it("keeps the price on screen when a variant is added to a saved product, and wh
   expect(onScreen(priceField(el))).toBe(true);
   expect(priceField(el).getAttribute("label")).toBe(fill("editor.base_price_unit", { unit: "ea" }));
   await tableEvent(el, "wt-remove", { index: 0 });
+  await expect
+    .poll(() => el.shadowRoot!.activeElement?.getAttribute("data-test"))
+    .toBe("add-variant");
   expect(onScreen(priceField(el))).toBe(true);
   expect(priceField(el).getAttribute("label")).toBe(fill("editor.price_unit", { unit: "ea" }));
 });

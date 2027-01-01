@@ -66,16 +66,6 @@ const variants: ProductEditorDraft = {
       active: true,
     },
     {
-      id: "medium",
-      name: "Medium",
-      customerName: { en: "Medium cup" },
-      kitchenName: "MD",
-      image: null,
-      unitPrice: null,
-      available: true,
-      active: false,
-    },
-    {
       id: "inherited",
       name: "Inherited portion",
       customerName: { en: "Cup at the house price" },
@@ -374,8 +364,8 @@ describe.each(["light", "dark"] as const)("product editor accessibility (%s)", (
       await table.updateComplete;
       expect(table.shadowRoot!.querySelectorAll("tbody tr")).toHaveLength(3);
       expect(table.shadowRoot!.querySelector("[data-test=restore-0]")).not.toBeNull();
-      expect(table.shadowRoot!.querySelector("[data-test=row-2]")).toBeNull();
-      expect(table.shadowRoot!.querySelector("[data-test=row-3] .inherited")).not.toBeNull();
+      expect(table.shadowRoot!.querySelector("[data-test=row-3]")).toBeNull();
+      expect(table.shadowRoot!.querySelector("[data-test=row-2] .inherited")).not.toBeNull();
     }
     if (state === "open-sections" || state === "variant-page") {
       for (const name of ["details"]) {

@@ -625,7 +625,7 @@ it("offers the full variant link to the browser and handles plain Open in place"
   expect(opened.mock.lastCall?.[0].detail).toEqual({ index: 0 });
 });
 
-it("moves a row among the rows on screen and reports the move in the whole list", async () => {
+it("reports the new draft position after a keyboard move", async () => {
   const el = await mountTable({
     variants: threeVariants().filter((_, i) => i !== 1),
   });
@@ -639,7 +639,7 @@ it("moves a row among the rows on screen and reports the move in the whole list"
   );
 });
 
-it("puts the whole list back, when Escape cancels a drag", async () => {
+it("restores the draft order when Escape cancels a drag", async () => {
   const el = await mountTable({
     variants: threeVariants().filter((_, i) => i !== 1),
   });

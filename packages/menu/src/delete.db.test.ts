@@ -566,8 +566,11 @@ describe("deleting products", () => {
       ...value,
       active: false,
       image: null,
-      variants: value.variants.map((v) => ({ ...v, active: false, image: null })),
+      variants: [],
     });
+    expect(await app((tx) => listProductVariants(tx, f.lemonade))).toEqual(
+      value.variants.map((v) => ({ ...v, active: false, image: null })),
+    );
   });
   it("refuses a bulk folder deletion atomically when one contained family is live", async () => {
     const f = await menusFixture(fx.db);

@@ -79,7 +79,7 @@ In 1a, change tests that delete by leaving a variant out (`product-editor.test.t
 
 ## 3. Deleted variants stay on the box
 
-**Reuse search** (1 January). Searching for `listProductVariants`, `deletedIds`, `savedActiveIds` and `keepPlace` found the writer and declaration checks also need the stored rows. Filter only the editor answer. Use the reorder control's ordinary Escape handling and the draft's row numbers. Check the parent read and save, stale saves, Keep, row focus and drag cancellation.
+**Reuse search** (1 January). Searching for `listProductVariants`, `deletedIds`, `savedActiveIds` and `keepPlace` found the writer and the declaration check on Save use the stored rows. Opening the editor checks the returned family. Filter only the editor answer. Use the reorder control's ordinary Escape handling and the draft's row numbers. Check the parent read and save, stale saves, Keep, row focus and drag cancellation.
 
 **Current design** is Edit product on main (4700877da5), with only Add variant when empty as in docs/developers/products.md. **Pieces used** are product-editor.ts, variant-table.ts and the shared reorder-table.ts.
 
@@ -88,6 +88,10 @@ product: 5-35
 tests: 25-130
 files:
 - packages/menu/src/product-editor*.ts
+- packages/menu/src/delete.db.test.ts
+- packages/menu/src/variants.db.test.ts
+- packages/menu/src/product-names.db.test.ts
+- packages/menu/src/menu-item-variant-price.test.ts
 - packages/shared/src/menu-document/product-types.ts
 - packages/ui/src/reorder-table*.ts
 - apps/dashboard/src/widgets/product-editor*.ts
@@ -96,7 +100,6 @@ files:
 - apps/dashboard/src/i18n/strings*.ts
 - apps/dashboard/src/i18n/strings/products*.ts
 - apps/server/src/menu-api.test.ts
-- apps/server/src/guide/*/products.md
 - docs/developers/products.md
 - docs/superpowers/specs/2027-01-01-a2788-simpler-product-saving-design.md
 
