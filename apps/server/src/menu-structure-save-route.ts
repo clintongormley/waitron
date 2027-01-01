@@ -62,9 +62,10 @@ function memberOf(value: unknown, path: string): MenuStructureMemberInput {
   }
 }
 
-function bodyOf(value: unknown): MenuStructureSaveInput {
+function bodyOf(value: unknown): MenuStructureSaveInput & { reviewedNames?: unknown } {
   const body = object(value, "body");
   return {
+    reviewedNames: body.reviewedNames,
     rows: rows(body.rows, "rows", memberOf),
     prices: rows(body.prices, "prices", (value, path) => {
       const { productId, variantId, price } = object(value, path);

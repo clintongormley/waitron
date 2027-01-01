@@ -191,6 +191,7 @@ export function mountMenuCollectionRoutes(
           {
             name: presentation.internalName,
             names: presentation.names,
+            reviewedNames: body.reviewedNames,
             image: presentation.image,
             color: presentation.color,
             ...terms,

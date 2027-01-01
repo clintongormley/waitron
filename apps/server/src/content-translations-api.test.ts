@@ -1,3 +1,5 @@
+import { mountManagementCourseRoutes } from "./management-courses-routes.js";
+import { TOTP_KEY_RING } from "./testing/authenticator.js";
 import { suggestionEvidence } from "@waitron/menu/test/suggestion-fixture.js";
 import { requireManagementChangeFromOwnPage } from "./own-page.js";
 import { outsideCookie } from "./testing/fresh-management-sign-in.js";
@@ -118,7 +120,7 @@ beforeEach(async () => {
 });
 const path = "/management-api/content-translations";
 function send(
-  method: "GET" | "PUT",
+  method: "GET" | "PUT" | "PATCH",
   body?: unknown,
   cookie: string | null = managerCookie,
   url = method === "GET" ? path + "?language=en&missing=any" : path,
@@ -482,6 +484,116 @@ async function fixture() {
     };
   });
 }
+
+describe("saving a form after undoing a waiting translation", () => {
+  async function undo(kind: TranslationTarget["kind"], id: string) {
+    const {
+      edits: [edit],
+    } = await batch([{ kind, id }]);
+    const [offer] = await suite.db
+      .insert(contentSuggestions)
+      .values({
+        kind,
+        itemId: id,
+        language: "en",
+        expected: edit!.expected,
+        text: "Suggestion",
+      })
+      .returning();
+    return { ...edit!, text: null, suggestionId: offer!.id };
+  }
+
+  it("clears the course suggestion even when the name stays blank", async () => {
+    mountManagementCourseRoutes(
+      http,
+      {
+        db: suite.db,
+        cfg: { nodeId: "box" },
+        secureCookies: false,
+        rpId: "localhost",
+        origin: "http://localhost",
+        credentialKeyRing: TOTP_KEY_RING,
+      },
+      () => {},
+    );
+    const id = crypto.randomUUID();
+    const customerNames = { es: "First" };
+    await suite.db.insert(kitchenCourses).values({ id, name: "Staff course", customerNames });
+    const reviewedNames = { edits: [await undo("course", id)] };
+    expect(
+      (
+        await send(
+          "PATCH",
+          { customerNames, reviewedNames },
+          managerCookie,
+          "/management-api/courses/" + id,
+        )
+      ).status,
+    ).toBe(204);
+    expect(await suite.db.select().from(contentSuggestions)).toEqual([]);
+  });
+
+  it.each(["menu", "set_menu"] as const)("clears the %s root suggestion", async (kind) => {
+    const names = { es: "Lunch" };
+    const menu = await app((tx) =>
+      createMenu(tx, {
+        name: "Staff lunch",
+        names,
+        kind,
+        ...(kind === "set_menu" ? { setPrice: "14.00" } : {}),
+      }),
+    );
+    const root = (await app((tx) => storedMenuParts(tx))).find((row) => row.menuId === menu.id)!;
+    const reviewedNames = { edits: [await undo(kind, root.rootSectionId)] };
+    expect(
+      (
+        await send(
+          "PATCH",
+          { names, reviewedNames },
+          managerCookie,
+          "/management-api/menus/" + menu.id,
+        )
+      ).status,
+    ).toBe(204);
+    expect(await suite.db.select().from(contentSuggestions)).toEqual([]);
+  });
+
+  it("clears both the section and included folder suggestions on structure Save", async () => {
+    const f = await fixture();
+    const reviewedNames = {
+      edits: [await undo("section", f.section), await undo("included_menu", f.included_menu)],
+    };
+    const rows = [
+      {
+        id: crypto.randomUUID(),
+        kind: "section",
+        sectionId: f.section,
+        internalName: "STAFF Mains",
+        names: { es: "CLIENT Dishes" },
+        image: null,
+        color: null,
+        rows: [],
+      },
+      {
+        id: f.included_menu,
+        kind: "include",
+        menuId: f.childMenuId,
+        folder: { showAsFolder: true, overrides: { names: { ca: "CLIENT CA drinks" } } },
+      },
+    ];
+    expect(
+      (
+        await send(
+          "PUT",
+          { rows, prices: [], reviewedNames },
+          managerCookie,
+          "/management-api/menus/" + f.menuId + "/structure",
+        )
+      ).status,
+    ).toBe(200);
+    expect(await suite.db.select().from(contentSuggestions)).toEqual([]);
+  });
+});
 
 it("hides course names from menu-only readers and refuses a mixed save after venue access is removed", async () => {
   const { product } = await fixture();
