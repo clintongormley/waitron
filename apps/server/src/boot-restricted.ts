@@ -19,8 +19,6 @@ import {
   type RestrictedPageDeps,
 } from "./restricted-page.js";
 import { oldBoxDataRoute } from "./old-box-data-page.js";
-import { mountOldBoxDataPeerApi } from "./old-box-data-peer-api.js";
-import { oneBuildAtATime } from "./old-box-data-turn.js";
 import { startRestricted } from "./restricted-start.js";
 import { mountPeerStatusApi } from "./peer-status-api.js";
 import { mountHandoverSourceApi } from "./handover-source-api.js";
@@ -100,7 +98,6 @@ export function startRestrictedBox({
     resetOrdered: () => resetOrder.answer()?.order != null,
     resetPhase: () => readReplacedResetPhase(config.stateDir),
   };
-  const oldBoxDataTurn = oneBuildAtATime();
   return startRestricted({
     app,
     returnRecords,
@@ -121,22 +118,7 @@ export function startRestrictedBox({
           nodeId: restrictedPage.nodeId,
         },
         mainHoldings: () => resetOrder.mainHoldings(),
-        turn: oldBoxDataTurn,
       }),
-      (restrictedApp) =>
-        mountOldBoxDataPeerApi(
-          restrictedApp,
-          {
-            db,
-            node: store.node,
-            ring,
-            nodeId: node.nodeId,
-            modules: enabledAtStart,
-            resetOrdered: restrictedPage.resetOrdered,
-            turn: oldBoxDataTurn,
-          },
-          log,
-        ),
       (restrictedApp) =>
         mountPeerStatusApi(
           restrictedApp,
