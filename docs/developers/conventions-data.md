@@ -8684,9 +8684,9 @@ that you're doing something wrong." And the same day: "Reuse, reuse, reuse."
 
 What it cost: #7700 and #7943 let staff take a payment on a closed bill that a later card refund had
 left owing. Screens that show, count or finish a bill then needed their own case for "closed and
-owing". Four more pieces of work followed (#8130, #8146, A2744 and A2745) before the owner stopped it
-on 1 January 2027 and chose an action that already existed: staff press Reopen bill and take the money
-as on any open bill.
+owing". Four more pieces of work on closed bills that owe followed (the Pay button in #8130, #8146,
+A2744 and A2745) before the owner stopped it on 1 January 2027 and chose an action that already
+existed, Reopen bill.
 
-The exception, for money or a tax record left wrong with no way for staff to put it right, is the
-watcher's reading of the rule, not the owner's words.
+Removing the path that causes the case, and the exception for money or a tax record left wrong with no
+way for staff to put it right, are the watcher's wording, not the owner's.
