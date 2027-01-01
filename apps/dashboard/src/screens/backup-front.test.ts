@@ -353,6 +353,7 @@ it("opens the keys page for a new master key where the box has one: the pack's p
   await vi.waitFor(() => expect(buttonsOf(block(el, "backups"))[0]).toBe("Make a new master key*"));
   const opened = vi.fn();
   el.addEventListener("backup-open", (event) => opened((event as CustomEvent).detail));
+  expect(words(row(el, "pack"))).toContain(t("backup.fault.pack_not_received.reason"));
   const mend = page.getByRole("link", { name: "Make a new master key", exact: true });
   await expect.element(mend).toHaveAttribute("href", "/backup/view/keys");
   await mend.click();

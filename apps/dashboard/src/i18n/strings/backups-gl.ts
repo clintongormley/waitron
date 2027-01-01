@@ -154,7 +154,9 @@ export const galicianBackups = {
   "backup.fault.cloud_reconnect.reason": "Preme «Volve conectar» para retomalos.",
   "backup.fault.cloud_demo.reason": "Escolle outro destino con «Cambia o destino».",
   "backup.fault.cloud_elsewhere.reason":
-    "Este local púxose en marcha noutro servidor, polo que este non pode gardar copias en Waitron Cloud. Configura outra localización ou outro destino para este servidor.",
+    "Este local púxose en marcha noutro servidor, polo que este non pode gardar copias en Waitron Cloud.",
+  "backup.fault.cloud_elsewhere_action.reason":
+    "Configura outra localización ou outro destino para este servidor.",
   "backup.fault.settings_unusable.first":
     "As copias de seguridade programadas están desactivadas porque este servidor non puido usar os axustes gardados",
   "backup.fault.settings_unusable.reason":
@@ -247,7 +249,7 @@ export const galicianBackups = {
   "backup.fault.pack_not_received.reason":
     "Necesitas o paquete de recuperación para abrir as copias noutro servidor. Descarga un paquete de recuperación novo desde Resumo.",
   "backup.go_live.pack_not_received":
-    "O paquete de recuperación non se descargou, imprimiu nin copiou. Necesítalo para abrir as copias de seguridade.",
+    "O paquete de recuperación non se descargou, imprimiu nin copiou. Necesitas o paquete de recuperación para abrir as copias noutro servidor.",
   "backup.fault.pack_not_received.first":
     "O paquete de recuperación non se descargou, imprimiu nin copiou",
   "backup.schedule.title": "Cando",

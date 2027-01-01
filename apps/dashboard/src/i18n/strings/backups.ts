@@ -133,7 +133,9 @@ export const catalanBackups = {
   "backup.fault.cloud_reconnect.reason": "Prem «Torna a connectar» per reprendre'ls.",
   "backup.fault.cloud_demo.reason": "Tria una altra destinació amb «Canvia la destinació».",
   "backup.fault.cloud_elsewhere.reason":
-    "Aquest local s'ha posat en marxa en un altre servidor i per això aquest no pot desar còpies a Waitron Cloud. Configura una altra ubicació o destinació per a aquest servidor.",
+    "Aquest local s'ha posat en marxa en un altre servidor i per això aquest no pot desar còpies a Waitron Cloud.",
+  "backup.fault.cloud_elsewhere_action.reason":
+    "Configura una altra ubicació o destinació per a aquest servidor.",
   "backup.fault.settings_unusable.first":
     "Les còpies programades estan desactivades perquè aquest servidor no ha pogut fer servir els ajustos desats",
   "backup.fault.settings_unusable.reason":
@@ -226,7 +228,7 @@ export const catalanBackups = {
   "backup.fault.pack_not_received.reason":
     "Necessites el paquet de recuperació per obrir les còpies en un altre servidor. Descarrega un paquet de recuperació nou des de Visió general.",
   "backup.go_live.pack_not_received":
-    "El paquet de recuperació no s’ha descarregat, imprès ni copiat. El necessites per obrir les còpies de seguretat.",
+    "El paquet de recuperació no s’ha descarregat, imprès ni copiat. Necessites el paquet de recuperació per obrir les còpies en un altre servidor.",
   "backup.fault.pack_not_received.first":
     "El paquet de recuperació no s’ha descarregat, imprès ni copiat",
   "backup.schedule.title": "Quan",
@@ -432,7 +434,9 @@ export const valencianBackups = {
   "backup.fault.cloud_reconnect.reason": "Prem «Torna a connectar» per a reprendre'ls.",
   "backup.fault.cloud_demo.reason": "Tria una altra destinació amb «Canvia la destinació».",
   "backup.fault.cloud_elsewhere.reason":
-    "Este local s'ha posat en marxa en un altre servidor i per això este no pot guardar còpies a Waitron Cloud. Configura una altra ubicació o destinació per a este servidor.",
+    "Este local s'ha posat en marxa en un altre servidor i per això este no pot guardar còpies a Waitron Cloud.",
+  "backup.fault.cloud_elsewhere_action.reason":
+    "Configura una altra ubicació o destinació per a este servidor.",
   "backup.fault.timed_out_saving.reason":
     "S’ha esgotat el temps per a guardar esta còpia a l’emmagatzematge fora del servidor. Comprova que tant este servidor com l’emmagatzematge estiguen en línia i es puguen comunicar. Les còpies es reprendran automàticament a la pròxima hora programada.",
   "backup.fault.timed_out_saving_folder.reason":
@@ -505,7 +509,7 @@ export const valencianBackups = {
   "backup.fault.pack_not_received.reason":
     "Necessites el paquet de recuperació per a obrir les còpies en un altre servidor. Descarrega un paquet de recuperació nou des de Visió general.",
   "backup.go_live.pack_not_received":
-    "El paquet de recuperació no s’ha descarregat, imprés ni copiat. El necessites per a obrir les còpies de seguretat.",
+    "El paquet de recuperació no s’ha descarregat, imprés ni copiat. Necessites el paquet de recuperació per a obrir les còpies en un altre servidor.",
   "backup.fault.pack_not_received.first":
     "El paquet de recuperació no s’ha descarregat, imprés ni copiat",
   "backup.schedule.time_auto": "Després del tancament",

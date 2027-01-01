@@ -155,11 +155,13 @@ export const basqueBackups = {
   "backup.fault.cloud_disconnected.first":
     "Waitron zerbitzari hau jada ez dago Waitron Cloudera konektatuta",
   "backup.fault.cloud_disconnected.reason":
-    "Zerbitzari honetako aldaketa eta babeskopia berriak ez dira Waitron Clouden gordetzen ari, baina saltzen jarrai dezakezu.",
+    "Zerbitzari honetako aldaketa eta segurtasun-kopia berriak ez dira Waitron Clouden gordetzen ari, baina saltzen jarrai dezakezu.",
   "backup.fault.cloud_reconnect.reason": "Sakatu «Konektatu berriro» berriz gordetzen hasteko.",
   "backup.fault.cloud_demo.reason": "Aukeratu beste helmuga bat «Aldatu helmuga» erabiliz.",
   "backup.fault.cloud_elsewhere.reason":
-    "Lokal hau beste zerbitzari batean jarri da martxan. Horregatik, zerbitzari honek ezin ditu babeskopiak Waitron Clouden gorde. Konfiguratu beste kokaleku edo helmuga bat zerbitzari honetarako.",
+    "Lokal hau beste zerbitzari batean jarri da martxan. Horregatik, zerbitzari honek ezin ditu segurtasun-kopiak Waitron Clouden gorde.",
+  "backup.fault.cloud_elsewhere_action.reason":
+    "Konfiguratu beste kokapen edo helmuga bat zerbitzari honetarako.",
   "backup.fault.settings_unusable.first":
     "Programatutako segurtasun-kopiak desaktibatuta daude zerbitzari honek ezin izan dituelako gordetako ezarpenak erabili",
   "backup.fault.settings_unusable.reason":
@@ -245,17 +247,17 @@ export const basqueBackups = {
     "Segurtasun-kopiek aurreko gakoa erabiltzen dute oraindik, zerbitzari honek ezin izan duelako berria kargatu",
   "backup.fault.no_master_key.first": "Ez dago gako nagusirik",
   "backup.fault.pack_copies.reason":
-    "Segurtasun-kopien kokalekuak aldatu dira berreskuratze-pakete hau sortu zenetik. Pakete honek segurtasun-kopiak irekitzen ditu oraindik, baina baliteke egungo kokalekuak ez adieraztea. Inprimatu berreskuratze-pakete eguneratu bat.",
+    "Segurtasun-kopien kokapenak aldatu dira berreskuratze-pakete hau sortu zenetik. Pakete honek segurtasun-kopiak irekitzen ditu oraindik, baina baliteke egungo kokapenak ez adieraztea. Inprimatu berreskuratze-pakete eguneratu bat.",
   "backup.fault.pack_cloud.reason":
     "Berreskuratze-pakete honek ez dauka lokala Waitron Clouden abiarazteko QR kodea. Inprimatu berreskuratze-pakete eguneratu bat.",
   "backup.fault.pack_unreadable.reason":
-    "Zerbitzari honek ezin izan ditu irakurri segurtasun-kopien gordetako ezarpenak. Horregatik, ezin du egiaztatu berreskuratze-pakete honek kokaleku zuzenak adierazten dituen. Pakete honek segurtasun-kopiak irekitzen ditu oraindik. Gorde berriro segurtasun-kopien ezarpenak arazoa konpontzeko.",
+    "Zerbitzari honek ezin izan ditu irakurri segurtasun-kopien gordetako ezarpenak. Horregatik, ezin du egiaztatu berreskuratze-pakete honek kokapen zuzenak adierazten dituen. Pakete honek segurtasun-kopiak irekitzen ditu oraindik. Gorde berriro segurtasun-kopien ezarpenak arazoa konpontzeko.",
   "backup.fault.older_key.reason":
     "Segurtasun-kopiak gordetzen jarraitzen du zerbitzariak. Gako berria kargatzeko, berrabiarazi zerbitzari hau edo gorde berriro programatutako segurtasun-kopien ezarpenak.",
   "backup.fault.pack_not_received.reason":
     "Berreskuratze-paketea behar duzu segurtasun-kopiak beste zerbitzari batean irekitzeko. Deskargatu berreskuratze-pakete berri bat Laburpena orritik.",
   "backup.go_live.pack_not_received":
-    "Berreskuratze-paketea ez da deskargatu, inprimatu edo kopiatu. Segurtasun-kopiak irekitzeko behar duzu.",
+    "Berreskuratze-paketea ez da deskargatu, inprimatu edo kopiatu. Berreskuratze-paketea behar duzu segurtasun-kopiak beste zerbitzari batean irekitzeko.",
   "backup.fault.pack_not_received.first":
     "Berreskuratze-paketea ez da deskargatu, inprimatu edo kopiatu",
   "backup.schedule.title": "Noiz",

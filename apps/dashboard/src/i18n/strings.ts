@@ -3360,7 +3360,9 @@ export const en = {
   "backup.fault.cloud_reconnect.reason": "Use Connect again to restart them.",
   "backup.fault.cloud_demo.reason": "Choose another destination with Change destination.",
   "backup.fault.cloud_elsewhere.reason":
-    "This venue went live on another box, so this box can't save backups to Waitron Cloud. Configure a different backup location or destination for this box.",
+    "This venue went live on another box, so this box can't save backups to Waitron Cloud.",
+  "backup.fault.cloud_elsewhere_action.reason":
+    "Configure a different backup location or destination for this box.",
   "backup.fault.settings_unusable.first":
     "Scheduled backups are off because this box couldn't use the saved settings",
   "backup.fault.settings_unusable.reason":
@@ -3448,7 +3450,7 @@ export const en = {
   "backup.fault.pack_not_received.reason":
     "You need the recovery pack to open your backups on another box. Download a new recovery pack from Overview.",
   "backup.go_live.pack_not_received":
-    "The recovery pack has not been downloaded, printed or copied. You need it to open your backups.",
+    "The recovery pack hasn't been downloaded, printed or copied. You need the recovery pack to open your backups on another box.",
   "backup.fault.pack_not_received.first":
     "The recovery pack hasn't been downloaded, printed or copied",
   "backup.schedule.title": "When",
@@ -9132,7 +9134,9 @@ export const es: Record<StringKey, string> = {
   "backup.fault.cloud_reconnect.reason": "Usa «Volver a conectar» para reanudarlos.",
   "backup.fault.cloud_demo.reason": "Elige otro destino en «Cambiar el destino».",
   "backup.fault.cloud_elsewhere.reason":
-    "Este local se ha puesto en marcha en otro servidor, así que este no puede guardar copias en Waitron Cloud. Configura otra ubicación u otro destino para este servidor.",
+    "Este local se ha puesto en marcha en otro servidor, así que este no puede guardar copias en Waitron Cloud.",
+  "backup.fault.cloud_elsewhere_action.reason":
+    "Configura otra ubicación u otro destino para este servidor.",
   "backup.fault.settings_unusable.first":
     "Las copias programadas están desactivadas porque este servidor no ha podido usar los ajustes guardados",
   "backup.fault.settings_unusable.reason":
@@ -9227,7 +9231,7 @@ export const es: Record<StringKey, string> = {
   "backup.fault.pack_not_received.reason":
     "Necesitas el paquete de recuperación para abrir tus copias en otro servidor. Descarga un paquete de recuperación nuevo desde Resumen.",
   "backup.go_live.pack_not_received":
-    "El paquete de recuperación no se ha descargado, impreso ni copiado. Lo necesitas para abrir tus copias de seguridad.",
+    "El paquete de recuperación no se ha descargado, impreso ni copiado. Necesitas el paquete de recuperación para abrir tus copias en otro servidor.",
   "backup.fault.pack_not_received.first":
     "El paquete de recuperación no se ha descargado, impreso ni copiado",
   "backup.schedule.title": "Cuándo",

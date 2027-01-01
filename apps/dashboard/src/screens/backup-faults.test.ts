@@ -56,7 +56,7 @@ const NO_KEY = { pack: pack({ backupKey: null }) };
 
 describe("each block's first line and its button", () => {
   const GOOD = ["success", "Backups up to date", null] as const;
-  it.each<[State, Block, string, string, string | null]>([
+  it.each<[State, Block, string, string, string | null, string?]>([
     ["all-good", "backups", ...GOOD],
     ["scheduled-off", "backups", "muted", "Scheduled backups off", "turn_on"],
     ["continuous-starting", "backups", ...GOOD],
@@ -157,8 +157,9 @@ describe("each block's first line and its button", () => {
       "alert-no-row",
       "copy",
       "danger",
-      "This box couldn't save its latest keys and settings in the live backup. A box restored from the live backup may get old keys and settings. This box will try again automatically. The box's disk is full.",
+      "This box couldn't save its latest keys and settings in the live backup",
       "open_alerts",
+      "A box restored from the live backup may get old keys and settings. This box will try again automatically. The box's disk is full.",
     ],
     [
       "an alert this page has no words for",
@@ -171,22 +172,25 @@ describe("each block's first line and its button", () => {
       "old copies kept",
       "copy",
       "warning",
-      "Old live backups couldn't be deleted from the backup location. This doesn't stop new backups, and existing backups are safe. This box will try again every day while copying is running. If this message stays, restart this box from Box status.",
+      "Old live backups couldn't be deleted from the backup location",
       "open_alerts",
+      "This doesn't stop new backups, and existing backups are safe. This box will try again every day while copying is running. If this message stays, restart this box from Box status.",
     ],
     [
       "old copies kept on the spare",
       "copy",
       "warning",
-      "Old copies couldn't be deleted from the spare box. This doesn't stop new backups, and existing backups are safe. This box will try again every day while copying is running. If this message stays, restart this box from Box status.",
+      "Old copies couldn't be deleted from the spare box",
       "open_alerts",
+      "This doesn't stop new backups, and existing backups are safe. This box will try again every day while copying is running. If this message stays, restart this box from Box status.",
     ],
     [
       "a failed first start",
       "copy",
       "warning",
-      "Live backups haven't started because this box didn't finish its setup after the restore. Restart this box from Box status to try again.",
+      "Live backups haven't started because this box didn't finish its setup after the restore",
       "open_alerts",
+      "Restart this box from Box status to try again.",
     ],
     [
       "backups on the old master key",
@@ -199,8 +203,9 @@ describe("each block's first line and its button", () => {
       "new key not loaded",
       "backups",
       "warning",
-      "Backups still use the old backup key because this box couldn't load the new one. Backups are still being saved. Restart this box, or save the scheduled backup settings again, to load the new backup key.",
+      "Backups still use the old backup key because this box couldn't load the new one",
       "open_keys",
+      "Backups are still being saved. Restart this box, or save the scheduled backup settings again, to load the new backup key.",
     ],
     [
       "cloud-disconnected",
@@ -212,7 +217,9 @@ describe("each block's first line and its button", () => {
     ["not-main-box", "backups", "muted", "Backups run on the main box", null],
   ])("%s, in its block: %s", (state, name, ...expected) => {
     const found = front(STATES[state]);
-    expect(line(block(found, name))).toEqual(expected);
+    const [tone, heading, action, reason] = expected;
+    expect(line(block(found, name))).toEqual([tone, heading, action]);
+    if (reason) expect((name === "copy" ? found.continuous : found.scheduled)?.reason).toBe(reason);
     expect(faulty(block(found, name === "copy" ? "backups" : "copy"))).toBe(false);
     expect(found.packButton?.action ?? null).toBe(state === "never-set-up" ? "print_pack" : null);
   });
@@ -257,7 +264,9 @@ describe("each block's first line and its button", () => {
     const code = "backup.recovery_pack_not_received";
     const found = front({ alerts: [alert(code)] });
     const says = alertMessage(code, {}, locale);
-    expect(line(found)).toEqual(["danger", says, "make_master_key"]);
+    const heading = t("backup.fault.pack_not_received.first");
+    expect(line(found)).toEqual(["danger", heading, "make_master_key"]);
+    expect([found.line, found.pack.reason].join(". ")).toBe(says);
     expect(filled(found)).toEqual(["make_master_key"]);
   });
 

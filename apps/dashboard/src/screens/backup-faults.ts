@@ -102,6 +102,7 @@ interface Fault {
   action: BackupAction | null;
   /** Said in the continuous copy's block, where there is one. */
   ofCopy?: true;
+  detail?: string;
 }
 
 const red = (line: string, action: Fault["action"]): Fault => ({ tone: "danger", line, action });
@@ -223,7 +224,7 @@ const STREAM_FAULTS: Readonly<
 };
 
 function cloudReason(cloud: BackupDestinationStatus, demo = false) {
-  if (cloud.cloudElsewhere) return why("cloud_elsewhere");
+  if (cloud.cloudElsewhere) return why("cloud_elsewhere") + " " + why("cloud_elsewhere_action");
   return why("cloud_disconnected") + " " + why(demo ? "cloud_demo" : "cloud_reconnect");
 }
 
@@ -524,10 +525,10 @@ export function packAction(
 function keyFaults(pack: RecoveryPackStatus, noKey: string | null): Fault[] {
   return [
     ...(noKey !== null && pack.backupKey === null ? [amber(noKey, "open_keys")] : []),
-    ...when(
-      pack.backupsUseOlderKey,
-      amber(`${first("older_key")}. ${why("older_key")}`, "open_keys"),
-    ),
+    ...when(pack.backupsUseOlderKey, {
+      ...amber(first("older_key"), "open_keys"),
+      detail: why("older_key"),
+    }),
     ...when(
       onOldMasterKey(pack),
       amber(withoutStop(t("recovery_pack.backup_key_old_master_key")), "open_keys"),
@@ -539,13 +540,18 @@ function otherAlert({ code, params, severity }: Told): Fault {
   const tell = severity === "error" ? red : amber;
   // The alerts screen only leads back here.
   if (code === "backup.recovery_pack_not_received")
-    return tell(`${first("pack_not_received")}. ${why("pack_not_received")}`, "make_master_key");
+    return {
+      ...tell(first("pack_not_received"), "make_master_key"),
+      detail: why("pack_not_received"),
+    };
   if (
     code === "restore.first_start_failed" ||
     code === "backup.sealed_state_failed" ||
     code === "backup.stream_retention_blocked"
-  )
-    return ofCopy(tell(alertMessage(code, params, currentLocale()), "open_alerts"));
+  ) {
+    const [line, ...rest] = alertMessage(code, params, currentLocale()).split(". ");
+    return ofCopy({ ...tell(line!, "open_alerts"), detail: rest.join(". ") });
+  }
   return tell(withoutStop(alertMessage(code, params, currentLocale())), "open_alerts");
 }
 
@@ -578,7 +584,8 @@ export function boxBackupSummary(
   const fault =
     faults[0]?.line ?? (continuous.word === "starting" ? first("stream_starting") : undefined);
   const details = new Set(
-    faults.flatMap(({ line, action }) => {
+    faults.flatMap(({ line, action, detail }) => {
+      if (detail) return [line, detail];
       if (action === "connect_cloud") return [line, why("cloud_disconnected")];
       const reason =
         stopped?.fault.line === line
@@ -769,6 +776,12 @@ export function backupFaults(answers: BackupAnswers): BackupFront | undefined {
     ? { tone: "muted", line: t("backup.title"), button: null }
     : quietBackups(places.length === 0);
   const scheduled = scheduledRow(status, places, onlyOnBox, stopped, paused);
+  if (copyFault?.detail)
+    continuous.reason = [copyFault.detail, continuous.reason].filter(Boolean).join(" ");
+  if (backupFault?.detail) {
+    const row = backupFault.action === "make_master_key" ? packed : scheduled;
+    row.reason = [backupFault.detail, row.reason].filter(Boolean).join(" ");
+  }
   if (status.loadErrorCode !== null && backupFault?.action === "turn_on")
     scheduled.reason = why("settings_unusable");
   if (cloud && backupFault === cloudFault && cloudFault.action) {

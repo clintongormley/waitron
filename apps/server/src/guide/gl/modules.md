@@ -25,7 +25,7 @@ Para ofrecer menos, deixa campos baleiros, pero indica polo menos unha porcentax
 O cliente tamén pode escoller **Outro importe**. Se desactivas as propinas, as porcentaxes
 quedan gardadas para a próxima vez.
 
-Tras a primeira fichaxe, escolle **Quen recibe as propinas** aínda que non as ofrezas na caixa.
+Tras a primeira fichaxe, escolle **Quen recibe as propinas** aínda que non as ofrezas.
 Se tes varios departamentos, ábreos un por un. Escolle **Cada camareiro, as súas** ou **Repártense**.
 Para repartilas, escolle **Por horas** ou **A partes iguais**. En ambos os casos, selecciona
 **Quen participa**. Mentres non cambies a lista nin a repartición, podes corrixir só a data de inicio.

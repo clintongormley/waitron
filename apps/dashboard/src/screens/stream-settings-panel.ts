@@ -647,6 +647,7 @@ export class StreamSettingsPanel extends LitElement {
   #visibleReason(reason: string): string {
     if (!this.editing) return reason;
     const hidden = [
+      t("backup.fault.cloud_elsewhere_action.reason"),
       t("backup.front.change_location"),
       t("stream.restart"),
       t("cloud.connect_again"),

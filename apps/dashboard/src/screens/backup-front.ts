@@ -427,10 +427,10 @@ export class BackupFrontPage extends LitElement {
     >`;
   }
 
-  #pack(button: BackupButton | null): TemplateResult | typeof nothing {
+  #pack(button: BackupButton | null, row?: BackupFront["pack"]): TemplateResult | typeof nothing {
     const { pack } = this.answers;
     if (!pack) return nothing;
-    const { madeAt, badge, reason, keepBefore } = packRow(pack);
+    const { madeAt, badge, reason, keepBefore } = row ?? packRow(pack);
     const date = (iso: string) => packFullDate(iso, pack.timeZone);
     const amber = (words: StringKey) => html`<wt-lozenge tone="warning">${t(words)}</wt-lozenge>`;
     const faults = [
@@ -490,7 +490,7 @@ export class BackupFrontPage extends LitElement {
               </div>`
             : html`${this.#copyCard(front!)} ${this.#backupsCard(front!)}`
       }
-      ${this.canManage ? this.#pack(this.#denied || failure ? null : front!.packButton) : nothing}
+      ${this.canManage ? this.#pack(this.#denied || failure ? null : front!.packButton, front?.pack) : nothing}
       ${this.#more()}
     `;
   }

@@ -1,5 +1,5 @@
 import { EMPTY_REQUIRED } from "@waitron/ui";
-import { alert, STATES } from "../testing/backup-answers-fixture.js";
+import { alert, CLOUD_ENDED, place, scheduled } from "../testing/backup-answers-fixture.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { LiveData } from "@waitron/dashboard-kit";
@@ -874,17 +874,19 @@ describe("stream-settings-panel: once set up", () => {
     },
   );
 
-  it("keeps the Cloud failure but hides Connect again during editing", async () => {
+  it.each([false, true])("hides advice while editing (elsewhere %s)", async (away) => {
+    const cloud = place("cloud", away ? { ...CLOUD_ENDED, cloudElsewhere: true } : CLOUD_ENDED);
+    const advice = t(away ? "backup.fault.cloud_elsewhere_action.reason" : "cloud.connect_again");
     const { el } = await mount(
       stubApi({}, { ...ON, bucket: null, status: { ...STREAMING, toCloud: true } }),
-      { scheduled: STATES["cloud-disconnected"].status },
+      { scheduled: scheduled([cloud]) },
     );
-    expect(text(el, "[data-test=stream-state]")).toContain(t("cloud.connect_again"));
+    expect(text(el, "[data-test=stream-state]")).toContain(advice);
     await press(el, "change");
     expect(text(el, "[data-test=stream-state]")).toContain(
-      t("backup.fault.cloud_disconnected.reason"),
+      t(away ? "backup.fault.cloud_elsewhere.reason" : "backup.fault.cloud_disconnected.reason"),
     );
-    expect(text(el, "[data-test=stream-state]")).not.toContain(t("cloud.connect_again"));
+    expect(text(el, "[data-test=stream-state]")).not.toContain(advice);
   });
 
   it("links a refused Cloud upload to Cloud services and leaves out access key advice", async () => {
