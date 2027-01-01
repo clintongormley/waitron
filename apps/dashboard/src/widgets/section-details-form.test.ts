@@ -35,7 +35,7 @@ it("marks the required internal name and refuses a blank submission", async () =
   expect(field!.error).not.toBe("");
   expect(save).not.toHaveBeenCalled();
 });
-it("puts a Spanish translation refusal under the Spanish field and other refusals in the footer, above the buttons", async () => {
+it("puts a Spanish translation refusal under the Spanish text and other refusals in the footer, above the buttons", async () => {
   const { el } = await mountWidget<HTMLElementTagNameMap["dashboard-section-details-form"]>(
     "dashboard-section-details-form",
     {
@@ -47,9 +47,9 @@ it("puts a Spanish translation refusal under the Spanish field and other refusal
       },
     },
   );
-  const spanish =
-    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>('[name="names-es"]')!;
-  expect(spanish.error).not.toBe("");
+  expect(el.shadowRoot!.querySelector("dl.names .error")?.textContent).toBe(
+    codeMessage("menu_section.translation_required"),
+  );
   el.refusal = { code: "management.request_invalid" };
   await el.updateComplete;
   await expectMessageAboveButtons(
@@ -216,7 +216,7 @@ it("rechecks invalid name submissions, focuses the field, keeps values and reset
 });
 it("focuses a refused field, keeps Save retryable and clears only that field on change", async () => {
   const el = await detailsForm();
-  changeField(el, "names-es", "Cold drinks");
+  changeField(el, "names-en", "Cold drinks");
   el.fieldErrors = { internalName: codeMessage("menu_section.invalid") };
   await el.updateComplete;
   await vi.waitFor(() =>
@@ -236,7 +236,7 @@ it("focuses a refused field, keeps Save retryable and clears only that field on 
 });
 it("keeps a non-field refusal retryable until the next submission", async () => {
   const el = await detailsForm();
-  changeField(el, "names-es", "Cold drinks");
+  changeField(el, "names-en", "Cold drinks");
   el.refusal = { code: "server.internal" };
   await el.updateComplete;
   expect(await bottomOf(el)).toBe(codeMessage("server.internal"));
@@ -257,16 +257,20 @@ it("clears translation refusals on retry without discarding other language value
     params: { field: "names", language: "es" },
   };
   await el.updateComplete;
-  expect(field(el, "names-es").invalid).toBe(true);
+  expect(el.shadowRoot!.querySelector("dl.names .error")?.textContent).toBe(
+    codeMessage("menu_section.translation_required"),
+  );
   expect(field(el, "names-en").invalid).toBe(false);
   expect(field(el, "names-en").value).toBe("Something to drink");
   expect(await bottomOf(el)).toBe("");
   changeField(el, "internalName", "Drinks bar");
   await el.updateComplete;
-  expect(field(el, "names-es").invalid).toBe(true);
+  expect(el.shadowRoot!.querySelector("dl.names .error")?.textContent).toBe(
+    codeMessage("menu_section.translation_required"),
+  );
   saveButton(el).click();
   await el.updateComplete;
-  expect(field(el, "names-es").error).toBe("");
+  expect(el.shadowRoot!.querySelector("dl.names .error")).toBeNull();
   expect(await bottomOf(el)).toBe("");
 });
 it("prevents duplicate save and dismissal while a save is in flight", async () => {
@@ -283,7 +287,11 @@ it("prevents duplicate save and dismissal while a save is in flight", async () =
   saveButton(el).click();
   await el.updateComplete;
   expect(field(el, "internalName").disabled).toBe(true);
-  expect(field(el, "names-es").disabled).toBe(true);
+  expect(
+    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+      ".translation-action wt-button",
+    )!.disabled,
+  ).toBe(true);
   emit(modalOf(el), "wt-close", {});
   el.shadowRoot!.querySelector<HTMLElement>('[data-test="cancel"]')!.click();
   const escape = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
@@ -385,7 +393,8 @@ it.each([
       )!;
       expect(heading.textContent!.trim()).toBe(headingText);
       expect(field(el, "names-en").label).toBe(`${fieldLabel} · ${english}`);
-      expect(field(el, "names-es").label).toBe(`${fieldLabel} · ${spanish}`);
+      expect(field(el, "names-es")).toBeNull();
+      expect(el.shadowRoot!.querySelector("dl.names dt")?.textContent?.trim()).toBe(spanish);
 
       const { el: optionWindow } = await mountWidget<
         HTMLElementTagNameMap["dashboard-option-label-form"]
@@ -432,15 +441,12 @@ it("shows each blank customer-facing name inheriting from the default language's
     );
     await el.updateComplete;
   };
-  const names = ["names-en", "names-es"];
-  const inherited = () => names.map((name) => input(name).inherited?.value);
+  const inherited = () => [
+    input("names-en").inherited?.value,
+    el.shadowRoot!.querySelector("dl.names dashboard-inherited-mark")?.textContent?.trim(),
+  ];
   expect(inherited()).toEqual(["Starters", "Starters"]);
-  const spanish = input("names-es");
-  await spanish.updateComplete;
-  expect(spanish.shadowRoot!.querySelector("input")).toHaveValue("");
-  expect(spanish.shadowRoot!.querySelector('wt-icon[name="inherit"]')?.checkVisibility()).toBe(
-    true,
-  );
+  expect(input("names-es")).toBeNull();
   expect(input("internalName").placeholder).toBe(t("sections.internal_name_help"));
   expect(input("internalName").inherited).toBeUndefined();
   await type("names-en", "To begin");

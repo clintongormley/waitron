@@ -363,3 +363,28 @@ it("keeps a rounded-away increase inherited and counts only the price that rose"
     { productId: "coffee", variantId: "large", price: "8.08" },
   ]);
 });
+
+it("sends a section's review once even if Undo left the names unchanged", () => {
+  const draft = new MenuStructureDraft();
+  const details = { internalName: "Sides", names: {}, color: null, image: null };
+  draft.accept(tree({ ...details, memberId: "row", ref: { kind: "section", sectionId: "s" } }), []);
+  const reviewedNames = {
+    edits: [
+      {
+        kind: "section" as const,
+        id: "s",
+        language: "es",
+        field: "name" as const,
+        expected: "saved",
+        text: null,
+        suggestionId: "offer",
+      },
+    ],
+  };
+  draft.editSection("s", { ...details, reviewedNames });
+  expect(draft.dirty).toBe(true);
+  expect(draft.input()).toMatchObject({ reviewedNames });
+  draft.commit();
+  expect(draft.dirty).toBe(false);
+  expect(draft.input()).not.toHaveProperty("reviewedNames");
+});

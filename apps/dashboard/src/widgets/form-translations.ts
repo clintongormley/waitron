@@ -105,6 +105,7 @@ export function translatedField(
   fallback: string | null | Texts | undefined,
   readDescription?: () => Texts,
   read?: TranslationRead,
+  inheritMain = false,
 ) {
   const [main = "en", ...others] = context.locales;
   const parent = typeof fallback === "string" ? undefined : fallback;
@@ -112,7 +113,10 @@ export function translatedField(
   const rows = others.flatMap((language) => {
     const text = languageText(value, language).trim();
     const inherited =
-      readDescription && parent ? hint(language) : defaultLanguageHint(value, language, undefined);
+      readDescription && parent
+        ? hint(language)
+        : defaultLanguageHint(value, language, inheritMain ? main : undefined) ||
+          (inheritMain && typeof fallback === "string" ? fallback : "");
     const saved =
       typeof read === "object"
         ? read?.rows[0]?.cells.find((cell) => cell.language === language && cell.field === "name")

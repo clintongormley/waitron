@@ -2057,10 +2057,10 @@ export class MenusScreen extends LitElement {
       >
     </wt-modal>`;
   }
-
   #renderMenuForm() {
     return html`<dashboard-section-details-form
       data-test="menu-form"
+      kind="menu"
       .nameLabel=${t("menus.name")}
       .validateName=${(name: string) => {
         if (this.menuForm?.id && name === this.menuForm.name) return "";

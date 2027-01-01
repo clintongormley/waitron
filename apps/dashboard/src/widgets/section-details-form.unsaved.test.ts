@@ -99,8 +99,18 @@ function cancel(form: HTMLElement) {
 
 for (const route of ["escape"] as const) {
   it(`Section ${route} retains translated values through Keep and emits cancellation once after Discard`, async () => {
+    setLocale("en-GB");
     const { app, form } = await mount();
-    await edit(form, "names-es", "Primeros platos");
+    await page.getByRole("button", { name: t("content_languages.edit_translations") }).click();
+    const fields = form
+      .shadowRoot!.querySelector("dashboard-form-translations")!
+      .shadowRoot!.querySelector("dashboard-content-translation-window")!.shadowRoot!;
+    await userEvent.fill(
+      fields.querySelectorAll("wt-input")[1]!.shadowRoot!.querySelector("input")!,
+      "First dishes",
+    );
+    await page.getByRole("button", { name: "Done", exact: true }).click();
+    await expect.element(page.getByText("First dishes")).toBeVisible();
     await userEvent.keyboard("{Escape}");
     const q = await question(app);
     expect(app.cancelled).toBe(0);
@@ -111,9 +121,7 @@ for (const route of ["escape"] as const) {
     q.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
     await expect.poll(() => q.open).toBe(false);
     await closeReportsDelivered();
-    expect(
-      form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=names-es]")!.value,
-    ).toBe("Primeros platos");
+    expect(form.shadowRoot!.querySelector("dl.names dd")!.textContent?.trim()).toBe("First dishes");
     await userEvent.keyboard("{Escape}");
     await question(app);
     q.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
