@@ -60,7 +60,7 @@ Un administrador pode descargar unha copia completa do restaurante nun só fiche
 
 En **Copias de seguridade**, escolle **Descarga** e volve iniciar sesión se se che pide. O ficheiro descargarase automaticamente cando estea listo. Mentres tanto podes usar outras páxinas do panel, pero déixao aberto. Se a descarga non comeza, un aviso ofrécecha.
 
-O servidor conserva o ficheiro durante unha hora. Nesa hora, o botón amosa o tamaño do ficheiro e, se o premes, descarga outra vez o mesmo. Para crear un novo, escolle antes **Elimina o ficheiro**.
+O servidor conserva o ficheiro durante unha hora. Nesa hora, o botón amosa o tamaño do ficheiro e, se o premes, descarga outra vez o mesmo. Para crear un novo, escolle antes **Elimina o ficheiro da copia**.
 
 O ficheiro contén os datos de vendas e persoal e só se abre coa túa chave mestra, así que conserva o [paquete de recuperación](backups.md#recovery-pack) que a contén. Cando alguén descarga un ficheiro, o servidor envía un correo co nome desa persoa a todos os administradores que teñan enderezo electrónico, se pode enviar correos.
 

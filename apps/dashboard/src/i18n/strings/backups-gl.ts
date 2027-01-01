@@ -1,4 +1,3 @@
-import { BACKUP_FAILURES } from "@waitron/shared/src/i18n/backup-failures.js";
 import { galicianSignInAndShell } from "./sign-in-shell-gl.js";
 
 export const galicianBackups = {
@@ -48,20 +47,34 @@ export const galicianBackups = {
   "backup.configuration.too_large":
     "Non se pode descargar esta exportación da configuración porque o ficheiro supera os 64 MB, o máximo que pode cargar un servidor.",
   "backup.run_now": "Fai unha copia agora",
-  "backup.download.preparing": "Preparando o ficheiro…",
   "backup.download.leave":
     "O ficheiro descargarase automaticamente cando estea listo se o panel segue aberto.",
-  "backup.download.notice_ready": "O ficheiro da copia de seguridade aínda non se descargou.",
-  ...BACKUP_FAILURES["gl-ES"],
-  "backup.download.ready": "O servidor conserva o ficheiro ata as {time}.",
-  "backup.download.delete": "Elimina o ficheiro",
-  "backup.download.delete_question": "Queres eliminar o ficheiro?",
-  "backup.download.refused.no_room_figures":
-    "O servidor non ten espazo libre suficiente para preparar o ficheiro da copia: precisa {needed} e ten {free} libres.",
-  "backup.download.refused.settings_changed":
-    "O ficheiro non se preparou porque cambiaron os axustes das copias.",
-  "backup.download.refused.box_restarted":
-    "O servidor reiniciouse antes de que o ficheiro da copia de seguridade estivese listo.",
+  "backup.download.preparing": "Xerando o ficheiro da copia…",
+  "backup.download.page.leave":
+    "O ficheiro da copia descargarase automaticamente cando estea listo se o panel segue aberto.",
+  "backup.download.notice_ready":
+    "O ficheiro da copia de seguridade está listo, pero aínda non se descargou.",
+  "backup.download.ready": "Este servidor conserva o ficheiro da copia ata as {time}.",
+  "backup.download.delete": "Elimina o ficheiro da copia",
+  "backup.download.delete_question": "Queres eliminar o ficheiro da copia?",
+  "backup.download.page.unknown":
+    "Non se puido xerar o ficheiro da copia de seguridade. As copias que xa tes non se ven afectadas.",
+  "backup.download.page.over_limit":
+    "Non se pode descargar o ficheiro da copia de seguridade porque superaría os 4 GB, o máximo. As copias que xa tes non se ven afectadas.",
+  "backup.download.page.no_room":
+    "Non se puido xerar o ficheiro da copia porque este servidor non ten espazo libre abondo no disco. Libera espazo no disco deste servidor.",
+  "backup.download.page.no_room_figures":
+    "O ficheiro da copia precisa {needed} libres no disco, pero só hai {free}. Libera espazo no disco deste servidor.",
+  "backup.download.page.no_key":
+    "Non se puido xerar o ficheiro da copia porque este servidor non ten unha chave das copias que poida usar. Configura as chaves en «Chaves e comprobación».",
+  "backup.download.page.older_key":
+    "Non se puido xerar o ficheiro da copia porque as copias deste servidor aínda usan a chave anterior. Actualiza a chave das copias en «Chaves e comprobación».",
+  "backup.download.page.settings_changed":
+    "Non se xerou o ficheiro da copia porque se cambiaron os axustes ou as chaves das copias.",
+  "backup.download.page.box_restarted":
+    "Non se xerou o ficheiro da copia porque este servidor se reiniciou.",
+  "backup.download.page.retry": "Preme «{button}».",
+  "backup.download.page.go": "Preme «{button}» para tentalo de novo.",
   "backup.status.not_primary":
     "A configuración das copias de seguridade só se pode cambiar no servidor principal.",
   "backup.reload_failed_after_save": "Gardouse a configuración, pero o servidor non puido cargala.",

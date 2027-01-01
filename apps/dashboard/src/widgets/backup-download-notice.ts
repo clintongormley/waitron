@@ -1,6 +1,5 @@
 import type { BackupDownloadDto } from "../api/backup-api.js";
 import type { DashboardApi } from "../api/client.js";
-import { codeMessage } from "../i18n/codes.js";
 import { fill, t } from "../i18n/t.js";
 import { fileSize, saveBackupFile } from "../tax-office-download.js";
 import {
@@ -17,16 +16,20 @@ const backupPress = pressMemory("waitron-backup-download");
 /** Whether Download was pressed in this tab for the file `id`, also before a reload. */
 export const { here: pressedHere, remember: rememberPress, forget: forgetPress } = backupPress;
 
-/** Why the file was refused, with the room it needs and has where those read differently. */
+export const KEY: readonly string[] = ["no_key", "older_key"];
+export const FINAL: readonly string[] = ["over_limit", ...KEY];
+
 export function refusedWords(
   file: Omit<Refused<BackupDownloadDto>, "status" | "id" | "askedByYou">,
+  step: string,
 ): string {
-  if (file.cause === "unknown") return codeMessage("server.internal");
+  let reason = t(`backup.download.page.${file.cause}`);
+  if (FINAL.includes(file.cause)) return reason;
   if (file.neededBytes !== undefined && file.availableBytes !== undefined) {
     const [needed, free] = [fileSize(file.neededBytes), fileSize(file.availableBytes)];
-    if (needed !== free) return fill("backup.download.refused.no_room_figures", { needed, free });
+    if (needed !== free) reason = fill("backup.download.page.no_room_figures", { needed, free });
   }
-  return t(`backup.download.refused.${file.cause}`);
+  return step ? `${reason} ${step}` : reason;
 }
 
 /** The shell's part of the backup file's Download. */
@@ -37,7 +40,10 @@ export class BackupDownloadNotice extends DownloadNotice<BackupDownloadDto> {
   protected readonly toast = "backup-download-toast";
   protected readonly button = "backup-download-save";
 
-  constructor(...parts: ConstructorParameters<typeof DownloadNotice<BackupDownloadDto>>) {
+  constructor(
+    private readonly destination: () => string,
+    ...parts: ConstructorParameters<typeof DownloadNotice<BackupDownloadDto>>
+  ) {
     super(...parts);
     this.shell.addEventListener(REFUSAL_SHOWN, (event) => {
       this.shownRefusal = (event as CustomEvent<string>).detail;
@@ -59,8 +65,7 @@ export class BackupDownloadNotice extends DownloadNotice<BackupDownloadDto> {
 
   protected words(notice: DownloadNews<BackupDownloadDto>): string {
     if (notice.kind !== "refused") return t("backup.download.notice_ready");
-    return notice.file.cause === "unknown"
-      ? t("backup.download.notice_failed")
-      : refusedWords(notice.file);
+    const button = this.destination();
+    return refusedWords(notice.file, button ? fill("backup.download.page.go", { button }) : "");
   }
 }

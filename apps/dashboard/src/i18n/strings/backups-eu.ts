@@ -48,28 +48,35 @@ export const basqueBackups = {
   "backup.configuration.too_large":
     "Ezin da ezarpenen esportazio hau deskargatu, fitxategiak 64 MB baino gehiago hartzen dituelako. Zerbitzari batek gehienez 64 MB karga ditzake.",
   "backup.run_now": "Egin kopia orain",
-  "backup.download.preparing": "Fitxategia prestatzen…",
   "backup.download.leave":
     "Kontrol-panela irekita badago, fitxategia automatikoki deskargatuko da prest dagoenean.",
-  "backup.download.notice_ready": "Segurtasun-kopiaren fitxategia ez da deskargatu oraindik.",
-  "backup.download.notice_failed": "Ezin izan da segurtasun-kopiaren fitxategia prestatu.",
-  "backup.download.ready": "Waitron zerbitzariak {time} arte gordeko du fitxategia.",
-  "backup.download.delete": "Ezabatu fitxategia",
-  "backup.download.delete_question": "Fitxategia ezabatu nahi duzu?",
-  "backup.download.refused.over_limit":
-    "Kopiak deskargatzeko gehieneko tamaina gainditzen du (4 GB).",
-  "backup.download.refused.no_room":
-    "Waitron zerbitzariak ez du nahikoa leku libre segurtasun-kopiaren fitxategia prestatzeko.",
-  "backup.download.refused.no_room_figures":
-    "Waitron zerbitzariak ez du nahikoa leku libre segurtasun-kopiaren fitxategia prestatzeko. {needed} behar ditu eta {free} ditu libre.",
-  "backup.download.refused.no_key":
-    "Ez da fitxategia prestatu, Waitron zerbitzari honek ez duelako segurtasun-kopien gakorik.",
-  "backup.download.refused.older_key":
-    "Ez da fitxategia prestatu, Waitron zerbitzariaren segurtasun-kopiek aurreko gakoa erabiltzen dutelako oraindik.",
-  "backup.download.refused.settings_changed":
-    "Ez da fitxategia prestatu, segurtasun-kopien ezarpenak aldatu direlako.",
-  "backup.download.refused.box_restarted":
-    "Waitron zerbitzaria berrabiarazi egin da segurtasun-kopiaren fitxategia prest egon aurretik.",
+  "backup.download.preparing": "Segurtasun-kopiaren fitxategia sortzen…",
+  "backup.download.page.leave":
+    "Kontrol-panela irekita badago, segurtasun-kopiaren fitxategia automatikoki deskargatuko da prest dagoenean.",
+  "backup.download.notice_ready":
+    "Segurtasun-kopiaren fitxategia prest dago, baina oraindik ez da deskargatu.",
+  "backup.download.ready":
+    "Waitron zerbitzari honek {time} arte gordeko du segurtasun-kopiaren fitxategia.",
+  "backup.download.delete": "Ezabatu segurtasun-kopiaren fitxategia",
+  "backup.download.delete_question": "Segurtasun-kopiaren fitxategia ezabatu nahi duzu?",
+  "backup.download.page.unknown":
+    "Ezin izan da segurtasun-kopiaren fitxategia sortu. Horrek ez die eragiten lehendik dituzun kopiei.",
+  "backup.download.page.over_limit":
+    "Ezin da segurtasun-kopiaren fitxategia deskargatu, 4 GB-ko muga gaindituko lukeelako. Horrek ez die eragiten lehendik dituzun kopiei.",
+  "backup.download.page.no_room":
+    "Ezin izan da segurtasun-kopiaren fitxategia sortu, zerbitzari honen diskoan ez dagoelako nahikoa leku libre. Egin lekua zerbitzari honen diskoan.",
+  "backup.download.page.no_room_figures":
+    "Segurtasun-kopiaren fitxategiak {needed} behar ditu diskoan, baina {free} baino ez daude libre. Egin lekua zerbitzari honen diskoan.",
+  "backup.download.page.no_key":
+    "Ezin izan da segurtasun-kopiaren fitxategia sortu, zerbitzari honek ez duelako segurtasun-kopietarako gako erabilgarririk. Konfiguratu gakoak «Gakoak eta kopia egiaztatzea» atalean.",
+  "backup.download.page.older_key":
+    "Ezin izan da segurtasun-kopiaren fitxategia sortu, zerbitzari honetako kopiek aurreko gakoa erabiltzen dutelako oraindik. Eguneratu segurtasun-kopien gakoa «Gakoak eta kopia egiaztatzea» atalean.",
+  "backup.download.page.settings_changed":
+    "Ez da segurtasun-kopiaren fitxategia sortu, kopien ezarpenak edo gakoak aldatu direlako.",
+  "backup.download.page.box_restarted":
+    "Ez da segurtasun-kopiaren fitxategia sortu, zerbitzari hau berrabiarazi delako.",
+  "backup.download.page.retry": "Sakatu «{button}».",
+  "backup.download.page.go": "Sakatu «{button}» berriro saiatzeko.",
   "backup.status.not_primary":
     "Segurtasun-kopien ezarpenak Waitron zerbitzari nagusian soilik alda daitezke.",
   "backup.reload_failed_after_save":

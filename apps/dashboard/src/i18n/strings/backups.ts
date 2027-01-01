@@ -1,4 +1,3 @@
-import { BACKUP_FAILURES } from "@waitron/shared/src/i18n/backup-failures.js";
 import type { StringKey } from "../strings.js";
 
 export const catalanBackups = {
@@ -25,20 +24,34 @@ export const catalanBackups = {
   "backup.configuration.too_large":
     "No es pot descarregar aquesta exportació de la configuració perquè el fitxer supera els 64 MB, el màxim que pot carregar un servidor.",
   "backup.run_now": "Fes una còpia ara",
-  "backup.download.preparing": "Preparant el fitxer…",
   "backup.download.leave":
     "El fitxer es descarregarà automàticament quan estigui a punt si el tauler continua obert.",
-  "backup.download.notice_ready": "Encara no s’ha descarregat el fitxer de la còpia de seguretat.",
-  ...BACKUP_FAILURES["ca-ES"],
-  "backup.download.ready": "El servidor conserva el fitxer fins a les {time}.",
-  "backup.download.delete": "Elimina el fitxer",
-  "backup.download.delete_question": "Vols eliminar el fitxer?",
-  "backup.download.refused.no_room_figures":
-    "El servidor no té prou espai lliure per preparar el fitxer de la còpia: necessita {needed} i en té {free} lliures.",
-  "backup.download.refused.settings_changed":
-    "El fitxer no s’ha preparat perquè han canviat els ajustos de les còpies.",
-  "backup.download.refused.box_restarted":
-    "El servidor s’ha reiniciat abans que el fitxer de la còpia de seguretat estigués a punt.",
+  "backup.download.preparing": "Generant el fitxer de la còpia…",
+  "backup.download.page.leave":
+    "El fitxer de la còpia es descarregarà automàticament quan estigui a punt si el tauler continua obert.",
+  "backup.download.notice_ready":
+    "El fitxer de la còpia de seguretat està a punt, però encara no s’ha descarregat.",
+  "backup.download.ready": "Aquest servidor conserva el fitxer de la còpia fins a les {time}.",
+  "backup.download.delete": "Elimina el fitxer de la còpia",
+  "backup.download.delete_question": "Vols eliminar el fitxer de la còpia?",
+  "backup.download.page.unknown":
+    "No s’ha pogut generar el fitxer de la còpia de seguretat. Les còpies que ja tens no es veuen afectades.",
+  "backup.download.page.over_limit":
+    "No es pot descarregar el fitxer de la còpia de seguretat perquè superaria els 4 GB, el màxim. Les còpies que ja tens no es veuen afectades.",
+  "backup.download.page.no_room":
+    "No s’ha pogut generar el fitxer de la còpia perquè aquest servidor no té prou espai lliure al disc. Allibera espai al disc d’aquest servidor.",
+  "backup.download.page.no_room_figures":
+    "El fitxer de la còpia necessita {needed} lliures al disc, però només n’hi ha {free}. Allibera espai al disc d’aquest servidor.",
+  "backup.download.page.no_key":
+    "No s’ha pogut generar el fitxer de la còpia perquè aquest servidor no té cap clau de les còpies que pugui fer servir. Configura les claus a «Claus i comprovació».",
+  "backup.download.page.older_key":
+    "No s’ha pogut generar el fitxer de la còpia perquè les còpies d’aquest servidor encara fan servir la clau anterior. Actualitza la clau de les còpies a «Claus i comprovació».",
+  "backup.download.page.settings_changed":
+    "No s’ha generat el fitxer de la còpia perquè s’han canviat els ajustos o les claus de les còpies.",
+  "backup.download.page.box_restarted":
+    "No s’ha generat el fitxer de la còpia perquè aquest servidor s’ha reiniciat.",
+  "backup.download.page.retry": "Prem «{button}».",
+  "backup.download.page.go": "Prem «{button}» per tornar-ho a provar.",
   "backup.status.not_primary":
     "Els ajustos de les còpies de seguretat només es poden canviar des del servidor principal.",
   "backup.reload_failed_after_save":
@@ -318,11 +331,20 @@ export const valencianBackups = {
     "L’exportació de la configuració no inclou els salaris perquè no tens permís per a vore’ls.",
   "backup.download.leave":
     "El fitxer es descarregarà automàticament quan estiga a punt si el tauler continua obert.",
-  ...BACKUP_FAILURES["ca-ES-valencia"],
-  "backup.download.refused.no_room_figures":
-    "El servidor no té prou espai lliure per a preparar el fitxer de la còpia: necessita {needed} i en té {free} lliures.",
-  "backup.download.refused.box_restarted":
-    "El servidor s’ha reiniciat abans que el fitxer de la còpia de seguretat estiguera a punt.",
+  "backup.download.page.leave":
+    "El fitxer de la còpia es descarregarà automàticament quan estiga a punt si el tauler continua obert.",
+  "backup.download.ready": "Este servidor conserva el fitxer de la còpia fins a les {time}.",
+  "backup.download.page.no_room":
+    "No s’ha pogut generar el fitxer de la còpia perquè este servidor no té prou espai lliure al disc. Allibera espai al disc d’este servidor.",
+  "backup.download.page.no_room_figures":
+    "El fitxer de la còpia necessita {needed} lliures al disc, però només n’hi ha {free}. Allibera espai al disc d’este servidor.",
+  "backup.download.page.no_key":
+    "No s’ha pogut generar el fitxer de la còpia perquè este servidor no té cap clau de les còpies que puga usar. Configura les claus a «Claus i comprovació».",
+  "backup.download.page.older_key":
+    "No s’ha pogut generar el fitxer de la còpia perquè les còpies d’este servidor encara usen la clau anterior. Actualitza la clau de les còpies a «Claus i comprovació».",
+  "backup.download.page.box_restarted":
+    "No s’ha generat el fitxer de la còpia perquè este servidor s’ha reiniciat.",
+  "backup.download.page.go": "Prem «{button}» per a tornar-ho a provar.",
   "backup.status.not_primary":
     "Els ajustos de les còpies de seguretat només es poden canviar des del servidor principal.",
   "backup.reload_failed_after_save":

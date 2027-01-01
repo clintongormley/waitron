@@ -4,7 +4,6 @@ import {
   PACK_KEY_LABEL,
   SETUP_PACK_LEAD,
 } from "@waitron/recovery-pack/src/i18n/pack-words.js";
-import { BACKUP_FAILURES } from "@waitron/shared/src/i18n/backup-failures.js";
 import { basqueLanguageSettings } from "./strings/language-settings-eu.js";
 import { basqueVenueSettings } from "./strings/venue-settings-eu.js";
 import { basqueAppearance } from "./strings/appearance-eu.js";
@@ -3177,19 +3176,33 @@ export const en = {
   "backup.configuration.too_large":
     "This configuration export can't be downloaded, because the file is larger than 64 MB, the most that a box can load.",
   "backup.run_now": "Back up now",
-  "backup.download.preparing": "Preparing the file…",
   "backup.download.leave":
     "The file downloads by itself when ready, if the Dashboard is still open.",
-  "backup.download.notice_ready": "The backup file has not been downloaded yet.",
-  ...BACKUP_FAILURES["en-GB"],
-  "backup.download.ready": "The box keeps the file until {time}.",
-  "backup.download.delete": "Delete the file",
-  "backup.download.delete_question": "Delete the file?",
-  "backup.download.refused.no_room_figures":
-    "The box does not have enough free space to prepare the backup file: {needed} needed, {free} free.",
-  "backup.download.refused.settings_changed":
-    "The file was not prepared because the backup settings changed.",
-  "backup.download.refused.box_restarted": "The box restarted before the backup file was ready.",
+  "backup.download.preparing": "Generating the backup file…",
+  "backup.download.page.leave":
+    "The backup file will download automatically when it's ready, if the Dashboard is still open.",
+  "backup.download.notice_ready": "The backup file is ready, but hasn't been downloaded yet.",
+  "backup.download.ready": "This box keeps the backup file until {time}.",
+  "backup.download.delete": "Delete the backup file",
+  "backup.download.delete_question": "Delete the backup file?",
+  "backup.download.page.unknown":
+    "The backup file couldn't be generated. Existing backups aren't affected.",
+  "backup.download.page.over_limit":
+    "The backup file can't be downloaded because it would be larger than 4 GB, the maximum. Existing backups aren't affected.",
+  "backup.download.page.no_room":
+    "The backup file couldn't be generated because this box doesn't have enough free disk space. Free up space on this box's disk.",
+  "backup.download.page.no_room_figures":
+    "The backup file needs {needed} of free disk space, but only {free} is free. Free up space on this box's disk.",
+  "backup.download.page.no_key":
+    "The backup file couldn't be generated because this box has no usable backup key. Set up the keys in Keys and backup check.",
+  "backup.download.page.older_key":
+    "The backup file couldn't be generated because backups on this box still use the old backup key. Update the backup key in Keys and backup check.",
+  "backup.download.page.settings_changed":
+    "The backup file wasn't generated because the backup settings or keys were changed.",
+  "backup.download.page.box_restarted":
+    "The backup file wasn't generated because this box restarted.",
+  "backup.download.page.retry": "Press {button}.",
+  "backup.download.page.go": "Press {button} to try again.",
   "backup.status.not_primary": "Backup settings can only be changed on the main box.",
   "backup_evidence.heading": "What the box recorded",
   "backup_evidence.happened": "What happened",
@@ -8887,20 +8900,34 @@ export const es: Record<StringKey, string> = {
   "backup.configuration.too_large":
     "Esta exportación de la configuración no se puede descargar, porque el archivo ocupa más de 64 MB, el máximo que puede cargar un servidor.",
   "backup.run_now": "Hacer copia ahora",
-  "backup.download.preparing": "Preparando el archivo…",
   "backup.download.leave":
     "El archivo se descargará automáticamente cuando esté listo si el panel sigue abierto.",
-  "backup.download.notice_ready": "El archivo de la copia de seguridad aún no se ha descargado.",
-  ...BACKUP_FAILURES["es-ES"],
-  "backup.download.ready": "El servidor conserva el archivo hasta las {time}.",
-  "backup.download.delete": "Eliminar el archivo",
-  "backup.download.delete_question": "¿Eliminar el archivo?",
-  "backup.download.refused.no_room_figures":
-    "El servidor no tiene espacio libre suficiente para preparar el archivo de la copia: necesita {needed} y tiene {free} libres.",
-  "backup.download.refused.settings_changed":
-    "El archivo no se ha preparado porque han cambiado los ajustes de las copias.",
-  "backup.download.refused.box_restarted":
-    "El servidor se reinició antes de que el archivo de la copia de seguridad estuviera listo.",
+  "backup.download.preparing": "Generando el archivo de la copia…",
+  "backup.download.page.leave":
+    "El archivo de la copia se descargará automáticamente cuando esté listo, si el panel sigue abierto.",
+  "backup.download.notice_ready":
+    "El archivo de la copia de seguridad está listo, pero aún no se ha descargado.",
+  "backup.download.ready": "Este servidor conserva el archivo de la copia hasta las {time}.",
+  "backup.download.delete": "Borrar el archivo de la copia",
+  "backup.download.delete_question": "¿Borrar el archivo de la copia?",
+  "backup.download.page.unknown":
+    "No se ha podido generar el archivo de la copia de seguridad. Las copias que ya tienes no se ven afectadas.",
+  "backup.download.page.over_limit":
+    "El archivo de la copia de seguridad no se puede descargar porque superaría los 4 GB, el máximo. Las copias que ya tienes no se ven afectadas.",
+  "backup.download.page.no_room":
+    "No se ha podido generar el archivo de la copia porque este servidor no tiene suficiente espacio libre en el disco. Libera espacio en el disco de este servidor.",
+  "backup.download.page.no_room_figures":
+    "El archivo de la copia necesita {needed} libres en el disco, pero solo hay {free}. Libera espacio en el disco de este servidor.",
+  "backup.download.page.no_key":
+    "No se ha podido generar el archivo de la copia porque este servidor no tiene una clave de las copias que pueda usar. Configura las claves en «Claves y comprobación».",
+  "backup.download.page.older_key":
+    "No se ha podido generar el archivo de la copia porque las copias de este servidor siguen usando la clave anterior. Actualiza la clave de las copias en «Claves y comprobación».",
+  "backup.download.page.settings_changed":
+    "No se ha generado el archivo de la copia porque se han cambiado los ajustes o las claves de las copias.",
+  "backup.download.page.box_restarted":
+    "No se ha generado el archivo de la copia porque este servidor se ha reiniciado.",
+  "backup.download.page.retry": "Pulsa «{button}».",
+  "backup.download.page.go": "Pulsa «{button}» para volver a intentarlo.",
   "backup.status.not_primary":
     "Los ajustes de las copias solo se pueden cambiar en el servidor principal.",
   "backup_evidence.heading": "Lo que ha registrado el servidor",
