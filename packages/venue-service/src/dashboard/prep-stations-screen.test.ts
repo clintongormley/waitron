@@ -4023,7 +4023,7 @@ describe("Routing grid", () => {
   });
 
   it("a write refused because the station is disabled shows in the cell and once at the bottom; retry stays enabled", async () => {
-    const message = "This station is disabled.";
+    const message = "This station is disabled. Choose an active station.";
     const { a, el } = await mountGrid({
       setCell: vi
         .fn()

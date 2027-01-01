@@ -476,7 +476,7 @@ it("puts a refusal naming no shown line at the bottom", async () => {
   expect(bottom(el)).toBe("Request unsuccessful, please try again.");
   el.refusal = { code: "route.station_inactive", params: { stationId: "off" } };
   await el.updateComplete;
-  expect(bottom(el)).toBe("This station is disabled.");
+  expect(bottom(el)).toBe("This station is disabled. Choose an active station.");
 });
 
 it("opens a content-sized editor at 640 px on a wide display", async () => {
@@ -651,7 +651,7 @@ it("keeps the draft and a refusal when handed a new object for the same cell, an
   el.cell = { ...el.cell!, periods: [...el.cell!.periods!] };
   await el.updateComplete;
   expect(one<Combobox>(el, "[name=target]")!.value).toBe("station:down");
-  expect(bottom(el)).toBe("This station is disabled.");
+  expect(bottom(el)).toBe("This station is disabled. Choose an active station.");
   el.cell = {
     ...el.cell!,
     address: { row: { kind: "product", productId: "mojito" }, zoneId: null },

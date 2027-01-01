@@ -1683,7 +1683,7 @@ describe("venue-routing-grid", () => {
       // Another cell's refusal is not this editor's.
       el.refusal = {
         address: { row: { kind: "all" }, zoneId: "terrace" },
-        message: "This station is disabled.",
+        message: "This station is disabled. Choose an active station.",
         code: "route.station_inactive",
       };
       await el.updateComplete;
