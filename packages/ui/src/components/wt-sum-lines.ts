@@ -116,9 +116,9 @@ export class WtSumLines extends LitElement {
         const note = detail
           ? html`<small class=${detailTone ?? nothing}>${detail}</small>`
           : nothing;
-        return html`<dt class=${tone === "muted" ? nothing : (tone ?? nothing)}>
-            ${label}${action ?? " "}${detailAlign ? nothing : note}
-          </dt>
+        const labelTone = tone === "muted" ? nothing : (tone ?? nothing);
+        const inline = detailAlign ? nothing : note;
+        return html`<dt class=${labelTone}>${label}${action ?? " "}${inline}</dt>
           <dd class=${tone ?? nothing}>${value}</dd>
           ${detail && detailAlign ? html`<dd class="note ${detailAlign}">${note}</dd>` : nothing}`;
       })}
