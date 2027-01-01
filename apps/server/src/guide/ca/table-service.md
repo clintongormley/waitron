@@ -1325,6 +1325,8 @@ de la reserva, tria una altra taula o **Waitron tria**, o canvia’n la data o l
 A **Reserves**, busca la reserva al servei d’arribada o a **Altres hores**.
 Si l’estat és **Reservada**, **Sense taula** vol dir que encara n’has d’assignar una. Si una taula té dues reserves
 alhora, els horaris se solapen. **Fes-los seure** només apareix durant la jornada de la reserva.
+**Correu no lliurat** vol dir que al client no li ha arribat l’últim correu sobre la reserva. La reserva
+no canvia.
 
 Per veure a quines hores està reservada cada taula, tria **Taules** en una pantalla ampla.
 Si un altre servei té reserves sense taula, tria aquell servei per veure-les.

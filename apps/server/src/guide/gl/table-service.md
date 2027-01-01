@@ -1435,6 +1435,8 @@ reserva, escolle outra ou **Waitron escolle**, ou cambia a data ou a hora.
 En **Reservas**, busca a reserva no servizo de chegada ou en **Outras horas**.
 Se o estado é **Reservada**, **Sen mesa** indica que falta asignar unha. Se unha mesa ten dúas reservas á vez,
 os horarios solápanse. **Senta** só aparece durante a xornada da reserva.
+**Correo sen entregar** indica que ao cliente non lle chegou o último correo sobre a reserva. A reserva
+non cambia.
 
 Para ver a que horas está reservada cada mesa, escolle **Mesas** nunha pantalla ampla.
 Se outro servizo ten reservas sen mesa, escolle ese servizo para velas.

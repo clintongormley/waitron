@@ -1329,6 +1329,8 @@ another table or **Waitron chooses**, or change the date or time.
 In **Bookings**, look under the service the guest arrives in or under **Other times**.
 On a **Booked** reservation, **No table** means you still need to assign one. If a table is booked twice, the bookings
 overlap. **Seat** appears only on the booking’s business day.
+**Email not delivered** means the guest did not get the last email about the booking. The booking itself
+does not change.
 
 To see when each table is booked, choose **Tables** on a wide screen.
 If another service has bookings without a table, select that service to see them.

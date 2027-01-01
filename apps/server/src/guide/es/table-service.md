@@ -1377,6 +1377,8 @@ reserva, elige otra mesa o **Waitron elige**, o cambia la fecha o la hora.
 En **Reservas**, busca la reserva en el servicio de llegada o en **Otras horas**.
 Si el estado es **Reservada**, **Sin mesa** indica que falta asignar una. Si una mesa tiene dos reservas a la vez,
 los horarios se solapan. **Sentar** solo aparece durante el día de trabajo de la reserva.
+**Correo no entregado** indica que al cliente no le llegó el último correo sobre la reserva. La reserva
+no cambia.
 
 Para ver a qué horas está reservada cada mesa, elige **Mesas** en una pantalla ancha.
 Si otro servicio tiene reservas sin mesa, elige ese servicio para verlas.
