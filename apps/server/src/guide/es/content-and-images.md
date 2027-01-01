@@ -73,6 +73,7 @@ dejar vacío el español. La traducción española sigue faltando aunque se mues
 Da a cada unidad que añadas un nombre del personal y una abreviatura, como **Ración** y **rac**.
 Sus nombres y abreviaturas traducidos son opcionales e independientes. Una unidad cuenta como
 pendiente en un idioma cuando falta cualquiera de los dos campos, y cuenta una sola vez si faltan ambos.
+Un nombre con una sugerencia pendiente cuenta como **Por revisar**, no como **Sin traducir**.
 Waitron pone el nombre a sus unidades integradas, como los kilogramos, así que no aparecen en la
 página **Traducciones**.
 

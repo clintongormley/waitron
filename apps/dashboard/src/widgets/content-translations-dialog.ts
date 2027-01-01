@@ -624,7 +624,7 @@ export class ContentTranslationsDialog extends LitElement {
                 search: this.#pendingSearch ?? this.search,
               },
               this.#kinds,
-              review?.total,
+              finished && review.total ? undefined : review?.total,
               locked,
               (code) => this.#name(code),
               (update) => {

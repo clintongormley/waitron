@@ -160,11 +160,14 @@ describe.each(["light", "dark"] as const)("content-languages-screen a11y (%s the
           .toContain("1,310");
       }
       const review = table.shadowRoot!.querySelector("[data-test=review-translations-ca]")!;
-      const first = review.getBoundingClientRect(),
-        second = action.getBoundingClientRect();
-      expect
-        .soft(Math.max(second.left - first.right, second.top - first.bottom))
-        .toBeGreaterThanOrEqual(8);
+      const badge = table.shadowRoot!.querySelector('[part~="required-language"]')!;
+      const gap = (left: Element, right: Element) => {
+        const a = left.getBoundingClientRect(),
+          b = right.getBoundingClientRect();
+        return Math.max(b.left - a.right, b.top - a.bottom);
+      };
+      expect.soft(gap(badge, review)).toBeGreaterThanOrEqual(8);
+      expect.soft(gap(review, action)).toBeGreaterThanOrEqual(8);
       const trigger = action.shadowRoot!.querySelector("a")!;
       const icon = action.querySelector("wt-icon")!;
       await icon.updateComplete;

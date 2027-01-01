@@ -476,6 +476,8 @@ describe("translation dialog", () => {
     await click(el, "skip");
     await vi.waitFor(() => expect(q(el, "[data-test=complete]")).toBeTruthy());
     expect(q(el, "[name=kind]")).toBeTruthy();
+    const show = q(el, "[name=show]")!.shadowRoot!.querySelector("[part=value]")!;
+    expect(show.textContent!.trim()).toBe(t("translations.filter_missing"));
     q(el, "[name=search]")!.dispatchEvent(
       new CustomEvent("wt-change", { detail: { value: "not present" } }),
     );
@@ -484,6 +486,7 @@ describe("translation dialog", () => {
       expect(read).toHaveBeenLastCalledWith(expect.objectContaining({ search: "not present" })),
     );
     expect(windowFor(el)).toBeNull();
+    expect(show.textContent).toContain("(0)");
     expect(q(el, "[data-test=complete] .empty-read-message")!.textContent!.trim()).toBe(
       "Nada coincide con tu búsqueda ni con tus filtros.",
     );

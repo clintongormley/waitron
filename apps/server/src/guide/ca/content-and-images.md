@@ -69,7 +69,9 @@ La traducció al castellà continua pendent encara que es vegi un nom de substit
 
 Dona a cada unitat que afegeixis un nom i una abreviatura per al personal, com ara **Ració** i **rac**.
 Pots traduir-los per separat o deixar-los en blanc. Si falta un dels dos camps en un idioma,
-la unitat compta com a pendent una sola vegada, encara que faltin tots dos. Waitron posa el nom a
+la unitat compta com a pendent una sola vegada, encara que faltin tots dos.
+Un nom amb un suggeriment pendent compta com a **Per revisar**, no com a **Sense traduir**.
+Waitron posa el nom a
 les unitats integrades, com ara els quilograms, i per això no apareixen a la pàgina **Traduccions**.
 
 Amb **Mostra**, **Tipus** i **Cerca** pots trobar els noms que vols. Tria **Menú** per als

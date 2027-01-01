@@ -67,7 +67,8 @@ blank. Spanish still has a missing translation, even when a fallback makes the n
 
 Give each unit you add a staff name and abbreviation, such as **Portion** and **ptn**. Its translated
 names and abbreviations are optional and independent. The missing-name count includes a unit
-when either field is blank in that language, counting it once when both are blank. Waitron names its
+when either field is blank in that language, counting it once when both are blank.
+A name with a suggestion waiting counts as **To review**, not **Missing**. Waitron names its
 built-in units, such as kilograms, so they do not appear on the Translations page.
 
 Use **Show**, **Kind** and **Search** to find the names you want. Choose **Set menu** for

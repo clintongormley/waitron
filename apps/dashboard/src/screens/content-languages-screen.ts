@@ -139,7 +139,9 @@ export class ContentLanguagesScreen extends LitElement {
         padding-block: var(--wt-space-1);
         vertical-align: middle;
       }
+      wt-data-table::part(language-detail),
       wt-data-table::part(language-counts) {
+        align-items: center;
         display: flex;
         flex-wrap: wrap;
         gap: var(--wt-space-2);
@@ -523,10 +525,14 @@ export class ContentLanguagesScreen extends LitElement {
         .columns=${this.#languageColumns(config, rules)}
         .phoneRow=${(code: string) => ({
           title: languageName(code),
-          detail: phoneRowJoined(
-            [this.#languageBadge(code, config, rules), this.#names(code, rules)],
-            this.suggestions?.run?.waitingByLanguage?.[code] ? "" : " · ",
-          ),
+          detail: this.suggestions?.run?.waitingByLanguage?.[code]
+            ? html`<span part="language-detail"
+                >${this.#languageBadge(code, config, rules)}${this.#names(code, rules)}</span
+              >`
+            : phoneRowJoined(
+                [this.#languageBadge(code, config, rules), this.#names(code, rules)],
+                " · ",
+              ),
         })}
         .rowKey=${(code: string) => code}
         .rowHref=${(code: string) => languageHref(code, null)}

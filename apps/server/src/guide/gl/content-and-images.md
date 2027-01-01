@@ -70,7 +70,9 @@ A tradución ao castelán segue pendente aínda que se vexa un nome doutro campo
 
 Dálle a cada unidade que engadas un nome e unha abreviatura para o persoal, por exemplo **Ración** e
 **rac**. Podes traducir cada campo por separado. Se falta un deles nese idioma, a unidade conta
-como pendente. Se faltan os dous, conta unha soa vez. Waitron ponlles nome ás súas unidades
+como pendente. Se faltan os dous, conta unha soa vez.
+Un nome cunha suxestión pendente conta como **Por revisar**, non como **Sen traducir**.
+Waitron ponlles nome ás súas unidades
 integradas, como os quilogramos, e por iso non aparecen na páxina **Traducións**.
 
 Usa **Amosa**, **Tipo** e **Busca** para atopar o que queres traducir. Escolle
