@@ -2501,7 +2501,7 @@ describe("DashboardApi — printing (agents + printers + jobs)", () => {
     const listed = await api.listRecentJobs();
     expect([...listed]).toEqual(jobs);
     expect(listed.moveOffers).toEqual(moveOffers);
-    expect(fetchImpl).toHaveBeenCalledWith("/management-api/print-jobs?moveOffers=1", {
+    expect(fetchImpl).toHaveBeenCalledWith("/management-api/print-jobs", {
       method: "GET",
       credentials: "include",
       signal: expect.any(AbortSignal),

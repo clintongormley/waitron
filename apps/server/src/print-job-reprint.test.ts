@@ -586,7 +586,7 @@ describe("the print queue's resend to another printer", () => {
 
     const readQueue = async (completedPage = 0) => {
       const response = await printApi().request(
-        `/management-api/print-jobs?moveOffers=1&completedPage=${completedPage}`,
+        `/management-api/print-jobs?completedPage=${completedPage}`,
         {
           headers: { cookie: venue.adminDashboard },
         },
@@ -725,7 +725,7 @@ describe("the print queue's resend to another printer", () => {
         recipient: "guest@example.com",
       }),
     );
-    const listing = await printApi().request("/management-api/print-jobs?moveOffers=1", {
+    const listing = await printApi().request("/management-api/print-jobs", {
       headers: { cookie: venue.adminDashboard },
     });
     expect(listing.status).toBe(200);
@@ -810,7 +810,7 @@ describe("the print queue's resend to another printer", () => {
         resendOf: replaced,
       }),
     );
-    const response = await printApi().request("/management-api/print-jobs?moveOffers=1", {
+    const response = await printApi().request("/management-api/print-jobs", {
       headers: { cookie: venue.adminDashboard },
     });
     expect(response.status).toBe(200);
@@ -851,7 +851,7 @@ describe("the print queue's resend to another printer", () => {
         })),
       ),
     );
-    const response = await printApi().request("/management-api/print-jobs?moveOffers=1", {
+    const response = await printApi().request("/management-api/print-jobs", {
       headers: { cookie: venue.adminDashboard },
     });
     expect(response.status).toBe(200);
@@ -886,7 +886,7 @@ describe("the print queue's resend to another printer", () => {
       lastDeliveryFailure: "print_job.connection_refused",
       lastDeliveryFailureAt: new Date().toISOString(),
     });
-    const response = await printApi().request("/management-api/print-jobs?moveOffers=1", {
+    const response = await printApi().request("/management-api/print-jobs", {
       headers: { cookie: venue.adminDashboard },
     });
     const queue = await response.json();
@@ -908,7 +908,7 @@ describe("the print queue's resend to another printer", () => {
       await setJob(id, { printerId: source, status: "queued", attempts: 5 });
     const headers = { cookie: venue.adminDashboard, "content-type": "application/json" };
     const app = printApi();
-    const listing = await app.request("/management-api/print-jobs?moveOffers=1", { headers });
+    const listing = await app.request("/management-api/print-jobs", { headers });
     expect((await listing.json()).moveOffers).toContainEqual(
       expect.objectContaining({
         sourcePrinterId: source,
@@ -1018,7 +1018,7 @@ describe("the print queue's resend to another printer", () => {
     await inTx(venue, (tx) => updatePrinter(tx, source, { active: false }));
 
     const app = printApi();
-    const listing = await app.request("/management-api/print-jobs?moveOffers=1", {
+    const listing = await app.request("/management-api/print-jobs", {
       headers: { cookie: venue.adminDashboard },
     });
     expect(listing.status).toBe(200);
@@ -1099,7 +1099,7 @@ describe("the print queue's resend to another printer", () => {
       headers: { cookie: venue.adminDashboard },
     });
     expect(listing.status).toBe(200);
-    const jobs = (await listing.json()) as { id: string; canResend: boolean }[];
+    const jobs = (await listing.json()).jobs as { id: string; canResend: boolean }[];
     expect(jobs.find((job) => job.id === original.id)).toMatchObject({
       canResend: true,
       printout: { kind: "receipt" },
@@ -1136,7 +1136,7 @@ describe("the print queue's resend to another printer", () => {
       const listing = await printApi().request("/management-api/print-jobs", {
         headers: { cookie: venue.adminDashboard },
       });
-      const jobs = (await listing.json()) as { id: string }[];
+      const jobs = (await listing.json()).jobs as { id: string }[];
       expect(jobs.find((job) => job.id === jobId)).toMatchObject({
         canResend: true,
         reprintRule: "any",
@@ -1204,7 +1204,7 @@ describe("the print queue's resend to another printer", () => {
         headers: { cookie: venue.adminDashboard },
       });
       expect(listing.status).toBe(200);
-      const jobs = (await listing.json()) as { id: string }[];
+      const jobs = (await listing.json()).jobs as { id: string }[];
       expect(jobs.find((job) => job.id === source)).toMatchObject({
         canResend: true,
         reprintRule: "any",
@@ -1273,7 +1273,7 @@ describe("the print queue's resend to another printer", () => {
       headers: { cookie: venue.adminDashboard },
     });
     expect(response.status).toBe(200);
-    const rows = (await response.json()) as { id: string }[];
+    const rows = (await response.json()).jobs as { id: string }[];
     for (const jobId of [id, copy.jobId]) {
       expect(rows.find((row) => row.id === jobId)).toMatchObject({
         printout: { kind: "kitchen_ticket", detail: `Table 12, #${counterNumber}` },
@@ -1310,7 +1310,7 @@ describe("the print queue's resend to another printer", () => {
       headers: { cookie: venue.adminDashboard },
     });
     expect(listing.status).toBe(200);
-    expect(await listing.json()).toContainEqual(
+    expect((await listing.json()).jobs).toContainEqual(
       expect.objectContaining({
         id: receipt!.id,
         printout: { kind: "receipt", detail: place!.label },
@@ -1342,7 +1342,7 @@ describe("the print queue's resend to another printer", () => {
       const response = await printApi().request("/management-api/print-jobs", {
         headers: { cookie: venue.adminDashboard },
       });
-      expect(await response.json()).toContainEqual(
+      expect((await response.json()).jobs).toContainEqual(
         expect.objectContaining({
           id: jobId,
           printout: { kind, detail: `R/${corrective!.number}` },
@@ -1376,7 +1376,7 @@ describe("the print queue's resend to another printer", () => {
     const response = await printApi().request("/management-api/print-jobs", {
       headers: { cookie: venue.adminDashboard },
     });
-    expect(await response.json()).toContainEqual(
+    expect((await response.json()).jobs).toContainEqual(
       expect.objectContaining({
         id: jobId,
         printout: {
@@ -1410,7 +1410,7 @@ describe("the print queue's resend to another printer", () => {
     const response = await printApi().request("/management-api/print-jobs", {
       headers: { cookie: venue.adminDashboard },
     });
-    const queue = await response.json();
+    const queue = (await response.json()).jobs;
     for (const { jobId, number } of printed)
       expect(queue).toContainEqual(
         expect.objectContaining({
@@ -1436,7 +1436,7 @@ describe("the print queue's resend to another printer", () => {
       headers: { cookie: venue.adminDashboard },
     });
     expect(response.status).toBe(200);
-    const rows = (await response.json()) as { id: string; reprintRule: string }[];
+    const rows = (await response.json()).jobs as { id: string; reprintRule: string }[];
     expect(rows.find((row) => row.id === id)?.reprintRule).toBe("own");
   });
 
@@ -1460,7 +1460,7 @@ describe("the print queue's resend to another printer", () => {
       headers: { cookie: venue.adminDashboard },
     });
     expect(response.status).toBe(200);
-    const rows = (await response.json()) as {
+    const rows = (await response.json()).jobs as {
       id: string;
       reprintRule: string;
       reprintPrinterIds: string[];
@@ -1516,7 +1516,11 @@ describe("the print queue's resend to another printer", () => {
     const response = await printApi().request("/management-api/print-jobs", {
       headers: { cookie: venue.adminDashboard },
     });
-    const rows = (await response.json()) as { id: string; stuck: boolean; canResend: boolean }[];
+    const rows = (await response.json()).jobs as {
+      id: string;
+      stuck: boolean;
+      canResend: boolean;
+    }[];
     const row = (id: string) => rows.find((each) => each.id === id)!;
     for (const id of [offDisabled, offUnseen])
       expect(row(id)).toMatchObject({ stuck: true, canResend: true });

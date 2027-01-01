@@ -724,9 +724,11 @@ describe("print-agent end to end", () => {
         vi.useRealTimers();
       }
 
-      const jobs = (await (
-        await send(app, "GET", "/management-api/print-jobs", { cookie: managerCookie })
-      ).json()) as Array<{
+      const jobs = (
+        await (
+          await send(app, "GET", "/management-api/print-jobs", { cookie: managerCookie })
+        ).json()
+      ).jobs as Array<{
         id: string;
         status: string;
         lastError: string | null;
@@ -1218,11 +1220,13 @@ describe("a printer deleted over real HTTP", () => {
         ended,
       );
 
-      const jobs = (await call("GET", "/management-api/print-jobs")).body as Array<{
-        id: string;
-        printerName: string;
-        canResend: boolean;
-      }>;
+      const { jobs } = (await call("GET", "/management-api/print-jobs")).body as {
+        jobs: Array<{
+          id: string;
+          printerName: string;
+          canResend: boolean;
+        }>;
+      };
       expect(
         [before, waiting, later].map(({ jobId }) => jobs.find((row) => row.id === jobId)),
       ).toEqual(

@@ -496,12 +496,11 @@ export class PrintingApi extends BackupApi {
   async listRecentJobs(
     completedPage = 0,
   ): Promise<PrintJobRow[] & { moveOffers?: PrintQueueMoveOffer[] }> {
-    const query =
-      completedPage === 0 ? "moveOffers=1" : `moveOffers=1&completedPage=${completedPage}`;
+    const query = completedPage === 0 ? "" : `?completedPage=${completedPage}`;
     const { jobs, moveOffers } = await this.#request<{
       jobs: PrintJobRow[];
       moveOffers: PrintQueueMoveOffer[];
-    }>(`/management-api/print-jobs?${query}`, "GET");
+    }>(`/management-api/print-jobs${query}`, "GET");
     return Object.assign(jobs, { moveOffers });
   }
   moveStuckPrintJobs(

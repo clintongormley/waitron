@@ -1035,7 +1035,7 @@ describe("print job resend", () => {
       { id: jobId, status: "queued", payload: "00ff1b401d5600", attempts: 0 },
     ]);
     const listed = await send(app, "GET", "/management-api/print-jobs", { cookie: managerCookie });
-    const jobs = (await listed.json()) as { id: string; canResend: boolean }[];
+    const jobs = (await listed.json()).jobs as { id: string; canResend: boolean }[];
     expect(jobs.find((job) => job.id === originalId)?.canResend).toBe(true);
     expect(jobs.find((job) => job.id === jobId)?.canResend).toBe(false);
     const pending = await send(app, "POST", `/management-api/print-jobs/${jobId}/resend`, {
@@ -1053,7 +1053,7 @@ describe("print job resend", () => {
       cookie: managerCookie,
     });
     expect(
-      ((await afterDrawer.json()) as { id: string; canResend: boolean }[]).find(
+      ((await afterDrawer.json()).jobs as { id: string; canResend: boolean }[]).find(
         (job) => job.id === originalId,
       ),
     ).toMatchObject({ canResend: false, printout: { kind: "cash_drawer" } });

@@ -1280,8 +1280,8 @@ it("refreshes print queue visibility after fifteen seconds without table changes
     await refreshed;
     expect(observed.snapshot.value?.[0]?.waitReason).toBe("printer.not_visible");
     expect(fetchImpl.mock.calls.map((call) => call[0])).toEqual([
-      "/management-api/print-jobs?moveOffers=1",
-      "/management-api/print-jobs?moveOffers=1",
+      "/management-api/print-jobs",
+      "/management-api/print-jobs",
     ]);
     expect(new Headers(fetchImpl.mock.calls[0]![1].headers).has("x-waitron-live")).toBe(false);
     expect(new Headers(fetchImpl.mock.calls[1]![1].headers).get("x-waitron-live")).toBe("1");

@@ -523,7 +523,7 @@ it.each([
     const { app, api } = await mountPrinterApp({
       path: "/printers/view/queue/printer/missing",
       respond: (url) =>
-        url === "/management-api/print-jobs?moveOffers=1"
+        url === "/management-api/print-jobs"
           ? Promise.resolve(
               failing
                 ? Response.json({ code: "connection.failed" }, { status: 503 })
