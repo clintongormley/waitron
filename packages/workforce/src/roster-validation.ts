@@ -234,6 +234,16 @@ function checkDay(days: readonly Workday[]): ExceedsDailyMaxBreach[] {
   return breaches;
 }
 
+export function weekContract(data: WorkRulesData, personId: string, weekStart: string) {
+  let rules: RulesOn | null = null;
+  for (let day = DAYS_PER_WEEK - 1; day >= 0 && rules === null; day -= 1) {
+    rules = rulesOn(data, personId, addDay(weekStart, day));
+  }
+  if (!rules) return null;
+  const { figures } = rules;
+  return { rules, extra: figures === null ? 0 : figures.maxExtraWeekMinutes };
+}
+
 /** The most minutes `personId` may be planned for in the week, the contract's when both are equal. */
 function weekLimit(
   data: WorkRulesData,
@@ -241,14 +251,10 @@ function weekLimit(
   weekStart: string,
   asked: number | null,
 ): Pick<ExceedsWeeklyMaxBreach, "maxMinutes" | "source" | "extraMinutes"> | null {
-  let rules: RulesOn | null = null;
-  for (let day = DAYS_PER_WEEK - 1; day >= 0 && rules === null; day -= 1) {
-    rules = rulesOn(data, personId, addDay(weekStart, day));
-  }
-  if (rules === null) return null;
-  const { figures } = rules;
-  const profile = figures?.maxWeekMinutes ?? null;
-  const extra = figures === null ? 0 : figures.maxExtraWeekMinutes;
+  const contract = weekContract(data, personId, weekStart);
+  if (!contract) return null;
+  const { rules, extra } = contract;
+  const profile = rules.figures?.maxWeekMinutes ?? null;
   if (extra !== null && asked !== null && rules.minutesPerWeek > 0) {
     const allowed = extra + (data.weekAllowanceMinutes?.[weekStart]?.[personId] ?? 0);
     const maxMinutes = asked + allowed;

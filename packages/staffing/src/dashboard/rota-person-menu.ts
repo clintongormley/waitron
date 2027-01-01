@@ -1,3 +1,4 @@
+import { weekContract } from "@waitron/workforce/roster-validation";
 import "@waitron/workforce/dashboard/rota-add-rule";
 import type { StaffingApi } from "./client.js";
 import { currentLocale } from "@waitron/dashboard-kit";
@@ -36,6 +37,8 @@ export async function openPersonWeek(grid: Grid, person: Person, anchor: HTMLEle
 export function personPopup(grid: Grid) {
   if (!grid.canManage) return nothing;
   const person = grid.week.people.find((p) => p.personId === grid.weeklyPerson);
+  const contract =
+    person && grid.rules && weekContract(grid.rules, person.personId, grid.week.week);
   return html`<rota-popup
     .heading=${person?.name ?? ""}
     @rota-popup-close=${() => {
@@ -50,6 +53,7 @@ export function personPopup(grid: Grid) {
               .people=${grid.week.people}
               .monday=${grid.week.week}
               .timeOff=${grid.timeOff?.get(person.personId)}
+              .contractExtra=${contract && !contract.rules.fullTime ? contract.extra : undefined}
               .extra=${weeklyExtra(grid.breaches, person)}
               .person=${person}
               .cost=${grid.canSeePay ? grid.peopleCosts?.[person.personId] : undefined}

@@ -103,6 +103,7 @@ export class RotaCost extends LitElement {
   @property({ attribute: false }) timeOff?: Balance;
   @property({ attribute: false }) cost?: Cost;
 
+  @property({ attribute: false }) contractExtra?: number | null;
   @property({ attribute: false }) extra?: { over: boolean; time: string };
 
   private hours() {
@@ -114,6 +115,14 @@ export class RotaCost extends LitElement {
     ];
     if (contractedMinutes) {
       lines.push({ label: t("staffing.cost.contract"), value: formatDayLength(contractedMinutes) });
+    }
+    if (this.contractExtra != null) {
+      lines.push({
+        label: t("staffing.cost.contract_extra"),
+        value: this.contractExtra
+          ? tf("staffing.cost.up_to", { time: formatDayLength(this.contractExtra) })
+          : t("staffing.cost.none"),
+      });
     }
     if (this.extra) {
       lines.push({

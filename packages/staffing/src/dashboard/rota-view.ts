@@ -930,6 +930,7 @@ export class RotaView extends LitElement {
           };
         }}
         .breaches=${breaches}
+        .rules=${this.warnings?.rules}
         @add-week-rule=${this.pickRule}
         .timeOff=${this.timeOff}
         .canManage=${this.canWrite}
@@ -954,6 +955,7 @@ export class RotaView extends LitElement {
         .week=${read}
         .canAdd=${read.areas.length > 0}
         .breaches=${breaches}
+        .rules=${this.warnings?.rules}
         @add-week-rule=${this.pickRule}
         .timeOff=${this.timeOff}
         .canManage=${this.canWrite}

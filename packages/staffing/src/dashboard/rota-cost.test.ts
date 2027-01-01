@@ -7,7 +7,7 @@ import "./rota-cost.js";
 import { UNCHECKED } from "./rota-cards.js";
 import { RotaByPerson } from "./rota-by-person.js";
 import { RotaFigure } from "./rota-figure.js";
-import { rotaWeek } from "../testing/rota-fixture.js";
+import { rotaWeek, workRules } from "../testing/rota-fixture.js";
 import { userEvent } from "vitest/browser";
 
 const ana: Cost = {
@@ -221,6 +221,19 @@ it.each([true, false])(
     expect(body).toContain("To be taken by 31 Jan 5 h");
     const deadlines = [...content.shadowRoot!.querySelectorAll(".hours")].slice(-2);
     expect(getComputedStyle(deadlines[0]!).color).not.toBe(getComputedStyle(deadlines[1]!).color);
+    grid.rules = workRules({ maxExtraWeekMinutes: 360 }, { ana: 1800 });
+    await grid.updateComplete;
+    await content.updateComplete;
+    const weekLines = content.shadowRoot!.querySelector("wt-sum-lines")!;
+    expect(weekLines.lines).toContainEqual({
+      label: "Extra hours in the contract",
+      value: "Up to 6 h",
+    });
+    grid.rules = workRules({ maxExtraWeekMinutes: 0 }, { ana: 1800 });
+    await grid.updateComplete;
+    await content.updateComplete;
+    expect(weekLines.lines).toContainEqual({ label: "Extra hours in the contract", value: "None" });
+    grid.rules = undefined;
     grid.canSeePay = false;
     grid.breaches = UNCHECKED as typeof grid.breaches;
     await grid.updateComplete;

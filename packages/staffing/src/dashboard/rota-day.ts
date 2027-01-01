@@ -109,6 +109,7 @@ export class RotaDay extends LitElement {
   ];
   @property({ attribute: false }) dayCost?: Cost;
   @property() today = "";
+  @property({ attribute: false }) rules?: import("@waitron/workforce/work-rules").WorkRulesData;
   @property({ attribute: false }) timeOff?: TimeOff;
   @property({ attribute: false }) week!: RotaWeek;
   @property({ attribute: false }) show!: Show;

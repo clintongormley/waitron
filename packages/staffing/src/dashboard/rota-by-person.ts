@@ -54,6 +54,7 @@ export class RotaByPerson extends LitElement {
   @property({ attribute: false }) dayCosts?: Record<string, Cost>;
   @property() today = "";
   @property({ attribute: false }) show: Show = { kind: "everyone" };
+  @property({ attribute: false }) rules?: import("@waitron/workforce/work-rules").WorkRulesData;
   @property({ attribute: false }) timeOff?: TimeOff;
   @property({ attribute: false }) week!: RotaWeek;
   @property({ attribute: false }) breaches: RosterBreach[] = [];
