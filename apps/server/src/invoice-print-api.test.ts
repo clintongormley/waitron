@@ -321,7 +321,7 @@ describe("invoice receipt API attempt boundary", () => {
 
   it("keeps a renewed original sending until a minute of silence and accepts its late success", async () => {
     const ctx = await setup();
-    const invoiceClaim = await held(ctx);
+    await held(ctx);
     const renew = (token = ctx.token, id = ctx.job.jobId) =>
       ctx.app.request(`/print-api/agent/jobs/${id}/renew`, {
         method: "POST",
@@ -341,7 +341,7 @@ describe("invoice receipt API attempt boundary", () => {
     expect(await lost.json()).toMatchObject({ error: { code: "invoice_delivery.claim_lost" } });
     expect(await ctx.pull()).toEqual([]);
     expect((await ctx.row()).status).toBe("unknown");
-    expect((await ctx.result({ status: "done", invoiceClaim })).status).toBe(204);
+    expect((await ctx.result({ status: "done" })).status).toBe(204);
     expect((await ctx.row()).status).toBe("sent");
   });
 
