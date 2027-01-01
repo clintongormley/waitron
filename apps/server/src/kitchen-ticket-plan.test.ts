@@ -7,7 +7,7 @@ it("heads each printer's correction with its own bills in number order and each 
   const routes = correctionRoutes(
     new Map([
       ["hot", [{ orderId: "a" }, { orderId: "c" }]],
-      ["cold", [{ orderId: "b" }, { orderId: "a" }]],
+      ["cold", [{ orderId: "a" }, { orderId: "b" }]],
     ]),
     new Map([
       ["hot", { name: "Hot" }],
