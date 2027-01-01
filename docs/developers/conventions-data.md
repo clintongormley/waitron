@@ -5647,6 +5647,8 @@ the write turn and wakes at confirmation. Attendance day processing continues du
 **2026-11-17, jr8:** backup scheduling now runs through `createBackupSchedule` and
 `backupsJob`; the table retains the earlier loop name from the clock-step experiment.
 
+**2027-01-01:** `resendReports` now applies the same steady-clock limit to receipts, tickets and A4 pages.
+
 **2026-11-23:** giving up an unsent page report (`resendPageReports` in
 `packages/print-agent/src/agent.ts`) now measures its give-up time (`PAGE_REPORT_GIVE_UP_MS`, twice
 the 60-second lease) on the steady clock, so a wall-clock step no longer changes when an unsent report

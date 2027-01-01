@@ -60,8 +60,9 @@ seconds the ticket is handed out again and prints twice.
 
 Run (`probe-agent.test.ts`): the first report lost, five rounds. The ticket's was sent once, the A4 page's twice.
 
-**1 January, part 3.** Before asking for work, the agent retries unsent reports from one list for tickets, receipts
-and A4 pages. It keeps them in memory for up to 120 seconds from the pull or the latest successful A4 claim or
+**1 January, part 3.** Before each pull for tickets and receipts, the agent retries the reports already on its list.
+An A4 report lost during that pull waits for the next pull. The separate A4 claim loop can ask for pages meanwhile.
+A setup reset clears the list. The agent keeps reports in memory for up to 120 seconds from the pull or the latest successful A4 claim or
 renewal. When the box hands out the same job again, the agent drops the earlier report. A lost report can still
 mean a second printout if the box hands the job out again.
 

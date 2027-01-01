@@ -1610,11 +1610,19 @@ describe("createAgent — push and report", () => {
   });
 
   it("stops retrying a ticket after two minutes from the pull", async () => {
-    const host = fakeHost({ config: CONFIG, token: "a1.s" });
+    let clock = 0;
+    const host = fakeHost({
+      config: CONFIG,
+      token: "a1.s",
+      transport: {
+        send: async () => {
+          clock += 25_000;
+        },
+      },
+    });
     const c = client();
     vi.mocked(c.pullJobs).mockResolvedValueOnce(batch(job("ticket")));
     vi.mocked(c.report).mockResolvedValue(failR({ kind: "rate_limited" }));
-    let clock = 0;
     const agent = createAgent({ host, client: c, steady: () => clock });
     await agent.runOnce();
     clock = 120_000;
@@ -1622,6 +1630,22 @@ describe("createAgent — push and report", () => {
     clock++;
     await agent.runOnce();
     expect(c.report).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not send kept ticket reports to a newly configured box", async () => {
+    const B = "http://b.test";
+    const host = fakeHost({ config: CONFIG, token: "a1.s" });
+    const c = client();
+    vi.mocked(c.pullJobs).mockResolvedValueOnce(batch(job("ticket")));
+    vi.mocked(c.report).mockResolvedValueOnce(failR({ kind: "rate_limited" }));
+    const agent = createAgent({ host, client: c });
+    await agent.runOnce();
+    await host.saveToken(null);
+    expect(await agent.configure({ serverUrl: B, name: "bar" })).toBe(true);
+    await host.saveToken("a2.s");
+    await agent.runOnce();
+    expect(c.pullJobs).toHaveBeenLastCalledWith(B, "a2.s", expect.anything());
+    expect(c.report).toHaveBeenCalledTimes(1);
   });
 
   it("a report that cannot be delivered is logged without stopping the agent", async () => {
@@ -1640,6 +1664,9 @@ describe("createAgent — push and report", () => {
     await createAgent({ host, client: c }).runOnce();
     expect(c.report).toHaveBeenCalledTimes(1);
     expect(host.logs.some((l) => l.includes("report") && l.includes("j1"))).toBe(true);
+    expect(host.logs).toContain(
+      'warn report kept for retry {"job":"j1","failure":{"kind":"unreachable","detail":"gone"}}',
+    );
     expect(host.statuses.at(-1)?.phase).toBe("running");
   });
 });

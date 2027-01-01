@@ -532,11 +532,17 @@ export function createAgent(opts: AgentOptions): Agent {
     if (sent.ok) return;
     const retry = REPORT_RETRIED.has(sent.failure.kind);
     if (retry) unsent.push(item);
-    const label = item.page ? "page job report" : "report";
-    host.log.warn(`${label} ${retry ? "dropped" : "refused"}`, {
-      job: item.page ? item.job.id : item.id,
-      failure: sent.failure.kind,
-    });
+    if (item.page) {
+      host.log.warn(retry ? "page job report dropped" : "page job report refused", {
+        job: item.job.id,
+        failure: sent.failure.kind,
+      });
+    } else {
+      host.log.warn(retry ? "report kept for retry" : "report refused", {
+        job: item.id,
+        failure: sent.failure,
+      });
+    }
   }
 
   async function resendReports(url: string, token: string): Promise<void> {
