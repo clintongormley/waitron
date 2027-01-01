@@ -1,4 +1,4 @@
-import { editSecondName } from "../widgets/form-translations.test-fixture.js";
+import { editName, editSecondName } from "../widgets/form-translations.test-fixture.js";
 import { EMPTY_REQUIRED } from "@waitron/ui";
 import { DEFAULT_CUSTOMER_MENU_PRINT, type CalendarColour } from "@waitron/shared";
 import { chooseMenuColour } from "../widgets/test-helpers.js";
@@ -3626,6 +3626,41 @@ it("stages no colour when the starting colour of a new top-level section is clea
   await vi.waitFor(() => expect(modal(el, "new-section").open).toBe(false));
   expect(writeCalls(client)).toEqual([]);
   expect(structure(el).nodes?.at(-1)).toMatchObject({ internalName: "Ciders", color: null });
+});
+
+it("updates a reviewed name when reopening a section to edit its main name", async () => {
+  const target = { kind: "section", id: "s-drinks" };
+  const config = { defaultLanguage: "es", languages: ["es", "en"] };
+  const cells = config.languages.map((language) => ({
+    ...target,
+    field: "name",
+    language,
+    expected: "saved",
+    eligible: true,
+    text: language === "es" ? "Cold drinks" : "Something to drink",
+  }));
+  const client = api({
+    getContentTranslationTargets: vi.fn().mockResolvedValue({
+      config,
+      rows: [{ ...target, name: "Drinks", cells }],
+      offers: [],
+    }),
+  });
+  const el = await mountLunch(client);
+  for (const reopen of [false, true]) {
+    await rowAction(el, "m-drinks", "edit");
+    await vi.waitFor(() => expect(modal(el, "new-section").open).toBe(true));
+    if (reopen) type(inModal(el, "new-section", 'wt-input[name="names-es"]'), "Typed later");
+    else await editName(q(el, '[data-test="section-form"]')!, 0, "Beverages");
+    await el.updateComplete;
+    inModal(el, "new-section", '[data-test="new-section-save"]').click();
+    await vi.waitFor(() => expect(modal(el, "new-section").open).toBe(false));
+    await vi.waitFor(() => expect(location.pathname).toBe(LUNCH_PATH));
+  }
+  await saveStructure(el);
+  expect(structureWrite(client)).toMatchObject({
+    reviewedNames: { edits: [expect.objectContaining({ language: "es", text: "Typed later" })] },
+  });
 });
 
 it("keeps the hidden translation from the open section window through Save", async () => {

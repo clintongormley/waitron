@@ -1,3 +1,4 @@
+import type { Review } from "../widgets/menu-structure-draft.js";
 import { ItemAddress } from "@waitron/ui/src/item-address.js";
 import {
   dashboardReadNotice,
@@ -385,7 +386,6 @@ export class MenusScreen extends LitElement {
   @property({ attribute: false }) api!: DashboardApi;
   @property({ type: Boolean }) canEditProducts = false;
   @property({ attribute: false }) canOpenCloudServices = false;
-  /** Whether the person holds `report.export`. */
   @property({ attribute: false }) canExport = false;
   @state() private menuSettings: MenuSettingsAnswer | null = null;
   @state() private contentLanguages: ContentLanguages | null = null;
@@ -401,12 +401,13 @@ export class MenusScreen extends LitElement {
   @state() private statusFiltered = false;
   @state() private deletingMenu: MenuSummary | null = null;
   private get sections(): SectionDetails[] {
-    const result: SectionDetails[] = [];
+    const result: (SectionDetails & Review)[] = [];
     const walk = (nodes: MenuStructureNode[]) => {
       for (const node of nodes)
         if (node.ref.kind === "section") {
           result.push({
             id: node.ref.sectionId,
+            reviewedNames: (node as Review).reviewedNames,
             internalName: node.internalName ?? "",
             names: node.names ?? {},
             image: node.image ?? null,
@@ -436,7 +437,6 @@ export class MenusScreen extends LitElement {
     this.patchNotice = undefined;
   });
 
-  /** The menu being edited; null on the list. */
   @state() private menuId: string | null = null;
   @state() private structure: MenuStructure | null = null;
   @state() private structureError: { error: unknown } | null = null;

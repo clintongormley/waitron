@@ -1,3 +1,4 @@
+import { translationCellKey } from "@waitron/menu/src/content-translation-types.js";
 import { FOLLOWING_FOLDER } from "@waitron/menu/src/include-folder-presentation.js";
 import {
   addDecimal,
@@ -18,7 +19,7 @@ import { isProductPrice } from "@waitron/menu/src/price-limits.js";
 import type { Product } from "../api/client.js";
 import type { MenuStructure, MenuStructureNode } from "../api/menu-api.js";
 
-type Review = { reviewedNames?: import("@waitron/menu").TranslationBatch };
+export type Review = { reviewedNames?: import("@waitron/menu").TranslationBatch };
 type Member = { listId: string; memberId: string };
 export type IncludePlacement = { listId: string; path: string[]; node: MenuStructureNode };
 type IncludedMenu = { structure: MenuStructure; offers: Map<string, CombinedOffer> };
@@ -217,7 +218,7 @@ export class MenuStructureDraft {
       nodes.map((node) => {
         if (node.ref.kind !== "section" || node.includedMenuId !== undefined) return node;
         return node.ref.sectionId === id
-          ? { ...node, ...input }
+          ? { ...node, reviewedNames: undefined, ...input }
           : { ...node, children: visit(node.children ?? []) };
       });
     this.structure = { ...this.structure, nodes: visit(this.structure.nodes) };
@@ -512,9 +513,10 @@ export class MenuStructureDraft {
 
   input(): MenuStructureSaveInput & Review {
     const nodes = this.structure?.nodes ?? [];
-    const edits = ownedNodes(nodes).flatMap(
+    const reviews = ownedNodes(nodes).flatMap(
       (node: MenuStructureNode & Review) => node.reviewedNames?.edits ?? [],
     );
+    const edits = [...new Map(reviews.map((edit) => [translationCellKey(edit), edit])).values()];
     const placed = this.#removedPrices.size ? placedProducts(nodes) : undefined;
     return {
       ...(edits.length ? { reviewedNames: { edits } } : {}),

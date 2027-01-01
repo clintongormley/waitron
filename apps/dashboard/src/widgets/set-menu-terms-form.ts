@@ -129,7 +129,8 @@ export class SetMenuTermsForm extends LitElement {
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     if (!changed.has("value")) {
-      if (changed.has("languages")) void this.#load();
+      if (changed.has("languages") && !sameValue(changed.get("languages"), this.languages))
+        void this.#load();
       return;
     }
     const value = this.value;

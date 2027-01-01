@@ -280,6 +280,9 @@ it("saves Undo against the set menu root even when the names stay unchanged", as
     languages: languages.languages,
   });
   await page.getByRole("button", { name: "Edit translations" }).click();
+  Object.assign(el, { languages: structuredClone(languages) });
+  await (el as HTMLElementTagNameMap["dashboard-set-menu-terms-form"]).updateComplete;
+  expect(getContentTranslationTargets).toHaveBeenCalledOnce();
   await page.getByRole("button", { name: "Undo suggestion" }).click();
   await page.getByRole("button", { name: "Done", exact: true }).click();
   await expect.element(page.getByText("Not saved yet")).toBeVisible();

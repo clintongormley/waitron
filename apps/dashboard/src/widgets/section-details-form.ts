@@ -75,7 +75,8 @@ export class SectionDetailsForm extends LitElement {
     defaultLanguage: "en",
     languages: ["en"],
   };
-  @property({ attribute: false }) value: SectionDetails | null = null;
+  @property({ attribute: false }) value: (SectionDetails & Pick<Draft, "reviewedNames">) | null =
+    null;
   /** The colour a create opens on; never applied to a stored section. */
   @property({ attribute: false }) startColor: CalendarColour | null = null;
   @property({ attribute: false }) colourUsers: readonly ColourUser[] = [];
@@ -139,6 +140,7 @@ export class SectionDetailsForm extends LitElement {
       this.#scope = undefined;
       this.#baseline = undefined;
       this.#translations = new NameTranslations(this, this.kind, this.value?.names);
+      this.#translations.reviewedNames = this.value?.reviewedNames;
       if (this.open) void this.#load();
       this.names = { ...this.value?.names };
       this.internalName = this.value?.internalName ?? "";
