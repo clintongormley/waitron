@@ -71,7 +71,7 @@ function moveName(move: RoutingMove, periods: ProductItemsRoutingPreview["period
       });
 }
 
-export function routingPreviewTable(preview: ProductItemsRoutingPreview) {
+export function routingPreviewTable(preview: Omit<ProductItemsRoutingPreview, "zoneCount">) {
   if (preview.moves.length === 0) return emptyReadMessage(t("prep.preview_none"));
   const targetName = (target: RouteTarget) =>
     target.kind === "no_preparation"

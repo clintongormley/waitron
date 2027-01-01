@@ -86,6 +86,7 @@ export interface RoutingMove {
 }
 
 export interface ProductItemsRoutingPreview {
+  zoneCount: number;
   moves: RoutingMove[];
   stations: { id: string; name: string }[];
   periods: { id: string; name: string; departmentName: string }[];

@@ -4050,7 +4050,7 @@ it("A725 Routes station names use Spanish alphabetical order", async () => {
 });
 
 describe("folder routing previews", () => {
-  it("finds newly inherited period routes for products and variants without writing", async () =>
+  it("ignores period-only changes and shows a usual move once for the whole product without writing", async () =>
     scoped(async (tx) => {
       const f = await fixture(tx);
       await addProductToMenu(tx, { menuId: f.menu, productId: f.mojito });
@@ -4071,20 +4071,8 @@ describe("folder routing previews", () => {
         selection: { productIds: [], categoryIds: [f.cocktails] },
         to: f.food,
       });
-      expect(
-        preview.moves.map((move) => [
-          move.productId,
-          move.zoneId,
-          move.from,
-          move.to,
-          move.periodIds,
-        ]),
-      ).toEqual([
-        [f.variant, f.terrace, station(f.bar), station(f.terraceBar), [lunch]],
-        [f.mojito, f.terrace, station(f.bar), station(f.terraceBar), [lunch]],
-      ]);
-      expect(preview.moves[0]!.variantOf).toEqual({ productId: f.mojito, productName: "Mojito" });
-      expect(preview.periods).toEqual([{ id: lunch, name: "Lunch", departmentName: "Dining" }]);
+      expect(preview.moves).toEqual([]);
+      expect(preview.zoneCount).toBe(1);
       expect(preview.stations).toContainEqual({ id: f.terraceBar, name: "Terrace Bar" });
       expect(await loadRoutingRules(tx, null)).toEqual(before);
       await addProductToMenu(tx, { menuId: f.menu, productId: f.bread });
@@ -4093,17 +4081,26 @@ describe("folder routing previews", () => {
         selection: { productIds: [f.bread], categoryIds: [f.beer] },
         to: f.food,
       });
-      expect(direct.moves).toEqual([
+      expect(direct.moves).toEqual([]);
+      await setCategoryCell(tx, f.cocktails, noPrep);
+      const usual = await previewProductItemsRouting(tx, {
+        kind: "move",
+        selection: { productIds: [f.mojito], categoryIds: [] },
+        to: f.food,
+      });
+      expect(usual.moves).toEqual([
         expect.objectContaining({
-          productId: f.bread,
-          from: station(f.bar),
-          to: station(f.terraceBar),
-          periodIds: [lunch],
+          productId: f.mojito,
+          productName: "Mojito",
+          zoneId: f.terrace,
+          zoneName: "Terrace",
+          from: noPrep,
+          to: station(f.bar),
         }),
       ]);
     }));
 
-  it("compares changed extra category facts beside an unchanged dish and a top-level product move", async () =>
+  it("lists an extra on its own route only", async () =>
     scoped(async (tx) => {
       const f = await fixture(tx);
       const cheese = (
@@ -4135,9 +4132,6 @@ describe("folder routing previews", () => {
       });
       expect(
         preview.moves.map((move) => [move.productId, move.dish?.productId, move.from, move.to]),
-      ).toEqual([
-        [cheese, undefined, station(f.terraceBar), noPrep],
-        [cheese, f.mojito, station(f.terraceBar), station(f.bar)],
-      ]);
+      ).toEqual([[cheese, undefined, station(f.terraceBar), noPrep]]);
     }));
 });

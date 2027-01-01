@@ -501,21 +501,44 @@ export async function previewProductItemsRouting(
     ...rules,
     parentOf: new Map(projected.categories.map(({ id, parentId }) => [id, parentId])),
   };
-  const moves = await compareRoutingChange(
-    tx,
-    rules,
-    after,
-    await activeProducts(tx),
-    { reachesZone: () => true, covers: () => true },
-    (row) => ({ ...rowFacts(row), categoryId: projected.categoryOf.get(row.routedId) ?? null }),
-  );
-  const periods = await readPeriods(tx, [
-    ...new Set(moves.flatMap((move) => move.periodIds ?? [])),
-  ]);
+  return usualRoutingMoves(tx, rules, after, stations, projected.categoryOf);
+}
+
+async function usualRoutingMoves(
+  tx: Transaction,
+  before: RoutingRules,
+  after: RoutingRules,
+  stations: readonly { id: string; name: string }[],
+  categoryOf?: ReadonlyMap<string, string | null>,
+): Promise<ProductItemsRoutingPreview> {
+  const zones = await activeZones(tx);
+  const zoneList = zones.length ? zones : [{ id: null, name: null }];
+  const moves: RoutingMove[] = [];
+  for (const product of await activeProducts(tx)) {
+    if (product.id !== product.routedId) continue;
+    const facts = rowFacts(product);
+    const next = categoryOf ? { ...facts, categoryId: categoryOf.get(product.id) ?? null } : facts;
+    for (const zone of zoneList) {
+      const { route: from } = chooseMaker(before, facts, zone.id, null);
+      const { route: to, noReplacement } = chooseMaker(after, next, zone.id, null);
+      if (sameRoute(from, to)) continue;
+      moves.push({
+        productId: product.id,
+        productName: product.name,
+        zoneId: zone.id,
+        zoneName: zone.name,
+        from,
+        to,
+        toNoReplacement: noReplacement,
+        periodIds: null,
+      });
+    }
+  }
   return {
     moves,
+    zoneCount: zones.length,
     stations: stations.map(({ id, name }) => ({ id, name })),
-    periods: periods.map(({ id, name, departmentName }) => ({ id, name, departmentName })),
+    periods: [],
   };
 }
 
@@ -584,7 +607,6 @@ async function compareRoutingChange(
   after: RoutingRules,
   productsToCheck: readonly PreviewProduct[],
   reach: ChangeReach,
-  afterFacts: (row: PreviewProduct) => ProductFacts = rowFacts,
 ): Promise<RoutingMove[]> {
   const zones = await activeZones(tx);
   const zoneList = (zones.length ? zones : [{ id: null, name: null }]).filter((zone) =>
@@ -604,7 +626,7 @@ async function compareRoutingChange(
       for (const zone of inZones) {
         const previous = chooseMaker(before, facts, zone.id, null);
         const from = previous.route;
-        const next = chooseMaker(after, afterFacts(product), zone.id, null);
+        const next = chooseMaker(after, facts, zone.id, null);
         const to = next.route;
         dishChoices.set(choiceKey(product.id, zone.id), { before: previous, after: next });
         if (!sameRoute(from, to) || previous.noReplacement !== next.noReplacement)
@@ -623,15 +645,7 @@ async function compareRoutingChange(
       }
     }
     moves.push(
-      ...extraMoves(
-        { before, after },
-        productsToCheck,
-        offers,
-        inZones,
-        reach,
-        dishChoices,
-        afterFacts,
-      ),
+      ...extraMoves({ before, after }, productsToCheck, offers, inZones, reach, dishChoices),
     );
     return moves;
   };
@@ -639,17 +653,12 @@ async function compareRoutingChange(
     ...move,
     periodIds: null,
   }));
-  const timedPeriods = await periodsDeciding(
-    tx,
-    [rules, after],
-    {
-      productsToCheck,
-      offers,
-      zoneList,
-      reach,
-    },
-    afterFacts,
-  );
+  const timedPeriods = await periodsDeciding(tx, [rules, after], {
+    productsToCheck,
+    offers,
+    zoneList,
+    reach,
+  });
   const sameKey = (move: Omit<RoutingMove, "periodIds">) =>
     JSON.stringify([
       move.productId,
@@ -701,7 +710,6 @@ async function periodsDeciding(
     zoneList: readonly { id: string | null; name: string | null }[];
     reach: ChangeReach;
   },
-  afterFacts: (row: PreviewProduct) => ProductFacts = rowFacts,
 ): Promise<{ id: string; inZones: { id: string | null; name: string | null }[] }[]> {
   if (!states.some((state) => state.cellPeriods !== undefined && state.cellPeriods.size > 0))
     return [];
@@ -728,13 +736,12 @@ async function periodsDeciding(
     const departmentId = zone.id === null ? undefined : zoneDepartment.get(zone.id);
     if (departmentId === undefined) continue;
     for (const facts of compared.values())
-      for (const [index, state] of states.entries()) {
-        const inState = index === 0 ? facts : afterFacts(byId.get(facts.productId)!);
+      for (const state of states) {
         const { decidedBy } = selectRoutingCell(
           state,
-          { kind: "product", productId: inState.routedProductId },
+          { kind: "product", productId: facts.routedProductId },
           zone.id,
-          inState.categoryId,
+          facts.categoryId,
         );
         if (decidedBy?.kind !== "cell") continue;
         for (const periodId of state.cellPeriods?.get(cellKey(decidedBy.address))?.keys() ?? [])
@@ -851,7 +858,6 @@ function extraMoves(
   zones: readonly { id: string | null; name: string | null }[],
   reach: ChangeReach,
   dishChoices: Map<string, { before: MakerChoice; after: MakerChoice }>,
-  afterFacts: (row: PreviewProduct) => ProductFacts = rowFacts,
 ): Omit<RoutingMove, "periodIds">[] {
   // Every Active product is a dish here, so an Inactive extra, which cannot be picked whatever a
   // published menu still lists, is not found.
@@ -894,7 +900,7 @@ function extraMoves(
         if (!inZones.has(zone.id)) continue;
         const dishChoice = choiceBeside(dishFacts, zone.id);
         const from = placeIn(rules.before, dishChoice.before, facts, zone.id);
-        const to = placeIn(rules.after, dishChoice.after, afterFacts(extra), zone.id);
+        const to = placeIn(rules.after, dishChoice.after, facts, zone.id);
         if ((from.follows && to.follows) || sameRoute(from.target, to.target)) continue;
         moves.push({
           productId: extra.id,

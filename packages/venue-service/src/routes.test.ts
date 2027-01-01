@@ -4288,6 +4288,7 @@ describe("folder routing preview route", () => {
     const response = await send(f.app, "POST", path, f.managerCookie, change);
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
+      zoneCount: 1,
       moves: [],
       stations: [{ id: f.stationId, name: "Terrace bar" }],
       periods: [],
