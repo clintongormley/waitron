@@ -302,7 +302,6 @@ export class CustomerMenuPage extends LitElement {
     else if (response) applyRefusal(this, this.#basket, response, text);
     void this.#showDetail({ kind: "basket", name: text.yourOrder! });
   }
-
   sendDish?: (request: guest.DishRequest) => void;
   @state() private edit?: guest.DishEdit;
   @state() private progress?: guest.DishProgress;
@@ -457,6 +456,7 @@ export class CustomerMenuPage extends LitElement {
         "",
       );
     }
+    if (member.kind === "basket" && this.table) this.#basket?.cancelCheck();
     void this.#showDetail(member, button, event.detail === 0);
   }
 
@@ -718,7 +718,7 @@ export class CustomerMenuPage extends LitElement {
       table && !target ? undefined : this.orderPass,
       this.lostTime ? undefined : this.collectionAt,
       timing,
-      this.isConnected ? target : undefined,
+      this.isConnected && !this.edit ? target : undefined,
       this.table,
       this.orderRefusal,
     );
