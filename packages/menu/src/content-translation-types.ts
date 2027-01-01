@@ -1,3 +1,4 @@
+import type { ContentSuggestionView } from "./content-suggestion-types.js";
 import type { ContentLanguages, ModuleTranslationKind, TranslationGapKind } from "@waitron/shared";
 
 /** The most UTF-8 bytes the save route takes in one name. */
@@ -61,6 +62,7 @@ export interface TranslationCellPage {
   cells: TranslationCell[];
 }
 export interface TranslationItemPage {
+  offers?: ContentSuggestionView[];
   kinds?: readonly TranslationGapKind[];
   config: ContentLanguages;
   required: string[];

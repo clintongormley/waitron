@@ -86,38 +86,39 @@ it("opens with every field of the variant it was given", async () => {
   expect(field(el, "available").checked).toBe(true);
   expect(field(el, "kitchenName").value).toBe("1/2 PRT");
   expect(field(el, "customerName-es").value).toBe("Half serving");
-  expect(field(el, "customerName-en").value).toBe("Half portion");
+  expect(field(el, "customerName-en")).toBeNull();
+  expect(el.shadowRoot!.querySelector("dl.customerName dd")!.textContent!.trim()).toBe(
+    "Half portion",
+  );
   expect(el.shadowRoot!.querySelector("dashboard-image-upload")!.image).toBe("half.png");
 });
 
 const nameHints = (el: VariantForm) =>
-  ["kitchenName", "customerName-es", "customerName-en"].map(
-    (name) => field(el, name).inherited?.value ?? "",
-  );
+  ["kitchenName", "customerName-es"].map((name) => field(el, name).inherited?.value ?? "");
 
 it("hints a new variant's blank names with what they fall back to, as its name is typed", async () => {
   const el = await mountForm();
-  expect(nameHints(el)).toEqual(["", "", ""]);
+  expect(nameHints(el)).toEqual(["", ""]);
   await change(el, "name", "Large");
-  expect(nameHints(el)).toEqual(["Large", "Large", "Large"]);
+  expect(nameHints(el)).toEqual(["Large", "Large"]);
   await change(el, "customerName-es", "Large serving");
-  expect(nameHints(el)).toEqual(["Large", "Large", "Large serving"]);
+  expect(nameHints(el)).toEqual(["Large", "Large"]);
 });
 
 it("hints an existing variant's blank names with its own name", async () => {
   const el = await mountForm({ value: { ...halfPortion, customerName: null, kitchenName: null } });
-  expect(nameHints(el)).toEqual(["Half", "Half", "Half"]);
+  expect(nameHints(el)).toEqual(["Half", "Half"]);
 });
 
 it("never hints a customer-facing name with the kitchen name, which keeps its own text", async () => {
   const el = await mountForm({ value: { ...halfPortion, customerName: null } });
   expect(field(el, "kitchenName").value).toBe("1/2 PRT");
-  expect(nameHints(el).slice(1)).toEqual(["Half", "Half"]);
+  expect(nameHints(el).slice(1)).toEqual(["Half"]);
   await change(el, "customerName-es", "Half serving");
-  expect(nameHints(el).slice(1)).toEqual(["Half", "Half serving"]);
+  expect(nameHints(el).slice(1)).toEqual(["Half"]);
   await change(el, "kitchenName", "HALF");
   expect(field(el, "kitchenName").value).toBe("HALF");
-  expect(nameHints(el).slice(1)).toEqual(["Half", "Half serving"]);
+  expect(nameHints(el).slice(1)).toEqual(["Half"]);
 });
 
 it("marks the name as required and leaves the price and the optional names unmarked", async () => {
@@ -206,6 +207,11 @@ it.each([
         productName: "Tortilla",
       });
       expect((await headingOf(el)).textContent).toBe(heading);
+      await change(el, "name", "Half");
+      const edit = t("content_languages.edit_translations");
+      await page.getByRole("button", { name: edit }).click({ timeout: 2000 });
+      const kind = t("content_gaps.kind_variant");
+      expect(page.getByText(kind, { exact: true }).elements()).toHaveLength(1);
     } finally {
       setLocale("es-ES");
     }
@@ -309,7 +315,17 @@ it("emits the edited variant, keeping its id and folding blank optional text to 
   await change(el, "available", false);
   await change(el, "kitchenName", "  ");
   await change(el, "customerName-es", "Full serving");
-  await change(el, "customerName-en", "   ");
+  await page
+    .getByRole("button", { name: t("content_languages.edit_translations") })
+    .click({ timeout: 2000 });
+  const fields = el
+    .shadowRoot!.querySelector("dashboard-form-translations")!
+    .shadowRoot!.querySelector("dashboard-content-translation-window")!.shadowRoot!;
+  expect(fields.querySelector("wt-textarea")).toBeNull();
+  const second = fields.querySelectorAll("wt-input")[1]!;
+  await userEvent.fill(second.shadowRoot!.querySelector("input")!, "   ");
+  expect(second.inherited?.value).toBe("Full serving");
+  await page.getByRole("button", { name: t("action.done"), exact: true }).click({ timeout: 2000 });
   await click(el, "variant-save");
   const event = submit.mock.calls[0]![0] as CustomEvent<{ value: ProductEditorVariant }>;
   expect(event.detail.value).toEqual({

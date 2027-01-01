@@ -2668,6 +2668,27 @@ How a form, its fields and its buttons look, and what they say, is in DESIGN.md:
 [Pop-ups, sheets and dialogs](../../DESIGN.md#pop-ups-sheets-and-dialogs). The rulebook wins where
 they disagree.
 
+When you use `dashboard-content-translation-window` for one item, pass `descriptions` as a
+language-to-text map. Use `{}` for blank descriptions and omit the property for names alone.
+For a variant, pass `parentDescriptions` for hints while every description is blank.
+Listen on the window for `description-change`. Its `detail` holds the new map, separate
+from the name edits in `TranslationDrafts`.
+
+Use `translatedField` from `widgets/form-translations.ts` with `translationActionStyles`
+to edit the first language and list the others under it. Pass the staff name for a
+customer name. Pass the translation read as the last argument to mark names whose
+saved source has changed. For a description, pass the parent’s descriptions (if any) and a
+function that reads the draft’s current descriptions. Give the field context an
+`error` function keyed by field and language, such as `description-en`.
+
+When you open translations from a form, mount `dashboard-form-translations` for that
+opening. Pass the language configuration, item, waiting offers and current form values.
+Omit `description` when the form edits names alone, as in the nested variant editor.
+For a new product or variant, pass its kind and an empty item id. The dialog uses `fieldsOnly` to omit the link
+back to the editor. On **Done**, put the returned names, descriptions and any
+`reviewedNames` into your draft. Remove the dialog on **Done** or **Cancel**.
+The form owns **Save**.
+
 For editable rows such as the zones on Department details, line up the fields and actions
 across rows. On a phone, keep the action beside the name and put Service below it. Wrap a
 refusal under its field. Add an empty row without choosing a service and focus its name.

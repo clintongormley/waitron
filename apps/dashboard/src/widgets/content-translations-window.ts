@@ -23,7 +23,7 @@ import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-button.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { leftToBrowser, setMenuAddress } from "../navigation.js";
-import { inheritedValue } from "./form-fields.js";
+import { descriptionHint, inheritedValue, optionalTextFields } from "./form-fields.js";
 import type { TranslationDrafts } from "./content-translations-model.js";
 
 export function languageWindow(
@@ -162,7 +162,7 @@ export class ContentTranslationWindow extends LitElement {
         align-items: center;
         gap: var(--wt-space-3);
       }
-      :host([width="desktop"]) .row:has(.item-link) {
+      :host([width="desktop"]) .row:has(.fields.review) {
         display: grid;
         grid-template-columns: minmax(0, auto) minmax(35%, 1fr);
         column-gap: var(--wt-space-3);
@@ -186,7 +186,7 @@ export class ContentTranslationWindow extends LitElement {
       .item-details span {
         font-size: var(--wt-font-size-sm);
       }
-      .row:has(.item-link) {
+      .row:has(.fields.review) {
         border-block-end: 0;
       }
       .fields.review .language {
@@ -227,6 +227,9 @@ export class ContentTranslationWindow extends LitElement {
       }
     `,
   ];
+  @property({ type: Boolean }) fieldsOnly = false;
+  @property({ attribute: false }) descriptions?: Record<string, string>;
+  @property({ attribute: false }) parentDescriptions?: Record<string, string> | null;
   @property({ attribute: false }) rows: readonly TranslationItem[] = [];
   @property({ attribute: false }) languages: readonly string[] = [];
   @property({ attribute: false }) actions?: HTMLElementTagNameMap["wt-form-actions"] | null;
@@ -428,24 +431,28 @@ export class ContentTranslationWindow extends LitElement {
           aria-label=${row.parent ? `${row.parent.name} › ${row.name}` : row.name}
         >
           ${this.drafts.reviewing ? nothing : html`<p class="name">${row.parent ? `${row.parent.name} › ${row.name}` : row.name}</p>`}
-          <a
-            class=${this.drafts.reviewing ? "item-link" : nothing}
-            href=${translationEditorHref(row)}
-            aria-label=${`${this.main ? `${t(`content_gaps.kind_${row.kind}`)} · ` : ""}${fill("content_gaps.open_named", { name: row.parent && row.parent.name !== row.name ? `${row.parent.name} › ${row.name}` : row.name })}`}
-            @click=${(event: MouseEvent) => {
-              if ((row.kind !== "product" && row.kind !== "variant") || leftToBrowser(event))
-                return;
-              event.preventDefault();
-              this.dispatchEvent(
-                new CustomEvent("translation-open", {
-                  detail: { row },
-                  bubbles: true,
-                  composed: true,
-                }),
-              );
-            }}
-            >${this.drafts.reviewing ? row.name : this.main ? t(`content_gaps.kind_${row.kind}`) : t("content_gaps.open")}</a
-          >
+          ${
+            this.fieldsOnly
+              ? nothing
+              : html`<a
+                  class=${this.drafts.reviewing ? "item-link" : nothing}
+                  href=${translationEditorHref(row)}
+                  aria-label=${`${this.main ? `${t(`content_gaps.kind_${row.kind}`)} · ` : ""}${fill("content_gaps.open_named", { name: row.parent && row.parent.name !== row.name ? `${row.parent.name} › ${row.name}` : row.name })}`}
+                  @click=${(event: MouseEvent) => {
+                    if ((row.kind !== "product" && row.kind !== "variant") || leftToBrowser(event))
+                      return;
+                    event.preventDefault();
+                    this.dispatchEvent(
+                      new CustomEvent("translation-open", {
+                        detail: { row },
+                        bubbles: true,
+                        composed: true,
+                      }),
+                    );
+                  }}
+                  >${this.drafts.reviewing ? row.name : this.main ? t(`content_gaps.kind_${row.kind}`) : t("content_gaps.open")}</a
+                >`
+          }
           ${
             this.drafts.reviewing
               ? html`<div class="item-details">
@@ -615,6 +622,29 @@ export class ContentTranslationWindow extends LitElement {
                               }`;
                           },
                         )
+                  }
+                  ${
+                    this.descriptions
+                      ? optionalTextFields(
+                          { locales: [language], busy: this.disabled, error: () => "" },
+                          "description",
+                          t("editor.description"),
+                          this.descriptions,
+                          (value) => {
+                            this.descriptions = value;
+                            this.dispatchEvent(
+                              new CustomEvent("description-change", { detail: value }),
+                            );
+                          },
+                          descriptionHint(
+                            this.descriptions,
+                            this.parentDescriptions,
+                            this.drafts.defaultLanguage,
+                          ),
+                          undefined,
+                          { omitLanguage: true, textarea: { readValue: () => this.descriptions! } },
+                        )
+                      : nothing
                   }
                 </div>`,
             )}

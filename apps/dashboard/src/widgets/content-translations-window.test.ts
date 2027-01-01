@@ -851,3 +851,40 @@ it("uses the pack's short name on a translation field", async () => {
   await fieldsReady(el);
   expect(field(el, language).label).toBe("Valenciano");
 });
+
+it("keeps multiline descriptions in the window draft and inherits the parent only until the variant has its own", async () => {
+  const config = { defaultLanguage: "es", languages: ["es", "en"] };
+  const row: TranslationItem = {
+    kind: "variant",
+    id: "small",
+    name: "Small",
+    owners: { kind: "variant", parentId: "cup" },
+    cells: config.languages.map((language) => cell({ kind: "variant", id: "small", language })),
+  };
+  const drafts = new TranslationDrafts(config, row.cells, []);
+  const original = {};
+  const { el } = await mountWidget<ContentTranslationWindow>(
+    "dashboard-content-translation-window",
+    {
+      rows: [row],
+      languages: config.languages,
+      drafts,
+      descriptions: original,
+      parentDescriptions: { es: "Parent", en: "Parent English" },
+    },
+  );
+  const areas = [...el.shadowRoot!.querySelectorAll("wt-textarea")];
+  expect(areas).toHaveLength(2);
+  const [main, english] = areas;
+  expect(english!.inherited?.value).toBe("Parent English");
+  let changes = 0;
+  el.addEventListener("description-change", () => changes++);
+  await userEvent.fill(main!.shadowRoot!.querySelector("textarea")!, "Small\nwith milk");
+  await el.updateComplete;
+  expect(english!.inherited?.value).toBe("Small\nwith milk");
+  await userEvent.fill(english!.shadowRoot!.querySelector("textarea")!, "Small cup");
+  expect(el.descriptions).toEqual({ es: "Small\nwith milk", en: "Small cup" });
+  expect(original).toEqual({});
+  expect(drafts.submission().edits).toEqual([]);
+  expect(changes).toBeGreaterThanOrEqual(2);
+});

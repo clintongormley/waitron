@@ -1,3 +1,13 @@
+import { deepActiveElement } from "@waitron/ui/src/tabbable.js";
+import {
+  productTranslations,
+  readProductTranslations,
+  translationAction,
+  translationsChanged,
+  translationActionStyles,
+  translatedField,
+  type TranslationRead,
+} from "./form-translations.js";
 import {
   comparableDeclarations,
   declarationWarning,
@@ -75,12 +85,9 @@ import {
 } from "./classification-fields.js";
 import { menuColourField, menuColourUsers } from "./menu-colour-choices.js";
 import {
-  defaultLanguageHint,
-  languageText,
   inheritedValue,
   namesLine,
-  nonBlankNames,
-  optionalTextFields,
+  translations,
   priceLabel,
   switchField,
   textField,
@@ -135,16 +142,12 @@ const CREATE_OPTION_LIST = "create-options";
 
 const EDIT_COURSES = "edit-courses";
 
-/** Keep the kind labels consistent with the Extras and Options pages so a list is called the
- * same thing wherever it is named. */
 const KIND_TITLE = { extras: "extras.title", options: "options.title" } as const;
 
 function kindLabel(name: string, kind: ProductModifierRef["kind"]): string {
   return `${name}${SUMMARY_SEPARATOR}${t(KIND_TITLE[kind])}`;
 }
 
-/** Which field names the folding section holds, as PREFIXES. A section holding a validation
- * error cannot stay collapsed, and this is what its `has-error` is computed from. */
 const SECTION_FIELDS = {
   details: [
     "kitchen-name",
@@ -158,13 +161,7 @@ const SECTION_FIELDS = {
 } as const;
 type SectionName = keyof typeof SECTION_FIELDS;
 
-/**
- * The field names the SERVER uses when it rejects a product body
- * (`packages/menu/src/product-editor-input.ts`), mapped onto this editor's field names, or a
- * key only the message above Save shows. A value ending in "-" names a translated field: the server
- * names such a field once for all of its languages, so there is no single language to point at and
- * the default content language's input is used.
- */
+/** The server names a whole translation map, so show its refusal on the main language. */
 const SERVER_FIELDS: Record<string, string> = {
   name: "name",
   customerName: "customer-name-",
@@ -181,16 +178,10 @@ const SERVER_FIELDS: Record<string, string> = {
   courseId: "product-course",
 };
 
-/**
- * The editor field a rejected product write's `field` belongs to, or null when this editor cannot
- * show it. A key with no input of its own (`active`) is shown in the message above Save alone.
- */
 export function productEditorField(field: string, defaultLanguage: string): string | null {
   const variant = /^variants\.(\d+)\.(name|unitPrice|active)$/.exec(field);
   if (variant) return `variant-${variant[1]}-${variant[2] === "unitPrice" ? "price" : variant[2]}`;
-  // A refused attachment (`modifiers.<n>.id`, thrown by packages/menu/src/product-modifiers.ts
-  // when a list was deleted or is named twice) points at the Extras and options group's one control,
-  // whatever position it names: the attached rows are a table with no input of their own.
+  // Attached rows have no input of their own.
   if (/^modifiers\.\d+\.id$/.test(field)) return "modifier";
   const mapped = SERVER_FIELDS[field];
   if (mapped === undefined) return null;
@@ -199,8 +190,6 @@ export function productEditorField(field: string, defaultLanguage: string): stri
 
 const VARIANT_KEY = /^variant-(\d+)-(?:name|price|active)$/;
 
-/** The error key a change to each draft field answers, so a refusal of that field goes once the
- * operator has changed it. A translated field's key is its prefix, completed per language. */
 const DRAFT_ERROR_KEYS: Partial<Record<keyof ProductEditorDraft, string>> = {
   name: "name",
   customerName: "customer-name-",
@@ -249,6 +238,7 @@ export class ProductEditor extends LitElement {
 
   static override styles = [
     productWarningStyles,
+    translationActionStyles,
     firstReadNoticeStyles,
     baseStyles,
     fieldFeedbackStyles,
@@ -439,6 +429,18 @@ export class ProductEditor extends LitElement {
   ) => string | null;
   @property({ attribute: false }) variantId: string | null = null;
   readonly #variantSelection = new ProductVariantSelection(this);
+  @state() private translationPage?: TranslationRead;
+  @state() private translationsOpen = false;
+  @state() private translationsStaged = false;
+
+  private async loadTranslations() {
+    const generation = this.generation;
+    const pending = this.open && readProductTranslations(this.api, this.locales, this.draft);
+    this.translationPage = pending ? null : undefined;
+    if (!pending) return;
+    const page = await pending;
+    if (generation === this.generation) this.translationPage = page;
+  }
   @state() private variantOpen = false;
   @state() private variantIndex: number | null = null;
   #detailsStartOpen = false;
@@ -508,7 +510,10 @@ export class ProductEditor extends LitElement {
             categoryId: this.newCategoryId,
           };
       this.generation++;
+      this.translationsStaged = false;
+      void this.loadTranslations();
       this.#vatSchedule.reset(this.value);
+      this.translationsOpen = false;
       this.imageOpen = false;
       this.feedback.reset();
       this.submitted = false;
@@ -552,8 +557,6 @@ export class ProductEditor extends LitElement {
     }
     this.#vatSchedule.setToday(this.takeawayVatToday);
     if ((changed.has("busy") && !this.busy) || changed.has("fieldErrors")) this.submitted = false;
-    // A field error the SERVER reported is surfaced the same way a local one is: its section opens
-    // and focus goes to it, so a rejected save never hides its reason behind a folded header.
     if (changed.has("fieldErrors")) {
       this.feedback.newRefusal();
       // A refused unit opens the chooser once, so its message is on screen beside the dropdown.
@@ -576,7 +579,6 @@ export class ProductEditor extends LitElement {
     this.#focusField = null;
     void this.focusField(name);
   }
-  /** Wait for a folded section to show its field before focusing it. */
   async focusField(name: string): Promise<void> {
     await this.updateComplete;
     if (name === "product-color") {
@@ -609,7 +611,6 @@ export class ProductEditor extends LitElement {
     field.focus();
   }
 
-  /** The photo control has no input of its own; its button is where a refused photo puts focus. */
   private async focusImage(): Promise<void> {
     const appearance = this.shadowRoot?.querySelector("dashboard-product-appearance");
     await appearance?.focusImage();
@@ -632,7 +633,13 @@ export class ProductEditor extends LitElement {
     return this.busy || this.windowOpen;
   }
   private get windowOpen() {
-    return this.childOpen || this.imageOpen || this.variantOpen || this.#vatSchedule.dialogOpen;
+    return (
+      this.translationsOpen ||
+      this.childOpen ||
+      this.imageOpen ||
+      this.variantOpen ||
+      this.#vatSchedule.dialogOpen
+    );
   }
   private error(name: string) {
     return this.#errorsNow[name] ?? "";
@@ -642,8 +649,6 @@ export class ProductEditor extends LitElement {
       SECTION_FIELDS[section].some((field) => key.startsWith(field)),
     );
   }
-  /** The keys this form shows a message under a field for. A variant's problems are shown on its
-   * row, which `variantRows` covers. */
   private shownFields(): ReadonlySet<string> {
     const keys = [
       "name",
@@ -681,16 +686,8 @@ export class ProductEditor extends LitElement {
     const refresh = this.declarations?.error;
     return { errors, fieldKeys, rows, bottom: refresh ? [message, refresh] : message };
   }
-  /**
-   * The reported problems that belong to a variant ROW, against the variant OBJECT rather than its
-   * position: a reorder rewrites the array without revalidating, so a problem held against an index
-   * would move onto whichever variant landed there and leave the offending one unmarked.
-   *
-   * Editing or toggling a variant replaces its object and so drops its mark, which is right: that
-   * verdict was about the value the row no longer holds.
-   */
+  /** Key by object so a reorder keeps each problem with its variant. */
   #variantProblems = new Map<EditorVariant, string>();
-  /** The refusal keys held against a variant row; a key naming no variant stays a form message. */
   #variantRefusalKeys: ReadonlySet<string> = new Set();
   private recordVariantProblems(): void {
     const problems = new Map<EditorVariant, string>();
@@ -705,7 +702,6 @@ export class ProductEditor extends LitElement {
     this.#variantProblems = problems;
     this.#variantRefusalKeys = keys;
   }
-  /** The form's own checks run on the variants as they now stand, so they follow a reorder. */
   private variantRows(local: Record<string, string>): Record<number, string> {
     const rows: Record<number, string> = {};
     this.draft.variants.forEach((variant, index) => {
@@ -717,10 +713,6 @@ export class ProductEditor extends LitElement {
     });
     return rows;
   }
-  private get language() {
-    return this.locales[0] ?? "en";
-  }
-  /** The parent's values, on a variant's own page; null on a product of its own. */
   private get inherited() {
     return this.value?.inherited ?? null;
   }
@@ -822,7 +814,6 @@ export class ProductEditor extends LitElement {
       new CustomEvent("wt-create-related", { detail: { kind }, bubbles: true, composed: true }),
     );
   }
-  /** A nested create returns through the composing screen, without reseeding the product. */
   selectRelated(kind: ProductChildKind, id: string): void {
     if (kind === "unit") {
       this.change("unitId", id);
@@ -917,8 +908,10 @@ export class ProductEditor extends LitElement {
     }
     value.name = value.name.trim();
     value.kitchenName = value.kitchenName?.trim() || null;
-    value.customerName = blankToNull(value.customerName);
-    value.description = blankToNull(value.description);
+    value.customerName = translations(value.customerName ?? {});
+    for (const edit of value.reviewedNames?.edits ?? [])
+      edit.text = value.customerName?.[edit.language] ?? null;
+    value.description = translations(value.description ?? {});
     return value;
   }
 
@@ -1266,40 +1259,39 @@ export class ProductEditor extends LitElement {
   }
 
   private renderDescriptors() {
-    const described = Object.keys(nonBlankNames(this.draft.description ?? {}));
-    // Storage inherits a variant's description as one value across every language, so a parent's
-    // text is a hint only while the variant describes itself in none of them.
-    const hintSource =
-      this.inherited === null || described.length
-        ? this.draft.description
-        : this.inherited.description;
-    const descriptionHint = (locale: string) => {
-      if (!hintSource || languageText(this.draft.description ?? {}, locale).trim()) return "";
-      return languageText(hintSource, locale).trim()
-        ? languageText(hintSource, locale)
-        : defaultLanguageHint(hintSource, locale, this.language);
-    };
     return html`<fieldset class="group" data-group="menu">
       <legend class="group-label">${t("editor.group_menu")}</legend>
-      ${optionalTextFields(
+      ${translatedField(
         this.fields(),
         "customer-name",
         t("editor.customer_name"),
         this.draft.customerName ?? {},
         (value) => this.change("customerName", value),
         this.draft.name,
-        this.language,
+        undefined,
+        this.translationPage,
       )}
-      ${optionalTextFields(
+      ${translatedField(
         this.fields(),
         "description",
         t("editor.description"),
         this.draft.description ?? {},
         (value) => this.change("description", value),
-        descriptionHint,
-        undefined,
-        { textarea: { readValue: () => this.draft.description ?? {} } },
+        this.inherited?.description,
+        () => this.draft.description ?? {},
       )}
+      ${
+        this.locales.length > 1
+          ? translationAction(
+              this.translationPage,
+              this.draft,
+              this.suspended && !this.translationsOpen,
+              this.translationsStaged && translationsChanged(this.draft, this.#baseline),
+              () => (this.translationsOpen = true),
+              () => this.loadTranslations(),
+            )
+          : nothing
+      }
     </fieldset>`;
   }
 
@@ -1358,7 +1350,6 @@ export class ProductEditor extends LitElement {
     </fieldset>`;
   }
 
-  /** A variant is ordered as its product is, so it has no ordering of its own. */
   private orderingSummary(): SummaryField[] {
     if (this.inherited || this.draft.ordering === "public") return [];
     return [
@@ -1366,7 +1357,6 @@ export class ProductEditor extends LitElement {
     ];
   }
 
-  /** One row per Details group with something set, each cut after two lines. */
   private detailsSummaryRows(): { fields: SummaryField[]; lines: number }[] {
     return [
       this.kitchenSummary(),
@@ -1454,7 +1444,6 @@ export class ProductEditor extends LitElement {
     ></wt-segmented-control>`;
   }
 
-  /** The unit dropdown and Add unit, drawn only while the chooser is open. */
   private renderUnit() {
     const each = t("editor.unit_chooser_each");
     return html`<wt-combobox
@@ -1966,6 +1955,28 @@ export class ProductEditor extends LitElement {
         >
       </wt-modal>
       ${this.inherited === null ? this.renderUnitChooser() : nothing}
+      ${
+        this.open && this.translationsOpen
+          ? productTranslations(
+              this,
+              this.inherited ? "variant" : "product",
+              this.locales,
+              this.draft,
+              typeof this.translationPage === "object"
+                ? (this.translationPage ?? undefined)
+                : undefined,
+              this.inherited?.description,
+              (value) => {
+                this.translationsStaged = true;
+                this.change("reviewedNames", value.reviewedNames);
+                this.change("customerName", value.customerName);
+                this.change("description", value.description ?? null);
+                this.translationsOpen = false;
+              },
+              () => (this.translationsOpen = false),
+            )
+          : nothing
+      }
       <dashboard-variant-form
         .draftParent=${this}
         .open=${this.variantOpen}
@@ -1985,16 +1996,4 @@ export class ProductEditor extends LitElement {
         }}
       ></dashboard-variant-form>`;
   }
-}
-
-/** A translated field with nothing but blanks in it is absent, not empty text. */
-function blankToNull(value: LocalizedText | null): LocalizedText | null {
-  const kept = nonBlankNames(value ?? {});
-  return Object.keys(kept).length ? kept : null;
-}
-
-function deepActiveElement(): Element | null {
-  let active = document.activeElement;
-  while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
-  return active;
 }

@@ -455,11 +455,19 @@ export async function* offeredSuggestions(
   tx: Transaction,
   settings: TranslationSettings,
   kinds: readonly TranslationGapKind[],
+  target?: TranslationRef,
 ) {
   const rows = await tx
     .select()
     .from(contentSuggestions)
-    .where(and(inArray(contentSuggestions.kind, kinds), isNotNull(contentSuggestions.language)));
+    .where(
+      and(
+        inArray(contentSuggestions.kind, kinds),
+        isNotNull(contentSuggestions.language),
+        target && eq(contentSuggestions.kind, target.kind),
+        target && eq(contentSuggestions.itemId, target.id),
+      ),
+    );
   const groups = groupBy(rows, itemKey);
   for (const batch of batches([...groups.values()])) {
     yield (await projectSuggestions(tx, batch.flat(), settings)).filter((view) => view.offered);

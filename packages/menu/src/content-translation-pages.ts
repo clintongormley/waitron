@@ -243,7 +243,13 @@ export async function listTranslationItems(
     const rows = await tx.execute<ItemRow>(
       sql`select kind, id, name, owner, owner_name, owner_kind from (${namedRows(checked.targets, kinds, settings)})`,
     );
+    const offers = [];
+    if (checked.targets.length === 1) {
+      for await (const batch of offeredSuggestions(tx, settings, kinds, checked.targets[0]!))
+        offers.push(...batch);
+    }
     return {
+      ...(offers.length ? { offers } : {}),
       config: settings.config,
       required: settings.required,
       configuration,

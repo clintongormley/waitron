@@ -211,6 +211,10 @@ export const fieldStyles = css`
     justify-self: start;
     margin-inline-start: var(--wt-space-3);
   }
+  :host([wrap-label]) .field:not([data-compact]) input.field-control + .inherit-cue {
+    align-self: stretch;
+    padding-block-end: var(--wt-space-2);
+  }
   .field-control:autofill {
     background-clip: text;
     -webkit-text-fill-color: var(--wt-color-field-value);

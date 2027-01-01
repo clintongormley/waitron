@@ -144,7 +144,7 @@ nos pedidos recuperados e nos informes de vendas. Usa o nome que lle dades ao pr
 
 En **Detalles** tes outros dous nomes opcionais.
 
-- O **Nome para a clientela**, en **Na carta**, ten un campo por idioma. Nos tíckets e nas facturas
+- O **Nome para a clientela**, en **Na carta**. Nos tíckets e nas facturas
   aparece o do idioma principal, con independencia do idioma de impresión. Se o deixas en branco,
   aparece o do persoal. Os campos rexionais como **Inglés (EUA)** son opcionais. Déixao en branco
   para usar o inglés ou escribe só o que cambie. Comproba os nomes rexionais na lapela **Vista previa**
@@ -158,6 +158,12 @@ Mentres deixes un campo baleiro, verás nel o nome que se usará no seu lugar.
 
 En **Na carta**, escribe unha descrición para a clientela. Podes usar máis de dúas liñas.
 Tamén podes engadir unha foto a carón do nome.
+
+Se usas varios idiomas, escribe aquí o nome e a descrición no idioma principal.
+Debaixo de cada campo podes ler as traducións. Escolle **Edita as traducións** para
+cambialas. Preme **Feito** para volver ao formulario cos cambios. Se editas unha variante
+dentro dun produto, garda primeiro a variante. Preme **Garda** no produto para conservar
+os cambios.
 
 ## Asígnalle unha categoría principal {#category}
 
