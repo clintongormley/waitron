@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { minuteOfServiceDay, rangeInForce, rangeSpan, rangeSpanInDay } from "./service-range.js";
+import {
+  clockAt,
+  minuteOfServiceDay,
+  rangeInForce,
+  rangeSpan,
+  rangeSpanInDay,
+} from "./service-range.js";
 
 const P = "lunch";
 const Q = "afternoon";
@@ -7,6 +13,11 @@ const lunch = { periodId: P, startsAt: "12:00", endsAt: "14:00" };
 const afternoon = { periodId: Q, startsAt: "14:00", endsAt: "03:00" };
 
 describe("service range coordinates", () => {
+  it("wraps minutes on either side of midnight", () => {
+    expect(clockAt(-31, "00:15")).toBe("23:44");
+    expect(clockAt(1445, "23:58")).toBe("00:03");
+  });
+
   it.each([
     ["06:00", "06:00", 0],
     ["05:45", "06:00", 1425],

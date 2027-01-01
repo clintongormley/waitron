@@ -11,6 +11,7 @@ import { readActiveDepartments, readActivePeriods } from "./menu-timetable.js";
 import { readDepartmentSeasonWeeks, readZoneSeasonWeeks } from "./season-weeks.js";
 import { readServiceZones } from "./zone-closed-times.js";
 import { afterPeriod, lastOrderRuns, readLastOrderRouting } from "./last-order-routing.js";
+import { clockAt } from "./service-range.js";
 import { targetKey } from "./routing.js";
 import { rangeSpan, rangeSpanInDay, type ServiceRange, type ClosedRange } from "./service-day.js";
 import { serviceDayWallContext, type ServiceDayContext } from "./service-day-context.js";
@@ -62,12 +63,6 @@ function union(shares: Span[]): Span[] {
   }
   return joined;
 }
-function timeAt(minute: number, cutover: string): string {
-  const [hour, minuteOfHour] = cutover.split(":").map(Number);
-  const clock = (hour! * 60 + minuteOfHour! + minute) % 1440;
-  return `${String(Math.floor(clock / 60)).padStart(2, "0")}:${String(clock % 60).padStart(2, "0")}`;
-}
-
 export async function readPlannedServiceGuides(
   tx: Transaction,
   stationIds: readonly string[],
@@ -199,8 +194,8 @@ export async function readPlannedServiceGuides(
             .flatMap(([periodId, shares]) =>
               union(shares).map(({ start, end }) => ({
                 periodId,
-                startsAt: timeAt(start, current.dayCutover),
-                endsAt: timeAt(end, current.dayCutover),
+                startsAt: clockAt(start, current.dayCutover),
+                endsAt: clockAt(end, current.dayCutover),
               })),
             )
             .sort(

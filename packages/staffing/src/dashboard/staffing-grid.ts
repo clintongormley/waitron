@@ -1,3 +1,4 @@
+import { clockAt } from "@waitron/venue-service/service-range";
 import { formatTimeRange } from "@waitron/shared";
 import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property } from "lit/decorators.js";
@@ -19,7 +20,6 @@ import {
   MAX_BLOCK_MINUTES,
   addBlock,
   initialHours,
-  clockAt,
   copyBlocks,
   deleteBlock,
   drawnSpan,

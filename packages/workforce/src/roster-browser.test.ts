@@ -133,7 +133,7 @@ it("keeps the browser files' runtime imports and re-exports inside the browser e
     "hours-rules.ts": ["@waitron/shared", "hours-types.ts"],
     "service-range.ts": [],
     "hours-types.ts": ["@waitron/shared", "service-day-context.ts"],
-    "service-day-context.ts": ["@waitron/shared"],
+    "service-day-context.ts": ["@waitron/shared", "service-range.ts"],
     "errors.ts": [],
   };
   for (const [file, allowed] of Object.entries(venueFiles))

@@ -1,4 +1,5 @@
 // Browser-safe: the staffing grid edits a day's blocks through these, never in place.
+import { clockAt } from "@waitron/venue-service/service-range";
 import { compareNamedLabels } from "@waitron/shared";
 import { blockSpan, minuteOfServiceDay, type StaffingBlock } from "./slots.js";
 
@@ -58,13 +59,6 @@ export function sameBlocks(
   if (a === null || b === null) return a === b;
   const [x, y] = [a ?? [], b ?? []];
   return x.length === y.length && x.every((block, i) => sameBlock(block, y[i]));
-}
-
-/** The clock time `minute` minutes after the changeover. */
-export function clockAt(minute: number, cutover: string): string {
-  const total =
-    (Number(cutover.slice(0, 2)) * 60 + Number(cutover.slice(3, 5)) + minute) % DAY_MINUTES;
-  return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
 }
 
 function lastStep(cutover: string): number {

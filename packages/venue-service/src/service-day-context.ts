@@ -1,3 +1,4 @@
+import { clockMinutes } from "./service-range.js";
 import {
   businessDayAt,
   businessDayBounds,
@@ -11,7 +12,7 @@ export interface ServiceDayContext {
   endAt: string;
   endMinute: number;
 }
-const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+
 export function serviceDayWallContext(
   clock: BusinessDayClock,
   day: string,
@@ -24,7 +25,7 @@ export function serviceDayWallContext(
     next.getUTCFullYear() > 9999
       ? dayCutover
       : cutoverForBusinessDay(clock, next.toISOString().slice(0, 10));
-  return { dayCutover, endMinute: 1440 + minutes(nextCutover) - minutes(dayCutover) };
+  return { dayCutover, endMinute: 1440 + clockMinutes(nextCutover) - clockMinutes(dayCutover) };
 }
 export function serviceDayContext(clock: BusinessDayClock, day: string): ServiceDayContext {
   return { ...serviceDayWallContext(clock, day), ...businessDayBounds(clock, day) };

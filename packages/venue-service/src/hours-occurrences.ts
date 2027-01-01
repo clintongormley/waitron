@@ -1,6 +1,6 @@
 // Browser-safe: the dashboard loads this, so it must not import `@waitron/reporting`.
 import { addDays } from "./hours-rules.js";
-import { clockMinutes } from "./service-range.js";
+import { clockAt, clockMinutes } from "./service-range.js";
 export { addDays, isLocalDate, weekdayOf } from "./hours-rules.js";
 import type { LocalDate } from "./hours-types.js";
 
@@ -61,8 +61,7 @@ export function serviceMinuteInstant(
 ): Date {
   const offset = offsetMinutes(at.getTime(), timeZone);
   for (let wall = clockMinutes(cutover) + minute; ; wall++) {
-    const ofDay = ((wall % 1440) + 1440) % 1440;
-    const time = `${String(Math.floor(ofDay / 60)).padStart(2, "0")}:${String(ofDay % 60).padStart(2, "0")}`;
+    const time = clockAt(wall, "00:00");
     const occurrences = localTimeOccurrences(
       addDays(businessDay, Math.floor(wall / 1440)),
       time,

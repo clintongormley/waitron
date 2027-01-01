@@ -10,6 +10,12 @@ export function clockMinutes(time: string): number {
   return Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
 }
 
+export function clockAt(step: number, cutover: string): string {
+  const minute = (((clockMinutes(cutover) + step) % 1440) + 1440) % 1440;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${pad(Math.floor(minute / 60))}:${pad(minute % 60)}`;
+}
+
 export function minuteOfServiceDay(time: string, cutover: string): number {
   return (clockMinutes(time) - clockMinutes(cutover) + 1440) % 1440;
 }
