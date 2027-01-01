@@ -739,8 +739,11 @@ export async function readSeasonContracts(
       ordinaryMinutes += annualHours.workedMinutes - annualHours.withoutHoursMinutes - extra;
       balance.totalMinutes += owed.totalMinutes;
       balance.owed.push(...owed.owed);
-      if (annual.some(({ rules }) => rules.fullTime)) {
-        const { allowanceMinutes } = annualHours;
+      const eligible = annual.filter(({ rules }) => rules.fullTime && hasAllowance(rules, country));
+      const last = eligible.at(-1);
+      if (last) {
+        const months = sum(eligible, ({ from, before }) => monthsInYear(year, from, before));
+        const { allowanceMinutes } = yearLimits(last.rules, country, months);
         if (allowanceMinutes) limitMinutes = (limitMinutes ?? 0) + allowanceMinutes;
       }
       const { result, brought } = holidayCalculation(venue, person, run, true).holidaysOf(year);

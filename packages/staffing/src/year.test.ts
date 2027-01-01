@@ -475,6 +475,36 @@ it("prorates the full-time allowance and the part-time contract limit from July"
   });
 });
 
+it("keeps the earlier full-time allowance after switching to part time", async () => {
+  const { ana } = await seedVenueWithStaff(suite.db);
+  const startsOn = "2026-01-01";
+  const [profile] = await suite.db
+    .insert(ruleProfiles)
+    .values({ name: "Bar", nameFolded: "bar" })
+    .returning();
+  const { profileStart } = await withTransaction(suite.db, readCountryWork);
+  const figures = {
+    ...profileStart,
+    fullTimeYearMinutes: 1800 * 60,
+    yearToleranceBasisPoints: 1000,
+    maxAdditionalYearBasisPoints: 2000,
+  };
+  await suite.db.insert(ruleProfileVersions).values({ profileId: profile!.id, startsOn, figures });
+  const [job] = await suite.db
+    .insert(employments)
+    .values({ personId: ana, startDate: startsOn })
+    .returning();
+  const terms = { employmentId: job!.id, profileId: profile!.id };
+  await suite.db.insert(employmentTerms).values([
+    { ...terms, startsOn, fullTime: true, minutesPerWeek: 2400 },
+    { ...terms, startsOn: "2026-07-01", fullTime: false, minutesPerWeek: 1800 },
+  ]);
+  expect((await read(2026)).people[0]).toMatchObject({
+    contractMinutes: (900 + 675) * 60,
+    limitMinutes: (90 + 135) * 60,
+  });
+});
+
 it("keeps the original deadline for time brought forward and distinguishes paid extras", async () => {
   const { ana, marc } = await seedVenueWithStaff(suite.db);
   const startsOn = "2026-01-01";
