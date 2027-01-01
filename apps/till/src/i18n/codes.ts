@@ -1724,16 +1724,12 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
       "Non se pode imprimir, cobrar nin pechar a conta mentres haxa unha devolución en curso do pagamento a conta{invoiceNumber}.",
   },
   "tender.refunded_on_another_box": {
-    "eu-ES":
-      "Beste Waitron zerbitzari batek ordainketa honen itzulketa bat erregistratu du eta ezin da hemen itzuli.",
-    en: "Another box recorded a refund of this payment, so it cannot be refunded here.",
-    es: "Otro servidor registró una devolución de este pago, así que no se puede devolver aquí.",
-    "ca-ES":
-      "Un altre servidor va registrar una devolució d’aquest pagament i no es pot retornar aquí.",
-    "ca-ES-valencia":
-      "Un altre servidor va registrar una devolució d’este pagament i no es pot retornar ací.",
-    "gl-ES":
-      "Outro servidor rexistrou unha devolución deste pagamento e non se pode devolver aquí.",
+    "eu-ES": "Ordainketa honetatik ezin da hemen gehiago itzuli.",
+    en: "No more of this payment can be refunded here.",
+    es: "No se puede devolver aquí más de este pago.",
+    "ca-ES": "Aquí no es pot retornar més d’aquest pagament.",
+    "ca-ES-valencia": "Ací no es pot retornar més d’este pagament.",
+    "gl-ES": "Aquí non se pode devolver máis deste pagamento.",
   },
   "tender.refund_unavailable": {
     "eu-ES": "Ordainketa hau ezin da hemen itzuli.",

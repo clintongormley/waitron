@@ -2316,7 +2316,7 @@ it.each([
 
 it("does not imply the other box's refund succeeded", () => {
   expect(codeMessage("tender.refunded_on_another_box", "en")).toBe(
-    "Another box recorded a refund of this payment, so it cannot be refunded here.",
+    "No more of this payment can be refunded here.",
   );
 });
 
