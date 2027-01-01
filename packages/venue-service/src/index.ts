@@ -111,7 +111,6 @@ export * from "./department-receipts.js";
 
 export {
   readStationDeleteSettings,
-  readStationDeleteRouting,
   clearStationDeleteSettings,
   type StationDeleteImpact,
   type StationDeleteSettings,

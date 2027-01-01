@@ -36,7 +36,12 @@ import {
   readProfileKitchenScreens,
   setProfileKitchenScreens,
 } from "./kitchen-screens.js";
-import { routingAt, routingModel, stationStates } from "./routing-store.js";
+import {
+  readStationDeleteRouting,
+  routingAt,
+  routingModel,
+  stationStates,
+} from "./routing-store.js";
 import {
   setStationToday,
   stationDestinations,
@@ -274,30 +279,23 @@ it("previews the configured destinations after removing the station and its peri
       .set({ active: false })
       .where(eq(kitchenStations.id, offline!.id));
 
-    const preview = await stationDelete.readStationDeleteRouting(tx, f.gone);
-    expect(preview).toHaveLength(4);
-    expect(
-      preview.map(({ names, zones, periods, destination, fromOtherStation }) => [
-        names,
-        zones,
-        periods,
-        destination?.kind,
-        fromOtherStation,
-      ]),
-    ).toEqual(
+    const preview = await readStationDeleteRouting(tx, f.gone);
+    expect(preview.zoneCount).toBe(2);
+    expect(preview.moves).toHaveLength(3);
+    const from = { kind: "station", stationId: f.gone };
+    const to = { kind: "station", stationId: f.home };
+    expect(preview.moves).toEqual(
       expect.arrayContaining([
-        [["Coffee", "Tea"], ["Zone"], [], "station", false],
-        [["Coffee"], ["Terrace"], [], "no_preparation", false],
-        [["Coffee", "Tea"], ["Zone"], ["Lunch"], "station", true],
-        [["Coffee"], ["Terrace"], ["Lunch"], "no_preparation", true],
+        expect.objectContaining({ productId: coffee, zoneId: f.zone, from, to }),
+        expect.objectContaining({ productId: tea, zoneId: f.zone, from, to }),
+        expect.objectContaining({
+          productId: coffee,
+          zoneId: terrace,
+          from,
+          to: { kind: "no_preparation" },
+        }),
       ]),
     );
-    expect(
-      preview.find((route) => route.periods.length === 0 && route.zones[0] === "Zone"),
-    ).toMatchObject({
-      destination: { kind: "station", name: "Default" },
-      source: { kind: "disabled", name: "Offline" },
-    });
 
     await module.clearStationDeleteSettings(tx, f.gone);
     await tx.update(kitchenStations).set({ active: false }).where(eq(kitchenStations.id, f.gone));
@@ -313,7 +311,7 @@ it("previews the configured destinations after removing the station and its peri
   });
 });
 
-it("previews a separately routed extra beside its dish and combines identical moves across zones", async () => {
+it("lists an extra on its own route alone, with and without active zones", async () => {
   await run(async (tx) => {
     const f = await fixture(tx);
     const terrace = await seedZone(tx, { name: "Terrace" });
@@ -336,29 +334,28 @@ it("previews a separately routed extra beside its dish and combines identical mo
       { productId: burger.id, stationId: f.other },
       { productId: cheese.id, stationId: f.gone },
     ]);
-    const everyZone = { zones: [], periods: [], fromOtherStation: false };
-    const expected = [
-      {
-        names: ["Cheese"],
-        ...everyZone,
-        destination: { kind: "station", name: "Default" },
-        source: { kind: "default" },
-      },
-      {
-        names: ["Burger (Cheese)"],
-        ...everyZone,
-        destination: { kind: "station", name: "Survivor" },
-        source: { kind: "product", name: "Burger", zone: null },
-      },
-    ];
-    expect(await stationDelete.readStationDeleteRouting(tx, f.gone)).toEqual(expected);
+    const move = {
+      productId: cheese.id,
+      productName: "Cheese",
+      from: { kind: "station", stationId: f.gone },
+      to: { kind: "station", stationId: f.home },
+    };
+    const preview = await readStationDeleteRouting(tx, f.gone);
+    expect(preview.moves).toHaveLength(2);
+    expect(preview.moves).toEqual(
+      expect.arrayContaining(
+        [f.zone, terrace.id].map((zoneId) => expect.objectContaining({ ...move, zoneId })),
+      ),
+    );
     await tx
       .update(floorZones)
       .set({ active: false })
       .where(inArray(floorZones.id, [f.zone, terrace.id]));
-    expect(await stationDelete.readStationDeleteRouting(tx, f.gone)).toEqual(expected);
+    expect((await readStationDeleteRouting(tx, f.gone)).moves).toMatchObject([
+      { ...move, zoneId: null },
+    ]);
     await stationDelete.clearStationDeleteSettings(tx, f.gone);
-    expect(await stationDelete.readStationDeleteRouting(tx, f.gone)).toEqual([]);
+    expect((await readStationDeleteRouting(tx, f.gone)).moves).toEqual([]);
   });
 });
 
@@ -386,16 +383,19 @@ it("counts matching category names in one zone as one affected zone", async () =
         { productId: product.id, zoneId: f.zone, stationId: f.gone },
       ]);
     }
-    expect(await stationDelete.readStationDeleteRouting(tx, f.gone)).toEqual([
-      {
-        names: ["Specials"],
-        zones: ["Zone"],
-        periods: [],
-        fromOtherStation: false,
-        destination: { kind: "station", name: "Survivor" },
-        source: { kind: "category", name: "Specials", zone: "Zone" },
-      },
-    ]);
+    const preview = await readStationDeleteRouting(tx, f.gone);
+    expect(preview.moves).toHaveLength(2);
+    expect(preview.moves).toEqual(
+      expect.arrayContaining(
+        ["Food special", "Drinks special"].map((productName) =>
+          expect.objectContaining({
+            productName,
+            zoneName: "Zone",
+            to: { kind: "station", stationId: f.other },
+          }),
+        ),
+      ),
+    );
   });
 });
 

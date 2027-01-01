@@ -64,7 +64,6 @@ import {
   readRoutingPeriods,
 } from "./routing-periods.js";
 import { resolveDepartmentService } from "./menu-timetable.js";
-import { groupStationDeleteRoutes } from "./station-delete-routing.js";
 import "./errors.js";
 import type {
   ExtraMakerOutcome,
@@ -442,7 +441,7 @@ async function snapshot(tx: Transaction, businessDay: string | null = null) {
     ...stationRules,
     cellPeriods,
   };
-  return { rules, folders, stations, keyOfCell, periodRows };
+  return { rules, folders, stations };
 }
 
 export async function loadRoutingRules(
@@ -542,63 +541,16 @@ async function usualRoutingMoves(
   };
 }
 
-export async function previewStationRoutingRemoval(
-  tx: Transaction,
-  stationId: string,
-  cellIds: ReadonlySet<string>,
-  periodIds: ReadonlySet<string>,
-) {
-  const { rules, folders, stations, keyOfCell, periodRows } = await snapshot(tx);
-  const removedCells = new Set([...cellIds].map((id) => keyOfCell.get(id)));
-  const cellPeriods = new Map<string, Map<string, RouteTarget>>();
-  for (const row of periodRows) {
-    if (periodIds.has(row.id)) continue;
-    const key = keyOfCell.get(row.cellId)!;
-    const lines = cellPeriods.get(key) ?? new Map();
-    lines.set(row.periodId, readTarget(row));
-    cellPeriods.set(key, lines);
-  }
+export async function readStationDeleteRouting(tx: Transaction, stationId: string) {
+  const { rules, stations } = await snapshot(tx);
   const after: RoutingRules = {
     ...rules,
     activeStationIds: new Set([...rules.activeStationIds].filter((id) => id !== stationId)),
-    cells: Object.freeze(rules.cells.filter((cell) => !removedCells.has(cellKey(cell)))),
-    cellPeriods,
+    cells: rules.cells.filter(
+      ({ target }) => target.kind !== "station" || target.stationId !== stationId,
+    ),
   };
-  const products = await activeProducts(tx);
-  const moves = await compareRoutingChange(tx, rules, after, products, {
-    reachesZone: () => true,
-    covers: () => true,
-  });
-  const periods = await readPeriods(tx, [
-    ...new Set(moves.flatMap((move) => move.periodIds ?? [])),
-  ]);
-  const zoneRows = await activeZones(tx);
-  const byId = new Map(products.map((product) => [product.id, product]));
-  const byPeriod = new Map(periods.map((period) => [period.id, during(after, period.id)]));
-  return groupStationDeleteRoutes({
-    stationId,
-    moves,
-    products,
-    folders,
-    stations,
-    periods,
-    zones: zoneRows,
-    source: (move, periodId) => {
-      const state = byPeriod.get(periodId ?? "") ?? after;
-      const dish = chooseMaker(
-        state,
-        rowFacts(byId.get(move.dish?.productId ?? move.productId)!),
-        move.zoneId,
-        null,
-      );
-      const extra =
-        move.dish &&
-        chooseExtraMakerBeside(state, dish, rowFacts(byId.get(move.productId)!), move.zoneId, null);
-      const choice = extra?.outcome.kind === "made" ? extra : dish;
-      const disabled = choice.fallbacks[0]?.stationId;
-      return disabled === undefined ? choice.decidedBy : { kind: "disabled", stationId: disabled };
-    },
-  });
+  return usualRoutingMoves(tx, rules, after, stations);
 }
 
 async function compareRoutingChange(

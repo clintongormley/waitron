@@ -2,6 +2,7 @@ import { RetryFocus } from "./retry-focus.js";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
 import {
+  routingMoveList,
   routingPreviewTable,
   routingPreviewStyles,
   previewFrom,
@@ -1359,7 +1360,13 @@ export class PrepStationsScreen extends LitElement {
           if (identity === this.#stationActionIdentity && !this.stationAction?.busy)
             this.#closeStationAction();
         }}
-      ></wt-delete-dialog>`,
+      >
+        ${
+          action.impact?.routes?.moves.length && !action.impact.refusals.length
+            ? html`<div slot="station-moves">${routingMoveList(action.impact.routes)}</div>`
+            : nothing
+        }
+      </wt-delete-dialog>`,
     );
   }
   override render() {

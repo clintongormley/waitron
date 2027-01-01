@@ -4,7 +4,6 @@ import { encodePathSegment } from "@waitron/ui";
 import type { DeleteDialogSummaryCopy } from "@waitron/ui";
 import { codeOf } from "@waitron/dashboard-kit";
 import type { StationDeleteImpact } from "../station-delete-settings.js";
-import type { StationDeleteRoute } from "../station-delete-routing.js";
 import { DEFAULT_ROUTE_ADDRESS } from "../routing-types.js";
 import { format } from "./hours-view.js";
 import { listOf, nameListParts } from "./painter-labels.js";
@@ -20,51 +19,6 @@ function withLinks(key: Parameters<typeof t>[0], values: Record<string, string |
   return html`${t(key)
     .split(/\{(\w+)\}/)
     .map((part, index) => (index % 2 === 0 ? part : values[part]))}`;
-}
-
-function routeLine(route: StationDeleteRoute) {
-  const { names, zones, periods, source, destination } = route;
-  const label =
-    names.length <= 4
-      ? listOf(names)
-      : format("prep.delete_more_names", {
-          names: names.slice(0, 4).join(", "),
-          count: String(names.length - 4),
-        });
-  const place =
-    zones.length > 0
-      ? format("prep.delete_routes_in", { names: label, zones: listOf(zones) })
-      : label;
-  const when =
-    periods.length === 0
-      ? ""
-      : format(route.fromOtherStation ? "prep.delete_route_removed_at" : "prep.delete_route_at", {
-          periods: listOf(periods),
-        });
-  const dishes = `${when}${place}`;
-  if (destination === null) return format("prep.delete_routes_ask", { dishes });
-  if (destination.kind === "no_preparation")
-    return format("prep.delete_routes_no_prep", { dishes });
-  let reason = t("routing.editor_reason_default");
-  if (source?.kind === "disabled") {
-    reason = format("routing.editor_reason_disabled", { station: source.name });
-  } else if (source && source.kind !== "default") {
-    const row =
-      source.name ??
-      t(source.kind === "no_category" ? "routing.no_category" : "routing.all_categories");
-    reason =
-      source.zone === null
-        ? format(
-            names.includes(row) ? "routing.editor_reason_every" : "routing.editor_reason_category",
-            { row },
-          )
-        : format("routing.editor_reason_category_zone", { row, zone: source.zone });
-  }
-  return withLinks(names.length === 1 ? "prep.delete_route_one" : "prep.delete_route_many", {
-    dishes,
-    station: html`<strong>${destination.name}</strong>`,
-    reason,
-  });
 }
 
 function workLine(item: DeleteImpactItem) {
@@ -129,7 +83,8 @@ export function stationDeleteCopy(
     },
     summary: (impact) => {
       if (impact.refusals.length) return { sentence: "", ends: [] };
-      const paragraphs = (preview?.routes ?? []).map(routeLine);
+      const paragraphs: (string | TemplateResult)[] = [];
+      if (preview?.routes?.moves.length) paragraphs.push(html`<slot name="station-moves"></slot>`);
       const settings: string[] = [];
       const work: string[] = [];
       let roles = "";
