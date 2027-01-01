@@ -18,8 +18,7 @@ attendance/commands/:commandId attendance/day attendance/export attendance/hours
 attendance/lookups attendance/month-close attendance/queue attendance/totals/:personId bookings bookings/:id
 bookings/:id/payment-delivery bookings/departments/:departmentId/paint/seasons/:id bookings/departments/:departmentId/paint/special-days/:id
 bookings/departments/:departmentId/profiles bookings/departments/:departmentId/settings bookings/pauses
-categories
-categories/:id cloud/billing cloud/customer-menu cloud/emergency cloud/emergency/people
+categories cloud/billing cloud/customer-menu cloud/emergency cloud/emergency/people
 cloud/outside-dashboard/mail cloud/status content-language-rules content-languages content-suggestions content-translation-gaps
 content-translations content-translations/cells content-translations/references contracts contracts/:personId
 courses courses/:id/delete-impact
@@ -33,8 +32,8 @@ me/personal-data/export me/schedule/absences me/schedule/shifts me/schedule/swap
 media/fonts/:file menu-settings menus menus/:id/customer-preview menus/:id/customer-settings
 menus/:id/customer-style menus/:id/delete-impact menus/:id/home menus/:id/live menus/:id/preview
 menus/:id/publications menus/:id/read menus/:id/set-menu menus/:id/status menus/:id/structure
-menus/status menus/structures modifiers/extras modifiers/extras/:id
-modifiers/extras/:id/dependants modifiers/options modifiers/options/:id
+menus/status menus/structures modifiers/extras
+modifiers/extras/:id/dependants modifiers/options
 modifiers/options/:id/dependants modules orders orders/:id orders/:id/money orders/printers
 orders/staff page-printers page-printers/:id/delete-impact page-printers/:id/test-page
 passkey/signals payments/abandoned-refunds payments/backup-audit payments/bill-payments

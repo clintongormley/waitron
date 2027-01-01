@@ -124,7 +124,7 @@ describe("folder selection routes", () => {
         })
       ).status,
     ).toBe(204);
-    expect((await send(app, "GET", `/management-api/categories/${child}`)).status).toBe(404);
+    expect(await categoryInList(app, child)).toBeUndefined();
   });
 
   it.each(["move_up", "delete"] as const)(
@@ -251,7 +251,7 @@ describe("folder selection routes", () => {
       expect(await response.json()).toMatchObject({
         error: { code: "category.contents_changed", params: { categoryId: parent } },
       });
-      expect((await send(app, "GET", `/management-api/categories/${child}`)).status).toBe(200);
+      expect(await categoryInList(app, child)).toBeDefined();
     });
 
     it("refuses an empty category's delete with 409 category.contents_changed once an inactive product is added to it, leaving the product in place", async () => {
@@ -276,7 +276,7 @@ describe("folder selection routes", () => {
       expect(await response.json()).toMatchObject({
         error: { code: "category.contents_changed", params: { categoryId: empty } },
       });
-      expect((await send(app, "GET", `/management-api/categories/${empty}`)).status).toBe(200);
+      expect(await categoryInList(app, empty)).toBeDefined();
       expect(
         suite.db.all(sql`select active, category_id from products where id = ${flan}`),
       ).toEqual([{ active: 0, category_id: empty }]);
@@ -296,7 +296,7 @@ describe("folder selection routes", () => {
         },
       });
       expect(response.status).toBe(204);
-      expect((await send(app, "GET", `/management-api/categories/${child}`)).status).toBe(404);
+      expect(await categoryInList(app, child)).toBeUndefined();
     });
 
     const id = "33333333-3333-4333-8333-333333333333";
@@ -384,15 +384,11 @@ describe("folder selection routes", () => {
       });
       expect(await response.json()).toMatchObject({ error: { code: "category.parent_cycle" } });
       expect(response.status).toBe(409);
-      expect(
-        await (await send(app, "GET", `/management-api/categories/${parent}`)).json(),
-      ).toMatchObject({
+      expect(await categoryInList(app, parent)).toMatchObject({
         id: parent,
         parentId: null,
       });
-      expect(
-        await (await send(app, "GET", `/management-api/categories/${child}`)).json(),
-      ).toMatchObject({
+      expect(await categoryInList(app, child)).toMatchObject({
         id: child,
         parentId: parent,
       });
@@ -482,9 +478,7 @@ describe("folder selection routes", () => {
       },
     });
     expect(response.status).toBe(204);
-    expect((await send(app, "GET", `/management-api/categories/${id.toLowerCase()}`)).status).toBe(
-      404,
-    );
+    expect(await categoryInList(app, id.toLowerCase())).toBeUndefined();
   });
 
   it("validates summary IDs and allows an empty summary", async () => {
@@ -540,9 +534,7 @@ describe("folder selection routes", () => {
       expect(response.status, `${action} ${JSON.stringify(body)}`).toBe(400);
       expect(await response.json()).toEqual({ error: { code, params } });
     }
-    expect(
-      await (await send(app, "GET", `/management-api/categories/${real}`)).json(),
-    ).toMatchObject({ id: real, parentId: null });
+    expect(await categoryInList(app, real)).toMatchObject({ id: real, parentId: null });
   });
 
   it("answers 400 for a summary's unknown folder id", async () => {
@@ -1225,6 +1217,12 @@ async function offerVia(
   return itemId;
 }
 
+async function categoryInList(app: Hono, id: string) {
+  const response = await send(app, "GET", "/management-api/categories");
+  expect(response.status).toBe(200);
+  return ((await response.json()) as { id: string }[]).find((row) => row.id === id);
+}
+
 async function createCategoryVia(app: Hono, name: string): Promise<string> {
   const res = await send(app, "POST", "/management-api/categories", { body: { name } });
   expect(res.status).toBe(201);
@@ -1764,7 +1762,7 @@ describe("unique category and product names", () => {
       "category.name_taken",
       { field: "name", name },
     );
-    expect((await send(app, "GET", `/management-api/categories/${first}`)).status).toBe(200);
+    expect(await categoryInList(app, first)).toBeDefined();
   });
 
   it("refuses duplicate Active product names on create and rename, and refuses reactivation of an archived duplicate", async () => {
@@ -1884,6 +1882,15 @@ describe("mountMenuApi — labels", () => {
     });
   });
 });
+
+it.each(["categories", "modifiers/options", "modifiers/extras"])(
+  "allows remote reads of the %s collection only",
+  (segment) => {
+    const collection = `/management-api/${segment}`;
+    expect(outsideManagement("GET", collection)).toBe(true);
+    expect(outsideManagement("GET", `${collection}/${crypto.randomUUID()}`)).toBe(false);
+  },
+);
 
 it("accepts remote course changes through the product editor only", () => {
   const product = `/management-api/products/${crypto.randomUUID()}`;
@@ -4095,18 +4102,21 @@ describe("mountMenuApi — option lists", () => {
     expect(row.usage).toEqual({ products: 1 });
   });
 
-  it("GET /management-api/modifiers/options/:id reads one back", async () => {
+  async function listedOption(app: Hono, id: string) {
+    const res = await send(app, "GET", "/management-api/modifiers/options");
+    expect(res.status).toBe(200);
+    const { optionLists } = (await res.json()) as { optionLists: OptionListRow[] };
+    return optionLists.find((entry) => entry.id === id);
+  }
+
+  it("reads the saved option list in the collection", async () => {
     const app = mountApp();
     const list = await createListVia(app, { ...doneness(), name: "Read list" });
-    const res = await send(app, "GET", `/management-api/modifiers/options/${list.id}`);
-    expect(res.status).toBe(200);
-    expect(await res.json()).toMatchObject({
-      optionList: {
-        id: list.id,
-        name: "Read list",
-        kitchenName: "COOK",
-        labels: [{ name: "Rare" }, { name: "Medium" }],
-      },
+    expect(await listedOption(app, list.id)).toMatchObject({
+      id: list.id,
+      name: "Read list",
+      kitchenName: "COOK",
+      labels: [{ name: "Rare" }, { name: "Medium" }],
     });
   });
 
@@ -4161,8 +4171,11 @@ describe("mountMenuApi — option lists", () => {
     const disabled = await send(app, "PATCH", path, { body: { active: false } });
     expect(disabled.status).toBe(200);
     expect(await disabled.json()).toEqual({ optionList: { ...list, active: false } });
-    const saved = await send(app, "GET", path);
-    expect(await saved.json()).toEqual({ optionList: { ...list, active: false } });
+    expect(await listedOption(app, list.id)).toEqual({
+      ...list,
+      active: false,
+      usage: { products: 1 },
+    });
     const dependants = await send(app, "GET", `${path}/dependants`);
     expect(await dependants.json()).toEqual({
       dependants: { products: [{ id: productId, name: "Steak with doneness options" }] },
@@ -4175,9 +4188,7 @@ describe("mountMenuApi — option lists", () => {
     const res = await send(app, "DELETE", `/management-api/modifiers/options/${list.id}`);
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ ok: true });
-    const gone = await send(app, "GET", `/management-api/modifiers/options/${list.id}`);
-    expect(gone.status).toBe(404);
-    expect(await gone.json()).toMatchObject({ error: { code: "options.not_found" } });
+    expect(await listedOption(app, list.id)).toBeUndefined();
   });
 
   it("refuses an invalid body with 400 and the domain code, naming the field", async () => {
@@ -4206,7 +4217,6 @@ describe("mountMenuApi — option lists", () => {
     const routes: ["GET" | "POST" | "PATCH" | "DELETE", string, unknown?][] = [
       ["GET", collection],
       ["POST", collection, doneness()],
-      ["GET", path],
       ["PATCH", path, doneness()],
       ["PATCH", path, { active: false }],
       ["DELETE", path],
@@ -4225,22 +4235,16 @@ describe("mountMenuApi — option lists", () => {
         expect(await res.json()).toMatchObject({ error: { code } });
       }
     }
-    for (const malformed of [`${collection}/not-a-uuid`, `${collection}/not-a-uuid/dependants`]) {
-      const res = await send(app, "GET", malformed);
-      expect(res.status, malformed).toBe(400);
-      expect(await res.json()).toMatchObject({ error: { code: "shared.invalid_id" } });
-    }
+    const malformed = await send(app, "GET", `${collection}/not-a-uuid/dependants`);
+    expect(malformed.status).toBe(400);
+    expect(await malformed.json()).toMatchObject({ error: { code: "shared.invalid_id" } });
     const absentId = "22222222-2222-4222-8222-222222222222";
     const absentPath = `${collection}/${absentId}`;
-    for (const absent of [
-      await send(app, "GET", absentPath),
-      await send(app, "PATCH", absentPath, { body: { active: false } }),
-    ]) {
-      expect(absent.status).toBe(404);
-      expect(await absent.json()).toMatchObject({
-        error: { code: "options.not_found", params: { optionListId: absentId } },
-      });
-    }
+    const absent = await send(app, "PATCH", absentPath, { body: { active: false } });
+    expect(absent.status).toBe(404);
+    expect(await absent.json()).toMatchObject({
+      error: { code: "options.not_found", params: { optionListId: absentId } },
+    });
   });
 
   it("previews what deleting a list would touch", async () => {
@@ -4362,20 +4366,23 @@ describe("mountMenuApi — extras lists", () => {
     expect(row.usage).toEqual({ products: 1 });
   });
 
-  it("GET /management-api/modifiers/extras/:id reads one back", async () => {
+  async function listedExtra(app: Hono, id: string) {
+    const res = await send(app, "GET", "/management-api/modifiers/extras");
+    expect(res.status).toBe(200);
+    const { extraLists } = (await res.json()) as { extraLists: ExtraListRow[] };
+    return extraLists.find((entry) => entry.id === id);
+  }
+
+  it("reads the saved extra list in the collection", async () => {
     const app = mountApp();
     const [aioli, hotSauce] = await twoProducts(app);
     const list = await createListVia(app, { ...sauces([aioli, hotSauce]), name: "Read list" });
-    const res = await send(app, "GET", `/management-api/modifiers/extras/${list.id}`);
-    expect(res.status).toBe(200);
-    expect(await res.json()).toMatchObject({
-      extraList: {
-        id: list.id,
-        name: "Read list",
-        customerName: { es: "Any sauce?" },
-        kitchenName: "SAUCE",
-        items: [{ productId: aioli }, { productId: hotSauce }],
-      },
+    expect(await listedExtra(app, list.id)).toMatchObject({
+      id: list.id,
+      name: "Read list",
+      customerName: { es: "Any sauce?" },
+      kitchenName: "SAUCE",
+      items: [{ productId: aioli }, { productId: hotSauce }],
     });
   });
 
@@ -4436,8 +4443,11 @@ describe("mountMenuApi — extras lists", () => {
     const disabled = await send(app, "PATCH", path, { body: { active: false } });
     expect(disabled.status).toBe(200);
     expect(await disabled.json()).toEqual({ extraList: { ...list, active: false } });
-    const saved = await send(app, "GET", path);
-    expect(await saved.json()).toEqual({ extraList: { ...list, active: false } });
+    expect(await listedExtra(app, list.id)).toEqual({
+      ...list,
+      active: false,
+      usage: { products: 1 },
+    });
     const dependants = await send(app, "GET", `${path}/dependants`);
     expect(await dependants.json()).toEqual({
       dependants: { products: [{ id: productId, name: "Dish with lists" }] },
@@ -4451,9 +4461,7 @@ describe("mountMenuApi — extras lists", () => {
     const res = await send(app, "DELETE", `/management-api/modifiers/extras/${list.id}`);
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ ok: true });
-    const gone = await send(app, "GET", `/management-api/modifiers/extras/${list.id}`);
-    expect(gone.status).toBe(404);
-    expect(await gone.json()).toMatchObject({ error: { code: "extras.not_found" } });
+    expect(await listedExtra(app, list.id)).toBeUndefined();
   });
 
   it("refuses an invalid body with 400 and the domain code, naming the field", async () => {
@@ -4519,7 +4527,6 @@ describe("mountMenuApi — extras lists", () => {
     const routes: ["GET" | "POST" | "PATCH" | "DELETE", string, unknown?][] = [
       ["GET", collection],
       ["POST", collection, sauces([aioli])],
-      ["GET", path],
       ["PATCH", path, sauces([aioli])],
       ["PATCH", path, { active: false }],
       ["DELETE", path],
@@ -4540,7 +4547,6 @@ describe("mountMenuApi — extras lists", () => {
     }
     const malformed = `${collection}/not-a-uuid`;
     for (const [method, routePath, body] of [
-      ["GET", malformed],
       ["PATCH", malformed, sauces([aioli])],
       ["DELETE", malformed],
       ["GET", `${malformed}/dependants`],
@@ -4555,7 +4561,6 @@ describe("mountMenuApi — extras lists", () => {
     const absentId = "33333333-3333-4333-8333-333333333333";
     const absentPath = `${collection}/${absentId}`;
     for (const [method, routePath, body] of [
-      ["GET", absentPath],
       ["PATCH", absentPath, sauces([aioli])],
       ["PATCH", absentPath, { active: false }],
       ["DELETE", absentPath],
@@ -5647,7 +5652,7 @@ it("authors a hierarchy and requires a session to read it", async () => {
   expect(created.status).toBe(201);
   const category = (await created.json()) as { id: string };
   const path = `/management-api/categories/${category.id}`;
-  expect(await (await send(app, "GET", path)).json()).toEqual({
+  expect(await categoryInList(app, category.id)).toEqual({
     id: category.id,
     name: "Food",
     parentId: null,
@@ -5665,7 +5670,7 @@ it("authors a hierarchy and requires a session to read it", async () => {
     },
   });
   expect(response.status).toBe(201);
-  expect((await send(app, "GET", path, { cookie: null })).status).toBe(401);
+  expect((await send(app, "GET", "/management-api/categories", { cookie: null })).status).toBe(401);
 });
 
 it("creates a category holding its colour, and refuses a colour of the wrong type or spelling", async () => {
@@ -5687,7 +5692,7 @@ it("creates a category holding its colour, and refuses a colour of the wrong typ
   expect(await wrongSpelling.json()).toMatchObject({
     error: { code: "category.invalid", params: { field: "color" } },
   });
-  expect(await (await send(app, "GET", path)).json()).toMatchObject({ color: "red" });
+  expect(await categoryInList(app, category.id)).toMatchObject({ color: "red" });
 });
 
 // A menu price is a plain decimal the product editor would accept (`isProductPrice`,

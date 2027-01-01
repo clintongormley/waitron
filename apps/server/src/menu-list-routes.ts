@@ -13,10 +13,8 @@ interface ListSurface<TList, TDependants> {
   idKind: string;
   /** The JSON key the collection read answers under. */
   collectionKey: string;
-  /** The JSON key every single-list route answers under. */
   itemKey: string;
   list: (tx: Transaction) => Promise<TList[]>;
-  read: (tx: Transaction, id: string) => Promise<TList>;
   create: (tx: Transaction, body: unknown) => Promise<TList>;
   update: (tx: Transaction, id: string, body: unknown) => Promise<TList>;
   disable: (tx: Transaction, id: string) => Promise<TList>;
@@ -24,7 +22,7 @@ interface ListSurface<TList, TDependants> {
   dependants: (tx: Transaction, id: string) => Promise<TDependants>;
 }
 /**
- * Mount the six routes that serve one kind of modifier list. Both kinds sit UNDER
+ * Both kinds sit under
  * `/management-api/modifiers` because a dish's one attachment list holds either kind. A
  * `/management-api/modifiers/:id` route registered ahead of these would swallow both segments.
  */
@@ -51,13 +49,6 @@ export function mountListSurface<TList, TDependants>(
       const body = await readJsonBody(c);
       const created = await gated(c, sessionId, (tx) => surface.create(tx, body));
       return c.json({ [surface.itemKey]: created }, 201);
-    }),
-  );
-  app.get(one, (c) =>
-    run(c, log, async () => {
-      const id = requireUuidParam(c.req.param("id"), surface.idKind);
-      const list = await gated(c, requireManagementSession(c), (tx) => surface.read(tx, id));
-      return c.json({ [surface.itemKey]: list });
     }),
   );
   app.patch(one, (c) =>

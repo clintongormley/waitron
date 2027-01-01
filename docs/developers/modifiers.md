@@ -29,15 +29,13 @@ today and guarded by nothing.
 
 ## Authoring
 
-Each kind of list has its own six routes under `/management-api/modifiers`, and the two sets are the
-same six with one path segment different. They are mounted by one helper, `mountListSurface`
-(`apps/server/src/menu-list-routes.ts`), which is why they cannot drift apart.
+Use `options` for option lists and `extras` for extras lists. Both use the routes in
+`mountListSurface` (`apps/server/src/menu-list-routes.ts`).
 
 | Route | Answers |
 | --- | --- |
 | `GET /management-api/modifiers/{options,extras}` | `{ optionLists: OptionListRow[] }` / `{ extraLists: ExtraListRow[] }`: each list with a `usage` object: `products`, the number of products carrying it |
 | `POST /management-api/modifiers/{options,extras}` | the created list under `optionList` / `extraList`, 201 |
-| `GET /management-api/modifiers/{options,extras}/:id` | the list under `optionList` / `extraList` |
 | `PATCH /management-api/modifiers/{options,extras}/:id` | the updated list, same key. Send the full list to edit it. The exact body `{ "active": false }` switches it off and preserves its contents and product links |
 | `DELETE /management-api/modifiers/{options,extras}/:id` | `{ ok: true }` |
 | `GET /management-api/modifiers/{options,extras}/:id/dependants` | `{ dependants }` for the Used by popup and the delete confirmation: for both kinds, `products`, the products carrying the list |

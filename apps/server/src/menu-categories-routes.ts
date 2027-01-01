@@ -8,7 +8,6 @@ import {
   type FolderContents,
   deleteProductItems,
   summariseFolders,
-  readCategory,
   updateCategory,
 } from "@waitron/menu";
 import { type Logger, requireManagementSession, readJsonBody } from "@waitron/server-kit";
@@ -135,13 +134,6 @@ export function mountMenuCategoryRoutes(app: Hono, gated: GatedWork, log: Logger
     }),
   );
 
-  app.get("/management-api/categories/:id", (c) =>
-    run(c, log, async () => {
-      const session = requireManagementSession(c);
-      const id = requireUuidParam(c.req.param("id"), "CategoryId");
-      return c.json(await gated(c, session, (tx) => readCategory(tx, id)));
-    }),
-  );
   app.patch("/management-api/categories/:id", (c) =>
     run(c, log, async () => {
       const session = requireManagementSession(c);
