@@ -1199,3 +1199,65 @@ it("names the manager and withdrawn times without showing the reason", async () 
     "Marta withdrew a change to 10:00–19:00.",
   );
 });
+
+it("shows the proposed times once while waiting for you without counting them as worked", async () => {
+  const view = hoursDay();
+  view.record.entries = [];
+  view.record.sessions = [];
+  view.items = [
+    dayRequest({
+      direction: "manager_proposal",
+      status: "waiting-worker",
+      reason: "Late finish",
+      changes: [
+        { target: { missingKind: "in" }, at: "2026-10-14T08:00:00Z", offsetMinutes: 120 },
+        { target: { missingKind: "out" }, at: "2026-10-14T17:00:00Z", offsetMinutes: 120 },
+      ],
+    }),
+  ];
+  const { el } = await mount({ view, dashboard: true });
+  const text = el.shadowRoot!.textContent!;
+  expect(text).toContain("Waiting for you");
+  expect(text).toContain("19:00\u00a0· “Late finish”");
+  expect(text).toContain("0 min");
+  expect(text.match(/10:00–19:00/g)).toEqual(["10:00–19:00"]);
+});
+
+it("distinguishes a proposed break from a second shift and shows the proposal once", async () => {
+  const view = hoursDay();
+  const first = view.record.entries[0]!;
+  const last = {
+    ...first,
+    entry: {
+      ...first.entry,
+      entryId: "out",
+      entryKind: "out" as const,
+      eventAt: "2026-10-14T16:00:00Z",
+    },
+  };
+  first.entry.entryKind = "in";
+  view.record.entries.push(last);
+  view.items = [
+    dayRequest({
+      direction: "manager_proposal",
+      status: "waiting-worker",
+      history: [first.entry, last.entry],
+      changes: [
+        {
+          target: { entryId: first.entry.entryId },
+          at: "2026-10-14T08:00:00Z",
+          offsetMinutes: 120,
+        },
+        { target: { missingKind: "break_start" }, at: "2026-10-14T10:00:00Z", offsetMinutes: 120 },
+        { target: { missingKind: "break_end" }, at: "2026-10-14T10:30:00Z", offsetMinutes: 120 },
+        { target: { entryId: last.entry.entryId }, at: "2026-10-14T17:00:00Z", offsetMinutes: 120 },
+      ],
+    }),
+  ];
+  const { el } = await mount({ view, dashboard: true });
+  const text = el.shadowRoot!.textContent!;
+  expect(text.match(/Waiting for you/g)).toEqual(["Waiting for you"]);
+  expect(text).toMatch(
+    /10:00.*Break\sstart\u00a012:00.*Break\send\u00a012:30.*Clock-out\u00a019:00/s,
+  );
+});

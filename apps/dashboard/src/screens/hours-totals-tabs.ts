@@ -291,7 +291,7 @@ export class HoursTabs {
       .booking=${booking}
       .locale=${currentLocale()}
       .cardYear=${leave.year}
-      .todayLabel=${t("hours.holidays_today")}
+      .todayLabel=${hoursText(currentLocale(), "hours.holidays_today")}
       .read=${(day?: string | null) => api.readLeave(id, day)}
       .save=${(edit: Parameters<HoursApi["changeLeave"]>[1]) => api.changeLeave(id, edit)}
       @wt-close=${() => this.#closeLeave(id)}

@@ -56,3 +56,9 @@ it("keeps a read refusal structured and never invents a write or a retry", async
   expect(fetcher).toHaveBeenCalledTimes(1);
   expect(fetcher.mock.calls[0]![1]!.method).toBe("GET");
 });
+
+it("requests tips for the selected month only on demand", async () => {
+  const fetcher = vi.fn<typeof fetch>().mockResolvedValue(Response.json(body));
+  await new TillApi("", fetcher).getHours(selection, { tips: true });
+  expect(fetcher.mock.calls[0]![0]).toBe("/api/attendance/hours?kind=month&date=2026-10-25&tips=1");
+});

@@ -1,6 +1,36 @@
 import type { PersonHours } from "../src/api/client.js";
 import { attendanceEntry, attendanceItem, attendancePrompt } from "./attendance-fixtures.js";
 
+export function ownTotals(personId: string): PersonHours["totals"] {
+  return {
+    personId,
+    displayName: "Anna",
+    today: "2026-01-06",
+    hasContract: false,
+    yearWorkedMinutes: 480,
+    canOpenContract: false,
+    runs: [],
+    tips: 0,
+    month: {
+      month: "2026-01",
+      rotaUntil: null,
+      workedMinutes: 480,
+      nightWorkedMinutes: 0,
+      publicHolidayWorkedMinutes: 0,
+      rotaMinutes: 0,
+      contractMinutes: 0,
+      payrollMinutes: 0,
+      payrollDays: 0,
+      publicHolidays: { days: 0, minutes: 0 },
+      leave: [],
+      differenceMinutes: null,
+      beforeCountFromMinutes: 0,
+      withoutHoursMinutes: 480,
+      withoutHoursRotaMinutes: 0,
+    },
+  };
+}
+
 export function hoursView(patch: Partial<PersonHours> = {}): PersonHours {
   const personId = patch.personId ?? "p1";
   const entry = attendanceEntry({
@@ -10,6 +40,7 @@ export function hoursView(patch: Partial<PersonHours> = {}): PersonHours {
   });
   return {
     personId,
+    totals: ownTotals(personId),
     selection: { kind: "week", date: "2026-01-05" },
     period: { start: "2026-01-05", end: "2026-01-12" },
     businessDay: "2026-01-06",

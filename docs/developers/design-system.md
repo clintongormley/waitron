@@ -705,7 +705,9 @@ Omit `personId` for Everyone and set
 Supply a `personId` to include that person’s
 days without shifts through the business day and show worked and rota totals. Set `monthly`
 for a calendar month so the current month reads “Worked this month”.
-Use the `balance` slot below the total for `dashboard-hours-balance`. Pass the dashboard’s `HoursApi` as `api` and the calendar `month` in YYYY-MM format. On Days, pass the selected `personId`. **Open totals** emits `hours-open-totals` with `personId`, `month` and the button as `opener`. On My hours, omit `personId` so the card reads the signed-in person’s totals and opens **My totals** itself.
+On the till, pass `till-hours-balance` the signed-in person’s hours as `view` and the visitor’s or device’s language as `locale`. Pass `setOpen` to tell the hours controller when the window opens and closes. The hours response includes `totals` for the month selected by `ownBalanceMonth`. The till requests tips only while the window is open.
+
+On the Dashboard, use the `balance` slot below the total for `dashboard-hours-balance`. Pass the dashboard’s `HoursApi` as `api` and the calendar `month` in YYYY-MM format. On Days, pass the selected `personId`. **Open totals** emits `hours-open-totals` with `personId`, `month` and the button as `opener`. On My hours, omit `personId` so the card reads the signed-in person’s totals and opens **My totals** itself.
 
 On Dashboard **My hours**, pass `dayHref(date)` to `workforce-hours-view`, `fixHref` to
 `workforce-hours-day-dialog` and `editHref(questionId)` to `workforce-attendance-questions` to draw

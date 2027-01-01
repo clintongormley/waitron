@@ -1,5 +1,9 @@
+export { ownBalanceMonth } from "@waitron/workforce/attendance-contract";
 export { payrollPreview } from "@waitron/workforce/hours-owed";
 export {
+  balanceCard,
+  holidayCarry,
+  totalsModal,
   HoursView,
   owedToday,
   paidHoursWarning,

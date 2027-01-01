@@ -672,6 +672,9 @@ describe("A773 pass screen: app", () => {
       const hours = visit.querySelector("till-hours-screen")!.shadowRoot!;
       await vi.waitFor(() => expect(hours.querySelector(".content")).toBeTruthy());
       expect.soft(getComputedStyle(hours.querySelector(".content")!).backgroundColor).toBe(surface);
+      await click("Open totals");
+      await expect.element(page.getByText("My totals", { exact: true })).toBeVisible();
+      await click("Close");
       await click("Back");
       if (changePin) {
         await click("Change PIN");

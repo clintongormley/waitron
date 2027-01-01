@@ -866,3 +866,5 @@ declare global {
 
 export type { HoursTotals, PersonHoursTotals } from "../hours-totals-types.js";
 export { owedToday, paidHoursWarning, totalsContent, totalsStyles } from "./hours-totals-dialog.js";
+
+export { balanceCard, holidayCarry, totalsModal } from "./hours-balance.js";

@@ -301,3 +301,7 @@ export function signInClockAction(clock: {
   if (clock.state === "on_break") return "break-end";
   return clock.state === "out" && clock.firstClockIn ? "in" : false;
 }
+
+export function ownBalanceMonth({ businessDay, period: { start, end } }: PersonHours) {
+  return (start <= businessDay && businessDay < end ? businessDay : start).slice(0, 7);
+}

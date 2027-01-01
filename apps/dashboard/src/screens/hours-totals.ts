@@ -1,6 +1,6 @@
 import "@waitron/ui/src/components/wt-data-table.js";
 import { encodePathSegment, rowLinkColumn } from "@waitron/ui";
-import { hoursText } from "@waitron/dashboard-modules/hours-ui";
+import { holidayCarry, hoursText } from "@waitron/dashboard-modules/hours-ui";
 import { tableNoMatches } from "@waitron/dashboard-kit";
 import type { DataTableColumn } from "@waitron/ui/src/components/wt-data-table.js";
 import type { HoursTotals } from "@waitron/dashboard-modules";
@@ -27,31 +27,27 @@ export function personTotalsTitle(name: string): string {
 }
 
 export function holidayFigures(today: string, holidays: Holidays, ended = false) {
-  const { year, left, by, earlier, unknown } = holidays;
-  const own = left - earlier.reduce((sum, row) => sum + row.days, 0);
-  const due = !ended && unknown !== year && own > 0 && today >= addDay(by, -28);
+  const { year, by, earlier, unknown } = holidays;
   const locale = currentLocale();
+  const { own, carry, lines } = holidayCarry(locale, holidays);
+  const due = !ended && unknown !== year && own > 0 && today >= addDay(by, -28);
   const { format } = numberFormat(locale, {});
   const days = (count: number) =>
-    fill(Math.abs(count) === 1 ? "hours.day" : "hours.days", { count: format(count) });
+    hoursText(locale, Math.abs(count) === 1 ? "hours.day" : "hours.days", { count: format(count) });
   const alerts = due ? [fill("hours.holiday_left", { days: together(days(own)) })] : [];
-  const carried = [...earlier].reverse().map((row, index) => {
-    const year = String(row.year);
-    const line = together(
-      fill(index === 0 ? "hours.and_from" : "hours.from_year", {
-        count: format(row.days),
-        year,
-      }),
+  lines.forEach((line, index) => {
+    const row = earlier[earlier.length - index - 1]!;
+    alerts.push(
+      alerts.length
+        ? line
+        : fill("hours.holiday_from", { days: days(row.days), year: String(row.year) }),
     );
-    alerts.push(alerts.length ? line : fill("hours.holiday_from", { days: days(row.days), year }));
-    return line;
   });
-  const carry = carried.length ? warning(carried.join(", ")) : nothing;
   const cell = html`
     ${unknown === year ? nothing : due || (ended && own > 0) ? warning(days(own)) : html`<div>${days(own)}</div>`}
-    ${due ? warning(fill("hours.by_date", { date: together(formatAbsoluteDate(by, locale)) })) : nothing}
+    ${due ? warning(hoursText(locale, "hours.by_date", { date: together(formatAbsoluteDate(by, locale)) })) : nothing}
     ${carry}
-    ${unknown === null ? nothing : html`<div style="color: var(--wt-color-text-muted)">${fill("hours.days_unknown", { year: String(unknown) })}</div>`}
+    ${unknown === null ? nothing : html`<div style="color: var(--wt-color-text-muted)">${hoursText(locale, "hours.days_unknown", { year: String(unknown) })}</div>`}
   `;
   return { cell, phone: alerts.join(", "), own, carry };
 }
@@ -90,7 +86,7 @@ export function balanceFigures(
     dates.push(
       warning(
         minutes === Math.abs(totalMinutes)
-          ? fill("hours.by_date", { date })
+          ? hoursText(locale, "hours.by_date", { date })
           : fill("hours.part_due", { hours, date }),
       ),
     );
@@ -122,7 +118,9 @@ function signedHours(minutes: number) {
 }
 
 const noContract = () =>
-  html`<span style="color: var(--wt-color-text-muted)">${together(t("hours.no_contract"))}</span>`;
+  html`<span style="color: var(--wt-color-text-muted)"
+    >${together(hoursText(currentLocale(), "hours.no_contract"))}</span
+  >`;
 
 export function totalsPhoneRow(
   today: string,
@@ -186,8 +184,12 @@ export function totalsColumns(
     r.differenceMinutes === null ? "—" : together(signedHours(r.differenceMinutes)),
   );
   amount("year", year, (r) => balance(r)?.year ?? "—");
-  amount("owed", t("hours.off_today"), (r) => balance(r)?.timeOff ?? "—");
-  amount("holidays", t("hours.holidays_today"), (r) => balance(r)?.holidays ?? "—");
+  amount("owed", hoursText(currentLocale(), "hours.off_today"), (r) => balance(r)?.timeOff ?? "—");
+  amount(
+    "holidays",
+    hoursText(currentLocale(), "hours.holidays_today"),
+    (r) => balance(r)?.holidays ?? "—",
+  );
   if (showTips)
     amount("tips", t("overview.tips"), (r) =>
       r.tips === undefined ? "—" : formatMoney(String(centsToDecimal(r.tips)), locale),

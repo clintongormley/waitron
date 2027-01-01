@@ -1,16 +1,26 @@
+import * as shares from "./tip-shares.js";
+import { seedEmployment } from "@waitron/workforce/test/fixtures.js";
 import { beforeEach, expect, it, vi } from "vitest";
 import { eq, sql } from "drizzle-orm";
-import { deviceProfiles, devices, withTransaction, withFoldedPersonChanges } from "@waitron/db";
+import {
+  departments,
+  deviceProfiles,
+  devices,
+  withTransaction,
+  withFoldedPersonChanges,
+} from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import {
   deviceProfileAdmissionRoles,
+  loginWithPin,
   persons,
   registerModulePermissions,
   tillSessions,
 } from "@waitron/identity";
-import { WorkforceBackend, timeEntries, closePayPeriod } from "@waitron/workforce";
-import { deviceOrigin } from "@waitron/shared";
+import { saveTipChoice, WorkforceBackend, timeEntries, closePayPeriod } from "@waitron/workforce";
+import { seedBillPayment, seedOpenOrder } from "@waitron/reporting/test/fixtures.js";
+import { deviceId, deviceOrigin } from "@waitron/shared";
 import type { PersonHours } from "@waitron/workforce/attendance-contract";
 import { ALL_MODULES } from "./modules.js";
 import { createClockVenue, type ClockVenue } from "./testing/clock-venue.js";
@@ -57,6 +67,13 @@ it("clock-only staff read their own completed hours passively without recording 
   expect(value).toMatchObject({
     personId: venue.personId,
     workedMinutes: 480,
+    totals: {
+      personId: venue.personId,
+      displayName: "Anna",
+      month: { month: "2026-01", workedMinutes: 480 },
+      canOpenContract: false,
+      runs: [],
+    },
     period: { start: "2026-01-01", end: "2026-02-01" },
     pending: { prompts: [], items: [], automaticEntryIds: [] },
   });
@@ -74,6 +91,71 @@ it("clock-only staff read their own completed hours passively without recording 
     businessDay: "2026-10-31",
     period: { start: "2026-10-01", end: "2026-11-01" },
   });
+});
+it("keeps a manager on their own figures even with another person's ID", async () => {
+  const [owner] = await suite.db
+    .select()
+    .from(persons)
+    .where(eq(persons.email, "owner@example.test"));
+  const contract = await seedEmployment(suite.db, { personId: owner!.id });
+  const day = "2026-01-05";
+  const [dept] = await suite.db.select().from(departments).where(eq(departments.active, true));
+  await withTransaction(suite.db, (tx) =>
+    saveTipChoice(tx, dept!.id, day, { method: "equal", from: day, personIds: [venue.personId] }),
+  );
+  const device = deviceId(venue.deviceId);
+  const origin = { deviceId: device, nodeId: venue.cfg.nodeId };
+  const { orderId } = await seedOpenOrder(suite.db, origin, 1);
+  await seedBillPayment(
+    suite.db,
+    { workingOrderId: orderId, deviceId: device },
+    {
+      method: "card",
+      applied: "10.00",
+      tip: "6.00",
+      state: "received",
+      at: day + "T12:00:00Z",
+    },
+  );
+  const daily = vi.spyOn(shares, "readDailyTips");
+  expect(await (await read()).json()).not.toHaveProperty("totals.tips");
+  expect(daily).not.toHaveBeenCalled();
+  const query = "kind=month&date=2026-01-05&tips=1";
+  expect(await (await read(query)).json()).toMatchObject({
+    totals: { personId: venue.personId, tips: 600 },
+  });
+  expect(daily).toHaveBeenCalledOnce();
+  const session = await withTransaction(suite.db, (tx) =>
+    loginWithPin(tx, { deviceId: venue.deviceId, personId: owner!.id, pin: "1234" }),
+  );
+  const cookie = venue.cookie.replace(/=[^;]+;/, "=" + session.token + ";");
+  const response = await read(query, cookie);
+  expect(response.status).toBe(200);
+  const body = await response.json();
+  expect(body).toMatchObject({
+    personId: owner!.id,
+    totals: {
+      personId: owner!.id,
+      tips: 0,
+      canOpenContract: false,
+      month: { workedMinutes: 0 },
+      runs: [{ employmentIds: [contract], owed: { totalMinutes: 0 }, holidays: { year: 2026 } }],
+    },
+  });
+  for (const key of ["prices", "removable", "correctionDays", "payroll", "owed.paid"])
+    expect(body).not.toHaveProperty("totals.runs.0." + key);
+  expect(body).not.toHaveProperty("totals.payroll");
+  const mismatch = await venue.app.request("/api/attendance/hours?" + query, {
+    headers: { cookie, "x-waitron-person": venue.personId },
+  });
+  for (const [result, code] of [
+    [await read(query + "&personId=" + venue.personId, cookie), 400],
+    [mismatch, 409],
+    [await read(query, ""), 401],
+  ] as const) {
+    expect(result.status).toBe(code);
+    expect(await result.json()).not.toHaveProperty("totals");
+  }
 });
 it("requires the current session before parsing the hours query", async () => {
   const response = await read("garbage", "");

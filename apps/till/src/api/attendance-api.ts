@@ -6,13 +6,17 @@ import type {
   AttendanceDayApprovalTarget,
   AttendanceCommand,
   HoursSelection,
-  PersonHours,
+  PersonHours as Hours,
   AttendanceDayView,
   AttendanceCommandResult,
   OwnAttendanceCommand,
 } from "@waitron/workforce/attendance-contract";
 import { DepartmentTransfersApi } from "./department-transfers-api.js";
 import type { TillRequest, ReadOptions } from "./till-request.js";
+
+export type PersonHours = Hours & {
+  totals: import("@waitron/workforce/hours-ui").PersonHoursTotals;
+};
 
 export type TillClockStatus = "out" | "working" | "on_break";
 
@@ -95,10 +99,14 @@ export class AttendanceApi extends DepartmentTransfersApi {
   getAttendanceInbox(options: ReadOptions = {}): Promise<AttendanceInbox> {
     return this.#request("/api/attendance/inbox", "GET", undefined, options.signal);
   }
-  getHours(selection: HoursSelection, options: ReadOptions = {}): Promise<PersonHours> {
+  getHours(
+    selection: HoursSelection,
+    options: ReadOptions & { tips?: boolean } = {},
+  ): Promise<PersonHours> {
     const query = new URLSearchParams({
       kind: selection.kind,
       ...(selection.date === undefined ? {} : { date: selection.date }),
+      ...(options.tips && { tips: "1" }),
     });
     return this.#request(`/api/attendance/hours?${query}`, "GET", undefined, options.signal);
   }

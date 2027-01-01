@@ -6,7 +6,9 @@ import type {
   AttendanceDayView,
   CorrectionItem,
 } from "@waitron/dashboard-modules";
-import type { LitElement } from "lit";
+import { html, render, type LitElement } from "lit";
+import { balanceCard, totalsContent } from "@waitron/dashboard-modules/hours-ui";
+import type { PersonHoursTotals } from "@waitron/dashboard-modules";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import "./attendance-corrections-screen.js";
@@ -221,6 +223,7 @@ async function mount(
           },
           runs: [
             {
+              startsOn: options.beforeJob ? jobStart : "2026-01-01",
               countFrom: options.beforeJob ? jobStart : (options.countFrom ?? "2026-01-01"),
               employmentIds: ["job"],
               correctionDays:
@@ -355,6 +358,7 @@ async function mount(
                   {
                     ...run,
                     employmentIds: ["next"],
+                    startsOn: "2027-01-01",
                     countFrom: "2027-01-01",
                     holidays: { ...run.holidays, year: 2027 },
                   },
@@ -1438,6 +1442,9 @@ it("opens the selected worker's totals from Days and keeps the month and person 
   await expect
     .poll(() => card()?.querySelector("dd")?.textContent.replace(/\s+/g, " ").trim())
     .toBe("4 h 30 min, of which 4 h by 31 Dec 2026");
+  expect
+    .soft(card()!.querySelector("dd")!.textContent)
+    .toContain("4\u00a0h\u00a030\u00a0min, of which 4\u00a0h by 31\u00a0Dec\u00a02026");
   expect(card()!.querySelector("dd:last-child")!.textContent.trim()).toBe("5 of 30 days");
   const opener = card()!.querySelector<HTMLElement>("wt-button")!;
   expect(opener.getBoundingClientRect().width).toBeGreaterThan(0);
@@ -2250,6 +2257,7 @@ it("changes a booked holiday and returns to the refreshed person totals", async 
   await expect.poll(() => location.pathname).toBe(address + "/change-leave/trip");
   const editor = () => root.querySelector("wt-change-leave")?.shadowRoot;
   await expect.poll(() => editor()?.querySelector("wt-input")?.value).toBe("2026-12-10");
+  expect(root.querySelector("wt-change-leave")?.todayLabel).toBe("Holidays left today");
   await change(editor()!, "lastDay", "2026-12-08");
   await expect
     .poll(() => editor()?.querySelector("wt-button[data-save]:not([disabled])"))
@@ -2295,4 +2303,33 @@ it("removes a cancelled holiday from the address on refresh", async () => {
   await expect.poll(() => location.pathname).toBe(address);
   const footer = root.querySelector("[data-person-totals]")?.querySelector("wt-form-actions");
   expect(footer?.error).toContain("That absence could not be found");
+});
+
+it.each([270, 0])("labels ended work owing %i min", async (owedMinutes) => {
+  const { el } = await mount({ ending: "2026-10-10", owedMinutes });
+  const data = await el.request<PersonHoursTotals>(
+    "/management-api/attendance/totals/worker?month=2026-10",
+    "GET",
+  );
+  const run = data.runs[0]!;
+  const root = document.createElement("div");
+  const card = () => render(balanceCard(data, "en-GB", html``), root);
+  const future = { ...run, startsOn: "2026-10-20", ending: null };
+  data.runs = [future];
+  card();
+  expect.soft(root.textContent).toContain("No contract");
+  data.runs = [run, { ...future, startsOn: "2026-10-11" }];
+  run.holidays.left = -2;
+  card();
+  expect.soft(root.textContent.replaceAll("\u00a0", " ")).toContain("Contract ended 10 Oct 2026");
+  expect.soft(root.textContent).toContain("−2 of 30 days");
+  render(totalsContent(data, "en-GB", "Difference", true), root);
+  expect(root.querySelector("wt-card")!.textContent.replace(/\s+/g, " ").trim()).toBe(
+    "Contract ended Ended 10 Oct 2026.",
+  );
+  data.runs.reverse();
+  render(totalsContent(data, "en-GB", "Difference", true), root);
+  const old = root.querySelector(".ended-pay")!.closest("wt-card")!;
+  expect(old.nextElementSibling!.textContent).toContain("Time off owed");
+  expect(root.querySelector("wt-button")).toBeNull();
 });

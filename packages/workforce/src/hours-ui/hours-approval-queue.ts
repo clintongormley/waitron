@@ -149,17 +149,23 @@ function changeKind(item: CorrectionItem, change: AttendanceChange) {
     : (recorded?.extension?.missingEntryKind ?? recorded?.entryKind);
 }
 
-export function requestedTimes(item: CorrectionItem) {
+export function requestedTimes(item: CorrectionItem, locale?: string) {
   const date = workerDate(item);
   const labels = item.changes.map(({ at, offsetMinutes }) =>
     shortAttendanceLabel(storedAttendanceTime(at, offsetMinutes), date),
   );
   const [start, end] = item.changes;
-  return labels.length === 2 &&
-    changeKind(item, start!) === "in" &&
-    changeKind(item, end!) === "out"
-    ? formatTimeRange(labels[0]!, labels[1]!)
-    : labels.join(" · ");
+  if (labels.length === 2 && changeKind(item, start!) === "in" && changeKind(item, end!) === "out")
+    return formatTimeRange(labels[0]!, labels[1]!);
+  if (!locale) return labels.join(" · ");
+  return labels
+    .map((label, index) => {
+      const kind = changeKind(item, item.changes[index]!);
+      return kind === "in" || kind === "out" || kind === "break_start" || kind === "break_end"
+        ? (hoursText(locale, `hours.time_${kind}`) + " " + label).replaceAll(" ", "\u00a0")
+        : label;
+    })
+    .join("\u00a0· ");
 }
 
 /** Everything a request's card shows, the worker's time included. */
