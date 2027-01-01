@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { BackupDestinationStatus, RecoveryPackStatus } from "../api/backup-api.js";
 import { alertMessage } from "../i18n/alerts.js";
-import { setLocale } from "../i18n/t.js";
+import { setLocale, t } from "../i18n/t.js";
 import {
   BEFORE,
   CLOUD_ENDED,
@@ -895,7 +895,9 @@ describe("the live backup's row", () => {
     expect(toSpare("backup.stream_bucket_unusable")).toEqual(
       says("The spare box is not receiving the restaurant's data"),
     );
-    expect(toSpare("backup.stream_refused")).toEqual(says("The copy to the spare box was refused"));
+    expect(toSpare("backup.stream_refused")).toEqual(
+      says("This box has stopped copying to the spare box"),
+    );
     expect(toSpare("backup.stream_paused")).toEqual(says("The copy to the spare box is paused"));
     expect(toSpare("backup.stream_behind", { seconds: 90, phase: "apply" })).toEqual(
       says("The copy on the spare box is 90 seconds behind"),
@@ -953,6 +955,20 @@ it.each([...LANGUAGES, "eu-ES"])(
       expect(alertMessage("backup.run_stopped", params, locale)).toBe(
         [found.line + ".", found.scheduled?.reason].join(" "),
       );
+    }
+  },
+);
+
+it.each([...LANGUAGES, "eu-ES"])(
+  "only suggests restarting for a changed spare file in %s",
+  (locale) => {
+    setLocale(locale);
+    for (const reason of ["pointer_changed", "pointer_newer_term"]) {
+      const params = { reason, toSpare: true };
+      const found = front({ alerts: [alert("backup.stream_refused", params)] });
+      const bell = alertMessage("backup.stream_refused", params, locale);
+      expect(bell).toBe(`${found.copy?.line}. ${found.continuous?.reason}`);
+      expect(bell.includes(t("nav.box_status", locale))).toBe(reason === "pointer_changed");
     }
   },
 );

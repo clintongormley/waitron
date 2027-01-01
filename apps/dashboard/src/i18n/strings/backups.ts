@@ -169,7 +169,8 @@ export const catalanBackups = {
   "backup.fault.stream_refused.first": "S’ha rebutjat la còpia en directe",
   "backup.fault.stream_refused.reason":
     "Un altre servidor pot estar desant la còpia d’aquest local a la mateixa ubicació de la còpia de seguretat.",
-  "backup.fault.stream_refused_spare.first": "S’ha rebutjat la còpia al servidor de reserva",
+  "backup.fault.stream_refused_spare.first":
+    "Aquest servidor ha deixat de copiar al servidor de reserva",
   "backup.fault.stream_settings.first": "La còpia en directe no s’ha iniciat",
   "backup.fault.stream_settings.reason":
     "No s’han pogut fer servir els seus ajustos amb seguretat.",
@@ -438,6 +439,8 @@ export const valencianBackups = {
   "backup.fault.run_stopped.reason":
     "Esta còpia no s’ha guardat en cap destinació. Les còpies que ja tens no es veuen afectades. {cause}",
   "backup.fault.stream_stopped.first": "La còpia en directe està parada",
+  "backup.fault.stream_refused_spare.first":
+    "Este servidor ha deixat de copiar al servidor de reserva",
   "backup.fault.stream_refused.reason":
     "Un altre servidor pot estar guardant la còpia d’este local a la mateixa ubicació de la còpia de seguretat.",
   "backup.fault.stream_settings_spare.reason":

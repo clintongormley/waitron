@@ -652,11 +652,16 @@ export const ALERT_MESSAGES: Readonly<
       },
       toSpare: {
         mode: "replace",
-        en: "The copy to the spare box was refused. {reason:standby_copy_refusal}",
-        es: "Se ha rechazado la copia en el servidor de reserva. {reason:standby_copy_refusal}",
-        "eu-ES": "Ordezko Waitron zerbitzarirako kopia ukatu da. {reason:standby_copy_refusal}",
-        "gl-ES": "Rexeitouse a copia no servidor de reserva. {reason:standby_copy_refusal}",
-        "ca-ES": "S’ha rebutjat la còpia al servidor de reserva. {reason:standby_copy_refusal}",
+        en: "This box has stopped copying to the spare box. {reason:standby_copy_refusal}",
+        es: "Este servidor ha dejado de copiar en el servidor de reserva. {reason:standby_copy_refusal}",
+        "eu-ES":
+          "Zerbitzari honek ordezko zerbitzarian kopiatzeari utzi dio. {reason:standby_copy_refusal}",
+        "gl-ES":
+          "Este servidor deixou de copiar no servidor de reserva. {reason:standby_copy_refusal}",
+        "ca-ES":
+          "Aquest servidor ha deixat de copiar al servidor de reserva. {reason:standby_copy_refusal}",
+        "ca-ES-valencia":
+          "Este servidor ha deixat de copiar al servidor de reserva. {reason:standby_copy_refusal}",
       },
     },
   },
@@ -2622,18 +2627,29 @@ export const ALERT_WORDS: Readonly<
   standby_copy_refusal: {
     words: {
       pointer_changed: {
-        en: "Another box may be writing the copy to the spare. If this box restarts, it can take over the copy from the other box.",
-        es: "Puede que otro servidor esté copiando los datos al servidor de reserva. Si este servidor se reinicia, puede tomar el relevo de la copia del otro servidor.",
+        en: "Another box may have saved a file to the spare box. Copying from this box has been paused to avoid overwriting the other box's files. If this box still serves your venue, restart this box from Box status to restart copying.",
+        es: "Puede que otro servidor haya guardado un archivo en el servidor de reserva. La copia desde este servidor se ha pausado para no sobrescribir los archivos del otro. Si este servidor sigue atendiendo el local, reinícialo desde Estado del servidor para reanudar la copia.",
         "eu-ES":
-          "Baliteke beste Waitron zerbitzari bat kopia ordezko zerbitzarian idazten aritzea. Zerbitzari hau berrabiaraziz gero, bestearen ordez har dezake kopiaren ardura.",
+          "Baliteke beste zerbitzari batek fitxategi bat gorde izana ordezko zerbitzarian. Zerbitzari honetatik kopiatzea eten da bestearen fitxategiak ez gainidazteko. Zerbitzari honek oraindik zure lokalari zerbitzua ematen badio, berrabiarazi zerbitzari hau Waitron zerbitzariaren egoera orritik kopiatzen jarraitzeko.",
         "gl-ES":
-          "Pode que outro servidor estea a copiar os datos ao servidor de reserva. Este servidor pode facerse cargo da copia do outro ao reiniciarse.",
+          "Pode que outro servidor gardase un ficheiro no servidor de reserva. A copia desde este servidor quedou en pausa para non sobrescribir os ficheiros do outro. Se este servidor segue a atender o local, reiníciao desde Estado do servidor para retomar a copia.",
         "ca-ES":
-          "Un altre servidor pot estar copiant les dades al servidor de reserva. Si aquest servidor es reinicia, pot prendre el relleu de la còpia de l’altre servidor.",
+          "Pot ser que un altre servidor hagi desat un fitxer al servidor de reserva. La còpia des d’aquest servidor s’ha posat en pausa per no sobreescriure els fitxers de l’altre. Si aquest servidor encara atén el local, reinicia’l des d’Estat del servidor per reprendre la còpia.",
         "ca-ES-valencia":
-          "Un altre servidor pot estar copiant les dades al servidor de reserva. Si este servidor es reinicia, pot prendre el relleu de la còpia de l’altre servidor.",
+          "Pot ser que un altre servidor haja guardat un fitxer al servidor de reserva. La còpia des d’este servidor s’ha posat en pausa per a no sobreescriure els fitxers de l’altre. Si este servidor encara atén el local, reinicia’l des d’Estat del servidor per a reprendre la còpia.",
       },
-      pointer_newer_term: COPY_NEWER_CLAIM,
+      pointer_newer_term: {
+        en: "Another box may have taken over from this one. Copying from this box to the spare box has been paused, and restarting this box won't restart copying.",
+        es: "Puede que otro servidor haya tomado el relevo de este. La copia desde este servidor al de reserva se ha pausado y no se reanudará aunque lo reinicies.",
+        "eu-ES":
+          "Baliteke beste zerbitzari batek honen lekua hartu izana. Zerbitzari honetatik ordezko zerbitzarira kopiatzea eten da, eta zerbitzari hau berrabiarazita ere ez da berriro hasiko.",
+        "gl-ES":
+          "Pode que outro servidor tomase o relevo deste. A copia desde este servidor ao de reserva quedou en pausa e non se retomará aínda que reinicies este servidor.",
+        "ca-ES":
+          "Pot ser que un altre servidor hagi pres el relleu d’aquest. La còpia des d’aquest servidor al de reserva s’ha posat en pausa i no es reprendrà encara que el reiniciïs.",
+        "ca-ES-valencia":
+          "Pot ser que un altre servidor haja pres el relleu d’este. La còpia des d’este servidor al de reserva s’ha posat en pausa i no es reprendrà encara que el reinicies.",
+      },
     },
     otherwise: COPY_REFUSED,
   },

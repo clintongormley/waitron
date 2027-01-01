@@ -958,8 +958,8 @@ describe("the copy when it goes to the spare box, not the owner's bucket", () =>
     [
       "backup.stream_refused",
       {},
-      "The copy to the spare box was refused. No new changes from this box are reaching it.",
-      "Se ha rechazado la copia en el servidor de reserva. No le llegan cambios nuevos de este servidor.",
+      "This box has stopped copying to the spare box. No new changes from this box are reaching it.",
+      "Este servidor ha dejado de copiar en el servidor de reserva. No le llegan cambios nuevos de este servidor.",
     ],
     [
       "backup.stream_settings_unusable",
@@ -1096,13 +1096,13 @@ describe("the copy when it goes to the spare box, not the owner's bucket", () =>
   it.each([
     [
       "pointer_changed",
-      "Another box may be writing the copy to the spare. If this box restarts, it can take over the copy from the other box.",
-      "Puede que otro servidor esté copiando los datos al servidor de reserva. Si este servidor se reinicia, puede tomar el relevo de la copia del otro servidor.",
+      "Another box may have saved a file to the spare box. Copying from this box has been paused to avoid overwriting the other box's files. If this box still serves your venue, restart this box from Box status to restart copying.",
+      "Puede que otro servidor haya guardado un archivo en el servidor de reserva. La copia desde este servidor se ha pausado para no sobrescribir los archivos del otro. Si este servidor sigue atendiendo el local, reinícialo desde Estado del servidor para reanudar la copia.",
     ],
     [
       "pointer_newer_term",
-      "Restarting this box will not resume it",
-      "aunque reinicies el servidor",
+      "Another box may have taken over from this one. Copying from this box to the spare box has been paused, and restarting this box won't restart copying.",
+      "Puede que otro servidor haya tomado el relevo de este. La copia desde este servidor al de reserva se ha pausado y no se reanudará aunque lo reinicies.",
     ],
   ])("gives the matching spare refusal reason for %s", (reason, en, es) => {
     const params = { reason, toSpare: true };
@@ -1984,7 +1984,14 @@ describe("regional backup and box alerts", () => {
     );
     const standby = alertMessage("backup.stream_refused", { ...params, toSpare: true }, locale);
     expect(standby).toContain(
-      "Un altre servidor pot estar copiant les dades al servidor de reserva.",
+      locale === "ca-ES"
+        ? "Aquest servidor ha deixat de copiar"
+        : "Este servidor ha deixat de copiar",
+    );
+    expect(standby).toContain(
+      locale === "ca-ES"
+        ? "Pot ser que un altre servidor hagi desat un fitxer al servidor de reserva."
+        : "Pot ser que un altre servidor haja guardat un fitxer al servidor de reserva.",
     );
     expect(standby).not.toContain(t("backup.front.change_location", locale));
   });

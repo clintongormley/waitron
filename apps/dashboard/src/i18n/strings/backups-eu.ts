@@ -199,7 +199,8 @@ export const basqueBackups = {
   "backup.fault.stream_refused.first": "Zuzeneko kopia ukatu da",
   "backup.fault.stream_refused.reason":
     "Baliteke beste Waitron zerbitzari bat lokal honetako kopia segurtasun-kopien kokapen berean gordetzen aritzea.",
-  "backup.fault.stream_refused_spare.first": "Ordezko Waitron zerbitzarirako kopia ukatu da",
+  "backup.fault.stream_refused_spare.first":
+    "Zerbitzari honek ordezko zerbitzarian kopiatzeari utzi dio",
   "backup.fault.stream_settings.first": "Zuzeneko kopia ez da hasi",
   "backup.fault.stream_settings.reason": "Ezin izan dira ezarpenak modu seguruan erabili.",
   "backup.fault.stream_settings_folder.reason":

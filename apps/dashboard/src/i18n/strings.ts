@@ -3395,7 +3395,7 @@ export const en = {
   "backup.fault.stream_refused.first": "The live backup was refused",
   "backup.fault.stream_refused.reason":
     "Another box may be writing this venue's copy to the same backup location.",
-  "backup.fault.stream_refused_spare.first": "The copy to the spare box was refused",
+  "backup.fault.stream_refused_spare.first": "This box has stopped copying to the spare box",
   "backup.fault.stream_settings.first": "The live backup has not started",
   "backup.fault.stream_settings.reason": "Its settings could not be used safely.",
   "backup.fault.stream_settings_folder.reason":
@@ -9162,7 +9162,8 @@ export const es: Record<StringKey, string> = {
   "backup.fault.stream_refused.first": "Se ha rechazado la copia en directo",
   "backup.fault.stream_refused.reason":
     "Puede que otro servidor esté guardando la copia de este local en la misma ubicación de la copia de seguridad.",
-  "backup.fault.stream_refused_spare.first": "Se ha rechazado la copia en el servidor de reserva",
+  "backup.fault.stream_refused_spare.first":
+    "Este servidor ha dejado de copiar en el servidor de reserva",
   "backup.fault.stream_settings.first": "La copia en directo no se ha iniciado",
   "backup.fault.stream_settings.reason": "No se han podido usar sus ajustes de forma segura.",
   "backup.fault.stream_settings_folder.reason":

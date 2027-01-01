@@ -193,7 +193,8 @@ export const galicianBackups = {
   "backup.fault.stream_refused.first": "Rexeitouse a copia en directo",
   "backup.fault.stream_refused.reason":
     "Pode que outro servidor estea a gardar a copia deste local na mesma localización das copias de seguridade.",
-  "backup.fault.stream_refused_spare.first": "Rexeitouse a copia no servidor de reserva",
+  "backup.fault.stream_refused_spare.first":
+    "Este servidor deixou de copiar no servidor de reserva",
   "backup.fault.stream_settings.first": "A copia en directo non se iniciou",
   "backup.fault.stream_settings.reason": "Non se puideron usar con seguridade os seus axustes.",
   "backup.fault.stream_settings_folder.reason":
