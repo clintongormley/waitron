@@ -1500,10 +1500,10 @@ The [plan](../superpowers/plans/2026-12-25-a2397-day-end-closes-every-bill.md) h
   cancelled or credited it already.
 - A bill left unpaid, then reopened and closed still owing, is off the unpaid list until the next night leaves it again
   (A2529). In **Bills** it has a row of its own that says "Left without paying", also with a part payment, once its
-  table has finished or when it has no table; while its table is open, the table's own state shows. A Counter order is
-  also back on the Counter's waiting list until that night (read, not run). While such a bill is open again and none of
-  its dishes was marked served, **Bills** does not list it, as leaving it unpaid cancelled every dish (run; the same
-  on `main` before this change).
+  table has finished or when it has no table; while its table is open, the table's own state shows. If none of its
+  dishes was marked served, it is not listed while a card payment on it has no answer; the payment is in **Payments**
+  (run). A Counter order is also back on the Counter's waiting list until that night
+  (`apps/server/src/reopen-left-unpaid.readers.test.ts`, "keeps a reopened Counter order waiting at the Counter").
   A **paid** bill that a refund left owing is never left unpaid by the night that frees its table
   (A2759). Reopened and closed unchanged on a freed table, it is under **Paid** in **Bills**, not among the unpaid, and
   **Reopen bill** still takes the money (run).

@@ -409,6 +409,7 @@ export async function openCandidates(
     left join order_drafts d on d.bill_id = r.id and d.state = 'open'
     left join persons p on p.id = d.owner_id
     where r.item_count > 0 or d.id is not null or r.departed_at is not null or r.collection_status is not null
+      or exists(select 1 from bill_reopenings br where br.working_order_id = r.id and br.closed_at is null)
     order by r.opened_at desc, r.id desc`);
   const projected = await projectBills(tx, rows, now);
   return projected.map((bill, i) => {

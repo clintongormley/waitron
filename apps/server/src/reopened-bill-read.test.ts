@@ -863,6 +863,30 @@ describe("a finished table's reopened bill in the lists", () => {
   const statusIn = async (path: string, billId: string) =>
     (await listedBills(path)).find((row) => row.workingOrderId === billId)?.collectionStatus;
 
+  it("lists a bill left unpaid with nothing served, once reopened, changed and left open, but no bill without dishes", async () => {
+    const empty = await seatedWith(venue);
+    const bill = await departed(venue, TORTE);
+    ok(await reopenInPlace(venue, bill.tabId));
+    ok(await discountDish(bill.tabId, TORTE, "4.00"));
+    const listed = {
+      workingOrderId: bill.tabId,
+      offTable: { paidAt: null },
+      stillOwed: "14.00",
+    };
+    expect((await openRowOf(bill.tabId))?.bill).toMatchObject(listed);
+    expect(await listedBills("/api/transactions?type=open&status=reopened")).toContainEqual(
+      expect.objectContaining(listed),
+    );
+    const { orderNumber } = ok(await get(`/api/bills/${bill.tabId}`)) as { orderNumber: number };
+    for (const q of [String(orderNumber), nameOf(bill.tableId), "14.00"])
+      expect(
+        await listedBills(`/api/transactions?type=all&preset=any&q=${encodeURIComponent(q)}`),
+        q,
+      ).toContainEqual(expect.objectContaining(listed));
+    expect(await statusOf(venue, empty.tabId)).toBe("open");
+    expect(await openRowOf(empty.tabId)).toBeUndefined();
+  });
+
   it("says each bill of a finished table was left without paying again, and keeps the table's own state while it is open", async () => {
     const bill = await seatedWith(venue, TORTE);
     const beside = await seatedWith(venue, TORTE);
