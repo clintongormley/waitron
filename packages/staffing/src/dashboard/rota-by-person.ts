@@ -96,7 +96,7 @@ export class RotaByPerson extends LitElement {
                   <div class="person-row">
                     <span>${p.name}</span>${this.canManage ? personMenu(p, this, "start") : nothing}
                   </div>
-                  ${weekHours(contractHours(p, hours(p), this.canManage), this.week, this.breaches, p)}
+                  ${weekHours(contractHours(p, hours(p), this.canManage), this.week, this.breaches, p, this.canManage ? this.rules : undefined)}
                   ${underName(this.timeOff?.get(p.personId), this.week.week)} ${personCost(p, this)}
                 </th>
                 ${this.week.days.map((day) => {

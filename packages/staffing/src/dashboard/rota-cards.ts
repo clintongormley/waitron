@@ -11,8 +11,14 @@ import { html, nothing, type TemplateResult } from "lit";
 import { areaKey, type Slot, type SlotStatus } from "../slots.js";
 import type { RotaWeek } from "../staffing-types.js";
 import { clockAt } from "@waitron/venue-service/service-range";
-import { shiftTime } from "./rota-format.js";
-import { rotaBreachText, breachTone, rulesFirst, shiftBreaches } from "./rota-warnings.js";
+import { shiftTime, yearHours, yearTone, yearMinutes } from "./rota-format.js";
+import {
+  breachText,
+  rotaBreachText,
+  breachTone,
+  rulesFirst,
+  shiftBreaches,
+} from "./rota-warnings.js";
 import { t, tf } from "./strings.js";
 
 /** The element a card is drawn in and sends its events from. */
@@ -127,11 +133,30 @@ export function weeklyExtra(
     return { over: false, time: formatDayLength(plannedMinutes - contractedMinutes) };
 }
 
+function partTimeWarning(
+  person: RotaWeek["people"][number],
+  rules?: import("@waitron/workforce/work-rules").WorkRulesData,
+) {
+  const { personId } = person;
+  const limit = rules?.partTimeYear?.[personId];
+  const year = rules?.yearExtra?.[personId];
+  if (!limit || !year) return nothing;
+  const extraMinutes = yearMinutes(year, person);
+  const tone = yearTone(extraMinutes, limit.maxMinutes);
+  if (!tone) return nothing;
+  const text =
+    tone === "danger"
+      ? breachText({ kind: "part_time_year", personId, ...limit, extraMinutes })
+      : t("staffing.cost.year") + " · " + yearHours(extraMinutes, limit.maxMinutes);
+  return html`<small class=${tone}>${text}</small>`;
+}
+
 export function weekHours(
   label: string | TemplateResult,
   week: RotaWeek,
   breaches: RosterBreach[],
   person: RotaWeek["people"][number],
+  rules?: import("@waitron/workforce/work-rules").WorkRulesData,
 ) {
   const { personId } = person;
   const weekly = breaches
@@ -141,8 +166,8 @@ export function weekHours(
   const extra =
     result && !result.over ? tf("staffing.rota.extra_hours", { extra: result.time }) : "";
   return html`<small class="hours"
-    >${label}${extra ? ` · ${extra}` : ""}${weekly.map((b) => html` · <span class="danger" style="display: inline-block">${cardWarning(week, b)}</span>`)}</small
-  >`;
+      >${label}${extra ? ` · ${extra}` : ""}${weekly.map((b) => html` · <span class="danger" style="display: inline-block">${cardWarning(week, b)}</span>`)}</small
+    >${weekly.some((b) => b.kind === "part_time_year") ? nothing : partTimeWarning(person, rules)}`;
 }
 function areaNotes(host: CardHost, shiftId: string) {
   const shift = shiftOf(host.week, shiftId);

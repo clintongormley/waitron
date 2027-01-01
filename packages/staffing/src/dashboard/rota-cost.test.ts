@@ -474,3 +474,39 @@ it("shows hours to make up without an invented deadline or cost", async () => {
   expect(lists[0]!.label).toBe("This week");
   expect(panel.shadowRoot!.querySelector("wt-sum-lines[total]")).toBeNull();
 });
+
+it.each([
+  [248, 273, "warning", "248 / 273 h"],
+  [212, 205, "danger", "212 h extra this year. Bar: up to 205 h."],
+] as const)(
+  "shows %i against %i under a part-timer at contract hours",
+  async (used, limit, tone, text) => {
+    setLocale("en");
+    const grid = new RotaByPerson();
+    grid.week = rotaWeek();
+    grid.canManage = true;
+    Object.assign(
+      grid.week.people.find((p) => p.personId === "ana")!,
+      { plannedMinutes: 1800, contractedMinutes: 1800 },
+    );
+    grid.rules = {
+      ...workRules({ maxExtraWeekMinutes: 360 }, { ana: 1800 }),
+      yearExtra: { ana: { includePlan: true, usedMinutes: used * 60, limitMinutes: limit * 60 } },
+      partTimeYear: {
+        ana: {
+          weekStart: grid.week.week,
+          usedMinutes: used * 60,
+          maxMinutes: limit * 60,
+          source: { kind: "profile", name: "Bar" },
+        },
+      },
+    };
+    grid.breaches = [];
+    document.body.append(grid);
+    onTestFinished(() => grid.remove());
+    await grid.updateComplete;
+    const row = grid.shadowRoot!.querySelector('[data-person="ana"] th')!;
+    expect(row.textContent).toContain("30 / 30 h");
+    expect(row.querySelector("small." + tone)?.textContent).toContain(text);
+  },
+);
