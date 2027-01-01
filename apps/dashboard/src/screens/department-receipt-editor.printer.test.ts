@@ -22,7 +22,6 @@ type Editor = Awaited<ReturnType<typeof mountReceiptEditor>>["el"];
 const { receipt, policy } = receiptModel;
 const bar = { id: "p-bar", name: "Bar", active: true, paperWidth: "80mm" } as const;
 const terrace = { id: "p-terrace", name: "Terrace", active: true, paperWidth: "58mm" } as const;
-const off = { ...terrace, active: false };
 const printers = (change: Partial<Printers> = {}): Printers => ({
   id: null,
   choices: [bar, terrace],
@@ -76,20 +75,14 @@ it.each<[string, Partial<Printers>, string[], unknown[]]>([
     [["", "Inherit: None", undefined]],
   ],
   [
-    "a saved printer since switched off",
-    { id: off.id, choices: [bar, off] },
-    ["Terrace", "58 mm · switched off"],
+    "its own saved printer",
+    { id: terrace.id },
+    ["Terrace", "58 mm"],
     [
       ["", "Inherit: Bar", "80 mm"],
       ["p-bar", "Bar", "80 mm"],
-      ["p-terrace", "Terrace", "58 mm · switched off"],
+      ["p-terrace", "Terrace", "58 mm"],
     ],
-  ],
-  [
-    "a switched-off printer only where the venue uses it",
-    { choices: [off], venue: off },
-    ["Terrace", "58 mm · switched off"],
-    [["", "Inherit: Terrace", "58 mm · switched off"]],
   ],
 ])("shows %s", async (_name, change, shown, listed) => {
   const { el } = await mount(change);
@@ -160,25 +153,25 @@ it("follows a live read until its own choice is changed", async () => {
   expect(receiptField(el, "email").value).toBe("bar@example.com");
 
   await chooseOption(field(el), terrace.id);
-  await read({ id: null, choices: [bar, off] });
-  await expect.poll(() => rows(el).at(-1)).toEqual([off.id, "Terrace", "58 mm · switched off"]);
+  await read({ id: null, choices: [bar, { ...terrace, paperWidth: "80mm" }] });
+  await expect.poll(() => rows(el).at(-1)).toEqual([terrace.id, "Terrace", "80 mm"]);
   expect(field(el).value).toBe(terrace.id);
 });
 
 it.each([
   [
-    "switched off",
+    "for a value it cannot use",
     { code: "management.request_invalid", params: { field: "receiptPrinterId" } },
-    "This printer is switched off.",
+    "The request contains invalid information.",
     "1 field is not valid.",
   ],
   [
-    "deleted",
+    "for a printer since deleted",
     { code: "printer.not_found", params: { id: terrace.id } },
     "",
     codeMessage("printer.not_found"),
   ],
-])("a save refused for a printer since %s keeps the choice", async (_name, error, mark, foot) => {
+])("a save refused %s keeps the choice", async (_name, error, mark, foot) => {
   const { el, api } = await mount();
   api.putDepartmentReceipt.mockRejectedValueOnce(error);
   await chooseOption(field(el), terrace.id);
@@ -186,6 +179,7 @@ it.each([
   await clickReceiptSave(el);
   await expect.poll(() => receiptRoot(el).querySelector("wt-form-actions")!.error).toBe(foot);
   expect(field(el).error).toBe(mark);
+  if (mark !== "") await expect.poll(() => el.shadowRoot!.activeElement).toBe(field(el));
   expect(field(el).value).toBe(terrace.id);
   await chooseOption(field(el), bar.id);
   await el.updateComplete;

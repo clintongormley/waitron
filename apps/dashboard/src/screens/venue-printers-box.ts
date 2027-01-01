@@ -15,7 +15,7 @@ import "@waitron/ui/src/components/wt-button.js";
 import { createLabelComparator } from "@waitron/shared";
 import type { DashboardApi } from "../api/client.js";
 import type { PagePrinterRow, Printer, VenuePrinters } from "../api/printing-api.js";
-import { codeMessage, codeOf, fieldOf } from "../i18n/codes.js";
+import { codeMessage, codeOf } from "../i18n/codes.js";
 import { pagePrinterChoices, printerChoiceDetail, type ChoicePrinter } from "../i18n/domain.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
@@ -26,7 +26,6 @@ import {
 
 type Choice = ChoicePrinter & { id: string; name: string };
 type Draft = Omit<VenuePrinters, "revision">;
-type Field = keyof Draft;
 
 const same = (a: Draft, b: Draft) =>
   a.receiptPrinterId === b.receiptPrinterId && a.invoicePrinterId === b.invoicePrinterId;
@@ -71,9 +70,6 @@ export class VenuePrintersBox extends LitElement {
   @state() private draft?: Draft;
   @state() private refreshFailure?: { error: unknown };
   @state() private error?: string;
-  /** The picker a refused save named: the box offers only printers whose kind fits, so the
-   * server's `management.request_invalid` about one means its printer was switched off. */
-  @state() private refused?: Field;
   @state() private saving = false;
   #revision = 0;
   #base?: Draft;
@@ -140,7 +136,6 @@ export class VenuePrintersBox extends LitElement {
     this.draft = { ...this.draft, ...change };
     this.#scope?.changed();
     this.error = undefined;
-    if (this.refused !== undefined && this.refused in change) this.refused = undefined;
   }
 
   async #save(): Promise<void> {
@@ -149,7 +144,6 @@ export class VenuePrintersBox extends LitElement {
     const generation = this.#generation;
     this.saving = true;
     this.error = undefined;
-    this.refused = undefined;
     this.refreshFailure = undefined;
     try {
       const saved = await this.api.saveVenuePrinters({ ...draft, revision: this.#revision });
@@ -157,16 +151,7 @@ export class VenuePrintersBox extends LitElement {
       this.#reset(this.#take(saved));
     } catch (error) {
       if (generation !== this.#generation) return;
-      const code = codeOf(error);
-      const field = fieldOf(error);
-      if (
-        code === "management.request_invalid" &&
-        (field === "receiptPrinterId" || field === "invoicePrinterId")
-      ) {
-        this.refused = field;
-        return;
-      }
-      this.error = code;
+      this.error = codeOf(error);
       if (this.error === "settings.out_of_date") await this.#reread(draft, generation);
     } finally {
       if (generation === this.#generation) this.saving = false;
@@ -208,12 +193,10 @@ export class VenuePrintersBox extends LitElement {
     }
   }
 
-  /** None, then the switched-on printers, keeping the saved and the picked one when switched off. */
-  #options(pool: readonly Choice[], kept: readonly (string | null)[]): ComboboxOption[] {
+  /** None, then the printers by name. */
+  #options(pool: readonly Choice[]): ComboboxOption[] {
     const compare = createLabelComparator(currentLocale());
-    const shown = pool
-      .filter(({ id, active }) => active || kept.includes(id))
-      .sort((a, b) => compare(a.name, b.name));
+    const shown = [...pool].sort((a, b) => compare(a.name, b.name));
     return [
       { value: "", label: t("equipment.none_printer") },
       ...shown.map((p) => ({ value: p.id, label: p.name, trailing: printerChoiceDetail(p) })),
@@ -232,9 +215,8 @@ export class VenuePrintersBox extends LitElement {
       search="auto"
       searchPlaceholder=${t("categories.combobox_search")}
       noResultsLabel=${t("categories.combobox_no_results")}
-      .options=${this.#options(pool, [this.saved?.[field] ?? null, this.draft?.[field] ?? null])}
+      .options=${this.#options(pool)}
       .value=${this.draft?.[field] ?? ""}
-      .error=${this.refused === field ? t("printers.venue_switched_off") : ""}
       ?disabled=${this.saving}
       @wt-change=${(event: CustomEvent<{ value: string }>) =>
         this.#edit({ [field]: event.detail.value === "" ? null : event.detail.value })}

@@ -981,9 +981,7 @@ function refusal(
               ? t("receipts.invalid_logo")
               : field === "operationDescription"
                 ? t(description)
-                : field === "receiptPrinterId"
-                  ? t("printers.venue_switched_off")
-                  : codeMessage(codeOf(error));
+                : codeMessage(codeOf(error));
   return { key, sentence };
 }
 declare global {

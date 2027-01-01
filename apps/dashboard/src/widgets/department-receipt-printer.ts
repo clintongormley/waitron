@@ -5,7 +5,6 @@ import { printerChoiceDetail } from "../i18n/domain.js";
 import { t } from "../i18n/t.js";
 import { inheritedOption } from "./product-editor-model.js";
 
-/** Of the switched-off printers, the list keeps only the saved and the picked one. */
 export function departmentReceiptPrinter(field: {
   printers: DepartmentReceiptPrinters;
   value: string | null;
@@ -13,7 +12,7 @@ export function departmentReceiptPrinter(field: {
   error: string;
   change: (printerId: string | null) => void;
 }): TemplateResult {
-  const { id: saved, choices, venue } = field.printers;
+  const { choices, venue } = field.printers;
   const help = t("receipts.printer_help");
   return html`<div>
     <wt-combobox
@@ -29,13 +28,11 @@ export function departmentReceiptPrinter(field: {
           ...inheritedOption(venue?.name ?? t("equipment.none_printer")),
           trailing: venue ? printerChoiceDetail(venue) : undefined,
         },
-        ...choices
-          .filter(({ id, active }) => active || id === saved || id === field.value)
-          .map((printer) => ({
-            value: printer.id,
-            label: printer.name,
-            trailing: printerChoiceDetail(printer),
-          })),
+        ...choices.map((printer) => ({
+          value: printer.id,
+          label: printer.name,
+          trailing: printerChoiceDetail(printer),
+        })),
       ]}
       .value=${field.value ?? ""}
       .error=${field.error}
