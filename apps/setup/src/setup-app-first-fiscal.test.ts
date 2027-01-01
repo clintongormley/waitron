@@ -695,6 +695,8 @@ it.each(["activation-started", "committed", "publication"])(
     const owner = await screen(app, "first-owner");
     await expect.poll(() => enabled(owner, "start-again")).toBe(true);
     expect(enabled(owner, "recover-backup")).toBe(true);
+    const reconnect = owner.querySelector("[data-test=reconnect-first]")!;
+    expect(reconnect.getBoundingClientRect().right).toBe(owner.getBoundingClientRect().right);
     expect(owner.textContent).not.toContain("Finish setup");
     expect(
       requests.filter((r) => r.path.endsWith("/claim") || r.path.endsWith("/provision")),

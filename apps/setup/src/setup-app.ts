@@ -44,6 +44,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import {
   DROPDOWN_ICONS,
   baseStyles,
+  buttonRowStyles,
   formMessage,
   formMessageStyles,
   pageTitleStyles,
@@ -525,6 +526,7 @@ export class SetupApp extends LitElement {
     readStyles,
     insideCardStyles,
     baseStyles,
+    buttonRowStyles,
     formMessageStyles,
     pageTitleStyles,
     helpLinkStyles,
@@ -575,22 +577,10 @@ export class SetupApp extends LitElement {
         }
       }
 
-      .missing-actions {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--wt-space-2);
-        margin-block-end: var(--wt-space-2);
-      }
-
-      section > wt-button:has(~ wt-form-actions:empty + [data-test="reconnect-first"]) {
-        margin-block-end: 0;
-      }
       section > wt-form-actions:empty:has(+ [data-test="reconnect-first"]) {
         margin-block-end: 0;
         padding-bottom: 0;
       }
-      /* Keeps a wrapped row of the repair page's buttons, and a form's button row, off the row above. */
-      section > wt-button,
       section > wt-form-actions {
         margin-block-end: var(--wt-space-1);
       }
@@ -3183,20 +3173,24 @@ export class SetupApp extends LitElement {
       refused === undefined && inspection !== undefined && !offered
         ? html`<p data-test="start-again-refused" tabindex="-1">${refusalWords}</p>`
         : nothing;
+    const inspecting = inspection && !restarting;
+    const showChoices = inspecting && !this.firstStopConfirm;
+    const reconnect = html`<wt-button
+      data-test="reconnect-first"
+      variant="secondary"
+      ?disabled=${this.firstOwnerBusy}
+      @click=${() => void this.#reconnectFirstSetup()}
+      >${t.reconnect}</wt-button
+    >`;
+    const separateReconnect = (showChoices && wipeError !== nothing) || heldError;
     return html`<section data-test="screen-first-owner">
-      <h1>${inspection && !restarting ? t.interrupted : t.heading}</h1>
+      <h1>${inspecting ? t.interrupted : t.heading}</h1>
       ${restarting ? html`<p role="status">${t.stopped}</p>` : nothing}
       ${missing ? html`<p data-test="missing-database">${t.missingDatabase}</p>` : nothing}
       ${noLongerHeld ? html`<p data-test="owner-required">${say("shell.first_setup.owner_required")()}</p>` : nothing}
       ${this.firstOwnerBusy ? (this.#reconnecting ? this.#ownerLoading.render() : html`<p role="status">${t.waiting}</p>`) : nothing}
-      ${
-        inspection && !restarting
-          ? this.firstStopConfirm
-            ? stopConfirm
-            : html`${refused === undefined ? startAgain : nothing} ${refusal}
-              ${refused === undefined ? recoverBackup : nothing} ${wipeError}`
-          : nothing
-      }
+      ${inspecting && this.firstStopConfirm ? stopConfirm : nothing}
+      ${showChoices ? refusal : nothing}
       ${state?.status === "abandoned" ? html`<p>${t.retired}</p>` : nothing}
       ${!missing && state?.status === "complete" ? html`<p>${t.complete}</p>` : nothing}
       ${
@@ -3204,17 +3198,15 @@ export class SetupApp extends LitElement {
           ? ownerError
           : nothing
       }
-      ${!missing && state?.status === "abandoned" && !state.consumptionIntent ? html`<wt-button data-test="replace-attempt" @click=${() => this.#replaceFirstSetup()}>${t.replace}</wt-button>` : nothing}
-      ${!missing && state && !terminal ? html`<wt-button data-test="abandon-attempt" variant="ghost" ?disabled=${this.firstOwnerBusy} @click=${() => void this.#abandonFirstSetup()}>${t.abandon}</wt-button>` : nothing}
       ${refused === undefined ? nothing : html`<div data-test="start-again-refused" tabindex="-1">${formMessage(refusalWords)}</div>`}
-      ${heldError ? ownerError : nothing}
-      <wt-button
-        data-test="reconnect-first"
-        variant="secondary"
-        ?disabled=${this.firstOwnerBusy}
-        @click=${() => void this.#reconnectFirstSetup()}
-        >${t.reconnect}</wt-button
-      >
+      <div class="button-row">
+        ${showChoices && refused === undefined ? html`${startAgain}${recoverBackup}` : nothing}
+        ${!missing && state?.status === "abandoned" && !state.consumptionIntent ? html`<wt-button data-test="replace-attempt" @click=${() => this.#replaceFirstSetup()}>${t.replace}</wt-button>` : nothing}
+        ${!missing && state && !terminal ? html`<wt-button data-test="abandon-attempt" variant="ghost" ?disabled=${this.firstOwnerBusy} @click=${() => void this.#abandonFirstSetup()}>${t.abandon}</wt-button>` : nothing}
+        ${separateReconnect ? nothing : reconnect}
+      </div>
+      ${showChoices ? wipeError : nothing} ${heldError ? ownerError : nothing}
+      ${separateReconnect ? reconnect : nothing}
       <p>
         <a
           data-test="secure-connection"

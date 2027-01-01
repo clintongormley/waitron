@@ -1256,7 +1256,7 @@ What each element sends, and what its code does not show at a glance:
   current page heading without passing Close to the enclosing window.
   A list read owns its own feedback.
 - `wt-master-key-box`: nothing is drawn until `copy` and `masterKey` are set; the screen owns the
-  button that carries on. Call `download()` to start the same download as the button when the PDF is ready. Set `copy.downloaded` for a status message in the same place as
+  button that carries on. Call `download()` to start the same download as the button when the PDF is ready. Set `copy.downloaded` for a status message below the buttons in the same place as
   `copy.copied` when the download starts. `wt-master-key-used` — `{ action }`, for Download, a Print whose window
   opened and a Copy the browser accepted. A refused Copy or Print shows `copyFailed` or
   `printFailed` on the shared red line above the buttons.
@@ -1266,7 +1266,7 @@ What each element sends, and what its code does not show at a glance:
   key, PDF and a `signOut` function. Pass the key, its name and a URL for the PDF to the same box.
   The screen owns the URL. Call `signOut` after rendering the key, even if the screen closed before
   it could render. If sign-out fails, keep the key visible and retry only `signOut`.
-- `wt-master-key-input`: put a hint in `slot="hint"` to show it between the field and the buttons. Set `readPack` to `loadRecoveryPackReader` and `maxPdfBytes` to
+- `wt-master-key-input`: When scanning is available, Scan stays on the left and the PDF button on the right. Put a hint in `slot="hint"` to show it between the field and the buttons. Set `readPack` to `loadRecoveryPackReader` and `maxPdfBytes` to
   `MAX_PACK_PDF`: until it is set every PDF is refused. Nothing is drawn until `copy` is set
   (`MASTER_KEY_FIELD_WORDS`). The field calls `wrongKey(null)` for a mistyped 28-symbol key. A server's refusal of the key goes in `error`, worded by the host and
   cleared on `wt-change`. A test awaits `pdfRead` rather than polling. It stops its scanner's
