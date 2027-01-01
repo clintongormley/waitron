@@ -1,4 +1,4 @@
-import { NO_ACCESS_ROLE_NAMES } from "@waitron/shared";
+import { PERMISSION_LABELS, NO_ACCESS_ROLE_NAMES } from "@waitron/shared";
 import { galicianProfile } from "./profile-gl.js";
 import { galicianSignInAndShell } from "./sign-in-shell-gl.js";
 
@@ -67,7 +67,7 @@ export const galicianUsersAndAccessRoles = {
   "access_roles.reload": "Volve cargar",
   "access_roles.delete_message_one":
     "Unha persoa ten o rol {role}. Se o eliminas, deixará de telo.",
-  "permission.payments.providers.manage": "Xestiona provedores de pagamento",
+  ...PERMISSION_LABELS["gl-ES"],
   "access_roles.title": galicianSignInAndShell["nav.access_roles"],
   "access_roles.add": "Engade un rol de acceso",
   "access_roles.name": "Nome",
@@ -91,38 +91,8 @@ export const galicianUsersAndAccessRoles = {
   "access_roles.empty": "Non hai roles de acceso.",
   "access_roles.limited": "Só podes cambiar ou copiar un rol se tes todos os permisos que concede.",
   "access_roles.actions": "Accións do rol",
-  "permission.payment.take": "Cobra pagamentos",
-  "permission.sale.void": "Anula vendas",
-  "permission.sale.refund": "Fai devolucións en efectivo",
-  "permission.sale.rectify": "Emite tíckets e facturas rectificativas",
-  "permission.order.custom_item": "Engade artigos fóra da carta",
-  "permission.adjustment.apply": "Aplica descontos",
-  "permission.adjustment.approve": "Aproba descontos",
-  "permission.report.view": "Consulta informes",
-  "permission.report.export": "Exporta informes",
-  "permission.fiscal.view": "Consulta rexistros fiscais",
-  "permission.invoice.inspect": "Consulta facturas para a Axencia Tributaria",
-  "permission.fiscal.remedy": "Corrixe os envíos á AEAT",
-  "permission.personal_data.export": "Exporta datos persoais",
-  "permission.person.manage": "Xestiona os datos do persoal",
-  "permission.person.admin": "Xestiona os permisos do persoal",
-  "permission.person.email": "Cambia enderezos de correo doutras persoas",
-  "permission.schedule.manage": "Xestiona o cadro de quendas",
-  "permission.workforce.correct": "Corrixe as horas de traballo",
-  "permission.staff_pay.manage": "Consulta e cambia os salarios e o custo de persoal",
   "permission.staff_pay.manage.help":
     "Consulta e cambia os salarios nos contratos. Tamén precisas «Xestiona o cadro de quendas».",
-  "permission.workforce.self_approve": "Aproba a túa propia xornada",
-  "permission.menu.manage": "Xestiona as cartas",
-  "permission.venue.view": "Consulta a configuración do local",
-  "permission.venue.configure": "Cambia a configuración do local",
-  "permission.hardware.manage": "Xestiona dispositivos e impresoras",
-  "permission.purchase.manage": "Xestiona compras",
-  "permission.adjustment.manage": "Xestiona descontos",
-  "permission.booking.manage": "Xestiona reservas",
-  "permission.system.manage":
-    "Xestiona as copias de seguridade, as actualizacións e os certificados",
-  "permission.node.manage": "Xestiona servidores",
   "staff.invitation_captured": "A invitación vai camiño da caixa de entrada do servidor.",
   "staff.invitation_unconfigured":
     "Non se enviou a invitación porque o correo non está configurado.",

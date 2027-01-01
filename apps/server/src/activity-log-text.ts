@@ -1,6 +1,7 @@
 import type { ActivityEntry } from "@waitron/db";
 import type { BuiltInRoleKey } from "@waitron/identity";
 import {
+  PERMISSION_LABELS,
   shownRoleName,
   formatAbsoluteDate,
   formatMonthInSentence,
@@ -36,6 +37,18 @@ export function activityText(
       return {
         group: "staff",
         sentence: words[entry.kind](entry.subjectPersonName ?? words.staffMember, role.label),
+      };
+    }
+    case "access_role.permission_added":
+    case "access_role.permission_removed": {
+      const roles = names?.accessRoles ?? [];
+      const role = roles.find((item) => item.id === entry.subjectId);
+      const labels: Readonly<Record<string, string>> = PERMISSION_LABELS[locale];
+      const permission = labels["permission." + entry.data.permission];
+      return {
+        group: "staff",
+        sentence: words.accessChanged(role ? shownRoleName(role, roles, locale).label : ""),
+        detail: permission && words[entry.kind] + permission,
       };
     }
     case "access_role.renamed":

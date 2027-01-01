@@ -374,3 +374,27 @@ it("distinguishes a built-in role from a venue role with the same translated nam
     rows: [{ sentence: expect.stringContaining(name + " (" + qualifier + ")") }],
   });
 });
+
+it("finds added and removed permissions by the label staff see, never by the stored key", async () => {
+  const { get, personId } = await fixture();
+  await withTransaction(suite.db, async (tx) => {
+    const { manager } = await ensureBuiltInRoles(tx);
+    for (const kind of [
+      "access_role.permission_added",
+      "access_role.permission_removed",
+    ] as const) {
+      await recordActivity(tx, {
+        kind,
+        personId,
+        subjectId: manager,
+        data: { permission: "sale.refund" },
+      });
+    }
+  });
+  const sentence = "Changed the role Manager";
+  expect((await (await get("group=staff&search=refunds")).json()).rows).toMatchObject([
+    { sentence, detail: "Removed: Give cash refunds" },
+    { sentence, detail: "Added: Give cash refunds" },
+  ]);
+  expect((await (await get("search=sale.refund")).json()).total).toBe(0);
+});
