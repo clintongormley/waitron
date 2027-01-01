@@ -178,6 +178,9 @@ Remove its routing star and the failed-read notice under the owner's 1 January d
 **Pieces used.** Keep the category counts in `product-list.ts` and the existing Move window
 in `product-browser.ts`. Check that a route change keeps Move disabled until its preview returns.
 
+The plain routing response goes with its last caller (watcher, Lane G, 1 January 15:02).
+The Routes grid keeps the full period list.
+
 Land-check:
 product: 45-90
 tests: 45-100
@@ -197,7 +200,12 @@ files:
 - apps/dashboard/src/widgets/product-move-preview.ts
 - apps/server/scripts/a1308/time-today-wake.ts
 - apps/server/src/guide/*/products.md
+- docs/backlog/menu.md
 - docs/developers/product-categories.md
 - docs/superpowers/specs/2027-01-01-a2769-simpler-prep-stations-design.md
 - packages/db/src/english-only-dashboard-widgets-keeps.ts
 - scripts/live-today-wake.test.ts
+- packages/venue-service/src/routes.ts
+- packages/venue-service/src/routes.test.ts
+- packages/venue-service/src/routing-store.ts
+- packages/venue-service/src/routing-store.test.ts

@@ -570,14 +570,14 @@ const folderMove = {
   to: null,
 };
 
-it("reads the categories' routing again when a routing cell's period lines change", () => {
+it("refreshes the Move preview when a routing cell's period lines change", () => {
   const query = dashboardQuery(new DashboardApi("", vi.fn()), "previewProductItemsRouting", [
     folderMove,
   ]);
   expect(query.dependencies).toContainEqual({ type: "routing_cell_periods" });
 });
 
-it("reads the categories' routing again when a zone's department changes", () => {
+it("refreshes the Move preview when a zone's department changes", () => {
   const query = dashboardQuery(new DashboardApi("", vi.fn()), "previewProductItemsRouting", [
     folderMove,
   ]);

@@ -1163,11 +1163,7 @@ export async function stationStates(
   );
 }
 
-export async function routingModel(
-  tx: Transaction,
-  at: Date,
-  options: { periods?: boolean } = {},
-): Promise<RoutingModel> {
+export async function routingModel(tx: Transaction, at: Date): Promise<RoutingModel> {
   const { clock, moment } = await clockAt(tx, at);
   const { rules, folders, stations } = await snapshot(tx, scopeAt(moment));
   const context = moment === null ? null : serviceDayContext(clock, moment.businessDay);
@@ -1183,11 +1179,10 @@ export async function routingModel(
     .where(and(eq(products.active, true), isNull(products.parentId), notCustomItem))
     .orderBy(asc(products.name), asc(products.id));
   const shown = new Set(gridProducts.map((product) => product.id));
-  const periods = options.periods === false ? [] : await readRoutingPeriods(tx, cutover);
+  const periods = await readRoutingPeriods(tx, cutover);
   const periodOrder = new Map(periods.map((period, index) => [period.id, index]));
   const periodProducts = new Map(periods.map((period) => [period.id, period.productIds]));
-  const active =
-    options.periods !== false && (rules.cellPeriods?.size ?? 0) > 0 ? await activeProducts(tx) : [];
+  const active = (rules.cellPeriods?.size ?? 0) > 0 ? await activeProducts(tx) : [];
   const productsOfRow = new Map<string, Set<string>>();
   const rowProducts = (cell: CellAddress) => {
     const key = cellKey({ row: cell.row, zoneId: null });
@@ -1203,7 +1198,7 @@ export async function routingModel(
     cells: rules.cells
       .filter((cell) => cell.row.kind !== "product" || shown.has(cell.row.productId))
       .map((cell) => {
-        const lines = options.periods === false ? undefined : rules.cellPeriods?.get(cellKey(cell));
+        const lines = rules.cellPeriods?.get(cellKey(cell));
         if (lines === undefined) return cell;
         const covered = rowProducts(cell);
         return {

@@ -616,9 +616,7 @@ export const VENUE_SERVICE_ROUTES: ModuleRoutes = {
         const sessionId = requireManagementSession(c);
         return c.json(
           await gatedAs(sessionId, async (tx, authority) => ({
-            ...(await routingModel(tx, new Date(), {
-              periods: c.req.query("periods") !== "false",
-            })),
+            ...(await routingModel(tx, new Date())),
             canMakeDefault: holds(authority, "venue.configure"),
           })),
         );

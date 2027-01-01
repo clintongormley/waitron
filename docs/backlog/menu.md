@@ -325,6 +325,8 @@ layout at 768 px. Smaller changes can still leave enough room for the wide layou
   Course column and a Course filter join the list, and "Default course" is "Course". (2026-11-15: a
   read refused because the person may not see routing shows no line.)
   (2026-11-24: the approved [Products list design](../superpowers/specs/2026-11-24-products-list-redesign-design.md) supersedes the initial column choices and replaces Availability with an Available switch.)
+  (2027-01-01: [A2769 §1](../superpowers/specs/2027-01-01-a2769-simpler-prep-stations-design.md)
+  replaces the decision to keep the red asterisk and the notice when routes fail to load. Both go.)
 
 - **Optional customer text and unit staff identity (A682, owner, 2026-10-17).** Every customer
   translation is optional, including the default. Units have a required staff name and abbreviation;
