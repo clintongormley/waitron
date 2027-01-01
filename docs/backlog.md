@@ -141,11 +141,9 @@ that bundle's heading in the area's file: take a bundle as one pull request.
 
 ### Fiscal records, invoices and the asesor
 
-- **After a switch, some bills with a booking payment still fail to close (A2652).**
-  If the receipt came before the refund news, Pay shows an overpayment. If the day close issued
-  it, Reopen also fails. If the old box kept the payment as a charge, the bill stays open after
-  the guest pays the balance. Lane O also saw this when the old box refunded €8 and kept €2
-  as a tip. Pay asked for €13 on a €15 meal and the bill stayed open without a meal receipt.
+- **After a switch, a booking payment partly given back can stop the day close (A2652, second part).** Of a 40.00
+  booking payment, 15.00 is found later to have gone back, and the meal is 180.00: with 155.00 paid, the bill says nothing
+  is owed and the day close fails. Waits for A2178.
 
 - **Reopening a bill with goodwill after a VAT change.**
   [Detail](backlog/fiscal.md#reopening-a-bill-after-a-vat-change)

@@ -1585,7 +1585,8 @@ Una cuenta que este servidor
 encontró abierta tras un traspaso de emergencia o una restauración sigue abierta hasta que
 [respondas **¿Ha pagado esta mesa?**](table-service.md#copied-bill) para ella. Tras un traspaso de
 emergencia, también puede cerrarse sola al volver el servidor anterior. Si su ticket se emitió antes del
-traspaso o de la restauración, la cuenta y su mesa siguen abiertas aunque respondas, hasta que cierres la cuenta.
+traspaso o de la restauración, la cuenta y su mesa siguen abiertas aunque respondas, hasta que cierres la cuenta o
+el servidor anterior vuelva y sus registros muestren que se pagó allí.
 
 Si el servidor emite un ticket al cierre del día sin el nombre de nadie del personal, **Ver detalle**, en **Pedidos**, muestra **El servidor, al cierre del día** junto al ticket.
 
@@ -1744,6 +1745,9 @@ En una cuenta reabierta, **Devolver** pregunta **¿Ya se ha devuelto?**, porque 
   con **Cobrar** como siempre. Si la cuenta es de un día anterior y su ticket no se emitió antes del
   traspaso o de la restauración, cóbrala enseguida: Waitron puede cerrarla por su cuenta en cualquier momento.
   Si no se ha impreso, no tiene dinero cobrado y ninguno de sus platos se marcó como servido, Waitron la cancela.
+  Si el servidor anterior vuelve y sus registros muestran que emitió el ticket de esta cuenta y la cobró, y este
+  servidor no ha emitido ninguno, Waitron la cierra como pagada en el servidor anterior, salvo que desde entonces
+  hayas cambiado sus platos o cobrado algo aquí.
 - **Pagada en el servidor anterior** pide el **Número de factura** del ticket de los clientes, ya
   rellenado si la cuenta se imprimió antes del traspaso. Elige **Cerrar como pagada en el servidor
   anterior**, o **No se sabe** si los clientes no tienen el ticket. Waitron cierra la cuenta sin

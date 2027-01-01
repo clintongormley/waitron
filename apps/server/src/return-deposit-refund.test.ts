@@ -171,13 +171,30 @@ async function swappedHere() {
   return bill;
 }
 
-it.each([
-  ["a dish was swapped here for one of the same price", swappedHere, "3.00", ["2.00"]],
-  ["only the box before last had corrected it", swappedBefore, "3.00", ["2.00"]],
-  ["all came off the deposit, leaving the bill's own receipt short", TABLE, "0.00", ["5.00"]],
-  ["a cent of the cash came off the deposit instead", TABLE, "2.99", ["2.01"]],
-  ["three refunds moved more than a cent of VAT", THREE, "1.85", ["1.05", "1.05", "1.05"]],
-])("refuses to close, keeping its alerts, when %s", async (_, from, cash, cards) => {
+const FOOD_AND_WINE = { ...FOOD, "21.00": 1000 };
+it.each<
+  [string, Table | (() => ReturnType<typeof afterSwitch>), string, string[], number[], object]
+>([
+  ["a dish was swapped here for one of the same price", swappedHere, "3.00", ["2.00"], [], FOOD],
+  ["only the box before last had corrected it", swappedBefore, "3.00", ["2.00"], [], FOOD],
+  [
+    "all came off the deposit, leaving the bill's own receipt short",
+    TABLE,
+    "0.00",
+    ["5.00"],
+    [300],
+    FOOD,
+  ],
+  ["a cent of the cash came off the deposit instead", TABLE, "2.99", ["2.01"], [1], FOOD],
+  [
+    "three refunds moved more than a cent of VAT",
+    THREE,
+    "1.85",
+    ["1.05", "1.05", "1.05"],
+    [],
+    FOOD_AND_WINE,
+  ],
+])("closes at what it says, with no alert, when %s", async (_, from, cash, cards, own, byRate) => {
   const bill = await (typeof from === "function" ? from() : afterSwitch(from));
   const { now, billId, saleId, depositIds } = bill;
   const { onAdvance, ok } = on(now);
@@ -186,15 +203,13 @@ it.each([
     ok(await onAdvance.refundAdvance(billId, depositIds[n]!, card));
 
   expect(isOpen(now, billId)).toBe(true);
-  expect(await pressClose(now.venue, now.venue.cookie, billId)).toMatchObject({
-    status: 400,
-    json: { code: "sale.correction_breakdown_invalid" },
-  });
-  expect(await onAdvance.close(billId)).toMatchObject({
-    status: 400,
-    json: { code: "sale.correction_breakdown_invalid" },
-  });
-  expect(onAdvance.correctionsAgainst(saleId)).toMatchObject([{ change: -cents(bill.rest) }]);
-  for (const id of depositIds) expect(onAdvance.correctionsAgainst(id)).toEqual([]);
-  expect(await openAlerts(now)).toEqual(cards.map(() => "invoice_correction.filing_refused"));
+  ok(await pressClose(now.venue, now.venue.cookie, billId));
+  expect(isOpen(now, billId)).toBe(false);
+  const changes = (id: string) => onAdvance.correctionsAgainst(id).map(({ change }) => change);
+  expect(changes(saleId)).toEqual([-cents(bill.rest), ...own]);
+  expect(depositIds.map(changes)).toEqual(
+    depositIds.map((_id, n) => (cards[n] === undefined ? [] : [-cents(cards[n])])),
+  );
+  expect(onAdvance.filedByRate(billId)).toEqual(byRate);
+  expect(await openAlerts(now)).toEqual([]);
 });

@@ -74,7 +74,7 @@ async function charge(
 async function back(old: AdvanceVenue, copy: AdvanceVenue) {
   await comesBack(old, copy);
   const { venue } = copy;
-  const ids = await billsSoldOnOldBox(venue.db, quiet);
+  const ids = await billsSoldOnOldBox(venue.db, venue.cfg.nodeId, quiet);
   await inTx(venue, (tx) =>
     closeBillsSoldOnOldBox(tx, { ...venue.cfg, origin: jobOrigin("handover_return") }, ids, quiet),
   );

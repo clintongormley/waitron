@@ -832,6 +832,7 @@ async function storeBatch(
   }
   // After the reissues, which join a receipt to the full invoice made from it.
   if (inserted) await closePutRightCases(tx, now);
+  found.endCorrectionsFiledThere(tx, returned.refunds, now);
   if (inserted && (await checkFiscalChains(liveBackupQuery(tx))) !== "ok")
     throw new AppError("fiscal.return_invalid", { reason: "chain verification failed" });
   let missing = saleRowsDiffer && !others;

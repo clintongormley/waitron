@@ -26,7 +26,8 @@ import {
 import { refundAsManager } from "./testing/bill-venue.js";
 import { clearOldActivityLog } from "./housekeeping.js";
 import { closingEditsForTest } from "./testing/party-close-fixture.js";
-import { holdTenPercent } from "./testing/bill-discounts.js";
+import { lineIdOf } from "./testing/adjustment-venue.js";
+import { holdDiscount, holdTenPercent } from "./testing/bill-discounts.js";
 import * as cancel from "./testing/cancel-line.js";
 import * as sale from "./testing/full-invoice-give-back.js";
 import { pressClose } from "./testing/exactly-paid-fixture.js";
@@ -113,6 +114,16 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
   async function takeOff(box: BillVenue, billId: string, line = 2) {
     ok(await reopenInPlace(box, billId));
     await cancelLine(box, billId, line);
+  }
+  /** Gives dish `line` of a printed bill free, as staff do for one already served. */
+  async function discountInFull(box: BillVenue, billId: string, line = 2) {
+    ok(await reopenInPlace(box, billId));
+    const lineId = await lineIdOf(box, billId, line);
+    await inTx(box, async (tx) => {
+      const complaint = await cancel.reasonIdOf(tx, cancel.COMP_BILL_REASON);
+      const giver = { reasonId: { complaint }, staffId: box.operatorId };
+      await holdDiscount(tx, giver, { lineId, percentBp: 10_000 });
+    });
   }
   const giveBack = async ({ venue, billId, paid }: Bill, amount = "12.00") =>
     ok(await refundAsManager(venue, billId, paid, amount, { overpaid: true }));
@@ -240,14 +251,20 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
     const given = await papers(box);
     expect(given[already]).toBe(`${await latest(box, bill)} ${total.toFixed(2)}`);
   }
-  const REFUSED = expect.stringMatching(/^sale\.correction_(breakdown|reopening)_invalid$/);
-  async function refusedFilingNothing(box: BillVenue, billId: string, code: string = REFUSED) {
+  /** Print, or `press`, closes the bill: this box files `own`, and all its documents come to `cents`, at 10%. */
+  async function closesAt(
+    box: BillVenue,
+    billId: string,
+    own: string[],
+    cents: number,
+    press = printReopened,
+  ) {
     const before = corrections(box);
-    const answer = await printReopened(box, billId);
-    expect(answer.status, JSON.stringify(answer.json)).toBe(400);
-    expect(answer.json).toMatchObject({ code });
-    expect(corrections(box)).toEqual(before);
-    expect(isOpen(box, billId)).toBe(true);
+    ok(await press(box, billId));
+    expect(corrections(box)).toEqual([...before, ...own.map((amount) => `new ${amount}`)]);
+    const { onAdvance } = dayCloseReopenedSteps(() => ({ venue: box, offerFor: box.offerFor }));
+    expect(onAdvance.filedByRate(billId)).toEqual(cents === 0 ? {} : { "10.00": cents });
+    expect(isOpen(box, billId)).toBe(false);
   }
 
   /** What the old box did after the last copy, which shows the bill open with the salad off. */
@@ -575,7 +592,7 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
       expect(await money(spare, bill.billId)).toBe("settled 0.00 0.00 0.00 0.00");
     });
 
-    it("closes a bill holding a discount once, then is refused when reopened unchanged", async () => {
+    it("closes a bill holding a discount, and again filing nothing when reopened unchanged", async () => {
       const bill = await paid37();
       await takeOff(bill.venue, bill.billId);
       const reason = await inTx(bill.venue, (tx) => cancel.reasonIdOf(tx, cancel.COMP_BILL_REASON));
@@ -585,11 +602,11 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
       await answerNotPaid(spare, bill.billId);
       await closesFilingNothing(spare, bill, ["-14.50"], 22.5);
       ok(await reopenInPlace(spare, bill.billId));
-      await refusedFilingNothing(spare, bill.billId, "sale.correction_breakdown_invalid");
+      await closesAt(spare, bill.billId, [], 2250);
       expect(corrections(spare)).toEqual(["old -14.50"]);
     });
 
-    it("closes on the second box, the records coming twice and in two parts, but not on a third", async () => {
+    it("closes on the second box, the records coming twice and in two parts, and at 25.00 on a third (20.00 is right)", async () => {
       const bill = await paid37();
       await takeOff(bill.venue, bill.billId);
       const spare = await switched(bill, async () => {
@@ -603,7 +620,7 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
       const third = await switched({ ...bill, venue: spare }, undefined, "M");
       for (const box of [spare, third]) await answerNotPaid(box, bill.billId);
       await closesFilingNothing(spare, bill, ["-12.00", "-5.00"], 20);
-      await refusedFilingNothing(third, bill.billId);
+      await closesAt(third, bill.billId, ["5.00"], 2500);
     });
 
     it("closes with a deposit that has its own receipt, files nothing", async () => {
@@ -643,17 +660,28 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
       expect(await money(spare, billId)).toBe("settled 20.00 23.00 -3.00 5.00");
     });
 
-    it("waits with a deposit's money given back here once the old box had taken a dish off", async () => {
-      const { bill, deposit } = await withDeposit("printed, unpaid");
-      const spare = await switched(bill, async () => {
-        await takeOff(bill.venue, bill.billId);
-        await printIfOpen(bill.venue, bill.billId);
-      });
-      await comesBack(bill.venue, spare);
-      await answerNotPaid(spare, bill.billId);
-      ok(await askRefund(spare, deposit, "3.00"));
-      expect(corrections(spare)).toEqual(["old -11.00"]);
-    });
+    it.each([
+      ["taken off", takeOff],
+      ["served, and discounted in full", discountInFull],
+    ])(
+      "files its own dishes again when a deposit's money is given back once the old box had taken one off, until it is %s here",
+      async (_, removed) => {
+        const { bill, deposit } = await withDeposit("printed, unpaid");
+        const spare = await switched(bill, async () => {
+          await takeOff(bill.venue, bill.billId);
+          await printIfOpen(bill.venue, bill.billId);
+        });
+        await comesBack(bill.venue, spare);
+        await answerNotPaid(spare, bill.billId);
+        ok(await askRefund(spare, deposit, "3.00"));
+        expect(corrections(spare)).toEqual(["old -11.00", "new -3.00", "new 14.00"]);
+        expect(await money(spare, bill.billId)).toBe("placed 71.50 19.00 52.50 0.00");
+        await removed(spare, bill.billId);
+        ok(await printReopened(spare, bill.billId));
+        expect(corrections(spare).slice(3)).toEqual(["new -11.00"]);
+        expect(await money(spare, bill.billId)).toBe("placed 60.50 19.00 41.50 0.00");
+      },
+    );
 
     it.each(["nothing", "a beer it had sold, and corrected, before the copy"])(
       "files its own correction when the old box left the bill open: before it, %s",
@@ -688,7 +716,7 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
     });
 
     it.each(["never", "once, changing nothing"])(
-      "stays open: a third box, the first gave 5.00 back on the bill it had reopened %s, the second took a dish off",
+      "closes at 25.00 (20.00 is right): a third box, the first gave 5.00 back on the bill it had reopened %s, the second took a dish off",
       async (before) => {
         const bill = await paid37();
         if (before !== "never") {
@@ -700,7 +728,7 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
         await takeOff(second, bill.billId);
         const third = await switched({ ...bill, venue: second }, undefined, "M");
         await answerNotPaid(third, bill.billId);
-        await refusedFilingNothing(third, bill.billId);
+        await closesAt(third, bill.billId, ["-7.00"], 2500);
       },
     );
 
@@ -713,7 +741,7 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
       );
       await comesBack(bill.venue, spare);
       await answerNotPaid(spare, bill.billId);
-      await refusedFilingNothing(spare, bill.billId);
+      await closesAt(spare, bill.billId, ["-12.00"], 2500);
     });
 
     it("no box corrects the bill's money while it is reopened", async () => {
@@ -814,9 +842,12 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
     expect(corrections(venue)).toEqual(before);
   });
 
-  it.each(["printed it", "sold a beer on it and printed it"])(
-    "stays open and files nothing: every dish moved to another bill at the copy, the old box %s",
-    async (what) => {
+  it.each<[string, string[]]>([
+    ["printed it", []],
+    ["sold a beer on it and printed it", ["-3.00"]],
+  ])(
+    "closes at 0.00: every dish moved to another bill at the copy, the old box %s",
+    async (what, own) => {
       const bill = await paid37();
       ok(await reopenInPlace(bill.venue, bill.billId));
       const other = await tabWith(bill.venue, "Small beer");
@@ -827,40 +858,38 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
         await printIfOpen(bill.venue, bill.billId);
       });
       await comesBack(bill.venue, spare);
-      const before = corrections(spare);
       await answerNotPaid(spare, bill.billId);
-      expect((await printReopened(spare, bill.billId)).status).toBe(409);
-      expect(corrections(spare)).toEqual(before);
+      await closesAt(spare, bill.billId, own, 0);
     },
   );
 
   describe("changed here", () => {
-    it.each([
-      ["gave the 12.00 back", "Small beer"],
-      ["sold a beer in the same correction", "Steak"],
-      ["sold a steak", "Steak"],
-    ])("stays open and files nothing: the old box %s, a %s sold here", async (what, dish) => {
+    it.each<[string, string, string[], number]>([
+      ["gave the 12.00 back", "Small beer", ["3.00"], 2800],
+      ["sold a beer in the same correction", "Steak", ["22.00"], 5000],
+      ["sold a steak", "Steak", [], 5000],
+    ])("closes at what it says: the old box %s, a %s sold here", async (what, dish, own, cents) => {
       const bill = await paid37();
       await takeOff(bill.venue, bill.billId);
       const spare = await switched(bill, async () => void (await AFTER[what]![0](bill)));
       await comesBack(bill.venue, spare);
       await answerNotPaid(spare, bill.billId);
       await order(spare, bill.billId, dish);
-      await refusedFilingNothing(spare, bill.billId);
+      await closesAt(spare, bill.billId, own, cents);
     });
 
-    it("stays open and files nothing: the old box sold a steak, the first one taken off here", async () => {
+    it("closes at 0.00: the old box sold a steak, the first one taken off here", async () => {
       const bill = await paid37();
       await takeOff(bill.venue, bill.billId);
       const spare = await switched(bill, async () => void (await AFTER["sold a steak"]![0](bill)));
       await comesBack(bill.venue, spare);
       await answerNotPaid(spare, bill.billId);
       await cancelLine(spare, bill.billId, 1);
-      await refusedFilingNothing(spare, bill.billId);
+      await closesAt(spare, bill.billId, ["-50.00"], 0);
     });
 
     it.each(["", ", with a restore's mark answered there"])(
-      "stays open and files nothing: a beer added before the copy and paid for there%s, taken off here",
+      "closes at 30.00: a beer added before the copy and paid for there%s, taken off here",
       async (mark) => {
         const { venue } = await sold("receipt");
         const bill = await paidTable(venue, "30.00", "Octopus", "Croquettes");
@@ -876,35 +905,34 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
         await answerNotPaid(spare, bill.billId);
         await cancelLine(spare, bill.billId, 3);
         expect(isOpen(spare, bill.billId)).toBe(true);
-        await refusedFilingNothing(spare, bill.billId);
-        // Owing nothing, it has the button, which files nothing either and says why.
-        expect(await pressClose(spare, spare.cookie, bill.billId)).toMatchObject({
-          status: 400,
-          json: { code: REFUSED },
-        });
         const url = `/api/invoice-delivery-options?orderId=${bill.billId}`;
         const due = (await send(spare.app, spare.cookie, "GET", url)).json;
         expect(due).not.toHaveProperty("nothingToCorrect");
         expect(due.correctionDue).toEqual({ fullInvoice: false });
-        expect(corrections(spare)).toEqual(["old 3.00"]);
-        expect(isOpen(spare, bill.billId)).toBe(true);
-        expect(documentsTotal(spare, bill)).toBe(33);
+        // Owing nothing, it has the button.
+        await closesAt(spare, bill.billId, ["-3.00"], 3000, (box, billId) =>
+          pressClose(box, box.cookie, billId),
+        );
+        expect(documentsTotal(spare, bill)).toBe(30);
       },
     );
 
-    it.each(["Small beer", "Steak"])(
-      "stays open and files nothing: closed at the copy, 5.00 given back there, a %s sold here",
-      async (dish) => {
+    it.each<[string, string[], number]>([
+      ["Small beer", ["8.00"], 4000],
+      ["Steak", ["30.00"], 6200],
+    ])(
+      "charges again what the old box gave away: closed at the copy, 5.00 given back there, a %s sold here",
+      async (dish, own, cents) => {
         const bill = await paid37();
         const spare = await switched(bill, () => goodwill(bill));
         await comesBack(bill.venue, spare);
         ok(await reopenInPlace(spare, bill.billId));
         await order(spare, bill.billId, dish);
-        await refusedFilingNothing(spare, bill.billId);
+        await closesAt(spare, bill.billId, own, cents);
       },
     );
 
-    it("stays open and files nothing: a beer sent before the copy moved here from another bill, into its set menu", async () => {
+    it("closes at 24.00: a beer sent before the copy moved here from another bill, into its set menu", async () => {
       const bill = await saladBill(true);
       const other = await tabWith(bill.venue, "Croquettes");
       await order(bill.venue, other, "Small beer");
@@ -920,7 +948,7 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
       const steps = dayCloseReopenedSteps(() => ({ venue: spare, offerFor: spare.offerFor }));
       await steps.moveDish(other, bill.billId, 2);
       expect((await money(spare, bill.billId)).split(" ")[1]).toBe("24.00");
-      await refusedFilingNothing(spare, bill.billId);
+      await closesAt(spare, bill.billId, ["14.00"], 2400);
     });
 
     /** 10.00 croquettes and a 12.00 salad: with `menu`, in a 14.00 set menu that covers a beer too. */
@@ -1012,7 +1040,7 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
     const EARLIER = "changes nothing: a discount given and a dish taken off before the copy";
     const COVERED = "changes nothing: a beer its set menu covers added before the copy";
     it.each([...Object.keys(HERE), "changes nothing", EARLIER, COVERED])(
-      "stays open and files nothing if staff here change it and its total comes to the same, closes if nothing on it differs: %s",
+      "closes at what it says if staff here change it, the 5.00 the old box gave away charged again, files nothing if nothing on it differs: %s",
       async (what) => {
         const menu = !/discount|moves|no set menu/.test(what);
         const on = /discount on a dish/.test(what) ? "dish" : "bill";
@@ -1042,7 +1070,8 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
           return closesFilingNothing(spare, bill, ["-5.00"], 17);
         if (what === COVERED_AND_BACK) return closesFilingNothing(spare, bill, ["-14.00"], 10);
         expect(corrections(spare)).toEqual([menu ? "old -14.00" : "old -5.00"]);
-        await refusedFilingNothing(spare, bill.billId);
+        if (menu) return closesAt(spare, bill.billId, ["14.00"], 2400);
+        await closesAt(spare, bill.billId, ["5.00"], /discount/.test(what) ? 2000 : 2200);
       },
     );
   });

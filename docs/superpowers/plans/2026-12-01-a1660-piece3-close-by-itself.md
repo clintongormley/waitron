@@ -117,6 +117,8 @@ and the existing "bill gone" line above the table's bill names the reason.
    - **(b) It still waits for its answer:** it carries the copy's mark and is open or placed
      (`isUnansweredCopy`, `apps/server/src/copied-bill-mark.ts:10-12`). A bill staff already
      answered is not touched: "Not paid" cleared the mark and "Paid on the old box" ended it.
+     _(30 December 2026, A2652: a bill answered "Not paid" now closes too, unless this box has filed
+     a receipt or invoice for it, its dishes changed here, or it holds a payment or an unsent dish here.)_
    - **(c) The old box was paid for it:** an ordinary sale (neither a correction nor a credit) has a
      settlement row ("Its existence is the answer to 'is this sale paid?'",
      `packages/db/src/schema/sales.ts:423-425`) and was sold on this bill. Either the sale row itself

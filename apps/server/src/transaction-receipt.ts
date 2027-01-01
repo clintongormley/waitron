@@ -1,5 +1,6 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import {
+  billReopenings,
   invoiceSeries,
   persons,
   readTaxpayer,
@@ -253,11 +254,18 @@ export async function readTransactionReceiptWithBill(
     ...(await readSalePayments(tx, sale, issued.settlementId !== null, settlement)),
     ...receiptQr(backend, filed?.verificationUrl),
   };
+  // The box reopens a bill only to correct it: nobody had left it open for the box to close.
+  const reopenedByBox = and(
+    eq(billReopenings.correctiveSaleId, sale.id),
+    isNull(billReopenings.reopenedBy),
+  );
   return {
     ticket,
     workingOrderId: sale.workingOrderId,
     issuedBy: issued.issuedBy,
-    ...(sale.correctsSaleId !== null && sale.source === "business_day_close"
+    ...(sale.correctsSaleId !== null &&
+    sale.source === "business_day_close" &&
+    !(await tx.$count(billReopenings, reopenedByBox))
       ? { closedByBox: true }
       : {}),
     ...(sale.correctsSaleId !== null && groupId !== undefined ? { billId: groupId } : {}),

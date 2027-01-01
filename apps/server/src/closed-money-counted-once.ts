@@ -15,6 +15,10 @@ import { groupBy } from "./group-by.js";
 
 /** One line of a box's correction of a bill, its money in cents. */
 interface ChangeLine {
+  /** Its correction's place in filing order. */
+  filed: number;
+  /** {@link filedByDifference}. */
+  difference: number;
   bill: string;
   node: string;
   gross: number;
@@ -32,6 +36,13 @@ interface ChangeLine {
   held: number;
   copied: string | null;
 }
+
+/** Whether the line `l` of the correction `c` was filed here by the difference
+ * (`differenceFromFiled`): it names nothing, and is no set menu's own row. */
+export const filedByDifference = sql<number>`(c.restates_sale_id is null
+  and l.corrects_line_id is null and l.product_id is null and l.set_menu_role is null
+  and not ${cameBackSql(sql`c`)}
+  and not exists (select 1 from sale_line_dishes d where d.sale_line_id = l.id))`;
 
 /**
  * What two boxes' corrections certainly took off each of these bills twice, in cents; no entry for
@@ -72,7 +83,8 @@ export async function takenOffTwice(
           and not exists (select 1 from sale_line_dishes o
             join sale_lines ol on ol.id = o.sale_line_id join sales os on os.id = ol.sale_id
             where o.dish_line_id = d.dish_line_id and os.issued_at <= a.activated_at)) as held,
-      wo.copied_fingerprint as copied
+      wo.copied_fingerprint as copied, c.rowid as filed,
+      ${filedByDifference} as difference
     from sales s join working_orders wo on wo.id = s.working_order_id
     join sales c on ${correctivesOf(sql`c`, sql`s.id`)}
     join sale_lines l on l.sale_id = c.id
@@ -87,7 +99,11 @@ export async function takenOffTwice(
       and l.deducts_sale_id is null and not ${givenBackSql(sql`c`)}`);
   const bills = groupBy(lines, ({ bill }) => bill);
   const holds = await billFingerprints(tx, [...bills.keys()]);
-  for (const [bill, changes] of bills) {
+  for (const [bill, all] of bills) {
+    // Whatever came before a difference is in it, so only what was filed since can count twice.
+    const settled = Math.max(0, ...all.filter((line) => line.difference).map(({ filed }) => filed));
+    const changes = all.filter(({ filed }) => filed > settled);
+    if (changes.length === 0) continue;
     let whole = 0;
     const off = new Set<string | null>();
     for (const taken of groupBy(changes, ({ row }) => row).values()) {

@@ -44,7 +44,11 @@ import { shareOfPortion, type BillFiling } from "./cancellation-refund-value.js"
 import { copiedRowSources, dishLinesOfRows } from "./copied-row-dishes.js";
 import { withReceiptListPrices } from "./receipt-lines.js";
 import { UNCHANGED, readReturnedCorrections } from "./returned-corrections.js";
-import { documentsBefore, ownCorrectivesOfAny } from "./sale-payments.js";
+import {
+  correctedBeforeInvoiceCame,
+  documentsBefore,
+  ownCorrectivesOfAny,
+} from "./sale-payments.js";
 import { priceForIssuance, type PricedInvoice } from "./working-order-invoice.js";
 import "./errors.js";
 import { groupBy } from "./group-by.js";
@@ -123,10 +127,11 @@ export interface Draft {
 /**
  * The change between the reopened bill `billId` priced now, as `priceForIssuance` prices an unpaid
  * bill for issuing, and the bill as last closed: the invoice its reopening started from with every
- * correction of it but its give-backs, which stay given. Closing files exactly this, and "nothing
- * changed" is `changed` false. It is also nothing when another box's returned corrections stand
- * ({@link readReturnedCorrections}), even where correcting an advance since moved a cent between
- * base and VAT at a rate, which stays unfiled; and when nobody changed the bill here and the
+ * correction of it but its give-backs, which stay given. Closing files exactly this, unless another
+ * box filed for the bill too (`changeToFile`), and "nothing changed" is `changed` false. It is also
+ * nothing when another box's returned corrections stand
+ * ({@link readReturnedCorrections}) and the bill holds no advance; when all that differs is a cent that
+ * correcting an advance moved between base and VAT at a rate, which stays unfiled; and when nobody changed the bill here and the
  * difference is exactly what those corrections, and any the invoice leaves out, come to.
  *
  * It writes what `priceForIssuance` writes: the discounts the bill holds, into its lines.
@@ -140,7 +145,8 @@ export interface Draft {
  * Throws a plain `Error` for a bill not reopened. Refuses `sale.correction_unsupported` for one
  * whose invoice is not the one corrections of its own sale are filed against
  * (`correctionTargetFor`): an `AppError`, so a settle close it stops keeps the money just moved. Refuses `sale.correction_history_unusable` when
- * a correction took money off naming no row, named a row that is none of the bill's, or took off an
+ * this box corrected the bill before another box's full invoice of it came
+ * ({@link correctedBeforeInvoiceCame}), a correction took money off naming no row, named a row that is none of the bill's, or took off an
  * added row what `lowerAdded` refuses, and `bill.dish_holds_goodwill` when a row would be charged
  * less than give-backs took off it, unless the difference is exactly what came back, as above.
  *
@@ -222,8 +228,9 @@ export async function changeSinceLastClose(
       return Math.abs(cents) <= 1 && cents + decimalToCents(tax) === 0;
     });
   const sameRows = drafts.length + deductions.length === 0;
-  if (returned.closedThere || onlyAdvances || (returned.any && returned.untouched && sameRows))
-    return nothing;
+  // Pay compares prices too on a bill holding an advance (`returnedDue`).
+  const stands = returned.closedThere && !advances.credits.has(billId);
+  if (stands || onlyAdvances || (returned.any && returned.untouched && sameRows)) return nothing;
   // Core refuses a split that moves at a rate holding no line (`checkPartialCorrectionBreakdown`).
   const represented = new Set([...drafts, ...deductions].map((draft) => draft.rate));
   const bare = new Set([...rates].filter((rate) => !represented.has(rate)));
@@ -246,6 +253,10 @@ export async function changeSinceLastClose(
     drafts.push(...deductions);
     settled = settleBases(drafts, split, most);
   }
+  // `readClosed` would read what this box filed before that invoice came as already in it.
+  const replacement = closed.replacedId ?? correctsSaleId;
+  if (settled.split.length > 0 && correctedBeforeInvoiceCame(tx, brandSaleId(replacement)))
+    unusable();
   const lineNoOf = new Map(drafts.map((draft, index) => [draft.source, index + 1]));
   const lines = drafts.map((draft, index) => ({
     ...draft.line,
@@ -381,12 +392,8 @@ export async function alreadyRefundedOnDish(
 }
 
 /** The invoice the bill's open reopening started from: the version it names, or the one that
- * version corrects; and the bill's own sale, whose corrections are filed against that invoice: the
- * sale itself, its replacement, or the full invoice the sale was reissued as (`sale_reissues`). */
-async function invoiceReopened(
-  tx: Transaction,
-  billId: string,
-): Promise<{ invoiceId: SaleId; ownId: SaleId }> {
+ * version corrects. */
+export async function invoiceReopenedFrom(tx: Transaction, billId: string): Promise<SaleId> {
   const [reopened] = await tx
     .select({
       versionId: sales.id,
@@ -398,9 +405,16 @@ async function invoiceReopened(
     .where(and(eq(billReopenings.workingOrderId, billId), isNull(billReopenings.closedAt)));
   if (reopened === undefined)
     throw new Error(`changeSinceLastClose: bill ${billId} is not reopened`);
-  const invoiceId = brandSaleId(
+  return brandSaleId(
     reopened.restatesSaleId === null ? reopened.versionId : reopened.correctsSaleId!,
   );
+}
+
+/** {@link invoiceReopenedFrom}, and the bill's own sale, whose corrections are filed against that
+ * invoice: the sale itself, its replacement, or the full invoice the sale was reissued as
+ * (`sale_reissues`). */
+async function invoiceReopened(tx: Transaction, billId: string) {
+  const invoiceId = await invoiceReopenedFrom(tx, billId);
   const [own] = await tx
     .select({ id: sales.id })
     .from(sales)
@@ -535,6 +549,7 @@ async function readClosed(tx: Transaction, invoiceId: SaleId, ownId: SaleId) {
   }
   return {
     figures,
+    replacedId,
     deductions: [...receipt.values()].filter(
       ({ row, gross, goodwill }) =>
         row.advanceRole === "deduction" && gross !== 0 && goodwill === 0,

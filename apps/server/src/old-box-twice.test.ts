@@ -475,7 +475,7 @@ const cases: Record<string, Case> = {
       here: reopenAndPrint,
       held: "20.00",
       silent: true,
-      sees: ["placed", "20.00"],
+      sees: ["abandoned", "0.00"],
     },
   "printed, unpaid: the old box was paid 30.00; here reopened and printed (30.00 is right)": {
     setUp: printed30,
@@ -483,7 +483,7 @@ const cases: Record<string, Case> = {
     here: reopenAndPrint,
     held: "30.00",
     silent: true,
-    sees: ["placed", "30.00"],
+    sees: ["abandoned", "0.00"],
   },
   "the same, then paid 30.00 again (30.00 is right)": {
     setUp: printed30,
@@ -584,8 +584,7 @@ const cases: Record<string, Case> = {
     setUp: closed30,
     there: dishOffAndBack,
     here: async () => "nothing",
-    held: "20.00",
-    silent: true,
+    held: "10.00",
     after: async (b, id) => (await off(b, id, "Octopus"), print(b, id)),
   },
   "the old box only changed the customer; here 5.00 back": {

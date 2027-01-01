@@ -1639,7 +1639,8 @@ Se o servidor atopou a
 conta aberta tras un cambio de emerxencia ou unha restauración, seguirá aberta ata que
 [respondas a **Pagou esta mesa?**](table-service.md#copied-bill). Tras un cambio de emerxencia,
 tamén pode pecharse soa cando volva o servidor anterior. Se o seu tícket se emitiu antes do cambio ou da
-restauración, a conta e a mesa seguen abertas aínda que respondas, ata que peches a conta.
+restauración, a conta e a mesa seguen abertas aínda que respondas, ata que peches a conta ou
+volva o servidor anterior e os seus rexistros mostren que se pagou alí.
 
 Se o servidor emite un tícket ao peche da xornada sen o nome de ninguén do persoal, **Amosa os detalles**, en **Pedidos**, mostra **O servidor, ao peche da xornada** a carón do tícket.
 
@@ -1800,6 +1801,9 @@ Nunha conta reaberta, **Devolve** pregunta **Xa se devolveu?**, porque pode que 
   de costume. Se a conta é dun día anterior e o seu tícket non se emitiu antes do cambio ou da restauración,
   cóbraa axiña: Waitron pode pechala pola súa conta en calquera momento. Se non se imprimiu, non ten diñeiro
   cobrado e ningún dos seus pratos se marcou como servido, Waitron cancélaa.
+  Se o servidor anterior volve e os seus rexistros mostran que emitiu o tícket desta conta e a cobrou, e este
+  servidor non emitiu ningún, Waitron péchaa como pagada no servidor anterior, agás que desde entón
+  cambiases os seus pratos ou cobrases algo aquí.
 - **Pagada no servidor anterior** pídeche o **Número de factura** do tícket dos comensais. Se
   imprimiches a conta antes do cambio, xa aparece cuberto. Escolle **Pecha como pagada no servidor
   anterior** ou **Non se sabe** se non teñen tícket. Waitron pecha a conta sen cobrar nin emitir

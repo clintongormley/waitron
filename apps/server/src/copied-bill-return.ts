@@ -1,10 +1,12 @@
 import { savePaymentDifference } from "./return-payment-differences.js";
 import { linkBookingAdvance, paidNoAdvance } from "./bill-advances.js";
 import { linkCardBillPayments, type PaymentRow } from "./bill-payment-rows.js";
-import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, or, sql } from "drizzle-orm";
 import {
   billPayments,
   correctivesOf,
+  returnWholeSql,
+  standingDeduction,
   withRecoverableWrite,
   workingOrders,
   type Database,
@@ -13,6 +15,9 @@ import {
 import { findPaymentByBillPayment } from "@waitron/payments";
 import { codeOf } from "@waitron/server-kit";
 import { AppError, jobOrigin } from "@waitron/shared";
+import { closeAndDeliverReopenedBill } from "./bill-reopen-close.js";
+import { reopenForAdvance } from "./bill-reopen.js";
+import { BY_DAY_CLOSE } from "./by-day-close.js";
 import { readPendingOff } from "./bill-discounts-off-sql.js";
 import { billFingerprints } from "./copied-bill-fingerprint.js";
 import {
@@ -24,7 +29,7 @@ import {
 import type { Logger } from "./logger.js";
 import { oldBoxPaid } from "./old-box-paid-sql.js";
 import type { OriginConfig, TradingContext } from "./trading-context.js";
-import type { WorkingOrderStatus } from "./working-order-context.js";
+import type { TillSaleDeps, WorkingOrderStatus } from "./working-order-context.js";
 import "./errors.js";
 
 type SoldBill = {
@@ -35,9 +40,16 @@ type SoldBill = {
   partyId: string | null;
 };
 
+/** Whether the box `nodeId` filed a receipt or full invoice for the bill of the query. */
+const filedBy = (nodeId: string) => sql`exists (select 1 from sales own join sales mine
+  on mine.id = own.id
+    or mine.id in (select ri.invoice_sale_id from sale_reissues ri where ri.original_sale_id = own.id)
+  where own.working_order_id = ${workingOrders.id} and mine.node_id = ${nodeId})`;
+
 // A table's total alone cannot identify its dishes. Counter orders also need a matching payment.
 async function soldBills(
   db: Database | Transaction,
+  nodeId: string,
   billIds?: readonly string[],
 ): Promise<SoldBill[]> {
   const marked = await db
@@ -46,7 +58,7 @@ async function soldBills(
     .where(
       and(
         inArray(workingOrders.status, ["open", "placed"]),
-        eq(workingOrders.beforeRestore, true),
+        or(eq(workingOrders.beforeRestore, true), sql`not ${filedBy(nodeId)}`),
         isNotNull(workingOrders.copiedFingerprint),
         billIds === undefined ? undefined : inArray(workingOrders.id, [...billIds]),
       ),
@@ -121,9 +133,13 @@ function logCloseFailed(log: Logger | undefined, billId: string, error: unknown)
 }
 
 // A returned payment can need a difference recorded even when the bill cannot close.
-export async function billsSoldOnOldBox(db: Database, log: Logger): Promise<string[]> {
+export async function billsSoldOnOldBox(
+  db: Database,
+  nodeId: string,
+  log: Logger,
+): Promise<string[]> {
   const closable: string[] = [];
-  for (const { billId, status } of await soldBills(db)) {
+  for (const { billId, status } of await soldBills(db, nodeId)) {
     try {
       if (!(await heldHere(db, billId, status))) closable.push(billId);
     } catch (error) {
@@ -148,6 +164,55 @@ async function heldHere(
   }
 }
 
+/** The printed, unpaid bills, or only `billId`, whose receipt takes more off for an advance than is
+ * left of it since another box's correction of it came back. Leaves out one while only part of that
+ * box's records is known to be here: its own correction of the receipt can still come. */
+export function billsTakingOffTooMuch(db: Database | Transaction, billId?: string): string[] {
+  const correction = correctivesOf(sql`c`, sql`advance.id`);
+  const rows = db.all<{ id: string }>(sql`select distinct w.id from working_orders w
+    cross join sales own on own.working_order_id = w.id
+    cross join bill_payments p on p.working_order_id = w.id
+    cross join bill_advances a on a.bill_payment_id = p.id
+    cross join sales advance on advance.id = a.advance_sale_id
+    where w.status = 'placed'
+      ${billId === undefined ? sql`` : sql`and w.id = ${billId}`}
+      and exists (select 1 from sales c join returned_rows b on b.row_id = c.id where ${correction}
+        and ${returnWholeSql(sql`c.node_id`)})
+      and advance.total + (select coalesce(sum(c.total), 0) from sales c where ${correction})
+        + ${standingDeduction(sql`own.id`, sql`advance.id`)} < 0`);
+  return rows.map(({ id }) => id);
+}
+
+/** Corrects the receipt of the bill `id`, one of {@link billsTakingOffTooMuch}, naming nobody, as the
+ * day close corrects one: the database takes no sale from the return itself. */
+export async function correctReceiptTakingOffTooMuch(
+  tx: Transaction,
+  deps: TillSaleDeps,
+  cfg: TradingContext,
+  id: string,
+): Promise<void> {
+  await reopenForAdvance(tx, deps, id, BY_DAY_CLOSE);
+  const own = { ...cfg, origin: jobOrigin(BY_DAY_CLOSE.source) };
+  const how = () => "day_close" as const;
+  await closeAndDeliverReopenedBill(tx, deps, own, id, null, how, undefined, { asked: false });
+}
+
+/** {@link correctReceiptTakingOffTooMuch} for each of {@link billsTakingOffTooMuch}. A refused one
+ * is logged and stays as it is until it is asked for again. */
+export async function correctReceiptsTakingOffTooMuch(
+  tx: Transaction,
+  deps: TillSaleDeps,
+  cfg: TradingContext,
+  billId?: string,
+): Promise<void> {
+  for (const id of billsTakingOffTooMuch(tx, billId))
+    await withRecoverableWrite(
+      tx,
+      () => correctReceiptTakingOffTooMuch(tx, deps, cfg, id),
+      (error) => logCloseFailed(deps.log, id, error),
+    );
+}
+
 /**
  * Closes each of `billIds` that still qualifies, and that nothing here holds open, as paid on the
  * old box, in a savepoint of its own: a bill that fails is logged and left asking, and the others
@@ -161,7 +226,7 @@ export async function closeBillsSoldOnOldBox(
   log: Logger | undefined,
 ): Promise<string[]> {
   const closed: string[] = [];
-  const sales = new Map((await soldBills(tx, billIds)).map((s) => [s.billId, s]));
+  const sales = new Map((await soldBills(tx, cfg.nodeId, billIds)).map((s) => [s.billId, s]));
   for (const id of new Set(billIds)) {
     const ended = await withRecoverableWrite(
       tx,
@@ -252,11 +317,14 @@ async function linkReturnedAdvance(tx: Transaction, payment: PaymentRow): Promis
 
 export async function reconcileOldReceipt(
   tx: Transaction,
+  deps: TillSaleDeps,
   cfg: TradingContext,
   payment: PaymentRow,
-  log: Logger | undefined,
 ) {
+  const { log } = deps;
   const id = payment.workingOrderId;
+  // Refused while this payment was under way.
+  await correctReceiptsTakingOffTooMuch(tx, deps, cfg, id);
   const advance = await linkReturnedAdvance(tx, payment);
   const filed = oldPayments(tx, id);
   if (!advance && payment.state !== "failed" && !filed.some((p) => p.id === payment.id))
@@ -266,7 +334,7 @@ export async function reconcileOldReceipt(
     await closeBillsSoldOnOldBox(tx, origin, [id], log);
     return true;
   }
-  const [sold] = await soldBills(tx, [id]);
+  const [sold] = await soldBills(tx, cfg.nodeId, [id]);
   await reconcilePayment(tx, origin, id, sold, log);
   return true;
 }

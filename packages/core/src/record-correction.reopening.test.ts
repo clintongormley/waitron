@@ -298,6 +298,37 @@ it("refuses a reopening whose document is no longer the latest version", async (
   await expectRefused(saleId, reopeningId, "not_latest_version");
 });
 
+it("files the difference beside another correction, restating nothing, never past what stands", async () => {
+  const { billId, saleId } = await closedBill();
+  const reopeningId = await reopen(billId, saleId);
+  await file(saleId, reopeningId);
+  const input = await oneCoffeeOff(saleId);
+  const difference = (quantity: string, base: string, tax: string, total: string) =>
+    withTransaction(suite.db, (tx) =>
+      recordCorrection(tx, backend, {
+        ...input,
+        total,
+        lines: [coffee(quantity, base, total)],
+        partialVatBreakdown: [{ rate: decimal("21.00"), base: decimal(base), tax: decimal(tax) }],
+        authz: { reopeningId, difference: true },
+      }),
+    );
+
+  await expect(difference("-1", "-5.50", "-1.16", "-6.66")).rejects.toMatchObject({
+    code: "sale.correction_exceeds_total",
+  });
+  const filed = await difference("1", "2.50", "0.53", "3.03");
+
+  const [row] = await suite.db.select().from(sales).where(eq(sales.id, filed.saleId));
+  expect(row).toMatchObject({
+    authorizedBy: staffId,
+    correctsSaleId: saleId,
+    restatesSaleId: null,
+    total: 303,
+    vatBreakdown: [{ rate: "21.00", base: "2.50", tax: "0.53" }],
+  });
+});
+
 describe("what closing a reopened bill may file that no other correction may (A1950)", () => {
   /** Rice and wine at 10% (wine at `wineRate`), less €3.30 paid on account at 10%: 13.20. */
   async function billWithAdvance(wineRate: "10.00" | "21.00") {

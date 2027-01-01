@@ -13,30 +13,21 @@ import { join } from "node:path";
 import { sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { expect, it, onTestFinished, vi } from "vitest";
-import { ALL_MODULES } from "@waitron/composition";
-import { loadKeyRing, nodeSigningPublicKey } from "@waitron/credentials";
-import {
-  invoiceSeries,
-  openVenueDatabase,
-  stampDeployment,
-  writeNodeMembership,
-} from "@waitron/db";
+import { loadKeyRing } from "@waitron/credentials";
+import { invoiceSeries, openVenueDatabase, stampDeployment } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { formatInvoiceNumber, listOpenIncidents, markIncidentHandled } from "@waitron/core";
 import { VerifactuBackend } from "@waitron/fiscal-verifactu";
 import { startManagementSession } from "@waitron/identity";
-import { endorseKey, signDocumentBody } from "@waitron/membership";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { readBillEditState } from "./bill-editing.js";
 import { closeReturnedRefundCorrected } from "./bill-refund-alerts.js";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
-import { establishNodeIdentity, readNodeIdentityKey } from "./node-identity.js";
+import { establishNodeIdentity } from "./node-identity.js";
 import { mountOrdersApi } from "./orders-api.js";
-import { mountReturnRecordsApi } from "./return-records-api.js";
 import { refusedInvoices, returnStopAlertSource, type ReturnStops } from "./return-stop-alert.js";
 import { warnMissingMoney } from "./return-money-alert.js";
-import { runReturnRecordsPass } from "./return-records.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import {
   inTx,
@@ -53,7 +44,6 @@ import { cancelBillOnTill } from "./testing/cancel-bill.js";
 import * as cancel from "./testing/cancel-line.js";
 import { changeThenPress, pressClose } from "./testing/exactly-paid-fixture.js";
 import * as sale from "./testing/full-invoice-give-back.js";
-import { pinMainBoxKey } from "./testing/pinned-main-box.js";
 import {
   billRevisionOf,
   printed,
@@ -61,6 +51,7 @@ import {
   reopenInPlace,
   serve,
 } from "./testing/split-after-print-fixture.js";
+import { returningOver } from "./testing/returning-box.js";
 import { takeOver as recordSuccessor } from "./testing/taken-over.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import { parkOrder } from "./working-order-open.js";
@@ -127,54 +118,7 @@ async function takeOver(
   return spare;
 }
 
-async function returning(
-  old: BillVenue,
-  spare: BillVenue,
-  returnStops: ReturnStops = new Map(),
-  now = () => new Date(),
-  afterBatch = async () => {},
-) {
-  const [source, receiver] = [old.cfg.nodeId, spare.cfg.nodeId];
-  const sourceKey = await readNodeIdentityKey(first.node, ring, source);
-  await establishNodeIdentity({ ownerDb: spare.db, node: second.node, ring }, receiver);
-  const receiverKey = await readNodeIdentityKey(second.node, ring, receiver);
-  const publicKey = nodeSigningPublicKey(sourceKey);
-  await pinMainBoxKey(second.node, receiver, { nodeId: source, publicKey });
-  const body = {
-    term: 2,
-    nodes: [
-      { nodeId: receiver, contactUrl: "https://new.test", standing: "serving-primary" as const },
-      { nodeId: source, contactUrl: "https://old.test", standing: "sell-only" as const },
-    ],
-  };
-  const chart = {
-    body,
-    signerNodeId: receiver,
-    signature: signDocumentBody(body, receiverKey),
-    endorsements: [endorseKey(receiver, nodeSigningPublicKey(receiverKey), source, sourceKey)],
-  };
-  await writeNodeMembership(spare.db, chart);
-  await writeNodeMembership(old.db, chart);
-  const app = new Hono();
-  const shared = { ring, modules: ALL_MODULES };
-  const receiving = { ...shared, db: spare.db, node: second.node, nodeId: receiver };
-  const tradingContext = { nodeId: receiver, locale: "es", simplifiedInvoiceLimit: null };
-  const idle = { requireWritable: () => {}, wake: () => {}, now };
-  mountReturnRecordsApi(app, { ...receiving, ...idle, tradingContext, returnStops }, () => {});
-  return () =>
-    runReturnRecordsPass({
-      ...shared,
-      db: old.db,
-      node: first.node,
-      nodeId: source,
-      stopped: () => false,
-      fetch: async (url, init) => {
-        const answer = await app.request(String(url), init);
-        await afterBatch();
-        return answer;
-      },
-    });
-}
+const returning = returningOver(() => ({ old: first.node, spare: second.node, ring }));
 
 const admission = testTradingAdmission();
 const check = (box: BillVenue) =>

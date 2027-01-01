@@ -199,7 +199,7 @@ async function totalOf(saleId: string) {
 }
 
 function found(log: Logger = capturing().log) {
-  return billsSoldOnOldBox(venue.db, log);
+  return billsSoldOnOldBox(venue.db, venue.cfg.nodeId, log);
 }
 
 function capturing() {
@@ -796,9 +796,10 @@ describe("closeBillsSoldOnOldBox", () => {
       await leftAsking(billId);
     });
 
-    it("a bill staff answered Not paid", async () => {
+    it("a bill staff answered Not paid, once this box has filed its own receipt for it", async () => {
       const billId = await copiedBill();
       await staffAnswer(billId, { answer: "normal" });
+      await printOrderForTest(deps(), venue.cfg, billId, venue.operatorId);
       await soldOnOldBox(billId);
 
       await leftAsking(billId);

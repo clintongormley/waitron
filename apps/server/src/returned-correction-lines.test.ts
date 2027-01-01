@@ -15,7 +15,6 @@ import {
 } from "@waitron/reporting";
 import { readBillEditState } from "./bill-editing.js";
 import { raiseCorrectedTwice } from "./bill-refund-alerts.js";
-import { settlePendingBillPayments } from "./bill-payments-loop.js";
 import { outstandingBills } from "./overpaid-bills.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, seatedWith, send } from "./testing/bill-venue.js";
@@ -43,7 +42,6 @@ import {
   standInAgency,
   takeOverOnCopy,
 } from "./testing/taken-over-box.js";
-import { testTradingAdmission } from "./testing/trading-admission.js";
 import "./errors.js";
 
 const main = useVenueDb({
@@ -351,8 +349,8 @@ describe("a bill the old box corrected on another document (A2635, A2638)", () =
   });
 
   it.each<[string, Parameters<typeof back>[1], number[], Record<string, number>, string]>([
-    ["a swap between VAT rates", swappedHere, [0, 400], { "10.00": 4400, "21.00": -1000 }, "34.00"],
-    ["another snack", { there: madeFull, here: sellSnack }, [400, 800], { "10.00": 4200 }, "42.00"],
+    ["a swap between VAT rates", swappedHere, [0, 400], { "10.00": 3400 }, "34.00"],
+    ["another snack", { there: madeFull, here: sellSnack }, [400, 400], { "10.00": 3800 }, "38.00"],
   ])(
     "closes a bill sold a snack here after %s and the old box's full invoice, with no alert",
     async (_what, did, filed, rates, agencyHolds) => {
@@ -713,35 +711,35 @@ describe("a bill the old box corrected on another document (A2635, A2638)", () =
   async function closedAt34({ now, billId, own, holds }: Awaited<ReturnType<typeof back>>) {
     expect(on(now).reopeningOf(billId).how).not.toBeNull();
     expect(own()).toEqual([1400]);
+    expect(on(now).onAdvance.filedByRate(billId)).toEqual({ "10.00": 3400 });
     expect(await holds()).toBe("34.00");
     expect(await alerts(now)).toEqual(correctedTwice(billId, "A/2"));
   }
-  const historyUnusable = { status: 409, json: { code: "sale.correction_history_unusable" } };
-
   it.each(WAYS.slice(0, 2))(
-    "takes nothing of the whole by %s after a payment on account was given back, but a part, and Leave unpaid closes it (A2638)",
+    "takes the whole by %s after a payment on account was given back, which closes it (A2638)",
     async (_how, by) => {
       const bill = await snackAfterGiveBack();
       const { now, billId } = bill;
-      const before = payments(now);
-      expect(await contribute(now, billId, "14.00", by)).toMatchObject(historyUnusable);
-      expect(payments(now)).toEqual(before);
-      await take(by, "1.00")(now, billId);
-      await leaveUnpaid(now, billId);
+      const before = payments(now).length;
+      on(now).ok(await contribute(now, billId, "14.00", by));
+      expect(payments(now)).toHaveLength(before + 1);
       await closedAt34(bill);
     },
   );
 
-  it("refuses the whole at the card reader only once charged, and the next payment check closes the bill (A2638)", async () => {
+  it("takes the whole at the card reader, charged once, which closes the bill (A2638)", async () => {
     const bill = await snackAfterGiveBack();
     const { now, billId } = bill;
     const charged = readerOn(now);
-    expect(await contribute(now, billId, "14.00", WAYS[2]![1])).toMatchObject(historyUnusable);
+    on(now).ok(await contribute(now, billId, "14.00", WAYS[2]![1]));
     expect(charged).toHaveBeenCalledOnce();
-    expect(on(now).reopeningOf(billId).how).toBeNull();
-    expect(
-      await settlePendingBillPayments({ ...now.venue, admission: testTradingAdmission() }),
-    ).toMatchObject({ received: 1, errors: [] });
+    await closedAt34(bill);
+  });
+
+  it("closes by Leave unpaid once a part is paid (A2638)", async () => {
+    const bill = await snackAfterGiveBack();
+    await take(WAYS[0]![1], "1.00")(bill.now, bill.billId);
+    await leaveUnpaid(bill.now, bill.billId);
     await closedAt34(bill);
   });
 

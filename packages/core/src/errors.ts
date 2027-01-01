@@ -42,7 +42,7 @@ declare module "@waitron/shared" {
     };
     /** A correction filed on a bill reopening's authority (`authorizeReopening`) whose reopening is
      * closed or unknown (`not_open`), is of a bill that invoice does not stand for (`other_bill`),
-     * or started from a version since restated (`not_latest_version`). Refused before a number is
+     * or started from a version since restated (`not_latest_version`; not asked of a `difference`). Refused before a number is
      * allocated. */
     "sale.correction_reopening_invalid": {
       saleId: string;

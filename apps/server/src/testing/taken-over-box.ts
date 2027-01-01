@@ -105,7 +105,7 @@ export async function returnedTo(
       const mark = { operationId: takeover!.id, inventory, index, count: batches.length };
       if (got.complete) await recordReturnBatchTx(tx, { ...mark, digest: returnDigest(index) });
       const origin = jobOrigin("handover_return");
-      const sold = await billsSoldOnOldBox(db, () => {});
+      const sold = await billsSoldOnOldBox(db, cfg.nodeId, () => {});
       await closeBillsSoldOnOldBox(tx, { ...cfg, origin }, sold, () => {});
     });
   }

@@ -14,6 +14,7 @@ import {
   invoiceCorrections,
   invoiceSeries,
   standingDocumentId,
+  correctivesOf,
   returnedRows,
   sales,
   refunds,
@@ -257,8 +258,9 @@ export interface AdvancePaymentMoney {
    * shows and Refund opens; the money stays on `saleId`. */
   fullInvoiceSaleId?: string;
   ticket: AdvanceTicket;
-  /** A booking refund from the old box reduces a zeroed advance's payment only once the
-   * receipt stops deducting it. On reopening, money spent on another bill pays nothing here. */
+  /** For an advance standing at 0.00, a refund from the old box comes off this only once the receipt
+   * stops deducting the advance; when that box took any of it back with no refund coming back for
+   * it, this is 0.00 at once. On reopening, money spent on another bill pays nothing here. */
   left: Decimal;
   /** Still part of the issued advance until the correction is filed. */
   waitingTip?: Decimal;
@@ -266,7 +268,8 @@ export interface AdvancePaymentMoney {
   tipGivenBack: number;
   /** Refunded cents still included in `left` outside an invoice correction. */
   givenBack: number;
-  /** A late card refund that the advance can no longer cover with a correction. */
+  /** A late card refund that the advance can no longer cover with a correction, less what the old
+   * box took back with no refund coming back for it. */
   lateRefund?: number;
   /** The applied cents of its completed refunds that no filed correction takes off. */
   toCorrect: number;
@@ -300,6 +303,9 @@ export async function readBillAdvances(
         then ${spentOnReopeningSql(sql`${sales.id}`, sql`${billPayments.workingOrderId}`)}
         else 0 end`,
       deducted: deductedHereSql(sql`${sales.id}`, sql`${billPayments.workingOrderId}`),
+      takenBackThere: sql<number>`${sales.total} + (select coalesce(sum(c.total), 0) from sales c
+        join returned_rows b on b.row_id = c.id
+        where ${correctivesOf(sql`c`, sql`${sales.id}`)}) = 0`.mapWith(Boolean),
       waitingTip: sql<number>`(select coalesce(sum(k.amount), 0) from bill_kept_tips k
         join invoice_corrections c on c.id = k.invoice_correction_id
         where k.bill_payment_id = ${billPayments}.id and c.state = 'open')`.mapWith(Number),
@@ -408,9 +414,13 @@ export async function readBillAdvances(
     credits.set(advance.workingOrderId, list);
     const givenBack = refundsBack.find((row) => row.saleId === advance.saleId);
     const returnedBack =
-      advance.method === "booking_advance" && compareDecimal(gross, ZERO) === 0 && !advance.deducted
-        ? (givenBack?.returned ?? 0)
-        : 0;
+      compareDecimal(gross, ZERO) === 0 && !advance.deducted ? (givenBack?.returned ?? 0) : 0;
+    // What that box took back with no refund coming back for it: kept as a charge or a tip, or
+    // refunded in a row this box already holds.
+    const unreturned = advance.takenBackThere
+      ? Math.max(0, advance.total - (givenBack?.returned ?? 0))
+      : 0;
+    const lateRefund = Math.max(0, (givenBack?.late ?? 0) - unreturned);
     payments.set(advance.billPaymentId, {
       saleId: advance.saleId,
       ...(advance.method === "booking_advance" && {
@@ -426,14 +436,15 @@ export async function readBillAdvances(
         vatBreakdown: paper.vatBreakdown,
       },
       // A backed-out advance can still pay the invoice that took it off, even at zero credit.
-      left: advance.spentElsewhere
-        ? ZERO
-        : compareDecimal(gross, ZERO) === 0
-          ? centsToDecimal(Math.max(0, advance.applied - (givenBack?.filed ?? 0) - returnedBack))
-          : gross,
+      left:
+        compareDecimal(gross, ZERO) !== 0
+          ? gross
+          : advance.spentElsewhere || unreturned > 0
+            ? ZERO
+            : centsToDecimal(Math.max(0, advance.applied - (givenBack?.filed ?? 0) - returnedBack)),
       tipGivenBack: givenBack?.tips ?? 0,
       givenBack: (givenBack?.plain ?? 0) - returnedBack,
-      ...(givenBack?.late && { lateRefund: givenBack.late }),
+      ...(lateRefund > 0 && { lateRefund }),
       toCorrect: givenBack ? givenBack.applied - givenBack.filed : 0,
     });
   }

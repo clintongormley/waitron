@@ -18,12 +18,18 @@ import {
 } from "@waitron/db";
 import { canonicalize, type CanonicalValue } from "@waitron/membership";
 import { codeOf, createErrorBoundary, readJsonBody, type Logger } from "@waitron/server-kit";
-import { billsSoldOnOldBox, closeBillsSoldOnOldBox } from "./copied-bill-return.js";
+import {
+  billsSoldOnOldBox,
+  billsTakingOffTooMuch,
+  closeBillsSoldOnOldBox,
+  correctReceiptsTakingOffTooMuch,
+} from "./copied-bill-return.js";
 import { signAsThisBox } from "./handover-signing.js";
 import { returnDigest, type ReturnRecordsDeps } from "./return-records.js";
 import { checkedSeat, refuseReturn } from "./return-records-check.js";
 import { watchReturn, type ReturnStops } from "./return-stop-alert.js";
 import type { TradingContext } from "./trading-context.js";
+import type { TillSaleDeps } from "./working-order-context.js";
 import "./errors.js";
 
 export function mountReturnRecordsApi(
@@ -32,6 +38,7 @@ export function mountReturnRecordsApi(
     requireWritable(): void;
     wake(): void;
     tradingContext: TradingContext;
+    trading: Omit<TillSaleDeps, "db" | "log">;
     returnStops: ReturnStops;
   },
   log: Logger,
@@ -142,7 +149,10 @@ export function mountReturnRecordsApi(
       // Its own transaction, after the batch has committed: a failed close must not roll back the
       // returned invoices, or the old box would resend them forever. Every asking bill is read, not
       // only this batch's, so a close that failed once is retried by the next batch.
-      await closeSoldBills(deps, log);
+      // The old box's own correction of a receipt can come in a later batch than the give-back that
+      // led to it, so none is corrected here before the last one. An earlier box's batches have a last
+      // one too, so whether the old box's records are all here is asked as well.
+      await closeSoldBills(deps, log, body.index === (body.count as number) - 1);
       deps.wake();
       // A refusal must not undo facts the venue transaction has already accounted for.
       if (outcome === "before activation") refuseReturn("activating");
@@ -170,16 +180,21 @@ export function mountReturnRecordsApi(
 }
 
 async function closeSoldBills(
-  deps: ReturnRecordsDeps & { requireWritable(): void; tradingContext: TradingContext },
+  deps: Parameters<typeof mountReturnRecordsApi>[1],
   log: Logger,
+  last: boolean,
 ): Promise<void> {
   try {
-    const billIds = await billsSoldOnOldBox(deps.db, log);
-    if (billIds.length === 0) return;
+    const billIds = await billsSoldOnOldBox(deps.db, deps.tradingContext.nodeId, log);
+    const corrects = last && billsTakingOffTooMuch(deps.db).length > 0;
+    if (billIds.length === 0 && !corrects) return;
     const cfg = { ...deps.tradingContext, origin: jobOrigin("handover_return") };
     await withTransaction(deps.db, async (tx) => {
       deps.requireWritable();
       await closeBillsSoldOnOldBox(tx, cfg, billIds, log);
+      const { db, trading, tradingContext } = deps;
+      if (corrects)
+        await correctReceiptsTakingOffTooMuch(tx, { ...trading, db, log }, tradingContext);
     });
   } catch (error) {
     log("error", "copied_bill.return_close_failed", { errorCode: codeOf(error) });
