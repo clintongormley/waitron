@@ -25,9 +25,11 @@ import {
   bookingPartyName,
   cutoverForBusinessDay,
   isValidGuestCount,
+  type AllergenCode,
   keepsSetEnd,
   type Decimal,
 } from "@waitron/shared";
+import { offersGuestLanguage } from "@waitron/menu";
 import type {
   BookingAdvanceServices,
   BookingDocumentDelivery,
@@ -47,7 +49,8 @@ async function assignTables(tx: Transaction, bookingId: string, ids: string[]) {
 }
 
 interface BookingEnd {
-  until?: string;
+  /** Null: staff emptied it, so the booking gets its usual end. */
+  until?: string | null;
   /** The arrival time `until` was set for, when the booking now arrives at another. */
   untilFor?: string;
 }
@@ -62,6 +65,9 @@ export interface CreateBookingInput extends BookingEnd {
   contactName: string;
   contactPhone?: string;
   notes?: string;
+  email?: string | null;
+  language?: string | null;
+  allergens?: AllergenCode[] | null;
   tableId?: string;
   /** Null only with `online`. */
   createdBy: string | null;
@@ -87,6 +93,9 @@ export interface UpdateBookingPatch extends BookingEnd {
   contactName?: string;
   contactPhone?: string | null;
   notes?: string | null;
+  email?: string | null;
+  language?: string | null;
+  allergens?: AllergenCode[] | null;
   tableId?: string | null;
   /** How long an offered time keeps the table, in place of the usual stay or an end staff set. */
   kept?: Required<Pick<typeof bookings.$inferInsert, "untilAt" | "openEnded">>;
@@ -192,6 +201,19 @@ async function requireOpenZones(
     throw new AppError("booking.zone_closed", { field: "tableId", closedZoneName: zone.name });
 }
 
+type Contact = Pick<Booking, "email" | "language">;
+
+async function requireLanguage(tx: Transaction, stored: Contact, patch: Partial<Contact>) {
+  const { email = stored.email, language = stored.language } = patch;
+  if (email === stored.email && language === stored.language) return;
+  if (
+    language === null
+      ? email !== null
+      : language !== stored.language && !(await offersGuestLanguage(tx, language))
+  )
+    throw new AppError("management.request_invalid", { field: "language" });
+}
+
 async function requireZone(tx: Transaction, departmentId: string, zoneId: string) {
   const [zone] = await tx
     .select({ id: floorZones.id })
@@ -254,7 +276,7 @@ async function stayFrom(
 
 /** The end staff send. `untilFor` is the arrival it was set for, when that has changed since. */
 const sentEnd = (time: string, { until, untilFor }: BookingEnd) =>
-  until === undefined ? undefined : { from: untilFor ?? time, until };
+  until == null ? undefined : { from: untilFor ?? time, until };
 
 export { SAVE_STEPS };
 
@@ -266,6 +288,7 @@ export async function planNewBooking(
   room: CoreServices["bookingRoom"],
 ) {
   requireValidBooking(input);
+  await requireLanguage(tx, { email: null, language: null }, input);
   const time = storedTime(input.bookingTime);
   const end = sentEnd(time, input);
   const arrival = await requireArrival(tx, room, input.bookingDate, time, end);
@@ -312,6 +335,9 @@ export async function createBooking(
       contactName: input.contactName,
       contactPhone: input.contactPhone ?? null,
       notes: input.notes ?? null,
+      email: input.email,
+      language: input.language,
+      allergens: input.allergens,
       createdBy: input.createdBy,
       ...(input.online && { ...input.online, source: "online" }),
     })
@@ -479,7 +505,7 @@ async function movedArrival(
   sent: BookingEnd,
 ) {
   let end: SetEnd | undefined = sentEnd(time, sent);
-  if (!end && stored.untilSet) {
+  if (!end && sent.until !== null && stored.untilSet) {
     const { time: until } = await venueWallClockAt(tx, new Date(stored.untilAt));
     end = { from: stored.bookingTime, until, stored: true };
   }
@@ -536,8 +562,8 @@ export async function planStay(
   if (stored) {
     const asked = { ...slot, date, time };
     const next = await editedStay(tx, room, stored, departmentId ?? stored.departmentId, asked);
-    const { businessDay, arrivesAt, untilAt } = next.stay ?? stored;
-    return { businessDay, arrivesAt, untilAt, lostUntil: next.lostUntil, departmentId };
+    const { businessDay, arrivesAt, untilAt, openEnded } = next.stay ?? stored;
+    return { businessDay, arrivesAt, untilAt, openEnded, lostUntil: next.lostUntil, departmentId };
   }
   const arrival = await requireArrival(tx, room, date, time, sentEnd(time, slot));
   const stay = await stayFrom(tx, departmentId, arrival);
@@ -557,6 +583,7 @@ export async function planBookingUpdate(
   let departmentId: string | undefined;
   // Only the floor's own move passes no room, and it moves a guest's request too.
   const stored = await openBooking(tx, id, room === undefined);
+  await requireLanguage(tx, stored, patch);
   const held = stored.tables.flatMap(({ id }) => (id === null ? [] : [id]));
   const tableChanges =
     patch.tables !== undefined ||
@@ -680,6 +707,9 @@ export async function updateBooking(
       contactName: patch.contactName,
       contactPhone: patch.contactPhone,
       notes: patch.notes,
+      email: patch.email,
+      language: patch.language,
+      allergens: patch.allergens,
     })
     .where(eq(bookings.id, id));
   if (next.assigns) await assignTables(tx, id, ids);

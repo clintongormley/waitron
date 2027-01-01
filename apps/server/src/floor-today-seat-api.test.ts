@@ -605,7 +605,7 @@ it("moves both reservation markers from the second table and keeps the staff cho
     return [a, b, c].map((id) => floor.find((row) => row.id === id)!.nextReservation);
   };
   expect((await post(`/api/tables/${b}/seat`, { guestCount: 2 })).status).toBe(200);
-  const marker = { time: "13:45" };
+  const marker = { time: "13:45", late: true };
   expect(await markers()).toEqual([marker, { ...marker, due: true }, null]);
   const answer = await post(`/api/tables/${b}/move-booking`, {
     bookingId,
@@ -639,6 +639,26 @@ it("warns about a later guest at a table joined to the other booked table", asyn
   await book(c, "Jones", "20:00");
   const answer = await app.request(`/api/tables/${a}/seat-booking`, { headers: { cookie } });
   expect(await answer.json()).toMatchObject({ warnings: [{ guestName: "Jones" }] });
+});
+
+it("offers the nearest booking and warns of the later guest still expected at the table", async () => {
+  const { a } = await threeTables();
+  await book(a, "Over", "12:00");
+  await book(a, "Late", "13:15");
+  const bookingId = await book(a, "Taylor", "13:45");
+  expect(await (await readSeatBooking(a)).json()).toMatchObject({
+    booking: { id: bookingId },
+    warnings: [{ guestName: "Late", time: "13:15" }],
+  });
+  const only = await app.request(`/api/tables/${a}/seat-booking?warningsOnly=1`, {
+    headers: { cookie },
+  });
+  expect(await only.json()).toMatchObject({
+    warnings: [
+      { guestName: "Late", time: "13:15" },
+      { guestName: "Taylor", time: "13:45" },
+    ],
+  });
 });
 
 it("names both tables on arrival and warns about a later guest on the other one", async () => {
@@ -1221,7 +1241,7 @@ it("reads private booking details only on opening a free table's seating screen"
     listTablesWithState(tx, enabledFloorAnnotators(ALL_MODULES), NOW),
   );
   const table = floor.find((row) => row.id === a);
-  expect(table?.nextReservation).toEqual({ time: "13:45" });
+  expect(table?.nextReservation).toEqual({ time: "13:45", late: true });
   expect(JSON.stringify(table)).not.toContain("Birthday cake");
 
   expect((await post(`/api/tables/${a}/seat`, { guestCount: 2 })).status).toBe(200);
@@ -1567,7 +1587,7 @@ it("opens a due booking on an occupied table and moves only that booking after a
   const floor = await app.request("/api/tables/state", { headers: { cookie } });
   const tables = await floor.json();
   expect(tables).toContainEqual(
-    expect.objectContaining({ id: a, nextReservation: { time: "13:45", due: true } }),
+    expect.objectContaining({ id: a, nextReservation: { time: "13:45", due: true, late: true } }),
   );
   const visible = JSON.stringify(tables, (_, value: unknown) =>
     typeof value === "string" && isUuid(value) ? undefined : value,
@@ -1786,7 +1806,7 @@ it("checks the zone of the booking's other table before seating anyone", async (
   expect(await holders(a, b)).toEqual([null, null]);
 });
 
-it("offers a late pair after service, skipping an earlier booking for just one table", async () => {
+it("offers a late pair after service, and warns of an earlier booking for just one table", async () => {
   const { a, b, c, bookingId } = await bookPair();
   await book(a, "Jones", "13:40");
   await inTx(v, async (tx) => {
@@ -1818,8 +1838,56 @@ it("offers a late pair after service, skipping an earlier booking for just one t
         headers: { cookie },
       })
     ).json();
-  expect(await drag(c)).toBeNull();
-  expect(await drag(b)).toMatchObject({ booking: { id: bookingId }, warnings: [] });
+  expect(await drag(c)).toMatchObject({
+    booking: null,
+    warnings: [{ guestName: "Jones" }, { guestName: "Taylor" }],
+  });
+  expect(await drag(b)).toMatchObject({
+    booking: { id: bookingId },
+    warnings: [{ guestName: "Jones", time: "13:40" }],
+  });
+});
+
+it("warns of a guest late from the service before, until the end of the stay", async () => {
+  const { a } = await threeTables();
+  const bookingId = await book(a, "Taylor", "14:40");
+  await inTx(v, async (tx) => {
+    const { departmentId } = (await tx
+      .select()
+      .from(bookings)
+      .where(eq(bookings.id, bookingId))
+      .get())!;
+    const [menu] = await tx.insert(menus).values({ name: "All day" }).returning();
+    const [afternoon, evening] = await tx
+      .insert(menuPeriods)
+      .values(["Afternoon", "Evening"].map((name) => ({ name, departmentId, menuId: menu!.id })))
+      .returning();
+    await replaceMenuWeek(
+      tx,
+      departmentId,
+      [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+        weekday,
+        slots: [
+          { periodId: afternoon!.id, startsAt: "12:00", endsAt: "15:00" },
+          { periodId: evening!.id, startsAt: "15:00", endsAt: "23:00" },
+        ],
+      })),
+      NOW,
+      await readBusinessDayScheduleRevision(tx),
+    );
+  });
+  const warned = async (time: string) =>
+    (
+      await mountedApi(undefined, new Date(`2026-10-10T${time}:00+02:00`)).request(
+        `/api/tables/${a}/seat-booking?warningsOnly=1`,
+        { headers: { cookie } },
+      )
+    ).json();
+  expect(await warned("15:10")).toMatchObject({
+    booking: null,
+    warnings: [{ guestName: "Taylor", time: "14:40" }],
+  });
+  expect(await warned("16:40")).toBeNull();
 });
 
 describe("a walk-in whose stay reaches a booking 2 hours away or more", () => {

@@ -12,3 +12,6 @@ export function isValidEmail(raw: string): boolean {
     !domain.includes("..")
   );
 }
+
+/** `email` is already trimmed. */
+export const isGuestEmail = (email: string) => email.length <= 320 && isValidEmail(email);

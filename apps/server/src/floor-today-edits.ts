@@ -128,7 +128,7 @@ async function refuseBooked(
       tableId: booked.tableId,
       date: booked.date,
       time: booked.time,
-      ...(booked.date === civilDateOf(now, (await readVenueClock(tx)).timeZone)
+      ...(booked.date <= civilDateOf(now, (await readVenueClock(tx)).timeZone)
         ? { moveBookingId: booked.id }
         : {}),
     });

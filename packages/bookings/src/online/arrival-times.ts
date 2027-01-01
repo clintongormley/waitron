@@ -72,6 +72,34 @@ function arrivalMinutes(hours: readonly Painted[], block: Painted, dayCutover: s
   return minutes.filter((minute) => rulingAt(hours, minute) === block);
 }
 
+/** The day's sittings in order, in its own minutes. */
+function sittingMinutes(hours: readonly Painted[], dayCutover: string): number[] {
+  return hours
+    .filter(({ profile }) => profile.arrivals.kind === "sittings")
+    .flatMap((block) => arrivalMinutes(hours, block, dayCutover));
+}
+
+/**
+ * The sitting a booking at `time` stands with: its own or the one before it. Null before the first,
+ * and in hours without sittings. `serviceStart` is when its service period starts: a sitting from
+ * before that is another service's. Outside every period it is null, and only a sitting at `time`
+ * itself counts.
+ */
+export function sittingAt(
+  day: PaintedDay,
+  time: string,
+  serviceStart: string | null,
+): string | null {
+  const minute = minuteOfServiceDay(time, day.dayCutover);
+  const from = minuteOfServiceDay(serviceStart ?? time, day.dayCutover);
+  const hours = paintedHours(day);
+  if (rulingAt(hours, minute)?.profile.arrivals.kind === "any") return null;
+  const sitting = sittingMinutes(hours, day.dayCutover)
+    .filter((at) => from <= at && at <= minute)
+    .at(-1);
+  return sitting === undefined ? null : clockAt(sitting, day.dayCutover);
+}
+
 /** The profile that rules an arrival at `time`; null where nothing is painted. */
 export function profileAt(day: PaintedDay, time: string): BookingProfile | null {
   return rulingAt(paintedHours(day), minuteOfServiceDay(time, day.dayCutover))?.profile ?? null;
@@ -95,10 +123,7 @@ export function keptFrom(day: PaintedDay, time: string): Kept | null {
   if (ruling === undefined) return null;
   const { arrivals } = ruling.profile;
   if (arrivals.kind === "any") return { kind: "minutes", minutes: arrivals.keptMinutes };
-  const sitting = hours
-    .filter(({ profile }) => profile.arrivals.kind === "sittings")
-    .flatMap((block) => arrivalMinutes(hours, block, day.dayCutover))
-    .find((later) => later > minute);
+  const sitting = sittingMinutes(hours, day.dayCutover).find((later) => later > minute);
   if (sitting !== undefined) return { kind: "nextSitting", time: clockAt(sitting, day.dayCutover) };
   let { end } = ruling;
   const apart = hours.slice(hours.indexOf(ruling) + 1).find((block) => {

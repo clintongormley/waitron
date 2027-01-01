@@ -84,17 +84,17 @@ describe("BOOKINGS_TABLE_REMOVAL.refuse", () => {
     }
   });
 
-  it("keeps a table for a late guest after midnight through the floor grace period", async () => {
+  it("keeps a table for a late guest after midnight until the end of its stay", async () => {
     await setupVenue();
     const id = await makeTable("Seven");
     const booking = await insertBooking({ tableId: id, date: "2026-09-15", time: "23:50:00" });
     await db.execute(
-      sql`update bookings set arrives_at='2026-09-15T21:50:00.000Z' where id=${booking}`,
+      sql`update bookings set arrives_at='2026-09-15T21:50:00.000Z', until_at='2026-09-15T23:50:00.000Z' where id=${booking}`,
     );
     const protectedAt = (now: string) =>
       inTx((tx) => BOOKINGS_TABLE_REMOVAL.refuse(tx, [id], new Date(now)));
-    expect((await protectedAt("2026-09-15T22:20:00Z")).has(id)).toBe(true);
-    expect((await protectedAt("2026-09-15T22:21:00Z")).has(id)).toBe(false);
+    expect((await protectedAt("2026-09-15T23:49:59.999Z")).has(id)).toBe(true);
+    expect((await protectedAt("2026-09-15T23:50:00Z")).has(id)).toBe(false);
   });
 
   it("answers for several tables in one call, refusing only the booked ones", async () => {
@@ -195,13 +195,14 @@ it("treats a request at a table exactly as a booking", async () => {
         [tableId],
         "2026-09-16",
         "2026-09-16",
+        AFTER_MADRID_MIDNIGHT,
       ),
-      withSeated: await BOOKINGS_TABLE_REMOVAL.bookingsOnTables!(
+      wholeDay: await BOOKINGS_TABLE_REMOVAL.bookingsOnTables!(
         tx,
         [tableId],
         "2026-09-16",
         "2026-09-16",
-        true,
+        null,
       ),
     }));
   const booked = await answers();
@@ -315,6 +316,23 @@ describe("BOOKINGS_TABLE_REMOVAL.deleteRefusals", () => {
   });
 });
 
+it("keeps a late guest's department after midnight until the end of the stay", async () => {
+  await setupVenue();
+  const tableId = await makeTable("Seven");
+  const id = await insertBooking({ tableId, date: "2026-09-15", time: "23:50:00" });
+  const [row] = await db
+    .update(bookings)
+    .set({ arrivesAt: "2026-09-15T21:50:00.000Z", untilAt: "2026-09-15T23:50:00.000Z" })
+    .where(eq(bookings.id, id))
+    .returning();
+  const refused = (now: string) =>
+    inTx((tx) => BOOKINGS_TABLE_REMOVAL.deleteRefusals!(tx, [], new Date(now), row!.departmentId));
+  expect(await refused("2026-09-15T22:30:00Z")).toMatchObject([
+    { code: "department.booked", targets: [{ id }] },
+  ]);
+  expect(await refused("2026-09-15T23:50:00Z")).toEqual([]);
+});
+
 describe("BOOKINGS_TABLE_REMOVAL.bookingsOnTables", () => {
   it("lists the booked reservations on the tables within the dates, by date then time", async () => {
     await setupVenue();
@@ -346,7 +364,13 @@ describe("BOOKINGS_TABLE_REMOVAL.bookingsOnTables", () => {
     await insertBooking({ tableId: kept, date: "2026-09-17", contact: "Other" });
 
     const listed = await inTx((tx) =>
-      BOOKINGS_TABLE_REMOVAL.bookingsOnTables!(tx, [t, u], "2026-09-16", "2026-09-18"),
+      BOOKINGS_TABLE_REMOVAL.bookingsOnTables!(
+        tx,
+        [t, u],
+        "2026-09-16",
+        "2026-09-18",
+        AFTER_MADRID_MIDNIGHT,
+      ),
     );
 
     expect(listed).toEqual([
@@ -363,9 +387,33 @@ describe("BOOKINGS_TABLE_REMOVAL.bookingsOnTables", () => {
     ]);
     expect(
       await inTx((tx) =>
-        BOOKINGS_TABLE_REMOVAL.bookingsOnTables!(tx, [], "2026-09-16", "2026-09-18"),
+        BOOKINGS_TABLE_REMOVAL.bookingsOnTables!(tx, [], "2026-09-16", "2026-09-18", null),
       ),
     ).toEqual([]);
+  });
+
+  it("lists those not seated until their stay ends, or everybody of the day", async () => {
+    await setupVenue();
+    const tableId = await makeTable("Patio 1");
+    const day = "2026-09-16";
+    await insertBooking({ tableId, date: day, time: "12:00:00", status: "seated", contact: "Sat" });
+    await insertBooking({ tableId, date: day, time: "13:15:00", contact: "Late" });
+    await insertBooking({ tableId, date: day, time: "21:00:00", contact: "Eva" });
+    const names = async (expectedAt: string | null) =>
+      (
+        await inTx((tx) =>
+          BOOKINGS_TABLE_REMOVAL.bookingsOnTables!(
+            tx,
+            [tableId],
+            day,
+            day,
+            expectedAt === null ? null : new Date(`${day}T${expectedAt}Z`),
+          ),
+        )
+      ).map(({ guestName }) => guestName);
+    expect(await names("15:14:59")).toEqual(["Late", "Eva"]);
+    expect(await names("15:15:00")).toEqual(["Eva"]);
+    expect(await names(null)).toEqual(["Sat", "Late", "Eva"]);
   });
 });
 

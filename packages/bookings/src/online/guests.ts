@@ -8,6 +8,7 @@ import { zoneLimits } from "./size-check.js";
 import { zoneCapacities } from "./most-guests.js";
 import { openDates } from "./opens.js";
 import { nextForTwo, offerDay, offerDays } from "./read-offer.js";
+import { pausedDay } from "./pause.js";
 import { readAddressed } from "./settings.js";
 import { timeRows } from "./time-rows.js";
 
@@ -78,10 +79,11 @@ export const bookingGuests: BookingGuests = async (tx, room, now, ask, content) 
     }
     return false;
   });
+  const open = (await pausedDay(tx, departmentId, today)) ? "paused" : "on";
   return {
     departmentId,
     departments,
-    state: settings.enabled ? "on" : "off",
+    state: settings.enabled ? open : "off",
     message: resolveEnabledContentText(
       settings.message,
       ask.language ?? content.defaultLanguage,

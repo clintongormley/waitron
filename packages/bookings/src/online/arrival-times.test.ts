@@ -4,6 +4,7 @@ import {
   keptFrom,
   keptUntil,
   profileAt,
+  sittingAt,
   type Kept,
   type PaintedDay,
 } from "./arrival-times.js";
@@ -136,6 +137,36 @@ describe("keptFrom", () => {
   it("is the end of the business day after the last sitting and the last hours", () => {
     const day = painted(["quiet 13:00-15:00", "busy 20:00-23:00", "quiet 23:00-23:30"]);
     expect(keptFrom(day, "22:30")).toEqual({ kind: "dayEnd" });
+  });
+});
+
+describe("sittingAt", () => {
+  it.each([
+    ["the sitting itself", ["busy 20:00-23:00"], "20:30", "20:30"],
+    ["the one before it, between two", ["busy 20:00-23:00"], "22:29", "20:30"],
+    ["the last one, from then on", ["busy 20:00-23:00"], "23:45", "22:30"],
+    ["the one after midnight", ["busy 20:00-01:00"], "00:45", "00:30"],
+    [
+      "the one of the earlier hours, in the gap",
+      ["busy 13:00-14:00", "busy 20:00-21:00"],
+      "18:00",
+      "13:00",
+    ],
+    ["none before the first", ["busy 20:00-23:00"], "20:29", null],
+    ["none where no hours have sittings", ["quiet 20:00-23:00"], "20:30", null],
+    ["none in hours without sittings", ["busy 13:00-14:00", "quiet 20:00-23:00"], "21:00", null],
+    ["none where a sitting is not in the hours", ["busy 21:00-22:00"], "21:30", null],
+  ])("is %s", (_, blocks, time, sitting) => {
+    expect(sittingAt(painted(blocks), time, "05:00")).toBe(sitting);
+  });
+
+  it.each([
+    ["20:30", "20:30"],
+    ["20:31", null],
+    ["18:00", null],
+  ])("outside every service, at %s, is only a sitting at that very time", (time, sitting) => {
+    const day = painted(["busy 13:00-14:00", "busy 20:00-21:00"]);
+    expect(sittingAt(day, time, null)).toBe(sitting);
   });
 });
 

@@ -907,6 +907,24 @@ it("warns about a guest's request that lost its table, until the request is decl
   expect(await warnings()).toEqual([]);
 });
 
+it("warns about a late booking that lost its table until its stay ends, not until the day does", async () => {
+  const { venue, departmentId } = await plannedRoom();
+  const { bookingRoom } = moduleCoreServices(venue.cfg, [], () => now, BOOKINGS_CUSTOMERS);
+  const { refreshBookingWarning } = await import("./booking-room-alert.js");
+  const slot = await inTx(venue, (tx) => bookingSlot(tx, "2026-10-10", "19:00", bookingRoom));
+  const late = await inTx(venue, async (tx) => {
+    const guest = { contactName: "Lee", partySize: 2, chosenBy: "waitron" } as const;
+    return seedBooking(tx, { ...slot, ...guest, createdBy: OPERATOR, departmentId });
+  });
+  const stayEnds = Date.parse(slot.untilAt);
+  const warnings = async (at: number) => {
+    await inTx(venue, (tx) => refreshBookingWarning(tx, new Set([late]), new Date(at)));
+    return (await suite.db.select().from(incidents)).filter((r) => r.acknowledgedAt === null);
+  };
+  expect(await warnings(stayEnds - 60_000)).toMatchObject([{ params: { bookingIds: [late] } }]);
+  expect(await warnings(stayEnds)).toEqual([]);
+});
+
 it("never chooses a table deleted from the plan, though it still stands today", async () => {
   const { venue, zoneId, departmentId, id } = await plannedRoom();
   const { bookingRoom } = moduleCoreServices(venue.cfg, [], () => now, BOOKINGS_CUSTOMERS);

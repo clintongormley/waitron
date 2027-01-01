@@ -4,12 +4,16 @@ import type { AppError, DeleteImpactRefusal } from "@waitron/shared";
 /** A module's part in warning about or removing tables. */
 export interface TableRemoval {
   moveZoneBookings?(tx: Transaction, zone: string, department: string, at: Date): Promise<void>;
+  /**
+   * At `expectedAt`, the parties still to sit down whose stay is not over. Null: everybody of those
+   * days, seated guests and stays that are over included.
+   */
   bookingsOnTables?(
     tx: Transaction,
     tableIds: readonly string[],
     fromDate: string,
     throughDate: string,
-    includeSeated?: boolean,
+    expectedAt: Date | null,
   ): Promise<
     readonly {
       id: string;

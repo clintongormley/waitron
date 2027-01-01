@@ -59,6 +59,7 @@ export type {
 } from "./operations.js";
 export { foldName } from "./name-uniqueness.js";
 export * from "./content-languages.js";
+export { offersGuestLanguage, readGuestLanguages } from "./guest-languages.js";
 export {
   mergeOptionalTranslations,
   validateOptionalTranslations,

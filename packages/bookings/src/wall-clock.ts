@@ -51,3 +51,11 @@ export async function venueWallClockAt(
 ): Promise<{ date: string; time: string }> {
   return venueWallClock(now, safeTimeZone((await readVenue(tx)).timeZone));
 }
+
+/** The end of a stay as people are shown it, `HH:MM`: an open-ended one has none. */
+export async function shownEnd(
+  tx: Transaction,
+  { untilAt, openEnded }: { untilAt: string; openEnded: boolean },
+): Promise<string | null> {
+  return openEnded ? null : (await venueWallClockAt(tx, new Date(untilAt))).time;
+}

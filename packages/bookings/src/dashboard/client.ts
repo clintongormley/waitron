@@ -8,6 +8,7 @@ import type {
   DashboardRequest,
 } from "@waitron/dashboard-kit";
 import type { TableBooking } from "@waitron/ui/src/booking-payment-line.js";
+import type { AllergenCode } from "@waitron/shared";
 import type {
   InvoiceRecipient,
   WtInvoiceRecipientFields,
@@ -26,6 +27,10 @@ export type Booking = DashboardCustomerBooking & {
   businessDay?: string;
   arrivesAt?: string;
   untilAt?: string;
+  /** The table is kept for the rest of the service, so people are shown no end. */
+  openEnded?: boolean;
+  /** Whether staff set the end. */
+  untilSet?: boolean;
   seatDay?: BusinessDayBounds;
   emailFailed?: true;
   diary?: {
@@ -33,6 +38,8 @@ export type Booking = DashboardCustomerBooking & {
     period: string | null;
     periodStart?: string;
     timeZone: string;
+    /** The sitting it stands with, "20:30"; null where it has none. */
+    sitting?: string | null;
   };
 };
 
@@ -98,9 +105,13 @@ export interface BookingInput {
   contactName: string;
   contactPhone?: string | null;
   notes?: string | null;
+  email?: string | null;
+  language?: string | null;
+  /** Null: nobody asked. Empty: the guest answered No. */
+  allergens?: AllergenCode[] | null;
   departmentId?: string;
-  /** Absent while the box works it out. */
-  until?: string;
+  /** Absent while the box works it out; null does the same. */
+  until?: string | null;
   /** The arrival time `until` was set for, when the booking now arrives at another. */
   untilFor?: string;
   /** Null: Waitron chooses. */
@@ -115,9 +126,12 @@ export interface BookingPatch {
   contactName?: string;
   contactPhone?: string | null;
   notes?: string | null;
+  email?: string | null;
+  language?: string | null;
+  allergens?: AllergenCode[] | null;
   departmentId?: string;
-  /** Absent: the box keeps the saved end or works it out. */
-  until?: string;
+  /** Absent: the box keeps the saved end or works it out. Null: staff emptied the end they had set. */
+  until?: string | null;
   untilFor?: string;
   /** Null: Waitron chooses. */
   tables?: string[] | null;

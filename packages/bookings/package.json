@@ -25,6 +25,7 @@
     "@waitron/dashboard-kit": "workspace:*",
     "@waitron/db": "workspace:*",
     "@waitron/identity": "workspace:*",
+    "@waitron/menu": "workspace:*",
     "@waitron/module": "workspace:*",
     "@waitron/server-kit": "workspace:*",
     "@waitron/shared": "workspace:*",

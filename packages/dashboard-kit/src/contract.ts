@@ -493,6 +493,8 @@ export interface DashboardCustomerBooking {
     | "declined"
     | "withdrawn"
     | "missed";
+  /** The instant it is late from, as Bookings' own list gives it; null unless booked. */
+  lateAt?: string | null;
   payments: DashboardBookingPayment[];
 }
 

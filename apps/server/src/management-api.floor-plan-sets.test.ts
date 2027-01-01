@@ -192,7 +192,7 @@ describe("/management-api/floor-plan-sets/:setId/zones/:zoneId/floor-plan", () =
     onTestFinished(() => {
       vi.useRealTimers();
     });
-    const cookie = await login(MANAGER_EMAIL);
+    let cookie = await login(MANAGER_EMAIL);
     const { standard, dinner, zoneId, departmentId } = await setsDepartment(
       { db: suite.db },
       new Date("2026-08-20T10:00:00Z"),
@@ -266,6 +266,16 @@ describe("/management-api/floor-plan-sets/:setId/zones/:zoneId/floor-plan", () =
       table.key === "4" ? { ...table, placement: { ...PLACE, y: 12 } } : table,
     );
     expect((await save(dinner, moved)).bookingWarnings).toEqual([
+      { guestName: "Dinner guest", tableLabel: "4", time: "21:30", joined: false },
+    ]);
+
+    // Garcia is late by now, but expected on the Lunch floor, not in the layout saved for Dinner.
+    vi.setSystemTime(new Date("2026-08-21T11:40:00Z"));
+    cookie = await login(MANAGER_EMAIL);
+    const movedAgain = moved.map((table) =>
+      table.key === "4" ? { ...table, placement: { ...PLACE, y: 24 } } : table,
+    );
+    expect((await save(dinner, movedAgain)).bookingWarnings).toEqual([
       { guestName: "Dinner guest", tableLabel: "4", time: "21:30", joined: false },
     ]);
 

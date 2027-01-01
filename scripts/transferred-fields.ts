@@ -260,6 +260,7 @@ export const SETTINGS: Readonly<Record<string, Readonly<Record<string, FieldFate
     "a department left behind takes its entry with it",
     "enabled address opens lastBookingMinutes lastChangeMinutes lateMinutes message",
   ),
+  online_booking_pause: all("stays", "a pause is working state", "businessDay"),
   collection_pause: all("stays", "a pause is working state", "paused until"),
   menu: {
     ...all("moves", "a choice", "defaultTakeawayVatRate defaultColor"),

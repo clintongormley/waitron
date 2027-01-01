@@ -336,7 +336,7 @@ export interface TableState {
   /** The course of that dish, as the order screen names it; absent when it has none. */
   waitingCourseName?: string;
   /** The next booked reservation on this table today. The Floor snapshot carries no guest details. */
-  nextReservation: { time: string; nextDay?: true; due?: true } | null;
+  nextReservation: { time: string; nextDay?: true; due?: true; late?: true } | null;
   /** `null` when the table has no today's row. */
   today: TableToday | null;
   party: TableParty | null;

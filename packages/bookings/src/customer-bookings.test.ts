@@ -126,7 +126,7 @@ it("gives the bookings of the orders named, as Bookings lists them, and of no ot
   const listed = await inTx((tx) =>
     listBookings(tx, { date: "2026-12-14" }, fakeCore({ nodeId: randomUUID() }).bookingAdvances),
   );
-  expect(listed).toContainEqual({ ...read[1], payments: [] });
+  expect(listed).toContainEqual({ ...read[1], payments: [], lateAt: null });
 });
 
 it("gives nothing for an order without one", async () => {
@@ -180,7 +180,12 @@ it("finds a booking by its own id or by a payment's sale, once, and gives it its
     const given = await BOOKINGS_CUSTOMERS.withPayments(tx, found, core);
     expect(given.map(({ payments }) => payments.map(({ saleId }) => saleId))).toEqual([sales, []]);
     expect(await listBookings(tx, { date: "2026-12-14" }, core)).toEqual(
-      expect.arrayContaining(given),
+      expect.arrayContaining(
+        given.map((row, i) => ({
+          ...row,
+          lateAt: ["2026-12-14T21:15:00.000Z", "2026-12-14T22:15:00.000Z"][i],
+        })),
+      ),
     );
     expect(await BOOKINGS_CUSTOMERS.find(tx, [sales[0]!])).toMatchObject({
       found: [{ id: paid }],

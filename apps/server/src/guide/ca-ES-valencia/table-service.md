@@ -2046,7 +2046,7 @@ quina has de separar. Si no es carreguen les reserves, pots tornar-ho a provar o
 sense reserva.
 
 Si la taula continua ocupada a l’hora de la reserva, en una pantalla ampla la llista de tasques mostra la taula i **Reserva
-a les** amb l’hora de la reserva durant 30 minuts com a màxim. Al plànol, mantén premuda la taula.
+a les** amb l’hora de la reserva. Al plànol, mantén premuda la taula.
 Toca **Mou la reserva**. Busca l’hora
 de la reserva al costat d’una taula amb una reserva que encara espera o que és per a més tard eixe
 dia. La fila també pot mostrar el nom del client i el nombre de persones del grup. Tria una taula i

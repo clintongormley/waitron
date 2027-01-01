@@ -1,4 +1,4 @@
-import { bookingsOnDay, listBookings } from "./booking-list.js";
+import { bookingsOnDay, listBookings, readListedBooking } from "./booking-list.js";
 import { bookingSlot, keptFor, paintDay, sittings } from "./testing/booking-slot.js";
 import { seedPerson } from "@waitron/db/testing/seed.js";
 import { bookingTableNames, decimal } from "@waitron/shared";
@@ -45,6 +45,8 @@ import {
   seatBooking,
 } from "./bookings.js";
 import { bookingAdvances } from "./schema/booking-advances.js";
+import { readOnlineBookingSettings, saveOnlineBookingSettings } from "./online/settings.js";
+import { createDepartment } from "@waitron/venue-service";
 import "./errors.js";
 
 const suite = useVenueDb({
@@ -235,6 +237,42 @@ describe("createBooking + listBookings", () => {
     }
     const listed = await scoped((tx) => listBookings(tx, { date: "2026-08-21" }, LISTING_CORE));
     expect(listed.map((b) => b.bookingTime)).toEqual(["18:15:00", "18:15:00"]);
+  });
+
+  it("gives when each booked booking turns late, by its department's minutes, and null for any other", async () => {
+    const { createdBy } = await setupVenue();
+    const ids = {
+      booked: await seedBooking(createdBy, "booked"),
+      seated: await seedBooking(createdBy, "seated"),
+      completed: await seedBooking(createdBy, "completed"),
+      no_show: await seedBooking(createdBy, "no_show"),
+      cancelled: await seedBooking(createdBy, "cancelled"),
+      elsewhere: await seedBooking(createdBy, "booked"),
+    };
+    await scoped(async (tx) => {
+      const { id } = await createDepartment(tx, { name: "Hall" });
+      const { doc } = await readOnlineBookingSettings(tx, id);
+      await saveOnlineBookingSettings(tx, id, {
+        doc: { ...doc, lateMinutes: 40 },
+        expectedRevision: 0,
+        personId: createdBy,
+      });
+      await tx.update(bookings).set({ departmentId: id }).where(eq(bookings.id, ids.elsewhere));
+    });
+    const expected = {
+      [ids.booked]: "2026-08-20T20:15:00.000Z",
+      [ids.seated]: null,
+      [ids.completed]: null,
+      [ids.no_show]: null,
+      [ids.cancelled]: null,
+      [ids.elsewhere]: "2026-08-20T20:40:00.000Z",
+    };
+    const listed = await scoped((tx) => listBookings(tx, { date: "2026-08-20" }, LISTING_CORE));
+    expect(Object.fromEntries(listed.map((row) => [row.id, row.lateAt]))).toEqual(expected);
+    for (const id of [ids.elsewhere, ids.seated])
+      expect(await scoped((tx) => readListedBooking(tx, id, LISTING_CORE))).toMatchObject({
+        lateAt: expected[id],
+      });
   });
 
   it("lists the evening and its after-midnight arrivals together in arrival order", async () => {
@@ -474,6 +512,9 @@ describe("updateBooking", () => {
         { tableId: null },
         { tables: [other] },
         { tableId: other },
+        { email: null },
+        { language: "es" },
+        { allergens: [] },
       ];
       for (const patch of edits)
         await expect(scoped((tx) => updateBooking(tx, id, patch))).rejects.toMatchObject({
@@ -730,6 +771,23 @@ describe("a booking's end where its hours are painted", () => {
     const byHand = await book("16:15");
     for (const id of [usual, byHand]) await change(id, { departmentId: second });
     expect([await until(usual), await until(byHand)]).toEqual(["17:00", "16:15"]);
+  });
+
+  it("is open for the last sitting, however the booking came there, unless staff set it", async () => {
+    const { book, change, second } = await paintedRooms();
+    await scoped((tx) => paintDay(tx, second, DAY, { "20:00-23:00": sittings("20:30", "22:30") }));
+    const open = async (id: string) => (await scoped((tx) => getBooking(tx, id)))!.openEnded;
+    const id = await book();
+    await change(id, { bookingTime: "22:30" });
+    expect(await open(id)).toBe(false);
+    await change(id, { departmentId: second });
+    expect(await open(id)).toBe(true);
+    await change(id, { bookingTime: "20:30" });
+    expect(await open(id)).toBe(false);
+    await change(id, { bookingTime: "22:30" });
+    expect(await open(id)).toBe(true);
+    await change(id, { until: "23:45" });
+    expect(await open(id)).toBe(false);
   });
 
   it("is staff's own from when they send it, usual or not, until it is lost", async () => {

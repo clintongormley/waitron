@@ -124,6 +124,12 @@ function laterRunningPeriod(
 export interface FloorBookingWindow {
   fromDate: string;
   throughDate: string;
+  /** The instant the window was read at; a party whose stay is over by then is no longer expected. */
+  now: Date;
+  /**
+   * Whether a booking then belongs to the window's service. For the live floor and Seat, also any
+   * booking already due that business day; the reader drops those whose stay is over.
+   */
   includes(date: string, time: string): boolean;
 }
 
@@ -150,6 +156,9 @@ export async function floorBookingWindows(
     .where(eq(menuPeriods.departmentId, departmentId));
   const setOf = new Map(periods.map(({ id, setId }) => [id, setId]));
   const spans = new Map<string, { start: number; end: number }[]>();
+  // A late guest's table is still taken on the live floor after their own service ends.
+  if (forLayout !== undefined)
+    spans.set(forLayout.setId, [{ start: -Infinity, end: moment.minute + 1 }]);
   // Take-offs follow the applied service, even if its period now points to a different layout.
   for (const run of runs) {
     if (
@@ -190,6 +199,7 @@ export async function seatBookingWindow(tx: Transaction, departmentId: string, n
     moment,
     now,
     (minute) =>
+      minute <= moment.minute ||
       spans.length === 0 ||
       spans.some(
         ({ start, end }) =>
@@ -206,13 +216,12 @@ function bookingWindow(
   matches: (minute: number) => boolean,
   walkInEndsAt?: number,
 ): FloorBookingWindow {
-  const notBefore = Math.floor(now.getTime() / 60_000) * 60_000 - 30 * 60_000;
   return {
     fromDate: businessDay,
     throughDate: addDays(businessDay, 1),
+    now,
     includes(date, time) {
       return localTimeOccurrences(date, time, clock.timeZone).some((instant) => {
-        if (instant.getTime() < notBefore) return false;
         if (
           walkInEndsAt !== undefined &&
           instant.getTime() >= now.getTime() &&

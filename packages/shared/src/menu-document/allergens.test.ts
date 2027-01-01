@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { AppError } from "../errors.js";
-import { ALLERGEN_CODES, validateAllergens } from "./allergens.js";
+import { ALLERGEN_CODES, isAllergenList, validateAllergens } from "./allergens.js";
 
 describe("ALLERGEN_CODES", () => {
   it("is the closed EU-14 list", () => {
@@ -9,6 +9,17 @@ describe("ALLERGEN_CODES", () => {
     expect(ALLERGEN_CODES).toContain("molluscs");
     expect(new Set(ALLERGEN_CODES).size).toBe(14);
   });
+});
+
+describe("isAllergenList", () => {
+  it.each([
+    ["an empty list", [], true],
+    ["known codes", ["nuts", "milk"], true],
+    ["a code alone", "nuts", false],
+    ["an unknown code", ["pollen"], false],
+    ["a repeated code", ["nuts", "nuts"], false],
+    ["a number", [1], false],
+  ])("answers for %s", (_, value, valid) => expect(isAllergenList(value)).toBe(valid));
 });
 
 describe("validateAllergens", () => {

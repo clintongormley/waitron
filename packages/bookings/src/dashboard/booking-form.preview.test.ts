@@ -441,6 +441,40 @@ it("shows the usual end again after a person clears it and leaves the field", as
   expect(field(el, "booking-until").value).toBe("22:30");
 });
 
+it("shows no end for an open-ended booking before the box has answered", async () => {
+  const stay = { arrivesAt: "2027-01-09T19:30:00.000Z", untilAt: "2027-01-10T04:00:00.000Z" };
+  const silent = vi.fn<Preview>(() => new Promise(() => {}));
+  const shown = async (openEnded: boolean) => {
+    const el = await mount(silent, { booking: { ...BOOKING, ...stay, openEnded } });
+    return field(el, "booking-until").value;
+  };
+  expect(await shown(false)).toBe("05:00");
+  expect(await shown(true)).toBe("");
+});
+
+it("sends an emptied end only when a person empties one that staff had set", async () => {
+  const preview = vi.fn<Preview>(async (body) => ({
+    ...CHOSEN,
+    until: body.until ?? (body.until === null ? "22:30" : "23:00"),
+  }));
+  const el = await mount(preview, { booking: { ...BOOKING, untilSet: true } });
+  const until = () => field(el, "booking-until").value;
+  await expect.poll(until).toBe("23:00");
+  await set(el, "contact-name", "Ana");
+  expect((await sentChoice(el)).until).toBeUndefined();
+  await set(el, "booking-until", "22:00");
+  await set(el, "booking-until", "");
+  field(el, "booking-until").dispatchEvent(new FocusEvent("focusout"));
+  await el.updateComplete;
+  expect(until()).toBe("");
+  await expect.poll(until).toBe("22:30");
+  await set(el, "booking-time", "21:00");
+  await vi.waitFor(() =>
+    expect(preview.mock.lastCall![0]).toMatchObject({ bookingTime: "21:00", until: null }),
+  );
+  expect((await sentChoice(el)).until).toBeNull();
+});
+
 it("shows Until empty when the booking has no end", async () => {
   const el = await mount(answers({ ...CHOSEN, until: null }));
   await expect.poll(() => closed(el)).toBe("Waitron chooses: Table 5, Table 6");

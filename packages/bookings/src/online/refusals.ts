@@ -1,3 +1,4 @@
+import type { BookingRefusal } from "@waitron/module";
 import {
   calendarDateOfTime,
   localTimeOccurrences,
@@ -8,8 +9,7 @@ import { MAX_PARTY, type BookingProfile } from "./profile.js";
 import type { OnlineBookingSettings } from "./settings.js";
 import { zoneLimits } from "./size-check.js";
 
-/** Why a guest cannot book a time. */
-export type BookingRefusal = "off" | "not_open" | "too_late" | "too_many" | "full";
+export type { BookingRefusal };
 
 /** Why staff must accept a booking. */
 export type StaffReason = "partySize" | "notice" | "always";

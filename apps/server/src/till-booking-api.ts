@@ -146,7 +146,7 @@ export function mountTillBookingApi(
             {
               fromDate: date,
               throughDate: date,
-              includeSeated: true,
+              now: null,
             },
           );
           return [...new Map(rows.map((row) => [row.id, row])).values()]

@@ -469,7 +469,7 @@ export async function settleRoom(tx: Transaction, room: BookingRoom, ask: {
 
 **Which bookings may move.** `chosen_by` is `waitron`, `status` is `booked` (from stage 2 `requested` too), and `arrives_at` is at least 2 hours after `now`. Zones: `wanted_zone_id` when set, otherwise every zone of the department.
 
-**Writes.** `POST` and `PATCH /management-api/bookings` take `until` (`HH:MM`, or absent for the usual stay) and `tables: string[] | null`, where null lets Waitron choose, with optional `zoneId`. `until` at or before the time means the next day. A field left out is untouched. Today's window and the till still send one `tableId` until PR 8: null is "Waitron chooses", another table than the booking's first is a person's choice, and **the same table is no choice at all**, so correcting a phone number neither fixes a booking to its table nor cuts two tables to one.
+**Writes.** `POST` and `PATCH /management-api/bookings` take `until` (`HH:MM`, or absent for the usual stay) and `tables: string[] | null`, where null lets Waitron choose, with optional `zoneId`. *31 December 2026:* `until: null` gives the usual end again (stage 2, part 12). `until` at or before the time means the next day. A field left out is untouched. Today's window and the till still send one `tableId` until PR 8: null is "Waitron chooses", another table than the booking's first is a person's choice, and **the same table is no choice at all**, so correcting a phone number neither fixes a booking to its table nor cuts two tables to one.
 
 **When.** Create, and a change of date, time, party, tables, zone or until, call `settleRoom` in their own transaction, for the old day too when the date changed. Cancel and No-show, on the Dashboard and the till, call it in **a second transaction after their own**, because their own may file an invoice (`creditBookingAdvances`); if the second fails, the cancellation stands. **Complete and seating do not call it.** They can run inside a payment (`completeAfterUse`), and only concern today: the job of PR 7 puts the room in order just after.
 
@@ -515,7 +515,7 @@ The job wakes on the change types `bookings`, `dining_tables`, `dining_tables.to
 - [ ] Table 5 leaves Saturday's plan, and the terrace closes on Saturday: Saturday's bookings have other tables after one pass, or say No table. Two hundred coming days take turns with other writes, one short transaction each.
 - [ ] Keep the Seat window’s existing warnings and include bookings due in the next two hours, even outside service hours. Show each booking once, on its arrival card or in a strip. Join and orders from Menu use the same read. Seat takes the walk-in without another question or moving the booking (watcher, 31 December 2026, 05:44 and 06:01).
 - [ ] A deleted table's bookings, left without one by PR 6b, have another after one pass.
-- [ ] At 13:00, a booking in another service at 14:30 warns. One at 15:00 does not. Bookings more than 30 minutes late stay out.
+- [ ] At 13:00, a booking in another service at 14:30 warns. One at 15:00 does not. Bookings more than 30 minutes late stay out. *31 December 2026:* they stay in until their stay ends (stage 2, part 12).
 - [ ] A pass that moves nobody writes nothing, so the job does not wake itself again.
 - [ ] A box that has handed over, or a mirror, arranges nothing. A failed pass is logged and tried again.
 

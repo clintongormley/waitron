@@ -262,7 +262,7 @@ export {
 export { draftLineMergeKey, normaliseDraftLines } from "./draft-merge.js";
 export type { MergeableDraftLine } from "./draft-merge.js";
 export { deriveDisplayName } from "./derive-display-name.js";
-export { isValidEmail } from "./email.js";
+export { isGuestEmail, isValidEmail } from "./email.js";
 export {
   PRIVACY_CONTACT_FIELDS,
   PRIVACY_CONTACT_MAX_LENGTH,
@@ -433,6 +433,7 @@ export { readSoftwareProducer } from "./software-producer.js";
 export { pricingUnitOf, type PricingUnit } from "./menu-document/pricing-unit.js";
 export {
   allergenKinds,
+  isAllergenList,
   validateAllergens,
   ALLERGEN_CODES,
   CEREAL_KINDS,

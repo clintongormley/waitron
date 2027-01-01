@@ -2075,7 +2075,7 @@ Antes de sentar o grupo, consulta as horas das reservas sobre o número de comen
 separar. Se non se cargan as reservas, podes tentalo de novo ou sentar un grupo sen reserva.
 
 Se a mesa segue ocupada á hora da reserva, nunha pantalla ampla a lista de tarefas amosa a mesa e **Reserva ás**
-coa hora da reserva durante un máximo de 30 minutos. No plano, mantén premida a mesa.
+coa hora da reserva. No plano, mantén premida a mesa.
 Toca **Move a reserva**. A carón de cada
 mesa cunha reserva pendente ou para máis tarde ese día verás a hora. A fila tamén pode amosar
 o nome e o número de comensais. Escolle unha mesa e confirma. Non podes pasar a reserva a unha

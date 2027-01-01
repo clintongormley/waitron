@@ -3,6 +3,7 @@ import type { BookingAdvanceServices, CoreServices, DescribedAdvance } from "@wa
 import {
   AppError,
   businessDayBounds,
+  formatClockTime,
   type BusinessDayBounds,
   type BusinessDayClock,
 } from "@waitron/shared";
@@ -10,6 +11,9 @@ import { asc, eq, inArray, or } from "drizzle-orm";
 import { bookingsWhere } from "./booking-rows.js";
 import type { Booking } from "./bookings.js";
 import { bookingsWithFailedEmail } from "./online/guest-mail.js";
+import { sittingAt } from "./online/arrival-times.js";
+import { readPaintedDay, type DepartmentDay } from "./online/painted-day.js";
+import { readLateAt } from "./online/settings.js";
 import { bookingAdvances } from "./schema/booking-advances.js";
 import { bookings } from "./schema/bookings.js";
 
@@ -19,6 +23,8 @@ export type ListedBooking = Booking & {
   payments: BookingPayment[];
   seatDay?: BusinessDayBounds;
   emailFailed?: true;
+  /** The instant it is late from; null unless booked. */
+  lateAt: string | null;
 };
 
 export function bookingsOnDay(tx: Transaction, date: string) {
@@ -95,7 +101,11 @@ async function listed(
   clock?: BusinessDayClock,
 ): Promise<ListedBooking[]> {
   const paid = await withPayments(tx, await withSeatDays(tx, rows, clock), core);
-  return withFailedEmails(tx, paid);
+  const lateAt = await readLateAt(tx);
+  return (await withFailedEmails(tx, paid)).map((row) => ({
+    ...row,
+    lateAt: lateAt(row),
+  }));
 }
 
 export async function listBookings(
@@ -114,7 +124,8 @@ export async function bookingsDiary(
 ) {
   const clock = await readVenueClock(tx);
   const rows = await listBookings(tx, { date: businessDay, clock }, core.bookingAdvances);
-  const booked = inArray(departments.id, [...new Set(rows.map((row) => row.departmentId))]);
+  const bookedIds = [...new Set(rows.map((row) => row.departmentId))];
+  const booked = inArray(departments.id, bookedIds);
   const names = await tx
     .select({ id: departments.id, name: departments.name })
     .from(departments)
@@ -126,10 +137,14 @@ export async function bookingsDiary(
     const day = await core.bookingRoom.day(tx, { departmentId: id, businessDay });
     days.set(id, { id, name, ...day });
   }
+  const painted = new Map<string, DepartmentDay | null>();
+  for (const id of bookedIds) painted.set(id, await readPaintedDay(tx, id, businessDay));
   const arrivals = rows.map((row) => {
     const { name, periods } = days.get(row.departmentId)!;
     const at = Date.parse(row.arrivesAt);
+    const day = painted.get(row.departmentId);
     const period = periods.find((p) => p.startsAt.getTime() <= at && at < p.endsAt.getTime());
+    const serviceStart = period ? formatClockTime(period.startsAt, clock.timeZone) : null;
     return {
       ...row,
       diary: {
@@ -137,6 +152,7 @@ export async function bookingsDiary(
         department: name,
         period: period?.name ?? null,
         periodStart: period?.startsAt.toISOString(),
+        sitting: day ? sittingAt(day, row.bookingTime, serviceStart) : null,
       },
     };
   });
