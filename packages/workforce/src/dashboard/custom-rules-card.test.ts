@@ -511,3 +511,46 @@ it("keeps following the profile when Done leaves the holiday switch unchanged", 
   expect(button.disabled).toBe(true);
   expect(root.textContent).not.toContain("Public holidays use up holiday days: No");
 });
+
+it("can explicitly give one person the allowance and set a separate paid limit", async () => {
+  const { press, root, save, ready, apply, request, el } = await show();
+  for (const key of ["allowanceEnabled", "maxPaidYearMinutes"]) {
+    await press("[data-add-rule]");
+    await ready();
+    const select =
+      root.querySelector<HTMLElementTagNameMap["wt-combobox"]>("wt-combobox[name=rule]")!;
+    expect(select.options.map((o) => o.value)).toContain(key);
+    change(select, key);
+    await el.updateComplete;
+    const toggle = root.querySelector<HTMLElementTagNameMap["wt-switch"]>(
+      "wt-switch[name=" + key + "]",
+    )!;
+    if (!toggle.checked) toggle.shadowRoot!.querySelector("input")!.click();
+    await el.updateComplete;
+    if (key === "maxPaidYearMinutes") {
+      change(root.querySelector("wt-number-stepper[name=maxPaidYearMinutes]")!, "35.5");
+      await el.updateComplete;
+    }
+    await press("[data-rule-done]");
+  }
+  await save();
+  await ready();
+  await apply();
+  expect(request).toHaveBeenCalledWith("/management-api/contracts/ana", "PUT", {
+    revision: 1,
+    contracts: [
+      {
+        ...original,
+        terms: [
+          first,
+          {
+            ...first,
+            id: null,
+            startsOn: "2026-01-10",
+            differences: { minRestMinutes: 600, allowanceEnabled: true, maxPaidYearMinutes: 2130 },
+          },
+        ],
+      },
+    ],
+  });
+});

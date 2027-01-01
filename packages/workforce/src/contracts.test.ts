@@ -440,7 +440,7 @@ it("keeps custom pay rules until the contract returns to the profile", async () 
   expect((await read()).contracts[0]!.terms[0]!.differences).toEqual({});
 });
 
-it("keeps the differing rules the window does not show yet", async () => {
+it("changes and removes personal annual limits independently on each date", async () => {
   const { start, save, read } = await manager();
   const [saved] = await start([contract("2026-01-01")]);
   const first = saved!.terms[0]!;
@@ -449,13 +449,16 @@ it("keeps the differing rules the window does not show yet", async () => {
     .set({ differences: { yearToleranceBasisPoints: 35, minRestMinutes: 600 } })
     .where(eq(employmentTerms.id, first.id!));
   const rows = [
-    { ...first, differences: { maxDayMinutes: 480, yearToleranceBasisPoints: 99 } },
+    {
+      ...first,
+      differences: { maxDayMinutes: 480, yearToleranceBasisPoints: 99, allowanceEnabled: true },
+    },
     terms("2027-01-01", { differences: { maxWeekMinutes: null } }),
   ];
   expect((await save(1, [{ ...saved, terms: rows }])).status).toBe(200);
   expect((await read()).contracts[0]!.terms.map((row) => row.differences)).toEqual([
-    { yearToleranceBasisPoints: 35, maxDayMinutes: 480 },
-    { yearToleranceBasisPoints: 35, maxWeekMinutes: null },
+    { yearToleranceBasisPoints: 99, allowanceEnabled: true, maxDayMinutes: 480 },
+    { maxWeekMinutes: null },
   ]);
 });
 

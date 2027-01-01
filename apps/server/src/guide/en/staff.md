@@ -119,6 +119,8 @@ Check the profile’s starting figures against your agreement. If someone goes f
 
 If someone worked here before you started using Waitron, open **Before Waitron** in their contract. Choose the day you want to count from. If you see fields for hours worked and holidays taken, enter just the hours and days from the start of that year up to the day before the date you chose. If you owed the person time off on that date, enter the hours and minutes and set **To be taken by** to the last day they can take it.
 
+In **Full time, in a year**, set the percentage of hours to give back as time off. Check the hours beside it when you change the full-time year. Set the limit on paid extra hours separately. For someone who works part time, set the percentage in **Part time, in a year**.
+
 In the rule profile, switch on **Public holidays use up holiday days** if public holidays during leave count against the holiday allowance. You can change this for one person in **Custom rules**.
 
 In **Rest and days off**, choose **2 days together** if two separate days off won’t do. Set **Most days in a row** to 6 and the rota warns you about a seventh day, even if it falls in the next week.

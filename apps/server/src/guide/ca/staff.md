@@ -123,6 +123,8 @@ Compara els valors inicials del perfil amb el teu conveni. Si algú passa de 30 
 
 Si algú ja treballava aquí quan vas començar a fer servir Waitron, obre **Abans de Waitron** al seu contracte. Tria des de quin dia vols comptar les hores. Si veus els camps d’hores treballades i vacances fetes, compta només les hores i els dies des de l’inici d’aquell any fins al dia abans de la data triada. Si en aquella data li devies temps de descans, indica les hores i els minuts i, a **Per fer festa fins al**, l’últim dia que pot fer festa.
 
+A **Jornada completa, a l’any**, fixa el percentatge d’hores que es tornen en descans. Comprova les hores del costat quan canviïs la jornada anual. Fixa per separat el límit d’hores extres pagades. Per a qui treballa a temps parcial, fixa el percentatge a **Jornada parcial, a l’any**.
+
 Al perfil de regles, activa **Els festius descompten dies de vacances** si vols que els festius que cauen en vacances comptin com a dies de vacances. Pots canviar-ho per a una persona a **Regles pròpies**.
 
 A **Descansos i dies lliures**, tria **2 dies seguits** si no n’hi ha prou amb dos dies lliures separats. Si poses 6 a **Màxim de dies seguits**, el quadrant t’avisa del setè dia, encara que caigui la setmana següent.

@@ -14,7 +14,7 @@ import { createRuleProfile, profileFigures, saveRuleProfile } from "./rule-profi
 import { WORKFORCE_MIGRATIONS } from "./migrations.js";
 import { ruleProfileVersions } from "./schema/work-rules.js";
 
-it("takes the displayed rules and keeps the other figures by value", () => {
+it("takes the displayed rules including annual limits by value", () => {
   const stored = structuredClone(NEUTRAL_WORK_RULES.profileStart);
   stored.yearToleranceBasisPoints = 24;
   stored.extraHours.months = 7;
@@ -31,6 +31,10 @@ it("takes the displayed rules and keeps the other figures by value", () => {
     noticeDays: 5,
     split,
     yearToleranceBasisPoints: 99,
+    allowanceEnabled: false,
+    maxPaidYearMinutes: 3750,
+    makeUpMonths: 9,
+    maxAdditionalYearBasisPoints: 4012,
     fullTimeYearMinutes: 108000,
     holidayDays: 23,
     publicHolidaysUseLeave: true,
@@ -49,6 +53,11 @@ it("takes the displayed rules and keeps the other figures by value", () => {
     night: { startMinute: 1320, endMinute: 360, warn: true, extraBasisPoints: 2500 },
     noticeDays: 5,
     split,
+    yearToleranceBasisPoints: 99,
+    allowanceEnabled: false,
+    maxPaidYearMinutes: 3750,
+    makeUpMonths: 9,
+    maxAdditionalYearBasisPoints: 4012,
     fullTimeYearMinutes: 108000,
     holidayDays: 23,
     publicHolidaysUseLeave: true,
@@ -73,6 +82,8 @@ it("refuses a missing figure instead of silently turning off a check", () => {
 
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS, WORKFORCE_MIGRATIONS] });
 const figures = {
+  ...NEUTRAL_WORK_RULES.profileStart,
+  yearToleranceBasisPoints: 47,
   maxDayMinutes: 440,
   maxWeekMinutes: 1800,
   maxExtraWeekMinutes: 0,
@@ -170,7 +181,7 @@ it("applies a night premium from February without changing January", async () =>
   expect(inForce(versions, "2027-02-01")!.figures.night.extraBasisPoints).toBe(2500);
 });
 
-it("keeps the original hidden figures when the pack changes before an edit", async () => {
+it("saves the edited yearly percentage when the pack changes before an edit", async () => {
   const pack = packs.getCountryPack("ES")!;
   const start = { ...pack.work!.profileStart, yearToleranceBasisPoints: 47 };
   const lookup = vi.spyOn(packs, "getCountryPack").mockReturnValue({
@@ -185,6 +196,7 @@ it("keeps the original hidden figures when the pack changes before an edit", asy
     ...start,
     ...figures,
     maxDayMinutes: 410,
+    yearToleranceBasisPoints: 99,
   });
 });
 
@@ -290,12 +302,15 @@ it("deletes an unused profile and reports its absence on a second delete", async
   expect(await gone.json()).toMatchObject({ error: { code: "rule_profile.not_found" } });
 });
 
-it("ignores an invalid hidden figure from the client", () => {
-  const start = NEUTRAL_WORK_RULES.profileStart;
-  expect(profileFigures(start, { ...figures, yearToleranceBasisPoints: -1 })).toEqual({
-    ...start,
-    ...figures,
-  });
+it("refuses an invalid yearly percentage from the client", () => {
+  expect(() =>
+    profileFigures(NEUTRAL_WORK_RULES.profileStart, { ...figures, yearToleranceBasisPoints: -1 }),
+  ).toThrow(
+    expect.objectContaining({
+      code: "work_rules.invalid",
+      params: { field: "yearToleranceBasisPoints" },
+    }),
+  );
 });
 
 it("refuses a new id on an existing date without losing the saved figures", async () => {

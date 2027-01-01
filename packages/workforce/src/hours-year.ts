@@ -1,4 +1,4 @@
-import { hoursInYear } from "./work-cost.js";
+import { hoursInYear, type PayRules } from "./work-cost.js";
 import type { RulesOn } from "./work-rules.js";
 import type { CountryWorkRules } from "@waitron/country";
 import { calendarDays, countDays, earliest, unroundedMinutes } from "./contract-hours.js";
@@ -20,10 +20,7 @@ export function monthsInYear(year: number, from: string, before: string | null) 
 export function hasAllowance(rules: RulesOn, country: CountryWorkRules) {
   const { allowanceEnabled, extraHours, yearToleranceBasisPoints } =
     rules.figures ?? country.noProfile;
-  const scope = country.allowanceDefault;
-  const inScope =
-    (rules.fullTime ? scope.fullTime : scope.partTime) &&
-    (extraHours.kind !== "paid" || scope.paid);
+  const inScope = allowanceInScope(rules.fullTime, extraHours.kind, country);
   const profileCanEnable = rules.fullTime && extraHours.kind !== "paid";
   return (
     yearToleranceBasisPoints !== null &&
@@ -40,6 +37,31 @@ export function yearLimits(
   contractMonths = 12,
   allowanceMonths = contractMonths,
 ) {
+  return limits(rules, country, hasAllowance(rules, country), contractMonths, allowanceMonths);
+}
+
+export function profileYearLimits(rules: PayRules, country: CountryWorkRules) {
+  const { allowanceEnabled, extraHours } = rules.figures ?? country.noProfile;
+  const inScope = allowanceInScope(rules.fullTime, extraHours.kind, country);
+  return { inScope, ...limits(rules, country, inScope && allowanceEnabled !== false, 12, 12) };
+}
+
+export function allowanceInScope(
+  fullTime: boolean,
+  kind: CountryWorkRules["profileStart"]["extraHours"]["kind"],
+  country: CountryWorkRules,
+) {
+  const scope = country.allowanceDefault;
+  return (fullTime ? scope.fullTime : scope.partTime) && (kind !== "paid" || scope.paid);
+}
+
+function limits(
+  rules: PayRules,
+  country: CountryWorkRules,
+  enabled: boolean,
+  contractMonths: number,
+  allowanceMonths: number,
+) {
   const { yearToleranceBasisPoints } = rules.figures ?? country.noProfile;
   const minutes = hoursInYear(rules, country);
   if (minutes === null || yearToleranceBasisPoints === null)
@@ -50,7 +72,7 @@ export function yearLimits(
     return Math.floor(Number(hours.toPrecision(14))) * 60;
   };
   return {
-    allowanceMinutes: hasAllowance(rules, country) ? share(allowanceMonths) : 0,
+    allowanceMinutes: enabled ? share(allowanceMonths) : 0,
     shortfallMinutes: share(contractMonths),
   };
 }

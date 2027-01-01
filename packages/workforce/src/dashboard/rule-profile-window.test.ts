@@ -1,3 +1,4 @@
+import { getCountryPack } from "@waitron/country-packs";
 import { registerCodeMessages, setLocale } from "@waitron/dashboard-kit";
 import { expectNoA11yViolations } from "@waitron/ui/src/a11y-helpers.js";
 import { host } from "@waitron/ui/src/test-helpers.js";
@@ -34,6 +35,7 @@ it("starts from the venue figures and adds only the shown rules, keeping zero se
   expect(request).toHaveBeenCalledWith("/management-api/rule-profiles", "POST", {
     name: "Floor",
     figures: {
+      ...NEUTRAL_WORK_RULES.profileStart,
       maxDayMinutes: null,
       maxWeekMinutes: 2400,
       maxExtraWeekMinutes: 0,
@@ -121,6 +123,7 @@ it("can retry the same name after a server refusal", async () => {
 });
 
 const limits = {
+  ...NEUTRAL_WORK_RULES.profileStart,
   maxDayMinutes: 540,
   maxWeekMinutes: 2100,
   maxExtraWeekMinutes: 0,
@@ -1042,5 +1045,168 @@ it.each([
     "/management-api/rule-profiles",
     "POST",
     { figures: { fullTimeYearMinutes: 109290 } },
+  ]);
+});
+
+it("shows both annual cards and recalculates the full-time allowance in whole hours", async () => {
+  const figures = { ...getCountryPack("ES")!.work!.profileStart, maxWeekMinutes: null };
+  const { root, el, type } = await show("light", undefined, {
+    ...kitchen,
+    versions: [{ ...first, figures }],
+  });
+  el.countryCode = "ES";
+  await el.updateComplete;
+  expect([...root.querySelectorAll(".rule-heading")].map((h) => h.textContent).slice(0, 4)).toEqual(
+    ["Hours", "Extra hours", "Full time, in a year", "Part time, in a year"],
+  );
+  const value = (key: string) =>
+    root.querySelector<HTMLInputElement>(
+      "wt-number-stepper[name=" + key + "],wt-price-input[name=" + key + "]",
+    )?.value;
+  expect(value("maxWeekMinutes")).toBeUndefined();
+  expect(value("maxExtraWeekMinutes")).toBe("0");
+  expect(value("yearToleranceBasisPoints")).toBe("10");
+  expect(value("makeUpMonths")).toBe("12");
+  expect(value("months")).toBe("4");
+  expect(value("maxPaidYearMinutes")).toBe("80");
+  expect(value("maxAdditionalYearBasisPoints")).toBe("30");
+  expect(root.textContent).toContain("Full time: only after the 182 h a year below");
+  await type("fullTimeYearMinutes", "1799");
+  expect(root.textContent).toContain("179 h a year");
+  await type("yearToleranceBasisPoints", "12.5");
+  expect(root.textContent).toContain("224 h a year");
+  root.querySelector("[name=extraHours]")!.shadowRoot!.querySelector("button")!.click();
+  await el.updateComplete;
+  expect(root.textContent).not.toContain("224 h a year");
+  expect(value("months")).toBeUndefined();
+  const allowance = root.querySelector<HTMLElementTagNameMap["wt-switch"]>(
+    "wt-switch[name=yearToleranceBasisPoints]",
+  )!;
+  expect(allowance.checked).toBe(false);
+  expect(allowance.disabled).toBe(true);
+  expect(value("maxPaidYearMinutes")).toBe("80");
+});
+
+it("starts without yearly limits outside a pack and saves independent limits including zero", async () => {
+  const { root, el, type, save, request } = await show();
+  await type("name", "Floor");
+  for (const key of ["maxPaidYearMinutes", "makeUpMonths", "maxAdditionalYearBasisPoints"]) {
+    const toggle = root.querySelector<HTMLElementTagNameMap["wt-switch"]>(
+      "wt-switch[name=" + key + "]",
+    );
+    expect(toggle?.checked).toBe(false);
+    toggle!.shadowRoot!.querySelector("input")!.click();
+    await el.updateComplete;
+  }
+  await type("maxPaidYearMinutes", "0");
+  await type("maxAdditionalYearBasisPoints", "22.75");
+  await type("makeUpMonths", "2.5");
+  await save();
+  expect(request).not.toHaveBeenCalled();
+  await type("makeUpMonths", "3");
+  await save();
+  expect(request).toHaveBeenCalledWith(
+    "/management-api/rule-profiles",
+    "POST",
+    expect.objectContaining({
+      figures: expect.objectContaining({
+        maxPaidYearMinutes: 0,
+        maxAdditionalYearBasisPoints: 2275,
+        makeUpMonths: 3,
+        allowanceEnabled: null,
+        yearToleranceBasisPoints: null,
+      }),
+    }),
+  );
+});
+
+it("shows the planned yearly limits before replacing them and carries only edited figures", async () => {
+  const figures = getCountryPack("ES")!.work!.profileStart;
+  const planned = {
+    ...figures,
+    maxPaidYearMinutes: 3600,
+    maxAdditionalYearBasisPoints: 1500,
+    makeUpMonths: 8,
+    yearToleranceBasisPoints: 550,
+    extraHours: { ...figures.extraHours, months: 7 },
+    holidayDays: 38,
+  };
+  const versions = [
+    { ...first, figures },
+    { ...next, figures: planned },
+  ];
+  const { root, el, request, type, save } = await show("light", undefined, {
+    ...kitchen,
+    versions,
+  });
+  el.countryCode = "ES";
+  await type("months", "2.5");
+  await save();
+  expect(
+    root.querySelector<HTMLElementTagNameMap["wt-number-stepper"]>("wt-number-stepper[name=months]")
+      ?.error,
+  ).toBeTruthy();
+  expect(request).not.toHaveBeenCalled();
+  await type("months", "3");
+  await type("yearToleranceBasisPoints", "8.25");
+  await type("maxPaidYearMinutes", "72");
+  await type("makeUpMonths", "6");
+  await type("maxAdditionalYearBasisPoints", "19");
+  await save();
+  const question = root.querySelectorAll("wt-modal")[1]!;
+  expect(question.textContent).toContain("Most paid extra hours: 60 h");
+  expect(question.textContent).toContain("15%");
+  expect(question.textContent).toContain("5.5%");
+  expect(question.textContent).toContain("8 months");
+  expect(question.textContent).toContain("7 months");
+  await type("applies", "2027-02-01");
+  await applyDate(root);
+  expect(request.mock.calls[0]).toMatchObject([
+    "/management-api/rule-profiles/k",
+    "PUT",
+    {
+      versions: [
+        ...versions,
+        {
+          startsOn: "2027-02-01",
+          figures: {
+            ...planned,
+            maxPaidYearMinutes: 4320,
+            yearToleranceBasisPoints: 825,
+            makeUpMonths: 6,
+            maxAdditionalYearBasisPoints: 1900,
+            extraHours: { ...planned.extraHours, months: 3 },
+          },
+        },
+      ],
+    },
+  ]);
+});
+
+it("turns off time back without losing the percentage for hours short", async () => {
+  const figures = getCountryPack("ES")!.work!.profileStart;
+  const { el, root, save, request } = await show("light", undefined, {
+    ...kitchen,
+    versions: [{ ...first, figures }],
+  });
+  el.countryCode = "ES";
+  await el.updateComplete;
+  root
+    .querySelector("wt-switch[name=yearToleranceBasisPoints]")!
+    .shadowRoot!.querySelector("input")!
+    .click();
+  await el.updateComplete;
+  expect(root.textContent).not.toContain("182 h a year");
+  await save();
+  await applyDate(root);
+  expect(request.mock.calls[0]).toMatchObject([
+    "/management-api/rule-profiles/k",
+    "PUT",
+    {
+      versions: [
+        { ...first, figures },
+        { figures: { ...figures, allowanceEnabled: false, yearToleranceBasisPoints: 1000 } },
+      ],
+    },
   ]);
 });

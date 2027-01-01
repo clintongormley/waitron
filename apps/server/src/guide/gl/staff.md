@@ -81,6 +81,8 @@ Compara os valores iniciais do perfil co teu convenio. Se alguén pasa de 30 a 4
 
 Se alguén xa traballaba aquí cando empezaches a usar Waitron, abre **Antes de Waitron** no seu contrato. Escolle desde que día queres contar as horas. Se ves os campos de horas traballadas e vacacións gozadas, conta só as horas e os días desde o inicio dese ano ata o día anterior á data escollida. Se nesa data lle debías tempo libre, indica as horas e os minutos e, en **Para librar ata o**, o último día en que pode librar.
 
+En **Xornada completa, ao ano**, fixa a porcentaxe de horas que se devolven en descanso. Comproba as horas que aparecen ao lado cando cambies a xornada anual. Fixa por separado o límite de horas extra pagadas. Para quen traballa a tempo parcial, fixa a porcentaxe en **Xornada parcial, ao ano**.
+
 No perfil de regras, activa **Os festivos descontan días de vacacións** se queres que os festivos que caen nas vacacións conten como días de vacacións. Podes cambialo para unha persoa en **Regras propias**.
 
 En **Descansos e días libres**, escolle **2 días seguidos** se non abondan dous días libres separados. Se pos 6 en **Máximo de días seguidos**, o cadro de quendas avísate do sétimo día, aínda que caia na semana seguinte.
