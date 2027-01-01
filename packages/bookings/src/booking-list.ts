@@ -9,12 +9,17 @@ import {
 import { asc, eq, inArray, or } from "drizzle-orm";
 import { bookingsWhere } from "./booking-rows.js";
 import type { Booking } from "./bookings.js";
+import { bookingsWithFailedEmail } from "./online/guest-mail.js";
 import { bookingAdvances } from "./schema/booking-advances.js";
 import { bookings } from "./schema/bookings.js";
 
 export type BookingPayment = DescribedAdvance;
 
-export type ListedBooking = Booking & { payments: BookingPayment[]; seatDay?: BusinessDayBounds };
+export type ListedBooking = Booking & {
+  payments: BookingPayment[];
+  seatDay?: BusinessDayBounds;
+  emailFailed?: true;
+};
 
 export function bookingsOnDay(tx: Transaction, date: string) {
   return bookingsWhere(tx, eq(bookings.businessDay, date));
@@ -72,13 +77,33 @@ export async function withSeatDays(
   });
 }
 
+async function withFailedEmails<T extends Booking>(
+  tx: Transaction,
+  rows: T[],
+): Promise<(T & { emailFailed?: true })[]> {
+  const failed = await bookingsWithFailedEmail(
+    tx,
+    rows.filter((row) => row.email).map((row) => row.id),
+  );
+  return rows.map((row) => (failed.has(row.id) ? { ...row, emailFailed: true } : row));
+}
+
+async function listed(
+  tx: Transaction,
+  rows: Booking[],
+  core: Pick<BookingAdvanceServices, "describeAdvances">,
+  clock?: BusinessDayClock,
+): Promise<ListedBooking[]> {
+  const paid = await withPayments(tx, await withSeatDays(tx, rows, clock), core);
+  return withFailedEmails(tx, paid);
+}
+
 export async function listBookings(
   tx: Transaction,
   { date, clock }: { date: string; clock?: BusinessDayClock },
   core: Pick<BookingAdvanceServices, "describeAdvances">,
 ): Promise<ListedBooking[]> {
-  const rows = await bookingsOnDay(tx, date);
-  return withPayments(tx, await withSeatDays(tx, rows, clock), core);
+  return listed(tx, await bookingsOnDay(tx, date), core, clock);
 }
 
 export async function bookingsDiary(
@@ -124,8 +149,7 @@ export async function readListedBooking(
   id: string,
   core: Pick<BookingAdvanceServices, "describeAdvances">,
 ): Promise<ListedBooking> {
-  const found = await bookingsWhere(tx, eq(bookings.id, id));
-  const [row] = await withPayments(tx, await withSeatDays(tx, found), core);
+  const [row] = await listed(tx, await bookingsWhere(tx, eq(bookings.id, id)), core);
   if (!row) throw new AppError("booking.not_found", { bookingId: id });
   return row;
 }

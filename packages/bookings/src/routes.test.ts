@@ -3,7 +3,13 @@ import { eq } from "drizzle-orm";
 import { removeBuiltInPermissionForTest, seedPersons } from "@waitron/identity/test/person-rows.js";
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
-import { departments, diningTables, withTransaction, type Database } from "@waitron/db";
+import {
+  departments,
+  diningTables,
+  outgoingMail,
+  withTransaction,
+  type Database,
+} from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedNode, seedVenue, seedZone } from "@waitron/db/testing/seed.js";
@@ -15,6 +21,7 @@ import { BOOKINGS_TEST_MIGRATIONS } from "./testing/migrations.js";
 import { fakeCore, type FakeCore } from "./testing/fake-core.js";
 import { BOOKINGS_PERMISSIONS } from "./permissions.js";
 import { bookingTables, bookings } from "./schema/bookings.js";
+import { queueBookingEmail } from "./online/guest-mail.js";
 import { BOOKINGS_ROUTES } from "./routes.js";
 
 // A manager holds `booking.manage` only once the module's seat is registered, as boot does.
@@ -350,6 +357,25 @@ describe("Bookings API (routes, gates and request screens)", () => {
       { diary: { department: department!.name, period: null } },
     ]);
     expect(calls).toEqual([{ departmentId: department!.id, businessDay: "2026-08-20" }]);
+  });
+
+  it("marks in the diary only the booking whose email was refused for good", async () => {
+    const { ctx, managerCookie } = await setupVenue();
+    const app = mountApp(ctx);
+    await createBooking(app, managerCookie);
+    await createBooking(app, managerCookie, { bookingTime: "22:00" });
+    const [first] = await listOn(app, managerCookie, "2026-08-20");
+    await withTransaction(suite.db, async (tx) => {
+      await tx.update(bookings).set({ email: "ada@example.test" });
+      const now = new Date("2026-08-20T10:00:00.000Z");
+      await queueBookingEmail(tx, first!.id, "booking_confirmed", { now });
+      await tx.update(outgoingMail).set({ status: "rejected", finishedAt: now.toISOString() });
+    });
+    const rows = await listOn(app, managerCookie, "2026-08-20");
+    expect(rows).toEqual([
+      expect.objectContaining({ id: first!.id, emailFailed: true }),
+      expect.not.objectContaining({ emailFailed: expect.anything() }),
+    ]);
   });
 
   it("keeps both automatic tables when an edit resends the first with a corrected phone", async () => {

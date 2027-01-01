@@ -1,8 +1,9 @@
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, ne, or } from "drizzle-orm";
 import {
   bookingMailKinds,
   cancelMail,
   enqueueMail,
+  isBookingMail,
   newId,
   outgoingMail,
   readVenueClock,
@@ -105,4 +106,46 @@ async function queueReminder(
   });
   // A booking moved away and back finds its first reminder, cancelled by the move.
   if (!queued) await reopenMail(tx, dedupeKey, times);
+}
+
+/** The emails that decide `bookingsWithFailedEmail`, the last to end coming last. */
+export function endedBookingMail(tx: Transaction, bookingIds: string[]) {
+  return tx
+    .select({ bookingId: bookings.id, status: outgoingMail.status })
+    .from(outgoingMail)
+    .innerJoin(bookings, eq(bookings.id, outgoingMail.subjectId))
+    .where(
+      and(
+        isBookingMail(outgoingMail.kind),
+        inArray(outgoingMail.subjectId, bookingIds),
+        isNotNull(outgoingMail.finishedAt),
+        ne(outgoingMail.status, "cancelled"),
+        or(ne(outgoingMail.kind, "booking_reminder"), ne(outgoingMail.status, "expired")),
+        or(
+          ne(outgoingMail.status, "rejected"),
+          isNull(outgoingMail.recipient),
+          eq(outgoingMail.recipient, bookings.email),
+        ),
+      ),
+    )
+    .orderBy(asc(outgoingMail.finishedAt), asc(outgoingMail.seq));
+}
+
+/**
+ * Those of `bookingIds` whose last email to end was refused for good or ran out of time. One whose
+ * outcome is unknown may have arrived, so it is not counted as undelivered. An expired reminder and
+ * a refusal at an address since changed are passed over.
+ */
+export async function bookingsWithFailedEmail(
+  tx: Transaction,
+  bookingIds: string[],
+): Promise<Set<string>> {
+  if (!bookingIds.length) return new Set();
+  const ended = await endedBookingMail(tx, bookingIds);
+  const last = new Map(ended.map(({ bookingId, status }) => [bookingId, status]));
+  return new Set(
+    [...last].flatMap(([id, status]) =>
+      status === "rejected" || status === "expired" ? [id] : [],
+    ),
+  );
 }

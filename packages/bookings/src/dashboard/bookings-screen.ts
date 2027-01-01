@@ -2,7 +2,7 @@ import { ref } from "lit/directives/ref.js";
 import { live } from "lit/directives/live.js";
 import { serviceRooms } from "./booking-timeline.js";
 import "@waitron/ui/src/components/wt-segmented-control.js";
-import { bookingPlaces, bookingTimeText } from "./booking-row.js";
+import { bookingEmailLine, bookingPlaces, bookingTimeText } from "./booking-row.js";
 import { bookingDayGroups } from "./booking-day-groups.js";
 import { keepsTables } from "./booking-tables-field.js";
 import { QUERY_DEPENDENCIES } from "./live-queries.js";
@@ -378,7 +378,7 @@ export class BookingsScreen extends LitElement {
         label: t("booking.contact_name"),
         cell: (b) =>
           html`<strong data-test="row-name">${b.contactName}</strong
-            >${note(b)}${paymentLines(b, this.invoicePreviewHref).map((line) => html`<div part="payment">${line}</div>`)}`,
+            >${note(b)}${bookingEmailLine(b)}${paymentLines(b, this.invoicePreviewHref).map((line) => html`<div part="payment">${line}</div>`)}`,
       },
       {
         key: "guests",
@@ -427,7 +427,7 @@ export class BookingsScreen extends LitElement {
       return {
         title: `${bookingTimeText(b)} ${b.contactName}`,
         end: bookingStatusName(b.status),
-        detail: html`${phoneRowJoined([guestsText(b), places], typeof places === "string" ? " · " : " ")}${note(b)}${paymentLines(b, this.invoicePreviewHref)}`,
+        detail: html`${phoneRowJoined([guestsText(b), places], typeof places === "string" ? " · " : " ")}${note(b)}${bookingEmailLine(b)}${paymentLines(b, this.invoicePreviewHref)}`,
       };
     };
     return html`<wt-data-table

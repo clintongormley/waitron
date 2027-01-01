@@ -79,7 +79,7 @@ describe.each(["light", "dark"] as const)("Bookings (%s)", (theme) => {
     const el = document.createElement("dashboard-bookings-screen");
     el.api = {
       listTables: async () => [],
-      listBookings: async () => [booking],
+      listBookings: async () => [{ ...booking, emailFailed: true }],
     } as unknown as BookingApi;
     host.append(el);
     await page.getByRole("button", { name: "Booking actions: Morgan" }).click();

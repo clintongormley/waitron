@@ -37,6 +37,12 @@ function warning(text: string) {
   return html`<wt-lozenge tone="warning" wrap>${text}</wt-lozenge>`;
 }
 
+export function bookingEmailLine(b: Booking) {
+  return b.emailFailed
+    ? html`<span part="booking-email">${warning(t("booking.email_failed"))}</span>`
+    : nothing;
+}
+
 export function bookingPlaces(b: Booking, day: Booking[], hasTables: boolean, phone = false) {
   if (hasTables && isComing(b) && !hasAssignedTable(b)) return warning(t("booking.table_none"));
   const names = bookingTableNames(b.tables);

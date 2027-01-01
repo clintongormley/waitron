@@ -1,22 +1,27 @@
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  bookingMailKinds,
   departments,
   diningTables,
+  enqueueMail,
   newId,
   outgoingMail,
   withTransaction,
+  type BookingMailKind,
+  type OutgoingMailStatus,
   type Transaction,
 } from "@waitron/db";
 import { seedPerson, seedVenue, seedZone } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { listBookings, readListedBooking } from "../booking-list.js";
 import { cancelBooking, updateBooking, type UpdateBookingPatch } from "../bookings.js";
 import { bookingSlot, seedBooking, type BookingSeed } from "../testing/booking-slot.js";
 import { bookings } from "../schema/bookings.js";
 import { BOOKINGS_CUSTOMERS } from "../customer-bookings.js";
 import { fakeCore, UNPAID_CLOSER, updateTestBooking } from "../testing/fake-core.js";
 import { BOOKINGS_TEST_MIGRATIONS } from "../testing/migrations.js";
-import { queueBookingEmail } from "./guest-mail.js";
+import { endedBookingMail, queueBookingEmail } from "./guest-mail.js";
 
 const suite = useVenueDb({ migrations: BOOKINGS_TEST_MIGRATIONS, timeoutMs: 60_000 });
 const NOW = new Date("2027-01-04T12:00:00.000Z");
@@ -383,5 +388,163 @@ describe("a saved booking's emails", () => {
       }),
     ).rejects.toThrow("later refusal");
     expect(await mails()).toEqual([]);
+  });
+});
+
+describe("the email that did not reach the guest", () => {
+  const { bookingAdvances: core } = fakeCore({ nodeId: newId() });
+  type Ended = [OutgoingMailStatus, number | null, BookingMailKind?];
+  /** Each email in queue order, with the minute it finished and the address the sender keeps. */
+  const ended = (subjectId: string, emails: Ended[]) =>
+    scoped(async (tx) => {
+      const [booking] = await tx.select().from(bookings).where(eq(bookings.id, subjectId));
+      for (const [status, minute, kind = "booking_changed"] of emails) {
+        const dedupeKey = newId();
+        const notAfter = new Date("2027-01-09T20:00:00.000Z");
+        await enqueueMail(tx, {
+          kind,
+          dedupeKey,
+          subjectId,
+          notAfter,
+          now: NOW,
+        });
+        const finishedAt =
+          minute === null ? null : new Date(NOW.getTime() + minute * 60_000).toISOString();
+        const claimed = minute !== null && ["rejected", "sent", "unknown"].includes(status);
+        await tx
+          .update(outgoingMail)
+          .set({ status, finishedAt, recipient: claimed ? booking!.email : null })
+          .where(eq(outgoingMail.dedupeKey, dedupeKey));
+      }
+    });
+  const failed = (id: string) =>
+    scoped(async (tx) => {
+      const listed = await listBookings(tx, { date: "2027-01-09" }, core);
+      const row = listed.find((booking) => booking.id === id)!;
+      expect(await readListedBooking(tx, id, core)).toEqual(row);
+      return row.emailFailed;
+    });
+
+  it.each<[string, Ended[], true | undefined]>([
+    ["refused for good", [["rejected", 1]], true],
+    ["refused and still being retried", [["rejected", null]], undefined],
+    ["expired", [["expired", 1]], true],
+    ["perhaps sent", [["unknown", 1]], undefined],
+    [
+      "refused, then a later one sent",
+      [
+        ["rejected", 1],
+        ["sent", 2],
+      ],
+      undefined,
+    ],
+    [
+      "refused, then a later one cancelled",
+      [
+        ["rejected", 1],
+        ["cancelled", 2],
+      ],
+      true,
+    ],
+    [
+      "sent, while an earlier one was refused last",
+      [
+        ["rejected", 2],
+        ["sent", 1],
+      ],
+      true,
+    ],
+    [
+      "refused, then the next one sent at the same time",
+      [
+        ["rejected", 1],
+        ["sent", 1],
+      ],
+      undefined,
+    ],
+    [
+      "sent, then the reminder expired",
+      [
+        ["sent", 1, "booking_confirmed"],
+        ["expired", 2, "booking_reminder"],
+      ],
+      undefined,
+    ],
+    [
+      "refused, then the reminder expired",
+      [
+        ["rejected", 1, "booking_confirmed"],
+        ["expired", 2, "booking_reminder"],
+      ],
+      true,
+    ],
+    [
+      "sent, then the reminder refused for good",
+      [
+        ["sent", 1, "booking_confirmed"],
+        ["rejected", 2, "booking_reminder"],
+      ],
+      true,
+    ],
+  ])("%s", async (_what, emails, shown) => {
+    const id = await book();
+    const other = await book();
+    await ended(id, emails);
+    await ended(other, [[shown ? "sent" : "rejected", 5]]);
+    expect(await failed(id)).toBe(shown);
+    expect(await failed(other)).toBe(shown ? undefined : true);
+  });
+
+  it.each([null, ""])("shows nothing once the booking's email is %j", async (email) => {
+    const id = await book({ email });
+    await ended(id, [["expired", 1]]);
+    expect(await failed(id)).toBeUndefined();
+  });
+
+  it("counts a refusal only at the address the booking has now", async () => {
+    const id = await book({ email: "adda@example.test" });
+    await ended(id, [["rejected", 1]]);
+    expect(await failed(id)).toBe(true);
+    await suite.db.update(bookings).set({ email: "ada@example.test" }).where(eq(bookings.id, id));
+    await ended(id, [["pending", null]]);
+    expect(await failed(id)).toBeUndefined();
+    await ended(id, [["rejected", 2]]);
+    expect(await failed(id)).toBe(true);
+  });
+
+  it("still counts an email sent to the booking's earlier address", async () => {
+    const id = await book({ email: "adda@example.test" });
+    await ended(id, [
+      ["expired", 1],
+      ["sent", 2],
+    ]);
+    await suite.db.update(bookings).set({ email: "ada@example.test" }).where(eq(bookings.id, id));
+    expect(await failed(id)).toBeUndefined();
+  });
+
+  it("finds the emails by the booking index, which needs the kinds written out", async () => {
+    const planOf = (text: string, params: unknown[]) =>
+      scoped(async (tx) => {
+        const parts = text.split("?");
+        const statement = sql.raw(`explain query plan ${parts[0]}`);
+        params.forEach((param, i) => {
+          statement.append(sql`${param}`);
+          statement.append(sql.raw(parts[i + 1]!));
+        });
+        const plan = await tx.execute<{ detail: string }>(statement);
+        return plan.rows.map((row) => row.detail).join("\n");
+      });
+    const emitted = await scoped(async (tx) => endedBookingMail(tx, [newId(), newId()]).toSQL());
+    const plan = await planOf(emitted.sql, emitted.params);
+    expect(plan).toContain("USING INDEX outgoing_mail_booking_idx");
+    expect(plan).not.toContain("SCAN outgoing_mail");
+
+    const kinds = bookingMailKinds.map((kind) => `'${kind}'`).join(", ");
+    const [before, after] = emitted.sql.split(kinds);
+    expect(before).not.toContain("?");
+    const bound = `${before}${bookingMailKinds.map(() => "?").join(", ")}${after}`;
+    expect(await planOf(bound, [...bookingMailKinds, ...emitted.params])).not.toContain(
+      "outgoing_mail_booking_idx",
+    );
   });
 });
