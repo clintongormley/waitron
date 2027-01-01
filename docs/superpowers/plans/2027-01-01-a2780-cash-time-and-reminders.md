@@ -9,6 +9,8 @@
 
 ## Current design
 
+Lane F watcher, questions.md, 1 January 2027 at 19:21, “A2780 parts 5 and 7 are yours”.
+
 [Parts 5 and 7 only](../specs/2027-01-01-a2780-simpler-drawer-and-floats-design.md). Keep frame cd 1 (27 November 2026) for [Cash in or out](../../design/till-staff.md) and [Dashboard Alerts](../../design/dashboard-devices.md) unchanged. No new UI, permissions, counting rules, float changes, printing changes or database changes.
 
 ## Pieces used
@@ -18,8 +20,9 @@ Keep the till’s `amountEntry`, `codeMessage` and `formMessage`, and the Dashbo
 ## PR 1 · Wait for confirmed time (§5)
 
 1. In `drawer-close-api.test.ts` add “cash in and out wait for confirmed time”. Send each through `gateSeatOnStartClock` as in `waiter-float-api.test.ts`. Expect 409 `clock.unconfirmed` and no entry, opening record or drawer job. Watch both fail with 200.
-2. In `drawer-api.ts` pass the clock reading used for recordedAt and the backend to `recordCashEntry`. After validation and lookup, call `refuseUntilRecordable` only for a new ID, in the same transaction before `appendDrawerEntry` and opening. Capture the reading once in `onDrawer` and pass it to the entry callback. Keep the check out of shared drawer actions.
-3. Rerun the suite. Both cases must pass. Confirm time, save once, then mark time unconfirmed again. A retry must return the saved result without duplicating any row. Changed details still give `submission.id_reused`. Keep “allows a manually counted close during a clock stop”. In each guide tell staff to wait for confirmation before moving cash.
+2. In `drawer-api.ts` use the float pattern. Rename the cash entry callback from `open` to `prepare`. In `recordCashEntry` await it only for a new ID before `appendDrawerEntry`. It calls `deps.backend.refuseUntilRecordable(tx, deps.clock.now())` before queuing the opening in the same transaction. Leave `onDrawer` alone.
+3. Rerun the suite. Both cases must pass. Confirm time, save once, then mark time unconfirmed again. A retry must return the saved result without duplicating any row. Changed details still give `submission.id_reused`. Keep “allows a manually counted close during a clock stop”. Link the wait to `box-status.md#clock-waiting` in each guide. Rerun `report-api.deferred-close.test.ts`.
+4. Report differences from the findings in the PR and record the merge commit in lane F’s progress.log for the logic map.
 
 ```text
 Land-check:
@@ -38,9 +41,10 @@ files:
 
 ## PR 2 · Remind staff when the business day ends (§7)
 
-1. In `drawer-close-alert.test.ts` replace the two grace-hour cases with “opening hours cannot advance or delay the reminder”. With Friday cash and closing at 01:30 or 05:30, expect silence 1 ms before Saturday’s 06:00 Madrid boundary and one warning at 06:00. Add “cash at 06:00 belongs to the new day”. With no hours and only that entry, expect the first warning on Sunday at 06:00. Watch both tests fail.
+1. In `drawer-close-alert.test.ts` replace the two grace-hour cases with “opening hours cannot advance or delay the reminder”. With Friday cash and closing at 01:30 or 05:30, expect silence 1 ms before Saturday’s 06:00 Madrid boundary and one warning at 06:00. Add “cash at 06:00 belongs to the new day”. With no hours and only that entry, expect the first warning on Sunday at 06:00. Watch both tests fail. After the fix retain one overnight hours case and the exact boundary case alongside existing daily checks.
 2. In `drawer-close-reminders.ts` replace `latestReminderAt`, its hours lookup and grace hour with `businessDayBoundaryAt(clock, businessDayAt(clock, now))` from `@waitron/shared`. Use that instant for `since`. Include only entries strictly before it and after the last Finish by sequence. Keep unfinished counts eligible even without a cash movement.
 3. Rerun both tests and the full alert file to see them pass. Keep one key per drawer per day, the first outstanding day’s Sales link and clearing on Finish. Keep checks for unassigned drawers, offsetting cash movements, cards alone and deleted drawers. Rerun the mixed kept tip case in `bill-refunds.card.test.ts`. Replace “after hours” with business day end in each Sales guide.
+4. Report differences from the findings in the PR and record the merge commit in lane F’s progress.log for the logic map.
 
 ```text
 Land-check:
