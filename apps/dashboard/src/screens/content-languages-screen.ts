@@ -345,6 +345,10 @@ export class ContentLanguagesScreen extends LitElement {
           " " +
           fill(left === 1 ? "suggestions.left_one" : "suggestions.left", { count: format(left) });
     }
+    this.#refreshTranslations();
+  }
+
+  #refreshTranslations(): void {
     void this.#watchSuggestions();
     void this.#loadGaps();
   }
@@ -765,7 +769,7 @@ export class ContentLanguagesScreen extends LitElement {
                 .opener=${this.opener}
                 .languageView=${!this.review}
                 .reviewNames=${this.review}
-                @translation-reviewed=${() => void this.#loadGaps()}
+                @translation-reviewed=${this.#refreshTranslations}
                 @translations-closed=${(event: Event) => {
                   event.stopPropagation();
                   this.#closed();

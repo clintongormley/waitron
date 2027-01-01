@@ -811,3 +811,35 @@ it("opens the last image name from its language even when Accept all excludes it
     history.replaceState(state, "", url);
   }
 });
+
+it.each(["skip", "save"])(
+  "finishes Review on the last %s and shows what still waits",
+  async (action) => {
+    const cell = translations().rows[0]!.cells[0]!;
+    let saved = false;
+    const { el } = await mount({
+      getContentSuggestions: async () =>
+        saved
+          ? read()
+          : read({
+              run: run({ state: "done", waiting: 1 }),
+              suggestions: [{ ...offered(cell.id), expected: cell.expected }],
+            }),
+      saveContentTranslations: async () => {
+        saved = true;
+        return { saved: [{ ...cell, text: "Suggested", effectiveText: "Suggested" }] };
+      },
+    });
+    const review = () => bar(el).shadowRoot!.querySelector("[data-test=review-suggestions]");
+    await vi.waitFor(() => expect(review()).toBeTruthy());
+    await userEvent.click(review()!);
+    const root = el.shadowRoot!.querySelector("dashboard-content-translations-dialog")!.shadowRoot!;
+    const button = () =>
+      root.querySelector<HTMLElementTagNameMap["wt-button"]>(`[data-test=${action}]`);
+    await vi.waitFor(() => expect(button()?.disabled).toBe(false));
+    await userEvent.click(button()!);
+    await vi.waitFor(() => expect(root.querySelector("[data-test=complete]")).toBeTruthy());
+    expect(saved).toBe(action === "save");
+    await vi.waitFor(() => expect(Boolean(review())).toBe(action === "skip"));
+  },
+);
