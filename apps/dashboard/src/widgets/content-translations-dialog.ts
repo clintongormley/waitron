@@ -352,7 +352,7 @@ export class ContentTranslationsDialog extends LitElement {
   }
   #keep(): Batch | null {
     if (this.uncertain || this.#count()) return null;
-    const batch = this.reader?.drafts.keepSubmission();
+    const batch = this.reader?.drafts.keepSubmission(this.reader.review.languages);
     return batch?.edits.length ? batch : null;
   }
   #faults(): Refusal[] {
@@ -364,16 +364,6 @@ export class ContentTranslationsDialog extends LitElement {
         message: t(`translations.${fault.message}`),
       })),
     ];
-  }
-  async #next(reader: TranslationPages): Promise<void> {
-    this.dispatchEvent(new CustomEvent("translation-reviewed"));
-    this.attempted = false;
-    await this.#advance(
-      reader,
-      this.#show === "everything" && reader.index + 1 === reader.review.total
-        ? reader.index
-        : reader.index + 1,
-    );
   }
   async #save(): Promise<void> {
     const reader = this.reader;
@@ -413,7 +403,14 @@ export class ContentTranslationsDialog extends LitElement {
         return;
       }
       if (!leaving) {
-        await this.#next(reader);
+        this.dispatchEvent(new CustomEvent("translation-reviewed"));
+        this.attempted = false;
+        await this.#advance(
+          reader,
+          this.#show === "everything" && reader.index + 1 === reader.review.total
+            ? reader.index
+            : reader.index + 1,
+        );
         return;
       }
       this.shadowRoot!.querySelector("wt-modal")!.closeAfter("saved");
@@ -427,17 +424,8 @@ export class ContentTranslationsDialog extends LitElement {
       const code = (error as { code?: unknown } | null)?.code;
       const unconfirmed =
         typeof code !== "string" || code.startsWith("connection.") || code === "server.internal";
-      if (keep && unconfirmed) {
-        await this.#read(() => reader.refresh());
-        if (generation !== this.#generation || !this.open || !this.isConnected || reader.readError)
-          return;
-        if (reader.drafts.keepSubmission().edits.length)
-          this.actionError = t("translations.uncertain");
-        else await this.#next(reader);
-        return;
-      }
-      this.uncertain = unconfirmed ? submitted : null;
-      const message = this.uncertain
+      this.uncertain = unconfirmed && !keep ? submitted : null;
+      const message = unconfirmed
         ? t("translations.uncertain")
         : codeMessage(typeof params.causeCode === "string" ? params.causeCode : codeOf(error));
       const cell = submitted.edits.find(
@@ -447,7 +435,7 @@ export class ContentTranslationsDialog extends LitElement {
           edit.language === params.language &&
           edit.field === params.field,
       );
-      if (code === "content.translation_stale") {
+      if (code === "content.translation_stale" || (keep && unconfirmed)) {
         await this.#read(() => reader.refresh());
         if (
           generation === this.#generation &&
@@ -715,7 +703,7 @@ export class ContentTranslationsDialog extends LitElement {
                 ?loading=${this.busy}
                 ?disabled=${action.unchanged || this.loading || this.reading || this.batchReview.length > 0 || Boolean(this.#window()?.hasRejectedEdits) || (!this.uncertain && this.attempted && faults.some((fault) => !this.refused.includes(fault)))}
                 @click=${(event: MouseEvent) => {
-                  if (!keep || event.detail <= 1) void this.#save();
+                  if (event.detail <= 1) void this.#save();
                 }}
                 >${t(keep ? "translations.keep_as_is" : this.uncertain ? "translations.retry_batch" : last ? "action.save" : "translations.save_next")}</wt-button
               >`

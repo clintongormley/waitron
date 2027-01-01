@@ -51,7 +51,10 @@ import { guideHref } from "../help-guide.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import "../widgets/content-accept-dialog.js";
 import { pageToast, pageToastStyles, syncPageToast } from "../widgets/page-toast.js";
-import type { TranslationCellEdit } from "@waitron/menu/src/content-translation-types.js";
+import type {
+  TranslationCellEdit,
+  TranslationReferenceQuery,
+} from "@waitron/menu/src/content-translation-types.js";
 import { saveAcceptedNames } from "../widgets/content-accept-save.js";
 import { formatCount, runActive } from "../widgets/content-suggestions-bar.js";
 import "../widgets/content-translations-dialog.js";
@@ -68,8 +71,8 @@ const baseName = (code: string) =>
 
 const languageName = (code: string) => html`<span part="language-name">${contentName(code)}</span>`;
 
-type CountView = "review" | "missing" | "outdated";
-type InitialShow = CountView | "everything";
+type InitialShow = TranslationReferenceQuery["show"];
+type CountView = Exclude<InitialShow, "everything">;
 type LanguageView = CountView | null;
 const languageHref = (code: string, view: LanguageView) =>
   `/translations/language/${encodePathSegment(code)}${view ? `/view/${view}` : ""}`;

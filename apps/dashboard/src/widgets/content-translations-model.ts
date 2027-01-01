@@ -402,8 +402,10 @@ export class TranslationDrafts {
     );
     return batch;
   }
-  keepSubmission(): Batch {
-    const outdated = [...this.#current.values()].filter((cell) => cell.was && cell.eligible);
+  keepSubmission(languages: readonly string[]): Batch {
+    const outdated = [...this.#current.values()].filter(
+      (cell) => cell.was && cell.eligible && languages.includes(cell.language),
+    );
     return {
       edits: outdated.map((cell) => ({
         ...reference(cell),

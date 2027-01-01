@@ -64,6 +64,24 @@ const edit = (id: string, language: string, text: string, field = "name") => ({
   text,
   expected: `read-${id}-${language}-${field}`,
 });
+const offer = (
+  id: string,
+  extra: Partial<ContentSuggestionView> = { text: `Suggested ${id}` },
+): ContentSuggestionView => ({
+  id: `offer-${id}`,
+  kind: "unit",
+  itemId: id,
+  item: { name: `STAFF ${id}` },
+  language: "en",
+  text: null,
+  placeholder: false,
+  fix: null,
+  offered: false,
+  stale: false,
+  cell: { kind: "unit", id, language: "en", field: "name" },
+  expected: `read-${id}-en-name`,
+  ...extra,
+});
 
 async function mount(
   items: TranslationItem[],
@@ -82,7 +100,12 @@ async function mount(
         return saved ? { ...current, text: saved.text, was: undefined } : current;
       });
   };
-  const read = { config, required: [], configuration: "one", next: null };
+  const read = {
+    config: properties.config ?? config,
+    required: [],
+    configuration: "one",
+    next: null,
+  };
   const api = {
     getContentTranslationReferences: async () => items.map(({ kind, id }) => ({ kind, id })),
     getContentTranslationTargets: vi.fn(
@@ -114,7 +137,7 @@ async function mount(
     },
   );
   await shows(el, items[0]!.id);
-  return { el, api, settle };
+  return { el, api };
 }
 const view = (el: ContentTranslationsDialog) =>
   el.shadowRoot!.querySelector("dashboard-content-translation-window")!;
@@ -184,20 +207,7 @@ it("says in amber what the main name and abbreviation were, in the field's spoke
 
 it("puts the amber line before a spelling suggestion's own old name, and leaves the save to it", async () => {
   const { el, api } = await mount([item("tray", old("tray"))], {}, [
-    {
-      id: "fix",
-      kind: "unit",
-      itemId: "tray",
-      item: { name: "STAFF tray" },
-      language: "en",
-      text: null,
-      placeholder: false,
-      fix: { field: "en", wrong: "Name tray en", right: "Names tray en" },
-      offered: false,
-      stale: false,
-      cell: { kind: "unit", id: "tray", language: "en", field: "name" },
-      expected: "read-tray-en-name",
-    },
+    offer("tray", { fix: { field: "en", wrong: "Name tray en", right: "Names tray en" } }),
   ]);
   const input = field(el, "tray");
   expect(input.value).toBe("Names tray en");
@@ -215,7 +225,7 @@ it("puts the amber line before a spelling suggestion's own old name, and leaves 
   save(el).click();
   await vi.waitFor(() =>
     expect(api.saveContentTranslations).toHaveBeenCalledExactlyOnceWith({
-      edits: [{ ...edit("tray", "en", "Name tray en"), suggestionId: "fix" }],
+      edits: [{ ...edit("tray", "en", "Name tray en"), suggestionId: "offer-tray" }],
     }),
   );
 });
@@ -241,6 +251,20 @@ it("keeps exactly the shown out-of-date fields, then shows the next item without
   await shows(el, "box");
   expect(api.saveContentTranslations).toHaveBeenCalledExactlyOnceWith({
     edits: [edit("tray", "en", "Name tray en"), edit("tray", "en", "tr", "abbreviation")],
+  });
+  expect(foot(el)).toEqual(NOTHING_TO_SAVE);
+});
+
+it("leaves a base language the window does not show out of Keep", async () => {
+  const { el, api } = await mount(
+    [item("tray", old("tray"), old("tray", "en-GB")), item("box", old("box"))],
+    { config: { ...config, languages: ["es", "en", "en-GB"] }, reviewLanguage: "en-GB" },
+  );
+  expect(foot(el)).toEqual(KEEP);
+  save(el).click();
+  await shows(el, "box");
+  expect(api.saveContentTranslations).toHaveBeenCalledExactlyOnceWith({
+    edits: [edit("tray", "en-GB", "Name tray en-GB")],
   });
   expect(foot(el)).toEqual(NOTHING_TO_SAVE);
 });
@@ -281,19 +305,27 @@ it("saves only the typed language, and offers Keep again once the saved text is 
   });
 });
 
-it("ignores the second press of a double click on the next item", async () => {
-  const { el, api } = await mount([item("tray", old("tray")), item("box", old("box"))]);
+it("ignores the second press of a double click on the next item, whatever its button says", async () => {
+  const blank = (id: string) => item(id, cell(id, "en", "", { text: null, effectiveText: null }));
+  const { el, api } = await mount([item("tray", old("tray")), blank("box"), blank("jar")], {}, [
+    offer("box"),
+    offer("jar"),
+  ]);
   const press = (detail: number) =>
     save(el)
       .shadowRoot!.querySelector("button")!
       .dispatchEvent(new MouseEvent("click", { detail, bubbles: true, composed: true }));
+  expect(foot(el)).toEqual(KEEP);
+  for (const [saves, next] of ["box", "jar"].entries()) {
+    press(1);
+    await shows(el, next);
+    expect(foot(el)).toEqual(SAVE);
+    press(2);
+    await el.updateComplete;
+    expect(api.saveContentTranslations).toHaveBeenCalledTimes(saves + 1);
+  }
   press(1);
-  await shows(el, "box");
-  press(2);
-  await el.updateComplete;
-  expect(api.saveContentTranslations).toHaveBeenCalledOnce();
-  press(1);
-  await vi.waitFor(() => expect(api.saveContentTranslations).toHaveBeenCalledTimes(2));
+  await vi.waitFor(() => expect(api.saveContentTranslations).toHaveBeenCalledTimes(3));
 });
 
 it("stays on Everything's last item after Keep and reads it again", async () => {
@@ -326,23 +358,13 @@ it("reads the item again when it changed before Keep, and says so", async () => 
   });
 });
 
-it("goes to the next item when an unconfirmed Keep had been saved", async () => {
-  const { el, api, settle } = await mount([item("tray", old("tray")), item("box", old("box"))]);
-  api.saveContentTranslations.mockImplementationOnce(async ({ edits }) => {
-    settle(edits);
-    throw { code: "connection.failed" };
-  });
-  save(el).click();
-  await shows(el, "box");
-  expect(refusal(el)).toBe("");
-});
-
-it("says an unsaved Keep could not be confirmed, and lets it be pressed again", async () => {
+it("reads the item again when Keep could not be confirmed, says so, and lets it be pressed again", async () => {
   const { el, api } = await mount([item("tray", old("tray")), item("box", old("box"))]);
   api.saveContentTranslations.mockRejectedValueOnce({ code: "connection.failed" });
   save(el).click();
   await vi.waitFor(() => expect(refusal(el)).toBe("The save could not be confirmed."));
   await shows(el, "tray");
+  expect(api.getContentTranslationTargets).toHaveBeenCalledTimes(2);
   expect(el.shadowRoot!.querySelector("[data-test=review-batch]")).toBeNull();
   expect(foot(el)).toEqual(KEEP);
   save(el).click();
@@ -350,24 +372,4 @@ it("says an unsaved Keep could not be confirmed, and lets it be pressed again", 
   expect(api.saveContentTranslations.mock.calls[1]).toEqual(
     api.saveContentTranslations.mock.calls[0],
   );
-});
-
-it("offers Try again when an unconfirmed Keep's item cannot be read", async () => {
-  const { el, api, settle } = await mount([item("tray", old("tray")), item("box", old("box"))]);
-  api.saveContentTranslations.mockImplementationOnce(async ({ edits }) => {
-    settle(edits);
-    throw { code: "connection.failed" };
-  });
-  api.getContentTranslationTargets.mockRejectedValueOnce({ code: "connection.failed" });
-  save(el).click();
-  const panel = () => el.shadowRoot!.querySelector("[data-test=read-error]");
-  await vi.waitFor(() => expect(panel()).toBeTruthy());
-  await vi.waitFor(() => expect(save(el).loading).toBe(false));
-  expect(refusal(el)).toBe("");
-  expect(foot(el)).toEqual(NOTHING_TO_SAVE);
-  panel()!.querySelector<HTMLElement>("wt-button")!.click();
-  await shows(el, "tray");
-  expect(panel()).toBeNull();
-  expect(spoken(field(el, "tray"))).toBe("");
-  expect(foot(el)).toEqual(NOTHING_TO_SAVE);
 });
