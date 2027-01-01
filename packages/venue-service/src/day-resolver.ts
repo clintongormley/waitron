@@ -3,7 +3,7 @@ import { readVenueClockAndPlace, floorZones, type Transaction } from "@waitron/d
 import type { PreparedServiceDay } from "@waitron/module";
 import { cutoverForBusinessDay, type BusinessDayClock } from "@waitron/shared";
 import { layerPaint, layerZonePaint } from "./day-paint.js";
-import { addDays, weekdayOf } from "./hours-rules.js";
+import { weekdayOf } from "./hours-rules.js";
 import type { LocalDate } from "./hours-types.js";
 import { seasonOn, type Season } from "./season-rules.js";
 import { readDepartmentSeasonWeeks, readZoneSeasonWeeks, type SeasonDays } from "./season-weeks.js";
@@ -98,15 +98,12 @@ export interface ServiceDay {
   plan?: DayPlan;
 }
 
-/** The clock, and the plan for the business day `at` falls in and the one before, read once for
- *  a department and its zones; no plan when the clock cannot place `at`. */
-export async function readServiceDayPlan(tx: Transaction, at: Date): Promise<ServiceDay> {
-  return serviceDayAt(tx, at, -1);
-}
-
 /** The clock and the plan of the business day `at` falls in, for the reads that take it. */
-export async function readServiceDay(tx: Transaction, at: Date): Promise<PreparedServiceDay> {
-  const day = await serviceDayAt(tx, at, 0);
+export async function readServiceDay(
+  tx: Transaction,
+  at: Date,
+): Promise<ServiceDay & PreparedServiceDay> {
+  const day = await serviceDayAt(tx, at);
   return { ...day, businessDay: day.moment?.businessDay ?? null } as ServiceDay &
     PreparedServiceDay;
 }
@@ -126,21 +123,15 @@ export function momentAt(
     : serviceMomentAt(at, clock);
 }
 
-async function serviceDayAt(tx: Transaction, at: Date, firstDay: 0 | -1): Promise<ServiceDay> {
+async function serviceDayAt(tx: Transaction, at: Date): Promise<ServiceDay> {
   const { clock, place } = await readVenueClockAndPlace(tx);
   const moment = serviceMomentAt(at, clock);
   if (moment === null) return { clock, at, moment };
-  const days = firstDay === 0 ? [] : [addDays(moment.businessDay, firstDay)];
   return {
     clock,
     at,
     moment,
-    plan: await readDayPlan(
-      tx,
-      [...days, moment.businessDay],
-      undefined,
-      holidayReadsAt(tx, place).dates,
-    ),
+    plan: await readDayPlan(tx, [moment.businessDay], undefined, holidayReadsAt(tx, place).dates),
   };
 }
 

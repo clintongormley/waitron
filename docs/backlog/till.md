@@ -1926,7 +1926,7 @@ already holds a zone list and a starting zone (`device_profile_service_access`,
   here (owner: a till is set once and rarely changed).
 - **Which menu shows first is not a setting** (owner, after a per-zone menu setting was drawn and
   dropped): at the start of each service period a zone opens on that period's menu, as the
-  department's timetable decides today (`resolveDefaultMenu`,
+  department's timetable decides today (`servedDefault`,
   `packages/venue-service/src/menu-timetable.ts`); within the period the till remembers the last
   menu looked at in each zone on this device. Example: Lunch starts, the Bar counter shows the Lunch
   menu, the bartender switches to Drinks, it stays on Drinks until Afternoon starts at 16:00.

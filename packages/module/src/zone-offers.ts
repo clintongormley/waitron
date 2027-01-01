@@ -197,6 +197,7 @@ export interface ZoneUnavailable {
 
 /** A zone's live menu versions, and what they hold that cannot be sold now. */
 export interface ZoneMenuState {
+  readonly defaultMenuId: string | null;
   readonly service: {
     readonly open: boolean;
     readonly zoneOpen: boolean;

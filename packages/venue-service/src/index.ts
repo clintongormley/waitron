@@ -34,7 +34,6 @@ export {
   readOpeningHoursModel,
   replaceMenuWeek,
   resolveDepartmentService,
-  resolveDefaultMenu,
   saveMenuPeriod,
   STARTER_OPEN_PERIOD_NAMES,
   updateMenuPeriod,

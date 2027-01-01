@@ -20,7 +20,7 @@ import { seedPerson, seedVenue, seedZone } from "@waitron/db/testing/seed.js";
 import { type BusinessDayClock } from "@waitron/shared";
 import {
   readDayPlan,
-  readServiceDayPlan,
+  readServiceDay,
   readSpecialDayPlan,
   resolveDepartmentDays,
   resolveDepartmentsDays,
@@ -394,11 +394,8 @@ describe("a day plan shared between resolvers", () => {
       [TUESDAY]: [{ startsAt: "22:00", endsAt: "01:00" }],
     });
     // 00:15 on 1 January in Madrid still falls in business day 31 December.
-    const prepared = await scoped((tx) => readServiceDayPlan(tx, new Date("2030-12-31T23:15:00Z")));
-    expect([...prepared.plan!.seasonIdOn]).toEqual([
-      ["2030-12-30", v.seasons.Autumn],
-      ["2030-12-31", v.seasons.Autumn],
-    ]);
+    const prepared = await scoped((tx) => readServiceDay(tx, new Date("2030-12-31T23:15:00Z")));
+    expect([...prepared.plan!.seasonIdOn]).toEqual([["2030-12-31", v.seasons.Autumn]]);
     const days = ["2030-12-31", "2031-01-01"];
     const plan = await scoped((tx) => readDayPlan(tx, days));
     const first = await scoped((tx) =>
@@ -1028,7 +1025,7 @@ describe("a past day's range that misfits its own start", () => {
   });
 });
 
-describe("readServiceDayPlan on a repeating date that follows a holiday's name", () => {
+describe("readServiceDay on a repeating date that follows a holiday's name", () => {
   async function madridChristmas() {
     await seedVenue(db, {
       name: `House ${randomUUID()}`,
@@ -1056,7 +1053,7 @@ describe("readServiceDayPlan on a repeating date that follows a holiday's name",
 
   it("finds a repeating holiday date's day in a later year", async () => {
     const id = await madridChristmas();
-    const prepared = await scoped((tx) => readServiceDayPlan(tx, new Date("2026-12-25T11:00:00Z")));
+    const prepared = await scoped((tx) => readServiceDay(tx, new Date("2026-12-25T11:00:00Z")));
     expect(prepared.plan!.special.get("2026-12-25")?.specialDayId).toBe(id);
   });
 
@@ -1068,7 +1065,7 @@ describe("readServiceDayPlan on a repeating date that follows a holiday's name",
       ).session;
       const spy = vi.spyOn(session, "prepareQuery");
       try {
-        await readServiceDayPlan(tx, new Date("2026-12-25T11:00:00Z"));
+        await readServiceDay(tx, new Date("2026-12-25T11:00:00Z"));
         const texts = spy.mock.calls.map(([query]) => (query as unknown as { sql: string }).sql);
         expect(texts.filter((text) => text.includes('"settings"'))).toHaveLength(1);
       } finally {

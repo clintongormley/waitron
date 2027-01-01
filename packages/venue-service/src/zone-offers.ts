@@ -28,10 +28,8 @@ export async function publishedOffers(
   const service = state?.service ?? null;
   const defaultMenuId = service?.open
     ? servedDefault(
-        service.customerMenuId,
-        published
-          .map((menu) => menu.menuId)
-          .filter((menuId) => service.orderableMenuIds.includes(menuId)),
+        service,
+        published.map((menu) => menu.menuId),
       )
     : null;
   const ended = new Map(service?.endedMenus.map((menu) => [menu.menuId, menu]));

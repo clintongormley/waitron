@@ -408,11 +408,12 @@ export function serviceForDay(
   };
 }
 
-/** `defaultMenuId` when it is served or null, else the first served menu. */
 export function servedDefault(
-  defaultMenuId: string | null,
-  servedMenuIds: readonly string[],
+  service: DepartmentService,
+  published: readonly string[],
 ): string | null {
+  const defaultMenuId = service.customerMenuId;
+  const servedMenuIds = published.filter((id) => service.orderableMenuIds.includes(id));
   return defaultMenuId === null || servedMenuIds.includes(defaultMenuId)
     ? defaultMenuId
     : (servedMenuIds[0] ?? null);
@@ -484,19 +485,6 @@ export async function resolveNextDepartmentMenu(
     }
   }
   return null;
-}
-
-export async function resolveDefaultMenu(
-  tx: Transaction,
-  zoneId: string,
-  at: Date,
-  servedMenuIds: readonly string[],
-): Promise<string | null> {
-  const service = await zoneService(tx, zoneId, at);
-  return servedDefault(
-    service.customerMenuId,
-    servedMenuIds.filter((id) => service.orderableMenuIds.includes(id)),
-  );
 }
 
 export async function saveMenuPeriod(

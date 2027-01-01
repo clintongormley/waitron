@@ -865,12 +865,6 @@ export interface VenueServiceContribution {
     zoneId: string,
     when?: Date | ZoneSelling,
   ): Promise<ZoneSetMenus>;
-  resolveDefaultMenu(
-    tx: Transaction,
-    zoneId: string,
-    at: Date,
-    servedMenuIds: readonly string[],
-  ): Promise<string | null>;
   menuState(tx: Transaction, zoneId: string, at?: Date): Promise<ZoneMenuState>;
   resolveNewOrderZone(
     tx: Transaction,
