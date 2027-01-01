@@ -1569,8 +1569,16 @@ a second receipt would file the meal twice. What to know (run):
   paid** it comes off. A paid bill never reopened since the switch keeps it either way (A2397).
 - **The same 10.00 dish taken off a 30.00 bill on both boxes, the old box's records back after the night:** the agency holds 10.00
   where 20.00 is right, and `bill.corrected_twice` names the receipt. **Reopen bill**, then **Print**, makes it 20.00,
-  also on a bill never paid. Back before the night, nothing is filed twice. After a restore the lost box's records
-  never come back, so nothing warns (not run).
+  also on a bill never paid. Back before the night, nothing is filed twice. After a restore the lost box's
+  records never come back, so nothing warns (not run).
+- **The same story when the dish was added or taken off before the switch** is not put right that way. A 6.00 side added to a
+  paid 35.00 bill, which both boxes then close: 47.00 is filed where 41.00 is right, Pay asks 12.00 where 6.00 is, and
+  **Reopen bill**, then **Print**, files nothing. Alerts names the receipt. What does put it right: **Reopen bill**, discount
+  the side in full, **Print**; then **Reopen bill** again, remove that discount and take the 6.00. Before A2474 the night left
+  such a bill open, at the right 41.00.
+- **A held dish moved to another printed bill before the switch** counts as on a receipt: a 10.00 dish moved from a 30.00 bill
+  to a 10.00 one stays there while nobody has answered, and 40.00 is filed for the two. Staff answer **Not paid**, take it
+  off and print.
 - **A bill reopened here while the old box's records say it was paid there still asks for its money, with no alert:** 30.00
   owed on a 30.00 bill, and the agency holds the right 30.00. The night then leaves it unpaid. It ends as paid on the old box only if
   those records arrive again. Not reopened, it ends by itself when they arrive, asking for nothing.
