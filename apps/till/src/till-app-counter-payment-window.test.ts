@@ -2638,7 +2638,7 @@ it.each(["ready", "preparing", "returning", "moving", "arrow"] as const)(
       expect(sendCounterRound.mock.calls.at(-1)?.[1]).toMatchObject({ saveOnly: true, lines: [] });
       return;
     }
-    api.askSaleDeadEnds = vi.fn().mockResolvedValue({ sends: true, deadEnds: [], stations: [] });
+    api.previewSale = vi.fn().mockResolvedValue({ sends: true, stations: [] });
     sendCounterRound.mockResolvedValueOnce({
       invoice: invoiceOf("40.00"),
       id: "placed-order",
@@ -3083,30 +3083,19 @@ it.each(counterItemsPaidScenarios)(
       await expect.poll(() => appText(el)).toContain(t("bill_pay.unsent"));
       expect(dialog(el)).toBeNull();
       if (!phone) {
-        api.askSaleDeadEnds = vi
+        api.previewSale = vi
           .fn()
           .mockResolvedValueOnce({
             sends: true,
             needsPreparation: true,
             numbered: false,
             allergy: { snapshot: null, dishes: [] },
-            deadEnds: [
-              {
-                key: "0",
-                name: "Bravas",
-                quantity: "1",
-                stationId: "old",
-                stationName: "Pass",
-                why: "closed",
-              },
-            ],
             stations: [{ id: "hot", name: "Hot kitchen", open: true }],
           })
           .mockResolvedValue({
             sends: true,
             needsPreparation: true,
             numbered: false,
-            deadEnds: [],
             stations: [{ id: "hot", name: "Hot kitchen", open: true }],
             allergy: { snapshot: null, dishes: [] },
           });
@@ -3119,11 +3108,8 @@ it.each(counterItemsPaidScenarios)(
         pastEarlyPress();
         await userEvent.click(foot("send")!);
         const sheet = () => el.shadowRoot!.querySelector("till-late-send-dialog")?.shadowRoot;
-        const routing = () => el.shadowRoot!.querySelector("till-dead-ends-dialog");
-        await expect.poll(routing).toBeTruthy();
-        expect(sendCounterRound).not.toHaveBeenCalled();
-        emit(routing()!, "dead-ends-continue", { choices: { "0": "hot" }, removed: [] });
         await expect.poll(() => sheet()?.querySelector("wt-input")).toBeTruthy();
+        expect(sendCounterRound).not.toHaveBeenCalled();
         emit(sheet()!.querySelector("wt-input")!, "wt-change", { value: "Jo" });
         await expect.poll(() => sheet()?.querySelector("[data-allergy-none]")).toBeTruthy();
         await userEvent.click(sheet()!.querySelector("[data-allergy-none]")!);
@@ -3132,14 +3118,11 @@ it.each(counterItemsPaidScenarios)(
         expect(lockedDuringSend).toBe(true);
         expect(screen.store.editsLocked).toBe(true);
       } else {
-        const bravas = screen.store.lines[1]!;
-        screen.store.appendLines([{ ...bravas, product: { ...bravas.product, name: "Soup" } }]);
         const preview = (names: string[]) => ({
           sends: true,
           needsPreparation: true,
           numbered: true,
           stations: [],
-          deadEnds: [],
           allergy: {
             snapshot: null,
             dishes: names.map((name, lineIndex) => ({
@@ -3151,29 +3134,16 @@ it.each(counterItemsPaidScenarios)(
             })),
           },
         });
-        api.askSaleDeadEnds = vi
+        api.previewSale = vi
           .fn()
-          .mockResolvedValueOnce(preview(["Bravas", "Soup"]))
-          .mockResolvedValueOnce({
-            ...preview(["Bravas", "Soup"]),
-            deadEnds: [
-              {
-                key: "1",
-                name: "Soup",
-                quantity: "1",
-                stationId: "old",
-                stationName: "Pass",
-                why: "closed",
-              },
-            ],
-          })
           .mockResolvedValueOnce(preview(["Bravas"]))
-          .mockResolvedValue({ sends: true, deadEnds: [], stations: [] });
+          .mockResolvedValueOnce(preview(["Potatoes"]))
+          .mockResolvedValue({ sends: true, stations: [] });
         sendCounterRound
           .mockRejectedValueOnce({ code: "route.station_inactive" })
           .mockRejectedValueOnce({ code: "working_order.out_of_date" });
         roundRevision += 1;
-        await expect.poll(() => text(foot("send"))).toBe("Send 2");
+        await expect.poll(() => text(foot("send"))).toBe("Send 1");
         pastEarlyPress();
         await userEvent.click(foot("send")!);
         const sheet = () => el.shadowRoot!.querySelector("till-late-send-dialog")?.shadowRoot;
@@ -3186,14 +3156,11 @@ it.each(counterItemsPaidScenarios)(
               answer: "allergies",
               guests: [{ who: "May", allergens: { milk: {} }, note: null }],
             },
-            ticks: [{ line: { kind: "submitted", groupIndex: 0, lineIndex: 1 }, guestIndex: 0 }],
+            ticks: [{ line: { kind: "submitted", groupIndex: 0, lineIndex: 0 }, guestIndex: 0 }],
           },
         });
         await expect.poll(() => sheet()?.querySelector("[data-confirm]")).toBeTruthy();
         await userEvent.click(sheet()!.querySelector("[data-confirm]")!);
-        const routing = () => el.shadowRoot!.querySelector("till-dead-ends-dialog");
-        await expect.poll(routing).toBeTruthy();
-        emit(routing()!, "dead-ends-continue", { choices: {}, removed: ["1"] });
         await expect.poll(() => sheet()?.querySelector("[data-allergy-none]")).toBeTruthy();
         await userEvent.click(sheet()!.querySelector("[data-allergy-none]")!);
         await userEvent.click(sheet()!.querySelector("[data-confirm]")!);
@@ -3243,7 +3210,7 @@ it.each(counterItemsPaidScenarios)(
             {
               menuItemId: add.id,
               quantity: "1",
-              makeAt: phone ? null : "hot",
+              makeAt: null,
               menuVersionId: "v1",
             },
           ],

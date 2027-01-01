@@ -151,7 +151,7 @@ import { setStationsWaitForPass } from "./testing/pass-waiting.js";
  * | GET  /api/menu-state?zoneId                             | query zone; or start   | refuses GET /api/menu-state?zoneId                   |
  * | GET  /api/last-orders?zoneId&billId                     | query zone; query bill | refuses GET /api/last-orders (zone), (bill); allowed: till-api.last-orders.test.ts "gives each dish its stop and station while Lunch runs, read at 14:30", "gives Lunch's menus at 15:20 to a bill whose party, joined or not, ordered during Lunch, and to no other" |
  * | GET  /api/invoice-delivery-options                      | query order; query zone, for a bill not saved yet only | refuses GET /api/invoice-delivery-options (order), (zone); a bill not saved yet: "reads the device's invoice printer for a bill not saved yet"; a saved bill ignores the zone: "reads a saved bill's invoice options whatever zone the till sends with it" |
- * | POST /api/dead-ends/sale                                | body zone; body order  | refuses POST /api/dead-ends/sale (zone), (order)     |
+ * | POST /api/sale-preview                                | body zone; body order  | refuses POST /api/sale-preview (zone), (order)     |
  * | POST /api/working-orders                                | body zone; body order  | refuses POST /api/working-orders (zone), (order)     |
  * | POST /api/custom-item-approval | none: it names no order | custom-item-approval.test.ts: "the approval route" |
  * | GET  /api/working-orders                                | list, by order zone    | "lists only the profile's zones, tables and orders"  |
@@ -242,7 +242,6 @@ import { setStationsWaitForPass } from "./testing/pass-waiting.js";
  * | GET /api/bills/:id/close-without-paying                 | bill                   | refuses GET /api/bills/:id/close-without-paying      |
  * | POST /api/bills/:id/close-without-paying                | bill                   | refuses POST /api/bills/:id/close-without-paying     |
  * | POST /api/parties/:id/end-meal                          | party                  | refuses POST /api/parties/:id/end-meal               |
- * | POST /api/dead-ends/draft                               | body party             | refuses POST /api/dead-ends/draft                    |
  * | GET  /api/working-orders/:id/lines                      | order or paid transfer’s current serving zone | refuses GET /api/working-orders/:id/lines and department-transfer-api.test.ts paid cases |
  * | POST /api/working-orders/:id/lines/move-station         | recorded or pickup zone | refuses POST .../lines/move-station                  |
  * | PUT  /api/working-orders/:id/lines/:lineNo              | order                  | refuses PUT .../lines/:lineNo                        |
@@ -643,16 +642,16 @@ const ROUTES: readonly Row[] = [
     deliOrderZone,
   ],
   [
-    "POST /api/dead-ends/sale (zone)",
+    "POST /api/sale-preview (zone)",
     "POST",
-    () => "/api/dead-ends/sale",
+    () => "/api/sale-preview",
     (x) => ({ step: "pay", lines: saleLines(x), zoneId: x.deliCounter }),
     deliOrderZone,
   ],
   [
-    "POST /api/dead-ends/sale (order)",
+    "POST /api/sale-preview (order)",
     "POST",
-    () => "/api/dead-ends/sale",
+    () => "/api/sale-preview",
     (x) => ({ step: "edit", lines: [], workingOrderId: x.deliOrder }),
     deliOrderZone,
   ],
@@ -1366,13 +1365,6 @@ const ROUTES: readonly Row[] = [
       expectedEdits: [],
       submissionId: randomUUID(),
     }),
-    deliTableZone,
-  ],
-  [
-    "POST /api/dead-ends/draft",
-    "POST",
-    () => "/api/dead-ends/draft",
-    (x) => ({ partyId: x.deliParty, draftId: id, lineIds: [] }),
     deliTableZone,
   ],
   [

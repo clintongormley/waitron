@@ -9,8 +9,6 @@ import { deleteStation } from "./station-delete.js";
 import { readPartyAllergyView } from "./party-allergy.js";
 import { discardDayCloseDraft } from "./day-close-draft.js";
 import { TORTE } from "./testing/venue-dessert.js";
-import { createProduct } from "@waitron/menu";
-import { offerProducts } from "./testing/zone-offers.js";
 import { readBillEditState } from "./bill-editing.js";
 import { observedDraftCommandBody } from "./testing/draft-command-fixture.js";
 import { createOpenOrder } from "./working-order-open.js";
@@ -1052,12 +1050,8 @@ describe("custom items at a table", () => {
     });
   });
 
-  it("names a custom item at a closed station and skips one sent nowhere", async () => {
-    const { partyId, draft, add } = await basket();
-    const [bar] = await venue.db
-      .insert(kitchenStations)
-      .values({ name: "Bar " + randomUUID() })
-      .returning();
+  it("keeps the deleted choice on the draft but sends Cake to the default and Flowers nowhere", async () => {
+    const { add, url, partyId, billId } = await basket();
     const [pastry] = await venue.db
       .insert(kitchenStations)
       .values({ name: "Pastry " + randomUUID() })
@@ -1067,33 +1061,29 @@ describe("custom items at a table", () => {
     expect(result.status).toBe(200);
     const saved = result.json.draft as DraftAnswer;
     await inTx(venue, (tx) => deleteStation(tx, pastry!.id));
-    const cell = { row: { kind: "all" as const }, zoneId: venue.zoneId };
-    const fallback = eq(kitchenStations.isDefault, true);
-    await inTx(venue, async (tx) => {
-      await setRoutingCell(tx, cell, { kind: "station", stationId: bar!.id });
-      await setStationToday(tx, bar!.id, { to: null }, new Date(), await seedActivityActor(tx));
-      await tx.update(kitchenStations).set({ active: false }).where(fallback);
-    });
-    try {
-      const answer = await anna("POST", "/api/dead-ends/draft", {
-        partyId,
-        draftId: draft.id,
-        lineIds: saved.lines.slice(1).map((l) => l.id),
-      });
-      expect(answer.json).toMatchObject({ deadEnds: [{ name: "Cake", stationId: bar!.id }] });
-      expect(
-        venue.db
-          .select()
-          .from(orderDraftLines)
-          .where(eq(orderDraftLines.id, saved.lines[2]!.id))
-          .get()?.makeAtStationId,
-      ).toBe(pastry!.id);
-    } finally {
-      await inTx(venue, async (tx) => {
-        await tx.update(kitchenStations).set({ active: true }).where(fallback);
-        await clearRoutingCell(tx, cell);
-      });
-    }
+    expect(
+      venue.db
+        .select()
+        .from(orderDraftLines)
+        .where(eq(orderDraftLines.id, saved.lines[2]!.id))
+        .get()?.makeAtStationId,
+    ).toBe(pastry!.id);
+    const sent = await anna(
+      "POST",
+      url + "/" + saved.id + "/submit",
+      await submitBody(partyId, saved),
+    );
+    expect(sent.status, JSON.stringify(sent.json)).toBe(200);
+    const tickets = venue.db
+      .select({ name: workingOrderLines.name, fallback: kitchenStations.isDefault })
+      .from(ticketItems)
+      .innerJoin(workingOrderLines, eq(workingOrderLines.id, ticketItems.workingOrderLineId))
+      .innerJoin(kitchenStations, eq(kitchenStations.id, ticketItems.stationId))
+      .where(eq(workingOrderLines.workingOrderId, billId))
+      .all();
+    expect(tickets.filter(({ name }) => name === "Cake" || name === "Flowers")).toEqual([
+      { name: "Cake", fallback: true },
+    ]);
   });
 
   it("names the unsent custom item at day close without charging it", async () => {
@@ -1106,104 +1096,15 @@ describe("custom items at a table", () => {
   });
 });
 
-describe("POST /api/dead-ends/draft", () => {
-  it.each([
-    ["no draft", () => randomUUID()],
-    ["a malformed draft id", () => "draft-1"],
-  ])("answers 400 draft.not_found for a body naming %s", async (_label, draftIdOf) => {
-    const party = await seated();
-    const draftId = draftIdOf();
-    const answer = await anna("POST", "/api/dead-ends/draft", {
-      partyId: party.partyId,
-      draftId,
-      lineIds: [],
-    });
-    expect(answer.status).toBe(400);
-    expect(answer.json).toEqual(refusal("draft.not_found", { draftId }));
+it("has no separate station question for a saved draft", async () => {
+  const { partyId } = await seated();
+  const draft = await newDraft(anna, partyId, [dish("Octopus")]);
+  const answer = await anna("POST", "/api/dead-ends/draft", {
+    partyId,
+    draftId: draft.id,
+    lineIds: [draft.lines[0]!.id],
   });
-  it("answers a selected draft line with the closed station and current station choices", async () => {
-    const party = await seated();
-    const fish = await inTx(venue, async (tx) => {
-      const product = await createProduct(tx, {
-        name: "Fresh fish",
-        categoryId: null,
-        customerName: { es: "Customer fish" },
-        kitchenName: "Kitchen fish",
-        pricingUnit: "weight",
-        unitPrice: "12.00",
-      });
-      const offers = await offerProducts(tx, { zone: "tables", productIds: [product.id] });
-      return { id: product.id, menuItemId: offers.offerFor(product.id) };
-    });
-    const draft = await newDraft(anna, party.partyId, [
-      { menuItemId: fish.menuItemId, quantity: "1" },
-    ]);
-    const [bar] = await inTx(venue, (tx) =>
-      tx
-        .insert(kitchenStations)
-        .values({
-          name: `Upstairs bar ${randomUUID()}`,
-        })
-        .returning({ id: kitchenStations.id, name: kitchenStations.name }),
-    );
-    await inTx(venue, async (tx) => {
-      await setRoutingCell(
-        tx,
-        { row: { kind: "product", productId: fish.id }, zoneId: null },
-        { kind: "station", stationId: bar!.id },
-      );
-      await setStationToday(tx, bar!.id, { to: null }, new Date(), await seedActivityActor(tx));
-    });
-    const [defaultStation] = await inTx(venue, (tx) =>
-      tx
-        .select({ id: kitchenStations.id })
-        .from(kitchenStations)
-        .where(eq(kitchenStations.isDefault, true)),
-    );
-    await inTx(venue, (tx) =>
-      tx
-        .update(kitchenStations)
-        .set({ active: false })
-        .where(eq(kitchenStations.id, defaultStation!.id)),
-    );
-    try {
-      const response = await anna("POST", "/api/dead-ends/draft", {
-        partyId: party.partyId,
-        draftId: draft.id,
-        lineIds: [draft.lines[0]!.id],
-      });
-      expect(response.status).toBe(200);
-      expect(response.json).toMatchObject({
-        sends: true,
-        deadEnds: [
-          {
-            key: draft.lines[0]!.id,
-            name: "Fresh fish",
-            unitName: { es: "kg" },
-            quantity: "1.000",
-            stationId: bar!.id,
-            stationName: bar!.name,
-            why: "closed",
-          },
-        ],
-        stations: expect.arrayContaining([{ id: bar!.id, name: bar!.name, open: false }]),
-      });
-    } finally {
-      await inTx(venue, async (tx) => {
-        await clearRoutingCell(tx, {
-          row: { kind: "product", productId: fish.id },
-          zoneId: null,
-        });
-        await setStationToday(tx, bar!.id, null, new Date(), await seedActivityActor(tx));
-      });
-      await inTx(venue, (tx) =>
-        tx
-          .update(kitchenStations)
-          .set({ active: true })
-          .where(eq(kitchenStations.id, defaultStation!.id)),
-      );
-    }
-  });
+  expect(answer.status).toBe(404);
 });
 
 describe("a draft's chosen station at submission", () => {

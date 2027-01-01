@@ -1128,7 +1128,7 @@ describe("paying a pay-first order, or an open counter order in a zone that send
           productIds: [made.productId],
         }),
       );
-      const response = await app.request("/api/dead-ends/sale", {
+      const response = await app.request("/api/sale-preview", {
         method: "POST",
         headers: { "content-type": "application/json", cookie: session },
         body: JSON.stringify({
@@ -1138,18 +1138,9 @@ describe("paying a pay-first order, or an open counter order in a zone that send
         }),
       });
       expect(response.status).toBe(200);
-      const answer = (await response.json()) as {
-        sends: boolean;
-        deadEnds: { key: string; name: string; why: string }[];
-      };
-      expect(answer.sends).toBe(sends);
-      if (sends) {
-        expect(answer.deadEnds).toHaveLength(1);
-        expect(answer.deadEnds).toMatchObject([{ key: "0", name: made.name, why: "switched_off" }]);
-        expect(answer.deadEnds[0]).not.toHaveProperty("unitName");
-      } else {
-        expect(answer.deadEnds).toEqual([]);
-      }
+      const answer = await response.json();
+      expect(answer).toMatchObject({ sends, needsPreparation: sends });
+      expect(answer).not.toHaveProperty("deadEnds");
     },
   );
 
@@ -1158,7 +1149,7 @@ describe("paying a pay-first order, or an open counter order in a zone that send
     const kitchen = await station("Kitchen");
     const local = await signIn(bar);
     const ask = async (cookie: string, changes = {}) => {
-      const response = await app.request("/api/dead-ends/sale", {
+      const response = await app.request("/api/sale-preview", {
         method: "POST",
         headers: { "content-type": "application/json", cookie },
         body: JSON.stringify({
@@ -1175,7 +1166,7 @@ describe("paying a pay-first order, or an open counter order in a zone that send
     await inTx(v, async (tx) =>
       setStationToday(tx, bar, { to: kitchen }, new Date(), await seedActivityActor(tx)),
     );
-    expect(await ask(local)).toMatchObject({ needsPreparation: true, deadEnds: [] });
+    expect(await ask(local)).toMatchObject({ needsPreparation: true });
     expect(await ask(local, { makeAt: bar })).toMatchObject({ needsPreparation: false });
   });
 
@@ -1198,7 +1189,7 @@ describe("paying a pay-first order, or an open counter order in a zone that send
       await publishWorkingMenu(tx, v.counter.menuId);
       return extra;
     });
-    const response = await writeJson("POST", "/api/dead-ends/sale", {
+    const response = await writeJson("POST", "/api/sale-preview", {
       step: "place",
       zoneId: v.counter.zoneId,
       lines: [
@@ -1342,7 +1333,7 @@ describe("paying a pay-first order, or an open counter order in a zone that send
       .update(workingOrderLines)
       .set({ sentAt: new Date().toISOString() })
       .where(eq(workingOrderLines.id, sent!.id));
-    const response = await writeJson("POST", "/api/dead-ends/sale", {
+    const response = await writeJson("POST", "/api/sale-preview", {
       step: "pay",
       workingOrderId: id,
       lines: [sent!, parked!].map(({ id }) => ({ ...item, workingOrderLineId: id })),
@@ -1362,7 +1353,7 @@ describe("paying a pay-first order, or an open counter order in a zone that send
     const url = "/api/working-orders";
     await writeJson("POST", url, body);
     const [line] = await savedLines(id);
-    const response = await writeJson("POST", "/api/dead-ends/sale", {
+    const response = await writeJson("POST", "/api/sale-preview", {
       step: "pay",
       workingOrderId: id,
       lines: [{ menuItemId: made.counterOffer, workingOrderLineId: line!.id, quantity: "1" }],
@@ -1396,7 +1387,7 @@ describe("paying a pay-first order, or an open counter order in a zone that send
 
   it("asks a new sale that names no zone in the zone its new orders start in", async () => {
     const made = await strandedDish("Zoneless question", "weight");
-    const response = await app.request("/api/dead-ends/sale", {
+    const response = await app.request("/api/sale-preview", {
       method: "POST",
       headers: { "content-type": "application/json", cookie: session },
       body: JSON.stringify({
@@ -1420,7 +1411,6 @@ describe("paying a pay-first order, or an open counter order in a zone that send
         ],
       },
       sends: true,
-      deadEnds: [{ key: "0", name: made.name, unitName: { es: "kg" }, why: "switched_off" }],
     });
   });
 
@@ -1440,7 +1430,7 @@ describe("paying a pay-first order, or an open counter order in a zone that send
         await setZoneSalePolicyOverride(tx, v.counter.zoneId, "collectionNumber", "numbered");
         if (!active) await updatePrinter(tx, id, { active: false });
       });
-      const answer = await app.request("/api/dead-ends/sale", {
+      const answer = await app.request("/api/sale-preview", {
         method: "POST",
         headers: { "content-type": "application/json", cookie },
         body: JSON.stringify({
@@ -1480,7 +1470,7 @@ describe("paying a pay-first order, or an open counter order in a zone that send
       lines: [{ menuItemId: made.tablesOffer, quantity: "1" }],
     });
     for (const suppliedZone of [undefined, v.counter.zoneId]) {
-      const question = await app.request("/api/dead-ends/sale", {
+      const question = await app.request("/api/sale-preview", {
         method: "POST",
         headers: { "content-type": "application/json", cookie },
         body: JSON.stringify({
@@ -1494,7 +1484,7 @@ describe("paying a pay-first order, or an open counter order in a zone that send
       expect(await question.json()).toMatchObject({
         numbered: true,
         sends: true,
-        deadEnds: [{ key: "0", name: made.name, stationId: tableStation }],
+        needsPreparation: true,
       });
     }
     const paid = await payCash(await enrolTill(), id);
@@ -1661,7 +1651,7 @@ describe("paying a pay-first order, or an open counter order in a zone that send
     });
     Object.assign(v.cfg, { orderFlow: "invoice_first" });
 
-    const response = await app.request("/api/dead-ends/sale", {
+    const response = await app.request("/api/sale-preview", {
       method: "POST",
       headers: { "content-type": "application/json", cookie: session },
       body: JSON.stringify({
@@ -1696,7 +1686,7 @@ describe("paying a pay-first order, or an open counter order in a zone that send
         .from(workingOrderLines)
         .where(eq(workingOrderLines.workingOrderId, id)),
     );
-    const response = await app.request("/api/dead-ends/sale", {
+    const response = await app.request("/api/sale-preview", {
       method: "POST",
       headers: { "content-type": "application/json", cookie: session },
       body: JSON.stringify({
@@ -1710,7 +1700,6 @@ describe("paying a pay-first order, or an open counter order in a zone that send
     expect(await response.json()).toMatchObject({
       sends: false,
       needsPreparation: false,
-      deadEnds: [],
     });
   });
 

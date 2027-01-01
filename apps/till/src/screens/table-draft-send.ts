@@ -4,7 +4,6 @@ import { isNetworkFailure, type TillApi } from "../api/client.js";
 import type { TillCourse } from "../api/device-session-api.js";
 import {
   draftSubmissionGroups,
-  type DeadEndAnswer,
   type DraftSubmission,
   type LateSend,
   type SubmittedDraft,
@@ -400,10 +399,6 @@ export class TableDraftSend {
       await this.host.menuOffers.markUnsellable(store);
       return;
     }
-    if (followUp === "recheck-dead-ends") {
-      this.host.orderScreen()?.refreshDraftRouting(store, sent);
-      return;
-    }
     const onSentTable = () =>
       this.host.activeTabId === tabId && this.host.activeTableId === tableId;
     if (followUp === "find-tab" && onSentTable()) {
@@ -463,74 +458,6 @@ export class TableDraftSend {
     )
       return null;
     return sync.revision;
-  }
-
-  async onCheckDeadEnds(event: Event): Promise<void> {
-    event.preventDefault();
-    const { sent, checkId } = (
-      event as CustomEvent<{ sent: readonly OrderLine[]; checkId: number }>
-    ).detail;
-    const screen = event
-      .composedPath()
-      .find((node) => node instanceof HTMLElement && node.tagName === "TILL-TABLE-ORDER-SCREEN") as
-      TillTableOrderScreen | undefined;
-    if (screen === undefined) return;
-    const sync = this.host.draftSync;
-    const party = this.host.orderParty;
-    if (sync === undefined || party === null) {
-      screen.answerDeadEnds(sent, undefined, checkId);
-      return;
-    }
-    const session = this.host.operatorSession;
-    const api = this.host.api;
-    const draftId = sync.draftId;
-    const revision = sync.revision;
-    const current = () =>
-      session === this.host.operatorSession &&
-      api === this.host.api &&
-      sync === this.host.draftSync &&
-      party.id === this.host.orderParty?.id &&
-      screen.currentDeadEndsCheck(checkId) &&
-      sync.draftId === draftId &&
-      sync.revision === revision &&
-      this.draftRoutingRevision(sync.store) === revision &&
-      !sync.store.editsLocked;
-    if (!current()) return;
-    const request = limited(TABLE_REQUEST_LIMIT_MS);
-    try {
-      const positions = sent.map((line) => sync.store.lines.indexOf(line));
-      const ids = positions.includes(-1) ? null : sync.lineIds(positions);
-      if (ids === null || sync.draftId === null) return;
-      const question = limited(3_000, request.signal);
-      let answer: DeadEndAnswer | undefined;
-      try {
-        answer = await Promise.race([
-          api.askDraftDeadEnds(party.id, sync.draftId, ids, { signal: question.signal }),
-          pause(question.signal).then(() => undefined),
-        ]);
-      } finally {
-        question.done();
-      }
-      if (answer === undefined) return;
-      if (!current()) return;
-      const byId = new Map(ids.map((id, index) => [id, index]));
-      screen.answerDeadEnds(
-        sent,
-        {
-          ...answer,
-          deadEnds: answer.deadEnds.flatMap((row) => {
-            const index = byId.get(row.key);
-            return index === undefined ? [] : [{ ...row, key: String(index) }];
-          }),
-        },
-        checkId,
-      );
-    } catch {
-      // A check may have no answer; the submit still enforces station routing.
-    } finally {
-      request.done();
-      if (session === this.host.operatorSession) screen.answerDeadEnds(sent, undefined, checkId);
-    }
   }
 
   /**
@@ -717,7 +644,6 @@ export class TableDraftSend {
         return;
       }
       const refusal = asRefusal(error);
-      if (refusal?.refused === "station.no_replacement") return "recheck-dead-ends";
       if (refusal !== undefined && DRAFT_REFUSALS.has(refusal.refused)) {
         await sync.load();
         if (!live()) return;

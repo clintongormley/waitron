@@ -1489,12 +1489,11 @@ describe("till-app: a partly paid order at the counter", () => {
         return { revision: 4 };
       },
     );
-    const askSaleDeadEnds = vi.fn().mockResolvedValue({
+    const previewSale = vi.fn().mockResolvedValue({
       sends: true,
-      deadEnds: [],
       stations: [{ id: "kitchen", name: "Kitchen", open: true }],
     });
-    const el = await retrieved({ updateWorkingOrder, askSaleDeadEnds });
+    const el = await retrieved({ updateWorkingOrder, previewSale });
     const c = counter(el);
     c.store.addProduct(
       {
@@ -1522,26 +1521,10 @@ describe("till-app: a partly paid order at the counter", () => {
     expect(dialog(el)).not.toBeNull();
   });
 
-  it("rechecks a saved bill edit refused for a dead-end dish before opening payment", async () => {
-    const updateWorkingOrder = vi
-      .fn()
-      .mockRejectedValueOnce({ code: "station.no_replacement" })
-      .mockResolvedValue({ revision: 4 });
-    const askSaleDeadEnds = vi.fn().mockResolvedValue({
-      sends: true,
-      deadEnds: [
-        {
-          key: "0",
-          name: "Beer",
-          quantity: "1",
-          stationId: "bar",
-          stationName: "Bar",
-          why: "closed",
-        },
-      ],
-      stations: [{ id: "kitchen", name: "Kitchen", open: true }],
-    });
-    const el = await retrieved({ updateWorkingOrder, askSaleDeadEnds });
+  it("keeps payment closed after a missing replacement on a saved bill edit", async () => {
+    const updateWorkingOrder = vi.fn().mockRejectedValue({ code: "station.no_replacement" });
+    const previewSale = vi.fn().mockResolvedValue({ stations: [] });
+    const el = await retrieved({ updateWorkingOrder, previewSale });
     const c = counter(el);
     c.store.addProduct(
       {
@@ -1565,16 +1548,9 @@ describe("till-app: a partly paid order at the counter", () => {
     emit(c, "counter-bill-pay", {});
     await flush(el);
     expect(updateWorkingOrder).toHaveBeenCalledOnce();
-    const question = el.shadowRoot!.querySelector<HTMLElement>("till-dead-ends-dialog")!;
-    expect(question).not.toBeNull();
-    question
-      .shadowRoot!.querySelector<HTMLElement>("till-dead-ends-section")!
-      .dispatchEvent(new CustomEvent("make-at", { detail: { key: "0", stationId: "kitchen" } }));
-    await (question as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
-    question.shadowRoot!.querySelector<HTMLElement>("[data-continue]")!.click();
-    await flush(el);
-    expect(updateWorkingOrder).toHaveBeenCalledTimes(2);
-    expect(dialog(el)).not.toBeNull();
+    expect(previewSale).not.toHaveBeenCalled();
+    expect(dialog(el)).toBeNull();
+    expect(c.store.dirty).toBe(true);
   });
   const counterFormFactor = "pos" as const;
   const held = (over: Partial<HeldOrderSummary> = {}): HeldOrderSummary => ({

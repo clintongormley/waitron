@@ -348,6 +348,4 @@ export const runRecallLine = runBodyIds(
   "course.not_found",
 );
 
-export const runDeadEndsDraft = runBodyIds("draft.not_found");
-
 export type Run = typeof run;

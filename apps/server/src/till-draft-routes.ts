@@ -1,17 +1,10 @@
 import { addCustomItem } from "./custom-item-draft.js";
 import { checkCustomItemApproval, parseCustomItemApproval } from "./custom-item-approval.js";
-import { pricedDishUnit } from "./staff-unit-names.js";
 import { withIssuanceTransaction } from "@waitron/core";
 import { workingOrders, parties, withTransaction } from "@waitron/db";
 import { authorize, type PinThrottle } from "@waitron/identity";
 import { readReceiptLanguage } from "@waitron/menu";
-import {
-  requireBodyUuid,
-  readRawJsonBody,
-  readJsonBody,
-  requireUuidParam,
-} from "@waitron/server-kit";
-import { AppError } from "@waitron/shared";
+import { requireBodyUuid, readRawJsonBody, requireUuidParam } from "@waitron/server-kit";
 import { inArray, asc, eq } from "drizzle-orm";
 import type { Hono } from "hono";
 import { invalid } from "./bill-allocation.js";
@@ -27,14 +20,12 @@ import {
   readWaitingBookingPayments,
   type WaitingBookingPaymentView,
 } from "./booking-advance-waiting.js";
-import { customDeadEndLine, findDeadEnds, availableStations } from "./dead-ends.js";
 import { parseLateSend, withLateSendCheck } from "./late-send.js";
 import { recallLine, type RecallAsk } from "./line-recall.js";
 import { sendingCfg } from "./made-here.js";
 import { moveSplitBill } from "./move-bill.js";
 import { requireDining } from "./order-dining.js";
 import {
-  draftPricingLine,
   readDrafts,
   type BillEditState,
   saveDraft,
@@ -43,7 +34,7 @@ import {
   type SubmitDraftInput,
   submitDraft,
 } from "./order-drafts.js";
-import { partyFamily, readBillsOfParties, partyZone } from "./parties.js";
+import { partyFamily, readBillsOfParties } from "./parties.js";
 import { refuseEarlierDaysDish } from "./reopened-party-guard.js";
 import { requestCfg } from "./request-config.js";
 import { readDraftPreview } from "./set-menu-draft-preview.js";
@@ -64,7 +55,6 @@ import {
 import {
   run,
   runSaveDraft,
-  runDeadEndsDraft,
   runBodyCourse,
   runBodyGroup,
   runRecallLine,
@@ -72,7 +62,6 @@ import {
 import type { TillApiDeps } from "./till-api-deps.js";
 import { requireSession } from "./till-session.js";
 import { requireEconomicWrite } from "./trading-admission.js";
-import { priceOrderLines } from "./working-order-pricing.js";
 import { checkZones } from "./zone-access.js";
 import type { TillSaleDeps } from "./working-order-context.js";
 import type { Logger } from "./logger.js";
@@ -421,60 +410,6 @@ export function mountTillDraftRoutes(
         );
       });
       return c.json(draft);
-    }),
-  );
-
-  app.post("/api/dead-ends/draft", (c) =>
-    runDeadEndsDraft(c, log, async () => {
-      const session = await requireSession(deps, c);
-      const cfg = requestCfg(deps.cfg, session);
-      const body = await readJsonBody<{ partyId: string; draftId: string; lineIds: string[] }>(c);
-      const partyId = requireDraftPartyParam(body.partyId);
-      const draftId = requireDraftParam(body.draftId);
-      if (!Array.isArray(body.lineIds)) throw invalid("lineIds");
-      const answer = await withTransaction(deps.db, async (tx) => {
-        await checkZones(tx, session, [{ partyId }]);
-        const at = new Date();
-        const draft = (await readDrafts(tx, partyId)).find((entry) => entry.id === draftId);
-        if (draft === undefined) throw new AppError("draft.not_found", { draftId });
-        const ids = new Set(body.lineIds);
-        const selected = draft.lines.filter((line) => ids.has(line.id));
-        if (selected.length !== ids.size || selected.some((line) => line.sourceLineId !== null))
-          throw invalid("lineIds");
-        const lines = selected.filter((line) => line.sourceLineId === null);
-        const zoneId = await partyZone(tx, partyId);
-        const priced = await priceOrderLines(
-          tx,
-          cfg,
-          draft.billId,
-          lines.map((line) => draftPricingLine(line, draft.lines.indexOf(line))),
-          zoneId ?? undefined,
-          undefined,
-          "ignore",
-          "none",
-        );
-        const parents = priced.lineRows.filter((line) => line.parentLineId === null);
-        return {
-          sends: true,
-          deadEnds: await findDeadEnds(
-            tx,
-            zoneId,
-            lines.flatMap((line, index) => {
-              const dish = {
-                key: line.id,
-                productId: parents[index]!.productId!,
-                ...pricedDishUnit(parents[index]!),
-                quantity: line.quantity,
-                makeAt: line.makeAt ?? null,
-              };
-              return line.custom ? customDeadEndLine({ ...dish, name: line.custom.name }) : [dish];
-            }),
-            at,
-          ),
-          stations: await availableStations(tx, at),
-        };
-      });
-      return c.json(answer);
     }),
   );
 

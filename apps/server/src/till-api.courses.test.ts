@@ -783,10 +783,10 @@ describe("a course that only the request body names is refused 400", () => {
       },
     ],
     [
-      "POST /api/dead-ends/sale",
+      "POST /api/sale-preview",
       async () => [
         "POST",
-        "/api/dead-ends/sale",
+        "/api/sale-preview",
         { step: "place", zoneId: counterOffers.zoneId, lines: await lines() },
       ],
     ],

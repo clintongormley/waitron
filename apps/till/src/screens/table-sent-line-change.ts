@@ -15,13 +15,12 @@ import { isBillMoneyRefusal } from "../state/bill-payment.js";
 import type { BillComposition } from "../state/bill-windows.js";
 import type { ChangedDishQuestion } from "../state/changed-dish-question.js";
 import { checkWording, type CheckWording } from "../state/discount-check-words.js";
-import { DRAFT_REFUSALS, limited, pause } from "../state/draft-sync.js";
+import { DRAFT_REFUSALS } from "../state/draft-sync.js";
 import { shownUnder } from "../state/floor-today.js";
 import { closedZoneQuestionOf, lateSendApprovalAsked, lateSendAsked } from "../state/late-send.js";
 import { billWriteError, draftRefusalError } from "../state/refusal-errors.js";
 import { lateExtrasDish } from "../state/sent-line-change.js";
 import { namedLineError } from "../state/table-action-checks.js";
-import type { EditDeadEnds } from "../state/till-app-types.js";
 import type { TillMenuOffers } from "../state/till-menu-offers.js";
 import { closedZonePrompt } from "../widgets/late-send-prompts.js";
 import type { TableDraftSendHost } from "./table-draft-send.js";
@@ -55,7 +54,6 @@ export interface TableSentLineChangeHost extends Pick<
   setChangeRefusal(
     value: { lineNo: number; message: string; banner: SentItemRefusal } | null,
   ): void;
-  setEditDeadEnds(value: EditDeadEnds): void;
   setTabRevision(value: number): void;
   billChoiceCurrent(expected: BillEditExpected): boolean;
   billComposition(billIds: string[]): BillComposition | null;
@@ -211,24 +209,6 @@ export class TableSentLineChange {
         () => identity() && !left(),
       );
       return;
-    }
-    if (code === "station.no_replacement" && change.saleLine !== undefined) {
-      const question = limited(3_000);
-      try {
-        const answer = await Promise.race([
-          composition.api.askSaleDeadEnds([change.saleLine], orderId),
-          pause(question.signal).then(() => undefined),
-        ]);
-        if (!identity() || left()) return;
-        if (answer !== undefined && answer.deadEnds.length > 0) {
-          this.host.setEditDeadEnds({ answer, change, composition, orderId, visit });
-          return;
-        }
-      } catch {
-        // The original refusal remains available below when the question has no answer.
-      } finally {
-        question.done();
-      }
     }
     if (!identity()) return;
     const stationName = stationNameOf(outcome.error);

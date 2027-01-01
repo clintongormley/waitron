@@ -1,7 +1,6 @@
 import { parseClosedZoneConfirmation } from "./till-request-fields.js";
-import { pricedDishUnit } from "./staff-unit-names.js";
 import { counterMenuDishes } from "./party-allergy.js";
-import type { AllergyDish, MakerResolver, ClosedOrderOptions } from "@waitron/module";
+import type { AllergyDish, MakerOutcome, MakerResolver, ClosedOrderOptions } from "@waitron/module";
 import {
   withTransaction,
   workingOrders,
@@ -28,12 +27,7 @@ import {
   type CustomOrderLine,
   type StoredCustomOrderLine,
 } from "./custom-item.js";
-import {
-  customDeadEndLine,
-  findDeadEnds,
-  availableStations,
-  type DeadEndLine,
-} from "./dead-ends.js";
+import { availableStations } from "./dead-ends.js";
 import { currentZoneDevice } from "./device-zones.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { requestCfg } from "./request-config.js";
@@ -202,7 +196,7 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
     }),
   );
 
-  app.post("/api/dead-ends/sale", (c) =>
+  app.post("/api/sale-preview", (c) =>
     runBodyCourse(c, log, async () => {
       const session = await requireSession(deps, c);
       const cfg = requestCfg(deps.cfg, session);
@@ -275,10 +269,7 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
         const remaining = new Set(unsent?.map((row) => row.id));
         const excluded = new Set<string>();
         const savedRoutes = new Map<string, SavedRoute>();
-        const storedCustom = new Map<
-          string,
-          { name: string; productId: string; makeAt: string | null }
-        >();
+        const storedCustom = new Map<string, { name: string; makeAt: string | null }>();
         if (order !== undefined) {
           const rows = await tx
             .select({
@@ -299,7 +290,6 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
             if (row.customItemKey !== null && row.productId !== null)
               storedCustom.set(row.id, {
                 name: row.name,
-                productId: row.productId,
                 makeAt: row.makeAt,
               });
             if (row.role === "set_menu" || !remaining.has(row.id)) excluded.add(row.id);
@@ -382,23 +372,16 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
               )
             : null;
         const parents = priced?.lineRows.filter((line) => line.parentLineId === null) ?? [];
-        const asked: DeadEndLine[] = [];
+        const choices: PreparationChoice[] = [];
         const byParent = new Map<string, SavedRoute>();
         if (sends) {
           let menuIndex = 0;
-          for (const { line, key } of active) {
-            const makeAt = line.makeAt ?? null;
+          for (const { line } of active) {
             if (!isCustom(line)) {
               const parent = parents[menuIndex++]!;
               const saved = line.workingOrderLineId && savedRoutes.get(line.workingOrderLineId);
               if (saved) byParent.set(parent.id!, saved);
-              asked.push({
-                key,
-                productId: parent.productId!,
-                ...pricedDishUnit(parent),
-                quantity: line.quantity,
-                makeAt,
-              });
+              choices.push({ productId: parent.productId!, makeAt: line.makeAt ?? null });
               continue;
             }
             if (isStoredCustomLine(line)) {
@@ -406,15 +389,8 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
               // As a save refuses a custom line's id the order does not hold.
               const stored = storedCustom.get(line.workingOrderLineId);
               if (stored === undefined) throw invalid("lines");
-              asked.push(
-                ...customDeadEndLine({
-                  key,
-                  name: stored.name,
-                  productId: stored.productId,
-                  quantity: line.quantity,
-                  makeAt: line.makeAt === undefined ? stored.makeAt : line.makeAt,
-                }),
-              );
+              const makeAt = line.makeAt === undefined ? stored.makeAt : line.makeAt;
+              if (makeAt !== null) choices.push({ makeAt });
               continue;
             }
             const screened = screenCustomLine(
@@ -422,29 +398,20 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
               await orderDining(),
               "routing",
             );
-            asked.push(
-              ...customDeadEndLine({
-                key,
-                name: screened.name,
-                quantity: line.quantity,
-                makeAt: screened.makeAt,
-              }),
-            );
+            if (screened.makeAt !== null) choices.push({ makeAt: screened.makeAt });
           }
         }
-        const deadEnds = sends ? await findDeadEnds(tx, zoneId ?? null, asked, at) : [];
         const prepare =
-          deadEnds.some((dish) => dish.why === "switched_off") ||
-          (sends &&
-            (await needsPreparation(
-              await routing(),
-              zoneId ?? null,
-              zone?.departmentId ?? null,
-              await readMadeHereStations(tx, session.deviceId),
-              priced,
-              asked,
-              byParent,
-            )));
+          sends &&
+          (await needsPreparation(
+            await routing(),
+            zoneId ?? null,
+            zone?.departmentId ?? null,
+            await readMadeHereStations(tx, session.deviceId),
+            priced,
+            choices,
+            byParent,
+          ));
         const askAllergy =
           prepare &&
           order?.partyId == null &&
@@ -488,7 +455,6 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
             zoneId !== undefined &&
             (await VENUE_SERVICE.resolveSalePolicy(tx, zoneId)).collectionNumber === "numbered" &&
             (await resolveReceiptPrinter(tx, deviceOrigin(session.deviceId))) !== undefined,
-          deadEnds,
           stations: await availableStations(tx, at),
         };
       });
@@ -503,28 +469,41 @@ type SavedRoute = {
   latePeriodId: string | null;
 };
 
+type PreparationChoice = { productId?: string; makeAt: string | null };
+
 async function needsPreparation(
   resolver: MakerResolver,
   zoneId: string | null,
   departmentId: string | null,
   here: ReadonlySet<string>,
   priced: Awaited<ReturnType<typeof priceOrderLines>> | null,
-  asked: readonly DeadEndLine[],
+  choices: readonly PreparationChoice[],
   byParent: ReadonlyMap<string, SavedRoute>,
 ): Promise<boolean> {
   const stations = await resolver.stations();
-  for (const line of asked) {
-    if (line.makeAt && stations.get(line.makeAt)?.active && !here.has(line.makeAt)) return true;
-    if (line.name !== undefined && !stations.get(line.makeAt ?? "")?.active) {
-      const fallback = await resolver.uncategorisedMaker(zoneId);
-      if (
-        fallback.kind === "made" &&
-        fallback.route.kind === "station" &&
-        !here.has(fallback.route.stationId)
-      )
-        return true;
-    }
+  const switchedOff = (outcome: MakerOutcome) =>
+    outcome.kind === "no_replacement" && stations.get(outcome.stationId)?.active === false;
+  const productsToRoute = new Set<string>();
+  let customFallback = false;
+  for (const { makeAt, productId } of choices) {
+    if (makeAt && stations.get(makeAt)?.active) {
+      if (!here.has(makeAt)) return true;
+    } else if (productId !== undefined) productsToRoute.add(productId);
+    else customFallback = true;
   }
+  if (customFallback) {
+    const fallback = await resolver.uncategorisedMaker(zoneId);
+    if (
+      switchedOff(fallback) ||
+      (fallback.kind === "made" &&
+        fallback.route.kind === "station" &&
+        !here.has(fallback.route.stationId))
+    )
+      return true;
+  }
+  // The ordinary station can be switched off even when Last orders overrides the dish's route.
+  const ordinary = await resolver.makers(zoneId, [...productsToRoute]);
+  if ([...ordinary.values()].some(switchedOff)) return true;
   if (!priced) return false;
   const offers = new Map(priced.offers.offers.map((offer) => [offer.id, offer]));
   const rows = priced.lineRows.map((row, i) => {

@@ -64,11 +64,10 @@ const switching = () =>
 describe("the counter's way of selling (A1522)", () => {
   async function counterApp(overrides: Record<string, unknown> = {}) {
     const api = stubApi({
-      askSaleDeadEnds: vi.fn().mockResolvedValue({
+      previewSale: vi.fn().mockResolvedValue({
         sends: true,
         needsPreparation: true,
         numbered: true,
-        deadEnds: [],
         stations: [],
       }),
       listDefaultZoneOffers: vi.fn().mockResolvedValue(tillChoice),
@@ -126,11 +125,10 @@ describe("the counter's way of selling (A1522)", () => {
     "Take away on a draft reaches the sale (needs preparation: %s)",
     async (needsPreparation) => {
       const { el, api, counter } = await counterApp({
-        askSaleDeadEnds: vi.fn().mockResolvedValue({
+        previewSale: vi.fn().mockResolvedValue({
           sends: needsPreparation,
           needsPreparation,
           numbered: true,
-          deadEnds: [],
           stations: [],
         }),
       });

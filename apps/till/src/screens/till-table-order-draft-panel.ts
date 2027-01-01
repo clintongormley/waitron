@@ -1,7 +1,6 @@
 import { html, nothing, type LitElement, type TemplateResult } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 import { repeat } from "lit/directives/repeat.js";
-import type { DeadEndAnswer } from "../api/drafts-api.js";
 import { t } from "../i18n/t.js";
 import type { LayoutGroup } from "../state/draft-layout.js";
 import type { RetainedDraftCandidate } from "../state/draft-sync.js";
@@ -244,7 +243,6 @@ interface DraftLine {
   tick: () => TemplateResult;
   onSplit: () => void;
   controls: () => TemplateResult | typeof nothing;
-  warning: () => TemplateResult | typeof nothing;
 }
 
 export function draftLine({
@@ -260,7 +258,6 @@ export function draftLine({
   tick,
   onSplit,
   controls,
-  warning,
 }: DraftLine): TemplateResult {
   const marked = mark === nothing ? nothing : html`<span slot=${`mark-${index}`}>${mark}</span>`;
   // One template whether or not edits are locked, so that locking keeps the hold on the controls.
@@ -276,52 +273,6 @@ export function draftLine({
                 ${tools}
               </div>`
         }
-        ${isFlagged ? html`<span slot=${`after-${index}`} data-flag-warning aria-hidden="true">⚠</span>` : nothing}
-        ${warning()}`
+        ${isFlagged ? html`<span slot=${`after-${index}`} data-flag-warning aria-hidden="true">⚠</span>` : nothing}`
   }${heldAsItLeaves(editsLocked ? nothing : controls(), true)}`;
-}
-
-export function draftRoutingWarning(
-  row: DeadEndAnswer["deadEnds"][number],
-  index: number,
-): TemplateResult {
-  return html`<div
-    slot=${`after-${index}`}
-    class="draft-routing-warning"
-    data-draft-routing-warning
-  >
-    <span aria-hidden="true">⚠</span>
-    ${t(row.why === "closed" ? "dead_end.closed" : "dead_end.disabled").replace("{station}", () => row.stationName)}
-  </div>`;
-}
-
-interface DraftRoutingDetail {
-  row: DeadEndAnswer["deadEnds"][number];
-  stations: DeadEndAnswer["stations"];
-  index: number;
-  quantity: OrderLine["quantity"];
-  inert: boolean;
-  onMakeAt: (event: CustomEvent<{ key: string; stationId: string }>) => void;
-  onRemove: (event: Event) => void;
-}
-
-export function draftRoutingDetail({
-  row,
-  stations,
-  index,
-  quantity,
-  inert,
-  onMakeAt,
-  onRemove,
-}: DraftRoutingDetail): TemplateResult {
-  return html`<div class="draft-routing-detail" data-draft-routing-detail>
-    <span aria-hidden="true">⚠</span>
-    <till-dead-ends-section
-      .answer=${{ sends: true, deadEnds: [{ ...row, key: String(index), quantity }], stations }}
-      .allowRemove=${true}
-      ?inert=${inert}
-      @make-at=${onMakeAt}
-      @remove=${onRemove}
-    ></till-dead-ends-section>
-  </div>`;
 }

@@ -104,7 +104,7 @@ import { OrderPaneWidth } from "./order-pane-width.js";
 import { DraftUndo } from "./draft-undo.js";
 import type { OrderLinePatch } from "../api/orders-api.js";
 import type { FloorZone, TableState, TableParty, PartyBill } from "../api/floor-api.js";
-import type { DeadEndAnswer, Draft as PartyDraft, SplitSources } from "../api/drafts-api.js";
+import type { Draft as PartyDraft, SplitSources } from "../api/drafts-api.js";
 import type { BillBalance } from "../api/payments-api.js";
 import type {
   CurrentOrders,
@@ -122,7 +122,6 @@ import type { DraftGroup } from "../state/draft-groups.js";
 import type { SubmitGroup } from "../state/draft-layout.js";
 import type { AdjustKind, AdjustTarget } from "../state/adjust-target.js";
 import type { PayLine, PayWay } from "../widgets/bill-pay-dialog.js";
-import "../widgets/dead-ends-section.js";
 import type { Picks } from "../state/portion-selection.js";
 import "../widgets/portion-picker.js";
 import "../widgets/split-picker.js";
@@ -1016,7 +1015,6 @@ export class TillTableOrderScreen extends LitElement {
     super.disconnectedCallback();
     this.#serviceDialogs.disconnect();
     this.#actionWindow.disconnect();
-    this.#draftDishes.resetAutomaticRouting();
     this.#controls.stop();
     this.#dock.disconnect();
   }
@@ -1281,7 +1279,6 @@ export class TillTableOrderScreen extends LitElement {
     this.#billDocuments.refocusAfterChoice();
     this.#actionWindow.placeStepFocus();
     focusSheetOverCovered(this.renderRoot as ShadowRoot);
-    this.#draftDishes.watchAutomaticRouting();
     this.#dock.measure(this.view === "order");
     this.#viewScroll.clearTop();
     this.#splitPanel.observe();
@@ -1305,18 +1302,6 @@ export class TillTableOrderScreen extends LitElement {
     await this.updateComplete;
     const notice = this.renderRoot.querySelector<HTMLElement>(selector);
     if (notice !== null) await this.#scrollIntoViewOnceDrawn(notice);
-  }
-
-  refreshDraftRouting(store: WorkingOrderStore, sent: readonly OrderLine[]): void {
-    this.#draftDishes.refreshDraftRouting(store, sent);
-  }
-
-  currentDeadEndsCheck(checkId: number): boolean {
-    return this.#draftDishes.currentDeadEndsCheck(checkId);
-  }
-
-  answerDeadEnds(sent: readonly OrderLine[], answer?: DeadEndAnswer, checkId?: number): void {
-    this.#draftDishes.answerDeadEnds(sent, answer, checkId);
   }
 
   get dishChangesDisabled(): boolean {

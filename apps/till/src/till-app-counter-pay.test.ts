@@ -1,7 +1,6 @@
 import type { BillEditExpected } from "./api/order-types.js";
 import { refusalText } from "./widgets/pay-refusal.js";
 import {
-  coffeeName,
   spanishPaymentCannotIssueFullInvoice,
   spanishOverSimplifiedInvoiceLimit,
   spanishNoDepartmentForSale,
@@ -1077,46 +1076,31 @@ describe("till-app", () => {
       ).not.toBeNull();
     });
 
-    const deadEnd = {
-      sends: true,
-      deadEnds: [
-        {
-          key: "0",
-          name: coffeeName,
-          quantity: "2",
-          stationId: "bar",
-          stationName: "Bar",
-          why: "closed",
-        },
-      ],
-      stations: [{ id: "kitchen", name: "Kitchen", open: true }],
-    };
-    const noDeadEnds = { sends: false, deadEnds: [], stations: [] };
     /** The station lookup a tap's own pre-check makes answers at once; the next one waits. */
     function heldStationLookup() {
       let answer: ((value: unknown) => void) | undefined;
       let hold = false;
-      const askSaleDeadEnds = vi.fn(() => {
-        if (!hold) return Promise.resolve(noDeadEnds);
+      const previewSale = vi.fn(() => {
+        if (!hold) return Promise.resolve({ stations: [] });
         hold = false;
         return new Promise((resolve) => (answer = resolve));
       });
       return {
-        askSaleDeadEnds,
+        previewSale,
         holdNext: () => (hold = true),
         answer: (value: unknown) => answer!(value),
         held: () => answer !== undefined,
       };
     }
-    it("retries a whole-order payment only after the refused save's routing choice", async () => {
+    it("retries a whole-order payment only after the inactive station check", async () => {
       const lookup = heldStationLookup();
       const pay = vi
         .fn()
-        .mockRejectedValueOnce({ code: "station.no_replacement" })
+        .mockRejectedValueOnce({ code: "route.station_inactive" })
         .mockRejectedValue({ code: "server.internal", status: 500 });
       const { el } = await mountApp({
         getTill: withReaderTill(),
-        askSaleDeadEnds: lookup.askSaleDeadEnds,
+        previewSale: lookup.previewSale,
         pay,
       });
       const c = await toCounter(el);
@@ -1133,18 +1117,7 @@ describe("till-app", () => {
       expect(lookup.held()).toBe(true);
       expect(pay).toHaveBeenCalledOnce();
 
-      lookup.answer(deadEnd);
-      await flush(el);
-      const dialog = el.shadowRoot!.querySelector<HTMLElement>("till-dead-ends-dialog")!;
-      expect(dialog).not.toBeNull();
-      await tenderPay(el).updateComplete;
-      expect(pay).toHaveBeenCalledOnce();
-
-      dialog
-        .shadowRoot!.querySelector<HTMLElement>("till-dead-ends-section")!
-        .dispatchEvent(new CustomEvent("make-at", { detail: { key: "0", stationId: "kitchen" } }));
-      await (dialog as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
-      dialog.shadowRoot!.querySelector<HTMLElement>("[data-continue]")!.click();
+      lookup.answer({ stations: [] });
       await flush(el);
       await tenderPay(el).updateComplete;
       expect(pay).toHaveBeenCalledTimes(2);

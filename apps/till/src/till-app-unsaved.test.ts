@@ -1,15 +1,14 @@
 import { line } from "../test/bill-pay-app.js";
 import { codeMessage } from "./i18n/codes.js";
 import { pushedPaths, settledAt } from "../test/window-back.js";
-import { spanishDiscardQuestion, coffeeName } from "../test/i18n/till-app-text.js";
+import { spanishDiscardQuestion } from "../test/i18n/till-app-text.js";
 import { billRow } from "../test/find-bill-fixtures.js";
 import { leaveCoordinatorFor, navigationGuardFor } from "@waitron/ui";
 import { page, userEvent } from "vitest/browser";
-import { type WtInput, type WtCombobox } from "@waitron/ui";
-import { chooseOption, slidIn, actionSheetPart } from "@waitron/ui/src/test-helpers.js";
+import { type WtInput } from "@waitron/ui";
+import { slidIn, actionSheetPart } from "@waitron/ui/src/test-helpers.js";
 import { describe, expect, it, vi } from "vitest";
 import { counterTicketMenu, expectNoA11yViolations, mountWidget } from "./widgets/test-helpers.js";
-import type { TillDeadEndsSection } from "./widgets/dead-ends-section.js";
 import { TillApp } from "./till-app.js";
 import { ServerRouter } from "./api/server-router.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
@@ -29,7 +28,6 @@ import {
   schedule,
   shell,
   stubApi,
-  tenderPay,
   till,
   toCounter,
 } from "../test/till-app-fixture.js";
@@ -165,80 +163,6 @@ it("forced session exit aborts an open unsaved question and clears its registry 
   );
   expect(left).toBe(0);
   expect(value).toBe("Typed secret");
-});
-
-describe("dead-end unsaved choices in the till shell", () => {
-  it.each(["destination", "removal"])(
-    "Keep and Discard retain the counter basket after a staged %s",
-    async (edit) => {
-      const askSaleDeadEnds = vi.fn().mockResolvedValue({
-        sends: true,
-        deadEnds: [
-          {
-            key: "0",
-            name: coffeeName,
-            quantity: "1",
-            stationId: "bar",
-            stationName: "Bar",
-            why: "closed",
-          },
-        ],
-        stations: [{ id: "kitchen", name: "Kitchen", open: true }],
-      });
-      const recordSale = vi.fn().mockResolvedValue(saleResult);
-      const { el } = await mountApp({ askSaleDeadEnds, recordSale });
-      const c = await toCounter(el);
-      c.store.addProduct(coffee, "1");
-      await flush(el);
-      tenderPay(el).shadowRoot!.querySelector<HTMLElement>("[data-counter-pay]")!.click();
-      await flush(el);
-      const dialog = el.shadowRoot!.querySelector("till-dead-ends-dialog")!;
-      const section =
-        dialog.shadowRoot!.querySelector<TillDeadEndsSection>("till-dead-ends-section")!;
-      await section.updateComplete;
-      if (edit === "destination") {
-        await chooseOption(
-          section.shadowRoot!.querySelector<WtCombobox>("wt-combobox")!,
-          "kitchen",
-        );
-      } else {
-        section.shadowRoot!.querySelector<HTMLElement>(".remove")!.click();
-      }
-      await dialog.updateComplete;
-      await userEvent.keyboard("{Escape}");
-      await flush(el);
-      const q = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
-      expect(q.open).toBe(true);
-      expect(el.shadowRoot!.querySelector("till-dead-ends-dialog")).toBe(dialog);
-      expect(
-        c.store.lines.map((line) => ({
-          id: line.product.id,
-          quantity: line.quantity,
-          makeAt: line.makeAt ?? null,
-        })),
-      ).toEqual([{ id: "cafe", quantity: "1", makeAt: null }]);
-      q.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
-      await flush(el);
-      expect(q.open).toBe(false);
-      if (edit === "destination") expect(section.choices.get("0")).toBe("kitchen");
-      else expect(section.answer.deadEnds).toEqual([]);
-      expect(recordSale).not.toHaveBeenCalled();
-      await userEvent.keyboard("{Escape}");
-      await flush(el);
-      expect(q.open).toBe(true);
-      q.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
-      await flush(el);
-      await expect.poll(() => el.shadowRoot!.querySelector("till-dead-ends-dialog")).toBeNull();
-      expect(
-        c.store.lines.map((line) => ({
-          id: line.product.id,
-          quantity: line.quantity,
-          makeAt: line.makeAt ?? null,
-        })),
-      ).toEqual([{ id: "cafe", quantity: "1", makeAt: null }]);
-      expect(recordSale).not.toHaveBeenCalled();
-    },
-  );
 });
 
 describe("W69 till shell leave routes", () => {

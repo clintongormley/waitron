@@ -21,7 +21,10 @@ import type { CounterPaidBill } from "./counter-paid-bill.js";
 import type { CounterPlacementOptions, TillCounterPlacement } from "./till-counter-placement.js";
 
 interface Host extends Pick<BillPaymentChecks, "counterPayLines" | "openBillPaying"> {
-  placement: Pick<TillCounterPlacement, "parkForPayment" | "syncIfDirty" | "askCounterDeadEnds">;
+  placement: Pick<
+    TillCounterPlacement,
+    "parkForPayment" | "syncIfDirty" | "refreshInactiveChoices"
+  >;
   defer(billId: string, visit: number): Promise<void>;
   basketHeld(): boolean;
   basketPaidInPart(): HeldOrderSummary | undefined;
@@ -71,7 +74,7 @@ export class TillCounterBillPay {
     const session = this.options.operatorSession();
     const basketLines = [...this.options.store.lines];
     let refused = false;
-    let deadEnd: string | undefined;
+    let recheck = false;
     let closing = false;
     const { store } = this.options;
     const toReceipt =
@@ -170,22 +173,13 @@ export class TillCounterBillPay {
         // The basket itself is saved, so reading the order again loses none of its dishes.
         if (close && store.persisted && !store.dirty) await this.host.paidBill().refused(id, error);
       }
-      const code = (error as { code?: string }).code ?? "";
-      if (!retried && ["station.no_replacement", "route.station_inactive"].includes(code))
-        deadEnd = code;
+      recheck = !retried && (error as { code?: string }).code === "route.station_inactive";
     } finally {
       this.host.setSubmitting(false);
       this.host.setSendingTender(null);
     }
     if (refused) {
-      if (
-        deadEnd !== undefined &&
-        (await this.host.placement.askCounterDeadEnds(
-          "place",
-          false,
-          deadEnd === "route.station_inactive",
-        ))
-      ) {
+      if (recheck && (await this.host.placement.refreshInactiveChoices("place"))) {
         this.options.say(undefined);
         await this.onCounterBillPay(event, true, lateSend, closedZoneId);
       }

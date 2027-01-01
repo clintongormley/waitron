@@ -20,7 +20,6 @@ import {
   startCounterBasket,
 } from "./widgets/test-helpers.js";
 import type { TillMenuBrowser } from "./widgets/menu-browser.js";
-import type { TillDeadEndsSection } from "./widgets/dead-ends-section.js";
 import { TillApp } from "./till-app.js";
 import { EquipmentPoll } from "./state/equipment-poll.js";
 import { ServerRouter } from "./api/server-router.js";
@@ -35,7 +34,7 @@ import type { CapabilityFlag } from "./layout.js";
 import type { TillApi } from "./api/client.js";
 import type { CounterWaitingOrder, HeldOrderSummary } from "./api/orders-api.js";
 import type { TableState } from "./api/floor-api.js";
-import type { DeadEndAnswer } from "./api/drafts-api.js";
+import type { SalePreview } from "./api/drafts-api.js";
 import type { TillSaleResult } from "./api/payments-api.js";
 import type { DevDeviceList } from "./api/device-session-api.js";
 import type { TillProduct, ZoneOffers } from "./api/menu-api.js";
@@ -165,200 +164,34 @@ async function fullInvoiceFromRefusal(el: TillApp): Promise<void> {
 }
 
 describe("till-app", () => {
-  it("asks before Counter Pay and saves a chosen station before opening the window", async () => {
-    const order: string[] = [];
-    const askSaleDeadEnds = vi.fn(async () => {
-      order.push("ask");
-      return {
-        sends: true,
-        deadEnds: [
-          {
-            key: "0",
-            name: "Coffee",
-            quantity: "1",
-            stationId: "bar",
-            stationName: "Bar",
-            why: "closed" as const,
-          },
-        ],
-        stations: [{ id: "kitchen", name: "Kitchen", open: true }],
-      };
-    });
-    const recordSale = vi.fn(async () => {
-      order.push("pay");
-      return saleResult;
-    });
-    const { el } = await mountApp({
-      askSaleDeadEnds,
-      recordSale,
-      listStations: vi
-        .fn()
-        .mockResolvedValue([
-          defaultStation,
-          { ...defaultStation, id: "kitchen", name: "Kitchen", isDefault: false },
-        ]),
-      retrieveWorkingOrder: vi.fn(async (id: string) => ({
-        zoneId: null,
-        id,
-        orderNumber: 5,
-        label: null,
-        revision: 0,
-        expectedEdit: null,
-        kitchenNote: { scope: { workingOrderId: id }, note: null, revision: 0, ownerRevision: 0 },
-        discounts: [],
-        lines: [
-          { product: coffee, menuItemId: "menu-item-cafe-0", quantity: "1", makeAt: "kitchen" },
-        ],
-      })),
-    });
+  it("previews Counter Pay once and parks the basket without choosing a station", async () => {
+    const previewSale = vi.fn().mockResolvedValue({ sends: true, stations: [] });
+    const recordSale = vi.fn();
+    const { el } = await mountApp({ previewSale, recordSale });
     const c = await toCounter(el);
     c.store.addProduct(coffee, "1");
     await flush(el);
     tenderPay(el).shadowRoot!.querySelector<HTMLElement>("[data-counter-pay]")!.click();
     await flush(el);
-    expect(askSaleDeadEnds).toHaveBeenCalledWith({
+    expect(previewSale).toHaveBeenCalledWith({
       step: "pay",
       lines: [{ menuItemId: "menu-item-cafe-0", quantity: "1", makeAt: null }],
       dining: "eat_in",
       zoneId: "zone-counter",
     });
-    expect(order).toEqual(["ask"]);
-    const dialog = el.shadowRoot!.querySelector<HTMLElement>("till-dead-ends-dialog")!;
-    expect(dialog).not.toBeNull();
-    dialog
-      .shadowRoot!.querySelector<HTMLElement>("till-dead-ends-section")!
-      .dispatchEvent(new CustomEvent("make-at", { detail: { key: "0", stationId: "kitchen" } }));
-    await (dialog as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
-    askSaleDeadEnds.mockResolvedValueOnce({ sends: true, deadEnds: [], stations: [] });
-    dialog.shadowRoot!.querySelector<HTMLElement>("[data-continue]")!.click();
-    await flush(el);
-    expect(c.store.lines[0]!.makeAt).toBe("kitchen");
+    expect(previewSale).toHaveBeenCalledOnce();
     expect(recordSale).not.toHaveBeenCalled();
     expect(currentApi.parkOrder).toHaveBeenCalledWith(
       expect.objectContaining({
-        lines: [{ menuItemId: "menu-item-cafe-0", quantity: "1", makeAt: "kitchen" }],
+        lines: [{ menuItemId: "menu-item-cafe-0", quantity: "1", makeAt: null }],
       }),
     );
     expect(el.shadowRoot!.querySelector("till-bill-pay-dialog")).not.toBeNull();
   });
 
-  it("a counter routing question that a second question replaces settles as cancelled, and nothing is sent for it", async () => {
-    const askSaleDeadEnds = vi.fn(async () => ({
-      sends: true,
-      deadEnds: [
-        {
-          key: "0",
-          name: "Coffee",
-          quantity: "1",
-          stationId: "bar",
-          stationName: "Bar",
-          why: "closed" as const,
-        },
-      ],
-      stations: [{ id: "kitchen", name: "Kitchen", open: true }],
-    }));
-    const recordSale = vi.fn(async () => saleResult);
-    const { el } = await mountApp({ askSaleDeadEnds, recordSale });
-    const c = await toCounter(el);
-    c.store.addProduct(coffee, "1");
-    await flush(el);
-    const first = vi.fn();
-    const second = vi.fn();
-    emit(tenderPay(el), "check-before-tender", { resolve: first });
-    await flush(el);
-    expect(el.shadowRoot!.querySelector("till-dead-ends-dialog")).not.toBeNull();
-    emit(tenderPay(el), "check-before-tender", { resolve: second });
-    await flush(el);
-
-    expect(askSaleDeadEnds).toHaveBeenCalledTimes(2);
-    expect(first).toHaveBeenCalledExactlyOnceWith(false);
-    expect(second).not.toHaveBeenCalled();
-    expect(c.store.lines.map((line) => line.makeAt)).toEqual([undefined]);
-    expect(el.shadowRoot!.querySelector("till-dead-ends-dialog")).not.toBeNull();
-    const dialog = el.shadowRoot!.querySelector("till-dead-ends-dialog")!;
-    const cancelled = new Promise((done) =>
-      dialog.addEventListener("dead-ends-cancel", done, { once: true }),
-    );
-    dialog.shadowRoot!.querySelector<HTMLElement>("[data-cancel]")!.click();
-    await cancelled;
-    await flush(el);
-    expect(second).toHaveBeenCalledExactlyOnceWith(false);
-    expect(recordSale).not.toHaveBeenCalled();
-  });
-
-  it("a counter routing question that replaces another starts with none of the first question's picks or removals", async () => {
-    const row = {
-      name: "Coffee",
-      quantity: "1",
-      stationId: "bar",
-      stationName: "Bar",
-      why: "closed" as const,
-    };
-    const askSaleDeadEnds = vi.fn(async () => ({
-      sends: true,
-      deadEnds: [
-        { ...row, key: "0" },
-        { ...row, key: "1" },
-      ],
-      stations: [{ id: "kitchen", name: "Kitchen", open: true }],
-    }));
-    const { el } = await mountApp({ askSaleDeadEnds });
-    const c = await toCounter(el);
-    c.store.addProduct(coffee, "1");
-    c.store.addProduct(coffee, "1");
-    await flush(el);
-    expect(c.store.lines).toHaveLength(2);
-    const first = vi.fn();
-    const second = vi.fn();
-    emit(tenderPay(el), "check-before-tender", { resolve: first });
-    await flush(el);
-    const before = el.shadowRoot!.querySelector("till-dead-ends-dialog")!;
-    const beforeSection = before.shadowRoot!.querySelector<HTMLElement>("till-dead-ends-section")!;
-    beforeSection.dispatchEvent(
-      new CustomEvent("make-at", { detail: { key: "0", stationId: "kitchen" } }),
-    );
-    beforeSection.dispatchEvent(new CustomEvent("remove", { detail: { key: "1" } }));
-    await before.updateComplete;
-    expect(before.shadowRoot!.querySelector<HTMLButtonElement>("[data-continue]")!.disabled).toBe(
-      false,
-    );
-
-    emit(tenderPay(el), "check-before-tender", { resolve: second });
-    await flush(el);
-    expect(first).toHaveBeenCalledExactlyOnceWith(false);
-    const dialog = el.shadowRoot!.querySelector("till-dead-ends-dialog")!;
-    await dialog.updateComplete;
-    const section =
-      dialog.shadowRoot!.querySelector<TillDeadEndsSection>("till-dead-ends-section")!;
-    expect(section.answer.deadEnds.map((deadEnd) => deadEnd.key)).toEqual(["0", "1"]);
-    expect(section.choices.size).toBe(0);
-    const proceed =
-      dialog.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-continue]")!;
-    expect(proceed.disabled).toBe(false);
-    proceed.click();
-    await expect
-      .poll(() => section.shadowRoot!.querySelectorAll("wt-combobox[invalid]").length)
-      .toBe(2);
-    expect(proceed.disabled).toBe(true);
-
-    expect(second).not.toHaveBeenCalled();
-    expect(c.store.lines).toHaveLength(2);
-    expect(c.store.lines.map((line) => line.makeAt)).toEqual([undefined, undefined]);
-
-    await userEvent.keyboard("{Escape}");
-    await flush(el);
-    const unsaved = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
-    await unsaved.updateComplete;
-    expect(unsaved.open).toBe(false);
-    await expect.poll(() => second.mock.calls).toEqual([[false]]);
-    expect(el.shadowRoot!.querySelector("till-dead-ends-dialog")).toBeNull();
-  });
-
-  it("holds the Counter payment window until its routing question is answered", async () => {
-    let answer: (value: DeadEndAnswer) => void = () => undefined;
-    const askSaleDeadEnds = vi.fn(
-      () => new Promise<DeadEndAnswer>((resolve) => (answer = resolve)),
-    );
+  it("holds the Counter payment window until the sale preview arrives", async () => {
+    let answer: (value: SalePreview) => void = () => undefined;
+    const previewSale = vi.fn(() => new Promise<SalePreview>((resolve) => (answer = resolve)));
     const pay = vi.fn().mockResolvedValue({ outcome: "captured", ticket: saleResult });
     const { el } = await mountApp({
       getTill: vi.fn().mockResolvedValue({
@@ -366,7 +199,7 @@ describe("till-app", () => {
         cardProvider: "simulator",
         capabilities: ["print-receipt", "integrated-card-payment"],
       }),
-      askSaleDeadEnds,
+      previewSale,
       pay,
     });
     const c = await toCounter(el);
@@ -374,64 +207,30 @@ describe("till-app", () => {
     await flush(el);
     tenderPay(el).shadowRoot!.querySelector<HTMLElement>("[data-counter-pay]")!.click();
     await flush(el);
-    expect(askSaleDeadEnds).toHaveBeenCalledWith(expect.objectContaining({ step: "pay" }));
+    expect(previewSale).toHaveBeenCalledWith(expect.objectContaining({ step: "pay" }));
     expect(pay).not.toHaveBeenCalled();
 
     answer({
       sends: true,
-      deadEnds: [
-        {
-          key: "0",
-          name: "Coffee",
-          quantity: "1",
-          stationId: "bar",
-          stationName: "Bar",
-          why: "closed",
-        },
-      ],
+      numbered: false,
+      needsPreparation: false,
       stations: [{ id: "kitchen", name: "Kitchen", open: true }],
     });
     await flush(el);
     expect(pay).not.toHaveBeenCalled();
-    const dialog = el.shadowRoot!.querySelector<HTMLElement>("till-dead-ends-dialog")!;
-    expect(dialog).not.toBeNull();
-    dialog
-      .shadowRoot!.querySelector<HTMLElement>("till-dead-ends-section")!
-      .dispatchEvent(new CustomEvent("make-at", { detail: { key: "0", stationId: "kitchen" } }));
-    await (dialog as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
-    askSaleDeadEnds.mockResolvedValueOnce({ sends: true, deadEnds: [], stations: [] });
-    dialog.shadowRoot!.querySelector<HTMLElement>("[data-continue]")!.click();
-    await flush(el);
     expect(currentApi.parkOrder).toHaveBeenCalledOnce();
     expect(vi.mocked(currentApi.parkOrder).mock.invocationCallOrder[0]!).toBeGreaterThan(
-      askSaleDeadEnds.mock.invocationCallOrder[0]!,
+      previewSale.mock.invocationCallOrder[0]!,
     );
   });
 
-  it("asks before Place and rechecks after a station refusal", async () => {
-    const answer = {
-      sends: true,
-      deadEnds: [
-        {
-          key: "0",
-          name: "Coffee",
-          quantity: "1",
-          stationId: "bar",
-          stationName: "Bar",
-          why: "closed" as const,
-        },
-      ],
-      stations: [{ id: "kitchen", name: "Kitchen", open: true }],
-    };
-    const askSaleDeadEnds = vi.fn().mockResolvedValue(answer);
-    const placeOrder = vi
-      .fn()
-      .mockRejectedValueOnce({ code: "station.no_replacement" })
-      .mockResolvedValue(placedResult);
+  it("does not repeat Place after a missing replacement", async () => {
+    const previewSale = vi.fn().mockResolvedValue({ stations: [] });
+    const placeOrder = vi.fn().mockRejectedValue({ code: "station.no_replacement" });
     const { el } = await mountApp({
       zonePolicy: { serviceMode: "ticket_then_pay" },
       getTill: vi.fn().mockResolvedValue({ ...till, orderFlow: "ticket_then_pay" }),
-      askSaleDeadEnds,
+      previewSale,
       placeOrder,
     });
     const c = await toCounter(el);
@@ -439,58 +238,45 @@ describe("till-app", () => {
     await flush(el);
     emit(c, "place-order");
     await flush(el);
-    expect(currentApi.parkOrder).not.toHaveBeenCalled();
-    expect(el.shadowRoot!.querySelector("till-dead-ends-dialog")).not.toBeNull();
-    const choose = async () => {
-      const dialog = el.shadowRoot!.querySelector<HTMLElement>("till-dead-ends-dialog")!;
-      dialog
-        .shadowRoot!.querySelector<HTMLElement>("till-dead-ends-section")!
-        .dispatchEvent(new CustomEvent("make-at", { detail: { key: "0", stationId: "kitchen" } }));
-      await (dialog as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
-      dialog.shadowRoot!.querySelector<HTMLElement>("[data-continue]")!.click();
-      await flush(el);
-    };
-    await choose();
+    expect(currentApi.parkOrder).toHaveBeenCalledOnce();
     expect(placeOrder).toHaveBeenCalledOnce();
-    expect(el.shadowRoot!.querySelector("till-dead-ends-dialog")).not.toBeNull();
-    await choose();
-    expect(placeOrder).toHaveBeenCalledTimes(2);
-    expect(askSaleDeadEnds).toHaveBeenCalledTimes(2);
+    expect(previewSale).toHaveBeenCalledOnce();
+    expect(c.store.lines).toHaveLength(1);
   });
 
   it("shows the retry wording when a Place station recheck has no answer", async () => {
-    const askSaleDeadEnds = vi
+    const previewSale = vi
       .fn()
-      .mockResolvedValueOnce({ sends: false, deadEnds: [], stations: [] })
+      .mockResolvedValueOnce({ sends: false, stations: [] })
       .mockRejectedValue(new TypeError("offline"));
     const placeOrder = vi
       .fn()
-      .mockRejectedValueOnce({ code: "station.no_replacement" })
+      .mockRejectedValueOnce({ code: "route.station_inactive" })
       .mockImplementation(() => new Promise(() => {}));
     const { el } = await mountApp({
       zonePolicy: { serviceMode: "ticket_then_pay" },
       getTill: vi.fn().mockResolvedValue({ ...till, orderFlow: "ticket_then_pay" }),
-      askSaleDeadEnds,
+      previewSale,
       placeOrder,
     });
     const c = await toCounter(el);
     c.store.addProduct(coffee, "1");
     emit(c, "place-order");
     await flush(el);
-    expect(askSaleDeadEnds).toHaveBeenCalledTimes(2);
+    expect(previewSale).toHaveBeenCalledTimes(2);
     expect(placeOrder).toHaveBeenCalledOnce();
     expect(alertShown(el)!.textContent).toContain(t("place.error"));
   });
 
   it("stops Pay when the question has no answer", async () => {
-    const askSaleDeadEnds = vi.fn().mockRejectedValue(new TypeError("offline"));
-    const { el } = await mountApp({ askSaleDeadEnds });
+    const previewSale = vi.fn().mockRejectedValue(new TypeError("offline"));
+    const { el } = await mountApp({ previewSale });
     const c = await toCounter(el);
     c.store.addProduct(coffee, "1");
     await flush(el);
     tenderPay(el).shadowRoot!.querySelector<HTMLElement>("[data-counter-pay]")!.click();
     await flush(el);
-    expect(askSaleDeadEnds).toHaveBeenCalledOnce();
+    expect(previewSale).toHaveBeenCalledOnce();
     expect(el.shadowRoot!.querySelector("till-bill-pay-dialog")).toBeNull();
     expect(alertShown(el)!.textContent).toContain(t("sale.error"));
   });
@@ -498,148 +284,25 @@ describe("till-app", () => {
   it.each(["prepay", "ticket_then_pay", "ticket_then_pay"] as const)(
     "%s asks before paying a counter order and skips the dialog when the server says it sends nothing",
     async (orderFlow) => {
-      const askSaleDeadEnds = vi.fn().mockResolvedValue({
+      const previewSale = vi.fn().mockResolvedValue({
         sends: false,
-        deadEnds: [
-          {
-            key: "0",
-            name: "Coffee",
-            quantity: "1",
-            stationId: "bar",
-            stationName: "Bar",
-            why: "closed",
-          },
-        ],
         stations: [],
       });
       const { el } = await mountApp({
         zonePolicy: { serviceMode: orderFlow },
         getTill: vi.fn().mockResolvedValue({ ...till, orderFlow }),
-        askSaleDeadEnds,
+        previewSale,
       });
       const c = await toCounter(el);
       c.store.addProduct(coffee, "1");
       await flush(el);
       tenderPay(el).shadowRoot!.querySelector<HTMLElement>("[data-counter-pay]")!.click();
       await flush(el);
-      expect(askSaleDeadEnds).toHaveBeenCalledWith(expect.objectContaining({ step: "pay" }));
+      expect(previewSale).toHaveBeenCalledWith(expect.objectContaining({ step: "pay" }));
       expect(el.shadowRoot!.querySelector("till-dead-ends-dialog")).toBeNull();
       expect(el.shadowRoot!.querySelector("till-bill-pay-dialog")).not.toBeNull();
     },
   );
-
-  it.each(["prepay", "ticket_then_pay", "ticket_then_pay"] as const)(
-    "%s blocks counter tender when its payment will send a dead-end dish",
-    async (orderFlow) => {
-      const askSaleDeadEnds = vi.fn().mockResolvedValue({
-        sends: true,
-        deadEnds: [
-          {
-            key: "0",
-            name: "Coffee",
-            quantity: "1",
-            stationId: "bar",
-            stationName: "Bar",
-            why: "closed",
-          },
-        ],
-        stations: [{ id: "kitchen", name: "Kitchen", open: true }],
-      });
-      const { el } = await mountApp({
-        zonePolicy: { serviceMode: orderFlow },
-        getTill: vi.fn().mockResolvedValue({ ...till, orderFlow }),
-        askSaleDeadEnds,
-      });
-      const c = await toCounter(el);
-      c.store.addProduct(coffee, "1");
-      await flush(el);
-      tenderPay(el).shadowRoot!.querySelector<HTMLElement>("[data-counter-pay]")!.click();
-      await flush(el);
-      expect(askSaleDeadEnds).toHaveBeenCalledWith(expect.objectContaining({ step: "pay" }));
-      expect(el.shadowRoot!.querySelector("till-dead-ends-dialog")).not.toBeNull();
-      expect(el.shadowRoot!.querySelector("till-bill-pay-dialog")).toBeNull();
-    },
-  );
-
-  it("removes a dead-end dish before entering tender and leaves the remaining basket total", async () => {
-    const askSaleDeadEnds = vi.fn().mockResolvedValue({
-      sends: true,
-      deadEnds: [
-        {
-          key: "0",
-          name: "Coffee",
-          quantity: "1",
-          stationId: "bar",
-          stationName: "Bar",
-          why: "closed",
-        },
-      ],
-      stations: [],
-    });
-    const { el } = await mountApp({
-      askSaleDeadEnds,
-      retrieveWorkingOrder: vi.fn(async (id: string) => ({
-        zoneId: null,
-        id,
-        orderNumber: 5,
-        label: null,
-        revision: 0,
-        expectedEdit: null,
-        kitchenNote: { scope: { workingOrderId: id }, note: null, revision: 0, ownerRevision: 0 },
-        discounts: [],
-        lines: [{ product: ham, menuItemId: "menu-item-ham", quantity: "1" }],
-      })),
-    });
-    const c = await toCounter(el);
-    c.store.addProduct(coffee, "1");
-    c.store.addProduct(ham, "1");
-    await flush(el);
-    tenderPay(el).shadowRoot!.querySelector<HTMLElement>("[data-counter-pay]")!.click();
-    await flush(el);
-    const dialog = el.shadowRoot!.querySelector<HTMLElement>("till-dead-ends-dialog")!;
-    dialog
-      .shadowRoot!.querySelector<HTMLElement>("till-dead-ends-section")!
-      .dispatchEvent(new CustomEvent("remove", { detail: { key: "0" } }));
-    await (dialog as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
-    askSaleDeadEnds.mockResolvedValueOnce({ sends: true, deadEnds: [], stations: [] });
-    dialog.shadowRoot!.querySelector<HTMLElement>("[data-continue]")!.click();
-    await flush(el);
-    expect(c.store.lines).toHaveLength(1);
-    expect(c.store.lines[0]!.product.id).toBe("jamon");
-    expect(c.store.total).toBe("10.00");
-    expect(el.shadowRoot!.querySelector("till-bill-pay-dialog")).not.toBeNull();
-  });
-
-  it("cancels a dead-end question and keeps the counter idle without paying", async () => {
-    const askSaleDeadEnds = vi.fn().mockResolvedValue({
-      sends: true,
-      deadEnds: [
-        {
-          key: "0",
-          name: "Coffee",
-          quantity: "1",
-          stationId: "bar",
-          stationName: "Bar",
-          why: "closed",
-        },
-      ],
-      stations: [],
-    });
-    const recordSale = vi.fn().mockResolvedValue(saleResult);
-    const { el } = await mountApp({ askSaleDeadEnds, recordSale });
-    const c = await toCounter(el);
-    c.store.addProduct(coffee, "1");
-    await flush(el);
-    tenderPay(el).shadowRoot!.querySelector<HTMLElement>("[data-counter-pay]")!.click();
-    await flush(el);
-    el.shadowRoot!.querySelector<HTMLElement>("till-dead-ends-dialog")!
-      .shadowRoot!.querySelector<HTMLElement>("[data-cancel]")!
-      .click();
-    await flush(el);
-    expect(recordSale).not.toHaveBeenCalled();
-    expect(tenderPay(el).shadowRoot!.querySelector("[data-counter-pay], .pay")).not.toBeNull();
-    expect(c.store.lines).toHaveLength(1);
-  });
 
   it("keeps a retrieved dish's chosen station when saving the edited basket", async () => {
     const updateWorkingOrder = vi.fn().mockResolvedValue({ revision: 4 });
@@ -694,37 +357,18 @@ describe("till-app", () => {
       .fn()
       .mockRejectedValueOnce({ code: "route.station_inactive" })
       .mockResolvedValue(saleResult);
-    const askSaleDeadEnds = vi.fn().mockResolvedValue({
+    const previewSale = vi.fn().mockResolvedValue({
       sends: true,
-      deadEnds: [
-        {
-          key: "0",
-          name: "Coffee",
-          quantity: "2",
-          stationId: "bar",
-          stationName: "Bar",
-          why: "switched_off",
-        },
-      ],
       stations: [{ id: "kitchen", name: "Kitchen", open: true }],
     });
-    const { el } = await mountApp({ askSaleDeadEnds, recordSale });
+    const { el } = await mountApp({ previewSale, recordSale });
     const c = await toCounter(el);
     emit(c, "retrieve-order", { id: "wo-1" });
     await flush(el);
     c.store.addProduct(coffee, "1");
     emit(c, "confirm-payment", { method: "cash", amount: "5" });
     await flush(el);
-    expect(recordSale).toHaveBeenCalledOnce();
-    expect(askSaleDeadEnds).toHaveBeenCalledOnce();
-    const dialog = el.shadowRoot!.querySelector<HTMLElement>("till-dead-ends-dialog")!;
-    expect(dialog).not.toBeNull();
-    dialog
-      .shadowRoot!.querySelector<HTMLElement>("till-dead-ends-section")!
-      .dispatchEvent(new CustomEvent("make-at", { detail: { key: "0", stationId: "kitchen" } }));
-    await (dialog as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
-    dialog.shadowRoot!.querySelector<HTMLElement>("[data-continue]")!.click();
-    await flush(el);
+    expect(previewSale).toHaveBeenCalledOnce();
     expect(currentApi.updateWorkingOrder).not.toHaveBeenCalled();
     expect(recordSale).toHaveBeenCalledTimes(2);
   });
@@ -738,9 +382,8 @@ describe("till-app", () => {
           return { revision: 4 };
         },
       );
-      const askSaleDeadEnds = vi.fn().mockResolvedValue({
+      const previewSale = vi.fn().mockResolvedValue({
         sends: true,
-        deadEnds: [],
         stations: [{ id: "kitchen", name: "Kitchen", open: true }],
       });
       const check = (lines: { makeAt?: string | null }[]) => {
@@ -800,7 +443,7 @@ describe("till-app", () => {
           ],
         }),
         updateWorkingOrder,
-        askSaleDeadEnds,
+        previewSale,
         recordSale,
         pay,
         placeOrder,
@@ -834,65 +477,33 @@ describe("till-app", () => {
     },
   );
 
-  it("rechecks an integrated card's save refusal before calling pay", async () => {
-    const pay = vi
-      .fn()
-      .mockRejectedValueOnce({ code: "station.no_replacement" })
-      .mockResolvedValue({ outcome: "captured", ticket: saleResult });
-    const askSaleDeadEnds = vi.fn().mockResolvedValue({
-      sends: true,
-      deadEnds: [
-        {
-          key: "0",
-          name: "Coffee",
-          quantity: "2",
-          stationId: "bar",
-          stationName: "Bar",
-          why: "closed",
-        },
-      ],
-      stations: [{ id: "kitchen", name: "Kitchen", open: true }],
-    });
-    const { el } = await mountApp({ askSaleDeadEnds, pay });
-    const c = await toCounter(el);
-    emit(c, "retrieve-order", { id: "wo-1" });
-    await flush(el);
-    c.store.addProduct(coffee, "1");
-    emit(c, "collect-card", {});
-    await flush(el);
-    expect(pay).toHaveBeenCalledOnce();
-    const dialog = el.shadowRoot!.querySelector<HTMLElement>("till-dead-ends-dialog")!;
-    expect(dialog).not.toBeNull();
-    dialog
-      .shadowRoot!.querySelector<HTMLElement>("till-dead-ends-section")!
-      .dispatchEvent(new CustomEvent("make-at", { detail: { key: "0", stationId: "kitchen" } }));
-    await (dialog as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
-    dialog.shadowRoot!.querySelector<HTMLElement>("[data-continue]")!.click();
-    await flush(el);
-    expect(currentApi.updateWorkingOrder).not.toHaveBeenCalled();
-    expect(pay).toHaveBeenCalledTimes(2);
-  });
+  it.each(["cash", "card"])(
+    "does not repeat %s payment after a missing replacement",
+    async (method) => {
+      const previewSale = vi.fn().mockResolvedValue({ stations: [] });
+      const pay = vi.fn().mockRejectedValue({ code: "station.no_replacement" });
+      const { el } = await mountApp({
+        previewSale,
+        [method === "cash" ? "recordSale" : "pay"]: pay,
+      });
+      const c = await toCounter(el);
+      emit(c, "retrieve-order", { id: "wo-1" });
+      await flush(el);
+      c.store.addProduct(coffee, "1");
+      if (method === "cash") emit(c, "confirm-payment", { method, amount: "5" });
+      else emit(c, "collect-card", {});
+      await flush(el);
+      expect(pay).toHaveBeenCalledOnce();
+      expect(currentApi.updateWorkingOrder).not.toHaveBeenCalled();
+      expect(previewSale).not.toHaveBeenCalled();
+      expect(c.store.lines).toHaveLength(2);
+    },
+  );
 
-  it("rechecks a retrieved bill's Hold save refusal before clearing the basket", async () => {
-    const updateWorkingOrder = vi
-      .fn()
-      .mockRejectedValueOnce({ code: "station.no_replacement" })
-      .mockResolvedValue({ revision: 4 });
-    const askSaleDeadEnds = vi.fn().mockResolvedValue({
-      sends: true,
-      deadEnds: [
-        {
-          key: "0",
-          name: "Coffee",
-          quantity: "2",
-          stationId: "bar",
-          stationName: "Bar",
-          why: "closed",
-        },
-      ],
-      stations: [{ id: "kitchen", name: "Kitchen", open: true }],
-    });
-    const { el } = await mountApp({ updateWorkingOrder, askSaleDeadEnds });
+  it("keeps the basket after a missing replacement on Hold", async () => {
+    const previewSale = vi.fn().mockResolvedValue({ stations: [] });
+    const updateWorkingOrder = vi.fn().mockRejectedValue({ code: "station.no_replacement" });
+    const { el } = await mountApp({ updateWorkingOrder, previewSale });
     const c = await toCounter(el);
     emit(c, "retrieve-order", { id: "wo-1" });
     await flush(el);
@@ -900,16 +511,8 @@ describe("till-app", () => {
     emit(c, "park-order", { label: "Table 4" });
     await flush(el);
     expect(c.store.lines).toHaveLength(2);
-    const dialog = el.shadowRoot!.querySelector<HTMLElement>("till-dead-ends-dialog")!;
-    expect(dialog).not.toBeNull();
-    dialog
-      .shadowRoot!.querySelector<HTMLElement>("till-dead-ends-section")!
-      .dispatchEvent(new CustomEvent("make-at", { detail: { key: "0", stationId: "kitchen" } }));
-    await (dialog as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
-    dialog.shadowRoot!.querySelector<HTMLElement>("[data-continue]")!.click();
-    await flush(el);
-    expect(updateWorkingOrder).toHaveBeenCalledTimes(2);
-    expect(c.store.lines).toHaveLength(0);
+    expect(updateWorkingOrder).toHaveBeenCalledOnce();
+    expect(previewSale).not.toHaveBeenCalled();
   });
 
   it("loads the site's content default without changing the interface or receipt language", async () => {

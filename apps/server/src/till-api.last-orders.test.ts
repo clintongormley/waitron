@@ -341,7 +341,7 @@ it.each([false, true])("checks Flan across Kitchen last orders, set menu %s", as
     ? await withTransaction(suite.db, (tx) => setMenuOnFullMenu(tx, v.menu, v.flanId))
     : undefined;
   const ask = () =>
-    sendAsTill(v, "POST", "/api/dead-ends/sale", {
+    sendAsTill(v, "POST", "/api/sale-preview", {
       zoneId: v.zoneId,
       step: "place",
       lines: [
@@ -403,7 +403,7 @@ it("uses the saved department for Flan after a move to a counter with earlier la
     .where(eq(devices.id, deviceId));
   at("14:50");
   expect(
-    await sendAsTill(v, "POST", "/api/dead-ends/sale", {
+    await sendAsTill(v, "POST", "/api/sale-preview", {
       workingOrderId: id,
       step: "place",
       lines: [{ workingOrderLineId: dish!.id, menuItemId: v.flan, quantity: "1" }],

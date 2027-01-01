@@ -154,7 +154,7 @@ describe("sale-policy order flow routes", () => {
       });
       const id = randomUUID();
       const lines = [{ menuItemId: waterOfferId, quantity: "1" }];
-      const question = await app.request("/api/dead-ends/sale", {
+      const question = await app.request("/api/sale-preview", {
         method: "POST",
         headers: { cookie, "content-type": "application/json" },
         body: JSON.stringify({ step: "pay", zoneId, lines }),

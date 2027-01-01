@@ -157,40 +157,26 @@ afterEach(() => {
   setLocale(originalLocale);
 });
 
-it("refreshes station routing after a confirmed send loses its preparation destination", async () => {
-  const routing = vi
+it("keeps a confirmed draft when no station can make its dish", async () => {
+  const submit = vi
     .fn()
-    .mockResolvedValueOnce({ sends: true, deadEnds: [], stations: [] })
-    .mockImplementation(async (_partyId: string, _draftId: string, ids: string[]) => ({
-      sends: true,
-      deadEnds: [
-        {
-          key: ids[0],
-          name: "Steak",
-          quantity: "1",
-          stationId: "grill",
-          stationName: "Grill",
-          why: "closed",
-        },
-      ],
-      stations: [{ id: "kitchen", name: "Kitchen", open: true }],
-    }));
-  const submit = vi.fn().mockRejectedValueOnce({ code: "station.no_replacement" });
-  const { el } = await mountApp({ askDraftDeadEnds: routing, submitDraft: submit });
+    .mockRejectedValueOnce({ code: "station.no_default", status: 409, dishes: "Steak" });
+  const { el } = await mountApp({ submitDraft: submit });
   await openTable(el);
   await addDish(el);
-  await vi.waitFor(() => expect(routing).toHaveBeenCalledOnce());
   await userEvent.click(
     tableOrder(el)!.shadowRoot!.querySelector<HTMLElement>('[data-draft-action="send-all"]')!,
   );
   await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
   await userEvent.click(dialog(el)!.shadowRoot!.querySelector<HTMLElement>("[data-none]")!);
-  await vi.waitFor(() => expect(routing).toHaveBeenCalledTimes(2));
+  await vi.waitFor(() =>
+    expect(appRefusal(el)?.textContent).toContain("No prep station can make Steak."),
+  );
   expect(dialog(el)).toBeNull();
   expect(draft(el).sending).toBe(false);
   expect(draft(el).lines).toHaveLength(1);
   expect(submit).toHaveBeenCalledOnce();
-  expect(tableOrder(el)!.shadowRoot!.querySelector("till-dead-ends-section")).not.toBeNull();
+  expect(tableOrder(el)!.shadowRoot!.querySelector("till-dead-ends-section")).toBeNull();
 });
 
 it.each(["product.unavailable", "product.variant_unavailable"])(

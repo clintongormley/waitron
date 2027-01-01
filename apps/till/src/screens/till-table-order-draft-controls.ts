@@ -101,7 +101,6 @@ export class TableOrderDraftControls {
     this.#watchedDraft?.stop();
     this.#draftEpoch++;
     this.drag.end();
-    this.#sources.dishes().resetAutomaticRouting();
     this.selecting.end();
     this.#sources.dishes().clearRows();
     this.move.close();
@@ -115,7 +114,6 @@ export class TableOrderDraftControls {
       stop: store.subscribe(() => {
         this.#draftEpoch++;
         this.drag.end();
-        this.#sources.dishes().cancelAutomaticRouting();
         if (store.sending) this.move.close();
         if (store.editsLocked) {
           this.move.close();

@@ -43,7 +43,7 @@ afterEach(() => {
   setLocale(previous);
 });
 
-const noDeadEnds = () => vi.fn().mockResolvedValue({ sends: false, deadEnds: [], stations: [] });
+const noDeadEnds = () => vi.fn().mockResolvedValue({ sends: false, stations: [] });
 
 async function counterApp(options: { offers?: ZoneOffers; api?: Record<string, unknown> } = {}) {
   const api = stubApi({
@@ -52,7 +52,7 @@ async function counterApp(options: { offers?: ZoneOffers; api?: Record<string, u
     listDefaultZoneOffers: vi.fn().mockResolvedValue(options.offers ?? tillChoice),
     recordSale: vi.fn().mockResolvedValue(invoiceOf("12.50")),
     parkOrder: vi.fn().mockResolvedValue({ id: "wo-1", orderNumber: 5 }),
-    askSaleDeadEnds: noDeadEnds(),
+    previewSale: noDeadEnds(),
     switchDining: vi.fn(async (_id: string, _dining: string, revision: number) => ({
       revision: revision + 1,
     })),
@@ -152,7 +152,7 @@ describe("a takeaway basket's custom item with no rate, before the customer pays
     expect(answers).toEqual([]);
     await cancelRates(el, dialog);
     expect(answers).toEqual([false]);
-    expect(api.askSaleDeadEnds).toHaveBeenCalledTimes(1);
+    expect(api.previewSale).toHaveBeenCalledTimes(1);
     expect(api.recordSale).not.toHaveBeenCalled();
     expect(counter().store.lines[0]!.custom).toEqual(cake);
 
@@ -161,8 +161,8 @@ describe("a takeaway basket's custom item with no rate, before the customer pays
     await chooseRates(el, await ratesReady(el), ["21.00"]);
     expect(answers).toEqual([false, true]);
     expect(ratesDialog(el)).toBeNull();
-    expect(api.askSaleDeadEnds).toHaveBeenCalledTimes(2);
-    expect(api.askSaleDeadEnds).toHaveBeenLastCalledWith(
+    expect(api.previewSale).toHaveBeenCalledTimes(2);
+    expect(api.previewSale).toHaveBeenLastCalledWith(
       expect.objectContaining({
         dining: "takeaway",
         lines: [{ custom: cake, quantity: "1", makeAt: null }],
@@ -243,7 +243,7 @@ describe("a takeaway basket's custom item with no rate, before the customer pays
     await flush(el);
     expect(ratesDialog(el)).toBeNull();
     expect(answers).toEqual([true, true]);
-    expect(api.askSaleDeadEnds).toHaveBeenCalledTimes(2);
+    expect(api.previewSale).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -354,11 +354,10 @@ describe("switching a saved order to takeaway with a custom item whose rate nobo
         .mockResolvedValueOnce({ revision: 3 });
       const lines = [{ ...storedCake, makeAt: "kitchen" }];
       const { el, api, counter } = await savedApp(switchDining, lines);
-      api.askSaleDeadEnds = vi.fn().mockResolvedValue({
+      api.previewSale = vi.fn().mockResolvedValue({
         sends: true,
         needsPreparation: true,
         numbered: false,
-        deadEnds: [],
         stations: [],
       });
       api.setWorkingOrderLabel = vi.fn().mockResolvedValue({ revision: 4 });
@@ -561,7 +560,7 @@ describe("a rate question whose basket was replaced before staff answered", () =
     await confirmDining(el);
     await chooseRates(el, await replacedWhileAsked(el, counter), ["10.00"]);
     expect(answers).toEqual([false]);
-    expect(api.askSaleDeadEnds).toHaveBeenCalledTimes(1);
+    expect(api.previewSale).toHaveBeenCalledTimes(1);
     expect(api.recordSale).not.toHaveBeenCalled();
     expect(counter().store.lines[0]!.custom).toEqual(wine);
   });

@@ -1,10 +1,10 @@
 import { expect, it, vi } from "vitest";
 import { TillApi } from "../api/client.js";
-import type { SaleDeadEndAnswer } from "../api/drafts-api.js";
+import type { SalePreview } from "../api/drafts-api.js";
 import type { TillProduct } from "../api/menu-api.js";
 import type { CounterPlacementOptions } from "../screens/till-counter-placement.js";
 import {
-  askCounterDeadEnds,
+  previewCounterOrder,
   counterSaleLines,
   readCounterLines,
   rereadDiscountedTotal,
@@ -28,22 +28,12 @@ const soup = { product: dish("soup", "Soup"), quantity: "1" };
 const chips = { product: dish("chips", "Chips"), quantity: "1" };
 const pie = { product: dish("pie", "Pie"), quantity: "1" };
 
-function unavailable(...dishes: [key: string, name: string][]): SaleDeadEndAnswer {
-  return {
-    sends: true,
-    needsPreparation: true,
-    numbered: false,
-    deadEnds: dishes.map(([key, name]) => ({
-      key,
-      name,
-      quantity: "1",
-      stationId: "pass",
-      stationName: "Pass",
-      why: "closed",
-    })),
-    stations: [],
-  };
-}
+const previewAnswer: SalePreview = {
+  sends: true,
+  needsPreparation: true,
+  numbered: false,
+  stations: [],
+};
 
 it("keeps a saved dish's old menu version out of Pay and Send requests", () => {
   const store = new WorkingOrderStore();
@@ -61,50 +51,33 @@ it("keeps a saved dish's old menu version out of Pay and Send requests", () => {
   expect(store.lines[0]!.product.menuVersionId).toBe("old");
 });
 
-it.each([
-  {
-    removed: ["0", "2"],
-    answer: unavailable(["0", "Soup"], ["2", "Pie"]),
-    left: ["Bread", "Chips"],
-    canSend: true,
-  },
-  {
-    removed: ["0", "1", "2"],
-    answer: unavailable(["0", "Soup"], ["1", "Chips"], ["2", "Pie"]),
-    left: ["Bread"],
-    canSend: false,
-  },
-])(
-  "keeps only the dishes staff did not remove from a new round ($left)",
-  async ({ removed, answer, left, canSend }) => {
-    const store = new WorkingOrderStore();
-    store.loadFrom("order", [bread, soup, chips, pie]);
-    const api = new TillApi();
-    const preview = vi.spyOn(api, "askSaleDeadEnds").mockResolvedValue(answer);
+it("previews only additions to a closed order and keeps the full round", async () => {
+  const store = new WorkingOrderStore();
+  store.loadFrom("order", [bread, soup, chips, pie]);
+  const api = new TillApi();
+  const preview = vi.spyOn(api, "previewSale").mockResolvedValue(previewAnswer);
 
-    const closedOrder = { zoneId: "counter", occurrenceKey: "early" };
-    const result = await askCounterDeadEnds(api, store, "counter", {
-      step: "edit",
-      closedOrder,
-      proceedWithoutAnswer: false,
-      clearInactiveChoices: false,
-      open: async () => ({ choices: {}, removed }),
-    });
+  const closedOrder = { zoneId: "counter", occurrenceKey: "early" };
+  const result = await previewCounterOrder(api, store, "counter", {
+    step: "edit",
+    closedOrder,
+    proceedWithoutAnswer: false,
+    clearInactiveChoices: false,
+  });
 
-    expect(preview).toHaveBeenCalledExactlyOnceWith(
-      [
-        { menuItemId: "soup", quantity: "1", makeAt: null },
-        { menuItemId: "chips", quantity: "1", makeAt: null },
-        { menuItemId: "pie", quantity: "1", makeAt: null },
-      ],
-      "order",
-      closedOrder,
-    );
-    expect(store.lines.map(({ product }) => product.name)).toEqual(left);
-    expect(store.lines[0]?.workingOrderLineId).toBe("sent-bread");
-    expect(result).toBe(canSend);
-  },
-);
+  expect(preview).toHaveBeenCalledExactlyOnceWith(
+    [
+      { menuItemId: "soup", quantity: "1", makeAt: null },
+      { menuItemId: "chips", quantity: "1", makeAt: null },
+      { menuItemId: "pie", quantity: "1", makeAt: null },
+    ],
+    "order",
+    closedOrder,
+  );
+  expect(store.lines.map(({ product }) => product.name)).toEqual(["Bread", "Soup", "Chips", "Pie"]);
+  expect(store.lines[0]?.workingOrderLineId).toBe("sent-bread");
+  expect(result).toBe(true);
+});
 
 it.each([true, false])(
   "returns the caller's choice when a routing preview never answers (%s)",
@@ -114,18 +87,15 @@ it.each([true, false])(
       const store = new WorkingOrderStore();
       store.loadFrom("order", [bread, soup]);
       const api = new TillApi();
-      vi.spyOn(api, "askSaleDeadEnds").mockReturnValue(new Promise(() => {}));
-      const open = vi.fn(async () => null);
-      const result = askCounterDeadEnds(api, store, "counter", {
+      vi.spyOn(api, "previewSale").mockReturnValue(new Promise(() => {}));
+      const result = previewCounterOrder(api, store, "counter", {
         step: "edit",
         proceedWithoutAnswer,
         clearInactiveChoices: false,
-        open,
       });
 
       await vi.advanceTimersByTimeAsync(3_000);
       await expect(result).resolves.toBe(proceedWithoutAnswer);
-      expect(open).not.toHaveBeenCalled();
       expect(store.lines.map(({ product }) => product.name)).toEqual(["Bread", "Soup"]);
     } finally {
       vi.useRealTimers();
@@ -137,22 +107,19 @@ it("discards a routing answer for the previous opening of the same order", async
   const store = new WorkingOrderStore();
   store.loadFrom("order", [bread, soup]);
   const api = new TillApi();
-  let answer!: (result: SaleDeadEndAnswer) => void;
-  const pending = new Promise<SaleDeadEndAnswer>((resolve) => (answer = resolve));
-  vi.spyOn(api, "askSaleDeadEnds").mockReturnValue(pending);
-  const open = vi.fn(async () => ({ choices: {}, removed: ["0"] }));
-  const result = askCounterDeadEnds(api, store, "counter", {
+  let answer!: (result: SalePreview) => void;
+  const pending = new Promise<SalePreview>((resolve) => (answer = resolve));
+  vi.spyOn(api, "previewSale").mockReturnValue(pending);
+  const result = previewCounterOrder(api, store, "counter", {
     step: "edit",
     proceedWithoutAnswer: true,
     clearInactiveChoices: false,
-    open,
   });
 
   store.loadFrom("order", [bread, pie]);
-  answer(unavailable(["0", "Soup"]));
+  answer(previewAnswer);
 
   await expect(result).resolves.toBe(false);
-  expect(open).not.toHaveBeenCalled();
   expect(store.lines.map(({ product }) => product.name)).toEqual(["Bread", "Pie"]);
 });
 
@@ -193,25 +160,23 @@ it.each([
     unplaced: true,
   },
 ])(
-  "checks collection before station choices for $needsPreparation / $numbered / $label / $first / $unplaced",
+  "checks collection for $needsPreparation / $numbered / $label / $first / $unplaced",
   async ({ needsPreparation, numbered, label, askName, first, unplaced }) => {
     const store = new WorkingOrderStore();
     store.loadFrom("order", [bread, soup], label);
     store.unplaced = unplaced ?? false;
     const api = new TillApi();
-    vi.spyOn(api, "askSaleDeadEnds").mockResolvedValue({
-      ...unavailable(["0", "Soup"]),
+    vi.spyOn(api, "previewSale").mockResolvedValue({
+      ...previewAnswer,
       needsPreparation,
       numbered,
     });
-    const open = vi.fn(async () => null);
     const check = vi.fn(async () => false);
     expect(
-      await askCounterDeadEnds(api, store, "counter", {
+      await previewCounterOrder(api, store, "counter", {
         step: first ? "place" : "edit",
         proceedWithoutAnswer: true,
         clearInactiveChoices: false,
-        open,
         check,
       }),
     ).toBe(false);
@@ -221,7 +186,6 @@ it.each([
       needsPreparation,
       marked: [],
     });
-    expect(open).not.toHaveBeenCalled();
   },
 );
 
@@ -232,13 +196,12 @@ it("still asks about marked dishes without asking for a name when the preview ti
     const lateSoup = { ...soup, endedPeriod: { menuId: "lunch", periodName: "Lunch" } };
     store.loadFrom("order", [bread, lateSoup]);
     const api = new TillApi();
-    vi.spyOn(api, "askSaleDeadEnds").mockReturnValue(new Promise(() => {}));
+    vi.spyOn(api, "previewSale").mockReturnValue(new Promise(() => {}));
     const check = vi.fn(async () => false);
-    const result = askCounterDeadEnds(api, store, "counter", {
+    const result = previewCounterOrder(api, store, "counter", {
       step: "pay",
       proceedWithoutAnswer: true,
       clearInactiveChoices: false,
-      open: async () => null,
       check,
     });
     await vi.advanceTimersByTimeAsync(3000);
@@ -258,13 +221,12 @@ it("stops Pay if the same order was reopened during the read", async () => {
   const store = new WorkingOrderStore();
   store.loadFrom("order", [soup]);
   const api = new TillApi();
-  vi.spyOn(api, "askSaleDeadEnds").mockResolvedValue(unavailable());
+  vi.spyOn(api, "previewSale").mockResolvedValue(previewAnswer);
   const check = vi.fn(async () => true);
-  const paying = askCounterDeadEnds(api, store, "counter", {
+  const paying = previewCounterOrder(api, store, "counter", {
     step: "pay",
     proceedWithoutAnswer: true,
     clearInactiveChoices: false,
-    open: async () => null,
     check,
   });
   store.loadFrom("order", [pie]);
@@ -272,32 +234,32 @@ it("stops Pay if the same order was reopened during the read", async () => {
   expect(check).not.toHaveBeenCalled();
 });
 
-it("checks Pay once against the remaining dishes and their chosen stations", async () => {
+it("checks Pay once with the full basket and its allergy preview", async () => {
   const store = new WorkingOrderStore();
   store.loadFrom("order", [soup, pie]);
   const api = new TillApi();
-  const preview = vi
-    .spyOn(api, "askSaleDeadEnds")
-    .mockResolvedValueOnce({
-      ...unavailable(["0", "Soup"], ["1", "Pie"]),
-      allergy: { snapshot: null, dishes: [] },
-    })
-    .mockResolvedValueOnce({ ...unavailable(), needsPreparation: false });
+  const preview = vi.spyOn(api, "previewSale").mockResolvedValueOnce({
+    ...previewAnswer,
+    allergy: { snapshot: null, dishes: [] },
+  });
   const check = vi.fn(async () => true);
   expect(
-    await askCounterDeadEnds(api, store, "counter", {
+    await previewCounterOrder(api, store, "counter", {
       step: "pay",
       proceedWithoutAnswer: true,
       clearInactiveChoices: false,
       check,
-      open: async () => ({ removed: ["0"], choices: { "1": "here" } }),
     }),
   ).toBe(true);
-  expect(preview.mock.calls[1]?.[0]).toMatchObject({
-    lines: [{ menuItemId: "pie", makeAt: "here" }],
+  expect(preview).toHaveBeenCalledOnce();
+  expect(preview.mock.calls[0]?.[0]).toMatchObject({
+    lines: [
+      { menuItemId: "soup", makeAt: null },
+      { menuItemId: "pie", makeAt: null },
+    ],
   });
   expect(check).toHaveBeenCalledExactlyOnceWith(
-    expect.objectContaining({ needsPreparation: false, allergy: undefined }),
+    expect.objectContaining({ needsPreparation: true, allergy: { snapshot: null, dishes: [] } }),
   );
 });
 
