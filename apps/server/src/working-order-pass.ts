@@ -1,6 +1,3 @@
-import { collectionCounterNames } from "./collection-counter-names.js";
-import { readHeldAllergies } from "./kitchen-allergy.js";
-import { kitchenPhase } from "./kitchen-phase.js";
 import {
   type Transaction,
   ticketItems,
@@ -19,30 +16,24 @@ import {
   type DietProfile,
   type StationThresholds,
   type TimingBand,
-  kitchenPresentationName,
   thousandthsToDecimal,
   classifyBand,
   partyTablesName,
 } from "@waitron/shared";
 import { type SQL, sql, eq, and } from "drizzle-orm";
-import { readFormerNumbers } from "./former-numbers.js";
-import { firedQuantity, liveKitchenDish } from "./kitchen-ticket-state.js";
-import { VENUE_SERVICE } from "./modules.js";
-import { readGroupNumberLabels } from "./order-group-records.js";
-import { readOrderKitchenNotes } from "./order-kitchen-note.js";
+import { liveKitchenDish } from "./kitchen-ticket-state.js";
 import type { PassRow } from "./pass-card.js";
 import {
   type QueueModifier,
   type QueueCrossRef,
   type QueueGroup,
-  queueGroupColumns,
-  readQueueSubItems,
-  queueGroup,
+  kitchenItemColumns,
+  readKitchenItems,
   optional,
   minutesSince,
 } from "./working-order-station-queue.js";
 import type { TicketState } from "./kitchen-ticket-state.js";
-import { readStaffUnitNames, unitCode, type StaffUnit } from "./staff-unit-names.js";
+import type { StaffUnit } from "./staff-unit-names.js";
 
 /** One item on the cross-station expo board. */
 export interface ExpoItem {
@@ -89,44 +80,14 @@ export async function readPassRows(
 ): Promise<PassRowRead[]> {
   const rows = await tx
     .select({
-      itemId: ticketItems.id,
-      lineId: ticketItems.workingOrderLineId,
-      stationId: ticketItems.stationId,
-      state: ticketItems.state,
-      firedAt: ticketItems.firedAt,
+      ...kitchenItemColumns,
       moveCount: ticketItems.moveCount,
-      requestedAt: ticketItems.requestedAt,
-      readyAt: ticketItems.readyAt,
-      passControlled: ticketItems.passControlled,
       stationChosenAt: ticketItems.stationChosenAt,
       stationRetainedAtRelease: ticketItems.stationRetainedAtRelease,
       makeAtStationId: workingOrderLines.makeAtStationId,
       parentLineId: workingOrderLines.parentLineId,
-      note: ticketItems.note,
-      name: workingOrderLines.name,
-      kitchenName: workingOrderLines.kitchenName,
-      variantName: workingOrderLines.variantName,
-      variantKitchenName: workingOrderLines.variantKitchenName,
-      optionSnapshots: workingOrderLines.optionSnapshots,
-      quantity: sql<number>`${firedQuantity} - ${workingOrderLines.servedQuantity}`,
-      unitName: workingOrderLines.unitName,
-      hardwareUnit: workingOrderLines.hardwareUnit,
-      unitPrecision: workingOrderLines.unitPrecision,
-      lineNo: workingOrderLines.lineNo,
       stationName: kitchenStations.name,
-      // Per item, not per order: one order's items can span stations with different thresholds.
-      queuedAt: ticketItems.queuedAt,
-      warmAfterMinutes: kitchenStations.warmAfterMinutes,
-      overdueAfterMinutes: kitchenStations.overdueAfterMinutes,
-      forgottenAfterMinutes: kitchenStations.forgottenAfterMinutes,
-      courseId: ticketItems.courseId,
-      courseName: kitchenCourses.name,
-      courseDisplayOrder: kitchenCourses.displayOrder,
-      orderId: workingOrders.id,
-      orderNumber: workingOrders.orderNumber,
       openedAt: workingOrders.openedAt,
-      dining: workingOrders.dining,
-      ...queueGroupColumns,
       groupRequestKind: orderGroups.requestKind,
       groupCreatedAt: orderGroups.createdAt,
       partyFirstGroupAt: sql<string | null>`(
@@ -154,82 +115,25 @@ export async function readPassRows(
       ticketItems.id,
     );
 
-  const allergies = await VENUE_SERVICE.readTicketAllergies(
-    tx,
-    rows.map((row) => row.itemId),
-  );
-  const numberLabels = await readGroupNumberLabels(
-    tx,
-    rows.flatMap((row) => (row.groupPartyId === null ? [] : [row.groupPartyId])),
-  );
-  const { modifiersByParent, crossRefsByLine, asServedByParent } = await readQueueSubItems(
-    tx,
-    rows.map((row) => row.lineId),
-  );
-  const soldInEach = await VENUE_SERVICE.readLinesSoldInEach(
-    tx,
-    rows.map((row) => row.lineId),
-  );
-  const unitNames = await readStaffUnitNames(
-    tx,
-    rows.map((row) => row.lineId),
-  );
-  const former = await readFormerNumbers(
-    tx,
-    rows.map((row) => row.orderId),
-  );
-  const kitchenNotes = await readOrderKitchenNotes(
-    tx,
-    rows.map((row) => row.orderId),
-  );
-  const heldAllergies = await readHeldAllergies(
-    tx,
-    rows.filter((row) => kitchenPhase(row) === "held").map((row) => row.orderId),
-    kitchenNotes,
-  );
-
   const ids = [...new Set(rows.map((row) => row.orderId))];
-  const counters = await collectionCounterNames(tx, ids);
+  const { dish, kitchenNotes, heldAllergies, former, counters } = await readKitchenItems(
+    tx,
+    rows,
+    ids,
+  );
   const places = await readOrderPlaces(tx, ids, {
     withShortNames,
   });
 
   return rows.map((row) => {
     const place = places.get(row.orderId)!;
-    const thresholds: StationThresholds = {
-      warmAfterMinutes: row.warmAfterMinutes,
-      overdueAfterMinutes: row.overdueAfterMinutes,
-      forgottenAfterMinutes: row.forgottenAfterMinutes,
-    };
-    const group = queueGroup(row, numberLabels);
+    const { item: details, group, thresholds, course } = dish(row);
     const ageFrom =
       row.firedAt === null && row.requestedAt !== null ? row.requestedAt : row.queuedAt;
     const item: ExpoItem = {
-      id: row.itemId,
-      allergy: allergies.get(row.itemId)?.originalBlock ?? null,
-      name: kitchenPresentationName(row),
-      optionSnapshots: row.optionSnapshots,
+      ...details,
       qty: thousandthsToDecimal(row.quantity),
-      unitName: unitNames.get(row.lineId) ?? row.unitName,
-      ...unitCode(row.hardwareUnit),
-      unitPrecision: row.unitPrecision,
-      soldInEach: soldInEach.has(row.lineId),
       stationName: row.stationName,
-      state: row.state,
-      firedAt: row.firedAt,
-      note: row.note,
-      modifiers: modifiersByParent.get(row.lineId) ?? [],
-      ...optional("crossRefs", crossRefsByLine.get(row.lineId)),
-      asServed: asServedByParent.get(row.lineId)?.asServed ?? {
-        allergens: {},
-        pending: true,
-      },
-      asServedDiet: asServedByParent.get(row.lineId)?.asServedDiet ?? {
-        vegan: "unknown",
-        vegetarian: "unknown",
-        contains: [],
-      },
-      queuedAt: row.queuedAt,
       ...optional("group", group),
       thresholds,
       // Rounded to the whole minute first, as in `listStationQueue`. A Requested dish's
@@ -244,10 +148,7 @@ export async function readPassRows(
       stationId: row.stationId,
       partyId: row.partyId,
       partyRevision: row.partyRevision,
-      course:
-        row.courseId === null
-          ? null
-          : { id: row.courseId, name: row.courseName!, displayOrder: row.courseDisplayOrder! },
+      course,
       group:
         group === undefined
           ? null
