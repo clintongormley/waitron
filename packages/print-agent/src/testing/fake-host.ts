@@ -1,3 +1,4 @@
+import { PAGE_RENEW_INTERVAL_MS, PAGE_RENEW_SETTLE_MS } from "../agent.js";
 import type {
   AgentConfig,
   AgentStatus,
@@ -90,6 +91,8 @@ export function fakeHost(
     sleep:
       overrides.sleep ??
       (async (ms) => {
+        if (ms === PAGE_RENEW_INTERVAL_MS || ms === PAGE_RENEW_SETTLE_MS)
+          return new Promise<void>(() => {});
         sleeps.push(ms);
       }),
     log: { info: line("info"), warn: line("warn"), error: line("error") },

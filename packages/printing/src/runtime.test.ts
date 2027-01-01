@@ -10,6 +10,7 @@ import {
   claimPrintJobs,
   MAX_DELIVERY_ATTEMPTS,
   PRINT_JOB_LEASE_MS,
+  renewPrintJob,
   reportPrintJob,
 } from "./runtime.js";
 import { createPrinter } from "./printers.js";
@@ -253,6 +254,33 @@ describe("runAgentOnce (pull → push → report)", () => {
       expect(result).toEqual({ claimed: 1, delivered: 1, failed: 0 });
       expect(sink.written).toEqual([{ printerId, bytes: new Uint8Array([7]) }]);
       expect((await jobRow(tx, jobId)).status).toBe("done");
+    });
+  });
+
+  it("only renews the current agent's live document and never a drawer", async () => {
+    await setup();
+    const agent = await seedAgent();
+    const other = await seedAgent("Other");
+    await withTransaction(suite.db, async (tx) => {
+      const printer = await seedPrinter(tx);
+      const { jobId } = await enqueuePrintJob(tx, printer, new Uint8Array([1]), null);
+      const { jobId: drawer } = await enqueuePrintJob(tx, printer, esc().kick().bytes(), null, {
+        kind: "drawer",
+      });
+      const start = Date.now();
+      const renew = (id: string, who: string, ms: number) =>
+        renewPrintJob(tx, id, who, new Date(start + ms));
+      await tx
+        .update(printJobs)
+        .set({ status: "printing", claimedBy: agent, claimedAt: new Date(start).toISOString() });
+      expect(await renew(drawer, agent, 1000)).toBe(false);
+      expect(await renew(jobId, other, 1000)).toBe(false);
+      expect(await renew(jobId, agent, -60_001)).toBe(false);
+      expect(await renew(jobId, agent, 60_000)).toBe(false);
+      expect(await renew(jobId, agent, 59_999)).toBe(true);
+      expect(await renew(jobId, agent, 80_000)).toBe(true);
+      await reportPrintJob(tx, { agentId: agent, jobId, outcome: { status: "done" } });
+      expect(await renew(jobId, agent, 81_000)).toBe(false);
     });
   });
 

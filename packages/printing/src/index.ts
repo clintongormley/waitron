@@ -62,6 +62,7 @@ export {
   PULL_BATCH_LIMIT,
   claimPrintJobs,
   endKitchenPaperBefore,
+  renewPrintJob,
   reportPrintJob,
 } from "./runtime.js";
 export {

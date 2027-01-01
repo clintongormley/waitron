@@ -14,6 +14,7 @@ import {
   type PageHold,
   type PageJob,
   type PageJobOutcome,
+  type Result,
   type WireJob,
 } from "./client.js";
 import type {
@@ -267,6 +268,8 @@ export function createAgent(opts: AgentOptions): Agent {
     current: string,
     aliveAt: number,
   ): Promise<boolean> {
+    const held = { aliveAt };
+    const finish = keepClaim(job.id, held, () => client.renewJob(current, token, job.id));
     let outcome: JobOutcome;
     let failed = false;
     try {
@@ -285,9 +288,11 @@ export function createAgent(opts: AgentOptions): Agent {
       if (reportServer?.token === token)
         status = { ...status, lastError: diagnostic ?? "transport_failed" };
       failed = true;
+    } finally {
+      await finish();
     }
     if (job.invoiceClaim !== undefined) outcome = { ...outcome, invoiceClaim: job.invoiceClaim };
-    await sendReport(current, token, { page: false, id: job.id, outcome, aliveAt });
+    await sendReport(current, token, { page: false, id: job.id, outcome, aliveAt: held.aliveAt });
     return failed;
   }
 
@@ -460,31 +465,45 @@ export function createAgent(opts: AgentOptions): Agent {
   // A page job's log line carries at most the job's id and a failure's `kind`: a failure's `detail`
   // and a thrown message can carry a server's or a socket's own words.
 
-  /** Renews until `ended` is set; a lost claim aborts `lost`. */
-  async function keepClaim(
-    url: string,
-    token: string,
-    held: HeldClaim,
-    ended: { now: boolean; signal: Promise<void> },
-    lost: AbortController,
-  ): Promise<void> {
-    for (;;) {
-      await Promise.race([host.sleep(PAGE_RENEW_INTERVAL_MS), ended.signal]);
-      if (ended.now) return;
-      const renewed = await client.renewPageJob(url, token, held.job, held.hold);
-      if (renewed.ok) {
-        held.aliveAt = steady();
-      } else {
-        if (renewed.failure.kind === "claim_lost") {
-          lost.abort();
+  // Only an office page can be cancelled. A receipt write still reports its outcome after claim loss.
+  function keepClaim(
+    id: string,
+    held: { aliveAt: number },
+    renew: () => Promise<Result<void>>,
+    lost?: AbortController,
+  ) {
+    let end!: () => void;
+    const ended = new Promise<void>((resolve) => {
+      end = resolve;
+    });
+    let finished = false;
+    const label = lost ? "page job" : "print job";
+    async function loop() {
+      for (;;) {
+        await Promise.race([host.sleep(PAGE_RENEW_INTERVAL_MS), ended]);
+        if (finished) return;
+        const renewed = await renew();
+        if (renewed.ok) held.aliveAt = steady();
+        else if (renewed.failure.kind === "claim_lost") {
+          lost?.abort();
           return;
+        } else {
+          host.log.warn(`${label} renewal failed`, { job: id, failure: renewed.failure.kind });
         }
-        host.log.warn("page job renewal failed", {
-          job: held.job.id,
-          failure: renewed.failure.kind,
-        });
       }
     }
+    const renewing = loop().catch(() => {
+      try {
+        host.log.warn(`${label} renewal stopped`, { job: id });
+      } catch {
+        // A throw here would skip the report.
+      }
+    });
+    return async () => {
+      finished = true;
+      end();
+      await Promise.race([renewing, host.sleep(PAGE_RENEW_SETTLE_MS).catch(() => undefined)]);
+    };
   }
 
   async function printClaimed(
@@ -495,15 +514,12 @@ export function createAgent(opts: AgentOptions): Agent {
   ): Promise<PageJobOutcome> {
     const { job } = held;
     const lost = new AbortController();
-    let end!: () => void;
-    const ended = { now: false, signal: new Promise<void>((resolve) => (end = resolve)) };
-    const renewing = keepClaim(url, token, held, ended, lost).catch(() => {
-      try {
-        host.log.warn("page job renewal stopped", { job: job.id });
-      } catch {
-        // A throw here would skip the report.
-      }
-    });
+    const finish = keepClaim(
+      job.id,
+      held,
+      () => client.renewPageJob(url, token, job, held.hold),
+      lost,
+    );
     try {
       const document = await client.fetchPageDocument(url, token, job);
       // A claim lost before printing prints nothing, so the printer was never sent anything.
@@ -524,9 +540,7 @@ export function createAgent(opts: AgentOptions): Agent {
         return UNCERTAIN;
       }
     } finally {
-      ended.now = true;
-      end();
-      await Promise.race([renewing, host.sleep(PAGE_RENEW_SETTLE_MS).catch(() => undefined)]);
+      await finish();
     }
   }
 

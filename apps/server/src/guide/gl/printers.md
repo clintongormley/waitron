@@ -203,6 +203,10 @@ Se a cola indica que se imprimiu unha factura A4, **Volve imprimir** envía unha
 a calquera impresora de tíckets ou A4 activa. Se fallou a impresión ou a cola indica
 **Pode que se imprimise**, comproba a impresora e usa **Pedidos** para volver enviar a factura.
 
+Mentres o axente de impresión envía unha factura completa a unha impresora de tíckets, non podes
+volver imprimila nin repetir o envío. Se se acaba o papel, pon un rolo novo e deixa que remate o
+traballo.
+
 Se un traballo A4 figura **En espera** por falta de papel, engade papel e deixa que remate.
 Na táboa ampla da lapela **Impresoras**, consulta **Último envío** para saber cando se enviou
 o último traballo a cada impresora. Abre **Personaliza as columnas** para engadir

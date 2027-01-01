@@ -91,7 +91,7 @@ export type Failure =
   | { kind: "rate_limited" } // 429 — window flood OR pending cap; both mean back off
   | { kind: "pairing_closed" } // 403 — the venue's pairing window is shut
   | { kind: "refused" } // self-enrol only — the box's OWN server said no (any non-2xx); NOT a pairing event
-  | { kind: "claim_lost" } // page jobs only — 409 `invoice_delivery.claim_lost`; final
+  | { kind: "claim_lost" } // 409 `invoice_delivery.claim_lost`; final
   | { kind: "bad_reply"; detail: string };
 
 export type Result<T> = { ok: true; value: T } | { ok: false; failure: Failure };
@@ -192,6 +192,7 @@ export interface AgentClient {
     inventory: AgentInventory,
     signal?: AbortSignal,
   ): Promise<Result<PullReply>>;
+  renewJob(url: string, token: string, jobId: string): Promise<Result<void>>;
   report(url: string, token: string, jobId: string, outcome: JobOutcome): Promise<Result<void>>;
   /** `null` when no A4 job is waiting for this agent. */
   claimPageJob(url: string, token: string): Promise<Result<PageJob | null>>;
@@ -633,6 +634,17 @@ export function createClient(opts: {
         },
         parsePullReply,
       );
+    },
+    async renewJob(url, token, jobId) {
+      const result = await foldFetch(
+        opts.fetch,
+        `${url}/print-api/agent/jobs/${jobId}/renew`,
+        timeoutMs,
+        { method: "POST", headers: { authorization: `Bearer ${token}` } },
+        parseVoid,
+        claimLost,
+      );
+      return result.ok ? { ok: true, value: undefined } : result;
     },
     async report(url, token, jobId, outcome) {
       const result = await foldFetch(

@@ -1,5 +1,6 @@
 import "./errors.js";
 import { withTransaction, printAgents } from "@waitron/db";
+import { renewPrintJob } from "@waitron/printing";
 import { routableServers } from "@waitron/membership";
 import {
   isPrintSendFailureCode,
@@ -310,6 +311,18 @@ export function mountPrintAgentRoutes(
         ...(networkProbes.length ? { networkProbes } : {}),
         ...(commands.length ? { bluetoothCommands: commands } : {}),
       });
+    }),
+  );
+
+  app.post("/print-api/agent/jobs/:id/renew", (c) =>
+    run(c, log, async () => {
+      const { agentId } = await requireAgent({ db: deps.db }, c);
+      const jobId = requireUuidParam(c.req.param("id"), "PrintJobId");
+      const renewed = await withTransaction(deps.db, (tx) =>
+        renewPrintJob(tx, jobId, agentId, deps.now?.() ?? new Date()),
+      );
+      if (!renewed) throw new AppError("invoice_delivery.claim_lost", {});
+      return c.body(null, 204);
     }),
   );
 

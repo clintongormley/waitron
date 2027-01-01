@@ -94,6 +94,7 @@ function client(over: Partial<AgentClient> = {}): AgentClient {
     report: vi.fn(async () => okR(undefined)),
     claimPageJob: vi.fn(async () => okR<PageJob | null>(null)),
     fetchPageDocument: vi.fn(async () => okR(new Uint8Array([0x25, 0x50]))),
+    renewJob: renewer(),
     renewPageJob: renewer(),
     reportPageJob: vi.fn(async () => okR(undefined)),
     ...over,
@@ -4036,6 +4037,83 @@ describe("createAgent — A4 page jobs", () => {
     });
     return { host, renewals, others, sleeps };
   }
+
+  it.each(["done", "failed", "lost"])(
+    "renews during lookup and writing, stops on %s and reports",
+    async (end) => {
+      const lookup = deferred();
+      const writing = deferred();
+      const { host, renewals, sleeps } = pageHost(undefined, {
+        resolve: async (job) => {
+          await lookup.promise;
+          return fakeHost().resolve(job);
+        },
+        transport: {
+          send: async () => {
+            await writing.promise;
+            if (end === "failed") throw new Error("offline");
+          },
+        },
+      });
+      const c = client({
+        pullJobs: vi.fn().mockResolvedValue(pull([receipt("kitchen")])),
+        renewJob: renewer([
+          okR(undefined),
+          end === "lost" ? failR({ kind: "claim_lost" }) : okR(undefined),
+        ]),
+      });
+      const sending = createAgent({ host, client: c }).runOnce();
+      await settle();
+      expect(sleeps).toEqual([20_000]);
+      renewals[0]!.resolve();
+      await settle();
+      lookup.resolve();
+      await settle();
+      expect(sleeps).toEqual([20_000, 20_000]);
+      renewals[1]!.resolve();
+      await settle();
+      expect(c.renewJob).toHaveBeenNthCalledWith(1, A, "a1.s", "kitchen");
+      expect(c.renewJob).toHaveBeenNthCalledWith(2, A, "a1.s", "kitchen");
+      expect(renewals).toHaveLength(end === "lost" ? 2 : 3);
+      writing.resolve();
+      await sending;
+      renewals[2]?.resolve();
+      await settle();
+      expect(c.renewJob).toHaveBeenCalledTimes(2);
+      expect(c.report).toHaveBeenCalledWith(
+        A,
+        "a1.s",
+        "kitchen",
+        expect.objectContaining({ status: end === "failed" ? "failed" : "done" }),
+      );
+    },
+  );
+
+  it("retries the result for two minutes from the last successful ticket renewal", async () => {
+    let clock = 0;
+    const writing = deferred();
+    const { host, renewals } = pageHost(undefined, { transport: { send: () => writing.promise } });
+    const c = client({ renewJob: renewer([okR(undefined), failR({ kind: "rate_limited" })]) });
+    vi.mocked(c.pullJobs).mockResolvedValueOnce(pull([receipt("kitchen")]));
+    vi.mocked(c.report).mockResolvedValue(failR({ kind: "rate_limited" }));
+    const agent = createAgent({ host, client: c, steady: () => clock });
+    const sending = agent.runOnce();
+    await settle();
+    clock = 20_000;
+    renewals[0]!.resolve();
+    await settle();
+    clock = 40_000;
+    renewals[1]!.resolve();
+    await settle();
+    writing.resolve();
+    await sending;
+    clock = 140_000;
+    await agent.runOnce();
+    expect(c.report).toHaveBeenCalledTimes(2);
+    clock++;
+    await agent.runOnce();
+    expect(c.report).toHaveBeenCalledTimes(2);
+  });
 
   it("reports a failed write and frees only its printer while the office page goes through", async () => {
     const kitchen = deferred();
