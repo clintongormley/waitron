@@ -119,13 +119,14 @@ export async function seedDemoRestaurant(
     await seedFloor(tx, { locale, departmentTradingNames, dataSet, menuIds, deliListed });
     await giveKitchenDisplaysThePass(tx);
     await letWaitersDeferPayment(tx);
-    const staffIds = await seedStaff(tx, { dataSet, locale });
+    const { staffIds, shiftRoles } = await seedStaff(tx, { dataSet, locale });
     const [administrator] = await listAdminHolders(tx);
     if (administrator === undefined) throw new Error("seedDemoRestaurant: no administrator");
     await seedWork(
       tx,
       dataSet,
       staffIds,
+      shiftRoles,
       venue.nodeId,
       locale,
       administrator.id,

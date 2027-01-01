@@ -1,3 +1,4 @@
+import { DEMO_JOB_ROLE_NAMES } from "@waitron/provisioning";
 import { afterEach, expect, it, vi } from "vitest";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -28,6 +29,7 @@ const suite = useVenueDb({
 });
 afterEach(() => vi.useRealTimers());
 
+const localeFor = (today: string) => (today === "2027-01-03" ? "es" : "en");
 async function demo(today: string, country: "ES" | "GB" = "ES", dataSet = CASA_DELGADO_ES) {
   vi.useFakeTimers({ toFake: ["Date"], now: new Date(today + "T12:00:00Z") });
   const venue = await createDemoVenueProvisioner(() => suite.db, {
@@ -39,7 +41,7 @@ async function demo(today: string, country: "ES" | "GB" = "ES", dataSet = CASA_D
   const identity = getCountryPack("ES")!.demo!;
   await seedDemoRestaurant(suite.db, {
     venue,
-    locale: "en",
+    locale: localeFor(today),
     salesDays: 0,
     departmentTradingNames: identity.departmentTradingNames,
     dataSet,
@@ -60,7 +62,11 @@ for (const [today, start, draft] of [
     async () => {
       const venue = await demo(today);
       const { profiles, contracts } = await readWorkRules(suite.db);
-      expect(profiles.map((p) => p.name).sort()).toEqual(["Floor", "Kitchen"]);
+      expect(profiles.map((p) => p.name).sort()).toEqual(
+        localeFor(today) === "en"
+          ? ["Floor", "Kitchen"]
+          : CASA_DELGADO_ES.work!.profiles.map((p) => p.name.es).sort(),
+      );
       expect(contracts).toHaveLength(4);
       const people = suite.db.all<{ id: string; email: string }>(sql`select id,email from persons`);
       const ids = CASA_DELGADO_ES.staff.map(
@@ -143,6 +149,15 @@ for (const [today, start, draft] of [
         ),
       ).toEqual([{ last: new Date(Date.parse(draft) - 86400000).toISOString().slice(0, 10) }]);
       const week = await withTransaction(suite.db, (tx) => readRotaWeek(tx, draft));
+      const jobs = ["Manager on duty", "Waiter", "Waiter", "Kitchen", "Kitchen"] as const;
+      for (const [index, job] of jobs.entries()) {
+        const name = localeFor(today) === "es" ? DEMO_JOB_ROLE_NAMES[job].es : job;
+        const role = week.staffRoles.find((r) => r.name === name)!;
+        const assignments = week.shifts.filter((s) => s.personId === ids[index]);
+        expect(new Set(assignments.map((s) => [s.area?.kind, s.staffRoleId].join("/")))).toEqual(
+          new Set([(job === "Kitchen" ? "station" : "department") + "/" + role.id]),
+        );
+      }
       if (today === "2027-03-17") {
         const leaveWeek = await withTransaction(suite.db, (tx) => readRotaWeek(tx, "2027-03-01"));
         expect(
