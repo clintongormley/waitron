@@ -88,7 +88,6 @@ export const galicianProductDialogs = {
   "units.create": "Engade unha unidade",
   "units.edit": "Edita a unidade",
   "units.for_guests": "Nos tíckets e na carta",
-  "units.for_guests_hint": "Deixa un idioma en branco para usar o nome interno.",
   "units.for_staff": "Para o persoal",
   "units.measure": "Véndese por peso ou volume",
   "units.measure_hint":

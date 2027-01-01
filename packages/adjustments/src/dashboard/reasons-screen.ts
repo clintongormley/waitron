@@ -1308,7 +1308,7 @@ export class AdjustmentReasonsScreen extends LitElement {
         <legend>${t("adjustments.field.names")}</legend>
         <wt-input
           name=${`names-${language}`}
-          label=${tf("adjustments.field.name_in", { language: languageName(language) })}
+          label=${`${t("adjustments.field.name")} · ${languageName(language)}`}
           .invalid=${errors.names !== undefined}
           .value=${draft.names[language] ?? ""}
           .disabled=${this.busy}

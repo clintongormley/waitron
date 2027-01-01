@@ -1680,6 +1680,7 @@ describe("the editor", () => {
     expect(modal(el)!.getAttribute("heading")).toBe("Edit discount reason");
     expect(field(el, "name").value).toBe("Complaint");
     expect(field(el, "names-en").value).toBe("Guest complaint");
+    expect(field(el, "names-en").getAttribute("label")).toBe("Name · English");
     expect(modal(el)!.querySelector('[name="names-es"]')).toBeNull();
     expect(actionBox(el, "cancel")).toBeNull();
     expect(actionBox(el, "comp").checked).toBe(true);

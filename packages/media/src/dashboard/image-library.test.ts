@@ -1777,7 +1777,7 @@ it("labels the name fields by language, with the main language required", async 
   click("[data-test=edit-one]");
   await el.updateComplete;
   expect(new Intl.DisplayNames(["es-ES"], { type: "language" }).of("fr")).toBe("francés");
-  expect(nameInput("es").label).toBe(`Español (${ES["image.default"]})`);
+  expect(nameInput("es").label).toBe(`${ES["image.name"]} · Español`);
   expect(nameInput("es").required).toBe(true);
   expect(el.shadowRoot!.querySelector("[data-language=fr]")).not.toBeNull();
   expect(el.shadowRoot!.querySelectorAll(".fields > wt-input")).toHaveLength(1);

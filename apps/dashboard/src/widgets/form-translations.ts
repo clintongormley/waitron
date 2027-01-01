@@ -710,7 +710,7 @@ export function moduleNameTranslations(request: DashboardRequest): ModuleNameTra
         return html`<style>
             ${translationActionStyles.cssText}
           </style>
-          ${translationRows(locales, "name", names, error, kind === "image" ? (language) => defaultLanguageHint(names, language, locales[0]) : undefined, false, editor.read, "name")}
+          ${translationRows(locales, "name", names, error, undefined, false, editor.read, "name")}
           ${editor.actions(locales, name, names, busy, change, load)}`;
       },
     };

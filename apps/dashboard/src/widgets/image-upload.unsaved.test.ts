@@ -284,7 +284,7 @@ it("stages a picker translation with the main photo name until Save", async () =
   );
 });
 
-it("shows the regional photo name inherited from English, then from the main name when English is cleared", async () => {
+it("shows the regional photo name inherited from English, then marks both missing when English is cleared", async () => {
   const { library, app } = await mount();
   const root = library.shadowRoot!;
   setContentLanguages({ defaultLanguage: "es", languages: ["es", "en", "en-GB"] });
@@ -298,11 +298,11 @@ it("shows the regional photo name inherited from English, then from the main nam
   expect(root.querySelector("dl.details")?.textContent).toContain(formLanguageName("en-GB"));
   expect(inherited()).toBe("Bread");
   await editSecondName(library, "");
-  expect(inherited()).toBe("Pan editado");
+  expect(root.querySelectorAll("dl.details .translation-missing")).toHaveLength(2);
   await editName(library, 2, "Bun");
   expect(root.querySelector("dl.details")?.textContent).toContain("Bun");
   await editName(library, 2, "");
-  expect(inherited()).toBe("Pan editado");
+  expect(root.querySelectorAll("dl.details .translation-missing")).toHaveLength(2);
 });
 
 it("does not offer the old photo name as an inherited value when the main name is cleared", async () => {
@@ -316,6 +316,7 @@ it("does not offer the old photo name as an inherited value when the main name i
     "dashboard-content-translation-window",
   )!.shadowRoot!;
   const main = fields.querySelector("wt-input")!;
+  expect.soft(main.label).toBe(t("units.name"));
   await userEvent.fill(main.shadowRoot!.querySelector("input")!, "");
   expect(main.value).toBe("");
   expect(main.inherited).toBeFalsy();

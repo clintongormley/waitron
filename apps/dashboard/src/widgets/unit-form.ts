@@ -16,7 +16,6 @@ import { customElement, property, state } from "lit/decorators.js";
 import {
   baseStyles,
   ContentLanguageController,
-  currentContentLanguages,
   draftScopeFor,
   focusFirstInvalid,
   formatDecimalInput,
@@ -37,7 +36,6 @@ import type { DashboardApi } from "../api/client.js";
 import type { Unit, UnitInput } from "../api/catalog-api.js";
 import type { ExtraOfferUsage } from "@waitron/menu/src/extra-usage.js";
 import { takesExtras } from "@waitron/menu/src/unit-extras.js";
-import { unitPresentation } from "@waitron/menu/src/unit-presentation.js";
 import { codeMessage, codeOf, paramsOf } from "../i18n/codes.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { switchHintStyles, switchWithHint } from "./switch-hint.js";
@@ -118,11 +116,6 @@ export class UnitForm extends LitElement {
         letter-spacing: var(--wt-letter-spacing-caps);
         text-transform: uppercase;
       }
-      .hint {
-        margin: var(--wt-space-1) 0 var(--wt-space-3);
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
-      }
       legend + .pair {
         margin-block-start: var(--wt-space-3);
       }
@@ -131,7 +124,13 @@ export class UnitForm extends LitElement {
         grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
         gap: var(--wt-space-3);
       }
+      .guests + .translation-action {
+        margin-block-start: var(--wt-space-3);
+      }
       .guests > div {
+        display: grid;
+        align-content: start;
+        gap: var(--wt-space-3);
         min-inline-size: 0;
       }
       @media (width < 640px) {
@@ -504,7 +503,6 @@ export class UnitForm extends LitElement {
         </fieldset>
         <fieldset>
           <legend>${t("units.for_guests")}</legend>
-          <p class="hint">${t("units.for_guests_hint")}</p>
           ${this.#guestFields(errors)}
         </fieldset>
         <fieldset>
@@ -668,7 +666,7 @@ export class UnitForm extends LitElement {
                 t(field === "name" ? "units.name" : "units.abbreviation"),
                 field === "name" ? this.names : this.abbreviations,
                 (texts) => update(field, texts),
-                (locale) => this.#fallback(locale)[field],
+                field === "name" ? this.staffName.trim() : this.staffAbbreviation.trim(),
                 undefined,
                 read,
                 field,
@@ -678,19 +676,6 @@ export class UnitForm extends LitElement {
       </div>
       ${this.locales.length > 1 ? translationAction(read, value, this.busy, !!value.reviewedNames || (this.staged && changed), () => (this.editingTranslations = true), this.#load) : nothing}
       ${this.open && this.editingTranslations ? productTranslations(this, "unit", this.locales, value, typeof read === "object" ? (read ?? undefined) : undefined, undefined, done, () => (this.editingTranslations = false)) : nothing}`;
-  }
-
-  #fallback(language: string): { name: string; abbreviation: string } {
-    return unitPresentation(
-      {
-        name: this.names,
-        abbreviation: this.abbreviations,
-        staffName: this.staffName.trim(),
-        staffAbbreviation: this.staffAbbreviation.trim(),
-      },
-      language,
-      currentContentLanguages(),
-    );
   }
 }
 

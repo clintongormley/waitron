@@ -1149,7 +1149,7 @@ export class ImageLibrary extends LitElement {
           <h3 class="photo-group">${t("image.name")}</h3>
           <wt-input
             name=${`name-${language}`}
-            label=${contentLanguageDisplayName(language, currentLocale(), installedContentLanguagePresentation()) + ` (${t("image.default")})`}
+            label=${`${t("image.name")} · ${contentLanguageDisplayName(language, currentLocale(), installedContentLanguagePresentation())}`}
             .value=${editor.names[language] ?? ""}
             required
             ?disabled=${this.busy}

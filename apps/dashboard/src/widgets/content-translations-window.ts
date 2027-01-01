@@ -528,7 +528,9 @@ export class ContentTranslationWindow extends LitElement {
                                 ? !this.drafts.value({ ...cell, language: main }).trim()
                                 : cell.effectiveDefaultText === null);
                             const fieldName =
-                              row.kind === "unit"
+                              row.kind === "unit" ||
+                              row.kind === "image" ||
+                              row.kind === "adjustment_reason"
                                 ? t(cell.field === "name" ? "units.name" : "units.abbreviation")
                                 : t("editor.customer_name");
                             const hideLabel =
@@ -538,21 +540,27 @@ export class ContentTranslationWindow extends LitElement {
                               : this.main;
                             const needsMainImageName =
                               unnamedImage && mainImageLanguage && language !== mainImageLanguage;
-                            const base = regionalBases.get(language);
+                            const reason = cell.kind === "adjustment_reason";
+                            const base = reason
+                              ? language.split("-")[0]
+                              : regionalBases.get(language);
                             const fallback = (code: string) => {
                               const source = this.drafts.current({ ...cell, language: code });
                               return source
                                 ? this.drafts.value(source).trim() || source.inheritedText?.trim()
-                                : cell.effectiveDefaultText?.trim();
+                                : reason
+                                  ? undefined
+                                  : cell.effectiveDefaultText?.trim();
                             };
                             const inherited = inheritedValue(
                               cell.inheritedText?.trim() ||
-                                (base && fallback(base)) ||
-                                (language !== main
-                                  ? fallback(main)
-                                  : !unnamedImage &&
-                                    !cell.text &&
-                                    cell.effectiveDefaultText?.trim()) ||
+                                (base && base !== language && fallback(base)) ||
+                                (!reason &&
+                                  (language !== main
+                                    ? fallback(main)
+                                    : !unnamedImage &&
+                                      !cell.text &&
+                                      cell.effectiveDefaultText?.trim())) ||
                                 (unnamedImage ? "" : (cell.staffText ?? "")),
                               hideLabel,
                             );

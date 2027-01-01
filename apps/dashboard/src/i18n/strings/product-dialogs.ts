@@ -83,7 +83,6 @@ export const catalanProductDialogs = {
   "units.create": "Afegeix una unitat",
   "units.edit": "Edita la unitat",
   "units.for_guests": "Als tiquets i a la carta dels clients",
-  "units.for_guests_hint": "Si un idioma queda buit, es fa servir el nom per al personal.",
   "units.for_staff": "Per al personal",
   "units.measure": "Es ven per pes o volum",
   "units.measure_hint":
@@ -131,7 +130,6 @@ export const valencianProductDialogs = {
   "options.reorder": "Arrossega per a reordenar",
   "units.create": "Afig una unitat",
   "units.for_guests": "En els tiquets i en la carta dels clients",
-  "units.for_guests_hint": "Si un idioma queda buit, s’usa el nom per al personal.",
   "units.measure_usage_unavailable": "No s’han pogut comptar els plats amb llistes d’extres.",
   "units.measure_consequence":
     "Quan la unitat siga de pes o volum, el punt de venda deixarà d’oferir extres en els seus plats després de publicar la carta.",

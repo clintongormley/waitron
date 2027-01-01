@@ -35,7 +35,7 @@ it("shows the Valencian guest heading and omits the staff description", async ()
   setLocale("ca-ES-valencia");
   const { el } = await mountWidget<UnitForm>("dashboard-unit-form", { open: true });
   await expect.element(page.getByText("En els tiquets i en la carta dels clients")).toBeVisible();
-  expect(el.shadowRoot!.querySelector("fieldset:first-of-type .hint")).toBeNull();
+  expect(el.shadowRoot!.querySelector("fieldset .hint")).toBeNull();
   const legend = el.shadowRoot!.querySelector("legend")!;
   expect(
     legend.nextElementSibling!.getBoundingClientRect().top - legend.getBoundingClientRect().bottom,
@@ -627,12 +627,15 @@ describe("unit-form", () => {
     change(el, "abbreviation-es", "cj");
     el.locales = ["es", "en", "fr"];
     await el.updateComplete;
-    for (const [field, text] of [
-      ["name", "carton"],
-      ["abbreviation", "cj"],
-    ]) {
-      const rows = el.shadowRoot!.querySelectorAll(`dl.${field} dashboard-inherited-mark`);
-      expect([...rows].map((row) => row.textContent?.trim())).toEqual([text, text]);
+    for (const field of ["name", "abbreviation"]) {
+      const list = el.shadowRoot!.querySelector(`dl.${field}`)!;
+      expect(
+        [...list.querySelectorAll(".translation-missing")].map((row) => row.textContent),
+      ).toEqual([t("translations.filter_missing"), t("translations.filter_missing")]);
+      expect(
+        list.getBoundingClientRect().top -
+          list.previousElementSibling!.getBoundingClientRect().bottom,
+      ).toBeGreaterThanOrEqual(12);
     }
     const submit = vi.fn();
     el.addEventListener("wt-submit", submit);

@@ -3065,6 +3065,24 @@ describe("dashboard-app", () => {
       return { el, root, find, name, type, decide, save, update, getMe };
     }
 
+    it("shows the staff reason as the fallback even with a different main translation", async () => {
+      const { find, root, name } = await mountReasons();
+      setContentLanguages({ defaultLanguage: "en", languages: ["en", "es"] });
+      find("open-comp")!.click();
+      await expect.poll(() => name()?.value).toBe("Complaint");
+      const main = root()!.querySelector<HTMLElementTagNameMap["wt-input"]>('[name="names-en"]')!;
+      await userEvent.fill(main.shadowRoot!.querySelector("input")!, "Main reason");
+      root()!.querySelector<HTMLElement>(".translation-action wt-button")!.click();
+      const inputs = () =>
+        root()!
+          .querySelector("dashboard-form-translations")
+          ?.shadowRoot?.querySelector("dashboard-content-translation-window")
+          ?.shadowRoot?.querySelectorAll("wt-input");
+      await expect.poll(() => inputs()?.length).toBe(2);
+      expect.soft(inputs()![1]!.label).toBe(t("units.name"));
+      expect(inputs()![1]!.inherited?.value).toBe("Complaint");
+    });
+
     it.each(["void", "comp"])(
       "stages the %s translation until the reason is saved",
       async (kind) => {

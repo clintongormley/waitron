@@ -790,6 +790,27 @@ it("capitalizes a main language that starts a Spanish phone label", async () => 
   );
 });
 
+it("shows the Catalan reason in a blank Valencian field before the staff name", async () => {
+  const config = { defaultLanguage: "en", languages: ["en", "ca", "ca-ES-valencia"] };
+  const kind = "adjustment_reason" as const;
+  const cells = config.languages.map((language) =>
+    cell({ kind, language, text: language === "ca" ? "Base reason" : null }),
+  );
+  const { el } = await mountWidget<ContentTranslationWindow>(
+    "dashboard-content-translation-window",
+    {
+      rows: [{ ...item(), kind, cells }],
+      languages: config.languages,
+      anchor: "ca-ES-valencia",
+      drafts: new TranslationDrafts(config, cells),
+    },
+  );
+  await fieldsReady(el);
+  expect(fields(el).find((input) => input.name.includes("ca-ES-valencia"))!.inherited?.value).toBe(
+    "Base reason",
+  );
+});
+
 it.each([
   ["Main photo name", "Main photo name"],
   [null, "Add a main-language name too"],
