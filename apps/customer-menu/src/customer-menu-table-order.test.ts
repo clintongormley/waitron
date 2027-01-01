@@ -347,7 +347,27 @@ it("checks an unknown count with the guest's broad allergy choices", async () =>
   await expect.poll(() => send.element().matches(":focus"), { timeout: 1000 }).toBe(true);
 });
 
-it("checks the seated guest's basket on opening and ignores an earlier price after edits", async () => {
+it("shows the checked price on View order before opening the basket", async () => {
+  const { checks, release, quote, sends } = await seatedBasket({
+    askGuests: false,
+    stayOnMenu: true,
+  });
+  const button = (price: string) => page.getByRole("button", { name: "View order (1) " + price });
+  await expect.element(button("€6.50")).toBeVisible();
+  release(quote("5.00"));
+  await expect.element(button("€5.00")).toBeVisible();
+  await button("€5.00").click();
+  await expect.element(page.getByText("The total has changed to €5.00.")).toBeVisible();
+  const total = document
+    .querySelector("customer-menu-page")!
+    .shadowRoot!.querySelector("strong.order-summary");
+  await expect.element(total).toBeVisible();
+  expect(total?.textContent).toContain("€5.00");
+  expect(checks).toHaveLength(1);
+  expect(sends).toHaveLength(0);
+});
+
+it("checks the seated guest's basket and ignores an earlier price after edits", async () => {
   const { checks, release, quote } = await seatedBasket({ askGuests: false });
   expect(page.getByText("Any allergies?").query()).toBeNull();
   expect(new Headers(checks[0]!.headers).get("Authorization")).toBe("Bearer signed");
@@ -1158,6 +1178,15 @@ it.each(["reconnects", "late waiter"])("uses the last bill choice after %s", asy
   if (reason === "reconnects") {
     await page.getByRole("button", { name: "Call waiter" }).click();
     await expect.element(page.getByRole("button", { name: /Garden.*Marta/ })).toBeVisible();
+    await expect
+      .poll(() =>
+        read.mock.calls.some(
+          ([url, init]) =>
+            url === "/_order/api/check" &&
+            JSON.parse(String(init?.body)).table.bill.newBill?.name === "Marta",
+        ),
+      )
+      .toBe(true);
   }
   read.mockImplementation(online);
   reply();
@@ -1167,6 +1196,11 @@ it.each(["reconnects", "late waiter"])("uses the last bill choice after %s", asy
   }
   await page.getByRole("button", { name: /View order/ }).click();
   await page.getByRole("button", { name: "Send to the kitchen" }).click();
+  if (reason === "reconnects") {
+    await expect.element(page.getByRole("alert")).toMatchTextContent("€14.00");
+    expect(sends).toHaveLength(0);
+    await page.getByRole("button", { name: "Send to the kitchen" }).click();
+  }
   await expect.poll(() => sends.length).toBe(1);
   expect(JSON.parse(String(sends[0]!.body)).table.bill).toEqual({
     newBill: { name: "Marta", knownSeated: true },

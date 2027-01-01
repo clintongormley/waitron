@@ -97,7 +97,6 @@ redesign of the table screens.
 ## Before guests can order at a table or for collection (A508 and A509)
 
 On the test menu, guests seated by staff can review the total and send dishes to the kitchen.
-Show the cheaper set price on View order. With two sets available it showed €19.50 for Soup and Sirloin and €16 for hake until opening the basket brought them down to the till’s €18 and €14 (A2496, 27 December 2026).
 
 Run A1751 on a quiet machine with both guest routes before enabling orders (watcher, 23 December 2026, 08:45).
 Require valid windows, successful checks and sends, every Sale timing within its limit and no failed sales.
