@@ -57,7 +57,7 @@ async function mount(
   el.printers = [
     { id: "epson", name: "Epson", paperWidth: "80mm" },
     { id: "star", name: "Star", paperWidth: "58mm" },
-    { id: "old", name: "Old printer", active: false, paperWidth: "58mm" },
+    { id: "old", name: "Old printer", paperWidth: "58mm" },
     { id: "pass", name: "Pass printer", paperWidth: "80mm" },
   ];
   el.stations = STATIONS;
@@ -184,7 +184,7 @@ it("sends only what changed, so a name change carries no printers", async () => 
   expect(seen).toEqual([{ name: "Hot grill" }, { name: "Hot grill", printerIds: ["star"] }]);
 });
 
-it("offers every active printer, and keeps a chosen disabled one", async () => {
+it("offers every printer, chosen or not", async () => {
   const el = await mount({ ...GRILL, printerIds: ["epson", "old"] });
   const options = printersField(el)!.options;
   expect(options.map(({ value, disabled }) => [value, !!disabled])).toEqual([
@@ -197,7 +197,7 @@ it("offers every active printer, and keeps a chosen disabled one", async () => {
     [
       ["Epson", "80 mm", undefined],
       ["Star", "58 mm", undefined],
-      ["Old printer", "58 mm · switched off", undefined],
+      ["Old printer", "58 mm", undefined],
       ["Pass printer", "80 mm", undefined],
     ],
   );
@@ -232,31 +232,9 @@ it.each([
   expect(words().heading).toBe(addHeading);
 });
 
-it("leaves out a switched-off printer the station does not print on", async () => {
-  const el = await mount();
-  expect(printersField(el)!.options.map(({ value, disabled }) => [value, !!disabled])).toEqual([
-    ["epson", false],
-    ["star", false],
-    ["pass", false],
-  ]);
-});
-
-it("leaves out a switched-off printer once it is unticked", async () => {
-  const el = await mount({ ...GRILL, printerIds: ["epson", "old"] });
-  await pickPrinters(el, ["epson"]);
-  expect(printersField(el)!.options.map(({ value, disabled }) => [value, !!disabled])).toEqual([
-    ["epson", false],
-    ["star", false],
-    ["pass", false],
-  ]);
-});
-
-it.each([
-  ["en", "80 mm", "58 mm · switched off"],
-  ["es", "80 mm", "58 mm · desactivada"],
-] as const)(
-  "lists each printer by its name with its paper and state in grey, in %s",
-  async (locale, epson, old) => {
+it.each(["en", "es"] as const)(
+  "lists each printer by its name with its paper in grey, in %s",
+  async (locale) => {
     const el = await mount({ ...GRILL, printerIds: ["epson", "old"] }, { locale });
     const root = printersField(el)!.shadowRoot!;
     await userEvent.click(root.querySelector("button.trigger")!);
@@ -265,8 +243,8 @@ it.each([
       row.querySelector(".option-label")!.textContent!.trim(),
       row.querySelector(".option-trailing")?.textContent!.trim(),
     ]);
-    expect(rows).toContainEqual(["Epson", epson]);
-    expect(rows).toContainEqual(["Old printer", old]);
+    expect(rows).toContainEqual(["Epson", "80 mm"]);
+    expect(rows).toContainEqual(["Old printer", "58 mm"]);
     expect(rows.every(([label]) => !label!.includes("·"))).toBe(true);
     expect(root.querySelector("button.trigger")!.textContent).not.toContain("mm");
   },

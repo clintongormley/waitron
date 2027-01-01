@@ -70,7 +70,6 @@ export type StationEditorStation = {
 export interface StationEditorPrinter {
   id: string;
   name: string;
-  active?: boolean;
   paperWidth: ReceiptPaperWidth;
 }
 /** Only what changed from the opened values; `printerIds` only when printers may be changed. */
@@ -182,21 +181,12 @@ function timingErrors(
   return errors;
 }
 
-/** The printers a station may print on: active ones, plus any it has ticked. */
-function stationPrinterOptions(
-  printers: readonly StationEditorPrinter[],
-  chosen: readonly string[],
-) {
-  return printers
-    .filter((printer) => printer.active !== false || chosen.includes(printer.id))
-    .map((printer) => ({
-      value: printer.id,
-      label: printer.name,
-      trailing: printerDetail(currentLocale(), {
-        paper: printer.paperWidth,
-        state: printer.active === false ? "switched_off" : undefined,
-      }),
-    }));
+function stationPrinterOptions(printers: readonly StationEditorPrinter[]) {
+  return printers.map((printer) => ({
+    value: printer.id,
+    label: printer.name,
+    trailing: printerDetail(currentLocale(), { paper: printer.paperWidth }),
+  }));
 }
 
 /** The chosen printers still in the printer list. */
@@ -584,7 +574,7 @@ export class StationEditor extends LitElement {
       multiple
       ?disabled=${this.adding && this.busy}
       .values=${this.draft.printerIds}
-      .options=${stationPrinterOptions(this.printers, this.draft.printerIds)}
+      .options=${stationPrinterOptions(this.printers)}
       .error=${error}
       .searchPlaceholder=${t("prep.printers")}
       .noResultsLabel=${t("venue.combobox_no_results")}

@@ -251,17 +251,6 @@ describe("Record a payment: how the receipt goes", () => {
     });
   });
 
-  it("marks the venue's own printer when it is switched off, and still prints on it", async () => {
-    const { el, sent } = await open(
-      paymentWays({
-        receipt: { printers: [{ ...BAR, switchedOff: true }, TERRACE], startsOn: "bar" },
-      }),
-    );
-    expect(printer(el)!.options[0]!.trailing).toBe("80 mm · switched off");
-    await press(el, record(el));
-    expect(sent[0]!.delivery).toEqual({ medium: "print", printerId: "bar" });
-  });
-
   it("draws one printer already filled in, with no bar when email does not work", async () => {
     const { el, sent } = await open(
       paymentWays({ receipt: { printers: [BAR], startsOn: "bar" }, emailAvailable: false }),

@@ -288,16 +288,15 @@ it("names unreviewed allergen filters without changing generic Pending status", 
 });
 
 it("lists office printers by plain name with their page size, A4 or Letter", () => {
-  const office = { id: "pg1", name: "Office", active: true, media: "iso_a4_210x297mm" } as const;
+  const office = { id: "pg1", name: "Office", media: "iso_a4_210x297mm" } as const;
   const letter = {
     id: "pg2",
     name: "Back office",
-    active: true,
     media: "na_letter_8.5x11in",
   } as const;
   expect(pagePrinterChoices([office, letter])).toEqual([
-    { id: "pg1", name: "Office", active: true, paperWidth: "a4" },
-    { id: "pg2", name: "Back office", active: true, paperWidth: "letter" },
+    { id: "pg1", name: "Office", paperWidth: "a4" },
+    { id: "pg2", name: "Back office", paperWidth: "letter" },
   ]);
 });
 

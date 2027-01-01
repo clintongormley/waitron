@@ -426,12 +426,11 @@ function pagePaper(media: PagePrinterRow["media"]): "a4" | "letter" {
 
 /** Office printers as entries of a list that also holds receipt printers, by their page size. */
 export function pagePrinterChoices(
-  printers: readonly Pick<PagePrinterRow, "id" | "name" | "active" | "media">[],
-): { id: string; name: string; active: boolean; paperWidth: "a4" | "letter" }[] {
-  return printers.map(({ id, name, active, media }) => ({
+  printers: readonly Pick<PagePrinterRow, "id" | "name" | "media">[],
+): { id: string; name: string; paperWidth: "a4" | "letter" }[] {
+  return printers.map(({ id, name, media }) => ({
     id,
     name,
-    active,
     paperWidth: pagePaper(media),
   }));
 }
