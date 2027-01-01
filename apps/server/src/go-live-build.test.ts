@@ -74,7 +74,7 @@ import { copyMigrationsRoot, httpsVia } from "./testing/boot-harness.js";
 import { freePorts } from "./testing/free-ports.js";
 import { fullPractice, ring, SESSIONS, TILLS } from "./testing/full-practice.js";
 import { agency, saveCertificate as saveSynthetic } from "./testing/go-live-agency.js";
-import { confirmMasterKey, diskHost, nightHours, sell } from "./testing/go-live.js";
+import { confirmMasterKey, diskHost, sell } from "./testing/go-live.js";
 import { createHourTestClock, type HourTestClock } from "./testing/hour-test-clock.js";
 import { mintMasterKey } from "./testing/master-key.js";
 import { rowsIn } from "./testing/missing-ids.js";
@@ -712,16 +712,6 @@ it("a tax agency test that does not apply does not end the run", async () => {
   const prepared = await practice.prepare(ofVenue(london));
   await prepared.close();
   expect(prepared.nodeId).toMatch(/^[0-9a-f-]{36}$/);
-});
-
-const wrongStart = { code: "setup.request_invalid", params: { field: "dayCutover" } };
-
-it("a different start of day is refused before any wait", async () => {
-  const practice = await practiceInUse();
-  await nightHours(source.db, "2035-12-31");
-  const request = ofVenue({ dayCutover: "03:00" });
-  await expect(practice.prepare(request)).rejects.toMatchObject(wrongStart);
-  expect(waits).toEqual([]);
 });
 
 it("a live restaurant that fails a check is not handed over", async () => {

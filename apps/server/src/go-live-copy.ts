@@ -7,12 +7,7 @@ import {
   type Transaction,
 } from "@waitron/db";
 import { enabledModules } from "@waitron/module";
-import {
-  assertImportedDayStart,
-  boxBundle,
-  copyVenue,
-  type GoLiveCopy,
-} from "@waitron/provisioning";
+import { copyVenue, type GoLiveCopy } from "@waitron/provisioning";
 import { normalisePrefix } from "@waitron/shared";
 import { schemaVersionsByModule } from "./backup-manifest.js";
 import { BACKUP_SETTINGS } from "./backup-settings-document.js";
@@ -31,16 +26,6 @@ async function partsOf(source: Practice) {
     documents: GO_LIVE_DOCUMENTS,
     versions: await schemaVersionsByModule(source, modules),
   };
-}
-
-export async function assertPracticeDayStart(
-  source: Practice,
-  copy: GoLiveCopy,
-  dayCutover: string,
-) {
-  const parts = await partsOf(source);
-  const bundle = await source.venue.withReadTransaction((tx) => boxBundle(tx, copy, false, parts));
-  assertImportedDayStart(bundle, dayCutover);
 }
 
 /** Copies the practice venue in `source` into the live one `target` is making. */

@@ -8224,8 +8224,9 @@ does not show a write the disk lost or tore, a cut inside one step, or the real 
   can differ. `finish()` reads both again, since the wait takes minutes: a new mail login goes into live, a
   new certificate is refused, because the tax agency's test was made with the other. Test: "a
   certificate replaced in practice during the wait is refused: the test was made with the other".
-  Live keeps practice's business day start and opening hours. Tests: "with another tax ID practice's
-  certificate is never opened" and "a different start of day is refused before any wait".
+  See “with another tax ID practice's certificate is never opened” in `go-live-build.test.ts`.
+  Live keeps practice's business day start and opening hours. See “refuses a different start
+  even when the hours could split” in `go-live-copy.test.ts`.
 - Sales, payments, refunds, invoice records and series stay in practice. The box id changes
   after the first four characters. On a connected box, the swap moves Live’s new `cloud/`
   folder into place and sets practice’s folder aside. See [the signed switch](cloud-connection.md#finishing-a-signed-switch-to-live),

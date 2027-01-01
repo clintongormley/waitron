@@ -133,9 +133,9 @@ export const venueEu: Record<keyof typeof venueEn, string> = {
   "venue.help.province":
     "Probintziak bat etorri behar du posta-kodearekin. Haren araberakoak dira zerga-lurraldea eta ordu-eremua.",
   "venue.hint.imported_day_start":
-    "Konfigurazioa amaitutakoan, ordu hau lokalaren ezarpenetan alda dezakezu.",
+    "Konfigurazioa amaitutakoan, ordu hau «Lokalaren ezarpenak» atalean alda dezakezu.",
   "venue.help.day_cutover":
-    "Ordu hori baino lehenagoko salmentak aurreko negozio-egunekoak dira. Aukeratu lokala itxita dagoen ordu bat. Ordu horretan oraindik irekita dauden mahai-kontuen tiketak jaulkiko dira, inprimatu gabe.",
+    "Ordu hori baino lehenagoko salmentak aurreko negozio-egunekoak dira. Ordu horretan lokalak itxita egon beharko luke. Ordu horretan oraindik irekita dauden mahai-kontuen tiketak jaulkiko dira, inprimatu gabe.",
   "venue.error.invoice_locales": "Aukeratu tiketen hizkuntza lehenetsia.",
   "venue.error.tax_id": "Idatzi hautatutako herrialderako baliozko IFZ bat.",
   "venue.error.postal_code": "Idatzi probintziarekin bat datorren baliozko posta-kode bat.",

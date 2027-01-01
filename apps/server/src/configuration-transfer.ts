@@ -12,7 +12,7 @@ import type { ProvisionDeps, ProvisionRequest } from "./provision.js";
 import { deletePrinter } from "./printer-delete.js";
 import { schemaVersionsByModule } from "./backup-manifest.js";
 
-export function freezeImportedHours(
+export function freezeConfigurationImport(
   staged: { bundle: ConfigurationBundle; artifact: Uint8Array },
   cutover: string,
   newTaxpayer: boolean,

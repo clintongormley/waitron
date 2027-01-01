@@ -6,8 +6,6 @@ import {
   openingHours,
   readStandardSeriesId,
   seasons,
-  specialDayDates,
-  specialDays,
   withTransaction,
   type Database,
 } from "@waitron/db";
@@ -67,21 +65,13 @@ export async function goLive(
   });
 }
 
-/** Closes a zone from 20:00 to 05:00: every Friday, or on one `date` whose next day is not listed. */
-export async function nightHours(db: Database, date?: string) {
+export async function nightHours(db: Database) {
   const [zone] = await db.select().from(floorZones);
   const times = { startsAt: "20:00:00", endsAt: "05:00:00" };
   const night = { zoneId: zone!.id, kind: "closed", ...times } as const;
-  if (date === undefined) {
-    const every = await db.select().from(seasons);
-    const fridays = every.map(({ id }) => ({ ...night, seasonId: id, weekday: 5 }));
-    await db.insert(openingHours).values(fridays);
-    return;
-  }
-  const [special] = await db.insert(specialDays).values({ name: "Party" }).returning();
-  const party = { specialDayId: special!.id, date };
-  const [day] = await db.insert(specialDayDates).values(party).returning();
-  await db.insert(openingHours).values({ ...night, specialDayDateId: day!.id });
+  const every = await db.select().from(seasons);
+  const fridays = every.map(({ id }) => ({ ...night, seasonId: id, weekday: 5 }));
+  await db.insert(openingHours).values(fridays);
 }
 
 type DiskHost = Required<Pick<LiveBuildDeps, "writeDiskMasterKey" | "writeDiskMasterSlot">>;
