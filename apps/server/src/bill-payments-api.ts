@@ -12,7 +12,7 @@ import { canChooseReaderPayment } from "./bill-payment-rows.js";
 import type { Context, Hono } from "hono";
 import { billPayments, withTransaction } from "@waitron/db";
 import { withIssuanceTransaction } from "@waitron/core";
-import { authorize, listActivePersonsWithPermission, type PinThrottle } from "@waitron/identity";
+import { authorize, type PinThrottle } from "@waitron/identity";
 import { findPaymentByBillPayment, type RequestReaderStop } from "@waitron/payments";
 import { AppError, decimal } from "@waitron/shared";
 import { profileAllows } from "@waitron/layouts";
@@ -881,16 +881,6 @@ export function mountBillPaymentsApi(
             ),
           log,
         ),
-      );
-    }),
-  );
-
-  // Like the drawer's list: any operator may see who could approve their refund.
-  app.get("/api/refund-authorizers", (c) =>
-    run(c, log, async () => {
-      await requireSession(deps, c);
-      return c.json(
-        await withTransaction(deps.db, (tx) => listActivePersonsWithPermission(tx, "sale.refund")),
       );
     }),
   );

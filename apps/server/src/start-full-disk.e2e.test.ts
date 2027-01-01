@@ -1985,7 +1985,6 @@ describe("a start on a real full disk", () => {
         "/api/stations",
         "/api/expo/board",
         "/api/orders/counter-waiting",
-        "/api/drawer/authorizers",
         "/api/device/me",
         "/api/device/zones",
         "/api/device/stations",

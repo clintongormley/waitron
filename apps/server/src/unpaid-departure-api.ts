@@ -1,7 +1,6 @@
 import { withIssuanceTransaction } from "@waitron/core";
 import type { Hono } from "hono";
-import { withTransaction } from "@waitron/db";
-import { listActivePersonsWithPermission, type PinThrottle } from "@waitron/identity";
+import type { PinThrottle } from "@waitron/identity";
 import { requireBodyUuid, readRawJsonBody } from "@waitron/server-kit";
 import { asObject } from "./bill-payments-api.js";
 import type { Logger } from "./logger.js";
@@ -83,16 +82,6 @@ export function mountUnpaidDepartureApi(
         );
       });
       return c.json(result);
-    }),
-  );
-
-  // Like the refund's list: any operator may see who could approve their departure.
-  app.get("/api/unpaid-departure-authorizers", (c) =>
-    run(c, log, async () => {
-      await requireSession(deps, c);
-      return c.json(
-        await withTransaction(deps.db, (tx) => listActivePersonsWithPermission(tx, "sale.void")),
-      );
     }),
   );
 }

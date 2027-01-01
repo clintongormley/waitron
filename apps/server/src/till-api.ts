@@ -9,6 +9,7 @@ import { mountTillAttendanceApi } from "./till-attendance-api.js";
 import { mountTillBoxClockApi } from "./till-box-clock-api.js";
 import { madeHereAnswer } from "./made-here.js";
 import { ensureToday } from "./floor-today-store.js";
+import { mountTillAuthorizers } from "./till-authorizers.js";
 import { mountBillPaymentsApi } from "./bill-payments-api.js";
 import { mountBillTipUseApi } from "./bill-tip-use-api.js";
 import { mountGuestSplitApi } from "./guest-split-api.js";
@@ -133,6 +134,7 @@ export function mountTillApi(root: Hono, deps: TillApiDeps, log: Logger): void {
       log,
     );
   const fiscal = saleDepsOf(deps, log);
+  mountTillAuthorizers(app, deps, log);
   mountBillPaymentsApi(app, deps, log, run, pinThrottle);
   mountBillTipUseApi(app, deps, log, run);
   mountGuestSplitApi(app, deps, log, run);

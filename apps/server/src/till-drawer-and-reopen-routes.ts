@@ -1,5 +1,5 @@
 import { type Database, withTransaction } from "@waitron/db";
-import { type PinThrottle, listActivePersonsWithPermission, authorize } from "@waitron/identity";
+import { type PinThrottle, authorize } from "@waitron/identity";
 import { readJsonBody } from "@waitron/server-kit";
 import { withIssuanceTransaction } from "@waitron/core";
 import { AppError } from "@waitron/shared";
@@ -53,18 +53,6 @@ export function mountTillDrawerAndReopenRoutes(
   log: Logger,
   pinThrottle: PinThrottle,
 ): void {
-  // Session-gated, not permission-gated: any operator may list who could authorize an override.
-  app.get("/api/drawer/authorizers", (c) =>
-    run(c, log, async () => {
-      await requireSession(deps, c);
-      const authorizers = await deps.db.withWriteLock(async () => {
-        const tx = deps.db;
-        return listActivePersonsWithPermission(tx, "cash.drawer");
-      });
-      return c.json(authorizers);
-    }),
-  );
-
   app.post("/api/drawer/open", (c) =>
     run(c, log, async () => {
       const session = await requireSession(deps, c);

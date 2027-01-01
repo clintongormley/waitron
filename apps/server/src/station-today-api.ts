@@ -130,16 +130,7 @@ export function mountStationTodayApi(
       return c.body(null, 204);
     }),
   );
-  app.get("/api/service-day/authorizers", (c) =>
-    run(c, log, async () => {
-      await requireSession(deps, c);
-      return c.json(
-        await withTransaction(deps.db, (tx) =>
-          listActivePersonsWithPermission(tx, "venue.configure"),
-        ),
-      );
-    }),
-  );
+
   app.get("/api/stations/:stationId/today", (c) =>
     run(c, log, async () => {
       await requireSession(deps, c);

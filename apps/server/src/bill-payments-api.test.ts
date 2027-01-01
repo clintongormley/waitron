@@ -4826,25 +4826,23 @@ describe("who can approve a refund (GET /api/refund-authorizers)", () => {
       expect(Object.keys(person)).toEqual(["personId", "displayName"]);
   });
 
-  it("leaves a suspended holder out, as the drawer's list does", async () => {
+  it("leaves a suspended holder out", async () => {
     const suspendedId = await addPerson("manager", "suspended");
-
     const refunds = await request("GET", "/api/refund-authorizers");
-    const drawer = await request("GET", "/api/drawer/authorizers");
-
     expect(idsOf(refunds)).not.toContain(suspendedId);
-    expect(idsOf(drawer)).not.toContain(suspendedId);
   });
 
-  it("answers a caller with no session, and one with no device, as the drawer's list does", async () => {
-    for (const cookie of ["", venue.sessionCookie]) {
-      const refunds = await request("GET", "/api/refund-authorizers", undefined, cookie);
-      const drawer = await request("GET", "/api/drawer/authorizers", undefined, cookie);
-      expect(refunds.status).toBe(drawer.status);
-      if (drawer.status !== 200) expect(refunds.json).toEqual(drawer.json);
-    }
+  it("requires a session and lists the same approvers with a session cookie alone", async () => {
     const anonymous = await request("GET", "/api/refund-authorizers", undefined, "");
     expect(anonymous).toMatchObject({ status: 401, json: { code: "session.required" } });
+    const sessionOnly = await request(
+      "GET",
+      "/api/refund-authorizers",
+      undefined,
+      venue.sessionCookie,
+    );
+    expect(sessionOnly.status).toBe(200);
+    expect(sessionOnly.json).toEqual((await request("GET", "/api/refund-authorizers")).json);
   });
 });
 
