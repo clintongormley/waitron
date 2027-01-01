@@ -586,21 +586,17 @@ it("keeps the unknown holiday year on the payroll file after closing", async () 
     .insert(employments)
     .values({ personId: venue.personId, startDate: "2026-01-01" })
     .returning();
-  await suite.db
-    .insert(employmentTerms)
-    .values({
-      employmentId: job!.id,
-      startsOn: "2026-01-01",
-      fullTime: true,
-      minutesPerWeek: 2400,
-    });
-  await suite.db
-    .insert(beforeWaitron)
-    .values({
-      employmentId: job!.id,
-      countFrom: "2026-11-01",
-      createdAt: "2026-11-01T10:00:00.000Z",
-    });
+  await suite.db.insert(employmentTerms).values({
+    employmentId: job!.id,
+    startsOn: "2026-01-01",
+    fullTime: true,
+    minutesPerWeek: 2400,
+  });
+  await suite.db.insert(beforeWaitron).values({
+    employmentId: job!.id,
+    countFrom: "2026-11-01",
+    createdAt: "2026-11-01T10:00:00.000Z",
+  });
   const { cookie } = await sessionHolding(suite.db, ["schedule.manage"]);
   async function cell() {
     const file = await download(cookie, "2026-11");
