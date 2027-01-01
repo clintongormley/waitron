@@ -1008,7 +1008,8 @@ declare module "@waitron/shared" {
     /** The bill was left unpaid. Moving a Counter order refuses it; `/split-after-print` only once its
      * party has closed and the request names no table or counter to reopen it at. */
     "bill.left_unpaid": { workingOrderId: string };
-    /** The bill is open, was abandoned or holds no receipt, so there is nothing to reopen. */
+    /** The bill is open, was abandoned or holds no receipt, so there is nothing to reopen; on the
+     * Dashboard, also a Counter order still waiting to be handed over. */
     "bill.not_closed": { workingOrderId: string };
     /** The bill was closed, has been reopened and has not closed again. */
     "bill.reopened": { workingOrderId: string };
@@ -1018,11 +1019,11 @@ declare module "@waitron/shared" {
     /** Corrections took the bill's receipt or full invoice, and its payments on account, to zero, and
      * it holds no tip or was cancelled. */
     "bill.closed_at_zero": { workingOrderId: string };
-    /** An `unchanged` close: the bill differs from the bill as last closed. */
+    /** An `unchanged` close, or a payment on the Dashboard: closing the bill would file something. */
     "bill.changed_since_last_close": { workingOrderId: string };
     /** A reopened bill would charge a dish less than was given back on it, as goodwill or for the dish. */
     "bill.dish_holds_goodwill": { workingOrderId: string };
-    /** A close names a bill with no open reopening. */
+    /** A close, or a payment on the Dashboard, names a bill with no open reopening. */
     "bill.not_reopened": { workingOrderId: string };
     /** Reopen bill found no ticket on the bill. */
     "bill.not_issued": { workingOrderId: string };

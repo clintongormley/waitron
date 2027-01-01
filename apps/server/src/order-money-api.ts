@@ -184,7 +184,7 @@ export function mountOrderMoneyApi(app: Hono, deps: OrdersApiDeps, log: Logger):
       const id = requireBillParam(c.req.param("id").toLowerCase());
       const body = asObject(await readRawJsonBody<unknown>(c));
       if (body.method !== undefined && body.method !== "cash") throw invalid("method");
-      if (body.drawer != null && typeof body.drawer !== "string") throw invalid("drawer");
+      if (body.drawer !== undefined && typeof body.drawer !== "string") throw invalid("drawer");
       const amount = moneyField(body.amount, "amount");
       const cash: BillPaymentRequest = {
         submissionId: submissionIdOf(body),
@@ -194,7 +194,7 @@ export function mountOrderMoneyApi(app: Hono, deps: OrdersApiDeps, log: Logger):
         tendered: amount,
         applied: amount,
         tip: "0.00",
-        drawer: body.drawer ?? undefined,
+        drawer: body.drawer,
         expectedEdit: body.expectedEdit == null ? null : parseBillEditExpected(body.expectedEdit),
       };
       const personId = await withTransaction(deps.db, (tx) =>

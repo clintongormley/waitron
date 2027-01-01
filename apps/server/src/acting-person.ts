@@ -29,18 +29,15 @@ export async function checkBillActor(tx: Transaction, cfg: ActingConfig, actor: 
   return authority;
 }
 
-/** {@link checkBillActor} for a payment. The Dashboard has no device to hold what it may take money
- * on, so the person's own right is checked, and a bill never closed is refused. */
+/** {@link checkBillActor} for a payment. A till's route has already checked the right to take
+ * payments; the Dashboard's is checked here. */
 export async function checkPayingActor(
   tx: Transaction,
   cfg: ActingConfig,
-  workingOrderId: string,
   actor: ActingPerson,
 ): Promise<void> {
   const dashboard = await checkBillActor(tx, cfg, actor);
-  if (dashboard === undefined) return;
-  requireDashboardPermission(dashboard, "payment.take");
-  await requireDashboardRefundBill(tx, workingOrderId, true);
+  if (dashboard !== undefined) requireDashboardPermission(dashboard, "payment.take");
 }
 
 export function requireSettledBill(tx: Transaction, workingOrderId: string) {

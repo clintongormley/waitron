@@ -109,7 +109,7 @@ async function applyTip(
 ) {
   const { submissionId } = req;
   await requireEconomicWrite(tx, cfg, deps.admission);
-  await checkPayingActor(tx, cfg, workingOrderId, operator);
+  await checkPayingActor(tx, cfg, operator);
   const amount = decimalToCents(req.amount);
   if (amount <= 0) throw invalid("amount");
 

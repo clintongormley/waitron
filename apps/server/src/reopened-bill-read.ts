@@ -1,16 +1,9 @@
 import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
-import {
-  billReopenings,
-  collectionSchedule,
-  parties,
-  workingOrders,
-  type Transaction,
-} from "@waitron/db";
+import { billReopenings, parties, workingOrders, type Transaction } from "@waitron/db";
 import { AppError, isAppError } from "@waitron/shared";
 import { holdsPayment } from "./bill-payment-rows.js";
 import { readBillEditState } from "./bill-editing.js";
-import { isLeftUnpaid } from "./bill-reopen-state.js";
-import { refuseUnreopenable } from "./bill-reopen.js";
+import { clearOfHandover, refuseUnreopenable } from "./bill-reopen.js";
 import { readOrderInvoice } from "./cancel-credit.js";
 import { paidUncorrected } from "./day-close-reopened.js";
 import type { BillRow } from "./find-bill-types.js";
@@ -175,21 +168,7 @@ async function newestReceipt(
 /** Whether staff may reopen the closed bill `billId`: a Counter order only once it is handed over or
  * left unpaid. False for a bill already reopened. */
 export async function mayReopenBill(tx: Transaction, billId: string): Promise<boolean> {
-  const [bill] = await tx
-    .select({
-      partyId: workingOrders.partyId,
-      status: workingOrders.status,
-      collectedAt: workingOrders.collectedAt,
-      scheduled: collectionSchedule.orderId,
-    })
-    .from(workingOrders)
-    .leftJoin(collectionSchedule, eq(collectionSchedule.orderId, workingOrders.id))
-    .where(eq(workingOrders.id, billId));
-  const clearOfHandover =
-    bill!.partyId !== null ||
-    (bill!.status === "settled" && (bill!.collectedAt !== null || bill!.scheduled === null)) ||
-    (await isLeftUnpaid(tx, billId));
-  return clearOfHandover && (await reopenable(tx, billId));
+  return (await clearOfHandover(tx, billId)) && (await reopenable(tx, billId));
 }
 
 async function reopenable(tx: Transaction, billId: string): Promise<boolean> {

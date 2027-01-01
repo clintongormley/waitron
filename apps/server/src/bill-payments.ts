@@ -641,7 +641,7 @@ export async function beginBillPayment(
   | { settled: SettledBill }
 > {
   // Before the replay lookup: a retry the route would now refuse is refused too.
-  await checkPayingActor(tx, cfg, workingOrderId, operator);
+  await checkPayingActor(tx, cfg, operator);
   const print = printOverride ?? billPaymentFingerprint(req, basket);
   const earlier = await findSubmission(tx, workingOrderId, req.submissionId);
   if (earlier.payment !== undefined) {
