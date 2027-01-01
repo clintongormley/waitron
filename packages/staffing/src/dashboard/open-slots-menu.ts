@@ -5,7 +5,7 @@ import { customElement, property } from "lit/decorators.js";
 import { baseStyles, formMessage, formMessageStyles } from "@waitron/ui";
 import type { RotaWeek } from "../staffing-types.js";
 import { dateLabel } from "./format.js";
-import { candidateWarnings, breachText, type RotaRules } from "./rota-warnings.js";
+import { candidateWarnings, rotaBreachText, type RotaRules } from "./rota-warnings.js";
 import { openSlots, type OpenSlot } from "./rota-model.js";
 import { t, tf } from "./strings.js";
 import "@waitron/ui/src/components/wt-button.js";
@@ -111,15 +111,15 @@ export class OpenSlotsMenu extends LitElement {
     if (!this.busy)
       this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
   }
-  #weeklyWarning(slot: OpenSlot["slot"]) {
-    const limit = candidateWarnings(this.week, slot, this.personId, this.rules).find(
-      (b) => b.kind === "exceeds_weekly_max",
-    );
-    return limit && breachText(limit);
-  }
   #row({ slot, areaName }: OpenSlot, outside: boolean) {
     const role = this.week.staffRoles.find((r) => r.id === slot.staffRoleId)!;
-    const warning = this.#weeklyWarning(slot);
+    const warnings = candidateWarnings(this.week, slot, this.personId, this.rules).filter(
+      (b) =>
+        b.kind === "exceeds_weekly_max" ||
+        b.kind === "part_time_year" ||
+        b.kind === "paid_year" ||
+        b.kind === "full_time_month",
+    );
     return html`<button
       data-slot=${slot.key}
       ?disabled=${this.busy}
@@ -127,7 +127,7 @@ export class OpenSlotsMenu extends LitElement {
     >
       <strong>${formatTimeRange(slot.startsAt, slot.endsAt)} · ${areaName} · ${role.name}</strong>${
         outside ? html`<small class="outside">${t("staffing.rota.outside_role")}</small>` : nothing
-      }${warning ? html`<small class="over" data-test="would-make">${warning}</small>` : nothing}
+      }${warnings.map((warning) => html`<small class="over" data-test="would-make">${rotaBreachText(this.week, warning)}</small>`)}
     </button>`;
   }
   override render() {

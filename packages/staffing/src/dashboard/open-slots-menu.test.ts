@@ -329,3 +329,27 @@ describe("a day's open slots", () => {
     expect(normal(none.root.textContent!)).toContain("No hay puestos libres este día");
   });
 });
+
+it("shows both part-time limits crossed by an open slot even within the weekly limit", async () => {
+  const week = rotaWeek();
+  week.shifts = [];
+  const { root } = await mount("marc", "2026-12-04", week, {
+    ...workRules({ maxExtraWeekMinutes: 480 }, { marc: 240 }),
+    partTimeYear: {
+      marc: {
+        weekStart: week.week,
+        usedMinutes: 1500,
+        maxMinutes: 1560,
+        source: { kind: "profile", name: "Bar" },
+      },
+    },
+    partTimeMonths: {
+      marc: [{ weekStart: week.week, month: "2026-12", minutes: 9120, fullTimeMinutes: 9600 }],
+    },
+  });
+  const slot = root.querySelector("[data-slot=empty]")!;
+  expect(normal(slot.textContent!)).toContain("29 h extra this year. Bar: up to 26 h.");
+  expect(normal(slot.textContent!)).toContain(
+    "Part time, but 160 h in December. Full time is 160 h.",
+  );
+});
