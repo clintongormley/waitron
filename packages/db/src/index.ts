@@ -575,6 +575,7 @@ export {
   recordActivity,
   readActivityForSubject,
   readActivityForPerson,
+  readActivityInRange,
 } from "./activity-log.js";
 export type {
   ActivityInput,

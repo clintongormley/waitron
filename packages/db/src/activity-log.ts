@@ -1,4 +1,4 @@
-import { and, eq, inArray, lt, or, sql, type SQL } from "drizzle-orm";
+import { and, eq, gte, inArray, lt, or, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import {
   ACTIVITY_KINDS,
@@ -179,4 +179,17 @@ export function readActivityForPerson(
     )!,
     options,
   );
+}
+
+export async function readActivityInRange(
+  db: Database | Transaction,
+  start: Date,
+  end: Date,
+): Promise<ActivityEntry[]> {
+  const entries = await readEntries(
+    db,
+    and(gte(activityLog.at, start), lt(activityLog.at, end))!,
+    {},
+  );
+  return entries.reverse();
 }
