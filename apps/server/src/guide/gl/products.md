@@ -298,6 +298,8 @@ A páxina non ten **Variantes** nin **Extras e opcións**. A variante sempre usa
 **Abre** aparece cando gardas a variante. Se hai cambios pendentes, garda primeiro o produto
 para non perdelos ao saír.
 
+Se alguén engade unha variante mentres tes o produto aberto, ao gardar consérvanse esa variante e os seus prezos nas cartas.
+
 Escolle **Elimina** nunha variante gardada. Verás **Eliminarase ao gardar**. Con **Conserva**
 podes desfacelo antes de gardar. **Retira** quita unha variante que aínda non gardaches.
 Revisa as listas de extras que se indiquen. Ao gardar, a variante desaparece desas listas.

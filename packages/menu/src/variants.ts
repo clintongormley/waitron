@@ -232,13 +232,9 @@ async function writeProductVariants(
       productId: normalized[reactivationIndex]!.id!,
       field: `variants.${reactivationIndex}.active`,
     });
-  const left = current.filter((variant) => !seen.has(variant.id));
-  const madeInactive = [
-    ...normalized.flatMap((input) =>
-      input.id !== undefined && !input.active && currentActive.get(input.id) ? [input.id] : [],
-    ),
-    ...left.filter((variant) => variant.active).map((variant) => variant.id),
-  ];
+  const madeInactive = normalized.flatMap((input) =>
+    input.id !== undefined && !input.active && currentActive.get(input.id) ? [input.id] : [],
+  );
   if (madeInactive.length > 0) await assertOffPublishedMenus(tx, madeInactive);
   const firstActive = normalized.findIndex((input) => input.active);
   if (firstActive !== -1)
@@ -281,16 +277,13 @@ async function writeProductVariants(
         .where(and(eq(products.parentId, productId), eq(products.id, input.id)));
     }
   }
-  for (const [index, variant] of left.entries()) {
-    if (!variant.active) continue;
+  // A colleague may have added variants since this editor opened. Keep them in their saved order.
+  let position = normalized.length;
+  for (const variant of current) {
+    if (!variant.active || seen.has(variant.id)) continue;
     await tx
       .update(products)
-      .set({
-        active: false,
-        image: null,
-        variantOrder: normalized.length + index,
-        updatedAt: now(),
-      })
+      .set({ variantOrder: position++ })
       .where(and(eq(products.parentId, productId), eq(products.id, variant.id)));
   }
   if (madeInactive.length > 0) {

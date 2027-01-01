@@ -404,7 +404,7 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
 - **The picker collapses on `focusout` alone** (`#finishEditing`). If the editor is reported
   snapping shut mid-selection, make the collapse depend on `relatedTarget`.
 
-- **A2788. Simpler product saving, and four faults (owner, 2027-01-01).** An older window can delete a variant a colleague just added: only Delete deletes. Say when a photo, variant or list was
+- **A2788. Simpler product saving, and four faults (owner, 2027-01-01).** Use the same Delete action for individual rows and selections. Say when a photo, variant or list was
   deleted meanwhile. Open is no longer blocked with nothing to save. Refuse unknown fields from one list, and remove the older product requests, the older diet answers and the records of deletions no page shows.
   [Design](superpowers/specs/2027-01-01-a2788-simpler-product-saving-design.md)
 

@@ -62,7 +62,7 @@ with matching display labels while retaining the individual line ids (`listOrder
 `apps/server/src/order-group-reads.ts`). Choose different saved names if you need distinct labels.
 
 Product and single-variant saves scan the active names in the same parent scope and compare
-`foldName` results. A whole-family save compares the submitted variant names directly.
+`foldName` results. A whole-family save compares the submitted variant names with one another and with unlisted active variants.
 Configuration imports compare names directly too, grouping products separately from each
 product's variants (`validateMenuConfiguration`, `packages/menu/src/configuration-transfer.ts`).
 An import requires text for each category and product name. If it supplies `active`, the value must
@@ -1120,7 +1120,7 @@ main reporting category; on a variant it must be `null`, and any other value is 
 dietary declarations, the required `active` flag and optional save-only `available` (below), the required
 `ordering` (a body carrying the retired `soldAlone` is refused), and `variants`
 — each variant carrying `name`, `customerName`, `kitchenName`, `image`, `unitPrice`, `available` and
-a required `active`, plus `id` when it already exists. An active variant sent with `active: false`, or left out of the body, is deleted. A previously
+a required `active`, plus `id` when it already exists. Send `active: false` to delete an active variant. Active variants missing from the save keep their menu prices and follow the submitted variants in their previous order. Their names still count when checking for duplicates. A previously
 deleted variant sent inactive or omitted keeps its row (`writeProductVariants`,
 `packages/menu/src/variants.ts`). A customer-facing name whose every entry is blank parses to
 `null`, so "I typed spaces" and "I left it empty" store identically.

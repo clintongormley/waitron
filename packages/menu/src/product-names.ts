@@ -83,10 +83,8 @@ function refuseNameClash(entries: readonly FamilyName[]): void {
 
 /**
  * {@link assertProductNamesFree} for a write to a product with no parent and its variants.
- * `stored` is the product as stored, null for one the write creates, with its variants in variant
- * order; they are read when absent. `product` holds the fields the write sets; `variants`, when
- * given, is the whole list the write leaves, in order, and a stored variant it leaves out is made
- * Inactive (`writeProductVariants`); absent, the stored variants stay as they are.
+ * Unlisted variants keep their names. Check them after the submitted rows so field indices
+ * refer to the editor's rows.
  */
 export async function assertFamilyNamesFree(
   tx: Transaction,
@@ -107,6 +105,8 @@ export async function assertFamilyNamesFree(
   const active = product.active ?? was!.active;
   const name = product.name ?? was!.name;
   const byId = new Map(storedVariants.map((row) => [row.id, row]));
+  const listed = new Set(variants?.map((row) => row.id));
+  const unlisted = storedVariants.filter((row) => !listed.has(row.id));
   const family: FamilyName[] = [
     {
       name,
@@ -114,7 +114,7 @@ export async function assertFamilyNamesFree(
       changed: nameChanged(was && { counted: was.active, name: was.name }, name),
       counted: active,
     },
-    ...(variants ?? storedVariants).map((row, index) => {
+    ...[...(variants ?? []), ...unlisted].map((row, index) => {
       const before = row.id === undefined ? undefined : byId.get(row.id);
       return {
         name: row.name,

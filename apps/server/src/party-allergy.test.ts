@@ -19,6 +19,7 @@ import {
   readSection,
   removeMember,
   requireMenuRoot,
+  listProductVariants,
   setProductVariants,
   updateProduct,
   writeProductModifiers,
@@ -555,7 +556,8 @@ describe("A669 candidate sets", () => {
       await correct(f);
       await f.removeDishes();
       await inTx(v, async (tx) => {
-        await setProductVariants(tx, f.menu.ids.pie, [], "es-ES");
+        const [variant] = await listProductVariants(tx, f.menu.ids.pie);
+        await setProductVariants(tx, f.menu.ids.pie, [{ ...variant!, active: false }], "es-ES");
         await updateProduct(tx, f.menu.ids.pie, { allergens: { fish: {} } });
         await writeProductModifiers(tx, f.menu.ids.pie, []);
         const back = await addProductToMenu(tx, { menuId: f.menu.id, productId: f.menu.ids.pie });

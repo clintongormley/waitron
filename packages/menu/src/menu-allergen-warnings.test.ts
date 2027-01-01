@@ -66,7 +66,7 @@ describe("unreviewed offered allergens", () => {
         "en",
       );
       await updateProduct(tx, saved[1]!.id, { allergens: { eggs: {} } });
-      await setProductVariants(tx, f.lemonade, saved.slice(0, 2), "en");
+      await setProductVariants(tx, f.lemonade, [{ ...saved[2]!, active: false }], "en");
       await addMember(tx, f.lunchRoot, product(f.lemonade));
       return saved[2]!.id;
     });

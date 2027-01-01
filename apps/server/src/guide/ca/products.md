@@ -300,6 +300,8 @@ La pàgina no té els grups **Variants** ni **Extres i opcions**, perquè una va
 i d’opcions del seu producte. **Obre** apareix quan la variant s’ha desat, i espera mentre el producte
 té canvis sense desar, perquè sortir del producte els perdria: desa primer el producte.
 
+Si algú afegeix una variant mentre tens el producte obert, en desar es conserven la variant i els preus de les cartes.
+
 Tria **Elimina** en una variant desada per marcar-la com a **S’eliminarà en desar**. Tria **Conserva** per
 desfer l’elecció abans de desar. **Treu** descarta una variant que encara no has desat.
 Revisa les llistes d’extres que s’indiquen abans de desar. En desar, la variant es treu d’aquestes llistes.

@@ -25,7 +25,7 @@ import {
 } from "./published-declarations.js";
 import { addMember, removeMember } from "./sections.js";
 import { addSetMenuDishes } from "./set-menus.js";
-import { setProductVariants } from "./variants.js";
+import { listProductVariants, setProductVariants } from "./variants.js";
 
 vi.mock("./menu-publication.js", { spy: true });
 
@@ -175,7 +175,8 @@ it("falls back to the line's own version when the live version dropped the varia
   const large = await line(f.lunch, v1, f.lemonade, { productId: f.large });
   await removeFrom(f.drinks, f.lemonade);
   await publish(f.lunch);
-  await app((tx) => setProductVariants(tx, f.lemonade, [], "en"));
+  const [variant] = await app((tx) => listProductVariants(tx, f.lemonade));
+  await app((tx) => setProductVariants(tx, f.lemonade, [{ ...variant!, active: false }], "en"));
   await declare(f.lemonade, "fish");
   await app((tx) => addMember(tx, f.drinks, product(f.lemonade)));
   await publish(f.lunch);
@@ -229,7 +230,8 @@ it("keeps a published correction after the live version drops the variant", asyn
   await publish(f.lunch);
   await removeFrom(f.drinks, f.lemonade);
   await publish(f.lunch);
-  await app((tx) => setProductVariants(tx, f.lemonade, [], "en"));
+  const [variant] = await app((tx) => listProductVariants(tx, f.lemonade));
+  await app((tx) => setProductVariants(tx, f.lemonade, [{ ...variant!, active: false }], "en"));
   await declare(f.lemonade, "eggs");
   await app((tx) => addMember(tx, f.drinks, product(f.lemonade)));
   await publish(f.lunch);

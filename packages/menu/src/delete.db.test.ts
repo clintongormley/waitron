@@ -76,7 +76,7 @@ it.each([
   "dish",
   "dish with a photo in the delete request",
   "variant",
-  "variant omitted from the save",
+  "variant deleted by its own id",
 ])("lets the photo be deleted separately after deleting a %s", async (kind) => {
   const f = await menusFixture(fx.db);
   const photo = `${"b".repeat(64)}.png`;
@@ -90,8 +90,7 @@ it.each([
   if (kind === "dish") await app((tx) => deleteProducts(tx, [id], "person-1"));
   else if (kind === "dish with a photo in the delete request")
     await app((tx) => updateProduct(tx, id, { active: false, image: photo }));
-  else if (kind === "variant omitted from the save")
-    await app((tx) => setProductVariants(tx, f.lemonade, [], "en"));
+  else if (kind === "variant deleted by its own id") await app((tx) => deleteProducts(tx, [id]));
   else {
     const [variant] = await app((tx) => listProductVariants(tx, f.lemonade));
     await app((tx) => setProductVariants(tx, f.lemonade, [{ ...variant!, active: false }], "en"));
@@ -770,30 +769,31 @@ describe("variants and extras", () => {
   });
 
   it.each(["live", "scheduled"] as const)(
-    "refuses explicit and omitted variant archives on a %s menu atomically",
+    "keeps an omitted variant but refuses deleting it on a %s menu",
     async (publication) => {
       const f = await menusFixture(fx.db);
       if (publication === "live") await publish(f.lunch);
       else await queue(f.lunch, new Date(Date.now() + 86_400_000));
       const [large] = await app((tx) => listProductVariants(tx, f.lemonade));
       const before = await snapshot();
-      for (const inputs of [[{ ...large!, active: false, name: "Changed" }], []]) {
-        await expect(
-          app((tx) => setProductVariants(tx, f.lemonade, inputs, "en")),
-        ).rejects.toMatchObject({
-          code: "product.on_live_menu",
-          params: {
-            products: [{ id: f.large, name: "Large" }],
-            menus: [{ id: f.lunch, name: "Lunch Menu" }],
-          },
-        });
-        expect(await snapshot()).toEqual(before);
-      }
+      expect(await app((tx) => setProductVariants(tx, f.lemonade, [], "en"))).toEqual([large]);
+      expect(await snapshot()).toEqual(before);
+      const inputs = [{ ...large!, active: false, name: "Changed" }];
+      await expect(
+        app((tx) => setProductVariants(tx, f.lemonade, inputs, "en")),
+      ).rejects.toMatchObject({
+        code: "product.on_live_menu",
+        params: {
+          products: [{ id: f.large, name: "Large" }],
+          menus: [{ id: f.lunch, name: "Lunch Menu" }],
+        },
+      });
+      expect(await snapshot()).toEqual(before);
     },
   );
 
   it.each(["explicit", "omitted"] as const)(
-    "takes an %s archived variant out of extras and draft prices",
+    "removes extras and draft prices only for explicit deletion (%s)",
     async (mode) => {
       const f = await menusFixture(fx.db);
       await app(async (tx) => {
@@ -814,6 +814,16 @@ describe("variants and extras", () => {
           "en",
         ),
       );
+      if (mode === "omitted") {
+        expect((await row(f.large))!.active).toBe(true);
+        expect(
+          await fx.db.select().from(extraListItems).where(eq(extraListItems.productId, f.large)),
+        ).toHaveLength(1);
+        expect(await fx.db.select().from(menuItemVariantOverrides)).toMatchObject([
+          { variantId: f.large, price: 450 },
+        ]);
+        return;
+      }
       expect((await row(f.large))!.active).toBe(false);
       expect(
         await app((tx) =>

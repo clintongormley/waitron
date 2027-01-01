@@ -34,9 +34,32 @@ Where this says "run", it was, in `probe-product.test.ts`, `probe-product-live.t
 
 ## 1. One Delete, and never by omission
 
+### 1a. Keep variants missing from a save
+
+**Reuse search** (1 January, watcher’s 20:37 corrections). Searching for `setProductVariants`, `assertFamilyNamesFree` and `active: false` found the editor already marks a saved variant for deletion. Keep that action and the existing price cleanup. Include unlisted rows in the name check and order them after the submitted rows. Test an older save with menu prices, a name clash and published menus. About 25 product lines and 90 test lines.
+
+Land-check:
+product: 5-45
+tests: 35-145
+files:
+- packages/menu/src/variants.ts
+- packages/menu/src/product-names.ts
+- packages/shared/src/menu-document/product-types.ts
+- packages/menu/src/*.test.ts
+- apps/server/src/party-allergy.test.ts
+- apps/server/src/menu-api.test.ts
+- apps/server/src/guide/*/products.md
+- docs/developers/products.md
+- docs/backlog.md
+- docs/superpowers/specs/2027-01-01-a2788-simpler-product-saving-design.md
+
 - **A variant missing from a save stays as it is.** Run: one person adds a variant and prices it on a menu, another saves the product from an older window, and the variant is deleted for good
   with its menu prices. If it is on a live menu, that save is refused `product.on_live_menu` instead. In `writeProductVariants`, `left` and the loop that deletes them go. Count those variants
   in the unique-name check, and keep their order after the listed ones.
+### 1b. Use one deletion path and remove deletion records
+
+The staff personal-data download (`personal-data-staff-actions.ts`) also reads deletion records. Check it when removing them.
+
 - **Deleting a variant in its product's window calls `deleteProducts`**, before the other writes, in place of its own copy (`box[2]`).
 - **No more records of deletions.** The activity kinds `product.deleted`, `menu.deleted` and `photo.deleted` go, with the `personId` that `deleteProducts`, `deactivateMenu` and the photo's delete take only for
   them. The error codes `product.deleted` and `menu.deleted` stay: they are refusals, not records. Every other kind stays, `product.takeaway_vat_corrected` included. No reset: entries already written go
@@ -45,7 +68,7 @@ Where this says "run", it was, in `probe-product.test.ts`, `probe-product-live.t
   Then `saveProductEditor` has no delete branch, and `active: false` for the product itself is refused, not ignored.
 - A product a colleague has just deleted: the window closes, as it does for a selection.
 
-Tests delete by leaving a variant out (`product-editor.test.ts:893`, `variants.db.test.ts:186`, `delete.db.test.ts:79`, `:775`, `:797`): they send `active: false` instead.
+In 1a, change tests that delete by leaving a variant out (`product-editor.test.ts:893`, `variants.db.test.ts:186`, `delete.db.test.ts:79`, `:775`, `:797`, `published-declarations.test.ts:178,232`, `party-allergy.test.ts:558` and `variants.db.test.ts:582,796`) to send `active: false` instead.
 
 ## 2. Say what was deleted, and don't block Open
 
@@ -62,9 +85,11 @@ A save that names one a colleague deleted is still refused. A variant marked for
 ## 4. One list of fields
 
 After part 1, because the row's Delete sends fields that aren't on the list. `contractInput.keys`, which extras and options lists use, for the product and for each variant, in place of the eight
-named refusals. Run: `descripton` is dropped and the save succeeds. Allow `id`, `courseId`, `reviewedNames` and, when changing one, `takeawayVatRateWas`. A variant's refusal names its row.
+named refusals. Run: `descripton` is dropped and the save succeeds. Keep the check on `parentId`, sent on each edit. Allow `parentId`, `id`, `courseId`, `reviewedNames` and, when changing one, `takeawayVatRateWas`. A variant's refusal names its row.
 
 ## 5. Requests and values nothing uses
+
+Keep `pricingUnit` on `createProduct`. When removing the diet column, raise `MENU_DOCUMENT_FORMAT` and `CONFIGURATION_FORMAT`, update `scripts/transferred-fields.ts` and remove the derived `diet` and its fallback in `nutritionDietLabels`. Keep an unreviewed dish distinct from one reviewed with no labels.
 
 - **Requests:** `POST /management-api/products`, `PUT /management-api/products/:id/course`, and reading one category, one extras list or one options list (`box[4]`, `box[5]`, `screens[8]`). Search
   again before deleting each. About 50 tests create products with the first: they use `products/editor`. Gone with it: `dietOverride`, `pricingUnit` as input, and their checks.
@@ -77,8 +102,8 @@ named refusals. Run: `descripton` is dropped and the save succeeds. Allow `id`, 
 One Save reads the product about ten times and its variants six (`box[3]`, by reading). Run: 22 database statements for a product with three variants in `saveProductEditor` alone, with nothing changed.
 
 - Save the course before the one final read. Write the unit, category and colour in the same update. Read the customer name with the row.
-- Keep the checks where the request arrives. Drop the second copies in `writeProductVariants` and `assertRefsExist`, and the parts of `patchProduct` only tests reach (`box[7]`, `box[8]`).
-- The demo data saves products as the Dashboard does, so `setProductVariants` and the flags that skip the name check can go. `createProductSkippingNameCheck` stays: custom items need it.
+- Keep the checks where the request arrives.
+- Keep `setProductVariants`. Write a short plan with measured reads first. Limit this part to fewer reads.
 - Changing the unit checks that the product exists without loading all of it (`box[12]`).
 - **Not settled:** whether an import can put a product with variants on an extras list. Until it is, keep `assertNotOfferedAsExtra` in `patchProduct`.
 

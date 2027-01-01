@@ -67,7 +67,7 @@ export interface ProductVariant {
 }
 
 /** A variant on the way IN: a new one omits `id`, an edited one carries it. `active` is written as
- * sent; a current variant left out of a save is made Inactive. */
+ * sent; an omitted variant keeps its active state. */
 export type ProductVariantInput = Omit<ProductVariant, "id"> & { id?: string };
 
 /**

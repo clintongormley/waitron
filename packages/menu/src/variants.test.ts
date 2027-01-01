@@ -261,7 +261,9 @@ describe("product variants", () => {
       expect.objectContaining({ id: variants[1]!.id, available: true }),
     ]);
     // Removing a variant a menu overrides is allowed: it becomes Inactive.
-    await run((tx) => setProductVariants(tx, productId, [variants[1]!], "en"));
+    await run((tx) =>
+      setProductVariants(tx, productId, [variants[1]!, { ...variants[0]!, active: false }], "en"),
+    );
     expect(
       (await run((tx) => listProductVariants(tx, productId))).map(({ id, active }) => ({
         id,
@@ -397,7 +399,7 @@ describe("listed variant allergens", () => {
       await updateProduct(tx, productId, { allergens: { milk: {} } });
       await updateProduct(tx, saved[1]!.id, { allergens: { eggs: {} } });
       await updateProduct(tx, saved[2]!.id, { allergens: {} });
-      await setProductVariants(tx, productId, saved.slice(0, 3), "en");
+      await setProductVariants(tx, productId, [{ ...saved[3]!, active: false }], "en");
     });
     const listed = async () =>
       (await run((tx) => listProducts(tx, new Date())))[0]!.variants.map((entry) => ({

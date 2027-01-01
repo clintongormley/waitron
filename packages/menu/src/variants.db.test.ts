@@ -200,7 +200,48 @@ describe("setProductVariants stores each variant as a product under its parent",
     ).toEqual([{ active: 1, available: 0 }]);
   });
 
-  it("makes a variant left out of a save Inactive, keeping its row and deleting its menu price", async () => {
+  it("keeps a colleague's variants and menu price after the rows saved from an older window", async () => {
+    const f = await fixture();
+    const [small] = await app((tx) =>
+      setProductVariants(tx, f.parentId, [wine("125 ml", null)], "en"),
+    );
+    const older = await app((tx) => readProductEditor(tx, f.parentId));
+    const [large, medium] = await app((tx) =>
+      setProductVariants(
+        tx,
+        f.parentId,
+        [wine("250 ml", "7.00"), wine("175 ml", "5.50"), small!],
+        "en",
+      ),
+    );
+    await app((tx) => savePrices(tx, f, [{ variantId: large!.id, price: "8.00" }]));
+    const saved = await app((tx) => saveProductEditor(tx, f.parentId, older, "en"));
+    expect.soft(saved.variants).toEqual([small, large, medium]);
+    expect((await storedVariants(f.parentId)).map((row) => row.variant_order)).toEqual([0, 1, 2]);
+    expect(await pricesOf(f)).toEqual([
+      { variantId: small!.id, price: null },
+      { variantId: large!.id, price: "8.00" },
+      { variantId: medium!.id, price: null },
+    ]);
+  });
+
+  it("refuses a name taken by a variant missing from the save", async () => {
+    const f = await fixture();
+    const [small] = await app((tx) =>
+      setProductVariants(tx, f.parentId, [wine("125 ml", null), wine("175 ml", null)], "en"),
+    );
+    const older = await app((tx) => readProductEditor(tx, f.parentId));
+    const variants = [{ ...small!, name: "175 ml" }];
+    const clash = { code: "product.name_taken", params: { field: "variants.0.name" } };
+    await expect(
+      app((tx) => setProductVariants(tx, f.parentId, variants, "en")),
+    ).rejects.toMatchObject(clash);
+    await expect(
+      app((tx) => saveProductEditor(tx, f.parentId, { ...older, variants }, "en")),
+    ).rejects.toMatchObject(clash);
+  });
+
+  it("makes a variant marked for deletion Inactive, keeping its row and deleting its menu price", async () => {
     const f = await fixture();
     const [w125, w175] = await app((tx) =>
       setProductVariants(tx, f.parentId, [wine("125 ml", null), wine("175 ml", "5.50")], "en"),
@@ -212,7 +253,9 @@ describe("setProductVariants stores each variant as a product under its parent",
       ]),
     );
 
-    const afterRemoval = await app((tx) => setProductVariants(tx, f.parentId, [w125!], "en"));
+    const afterRemoval = await app((tx) =>
+      setProductVariants(tx, f.parentId, [w125!, { ...w175!, active: false }], "en"),
+    );
 
     expect(afterRemoval).toEqual([
       { ...w125, active: true },
@@ -253,7 +296,9 @@ describe("setProductVariants stores each variant as a product under its parent",
         "en",
       ),
     );
-    await app((tx) => setProductVariants(tx, f.parentId, [w125!, w250!], "en"));
+    await app((tx) =>
+      setProductVariants(tx, f.parentId, [w125!, w250!, { ...w175!, active: false }], "en"),
+    );
     const flags = async () =>
       (await storedVariants(f.parentId))
         .map(({ id, variant_order, active }) => ({
@@ -265,7 +310,12 @@ describe("setProductVariants stores each variant as a product under its parent",
 
     // An archived row keeps its stored order, even when sent at another position.
     const saved = await app((tx) =>
-      setProductVariants(tx, f.parentId, [{ ...w175!, active: false }, w125!], "en"),
+      setProductVariants(
+        tx,
+        f.parentId,
+        [{ ...w175!, active: false }, w125!, { ...w250!, active: false }],
+        "en",
+      ),
     );
     expect(await flags()).toEqual(
       [
@@ -435,7 +485,9 @@ describe("the product editor", () => {
     const [w125, w175] = await app((tx) =>
       setProductVariants(tx, f.parentId, [wine("125 ml", "4.75"), wine("175 ml", "5.50")], "en"),
     );
-    await app((tx) => setProductVariants(tx, f.parentId, [w125!], "en"));
+    await app((tx) =>
+      setProductVariants(tx, f.parentId, [w125!, { ...w175!, active: false }], "en"),
+    );
 
     const value = await app((tx) => readProductEditor(tx, f.parentId));
     expect(value.variants.map(({ id, active }) => ({ id, active }))).toEqual([
@@ -570,7 +622,7 @@ describe("a variant's per-menu settings", () => {
   it("lists every Active variant of the offer's product with the default settings", async () => {
     // 250 ml is saved and then removed, so it is Inactive and must not be listed.
     const f = await fixture();
-    const [w125, w175] = await app((tx) =>
+    const [w125, w175, w250] = await app((tx) =>
       setProductVariants(
         tx,
         f.parentId,
@@ -578,7 +630,9 @@ describe("a variant's per-menu settings", () => {
         "en",
       ),
     );
-    await app((tx) => setProductVariants(tx, f.parentId, [w125!, w175!], "en"));
+    await app((tx) =>
+      setProductVariants(tx, f.parentId, [w125!, w175!, { ...w250!, active: false }], "en"),
+    );
     expect(await pricesOf(f)).toEqual([
       { variantId: w125!.id, price: null },
       { variantId: w175!.id, price: null },
@@ -594,7 +648,7 @@ describe("a variant's per-menu settings", () => {
     await app((tx) =>
       writeMenuVariantPrices(tx, f.offerId, [{ variantId: w125!.id, price: "6.00" }]),
     );
-    await app((tx) => setProductVariants(tx, f.parentId, [], "en"));
+    await app((tx) => setProductVariants(tx, f.parentId, [{ ...w125!, active: false }], "en"));
     expect(await pricesOf(f)).toEqual([]);
   });
 
@@ -675,7 +729,9 @@ describe("a variant's per-menu settings", () => {
     await app((tx) =>
       writeMenuVariantPrices(tx, f.offerId, [{ variantId: w175!.id, price: "6.00" }]),
     );
-    await app((tx) => setProductVariants(tx, f.parentId, [w125!], "en"));
+    await app((tx) =>
+      setProductVariants(tx, f.parentId, [w125!, { ...w175!, active: false }], "en"),
+    );
     await app((tx) => savePrices(tx, f, [{ variantId: w125!.id, price: "4.00" }]));
     expect(
       await suite.db
@@ -689,7 +745,9 @@ describe("a variant's per-menu settings", () => {
     const [w125, w175] = await app((tx) =>
       setProductVariants(tx, f.parentId, [wine("125 ml", null), wine("175 ml", "5.50")], "en"),
     );
-    await app((tx) => setProductVariants(tx, f.parentId, [w125!], "en"));
+    await app((tx) =>
+      setProductVariants(tx, f.parentId, [w125!, { ...w175!, active: false }], "en"),
+    );
     expect(await app((tx) => savePrices(tx, f, [{ variantId: w175!.id, price: "6.50" }]))).toEqual({
       dropped: [{ productId: f.parentId, variantId: w175!.id, reason: "deleted" }],
     });
@@ -726,7 +784,7 @@ it("a variant removed while its override is being written ends Inactive, the ove
           })
           .from(menuItemVariantOverrides),
       ).toEqual([{ variantId: w125!.id, price: 400 }]);
-      return setProductVariants(tx, f.parentId, [], "en");
+      return setProductVariants(tx, f.parentId, [{ ...w125!, active: false }], "en");
     },
   );
 
