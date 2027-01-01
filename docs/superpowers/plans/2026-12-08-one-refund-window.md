@@ -594,7 +594,7 @@ both boxes can still leave 0.00 at the tax agency for a bill paid once; the aler
 names it (`apps/server/src/old-box-twice.test.ts`). Task 3.8 is not done until these are moved over._
 
 _2027-01-01 (A2529): `reopenBill` now takes a bill left unpaid, at a table or the Counter. The till's ⋮
-menu and Bills still use the old way for one until PR 2b._
+menu and Bills use it too, and A1914's **Reopen at** list is gone._
 
 Coordination (the watcher's):
 

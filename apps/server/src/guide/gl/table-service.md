@@ -324,7 +324,7 @@ completa**. Cobra a conta como de costume.
 
 Gardaches unha factura completa por erro? Volve abrir **Factura completa** e escolle **Usa un
 tícket**, ou, mentres a conta aínda non teña tícket nin factura, escolle **Usa un tícket** baixo o nome do cliente, en **Cobra** ou enriba dos [botóns que pechan a conta](table-service.md#close-paid-bill). Unha vez impresa a
-conta, seguirá sendo unha factura completa salvo que [**Reabre a conta** anule a factura](table-service.md#reopen-cancels).
+conta, seguirá sendo unha factura completa salvo que **Divide en partes iguais** ou **Un importe**, en **Cobra**, [anule a factura](table-service.md#reopen-cancels).
 Se a conta xa ten un pagamento, tamén seguirá sendo unha factura completa. Non contan os pagamentos
 parciais con tícket ou factura propios.
 
@@ -1621,8 +1621,9 @@ O que pasa despois depende da conta:
   imprimiu, escolle **Imprime de novo** para darlle unha copia marcada. Para cambiar a conta,
   escolle alí **Reabre a conta**, agás que no seu lugar apareza **Cancela a conta**. Unha conta dunha xornada anterior precisa
   **Emite tíckets e facturas rectificativas** ou o PIN de quen teña ese permiso, e non admite pratos novos.
-  Se os clientes xa pagaran no servidor anterior antes dun cambio de emerxencia ou dunha restauración, reabre a conta, aplica un
-  desconto do 100 % a cada prato e escolle **Pecha**.
+  Tras un cambio de emerxencia, os rexistros do servidor anterior poden volver e mostrar que os clientes xa pagaran
+  alí, con outro tícket. Nese caso, reabre a conta, aplica un desconto do 100 % a cada prato e péchaa. Se o punto de venda pregunta
+  [**Pagou esta mesa?**](table-service.md#copied-bill), responde a esa pregunta no seu lugar.
   Se a conta foi un erro, escolle alí **Cancela a conta**. Así cancélase tamén o seu tícket. Serve para a conta dunha
   mesa e para un pedido de Mostrador, sempre que ningún prato se marcase como servido e non haxa nada cobrado, pero non
   se outro servidor tomou o relevo ou houbo unha restauración despois de emitir o tícket.
@@ -1680,7 +1681,7 @@ Cada conta da mesa imprímese por separado, así que os comensais doutra conta p
 
 Escolle **Factura completa** antes de imprimir se os clientes a precisan. Unha vez impresa a conta, non
 podes cambiar o tipo de factura ata que a abras de novo con **Reabre a conta**. Unha factura completa
-segue a selo mesmo entón, agás que **Reabre a conta** [a anule](table-service.md#reopen-cancels) e non
+segue a selo mesmo entón, agás que **Divide en partes iguais** ou **Un importe**, en **Cobra**, [a anule](table-service.md#reopen-cancels) e non
 teña ningún pagamento. Mentres unha conta impresa non estea pagada, **Usa unha factura completa** en
 **Cobra** abre o tícket. Alí podes escoller **Convérteo en factura completa**.
 
@@ -1737,11 +1738,11 @@ a continuación, o pagamento descontado co seu número, data e importe.
 
 Cobra con **Cobra** como de costume, dunha vez ou por partes.
 
-Para unha mesa que xa rematou ou un pedido de mostrador xa cobrado, abre
+Para unha mesa que xa rematou, ou un pedido de mostrador xa cobrado ou rexistrado como impagado, abre
 [**Contas**](table-service.md#find-a-bill). Se a conta está pagada, toca **Abertas** e escolle **Pagadas**.
-Abre o tícket e escolle **Reabre a conta**. Precisas os mesmos permisos. Mentres a conta dun pedido de
+Abre a conta e escolle **Reabre a conta**. Precisas os mesmos permisos. Mentres a conta dun pedido de
 mostrador está reaberta, o pedido non aparece na lista do mostrador: pecha a conta antes de
-entregalo. Nos pedidos para recoller, **Reabre a conta** aparece despois da entrega.
+entregalo. Nos pedidos para recoller xa cobrados, **Reabre a conta** aparece despois da entrega.
 
 - Para descontar cartos, toca un prato e escolle **Aplica un desconto…**, ou escolle **⋮** → **Desconto na conta**.
   Toca o **×** a carón dun desconto para retiralo. Se queda algo por cobrar, escolle **Cobra**.

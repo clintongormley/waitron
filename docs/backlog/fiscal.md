@@ -1501,7 +1501,8 @@ The [plan](../superpowers/plans/2026-12-25-a2397-day-end-closes-every-bill.md) h
 - A bill left unpaid, then reopened and closed still owing, is off the unpaid list until the next night leaves it again
   (A2529). Until then its row in **Bills** does not say that it was left: it says "Nothing needed", or "Preparing" for
   a Counter order, whose name is missing too (`find-bill-open-row.ts`, `find-bill-bills.ts`). **Reopen bill** and
-  **Pay** are still in its window.
+  **Pay** are still in its window while nothing has been paid on it. With a part payment, a table's bill opens straight at **Pay**,
+  without **Reopen bill** (read, not run).
   A **paid** bill that a refund left owing is never left unpaid by the night that frees its table
   (A2759). Reopened and closed unchanged on a freed table, it is under **Paid** in **Bills**, not among the unpaid, and
   **Reopen bill** still takes the money (run).
@@ -1612,7 +1613,7 @@ a second receipt would file the meal twice. What to know (run):
   `bill.corrected_twice` names the receipt._
 - _**One dish taken off on both boxes, on `main` too: the correction is filed twice, and Alerts says so (A2469).** Staff can
   meet it with **Reopen bill** on a printed or paid bill at its table, on a paid bill's receipt in **Bills** once the table has
-  finished, or when a card declined, or cancelled, in **Pay for items**
+  finished, on a bill left unpaid in **Bills**, or when a card declined, or cancelled, in **Pay for items**
   leaves a printed bill reopened (only the **Pay for items** way was run, on `main`, 26 December 2026).
   Both boxes then take the same 10.00 dish off that 30.00 bill, and the old
   box's records come back late. Taking 20.00 in cash, or refunding 10.00, on this box leaves the agency with 10.00
@@ -1752,7 +1753,7 @@ cancellation; and once the bill's dishes were copied to a new bill (**Reopen bil
 
 **A bill a person recorded as unpaid is not cancelled (the watcher's decision of 2026-12-16, not the owner's;
 same entry).** Close without paying refuses it (`bill.nothing_outstanding`).
-**Reopen bill** credits its receipt.
+**Reopen bill** opens the same bill again and files nothing (A2529).
 _2026-12-27 (A2397): one the day close left unpaid can be cancelled, with **Cancel bill** in **Bills**,
 while it holds no money and no dish is marked served; see "The day close closes every bill" above._
 

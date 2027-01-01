@@ -289,7 +289,7 @@ bill, then **Make it a full invoice**. The bill is then paid as usual.
 
 Saved a full invoice by mistake? Open **Full invoice** again and choose **Receipt
 instead**, or, while the bill has no receipt or invoice yet, choose **Receipt instead** under the customer's name, on **Pay** or above the [buttons that close the bill](table-service.md#close-paid-bill). Once the bill is printed, it stays a full invoice
-unless it is reopened with **Reopen bill** and that [cancels the invoice](table-service.md#reopen-cancels); a bill holding a payment stays one too, though a part
+unless **Split equally** or **An amount** in **Pay** [cancels the invoice](table-service.md#reopen-cancels); a bill holding a payment stays one too, though a part
 payment that got its own receipt or invoice does not count.
 
 Enter the customer's NIF, NIE or CIF in the first field and keep **Spanish tax ID**. For a passport
@@ -1510,8 +1510,9 @@ What happens next depends on the bill:
   receipt and it has already printed, choose **Print again** for a marked copy. To
   change the bill, choose **Reopen bill** there, unless **Cancel bill** is offered instead. A bill from an earlier
   business day needs **Issue corrective receipts and invoices**, or the PIN of someone who has it, and takes no new dishes.
-  If the guests had already paid on the old box before an emergency switch or a restore, reopen the bill, discount each dish by 100%, then
-  choose **Close**.
+  After an emergency switch, the old box's records may come back and show that the guests had paid there, on a
+  different receipt. Then reopen the bill, discount each dish by 100% and close it. If the till asks
+  [**Has this table paid?**](table-service.md#copied-bill), answer that instead.
   If the bill was a mistake, choose **Cancel bill** there. That cancels its receipt too. It works for a table's bill
   and a Counter order, as long as no dish was marked as served and nothing is paid on it, but not if another
   box took over, or there was a restore, after the receipt was issued.
@@ -1567,7 +1568,7 @@ table is printed on its own, so another bill's guests can carry on eating.
 
 Choose **Full invoice** before printing if the guests need one: once the bill is printed, its invoice
 type cannot change until it is reopened with **Reopen bill**. A full invoice stays one even then,
-unless **Reopen bill** [cancels it](table-service.md#reopen-cancels) and it holds no payment. While a
+unless **Split equally** or **An amount** in **Pay** [cancels it](table-service.md#reopen-cancels) and it holds no payment. While a
 printed bill is not yet paid, **Full invoice instead** on **Pay** opens its receipt, where **Make it a
 full invoice** makes it one.
 
@@ -1623,11 +1624,11 @@ taken off by its number, date and amount.
 
 Take payment with **Pay** as usual, in one go or in parts.
 
-For a finished table or a paid Counter order, open [**Bills**](table-service.md#find-a-bill). For a paid
-bill, tap **Open** and choose **Paid**. Open the receipt and choose **Reopen bill**. You need the same
-permissions. While a Counter order's bill is reopened, the order is not in the Counter's list: close
-the bill before you hand the order over. For a collection order, **Reopen bill** is available after
-handover.
+For a finished table, or a Counter order that is paid or was recorded as unpaid, open
+[**Bills**](table-service.md#find-a-bill). For a paid bill, tap **Open** and choose **Paid**. Open the bill and choose
+**Reopen bill**. You need the same permissions. While a Counter order's bill is reopened, the order
+is not in the Counter's list: close the bill before you hand the order over. For a paid collection
+order, **Reopen bill** is available after handover.
 
 - To take money off, tap a dish and choose **Discount…**, or choose **⋮** → **Discount the bill**.
   Tap **×** beside a discount to remove it. If the guests now owe more, choose **Pay**.

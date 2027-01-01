@@ -290,7 +290,7 @@ compte, i després **Passa a factura completa**. El compte es cobra després com
 
 Has guardat una factura completa per error? Torna a obrir **Factura completa** i tria **Fes un
 tiquet**, o, mentre el compte encara no tinga tiquet ni factura, tria **Fes un tiquet** davall del nom del client, en **Cobra** o damunt dels [botons que tanquen el compte](table-service.md#close-paid-bill). Una vegada imprés el compte, continua sent una factura completa
-tret que [**Reobri el compte** anul·le la factura](table-service.md#reopen-cancels); un compte amb un pagament també ho continua sent, encara que un pagament
+tret que **Dividix a parts iguals** o **Un import**, en **Cobra**, [anul·le la factura](table-service.md#reopen-cancels); un compte amb un pagament també ho continua sent, encara que un pagament
 parcial que ha tingut el seu propi tiquet o factura no hi compta.
 
 Introduïx el NIF, NIE o CIF del client en el primer camp i mantín **NIF espanyol**. Per a un passaport
@@ -1571,8 +1571,9 @@ El que passa després depén del compte:
   s’ha imprés, tria **Torna a imprimir** per a donar-li una còpia marcada. Per a canviar el
   compte, tria-hi **Reobri el compte**, tret que en lloc seu hi haja **Cancel·la el compte**. Per a un compte d’una jornada
   anterior necessites **Emet rebuts i factures rectificatius** o el PIN d’algú que tinga este permís, i no admet plats nous.
-  Si els clients ja havien pagat en el servidor anterior abans d’un canvi d’emergència o d’una restauració, reobri el compte, aplica un
-  descompte del 100 % a cada plat i tria **Tanca**.
+  Després d’un canvi d’emergència, els registres del servidor anterior poden tornar i mostrar que els clients hi havien pagat,
+  amb un altre tiquet. En este cas, reobri el compte, aplica un descompte del 100 % a cada plat i tanca’l. Si la caixa pregunta
+  [**La taula ja ha pagat?**](table-service.md#copied-bill), respon esta pregunta en lloc de fer-ho.
   Si el compte va ser un error, tria-hi **Cancel·la el compte**. Així també se’n cancel·la el tiquet. Servix per al
   compte d’una taula i per a una comanda del Taulell, sempre que cap plat s’haja marcat com a servit i no hi haja res
   pagat, però no si un altre servidor va prendre el relleu o hi va haver una restauració després d’emetre el
@@ -1632,7 +1633,7 @@ així que els clients d’un altre compte poden continuar menjant.
 
 Tria **Factura completa** abans d’imprimir si els clients la necessiten: una vegada imprés el compte, el
 seu tipus de factura no pot canviar fins que es reobri amb **Reobri el compte**. Una factura completa
-continua sent-ho fins i tot llavors, tret que **Reobri el compte** [l’anul·le](table-service.md#reopen-cancels)
+continua sent-ho fins i tot llavors, tret que **Dividix a parts iguals** o **Un import**, en **Cobra**, [l’anul·le](table-service.md#reopen-cancels)
 i no tinga cap pagament. Mentre un compte imprés encara no està cobrat, **Fes una factura completa** en
 **Cobra** obri el seu tiquet, on **Passa a factura completa** el convertix en factura completa.
 
@@ -1690,11 +1691,11 @@ eixe pagament descomptat amb el seu número, data i import.
 
 Cobra amb **Cobra** com sempre, d’una vegada o per parts.
 
-Per a una taula que ja ha acabat o una comanda de taulell ja cobrada, obri
+Per a una taula que ja ha acabat, o una comanda de taulell ja cobrada o registrada com a no pagada, obri
 [**Comptes**](table-service.md#find-a-bill). Si el compte està pagat, toca **Oberts** i tria **Pagats**. Obri
-el tiquet i tria **Reobri el compte**. Necessites els mateixos permisos. Mentre el compte d’una comanda
+el compte i tria **Reobri el compte**. Necessites els mateixos permisos. Mentre el compte d’una comanda
 de taulell està reobert, la comanda no apareix en la llista del taulell: tanca el compte abans
-d’entregar-la. En les comandes per recollir, **Reobri el compte** apareix després del lliurament.
+d’entregar-la. En les comandes per recollir ja cobrades, **Reobri el compte** apareix després del lliurament.
 
 - Per a descomptar diners, toca un plat i tria **Aplica un descompte…**, o tria **⋮** → **Aplica un descompte al compte**.
   Toca la **×** al costat d’un descompte per a llevar-lo. Si queda res per cobrar, tria **Cobra**.
