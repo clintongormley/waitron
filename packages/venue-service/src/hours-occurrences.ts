@@ -61,7 +61,7 @@ export function serviceMinuteInstant(
 ): Date {
   const offset = offsetMinutes(at.getTime(), timeZone);
   for (let wall = clockMinutes(cutover) + minute; ; wall++) {
-    const time = clockAt(wall);
+    const time = clockAt(wall, "00:00");
     const occurrences = localTimeOccurrences(
       addDays(businessDay, Math.floor(wall / 1440)),
       time,

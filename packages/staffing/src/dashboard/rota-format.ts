@@ -12,7 +12,6 @@ export function shiftTime(s: RotaWeek["shifts"][number]): string {
     shortAttendanceLabel(end, s.businessDay),
   );
 }
-export { clockAt as minuteTime } from "@waitron/venue-service/service-range";
 export function hours(
   person: Pick<RotaWeek["people"][number], "plannedMinutes" | "contractedMinutes">,
 ): string {

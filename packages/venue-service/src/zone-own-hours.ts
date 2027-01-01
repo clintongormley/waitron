@@ -1,4 +1,4 @@
-import { clockMinutes } from "./service-range.js";
+import { minuteOfServiceDay } from "./service-range.js";
 import type { ClosedRange, ServiceRange } from "./service-day.js";
 
 /** Where a range falls on its business day, in minutes after the day's changeover. */
@@ -23,11 +23,10 @@ const DAY = 1440;
  *  day's start, not its end; an end at or before the start falls a day later; and an end past the
  *  day's is cut to it. */
 export function placeOnDay({ dayCutover, endMinute }: { dayCutover: string; endMinute: number }) {
-  const cutover = clockMinutes(dayCutover);
-  const minute = (time: string) => (clockMinutes(time) - cutover + DAY) % DAY;
   return ({ startsAt, endsAt }: ClosedRange): Piece => {
-    const start = minute(startsAt);
-    const end = minute(endsAt) + (minute(endsAt) <= start ? DAY : 0);
+    const start = minuteOfServiceDay(startsAt, dayCutover);
+    const finish = minuteOfServiceDay(endsAt, dayCutover);
+    const end = finish <= start ? finish + DAY : finish;
     return { start, end: Math.min(end, endMinute), startsAt, endsAt };
   };
 }
