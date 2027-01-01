@@ -454,6 +454,12 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
 
 _Formerly the kitchen entries in the opening part of the old Track A (before A1), and kitchen entries elsewhere; part of A9._ Detail: [backlog/kitchen.md](backlog/kitchen.md).
 
+- **A2769. Simpler prep stations, and the kitchen, hours and printing code around them (owner, 2027-01-01).** Delete the till's question
+  about dishes with nowhere to go, which can no longer happen; save a route at once; use one list of what would move; and remove about
+  5,000 lines of repeated and unreachable code (an estimate from reading). Six small faults go with it. Eight parts; the zones
+  part waits for the bookings branches.
+  [Design](superpowers/specs/2027-01-01-a2769-simpler-prep-stations-design.md)
+
 - **Held paper followups** (1 entry, size M). [Detail](backlog/kitchen.md#bundle-held-paper-followups)
 
 - **KDS corrections deferred from #191** — owner, 2026-09-01.

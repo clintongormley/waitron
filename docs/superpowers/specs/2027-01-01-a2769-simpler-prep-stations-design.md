@@ -1,0 +1,167 @@
+# A2769: simpler prep stations, and the kitchen, hours and printing code around them
+
+2027-01-01. The owner reviewed prep stations on the logic map the same day and answered every suggestion there
+(the page's `marks`). Five readers then covered all of `packages/venue-service/src` except its Dashboard screens,
+and the kitchen, station and print files in `apps/server/src`, at 789f40b1af.
+
+## What the owner decided
+
+| Question | Answer |
+| --- | --- |
+| Delete the question about dishes with nowhere to go | Do it |
+| Delete the rules for switched-off stations | Do it |
+| List only the dishes that move, without extras or periods | Do it |
+| Save a route straight away, without the window that asks | Do it |
+| Say less when deleting a station or a department | Leave it |
+| How should the two lists of what would move be the same? | **Use one list for both** |
+| Check every field, from one list | Do it |
+| Print one extra slip when a table is split off | Do it |
+| Move a zone to another department | No, delete it |
+| Allow hours that fall in the skipped hour in spring | Do it |
+| Keep the start of day when moving a venue | Do it |
+| Two small ones (past calendar days; late Bluetooth answers) | Do it |
+
+The owner also marked these steps to simplify: a new station as the default, the late minutes, the second save of a new
+station, printers saved one at a time, the separate station check for periods, and the refusal when a period's menu
+sells nothing in the row.
+
+**Checks on requests stay** (owner, the same day): see section 6 of the
+[A2763 design](2027-01-01-a2763-menu-code-tidy-up-design.md). Nothing here removes the only check on a request.
+
+**Not answered: "Why do we need to check printer auth here?"** The two permissions can be held separately in a role a
+venue makes, so the check stays unless the owner says otherwise.
+
+## Where the findings are
+
+`~/workspace/.waitron-dev/claude/logic-map/simplify/stations/` on the owner's Mac: `routing.json`, `calendar.json`,
+`setup.json`, `kitchen.json`, `printing.json`. Below, `routing[3]` is the entry at index 3, counting from 0. Each has its
+files, lines, known differences and risks, as of 789f40b1af.
+
+They were compared by reading, not by running, except where this says so. The builder opens every copy and its callers
+again, and drops a finding that turns out to differ, saying so in the pull request.
+
+## Rules for every pull request
+
+- Small, and each stands on its own. Every numbered part below is at least one.
+- Existing assertions stay, except those for behaviour the owner chose to remove. A merge that needs a flag for each caller
+  is not worth it.
+- A fault gets a failing test first. If that test passes, there is no fault and nothing to fix.
+- A change to a read on the sale path says so in a line starting `Sale-path read changed:`.
+- No table, column or stored value changes here. What needs one is under Not included.
+- **A screen that changes reuses the piece that exists**, and the pull request shows pictures in both themes, wide and at
+  phone width. The owner sees parts 3 and 7 before they land.
+- Say the product lines before and after.
+
+## 1. Delete the question about dishes with nowhere to go
+
+`routing[0]`, `routing[2]`, `printing[14]`. Before sending, charging or moving an order the till asks the box whether any dish has no
+station, and has three windows for choosing one. It can't happen: venue setup makes an active default station, the
+default can't be closed or deleted, an import refuses switched-off stations, and every chain ends at the default.
+
+Run on 2027-01-01 (`probe-nowhere-to-go.test.ts` in the folder above; copy it into `apps/server/src`): 1,500 random station and route
+changes and 21,000 dish checks never left a dish without a station. Taking the default away by hand, which no request can do,
+failed six of seven dishes at once.
+
+- Delete the draft and order questions, `findDeadEnds`, the three till windows, the automatic check, the stored-order check and
+  their words. Rename what is left of the sale question for what it still answers.
+- **Keep one refusal when a dish is sent**, if it ever has no station, so that it can't be lost.
+- Keep choosing a station by hand for a custom item, and everything Last orders uses.
+- Delete the star on the Products page for a category with no station, and the routing read it needs.
+
+## 2. One rule for a closed station
+
+`routing[1]`, `routing[3]`, `routing[9]`, `routing[10]`, `printing[9]`, `calendar[3]`. If a station is closed today or has been deleted, its dishes
+go to the station it was sent to, or to the default. Delete the steps, reasons and "no replacement" results nothing can reach, and
+the Dashboard's words for them. Ask which stations are open without loading every route and category.
+
+## 3. One list of what would move
+
+`routing[6]`, `printing[8]`.
+
+- **The list:** the dishes that would go to another station at the usual times, grouped by where they come from and go to, with the
+  table of every dish that opens. No extras beside each dish, no periods, no reason. An extra is listed when its own route changes.
+- **It shows in two places:** moving products to another category, as today, and deleting a station, in place of the sentences
+  from `station-delete-routing.ts`, which goes.
+- **Changing a route saves at once**, for a category, All categories and the default station, as a single product's route does
+  today. Delete the Review route change window on Routes, its request and its checks. A refused save keeps the editor open with its
+  message, as today.
+- Everything that stops a deletion, and the rest of what the delete window says, stays.
+
+This replaces the 1 October and 29 November decisions that a routing change asks first, and frame 9 of the
+[prep stations design](2026-11-29-prep-stations-design.md).
+
+## 4. Saving a station and a route
+
+`kitchen[16]`, `printing[1]`, `printing[2]`, `printing[10]`, `printing[16]`, `routing[11]`, `setup[8]`.
+
+- One list of the station form's fields and what each may be, read by one shared reader. Every check stays, once, where the
+  request arrives. Use the readers in `@waitron/server-kit` and `menu-request-fields.ts` before writing another.
+- A new station is saved whole, in one step. Its printers are saved as one list.
+- Adding a station can no longer make it the default. Routes does that.
+- One check that a station is still there, for a route and for its period choices.
+- **Delete the refusal when a period's menu sells nothing in the row.** Routes doesn't offer such a period, and marks a saved one that
+  stops applying. The choice does nothing, so no data is at risk.
+- Delete the three station and printer requests, and the second set of station calls, that nothing uses.
+
+## 5. Kitchen tickets and the pass
+
+**Fault first: MOVED slips list food already served** (`kitchen[0]`). Seat a table, send soup and steak, mark the soup served, then move the
+party. The slip should list only the steak.
+
+**Then one extra slip when a table is split off a group.** Use the rule every other table action has, and delete `readNamesOnPaper`,
+`readTablesHeldOverTime` and `enqueueMovedSlipsForNamesGone`. The kitchen sometimes gets a slip it could have done without, and never
+misses one.
+
+**Fault: a counter order put back on HOLD at the pass misses its note-change slip** (`kitchen[4]`, first step only: one shared condition for "the
+kitchen has paper for this dish").
+
+Then `kitchen[1]`, `[2]`, `[5]`, `[7]` to `[15]`, `[17]`, `[18]`, `routing[4]`, `[5]`, `[12]`. Start with `kitchen[1]` and `routing[5]`: they are on the
+sending path.
+
+## 6. Opening hours and timetables
+
+- **Fault: a period's Last orders list can leave out a station** after the venue changes its start of day (`calendar[0]`,
+  `last-order-routing.ts:149`). It uses the first start the venue ever had.
+- Delete the check that refuses special-day hours in the hour the clocks skip in spring. The time moves to the moment of the change, as
+  weekly hours do. Test a special day on that night, ending at 02:30, from saving to the till.
+- Delete the redrawing of past calendar days for a venue that once changed its start of day.
+- Importing a venue and going live keep the start of day they were given. The form shows it and says it can be changed afterwards in
+  the settings. Delete `import-hours.ts` and what only it needs. **The form changes, so it needs a picture the owner approves.** The
+  go-live files count as fiscal for the landing gate.
+- Then `calendar[1]` to `[9]` and `[14]` to `[19]`, `setup[0]`, `setup[1]`. Start with `calendar[1]`, `[4]` and `setup[1]`: they run on every menu check.
+
+## 7. Zones and departments, after the bookings branches land
+
+Several unmerged bookings branches change `operations.ts`, `routes.ts` and `service-delete.ts`, so this part waits for them.
+
+- Delete moving a zone to another department: its half of the window, its request, `moveTableTypes`, `moveZoneBookings` and the two
+  readiness codes nothing can reach. Seeds set the department directly.
+- Then `setup[2]`, `[4]`, `[5]`, `[7]`, `[9]` to `[12]`, `[14]` to `[18]`, `routing[7]`, `routing[8]`, `routing[13]`. Search the Waitron Cloud repository before deleting the requests in
+  `setup[2]`.
+- **Fault: a department's delete message lists Table 10 before Table 2** (`setup[7]`).
+
+## 8. Printing
+
+- **Fault: the Demo printer comes back to deleted stations at every start** (`printing[11]`).
+- **Fault: deleting a station or a department empties staff roles without saying so** (`printing[12]`). Name the roles in the delete window, with
+  the others it already lists.
+- Delete what remembers late answers from Bluetooth printers after giving up on them.
+- Then `printing[0]`, `[3]` to `[7]`, `[15]`, `[18]`. In `printing[0]` keep the refusal of `active`.
+
+## Not included
+
+- Anything that changes a table or a stored value: the second step of `kitchen[4]`, and taking the labels out of the stored allergy record
+  in `kitchen[6]`. The duplicate table of names in `kitchen[6]` can go if the record stays as it is.
+- The import checks the database also makes (`setup[13]`): they are checks on what comes in.
+- Cloud-polled printers (`printing[17]`): planned in `docs/backlog/printers.md`.
+- Re-checking a special day's other hours when "repeats every year" changes (`calendar[13]`): not put to the owner.
+- A shorter message when deleting a department (`setup[6]`): the owner said to leave it.
+
+## Order
+
+1, 2 and 3 in that order, since each removes code the next would touch. 4 after 3. 5, 6 and 8 can go at the same time as those, in other
+lanes. 7 waits for bookings.
+
+## When each part lands
+
+Put its merged commit in the watcher's done note. The logic map counts code as simplified from those commits.

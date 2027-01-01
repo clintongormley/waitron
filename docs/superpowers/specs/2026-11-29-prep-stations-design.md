@@ -1,5 +1,8 @@
 # Prep stations: one station form, a Routes table that shows what is set, and deletes that say where dishes go
 
+> **2027-01-01:** the owner replaced the Review route change window and the delete window's list of dishes (frames 7 and 9). See the
+> [A2769 design](2027-01-01-a2769-simpler-prep-stations-design.md), part 3.
+
 Status: approved by the owner on 2026-11-29, from the mock-ups described in §3. Item A1668.
 
 ## 1. Why
