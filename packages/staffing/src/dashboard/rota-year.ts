@@ -9,7 +9,7 @@ import {
   t as tableText,
 } from "@waitron/dashboard-kit";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
-import { formatDateRange, numberFormat } from "@waitron/shared";
+import { formatDateRange, formatDayLength, numberFormat } from "@waitron/shared";
 import { type DataTableColumn, baseStyles, periodStepper, periodStepperStyles } from "@waitron/ui";
 import { watchFirstRead, type FirstReadView } from "@waitron/ui/src/first-read.js";
 import {
@@ -21,6 +21,7 @@ import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { FIRST_MONTH, LAST_MONTH } from "@waitron/venue-service/dashboard/calendar-grid";
 import { PHONE_WIDTH } from "@waitron/venue-service/dashboard/painter-parts";
 import type { StaffingApi, StaffingYear } from "./client.js";
+import { deadlines } from "./rota-time-off.js";
 import { t, tf } from "./strings.js";
 
 @customElement("staffing-year")
@@ -230,9 +231,49 @@ export class RotaYear extends LitElement {
       tf("staffing.year.days", {
         days: format(used) + " / " + format(total) + (carried ? " + " + format(carried) : ""),
       });
+    const hours = (minutes: number) => format(Math.round(minutes / 60));
+    const used = (minutes: number, limit: number | null) =>
+      hours(minutes) + (limit === null ? "" : " / " + hours(limit)) + " h";
+    const timeOff = ({ balance }: Person) => {
+      if (!balance) return { value: "—" };
+      const time = balance.totalMinutes ? formatDayLength(Math.abs(balance.totalMinutes)) : "0 h";
+      if (balance.totalMinutes < 0) return { value: tf("staffing.off.make_up", { time }) };
+      const [first] = deadlines(balance);
+      return {
+        value: time,
+        detail: first && tf("staffing.year.by", { time: first.time, date: first.date }),
+      };
+    };
+    const figures: {
+      key: string;
+      label: string;
+      line: (p: Person) => { value: string; detail?: string | undefined };
+    }[] = [
+      {
+        key: "worked",
+        label: t("staffing.year.worked"),
+        line: (p) => ({ value: used(p.ordinaryMinutes, p.contractMinutes) }),
+      },
+      {
+        key: "extra",
+        label: t("staffing.year.extra"),
+        line: (p) => ({ value: used(p.extraMinutes, p.limitMinutes) }),
+      },
+      { key: "owed", label: t("staffing.off.title"), line: timeOff },
+      { key: "holidays", label, line: (p) => ({ value: holidays(p) }) },
+    ];
     const columns: DataTableColumn<Person>[] = [
       { key: "name", label: t("staffing.role.column.name"), cell: (p) => p.name },
-      { key: "holidays", label, cell: holidays, align: "end", choosable: "shown" },
+      ...figures.map(({ key, label, line }): DataTableColumn<Person> => ({
+        key,
+        label,
+        align: "end",
+        choosable: "shown",
+        cell: (p) => {
+          const { value, detail } = line(p);
+          return html`${value}${detail ? html`<br /><small>${detail}</small>` : nothing}`;
+        },
+      })),
     ];
     return html`<h2>${title}</h2>
       ${
@@ -243,7 +284,7 @@ export class RotaYear extends LitElement {
                   <h3>${p.name}</h3>
                   <wt-sum-lines
                     .label=${p.name}
-                    .lines=${[{ label, value: holidays(p) }]}
+                    .lines=${figures.map(({ label, line }) => ({ label, ...line(p) }))}
                   ></wt-sum-lines>
                 </div>`,
             )

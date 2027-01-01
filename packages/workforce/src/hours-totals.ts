@@ -437,7 +437,7 @@ function runTotals(
   person: Person,
   run: CountedRun,
   asked: string,
-): { totals: RunTotals; month: RunMonth } {
+): { totals: RunTotals; month: RunMonth; counted: RunMonth[] } {
   const { data, country, today } = venue;
   const { contracts, startsOn, ending, countFrom, before } = run;
   const rulesAt = (day: string) =>
@@ -514,6 +514,7 @@ function runTotals(
     ),
   });
   return {
+    counted,
     month: months.find(({ month }) => month === asked)!,
     totals: {
       employmentIds: contracts.map(({ employmentId }) => employmentId),
@@ -696,6 +697,10 @@ export async function readSeasonContracts(
     if (!runs.length) return [];
     let contractMinutes = 0;
     let limitMinutes: number | null = null;
+    let ordinaryMinutes = 0;
+    let extraMinutes = 0;
+    let paidOnly = true;
+    const balance = { totalMinutes: 0, owed: [] as HoursOwed["owed"][number][] };
     const contracts = runs.flatMap((run) => {
       const { contracts } = run;
       const annual = yearParts({ ...data, contracts }, personId, {
@@ -703,6 +708,11 @@ export async function readSeasonContracts(
         end: year + 1 + "-01-01",
       });
       for (const { from, before, rules } of annual) {
+        if (
+          (rules.figures ?? country.noProfile).extraHours.kind !== "paid" ||
+          hasAllowance(rules, country)
+        )
+          paidOnly = false;
         const months = monthsInYear(year, from, before);
         const minutes = ((hoursInYear(rules, country) ?? 0) * months) / 12;
         contractMinutes += minutes;
@@ -711,8 +721,26 @@ export async function readSeasonContracts(
           if (share !== null) limitMinutes = (limitMinutes ?? 0) + (minutes * share) / 10000;
         }
       }
+      const {
+        totals: { year: annualHours, owed },
+        counted,
+      } = runTotals(venue, person, run, year + "-12");
+      const extra =
+        Math.max(0, annualHours.beforeMinutes ?? 0) +
+        sum(counted, ({ month, parts }) =>
+          month.startsWith(year + "-")
+            ? Math.max(
+                0,
+                sum(parts, (part) => difference({ ...part, rotaMinutes: 0 })),
+              )
+            : 0,
+        );
+      extraMinutes += extra;
+      ordinaryMinutes += annualHours.workedMinutes - annualHours.withoutHoursMinutes - extra;
+      balance.totalMinutes += owed.totalMinutes;
+      balance.owed.push(...owed.owed);
       if (annual.some(({ rules }) => rules.fullTime)) {
-        const { allowanceMinutes } = runTotals(venue, person, run, year + "-12").totals.year;
+        const { allowanceMinutes } = annualHours;
         if (allowanceMinutes) limitMinutes = (limitMinutes ?? 0) + allowanceMinutes;
       }
       const { result, brought } = holidayCalculation(venue, person, run, true).holidaysOf(year);
@@ -742,6 +770,9 @@ export async function readSeasonContracts(
         person: {
           personId,
           holidays,
+          ordinaryMinutes,
+          extraMinutes,
+          balance: paidOnly && !balance.totalMinutes ? null : balance,
           contractMinutes: Math.round(contractMinutes),
           limitMinutes: limitMinutes === null ? null : Math.round(limitMinutes),
         },

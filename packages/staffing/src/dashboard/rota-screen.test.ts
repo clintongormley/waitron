@@ -1447,6 +1447,15 @@ it("keeps each person's booked and carried holidays in past years on desktop and
       {
         personId: "a",
         name: "Alex",
+        ordinaryMinutes: 36300,
+        extraMinutes: 1560,
+        balance: {
+          totalMinutes: 2640,
+          owed: [
+            { minutes: 1560, by: "2027-06-30" },
+            { minutes: 1080, by: "2027-05-31" },
+          ],
+        },
         contractMinutes: 108000,
         limitMinutes: 10800,
         holidays: { used: 18, total: 30, carried: 4 },
@@ -1454,10 +1463,23 @@ it("keeps each person's booked and carried holidays in past years on desktop and
       {
         personId: "b",
         name: "Sam",
+        ordinaryMinutes: 12000,
+        extraMinutes: 120,
+        balance: null,
         contractMinutes: 54000,
         limitMinutes: null,
         holidays: { used: 10, total: 24, carried: 0 },
       },
+      ...[0, -1620].map((totalMinutes) => ({
+        personId: String(totalMinutes),
+        name: totalMinutes ? "Jo" : "Kim",
+        ordinaryMinutes: 600,
+        extraMinutes: 0,
+        balance: { totalMinutes, owed: [] },
+        contractMinutes: 60000,
+        limitMinutes: null,
+        holidays: { used: 0, total: 30, carried: 0 },
+      })),
     ],
   }));
   await page.elementLocator(year()).getByRole("button", { name: "Previous year" }).click();
@@ -1465,11 +1487,24 @@ it("keeps each person's booked and carried holidays in past years on desktop and
   const table = () => root.querySelector("wt-data-table")?.shadowRoot;
   await expect.poll(() => table()?.textContent ?? "").toContain("18 / 30 + 4 days");
   expect(table()!.textContent).toContain("10 / 24 days");
+  const owed = Array.from(table()!.querySelectorAll("td")).find((cell) =>
+    cell.textContent.includes("44 h"),
+  )!;
+  expect(owed.innerText.replaceAll("\u00a0", " ")).toContain("44 h\n18 h by 31 May");
+  const values = ["605 / 1,800 h", "26 / 180 h", "44 h", "18 h by 31 May", "200 / 900 h", "—"];
+  for (const value of values)
+    expect(table()!.textContent!.replaceAll("\u00a0", " ")).toContain(value);
   expect(root.textContent).not.toContain("No seasons remain");
   screen.style.width = "390px";
   const cards = () => root.querySelectorAll("wt-sum-lines");
-  await expect.poll(() => cards().length).toBe(2);
+  await expect.poll(() => cards().length).toBe(4);
+  expect(cards()[2]!.shadowRoot!.querySelectorAll("dd")[2]!.textContent).toBe("0 h");
+  expect(cards()[3]!.shadowRoot!.textContent).toContain("27 h to make up");
   expect(cards()[0]!.shadowRoot!.textContent).toContain("18 / 30 + 4 days");
   expect(cards()[1]!.shadowRoot!.textContent).toContain("10 / 24 days");
+  const text = Array.from(cards(), (card) => card.shadowRoot!.textContent)
+    .join(" ")
+    .replaceAll("\u00a0", " ");
+  for (const value of values) expect(text).toContain(value);
   expect(screen.scrollWidth).toBeLessThanOrEqual(390);
 });

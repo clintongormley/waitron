@@ -905,6 +905,10 @@ describe("the year", () => {
       before: "-35:14",
       difference: "-34:14",
     });
+    const { people } = await run((tx) => api.readSeasonContracts(tx, 2026, at("2026-12-28"), []));
+    expect(people).toMatchObject([
+      { personId, ordinaryMinutes: mins("1821:55"), extraMinutes: 60 },
+    ]);
     // Without a number of days, those on record: 14 instead of 26.
     await holiday(personId, "2026-07-01", "2026-07-14");
     const { countFrom, workedMinutes } = typed;

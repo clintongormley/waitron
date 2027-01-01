@@ -474,3 +474,45 @@ it("prorates the full-time allowance and the part-time contract limit from July"
     limitMinutes: 120 * 60,
   });
 });
+
+it("keeps the original deadline for time brought forward and distinguishes paid extras", async () => {
+  const { ana, marc } = await seedVenueWithStaff(suite.db);
+  const startsOn = "2026-01-01";
+  const [profile] = await suite.db
+    .insert(ruleProfiles)
+    .values({ name: "Bar", nameFolded: "bar" })
+    .returning();
+  const { profileStart } = await withTransaction(suite.db, readCountryWork);
+  await suite.db
+    .insert(ruleProfileVersions)
+    .values({ profileId: profile!.id, startsOn, figures: profileStart });
+  for (const personId of [ana, marc]) {
+    const [job] = await suite.db
+      .insert(employments)
+      .values({ personId, startDate: startsOn })
+      .returning();
+    const employmentId = job!.id;
+    await suite.db.insert(employmentTerms).values({
+      employmentId,
+      startsOn,
+      profileId: personId === ana ? profile!.id : null,
+      fullTime: true,
+      minutesPerWeek: 2400,
+    });
+    await suite.db.insert(beforeWaitron).values({
+      employmentId,
+      countFrom: personId === ana ? "2026-12-01" : "2026-01-08",
+      workedMinutes: personId === ana ? 600 : 2500,
+      ...(personId === ana && { owedMinutes: 120, owedBy: "2027-01-31" }),
+    });
+  }
+  expect((await read(2026)).people).toMatchObject([
+    {
+      personId: ana,
+      ordinaryMinutes: 600,
+      extraMinutes: 0,
+      balance: { totalMinutes: 120, owed: [{ minutes: 120, by: "2027-01-31" }] },
+    },
+    { personId: marc, ordinaryMinutes: 2400, extraMinutes: 100, balance: null },
+  ]);
+});
