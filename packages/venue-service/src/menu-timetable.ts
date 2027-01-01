@@ -69,12 +69,7 @@ import {
 } from "./season-weeks.js";
 import { seasonOn, type Season } from "./season-rules.js";
 import { readSeasons } from "./seasons.js";
-import {
-  scheduleCutovers,
-  serviceDayContext,
-  inForceClock,
-  type ServiceDayContext,
-} from "./service-day-context.js";
+import { serviceDayContext, inForceClock, type ServiceDayContext } from "./service-day-context.js";
 import { STARTER_PERIOD_NAMES } from "./starter-content.js";
 import { readStarterStaffLanguage } from "./starter-language.js";
 import "./errors.js";
@@ -816,12 +811,9 @@ export async function stageMenuWeek(
   season: string | Season | undefined,
   reads?: DepartmentWeekReads,
 ): Promise<{ changed: boolean; write: () => Promise<void> }> {
-  const week = parseMenuWeek(days, (value, field) => {
-    const parsed = scheduleCutovers(clock).map((cutover) =>
-      parseServiceDayWithPositions(value, field, cutover),
-    );
-    return parsed[0]!;
-  });
+  const week = parseMenuWeek(days, (value, field) =>
+    parseServiceDayWithPositions(value, field, clock.dayCutover),
+  );
   const known = reads ?? (await readDepartmentWeekReads(tx, [departmentId], clock));
   if (!known.active.has(departmentId)) throw new AppError("department.not_found", { departmentId });
   assertOwnPeriods(

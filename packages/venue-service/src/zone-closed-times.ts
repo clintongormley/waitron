@@ -1,5 +1,5 @@
 import type { ClosedZoneConfirmation } from "@waitron/module";
-import { inForceClock, scheduleCutovers, serviceDayContext } from "./service-day-context.js";
+import { inForceClock, serviceDayContext } from "./service-day-context.js";
 import { writeHours, sameScheduleRanges } from "./business-day-schedule.js";
 import { and, eq, inArray } from "drizzle-orm";
 import {
@@ -82,10 +82,7 @@ export async function stageZoneClosedWeek(
       week.has(weekday)
     )
       throw new AppError("zone_closed_time.invalid", { field: `days.${index}.weekday` });
-    const parsed = scheduleCutovers(clock).map((cutover) =>
-      parseClosedRanges(ranges, `days.${index}.ranges`, cutover),
-    );
-    week.set(weekday, parsed[0]!);
+    week.set(weekday, parseClosedRanges(ranges, `days.${index}.ranges`, clock.dayCutover));
   }
   const targets = typeof season === "object" ? [season] : await targetSeasons(tx, season);
   const seasonWeek = [0, 1, 2, 3, 4, 5, 6].map((weekday) =>

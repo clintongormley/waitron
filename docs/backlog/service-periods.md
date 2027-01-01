@@ -57,7 +57,7 @@ publication dates, imports), so it needs a decision.
   start, even on a day longer than 24 hours (the longer special day in `day-resolver.test.ts`).
   A yearly closure saved under the
   new start can cross the old start, so Calendar can skip that range on the past date
-  (`cutoversFor` in `special-days.ts` and `stepSpan` in `day-paint.ts`).
+  (`cutoverFor` in `special-days.ts` and `stepSpan` in `day-paint.ts`).
 
 - **A869, watcher 2026-11-22.** While a business-day start change waits (until the next
   changeover, at most two days: `planBusinessDayStart` sets it for tomorrow or the day after), a

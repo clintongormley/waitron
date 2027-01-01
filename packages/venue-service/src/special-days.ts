@@ -11,7 +11,13 @@ import {
   openingHours,
   type Transaction,
 } from "@waitron/db";
-import { AppError, isUuid, type BusinessDayClock, type ErrorParams } from "@waitron/shared";
+import {
+  AppError,
+  cutoverForBusinessDay,
+  isUuid,
+  type BusinessDayClock,
+  type ErrorParams,
+} from "@waitron/shared";
 import { assertBusinessDayScheduleWrite, writeHours } from "./business-day-schedule.js";
 import type { PaintRange, ZonePaint } from "./day-paint.js";
 import { venueLocalMoment } from "./hours-clock.js";
@@ -38,7 +44,7 @@ export type { SpecialDayOccurrence } from "./special-day-occurrences.js";
 import { storedTime } from "./operations.js";
 import { readHolidayDates, type HolidayReads } from "./holidays.js";
 import { joinTouching } from "./season-weeks.js";
-import { inForceClock, scheduleCutovers, settledClock } from "./service-day-context.js";
+import { inForceClock, settledClock } from "./service-day-context.js";
 import { parseRanges, type ClosedRange, type AtPosition } from "./service-day.js";
 import "./errors.js";
 
@@ -335,15 +341,14 @@ interface ParsedEntry<T> {
   refuse: (path: string, extra: Refusal) => never;
 }
 
-type CutoversOf = (date: LocalDate) => string[];
+type CutoverOf = (date: LocalDate) => string;
 
-const cutoversFor =
-  (
-    clocks: { settled: BusinessDayClock; inForce: BusinessDayClock },
-    repeats: boolean,
-  ): CutoversOf =>
+const cutoverFor =
+  (clocks: { settled: BusinessDayClock; inForce: BusinessDayClock }, repeats: boolean): CutoverOf =>
   (date) =>
-    repeats ? scheduleCutovers(clocks.inForce) : scheduleCutovers(clocks.settled, date);
+    repeats
+      ? clocks.inForce.dayCutover
+      : cutoverForBusinessDay({ ...clocks.settled, timeZone: "UTC" }, date);
 
 function readPaintRange(
   entry: Record<string, unknown>,
@@ -362,24 +367,21 @@ function readZoneRange(entry: Record<string, unknown>, at: string, range: Closed
   return { kind, ...range };
 }
 
-/** Parses one owner's ranges on one date under every changeover `cutoversOf` gives that date. */
 function parseOwnRanges<T extends ClosedRange>(
   ranges: unknown,
   field: string,
-  cutoversOf: CutoversOf,
+  cutoverOf: CutoverOf,
   date: LocalDate,
   refuse: (at: string, extra: Refusal) => never,
   read: (entry: Record<string, unknown>, at: string, range: ClosedRange) => T,
 ): AtPosition<T>[] {
-  return cutoversOf(date).map((cutover) =>
-    parseRanges(
-      ranges,
-      field,
-      cutover,
-      (at, reason) => refuse(at, reason === undefined ? {} : { reason }),
-      (item, at, range, index): AtPosition<T> => ({ ...read(item, at, range), position: index }),
-    ),
-  )[0]!;
+  return parseRanges(
+    ranges,
+    field,
+    cutoverOf(date),
+    (at, reason) => refuse(at, reason === undefined ? {} : { reason }),
+    (item, at, range, index): AtPosition<T> => ({ ...read(item, at, range), position: index }),
+  );
 }
 
 /** Each entry of a `paint` or `zonePaint` list, refusing a date the input lacks and a second entry
@@ -389,7 +391,7 @@ function parseEntries<T extends ClosedRange>(
   value: unknown,
   list: "paint" | "zonePaint",
   ownerKey: "departmentId" | "zoneId",
-  cutoversOf: CutoversOf,
+  cutoverOf: CutoverOf,
   dates: ReadonlySet<LocalDate>,
   read: (entry: Record<string, unknown>, at: string, range: ClosedRange) => T,
 ): ParsedEntry<T>[] {
@@ -406,7 +408,7 @@ function parseEntries<T extends ClosedRange>(
     const key = `${ownerId.toLowerCase()}|${date}`;
     if (seen.has(key)) invalid(field, { reason: "overlap" });
     seen.add(key);
-    const ranges = parseOwnRanges(entry.ranges, `${field}.ranges`, cutoversOf, date, invalid, read);
+    const ranges = parseOwnRanges(entry.ranges, `${field}.ranges`, cutoverOf, date, invalid, read);
     return {
       ownerId: ownerId.toLowerCase(),
       date,
@@ -425,7 +427,7 @@ function checkRetainedRanges<T extends ClosedRange>(
   ownerKey: "departmentId" | "zoneId",
   supplied: readonly ParsedEntry<unknown>[],
   dates: ReadonlySet<LocalDate>,
-  cutoversOf: CutoversOf,
+  cutoverOf: CutoverOf,
   read: (entry: Record<string, unknown>, at: string, range: ClosedRange) => T,
 ): void {
   const named = new Set(supplied.map((entry) => `${entry.ownerId}|${entry.date}`));
@@ -433,7 +435,7 @@ function checkRetainedRanges<T extends ClosedRange>(
     if (!dates.has(date) || named.has(`${ownerId}|${date}`)) continue;
     const refuse = (_path: string, extra: Refusal): never =>
       invalid(list, { [ownerKey]: ownerId, date, ...extra });
-    parseOwnRanges(ranges, list, cutoversOf, date, refuse, read);
+    parseOwnRanges(ranges, list, cutoverOf, date, refuse, read);
   }
 }
 
@@ -459,24 +461,17 @@ function parseInput(
       invalid(`dates.${index}.date`, { reason: "overlap" });
   });
   const held = new Set(dates.map((entry) => entry.date));
-  const cutoversOf = cutoversFor(clocks, repeatsYearly);
-  const paint = parseEntries(
-    input.paint,
-    "paint",
-    "departmentId",
-    cutoversOf,
-    held,
-    readPaintRange,
-  );
+  const cutoverOf = cutoverFor(clocks, repeatsYearly);
+  const paint = parseEntries(input.paint, "paint", "departmentId", cutoverOf, held, readPaintRange);
   const zonePaint = parseEntries(
     input.zonePaint,
     "zonePaint",
     "zoneId",
-    cutoversOf,
+    cutoverOf,
     held,
     readZoneRange,
   );
-  return { name: name.trim(), repeatsYearly, dates, held, cutoversOf, paint, zonePaint };
+  return { name: name.trim(), repeatsYearly, dates, held, cutoverOf, paint, zonePaint };
 }
 
 /** Refuses the first painted department, then the first painted zone, in request order, that is not
@@ -718,7 +713,7 @@ async function writeSpecialDay(
     "departmentId",
     parsed.paint,
     parsed.held,
-    parsed.cutoversOf,
+    parsed.cutoverOf,
     readPaintRange,
   );
   checkRetainedRanges(
@@ -730,7 +725,7 @@ async function writeSpecialDay(
     "zoneId",
     parsed.zonePaint,
     parsed.held,
-    parsed.cutoversOf,
+    parsed.cutoverOf,
     readZoneRange,
   );
   const keptNames = new Map(

@@ -41,12 +41,6 @@ export interface BusinessDayScheduleStatus {
   };
 }
 
-export function scheduleCutovers(clock: BusinessDayClock, day?: string): string[] {
-  return day === undefined
-    ? [...new Set([clock.dayCutover, ...clock.cutoverChanges.map((change) => change.dayCutover)])]
-    : [cutoverForBusinessDay({ ...clock, timeZone: "UTC" }, day)];
-}
-
 /** The clock without the changes still waiting at `at`. */
 export function settledClock(clock: BusinessDayClock, at: Date): BusinessDayClock {
   if (clock.cutoverChanges.length === 0) return clock;
