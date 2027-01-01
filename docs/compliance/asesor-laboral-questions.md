@@ -497,6 +497,10 @@ the payroll adviser:
 - **(g) Cash tips left in the till and shared out at the close.** The A793 design must choose whether
   that cash goes through payroll. Our reading is that the employer then pays it to its staff, in
   art. 76.1.3.º's words; no source addresses it.
+- **(h) Card tips paid out in cash (added 2027-01-01, A2783).** Many restaurants take the day's card
+  tips out of the cash drawer and put them in the staff's jar, instead of paying them with the wages.
+  Waitron will record each such payout. We have not looked for a source on whether paying in cash
+  changes the withholding, the contributions or the reporting in (a), (c) and (f).
 
 > Las propinas voluntarias quedan fuera de la base imponible del IVA y, por tanto, del importe total
 > de la factura (DGT 2174-03, V2182-23 y V5110-26). Constituyen rendimientos del trabajo del
@@ -533,6 +537,10 @@ the payroll adviser:
 > **(g)** Si las propinas en efectivo que entran en la caja (el cliente deja el cambio) se reparten al
 > cierre del día en efectivo, ¿debe el reparto pasar igualmente por nómina con su retención, por ser
 > cantidades que el empleador paga a su personal (art. 76.1.3.º RIRPF)?
+>
+> **(h)** Si las propinas cobradas por datáfono se pagan a los trabajadores en efectivo, sacando el
+> dinero de la caja al cierre en lugar de abonarlas con la nómina, ¿cambia algo en la retención, la
+> cotización o la comunicación a la TGSS?
 
 ---
 
