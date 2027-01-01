@@ -139,8 +139,6 @@ export const catalanLanguageSettings = {
   "translations.language_intro_one": "Falta 1 nom en {language}. Els canvis es desen junts.",
   "translations.save_together": "Els canvis es desen junts.",
   "translations.main_heading": "{language} (principal)",
-  "translations.blank": "Si queda en blanc, es mostra en {language}",
-  "translations.blank_regional": "Si queda en blanc, es mostra en {base} o, si no hi és, en {main}",
   "translations.unnamed_image": "Sense nom · {name}",
   "translations.image_file": "Fitxer: {name}",
   "translations.enter_image_name": "Falta el nom",

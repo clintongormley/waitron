@@ -6,7 +6,7 @@ import type {
 } from "@waitron/menu/src/content-translation-types.js";
 import { TranslationDrafts } from "./content-translations-model.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
-import { fill, setLocale } from "../i18n/t.js";
+import { fill, setLocale, t } from "../i18n/t.js";
 import { languageWindow, ContentTranslationWindow } from "./content-translations-window.js";
 
 const languages = [
@@ -672,7 +672,7 @@ describe("bounded translation field view", () => {
   });
 });
 
-it("keeps the language prompt plain while comparing two languages", async () => {
+it("shows the inherited main name while comparing two languages", async () => {
   setLocale("en-GB");
   const config = { defaultLanguage: "en", languages: ["en", "es"] };
   const row = {
@@ -694,9 +694,9 @@ it("keeps the language prompt plain while comparing two languages", async () => 
   await fieldsReady(el);
   const root = field(el).shadowRoot!;
   const native = root.querySelector("input")!;
-  expect(native.placeholder).toBe("Blank: shows in English");
-  expect(native).not.toHaveAccessibleDescription();
-  expect(root.querySelector('wt-icon[name="inherit"]')).toBeNull();
+  expect(native.placeholder).toBe("Main name");
+  expect(native).toHaveAccessibleDescription("Main name inherited");
+  expect(root.querySelector('wt-icon[name="inherit"]')?.checkVisibility()).toBe(true);
 });
 
 it("keeps a cleared translation separate from the inherited name", async () => {
@@ -708,12 +708,12 @@ it("keeps a cleared translation separate from the inherited name", async () => {
   await userEvent.fill(native, "");
   await fieldsReady(el);
   expect(native).toHaveValue("");
-  expect(native).not.toHaveAccessibleDescription();
-  expect(root.querySelector('wt-icon[name="inherit"]')).toBeNull();
+  expect(native).toHaveAccessibleDescription(`STAFF croquette ${t("inherit.suffix")}`);
+  expect(root.querySelector('wt-icon[name="inherit"]')?.checkVisibility()).toBe(true);
   expect(drafts.submission().edits.map(({ text }) => text)).toEqual([null]);
 });
 
-it("keeps an inherited regional field empty and names English before the main language", async () => {
+it("shows the main name or inherited regional name in an empty regional field", async () => {
   setLocale("en-GB");
   const config = { defaultLanguage: "ca", languages: ["ca", "en", "en-GB"] };
   const row = {
@@ -756,7 +756,7 @@ it("keeps an inherited regional field empty and names English before the main la
   await fieldsReady(el);
   const native = field(el, "en-GB").shadowRoot!.querySelector("input")!;
   expect(native.value).toBe("");
-  expect(native.placeholder).toBe("Blank: shows in English, then Catalan");
+  expect(native.placeholder).toBe("Main name");
   const inherited = el
     .shadowRoot!.querySelector('wt-input[name="translation-included_menu-folder-en-GB-name"]')!
     .shadowRoot!.querySelector("input")!;
@@ -791,7 +791,7 @@ it("capitalizes a main language that starts a Spanish phone label", async () => 
 });
 
 it.each([
-  ["Main photo name", "Blank: shows in English, then Catalan"],
+  ["Main photo name", "Main photo name"],
   [null, "Add a main-language name too"],
 ])("lets keyboard users edit a regional photo with main name %s", async (mainName, placeholder) => {
   setLocale("en-GB");
@@ -821,7 +821,8 @@ it.each([
   await userEvent.tab();
   expect.soft(native.matches(":focus")).toBe(true);
   expect.soft(native.placeholder).toBe(placeholder);
-  expect.soft(native).not.toHaveAccessibleDescription();
+  if (mainName) expect.soft(native).toHaveAccessibleDescription("Main photo name inherited");
+  else expect.soft(native).not.toHaveAccessibleDescription();
   await userEvent.keyboard("Pudding");
   expect(drafts.submission().edits).toEqual([
     {

@@ -156,8 +156,6 @@ export const galicianLanguageSettings = {
     "Aínda hai 1 nome sen tradución ao {language}. Os cambios gárdanse xuntos.",
   "translations.save_together": "Os cambios gárdanse xuntos.",
   "translations.main_heading": "{language} (principal)",
-  "translations.blank": "En branco: amósase en {language}",
-  "translations.blank_regional": "En branco: amósase en {base} ou, se falta, en {main}",
   "translations.unnamed_image": "Sen nome · {name}",
   "translations.image_file": "Ficheiro: {name}",
   "translations.enter_image_name": "Introduce un nome",

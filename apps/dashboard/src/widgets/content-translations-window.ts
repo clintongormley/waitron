@@ -382,18 +382,12 @@ export class ContentTranslationWindow extends LitElement {
     const held = this.#focusedRow;
     if (this.focused && held && !rows.some((row) => rowKey(row) === rowKey(held)))
       rows = [held, ...rows.slice(0, 49)];
-    const columnName = (language: string, standalone = true) =>
-      contentLanguageDisplayName(
-        language,
-        currentLocale(),
-        installedContentLanguagePresentation(),
-        standalone,
-      );
+    const columnName = (language: string) =>
+      contentLanguageDisplayName(language, currentLocale(), installedContentLanguagePresentation());
     const heading = (language: string) =>
       language === this.drafts.defaultLanguage
         ? fill("translations.main_heading", { language: columnName(language) })
         : columnName(language);
-    const mainName = columnName(this.drafts.defaultLanguage, false);
     const regionalBases = new Map(
       languages
         .filter(isRegionalContentLanguage)
@@ -506,13 +500,6 @@ export class ContentTranslationWindow extends LitElement {
                             const was = undo && this.drafts.baseline(cell)?.text;
                             const unnamedImage =
                               cell.kind === "image" && cell.effectiveDefaultText === null;
-                            const secondaryLanguage = this.main
-                              ? language !== this.main
-                              : language !== this.drafts.defaultLanguage &&
-                                !cell.inheritedText?.trim() &&
-                                !!cell.effectiveDefaultText?.trim();
-                            const base = regionalBases.get(language);
-                            const baseName = base && columnName(base, false);
                             const fieldName =
                               row.kind === "unit"
                                 ? t(cell.field === "name" ? "units.name" : "units.abbreviation")
@@ -524,30 +511,28 @@ export class ContentTranslationWindow extends LitElement {
                               : this.main;
                             const needsMainImageName =
                               unnamedImage && mainImageLanguage && language !== mainImageLanguage;
-                            const regionalName = cell.inheritedText?.trim();
+                            const main = this.drafts.defaultLanguage;
+                            const base = regionalBases.get(language);
+                            const fallback = (code: string) => {
+                              const source = this.drafts.current({ ...cell, language: code });
+                              return source
+                                ? this.drafts.value(source).trim() || source.inheritedText?.trim()
+                                : cell.effectiveDefaultText?.trim();
+                            };
+                            const inherited = inheritedValue(
+                              cell.inheritedText?.trim() ||
+                                (base && fallback(base)) ||
+                                (language !== main
+                                  ? fallback(main)
+                                  : !cell.text && cell.effectiveDefaultText?.trim()) ||
+                                (unnamedImage ? "" : (cell.staffText ?? "")),
+                              hideLabel,
+                            );
                             const placeholder = needsMainImageName
                               ? t("translations.add_main_image_name")
-                              : baseName
-                                ? regionalName ||
-                                  (base === this.drafts.defaultLanguage
-                                    ? fill("translations.blank", { language: baseName })
-                                    : fill("translations.blank_regional", {
-                                        base: baseName,
-                                        main: mainName,
-                                      }))
-                                : secondaryLanguage
-                                  ? fill("translations.blank", { language: mainName })
-                                  : cell.effectiveText?.trim() ||
-                                    cell.effectiveDefaultText?.trim() ||
-                                    (unnamedImage
-                                      ? t("translations.enter_image_name")
-                                      : (cell.staffText ?? ""));
-                            const showsFallback = baseName
-                              ? Boolean(regionalName)
-                              : !secondaryLanguage && !unnamedImage && cell.text === null;
-                            const inherited = showsFallback
-                              ? inheritedValue(placeholder, hideLabel)
-                              : undefined;
+                              : unnamedImage
+                                ? t("translations.enter_image_name")
+                                : "";
                             return html`${
                                 unnamedImage && language === mainImageLanguage
                                   ? html`<div class="image-file" lang=${currentLocale()}>

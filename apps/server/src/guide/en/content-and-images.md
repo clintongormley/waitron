@@ -81,7 +81,7 @@ Choose **Missing** to fill gaps or **Everything** to check existing names too.
 Use **Languages** to add another language alongside the main one.
 
 An arrow marks a name you can inherit.
-Leave the field blank to use it. If a translation is missing, the field tells you which language customers will see.
+Leave the field blank to use it.
 Type the name to save it as a translation for that language. Clear a field to remove its saved translation.
 
 Saved translations update the working menus that use those definitions. Check the menu preview

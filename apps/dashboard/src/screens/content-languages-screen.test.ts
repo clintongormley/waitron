@@ -561,19 +561,13 @@ it("opens fresh translation fields for a language just added", async () => {
   const table = translations(el).shadowRoot!.querySelector("dashboard-content-translation-window")!;
   await table.updateComplete;
   expect(translationModal(el).heading).toBe("Revisar traducciones");
-  expect(translations(el).shadowRoot!.querySelector("wt-combobox[multiple]")).toHaveProperty(
-    "values",
-    ["fr"],
-  );
-  expect(translations(el).shadowRoot!.querySelector("[name=show]")).toHaveProperty(
-    "value",
-    "missing",
-  );
-  expect(table.shadowRoot!.querySelector('wt-input[lang="ca"]')).toHaveProperty(
-    "value",
-    "Formatge",
-  );
-  expect(table.shadowRoot!.querySelector('wt-input[lang="de"]')).toBeNull();
+  const dialog = translations(el).shadowRoot!;
+  const languages = dialog.querySelector("wt-combobox[multiple]")!;
+  expect(languages).toHaveProperty("values", ["fr"]);
+  expect(dialog.querySelector("[name=show]")).toHaveProperty("value", "missing");
+  const fields = table.shadowRoot!;
+  expect(fields.querySelector('wt-input[lang="ca"]')).toHaveProperty("value", "Formatge");
+  expect(fields.querySelector('wt-input[lang="de"]')).toBeNull();
   const field = table.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
     "[name=translation-product-cheese-fr-name]",
   );
@@ -581,20 +575,13 @@ it("opens fresh translation fields for a language just added", async () => {
   expect(field!.value).toBe("");
   expect(field!.getAttribute("lang")).toBe("fr");
   expect(table.shadowRoot!.textContent).toContain("STAFF Cheese");
-  expect(field!.inherited).toBeUndefined();
-  expect(field!.placeholder).toBe(
-    t("translations.blank").replace("{language}", name("ca").toLowerCase()),
-  );
-  translations(el)
-    .shadowRoot!.querySelector("wt-combobox[multiple]")!
-    .dispatchEvent(new CustomEvent("wt-change", { detail: { values: ["fr", "de"] } }));
-  await vi.waitFor(() =>
-    expect(
-      translations(el)
-        .shadowRoot!.querySelector("dashboard-content-translation-window")
-        ?.shadowRoot?.querySelector('wt-input[lang="de"]'),
-    ).toBeTruthy(),
-  );
+  expect(field!.inherited?.value).toBe("Formatge");
+  expect(field!.placeholder).toBe("");
+  languages.dispatchEvent(new CustomEvent("wt-change", { detail: { values: ["fr", "de"] } }));
+  await vi.waitFor(() => {
+    const current = dialog.querySelector("dashboard-content-translation-window");
+    expect(current?.shadowRoot?.querySelector('wt-input[lang="de"]')).toBeTruthy();
+  });
 });
 
 it("starts the missing list only on demand and keeps its filters when empty", async () => {

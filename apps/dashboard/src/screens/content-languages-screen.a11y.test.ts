@@ -10,7 +10,7 @@ import { page, userEvent } from "vitest/browser";
 import { registerIcons } from "@waitron/ui";
 import { DASHBOARD_ICONS } from "../icons.js";
 registerIcons(DASHBOARD_ICONS);
-import { currentLocale, setLocale, t } from "../i18n/t.js";
+import { currentLocale, setLocale } from "../i18n/t.js";
 import "./content-languages-screen.js";
 import type { ContentLanguagesScreen } from "./content-languages-screen.js";
 
@@ -196,12 +196,7 @@ describe.each(["light", "dark"] as const)("content-languages-screen a11y (%s the
         const field = window?.shadowRoot?.querySelector('wt-input[lang="ca"]');
         expect(field).toBeInstanceOf(HTMLElement);
         expect(field!.shadowRoot!.querySelector("input")!.value).toBe("");
-        expect(field!.shadowRoot!.querySelector("input")!.placeholder).toBe(
-          t("translations.blank").replace(
-            "{language}",
-            new Intl.DisplayNames([locale], { type: "language" }).of("es")!,
-          ),
-        );
+        expect(field!.shadowRoot!.querySelector("input")!.placeholder).toBe("Default name");
         expect(dialog.shadowRoot!.querySelector('[data-test="read-error"]')).toBeNull();
       });
       await expectNoA11yViolations(host);

@@ -85,7 +85,7 @@ Escolle **Sen traducir** para completar os nomes que faltan ou **Todo** para rev
 En **Idiomas**, escolle que idiomas queres ver a carón do principal.
 
 Unha frecha indica un nome herdado.
-Deixa o campo en branco para usalo. Se falta unha tradución, o campo indica en que idioma verán o nome os clientes.
+Deixa o campo en branco para usalo.
 Escríbeo se queres gardalo como tradución a ese idioma. Baleira o campo para retirar a tradución
 gardada.
 

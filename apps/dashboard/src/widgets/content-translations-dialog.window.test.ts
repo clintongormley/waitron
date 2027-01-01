@@ -135,6 +135,7 @@ afterEach(() => {
 it("shows the inherited regional name again after switching to the base language and back", async () => {
   setLocale("en-GB");
   const config = { defaultLanguage: "ca", languages: ["ca", "en", "en-GB"] };
+  let inherited: string | null = null;
   const { el } = await mountWidget<ContentTranslationsDialog>(
     "dashboard-content-translations-dialog",
     {
@@ -146,7 +147,10 @@ it("shows the inherited regional name again after switching to the base language
         getContentTranslationReferences: async () => [{ kind: "product", id: "001" }],
         getContentTranslationTargets: async (query: TranslationQuery) => {
           const item = row("001", query.languages);
-          for (const cell of item.cells) if (cell.language === "en-GB") cell.inheritedText = "Soup";
+          for (const cell of item.cells) {
+            if (cell.language === "en") cell.text = "Base name";
+            if (cell.language === "en-GB") cell.inheritedText = inherited;
+          }
           return { ...result([item]), config };
         },
         getContentSuggestions: async () => ({ ...suggestions(), config }),
@@ -154,7 +158,9 @@ it("shows the inherited regional name again after switching to the base language
     },
   );
   const regional = () => input(el, "001", "en-GB");
-  await vi.waitFor(() => expect(regional()).toBeTruthy());
+  await vi.waitFor(() => expect(regional()?.inherited?.value).toBe("Base name"));
+  expect(input(el, "001", "en")).toBeNull();
+  inherited = "Soup";
   const choose = (language: string) =>
     el
       .shadowRoot!.querySelector("wt-combobox")!

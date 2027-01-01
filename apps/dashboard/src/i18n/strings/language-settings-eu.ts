@@ -162,9 +162,6 @@ export const basqueLanguageSettings = {
     "Oraindik izen bat dago itzuli gabe ({language}). Aldaketak batera gordetzen dira.",
   "translations.save_together": "Aldaketak batera gordetzen dira.",
   "translations.main_heading": "{language} (nagusia)",
-  "translations.blank": "Hutsik badago, hizkuntza honetan agertzen da: {language}",
-  "translations.blank_regional":
-    "Hutsik badago, hizkuntza hau erabiltzen da: {base}. Hor ere falta bada, {main}",
   "translations.unnamed_image": "Izenik gabe · {name}",
   "translations.image_file": "Fitxategia: {name}",
   "translations.enter_image_name": "Idatzi izen bat",

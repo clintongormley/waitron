@@ -84,7 +84,7 @@ Tria **Sense traduir** per completar els noms que falten o **Tot** per revisar t
 A **Idiomes**, tria quins idiomes vols veure al costat del principal.
 
 Una fletxa indica un nom heretat.
-Deixa el camp en blanc per a usar-lo. Si falta una traducció, el camp indica en quin idioma voran el nom els clients.
+Deixa el camp en blanc per a usar-lo.
 Escriu-lo per guardar-lo com a traducció de l’idioma. Buida el camp per eliminar la traducció guardada.
 
 En guardar les traduccions s’actualitzen les cartes en preparació que fan servir estos noms.
