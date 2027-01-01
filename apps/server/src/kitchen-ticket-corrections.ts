@@ -48,13 +48,8 @@ import {
 import { linkKitchenJob } from "./kitchen-ticket-links.js";
 import { routeKitchenTickets, mappingsByStation } from "./kitchen-ticket-plan.js";
 import { printerMappings, groupByLayout } from "./kitchen-ticket-printers.js";
-import {
-  firedQuantity,
-  kitchenWork,
-  isStarted,
-  waitingWithHoldPaper,
-  type TicketState,
-} from "./kitchen-ticket-state.js";
+import { ungroupedHoldPaper } from "./kitchen-ticket-paper.js";
+import { firedQuantity, kitchenWork, isStarted, type TicketState } from "./kitchen-ticket-state.js";
 import {
   formatPartyNameChangeSlip,
   type KitchenTicketItem,
@@ -132,7 +127,7 @@ async function readKitchenChangeItems(
         isNull(workingOrderLines.servedAt),
         or(
           isNotNull(ticketItems.firedAt),
-          and(isNull(workingOrderLines.groupId), waitingWithHoldPaper()),
+          ungroupedHoldPaper(),
           and(eq(orderGroups.state, "held"), isNotNull(orderGroups.holdPrintedAt)),
           and(isNotNull(ticketItems.requestedAt), isNotNull(orderGroupHoldStations.groupId)),
         ),

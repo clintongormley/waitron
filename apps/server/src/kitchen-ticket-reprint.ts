@@ -1,10 +1,15 @@
 import { type Transaction, workingOrderLines, ticketItems } from "@waitron/db";
 import { endMovedPrintJob, MAX_DELIVERY_ATTEMPTS } from "@waitron/printing";
-import { sql, eq, and, isNotNull, isNull } from "drizzle-orm";
+import { sql, eq, and, isNotNull } from "drizzle-orm";
 import { inIds } from "./in-ids.js";
 import { enqueueKitchenJobs } from "./kitchen-ticket-enqueue.js";
 import { type FiredItem, readStations } from "./kitchen-ticket-items.js";
-import { readOnHoldTickets, onHeldPaper, readWaitingOnHoldPaper } from "./kitchen-ticket-paper.js";
+import {
+  ungroupedHoldPaper,
+  readOnHoldTickets,
+  onHeldPaper,
+  readWaitingOnHoldPaper,
+} from "./kitchen-ticket-paper.js";
 import {
   mappingsByStation,
   routeKitchenTickets,
@@ -14,7 +19,7 @@ import {
 } from "./kitchen-ticket-plan.js";
 import { printerMappings } from "./kitchen-ticket-printers.js";
 import { JOBS_WAITING_MS } from "./print-job-trouble.js";
-import { coveredByReprint, waitingWithHoldPaper } from "./kitchen-ticket-state.js";
+import { coveredByReprint } from "./kitchen-ticket-state.js";
 import { joinKitchenTickets } from "./kitchen-ticket.js";
 import type { TradingContext } from "./trading-context.js";
 
@@ -65,13 +70,7 @@ async function readReprintParts(
     })
     .from(ticketItems)
     .innerJoin(workingOrderLines, eq(workingOrderLines.id, ticketItems.workingOrderLineId))
-    .where(
-      and(
-        inIds(workingOrderLines.workingOrderId, orderIds),
-        isNull(workingOrderLines.groupId),
-        waitingWithHoldPaper(),
-      ),
-    );
+    .where(and(inIds(workingOrderLines.workingOrderId, orderIds), ungroupedHoldPaper()));
   const byOrder = (
     rows: readonly (Omit<FiredItem, "sentAt"> & {
       workingOrderId: string;

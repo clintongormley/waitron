@@ -7,7 +7,7 @@ import {
   workingOrderLines,
   workingOrders,
 } from "@waitron/db";
-import { sql, type SQL, gt, and, eq, inArray, ne, isNull, isNotNull, or } from "drizzle-orm";
+import { sql, type SQL, gt, and, eq, inArray, ne, isNull, or } from "drizzle-orm";
 
 /** `queued → preparing → ready`. */
 export type TicketState = (typeof ticketState.enumValues)[number];
@@ -15,14 +15,6 @@ export type TicketState = (typeof ticketState.enumValues)[number];
 export function isStarted(state: TicketState | null): boolean {
   return state === "preparing" || state === "ready";
 }
-export function waitingWithHoldPaper(): SQL {
-  return and(
-    isNull(ticketItems.firedAt),
-    isNotNull(ticketItems.requestedAt),
-    eq(ticketItems.holdPaperQueued, true),
-  )!;
-}
-
 /**
  * What the kitchen was asked to make: the ticket item's fired quantity. A ticket item with none
  * reads its line's current quantity instead. For a

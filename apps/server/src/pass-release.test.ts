@@ -512,45 +512,55 @@ describe("A773 pass release: set and stamps", () => {
     expect(await jobCount()).toBeGreaterThan(held);
   });
 
-  it("prints a counter note change after Undo puts the dish back on HOLD", async () => {
-    const venue = await setupSplitExtrasVenue();
-    const workingOrderId = await withTransaction(db, async (tx) => {
-      await setStationsWaitForPass(tx, true, [venue.stations.grill]);
-      return fireNewOrder(tx, venue.cfg, [{ productId: venue.products.burger, quantity: "1" }]);
-    });
-    const by = await passOn(venue, "Pass", null);
-    const fire = askOf((await toFire(by))[0]!);
-    await release(venue, by, fire);
-    await release(venue, by, { ...fire, submissionId: randomUUID(), undoOf: fire.submissionId });
-    const before = await printed(venue);
-    expect(before.grill!.at(-1)).toContain("HOLD");
-
-    await withTransaction(db, async (tx) => {
-      const current = (await readOrderKitchenNotes(tx, [workingOrderId])).get(workingOrderId)!;
-      await setOrderKitchenNote(
-        tx,
-        venue.cfg,
-        { workingOrderId },
-        {
+  it.each([false, true])(
+    "sends a counter note change only for work on HOLD paper (Undo: %s)",
+    async (undone) => {
+      const venue = await setupSplitExtrasVenue();
+      const workingOrderId = await withTransaction(db, async (tx) => {
+        await setStationsWaitForPass(tx, true, [venue.stations.grill]);
+        return fireNewOrder(tx, venue.cfg, [{ productId: venue.products.burger, quantity: "1" }]);
+      });
+      const by = await passOn(venue, "Pass", null);
+      const fire = askOf((await toFire(by))[0]!);
+      if (undone) {
+        await release(venue, by, fire);
+        await release(venue, by, {
+          ...fire,
           submissionId: randomUUID(),
-          expectedNoteRevision: current.revision,
-          expectedOwnerRevision: current.ownerRevision,
-          note: "Bring together",
-          operatorId: OPERATOR,
-          deviceId: by.deviceId,
-        },
-      );
-    });
+          undoOf: fire.submissionId,
+        });
+      }
+      const before = await printed(venue);
+      if (undone) expect(before.grill!.at(-1)).toContain("HOLD");
 
-    const jobs = gained(before, await printed(venue));
-    expect(jobs.grill).toEqual([expect.stringContaining("Bring together")]);
-    const notices = await withTransaction(db, (tx) =>
-      VENUE_SERVICE.listStationNotices(tx, venue.stations.grill),
-    );
-    expect(notices.flatMap((notice) => notice.orderNoteChange ?? [])).toEqual([
-      { before: null, after: "Bring together" },
-    ]);
-  });
+      await withTransaction(db, async (tx) => {
+        const current = (await readOrderKitchenNotes(tx, [workingOrderId])).get(workingOrderId)!;
+        await setOrderKitchenNote(
+          tx,
+          venue.cfg,
+          { workingOrderId },
+          {
+            submissionId: randomUUID(),
+            expectedNoteRevision: current.revision,
+            expectedOwnerRevision: current.ownerRevision,
+            note: "Bring together",
+            operatorId: OPERATOR,
+            deviceId: by.deviceId,
+          },
+        );
+      });
+
+      const jobs = gained(before, await printed(venue));
+      if (!undone) expect(jobs).toEqual(nothing);
+      else expect(jobs.grill).toEqual([expect.stringContaining("Bring together")]);
+      const notices = await withTransaction(db, (tx) =>
+        VENUE_SERVICE.listStationNotices(tx, venue.stations.grill),
+      );
+      expect(notices.flatMap((notice) => notice.orderNoteChange ?? [])).toEqual(
+        undone ? [{ before: null, after: "Bring together" }] : [],
+      );
+    },
+  );
 
   it("refuses a malformed ask by its field", () => {
     const good = {

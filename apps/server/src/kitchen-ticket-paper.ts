@@ -13,7 +13,6 @@ import { foodOnItsWay } from "./delivery-release.js";
 import { inIds } from "./in-ids.js";
 import { heldPaperStations } from "./order-group-hold-paper.js";
 import { type OrderPlaces, readOrderPlaces } from "@waitron/db";
-import { waitingWithHoldPaper } from "./kitchen-ticket-state.js";
 import { holdersOf } from "./parties.js";
 
 /** The kitchen work an order has on paper, and its places. */
@@ -55,10 +54,7 @@ async function readSentItems(
     .where(
       and(
         inArray(workingOrderLines.workingOrderId, [...orderIds]),
-        or(
-          isNotNull(ticketItems.firedAt),
-          and(isNull(workingOrderLines.groupId), waitingWithHoldPaper()),
-        ),
+        or(isNotNull(ticketItems.firedAt), ungroupedHoldPaper()),
       ),
     );
   const held = [
@@ -141,6 +137,15 @@ export async function readOnHoldTickets(tx: Transaction, orderIds: readonly stri
         isNotNull(orderGroups.holdPrintedAt),
       ),
     );
+}
+
+export function ungroupedHoldPaper() {
+  return and(
+    isNull(workingOrderLines.groupId),
+    isNull(ticketItems.firedAt),
+    isNotNull(ticketItems.requestedAt),
+    eq(ticketItems.holdPaperQueued, true),
+  );
 }
 
 export function hasUngroupedHoldPaper(item: {

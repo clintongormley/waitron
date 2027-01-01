@@ -18,7 +18,7 @@ import type {
 } from "@waitron/module";
 import type { TradingContext } from "./trading-context.js";
 import { VENUE_SERVICE } from "./modules.js";
-import { waitingWithHoldPaper } from "./kitchen-ticket-state.js";
+import { hasUngroupedHoldPaper } from "./kitchen-ticket-paper.js";
 import { readLineNutrition } from "./line-nutrition.js";
 import { readLineCancellations, serviceQuantities } from "./line-service-state.js";
 import { survivingParty } from "./party-allergy.js";
@@ -409,7 +409,8 @@ async function enqueueKitchenAllergyUpdates(
       partyState: parties.state,
       counterAnswer: workingOrders.allergyAnswer,
       group: orderGroups.displayNumber,
-      waitingOnPaper: waitingWithHoldPaper().mapWith(Boolean),
+      requestedAt: ticketItems.requestedAt,
+      holdPaperQueued: ticketItems.holdPaperQueued,
       groupState: orderGroups.state,
       holdPrintedAt: orderGroups.holdPrintedAt,
     })
@@ -485,7 +486,7 @@ async function enqueueKitchenAllergyUpdates(
     // Copy presence identifies the exact HOLD recipient; the group's stamp alone does not.
     const exposed =
       row.firedAt !== null ||
-      row.waitingOnPaper ||
+      hasUngroupedHoldPaper(row) ||
       (row.groupState === "held" && row.holdPrintedAt !== null);
     if (
       remaining <= 0 ||
