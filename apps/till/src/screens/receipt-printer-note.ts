@@ -82,30 +82,19 @@ export function deliveryReadFailure(host: TillTicketView, automatic: boolean, bu
   </div>`;
 }
 
-/** `off` has no `key`: its sentence names the printer. */
-type PrinterFault =
-  | { kind: "off"; text: string; key?: undefined }
-  | { kind: "none" | "unchosen"; text: string; key: StringKey };
+type PrinterFault = { kind: "none" | "unchosen"; text: string; key: StringKey };
 
-/** Why `role`'s receipt printer cannot print: switched off (`off`), none available to the device
- * (`none`), or offered but none chosen (`unchosen`, in `unchosen`'s words). Null while the role is
- * unread, or its printer is ready. */
+/** Why `role` has no receipt printer to print on: none available to the device (`none`), or offered
+ * but none chosen (`unchosen`, in `unchosen`'s words). Null while the role is unread, or its printer
+ * is ready. */
 export function receiptPrinterFault(
   role: RoleEquipment | undefined,
   unchosen: StringKey,
 ): PrinterFault | null {
-  const destination = role?.resolved;
-  if (role === undefined || destination?.available) return null;
-  const noOther = role.choices.length === 0;
-  if (destination != null)
-    return {
-      kind: "off",
-      text: t(
-        noOther ? "document.printer_off_no_other" : "document.printer_off_choose_other",
-      ).replace("{item}", () => destination.name),
-    };
-  const key = noOther ? "document.no_printers_note" : unchosen;
-  return { kind: noOther ? "none" : "unchosen", text: t(key), key };
+  if (role === undefined || role.resolved?.available) return null;
+  const none = role.choices.length === 0;
+  const key = none ? "document.no_printers_note" : unchosen;
+  return { kind: none ? "none" : "unchosen", text: t(key), key };
 }
 
 /** Why a filing's receipts did not print, or null when they may have: this device's printer fault
@@ -132,7 +121,6 @@ export function filingReceiptNote(
 }
 
 const FAULT_TEST = {
-  off: "receipt-printer-off",
   none: "receipt-no-printers",
   unchosen: "receipt-no-printer",
 } as const;

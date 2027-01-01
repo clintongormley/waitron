@@ -3248,13 +3248,14 @@ describe("sending", () => {
       expect(printerSaid(el)).toBe("No receipt printer is available to this device.");
     });
 
-    it.each(["card-1", "cash"])("says its printer is switched off, on %s", async (way) => {
-      const off = roleOf("receipt", equipmentItem("p1", "Bar printer", { available: false }), []);
-      const el = await refunded(way, off);
-      expect(printerSaid(el)).toBe(
-        "Bar printer is switched off, and this device has no other receipt printer.",
-      );
-    });
+    it.each(["card-1", "cash"])(
+      "says no receipt printer is available when its own is not, on %s",
+      async (way) => {
+        const off = roleOf("receipt", equipmentItem("p1", "Bar printer", { available: false }), []);
+        const el = await refunded(way, off);
+        expect(printerSaid(el)).toBe("No receipt printer is available to this device.");
+      },
+    );
 
     it.each(["card-1", "cash"])(
       "says no receipt printer is available to a device that may not print receipts, on %s",

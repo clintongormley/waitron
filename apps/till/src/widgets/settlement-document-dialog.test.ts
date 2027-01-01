@@ -654,12 +654,7 @@ describe("why the receipt Print button is greyed or left out", () => {
       )
       ?.textContent?.trim();
   const lines = (el: TillSettlementDocumentDialog) =>
-    [
-      "receipt-no-printer",
-      "receipt-printer-off",
-      "receipt-no-printers",
-      "receipt-printers-unread",
-    ].flatMap((key) => {
+    ["receipt-no-printer", "receipt-no-printers", "receipt-printers-unread"].flatMap((key) => {
       const words = line(el, key);
       return words === undefined ? [] : [[key, words]];
     });
@@ -678,12 +673,12 @@ describe("why the receipt Print button is greyed or left out", () => {
       () => t("document.no_receipt_printer_assigned_copy"),
     ],
     [
-      "a switched-off printer, for a copy",
+      "a printer that is not available, for a copy",
       roleOf("receipt", off, [patio]),
       copy,
-      "greyed",
-      "receipt-printer-off",
-      () => t("document.printer_off_choose_other").replace("{item}", "Bar"),
+      "absent",
+      "receipt-no-printer",
+      () => t("document.no_receipt_printer_assigned_copy"),
     ],
     [
       "no receipt printer listed",
@@ -694,12 +689,12 @@ describe("why the receipt Print button is greyed or left out", () => {
       () => t("document.no_printers_note"),
     ],
     [
-      "its only receipt printer switched off, for a copy",
+      "its only receipt printer not available, for a copy",
       roleOf("receipt", off, []),
       copy,
-      "greyed",
-      "receipt-printer-off",
-      () => t("document.printer_off_no_other").replace("{item}", "Bar"),
+      "absent",
+      "receipt-no-printers",
+      () => t("document.no_printers_note"),
     ],
   ] as const)("says why with %s", async (_name, receiptEquipment, print, button, key, words) => {
     const { el } = await mount(receiptEquipment, print);
@@ -756,16 +751,13 @@ describe("why the receipt Print button is greyed or left out", () => {
     });
 
   for (const language of ["en", "es-ES"] as const)
-    it(`says once why an original's assigned printer prints nothing in the Paid screen's receipt details, greying its named button (${language})`, async () => {
+    it(`says once that no printer is assigned when an original's is not available, in the Paid screen's receipt details, and offers no Print button (${language})`, async () => {
       setLocale(language);
       const { el } = await mount(roleOf("receipt", off, [patio]), undefined, paid);
       await openReceiptDetails(el);
-      const words = t("document.printer_off_choose_other").replace("{item}", "Bar");
-      expect(printButton(el)).toBe("greyed");
-      expect(el.shadowRoot!.querySelector("[data-test=print-receipt]")!.textContent!.trim()).toBe(
-        t("invoice.print_on").replace("{printer}", "Bar"),
-      );
-      expect(lines(el)).toEqual([["receipt-printer-off", words]]);
+      const words = t("document.no_receipt_printer_assigned");
+      expect(printButton(el)).toBe("absent");
+      expect(lines(el)).toEqual([["receipt-no-printer", words]]);
       expect(el.shadowRoot!.textContent!.split(words)).toHaveLength(2);
     });
 
@@ -877,10 +869,6 @@ const closingLines = {
     en: "Closing prints the receipt.",
     es: es["settlement.closing_prints_no_email"],
   },
-  "switched-off": {
-    en: "Bar is switched off. The receipt will print when it is switched back on.",
-    es: es["settlement.closing_switched_off"].replace("{printer}", "Bar"),
-  },
   "no-printer": {
     en: "This device has no receipt printer. The receipt will print if it gets one within a day.",
     es: es["settlement.closing_no_printer"],
@@ -903,10 +891,7 @@ const closingLinesWithEmail: Partial<Record<ClosingState, { en: string; es: stri
 };
 
 function closingProps(state: ClosingState, email = false) {
-  const bar = equipmentItem("bar", "Bar", {
-    kind: "receipt",
-    available: state !== "switched-off",
-  });
+  const bar = equipmentItem("bar", "Bar", { kind: "receipt" });
   return {
     result: { ...invoiceOf("30.00"), invoiceType: "F2" as const },
     invoicePrintersEnabled: true,
@@ -962,7 +947,7 @@ for (const language of ["en", "es"] as const)
 
 for (const invoiceType of ["F2", "F1"] as const)
   for (const state of Object.keys(closingLines) as ClosingState[]) {
-    const promisesPrint = state === "prints" || state === "switched-off";
+    const promisesPrint = state === "prints";
     it(`${promisesPrint ? "drops" : "keeps"} "not sent to a printer" on a ${invoiceType} when closing ${state}`, async () => {
       const { el } = await mountWidget<TillSettlementDocumentDialog>(
         "till-settlement-document-dialog",
@@ -1266,32 +1251,24 @@ describe("one line about the receipt printer while the original is unsent", () =
   const printerLines = (el: TillSettlementDocumentDialog) =>
     [
       ...el.shadowRoot!.querySelectorAll(
-        "[data-test=receipt-no-printer], [data-test=receipt-printer-off], [data-test=receipt-no-printers], [data-settlement-closing]",
+        "[data-test=receipt-no-printer], [data-test=receipt-no-printers], [data-settlement-closing]",
       ),
     ].map((line) => line.textContent!.trim());
   const notSaid = {
-    en: [
-      en["document.printer_off_choose_other"].replace("{item}", "Bar"),
-      en["document.printer_off_no_other"].replace("{item}", "Bar"),
-      en["document.no_receipt_printer_assigned"],
-    ],
-    es: [
-      es["document.printer_off_choose_other"].replace("{item}", "Bar"),
-      es["document.printer_off_no_other"].replace("{item}", "Bar"),
-      es["document.no_receipt_printer_assigned"],
-    ],
+    en: [en["document.no_receipt_printer_assigned"], "switched off"],
+    es: [es["document.no_receipt_printer_assigned"], "desactivada"],
   };
   const chooseAbove = { en: "Choose one above", es: "Elige una arriba" };
 
   for (const language of ["en", "es"] as const)
     for (const email of [false, true])
       it.each([
-        ["a switched-off printer", roleOf("receipt", off, [patio]), closingLines["switched-off"]],
         [
-          "its only receipt printer switched off",
-          roleOf("receipt", off, []),
-          closingLines["switched-off"],
+          "a printer that is not available",
+          roleOf("receipt", off, [patio]),
+          closingLines["no-printer"],
         ],
+        ["its only receipt printer not available", roleOf("receipt", off, []), noPrintersNote],
         [
           "no printer set",
           roleOf("receipt", null, [bar]),
@@ -1309,6 +1286,7 @@ describe("one line about the receipt printer while the original is unsent", () =
           expect(printerLines(el)).toEqual([words[language]]);
           const text = el.shadowRoot!.textContent!;
           for (const words of notSaid[language]) expect(text).not.toContain(words);
+          expect(el.shadowRoot!.querySelector("[data-test=print-receipt]")).toBeNull();
           if (receiptEquipment.choices.length === 0)
             expect(text).not.toContain(chooseAbove[language]);
         },
@@ -1650,6 +1628,9 @@ describe("delivery after payment", () => {
     );
 
     const status = () => el.shadowRoot!.querySelector("[data-paid-delivery]")?.textContent?.trim();
+    expect(status()).toBe("No receipt printer assigned");
+    el.receiptEquipment = roleOf("receipt", { ...bar, available: false }, []);
+    await el.updateComplete;
     expect(status()).toBe("No receipt printer assigned");
     el.receiptEquipment = roleOf("receipt", bar, [bar]);
     await el.updateComplete;
@@ -3228,11 +3209,20 @@ describe("after a close whose document has not gone out", () => {
     await expect.poll(() => parts(el)).toEqual(["Bill closed.", "Receipt printing", "Done"]);
   });
 
-  it("says a printer picked is switched off, and offers no print on it", async () => {
+  it("keeps saying why beside a receipt printer that is not available, and offers no print on it", async () => {
     const off = { ...bar, available: false };
     const { el } = await closedWindow({ receiptEquipment: roleOf("receipt", off, [bar]) });
-    expect(parts(el)[1]).toBe("Barra is switched off");
+    expect(parts(el)[1]).toBe(why);
     expect(printOn(el)).toBeNull();
+  });
+
+  it("says an office printer picked for a full invoice is switched off", async () => {
+    const off = { ...office, available: false };
+    const { el } = await closedWindow({
+      result: { ...invoiceOf("40.50"), invoiceType: "F1" },
+      invoiceEquipment: roleOf("invoice", off, [office]),
+    });
+    expect(parts(el)[1]).toBe("Office is switched off");
   });
 
   it("keeps saying an email did not go beside the printer this device already has", async () => {

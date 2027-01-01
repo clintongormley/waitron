@@ -1588,6 +1588,7 @@ describe("A737 Find a bill page", () => {
       undelivered: boolean,
       others: (typeof BAR_PRINTER)[] = [],
       own: typeof BAR_PRINTER | null = BAR_PRINTER,
+      listed = [BAR_PRINTER, ...others],
     ) => {
       const attempt = print === printing ? "sending" : print === gaveUp ? "failed" : "queued";
       // The box puts the later print first, queued while it has tries left.
@@ -1607,9 +1608,7 @@ describe("A737 Find a bill page", () => {
       const reprintTransaction = vi.fn().mockResolvedValue(undefined);
       const { el, view } = await open({
         getDeviceEquipment: vi.fn().mockResolvedValue({
-          roles: [
-            roleOf("receipt", own, [own?.available === false ? own : BAR_PRINTER, ...others]),
-          ],
+          roles: [roleOf("receipt", own, listed)],
         }),
         getTransactionReceipt: vi.fn().mockResolvedValue({
           ...saleResult,
@@ -1665,7 +1664,7 @@ describe("A737 Find a bill page", () => {
         /** Opens one document from Bills, the box answering by bill about the correction. */
         const openDocument = async (
           saleId: "first" | "correction",
-          { reopened = true, printer = BAR_PRINTER, afterRefund = false } = {},
+          { reopened = true, printers = [BAR_PRINTER], afterRefund = false } = {},
         ) => {
           const api = {
             getTenderRefundAcknowledgment: vi.fn().mockResolvedValue({
@@ -1674,7 +1673,7 @@ describe("A737 Find a bill page", () => {
             }),
             getDeviceEquipment: vi
               .fn()
-              .mockResolvedValue({ roles: [roleOf("receipt", printer, [printer])] }),
+              .mockResolvedValue({ roles: [roleOf("receipt", printers[0] ?? null, printers)] }),
             getTransactionReceipt: vi.fn(async (id: string) =>
               id === "first"
                 ? {
@@ -1768,7 +1767,7 @@ describe("A737 Find a bill page", () => {
         it("shows the correction's failed print on its own row and retries that one", async () => {
           // With a printer on, a failed receipt prints from Print again instead of Retry.
           const { api, root } = await openDocument("correction", {
-            printer: { ...BAR_PRINTER, available: false },
+            printers: [],
           });
 
           expect(root.querySelector("wt-top-bar")!.heading).toBe("FR/7");
@@ -1822,7 +1821,6 @@ describe("A737 Find a bill page", () => {
     });
     const terrace = { ...BAR_PRINTER, id: "terrace", name: "Terrace" };
     const patio = { ...BAR_PRINTER, id: "patio", name: "Patio" };
-    const OFF = { ...BAR_PRINTER, available: false };
     it.each([
       ["one whose email and first try failed", "bill-7", BAR_PRINTER, refusedEmail, failedOnce],
       ["one whose email failed", "bill-7", BAR_PRINTER, refusedEmail, queued],
@@ -1903,14 +1901,23 @@ describe("A737 Find a bill page", () => {
       ["a payer's own receipt", payersOwn, waitingPrint, [], BAR_PRINTER, false],
       ["a listed receipt", "bill-7", wentNoWay, [], BAR_PRINTER, false],
       ["a receipt on a device with only another printer", "bill-7", waitingPrint, [], null, false],
-      ["a receipt on a device with every printer off", "bill-7", waitingPrint, [], OFF, true],
+      ["a receipt on a device with no receipt printer", "bill-7", waitingPrint, [], null, true],
     ] as const)(
       "once the print of %s gave up, Retry original stands only where Print again lists no printer",
       async (...sent) => {
         const [, bill, current, others, own, retry] = sent;
         const gone = current === waitingPrint ? { ...current, status: "failed" } : current;
         const listed = current === wentNoWay;
-        const opened = await openUndelivered(bill, gone, gaveUp, false, listed, [...others], own);
+        const opened = await openUndelivered(
+          bill,
+          gone,
+          gaveUp,
+          false,
+          listed,
+          [...others],
+          own,
+          retry ? [] : undefined,
+        );
         const root = opened.root;
         await flush(opened.el);
         expect(root.querySelector("[data-test=retry-receipt]") !== null).toBe(retry);

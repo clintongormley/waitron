@@ -947,7 +947,7 @@ export class TillDocumentDelivery {
               ? "receipt.error"
               : full
                 ? { code: "invoice_delivery.receipt_unavailable" }
-                : "document.no_receipt_printer",
+                : "document.no_receipt_printer_assigned",
         );
       }
     } finally {

@@ -974,7 +974,13 @@ it.each([
     null,
     "R4",
   ],
-  ["Email", bar({ available: false }), "Barra is switched off", null, "R4"],
+  [
+    "Email",
+    bar({ available: false }),
+    "No receipt printer is assigned to this device to print the invoice on.",
+    null,
+    "R4",
+  ],
 ] as const)(
   "when %s was chosen, offers by email what the box listed (%#)",
   async (chosen, roles, why, prints, invoiceType?: "R4") => {
@@ -1812,7 +1818,7 @@ it.each(["print", "email"])(
 );
 
 it.each([
-  ["with its printer switched off", given({ available: false })],
+  ["with no receipt printer", { getDeviceEquipment: answers({ roles: unset }) }],
   ["that may not print", { ...given(), getTill: mayNotPrint }],
 ])("prints nothing after Finish on a till %s", async (_, over) => {
   const { el, api } = await finishTable({ ...receiptDue, emailedTo: ana }, over);
