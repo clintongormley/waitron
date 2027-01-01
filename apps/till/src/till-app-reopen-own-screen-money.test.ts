@@ -1314,7 +1314,10 @@ describe("a guest's own receipt with a tip, taken off the bill's receipt", () =>
     tipLeft: "27.00",
   };
 
-  it("gives back the tip alone from View payments on the reopened bill", async () => {
+  it.each([
+    ["the tip alone", null, "27.00"],
+    ["24.00 of the tip alone", "24.00", "24.00"],
+  ])("gives back %s from View payments on the reopened bill", async (_, typed, tipAmount) => {
     box.balance = { outstanding: "0.00", overpaid: "0.00", payments: [paid] };
     const refundBillPayment = vi.fn(() => new Promise<BillRefundResult>(() => {}));
     const listAdjustmentReasons = vi
@@ -1333,12 +1336,16 @@ describe("a guest's own receipt with a tip, taken off the bill's receipt", () =>
     expect(receipt(el)).toBeNull();
     emit(inWindow(el, "wt-combobox[name=reason]")!, "wt-change", { value: "r-complaint" });
     await flush(el);
+    if (typed) {
+      emit(inWindow(el, 'wt-price-input[name="amount"]')!, "wt-change", { value: typed });
+      await flush(el);
+    }
     await sendRefund(el);
     await expect.poll(() => refundBillPayment).toHaveBeenCalledOnce();
     expect(refundBillPayment.mock.lastCall as unknown[]).toMatchObject([
       ID,
       "pay-1",
-      { appliedAmount: "0.00", tipAmount: "27.00" },
+      { appliedAmount: "0.00", tipAmount },
       {},
     ]);
   });

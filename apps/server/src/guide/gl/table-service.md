@@ -704,8 +704,8 @@ por devolver.
 Na xanela de pagamento da conta, escolle **Devolve** a carón do pagamento. A xanela **Devolve un
 pagamento** pregúntache canto queres devolver e por que. O campo **Importe que se devolve** xa
 mostra o importe completo.
-Se xa se devolveu parte do pagamento, a xanela mostra cada devolución coa data e a hora. Para devolver menos, introduce o importe co teclado. A propina só se
-devolve se devolves o importe completo. Escolle o **Motivo** na lista. Se o motivo precisa unha
+Se xa se devolveu parte do pagamento, a xanela mostra cada devolución coa data e a hora. Para devolver menos, introduce o importe co teclado. Se devolves
+menos, a propina é o último que se devolve. Escolle o **Motivo** na lista. Se o motivo precisa unha
 nota, como no caso de **Outro**, pedirache que a escribas. A nota queda rexistrada como motivo.
 
 Se está dispoñible, **Efectivo** xa está seleccionado. Para devolver os cartos á tarxeta, escóllea.
@@ -717,7 +717,7 @@ quen teña ese permiso.
 Se o pagamento ten un tícket ou unha factura de seu, **Devolve** a carón do pagamento abre
 [Devolver diñeiro desde un tícket](table-service.md#give-money-back) nese documento mentres a
 conta non teña factura ou unha vez que a factura da conta desconte ese pagamento.
-Se reabriches a conta e ese pagamento aínda ten propina, **Devolve** devolve a propina.
+Se reabriches a conta e ese pagamento aínda ten propina, **Devolve** devolve a propina, enteira ou en parte.
 Se a conta xa se pagou enteira e agora suma menos do que se pagou, **Devolve** devolve dese pagamento o que se pagou de máis.
 
 Se aparece **Orixe do efectivo**, escolle o caixón do que sacarás os cartos. Ábrese unha vez e o

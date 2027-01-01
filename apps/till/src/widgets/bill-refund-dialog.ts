@@ -316,13 +316,7 @@ export class TillBillRefundDialog extends LitElement {
   @state() private reasonId = "";
   @state() private note = "";
   readonly #feedback = new FormFeedback(this);
-  readonly #keys = new DialogKeysFit(this, () => {
-    if (this.overpaid) return null;
-    const { applied, tip } = this.#left();
-    return [applied, tip].every((amount) => compareDecimal(decimal(amount), decimal("0")) > 0)
-      ? codeMessage("bill.refund_exceeds_payment")
-      : this.#amountInvalid();
-  });
+  readonly #keys = new DialogKeysFit(this, () => (this.overpaid ? null : this.#amountInvalid()));
   readonly #ways = new BillRefundWays(
     this,
     () => this.#requested(),
@@ -569,15 +563,14 @@ export class TillBillRefundDialog extends LitElement {
     return refundAmount(this.#amountShown(), this.#most());
   }
 
-  /** What the amount shown gives back: a tip only with all that this window offers. */
+  /** What the amount shown gives back: the payment's own money first, then its tip. */
   #giving(): { applied: string; tip: string; error: string } {
     const amount = this.#ways.partAmount();
     if (amount === null) return { applied: "0.00", tip: "0.00", error: this.#amountInvalid() };
-    const { applied, tip, total } = this.#left();
-    if (compareDecimal(decimal(amount), decimal(total)) === 0) return { applied, tip, error: "" };
-    const takesTip = compareDecimal(decimal(amount), decimal(applied)) > 0;
-    const error = takesTip ? codeMessage("bill.refund_exceeds_payment") : "";
-    return { applied: amount, tip: "0.00", error };
+    const { applied } = this.#left();
+    const tip = subtractDecimal(decimal(amount), decimal(applied));
+    if (compareDecimal(tip, decimal("0")) <= 0) return { applied: amount, tip: "0.00", error: "" };
+    return { applied, tip: toScale(tip, MONEY_SCALE), error: "" };
   }
 
   #reason(): AdjustmentReason | undefined {

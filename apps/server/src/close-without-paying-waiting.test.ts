@@ -415,6 +415,14 @@ describe("a bill with no receipt cancelled while its guests' money is held", () 
   });
 });
 
+it("keeps a cancelled bill waiting for the part of its tip not yet given back", async () => {
+  const { bill, ids, saleId } = await waiting({ amount: "5.00", tip: "1.00", method: "manual" });
+  await giveBack(bill, ids[0]!, { applied: "5.00", tip: "0.40", manualConfirmed: true });
+  await expectWaiting(bill, saleId);
+  await giveBack(bill, ids[0]!, { tip: "0.60", manualConfirmed: true });
+  await expectEnded(bill, saleId);
+});
+
 describe("a cancelled bill waiting for its refunds takes nothing new", () => {
   const cancelled = (bill: Bill) => ({
     code: "bill.nothing_outstanding",

@@ -580,14 +580,11 @@ export const billSettlementMessages = {
     "gl-ES": "Cambiou o importe pagado de máis nesta conta.",
   },
   "bill.refund_exceeds_payment": {
-    "eu-ES":
-      "Zenbateko hori ezin da ordainketa honetatik itzuli. Eskupekoa zenbateko osoarekin batera bakarrik itzultzen da",
-    en: "That amount cannot be refunded from this payment. A tip is refunded only with the full amount",
-    es: "Ese importe no se puede devolver de este pago. La propina solo se devuelve con el importe completo",
-    "ca-ES":
-      "L’import indicat no es pot retornar del pagament. La propina només es retorna amb l’import complet.",
-    "gl-ES":
-      "Ese importe non se pode devolver deste pagamento. A propina só se devolve co importe completo.",
+    "eu-ES": "Ordainketa honetatik itzul daitekeena baino gehiago da",
+    en: "That is more than can be refunded from this payment",
+    es: "Es más de lo que se puede devolver de este pago",
+    "ca-ES": "L’import supera el que es pot retornar del pagament.",
+    "gl-ES": "O importe supera o que se pode devolver deste pagamento.",
   },
   "tender.refund_in_progress": {
     "eu-ES":

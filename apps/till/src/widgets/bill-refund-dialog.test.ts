@@ -953,9 +953,11 @@ describe("till-bill-refund-dialog: how much and why", () => {
   it.each([
     ["12,5", "12.50", "0.00"],
     ["40", "40.00", "0.00"],
+    ["40.01", "40.00", "0.01"],
+    ["44.99", "40.00", "4.99"],
     ["45", "40.00", "5.00"],
   ])(
-    "gives back %s of a payment, its tip only with the whole of it",
+    "gives back %s of a payment, its tip only after the rest of it",
     async (typed, appliedAmount, tipAmount) => {
       const el = await mount({ payment: cardWithTip });
       const asked = capture<RefundAsk>(el, "bill-refund-continue");
@@ -985,18 +987,21 @@ describe("till-bill-refund-dialog: how much and why", () => {
     expect(text(root(el).querySelector("[data-refund-payment]"))).toBe(shown);
   });
 
-  it("refunds only the whole of a payment with nothing but its tip left", async () => {
+  it("refunds part of a payment with nothing but its tip left, and no more than the tip", async () => {
     const el = await mount({ payment: { ...cardWithTip, applied: "0.00", tip: "2.00" } });
     const asked = capture<RefundAsk>(el, "bill-refund-continue");
     await choose(el, "much");
     expect(field(el, "amount")!.value).toBe("2.00");
+    await type(el, "amount", "2.01");
+    await click(el, "[data-refund-continue]");
+    expect(field(el, "amount")!.error).toBe(
+      t("bill_refund.amount_invalid").replace("{amount}", money("2.00")),
+    );
+    expect(asked).toEqual([]);
     await type(el, "amount", "1.00");
     await click(el, "[data-refund-continue]");
-    expect(field(el, "amount")!.error).toBe(codeMessage("bill.refund_exceeds_payment"));
-    await type(el, "amount", "2.00");
-    await click(el, "[data-refund-continue]");
     expect(asked).toEqual([
-      { appliedAmount: "0.00", tipAmount: "2.00", reason: "Charged too much" },
+      { appliedAmount: "0.00", tipAmount: "1.00", reason: "Charged too much" },
     ]);
   });
 
@@ -1116,12 +1121,21 @@ describe("till-bill-refund-dialog: how much and why", () => {
     expect(field(el, "amount")!.value).toBe(offered);
   });
 
-  it("flags a typed amount that would now refund only part of the tip", async () => {
+  it("says the new most when a typed amount would now refund part of the tip, and refunds it so", async () => {
     const el = await mount({ payment: cardWithTip });
+    const asked = capture<RefundAsk>(el, "bill-refund-continue");
     await type(el, "amount", "32.00");
+    await choose(el, "much");
     el.payment = { ...cardWithTip, applied: "30.00" };
     await el.updateComplete;
-    expect(field(el, "amount")!.error).toBe(codeMessage("bill.refund_exceeds_payment"));
+    expect(field(el, "amount")!.error).toBe("");
+    expect(root(el).querySelector("[role=status]")?.textContent).toBe(
+      t("give_back.method_limit").replace("{amount}", money("35.00")),
+    );
+    await click(el, "[data-refund-continue]");
+    expect(asked).toEqual([
+      { appliedAmount: "30.00", tipAmount: "2.00", reason: "Charged too much" },
+    ]);
   });
 
   it("counts only what is left after earlier refunds", async () => {
@@ -1200,20 +1214,17 @@ describe("till-bill-refund-dialog: how much and why", () => {
     expect(refund().variant).toBe("secondary");
   });
 
-  it("refuses more than the payment took, nothing, or part of its tip", async () => {
+  it("refuses more than the payment took with its tip, or nothing", async () => {
     const el = await mount({ payment: cardWithTip });
     const asked = capture<RefundAsk>(el, "bill-refund-continue");
     await choose(el, "much");
     const limit = t("bill_refund.amount_invalid").replace("{amount}", money("45.00"));
-    const tip = codeMessage("bill.refund_exceeds_payment");
 
     for (const [typed, error] of [
       ["", EMPTY_REQUIRED],
       ["0", limit],
       ["45.01", limit],
       ["abc", limit],
-      ["40.01", tip],
-      ["44.99", tip],
     ] as const) {
       await type(el, "amount", typed);
       expect(text(button(el, "[data-refund-continue]"))).toBe(t("bill_pay.refund"));
@@ -2141,13 +2152,13 @@ describe("till-bill-refund-dialog: the part refund window's layout", () => {
       { width: 1024, height: 1366 },
     ].flatMap((size) =>
       ["en", "es"].flatMap((locale) => [
-        { ...size, locale, payment: paymentOf(), typed: "12.5", ends: "clearing" },
-        { ...size, locale, payment: cardWithTip, typed: "42.5", ends: "naming the tip" },
+        { ...size, locale, payment: paymentOf(), typed: "12.5" },
+        { ...size, locale, payment: cardWithTip, typed: "42.5" },
       ]),
     ),
   )(
-    "at $width × $height in $locale never resizes or moves a key under the finger while $typed is typed, its error showing and $ends",
-    async ({ width, height, locale, payment, typed, ends }) => {
+    "at $width × $height in $locale never resizes or moves a key under the finger while $typed is typed, its error showing and clearing",
+    async ({ width, height, locale, payment, typed }) => {
       setLocale(locale);
       await pageAt(width, height);
       const el = await mount({ payment });
@@ -2170,7 +2181,7 @@ describe("till-bill-refund-dialog: the part refund window's layout", () => {
       }
       // "12." is not yet an amount, so its error shows until the next digit.
       expect(errors.slice(0, 3).map((error) => error !== "")).toEqual([false, false, true]);
-      expect(errors[3]).toBe(ends === "clearing" ? "" : codeMessage("bill.refund_exceeds_payment"));
+      expect(errors[3]).toBe("");
     },
   );
 

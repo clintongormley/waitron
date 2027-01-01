@@ -638,8 +638,8 @@ disponible per retornar.
 En la finestra de pagaments del compte, tria **Fes una devolució** al costat del pagament. La
 finestra **Retorna un pagament** et demana quant vols retornar i per què. El camp
 **Import per retornar** ja mostra l’import complet.
-Si ja s’ha retornat part del pagament, la finestra mostra cada devolució amb la data i l’hora. Per a retornar menys, escriu l’import en el teclat numèric. La
-propina només es retorna si retornes l’import complet. Tria el **Motiu** de la llista. Un motiu que necessita
+Si ja s’ha retornat part del pagament, la finestra mostra cada devolució amb la data i l’hora. Per a retornar menys, escriu l’import en el teclat numèric. Si en
+retornes menys, la propina és l’última part que es retorna. Tria el **Motiu** de la llista. Un motiu que necessita
 una nota et demana que l’escrigues, i la nota queda registrada com a motiu.
 
 Si està disponible, **Efectiu** ja està seleccionat. Per a retornar els diners a la targeta, tria-la.
@@ -651,7 +651,7 @@ d’algú que tinga este permís.
 Mentre el compte no té factura, o una vegada que la seua factura ha utilitzat eixe pagament,
 **Fes una devolució** al costat d’un pagament que té el seu propi tiquet o factura obri
 [Retorna diners des d’un tiquet](table-service.md#give-money-back) en eixe tiquet o factura.
-Si has reobert el compte i eixe pagament encara té propina, **Fes una devolució** retorna la propina.
+Si has reobert el compte i eixe pagament encara té propina, **Fes una devolució** retorna la propina, sencera o en part.
 Si el compte ja s’havia pagat sencer i ara suma menys del que s’ha pagat, **Fes una devolució** retorna d’eixe pagament l’import de més.
 
 Si apareix **Origen de l’efectiu**, tria el calaix d’on trauràs els diners. S’obri una vegada i

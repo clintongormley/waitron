@@ -1836,7 +1836,7 @@ it.each([
   ["copied_bill.unanswered", "whether it was paid"],
   ["bill.dish_holds_goodwill", "part of a refund"],
   ["bill.overpaid_changed", "has changed"],
-  ["bill.refund_exceeds_payment", "amount cannot be refunded from this payment"],
+  ["bill.refund_exceeds_payment", "more than can be refunded"],
   ["bill.refund_unsupported", "can't be refunded automatically"],
   ["tender.refund_in_progress", "still waiting for the card company's answer"],
 ])("explains the settlement refusal %s in each dashboard language", (code, reason) => {

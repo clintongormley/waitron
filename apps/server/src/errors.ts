@@ -1072,9 +1072,9 @@ declare module "@waitron/shared" {
     };
     /**
      * A refund asked for more than the bill payment can still give back. `applied` and `tip` are
-     * what it can: a refund may take up to `applied`. With payment money, the tip comes back only
-     * with the whole of what is left. Alone, up to `tip` may come back once the payment is on a
-     * filed receipt, or of a tip kept from an overpayment.
+     * what it can: a refund may take up to `applied`. With payment money, any part of the
+     * tip may come back, but only with all that is left of `applied`. Alone, up to `tip` may come
+     * back once the payment is on a filed receipt, or of a tip kept from an overpayment.
      */
     "bill.refund_exceeds_payment": { paymentId: string; applied: string; tip: string };
     "tender.refund_exceeds_payment": { tenderId: string; applied: string; tip: string };

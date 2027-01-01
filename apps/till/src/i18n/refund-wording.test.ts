@@ -56,10 +56,7 @@ describe("A803 refund wording", () => {
 
 describe("A803 refund refusal wording", () => {
   it.each([
-    [
-      "bill.refund_exceeds_payment",
-      "That amount cannot be refunded from this payment. A tip is refunded only with the full amount",
-    ],
+    ["bill.refund_exceeds_payment", "That is more than can be refunded from this payment"],
     [
       "tender.refund_exceeds_payment",
       "That is more than can be refunded from this payment. A tip is refunded on its own, or with all the remaining payment",
