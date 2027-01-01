@@ -83,8 +83,6 @@ async function heldPage(tx: Transaction, { id, holder }: PageClaim) {
     .select({
       page: printJobs.pageDocument,
       status: printJobs.status,
-      error: printJobs.lastError,
-      failureAt: printJobs.lastDeliveryFailureAt,
       delivery: { deliveryId: invoiceDeliveries.id, generation: invoiceDeliveries.generation },
     })
     .from(printJobs)

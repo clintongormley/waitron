@@ -132,8 +132,6 @@ type HeldSample = {
   jobId: string;
   holder: string;
   status: string;
-  error: string | null;
-  failureAt: string | null;
 };
 
 /**
@@ -176,11 +174,7 @@ export async function reportInvoicePagePrint(
   now = new Date(),
 ): Promise<{ updated: boolean; historical: boolean; repeated: boolean }> {
   if ("jobId" in claim) {
-    const lateSuccess =
-      outcome.status === "sent" &&
-      claim.failureAt === null &&
-      (claim.error === "timeout" || claim.error === "restart");
-    const updated = claim.status === "printing" || lateSuccess;
+    const updated = claim.status === "printing";
     if (updated) {
       await recordPrintResult(
         tx,

@@ -100,7 +100,7 @@ found no code that puts one back to waiting; printing again makes a new printout
 - Gone: the token in both directions, `claim_token_hash`, `readInvoicePrintClaim`, `readPageClaim`'s token, `tokenHash` where only
   this uses it.
 - **Kept, with a test for each:** another agent's report is refused; a report for a printout that isn't out is refused; a late "it printed"
-  still counts.
+  still counts for an invoice. A failed test page stays Failed and keeps its original reason.
 - A column goes, so **test venues are reset**.
 
 ## 6. Make an A4 test page an ordinary printout

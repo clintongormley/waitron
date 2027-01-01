@@ -752,7 +752,11 @@ describe("a test page's time limits", () => {
     await lost(await agentPost(v, `${job.id}/document`, {}));
     await lost(await agentPost(v, `${job.id}/renew`, {}));
     expect((await agentPost(v, `${job.id}/result`, { status: "sent" })).status).toBe(204);
-    expect(await outcome(v, office)).toEqual({ id: page.id, status: "sent" });
+    expect(await outcome(v, office)).toEqual({
+      id: page.id,
+      status: "failed",
+      failureCode: "timeout",
+    });
   });
 
   it("keeps an unclaimed page available beyond five minutes", async () => {
