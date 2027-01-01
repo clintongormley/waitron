@@ -860,18 +860,6 @@ describe("saveSpecialDay", () => {
         { departmentId: v.restaurant, date: "2025-03-28", ranges: replaced },
       ]);
     });
-
-    it("renaming a yearly day a year later keeps paint the request leaves out unchecked", async () => {
-      const v = await venue();
-      const saved = await save(null, skipping("2025-03-28", true, v), new Date("2025-01-10"));
-      const renamed = await save(
-        saved.id,
-        { name: "Renamed", repeatsYearly: true, dates: saved.dates },
-        new Date("2026-01-10"),
-      );
-      expect(renamed.name).toBe("Renamed");
-      expect(renamed.paint).toEqual(saved.paint);
-    });
   });
 
   describe("a retained changeover change (03:00 from 2031)", () => {
@@ -885,6 +873,33 @@ describe("saveSpecialDay", () => {
       return v;
     };
     const late = [{ startsAt: "22:00", endsAt: "04:30" }];
+
+    it("renaming a yearly day keeps its hours across a later change of day start", async () => {
+      const v = await venue();
+      const saved = await save(null, {
+        name: "Christmas Eve",
+        repeatsYearly: true,
+        dates: dates(["2030-12-24"]),
+        paint: [
+          {
+            departmentId: v.restaurant,
+            date: "2030-12-24",
+            ranges: [{ periodId: v.dinner, ...late[0]! }],
+          },
+        ],
+      });
+      await db.insert(dayCutoverChanges).values({
+        effectiveBusinessDay: "2031-01-01",
+        dayCutover: "03:00:00",
+      });
+      const renamed = await save(
+        saved.id,
+        { name: "Renamed", repeatsYearly: true, dates: saved.dates },
+        AFTER,
+      );
+      expect(renamed.name).toBe("Renamed");
+      expect(renamed.paint).toEqual(saved.paint);
+    });
 
     it("turning a day repeating rechecks the department paint's order under every changeover", async () => {
       const v = await withChange();

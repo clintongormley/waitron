@@ -1089,7 +1089,7 @@ A configuration transfer carries both tables (`VENUE_SERVICE_CONFIGURATION_TRANS
 the field, a bundle the writer could not have stored: two special-day dates on one date; a
 special-day day row with a season or a weekday; paint off the quarter-hour (an endpoint exactly at the changeover excepted) or overlapping.
 **2027-01-01, A2769.** You can save and import special-day hours in the hour the clocks skip.
-In Madrid, a service ending at 02:30 closes as the clock jumps to 03:00.
+In the Madrid test venue, the business day starts at 06:00. Its 22:00–02:30 service closes as the clock jumps to 03:00.
 `apps/server/src/configuration-transfer.hours.test.ts` checks the service just before and at the jump,
 both before and after transfer. Zone closure tails outside
 department hours are accepted and become effective only where the resolved hours overlap them. The cases are under "special days in a configuration bundle" in
@@ -2488,6 +2488,8 @@ business dates too (`saveSpecialDateMenus`, `packages/venue-service/src/menu-tim
 The station-hour assertions were retained at that checkpoint. **2026-10-10:** slice 4 Part B
 retires their subject, the station-hours schema and its writers. The menu endpoint checks remain.
 These experiments are not a complete-slice result.
+
+**2027-01-01, A2769.** The skipped-hour checks described above no longer apply to special-day hours. See the transfer test in `apps/server/src/configuration-transfer.hours.test.ts`.
 
 ### Today's station destination
 

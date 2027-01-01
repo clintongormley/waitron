@@ -6,6 +6,7 @@ import { planVenue } from "@waitron/provisioning";
 import { applyHistoricalTestVenue } from "@waitron/provisioning/testing/allocated-venue";
 import {
   COLLECTION_SETTINGS,
+  menuState,
   readBusinessDayScheduleRevision,
   readCollectionTimes,
   replaceMenuWeek,
@@ -97,6 +98,9 @@ it("closes a special day ending at 02:30 at the spring jump, before and after tr
   const practice = await practiceVenue(source);
   const [period] = await source.db.select().from(menuPeriods);
   const { departmentId, id: periodId } = period!;
+  const { id: zoneId } = (await source.db.select().from(floorZones)).find(
+    (zone) => zone.departmentId === departmentId && zone.isCounterDefault,
+  )!;
   const date = "2027-03-27";
   await withTransaction(source.db, async (tx) => {
     await saveSpecialDay(
@@ -114,8 +118,11 @@ it("closes a special day ending at 02:30 at the spring jump, before and after tr
   });
   const check = (suite: typeof source) =>
     withTransaction(suite.db, async (tx) => {
-      const service = (time: string) => resolveDepartmentService(tx, departmentId, new Date(time));
-      expect(await service("2027-03-28T01:59:59+01:00")).toMatchObject({ open: true, periodId });
+      const service = async (time: string) => (await menuState(tx, zoneId, new Date(time))).service;
+      expect(await service("2027-03-28T01:59:59+01:00")).toMatchObject({
+        open: true,
+        periodName: period!.name,
+      });
       expect((await service("2027-03-28T03:00:00+02:00")).open).toBe(false);
     });
   await check(source);

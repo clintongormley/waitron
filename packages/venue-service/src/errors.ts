@@ -137,7 +137,7 @@ declare module "@waitron/shared" {
     "floor_plan_set.is_default": { setId: string };
     "menu_timetable.invalid": {
       field: string;
-      reason?: "overlap" | "clock_skips" | "empty" | "order" | "step";
+      reason?: "overlap" | "empty" | "order" | "step";
     };
     "zone.name_taken": { name: string };
     "service_zone.default_missing": Record<string, never>;

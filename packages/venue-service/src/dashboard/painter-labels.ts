@@ -59,8 +59,7 @@ export function ownerName(model: Model, key: string): string {
   );
 }
 
-export function refusalReason(code: string, reason: unknown): string {
-  if (reason === "clock_skips") return t("menu.time_skipped");
+export function refusalReason(code: string): string {
   if (code === "zone_closed_time.invalid") return t("opening.closed_invalid");
   if (code === "menu_timetable.invalid") return t("opening.check_day");
   return t("menu.save_error");

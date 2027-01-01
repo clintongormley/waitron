@@ -723,8 +723,6 @@ const en = {
     "Moving this date away from {date} would leave its standard hours overlapping a neighbouring date.",
   "hours.delete_clash":
     "Deleting this date would leave the standard hours overlapping the hours on {date}.",
-  "hours.menu_clash":
-    "{department}'s menu timetable would overlap a neighbouring date's menus here, or use a time the clock skips.",
   "hours.menu_overlap":
     "{department}'s menu timetable would overlap a neighbouring date's menus here.",
   "hours.menu_delete_clash":
@@ -923,7 +921,6 @@ const en = {
   "menu.name_taken": "Another period of this department already has this name.",
   "menu.period_gone": "This period no longer exists.",
   "menu.no_dates": "No special dates.",
-  "menu.time_skipped": "The clock skips this time on this date.",
   "menu.field_refused": "Check this value.",
   "menu.save": "Save",
   "menu.cancel": "Cancel",
@@ -1820,8 +1817,6 @@ const es: Record<keyof typeof en, string> = {
     "Mover esta fecha desde el {date} haría que su horario habitual se solapara con una fecha vecina.",
   "hours.delete_clash":
     "Borrar esta fecha haría que el horario habitual se solapara con el del {date}.",
-  "hours.menu_clash":
-    "El horario de cartas de {department} se solaparía aquí con las cartas de una fecha vecina, o usaría una hora que el reloj se salta.",
   "hours.menu_overlap":
     "El horario de cartas de {department} se solaparía aquí con las cartas de una fecha vecina.",
   "hours.menu_delete_clash":
@@ -2027,7 +2022,6 @@ const es: Record<keyof typeof en, string> = {
   "menu.name_taken": "Otro periodo de este departamento ya tiene este nombre.",
   "menu.period_gone": "Este periodo ya no existe.",
   "menu.no_dates": "No hay fechas especiales.",
-  "menu.time_skipped": "El reloj se salta esta hora en esta fecha.",
   "menu.field_refused": "Revisa este valor.",
   "menu.save": "Guardar",
   "menu.cancel": "Cancelar",
@@ -2821,8 +2815,6 @@ const ca = {
   "hours.date_moved_clash":
     "Si canvies la data del {date}, l’horari habitual se superposarà al d’un dia adjacent.",
   "hours.delete_clash": "Si elimines aquesta data, l’horari habitual se superposarà al del {date}.",
-  "hours.menu_clash":
-    "L’horari de cartes de {department} se superposaria al d’un dia adjacent o inclouria una hora que el rellotge se salta.",
   "hours.menu_overlap": "L’horari de cartes de {department} se superposaria al d’un dia adjacent.",
   "hours.menu_delete_clash":
     "Si elimines aquesta data, la setmana habitual de cartes de {department} se superposarà a l’horari de cartes del {date}.",
@@ -3018,7 +3010,6 @@ const ca = {
   "menu.name_taken": "Un altre període d’aquest departament ja té aquest nom.",
   "menu.period_gone": "Aquest període ja no existeix.",
   "menu.no_dates": "Cap data especial.",
-  "menu.time_skipped": "El rellotge se salta aquesta hora en aquesta data.",
   "menu.field_refused": "Revisa aquest valor.",
   "menu.save": "Desa",
   "menu.cancel": "Cancel·la",
@@ -3582,7 +3573,6 @@ const valencian = {
   "period.replace_with": "Substituïx per",
   "menu.name_taken": "Un altre període d’este departament ja té este nom.",
   "menu.period_gone": "Este període ja no existix.",
-  "menu.time_skipped": "El rellotge se salta esta hora en esta data.",
   "menu.field_refused": "Revisa este valor.",
   "menu.save": "Guarda",
   "menu.department_gone": "Este departament ja no existix.",
@@ -3985,8 +3975,6 @@ const gl = {
   "hours.date_moved_clash":
     "Se moves esta data do {date}, o horario habitual solaparase co dun día contiguo.",
   "hours.delete_clash": "Se eliminas esta data, o horario habitual solaparase co do {date}.",
-  "hours.menu_clash":
-    "O horario de cartas de {department} solaparíase co dun día contiguo ou incluiría unha hora que non existe polo cambio de hora.",
   "hours.menu_overlap": "O horario de cartas de {department} solaparíase co dun día contiguo.",
   "hours.menu_delete_clash":
     "Se eliminas esta data, a semana habitual de cartas de {department} solaparase co horario de cartas do {date}.",
@@ -4130,7 +4118,6 @@ const gl = {
   "menu.name_taken": "Outro período deste departamento xa ten este nome.",
   "menu.period_gone": "Este período xa non existe.",
   "menu.no_dates": "Non hai datas especiais.",
-  "menu.time_skipped": "O cambio de hora fai que esta hora non exista nesta data.",
   "menu.field_refused": "Este valor non é válido.",
   "menu.save": "Garda",
   "menu.cancel": "Cancela",
@@ -4934,7 +4921,6 @@ const eu = {
   "menu.name_taken": "Sail honetako beste zerbitzu-tarte batek izen hori du.",
   "menu.period_gone": "Zerbitzu-tarte hau jada ez da existitzen.",
   "menu.no_dates": "Ez dago data berezirik.",
-  "menu.time_skipped": "Egun horretan erlojuak ordu hori saltatzen du.",
   "menu.field_refused": "Ez da balio hau onartu.",
   "menu.save": "Gorde",
   "menu.cancel": "Utzi",
@@ -5564,8 +5550,6 @@ const eu = {
     "Data hau {date} egunetik beste egun batera eramanez gero, ohiko ordutegia ondoko egun batekoarekin gainjarriko litzateke.",
   "hours.delete_clash":
     "Data hau ezabatuz gero, ohiko ordutegia {date} egunekoarekin gainjarriko litzateke.",
-  "hours.menu_clash":
-    "{department}: karten ordutegia ondoko egun batekoarekin gainjarriko litzateke edo erlojuak saltatzen duen ordu bat erabiliko luke.",
   "hours.menu_overlap":
     "{department}: karten ordutegia ondoko egun batekoarekin gainjarriko litzateke.",
   "hours.menu_delete_clash":

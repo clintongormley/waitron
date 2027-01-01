@@ -4,7 +4,7 @@ import "./errors.js";
 
 export function invalidTimetable(
   field: string,
-  refusal?: { reason: "overlap" | "clock_skips" | "empty" | "order" | "step" },
+  refusal?: { reason: "overlap" | "empty" | "order" | "step" },
 ): never {
   throw new AppError("menu_timetable.invalid", { field, ...refusal });
 }

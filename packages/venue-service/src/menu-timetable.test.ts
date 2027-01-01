@@ -51,7 +51,6 @@ import { seedNode, seedTaxpayer, seedVenue } from "@waitron/db/testing/seed.js";
 import { serviceMomentAt } from "./service-day.js";
 import * as calendar from "./day-resolver.js";
 import { occurrenceKey } from "./floor-layout-due.js";
-import { addDays } from "./hours-rules.js";
 import { CALENDAR_COLOURS } from "./hours-types.js";
 import { localTimeOccurrences } from "./hours-occurrences.js";
 import {

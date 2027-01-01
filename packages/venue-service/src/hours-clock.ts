@@ -1,5 +1,5 @@
 import type { BusinessDayClock } from "@waitron/shared";
-import { civilDateOf, validateCutover, validateTimeZone, venueMomentAt } from "@waitron/reporting";
+import { civilDateOf, validateTimeZone, venueMomentAt } from "@waitron/reporting";
 import { offsetMinutes } from "./hours-occurrences.js";
 import type { LocalDate } from "./hours-types.js";
 
@@ -21,18 +21,6 @@ export function venueLocalMoment(at: Date, clock: BusinessDayClock): VenueLocalM
   return { civilDate: civilDateOf(at, clock.timeZone), ...moment };
 }
 
-/** Whether the venue's zone and cutover can be read at all. */
-export function isReadableClock(clock: { timeZone: string; dayCutover: string }): boolean {
-  try {
-    validateTimeZone(clock.timeZone);
-    validateCutover(clock.dayCutover);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/** Whether a zone alone can be read, by the rule {@link isReadableClock} applies to it. */
 export function isReadableZone(timeZone: string): boolean {
   try {
     validateTimeZone(timeZone);
