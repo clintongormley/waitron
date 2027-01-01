@@ -185,7 +185,7 @@ describe("each block's first line and its button", () => {
       "a failed first start",
       "copy",
       "warning",
-      "Live backups haven't started because this box didn't finish its setup after the restore. You can keep selling. Restart this box from Box status to try again.",
+      "Live backups haven't started because this box didn't finish its setup after the restore. Restart this box from Box status to try again.",
       "open_alerts",
     ],
     [

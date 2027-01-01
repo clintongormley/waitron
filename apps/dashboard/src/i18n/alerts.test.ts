@@ -2065,11 +2065,11 @@ describe("refusals that name a way out the product already has", () => {
   it.each([
     [
       "en",
-      "Live backups haven't started because this box didn't finish its setup after the restore. You can keep selling. Restart this box from Box status to try again.",
+      "Live backups haven't started because this box didn't finish its setup after the restore. Restart this box from Box status to try again.",
     ],
     [
       "es",
-      "Las copias en directo no se han iniciado porque este servidor no ha terminado su configuración después de la restauración. Puedes seguir vendiendo. Reinicia este servidor desde Estado del servidor para volver a intentarlo.",
+      "Las copias en directo no se han iniciado porque este servidor no ha terminado su configuración después de la restauración. Reinicia este servidor desde Estado del servidor para volver a intentarlo.",
     ],
   ] as const)("says what a failed start after a restore affects in %s", (lang, message) => {
     expect(alertMessage("restore.first_start_failed", {}, lang)).toBe(message);

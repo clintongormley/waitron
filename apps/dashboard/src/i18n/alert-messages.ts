@@ -855,16 +855,16 @@ export const ALERT_MESSAGES: Readonly<
       "Waitron comprobou os rexistros de facturación recuperados na restauración e atopou un problema.",
   },
   "restore.first_start_failed": {
-    en: "Live backups haven't started because this box didn't finish its setup after the restore. You can keep selling. Restart this box from Box status to try again.",
-    es: "Las copias en directo no se han iniciado porque este servidor no ha terminado su configuración después de la restauración. Puedes seguir vendiendo. Reinicia este servidor desde Estado del servidor para volver a intentarlo.",
+    en: "Live backups haven't started because this box didn't finish its setup after the restore. Restart this box from Box status to try again.",
+    es: "Las copias en directo no se han iniciado porque este servidor no ha terminado su configuración después de la restauración. Reinicia este servidor desde Estado del servidor para volver a intentarlo.",
     "eu-ES":
-      "Zuzeneko kopiak ez dira hasi, Waitron zerbitzari honek ez baitu konfigurazioa amaitu datuak leheneratu ondoren. Saltzen jarrai dezakezu. Berrabiarazi zerbitzari hau «Waitron zerbitzariaren egoera» ataletik berriro saiatzeko.",
+      "Zuzeneko kopiak ez dira hasi, Waitron zerbitzari honek ez baitu konfigurazioa amaitu datuak leheneratu ondoren. Berrabiarazi zerbitzari hau «Waitron zerbitzariaren egoera» ataletik berriro saiatzeko.",
     "gl-ES":
-      "As copias en directo non se iniciaron porque este servidor non rematou a súa configuración despois da restauración. Podes seguir vendendo. Reinicia este servidor desde Estado do servidor para volver tentalo.",
+      "As copias en directo non se iniciaron porque este servidor non rematou a súa configuración despois da restauración. Reinicia este servidor desde Estado do servidor para volver tentalo.",
     "ca-ES":
-      "Les còpies en directe no s’han iniciat perquè aquest servidor no ha acabat de configurar-se després de la restauració. Pots continuar venent. Reinicia aquest servidor des d’Estat del servidor per tornar-ho a provar.",
+      "Les còpies en directe no s’han iniciat perquè aquest servidor no ha acabat de configurar-se després de la restauració. Reinicia aquest servidor des d’Estat del servidor per tornar-ho a provar.",
     "ca-ES-valencia":
-      "Les còpies en directe no s’han iniciat perquè este servidor no ha acabat de configurar-se després de la restauració. Pots continuar venent. Reinicia este servidor des d’Estat del servidor per a tornar-ho a provar.",
+      "Les còpies en directe no s’han iniciat perquè este servidor no ha acabat de configurar-se després de la restauració. Reinicia este servidor des d’Estat del servidor per a tornar-ho a provar.",
   },
   "chain.verification_failed": {
     en: "When an invoice record was written, Waitron's check of the previous invoice record found a problem. The new record was still written, and sales and sending to the tax agency (AEAT) carry on. Keep the box running and note when this appeared.",
