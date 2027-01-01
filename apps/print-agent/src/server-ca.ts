@@ -101,6 +101,7 @@ export async function createServerTrustingFetch(opts: ServerTrustOptions): Promi
   if (caUrl === undefined) return baseFetch;
   /** The box's own agent: its question for the CA never crosses the network. */
   const onThisMachine = isLoopbackOrigin(opts.serverUrl);
+  const publicRoots = new Agent({ connect: { lookup } });
 
   /** Tried first: the authority a server last answered under, or the first one fetched. */
   let current: Authority | undefined;
@@ -152,7 +153,10 @@ export async function createServerTrustingFetch(opts: ServerTrustOptions): Promi
   const ask = async (): Promise<void> => {
     let pem: string;
     try {
-      const res = await caFetch(caUrl, { signal: AbortSignal.timeout(caFetchTimeoutMs) });
+      const res = await caFetch(caUrl, {
+        signal: AbortSignal.timeout(caFetchTimeoutMs),
+        dispatcher: publicRoots,
+      } as RequestInit);
       if (!res.ok) return;
       pem = await res.text();
     } catch {
@@ -215,9 +219,7 @@ export async function createServerTrustingFetch(opts: ServerTrustOptions): Promi
       try {
         const res = await baseFetch(
           input as RequestInfo | URL,
-          authority === undefined
-            ? (init ?? {})
-            : ({ ...init, dispatcher: authority.dispatcher } as RequestInit),
+          { ...init, dispatcher: authority?.dispatcher ?? publicRoots } as RequestInit,
         );
         await settle(authority, refused);
         return res;
