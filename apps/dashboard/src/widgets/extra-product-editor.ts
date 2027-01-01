@@ -1,31 +1,52 @@
 import type { ComboboxOption } from "@waitron/ui";
 import type { ExtraListForm } from "./extra-list-form.js";
-import { MenuStructureProductEditor } from "./menu-structure-product-editor.js";
+import { nothing } from "lit";
+import { codeMessage, codeOf } from "../i18n/codes.js";
+import {
+  ProductEditorDialog,
+  type ProductEditorChoices,
+  readProductChoices,
+} from "./product-editor-dialog.js";
 import { t } from "../i18n/t.js";
 
 export class ExtraProductEditor {
-  readonly #editor: MenuStructureProductEditor;
+  readonly #editor: ProductEditorDialog;
+  #lists: Omit<ProductEditorChoices, "products" | "contentLanguages"> = {
+    units: [],
+    courses: [],
+    extraLists: [],
+    optionLists: [],
+    categories: [],
+    menuSettings: null,
+  };
   #pending: string | null = null;
   #name = "";
   #generation = 0;
 
   constructor(private readonly form: ExtraListForm) {
-    this.#editor = new MenuStructureProductEditor(form, {
+    this.#editor = new ProductEditorDialog(form, {
       api: () => form.api!,
       canReadCourses: () => form.canReadCourses,
-      products: () => form.products,
-      languages: () => form.languages,
+      choices: () => this.#choices(),
       draftParent: () => form,
-      showError: (message) => {
-        form.productPickerError = message ?? "";
+      clearError: () => {
+        form.productPickerError = "";
       },
-      refreshProducts: async (product, created, current) => {
+      readError: (error) => {
+        form.productPickerError = codeMessage(codeOf(error));
+      },
+      changeChoices: (kind, current) => this.#editor.refreshChoice(kind, current, this.#lists),
+      saved: async (product, created, current) => {
         if (!created || !current() || !form.open) return;
         this.#pending = product.id;
         form.creatingProduct = true;
         await this.retry();
       },
     });
+  }
+
+  #choices(): ProductEditorChoices {
+    return { ...this.#lists, products: this.form.products, contentLanguages: this.form.languages };
   }
 
   reset() {
@@ -74,7 +95,15 @@ export class ExtraProductEditor {
     form.productReadError = null;
     try {
       if (!this.#pending) {
-        await this.#editor.openNew(current, this.#name);
+        const api = this.#editor.background;
+        const [lists, categories, menuSettings] = await Promise.all([
+          readProductChoices(api, form.canReadCourses),
+          api.listCategories(),
+          api.getMenuSettings(),
+        ]);
+        if (!current()) return;
+        this.#lists = { ...lists, categories, menuSettings };
+        this.#editor.openNew(null, this.#name);
         return;
       }
       await form.reloadProducts!();
@@ -101,6 +130,8 @@ export class ExtraProductEditor {
   }
 
   render() {
-    return this.#editor.render(this.form.open && this.form.canCreateProduct);
+    return this.form.open && this.form.canCreateProduct
+      ? this.#editor.render(this.#choices())
+      : nothing;
   }
 }

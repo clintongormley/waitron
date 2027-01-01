@@ -52,6 +52,35 @@ export interface ProductEditorChoices {
   optionLists: OptionList[];
 }
 
+export type Choice = Exclude<ProductChildKind, "categories">;
+export type ProductLookups = Pick<
+  ProductEditorChoices,
+  "units" | "courses" | "extraLists" | "optionLists"
+>;
+
+export async function readProductChoice(
+  api: DashboardApi,
+  kind: Choice,
+): Promise<Partial<ProductLookups>> {
+  if (kind === "unit") return { units: await api.listUnits() };
+  if (kind === "extras") return { extraLists: await api.listExtraLists() };
+  if (kind === "options") return { optionLists: await api.listOptionLists() };
+  return { courses: await api.listCourses() };
+}
+
+export async function readProductChoices(
+  api: DashboardApi,
+  canReadCourses = true,
+): Promise<ProductLookups> {
+  const [units, courses, extraLists, optionLists] = await Promise.all([
+    api.listUnits(),
+    canReadCourses ? api.listCourses() : [],
+    api.listExtraLists(),
+    api.listOptionLists(),
+  ]);
+  return { units, courses, extraLists, optionLists };
+}
+
 interface Effects {
   api(): DashboardApi;
   reloadProducts?(): Promise<void>;
@@ -70,10 +99,7 @@ interface Effects {
   afterClose?(): void;
   saved(product: ProductEditorValue, created: boolean, current: () => boolean): Promise<void>;
   lateRefused?(product: ProductEditorValue | null, error: unknown): void;
-  changeChoices(
-    kind: Exclude<ProductChildKind, "categories">,
-    current: () => boolean,
-  ): Promise<void>;
+  changeChoices(kind: Choice, current: () => boolean): Promise<void>;
 }
 
 /** The screen owns the address and its lookups; the editor owns the window and its related forms. */
@@ -122,6 +148,18 @@ export class ProductEditorDialog implements ReactiveController {
 
   get #api(): DashboardApi {
     return this.effects.api();
+  }
+
+  get background(): DashboardApi {
+    const api = this.#api;
+    return api.background ?? api;
+  }
+
+  async refreshChoice(kind: Choice, current: () => boolean, lists: ProductLookups) {
+    const update = await readProductChoice(this.background, kind);
+    if (!current()) return;
+    Object.assign(lists, update);
+    this.host.requestUpdate();
   }
 
   get active(): boolean {
@@ -192,9 +230,8 @@ export class ProductEditorDialog implements ReactiveController {
     const current = () => generation === this.#editorGeneration;
     this.reading = true;
     try {
-      const api = this.#api;
       const [{ declarationMenus, ...value }] = await Promise.all([
-        (api.background ?? api).getProductEditor(productId),
+        this.background.getProductEditor(productId),
         options.prepare?.(current),
       ]);
       if (!current()) return;

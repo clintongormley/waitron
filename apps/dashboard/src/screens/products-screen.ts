@@ -31,6 +31,8 @@ import {
   ProductEditorDialog,
   productSaveRefusalText,
   type ProductEditorChoices,
+  type Choice,
+  readProductChoice,
 } from "../widgets/product-editor-dialog.js";
 import {
   placementMenus,
@@ -55,8 +57,6 @@ import {
 } from "../widgets/dashboard-read-notice.js";
 import { dashboardQuery, type DashboardQueryName } from "../api/live-queries.js";
 import { titleRowStyles } from "../widgets/title-row.js";
-
-type Choice = "unit" | "extras" | "options" | "courses";
 
 function restartSharedLanguagesRead(api: DashboardApi): Promise<void> {
   api.liveData?.invalidate(dashboardQuery(api, "getContentLanguages", []).dependencies);
@@ -256,19 +256,7 @@ export class ProductsScreen extends LitElement {
 
   async #refreshChoice(kind: Choice): Promise<void> {
     try {
-      if (kind === "unit") {
-        const units = await this.api.background.listUnits();
-        this.units = units;
-      } else if (kind === "extras") {
-        const lists = await this.api.background.listExtraLists();
-        this.extraLists = lists;
-      } else if (kind === "options") {
-        const lists = await this.api.background.listOptionLists();
-        this.optionLists = lists;
-      } else {
-        const courses = await this.api.background.listCourses();
-        this.courses = courses;
-      }
+      Object.assign(this, await readProductChoice(this.api.background, kind));
       if (this.failedChoice?.kind === kind) this.failedChoice = null;
     } catch (error) {
       this.failedChoice = { kind, error };

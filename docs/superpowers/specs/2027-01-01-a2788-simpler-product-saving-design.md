@@ -164,6 +164,8 @@ Searching for `SERVER_FIELDS` and `DRAFT_ERROR_KEYS` found the same field names 
 
 Searching for `withoutEditor` and `childNavigationScopes` found the same path and address checks in child-editor-address.ts. Let Menus supply all its forms and keep the variant check first.
 
+Searching for `#refreshChoice`, `changeChoices` and `#readLookups` found the same four lists. Share the reads in product-editor-dialog.ts. Keep Products live with its retry, let Menus read on opening, and let Extras use the dialog directly without reading courses when access is missing.
+
 **Current design.** A2788 §7 (1 January 2027). Keep the existing Edit product window. The Products list (24 November) and allergens strip (31 December) in docs/design/dashboard-menus.md do not change. No new drawing.
 
 **Pieces used.** Keep the Open link in variant-table.ts, the dialog in product-editor-dialog.ts and the report's wt-button, formMessage, divertToPhone and saveFile. Check closing through Menus in the browser and finishing a download after the dialog clears its product.
