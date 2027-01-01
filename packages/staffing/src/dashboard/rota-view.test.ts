@@ -2875,6 +2875,8 @@ it("marks a conflict in another area on the phone only when Person shows that sh
   Object.assign(el, { layout: "person" });
   await el.updateComplete;
   expect(marked()).toBe(true);
+  const clash = q(el, '[data-test=strip] [data-day="2026-12-01"] .dot')!;
+  expect(getComputedStyle(clash).backgroundColor).toBe(tokenColour("--wt-color-warning"));
 });
 
 it("closes the slot picker when switching layouts in the same area", async () => {

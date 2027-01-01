@@ -854,8 +854,10 @@ export class RotaView extends LitElement {
     >
       ${read.days.map(({ businessDay, notInSlot }) => {
         const { counts, closed } = rotaModel(read, show).days.get(businessDay)!;
-        const broken =
-          this.#summary?.brokenDays.has(businessDay) ||
+        const broken = this.#summary?.brokenDays.has(businessDay);
+        const attention =
+          broken ||
+          counts.unfilled + counts.partly + counts.over > 0 ||
           read.shifts.some((s) => {
             const loose = notInSlot.some((n) => n.shiftId === s.shiftId);
             if (!loose && s.businessDay !== businessDay) return false;
@@ -864,7 +866,6 @@ export class RotaView extends LitElement {
               : loose || show.kind === "everyone" || (s.area && areaKey(s.area) === show.key);
             return visible && conflict(read, s.personId, s);
           });
-        const attention = broken || counts.unfilled + counts.partly + counts.over > 0;
         return html`<button
           type="button"
           ?data-broken=${broken}
