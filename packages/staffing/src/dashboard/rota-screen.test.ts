@@ -1491,14 +1491,14 @@ it("keeps each person's booked and carried holidays in past years on desktop and
         { name: "Jo", totalMinutes: -1620, extraMinutes: 0, by: null },
         { name: "Lee", totalMinutes: 180, extraMinutes: 540, by: "2026-12-15" },
         { name: "Pat", totalMinutes: 120, extraMinutes: 660, by: "2027-01-13" },
-        { name: "Álvaro", totalMinutes: 0, extraMinutes: 601, by: null },
+        { name: "amy", totalMinutes: 0, extraMinutes: 601, by: null },
       ].map(({ name, totalMinutes, extraMinutes, by }) => ({
         personId: name,
         ...(name === "Kim" && { since: "2026-11-01" }),
         name,
         fullTimeMonths:
-          name === "Álvaro" ? [{ month: "2026-08", minutes: 10630, fullTimeMinutes: 10629 }] : [],
-        ordinaryMinutes: name === "Álvaro" ? 10029 : 600,
+          name === "amy" ? [{ month: "2026-08", minutes: 10630, fullTimeMinutes: 10629 }] : [],
+        ordinaryMinutes: name === "amy" ? 10029 : 600,
         extraMinutes,
         balance: { totalMinutes, owed: by ? [{ minutes: totalMinutes, by }] : [] },
         contractMinutes: 60000,
@@ -1572,7 +1572,7 @@ it("keeps each person's booked and carried holidays in past years on desktop and
   );
   expect(Array.from(root.querySelectorAll("h3"), (h) => h.textContent)).toEqual([
     "Alex",
-    "Álvaro",
+    "amy",
     "Jo",
     "Kim",
     "Lee",
