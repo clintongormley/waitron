@@ -993,6 +993,18 @@ it("reopens sick leave by address and saves the shorter booking from the phone",
         ?.textContent.trim(),
     )
     .toBe("Change sick leave…");
+  const grid = week(screen)!.shadowRoot!;
+  const foot = grid.querySelector(".foot")!;
+  const message = () => screen.shadowRoot!.querySelector("wt-toast:popover-open");
+  expect
+    .soft(foot.getBoundingClientRect().top - message()!.getBoundingClientRect().bottom)
+    .toBeGreaterThanOrEqual(12);
+  grid
+    .querySelector("rota-day")!
+    .shadowRoot!.querySelector<HTMLElement>('a[href*="/leave/sick"]')!
+    .click();
+  await expect.poll(() => root()?.querySelector("wt-input")).toBeTruthy();
+  expect(message()).toBeNull();
 });
 
 it("never loads a leave address with venue access alone", async () => {
