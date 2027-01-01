@@ -820,6 +820,23 @@ describe("a save in the translations window", () => {
       ).toEqual([{ id: parent.id }]);
     });
 
+    it.each([
+      ["another item", { id: newId() }],
+      ["another kind", { kind: "unit" }],
+      ["different text", { text: "Other" }],
+      ["a disabled language", { language: "de", text: null }],
+    ] as const)("refuses a product review for %s", async (_, change) => {
+      const item = await productItem(wrong);
+      const fix = await offerFix("product", item.id);
+      const body = editorBody({ ...wrong, es: fix.text });
+      const reviewedNames = { edits: [{ ...fix, ...change }] };
+      await expect(
+        app((tx) => saveProductEditor(tx, item.id, { ...body, reviewedNames }, "es")),
+      ).rejects.toMatchObject({ code: "content.translation_invalid" });
+      expect((await cell("product", item.id, "es")).text).toBe("Gmabas");
+      expect(await fx.db.select().from(contentSuggestions)).toHaveLength(1);
+    });
+
     it("cannot dismiss a different item's suggestion through the product form", async () => {
       const item = await productItem(wrong);
       const other = await unitItem(wrong);
