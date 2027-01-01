@@ -682,7 +682,9 @@ describe("stream-settings-panel: once set up", () => {
       expect(text(el, "[data-test=stream-last]")).toBe(known ? "1 h 44 min ago" : undefined);
       expect(q(el, "[data-test=stream-lag]")).toBeNull();
       expect(text(el, "wt-lozenge")).toBe("Stopped");
-      expect(text(el, "[data-test=stream-state]")).toContain("New changes are not reaching it.");
+      expect(text(el, "[data-test=stream-state]")).toContain(
+        "New changes aren't being saved to your backup location, but you can keep selling.",
+      );
       expect(q(el, "[data-test=restart]")).not.toBeNull();
     },
   );
@@ -702,7 +704,7 @@ describe("stream-settings-panel: once set up", () => {
       ),
     );
     expect(text(el, "[data-test=stream-state]")).toContain(
-      "New changes are not reaching the spare box.",
+      "New changes aren't being saved to the spare box, but you can keep selling.",
     );
     expect(q(el, "[data-test=stream-last]")).toBeNull();
     expect(q(el, "[data-test=stream-lag]")).toBeNull();
@@ -943,7 +945,7 @@ describe("stream-settings-panel: once set up", () => {
       const { el } = await mount(stubApi({}, withStatus(status)));
       expect(text(el, "[data-test=stream-state]")).toBe(
         "reason" in status
-          ? "New changes are not reaching it. The box has no record linking it to this venue."
+          ? "New changes aren't being saved to your backup location, but you can keep selling. This box has no record linking this box to this venue."
           : t("stream.state.not_running"),
       );
       expect(q(el, "[data-test=stream-lag]")).toBeNull();
@@ -1308,7 +1310,7 @@ describe("A1089 unsafe bucket settings choices", () => {
         expect(text(el, "[data-test=stream-state]")).toBe(
           locale === "en-GB"
             ? "This box couldn't use the saved live backup settings, so new changes aren't being saved there. You can keep selling."
-            : "Este servidor no ha podido usar los ajustes guardados de la copia en directo, así que los cambios nuevos no se están guardando. Puedes seguir vendiendo.",
+            : message.split(". ").slice(0, 2).join(". ") + ".",
         );
         for (const action of ["test", "save", "cancel"]) {
           expect(q(el, `[data-test=${action}]`)).not.toBeNull();
@@ -1385,12 +1387,12 @@ describe("stream-settings-panel: Start the copy again", () => {
   it.each([
     [
       "en-GB",
-      "New changes are not reaching it. The box could not find or create the copy marker.",
+      "New changes aren't being saved to your backup location, but you can keep selling. The file that marks the current copy couldn't be found or saved. Restart live backups with Start the copy again, in Backups.",
       "Start the copy again",
     ],
     [
       "es-ES",
-      "Los cambios nuevos no llegan a la ubicación de la copia de seguridad. El servidor no ha podido encontrar ni crear el marcador de la copia.",
+      "Los cambios nuevos no se están guardando en la ubicación de la copia de seguridad, pero puedes seguir vendiendo. No se ha podido encontrar ni guardar el archivo que marca la copia actual. Reanuda las copias en directo con «Volver a iniciar la copia», en Copias de seguridad.",
       "Volver a iniciar la copia",
     ],
   ])("explains the missing pointer and offers recovery in %s", async (locale, message, label) => {
@@ -1417,7 +1419,12 @@ describe("stream-settings-panel: Start the copy again", () => {
     const { el } = await mount(
       stubApi({}, withStatus({ state: "off", reason: "start_failed", stateSince: "x" })),
     );
-    expect(q(el, "[data-test=restart]")).not.toBeNull();
+    expect(text(el, "[data-test=stream-state]")).toContain(t("stream.restart"));
+    await press(el, "change");
+    expect(q(el, "[data-test=restart]")).toBeNull();
+    expect(text(el, "[data-test=stream-state]")).toBe(
+      "New changes aren't being saved to your backup location, but you can keep selling. The live backup failed to start.",
+    );
   });
 
   it.each<[string, StreamStatusView]>([

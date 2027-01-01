@@ -652,7 +652,7 @@ describe("boxStatusRows", () => {
     };
     const { rows } = boxStatusRows({ ...health, stream }, []);
     const bucket = row(rows, "bucket");
-    expect(bucket.line).toContain("copy program");
+    expect(bucket.line).toContain("This box couldn't run the live backup program.");
     expect(bucket.state).toBe("attention");
   });
 

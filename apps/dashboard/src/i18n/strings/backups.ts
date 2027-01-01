@@ -164,9 +164,11 @@ export const catalanBackups = {
   "backup.fault.stream_stopped_cloud.reason":
     "Els canvis nous no s’estan desant a Waitron Cloud, però pots continuar venent.{cause}",
   "backup.fault.stream_stopped.first": "La còpia en directe està aturada",
-  "backup.fault.stream_stopped.reason": "Els canvis nous no hi arriben.{cause}",
+  "backup.fault.stream_stopped.reason":
+    "Els canvis nous no s’estan desant a la ubicació de la còpia de seguretat, però pots continuar venent.{cause}",
   "backup.fault.stream_stopped_spare.first": "La còpia al servidor de reserva no funciona",
-  "backup.fault.stream_stopped_spare.reason": "Els canvis nous no hi arriben.{cause}",
+  "backup.fault.stream_stopped_spare.reason":
+    "Els canvis nous no s’estan desant al servidor de reserva, però pots continuar venent.{cause}",
   "backup.fault.stream_new_key.first":
     "Les còpies en directe s’han aturat perquè la clau de les còpies d’aquest servidor és d’un tipus antic",
   "backup.fault.stream_new_key.reason":
@@ -223,7 +225,7 @@ export const catalanBackups = {
     "Les còpies es continuen desant. Reinicia aquest servidor o torna a desar els ajustos de les còpies programades per carregar la clau nova.",
   "backup.fault.pack_not_received.reason":
     "Necessites el paquet de recuperació per obrir les còpies en un altre servidor. Descarrega un paquet de recuperació nou des de Visió general.",
-  "go_live.pack_not_received":
+  "backup.go_live.pack_not_received":
     "El paquet de recuperació no s’ha descarregat, imprès ni copiat. El necessites per obrir les còpies de seguretat.",
   "backup.fault.pack_not_received.first":
     "El paquet de recuperació no s’ha descarregat, imprès ni copiat",
@@ -457,6 +459,10 @@ export const valencianBackups = {
     "Esta còpia no s’ha guardat en cap destinació. Les còpies que ja tens no es veuen afectades. {cause}",
   "backup.fault.stream_stopped_cloud.reason":
     "Els canvis nous no s’estan guardant a Waitron Cloud, però pots continuar venent.{cause}",
+  "backup.fault.stream_stopped_spare.reason":
+    "Els canvis nous no s’estan guardant al servidor de reserva, però pots continuar venent.{cause}",
+  "backup.fault.stream_stopped.reason":
+    "Els canvis nous no s’estan guardant a la ubicació de la còpia de seguretat, però pots continuar venent.{cause}",
   "backup.fault.location_refused_spare.first":
     "El servidor de reserva no rep les dades d’este local",
   "backup.fault.stream_stopped.first": "La còpia en directe està parada",
@@ -498,7 +504,7 @@ export const valencianBackups = {
     "Les còpies es continuen guardant. Reinicia este servidor o torna a guardar els ajustos de les còpies programades per a carregar la clau nova.",
   "backup.fault.pack_not_received.reason":
     "Necessites el paquet de recuperació per a obrir les còpies en un altre servidor. Descarrega un paquet de recuperació nou des de Visió general.",
-  "go_live.pack_not_received":
+  "backup.go_live.pack_not_received":
     "El paquet de recuperació no s’ha descarregat, imprés ni copiat. El necessites per a obrir les còpies de seguretat.",
   "backup.fault.pack_not_received.first":
     "El paquet de recuperació no s’ha descarregat, imprés ni copiat",

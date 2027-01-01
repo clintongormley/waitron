@@ -1252,7 +1252,9 @@ describe("dashboard-box-status-screen", () => {
     const words = text(q(el, "[data-test=row-bucket]"));
     expect.soft(words.match(/are overdue/g)).toHaveLength(2);
     expect.soft(words.match(/live backup is stopped/g)).toHaveLength(1);
-    expect(words).toContain("New changes are not reaching it");
+    expect(words).toContain(
+      "New changes aren't being saved to your backup location, but you can keep selling",
+    );
     expect(qa(el, "[data-test=row-bucket] .detail").length).toBeGreaterThanOrEqual(3);
   });
 

@@ -958,8 +958,8 @@ describe("the copy when it goes to the spare box, not the owner's bucket", () =>
     [
       "backup.stream_stopped",
       { reason: "start_failed" },
-      "The copy to the spare box is not running, so new changes are not reaching the spare box. Sales continue. The box could not start the copy.",
-      "La copia en el servidor de reserva no está en marcha, así que los cambios nuevos no llegan al servidor de reserva. Las ventas continúan. El servidor no ha podido iniciar la copia.",
+      "The copy to the spare box is not running. New changes aren't being saved to the spare box, but you can keep selling. The live backup failed to start. Restart live backups with Start the copy again, in Backups.",
+      "La copia en el servidor de reserva no está en marcha. Los cambios nuevos no se están guardando en el servidor de reserva, pero puedes seguir vendiendo. La copia en directo no se ha podido iniciar. Reanuda las copias en directo con «Volver a iniciar la copia», en Copias de seguridad.",
     ],
     [
       "backup.stream_refused",
@@ -1027,38 +1027,38 @@ describe("the copy when it goes to the spare box, not the owner's bucket", () =>
     [
       "backup.stream_stopped",
       "litestream_unavailable",
-      "Sales continue. The box could not run the copy program.",
-      "Las ventas continúan. El servidor no ha podido ejecutar el programa de copia.",
+      "New changes aren't being saved to your backup location, but you can keep selling. This box couldn't run the live backup program. Restart live backups with Start the copy again, in Backups.",
+      "Los cambios nuevos no se están guardando en la ubicación de la copia de seguridad, pero puedes seguir vendiendo. Este servidor no ha podido ejecutar el programa de copia en directo. Reanuda las copias en directo con «Volver a iniciar la copia», en Copias de seguridad.",
     ],
     [
       "backup.stream_stopped",
       "supervisor_failed",
-      "Sales continue. The copy service failed.",
-      "Las ventas continúan. Ha fallado el servicio de copia.",
+      "New changes aren't being saved to your backup location, but you can keep selling. The live backup program failed. Restart live backups with Start the copy again, in Backups.",
+      "Los cambios nuevos no se están guardando en la ubicación de la copia de seguridad, pero puedes seguir vendiendo. El programa de copia en directo ha fallado. Reanuda las copias en directo con «Volver a iniciar la copia», en Copias de seguridad.",
     ],
     [
       "backup.stream_stopped",
       "reseal_required",
-      "Sales continue. The box could not prepare the recovery data.",
-      "Las ventas continúan. El servidor no ha podido preparar los datos de recuperación.",
+      "New changes aren't being saved to your backup location, but you can keep selling. This box couldn't save the locked copy of its keys and settings. Live backups will restart automatically once that copy is saved.",
+      "Los cambios nuevos no se están guardando en la ubicación de la copia de seguridad, pero puedes seguir vendiendo. Este servidor no ha podido guardar la copia cifrada de sus claves y ajustes. Las copias en directo se reanudarán automáticamente cuando se guarde.",
     ],
     [
       "backup.stream_stopped",
       "no_membership",
-      "Sales continue. The box has no record linking it to this venue.",
-      "Las ventas continúan. El servidor no tiene un registro que lo vincule a este local.",
+      "New changes aren't being saved to your backup location, but you can keep selling. This box has no record linking this box to this venue.",
+      "Los cambios nuevos no se están guardando en la ubicación de la copia de seguridad, pero puedes seguir vendiendo. Este servidor no tiene ningún registro que lo vincule a este local.",
     ],
     [
       "backup.stream_stopped",
       "pointer_missing",
-      "Sales continue. The box could not find or create the copy marker.",
-      "Las ventas continúan. El servidor no ha podido encontrar ni crear el marcador de la copia.",
+      "New changes aren't being saved to your backup location, but you can keep selling. The file that marks the current copy couldn't be found or saved. Restart live backups with Start the copy again, in Backups.",
+      "Los cambios nuevos no se están guardando en la ubicación de la copia de seguridad, pero puedes seguir vendiendo. No se ha podido encontrar ni guardar el archivo que marca la copia actual. Reanuda las copias en directo con «Volver a iniciar la copia», en Copias de seguridad.",
     ],
     [
       "backup.stream_stopped",
       "unknown_reason",
-      /^The live backup is stopped\. New changes are not reaching it\. Sales continue\.$/,
-      /^La copia en directo está detenida\. Los cambios nuevos no llegan a la ubicación de la copia de seguridad\. Las ventas continúan\.$/,
+      /^The live backup is stopped\. New changes aren't being saved to your backup location, but you can keep selling\.$/,
+      /^La copia en directo está detenida\. Los cambios nuevos no se están guardando en la ubicación de la copia de seguridad, pero puedes seguir vendiendo\.$/,
     ],
   ])("explains %s with reason %s in both languages", (code, reason, en, es) => {
     expect(alertMessage(code, { reason }, "en")).toMatch(en);
@@ -1068,13 +1068,13 @@ describe("the copy when it goes to the spare box, not the owner's bucket", () =>
   it.each([
     [
       "en",
-      "New changes are not reaching it. Sales continue.",
-      "The box could not prepare the recovery data.",
+      "New changes aren't being saved to your backup location, but you can keep selling.",
+      "This box couldn't save the locked copy of its keys and settings. Live backups will restart automatically once that copy is saved.",
     ],
     [
       "es",
-      "Los cambios nuevos no llegan a la ubicación de la copia de seguridad. Las ventas continúan.",
-      "El servidor no ha podido preparar los datos de recuperación.",
+      "Los cambios nuevos no se están guardando en la ubicación de la copia de seguridad, pero puedes seguir vendiendo.",
+      "Este servidor no ha podido guardar la copia cifrada de sus claves y ajustes. Las copias en directo se reanudarán automáticamente cuando se guarde.",
     ],
   ])("names the stopped copy’s consequences and cause in %s", (lang, consequence, cause) => {
     const message = alertMessage("backup.stream_stopped", { reason: "reseal_required" }, lang);
@@ -1084,8 +1084,8 @@ describe("the copy when it goes to the spare box, not the owner's bucket", () =>
   });
 
   it.each([
-    ["reseal_required", "recovery data", "datos de recuperación"],
-    ["pointer_missing", "find or create the copy marker", "encontrar ni crear el marcador"],
+    ["reseal_required", "locked copy of its keys", "copia cifrada de sus claves"],
+    ["pointer_missing", "file that marks the current copy", "archivo que marca la copia actual"],
   ])("explains %s for a stopped spare copy", (reason, en, es) => {
     for (const [lang, cause] of [
       ["en", en],
@@ -2002,15 +2002,15 @@ describe("regional backup and box alerts", () => {
   it.each([
     [
       "ca-ES",
-      "La còpia en directe està aturada. Els canvis nous no hi arriben. Les vendes continuen.",
+      "La còpia en directe està aturada. Els canvis nous no s’estan desant a la ubicació de la còpia de seguretat, però pots continuar venent.",
     ],
     [
       "ca-ES-valencia",
-      "La còpia en directe està parada. Els canvis nous no hi arriben. Les vendes continuen.",
+      "La còpia en directe està parada. Els canvis nous no s’estan guardant a la ubicació de la còpia de seguretat, però pots continuar venent.",
     ],
   ] as const)("adds a stopped-copy reason only when known in %s", (locale, lead) => {
     expect(alertMessage("backup.stream_stopped", { reason: "start_failed" }, locale)).toBe(
-      `${lead} El servidor no ha pogut iniciar la còpia.`,
+      `${lead} No s’ha pogut iniciar la còpia en directe. Reprèn les còpies en directe amb «Torna a iniciar la còpia», a Còpies de seguretat.`,
     );
     expect(alertMessage("backup.stream_stopped", { reason: "unknown" }, locale)).toBe(lead);
   });

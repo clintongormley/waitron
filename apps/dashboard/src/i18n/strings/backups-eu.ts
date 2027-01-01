@@ -193,10 +193,10 @@ export const basqueBackups = {
     "Aldaketa berriak ez dira Waitron Cloud zerbitzuan gordetzen ari, baina saltzen jarrai dezakezu.{cause}",
   "backup.fault.stream_stopped.first": "Zuzeneko kopia geldituta dago",
   "backup.fault.stream_stopped.reason":
-    "Aldaketa berriak ez dira segurtasun-kopien kokapenera iristen.{cause}",
+    "Aldaketa berriak ez dira segurtasun-kopiaren kokapenean gordetzen ari, baina saltzen jarrai dezakezu.{cause}",
   "backup.fault.stream_stopped_spare.first": "Ordezko Waitron zerbitzarirako kopia ez dago abian",
   "backup.fault.stream_stopped_spare.reason":
-    "Aldaketa berriak ez dira ordezko Waitron zerbitzarira iristen.{cause}",
+    "Aldaketa berriak ez dira ordezko Waitron zerbitzarian gordetzen ari, baina saltzen jarrai dezakezu.{cause}",
   "backup.fault.stream_new_key.first":
     "Zuzeneko kopiak gelditu egin dira zerbitzari honen segurtasun-kopien gakoa mota zaharrekoa delako",
   "backup.fault.stream_new_key.reason":
@@ -254,7 +254,7 @@ export const basqueBackups = {
     "Segurtasun-kopiak gordetzen jarraitzen du zerbitzariak. Gako berria kargatzeko, berrabiarazi zerbitzari hau edo gorde berriro programatutako segurtasun-kopien ezarpenak.",
   "backup.fault.pack_not_received.reason":
     "Berreskuratze-paketea behar duzu segurtasun-kopiak beste zerbitzari batean irekitzeko. Deskargatu berreskuratze-pakete berri bat Laburpena orritik.",
-  "go_live.pack_not_received":
+  "backup.go_live.pack_not_received":
     "Berreskuratze-paketea ez da deskargatu, inprimatu edo kopiatu. Segurtasun-kopiak irekitzeko behar duzu.",
   "backup.fault.pack_not_received.first":
     "Berreskuratze-paketea ez da deskargatu, inprimatu edo kopiatu",

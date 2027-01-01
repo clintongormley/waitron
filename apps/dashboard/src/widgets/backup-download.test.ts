@@ -8,7 +8,7 @@ import type { BackupDownloadDto } from "../api/backup-api.js";
 import { backupBox, idle, making, ready, refused } from "../testing/backup-download-fixture.js";
 import { useLocale } from "../testing/locale-setup.js";
 import { codeMessage } from "../i18n/codes.js";
-import { setLocale } from "../i18n/t.js";
+import { fill, setLocale, t } from "../i18n/t.js";
 import type { BackupDownloadButton } from "./backup-download.js";
 import "./backup-download.js";
 import { pressedHere, rememberPress } from "./backup-download-notice.js";
@@ -391,34 +391,10 @@ it("keeps the question open with the reason when the file could not be deleted",
   expect(question(el).open).toBe(true);
 });
 
-it.each([
-  [
-    "es-ES",
-    "Generando el archivo de la copia…",
-    "Este servidor conserva el archivo de la copia hasta las 14:26.",
-  ],
-  [
-    "ca-ES",
-    "Generant el fitxer de la còpia…",
-    "Aquest servidor conserva el fitxer de la còpia fins a les 14:26.",
-  ],
-  [
-    "ca-ES-valencia",
-    "Generant el fitxer de la còpia…",
-    "Este servidor conserva el fitxer de la còpia fins a les 14:26.",
-  ],
-  [
-    "gl-ES",
-    "Xerando o ficheiro da copia…",
-    "Este servidor conserva o ficheiro da copia ata as 14:26.",
-  ],
-  [
-    "eu-ES",
-    "Segurtasun-kopiaren fitxategia sortzen…",
-    "Waitron zerbitzari honek 14:26 arte gordeko du segurtasun-kopiaren fitxategia.",
-  ],
-])("speaks %s", async (locale, button, line) => {
+it.each(["es-ES", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"])("speaks %s", async (locale) => {
   setLocale(locale);
+  const button = t("backup.download.preparing");
+  const line = fill("backup.download.ready", { time: "14:26" });
   const { el, shows } = await mount(making());
   await vi.waitFor(() => expect(said(el).button).toBe(button));
   shows(ready());

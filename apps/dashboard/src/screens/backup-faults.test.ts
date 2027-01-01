@@ -636,7 +636,9 @@ describe("which fault the first line names", () => {
       "run_now",
     ]);
     expect(found.continuous?.badge).toBeNull();
-    expect(found.continuous?.reason).toMatch(/^New changes are not reaching it\./);
+    expect(found.continuous?.reason).toMatch(
+      /^New changes aren't being saved to your backup location, but you can keep selling\./,
+    );
     expect(found.scheduled?.places.map(({ id, badge }) => [id, badge])).toEqual([
       ["bucket", "failed"],
       ["cloud", "unchecked"],
@@ -1061,7 +1063,7 @@ describe("in all five languages", () => {
   // The languages, if any, whose words are the page's own and not the bell's.
   it.each<[string, Record<string, unknown>, string[]]>([
     ["backup.stream_stopped", { reason: "start_failed" }, []],
-    ["backup.stream_stopped", { reason: "supervisor_failed", toSpare: true }, ["gl-ES"]],
+    ["backup.stream_stopped", { reason: "supervisor_failed", toSpare: true }, []],
     ["backup.stream_paused", {}, []],
     ["backup.stream_paused", { toSpare: true }, []],
     ["backup.stream_behind", { minutes: 22 }, []],

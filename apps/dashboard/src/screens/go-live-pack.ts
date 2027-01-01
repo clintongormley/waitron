@@ -240,7 +240,7 @@ export class GoLivePack extends LitElement {
     if (this.step === "not-known") return this.#pack.renderNotKnown(this.#used);
     if (this.step === "taken") return nothing;
     return html`<wt-banner tone="warning"
-        ><span slot="message">${t("go_live.pack_not_received")}</span></wt-banner
+        ><span slot="message">${t("backup.go_live.pack_not_received")}</span></wt-banner
       >
       <p>${t("master_key_shown.earlier")}</p>`;
   }

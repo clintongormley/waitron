@@ -3390,9 +3390,11 @@ export const en = {
   "backup.fault.stream_stopped_cloud.reason":
     "New changes aren't being saved to Waitron Cloud, but you can keep selling.{cause}",
   "backup.fault.stream_stopped.first": "The live backup is stopped",
-  "backup.fault.stream_stopped.reason": "New changes are not reaching it.{cause}",
+  "backup.fault.stream_stopped.reason":
+    "New changes aren't being saved to your backup location, but you can keep selling.{cause}",
   "backup.fault.stream_stopped_spare.first": "The copy to the spare box is not running",
-  "backup.fault.stream_stopped_spare.reason": "New changes are not reaching the spare box.{cause}",
+  "backup.fault.stream_stopped_spare.reason":
+    "New changes aren't being saved to the spare box, but you can keep selling.{cause}",
   "backup.fault.stream_new_key.first":
     "Live backups have stopped because this box's backup key is an old type",
   "backup.fault.stream_new_key.reason":
@@ -3445,7 +3447,7 @@ export const en = {
     "Backups are still being saved. Restart this box, or save the scheduled backup settings again, to load the new backup key.",
   "backup.fault.pack_not_received.reason":
     "You need the recovery pack to open your backups on another box. Download a new recovery pack from Overview.",
-  "go_live.pack_not_received":
+  "backup.go_live.pack_not_received":
     "The recovery pack has not been downloaded, printed or copied. You need it to open your backups.",
   "backup.fault.pack_not_received.first":
     "The recovery pack hasn't been downloaded, printed or copied",
@@ -9163,10 +9165,10 @@ export const es: Record<StringKey, string> = {
     "Los cambios nuevos no se están guardando en Waitron Cloud, pero puedes seguir vendiendo.{cause}",
   "backup.fault.stream_stopped.first": "La copia en directo está detenida",
   "backup.fault.stream_stopped.reason":
-    "Los cambios nuevos no llegan a la ubicación de la copia de seguridad.{cause}",
+    "Los cambios nuevos no se están guardando en la ubicación de la copia de seguridad, pero puedes seguir vendiendo.{cause}",
   "backup.fault.stream_stopped_spare.first": "La copia en el servidor de reserva no está en marcha",
   "backup.fault.stream_stopped_spare.reason":
-    "Los cambios nuevos no llegan al servidor de reserva.{cause}",
+    "Los cambios nuevos no se están guardando en el servidor de reserva, pero puedes seguir vendiendo.{cause}",
   "backup.fault.stream_new_key.first":
     "Las copias en directo se han detenido porque la clave de las copias de este servidor es de un tipo antiguo",
   "backup.fault.stream_new_key.reason":
@@ -9224,7 +9226,7 @@ export const es: Record<StringKey, string> = {
     "Las copias se siguen guardando. Reinicia este servidor, o vuelve a guardar los ajustes de las copias programadas, para cargar la clave nueva.",
   "backup.fault.pack_not_received.reason":
     "Necesitas el paquete de recuperación para abrir tus copias en otro servidor. Descarga un paquete de recuperación nuevo desde Resumen.",
-  "go_live.pack_not_received":
+  "backup.go_live.pack_not_received":
     "El paquete de recuperación no se ha descargado, impreso ni copiado. Lo necesitas para abrir tus copias de seguridad.",
   "backup.fault.pack_not_received.first":
     "El paquete de recuperación no se ha descargado, impreso ni copiado",

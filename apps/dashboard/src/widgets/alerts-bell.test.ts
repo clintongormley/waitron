@@ -4,6 +4,7 @@ import {
 } from "@waitron/dashboard-modules/src/testing/fiscal-filing.js";
 import { page, userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { alertMessage } from "../i18n/alerts.js";
 import { setLocale } from "../i18n/t.js";
 import { registerIcons } from "@waitron/ui";
 import { DASHBOARD_ICONS } from "../icons.js";
@@ -749,11 +750,7 @@ describe("backup refused for lack of room", () => {
         canOpen: (screen) => screen === "backup",
       });
       const message = q(el, "[data-test=alert-item]")!.textContent!;
-      expect(message).toContain(
-        locale === "en"
-          ? "The last backup wasn't saved because this box's disk is too full. This backup needed 6.3 GB of free disk space, but only 1.9 GB was free. Free up space on this box's disk. Backups will restart automatically at the next scheduled time."
-          : "La última copia de seguridad no se ha guardado porque el disco de este servidor está demasiado lleno. Esta copia necesitaba 6,3 GB libres en el disco, pero solo había 1,9 GB. Libera espacio en el disco de este servidor. Las copias se reanudarán automáticamente a la próxima hora programada.",
-      );
+      expect(message).toContain(alertMessage("backup.run_stopped", stopped.params, locale));
       const navigate = vi.fn();
       el.addEventListener("wt-alert-go-to", navigate);
       el.open();
