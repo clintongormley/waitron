@@ -10,12 +10,11 @@ import { peerKeyOf, signAsThisBox } from "./handover-signing.js";
 import type { Logger } from "./logger.js";
 import { mainBoxToAsk } from "./main-box-answer.js";
 import { assertHeldDocumentReadable, assertHeldDocumentTrusted } from "./membership-trust.js";
-import { sinceRule, usableCopyTime, type SinceRule } from "./old-box-data-since.js";
+import { usableCopyTime } from "./old-box-data-since.js";
 import { oneBuildAtATime, type BuildTurn } from "./old-box-data-turn.js";
 import { makeOldBoxWorkbook } from "./old-box-data-workbook.js";
 import type { HeardCopy } from "./old-box-holdings.js";
 import { peerBodyLimit } from "./peer-route-limits.js";
-import { readPlannedHandover } from "./restricted-page.js";
 import { returnVenue, type ReturnRecordsDeps } from "./return-records.js";
 
 export interface OldBoxDataPeerDeps extends ReturnRecordsDeps {
@@ -108,21 +107,16 @@ export function mountOldBoxDataPeerApi(app: Hono, deps: OldBoxDataPeerDeps, log:
       const release = turn.take();
       if (release === null) refuse("busy");
       try {
-        let since: SinceRule | undefined;
-        if (!(await readPlannedHandover({ node: deps.node, nodeId: deps.nodeId })))
-          since = await sinceRule(deps.db, query.copy);
         const made = await build({
           db: deps.db,
           modules: deps.modules,
           mainHoldings: { holdings: query.holdings, heardAt: arrivedAt },
           madeAt: arrivedAt,
           language: query.language,
-          ...(since === undefined ? {} : { since }),
         });
         log("info", "old_box_data.sent", {
           nodeId: query.source,
           bytes: made.bytes.byteLength,
-          ...(since === undefined ? {} : { since: since.kind }),
           ...made.counts,
           requestId: c.get("requestId"),
         });

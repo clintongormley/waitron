@@ -5,9 +5,10 @@ import { Socket } from "node:net";
 import { TLSSocket } from "node:tls";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { sql } from "drizzle-orm";
-import { recordActivity, withNodeTransaction, withTransaction } from "@waitron/db";
+import { withNodeTransaction, withTransaction } from "@waitron/db";
 import { seedNode, seedVenue } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { ALL_MODULES } from "@waitron/composition";
 import { VERIFACTU_HANDOVER } from "@waitron/fiscal-verifactu";
 import { seedManager, seedPerson } from "@waitron/identity/test/fixtures.js";
 import { signingPasskey } from "@waitron/identity/test/passkey-signer.js";
@@ -25,10 +26,11 @@ import { formLine } from "./guide-pages.js";
 import type { Logger } from "./logger.js";
 import { oldBoxDataRoute, type OldBoxDataDeps } from "./old-box-data-page.js";
 import { makeOldBoxWorkbook } from "./old-box-data-workbook.js";
+import { readHoldings, type HeardHoldings } from "./old-box-holdings.js";
 import type { PasswordThrottle } from "./password-throttle.js";
 import { restrictedDownloadDeps } from "./restricted-page.js";
 import { enrolAuthenticator, TOTP_KEY_RING } from "./testing/authenticator.js";
-import { row, sheetNamed } from "./testing/xlsx-rows.js";
+import { sheetNamed, worksheetRows } from "./testing/xlsx-rows.js";
 
 const regionalLocales = ["ca-ES", "ca-ES-valencia", "gl-ES"] as const;
 
@@ -97,7 +99,6 @@ function appWith(
     resetOrdered?: () => boolean;
     throttle?: PasswordThrottle;
     mainHoldings?: OldBoxDataDeps["mainHoldings"];
-    mainCopy?: OldBoxDataDeps["mainCopy"];
     nodeId?: string;
     managementOrigin?: string;
   } = {},
@@ -121,7 +122,6 @@ function appWith(
     },
     throttle: options.throttle,
     mainHoldings: options.mainHoldings,
-    mainCopy: options.mainCopy,
   })(app);
   return app;
 }
@@ -422,47 +422,62 @@ describe("POST /old-box-data on the old box", () => {
   });
 });
 
-describe("the since tabs of POST /old-box-data", () => {
-  const COPY_AT = Date.parse("2026-11-20T10:00:00.000Z");
+describe("the two tabs of POST /old-box-data", () => {
+  const NODE = "00000000-0000-4000-8000-0000000000dd";
+  const withHours = ALL_MODULES.filter((module) =>
+    ["fiscal", "workforce", "workforce-es"].includes(module.name),
+  );
   const files = async (response: Response) =>
     unzipSync(new Uint8Array(await response.arrayBuffer()));
-
-  it("after an emergency switch, adds the since tabs with the copy time the duty heard", async () => {
-    await admin();
-    await seedVenue(suite.db, { timeZone: "Europe/Madrid" });
-    const response = await post(appWith({ mainCopy: () => ({ lastChangeAtMs: COPY_AT }) }), signIn);
-    expect(response.status).toBe(200);
-    const activity = sheetNamed(await files(response), OLD_BOX_DATA_WORDS.en.activitySheet);
-    expect(activity).toBeDefined();
-    expect(row(activity!, 1)).toEqual([
-      OLD_BOX_DATA_WORDS.en.sinceCopyIntro.replace("{time}", "2026-11-20 10:50:00.000+01:00"),
-    ]);
-  });
-
-  it("still gives the file when the copy time heard is not a date", async () => {
-    await admin();
-    const response = await post(
-      appWith({ mainCopy: () => ({ lastChangeAtMs: Number.MAX_SAFE_INTEGER }) }),
-      signIn,
+  const sheetNames = (parts: Readonly<Record<string, Uint8Array>>) =>
+    [...strFromU8(parts["xl/workbook.xml"]!).matchAll(/<sheet name="([^"]*)"/g)].map(
+      (match) => match[1],
     );
-    expect(response.status).toBe(200);
-    const activity = sheetNamed(await files(response), OLD_BOX_DATA_WORDS.en.activitySheet);
-    expect(row(activity!, 1)).toEqual([OLD_BOX_DATA_WORDS.en.sinceAllIntro]);
-  });
 
-  it("after a planned handover, gives only the Invoices tab", async () => {
-    await admin();
-    const planned = "00000000-0000-4000-8000-0000000000dd";
+  async function named(name: string): Promise<string> {
+    const personId = await seedPerson(suite.db, "manager");
+    await suite.db.run(sql`update persons set display_name = ${name} where id = ${personId}`);
+    return personId;
+  }
+  const clock = (nodeId: string, personId: string, entryKind: "in" | "out", eventAt: string) =>
+    withTransaction(suite.db, (tx) =>
+      appendToChain(
+        tx,
+        { nodeId },
+        {
+          personId,
+          entryKind,
+          eventAt,
+          eventOffsetMinutes: 60,
+          recordedByPersonId: personId,
+          // The export refuses an entry with no author; every writer records one.
+          extension: {
+            authorKind: "worker",
+            direction: null,
+            missingEntryKind: null,
+            respondsToEntryId: null,
+            payPeriodClosureId: null,
+          },
+          origin: jobOrigin("dashboard"),
+        },
+        () => new Date(eventAt),
+      ),
+    );
+  const heardNow = async () => {
+    const holdings = await readHoldings(suite.db, withHours);
+    return () => ({ holdings, heardAt: new Date("2026-11-20T10:00:00.000Z") });
+  };
+  async function plannedHandover(): Promise<void> {
     const operationId = "00000000-0000-4000-8000-0000000000ee";
     const successor = "00000000-0000-4000-8000-0000000000aa";
-    const deps = { node: suite.node, nodeId: planned };
+    const deps = { node: suite.node, nodeId: NODE };
     await beginHandover(
       deps,
       {
         operationId,
         scenario: "controlled",
         venue: { country: "ES", taxId: "B12345678", environment: "preproduction" },
-        sourceNodeId: planned,
+        sourceNodeId: NODE,
         destinationNodeId: successor,
         membership: { term: 3, digest: "a".repeat(64) },
       },
@@ -471,83 +486,129 @@ describe("the since tabs of POST /old-box-data", () => {
     await advanceHandover(deps, operationId, "source_stepped_down", {});
     await withNodeTransaction(suite.node, (tx) =>
       recordHandoverRestrictionTx(tx, {
-        nodeId: planned,
+        nodeId: NODE,
         operationId,
         kind: "handed-over",
         successorNodeId: successor,
         membershipTerm: 3,
       }),
     );
+  }
+
+  it.each(["an emergency switch", "a planned handover"])(
+    "after %s, gives Invoices and Working hours",
+    async (kind) => {
+      await admin();
+      await seedVenue(suite.db, { timeZone: "Europe/Madrid" });
+      await clock(await seedNode(suite.db), await named("Ada"), "in", "2026-11-20T09:00:00.000Z");
+      if (kind === "a planned handover") await plannedHandover();
+      const response = await post(
+        appWith({
+          modules: withHours,
+          ...(kind === "a planned handover" ? { nodeId: NODE } : {}),
+        }),
+        signIn,
+      );
+      expect(response.status).toBe(200);
+      expect(sheetNames(await files(response))).toEqual(["Invoices", "Working hours"]);
+    },
+  );
+
+  it("lists the days that hold an entry the new main box lacks, and a night shift whole", async () => {
+    await admin();
+    await seedVenue(suite.db, { timeZone: "Europe/Madrid" });
+    const nodeId = await seedNode(suite.db);
+    const night = await named("Night Worker");
+    await clock(nodeId, await named("Held Earlier"), "in", "2026-11-18T09:07:00.000Z");
+    await clock(nodeId, night, "in", "2026-11-19T18:00:00.000Z");
+    const mainHoldings = await heardNow();
+    await clock(nodeId, night, "out", "2026-11-20T00:30:00.000Z");
+    await clock(nodeId, await named("Lacking Entry"), "in", "2026-11-20T09:13:00.000Z");
+
+    const response = await post(appWith({ modules: withHours, mainHoldings }), signIn);
+
+    expect(response.status).toBe(200);
+    const xml = sheetNamed(await files(response), "Working hours")!;
+    const rows = worksheetRows(xml);
+    const column = (key: string) => rows[0]!.indexOf(key);
+    const entry = (name: string) =>
+      rows.find((cells) => cells[0] === "history" && cells[column("personName")] === name);
+    expect(entry("Lacking Entry")![column("eventAtLocal")]).toContain("10:13");
+    expect(xml).not.toContain("Held Earlier");
+    const shift = rows.find(
+      (cells) => cells[0] === "sessions" && cells[column("personName")] === "Night Worker",
+    );
+    expect(shift![column("workedMinutes")]).toBe("390");
+  });
+
+  it.each([
+    ["has not answered", () => null],
+    [
+      "holds another record at that position",
+      (own: HeardHoldings) => ({
+        ...own,
+        holdings: {
+          ...own.holdings,
+          workforce: (own.holdings.workforce as { entryHash: string }[]).map((chain) => ({
+            ...chain,
+            entryHash: "0".repeat(64),
+          })),
+        },
+      }),
+    ],
+    [
+      "gives an answer that cannot be read",
+      (own: HeardHoldings) => ({ ...own, holdings: { ...own.holdings, workforce: "unreadable" } }),
+    ],
+  ])("lists every day when the new main box %s", async (_, heard) => {
+    await admin();
+    await seedVenue(suite.db, { timeZone: "Europe/Madrid" });
+    const nodeId = await seedNode(suite.db);
+    await clock(nodeId, await named("First Day"), "in", "2026-10-01T09:00:00.000Z");
+    await clock(nodeId, await named("Last Day"), "in", "2026-11-20T09:00:00.000Z");
+    const own = (await heardNow())();
+
     const response = await post(
-      appWith({ nodeId: planned, mainCopy: () => ({ lastChangeAtMs: COPY_AT }) }),
+      appWith({ modules: withHours, mainHoldings: () => heard(own) }),
       signIn,
     );
-    expect(response.status).toBe(200);
-    const sheets = await files(response);
-    expect(sheets["xl/worksheets/sheet1.xml"]).toBeDefined();
-    expect(sheets["xl/worksheets/sheet2.xml"]).toBeUndefined();
-    const downloaded = lines.find((line) => line.event === "old_box_data.downloaded");
-    expect(downloaded?.fields).not.toHaveProperty("since");
+
+    const xml = sheetNamed(await files(response), "Working hours");
+    expect(xml).toContain("First Day");
+    expect(xml).toContain("Last Day");
   });
 
-  it("logs the rule and the counts, never a name", async () => {
+  it("gives Invoices alone when the new main box holds every entry, or working hours are off", async () => {
     await admin();
-    const named = await seedPerson(suite.db, "manager");
-    const NAME = "Marta Ruiz Quintana";
-    await suite.db.run(sql`update persons set display_name = ${NAME} where id = ${named}`);
-    await withTransaction(suite.db, (tx) =>
-      recordActivity(tx, {
-        kind: "dashboard.signed_in",
-        subjectId: named,
-        personId: named,
-        data: { method: "password" },
-        at: new Date(COPY_AT),
-      }),
+    await seedVenue(suite.db, { timeZone: "Europe/Madrid" });
+    await clock(await seedNode(suite.db), await named("Ada"), "in", "2026-11-20T09:00:00.000Z");
+    const held = await post(
+      appWith({ modules: withHours, mainHoldings: await heardNow() }),
+      signIn,
     );
-    const response = await post(appWith({ mainCopy: () => ({ lastChangeAtMs: COPY_AT }) }), signIn);
+    expect(sheetNames(await files(held))).toEqual(["Invoices"]);
+    const off = await post(
+      appWith({ modules: withHours.filter((module) => module.name !== "workforce") }),
+      signIn,
+    );
+    expect(sheetNames(await files(off))).toEqual(["Invoices"]);
+  });
+
+  it("logs the counts, never the clocked person's name", async () => {
+    await admin();
+    const NAME = "Lucy Ferrer Bell";
+    await seedVenue(suite.db);
+    await clock(await seedNode(suite.db), await named(NAME), "in", "2026-11-20T10:00:00.000Z");
+    const response = await post(appWith({ modules: withHours }), signIn);
     expect(response.status).toBe(200);
     // The control: the name reaches the file, so its absence from the log means something.
-    expect(sheetNamed(await files(response), OLD_BOX_DATA_WORDS.en.activitySheet)).toContain(NAME);
+    const xml = sheetNamed(await files(response), OLD_BOX_DATA_WORDS.en.hoursSheet)!;
+    expect(xml).toContain(NAME);
     const downloaded = lines.find((line) => line.event === "old_box_data.downloaded");
     expect(downloaded?.fields).toMatchObject({
-      since: "copy",
       invoiceRows: 0,
-      orderRows: 0,
-      paymentRows: 0,
-      activityRows: 1,
+      hoursRows: worksheetRows(xml).length - 1,
     });
-    expect(lines.length).toBeGreaterThan(0);
-    for (const line of lines) expect(JSON.stringify(line)).not.toContain(NAME);
-  });
-
-  it("logs the working hours count, never the clocked person's name", async () => {
-    await admin();
-    const named = await seedPerson(suite.db, "manager");
-    const NAME = "Lucy Ferrer Bell";
-    await suite.db.run(sql`update persons set display_name = ${NAME} where id = ${named}`);
-    await seedVenue(suite.db);
-    const nodeId = await seedNode(suite.db);
-    await withTransaction(suite.db, (tx) =>
-      appendToChain(
-        tx,
-        { nodeId },
-        {
-          personId: named,
-          entryKind: "in",
-          eventAt: new Date(COPY_AT).toISOString(),
-          eventOffsetMinutes: 60,
-          recordedByPersonId: named,
-          origin: jobOrigin("dashboard"),
-        },
-        () => new Date(COPY_AT),
-      ),
-    );
-    const response = await post(appWith({ mainCopy: () => ({ lastChangeAtMs: COPY_AT }) }), signIn);
-    expect(response.status).toBe(200);
-    // The control: the name reaches the file, so its absence from the log means something.
-    expect(sheetNamed(await files(response), OLD_BOX_DATA_WORDS.en.hoursSheet)).toContain(NAME);
-    const downloaded = lines.find((line) => line.event === "old_box_data.downloaded");
-    expect(downloaded?.fields).toMatchObject({ since: "copy", hoursRows: 1 });
     expect(lines.length).toBeGreaterThan(0);
     for (const line of lines) expect(JSON.stringify(line)).not.toContain(NAME);
   });

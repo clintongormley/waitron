@@ -227,13 +227,6 @@ async function readRestriction(
 
 const isPlanned = (operation: HandoverOperation | null) => operation?.scenario === "controlled";
 
-/** Whether this box was replaced by a planned handover rather than an emergency switch. */
-export async function readPlannedHandover(
-  deps: Pick<RestrictedPageDeps, "node" | "nodeId">,
-): Promise<boolean> {
-  return isPlanned((await readRestriction(deps)).operation);
-}
-
 async function readView(
   deps: RestrictedPageDeps,
   requestId: string,
@@ -499,13 +492,12 @@ function renderFailure(requested: SupportedLocale): string {
 /** The download route's settings on the restricted page, whose refusals answer this page again. */
 export function restrictedDownloadDeps(
   page: RestrictedPageDeps,
-): Pick<OldBoxDataDeps, "venue" | "log" | "resetOrdered" | "answer" | "planned"> {
+): Pick<OldBoxDataDeps, "venue" | "log" | "resetOrdered" | "answer"> {
   return {
     venue: page.venue,
     log: page.log,
     resetOrdered: page.resetOrdered,
     answer: (c, status, state) => restrictedPageAnswer(page, c, status, state),
-    planned: () => readPlannedHandover(page),
   };
 }
 

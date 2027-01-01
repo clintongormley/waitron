@@ -29,7 +29,6 @@ import { tipSourcesSql } from "./closed-bill-money.js";
 import { collectionOrderView } from "./collection-view.js";
 import { storeFoundRefunds } from "./found-refunds.js";
 import { guestHistory } from "./guest-order-money.js";
-import { readPaymentsSince } from "./old-box-data-since.js";
 import { mountOrdersApi } from "./orders-api.js";
 import { readOrderDetail } from "./orders-detail.js";
 import { printReceivedPaymentSlip } from "./payment-slip-print.js";
@@ -1313,8 +1312,8 @@ describe("where a used tip is shown", () => {
     });
   });
 
-  it("leaves it out of Bills' payments, the accountant's refunds and Since the last copy", async () => {
-    const { paid, used, tip, notes } = await givenBackInNotes(await closedOwing(), "2.00");
+  it("leaves it out of Bills' payments and the accountant's refunds", async () => {
+    const { paid, used, tip } = await givenBackInNotes(await closedOwing(), "2.00");
     const { app, cookie, db } = box.venue;
     const source = sql`select id from bill_payments where id in ${tipSourcesSql(sql`${used}`)}`;
     expect(db.all(source)).toEqual([{ id: paid }]);
@@ -1323,8 +1322,6 @@ describe("where a used tip is shown", () => {
     expect(bills.filter((id) => [paid, used].includes(id.slice(8)))).toEqual([`payment:${paid}`]);
     const refunds = await inTx(box.venue, (tx) => refundsWithoutCorrectiveQuery(tx, () => sql`1`));
     expect(refunds.map((row) => row.id)).not.toContain(tip);
-    const since = (await readPaymentsSince(db, { kind: "all" })).map((row) => row.id);
-    expect(since.filter((id) => [paid, used, tip, notes].includes(id))).toEqual([paid, notes]);
   });
 
   it("prints no slip for either row, but one for money given back from it", async () => {

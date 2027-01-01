@@ -13,7 +13,6 @@ import {
   printReopened,
 } from "./testing/split-after-print-fixture.js";
 import { readOrderDetail } from "./orders-detail.js";
-import { readPaymentsSince } from "./old-box-data-since.js";
 import { actionsPersonalData } from "./personal-data-actions.js";
 import { billRefundFields } from "./testing/bill-payment-fixture.js";
 import { randomUUID } from "node:crypto";
@@ -1080,7 +1079,7 @@ describe("issueBillAtClose", () => {
       "Croquettes",
       "Croquettes",
     );
-    const [payment] = await insertPayment(tabId, "received", 6000);
+    await insertPayment(tabId, "received", 6000);
     await basket({ tabId, partyId });
     const edit = () => inTx(venue, (tx) => readBillEditState(tx, tabId));
     const before = await edit();
@@ -1136,11 +1135,6 @@ describe("issueBillAtClose", () => {
     const detail = await inTx(venue, (tx) => readOrderDetail(tx, tabId, "all", false));
     expect(detail.party).toMatchObject({ closedBy: null, closedAtDayClose: true });
     expect.soft(detail.payments).toMatchObject([{ applied: "60.00", tip: "0.00" }]);
-    const history = await readPaymentsSince(venue.db, { kind: "all" });
-    expect.soft(history.find((row) => row.id === payment!.id)).toMatchObject({
-      amount: "60.00",
-      tip: "0.00",
-    });
     const [actions] = actionsPersonalData(venue.db);
     const build = await venue.db.withWriteLock(() =>
       actions!.part.prepare(venue.db, {

@@ -13,7 +13,6 @@ import { addDish } from "./testing/added-dish.js";
 import { answerNotPaid, takeOverOnCopy, comesBack } from "./testing/taken-over-box.js";
 import { stampDeployment } from "@waitron/db";
 import * as returns from "@waitron/fiscal-verifactu/src/handover-return.js";
-import { readPaymentsSince } from "./old-box-data-since.js";
 import { clockAtIso } from "./testing/later-sale-date-fixture.js";
 import { readOrderDetail } from "./orders-detail.js";
 import { takeOver } from "./testing/taken-over.js";
@@ -1410,10 +1409,6 @@ it("alerts when a numbered pending advance refund succeeds after cash", async ()
     { state: "failed", providerRefundRef: "late" },
     { state: "completed", providerRefundRef: null, lateRefundOf: cards[0]!.id },
   ]);
-  const history = await readPaymentsSince(at.venue.db, { kind: "all" });
-  expect(history.find((r) => r.kind === "refund" && r.id === cards[1]!.id)).toMatchObject({
-    refundReference: "late",
-  });
 });
 
 it.each([true, false])(
@@ -1867,9 +1862,10 @@ it.each(["before", "counted", "unnumbered", "missing"])(
       await provider().recover(700000);
       const balance = await dayCloseReopenedSteps(() => spare).onAdvance.balance(s.id);
       expect(balance).toMatchObject({ outstanding: "0.00", overpaid: "0.00" });
-      const history = await readPaymentsSince(db, { kind: "all" });
-      expect(history.filter((r) => r.kind === "refund" && r.state === "completed")).toMatchObject([
-        { refundReference: "late" },
+      const rows = db.select().from(refunds).all();
+      const late = rows.find((r) => r.providerRefundRef === "late")!;
+      expect(rows.filter((r) => r.state === "completed")).toMatchObject([
+        { lateRefundOf: late.id },
       ]);
     }
   },

@@ -4,7 +4,7 @@ import {
   type RecordExportDocument,
   type RecordExportValue,
 } from "@waitron/shared";
-import { renderWorkbook, type Cell } from "./xlsx-workbook.js";
+import { renderWorkbook, type Cell, type WorkbookSheet } from "./xlsx-workbook.js";
 
 function workbookCell(value: RecordExportValue | undefined): Cell {
   if (value === null || value === "") return undefined;
@@ -15,6 +15,10 @@ function workbookCell(value: RecordExportValue | undefined): Cell {
 export function renderAttendanceXlsx(
   document: RecordExportDocument,
 ): Promise<Uint8Array<ArrayBuffer>> {
+  return renderWorkbook([attendanceSheet(document)]);
+}
+
+export function attendanceSheet(document: RecordExportDocument): WorkbookSheet {
   const keys = [
     ...new Set([
       "value",
@@ -40,5 +44,5 @@ export function renderAttendanceXlsx(
       );
       row(section.key, item.key, selected);
     }
-  return renderWorkbook([{ name: document.title, rows }]);
+  return { name: document.title, rows };
 }

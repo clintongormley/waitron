@@ -121,7 +121,6 @@ export function startRestrictedBox({
           nodeId: restrictedPage.nodeId,
         },
         mainHoldings: () => resetOrder.mainHoldings(),
-        mainCopy: () => resetOrder.mainCopy(),
         turn: oldBoxDataTurn,
       }),
       (restrictedApp) =>

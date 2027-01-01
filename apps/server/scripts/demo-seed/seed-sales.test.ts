@@ -32,7 +32,7 @@ import {
   saleId as brandSaleId,
   thousandthsToDecimal,
 } from "@waitron/shared";
-import { OLD_BOX_DATA_WORDS } from "../../src/i18n/old-box-data.js";
+import { receiptLabelsFor } from "@waitron/country-packs";
 import { readRefundableTenders } from "../../src/tender-refund-balance.js";
 import { listOrders } from "../../src/orders-list.js";
 import { readOrderDetail } from "../../src/orders-detail.js";
@@ -373,7 +373,7 @@ describe("seedSales", () => {
     ).toEqual([]);
     const returns = histories.flat().flatMap((payment) => payment.refunds);
     expect(returns).toMatchObject([
-      { method: "cash", state: "completed", reason: OLD_BOX_DATA_WORDS.es.paymentKinds.refund },
+      { method: "cash", state: "completed", reason: receiptLabelsFor("es-ES").refund },
     ]);
     expect(decimalToCents(returns[0]!.applied)).toBeGreaterThan(0);
     for (const { row, detail } of read) {

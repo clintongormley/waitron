@@ -17,10 +17,9 @@ import { challengeOf, createSwitchChallenges } from "./handover-switch-proof.js"
 import { outputLanguage } from "./i18n/output-language.js";
 import { resolveLoginLocale } from "./login-locale.js";
 import type { Logger } from "./logger.js";
-import { sinceRule, type SinceRule } from "./old-box-data-since.js";
 import { oneBuildAtATime, type BuildTurn } from "./old-box-data-turn.js";
 import { makeOldBoxWorkbook, type OldBoxWorkbook } from "./old-box-data-workbook.js";
-import type { HeardCopy, HeardHoldings } from "./old-box-holdings.js";
+import type { HeardHoldings } from "./old-box-holdings.js";
 import { sentFromThisOrigin } from "./own-page.js";
 import { formBody } from "./recovery-start-again.js";
 import { createPasswordThrottle, type PasswordThrottle } from "./password-throttle.js";
@@ -54,10 +53,6 @@ export interface OldBoxDataDeps {
   throttle?: PasswordThrottle;
   /** The main box's summary the reset-order duty last heard. */
   mainHoldings?: () => HeardHoldings | null;
-  /** The copy time the reset-order duty last heard; it sets where the "since" tabs start. */
-  mainCopy?: () => HeardCopy | null;
-  /** Whether this box handed over in a planned handover, which leaves out the "since" tabs. */
-  planned: () => Promise<boolean>;
   /** Shared with the peer route, so one workbook is made at a time. */
   turn?: BuildTurn;
 }
@@ -97,9 +92,8 @@ function signInRefusal(
 /**
  * This box's data download, on its restricted or waiting page: a person holding `node.manage` signs
  * in and gets a workbook of its invoice records, those the main box lacks when `mainHoldings` has
- * heard the main box's summary, otherwise every one it holds, and, unless `planned`, the "since"
- * tabs. Nothing here writes to the venue
- * database: the sign-in and the workbook only read it, and the attempt limit and the one-at-a-time
+ * heard the main box's summary, otherwise every one it holds, and the working hours of the days
+ * holding entries it lacks. Nothing here writes to the venue database: the sign-in and the workbook only read it, and the attempt limit and the one-at-a-time
  * turn are kept in memory.
  */
 export function oldBoxDataRoute(deps: OldBoxDataDeps): (app: Hono) => void {
@@ -245,17 +239,13 @@ export function oldBoxDataRoute(deps: OldBoxDataDeps): (app: Hono) => void {
         const madeAt = new Date();
         const locale = resolveLoginLocale(c.req.header("Accept-Language"), FALLBACK_LOCALE);
         let made: OldBoxWorkbook;
-        let since: SinceRule | undefined;
         try {
-          if (!(await deps.planned()))
-            since = await sinceRule(deps.venue, deps.mainCopy?.() ?? null);
           made = await makeOldBoxWorkbook({
             db: deps.venue,
             modules: deps.modules,
             mainHoldings: deps.mainHoldings?.() ?? null,
             madeAt,
             language: outputLanguage(locale),
-            ...(since === undefined ? {} : { since }),
           });
         } catch (error) {
           log("error", "old_box_data.failed", { errorCode: codeOf(error), requestId, personId });
@@ -264,7 +254,6 @@ export function oldBoxDataRoute(deps: OldBoxDataDeps): (app: Hono) => void {
         log("info", "old_box_data.downloaded", {
           personId,
           bytes: made.bytes.byteLength,
-          ...(since === undefined ? {} : { since: since.kind }),
           ...made.counts,
           requestId,
         });

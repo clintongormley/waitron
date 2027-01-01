@@ -277,8 +277,6 @@ export function startWaiting(deps: WaitingStartDeps): WaitingStart {
         secure: carryOn.secure,
         passkey: carryOn.passkey,
         throttle,
-        // A planned handover never enters this wait.
-        planned: async () => false,
         answer: (c, status, download) =>
           waitingPageAnswer(
             c,

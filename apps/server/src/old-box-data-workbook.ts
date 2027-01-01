@@ -2,6 +2,7 @@ import { liveBackupQuery, type Database } from "@waitron/db";
 import type { CanonicalValue } from "@waitron/membership";
 import {
   MalformedHoldingsError,
+  selectTimeRecordExport,
   type ModuleHandoverContribution,
   type UnreturnedChain,
   type WaitronModule,
@@ -16,15 +17,9 @@ import { ACCOUNTANT_EXPORT_WORDS } from "./i18n/accountant-export.js";
 import { OLD_BOX_DATA_WORDS } from "./i18n/old-box-data.js";
 import type { OutputLanguage } from "./i18n/output-language.js";
 import type { HeardHoldings } from "./old-box-holdings.js";
-import {
-  readActivitySince,
-  readOrdersSince,
-  readPaymentsSince,
-  readTimeEntriesSince,
-  type PaymentRow,
-  type SinceRule,
-} from "./old-box-data-since.js";
-import { timeZoneOffsetMinutes, type Decimal } from "@waitron/shared";
+import { addDay, timeZoneOffsetMinutes } from "@waitron/shared";
+import { workforceUnreturnedDays } from "@waitron/workforce";
+import { attendanceSheet } from "./attendance-export-xlsx.js";
 import { venueTimeZoneIn } from "./venue-time-zone.js";
 import { renderWorkbook, type Cell, type WorkbookSheet } from "./xlsx-workbook.js";
 
@@ -40,8 +35,6 @@ export interface OldBoxWorkbookInput {
   mainHoldings: HeardHoldings | null;
   madeAt: Date;
   language: OutputLanguage;
-  /** When present, the "since" tabs follow Invoices, listing rows from the rule's start. */
-  since?: SinceRule;
 }
 
 /** The workbook's bytes and how many rows each tab lists, for the download's log line. */
@@ -51,10 +44,7 @@ export interface OldBoxWorkbook {
   madeOn: string;
   counts: {
     invoiceRows: number;
-    orderRows?: number;
-    paymentRows?: number;
     hoursRows?: number;
-    activityRows?: number;
   };
 }
 
@@ -110,108 +100,6 @@ function localTime(stored: string | null, offsetAt: OffsetAt): Cell {
   return Number.isNaN(at.getTime()) ? stored : wallClock(at, offsetAt(at));
 }
 
-type Words = (typeof OLD_BOX_DATA_WORDS)[keyof typeof OLD_BOX_DATA_WORDS];
-
-const amount = (value: Decimal | null): Cell => (value === null ? null : { number: value });
-
-const PAYMENT_KEYS = [
-  "kind",
-  "recordedAt",
-  "changedAt",
-  "amount",
-  "tip",
-  "method",
-  "state",
-  "order",
-  "provider",
-  "reference",
-  "refundReference",
-  "partPaymentId",
-  "refundId",
-  "person",
-  "id",
-] as const;
-
-function paymentCells(
-  fact: PaymentRow,
-  words: Words,
-  accountant: (typeof ACCOUNTANT_EXPORT_WORDS)[OutputLanguage],
-  offsetAt: OffsetAt,
-): Cell[] {
-  const cells: Partial<Record<(typeof PAYMENT_KEYS)[number], Cell>> = {
-    kind: words.paymentKinds[fact.kind],
-    recordedAt: localTime(fact.recordedAt, offsetAt),
-    changedAt: localTime(fact.changedAt, offsetAt),
-    amount: amount(fact.amount),
-    order: fact.orderNumber === null ? null : String(fact.orderNumber),
-    id: fact.id,
-  };
-  switch (fact.kind) {
-    case "part":
-      Object.assign(cells, {
-        tip: amount(fact.tip),
-        method: accountant.paymentMethods[fact.method],
-        state: words.partPaymentStates[fact.state],
-        person: fact.personName,
-      });
-      break;
-    case "card":
-      Object.assign(cells, {
-        state: accountant.paymentStates[fact.state],
-        provider: fact.provider,
-        reference: fact.reference,
-        partPaymentId: fact.partPaymentId,
-      });
-      break;
-    case "refund":
-      Object.assign(cells, {
-        tip: amount(fact.tip),
-        method: accountant.paymentMethods[fact.method],
-        state: words.refundStates[fact.state],
-        provider: fact.provider,
-        reference: fact.reference,
-        refundReference: fact.refundReference,
-        partPaymentId: fact.partPaymentId,
-        person: fact.personName,
-      });
-      break;
-    case "cardRefund":
-      Object.assign(cells, {
-        state: words.cardRefundStates[fact.state],
-        provider: fact.provider,
-        reference: fact.reference,
-        refundReference: fact.refundReference,
-        person: fact.personName,
-      });
-      break;
-    case "drawer":
-      Object.assign(cells, {
-        state: words.drawerKinds[fact.drawerKind],
-        partPaymentId: fact.partPaymentId,
-        refundId: fact.refundId,
-        person: fact.personName,
-      });
-      break;
-  }
-  return PAYMENT_KEYS.map((key) => cells[key] ?? null);
-}
-
-function sinceIntro(
-  rule: SinceRule,
-  words: Words,
-  tab: "payments" | "other",
-  offsetAt: OffsetAt,
-): string {
-  if (rule.kind === "all") return words.sinceAllIntro;
-  const from = new Date(rule.fromMs);
-  const time = wallClock(from, offsetAt(from));
-  const intros =
-    tab === "payments"
-      ? { copy: words.paymentsCopyIntro, own: words.paymentsOwnIntro }
-      : { copy: words.sinceCopyIntro, own: words.sinceOwnIntro };
-  return intros[rule.kind].replace("{time}", () => time);
-}
-
 type Seat = { name: string; unreturned: NonNullable<ModuleHandoverContribution["unreturned"]> };
 
 /**
@@ -244,10 +132,39 @@ async function wholeChains(db: Database, seats: readonly Seat[]): Promise<Unretu
 }
 
 /**
+ * The venue's own working-time export of the days that hold an entry the main box lacks: every day
+ * when its summary is missing or cannot be read. It starts a day earlier, for a shift that began the
+ * evening before. Undefined when no entry is lacking or working hours are off.
+ */
+async function hoursSheet(
+  { db, modules, mainHoldings, language }: OldBoxWorkbookInput,
+  name: string,
+): Promise<WorkbookSheet | undefined> {
+  const exporter = selectTimeRecordExport(modules);
+  if (exporter === undefined || !modules.some((module) => module.name === "workforce"))
+    return undefined;
+  const query = liveBackupQuery(db);
+  const days = await workforceUnreturnedDays(query, mainHoldings?.holdings.workforce).catch(
+    (error: unknown) => {
+      if (error instanceof MalformedHoldingsError) return workforceUnreturnedDays(query, undefined);
+      throw error;
+    },
+  );
+  if (days === null) return undefined;
+  // On the handle, not in `withTransaction`, whose `change_log` drain would write.
+  const format = await exporter.prepare(db, {
+    period: { start: addDay(days.first, -1), end: addDay(days.last, 1) },
+    audience: "standard",
+    locale: language,
+  });
+  return { ...attendanceSheet(await format()), name };
+}
+
+/**
  * The workbook an old main box makes, with each tab's row count: an Invoices tab listing, for each
  * module that fills the `unreturned` seat, the records the main box's summary does not show it
  * holds (all of them, for every module, when one module's part is not compared), each with its
- * invoice's accountant columns, one line per VAT rate.
+ * invoice's accountant columns, one line per VAT rate; then `hoursSheet`'s tab.
  */
 export async function makeOldBoxWorkbook(input: OldBoxWorkbookInput): Promise<OldBoxWorkbook> {
   const { language } = input;
@@ -326,81 +243,10 @@ export async function makeOldBoxWorkbook(input: OldBoxWorkbookInput): Promise<Ol
     },
   ];
   const counts: OldBoxWorkbook["counts"] = { invoiceRows: rows.length };
-  if (input.since !== undefined) {
-    const intro = sinceIntro(input.since, words, "other", offsetAt);
-    const orders = await readOrdersSince(input.db, input.since);
-    const facts = await readPaymentsSince(input.db, input.since);
-    const hours = await readTimeEntriesSince(input.db, input.since);
-    const activity = await readActivitySince(input.db, input.since);
-    counts.orderRows = orders.length;
-    counts.paymentRows = facts.length;
-    counts.hoursRows = hours.length;
-    counts.activityRows = activity.length;
-    sheets.push(
-      {
-        name: words.ordersSheet,
-        rows: [
-          [intro],
-          words.orderColumns,
-          ...orders.map((order): Cell[] => [
-            String(order.orderNumber),
-            order.label,
-            words.orderStatuses[order.status],
-            localTime(order.openedAt, offsetAt),
-            localTime(order.settledAt, offsetAt),
-            localTime(order.collectedAt, offsetAt),
-            order.lineNo === null ? null : String(order.lineNo),
-            order.item,
-            order.quantity === null ? null : { number: order.quantity, places: 3 },
-            amount(order.unitPrice),
-            amount(order.lineTotal),
-            localTime(order.sentAt, offsetAt),
-            localTime(order.servedAt, offsetAt),
-          ]),
-        ],
-      },
-      {
-        name: words.paymentsSheet,
-        rows: [
-          [sinceIntro(input.since, words, "payments", offsetAt)],
-          words.paymentColumns,
-          ...facts.map((fact) => paymentCells(fact, words, accountant, offsetAt)),
-        ],
-      },
-      {
-        name: words.hoursSheet,
-        rows: [
-          [intro],
-          words.hoursColumns,
-          ...hours.map((entry): Cell[] => [
-            entry.personName,
-            words.entryKinds[entry.entryKind],
-            localTime(entry.eventAt, () => entry.eventOffsetMinutes),
-            localTime(entry.recordedAt, offsetAt),
-            entry.correctsEntryId,
-            entry.correctionStatus === null
-              ? null
-              : words.correctionStatuses[entry.correctionStatus],
-            entry.correctionReason,
-            entry.id,
-          ]),
-        ],
-      },
-      {
-        name: words.activitySheet,
-        rows: [
-          [intro],
-          words.activityColumns,
-          ...activity.map((entry) => [
-            localTime(entry.at, offsetAt),
-            entry.kind,
-            entry.personName,
-            entry.subjectKind,
-            entry.subjectId,
-          ]),
-        ],
-      },
-    );
+  const hours = await hoursSheet(input, words.hoursSheet);
+  if (hours !== undefined) {
+    counts.hoursRows = hours.rows.length - 1;
+    sheets.push(hours);
   }
   const madeOn = wallClock(input.madeAt, offsetAt(input.madeAt)).slice(0, 10);
   return { bytes: await renderWorkbook(sheets), madeOn, counts };
