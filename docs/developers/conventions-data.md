@@ -8713,7 +8713,8 @@ the screen never sends, and "yes" to no longer checking for things the Patch win
 (#8141, `3455b52771`) then removed the checks from the menu Save, and A2739 (#8170, `8a607b19bd`) from
 corrections to the live menu. On 1 January 2027 a test sent wrong requests to that code. A set menu sent
 as an ordinary menu was saved, and its dish's 3.50 supplement was wiped without a word. A variant sent
-as a dish and an ordinary menu sent as a set menu were saved too. A2763 put the checks back.
+as a dish and an ordinary menu sent as a set menu were saved too. A2763 put back a check for each
+request its spec lists as saved or ending in a raw error.
 
 The owner was answering about menu requests. Applying the rule to every request, checking each fact
 once and where, and what may be removed (a second copy of a check, or code for a state the box cannot

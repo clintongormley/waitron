@@ -247,6 +247,8 @@ it.each([
   ["repeated variant price", "product.invalid", "prices.1.price"],
   ["another dish's variant price", "product.variant_not_found", "prices.0.variantId"],
   ["another menu's section", "menu_section.wrong_role", "rows.0.sectionId"],
+  ["row id repeated in another list", "menu_section.membership_invalid", "rows.1.id"],
+  ["section's row id repeated inside it", "menu_section.membership_invalid", "rows.0.id"],
 ] as const)("refuses %s at the submitted row", async (caseName, code, field) => {
   const f = await menusFixture(fx.db);
   const a = newId();
@@ -345,6 +347,15 @@ it.each([
     case "another menu's section":
       draft.rows = [draftSection(f.mains)];
       break;
+    case "row id repeated in another list":
+      draft.rows = [
+        draftSection(newId(), [member(product(f.soup), a)]),
+        member(product(f.lager), a),
+      ];
+      break;
+    case "section's row id repeated inside it":
+      draft.rows = [draftSection(newId(), [member(product(f.soup), a)], a)];
+      break;
   }
   await app(async (tx) =>
     updateMenuItem(tx, f.lunch, await offerOf(tx, f.lunch, f.soup), { grossPrice: "5.50" }),
@@ -391,6 +402,26 @@ it("drops a variant deleted meanwhile, as a row and as a price", async () => {
     ],
   });
 });
+
+it.each(["first", "second"] as const)(
+  "drops a deleted dish's row sharing a kept row's id, sent %s",
+  async (deletedAt) => {
+    const f = await menusFixture(fx.db);
+    const id = newId();
+    const kept = member(product(f.soup), id);
+    const deleted = member(product(f.lager), id);
+    await app((tx) => deleteProducts(tx, [f.lager]));
+    expect(
+      await save(f.lunch, {
+        rows: deletedAt === "first" ? [deleted, kept] : [kept, deleted],
+        prices: [],
+      }),
+    ).toEqual({ dropped: [{ memberId: id, reason: "deleted" }] });
+    expect((await app((tx) => readMenuStructure(tx, f.lunch))).nodes).toMatchObject([
+      { memberId: id, ref: product(f.soup) },
+    ]);
+  },
+);
 
 it("refuses saves addressed to a deleted menu", async () => {
   const f = await menusFixture(fx.db);

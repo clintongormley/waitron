@@ -169,6 +169,7 @@ export async function saveMenuStructure(
   const checkedSections = new Map<string, CheckedSection>();
   const checkedMembers: CheckedMember[] = [];
   const children = new Map<string, SectionMember[]>();
+  const rowIds = new Set<string>();
   async function visit(
     sectionId: string,
     rows: MenuStructureSaveInput["rows"],
@@ -231,6 +232,9 @@ export async function saveMenuStructure(
         storedRef = { kind: "section", sectionId: childSectionId };
         ref = row.kind === "include" ? storedRef : { kind: "set_menu", menuId: row.menuId };
       }
+      if (rowIds.has(id))
+        throw new AppError("menu_section.membership_invalid", { field: path + ".id" });
+      rowIds.add(id);
       const key = refKey(ref);
       if (seen.has(key))
         throw new AppError("menu_section.member_duplicate", { sectionId, field: path });

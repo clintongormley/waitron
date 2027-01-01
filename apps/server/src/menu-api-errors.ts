@@ -60,6 +60,7 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "menu_publication.time_skipped": 400,
   "menu_publication.time_repeated": 400,
   "menu_patch.invalid": 400,
+  "menu_patch.not_published": 409,
   "time_zone.unreadable": 500,
   "menu.reset_required": 500,
   "menu.shortcut_unreachable": 400,

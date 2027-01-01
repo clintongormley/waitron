@@ -129,12 +129,20 @@ gives its place in the request, such as `rows.0.menuId`:
 
 - A set menu in the address, or sent as an included menu, answers `set_menu.wrong_place` (409). The
   refusal about the address has no `field`.
-- An ordinary menu sent as a set menu answers `set_menu.not_found` (400).
+- An ordinary menu sent as a set menu answers `set_menu.not_found` (400). If it is the menu being
+  saved, or contains it, the answer is `menu_section.member_cycle` (409).
 - A variant sent as a dish answers `menu_section.membership_invalid` (400).
+- A row id used by two rows that would both be saved, anywhere in the request, answers
+  `menu_section.membership_invalid` (400). A section sent twice answers
+  `menu_section.member_cycle` (409), whatever its row ids.
 - A section, top list or Home page that another menu owns, or this menu's own Home page, answers
   `menu_section.wrong_role` (400).
 - A price sent twice for one dish or variant answers `product.invalid` (400).
 - A price for another dish's variant answers `product.variant_not_found` (400).
+
+A row whose dish, variant or menu has been deleted is left out and listed in `dropped`, not refused.
+So is a price for a deleted dish or variant, unless the price is invalid or sent twice, or names a
+live variant of another dish.
 
 Creating a menu (`POST /management-api/menus`) and renaming one
 (`PATCH /management-api/menus/:id`, with `{ name }`) also refuse a name held by another menu
@@ -289,7 +297,8 @@ were.
   index in `change`, the affected field in `field` and, for a refused translation or a missing
   picture, the cause in `reason` (for example, `image.not_found`).
   A change without a target answers the same code with `target` in `field`. If `changes` is not a
-  list, you get `management.request_invalid` (400) with `changes` in `field`.
+  list, you get `management.request_invalid` (400) with `changes` in `field`. A menu that was never
+  published, or a set menu, answers `menu_patch.not_published` (409), whatever `changes` holds.
 
 Tills sell from live versions of active menus. Reading a live version with an unsupported document format refuses
 with `menu.reset_required`. Status reads check their requested menus; preview checks its own menu

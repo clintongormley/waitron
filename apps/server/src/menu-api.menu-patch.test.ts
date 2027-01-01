@@ -413,6 +413,16 @@ describe("reading and patching a menu's live version", () => {
     expect(await publicationTables()).toEqual(before);
   });
 
+  it("refuses a menu that was never published, writing nothing", async () => {
+    const app = mountApp();
+    const { menuId, itemId } = await lunchWithSoup(app);
+    const before = await publicationTables();
+    expect(await json(await patch(app, menuId, { changes: [price(itemId, "4.50")] }), 409)).toEqual(
+      { error: { code: "menu_patch.not_published", params: { menuId } } },
+    );
+    expect(await publicationTables()).toEqual(before);
+  });
+
   it("refuses a malformed menu id", async () => {
     const app = mountApp();
     expect(await json(await live(app, "not-a-uuid"), 400)).toMatchObject({

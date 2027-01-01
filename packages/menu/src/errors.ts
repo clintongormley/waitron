@@ -132,6 +132,8 @@ declare module "@waitron/shared" {
      * "target", "field" or the field's name; `reason` is the code the value's own check threw, or
      * `image.not_found` for a picture the media library does not hold, for the dashboard to word. */
     "menu_patch.invalid": { change: number; field: string; reason?: string };
+    /** A patch names a menu with no live version. */
+    "menu_patch.not_published": { menuId: string };
     /** A Device Home Page shortcut names a product or section the menu's working structure does not reach. */
     "menu.shortcut_unreachable": { ref: MemberRef; field?: string };
     /** A menu offer operation names no item the menu's structure reaches; menuId is present when
@@ -201,9 +203,9 @@ declare module "@waitron/shared" {
     /** A section write's value is malformed; `field` names it. */
     "menu_section.invalid": { field: string };
     "menu_section.translation_required": { field: string; language: string };
-    /** Holding the child would let a section reach itself. */
+    /** Holding the child would let a section reach itself, or a draft names an owned section twice. */
     "menu_section.member_cycle": { sectionId: string; childSectionId: string; field?: string };
-    /** The list repeats a reference, or a draft names an owned section twice. */
+    /** The list repeats a reference. */
     "menu_section.member_duplicate": { sectionId: string; field?: string };
     /** `sectionId` is a list a menu owns, which the write refused. */
     "menu_section.wrong_role": { sectionId: string; role: string; field?: string };
