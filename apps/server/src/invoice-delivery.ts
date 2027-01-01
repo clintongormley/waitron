@@ -14,7 +14,7 @@ import {
   type A4FailureCode,
   type Transaction,
 } from "@waitron/db";
-import { enqueueA4PrintJob, MAX_DELIVERY_ATTEMPTS, PRINTER_DELETED } from "@waitron/printing";
+import { enqueueA4PrintJob, MAX_DELIVERY_ATTEMPTS } from "@waitron/printing";
 import type { PrintSendFailureCode } from "@waitron/print-agent";
 import { AppError } from "@waitron/shared";
 import { deliversAsFullInvoice } from "./invoice-selection.js";
@@ -436,7 +436,7 @@ export async function expireInvoiceDeliveryClaims(
   await tx
     .update(printJobs)
     .set({ status: "failed", attempts: MAX_DELIVERY_ATTEMPTS, lastError: reason })
-    .where(and(inArray(printJobs.id, ids), notEndedByDelete()));
+    .where(and(inArray(printJobs.id, ids), eq(printJobs.status, "printing")));
   await tx
     .update(invoiceDeliveries)
     .set({ status: "unknown", expiredAt: now.toISOString(), failureCode: reason })
@@ -496,15 +496,6 @@ export async function abandonInvoiceEmail(tx: Transaction, deliveryId: string, n
     );
 }
 
-/** A print job neither ended by its printer's delete nor belonging to a deleted printer. */
-function notEndedByDelete() {
-  return and(
-    sql`${printJobs.lastError} is not ${PRINTER_DELETED}`,
-    sql`not exists (select 1 from ${printers} where ${printers.id} = ${printJobs.printerId}
-      and ${isReceiptPrinter()} and ${printers.deletedAt} is not null)`,
-  );
-}
-
 function reportedFacts(outcome: InvoiceDeliveryOutcome, now: Date) {
   return {
     reportedOutcome: outcome.status,
@@ -562,44 +553,22 @@ async function recordDeliveryReport(
   // A late email success always completes its attempt: SMTP acceptance is completion for email.
   const historical =
     newer !== undefined && !(delivery.medium === "email" && outcome.status === "sent");
-  if (delivery.printJobId !== null) {
-    const [live] = await tx
-      .select({ id: printJobs.id })
-      .from(printJobs)
-      .where(and(eq(printJobs.id, delivery.printJobId), notEndedByDelete()));
-    if (live === undefined) {
-      // A deleted printer's receipt keeps the state its delete gave it; the report is history only.
-      await tx
-        .update(invoiceDeliveries)
-        .set(reportedFacts(outcome, now))
-        .where(eq(invoiceDeliveries.id, delivery.id));
-      return { updated: false, historical };
-    }
-  }
-  const status = historical
-    ? delivery.status
-    : delivery.status === "unknown" && outcome.status !== "sent"
-      ? "unknown"
-      : outcome.status;
+  const updated = !historical && (delivery.status === "sending" || outcome.status === "sent");
   await tx
     .update(invoiceDeliveries)
     .set({
       ...reportedFacts(outcome, now),
-      ...(historical
-        ? {}
-        : {
-            status,
-            completedAt: status === "sent" ? now.toISOString() : null,
-            failureCode:
-              outcome.status === "sent"
-                ? null
-                : delivery.status === "unknown"
-                  ? delivery.failureCode
-                  : outcome.failureCode,
-          }),
+      ...(updated
+        ? {
+            status: outcome.status,
+            completedAt: outcome.status === "sent" ? now.toISOString() : null,
+            failureCode: outcome.status === "sent" ? null : outcome.failureCode,
+          }
+        : {}),
     })
     .where(eq(invoiceDeliveries.id, delivery.id));
-  if (newer !== undefined && !historical) {
+  if (!updated) return { updated, historical };
+  if (newer !== undefined) {
     // Queued attempts read their designation only when they go out; one already out keeps it.
     await tx
       .update(invoiceDeliveries)
@@ -614,7 +583,7 @@ async function recordDeliveryReport(
         ),
       );
   }
-  if (!historical && delivery.printJobId !== null && holder !== undefined) {
+  if (delivery.printJobId !== null && holder !== undefined) {
     await recordPrintResult(
       tx,
       delivery.printJobId,
@@ -624,7 +593,7 @@ async function recordDeliveryReport(
       delivery.medium === "a4",
     );
   }
-  return { updated: !historical, historical };
+  return { updated, historical };
 }
 
 export async function recordPrintResult(

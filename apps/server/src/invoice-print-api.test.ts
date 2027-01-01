@@ -1395,7 +1395,7 @@ describe("invoice receipt printer deletion", () => {
     ["done", true],
     ["failed", true],
   ] as const)(
-    "keeps a pulled receipt unknown and its job ended after a late %s result (newer attempt first: %s)",
+    "counts only the latest success after deletion for a late %s result (newer attempt first: %s)",
     async (status, newerFirst) => {
       const ctx = await setup();
       expect((await ctx.pull())[0]!.invoice).toBe(true);
@@ -1427,19 +1427,25 @@ describe("invoice receipt printer deletion", () => {
       }
 
       expect((await ctx.result(body)).status).toBe(204);
+      const printed = status === "done" && !newerFirst;
+      const at = ctx.now().toISOString();
+      const reportedJob = printed
+        ? { ...endedJob, status: "done", deliveredAt: at, lastError: null }
+        : endedJob;
       const reported = {
         ...ended,
+        ...(printed ? { status: "sent", completedAt: at, failureCode: null } : {}),
         reportedOutcome: status === "done" ? "sent" : "failed",
         reportedAt: ctx.now().toISOString(),
         reportedFailureCode: status === "done" ? null : "transport_failed",
       };
       expect(await ctx.row()).toEqual(reported);
-      expect(await ctx.jobRow()).toEqual(endedJob);
+      expect(await ctx.jobRow()).toEqual(reportedJob);
 
       ctx.advance(1000);
       expect((await ctx.result(body)).status).toBe(204);
       expect(await ctx.row()).toEqual(reported);
-      expect(await ctx.jobRow()).toEqual(endedJob);
+      expect(await ctx.jobRow()).toEqual(reportedJob);
 
       expect(await ctx.pull()).toEqual([]);
       if (retry !== undefined) {
@@ -1452,7 +1458,10 @@ describe("invoice receipt printer deletion", () => {
           )[0],
         ).toEqual(retry);
       } else {
-        expect(await emailRetry(ctx)).toMatchObject({ designation: "original", generation: 2 });
+        expect(await emailRetry(ctx)).toMatchObject({
+          designation: printed ? "duplicate" : "original",
+          generation: 2,
+        });
       }
     },
   );

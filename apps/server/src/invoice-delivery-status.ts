@@ -68,10 +68,7 @@ export interface InvoiceDeliveryAttempt {
   printerHold: A4HoldCode | null;
   printerName?: string;
   invoiceRecipientEmail?: string;
-  /**
-   * The agent reported success but the attempt kept its status: a newer attempt had started, or
-   * its receipt printer had been deleted.
-   */
+  /** The agent confirmed printing after a newer attempt had started. */
   lateSuccess: boolean;
 }
 

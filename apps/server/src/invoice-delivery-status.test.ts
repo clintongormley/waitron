@@ -1125,7 +1125,7 @@ describe("readInvoiceDeliveries", () => {
     });
   });
 
-  it("marks a success reported after the receipt's printer was deleted, keeping the status", async () => {
+  it("counts the original as delivered after the deleted printer reports success", async () => {
     const v = await venue();
     const saleId = await invoice(v.nodeId);
     const delivery = await reserve(saleId, "receipt");
@@ -1136,9 +1136,9 @@ describe("readInvoiceDeliveries", () => {
     const result = await read(saleId);
 
     expect(result!.history).toEqual([
-      expect.objectContaining({ id: delivery.id, status: "unknown", lateSuccess: true }),
+      expect.objectContaining({ id: delivery.id, status: "sent", lateSuccess: false }),
     ]);
-    expect(result!.originalCompleted).toBe(false);
+    expect(result!.originalCompleted).toBe(true);
   });
 
   it("answers null for a simplified invoice, whatever it printed", async () => {

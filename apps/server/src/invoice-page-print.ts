@@ -184,7 +184,7 @@ export async function reportInvoicePagePrint(
     return { updated, historical: false, repeated: !updated };
   }
   const [delivery] = await tx
-    .select({ medium: invoiceDeliveries.medium })
+    .select({ medium: invoiceDeliveries.medium, reportedAt: invoiceDeliveries.reportedAt })
     .from(invoiceDeliveries)
     .where(eq(invoiceDeliveries.id, claim.deliveryId));
   if (delivery?.medium !== "a4") return { updated: false, historical: false, repeated: false };
@@ -195,5 +195,9 @@ export async function reportInvoicePagePrint(
     .select({ id: invoiceDeliveries.id })
     .from(invoiceDeliveries)
     .where(and(a4DeliveryClaim(claim), isNotNull(invoiceDeliveries.reportedAt)));
-  return { updated: false, historical: false, repeated: reported !== undefined };
+  return {
+    updated: reported !== undefined && delivery.reportedAt === null,
+    historical: false,
+    repeated: reported !== undefined && delivery.reportedAt !== null,
+  };
 }
