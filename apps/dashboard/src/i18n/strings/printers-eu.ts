@@ -516,7 +516,7 @@ export const basquePrinters = {
   "printers.summary_printed_via": "Azken bidalketa {agent} agentearen bidez: {time}.",
   "printers.summary_waiting": "{count} lan daude zain.",
   "printers.summary_waiting_one": "Lan bat dago zain.",
-  "printers.test_page_failed": "Ez da proba-orria inprimatu. {reason}",
+  "printers.test_page_failed": "Proba-orriak huts egin du. {reason}",
   "printers.test_page_held": "Proba-orria inprimagailuan zain dago: {reason}",
   "printers.test_page_held_no_reason": "Proba-orria inprimagailuan zain dago",
   "printers.test_page_printed": "Proba-orria inprimatu da",

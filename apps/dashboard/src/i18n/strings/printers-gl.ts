@@ -462,7 +462,7 @@ export const galicianPrinters = {
   "printers.test_page_waiting": "Páxina de proba en espera",
   "printers.test_page_printing": "Imprimindo a páxina de proba",
   "printers.test_page_printed": "Imprimiuse a páxina de proba",
-  "printers.test_page_failed": "Non se imprimiu a páxina de proba. {reason}",
+  "printers.test_page_failed": "Fallou a páxina de proba. {reason}",
   "printers.test_page_reason_refused": "A impresora rexeitouna.",
   "printers.test_page_reason_unreachable": "Non se puido contactar coa impresora.",
   "printers.test_page_reason_document": "O axente non puido obter a páxina.",

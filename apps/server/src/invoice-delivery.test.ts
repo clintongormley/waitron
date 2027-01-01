@@ -73,6 +73,7 @@ import type { InvoiceDeliveryOutcome } from "./invoice-delivery.js";
 import type { ReceiptDocumentInput } from "./receipt-document.js";
 import {
   abandonInvoiceEmail,
+  activePrintClaims,
   reserveInvoiceDelivery,
   startInvoiceEmail,
   claimInvoiceDelivery,
@@ -550,6 +551,16 @@ async function expire(restart = false) {
 }
 
 describe("invoice delivery claims", () => {
+  it("looks up printing jobs by printer and status without reading completed A4 jobs", async () => {
+    const query = suite.db.select({ id: printJobs.id }).from(printJobs).where(activePrintClaims());
+    const plan = await suite.db.execute<{ detail: string }>(
+      sql`explain query plan ${query.getSQL()}`,
+    );
+    expect(plan.rows.map((row) => row.detail)).toContain(
+      "SEARCH print_jobs USING INDEX print_jobs_pull_idx (printer_id=? AND status=?)",
+    );
+  });
+
   it.each(["timeout", "restart"] as const)(
     "releases a held office test page on %s and leaves ordinary receipts to retry",
     async (reason) => {

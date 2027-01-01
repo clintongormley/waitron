@@ -403,7 +403,6 @@ export async function claimInvoiceDelivery(
 export function activePrintClaims() {
   return or(
     and(
-      eq(printJobs.kind, "a4"),
       eq(printJobs.status, "printing"),
       sql`${printJobs.printerId} in (select ${printers.id} from ${printers} where ${isA4Printer()})`,
     ),

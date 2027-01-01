@@ -388,7 +388,7 @@ export const catalanPrinters = {
   "printers.test_page_waiting": "Pàgina de prova en espera",
   "printers.test_page_printing": "Imprimint la pàgina de prova…",
   "printers.test_page_printed": "Pàgina de prova impresa",
-  "printers.test_page_failed": "No s’ha imprès la pàgina de prova. {reason}",
+  "printers.test_page_failed": "Ha fallat la pàgina de prova. {reason}",
   "printers.test_page_reason_refused": "La impressora l’ha rebutjada.",
   "printers.test_page_reason_unreachable": "No s’ha pogut connectar amb la impressora.",
   "printers.test_page_reason_document": "L’agent no ha pogut obtenir la pàgina.",
@@ -652,7 +652,7 @@ export const valencianPrinters = {
   "printers.page_printer_other_agent": "Afegida. Imprimix a través d’un altre agent.",
   "printers.page_printer_unsupported_raster":
     "Waitron no pot enviar el format d’imatge d’esta impressora d’oficina",
-  "printers.test_page_failed": "No s’ha imprés la pàgina de prova. {reason}",
+  "printers.test_page_failed": "Ha fallat la pàgina de prova. {reason}",
   "printers.test_page_reason_document": "L’agent no ha pogut obtindre la pàgina.",
   "printers.test_page_reason_aborted": "La impressora l’ha parada.",
   "printers.job_paper_out": "{printer} no té paper. Quan en tinga, imprimirà el treball.",
