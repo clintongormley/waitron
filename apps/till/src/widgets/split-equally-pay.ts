@@ -28,8 +28,7 @@ export type SeparatePayHistory = Pick<
   "enterPayChild" | "backFromPayChild" | "retirePayChild"
 >;
 
-/** Changes how many are still to pay in the phones' split, `paid` being how many the till showed as
- * paid. Answers how many now are, null with nothing owed, or why it was refused. */
+/** Sets the number still to pay. The answer is null when nothing is owed. */
 export type ChangeSplit = (people: number, paid: number) => Promise<number | PayRefusal | null>;
 
 /** What Split equally shows is read from these afresh at every render: the run is the one record

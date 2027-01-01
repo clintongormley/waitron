@@ -34,7 +34,7 @@ export interface SplitPress {
   submissionId: string;
   billId: string;
   /** `paid`: on a change, how many people the phone or till showed as paid for when it was sent. A
-   * till's change has no `tip`, and keeps the one the split has. */
+   * till sends no `tip`. Only an active split keeps its tip. */
   set: { kind: "start" | "change"; people: number; tip?: ChosenTip; paid?: number };
 }
 

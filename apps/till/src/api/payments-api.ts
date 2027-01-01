@@ -853,7 +853,7 @@ export class PaymentsApi extends KitchenApi {
       request.entry === "reader" ? { limitMs: TABLE_REQUEST_LIMIT_MS } : undefined,
     );
   }
-  /** Sets the number left to pay. The answer omits `split` for a till-only split →
+  /** Sets the number left to pay. Only a shared split still in progress returns `split` →
    * `POST /api/working-orders/:id/guest-split`. */
   changeGuestSplit(
     billId: string,

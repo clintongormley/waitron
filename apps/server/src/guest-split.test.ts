@@ -6,6 +6,7 @@ import {
   billPayments,
   deviceProfiles,
   devices,
+  floorZones,
   invoiceDeliveries,
   personRoles,
   refunds,
@@ -1002,17 +1003,36 @@ it.each([
   expect(await tableSnapshot(db)).toEqual(before);
 });
 
-it.each(["not split", "with nobody left", "paid", "printed", "reopened", "copied"])(
+it("keeps a till split local when the room does not take phone payments", async () => {
+  const { db, venue, count, rows } = await table("Octopus");
+  venue.app = venue.appWith({ invoiceEmailAvailable: async () => true });
+  await db.update(floorZones).set({ phonePayment: false }).where(eq(floorZones.id, venue.zoneId));
+  const reply = await count(2);
+  expect(reply.status).toBe(200);
+  expect(reply.json).not.toHaveProperty("split");
+  expect(await rows()).toEqual([]);
+});
+
+it.each([
+  "without email",
+  "with nobody left and no email",
+  "paid",
+  "printed",
+  "reopened",
+  "copied",
+])(
   "answers a till's number on a bill %s with the bill as it stands, writing nothing",
   async (state) => {
     const { db, venue, billId, partyId, set, share, till, count } = await table("Octopus");
-    if (state !== "not split") await set(start(2));
-    if (state === "with nobody left") await share(2, "10.00");
+    if (["paid", "printed", "reopened"].includes(state))
+      venue.app = venue.appWith({ invoiceEmailAvailable: async () => true });
+    if (state !== "without email") await set(start(2));
+    if (state === "with nobody left and no email") await share(2, "10.00");
     else if (state === "paid")
       expect((await cashPayment(venue, venue.cookie, billId, "20.00")).status).toBe(200);
     else if (state === "copied")
       await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx, "emergency_switch"));
-    else if (state !== "not split") await printed(venue, { partyId, tabId: billId });
+    else if (state !== "without email") await printed(venue, { partyId, tabId: billId });
     if (state === "reopened") expect((await reopenInPlace(venue, billId)).status).toBe(200);
     const before = await tableSnapshot(db);
     const { status, json } = await count(2);
