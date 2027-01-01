@@ -76,7 +76,7 @@ export const galicianLanguageSettings = {
   "content_languages.edit_translations": "Edita as traducións",
   "translations.waiting_review": "Suxestións por revisar",
   "translations.not_saved": "Sen gardar",
-  "translations.out_of_date": "Non está ao día",
+  "translations.out_of_date": "Sen actualizar",
   "content_languages.edit_all": "Edita todo",
   "content_languages.link_unavailable": "Este idioma xa non está dispoñible.",
   "content_languages.names": "Nomes",

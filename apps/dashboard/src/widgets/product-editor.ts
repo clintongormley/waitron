@@ -1958,6 +1958,7 @@ export class ProductEditor extends LitElement {
         this.open && this.translationsOpen
           ? productTranslations(
               this,
+              this.inherited ? "variant" : "product",
               this.locales,
               this.draft,
               typeof this.translationPage === "object"

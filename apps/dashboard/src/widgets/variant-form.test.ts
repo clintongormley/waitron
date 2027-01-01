@@ -207,6 +207,11 @@ it.each([
         productName: "Tortilla",
       });
       expect((await headingOf(el)).textContent).toBe(heading);
+      await change(el, "name", "Half");
+      const edit = t("content_languages.edit_translations");
+      await page.getByRole("button", { name: edit }).click({ timeout: 2000 });
+      const kind = t("content_gaps.kind_variant");
+      expect(page.getByText(kind, { exact: true }).elements()).toHaveLength(1);
     } finally {
       setLocale("es-ES");
     }

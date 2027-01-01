@@ -396,6 +396,7 @@ export class VariantForm extends LitElement {
       this.open && this.editing
         ? productTranslations(
             this,
+            "variant",
             this.locales,
             this.#currentValue(),
             typeof this.page === "object" ? (this.page ?? undefined) : undefined,

@@ -58,7 +58,7 @@ export const catalanLanguageSettings = {
   "content_languages.edit_translations": "Edita les traduccions",
   "translations.waiting_review": "Suggeriments per revisar",
   "translations.not_saved": "Sense desar",
-  "translations.out_of_date": "No està al dia",
+  "translations.out_of_date": "Sense actualitzar",
   "content_languages.edit_all": "Edita-ho tot",
   "content_languages.link_unavailable": "Aquest idioma ja no està disponible.",
   "content_languages.names": "Noms",
@@ -216,6 +216,7 @@ export const catalanLanguageSettings = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianLanguageSettings = {
+  "translations.not_saved": "Sense guardar",
   "suggestions.leave": "Pots eixir d’esta pàgina.",
   "suggestions.replace": "Substituïx les traduccions que ja tens ({count})",
   "suggestions.correct": "Corregix els noms en {language} ({count})",

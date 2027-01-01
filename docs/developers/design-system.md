@@ -2684,7 +2684,7 @@ function that reads the draft’s current descriptions. Give the field context a
 When you open translations from a form, mount `dashboard-form-translations` for that
 opening. Pass the language configuration, item, waiting offers and current form values.
 Omit `description` when the form edits names alone, as in the nested variant editor.
-Use an empty item id for a new product. The dialog uses `fieldsOnly` to omit the link
+For a new product or variant, pass its kind and an empty item id. The dialog uses `fieldsOnly` to omit the link
 back to the editor. On **Done**, put the returned names, descriptions and any
 `reviewedNames` into your draft. Remove the dialog on **Done** or **Cancel**.
 The form owns **Save**.

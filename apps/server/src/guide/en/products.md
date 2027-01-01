@@ -162,7 +162,7 @@ blank, its field shows the name that will be used instead.
 Under **On the menu**, write a customer-facing description. You can use more than two lines.
 You can also add a photo beside the name.
 
-If you use several languages, enter the main name and description here. You can read
+If you use several languages, enter the name and description in your main language here. You can read
 the other languages below each field. Choose **Edit translations** to change them.
 **Done** puts your changes back in the form. If you’re editing a variant inside a product,
 save the variant first. Choose **Save** on the product to keep your changes.

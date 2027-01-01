@@ -6963,7 +6963,7 @@ export const es: Record<StringKey, string> = {
   "content_languages.edit_translations": "Editar traducciones",
   "translations.waiting_review": "Sugerencias por revisar",
   "translations.not_saved": "Sin guardar",
-  "translations.out_of_date": "No está al día",
+  "translations.out_of_date": "Sin actualizar",
   "content_languages.edit_all": "Editar todo",
   "content_languages.link_unavailable": "Este idioma ya no está disponible.",
   "content_languages.names": "Nombres",

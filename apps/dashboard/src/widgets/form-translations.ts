@@ -65,6 +65,9 @@ export const translationActionStyles = css`
     margin-block-start: 0;
     white-space: pre-wrap;
   }
+  dl.description dashboard-inherited-mark {
+    display: flex;
+  }
   .translation-missing {
     color: var(--wt-color-text-muted);
   }
@@ -79,15 +82,13 @@ export const translationActionStyles = css`
   }
   .translation-warning {
     color: var(--wt-color-warning);
-    font-size: var(--wt-font-size-sm);
   }
   .translation-action {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--wt-space-2);
+    gap: var(--wt-space-3);
     color: var(--wt-color-text-muted);
-    font-size: var(--wt-font-size-sm);
   }
 `;
 
@@ -189,6 +190,7 @@ export function translationAction(
 
 export function productTranslations(
   parent: object,
+  kind: "product" | "variant",
   languages: string[],
   value: FormTranslationValue & { name: string },
   page: TranslationItemPage | undefined,
@@ -196,7 +198,7 @@ export function productTranslations(
   done: (value: FormTranslationValue) => void,
   cancel: () => void,
 ) {
-  const product = { kind: "product", id: "", name: value.name, owners: null } as const;
+  const product = { kind, id: "", name: value.name, owners: null } as const;
   const saved = page?.rows[0];
   const item: TranslationItem = saved
     ? {
@@ -319,6 +321,7 @@ export class FormTranslations extends LitElement {
     return html`<wt-modal
       open
       size="wide"
+      style=${this.value.description === undefined ? nothing : "--wt-modal-medium-height: 680px"}
       .height=${phone ? undefined : "medium"}
       heading=${this.item.name || t("content_languages.edit_translations")}
       .beforeClose=${this.#beforeClose}
