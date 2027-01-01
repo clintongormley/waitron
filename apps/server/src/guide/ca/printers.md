@@ -211,7 +211,7 @@ El missatge indica quants necessiten la seva pròpia impressora. Després de l�
 la cua indica quants s’han traslladat i quants s’han omès.
 
 Si la cua indica que una factura A4 ja s’ha imprès, **Torna a imprimir** envia
-una còpia marcada a qualsevol impressora de tiquets o A4 activa. Si la impressió
+una còpia marcada a qualsevol impressora de tiquets o A4. Si la impressió
 ha fallat o hi diu **Pot haver-se imprès**, comprova la impressora i torna a enviar
 la factura des de **Comandes**.
 
@@ -233,8 +233,8 @@ Si el tauler ha registrat la devolució en aquest calaix, el recompte ja la incl
 
 Si has fet un altre moviment d’efectiu a mà, [registra-ho a la caixa](table-service.md#drawer-cash-entry).
 
-Tria **Torna a imprimir** per enviar un tiquet a una altra impressora de tiquets
-activa. Si l’original ja s’ha imprès, obtindràs una còpia marcada. Per obtenir una còpia A4
+Tria **Torna a imprimir** per enviar un tiquet a una altra impressora de tiquets.
+Si l’original ja s’ha imprès, obtindràs una còpia marcada. Per obtenir una còpia A4
 d’una factura enviada a una impressora de tiquets, ves a **Comandes**.
 
 Pots triar paper més estret per als comprovants de pagament, els tiquets de devolució,
@@ -247,8 +247,7 @@ es poden tornar a imprimir a la impressora original.
 
 Durant set dies pots tornar a imprimir un tiquet de devolució.
 
-Pots traslladar un treball pendent si la impressora és USB o Bluetooth i no la
-detecta cap agent. Quan el trasllades, la cua en cancel·la la impressió a la primera
+Quan trasllades un treball, la cua en cancel·la la impressió a la primera
 impressora. Per buscar més enllà dels últims 100 treballs, tria **Treballs d’impressió més antics**.
 
 Si la cua indica que les dades del document han caducat, obre **Comandes** per

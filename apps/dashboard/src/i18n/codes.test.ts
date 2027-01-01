@@ -837,12 +837,12 @@ it("says a category delete deleted nothing because the categories' contents chan
   );
 });
 
-it("says a printer a device cannot use may have been switched off, in the printer line's word", () => {
+it("says a device's profile cannot use the chosen printer or card reader, and nothing of a switch", () => {
   expect(codeMessage("device.binding_invalid", "en")).toBe(
-    "This profile cannot use that printer or card reader, or it has been switched off.",
+    "This profile cannot use that printer or card reader.",
   );
   expect(codeMessage("device.binding_invalid", "es")).toBe(
-    "Este perfil no puede usar esa impresora o lector de tarjetas, o se ha desactivado.",
+    "Este perfil no puede usar esa impresora o lector de tarjetas.",
   );
 });
 

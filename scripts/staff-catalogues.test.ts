@@ -299,10 +299,10 @@ it.each([
   );
 });
 
-it("names the disabled equipment and the pending requests in Basque", () => {
+it("names the refused equipment and the pending requests in Basque", () => {
   expect
     .soft(dashboardCodeMessage("device.binding_invalid", "eu-ES"))
-    .toContain("inprimagailua edo irakurgailua desaktibatuta");
+    .toContain("inprimagailu edo txartel-irakurgailu hori");
   expect.soft(dashboardCodeMessage("device.pairing_hold_lapsed", "eu-ES")).toContain("zain zeuden");
 });
 

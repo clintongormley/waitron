@@ -162,7 +162,7 @@ it.each([
   [
     "for a value it cannot use",
     { code: "management.request_invalid", params: { field: "receiptPrinterId" } },
-    "The request contains invalid information.",
+    "That printer is unavailable.",
     "1 field is not valid.",
   ],
   [

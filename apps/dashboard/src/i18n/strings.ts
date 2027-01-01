@@ -2970,13 +2970,14 @@ export const en = {
   "printers.test_page_hold_paused": "paused",
   "printers.test_page_hold_stopped": "stopped",
   "printers.seen_at": "Seen on {agent} · {time}",
-  "printers.bluetooth_pair_note": "A Bluetooth printer must be in pairing mode before you add it.",
+  "printers.bluetooth_pair_note":
+    "A Bluetooth printer must be in pairing mode before you add or pair it.",
   "printers.bluetooth_pair": "Pair and add",
   "printers.bluetooth_pair_only": "Pair",
   "printers.reprint_printer": "Print on",
   "printers.reprint_wide_enough": "Only printers at least as wide as this printout are offered.",
   "printers.reprint_own_only": "This printout reprints only on its own printer.",
-  "printers.reprint_none_elsewhere": "No other active printer can take this printout.",
+  "printers.reprint_none_elsewhere": "No other printer can take this printout.",
   "printers.reprint_stuck":
     "{printer} has not printed this. Reprinting it elsewhere cancels it there.",
   "printers.reprint_sent": "Reprint sent to {printer}",
@@ -4037,9 +4038,9 @@ export const en = {
   "sales.drawer_help": "Guide to drawer close history",
   "sales.print_sent": "Category sales sent to {printer}.",
   "sales.no_printers_manage":
-    "No active printer at this venue. Add a receipt printer on Printers to print this report here.",
+    "No printer at this venue. Add a receipt printer on Printers to print this report here.",
   "sales.no_printers_sign_in":
-    "No active printer at this venue. Sign in as an administrator to add a receipt printer on Printers, so this report can be printed here. Doing so signs you out first.",
+    "No printer at this venue. Sign in as an administrator to add a receipt printer on Printers, so this report can be printed here. Doing so signs you out first.",
 
   // The leading space is deliberate: the call site appends this directly to the name.
 
@@ -8709,14 +8710,14 @@ export const es: Record<StringKey, string> = {
   "printers.test_page_hold_stopped": "detenida",
   "printers.seen_at": "Detectada en {agent} · {time}",
   "printers.bluetooth_pair_note":
-    "Una impresora Bluetooth debe estar en modo de emparejamiento antes de añadirla.",
+    "Una impresora Bluetooth debe estar en modo de emparejamiento antes de añadirla o emparejarla.",
   "printers.bluetooth_pair": "Emparejar y añadir",
   "printers.bluetooth_pair_only": "Emparejar",
   "printers.reprint_printer": "Imprimir en",
   "printers.reprint_wide_enough":
     "Solo se ofrecen impresoras al menos tan anchas como esta impresión.",
   "printers.reprint_own_only": "Esta impresión solo se reimprime en su propia impresora.",
-  "printers.reprint_none_elsewhere": "Ninguna otra impresora activa sirve para esta impresión.",
+  "printers.reprint_none_elsewhere": "Ninguna otra impresora sirve para esta impresión.",
   "printers.reprint_stuck":
     "{printer} aún no la ha impreso. Si la reimprimes en otra, se cancela allí.",
   "printers.reprint_sent": "Reimpresión enviada a {printer}",
@@ -9812,9 +9813,9 @@ export const es: Record<StringKey, string> = {
   "sales.drawer_help": "Guía del historial de cierres de caja",
   "sales.print_sent": "Ventas por categoría enviadas a {printer}.",
   "sales.no_printers_manage":
-    "No hay ninguna impresora activa en este local. Añade una impresora de recibos en Impresoras para imprimir aquí este informe.",
+    "No hay ninguna impresora en este local. Añade una impresora de recibos en Impresoras para imprimir aquí este informe.",
   "sales.no_printers_sign_in":
-    "No hay ninguna impresora activa en este local. Inicia sesión como administrador para añadir una impresora de recibos en Impresoras y poder imprimir aquí este informe. Al hacerlo, primero se cierra tu sesión actual.",
+    "No hay ninguna impresora en este local. Inicia sesión como administrador para añadir una impresora de recibos en Impresoras y poder imprimir aquí este informe. Al hacerlo, primero se cierra tu sesión actual.",
 
   "device_profiles.title": "Perfiles de dispositivo",
   "device_profiles.create": "Añadir perfil",

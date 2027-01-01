@@ -157,7 +157,7 @@ export const basquePrinters = {
     "Inprimaki hau bezain zabalak edo zabalagoak diren inprimagailuak bakarrik agertzen dira.",
   "printers.reprint_own_only":
     "Inprimaki hau jatorrizko inprimagailuan bakarrik inprima daiteke berriro.",
-  "printers.reprint_none_elsewhere": "Beste inprimagailu aktibo batek ere ezin du hau inprimatu.",
+  "printers.reprint_none_elsewhere": "Beste inprimagailu batek ere ezin du hau inprimatu.",
   "printers.reprint_stuck":
     "{printer} inprimagailuak oraindik ez du hau inprimatu. Beste batean berriro inprimatuz gero, jatorrizko lana bertan behera geratuko da.",
   "printers.reprint_sent": "Berriro inprimatzera bidali da: {printer}",
@@ -312,7 +312,7 @@ export const basquePrinters = {
   "printers.bluetooth_pair": "Parekatu eta gehitu",
   "printers.bluetooth_pair_failed": "Ezin izan da parekatu",
   "printers.bluetooth_pair_note":
-    "Bluetooth bidezko inprimagailua parekatzeko moduan egon behar da gehitu aurretik.",
+    "Bluetooth bidezko inprimagailua parekatzeko moduan egon behar da gehitu edo parekatu aurretik.",
   "printers.bluetooth_pair_only": "Parekatu",
   "printers.bluetooth_pair_title": "Parekatu Bluetooth gailu bat",
   "printers.bluetooth_paired": "Parekatuta",

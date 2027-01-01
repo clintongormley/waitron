@@ -194,7 +194,7 @@ it.each([
     expect(empty).not.toBeNull();
     expect(getComputedStyle(empty!).textAlign).toBe("center");
     expect(el.shadowRoot!.querySelector("[data-test=reprint-nowhere]")!.textContent!.trim()).toBe(
-      t("printers.reprint_none_elsewhere"),
+      "No other printer can take this printout.",
     );
     expect(reprint(el).disabled).toBe(true);
   },

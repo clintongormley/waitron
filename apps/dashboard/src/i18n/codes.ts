@@ -2390,16 +2390,12 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Este dispositivo non ten ese lector de tarxetas.",
   },
   "device.binding_invalid": {
-    "eu-ES":
-      "Profil honek ezin du inprimagailu edo txartel-irakurgailu hori erabili, edo inprimagailua edo irakurgailua desaktibatuta dago.",
-    en: "This profile cannot use that printer or card reader, or it has been switched off.",
-    es: "Este perfil no puede usar esa impresora o lector de tarjetas, o se ha desactivado.",
-    "ca-ES":
-      "Aquest perfil no pot fer servir la impressora o el lector de targetes triat, o bé s’ha desactivat.",
-    "ca-ES-valencia":
-      "Este perfil no pot usar la impressora o el lector de targetes triat, o bé s’ha desactivat.",
-    "gl-ES":
-      "Este perfil non pode usar a impresora ou o lector de tarxetas seleccionado, ou o aparello está desactivado.",
+    "eu-ES": "Profil honek ezin du inprimagailu edo txartel-irakurgailu hori erabili.",
+    en: "This profile cannot use that printer or card reader.",
+    es: "Este perfil no puede usar esa impresora o lector de tarjetas.",
+    "ca-ES": "Aquest perfil no pot fer servir la impressora o el lector de targetes triat.",
+    "ca-ES-valencia": "Este perfil no pot usar la impressora o el lector de targetes triat.",
+    "gl-ES": "Este perfil non pode usar a impresora ou o lector de tarxetas seleccionado.",
   },
   "shared.invalid_id": {
     "ca-ES": "L’identificador no és vàlid.",

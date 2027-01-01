@@ -190,7 +190,7 @@ grupo. El aviso indica cuántos trabajos solo se pueden imprimir en su impresora
 Después del envío, la cola indica cuántos trabajos se trasladaron y cuántos se omitieron.
 
 Si la cola indica que se imprimió una factura en A4, **Reimprimir** envía un duplicado a
-cualquier impresora de tickets o A4 activa. Si la impresión falló o la cola indica **Puede haberse
+cualquier impresora de tickets o A4. Si la impresión falló o la cola indica **Puede haberse
 impreso**, revisa la impresora y usa **Pedidos** para volver a enviar la factura.
 
 Mientras el agente de impresión envía una factura completa a una impresora de tickets, no puedes
@@ -210,7 +210,7 @@ Si el panel registró la devolución en este cajón, el recuento ya la incluye a
 
 Si hiciste otro movimiento de efectivo a mano, [regístralo en la caja](table-service.md#drawer-cash-entry).
 
-Pulsa **Reimprimir** para enviar un ticket a otra impresora de tickets activa. Si ya se imprimió
+Pulsa **Reimprimir** para enviar un ticket a otra impresora de tickets. Si ya se imprimió
 el original, obtendrás un duplicado. Para imprimir en A4 una copia de una factura enviada a una
 impresora de tickets, usa **Pedidos**.
 
@@ -225,8 +225,7 @@ en su impresora original.
 
 Puedes reimprimir un justificante de devolución durante siete días.
 
-Puedes trasladar una impresión en espera en una impresora USB o Bluetooth que ningún agente ve.
-Al trasladarla, la cola cancela la impresión en la primera impresora. Elige **Trabajos de
+Al trasladar una impresión, la cola la cancela en la primera impresora. Elige **Trabajos de
 impresión anteriores** para encontrar un trabajo anterior a los últimos 100.
 
 Si la cola indica que los datos guardados de una impresión han caducado, abre **Pedidos**

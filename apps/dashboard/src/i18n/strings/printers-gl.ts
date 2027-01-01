@@ -296,8 +296,7 @@ export const galicianPrinters = {
   "printers.reprint_wide_enough": "Só aparecen impresoras nas que cabe a largura deste documento.",
   "printers.reprint_own_only":
     "Este documento só se pode volver imprimir na súa impresora orixinal.",
-  "printers.reprint_none_elsewhere":
-    "Ningunha outra impresora activa pode imprimir este documento.",
+  "printers.reprint_none_elsewhere": "Ningunha outra impresora pode imprimir este documento.",
   "printers.reprint_stuck":
     "{printer} aínda non imprimiu o documento. Se o imprimes noutra, cancelarase o traballo na primeira.",
   "printers.reprint_sent": "Reimpresión enviada a {printer}",
@@ -471,7 +470,7 @@ export const galicianPrinters = {
   "printers.test_page_hold_paused": "en pausa",
   "printers.test_page_hold_stopped": "detida",
   "printers.bluetooth_pair_note":
-    "Para engadir unha impresora Bluetooth, debe estar en modo de emparellamento.",
+    "Para engadir ou emparellar unha impresora Bluetooth, debe estar en modo de emparellamento.",
   "printers.bluetooth_pair": "Emparella e engade",
   "printers.bluetooth_pair_only": "Emparella",
   "printers.bluetooth_show_all": "Amosa todos os dispositivos",

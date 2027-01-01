@@ -220,16 +220,16 @@ it.each([
 });
 
 it.each([
-  ["receipt", "receiptPrinterId", "p2", "en-GB", "The request contains invalid information."],
+  ["receipt", "receiptPrinterId", "p2", "en-GB", "That printer is unavailable."],
   [
     "invoice",
     "invoicePrinterId",
     "pp1",
     "es-ES",
-    codeMessage("management.request_invalid", "es-ES"),
+    codeMessage("print_job.printer_unsuitable", "es-ES"),
   ],
 ] as const)(
-  "says above the buttons what failed when the save is refused for the %s printer",
+  "says under the %s picker that its printer is unavailable when the save is refused for it",
   async (which, field, value, locale, words) => {
     const screen = await mount({
       locale,
@@ -239,13 +239,13 @@ it.each([
     await choose(screen, which, value);
     await expect.poll(() => saveButton(screen).disabled).toBe(false);
     saveButton(screen).click();
-    await expect
-      .poll(async () => (await formMessageOf(actions(screen)))?.textContent)
-      .toContain(words);
-    expect([picker(screen, "receipt")!.error, picker(screen, "invoice")!.error]).toEqual(["", ""]);
+    await expect.poll(() => picker(screen, which)!.error).toBe(words);
+    const other = which === "receipt" ? "invoice" : "receipt";
+    expect(picker(screen, other)!.error).toBe("");
+    expect(await formMessageOf(actions(screen))).toBeFalsy();
     expect(picker(screen, which)!.value).toBe(value);
     await choose(screen, which, "");
-    await expect.poll(async () => await formMessageOf(actions(screen))).toBeFalsy();
+    await expect.poll(() => picker(screen, which)!.error).toBe("");
   },
 );
 

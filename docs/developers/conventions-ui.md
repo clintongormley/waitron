@@ -63,8 +63,8 @@ says when scheduled backups restart. The email still gives the two sizes without
 `packages/ui-core/src/email/i18n/box-emails.ts`, `BACKUP_REFUSED_EMAIL_WORDS`)._
 
 A fourth exception, the owner's of 2026-11-10 (A405 PR 4, #2678): when a print-queue Reprint has
-nowhere to go, the dialog names no next step. It says only that no other active printer can take the
-printout (`printers.reprint_none_elsewhere` in `apps/dashboard/src/i18n/strings.ts`). The
+nowhere to go, the dialog names no next step. It says only “No other printer can take this
+printout.” (`printers.reprint_none_elsewhere` in `apps/dashboard/src/i18n/strings.ts`). The
 Dashboard no longer calls a receipt printer disabled (owner, 2027-01-01, A2764: “only working or
 deleted”).
 

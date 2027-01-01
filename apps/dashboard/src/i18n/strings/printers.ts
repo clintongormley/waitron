@@ -412,7 +412,7 @@ export const catalanPrinters = {
   "printers.test_page_hold_stopped": "aturada",
   "printers.seen_at": "Detectada per {agent} · {time}",
   "printers.bluetooth_pair_note":
-    "La impressora Bluetooth ha d’estar en mode d’aparellament abans d’afegir-la.",
+    "La impressora Bluetooth ha d’estar en mode d’aparellament abans d’afegir-la o aparellar-la.",
   "printers.bluetooth_pair": "Aparella i afegeix",
   "printers.bluetooth_pair_only": "Aparella",
   "printers.reprint_printer": "Imprimeix a",
@@ -420,7 +420,7 @@ export const catalanPrinters = {
     "Només es mostren impressores amb prou amplada per a aquest document.",
   "printers.reprint_own_only":
     "Aquest document només es pot tornar a imprimir a la seva impressora.",
-  "printers.reprint_none_elsewhere": "Cap altra impressora activa pot imprimir aquest document.",
+  "printers.reprint_none_elsewhere": "Cap altra impressora pot imprimir aquest document.",
   "printers.reprint_stuck":
     "A {printer} encara hi ha una impressió pendent. Si tornes a imprimir aquest document en una altra impressora, la impressió pendent es cancel·larà.",
   "printers.reprint_sent": "Reimpressió enviada a {printer}",
@@ -651,7 +651,7 @@ export const valencianPrinters = {
     "Només es mostren impressores amb prou amplària per a este document.",
   "printers.reprint_own_only":
     "Este document només es pot tornar a imprimir en la seua impressora.",
-  "printers.reprint_none_elsewhere": "Cap altra impressora activa pot imprimir este document.",
+  "printers.reprint_none_elsewhere": "Cap altra impressora pot imprimir este document.",
   "printers.reprint_stuck":
     "En {printer} encara hi ha una impressió pendent. Si tornes a imprimir este document en una altra impressora, la impressió pendent es cancel·larà.",
   "printers.delete_bluetooth_warning_named":
