@@ -307,7 +307,7 @@ describe.each(kinds)("a tip kept from a %s, on one box", (each) => {
 
   it("pays what a closed bill owes again after a card refund, once reopened, filing nothing", async () => {
     const box = await provisionOldBox(main.db);
-    const { billId, takeOffAndKeep } = await booked(box);
+    const { billId, takeOffAndKeep } = await paid(box);
     await takeOffAndKeep(box);
     await add(box, billId, "Small plate");
     const cardId = await on(box).settled.pay(billId, "card", "5.00");
