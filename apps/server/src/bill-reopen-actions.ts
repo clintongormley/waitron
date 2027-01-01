@@ -38,7 +38,8 @@ export async function requireClosable(
 /**
  * Refuses `bill.changed_since_last_close`, writing nothing, when closing the reopened bill `billId`
  * would file something: the Dashboard has no till to print it. A refund of its payments alone is
- * not a change. A bill not reopened is refused `bill.not_reopened`.
+ * not a change, unless it leaves a deposit's receipt to correct. A bill not reopened is refused
+ * `bill.not_reopened`.
  */
 export async function refuseChangedSinceLastClose(
   tx: Transaction,

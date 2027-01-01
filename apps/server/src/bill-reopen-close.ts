@@ -481,8 +481,8 @@ export interface CorrectionDue {
   emailedTo?: string;
 }
 
-/** Whether closing the reopened bill `billId` would file nothing. Working it out writes the bill's
- * discounts, for the caller to undo. */
+/** Whether closing the reopened bill `billId` would file nothing. The caller undoes what
+ * working it out writes. */
 export async function closesAsLastClosed(
   tx: Transaction,
   deps: Pick<TillSaleDeps, "backend" | "clock">,
@@ -505,7 +505,7 @@ export async function closesAsLastClosed(
  * any on an invoice the authority refused ({@link heldOf}), is offered only the address chosen at the
  * change, never the old customer's. Neither for a bill not reopened, nor for one whose
  * change cannot be worked out. A discount that no longer holds is not refused.
- * Working it out writes the bill's discounts, so all of it is undone.
+ * All that working it out writes is undone.
  */
 export async function readCorrectionDue(
   deps: TillSaleDeps,

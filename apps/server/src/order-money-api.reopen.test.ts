@@ -14,11 +14,13 @@ import { createDiskFullState, type DiskFullState } from "./disk-full-state.js";
 import { readRefundDrawers } from "./drawer-close-reminders.js";
 import { storeFoundRefunds } from "./found-refunds.js";
 import { mountOrdersApi } from "./orders-api.js";
+import { attestTenderRefund, recoverCardRefund } from "./tender-refund-sends.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
 import {
   fiscalRecordCount,
   inTx,
   paymentRows,
+  refundAsManager,
   send,
   statusOf,
   torteByReaderBody,
@@ -28,6 +30,7 @@ import {
   dayCloseReopenedSteps,
   provisionDayCloseVenue,
 } from "./testing/day-close-reopened-steps.js";
+import { pressClose } from "./testing/exactly-paid-fixture.js";
 import { clockDayAfter } from "./testing/later-sale-date-fixture.js";
 import { sessionHolding } from "./testing/session-holding.js";
 import { billRevisionOf } from "./testing/split-after-print-fixture.js";
@@ -1007,6 +1010,105 @@ describe("Pay with Cash on the Dashboard", () => {
     });
   });
 });
+
+/** A bill of three €5.00 plates paid €15.00, €10.00 of it a card deposit with its own receipt and
+ * €5.00 by a card with a €5.00 tip, as the till last closed it. */
+async function billWithDeposit() {
+  const id = await advances.seated("Small plate", "Small plate", "Small plate");
+  const deposit = await advances.cardDeposit(id, "10.00", "reader");
+  const withTip = { method: "card", entry: "reader", tendered: undefined, tip: "5.00" };
+  onAdvance.ok(await advances.cash(id, "5.00", { ...withTip, addedTip: "5.00" }));
+  expect(await statusOf(box.venue, id)).toBe("settled");
+  const { id: paymentId } = (await onAdvance.balance(id)).payments.find(
+    ({ saleId }) => saleId === deposit,
+  )!;
+  return { id, deposit, paymentId };
+}
+
+/** Each way €5.00 of a deposit comes back on a closed bill with no correction naming it. */
+const WAITING_REFUNDS = {
+  /** A plate is taken off and its €5.00 asked back to the card, which staff record as not refunded
+   * and give in cash instead; the card refund goes through once the till has closed the bill. */
+  "late card refund": async () => {
+    const { venue } = box;
+    const { db, backend, clock, cfg, card } = venue;
+    const bill = await billWithDeposit();
+    onAdvance.ok(await onAdvance.reopen(bill.id));
+    await onAdvance.cancel(bill.id, "Small plate");
+    const give = (more: object) =>
+      refundAsManager(venue, bill.id, bill.paymentId, "5.00", { overpaid: true, ...more });
+    card.scriptNextRefund({
+      made: "completed",
+      answer: { kind: "uncertain", reason: "timeout" },
+    });
+    onAdvance.ok(await give({}));
+    const { id: asked } = db.get<{ id: string }>(
+      sql`select id from refunds where sale_id = ${bill.deposit} and state = 'pending'`,
+    )!;
+    const admission = testTradingAdmission();
+    const deps = { admission, db, backend, clock, cfg, refundProviderFor: async () => card };
+    try {
+      card.scriptLookups({ kind: "none" });
+      await attestTenderRefund(deps, asked, "failed", { attestedBy: venue.adminId, note: "No" });
+      onAdvance.ok(await give({ cashInstead: true }));
+      onAdvance.ok(await pressClose(venue, venue.cookie, bill.id));
+      card.scriptLookups(null);
+      await recoverCardRefund(deps, asked);
+    } finally {
+      card.scriptLookups(null);
+    }
+    expect(
+      db.all(sql`select applied_amount as applied from refunds where late_refund_of = ${asked}`),
+    ).toEqual([{ applied: 500 }]);
+    return bill;
+  },
+  "refund made in the provider's own app": async () => {
+    const bill = await billWithDeposit();
+    await refundedInApp(bill.paymentId, "5.00");
+    return bill;
+  },
+};
+
+describe.each(Object.entries(WAITING_REFUNDS))(
+  "a bill reopened on the Dashboard while a deposit's %s waits for its correction",
+  (_, arrange) => {
+    it.each([
+      ["Close bill", (id: string) => close(id)],
+      [
+        "Tip",
+        async (id: string) =>
+          press(id, "use-tip", await tipRequest(id, "5.00", { outstanding: "5.00" })),
+      ],
+      ["Cash", (id: string) => payCash(id, "5.00")],
+    ])(
+      "is refused %s, writing nothing, and the till closes it and prints the correction",
+      async (_, pay) => {
+        const { id, deposit } = await arrange();
+        expect((await reopen(id)).status).toBe(204);
+        expect(await onAdvance.balance(id)).toMatchObject({
+          outstanding: "5.00",
+          tipToUse: "5.00",
+        });
+        const before = [written(id), reopeningsOf(id)];
+        const answer = await pay(id);
+        expect.soft([written(id), reopeningsOf(id)]).toEqual(before);
+        expect(answer).toMatchObject({
+          status: 409,
+          json: { code: "bill.changed_since_last_close", params: { workingOrderId: id } },
+        });
+
+        const corrections = () =>
+          box.venue.db.all<{ total: number; prints: number }>(sql`select total,
+          (select count(*) from print_jobs p where p.sale_id = s.id) as prints
+          from sales s where corrects_sale_id = ${deposit} order by s.rowid`);
+        const filed = corrections();
+        onAdvance.ok(await onAdvance.close(id, "print"));
+        expect(await statusOf(box.venue, id)).toBe("settled");
+        expect(corrections()).toEqual([...filed, { total: -500, prints: 1 }]);
+      },
+    );
+  },
+);
 
 describe("what the Dashboard reads of a bill it may reopen", () => {
   it("says whether the bill may be reopened, and who is editing it", async () => {
