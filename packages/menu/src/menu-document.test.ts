@@ -3,7 +3,6 @@ import { columnsFromOverrides } from "./include-folder.js";
 import { storedMenuParts } from "../test/menu-parts.js";
 import type {
   DietaryLabel,
-  DietOverride,
   DocumentMember,
   LiveOffer,
   MenuChange,
@@ -116,7 +115,6 @@ it("serves the document's declarations for a dish, its variant and its extra, re
   await app(async (tx) => {
     const edited = {
       dietaryDeclarations: ["vegetarian" as const],
-      dietOverride: { vegan: "no" as const },
     };
     await updateProduct(tx, f.lemonade, { allergens: { eggs: {} }, ...edited });
     await updateProduct(tx, f.large, { allergens: { fish: {} }, ...edited });
@@ -128,15 +126,11 @@ it("serves the document's declarations for a dish, its variant and its extra, re
     gluten: { kinds: ["oats", "wheat"] },
     milk: {},
   });
-  expect(offer.dietaryDeclarations).toEqual([]);
-  expect(offer.diet!.vegan).toBe("unknown");
-  expect(offer.dietOverride).toBeNull();
   expect(offer.allergens).toEqual({ gluten: { kinds: ["oats", "wheat"] }, milk: {} });
+  expect(offer.dietaryDeclarations).toEqual([]);
   const variant = offer.variants.find((variant) => variant.id === f.large)!;
   expect(variant.allergens).toEqual({ nuts: { kinds: ["walnuts"] } });
   expect(variant.dietaryDeclarations).toEqual([]);
-  expect(variant.diet!.vegan).toBe("unknown");
-  expect(variant.dietOverride).toBeNull();
   const extras = offer.offeredModifiers.find((modifier) => modifier.kind === "extras")!;
   const extra = extras.items.find((extra) => extra.productId === f.extraLemon)!;
   expect(extra.addAllergens).toEqual({ gluten: { kinds: ["barley"] }, sesame: {} });
@@ -212,7 +206,6 @@ describe("declarations in the published document", () => {
       await updateProduct(tx, f.lemonade, {
         allergens: { milk: {} },
         dietaryDeclarations: ["vegan"],
-        dietOverride: { vegetarian: "yes" },
       });
       await updateProduct(tx, f.extraLemon, {
         allergens: { eggs: {} },
@@ -228,13 +221,13 @@ describe("declarations in the published document", () => {
     const offer = document.offers[await app((tx) => offerOf(tx, f.dinner, f.lemonade))]!;
     expect(offer.allergens).toEqual({ milk: {} });
     expect(offer.dietaryDeclarations).toEqual(["vegan"]);
-    expect(offer.dietOverride).toEqual({ vegetarian: "yes" });
-    expect(offer.diet).toEqual({ vegan: "unknown", vegetarian: "yes", contains: [] });
+    expect(offer).not.toHaveProperty("dietOverride");
+    expect(offer).not.toHaveProperty("diet");
     const variant = offer.variants.find((variant) => variant.id === f.large)!;
     expect(variant.allergens).toEqual({ milk: {} });
     expect(variant.dietaryDeclarations).toEqual(["vegan"]);
-    expect(variant.dietOverride).toEqual({ vegetarian: "yes" });
-    expect(variant.diet).toEqual({ vegan: "unknown", vegetarian: "yes", contains: [] });
+    expect(variant).not.toHaveProperty("dietOverride");
+    expect(variant).not.toHaveProperty("diet");
     const extras = offer.offeredModifiers.find((modifier) => modifier.kind === "extras")!;
     const extra = extras.items.find((item) => item.productId === f.extraLemon)!;
     expect(extra.addAllergens).toEqual({ eggs: {} });
@@ -244,13 +237,12 @@ describe("declarations in the published document", () => {
 
   it("serves the published declarations, not the product's", async () => {
     const f = await menusFixture(fx.db);
-    const edit = (allergens: ProductAllergens, dietary: DietaryLabel[], override: DietOverride) =>
+    const edit = (allergens: ProductAllergens, dietary: DietaryLabel[]) =>
       app(async (tx) => {
         for (const id of [f.lemonade, f.large, f.extraLemon])
           await updateProduct(tx, id, {
             allergens,
             dietaryDeclarations: dietary,
-            dietOverride: override,
           });
       });
     const served = async () => {
@@ -271,18 +263,14 @@ describe("declarations in the published document", () => {
     const productDeclarations = (row: LiveOffer | LiveOffer["variants"][number]) => ({
       allergens: row.allergens,
       dietaryDeclarations: row.dietaryDeclarations,
-      dietOverride: row.dietOverride,
-      vegetarian: row.diet!.vegetarian,
     });
 
-    await edit({ milk: {} }, ["vegan"], { vegetarian: "yes" });
+    await edit({ milk: {} }, ["vegan"]);
     await publish(f.dinner);
-    await edit({ fish: {} }, ["halal"], { vegetarian: "no" });
+    await edit({ fish: {} }, ["halal"]);
     const published = {
       allergens: { milk: {} },
       dietaryDeclarations: ["vegan"],
-      dietOverride: { vegetarian: "yes" },
-      vegetarian: "yes",
     };
     expect(await served()).toEqual({
       dish: published,
@@ -294,8 +282,6 @@ describe("declarations in the published document", () => {
     const republished = {
       allergens: { fish: {} },
       dietaryDeclarations: ["halal"],
-      dietOverride: { vegetarian: "no" },
-      vegetarian: "no",
     };
     expect(await served()).toEqual({
       dish: republished,
@@ -759,7 +745,7 @@ describe("menuDocumentHash", () => {
     ],
     [
       "the dish's diet",
-      (tx, f) => updateProduct(tx, f.lemonade, { dietOverride: { vegan: "yes" } }),
+      (tx, f) => updateProduct(tx, f.lemonade, { dietaryDeclarations: ["vegan"] }),
     ],
     [
       "the variant's allergens",
@@ -767,7 +753,7 @@ describe("menuDocumentHash", () => {
     ],
     [
       "the variant's diet",
-      (tx, f) => updateProduct(tx, f.large, { dietOverride: { vegan: "no" } }),
+      (tx, f) => updateProduct(tx, f.large, { dietaryDeclarations: ["halal"] }),
     ],
     [
       "the extra's allergens",
@@ -1041,7 +1027,7 @@ describe("the live-fields digest", () => {
     const before = await fromApply(document);
     for (const [id, change] of [
       [f.lemonade, { allergens: { milk: {} } }],
-      [f.large, { dietOverride: { vegan: "no" } }],
+      [f.large, { dietaryDeclarations: ["halal"] as "halal"[] }],
       [f.extraLemon, { dietaryDeclarations: ["vegan"] as "vegan"[] }],
       [f.lemonade, { allergens: {} }],
       [f.lemonade, { allergens: null }],
@@ -1843,7 +1829,7 @@ describe("diffMenuDocuments", () => {
         description: { en: "Freshly squeezed" },
         image: libraryImageName("cloudy.jpg"),
         allergens: { sulphites: {} },
-        dietOverride: { vegan: "yes" },
+        dietaryDeclarations: ["vegan"],
       });
       await writeMenuVariantPrices(tx, await offerOf(tx, f.dinner, f.lemonade), [
         { variantId: f.large, price: "4.00" },
@@ -1950,7 +1936,7 @@ describe("diffMenuDocuments", () => {
         name: "Huge",
         image: libraryImageName("huge.jpg"),
         allergens: { sulphites: {} },
-        dietOverride: { vegan: "no" },
+        dietaryDeclarations: ["halal"],
       }),
     );
     expect(changeBodies(diffMenuDocuments(live, await build(f.dinner)))).toEqual([

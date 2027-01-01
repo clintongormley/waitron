@@ -129,8 +129,7 @@ async function storedVariants(parentId: string) {
   const { rows } = await suite.db.execute<Record<string, unknown>>(sql`
     select id, parent_id, variant_order, active, available, ordering, unit_price,
       unit_id, dietary_declarations, description, category_id,
-      course_id, image, allergens,
-      diet_override
+      course_id, image, allergens
     from products where parent_id = ${parentId} order by variant_order`);
   return rows;
 }
@@ -144,7 +143,6 @@ const INHERITING = {
   course_id: null,
   image: null,
   allergens: null,
-  diet_override: null,
 };
 
 describe("setProductVariants stores each variant as a product under its parent", () => {

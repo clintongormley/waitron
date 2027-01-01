@@ -136,16 +136,14 @@ it("retrieves held product, variant and extra declarations outside current offer
     await updateProduct(tx, parentId, {
       allergens: null,
       dietaryDeclarations: ["vegan"],
-      dietOverride: { vegan: "yes" },
       unitPrice: "99.00",
     });
     await updateProduct(tx, plainId, {
       allergens: null,
       dietaryDeclarations: ["vegan"],
-      dietOverride: { vegan: "yes" },
       unitPrice: "99.00",
     });
-    await updateProduct(tx, variantId, { allergens: { eggs: {} }, dietOverride: { vegan: "no" } });
+    await updateProduct(tx, variantId, { allergens: { eggs: {} }, dietaryDeclarations: ["halal"] });
     await updateProduct(tx, extraId, { allergens: {}, dietaryDeclarations: ["vegan"] });
     for (const member of await tx
       .select()
@@ -160,16 +158,12 @@ it("retrieves held product, variant and extra declarations outside current offer
     unitPrice: "2.00",
     allergens: { milk: {} },
     dietaryDeclarations: ["vegetarian"],
-    dietOverride: null,
-    diet: { vegan: "unknown" },
   });
   expect(held.lines[1]!.product).toMatchObject({
     name: "Burger",
     unitPrice: "15.00",
     allergens: { milk: {} },
     dietaryDeclarations: ["vegetarian"],
-    dietOverride: null,
-    diet: { vegan: "unknown" },
   });
   expect(held.lines[0]!.extras).toMatchObject([
     {

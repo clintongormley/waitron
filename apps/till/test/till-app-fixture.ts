@@ -139,8 +139,6 @@ export function fixtureOffers(
     unit: productUnit(product),
     category: product.category ?? "Other",
     allergens: product.allergens,
-    diet: product.diet ?? null,
-    dietOverride: product.dietOverride ?? null,
     // The source `TillProduct` types the declarations looser than the offer's wire shape (plain
     // `string[]`), so the fixture narrows them — the fixtures only ever supply real labels.
     dietaryDeclarations: (product.dietaryDeclarations ??
@@ -171,8 +169,6 @@ export function fixtureOffers(
         pricingUnit: pricingUnitOf(productUnit(product).hardwareUnit),
         category: product.category ?? "Other",
         allergens: product.allergens,
-        diet: product.diet ?? null,
-        dietOverride: product.dietOverride ?? null,
         dietaryDeclarations: (product.dietaryDeclarations ??
           []) as ZoneOffers["offers"][number]["dietaryDeclarations"],
         courseId: product.courseId ?? null,

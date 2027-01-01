@@ -9,7 +9,7 @@ import { page, userEvent } from "vitest/browser";
 import { applyTokens, currentContentLanguages } from "@waitron/ui";
 import indexHtml from "../index.html?raw";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { DEFAULT_HOME_ORDER, UNDECLARED_DIET } from "@waitron/shared";
+import { DEFAULT_HOME_ORDER } from "@waitron/shared";
 import {
   chooseCounterInvoice,
   openAllZones,
@@ -807,8 +807,6 @@ describe("till-app", () => {
           pricingUnit: "each",
           category: "Cocktail",
           allergens: null,
-          diet: null,
-          dietOverride: null,
           courseId: null,
           available: true,
           offeredModifiers: [],
@@ -826,8 +824,6 @@ describe("till-app", () => {
           pricingUnit: "each",
           category: "Cocktail",
           allergens: null,
-          diet: null,
-          dietOverride: null,
           courseId: null,
           available: true,
           offeredModifiers: [],
@@ -3766,7 +3762,6 @@ describe("remembered dietary filters", () => {
     menuItemId: "menu-item-salad",
     name: "Salad",
     customerName: { es: "Salad for guests" },
-    diet: UNDECLARED_DIET,
     dietaryDeclarations: ["vegan"],
   };
   const mixed: TillProduct = {
@@ -3775,7 +3770,6 @@ describe("remembered dietary filters", () => {
     menuItemId: "menu-item-mixed",
     name: "Mixed sandwich",
     customerName: { es: "Mixed sandwich for guests" },
-    diet: UNDECLARED_DIET,
     dietaryDeclarations: [],
   };
   const listDefaultZoneOffers = () =>

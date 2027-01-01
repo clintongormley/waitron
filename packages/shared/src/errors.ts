@@ -119,12 +119,6 @@ export interface ErrorParams {
   "allergen.invalid_kind": { code: string };
   /** A direct dietary declaration is not one of the supported suitability labels. */
   "diet.declaration_invalid": Record<string, never>;
-  /** A supplied contains-tag, or a contains list, is not valid. */
-  "diet.invalid_contains_tag": { tag: string };
-  /** A supplied diet label (`vegan`/`vegetarian`/…) is not an accepted value for `field`. */
-  "diet.invalid_label": { field: string; value: string };
-  /** A diet override both adds and removes the same contains-tag — a contradiction. */
-  "diet.add_remove_conflict": { tag: string };
   /** `value`, a date handed to `caller` or an entry's date in the rates it was handed, is not a
    * `YYYY-MM-DD` calendar date. */
   "vat_rate.date_invalid": { caller: "rateOn"; value: string };

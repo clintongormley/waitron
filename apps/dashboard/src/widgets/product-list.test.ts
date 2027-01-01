@@ -220,8 +220,6 @@ function product(
     available: true,
     ordering: "public",
     allergens: null,
-    diet: { vegan: "unknown", vegetarian: "unknown", contains: [] },
-    dietOverride: null,
     image: null,
     color: null,
     courseId: null,
@@ -7320,11 +7318,12 @@ describe("product-list filters (A463)", () => {
   it("filters and displays only declared dietary labels", async () => {
     showColumns("dietary");
     setLocale("en");
+    const legacy = { ...product({ id: "c-empty", name: "C" }), dietOverride: { halal: "yes" } };
     const { el } = await mountWidget<ProductList>("dashboard-product-list", {
       products: [
         product({ id: "a-declared", name: "A", dietaryDeclarations: ["vegan"] }),
         product({ id: "b-declared", name: "B", dietaryDeclarations: ["halal"] }),
-        { ...product({ id: "c-empty", name: "C" }), dietOverride: { halal: "yes" } },
+        legacy,
         product({ id: "d-nothing", name: "D" }),
       ],
     });

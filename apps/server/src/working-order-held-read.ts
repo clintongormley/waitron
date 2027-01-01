@@ -218,8 +218,6 @@ export type HeldMenuLine = {
     menuId: string;
     menuName: string;
     dietaryDeclarations: DietaryLabel[];
-    diet: unknown;
-    dietOverride: unknown;
   };
 };
 /** List the staff's open bills, a party's bill and lineless ones included. */
@@ -457,7 +455,6 @@ async function readBasketOrder(tx: Transaction, id: string, which: SQL): Promise
     return productDeclarationValues({
       allergens: saved?.allergens ?? null,
       dietaryDeclarations: saved?.dietaryDeclarations ?? [],
-      dietOverride: null,
     });
   };
 

@@ -333,15 +333,13 @@ function partsRepriced(line: OrderLine, adopted: OrderLine, lineNo: number): Cha
 
 const NOT_REVIEWED = {
   allergens: null,
-  diet: undefined,
-  dietOverride: undefined,
   dietaryDeclarations: undefined,
 } satisfies Partial<TillProduct>;
 
 /** `product` claiming nothing of its own allergens and diet. */
-export function notReviewed<
-  T extends Pick<TillProduct, "allergens" | "diet" | "dietOverride" | "dietaryDeclarations">,
->(product: T): T {
+export function notReviewed<T extends Pick<TillProduct, "allergens" | "dietaryDeclarations">>(
+  product: T,
+): T {
   return { ...product, ...NOT_REVIEWED };
 }
 
@@ -393,12 +391,8 @@ export function refreshProductDeclarations(
     product.variantId === undefined || product.variantId === live.variantId
       ? live
       : live.variants?.find((variant) => variant.id === product.variantId);
-  const declarations = (
-    source: Pick<TillProduct, "allergens" | "diet" | "dietOverride" | "dietaryDeclarations">,
-  ) => ({
+  const declarations = (source: Pick<TillProduct, "allergens" | "dietaryDeclarations">) => ({
     allergens: source.allergens,
-    diet: source.diet,
-    dietOverride: source.dietOverride,
     dietaryDeclarations: source.dietaryDeclarations,
   });
   const modifiers = <T extends NonNullable<TillProduct["offeredModifiers"]>[number]>(

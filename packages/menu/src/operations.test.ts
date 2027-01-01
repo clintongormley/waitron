@@ -27,13 +27,7 @@ import type { Transaction } from "@waitron/db";
 import { priceBasket } from "./pricing.js";
 import type { PriceableProduct } from "./pricing.js";
 import type { PricingUnit } from "@waitron/shared";
-import {
-  overlayDietProfile,
-  UNDECLARED_DIET,
-  type DietOverride,
-  customerPresentationText,
-  type DatedRate,
-} from "@waitron/shared";
+import { customerPresentationText, type DatedRate } from "@waitron/shared";
 import { effectiveProductColumns, parentJoin, parentProducts } from "./variant-fallback.js";
 import { deleteProducts } from "./delete.js";
 import { readDefaultMenuId } from "./operations.js";
@@ -952,7 +946,7 @@ describe("menu operations", () => {
     });
   });
 
-  it("listAvailableProducts carries the diet profile", async () => {
+  it("listAvailableProducts carries declared labels", async () => {
     await asVenue(async (tx) => {
       const cat = await createMenu(tx, { name: "Deli" });
       await createProduct(tx, {
@@ -960,14 +954,15 @@ describe("menu operations", () => {
         name: "falafel wrap",
         unitId: eachUnitId,
         unitPrice: "6.00",
-        dietOverride: { vegan: "no", halal: "yes", addContains: ["meat"] },
+        dietaryDeclarations: ["halal"],
       });
 
       await assignMenuToVenue(tx, cat.id);
       const [available] = (await listAvailableProducts(tx)).products;
 
-      expect(available!.diet).toMatchObject({ vegan: "no", halal: "yes", contains: ["meat"] });
-      expect(available!.dietOverride).toEqual({ vegan: "no", halal: "yes", addContains: ["meat"] });
+      expect(available!.dietaryDeclarations).toEqual(["halal"]);
+      expect(available).not.toHaveProperty("diet");
+      expect(available).not.toHaveProperty("dietOverride");
     });
   });
 
@@ -985,30 +980,6 @@ describe("menu operations", () => {
     expect(result.allergens).toEqual({ gluten: { kinds: ["wheat" as const] } });
   });
 
-  // The management read exposes the staff diet OVERRIDE distinctly from the published `diet`, so
-  // the dashboard's editor can seed its controls from the manual value. No override reads `null`.
-  it("exposes diet_override on the management product read", async () => {
-    const [withOverride, without] = await withTransaction(fx.db, async (tx) => {
-      const forced = await createProduct(tx, {
-        categoryId: null,
-        name: "falafel",
-        unitId: eachUnitId,
-        unitPrice: "4.00",
-        dietOverride: { vegan: "no", halal: "yes", addContains: ["meat"] },
-      });
-      const plain = await createProduct(tx, {
-        categoryId: null,
-        name: "plain",
-        unitId: eachUnitId,
-        unitPrice: "1.00",
-      });
-      const rows = await listProducts(tx, new Date());
-      return [rows.find((p) => p.id === forced.id)!, rows.find((p) => p.id === plain.id)!];
-    });
-    expect(withOverride.dietOverride).toEqual({ vegan: "no", halal: "yes", addContains: ["meat"] });
-    expect(without.dietOverride).toBeNull();
-  });
-
   // A caller-supplied id that names no product is a SILENT no-op, as for every other patch field.
   it("updateProduct with allergens on a nonexistent id does not throw and affects no row", async () => {
     await asVenue(async (tx) => {
@@ -1019,88 +990,6 @@ describe("menu operations", () => {
       // No row was created or altered: the menu stays empty.
       expect(await listProducts(tx, new Date())).toEqual([]);
     });
-  });
-
-  const readDiet = async (tx: Transaction, id: string) =>
-    (await listProducts(tx, new Date()))
-      .filter((row) => row.id === id)
-      .map((row) => ({ diet: row.diet, override: row.dietOverride }));
-
-  it("createProduct with no override publishes an unknown (cautious) diet profile", async () => {
-    const [row] = await asVenue(async (tx) => {
-      const p = await createProduct(tx, {
-        categoryId: null,
-        name: "plain",
-        unitId: eachUnitId,
-        unitPrice: "1.00",
-      });
-      return readDiet(tx, p.id);
-    });
-    expect(row!.diet).toEqual({ vegan: "unknown", vegetarian: "unknown", contains: [] });
-    expect(row!.override).toBeNull();
-  });
-
-  // The override is stored AND folded into the published profile at create — halal/kosher live only in
-  // the override, so they surface on `diet` straight away.
-  it("createProduct persists dietOverride and folds it into published diet", async () => {
-    const [row] = await asVenue(async (tx) => {
-      const p = await createProduct(tx, {
-        categoryId: null,
-        name: "falafel",
-        unitId: eachUnitId,
-        unitPrice: "4.00",
-        dietOverride: { vegan: "no", halal: "yes", addContains: ["meat"] },
-      });
-      return readDiet(tx, p.id);
-    });
-    expect(row!.override).toEqual({ vegan: "no", halal: "yes", addContains: ["meat"] });
-    expect(row!.diet).toMatchObject({ vegan: "no", halal: "yes", contains: ["meat"] });
-  });
-
-  it("createProduct rejects a diet override that both adds and removes a contains-tag", async () => {
-    await asVenue(async (tx) => {
-      await expect(
-        createProduct(tx, {
-          categoryId: null,
-          name: "x",
-          unitId: eachUnitId,
-          unitPrice: "1.00",
-          dietOverride: { addContains: ["fish"], removeContains: ["fish"] },
-        }),
-      ).rejects.toMatchObject({ code: "diet.add_remove_conflict" });
-    });
-  });
-
-  it("updateProduct rejects a conflicting diet override", async () => {
-    await asVenue(async (tx) => {
-      const p = await createProduct(tx, {
-        categoryId: null,
-        name: "x",
-        unitId: eachUnitId,
-        unitPrice: "1.00",
-      });
-      await expect(
-        updateProduct(tx, p.id, {
-          dietOverride: { addContains: ["meat"], removeContains: ["meat"] },
-        }),
-      ).rejects.toMatchObject({ code: "diet.add_remove_conflict" });
-    });
-  });
-
-  // An unrelated edit (no dietOverride key) must NOT disturb the published diet profile.
-  it("updateProduct without a dietOverride key leaves diet untouched", async () => {
-    const [row] = await asVenue(async (tx) => {
-      const p = await createProduct(tx, {
-        categoryId: null,
-        name: "x",
-        unitId: eachUnitId,
-        unitPrice: "1.00",
-        dietOverride: { vegan: "no" },
-      });
-      await updateProduct(tx, p.id, { unitPrice: "2.00" });
-      return readDiet(tx, p.id);
-    });
-    expect(row!.diet).toMatchObject({ vegan: "no" });
   });
 
   it("renaming a menu writes one row", async () => {
@@ -1359,8 +1248,6 @@ describe("menu operations", () => {
       unitPrice: "1.50",
       category: null,
       allergens: null,
-      diet: null,
-      dietOverride: null,
       dietaryDeclarations: [],
       courseId: null,
       offeredModifiers: [],
@@ -1684,9 +1571,8 @@ describe("menu offers nest a product's variants", () => {
   });
 });
 
-describe("a variant's published allergens and diet", () => {
+describe("a variant's published allergens", () => {
   const PARENT_MANUAL = { nuts: { kinds: ["almonds" as const] } };
-  const PARENT_DIET_OVERRIDE = { halal: "yes" as const };
   let parentId: string;
   let variantId: string;
   const run = <T>(fn: (tx: Transaction) => Promise<T>): Promise<T> => withTransaction(fx.db, fn);
@@ -1708,7 +1594,6 @@ describe("a variant's published allergens and diet", () => {
         pricingUnit: "each",
         unitPrice: "3.00",
         allergens: PARENT_MANUAL,
-        dietOverride: PARENT_DIET_OVERRIDE,
       });
       const [variant, bare] = await setProductVariants(
         tx,
@@ -1725,55 +1610,37 @@ describe("a variant's published allergens and diet", () => {
       const [row] = await tx
         .select({
           allergens: products.allergens,
-          dietOverride: products.dietOverride,
           effectiveAllergens: effectiveProductColumns.allergens,
-          effectiveDietOverride: effectiveProductColumns.dietOverride,
         })
         .from(products)
         .leftJoin(parentProducts, parentJoin)
         .where(eq(products.id, id));
-      const { effectiveDietOverride, ...own } = row!;
-      return {
-        ...own,
-        effectiveDiet: overlayDietProfile(
-          UNDECLARED_DIET,
-          effectiveDietOverride as DietOverride | null,
-        ),
-      };
+      return row!;
     });
 
-  it("a parent's change leaves a variant's own declaration and override as they are", async () => {
+  it("a parent's change leaves a variant's own declaration as it is", async () => {
     await run(async (tx) => {
       await updateProduct(tx, variantId, {
         allergens: { milk: {} },
-        dietOverride: { kosher: "yes" },
       });
       await updateProduct(tx, parentId, {
         allergens: { sesame: {} },
-        dietOverride: { vegan: "yes" },
       });
     });
-    const diet = { vegan: "unknown", vegetarian: "unknown", contains: [], kosher: "yes" };
     expect(await published(variantId)).toEqual({
       allergens: { milk: {} },
-      dietOverride: { kosher: "yes" },
       effectiveAllergens: { milk: {} },
-      effectiveDiet: diet,
     });
   });
 
-  it("stores both blank when all four overlays are blank, so the parent's are read", async () => {
+  it("reads the parent's allergens when the variant's are blank", async () => {
     const parent = await published(parentId);
     await run(async (tx) => {
-      await updateProduct(tx, variantId, { allergens: null, dietOverride: null });
       await updateProduct(tx, variantId, { allergens: null });
-      await updateProduct(tx, variantId, { dietOverride: null });
     });
     expect(await published(variantId)).toEqual({
       allergens: null,
-      dietOverride: null,
       effectiveAllergens: parent.allergens,
-      effectiveDiet: parent.effectiveDiet,
     });
     expect(parent.allergens).toEqual({
       nuts: { kinds: ["almonds" as const] },

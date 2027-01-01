@@ -2,7 +2,6 @@ import type { HardwareUnit } from "../hardware-unit.js";
 import type { CombinedOffer } from "./menu-combine-types.js";
 import type { OptionLabel } from "./modifier-list-types.js";
 import type { ProductAllergens } from "./allergens.js";
-import type { DietOverride, DietProfile } from "./dietary.js";
 import type { DietaryLabel } from "./dietary-declarations.js";
 import type { PricingUnit } from "./pricing-unit.js";
 import type { ProductOrdering } from "./product-ordering.js";
@@ -34,8 +33,6 @@ export interface MenuOffer extends MenuItem {
   unit: SellableUnit;
   category: string | null;
   allergens: ProductAllergens | null;
-  diet: DietProfile | null;
-  dietOverride: DietOverride | null;
   dietaryDeclarations: DietaryLabel[];
   courseId: string | null;
   /** The ordered extras and options lists this OFFER puts in front of a diner — see
@@ -65,8 +62,6 @@ export interface MenuOfferVariant {
   pricingUnit: PricingUnit;
   category: string | null;
   allergens: ProductAllergens | null;
-  diet: DietProfile | null;
-  dietOverride: DietOverride | null;
   dietaryDeclarations: DietaryLabel[];
   courseId: string | null;
 }
@@ -113,8 +108,6 @@ export interface AvailableProduct {
   unitPrice: string;
   category: string | null;
   allergens: ProductAllergens | null;
-  diet: DietProfile | null;
-  dietOverride: DietOverride | null;
   dietaryDeclarations: DietaryLabel[];
   /** The product's DEFAULT kitchen course (`products.course_id`), or null when it has none. Not part
    * of the priceable projection, so it is dropped when a row is resolved into a `PriceableProduct`. */

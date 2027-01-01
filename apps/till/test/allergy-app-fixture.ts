@@ -52,8 +52,6 @@ export function offer(id: string, name: string, courseId: string | null = null):
     unit,
     category: null,
     allergens: null,
-    diet: null,
-    dietOverride: null,
     dietaryDeclarations: [],
     courseId,
     offeredModifiers: [],

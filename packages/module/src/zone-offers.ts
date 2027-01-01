@@ -43,8 +43,6 @@ export interface ZoneMenuOffer {
   };
   readonly category: string | null;
   readonly allergens: Readonly<AllergenMap> | null;
-  readonly diet: unknown;
-  readonly dietOverride: unknown;
   readonly dietaryDeclarations: readonly string[];
   /** The product's Active variants, each with its RESOLVED `unitPrice`, this menu's stored
    * `menuPrice` override, `available` (Active and Available), and its EFFECTIVE inherited values —
@@ -252,7 +250,5 @@ export interface ZoneMenuOfferVariant {
   readonly category: string | null;
   readonly courseId: string | null;
   readonly allergens: ZoneMenuOffer["allergens"];
-  readonly diet: unknown;
-  readonly dietOverride: unknown;
   readonly dietaryDeclarations: readonly string[];
 }

@@ -64,8 +64,6 @@ const offerOf = (dish: typeof product) => ({
   pricingUnit: "each",
   category: "Other",
   allergens: null,
-  diet: null,
-  dietOverride: null,
   courseId: null,
   offeredModifiers: [],
   variants: [],

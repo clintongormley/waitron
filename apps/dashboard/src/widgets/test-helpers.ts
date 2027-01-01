@@ -489,8 +489,6 @@ function frozenOffer(
       hardwareUnit: null,
     },
     allergens: null,
-    diet: null,
-    dietOverride: null,
     dietaryDeclarations: [],
     image: null,
     description: null,

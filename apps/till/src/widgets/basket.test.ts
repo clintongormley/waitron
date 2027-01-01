@@ -890,7 +890,6 @@ describe("till-basket", () => {
     name: "Steak",
     customerName: { es: "Steak for the customer" },
     unitPrice: "18.00",
-    diet: { vegan: "no", vegetarian: "no", contains: ["meat"] },
   };
   const seabass: TillProduct = {
     ...coffee,
@@ -898,7 +897,6 @@ describe("till-basket", () => {
     name: "Sea bass",
     customerName: { es: "Sea bass for the customer" },
     unitPrice: "16.00",
-    diet: { vegan: "no", vegetarian: "no", contains: ["fish"] },
   };
 
   it("shows a Note affordance on EVERY line, including a plain no-modifier fast-added product", async () => {

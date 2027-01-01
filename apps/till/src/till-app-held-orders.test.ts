@@ -100,8 +100,6 @@ const terraceSoup: TillProduct = {
   allergens: null,
   menuId: "cat-default",
   menuName: "Carta",
-  diet: null,
-  dietOverride: null,
   courseId: null,
 };
 const terraceOrder = (): HeldOrder =>
@@ -2299,8 +2297,6 @@ describe("till-app", () => {
       allergens: null,
       menuId: "menu-winter",
       menuName: "Winter menu",
-      diet: null,
-      dietOverride: null,
       courseId: null,
     };
     const { el } = await mountApp({

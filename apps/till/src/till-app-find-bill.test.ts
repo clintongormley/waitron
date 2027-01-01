@@ -3187,8 +3187,6 @@ describe("a held counter line whose variant has sold out since it was held", () 
       pricingUnit: "each" as const,
       category: offer.category,
       allergens: offer.allergens,
-      diet: offer.diet,
-      dietOverride: offer.dietOverride,
       dietaryDeclarations: offer.dietaryDeclarations,
       courseId: offer.courseId,
     });

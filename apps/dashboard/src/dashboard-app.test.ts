@@ -1712,8 +1712,6 @@ describe("dashboard-app", () => {
     available: true,
     ordering: "public",
     allergens: null,
-    diet: { vegan: "unknown", vegetarian: "unknown", contains: [] },
-    dietOverride: null,
 
     image: null,
     color: null,
@@ -12410,8 +12408,6 @@ describe("the Products screen in the shell", () => {
     available: true,
     ordering: "public",
     allergens: null,
-    diet: { vegan: "unknown", vegetarian: "unknown", contains: [] },
-    dietOverride: null,
 
     image: null,
     variants: [],

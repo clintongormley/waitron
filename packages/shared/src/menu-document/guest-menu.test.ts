@@ -27,8 +27,6 @@ const offer: FrozenOffer = {
   grossPrice: "99.00",
   unit,
   allergens: null,
-  diet: null,
-  dietOverride: null,
   dietaryDeclarations: [],
   description: { en: "Hot soup" },
   image: "private.jpg",

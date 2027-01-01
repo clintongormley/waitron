@@ -2,7 +2,6 @@ import { transferMenuLabel } from "./counter-transfer-menu.js";
 import { pastEarlyPress, usePressClock } from "../widgets/early-press.test-helpers.js";
 import { point, pointer } from "./till-table-order-screen.drag.test-helpers.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { UNDECLARED_DIET } from "@waitron/shared";
 import { commands, page, userEvent } from "vitest/browser";
 import { TillShell } from "../widgets/till-shell.js";
 import {
@@ -1408,7 +1407,6 @@ describe("till-counter-screen", () => {
     id: "vegan",
     name: "Salad",
     customerName: { es: "House salad" },
-    diet: UNDECLARED_DIET,
     dietaryDeclarations: ["vegan"],
   };
   const meatDish: TillProduct = {
@@ -1416,7 +1414,6 @@ describe("till-counter-screen", () => {
     id: "meat",
     name: "Chop",
     customerName: { es: "Pork chop" },
-    diet: UNDECLARED_DIET,
     dietaryDeclarations: ["no_fish"],
   };
 

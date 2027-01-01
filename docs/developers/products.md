@@ -72,8 +72,7 @@ null. It refuses a variant that stores its own category or colour. The refusal i
 
 You store one allergen declaration. Saving sorts cereal and nut kinds and removes repeats;
 `null` means you have not reviewed it, while `{}` means you reviewed it and declared none.
-The diet profile is calculated when read from the declared override over unknown vegan and
-vegetarian values; it is not stored separately (`overlayDietProfile`). Deleting products, menus and photos
+The product’s diet labels come from `dietaryDeclarations`. Deleting products, menus and photos
 writes no deletion entry in `activity_log`. The staff personal-data download and the old box’s data workbook
 still include earlier activity while the box keeps it (`apps/server/src/personal-data-staff-actions.ts`
 and `apps/server/src/old-box-data-since.ts`).

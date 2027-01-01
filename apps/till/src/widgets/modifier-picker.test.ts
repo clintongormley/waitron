@@ -1013,8 +1013,6 @@ describe("till-modifier-picker", () => {
       pricingUnit: "weight" as const,
       category: `${id} category`,
       allergens: { sulphites: {} },
-      diet: { vegan: "yes" as const, vegetarian: "yes" as const, contains: [] },
-      dietOverride: { vegan: "yes" as const },
       dietaryDeclarations: ["vegan"],
       courseId: `${id} course`,
     });
@@ -1180,8 +1178,6 @@ describe("till-modifier-picker", () => {
         pricingUnit: "weight",
         category: "125 ml category",
         allergens: { sulphites: {} },
-        diet: chosen.diet,
-        dietOverride: chosen.dietOverride,
         dietaryDeclarations: ["vegan"],
         courseId: "125 ml course",
       });

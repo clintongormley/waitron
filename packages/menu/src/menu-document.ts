@@ -1104,7 +1104,7 @@ const PRODUCT_FACTS: readonly [ProductChangeField, readonly string[]][] = [
   ["image", ["image"]],
   ["unit", ["unit", "pricingUnit"]],
   ["allergens", ["allergens"]],
-  ["diet", ["diet", "dietOverride", "dietaryDeclarations"]],
+  ["diet", ["dietaryDeclarations"]],
 ];
 
 const EXTRA_FACTS: readonly [ProductChangeField, readonly string[]][] = [

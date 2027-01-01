@@ -113,11 +113,11 @@ describe("menu — menu, taxonomy and priced items", () => {
     expect(col).toEqual({ name: "allergens", notnull: 0 });
   });
 
-  it("products carries only the nullable diet override", async () => {
+  it("product rows store no separate diet answers", async () => {
     const cols = (await columnsOf(db, "products"))
       .filter((c) => ["diet_override", "diet"].includes(c.name))
       .sort((a, b) => a.name.localeCompare(b.name));
-    expect(cols).toEqual([{ name: "diet_override", notnull: 0 }]);
+    expect(cols).toEqual([]);
   });
 
   it("products carries a nullable image text column", async () => {

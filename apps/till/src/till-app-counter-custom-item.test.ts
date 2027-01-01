@@ -2749,8 +2749,6 @@ function tostadaOffer(): TillMenuOffer {
     },
     category: null,
     allergens: null,
-    diet: null,
-    dietOverride: null,
     dietaryDeclarations: [],
     courseId: null,
     offeredModifiers: [],

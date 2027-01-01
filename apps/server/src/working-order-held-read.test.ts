@@ -313,7 +313,6 @@ it("retrieves a held variant's published declarations, never an unpublished prod
       await updateProduct(tx, productId, {
         allergens: { fish: {} },
         dietaryDeclarations: ["kosher"],
-        dietOverride: { vegan: "yes" },
       });
   });
   const declared = async () =>
@@ -321,11 +320,10 @@ it("retrieves a held variant's published declarations, never an unpublished prod
       variantId,
       product!.allergens,
       product!.dietaryDeclarations,
-      product!.dietOverride,
     ]);
   expect(await declared()).toEqual([
-    [wine.wine125, { sulphites: {} }, ["vegan"], null],
-    [wine.wine175, { gluten: { kinds: ["wheat"] } }, ["halal"], null],
+    [wine.wine125, { sulphites: {} }, ["vegan"]],
+    [wine.wine175, { gluten: { kinds: ["wheat"] } }, ["halal"]],
   ]);
 
   await db
@@ -333,8 +331,8 @@ it("retrieves a held variant's published declarations, never an unpublished prod
     .set({ menuVersionId: null })
     .where(eq(workingOrderLines.workingOrderId, id));
   expect(await declared()).toEqual([
-    [wine.wine125, null, [], null],
-    [wine.wine175, null, [], null],
+    [wine.wine125, null, []],
+    [wine.wine175, null, []],
   ]);
 });
 // An options answer is frozen onto a dish that declares milk + vegan. The dish's own allergens and its

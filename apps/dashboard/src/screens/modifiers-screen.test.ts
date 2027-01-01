@@ -85,8 +85,6 @@ function product(overrides: Partial<Product> = {}): Product {
     available: true,
     ordering: "not_sold_separately",
     allergens: null,
-    diet: { vegan: "unknown", vegetarian: "unknown", contains: [] },
-    dietOverride: null,
     image: null,
     color: null,
     variants: [],

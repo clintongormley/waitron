@@ -17,14 +17,7 @@ import type { TillSentOrders } from "../widgets/sent-orders.js";
 import { openSentDish, sentPanelFor } from "./till-table-order-screen.sent.test-helpers.js";
 import { sentFacts } from "../../test/open-sent-row.js";
 import { moveChoiceText, moveSheetShown } from "./draft-move.test-helpers.js";
-import {
-  decimal,
-  divideDecimal,
-  multiplyDecimal,
-  formatMoney,
-  grossOf,
-  UNDECLARED_DIET,
-} from "@waitron/shared";
+import { decimal, divideDecimal, multiplyDecimal, formatMoney, grossOf } from "@waitron/shared";
 import {
   choiceSelected,
   cleanupWidgets,
@@ -492,7 +485,6 @@ describe("till-table-order-screen", () => {
       menuItemId: "menu-item-vegan",
       name: "Salad",
       customerName: { es: "Salad for the customer" },
-      diet: UNDECLARED_DIET,
       dietaryDeclarations: ["vegan"],
     };
     const meatDish: TillProduct = {
@@ -501,7 +493,6 @@ describe("till-table-order-screen", () => {
       menuItemId: "menu-item-meat",
       name: "Chop",
       customerName: { es: "Chop for the customer" },
-      diet: UNDECLARED_DIET,
       dietaryDeclarations: ["no_fish"],
     };
     const { el } = await mount({ products: [veganDish, meatDish] });
@@ -5659,12 +5650,10 @@ describe("till-table-order-screen", () => {
     it("A461 table-order forwards unfiltered served offers through both menu diet results", async () => {
       const veganFood: TillProduct = {
         ...sandwich,
-        diet: UNDECLARED_DIET,
         dietaryDeclarations: ["vegan"],
       };
       const meatDrink: TillProduct = {
         ...ciderProduct,
-        diet: UNDECLARED_DIET,
         dietaryDeclarations: ["no_fish"],
       };
       const { el } = await mount({
@@ -5680,7 +5669,6 @@ describe("till-table-order-screen", () => {
     it("hands the browser the selected menu's products before the diet lens as well as after", async () => {
       const veganCider: TillProduct = {
         ...ciderProduct,
-        diet: UNDECLARED_DIET,
         dietaryDeclarations: ["vegan"],
       };
       const croquetteProduct: TillProduct = {
@@ -5688,7 +5676,6 @@ describe("till-table-order-screen", () => {
         id: "croquette",
         menuItemId: "menu-item-croquette",
         name: "Croquette",
-        diet: UNDECLARED_DIET,
         dietaryDeclarations: ["no_fish"],
       };
       const { el } = await mount({
@@ -5758,7 +5745,6 @@ describe("till-table-order-screen", () => {
       it("leaves a product the diet lens rejects out of another menu's group", async () => {
         const veganCider: TillProduct = {
           ...ciderProduct,
-          diet: UNDECLARED_DIET,
           dietaryDeclarations: ["vegan"],
         };
         const croquetteProduct: TillProduct = {
@@ -5766,7 +5752,6 @@ describe("till-table-order-screen", () => {
           id: "croquette",
           menuItemId: "menu-item-croquette",
           name: "Croquette",
-          diet: UNDECLARED_DIET,
           dietaryDeclarations: ["no_fish"],
         };
         const { el } = await mount({

@@ -345,17 +345,14 @@ it("reads a variant, an extra and a set-menu dish, with the frozen values whole"
     await updateProduct(tx, f.lemonade, {
       allergens: { milk: {} },
       dietaryDeclarations: ["vegetarian"],
-      dietOverride: { vegetarian: "yes" },
     });
     await updateProduct(tx, f.large, {
       allergens: { nuts: { kinds: ["walnuts"] } },
       dietaryDeclarations: ["vegan"],
-      dietOverride: { vegan: "no" },
     });
     await updateProduct(tx, f.extraLemon, {
       allergens: { eggs: {} },
       dietaryDeclarations: ["vegan"],
-      dietOverride: { vegan: "yes" },
     });
   });
   const { menuId: daily } = await placeSetMenu();
@@ -367,17 +364,14 @@ it("reads a variant, an extra and a set-menu dish, with the frozen values whole"
   const pickedExtra = await lemonLine(v1, daily);
   const lemonade = productDeclarationValues({
     allergens: { milk: {} },
-    dietOverride: { vegetarian: "yes" },
     dietaryDeclarations: ["vegetarian"],
   });
   const large = productDeclarationValues({
     allergens: { nuts: { kinds: ["walnuts"] } },
-    dietOverride: { vegan: "no" },
     dietaryDeclarations: ["vegan"],
   });
   const lemon = productDeclarationValues({
     allergens: { eggs: {} },
-    dietOverride: null,
     dietaryDeclarations: ["vegan", "vegetarian", "no_meat", "no_fish"],
   });
   expect(await read(dish, variant, extra, picked, pickedExtra)).toEqual(

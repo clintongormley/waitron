@@ -74,8 +74,6 @@ function offer(
     unit,
     category: null,
     allergens: null,
-    diet: null,
-    dietOverride: null,
     dietaryDeclarations: [],
     courseId: null,
     offeredModifiers: [],
@@ -3031,7 +3029,6 @@ it.each([
         name: "Renamed",
         allergens: { eggs: {} },
         dietaryDeclarations: ["halal"],
-        diet: { vegan: "no", vegetarian: "yes", contains: [] },
       }),
       burgerOffer(),
     ]);
@@ -3046,7 +3043,6 @@ it.each([
       ...(adopted ? { name: "Renamed", menuVersionId: "v2" } : {}),
       allergens: { eggs: {} },
       dietaryDeclarations: ["halal"],
-      diet: { vegan: "no", vegetarian: "yes", contains: [] },
     });
     expect(line.note).toBe("Keep cold");
     expect(store.lastAdded).toBe(last);

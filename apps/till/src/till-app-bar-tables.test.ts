@@ -65,8 +65,6 @@ function offer(id: string, name: string, courseId: string | null = null): TillMe
     unit,
     category: null,
     allergens: null,
-    diet: null,
-    dietOverride: null,
     dietaryDeclarations: [],
     courseId,
     offeredModifiers: [],

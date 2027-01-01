@@ -39,8 +39,6 @@ function offer(overrides: Partial<TillMenuOffer> & Pick<TillMenuOffer, "id" | "p
     unit,
     category: null,
     allergens: null,
-    diet: null,
-    dietOverride: null,
     dietaryDeclarations: [],
     courseId: null,
     offeredModifiers: [],
@@ -136,8 +134,6 @@ function variant(id: string, unitPrice: string, overrides: Partial<LiveVariant> 
     pricingUnit: "each",
     category: null,
     allergens: null,
-    diet: null,
-    dietOverride: null,
     dietaryDeclarations: [],
     courseId: null,
     ...overrides,
@@ -1036,8 +1032,6 @@ describe("refreshProductDeclarations", () => {
         variants: [
           variant("small", "17.00", {
             allergens: { eggs: {} },
-            diet: { vegan: "no", vegetarian: "yes", contains: [] },
-            dietOverride: { vegetarian: "yes" },
             dietaryDeclarations: ["vegetarian"],
           }),
         ],
@@ -1057,15 +1051,11 @@ describe("refreshProductDeclarations", () => {
     expect(next).toEqual({
       ...chosen,
       allergens: { eggs: {} },
-      diet: { vegan: "no", vegetarian: "yes", contains: [] },
-      dietOverride: { vegetarian: "yes" },
       dietaryDeclarations: ["vegetarian"],
       variants: [
         {
           ...before.variants![0]!,
           allergens: { eggs: {} },
-          diet: { vegan: "no", vegetarian: "yes", contains: [] },
-          dietOverride: { vegetarian: "yes" },
           dietaryDeclarations: ["vegetarian"],
         },
       ],
@@ -1103,7 +1093,7 @@ describe("refreshProductDeclarations", () => {
       "v1",
     );
     const own = menuOfferToTillProduct(
-      { ...burger, allergens: null, dietaryDeclarations: [], diet: null, dietOverride: null },
+      { ...burger, allergens: null, dietaryDeclarations: [] },
       "v2",
     );
     const otherMenu = menuOfferToTillProduct(
