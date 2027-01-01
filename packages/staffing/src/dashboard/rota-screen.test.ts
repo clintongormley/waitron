@@ -1470,14 +1470,19 @@ it("keeps each person's booked and carried holidays in past years on desktop and
         limitMinutes: null,
         holidays: { used: 10, total: 24, carried: 0 },
       },
-      ...[0, -1620].map((totalMinutes) => ({
-        personId: String(totalMinutes),
-        name: totalMinutes ? "Jo" : "Kim",
+      ...[
+        { name: "Kim", totalMinutes: 0, extraMinutes: 0, by: null },
+        { name: "Jo", totalMinutes: -1620, extraMinutes: 0, by: null },
+        { name: "Lee", totalMinutes: 180, extraMinutes: 540, by: "2026-12-15" },
+        { name: "Pat", totalMinutes: 120, extraMinutes: 660, by: "2027-01-13" },
+      ].map(({ name, totalMinutes, extraMinutes, by }) => ({
+        personId: name,
+        name,
         ordinaryMinutes: 600,
-        extraMinutes: 0,
-        balance: { totalMinutes, owed: [] },
+        extraMinutes,
+        balance: { totalMinutes, owed: by ? [{ minutes: totalMinutes, by }] : [] },
         contractMinutes: 60000,
-        limitMinutes: null,
+        limitMinutes: 600,
         holidays: { used: 0, total: 30, carried: 0 },
       })),
     ],
@@ -1495,9 +1500,28 @@ it("keeps each person's booked and carried holidays in past years on desktop and
   for (const value of values)
     expect(table()!.textContent!.replaceAll("\u00a0", " ")).toContain(value);
   expect(root.textContent).not.toContain("No seasons remain");
+  screen.style.setProperty("--wt-color-danger", "rgb(165, 20, 35)");
+  screen.style.setProperty("--wt-color-warning", "rgb(180, 95, 10)");
+  const checkWarnings = (cells: Element[]) => {
+    const color = (text: string) => {
+      const match = cells.find((el) => el.textContent.trim().replaceAll("\u00a0", " ") === text);
+      expect(match, text).toBeDefined();
+      return getComputedStyle(match!).color;
+    };
+    expect(color("3 h were due by 15 Dec")).toBe("rgb(165, 20, 35)");
+    expect(color("2 h by 13 Jan")).toBe("rgb(180, 95, 10)");
+    expect(color("9 / 10 h")).toBe("rgb(180, 95, 10)");
+    expect(color("11 / 10 h")).toBe("rgb(165, 20, 35)");
+  };
+  checkWarnings(Array.from(table()!.querySelectorAll("td span, td small")));
   screen.style.width = "390px";
   const cards = () => root.querySelectorAll("wt-sum-lines");
-  await expect.poll(() => cards().length).toBe(4);
+  await expect.poll(() => cards().length).toBe(6);
+  checkWarnings(
+    Array.from(cards()).flatMap((card) =>
+      Array.from(card.shadowRoot!.querySelectorAll("dd, small")),
+    ),
+  );
   expect(cards()[2]!.shadowRoot!.querySelectorAll("dd")[2]!.textContent).toBe("0 h");
   expect(cards()[3]!.shadowRoot!.textContent).toContain("27 h to make up");
   expect(cards()[0]!.shadowRoot!.textContent).toContain("18 / 30 + 4 days");

@@ -252,6 +252,8 @@ Abre **Equipo** → **Cadro de quendas** ou busca **Plan de persoal**. En **Sema
 
 Para ver onde che faltan horas, escolle **Ano**. Compara as horas **Necesarias** e **Contratadas** de cada rol e tempada. A tempada actual conta desde hoxe. As horas contratadas xa descontan as vacacións, mesmo as que aínda non teñen data. Usa as frechas para ver o ano que vén e **Hoxe** para volver.
 
+Antes de asignar máis quendas, consulta **O ano de cada persoa**. As horas de máis aparecen en ámbar ao chegar ao 90 % do límite e en vermello ao superalo. Se debes descanso, verás o prazo que vence primeiro. Aparece en ámbar cando quedan catro semanas e en vermello cando xa venceu.
+
 Selecciona o [número de avisos](staff.md#rota-warnings) para ver que debes revisar de cada persoa.
 
 A quenda amosa a duración do descanso en gris. Se o descanso non conta como traballo, unha quenda de 8 h 15 min con 15 min de descanso suma 8 h á semana.

@@ -9,8 +9,14 @@ import {
   t as tableText,
 } from "@waitron/dashboard-kit";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
-import { formatDateRange, formatDayLength, numberFormat } from "@waitron/shared";
-import { type DataTableColumn, baseStyles, periodStepper, periodStepperStyles } from "@waitron/ui";
+import { addDay, formatDateRange, formatDayLength, numberFormat } from "@waitron/shared";
+import {
+  type DataTableColumn,
+  type SumLine,
+  baseStyles,
+  periodStepper,
+  periodStepperStyles,
+} from "@waitron/ui";
 import { watchFirstRead, type FirstReadView } from "@waitron/ui/src/first-read.js";
 import {
   listReadShapes,
@@ -83,6 +89,12 @@ export class RotaYear extends LitElement {
       }
       h3 small {
         display: inline;
+      }
+      wt-data-table::part(year-warning) {
+        color: var(--wt-color-warning);
+      }
+      wt-data-table::part(year-danger) {
+        color: var(--wt-color-danger);
       }
       wt-sum-lines {
         display: block;
@@ -215,7 +227,7 @@ export class RotaYear extends LitElement {
           nextDisabled: this.year === LAST_MONTH.slice(0, 4),
           onStep: (by) => this.go(String(Number(this.year) + by).padStart(4, "0")),
           todayLabel: this.today ? t("staffing.rota.today") : undefined,
-          onToday: () => this.go(this.today),
+          onToday: () => this.go(this.today.slice(0, 4)),
         })}
       </div>
       ${error ? firstReadNotice(error.unreachable ? "unreachable" : { failed: error.message }, readStateCopy(locale), () => this.watch(true), true) : nothing}
@@ -234,20 +246,31 @@ export class RotaYear extends LitElement {
     const hours = (minutes: number) => format(Math.round(minutes / 60));
     const used = (minutes: number, limit: number | null) =>
       hours(minutes) + (limit === null ? "" : " / " + hours(limit)) + " h";
-    const timeOff = ({ balance }: Person) => {
+    type Figure = Omit<SumLine, "label">;
+    const timeOff = ({ balance }: Person): Figure => {
       if (!balance) return { value: "—" };
       const time = balance.totalMinutes ? formatDayLength(Math.abs(balance.totalMinutes)) : "0 h";
       if (balance.totalMinutes < 0) return { value: tf("staffing.off.make_up", { time }) };
       const [first] = deadlines(balance);
+      if (!first) return { value: time };
+      const late = first.by < this.today;
       return {
         value: time,
-        detail: first && tf("staffing.year.by", { time: first.time, date: first.date }),
+        detailTone: late
+          ? "danger"
+          : this.today && first.by <= addDay(this.today, 28)
+            ? "warning"
+            : undefined,
+        detail: tf(late ? "staffing.year.late" : "staffing.year.by", {
+          time: first.time,
+          date: first.date,
+        }),
       };
     };
     const figures: {
       key: string;
       label: string;
-      line: (p: Person) => { value: string; detail?: string | undefined };
+      line: (p: Person) => Figure;
     }[] = [
       {
         key: "worked",
@@ -257,7 +280,17 @@ export class RotaYear extends LitElement {
       {
         key: "extra",
         label: t("staffing.year.extra"),
-        line: (p) => ({ value: used(p.extraMinutes, p.limitMinutes) }),
+        line: ({ extraMinutes, limitMinutes }) => ({
+          value: used(extraMinutes, limitMinutes),
+          tone:
+            limitMinutes === null
+              ? undefined
+              : extraMinutes > limitMinutes
+                ? "danger"
+                : limitMinutes > 0 && extraMinutes >= limitMinutes * 0.9
+                  ? "warning"
+                  : undefined,
+        }),
       },
       { key: "owed", label: t("staffing.off.title"), line: timeOff },
       { key: "holidays", label, line: (p) => ({ value: holidays(p) }) },
@@ -270,8 +303,9 @@ export class RotaYear extends LitElement {
         align: "end",
         choosable: "shown",
         cell: (p) => {
-          const { value, detail } = line(p);
-          return html`${value}${detail ? html`<br /><small>${detail}</small>` : nothing}`;
+          const { value, detail, tone, detailTone } = line(p);
+          return html`<span part=${tone ? "year-" + tone : nothing}>${value}</span
+            >${detail ? html`<br /><small part=${detailTone ? "year-" + detailTone : nothing}>${detail}</small>` : nothing}`;
         },
       })),
     ];

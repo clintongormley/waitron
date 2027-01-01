@@ -5,6 +5,8 @@ import { baseStyles } from "../base-styles.js";
 export interface SumLine {
   label: string;
   value: string;
+  tone?: "warning" | "danger" | undefined;
+  detailTone?: "warning" | "danger" | undefined;
   action?: TemplateResult | undefined;
   detail?: string | undefined;
 }
@@ -66,6 +68,12 @@ export class WtSumLines extends LitElement {
         font-size: var(--wt-font-size-sm);
       }
 
+      .warning {
+        color: var(--wt-color-warning);
+      }
+      .danger {
+        color: var(--wt-color-danger);
+      }
       .total {
         padding-block-start: var(--wt-space-2);
         border-block-start: 1px solid var(--wt-color-text);
@@ -83,9 +91,11 @@ export class WtSumLines extends LitElement {
   override render() {
     return html`<dl aria-label=${this.label || nothing}>
       ${this.lines.map(
-        ({ label, value, detail, action }) =>
-          html`<dt>${label}${action ?? " "}${detail ? html`<small>${detail}</small>` : nothing}</dt>
-            <dd>${value}</dd>`,
+        ({ label, value, detail, action, tone, detailTone }) =>
+          html`<dt>
+              ${label}${action ?? " "}${detail ? html`<small class=${detailTone ?? nothing}>${detail}</small>` : nothing}
+            </dt>
+            <dd class=${tone ?? nothing}>${value}</dd>`,
       )}
       ${
         this.total

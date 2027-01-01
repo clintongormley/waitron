@@ -416,6 +416,8 @@ Abre **Equipo** → **Turnos** o busca **Personal**. En **Semana** asignas perso
 
 Para ver dónde te faltan horas, elige **Año**. Compara las horas **Necesarias** y **Contratadas** de cada rol y temporada. La temporada actual cuenta desde hoy. Las horas contratadas ya descuentan las vacaciones, incluso las que aún no tienen fecha. Usa las flechas para ver el año que viene y **Hoy** para volver.
 
+Antes de asignar más turnos, consulta **El año de cada persona**. Las horas de más se muestran en ámbar al alcanzar el 90 % del límite y en rojo al superarlo. Si debes descanso, verás el plazo que vence primero. Se muestra en ámbar cuando quedan cuatro semanas y en rojo cuando ha vencido.
+
 Selecciona el [número de avisos](staff.md#rota-warnings) para ver qué debes revisar de cada persona.
 
 El turno muestra la duración del descanso en gris. Si el descanso no cuenta como trabajo, un turno de 8 h 15 min con 15 min de descanso suma 8 h a la semana.
