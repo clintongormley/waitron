@@ -296,6 +296,77 @@ it("clears the wage on a unit change and dates the replacement without a monthly
   });
 });
 
+it.each(["new", "existing", "correction"] as const)(
+  "keeps the wage typed in this window when Paid by changes (%s)",
+  async (kind) => {
+    const { root, el, type, press, ready, save, apply, request } = await show(
+      kind === "new" ? [] : [{ ...original, terms: [first, { ...planned, pay: hourly }] }],
+      "light",
+      undefined,
+      [],
+      true,
+    );
+    if (kind === "correction") {
+      await press("wt-menu-row");
+      await ready();
+    }
+    const last = (name: string) =>
+      [...root.querySelectorAll<HTMLElement & { value: string }>(`[name="${name}"]`)].at(-1)!;
+    const paidBy = async (index: number) => {
+      last("unit").shadowRoot!.querySelectorAll("button")[index]!.click();
+      await el.updateComplete;
+    };
+    await type("wage", "1500");
+    for (const unit of [2, 0, 1]) {
+      await paidBy(unit);
+      expect(last("wage").value).toBe("1500");
+    }
+    if (kind === "new") {
+      last("full").shadowRoot!.querySelector("button")!.click();
+      await el.updateComplete;
+      await type("hours", "40");
+    }
+    if (kind === "correction") await press("[data-done]");
+    await save();
+    if (kind === "existing") {
+      await ready();
+      await apply();
+    }
+    const [, , body] = request.mock.calls[0] as unknown as [
+      string,
+      string,
+      { contracts: { terms: { pay: unknown }[] }[] },
+    ];
+    expect(body.contracts[0]!.terms[kind === "new" ? 0 : 1]!.pay).toEqual({
+      unit: "month",
+      amountCents: 150000,
+      paymentsPerYear: 14,
+      extraHourCents: null,
+      socialSecurityBasisPoints: null,
+    });
+  },
+);
+
+it("clears a saved wage on a unit change in the window that corrects a dated change", async () => {
+  const { root, el, press, ready } = await showPaid([first, { ...planned, pay: hourly }]);
+  await press("wt-menu-row");
+  await ready();
+  const last = (name: string) =>
+    [...root.querySelectorAll<HTMLElement & { value: string }>(`[name="${name}"]`)].at(-1)!;
+  expect(last("wage").value).toBe("12.50");
+  last("unit").shadowRoot!.querySelectorAll("button")[1]!.click();
+  await el.updateComplete;
+  expect(last("wage").value).toBe("");
+});
+
+it("has nothing to save once the saved wage is typed back", async () => {
+  const { type, button } = await showPaid([{ ...first, pay: hourly }]);
+  await type("wage", "13");
+  expect(button.disabled).toBe(false);
+  await type("wage", "12.50");
+  expect(button.disabled).toBe(true);
+});
+
 it("returns to an unchanged contract when Month then Hour leaves pay blank", async () => {
   const { root, el, button } = await show([original], "light", undefined, [], true);
   const units = root.querySelector('[name="unit"]')!.shadowRoot!;

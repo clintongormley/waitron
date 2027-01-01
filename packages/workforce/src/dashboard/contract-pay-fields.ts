@@ -60,6 +60,14 @@ export function normalizedWage(value: string, allowZero = false) {
     : value;
 }
 
+export function normalizedPay({ extra, wage, rate }: Wage) {
+  return {
+    extra: normalizedWage(extra, true),
+    wage: normalizedWage(wage),
+    rate: normalizedRate(rate),
+  };
+}
+
 export function wageErrors(input: Wage) {
   return {
     extra:
