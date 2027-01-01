@@ -413,12 +413,15 @@ describe("which names a translation is kept beside", () => {
     expect((await notes())["pt-BR"]).toBeUndefined();
   });
 
-  it("skips a name held under no language, and keeps the other languages' names", async () => {
-    const item = await rawUnitItem({ "": "stray", ...names });
-    await item.save({ "": "stray", es: "ES two", en: "EN one" });
-    await item.save({ "": "stray", es: "ES three", en: "EN one" });
-    expect(await notes()).toEqual({ en: names });
-  });
+  it.each(["", 'a"b', "$[0]"])(
+    "skips a name held under %j, and keeps the other languages' names",
+    async (key) => {
+      const item = await rawUnitItem({ [key]: "stray", ...names });
+      await item.save({ [key]: "stray", es: "ES two", en: "EN one" });
+      await item.save({ [key]: "stray", es: "ES three", en: "EN one" });
+      expect(await notes()).toEqual({ en: names });
+    },
+  );
 
   it("writes nothing when only other columns are saved", async () => {
     const item = await unitItem(names);

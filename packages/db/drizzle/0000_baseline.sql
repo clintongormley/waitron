@@ -5475,29 +5475,30 @@ WHEN new.language = ''
 BEGIN
   DELETE FROM translation_sources
   WHERE kind = new.kind AND item_id = new.item_id AND field = new.field
-    AND (language = '' OR CASE WHEN json_valid(made_from) THEN NOT EXISTS (
-      SELECT 1 FROM json_each(new.made_from, '$[#-1]') AS now
-      JOIN json_each(new.made_from, '$[0]') AS was ON was.key = now.key AND was.value = now.value
-      JOIN json_each(made_from) AS made ON made.key = now.key AND made.value = now.value
-      WHERE now.key = language
-    ) ELSE 1 END);
+    AND (language = '' OR CASE WHEN json_valid(made_from) THEN
+      json_extract(new.made_from, '$[#-1]."' || language || '"')
+        IS NOT json_extract(new.made_from, '$[0]."' || language || '"')
+      OR json_extract(new.made_from, '$[#-1]."' || language || '"')
+        IS NOT json_extract(made_from, '$."' || language || '"')
+    ELSE 1 END);
   INSERT INTO translation_sources (kind, item_id, field, language, made_from)
   SELECT new.kind, new.item_id, new.field, kept.key, before.names
   FROM (
     SELECT json_group_object(key, value) AS names FROM json_each(new.made_from, '$[0]')
-    WHERE typeof(key) = 'text' AND key <> '' AND type = 'text' AND trim(value) <> ''
+    WHERE key GLOB '[a-z]*' AND key NOT GLOB '*[^a-zA-Z0-9-]*'
+      AND type = 'text' AND trim(value) <> ''
   ) AS before
   JOIN json_each(before.names) AS kept
-  JOIN json_each(new.made_from, '$[#-1]') AS now ON now.key = kept.key AND now.value = kept.value
-  WHERE json_array_length(new.made_from) = 1 OR EXISTS (
-    SELECT key, value FROM json_each(before.names)
-    EXCEPT SELECT key, value FROM json_each(new.made_from, '$[1]')
-  )
+  WHERE json_extract(new.made_from, '$[#-1]."' || kept.key || '"') = kept.value
+    AND (json_array_length(new.made_from) = 1 OR EXISTS (
+      SELECT 1 FROM json_each(before.names) AS was
+      WHERE json_extract(new.made_from, '$[1]."' || was.key || '"') IS NOT was.value
+    ))
   ON CONFLICT (kind, item_id, field, language) DO UPDATE
     SET made_from = json_patch(excluded.made_from, translation_sources.made_from)
     WHERE EXISTS (
-      SELECT key FROM json_each(excluded.made_from)
-      EXCEPT SELECT key FROM json_each(translation_sources.made_from)
+      SELECT 1 FROM json_each(excluded.made_from)
+      WHERE json_type(translation_sources.made_from, '$."' || key || '"') IS NULL
     );
 END;
 --> statement-breakpoint
