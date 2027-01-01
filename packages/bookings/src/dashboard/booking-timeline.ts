@@ -327,7 +327,7 @@ export class BookingTimeline extends LitElement {
                             >${late ? html` <span class="late">${late}</span>` : nothing}</span
                           >
                           <span
-                            >${allergies ? html`<strong class="allergies">${allergies}</strong> · ` : nothing}${warning ? warning + " · " : ""}${guestsText(b)}${b.status === "booked" ? "" : " · " + status}${b.tables.length > 1 ? " · " + places : ""}</span
+                            >${b.status === "requested" ? status + " · " : ""}${allergies ? html`<strong class="allergies">${allergies}</strong> · ` : nothing}${warning ? warning + " · " : ""}${guestsText(b)}${b.status === "booked" || b.status === "requested" ? "" : " · " + status}${b.tables.length > 1 ? " · " + places : ""}</span
                           >`;
                         const opener = html`<button
                           slot="opener"

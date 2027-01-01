@@ -3122,11 +3122,27 @@ describe("Bookings by table", () => {
     expect(waiting!.closest(".row")!.textContent).toContain("No table");
     expect(placed!.closest(".row")!.textContent).toContain("Window");
     expect(placed!.innerText).toContain("Morgan");
-    expect(placed!.innerText).toContain("4 guests · Requested");
+    expect(placed!.innerText).toContain("Requested · 4 guests");
+    expect(placed!.innerText).not.toContain("4 guests ·");
     expect(placed!.querySelector("[aria-label]")!.ariaLabel).toContain("Requested");
     expect(timeline()!.querySelector(".block :is(button, wt-row-actions)")).toBeNull();
     timeline()!.querySelector("wt-segmented-control")!.shadowRoot!.querySelector("button")!.click();
     await expect.poll(() => timeline()?.textContent).toContain("Dinner · 1 booking has no table");
+  });
+
+  it("puts Requested before the clash on a request, and a seated booking's status last", async () => {
+    const tables = [{ id: "a", name: "Window" }];
+    const { timeline } = await show("/bookings/view/tables", {
+      ...day,
+      bookings: [
+        { ...guest, tables, status: "requested" },
+        { ...guest, id: "seated", tables, status: "seated" },
+      ],
+    });
+    await expect.poll(() => timeline()?.querySelectorAll(".block")).toHaveLength(2);
+    const text = [...timeline()!.querySelectorAll<HTMLElement>(".block")].map((b) => b.innerText);
+    expect(text.join("\n")).toContain("Requested · Window is booked twice · 4 guests");
+    expect(text.join("\n")).toContain("Window is booked twice · 4 guests · Seated");
   });
 
   it("draws a request on two joined tables over the half-hour lines", async () => {
