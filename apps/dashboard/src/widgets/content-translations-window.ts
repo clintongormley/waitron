@@ -521,8 +521,12 @@ export class ContentTranslationWindow extends LitElement {
                             const mainChanged = cell.was
                               ? `${fill(cell.field === "name" ? "translations.main_name_changed" : "translations.main_abbreviation_changed", { language: contentLanguageDisplayName(this.drafts.defaultLanguage, currentLocale(), installedContentLanguagePresentation(), false) })} ${fill("suggestions.was", { name: cell.was })}`
                               : "";
+                            const main = this.drafts.defaultLanguage;
                             const unnamedImage =
-                              cell.kind === "image" && cell.effectiveDefaultText === null;
+                              cell.kind === "image" &&
+                              (this.fieldsOnly
+                                ? !this.drafts.value({ ...cell, language: main }).trim()
+                                : cell.effectiveDefaultText === null);
                             const fieldName =
                               row.kind === "unit"
                                 ? t(cell.field === "name" ? "units.name" : "units.abbreviation")
@@ -534,7 +538,6 @@ export class ContentTranslationWindow extends LitElement {
                               : this.main;
                             const needsMainImageName =
                               unnamedImage && mainImageLanguage && language !== mainImageLanguage;
-                            const main = this.drafts.defaultLanguage;
                             const base = regionalBases.get(language);
                             const fallback = (code: string) => {
                               const source = this.drafts.current({ ...cell, language: code });
@@ -547,7 +550,9 @@ export class ContentTranslationWindow extends LitElement {
                                 (base && fallback(base)) ||
                                 (language !== main
                                   ? fallback(main)
-                                  : !cell.text && cell.effectiveDefaultText?.trim()) ||
+                                  : !unnamedImage &&
+                                    !cell.text &&
+                                    cell.effectiveDefaultText?.trim()) ||
                                 (unnamedImage ? "" : (cell.staffText ?? "")),
                               hideLabel,
                             );
@@ -557,7 +562,7 @@ export class ContentTranslationWindow extends LitElement {
                                 ? t("translations.enter_image_name")
                                 : "";
                             return html`${
-                                unnamedImage && language === mainImageLanguage
+                                unnamedImage && !this.fieldsOnly && language === mainImageLanguage
                                   ? html`<div class="image-file" lang=${currentLocale()}>
                                       ${fill("translations.image_file", { name: row.name })}
                                     </div>`

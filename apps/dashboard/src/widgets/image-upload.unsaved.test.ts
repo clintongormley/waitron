@@ -304,3 +304,26 @@ it("shows the regional photo name inherited from English, then from the main nam
   await editName(library, 2, "");
   expect(inherited()).toBe("Pan editado");
 });
+
+it("does not offer the old photo name as an inherited value when the main name is cleared", async () => {
+  const { library } = await mount();
+  await page
+    .elementLocator(library.shadowRoot!.querySelector(".translation-action")!)
+    .getByRole("button", { name: t("content_languages.edit_translations") })
+    .click();
+  const dialog = library.shadowRoot!.querySelector("dashboard-form-translations")!;
+  const fields = dialog.shadowRoot!.querySelector(
+    "dashboard-content-translation-window",
+  )!.shadowRoot!;
+  const main = fields.querySelector("wt-input")!;
+  await userEvent.fill(main.shadowRoot!.querySelector("input")!, "");
+  expect(main.value).toBe("");
+  expect(main.inherited).toBeFalsy();
+  expect(main.placeholder).toBe(t("translations.enter_image_name"));
+  const other = fields.querySelectorAll("wt-input")[1]!;
+  await userEvent.fill(other.shadowRoot!.querySelector("input")!, "");
+  expect(other.inherited).toBeFalsy();
+  expect(other.placeholder).toBe(t("translations.add_main_image_name"));
+  await userEvent.fill(main.shadowRoot!.querySelector("input")!, "New photo");
+  expect(other.inherited?.value).toBe("New photo");
+});
