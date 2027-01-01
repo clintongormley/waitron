@@ -77,6 +77,35 @@ describe("the setup string catalogue", () => {
   );
 });
 
+it.each([
+  [
+    "done.pack.copy_failed",
+    "Esta clave maestra no se ha copiado. Selecciona la clave maestra en esta página y cópiala tú.",
+  ],
+  [
+    "done.start_failed",
+    "El servidor no ha arrancado. Abre «Servidor» abajo para ver por qué y qué puedes hacer.",
+  ],
+  [
+    "restore_bucket.folder_required",
+    "Este servidor no ha podido saber qué copia usar en esta ubicación de la copia de seguridad. Introduce la carpeta exacta de la copia.",
+  ],
+  [
+    "restore.preview_no_master_key",
+    "Esta copia de seguridad no incluye ninguna clave maestra, así que no se puede restaurar. Elige otra copia.",
+  ],
+  [
+    "shell.cloud.request_invalid",
+    "Este servidor no ha aceptado estos datos. Revísalos y vuelve a intentarlo.",
+  ],
+  [
+    "handover.emergency.passkey_again",
+    "Hay que volver a comprobar tu llave de acceso antes de que este servidor pueda continuar. Úsala otra vez o usa tu contraseña.",
+  ],
+] as const)("explains the Spanish setup failure for %s", (key, message) => {
+  expect(es[key]).toBe(message);
+});
+
 it("describes Spanish handover connection refusals in the catalogue", () => {
   expect(es["handover.source"]).toBe(
     "Este servidor no ha recibido una respuesta válida del servidor principal. Asegúrate de que los dos servidores estén conectados y puedan comunicarse. Este traspaso continuará automáticamente.",

@@ -2,7 +2,7 @@ import { LitElement } from "lit";
 
 import { afterEach, expect, it, vi } from "vitest";
 import { SetupApi } from "../api/client.js";
-import { localTime, setLocale } from "../i18n/t.js";
+import { localTime, setLocale, t } from "../i18n/t.js";
 import {
   cleanupWidgets,
   enterBucket,
@@ -229,9 +229,7 @@ it("explains when review needs an exact folder and reviews a selected copy", asy
   );
   setLocale("es-ES");
   await vi.waitFor(() =>
-    expect(folderRefusal()).toBe(
-      "Este servidor no ha podido saber qué copia usar en esta ubicación de la copia de seguridad. Introduce la carpeta exacta de la copia.",
-    ),
+    expect(folderRefusal()).toBe(t("restore_bucket.folder_required", "es-ES")),
   );
   setLocale("en-GB");
   await folder(el, "restaurant");

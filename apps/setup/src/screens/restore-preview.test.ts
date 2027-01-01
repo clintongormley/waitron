@@ -193,9 +193,7 @@ it("a filing backup that holds no master key opens the cannot-restore page with 
   expect(el.shadowRoot!.querySelector("[data-test=master-key]")).toBeNull();
   setLocale("es-ES");
   await check(el)!.updateComplete;
-  expect(inPage("[data-test=cannot-reason]")).toBe(
-    "Esta copia de seguridad no incluye ninguna clave maestra, así que no se puede restaurar. Elige otra copia.",
-  );
+  expect(inPage("[data-test=cannot-reason]")).toBe(t("restore.preview_no_master_key", "es-ES"));
   check(el)!.shadowRoot!.querySelector<HTMLElement>("[data-test=another]")!.click();
   expect(another).toHaveBeenCalledOnce();
 });

@@ -1868,9 +1868,7 @@ describe("setup-done-screen after a start that failed", () => {
       vi.fn().mockResolvedValue(RECOVERY),
     );
     await vi.waitFor(() =>
-      expect(q(el, "[data-test=status]")?.textContent?.trim()).toBe(
-        "El servidor no ha arrancado. Abre «Servidor» abajo para ver por qué y qué puedes hacer.",
-      ),
+      expect(q(el, "[data-test=status]")?.textContent?.trim()).toBe(setupEs["done.start_failed"]),
     );
     expect(q(el, "[data-test=link-server]")?.textContent?.trim()).toBe("");
   });

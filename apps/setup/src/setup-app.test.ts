@@ -6137,7 +6137,7 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
     it.each([
       [{ field: "pointId" }, setupEs["cloud_restore.check.point"]],
       [{ field: "oldBoxGone" }, setupEs["cloud_restore.check.old_box"]],
-      [{}, "Este servidor no ha aceptado estos datos. Revísalos y vuelve a intentarlo."],
+      [{}, setupEs["shell.cloud.request_invalid"]],
     ])("says above Restore what the request check refused (%o)", async (params, sentence) => {
       const el = await approvedCloudApp({
         restoreFromCloud: vi

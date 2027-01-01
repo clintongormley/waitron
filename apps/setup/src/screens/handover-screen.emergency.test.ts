@@ -1724,10 +1724,7 @@ it("an automatic start the box refuses for want of the passkey opens no prompt; 
   ).toEqual(["none", "none", ["passkey"]]);
 });
 
-it("the Spanish sentence asking for the passkey again says what failed and names no button", () => {
-  expect(handoverEs["handover.emergency.passkey_again"]).toBe(
-    "Hay que volver a comprobar tu llave de acceso antes de que este servidor pueda continuar. Úsala otra vez o usa tu contraseña.",
-  );
+it("the Spanish passkey message does not name the retry button", () => {
   expect(handoverEs["handover.emergency.passkey_again"]).not.toContain(
     handoverEs["handover.try_again"],
   );

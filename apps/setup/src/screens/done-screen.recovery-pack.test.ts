@@ -224,9 +224,7 @@ describe("setup's Recovery pack step", () => {
     const el = await mountStep();
     await userEvent.click(q(el, "[data-test=copy]")!);
     await vi.waitFor(() => expect(q(el, "[data-test=copy-failed]")).not.toBeNull());
-    expect(text(el, "[data-test=copy-failed]")).toBe(
-      "Esta clave maestra no se ha copiado. Selecciona la clave maestra en esta página y cópiala tú.",
-    );
+    expect(text(el, "[data-test=copy-failed]")).toBe(finishEs["done.pack.copy_failed"]);
   });
 
   it("Download saves the pack PDF and Print opens it in a new tab", async () => {
