@@ -177,8 +177,6 @@ export const galicianPrinters = {
   "printers.delete_loading": "Comprobando que cambia…",
   "printers.delete_jobs": "{count} traballos de impresión pendentes",
   "printers.delete_jobs_one": "1 traballo de impresión pendente",
-  "printers.delete_invoice_a4": "{count} traballos de impresión de facturas A4 pendentes",
-  "printers.delete_invoice_a4_one": "1 traballo de impresión de facturas A4 pendente",
   "printers.delete_invoice_receipts": "{count} facturas en papel de tícket sen imprimir",
   "printers.delete_invoice_receipts_one": "1 factura en papel de tícket sen imprimir",
   "printers.title": galicianSignInAndShell["nav.printers"],

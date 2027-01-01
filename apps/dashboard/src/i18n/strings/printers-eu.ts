@@ -354,8 +354,6 @@ export const basquePrinters = {
   "printers.delete_device_count": "{count} gailu",
   "printers.delete_device_name": "{name}",
   "printers.delete_ends": "Amaituko diren lanak",
-  "printers.delete_invoice_a4": "A4ko fakturak inprimatzeko {count} lan zain",
-  "printers.delete_invoice_a4_one": "A4ko faktura bat inprimatzeko lan bat zain",
   "printers.delete_invoice_receipts": "Fakturari dagozkion {count} tiket inprimatu gabe",
   "printers.delete_invoice_receipts_one": "Fakturari dagokion tiket bat inprimatu gabe",
   "printers.delete_irreversible": "Ezin da desegin.",

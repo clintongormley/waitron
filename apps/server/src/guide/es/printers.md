@@ -91,7 +91,7 @@ idioma del ticket del local, marcado como prueba y no como factura.
 En una impresora A4, usa **Editar** para cambiarle el nombre o **Imprimir página de prueba** para
 comprobarla. Si falla la solicitud, el motivo aparece encima de los botones de los detalles.
 Para quitarla, elige **Eliminar** en su menú. Comprueba dónde se quitará la
-impresora y si se interrumpirá algún trabajo pendiente de impresión de facturas A4. Para volver a
+impresora y si se interrumpirá algún trabajo de impresión pendiente. Para volver a
 usarla, elige **Añadir impresora**, después **Añadir** junto a ella y otra vez **Añadir**.
 Conserva su nombre y ajustes guardados. Vuelve a asignar sus dispositivos y perfiles de dispositivo.
 

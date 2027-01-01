@@ -258,8 +258,6 @@ export const catalanPrinters = {
   "printers.delete_loading": "Comprovant què canvia…",
   "printers.delete_jobs": "{count} treballs d’impressió pendents",
   "printers.delete_jobs_one": "1 treball d’impressió pendent",
-  "printers.delete_invoice_a4": "{count} impressions de factures A4 pendents",
-  "printers.delete_invoice_a4_one": "1 impressió de factura A4 pendent",
   "printers.delete_invoice_receipts": "{count} factures en paper de tiquet sense imprimir",
   "printers.delete_invoice_receipts_one": "1 factura en paper de tiquet sense imprimir",
   "printers.scan_agents": "Cerca agents d’impressió",

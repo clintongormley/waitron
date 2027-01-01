@@ -98,7 +98,7 @@ Nunha impresora A4, usa **Edita** para cambiarlle o nome ou **Imprime unha páxi
 para comprobala. Se falla a solicitude, verás o motivo por riba dos botóns nos detalles da impresora.
 
 Para eliminala, escolle **Elimina** no menú da fila. Comproba de onde se retirará a impresora
-e se se deterá algún traballo pendente de facturas A4. Para volver usala, escolle
+e se se deterá algún traballo de impresión pendente. Para volver usala, escolle
 **Engade unha impresora**, logo **Engade** ao seu carón e outra vez **Engade**.
 Conserva o nome e os axustes gardados. Volve asignarlle os dispositivos e os perfís de dispositivo.
 

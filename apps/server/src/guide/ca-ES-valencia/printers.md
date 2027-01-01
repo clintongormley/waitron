@@ -101,7 +101,7 @@ Si és una impressora A4, tria **Edita** per canviar-li el nom o **Imprimix una 
 per comprovar-la. Si falla la sol·licitud, veuràs el motiu damunt dels botons dels detalls.
 
 Per llevar la impressora A4, tria **Elimina** al menú de la fila. Comprova d’on
-es traurà i si s’aturarà la impressió de factures A4 pendents. Per recuperar-la,
+es traurà i si s’aturarà algun treball d’impressió pendent. Per recuperar-la,
 tria **Afig una impressora**, **Afig** al costat del nom i **Afig** una altra vegada.
 Conserva el nom i la configuració. Torna a assignar-li els dispositius i els perfils
 de dispositiu.

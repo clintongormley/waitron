@@ -15,7 +15,6 @@ const TARGETS = [
 const JOBS = [
   ["print_jobs", "printers.delete_jobs"],
   ["invoice_receipts", "printers.delete_invoice_receipts"],
-  ["invoice_a4", "printers.delete_invoice_a4"],
 ] as const;
 
 function assignmentNames(impact: DeleteImpact): string[] {

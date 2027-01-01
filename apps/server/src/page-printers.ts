@@ -1,11 +1,12 @@
 import "./errors.js";
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import {
   devices,
   invoiceDeliveries,
   isA4Printer,
   printers,
   printAgents,
+  printJobs,
   type Transaction,
 } from "@waitron/db";
 import { clearDeletedPagePrinter, readProfilesListingPrinter } from "@waitron/layouts";
@@ -144,19 +145,24 @@ export async function readPagePrinterDeleteImpact(
 async function pagePrinterDeleteRules(
   tx: Transaction,
   id: string,
-): Promise<{ impact: DeleteImpact; clearVenueChoices: () => Promise<void> }> {
+): Promise<{
+  impact: DeleteImpact;
+  jobs: { printJobId: string }[];
+  clearVenueChoices: () => Promise<void>;
+}> {
   const [printer] = await tx
     .select({ id: printers.id, name: printers.name })
     .from(printers)
     .where(and(isA4Printer(), eq(printers.id, id), eq(printers.active, true)));
   if (printer === undefined) throw new AppError("page_printer.not_found", {});
-  const deliveries = await tx
-    .select({ id: invoiceDeliveries.id })
-    .from(invoiceDeliveries)
+  const jobs = await tx
+    .select({ printJobId: printJobs.id })
+    .from(printJobs)
     .where(
       and(
-        eq(invoiceDeliveries.printerId, id),
-        sql`${invoiceDeliveries.status} in ('queued', 'sending')`,
+        eq(printJobs.printerId, id),
+        eq(printJobs.kind, "a4"),
+        inArray(printJobs.status, ["queued", "printing"]),
       ),
     );
   const choosing = await tx
@@ -187,12 +193,10 @@ async function pagePrinterDeleteRules(
     impact: {
       target: printer,
       refusals: [],
-      ends:
-        deliveries.length === 0
-          ? []
-          : [{ key: "invoice_a4", count: deliveries.length, targets: [] }],
+      ends: jobs.length === 0 ? [] : [{ key: "print_jobs", count: jobs.length, targets: [] }],
       removes: removes.filter((item) => item.count > 0),
     },
+    jobs,
     clearVenueChoices: venue.clear,
   };
 }
@@ -202,7 +206,7 @@ export async function deletePagePrinter(
   id: string,
   now = new Date(),
 ): Promise<DeleteImpact> {
-  const { impact, clearVenueChoices } = await pagePrinterDeleteRules(tx, id);
+  const { impact, jobs, clearVenueChoices } = await pagePrinterDeleteRules(tx, id);
   await clearDeletedPagePrinter(tx, id);
   await clearVenueChoices();
   await tx
@@ -210,16 +214,14 @@ export async function deletePagePrinter(
     .set({ active: false })
     .where(and(isA4Printer(), eq(printers.id, id)));
   const ofThisPrinter = eq(invoiceDeliveries.printerId, id);
-  const queued = await tx
+  await tx
     .update(invoiceDeliveries)
     .set({ status: "failed", failureCode: "printer_disabled" })
-    .where(and(ofThisPrinter, eq(invoiceDeliveries.status, "queued")))
-    .returning({ printJobId: invoiceDeliveries.printJobId });
-  const sending = await tx
+    .where(and(ofThisPrinter, eq(invoiceDeliveries.status, "queued")));
+  await tx
     .update(invoiceDeliveries)
     .set({ status: "unknown", failureCode: "printer_disabled", expiredAt: now.toISOString() })
-    .where(and(ofThisPrinter, eq(invoiceDeliveries.status, "sending")))
-    .returning({ printJobId: invoiceDeliveries.printJobId });
-  await endA4PrintJobs(tx, [...queued, ...sending], "printer_disabled");
+    .where(and(ofThisPrinter, eq(invoiceDeliveries.status, "sending")));
+  await endA4PrintJobs(tx, jobs, "printer_disabled");
   return impact;
 }
