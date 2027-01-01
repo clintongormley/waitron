@@ -215,7 +215,7 @@ const WRITES = ["saveMenuStructure", "removeSectionMember", "saveMenuHome"] as c
 function api(overrides: Partial<Record<keyof DashboardApi, unknown>> = {}) {
   const client = {
     listMenus: vi.fn().mockResolvedValue(menus),
-    listLibraryProducts: vi.fn().mockResolvedValue(products),
+    listProducts: vi.fn().mockResolvedValue(products),
     listCategories: vi.fn().mockResolvedValue([]),
     getMenuSettings: vi.fn().mockResolvedValue({ defaultColor: null }),
     getContentLanguages: vi
@@ -400,9 +400,7 @@ describe("the Home page tab's shortcuts", () => {
 
   it("marks a shortcut hidden when the product is no longer on sale", async () => {
     const client = api({
-      listLibraryProducts: vi
-        .fn()
-        .mockResolvedValue(products.map((p) => ({ ...p, active: false }))),
+      listProducts: vi.fn().mockResolvedValue(products.map((p) => ({ ...p, active: false }))),
       getMenuPreview: vi
         .fn()
         .mockResolvedValue({ ...previewOf("menu-lunch"), document: menuDocument([], {}) }),
@@ -649,7 +647,7 @@ describe("adding shortcuts on the Home page tab", () => {
       // Burger and Drinks are shortcuts, Chips is in no list on Lunch, and Old soup is inactive.
       const el = await mountHome(
         api({
-          listLibraryProducts: vi
+          listProducts: vi
             .fn()
             .mockResolvedValue([...products, product("p-soup", "Old soup", { active: false })]),
           getMenuHome: vi.fn().mockResolvedValue(homeWith("t-burger", "t-drinks")),
@@ -747,7 +745,7 @@ describe("the add-shortcut window on a phone", () => {
     await page.viewport(390, 700);
     onTestFinished(() => page.viewport(...before));
     const client = api({
-      listLibraryProducts: vi.fn().mockResolvedValue(offered),
+      listProducts: vi.fn().mockResolvedValue(offered),
       getMenuStructure: vi.fn(async (id: string) => ({
         ...structureOf(id),
         nodes: offered.map(({ id: productId }) => productNode(`m-${productId}`, productId)),

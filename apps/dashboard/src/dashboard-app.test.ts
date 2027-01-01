@@ -11393,7 +11393,7 @@ describe("dashboard-app: remaining faces and shell controls", () => {
   const pending = () => vi.fn(() => new Promise(() => undefined));
   const faceApi = () =>
     stubApi({
-      listLibraryProducts: pending(),
+      listProducts: pending(),
       listDeviceProfiles: pending(),
       getBackupStatus: pending(),
       getStreamSettings: pending(),

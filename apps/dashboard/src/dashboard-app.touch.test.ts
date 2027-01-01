@@ -188,7 +188,7 @@ it.each<[number, number, "capped" | "page", number]>([
         modules: ["menu"],
       }),
       listMenus: async () => [{ id: "menu-lunch", name: "Lunch Menu", active: true }],
-      listLibraryProducts: async () => products,
+      listProducts: async () => products,
       listCategories: async () => [],
       getMenuSettings: async () => ({
         defaultColor: null,

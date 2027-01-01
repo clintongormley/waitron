@@ -68,7 +68,7 @@ const preview: MenuPreview = {
 function api() {
   return {
     listMenus: vi.fn().mockResolvedValue([menu, daily]),
-    listLibraryProducts: vi.fn().mockResolvedValue([]),
+    listProducts: vi.fn().mockResolvedValue([]),
     listCategories: vi.fn().mockResolvedValue([]),
     getMenuSettings: vi.fn().mockResolvedValue({
       defaultColor: null,

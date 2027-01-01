@@ -91,7 +91,7 @@ function client(
   };
   const api = {
     listMenus: async () => [{ id: "menu", name: "Menu", active: true }],
-    listLibraryProducts: async () => [
+    listProducts: async () => [
       {
         id: "p-burger",
         name: "Burger",

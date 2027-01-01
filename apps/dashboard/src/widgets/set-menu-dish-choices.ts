@@ -151,10 +151,7 @@ export class SetMenuDishChoices extends LitElement {
     this.loadError = null;
     const api = this.api.background ?? this.api;
     try {
-      const [products, categories] = await Promise.all([
-        api.listLibraryProducts(),
-        api.listCategories(),
-      ]);
+      const [products, categories] = await Promise.all([api.listProducts(), api.listCategories()]);
       this.products = products.filter(({ active }) => active);
       this.categories = categories;
     } catch (error) {

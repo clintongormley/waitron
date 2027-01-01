@@ -45,7 +45,7 @@ type DishesApi = Record<
   | "readSetMenu"
   | "listMenus"
   | "listCategories"
-  | "listLibraryProducts"
+  | "listProducts"
   | "addSetMenuDishes"
   | "copySetMenuDishes"
   | "saveSetMenuVariantChoices"
@@ -77,7 +77,7 @@ export async function mountDishes(initial = details, theme?: "light" | "dark") {
       },
     ]),
     listCategories: vi.fn().mockResolvedValue([]),
-    listLibraryProducts: vi.fn().mockResolvedValue([
+    listProducts: vi.fn().mockResolvedValue([
       {
         id: "wine",
         name: "Wine",

@@ -7,7 +7,7 @@ import { QUERY_DEPENDENCIES, dashboardQuery, type DashboardQueryName } from "./l
 
 it("quiets only the audited database queries while connected", () => {
   const expected = `listMenus getMenuStructure getMenuStructures getMenuHome
-    listCategories listLibraryProducts listProducts listUnits listUnitsWithProductCounts getUnitDeleteImpact listOptionLists
+    listCategories listProducts listUnits listUnitsWithProductCounts getUnitDeleteImpact listOptionLists
     listExtraLists getVenueTheme listThemes listPrinters listPrinterProfiles
     listPrinterStationNames listPagePrinters listPagePrinterSummaries getPrinterDeleteImpact listReaders
     listReaderHolders getProfileReaders listHeldPayments getDailyClose getSalesPeriod getCategorySales
@@ -383,7 +383,11 @@ it.each([
   // packages/menu/src/options.ts, `listExtraLists` in extras.ts).
   ["listOptionLists", [], ["option_lists", "option_labels", "product_modifiers"]],
   ["listExtraLists", [], ["extra_lists", "extra_list_items", "product_modifiers"]],
-  ["listLibraryProducts", [], ["products", "product_takeaway_vat_rates"]],
+  [
+    "listProducts",
+    [],
+    ["products", "product_takeaway_vat_rates", "categories", "product_modifiers"],
+  ],
   ["listMenus", [], ["menus", "sections", "section_members"]],
   ["getMenuStructure", ["menu-1"], ["sections", "section_members", "menus"]],
   ["getMenuStructures", [], ["sections", "section_members", "menus"]],
@@ -879,7 +883,6 @@ it("subscribes the venue defaults to the clock document, venue document, menu se
 // packages/menu/src/operations.ts).
 it.each([
   ["listProducts", true],
-  ["listLibraryProducts", true],
   ["getMenuHome", false],
   ["getMenuStatus", false],
   ["getMenuPreview", false],
@@ -900,7 +903,7 @@ it("subscribes to takeaway rates only from the products route's reads", () => {
     Object.entries(QUERY_DEPENDENCIES)
       .filter(([, types]) => (types as readonly string[]).includes("product_takeaway_vat_rates"))
       .map(([name]) => name),
-  ).toEqual(["listLibraryProducts", "listProducts"]);
+  ).toEqual(["listProducts"]);
 });
 
 it("leaves the alerts alone when a translation goes out of date", () => {

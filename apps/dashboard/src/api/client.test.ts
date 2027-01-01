@@ -659,7 +659,7 @@ describe("DashboardApi", () => {
       ...category,
       name: "Food",
     });
-    expect(await api.listLibraryProducts()).toEqual([product]);
+    expect(await api.listProducts()).toEqual([product]);
     expect(fetchImpl.mock.calls.map(([path, init]) => [path, init.method, init.body])).toEqual([
       ["/management-api/categories/cat1", "PATCH", JSON.stringify({ name: "Food" })],
       ["/management-api/products", "GET", undefined],

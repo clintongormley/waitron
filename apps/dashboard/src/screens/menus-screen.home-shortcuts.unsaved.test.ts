@@ -44,7 +44,7 @@ function client(
   let sent = false;
   const api = {
     listMenus: async () => [{ id: "menu", name: "Menu", active: true }],
-    listLibraryProducts: async () =>
+    listProducts: async () =>
       ["p-lager", "p-burger"].map((id) => ({
         id,
         name: id === "p-lager" ? "Lager" : "Burger",

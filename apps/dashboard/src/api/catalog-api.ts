@@ -153,9 +153,6 @@ export class CatalogApi extends MenuApi {
   updateCategory(id: string, input: Partial<CategoryInput>): Promise<CategorySummary> {
     return this.#request(`/management-api/categories/${id}`, "PATCH", input);
   }
-  listLibraryProducts(): Promise<Product[]> {
-    return this.#request("/management-api/products", "GET");
-  }
   listUnits(): Promise<Unit[]> {
     return this.#request<Unit[]>("/management-api/units", "GET");
   }

@@ -158,6 +158,8 @@ Show the number of statements before and after. This is the largest part and nob
 
 **Reuse search.** Searching for `openProduct`, `closeProduct` and `writeStep` found DialogEntryHistory in packages/ui. Start a step for each product while keeping the photo field. Searching for `downloadWrongVatRates` found the two callers in product-editor-vat and product-takeaway-vat-actions. Share their button and download. Searching for `productsAddAction`, `canAddProduct` and `#openLinkedEditor` found the Products page already waits for its initial reads and menu settings. Use that same condition for the heading button, the tree and the new product address. Remove both unused explanations in all six translations.
 
+Searching for `listLibraryProducts` and `listProducts` found two names for GET /management-api/products. Use listProducts for Menus and set menus too. Its live reads already include categories and product_modifiers. Check the subscription list, menu refresh and set menu choices.
+
 **Current design.** A2788 §7 (1 January 2027). Keep the existing Edit product window. The Products list (24 November) and allergens strip (31 December) in docs/design/dashboard-menus.md do not change. No new drawing.
 
 **Pieces used.** Keep the Open link in variant-table.ts, the dialog in product-editor-dialog.ts and the report's wt-button, formMessage, divertToPhone and saveFile. Check closing through Menus in the browser and finishing a download after the dialog clears its product.
@@ -166,6 +168,12 @@ Land-check:
 product: 35-160
 tests: 10-100
 files:
+- apps/dashboard/src/api/catalog-api.ts
+- apps/dashboard/src/api/client.test.ts
+- apps/dashboard/src/api/live-queries*.ts
+- apps/dashboard/src/dashboard-app*.test.ts
+- apps/dashboard/src/testing/menu-product-fixture.ts
+- apps/dashboard/src/widgets/set-menu-*.ts
 - apps/dashboard/src/screens/*menu*.ts
 - apps/dashboard/src/screens/products*.ts
 - apps/dashboard/src/i18n/strings.ts

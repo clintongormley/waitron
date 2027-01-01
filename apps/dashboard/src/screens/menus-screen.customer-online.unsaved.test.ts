@@ -116,7 +116,7 @@ async function open(
   });
   const api = {
     listMenus: async () => [{ id: menuId, name: "Lunch menu", active: true }],
-    listLibraryProducts: async () => [],
+    listProducts: async () => [],
     listCategories: async () => [],
     getMenuSettings: async () => ({ defaultColor: null }),
     getContentLanguages: async () => ({ defaultLanguage: "en", languages: ["en"] }),

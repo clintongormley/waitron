@@ -121,7 +121,7 @@ it("links Edit and the photo to the product over this Structure tab", async () =
 it.each(["edit", "photo"])("links staged variants to Products from %s", async (opener) => {
   const salad = { ...menuProduct, id: "p-salad", name: "Salad", variants: [menuProductVariant] };
   const menu = await openMenu({
-    listLibraryProducts: async () => [menuProduct, salad],
+    listProducts: async () => [menuProduct, salad],
     getProductEditor: async () => ({ ...menuProductEditorValue, ...salad, allergens: {} }),
   });
   menu.root.querySelector("dashboard-menu-structure-table")!.dispatchEvent(
@@ -168,7 +168,7 @@ it("says when the product still exists but was taken off this menu", async () =>
   const salad = { ...menuProduct, id: "p-salad", name: "Salad" };
   const fixture = menuProductApi();
   await openMenu(
-    { ...fixture, listLibraryProducts: async () => [menuProduct, salad] },
+    { ...fixture, listProducts: async () => [menuProduct, salad] },
     "light",
     `${address}/edit-product/p-salad`,
   );
@@ -185,11 +185,11 @@ it("opens a copied photo address at the image field", async () => {
 });
 
 it("keeps a copied photo address through a failed library read and opens it after Retry", async () => {
-  const library = vi.fn<DashboardApi["listLibraryProducts"]>();
+  const library = vi.fn<DashboardApi["listProducts"]>();
   library.mockRejectedValueOnce({ code: "connection.failed" }).mockResolvedValue([menuProduct]);
   const read = menuProductApi().getProductEditor;
   const menu = await openMenu(
-    { listLibraryProducts: library, getProductEditor: read },
+    { listProducts: library, getProductEditor: read },
     "light",
     photoAddress,
   );
@@ -303,7 +303,7 @@ it("saves a product, refreshes the same Structure row and returns focus to its m
     });
   const menu = await openMenu({
     updateProductEditor: update,
-    listLibraryProducts: async () => [product],
+    listProducts: async () => [product],
   });
   const editor = await menu.open();
   await changeName(editor, "Double burger");
@@ -392,7 +392,7 @@ it("a correction from Edit product refreshes schedules and keeps my edits", asyn
 it("returns focus to the Structure row after the live menu question closes", async () => {
   let product = menuProduct;
   const menu = await openMenu({
-    listLibraryProducts: async () => [product],
+    listProducts: async () => [product],
     updateProductEditor: async (_id, body) => {
       product = { ...product, name: body.name };
       return {
@@ -514,7 +514,7 @@ it("opens a variant at its own address, goes Back to the photo editor, and retur
   const parent: Product = { ...menuProduct, variants: [variant] };
   const value = { ...menuProductEditorValue, variants: parent.variants };
   const menu = await openMenu({
-    listLibraryProducts: async () => [parent],
+    listProducts: async () => [parent],
     getProductEditor: async (id) =>
       id === "half"
         ? {
@@ -585,7 +585,7 @@ it("opens the full variant editor over Structure from a copied address", async (
     inherited: menuProduct,
   };
   const menu = await openMenu(
-    { listLibraryProducts: async () => [parent], getProductEditor: async () => value },
+    { listProducts: async () => [parent], getProductEditor: async () => value },
     "light",
     variantAddress,
   );
@@ -735,7 +735,7 @@ it.each(["saved", "other menu", "Home page"] as const)(
         { id: "menu-two", name: "Dinner", active: true, kind: "menu", setPrice: null },
       ],
       updateProductEditor: update,
-      listLibraryProducts: async () => [product],
+      listProducts: async () => [product],
     });
     const editor = await menu.open();
     await changeName(editor, "Double burger");
@@ -792,7 +792,7 @@ it.each([true, false])(
     let rows = [menuProduct];
     let finishRefresh!: () => void;
     const menu = await openMenu({
-      listLibraryProducts: async () =>
+      listProducts: async () =>
         rows[0]!.name === "Burger"
           ? rows
           : new Promise<Product[]>((resolve) => {
@@ -829,7 +829,7 @@ it("clears a post-save read failure when the product list retry succeeds", async
   let product = menuProduct;
   let fail = false;
   const menu = await openMenu({
-    listLibraryProducts: async () => {
+    listProducts: async () => {
       if (fail) throw { code: "connection.failed" };
       return [product];
     },
