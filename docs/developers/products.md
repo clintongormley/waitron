@@ -490,8 +490,8 @@ suggestion. A unit still appears if its abbreviation is blank. The count respons
 
 The editor shows the old main-language name in amber under each out-of-date translation. When
 nothing is typed, suggested or undone and a language shown is out of date, the button says Keep as
-it is. It saves the same text again for the out-of-date fields shown, which settles them and removes
-any suggestion waiting on them. Languages not shown stay out of date.
+it is. It saves the same text again for the out-of-date fields shown, which settles them. It also
+deletes any suggestion stored for those names. Languages not shown stay out of date.
 
 Review opens one item at a time. Save and next submits only what was typed, suggested or undone in
 the visible languages, dismissing suggestions you undid. Other out-of-date languages stay out of
@@ -515,8 +515,8 @@ a replacement suggestion in the same language waiting.
 
 For the full sequence of items, use `GET /management-api/content-translations/references`.
 It returns the kind and ID of each permitted match in kind order, then by ID. Choose
-`show=review` for items with an offered suggestion in a selected language, `show=missing`
-for gaps in those languages or `show=everything` for all matches. Repeat `language` for
+`show=review` for items with an offered suggestion in a selected language, `show=outdated`
+for items with an out-of-date translation in one, `show=missing` for gaps in those languages or `show=everything` for all matches. Repeat `language` for
 each selected language. You can also narrow the list by `kind` and `search`.
 
 You can save more than 100 fields together for one item. A save spanning several items
@@ -524,8 +524,10 @@ admits at most 100 fields. Both have a 262144-byte request limit.
 The Save route bounds each raw non-null value at 4096 UTF-8 bytes before trimming; the editor
 sends trimmed values. The ordinary map validator trims before applying its normalized-value
 bound. A direct API caller must account for surrounding spaces in the raw Save limit.
-An uncertain write retains the exact batch for Retry these changes. Review these changes restores the
-submitted fields for explicit per-field decisions before a different request can be prepared.
+An uncertain Save retains the exact batch for Retry these changes. Review these changes restores the
+submitted fields for explicit per-field decisions before a different request can be prepared. An
+uncertain Keep as it is retains nothing: the editor reads the item again and says the save could not
+be confirmed.
 
 Translate all at the head of the Translations page asks Waitron Cloud for every enabled main
 language in which an item has no customer-facing text, the default language included. Its

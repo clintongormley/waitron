@@ -87,7 +87,7 @@ En **Idiomas**, escolle que idiomas queres ver a carón do principal.
 
 Cando cambia un nome no idioma principal, as súas traducións quedan como están. A páxina
 **Traducións** cóntaas en ámbar en cada idioma. Preme ese número para ver o nome anterior debaixo de
-cada tradución. **Déixao como está** conserva as traducións que se amosan. Se escribes unha nova,
+cada tradución. **Déixao como está** conserva as traducións que se amosan e quita os seus avisos en ámbar. Se escribes unha nova,
 **Garda e seguinte** gárdaa e deixa as demais sen actualizar.
 
 Unha frecha indica un nome herdado.
@@ -115,7 +115,7 @@ corresponda se tamén queres substituír traducións ou corrixir nomes no idioma
 
 Escolle **Revisa** para ver un elemento de cada vez. En **Idiomas**, escolle que traducións
 queres ver xunto ao idioma principal. Edita a suxestión en morado ou preme a frecha para
-recuperar o nome anterior. **Garda e seguinte** garda os nomes do elemento nos idiomas visibles.
+recuperar o nome anterior. **Garda e seguinte** garda as suxestións visibles e o que escribiches.
 **Omite** deixa as suxestións pendentes. Para corrixir un nome do persoal, preme o nome do
 elemento para abrilo.
 

@@ -53,7 +53,7 @@ Pulsa el número de nombres pendientes para traducirlos. Abre la fila del idioma
 que ya tienen texto o para editar una variante regional. Abre la fila del idioma o su número de
 nombres pendientes en una pestaña nueva para conservar la lista en la primera pestaña. Puedes editar los nombres regionales de
 productos, variantes, opciones, extras, cartas, menús, secciones, carpetas incluidas, tus propias unidades,
-orden de platos, fotos y motivos de cancelación y descuento. Los recuentos y **Traducir todo**
+orden de platos, fotos y motivos de cancelación y descuento. Los recuentos de nombres sin traducir y **Traducir todo**
 no incluyen las variantes regionales.
 
 Para conservar el borrador, abre el enlace del elemento en una pestaña nueva.
@@ -90,7 +90,7 @@ En **Idiomas**, elige qué idiomas quieres ver junto al principal.
 
 Cuando cambia un nombre en el idioma principal, sus traducciones se quedan como están. La página
 **Traducciones** las cuenta en ámbar en cada idioma. Pulsa ese número para ver el nombre anterior
-debajo de cada traducción. **Dejar como está** conserva las traducciones que se muestran. Si escribes
+debajo de cada traducción. **Dejar como está** conserva las traducciones que se muestran y quita sus avisos en ámbar. Si escribes
 una nueva, **Guardar y siguiente** la guarda y deja las demás sin actualizar.
 
 Una flecha indica un nombre heredado.
@@ -118,8 +118,8 @@ nombres en el idioma principal.
 
 Elige **Revisar** para ver un elemento cada vez. En **Idiomas**, elige qué traducciones quieres
 ver junto al idioma principal. Puedes editar una sugerencia en morado o pulsar su flecha para
-recuperar el nombre anterior. **Guardar y siguiente** guarda los nombres de este elemento en los
-idiomas visibles. **Omitir** deja sus sugerencias pendientes. Para corregir un nombre del personal,
+recuperar el nombre anterior. **Guardar y siguiente** guarda las sugerencias visibles y lo que
+hayas escrito. **Omitir** deja sus sugerencias pendientes. Para corregir un nombre del personal,
 pulsa el nombre del elemento para abrirlo.
 
 Cuando Traducir todo termina,

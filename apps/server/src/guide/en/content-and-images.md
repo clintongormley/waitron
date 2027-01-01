@@ -83,7 +83,7 @@ Use **Languages** to add another language alongside the main one.
 
 When a main-language name changes, its translations stay as they are. The Translations page counts
 them in amber for each language. Choose that count to see the old name under each translation.
-**Keep as it is** keeps the translations shown. If you type a new one, **Save and next** saves it and
+**Keep as it is** keeps the translations shown and clears their amber notes. If you type a new one, **Save and next** saves it and
 leaves the others out of date.
 
 An arrow marks a name you can inherit.
@@ -110,7 +110,7 @@ to replace existing translations or correct names in your main language.
 
 Choose **Review** to check one item at a time. Use **Languages** to choose which translations
 to see alongside your main language. Edit a purple suggestion or use its arrow to restore the
-previous name. **Save and next** saves this item in the languages shown. **Skip** leaves its
+previous name. **Save and next** saves the suggestions shown and anything you typed. **Skip** leaves its
 suggestions waiting. To correct a staff name, open the item from its name.
 
 When Translate all stops, even part-way through,
