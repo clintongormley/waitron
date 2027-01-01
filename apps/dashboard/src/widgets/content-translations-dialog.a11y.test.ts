@@ -144,7 +144,6 @@ describe.each(["light", "dark"] as const)("translation dialog accessibility (%s)
       {
         api: api as unknown as DashboardApi,
         config,
-        reviewNames: true,
         initialShow: "everything",
         open: true,
       },
@@ -345,7 +344,7 @@ describe.each(["light", "dark"] as const)(
           } as unknown as DashboardApi;
           const { el, host } = await mountWidget<ContentTranslationsDialog>(
             "dashboard-content-translations-dialog",
-            { api, config, reviewNames: true, initialShow: "everything", open: true },
+            { api, config, initialShow: "everything", open: true },
             theme,
           );
           await vi.waitFor(() => expect(windowFor(el)).not.toBeNull());

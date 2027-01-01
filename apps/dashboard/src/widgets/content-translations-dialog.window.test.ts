@@ -99,7 +99,6 @@ async function mount(
     "dashboard-content-translations-dialog",
     {
       open: true,
-      reviewNames: true,
       initialShow: "missing",
       language,
       config: settings,
@@ -140,7 +139,6 @@ it("shows the inherited regional name again after switching to the base language
     "dashboard-content-translations-dialog",
     {
       open: true,
-      reviewNames: true,
       initialShow: "everything",
       reviewLanguage: "en-GB",
       config,

@@ -68,7 +68,6 @@ class TranslationLeaveApp extends LitElement {
   closed = 0;
   override render() {
     return html`<dashboard-content-translations-dialog
-        reviewNames
         .api=${this.api}
         .config=${config}
         language="es"

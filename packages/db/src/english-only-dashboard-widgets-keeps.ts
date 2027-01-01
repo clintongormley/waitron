@@ -28,7 +28,7 @@ export const DASHBOARD_WIDGET_KEEPS = {
   },
   "apps/dashboard/src/widgets/content-translations-dialog.test.ts": {
     reason: "checks translated labels, accented search and multibyte input limits",
-    findings: 13,
+    findings: 5,
   },
   "apps/dashboard/src/widgets/content-translations-model.multilingual.test.ts": {
     reason: "uses multibyte input at the translation size limit",

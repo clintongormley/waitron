@@ -759,7 +759,6 @@ export class ContentLanguagesScreen extends LitElement {
                 .open=${this.translating}
                 .language=${this.translationLanguage || this.config.defaultLanguage}
                 .opener=${this.opener}
-                reviewNames
                 .initialShow=${this.initialShow}
                 .reviewLanguage=${this.translationLanguage}
                 @translation-reviewed=${this.#refreshTranslations}

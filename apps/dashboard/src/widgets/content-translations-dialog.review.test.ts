@@ -105,7 +105,6 @@ async function mount(
       language,
       config: settings,
       api: api as unknown as DashboardApi,
-      reviewNames: true,
     },
     theme,
   );
@@ -1029,7 +1028,6 @@ it("jumps to the first review language below the phone viewport and clears the l
       open: true,
       language: "es",
       config: settings,
-      reviewNames: true,
       api: {
         getContentTranslationReferences: async () =>
           ["001", "002"].map((id) => ({ kind: "product", id })),

@@ -87,27 +87,3 @@ export function translationFilters(
     ></wt-input>
   </div>`;
 }
-
-export function translationFilter(
-  disabled: boolean,
-  name: string,
-  value: string,
-  label: string,
-  options: { value: string; label: string }[],
-  change: (value: string) => void,
-) {
-  return html`<wt-combobox
-    name=${name}
-    label=${label}
-    .value=${value}
-    .options=${options}
-    ?show-empty-option=${options.some((option) => option.value === "")}
-    searchPlaceholder=${t("categories.combobox_search")}
-    noResultsLabel=${t("categories.combobox_no_results")}
-    ?disabled=${disabled}
-    @wt-change=${(event: CustomEvent<{ value: string }>) => {
-      event.stopPropagation();
-      change(event.detail.value);
-    }}
-  ></wt-combobox>`;
-}
