@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNotNull, notExists, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, notExists, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import {
   receivedBeforeTip,
@@ -130,12 +130,17 @@ function billTenderLineOf(row: BillTenderRow, refunds: readonly GivenRefund[]): 
   };
 }
 
+/** An ordinary refund, which no correction names. A late refund is never one: a copy
+ * of this receipt does not show it. */
 const outsideCorrection = (tx: Transaction) =>
-  notExists(
-    tx
-      .select({ id: invoiceCorrectionRefunds.tenderRefundId })
-      .from(invoiceCorrectionRefunds)
-      .where(eq(invoiceCorrectionRefunds.tenderRefundId, refundRows.id)),
+  and(
+    isNull(refundRows.lateRefundOf),
+    notExists(
+      tx
+        .select({ id: invoiceCorrectionRefunds.tenderRefundId })
+        .from(invoiceCorrectionRefunds)
+        .where(eq(invoiceCorrectionRefunds.tenderRefundId, refundRows.id)),
+    ),
   );
 
 /** The lines of `held`, and of the bill's other payments where a tip was used, that hold money. A
@@ -244,9 +249,8 @@ async function linesOf(tx: Transaction, held: readonly HeldPayment[]): Promise<B
     .concat(bookingTips);
 }
 
-/** The completed refunds of the sales `ids`' tenders that no correction names, oldest first, the
- * refunds `keptCentsSql` takes off a sale's tenders for no correction. A correction's refund is
- * listed only where a caller passes it as `settledRefunds`. */
+/** The completed refunds of the sales `ids`' tenders that are {@link outsideCorrection}, oldest first.
+ * A correction's refund is listed only where a caller passes it as `settledRefunds`. */
 async function uncorrectedTenderRefunds(
   tx: Transaction,
   ids: readonly SaleId[],
@@ -274,7 +278,8 @@ async function uncorrectedTenderRefunds(
 }
 
 /** The refunds {@link readBillTenderLines} takes for a receipt of the sales `ids` printed again:
- * each completed refund of a tender that no correction names, then each `settledRefunds` refund. */
+ * each completed refund of a tender that is {@link outsideCorrection}, then each `settledRefunds`
+ * refund. */
 export async function refundsListedAgain(
   tx: Transaction,
   ids: readonly SaleId[],

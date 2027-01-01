@@ -217,6 +217,7 @@ describe("current service reads with collected history", () => {
       expect(after).toEqual(before);
 
       const findPlans: string[] = [];
+      const reopenedPlans: string[] = [];
       let pendingPlan: string | undefined;
       for (const statement of statements) {
         if (typeof statement === "string") continue;
@@ -225,10 +226,15 @@ describe("current service reads with collected history", () => {
         );
         const plan = explanation.rows.map(({ detail }) => detail).join("\n");
         if (plan.includes("MATERIALIZE ranked")) findPlans.push(plan);
+        else if (/(SCAN|SEARCH) br\b/.test(plan)) reopenedPlans.push(plan);
         if (plan.includes("held") && plan.includes("bill_discounts")) pendingPlan = plan;
       }
       expect(pendingPlan).toMatch(/SEARCH wo USING .*\(id=\?\)/);
       expect(pendingPlan).not.toMatch(/SCAN l\b/);
+      expect(reopenedPlans).toEqual([
+        expect.stringMatching(/^SCAN br USING INDEX bill_reopenings_open_bill_key$/m),
+      ]);
+      expect(reopenedPlans[0]).not.toMatch(/SCAN (?!br )/);
       expect(findPlans).toHaveLength(2);
       for (const plan of findPlans) {
         expect(plan).toContain("working_orders_uncollected_idx");

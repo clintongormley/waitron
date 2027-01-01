@@ -583,7 +583,9 @@ async function payAdvance(saleId: SaleId, bill?: string, booking = false) {
   return { saleId, workingOrderId, billPaymentId, tenderId: tender!.id };
 }
 
-/** A refund of `appliedAmount` cents on `paid`'s payment toward the correction `correctionId`. */
+/** A refund of `appliedAmount` cents on `paid`'s payment toward the correction `correctionId`. With
+ * `late`, a card refund that arrived after it was counted as failed: it opened the correction, whose
+ * submission id it takes, unless `late` is "joined", where the correction also holds the failed one. */
 async function refundToward(
   correctionId: string | null,
   paid: { saleId: SaleId; tenderId: string },
@@ -594,6 +596,13 @@ async function refundToward(
 ) {
   const card = { method: "card", provider: "sumup", providerPaymentRef: "payment" } as const;
   const original = crypto.randomUUID();
+  const [opened] =
+    late && late !== "joined"
+      ? await suite.db
+          .select()
+          .from(invoiceCorrections)
+          .where(eq(invoiceCorrections.id, correctionId!))
+      : [];
   if (late)
     await suite.db.insert(refunds).values({
       id: original,
@@ -609,15 +618,16 @@ async function refundToward(
       source: "device",
       deviceId,
       nodeId,
-      state: "failed",
-      failedAt: AT,
+      state: late === "twice" ? "completed" : "failed",
+      completedAt: late === "twice" ? AT : null,
+      failedAt: late === "twice" ? null : AT,
     });
   const [refund] = await suite.db
     .insert(refunds)
     .values({
       saleId: paid.saleId,
       tenderId: paid.tenderId,
-      submissionId: crypto.randomUUID(),
+      submissionId: opened?.submissionId ?? crypto.randomUUID(),
       fingerprint: "refund",
       appliedAmount,
       reason: "Overpaid",
@@ -638,19 +648,33 @@ async function refundToward(
         ...card,
         lateRefundOf: original,
         ...(late === "sale" && { saleId: otherSaleId }),
-        providerRefundRef: late === "reference" ? null : "returned",
+        providerRefundRef: late === "reference" ? null : original,
         providerStatus: late === "unconfirmed" ? null : ("completed" as const),
       }),
       ...(late === "cash" && { method: "cash" as const, provider: null, providerPaymentRef: null }),
     })
     .returning();
   if (correctionId === null) return;
-  await suite.db.insert(invoiceCorrectionRefunds).values({
-    invoiceCorrectionId: correctionId,
-    tenderRefundId: refund!.id,
-    requestId: crypto.randomUUID(),
-  });
+  const both = late === "joined" || late === "twice";
+  await suite.db.insert(invoiceCorrectionRefunds).values(
+    [...(both ? [original] : []), refund!.id].map((tenderRefundId) => ({
+      invoiceCorrectionId: correctionId,
+      tenderRefundId,
+      requestId: crypto.randomUUID(),
+    })),
+  );
 }
+
+const keepTip = (invoiceCorrectionId: string, billPaymentId: string, amount: number) =>
+  suite.db
+    .insert(billKeptTips)
+    .values({ billPaymentId, amount, keptBy: requesterId, keptAt: AT, invoiceCorrectionId });
+
+/** Asks to file `total` off the EUR 65.00 receipt on the approval of its refunds. */
+const authorize = (advanceCorrectionId: string, billPaymentId: string, total: string) =>
+  withTransaction(suite.db, (tx) =>
+    authorizeAdvanceRefund(tx, { advanceCorrectionId, billPaymentId }, input.correctsSaleId, total),
+  );
 
 it.each([
   ["completed", 605, "staff"],
@@ -734,6 +758,19 @@ describe("an advance's correction whose money came back in parts", () => {
 
     expect(await suite.db.select().from(sales).where(eq(sales.id, saleId))).toMatchObject([
       { authorizedBy: approverId, total: -605, correctsSaleId: input.correctsSaleId },
+    ]);
+  });
+
+  it("files a late card refund and the cash given after it as one sum", async () => {
+    const paid = await payAdvance(input.correctsSaleId);
+    const id = await openCorrection({ approver: requesterId, gross: 500 });
+    await refundToward(id, paid, 500, "completed", requesterId, "late");
+    await refundToward(id, paid, 105);
+
+    const { saleId } = await fileFor(id, paid.billPaymentId);
+
+    expect(await suite.db.select().from(sales).where(eq(sales.id, saleId))).toMatchObject([
+      { authorizedBy: requesterId, total: -605, correctsSaleId: input.correctsSaleId },
     ]);
   });
 
@@ -844,23 +881,112 @@ it.each(["second", "tip", "cash", "reference", "sale", "gross", "authority", "am
     });
     await refundToward(id, paid, 6600, "completed", requesterId, fault);
     if (fault === "second") await refundToward(id, paid, 100);
-    if (fault === "tip")
-      await suite.db.insert(billKeptTips).values({
-        billPaymentId: paid.billPaymentId,
-        amount: 100,
-        keptBy: requesterId,
-        keptAt: AT,
-        invoiceCorrectionId: id,
-      });
-    await expect(
-      withTransaction(suite.db, (tx) =>
-        authorizeAdvanceRefund(
-          tx,
-          { advanceCorrectionId: id, billPaymentId: paid.billPaymentId },
-          sale,
-          "-65.00",
-        ),
-      ),
-    ).rejects.toMatchObject(approvalInvalid(id, "no_advance_refund"));
+    if (fault === "tip") await keepTip(id, paid.billPaymentId, 100);
+    await expect(authorize(id, paid.billPaymentId, "-65.00")).rejects.toMatchObject(
+      approvalInvalid(id, "no_advance_refund"),
+    );
   },
 );
+
+describe("a late card refund beside other money given back on a EUR 65.00 receipt", () => {
+  /** Cents given back, in order: in cash, or as the kind named. Any kind `seed` does not name is a
+   * late card refund, passed to `refundToward`. */
+  type Part = readonly [cents: number, kind?: string];
+  const seed = async (gross: number, parts: readonly Part[], approver = requesterId) => {
+    const paid = await payAdvance(input.correctsSaleId);
+    const other = await payAdvance(otherSaleId, paid.workingOrderId);
+    const id = await openCorrection({ approver, gross });
+    for (const [cents, kind] of parts)
+      if (kind === "tip") await keepTip(id, paid.billPaymentId, cents);
+      else if (kind === "pending") await refundToward(id, paid, cents, "pending");
+      else if (kind === "other deposit") await refundToward(id, other, cents);
+      else await refundToward(id, paid, cents, "completed", requesterId, kind);
+    return { id, billPaymentId: paid.billPaymentId };
+  };
+
+  it.each<[string, number, Part[], number]>([
+    ["cash after it", 5000, [[5000, "late"], [1000]], 6000],
+    [
+      "a tip kept after it",
+      5000,
+      [
+        [5000, "late"],
+        [1000, "tip"],
+      ],
+      6000,
+    ],
+    ["cash before it", 1000, [[1000], [5000, "joined"]], 6000],
+    ["another late one and cash", 2000, [[2000, "late"], [3000, "joined"], [1000]], 6000],
+    ["cash, up to all the receipt holds", 5000, [[5000, "late"], [1500]], 6500],
+  ])("accepts %s, to the cent", async (_, gross, parts, cents) => {
+    const { id, billPaymentId } = await seed(gross, parts);
+    const total = (sum: number) => `-${(sum / 100).toFixed(2)}`;
+    for (const wrong of [cents + 1, cents - 1, ...parts.map(([part]) => part)])
+      await expect(authorize(id, billPaymentId, total(wrong))).rejects.toMatchObject(
+        approvalInvalid(id, "no_advance_refund"),
+      );
+    await expect(authorize(id, billPaymentId, total(cents))).resolves.toEqual({
+      authorizedBy: requesterId,
+    });
+  });
+
+  it("accepts one that joined a correction somebody else approved", async () => {
+    const { id, billPaymentId } = await seed(1000, [[1000], [5000, "joined"]], approverId);
+    await expect(authorize(id, billPaymentId, "-60.00")).resolves.toEqual({
+      authorizedBy: requesterId,
+    });
+  });
+
+  it.each<[string, number, Part[], string[]]>([
+    ["more than the receipt holds", 6000, [[6000, "late"], [1000]], ["70.00", "65.00"]],
+    [
+      "less asked than arrived, all of it still on the receipt",
+      4000,
+      [[5000, "late"]],
+      ["40.00", "50.00"],
+    ],
+    ["less asked than arrived, and cash", 4000, [[5000, "late"], [1000]], ["50.00", "60.00"]],
+    ["more asked than arrived", 6000, [[5000, "late"]], ["60.00", "50.00"]],
+    ["more asked than arrived, and cash", 6000, [[5000, "late"], [1000]], ["60.00", "70.00"]],
+    ["one refund counted twice", 2000, [[2000, "twice"]], ["40.00", "20.00"]],
+    ["one not confirmed", 5000, [[5000, "unconfirmed"], [1000]], ["60.00"]],
+    [
+      "a second one not confirmed",
+      5000,
+      [
+        [1000, "joined"],
+        [5000, "unconfirmed"],
+      ],
+      ["60.00"],
+    ],
+    ["one with no card company reference", 5000, [[5000, "reference"], [1000]], ["60.00"]],
+    ["one of another receipt", 5000, [[5000, "sale"], [1000]], ["60.00"]],
+    ["one of another amount than its original", 5000, [[5000, "amount"], [1000]], ["60.00"]],
+    ["one of another approver than its original", 5000, [[5000, "approver"], [1000]], ["60.00"]],
+    ["a cash row posing as one", 5000, [[5000, "cash"], [1000]], ["60.00"]],
+    [
+      "another refund still waiting",
+      5000,
+      [
+        [5000, "late"],
+        [1000, "pending"],
+      ],
+      ["60.00", "50.00"],
+    ],
+    [
+      "a refund of another deposit",
+      5000,
+      [
+        [5000, "late"],
+        [1000, "other deposit"],
+      ],
+      ["60.00", "50.00"],
+    ],
+  ])("refuses %s", async (_, gross, parts, totals) => {
+    const { id, billPaymentId } = await seed(gross, parts);
+    for (const total of totals)
+      await expect(authorize(id, billPaymentId, `-${total}`)).rejects.toMatchObject(
+        approvalInvalid(id, "no_advance_refund"),
+      );
+  });
+});

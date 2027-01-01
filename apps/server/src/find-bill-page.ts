@@ -76,7 +76,12 @@ export async function readOpenPage(
       bill.stillOwed = centsToDecimal(
         Math.max(
           0,
-          stringToCents(bill.stillOwed) + stringToCents(total) - stringToCents(bill.total),
+          // What a bill was paid over what it owed counts toward its unsent dishes.
+          stringToCents(total) -
+            Math.max(
+              stringToCents(bill.paid),
+              stringToCents(bill.total) - stringToCents(bill.stillOwed),
+            ),
         ),
       );
       bill.total = total;

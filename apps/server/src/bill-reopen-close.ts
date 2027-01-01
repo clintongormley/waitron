@@ -32,6 +32,7 @@ import {
   type SaleOrigin,
 } from "@waitron/shared";
 import { fileCorrectionIn } from "./invoice-corrections.js";
+import { correctWaitingLate } from "./late-deposit-refund.js";
 import { type BillFunds, ZERO } from "./bill-allocation.js";
 import { coversBill, fundsOf, readBillFigures, readHeld } from "./bill-payment-rows.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
@@ -167,23 +168,28 @@ export async function closeReopenedBill(
     { ...sources, chosenCardAllowed: undefined, personId: operator.personId },
     closingAbove,
   );
-  const waiting = await waitingAdvanceCorrections(tx, billId);
-  const pressed =
-    waiting.length === 1
-      ? await pressedForOnlyPayer(tx, deps, cfg, billId, waiting[0]!)
-      : undefined;
-  for (const { source, deviceId, advanceCorrectionId, billPaymentId } of waiting)
-    await fileCorrectionIn(
-      tx,
-      deps,
-      isDeviceConfig(cfg) ? cfg : storedActingConfig(cfg, { source, deviceId }),
-      advanceCorrectionId,
-      { advanceCorrectionId, billPaymentId },
-      operator.personId,
-      isDeviceConfig(cfg) ? cfg.origin : null,
-      undefined,
-      pressed,
-    );
+  // A late refund that does not fit an open correction needs one of its own once that is filed.
+  while (true) {
+    await correctWaitingLate(tx, deps, cfg, billId);
+    const waiting = await waitingAdvanceCorrections(tx, billId);
+    if (waiting.length === 0) break;
+    const pressed =
+      waiting.length === 1
+        ? await pressedForOnlyPayer(tx, deps, cfg, billId, waiting[0]!)
+        : undefined;
+    for (const { source, deviceId, advanceCorrectionId, billPaymentId } of waiting)
+      await fileCorrectionIn(
+        tx,
+        deps,
+        isDeviceConfig(cfg) ? cfg : storedActingConfig(cfg, { source, deviceId }),
+        advanceCorrectionId,
+        { advanceCorrectionId, billPaymentId },
+        operator.personId,
+        isDeviceConfig(cfg) ? cfg.origin : null,
+        undefined,
+        pressed,
+      );
+  }
   // Pricing a bill with no dish for issue is refused (`sale.empty_basket`).
   const hasDish = await holdsADish(tx, billId);
   const pricing = {
@@ -493,6 +499,7 @@ export async function readCorrectionDue(
   try {
     return await withTransactionUndone(deps.db, async (tx) => {
       if (!(await isReopenedIn(tx, null, billId))) return {};
+      await correctWaitingLate(tx, deps, cfg, billId);
       let waiting = (await readWaitingCustomers(tx, [billId])).get(billId);
       // The close files an advance's waiting correction before it compares the bill.
       if (

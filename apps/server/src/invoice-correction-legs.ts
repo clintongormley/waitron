@@ -1,4 +1,4 @@
-import { alreadyBackSql, deductedBySql } from "./closed-bill-money.js";
+import { alreadyBackSql, deductedBySql, takenOffSql } from "./closed-bill-money.js";
 import { getTableColumns, and, asc, eq, inArray, sql } from "drizzle-orm";
 import {
   invoiceCorrectionRefunds,
@@ -123,6 +123,7 @@ export async function readCorrectionLegsOf(
     correctionId: string;
     refund: typeof refundRows.$inferSelect;
     requestId: string;
+    takenOff: number;
   }[] = [];
   for (let start = 0; start < correctionIds.length; start += SQL_VARIABLE_LIMIT)
     links.push(
@@ -137,6 +138,7 @@ export async function readCorrectionLegsOf(
             tenderId: sql<string>`coalesce(${refundRows.tenderId}, ${refundRows.billPaymentId})`,
           },
           requestId: invoiceCorrectionRefunds.requestId,
+          takenOff: takenOffSql(sql`${refundRows}`, sql`${invoiceCorrections}`),
         })
         .from(invoiceCorrectionRefunds)
         .innerJoin(refundRows, eq(refundRows.id, invoiceCorrectionRefunds.tenderRefundId))
@@ -175,7 +177,7 @@ export async function readCorrectionLegsOf(
     select c.id, c.gross from invoice_corrections c
     where c.id in (select value from json_each(${JSON.stringify(correctionIds)}))
       and exists (select 1 from invoice_correction_refunds l join refunds r on r.id = l.tender_refund_id
-        where l.invoice_correction_id = c.id and r.state = 'completed' and (r.failed_at is not null or r.late_refund_of is not null))`)) {
+        where l.invoice_correction_id = c.id and r.state = 'completed' and r.failed_at is not null)`)) {
     const { money } = answer.get(id)!;
     money.completed = Math.min(money.completed, gross);
   }
@@ -200,7 +202,11 @@ export async function readCorrectionLegsOf(
 }
 
 function legsOf(
-  links: readonly { refund: typeof refundRows.$inferSelect; requestId: string }[],
+  links: readonly {
+    refund: typeof refundRows.$inferSelect;
+    requestId: string;
+    takenOff: number;
+  }[],
 ): CorrectionLegs {
   const refunds = links.map(({ refund }) => refund);
   const money: CorrectionMoney = {
@@ -210,8 +216,8 @@ function legsOf(
     pendingRefundId: null,
     kept: 0,
   };
-  for (const leg of refunds) {
-    if (leg.state === "completed") money.completed += leg.appliedAmount;
+  for (const { refund: leg, takenOff } of links) {
+    if (leg.state === "completed") money.completed += takenOff;
     else if (leg.state === "pending") {
       money.pending += leg.appliedAmount;
       money.pendingRefundId ??= leg.id;
