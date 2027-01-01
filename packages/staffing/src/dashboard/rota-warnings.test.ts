@@ -3,7 +3,7 @@ import { formatWeekday } from "@waitron/shared";
 import { setLocale } from "@waitron/dashboard-kit";
 import { weekStartOf } from "@waitron/workforce/roster-validation";
 import { barProfile, rotaWeek, workRules } from "../testing/rota-fixture.js";
-import { STAFFING_STRINGS } from "./strings.js";
+import { STAFFING_STRINGS, tf } from "./strings.js";
 import {
   anyoneUnderContract,
   breachText,
@@ -58,6 +58,38 @@ it("warns only past the part-time yearly limit when previewing extra hours", () 
   const warnings = candidateWarnings(week, slot, "ana", rules);
   expect(warnings).toMatchObject([{ kind: "part_time_year", extraMinutes: 1620 }]);
   expect(rotaBreachText(week, warnings[0]!)).toBe("27 extra hours this year. Bar: up to 26 h.");
+});
+
+it.each([
+  [1620, "27 extra hours"],
+  [1650, "27 h 30 min extra"],
+] as const)("identifies %i minutes as extra in Dashboard English", (extraMinutes, label) => {
+  setLocale("en-GB");
+  expect(
+    breachText({
+      kind: "part_time_year",
+      personId: "ana",
+      weekStart: "2026-02-16",
+      source: barProfile,
+      maxMinutes: 1560,
+      extraMinutes,
+    }),
+  ).toBe(label + " this year. Bar: up to 26 h.");
+});
+
+it.each(["es", "gl-ES", "ca-ES"])("keeps a full-time weekly limit neutral in %s", (locale) => {
+  setLocale(locale);
+  const warning = breachText({
+    kind: "exceeds_weekly_max",
+    personId: "ana",
+    weekStart: "2026-02-16",
+    source: { kind: "contract" },
+    plannedMinutes: 2820,
+    maxMinutes: 2760,
+    extraMinutes: 360,
+  });
+  expect(warning).toContain("6 h");
+  expect(warning).not.toContain(tf("staffing.rota.part_hours", { extra: "6 h" }));
 });
 
 it("warns at exactly a full month for a part-time shift in the picker", () => {

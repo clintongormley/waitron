@@ -16,7 +16,8 @@ export function yearHours(minutes: number, limit: number | null) {
 }
 
 export function annualExtra(time: string) {
-  if (currentLocale() !== "en" || !time.endsWith(" h")) return time;
+  if (!currentLocale().startsWith("en")) return time;
+  if (!time.endsWith(" h")) return tf("staffing.rota.part_hours", { extra: time });
   return time.slice(0, -2) + (time === "1 h" ? " extra hour" : " extra hours");
 }
 

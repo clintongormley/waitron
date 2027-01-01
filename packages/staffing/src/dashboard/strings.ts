@@ -566,8 +566,7 @@ const es: Record<keyof typeof en, string> = {
   "staffing.breach.over": "{over} por encima del límite",
   "staffing.rota.extra_hours": "{extra} de más",
   "staffing.breach.contract": "{over} de más. Contrato: {contract}.",
-  "staffing.breach.contract_extra":
-    "{over} de más. Contrato: {contract} y hasta {extra} complementarias.",
+  "staffing.breach.contract_extra": "{over} de más. Contrato: {contract} y hasta {extra} más.",
   "staffing.breach.allowance":
     "{extraMinutes} de más a compensar este año. {source}: hasta {maxMinutes}.",
   "staffing.breach.paid_year": "{extraMinutes} pagadas este año. {source}: hasta {maxMinutes}.",
@@ -1418,8 +1417,7 @@ const gl: Record<keyof typeof en, string> = {
   "staffing.breach.over": "{over} por riba do límite",
   "staffing.rota.extra_hours": "{extra} de máis",
   "staffing.breach.contract": "{over} de máis. Contrato: {contract}.",
-  "staffing.breach.contract_extra":
-    "{over} de máis. Contrato: {contract} e ata {extra} complementarias.",
+  "staffing.breach.contract_extra": "{over} de máis. Contrato: {contract} e ata {extra} máis.",
   "staffing.breach.allowance":
     "{extraMinutes} de máis para compensar este ano. {source}: ata {maxMinutes}.",
   "staffing.breach.paid_year": "{extraMinutes} pagadas este ano. {source}: ata {maxMinutes}.",
@@ -1841,8 +1839,7 @@ const ca: Record<keyof typeof en, string> = {
   "staffing.breach.over": "{over} per sobre del límit",
   "staffing.rota.extra_hours": "{extra} de més",
   "staffing.breach.contract": "{over} de més. Contracte: {contract}.",
-  "staffing.breach.contract_extra":
-    "{over} de més. Contracte: {contract} i fins a {extra} complementàries.",
+  "staffing.breach.contract_extra": "{over} de més. Contracte: {contract} i fins a {extra} més.",
   "staffing.breach.allowance":
     "{extraMinutes} de més per compensar aquest any. {source}: fins a {maxMinutes}.",
   "staffing.breach.paid_year": "{extraMinutes} pagades aquest any. {source}: fins a {maxMinutes}.",
