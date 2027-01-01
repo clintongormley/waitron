@@ -205,10 +205,10 @@ export async function applyCloudEmergencyChart(
   )
     return refuse("standings");
   const { verdict, held } = await saveVerifiedMembership(deps.db, chart, true);
+  if (held !== null) await stepDownIfFenced(deps, held);
   // A repeat after an interrupted stepdown finds this same list already held.
   if (!verdict.accepted && (verdict.reason !== "not_newer" || !matchesHeld(chart, held)))
     return refuse(verdict.reason === "invalid" ? verdict.failure : verdict.reason);
-  await stepDownIfFenced(deps, chart);
   return true;
 }
 

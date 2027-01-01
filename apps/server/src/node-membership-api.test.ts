@@ -149,18 +149,30 @@ describe("POST /api/node/membership", () => {
     ]);
   });
 
-  it("finishes the stop for a Cloud chart it already holds", async () => {
+  it("finishes the stop its newer held list owes when Cloud sends an older one", async () => {
     const { db, deps, self, peer, peerSigner, stepDown } = await boxes();
-    const fencing = chart(5, peerSigner, [
-      [self, "sell-only"],
-      [peer, "serving-primary"],
-    ]);
-    await writeNodeMembership(db, fencing);
-    const encoded = Buffer.from(JSON.stringify(fencing)).toString("base64url");
-    await expect(applyCloudEmergencyChart(deps, encoded, () => {})).resolves.toBe(true);
-    expect(stepDown.mock.calls).toEqual([
-      [{ kind: "superseded", successorNodeId: peer, membershipTerm: 5 }],
-    ]);
+    const [older, newer] = [5, 6].map((term) =>
+      chart(term, peerSigner, [
+        [self, "sell-only"],
+        [peer, "serving-primary"],
+      ]),
+    );
+    await writeNodeMembership(db, newer!);
+    const encoded = Buffer.from(JSON.stringify(older)).toString("base64url");
+    const log = vi.fn();
+    await expect(applyCloudEmergencyChart(deps, encoded, log)).resolves.toBe(false);
+    expect(log).toHaveBeenCalledExactlyOnceWith("warn", "cloud.emergency_chart_refused", {
+      reason: "not_newer",
+    });
+    const stop = { kind: "superseded" as const, successorNodeId: peer, membershipTerm: 6 };
+    expect(stepDown.mock.calls).toEqual([[stop]]);
+    expect(await readNodeMembership(db)).toEqual(newer);
+
+    await withNodeTransaction(suite.node, (tx) =>
+      recordHandoverRestrictionTx(tx, { nodeId: self, operationId: null, ...stop }),
+    );
+    await expect(applyCloudEmergencyChart(deps, encoded, log)).resolves.toBe(false);
+    expect(stepDown).toHaveBeenCalledTimes(1);
   });
 
   it("judges a Cloud chart's signer against the list held when it is saved", async () => {
