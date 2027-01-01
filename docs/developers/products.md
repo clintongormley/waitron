@@ -471,23 +471,31 @@ includes it. An included-menu folder compares its own main text only, never the 
 Saving a translation through `saveContentTranslations`, the same text too, settles it, unless the
 unchanged text carries a `suggestionId`, which only dismisses that suggestion. Accepting an offered
 spelling correction of the main-language name there makes no translation out of date, and leaves one
-that already was. The old names come from [`translation_sources`](conventions-data.md#old-names-are-kept-by-triggers-not-by-the-forms).
+that already was. Accepting a spelling correction on an out-of-date translation settles that
+translation, because it saves a new text.
+The old names come from [`translation_sources`](conventions-data.md#old-names-are-kept-by-triggers-not-by-the-forms).
 
 Media and Adjustments contribute their name queries, writers, permissions and editor links through
 `WaitronModule.contentTranslations`. The server supplies the active contributions when it assembles
 the translation routes and worker. An image with no saved name uses its file name in the editor
 and waits for manual entry. An image name save advances its image revision.
 
-On Translations, the missing count opens Missing, the suggestion count opens To review
-and the language row opens Everything. Each starts with the selected language and shows
-the main language alongside it. Use Languages, Show, Kind and Search to change the list.
+On Translations, the missing count opens Missing, the suggestion count opens To review,
+the amber out-of-date count opens Out of date and the language row opens Everything.
+Each starts with the selected language and shows the main language alongside it. Use Languages, Show, Kind and Search to change the list.
 The last item in Everything has Save instead of Save and next.
 The required-language warning counts every gap. Missing leaves out names with a waiting
 suggestion. A unit still appears if its abbreviation is blank. The count response includes
 `missing` when it differs from the full `count`.
 
-Review opens one item at a time. Save and next submits the visible languages together,
-dismissing suggestions you undid. Skip and the back arrow leave suggestions waiting.
+The editor shows the old main-language name in amber under each out-of-date translation. When
+nothing is typed, suggested or undone and a language shown is out of date, the button says Keep as
+it is. It saves the same text again for the out-of-date fields shown, which settles them and removes
+any suggestion waiting on them. Languages not shown stay out of date.
+
+Review opens one item at a time. Save and next submits only what was typed, suggested or undone in
+the visible languages, dismissing suggestions you undid. Other out-of-date languages stay out of
+date. Skip and the back arrow leave suggestions waiting.
 Corrections to customer names appear alongside other suggestions. The item name links
 to its editor. If a staff spelling note is all that remains, choose Everything
 to see it. The note alone does not put the item in Review.

@@ -84,8 +84,14 @@ descuentos. Para editar el orden de platos necesitas **Cambiar ajustes del local
 editar los motivos necesitas **Gestionar descuentos**. Busca las
 imágenes sin nombre por el nombre de su archivo y escribe un nombre en el idioma principal.
 El editor muestra los nombres del idioma principal junto a los del idioma que elegiste.
-Elige **Sin traducir** para completar los nombres que faltan o **Todo** para revisar también los que ya tienes.
+Elige **Sin traducir** para completar los nombres que faltan, **Sin actualizar** para revisar las
+traducciones cuyo nombre en el idioma principal ha cambiado o **Todo** para revisar también los que ya tienes.
 En **Idiomas**, elige qué idiomas quieres ver junto al principal.
+
+Cuando cambia un nombre en el idioma principal, sus traducciones se quedan como están. La página
+**Traducciones** las cuenta en ámbar en cada idioma. Pulsa ese número para ver el nombre anterior
+debajo de cada traducción. **Dejar como está** conserva las traducciones que se muestran. Si escribes
+una nueva, **Guardar y siguiente** la guarda y deja las demás sin actualizar.
 
 Una flecha indica un nombre heredado.
 Deja el campo en blanco para usarlo.

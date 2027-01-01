@@ -415,8 +415,7 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
 
 - **Translations, one item at a time (A2736).** Review and Translate in one window, Accept all, Edit translations in every form with names, descriptions included; typing works without the paid service. The bell counts items still to review. Accept all fills blank names and offers corrections separately. Review, Missing and Everything show one item at a time. Descriptions need Cloud work and a quality trial before launch.
   [Design](superpowers/specs/2026-12-31-a2736-translations-one-at-a-time-design.md)
-  The box records which translations are out of date and with what old name (A2740); showing that on
-  the Languages page and in the window, with Keep as it is, remains to build.
+  Suggest again, also on an out-of-date item, waits for the one-item run.
 
 ### Service periods, opening hours and departments
 
