@@ -24,6 +24,12 @@ import { resumeBillCardRefund, resumeTenderRefund } from "./tender-refund-sends.
 import { refuseUntilRefundable } from "./tender-refund-completion.js";
 import { AppError, decimal, jobOrigin } from "@waitron/shared";
 import { readBillBalance } from "./bill-balance.js";
+import { readBillEditState } from "./bill-editing.js";
+import { diskFullBeforePayment } from "./bill-payments.js";
+import { reopenBillForStaff } from "./bill-reopen-actions.js";
+import { refuseForDiskStop } from "./disk-full-state.js";
+import { mayReopenBill } from "./reopened-bill-read.js";
+import { requireRevision } from "./till-request-fields.js";
 import type { Logger } from "./logger.js";
 import type { OrdersApiDeps } from "./orders-api.js";
 import { visibleOrderPerson } from "./orders-api-visibility.js";
@@ -92,6 +98,8 @@ export function mountOrderMoneyApi(app: Hono, deps: OrdersApiDeps, log: Logger):
               })),
             })),
             drawers: await readRefundDrawers(tx),
+            mayReopen: await mayReopenBill(tx, id),
+            edit: await readBillEditState(tx, id),
           };
         }),
       );
@@ -100,6 +108,25 @@ export function mountOrderMoneyApi(app: Hono, deps: OrdersApiDeps, log: Logger):
 
   const money = deps.money;
   if (!money) return;
+  app.post("/management-api/orders/:id/reopen", (c) =>
+    run(c, log, async () => {
+      const sessionId = requireManagementSession(c);
+      const id = requireBillParam(c.req.param("id").toLowerCase());
+      const body = asObject(await readRawJsonBody<unknown>(c));
+      const expectedRevision = requireRevision(body.expectedRevision, "expectedRevision");
+      if (await diskFullBeforePayment(money)) refuseForDiskStop(log, id);
+      const cfg = { ...deps.tradingContext, origin: jobOrigin("dashboard") };
+      await withTransaction(deps.db, async (tx) => {
+        const personId = await visibleOrderPerson(deps.cfg.nodeId, tx, sessionId, id);
+        const dashboard = (await checkBillActor(tx, cfg, { personId, sessionId }))!;
+        requireDashboardPermission(dashboard, "payment.take");
+        const operator = { personId, sessionId, dashboard };
+        const fiscal = { ...money, backend: deps.backend };
+        await reopenBillForStaff(tx, fiscal, cfg, id, expectedRevision, operator);
+      });
+      return c.body(null, 204);
+    }),
+  );
   app.post("/management-api/orders/:id/payments/:paymentId/refunds", (c) =>
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);

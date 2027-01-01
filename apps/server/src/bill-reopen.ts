@@ -15,10 +15,12 @@ import {
   signedInPerson,
   type Override,
   type Permission,
+  type PersonAuthority,
   type PinAttempts,
 } from "@waitron/identity";
 import { AppError, isZeroDecimal, saleId as brandSaleId } from "@waitron/shared";
 import { isByDayClose, type ByDayClose } from "./by-day-close.js";
+import { requireDashboardPermission, type ActingConfig } from "./acting-person.js";
 import { approverOf } from "./approver-pin.js";
 import { readBillAdvances } from "./bill-advances.js";
 import { readBillBalance } from "./bill-balance.js";
@@ -30,7 +32,6 @@ import { refuseSplitMoney } from "./split-after-print-money.js";
 import type { TillSaleDeps } from "./working-order-context.js";
 import { receivedOnEarlierDay } from "./trading-day.js";
 import { requireEconomicWrite } from "./trading-admission.js";
-import type { DeviceRequestConfig } from "./trading-context.js";
 import { bumpRevisionKeepingPayment } from "./working-order-edit-state.js";
 import { VENUE_SERVICE } from "./modules.js";
 import "./errors.js";
@@ -42,6 +43,8 @@ export interface ReopenOperator {
   attempts?: PinAttempts;
   /** Permission required to reopen a bill closed on the current trading day. */
   sameDay?: Permission;
+  /** What a person signed in to the Dashboard may do, where no approver is asked. */
+  dashboard?: PersonAuthority;
 }
 
 /**
@@ -72,7 +75,7 @@ export async function anyReopensAsToday(
 export async function reopenBill(
   tx: Transaction,
   deps: Pick<TillSaleDeps, "admission" | "backend" | "clock">,
-  cfg: DeviceRequestConfig,
+  cfg: ActingConfig,
   billId: string,
   expectedRevision: number,
   operator: ReopenOperator,
@@ -85,8 +88,9 @@ export async function reopenBill(
   const bill = await checkReopening(tx, billId, expectedRevision);
   const earlier = await receivedOnEarlierDay(tx, bill.sale.issuedAt, now.instant);
   const permission = earlier ? "sale.rectify" : operator.sameDay;
+  if (operator.dashboard && permission) requireDashboardPermission(operator.dashboard, permission);
   const authorizedBy =
-    permission === undefined
+    permission === undefined || operator.dashboard
       ? null
       : await approverOf(
           tx,

@@ -48,6 +48,7 @@ import {
   type OrderReissue,
 } from "./orders-detail.js";
 import type { TradingContext } from "./trading-context.js";
+import type { DiskFullState } from "./disk-full-state.js";
 import type { Logger } from "./logger.js";
 import { reprintOrderReceipt } from "./orders-reprint.js";
 import { saleOfOrder } from "./orders-sale.js";
@@ -148,7 +149,7 @@ export function parseOrdersQuery(query: (name: string) => string | undefined): {
 
 export interface OrdersApiDeps {
   money?: Pick<BillRefundDeps, "admission" | "clock" | "refundProviderFor" | "clockUnconfirmed"> &
-    Required<Pick<BillRefundDeps, "invoiceEmailAvailable">>;
+    Required<Pick<BillRefundDeps, "invoiceEmailAvailable">> & { disk?: DiskFullState };
   db: Database;
   backend: FiscalBackend;
   cfg: { nodeId: string };

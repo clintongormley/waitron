@@ -1,5 +1,10 @@
 import { workingOrders, type Transaction } from "@waitron/db";
-import { holds, resolveManagementSession, type PersonAuthority } from "@waitron/identity";
+import {
+  holds,
+  resolveManagementSession,
+  type Permission,
+  type PersonAuthority,
+} from "@waitron/identity";
 import { AppError } from "@waitron/shared";
 import { eq } from "drizzle-orm";
 import { isReopenedIn } from "./reopened-party-guard.js";
@@ -43,10 +48,7 @@ export async function requireDashboardRefundBill(
     throw new AppError("working_order.not_settled", { workingOrderId });
 }
 
-export function requireDashboardPermission(
-  authority: PersonAuthority,
-  permission: "payment.take" | "sale.refund",
-) {
+export function requireDashboardPermission(authority: PersonAuthority, permission: Permission) {
   if (!holds(authority, permission))
     throw new AppError("authorization.not_permitted", { permission });
 }

@@ -6,7 +6,7 @@ import { readRawJsonBody, requireBodyUuid, requireEnum } from "@waitron/server-k
 import { AppError, diskFullIn, isAppError } from "@waitron/shared";
 import { invalid } from "./bill-allocation.js";
 import { asObject } from "./bill-payments-api.js";
-import { reopenBill } from "./bill-reopen.js";
+import { reopenBillForStaff } from "./bill-reopen-actions.js";
 import {
   closeAndDeliverReopenedBill,
   closeAndPrintReopenedBill,
@@ -46,7 +46,6 @@ import {
   requireSession,
   withSessionRead,
 } from "./till-session.js";
-import { holdReceiptDiscountsAgain } from "./split-after-print-discounts.js";
 import { readClosedCounterOrder, readHeldOrder } from "./working-order-held-read.js";
 import { checkZones } from "./zone-access.js";
 import "./errors.js";
@@ -105,7 +104,7 @@ export function mountBillReopenApi(
       const answer = await withPinCheckAhead(deps.db, toCheck, attempts, (checked) =>
         withTransaction(deps.db, async (tx) => {
           await checkZones(tx, session, [{ orderId: id }]);
-          const { partyId } = await reopenBill(
+          const { partyId } = await reopenBillForStaff(
             tx,
             deps,
             cfg,
@@ -114,7 +113,6 @@ export function mountBillReopenApi(
             { personId, sessionId, attempts },
             withCheck(approver, checked),
           );
-          await holdReceiptDiscountsAgain(tx, id);
           // Read before the commit, so an answer that cannot be read leaves the bill closed.
           const bill = await readBill(tx, cfg, id, partyId);
           return (await readBillsOffTable(tx, [id])).has(id) ? { ...bill, atTable: false } : bill;
