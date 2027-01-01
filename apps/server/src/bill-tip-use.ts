@@ -81,10 +81,7 @@ export async function takeTipPayment(
         printers: printerLookup(tx, cfg.origin),
         ...(used.payable.reopened
           ? { closeZero: "pressed", manualClose }
-          : {
-              received: payment.receivedAt!,
-              ...(await datedLate(tx, id, used.payable.partyId, reading.instant)),
-            }),
+          : await datedLate(tx, id, used.payable.partyId, reading.instant)),
       });
       const result = await resultOf(tx, deps, cfg, payment, invoice, reading.instant);
       // A reopened bill can return no invoice on either success or refusal.

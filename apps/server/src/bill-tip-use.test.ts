@@ -1244,6 +1244,7 @@ describe("where a used tip is shown", () => {
     await card(id, "21.90", "3.00");
     const used = (await press(id, "5.00", "5.00")).payments.at(-1)!;
     ok(await settled.refund(id, used.id, "5.00"));
+    await reopen(id);
     await card(id, "5.00");
     const { payments } = await printed(id);
     expect(payments).toHaveLength(3);
