@@ -4532,6 +4532,25 @@ This records a question; no enquiry has been sent.
 
 This records a question; no enquiry has been sent.
 
+### Q75. A cent between base and VAT in the accountant's list, at 4% (added 2027-01-01)
+
+**Why we ask.** The accountant's workbook lists refunds that have no corrective invoice, and splits each
+into base and VAT. It rounds the VAT and takes the base as what is left. Invoices do the opposite: they
+round the base and take the VAT as what is left. At 4% the two can differ by a cent. Run on
+2027-01-01 with the product's own functions: 10.53 at 4% gives 10.12 + 0.41 in the workbook and
+10.13 + 0.40 on an invoice. It happened for 200 of the amounts from 0.01 to 52.00, and for none at 10% or
+21%. The total is always right.
+
+> El libro para la asesoría recoge las devoluciones sin factura rectificativa y separa cada una en base y
+> cuota. Redondea la cuota y obtiene la base por diferencia; en las facturas se redondea la base y la
+> cuota se obtiene por diferencia. Al 4 % puede haber un céntimo de diferencia: 10,53 € son
+> 10,12 + 0,41 en el libro y 10,13 + 0,40 en una factura. El total siempre coincide. ¿Es aceptable, o
+> debe el libro redondear igual que las facturas?
+
+**Proposed interim treatment:** leave the workbook as it is.
+
+This records a question; no enquiry has been sent.
+
 ---
 
 ### Sources checked for the 2026-10-04 revision
