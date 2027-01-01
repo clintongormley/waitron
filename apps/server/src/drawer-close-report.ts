@@ -93,6 +93,7 @@ async function readRows(tx: Transaction, nodeIds: readonly string[], filter: Fil
       and ${inArray(linked.nodeId, nodeIds)}
     order by ${linked.sequence} desc limit 1
   )`;
+  // The direct link lets SQLite look up the count by ID when printing a single close.
   const selection =
     "finishId" in filter
       ? and(eq(finish.id, filter.finishId), eq(drawerEntries.id, finish.firstCountId))
