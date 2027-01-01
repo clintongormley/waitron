@@ -8,6 +8,7 @@ import { DEFAULT_CUSTOMER_MENU_PRINT } from "@waitron/shared";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { enabledModules, modulesWithSets, type WaitronModule } from "@waitron/module";
+import { noPrinterDelete } from "../test/no-printer-delete.js";
 import { configurationBundle } from "../test/configuration-bundle.js";
 import { request } from "../test/first-setup-request.js";
 import { applyVenue } from "./venue-apply.js";
@@ -150,7 +151,7 @@ it("import keeps ids at declared paths and preserves unrelated text and nulls", 
       `["${A}","${B}"]`,
       `{"r":{"ids":["${B}"],"defaultId":"${B}","note":"${A}"},"s":{"ids":[],"defaultId":null},"v":{"stationIds":null}}`,
     );
-    await importConfigurationTables(tx, bundle, [module], bundle.modules);
+    await importConfigurationTables(tx, bundle, [module], bundle.modules, noPrinterDelete);
     const targets = (
       await tx.execute<{ id: string }>(sql`select id from zz_targets order by rowid`)
     ).rows;
@@ -171,7 +172,7 @@ it("import preserves a whole-column null", async () => {
   await prepareVenue();
   await scratch(async (tx) => {
     const bundle = bundleWith(null);
-    await importConfigurationTables(tx, bundle, [module], bundle.modules);
+    await importConfigurationTables(tx, bundle, [module], bundle.modules, noPrinterDelete);
     expect((await tx.execute(sql`select ids from zz_owners`)).rows).toEqual([{ ids: null }]);
   });
 });
@@ -195,7 +196,7 @@ it("round trips surviving ids into a second venue unchanged", async () => {
         await target.execute(
           sql`create table zz_owners (id text primary key, ids text, doc text not null default '{}')`,
         );
-        await importConfigurationTables(target, bundle, [module], bundle.modules);
+        await importConfigurationTables(target, bundle, [module], bundle.modules, noPrinterDelete);
         const ids = (await target.execute<{ id: string }>(sql`select id from zz_targets`)).rows.map(
           (r) => r.id,
         );
@@ -231,7 +232,7 @@ it.each([
     const bundle = bundleWith(ids, doc);
     await expect(
       withTransaction(suite.db, (tx) =>
-        importConfigurationTables(tx, bundle, [module], bundle.modules),
+        importConfigurationTables(tx, bundle, [module], bundle.modules, noPrinterDelete),
       ),
     ).rejects.toMatchObject({
       code: "setup.request_invalid",
@@ -250,7 +251,7 @@ it.each([`{"r":{"ids":"${A}"}}`, `{"r":["${A}"]}`])("refuses malformed path %s",
   await scratch(async (tx) => {
     const bundle = bundleWith(`["${A}"]`, doc);
     await expect(
-      importConfigurationTables(tx, bundle, [module], bundle.modules),
+      importConfigurationTables(tx, bundle, [module], bundle.modules, noPrinterDelete),
     ).rejects.toMatchObject({ code: "setup.request_invalid", params: { field: "zz_owners.doc" } });
   });
 });
@@ -262,7 +263,7 @@ it("refuses an id naming a skipped target", async () => {
     const bundle = bundleWith(`["${A}"]`);
     bundle.tables.zz_targets![0]!.person_id = bundle.sourceOperatorId;
     await expect(
-      importConfigurationTables(tx, bundle, [module], bundle.modules),
+      importConfigurationTables(tx, bundle, [module], bundle.modules, noPrinterDelete),
     ).rejects.toMatchObject({ code: "setup.request_invalid", params: { field: "zz_owners.ids" } });
   });
 });
@@ -285,7 +286,7 @@ it("keeps unrelated scalar values selected by a wildcard", async () => {
   await scratch(async (tx) => {
     const doc = `{"note":"${A}","r":{"ids":["${A}"]}}`;
     const bundle = bundleWith(`["${A}"]`, doc);
-    await importConfigurationTables(tx, bundle, [module], bundle.modules);
+    await importConfigurationTables(tx, bundle, [module], bundle.modules, noPrinterDelete);
     const exported = await exportConfigurationTables(tx, [module]);
     const row = exported.tables.zz_owners![0]!;
     const target = exported.tables.zz_targets![0]!;
@@ -333,7 +334,7 @@ it("moves print section order and flags to the new venue and drops a removed sec
     versions,
   );
   await withTransaction(destination.db, (tx) =>
-    importConfigurationTables(tx, bundle, modules, versions),
+    importConfigurationTables(tx, bundle, modules, versions, noPrinterDelete),
   );
   const [menu] = await destination.db
     .select()

@@ -343,8 +343,8 @@ it("imports station lists under the same printer ids and prunes a deleted printe
   });
   await withTransaction(source.db, async (tx) => {
     await tx.insert(printers).values([
-      { id: SOURCE_P, name: "One", transport: "cloud_poll", pollId: "one" },
-      { id: SOURCE_Q, name: "Two", transport: "cloud_poll", pollId: "two" },
+      { id: SOURCE_P, name: "One", transport: "network_tcp", host: "192.0.2.1" },
+      { id: SOURCE_Q, name: "Two", transport: "network_tcp", host: "192.0.2.2" },
       {
         id: SOURCE_OLD,
         name: "Deleted",

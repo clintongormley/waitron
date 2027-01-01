@@ -9,6 +9,7 @@ import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { MENU_SETTINGS } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import type { WaitronModule } from "@waitron/module";
+import { noPrinterDelete } from "../test/no-printer-delete.js";
 import { configurationBundle } from "../test/configuration-bundle.js";
 import { encryptArtifact } from "./artifact-cipher.js";
 import { packArchive } from "./backup-archive.js";
@@ -58,7 +59,7 @@ function spanishBundle(tables: ConfigurationBundle["tables"]) {
 
 function importBundle(bundle: ConfigurationBundle, db: Database = suite.db) {
   return withTransaction(db, (tx) =>
-    importConfigurationTables(tx, bundle, [rateModule], bundle.modules),
+    importConfigurationTables(tx, bundle, [rateModule], bundle.modules, noPrinterDelete),
   );
 }
 

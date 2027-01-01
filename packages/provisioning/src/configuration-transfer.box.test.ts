@@ -142,7 +142,7 @@ it("brings every person as they were, and a suspended one still suspended", asyn
   const modules = { "synthetic-transfer": 1 };
   const bundle = { ...configurationBundle(), sourceOperatorId: "", modules, tables };
   await withTransaction(target.db, (tx) =>
-    importConfigurationTables(tx, bundle, [people!], modules, undefined, { box: true }),
+    importConfigurationTables(tx, bundle, [people!], modules, { box: true }),
   );
   const before = await personRows(source.db);
   expect(before.map(({ status }) => status).sort()).toEqual(["active", "active", "suspended"]);

@@ -20,9 +20,8 @@ import {
 } from "./configuration-transfer.js";
 import {
   DEMO_PRINTER_KEY,
-  printerIsOn,
+  printerArrivesWorking,
   printerNeedsReconnecting,
-  printerWorksAfterImport,
 } from "./configuration-printers.js";
 
 const ARTIFACT = CONFIGURATION_IMPORT_ARTIFACT;
@@ -102,7 +101,7 @@ function stationPreview({
     if (Array.isArray(ids))
       for (const id of ids) {
         const printer = byId.get(id);
-        if (printer && printerIsOn(printer) && printerWorksAfterImport(printer)) works = true;
+        if (printer && printerArrivesWorking(printer)) works = true;
         if (printer?.local_key === DEMO_PRINTER_KEY) demo = true;
         else if (typeof printer?.name === "string") printers.push(printer.name);
       }

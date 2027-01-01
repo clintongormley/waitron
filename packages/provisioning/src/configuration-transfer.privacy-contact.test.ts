@@ -8,6 +8,7 @@ import { hashPassword, hashPin } from "@waitron/identity";
 import { appliedSchemaVersion, manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { enabledModules, modulesWithSets, type WaitronModule } from "@waitron/module";
 import { sql } from "drizzle-orm";
+import { noPrinterDelete } from "../test/no-printer-delete.js";
 import { applyHistoricalTestVenue } from "../test/allocated-venue.js";
 import { configurationBundle } from "../test/configuration-bundle.js";
 import { request, PASSWORD } from "../test/first-setup-request.js";
@@ -173,7 +174,7 @@ it.each(["123456789", "987654321"])(
     await targetVenue(taxId);
     const [before] = await taxpayerRows(suite.db);
     await withTransaction(suite.db, (tx) =>
-      importConfigurationTables(tx, configurationBundle(), [], {}),
+      importConfigurationTables(tx, configurationBundle(), [], {}, noPrinterDelete),
     );
     expect(await taxpayerRows(suite.db)).toEqual([{ ...before, ...stored }]);
   },
@@ -186,7 +187,9 @@ it("an import stores the privacy contact trimmed and composed", async () => {
     privacyNoticeUrl: "  https://example.com/privacy  ",
     privacyEmail: `jose${String.fromCodePoint(0x301)}@example.com`,
   });
-  await withTransaction(suite.db, (tx) => importConfigurationTables(tx, bundle, [], {}));
+  await withTransaction(suite.db, (tx) =>
+    importConfigurationTables(tx, bundle, [], {}, noPrinterDelete),
+  );
   expect(await taxpayerRows(suite.db)).toEqual([
     {
       ...before,
@@ -207,6 +210,7 @@ it("an import with an unset privacy contact clears a stored privacy contact", as
       withContact({ privacyNoticeUrl: null, privacyEmail: null }),
       [],
       {},
+      noPrinterDelete,
     ),
   );
   expect(await taxpayerRows(suite.db)).toEqual([
@@ -233,7 +237,7 @@ it("an import writes the privacy contact before the modules' afterImport hooks, 
   const bundle = { ...configurationBundle(), modules: { "synthetic-transfer": 1 } };
   await expect(
     withTransaction(suite.db, (tx) =>
-      importConfigurationTables(tx, bundle, [module], { "synthetic-transfer": 1 }),
+      importConfigurationTables(tx, bundle, [module], { "synthetic-transfer": 1 }, noPrinterDelete),
     ),
   ).rejects.toThrow("synthetic afterImport failure");
   expect(seen).toEqual(stored);
@@ -251,7 +255,7 @@ it("an import with no taxpayer row finishes and creates none", async () => {
     await tx.delete(taxpayer);
   });
   await withTransaction(suite.db, (tx) =>
-    importConfigurationTables(tx, configurationBundle(), [], {}),
+    importConfigurationTables(tx, configurationBundle(), [], {}, noPrinterDelete),
   );
   expect((await suite.db.execute(sql`select count(*) as n from taxpayer`)).rows).toEqual([
     { n: 0 },
