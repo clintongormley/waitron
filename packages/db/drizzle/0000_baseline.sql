@@ -1320,6 +1320,8 @@ CREATE TABLE `drawer_entries` (
     )
 );
 --> statement-breakpoint
+CREATE INDEX `drawer_entries_first_count_idx` ON `drawer_entries` (`first_count_id`);--> statement-breakpoint
+CREATE INDEX `drawer_entries_waiter_float_idx` ON `drawer_entries` (`waiter_float_id`);--> statement-breakpoint
 CREATE UNIQUE INDEX `drawer_entries_printer_sequence_key` ON `drawer_entries` (`printer_id`,`sequence`);--> statement-breakpoint
 CREATE UNIQUE INDEX `drawer_entries_advance_sale_key` ON `drawer_entries` (`advance_sale_id`);--> statement-breakpoint
 CREATE UNIQUE INDEX `drawer_entries_bill_payment_key` ON `drawer_entries` (`bill_payment_id`);--> statement-breakpoint
@@ -1329,12 +1331,14 @@ CREATE TABLE `waiter_floats` (
 	`person_id` text NOT NULL,
 	`opened_at` text NOT NULL,
 	`settlement_drawer_id` text,
+	`counted_by` text,
 	`first_count` integer,
 	`recount` integer,
 	`expected_at_settlement` integer,
 	`settled_at` text,
 	FOREIGN KEY (`person_id`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`settlement_drawer_id`) REFERENCES `printers`(`id`) ON UPDATE no action ON DELETE restrict,
+	FOREIGN KEY (`counted_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
 	CONSTRAINT "waiter_floats_counts_ck" CHECK(("waiter_floats"."first_count" is null or (typeof("waiter_floats"."first_count") = 'integer' and "waiter_floats"."first_count" >= 0))
         and ("waiter_floats"."recount" is null or (typeof("waiter_floats"."recount") = 'integer' and "waiter_floats"."recount" >= 0 and "waiter_floats"."first_count" is not null))),
 	CONSTRAINT "waiter_floats_settlement_ck" CHECK(("waiter_floats"."settled_at" is null and "waiter_floats"."expected_at_settlement" is null)
@@ -1633,6 +1637,7 @@ CREATE TABLE `bill_payments` (
 	CONSTRAINT "bill_payments_attestation_ck" CHECK(("bill_payments"."attested_by" is null) = ("bill_payments"."attestation_note" is null) and ("bill_payments"."attested_by" is null or ("bill_payments"."state" <> 'pending' and coalesce(length(trim("bill_payments"."attestation_note")), 0) > 0)))
 );
 --> statement-breakpoint
+CREATE INDEX `bill_payments_waiter_float_idx` ON `bill_payments` (`waiter_float_id`);--> statement-breakpoint
 CREATE INDEX `bill_payments_held_idx` ON `bill_payments` (`working_order_id`) WHERE "bill_payments"."held" > 0;--> statement-breakpoint
 CREATE UNIQUE INDEX `bill_payments_submission_key` ON `bill_payments` (`working_order_id`,`submission_id`);--> statement-breakpoint
 CREATE TABLE `bill_advances` (
@@ -3752,7 +3757,7 @@ BEGIN
     OR new.person_id IS NOT old.person_id
     OR new.opened_at IS NOT old.opened_at
     OR (old.first_count IS NOT NULL AND new.first_count IS NOT old.first_count)
-    OR (old.recount IS NOT NULL AND new.recount IS NOT old.recount);
+    OR (old.recount IS NOT NULL AND new.recount IS NULL);
 END;
 --> statement-breakpoint
 CREATE TRIGGER waiter_floats_no_delete

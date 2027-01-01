@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { check, foreignKey, unique } from "drizzle-orm/sqlite-core";
+import { check, foreignKey, index, unique } from "drizzle-orm/sqlite-core";
 import { advancePlaces } from "./advance-places.js";
 import { billPayments } from "./bill-payments.js";
 import { count, enumCheck, enumText, id, json, money, newId, table, tsString } from "./columns.js";
@@ -51,6 +51,8 @@ export const drawerEntries = table(
       "restrict",
     ),
     foreignKey({ columns: [t.refundId], foreignColumns: [refunds.id] }).onDelete("restrict"),
+    index("drawer_entries_first_count_idx").on(t.firstCountId),
+    index("drawer_entries_waiter_float_idx").on(t.waiterFloatId),
     foreignKey({ columns: [t.firstCountId], foreignColumns: [t.id] }).onDelete("restrict"),
     unique("drawer_entries_printer_sequence_key").on(t.printerId, t.sequence),
     unique("drawer_entries_advance_sale_key").on(t.advanceSaleId),

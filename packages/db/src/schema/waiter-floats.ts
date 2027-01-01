@@ -15,6 +15,7 @@ export const waiterFloats = table(
     settlementDrawerId: id("settlement_drawer_id").references(() => printers.id, {
       onDelete: "restrict",
     }),
+    countedBy: id("counted_by").references(() => persons.id, { onDelete: "restrict" }),
     firstCount: money("first_count"),
     recount: money("recount"),
     expectedAtSettlement: money("expected_at_settlement"),

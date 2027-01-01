@@ -93,6 +93,7 @@ const NOT_YET: Record<string, string> = Object.fromEntries(
     "invoice_pdf_downloads.person_id",
     "sales.authorized_by",
     "sales.operator_id",
+    "waiter_floats.counted_by",
   ].map((column) => [column, NOT_YET_REASON]),
 );
 
@@ -235,7 +236,7 @@ const COLUMNS: Record<string, { readonly in: string[]; readonly out: string[] }>
       "recount",
       "expected_at_settlement",
     ],
-    out: ["settlement_drawer_id"],
+    out: ["settlement_drawer_id", "counted_by"],
   },
   receipt_reprints: {
     in: ["id", "sale_id", "person_id", "requested_at"],

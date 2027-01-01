@@ -102,6 +102,7 @@ export const billPayments = table(
       foreignColumns: [persons.id],
       name: "bill_payments_attested_by_fk",
     }).onDelete("restrict"),
+    index("bill_payments_waiter_float_idx").on(t.waiterFloatId),
     index("bill_payments_held_idx")
       .on(t.workingOrderId)
       .where(sql`${t.held} > 0`),

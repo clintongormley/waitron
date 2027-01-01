@@ -554,6 +554,10 @@ describe("bill payments: the two tables, their checks and their triggers", () =>
         first_count: 900,
         recount: 1000,
       });
+      await run(sql`update waiter_floats set recount = 1100 where id = ${floatId}`);
+      expect(
+        suite.db.get(sql`select first_count, recount from waiter_floats where id = ${floatId}`),
+      ).toEqual({ first_count: 900, recount: 1100 });
       const deletion = await captureError(() =>
         run(sql`delete from waiter_floats where id = ${floatId}`),
       );

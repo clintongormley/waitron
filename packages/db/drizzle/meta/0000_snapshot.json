@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "a3d697f4-16ed-4920-919d-8dbf568ad446",
+  "id": "25689db3-5432-40fd-a965-6c07eaf9fc61",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -8276,6 +8276,20 @@
         }
       },
       "indexes": {
+        "drawer_entries_first_count_idx": {
+          "name": "drawer_entries_first_count_idx",
+          "columns": [
+            "first_count_id"
+          ],
+          "isUnique": false
+        },
+        "drawer_entries_waiter_float_idx": {
+          "name": "drawer_entries_waiter_float_idx",
+          "columns": [
+            "waiter_float_id"
+          ],
+          "isUnique": false
+        },
         "drawer_entries_printer_sequence_key": {
           "name": "drawer_entries_printer_sequence_key",
           "columns": [
@@ -8473,6 +8487,13 @@
           "notNull": false,
           "autoincrement": false
         },
+        "counted_by": {
+          "name": "counted_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "first_count": {
           "name": "first_count",
           "type": "integer",
@@ -8532,6 +8553,19 @@
           "tableTo": "printers",
           "columnsFrom": [
             "settlement_drawer_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "waiter_floats_counted_by_persons_id_fk": {
+          "name": "waiter_floats_counted_by_persons_id_fk",
+          "tableFrom": "waiter_floats",
+          "tableTo": "persons",
+          "columnsFrom": [
+            "counted_by"
           ],
           "columnsTo": [
             "id"
@@ -10332,6 +10366,13 @@
         }
       },
       "indexes": {
+        "bill_payments_waiter_float_idx": {
+          "name": "bill_payments_waiter_float_idx",
+          "columns": [
+            "waiter_float_id"
+          ],
+          "isUnique": false
+        },
         "bill_payments_held_idx": {
           "name": "bill_payments_held_idx",
           "columns": [
