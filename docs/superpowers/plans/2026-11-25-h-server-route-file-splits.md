@@ -1,6 +1,6 @@
 # Split five Server route files by job
 
-> 2027-01-01 (A2776). The November split maps and mover are retired. You can retrieve them with `git show 766b79705d:scripts/<filename>`.
+> 2027-01-01 (A2776). The November split maps and mover are retired. To replay a split, use the map and mover from the commit that added that map. Find it with `git log -1 --diff-filter=A -- scripts/<map>-split.json`.
 
 Find routes by job in files of at most 1,000 lines. Lane H's `SPLIT-ROUTE-FILES` records the owner's 24 November request. One API per PR. Lane H takes Print, Menu and Payments. The watcher assigned Management and Setup to Lane E on 25 November at 23:52. Keep each mount, signatures and handler bodies. Redirect imports to moved definitions. Scope is these five APIs, with `order-drafts.ts` and `cloud-client.ts` considered afterwards.
 

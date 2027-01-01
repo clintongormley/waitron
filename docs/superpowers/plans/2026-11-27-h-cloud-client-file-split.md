@@ -1,6 +1,6 @@
 # Split the Cloud connection factory
 
-> 2027-01-01 (A2776). The November split maps and mover are retired. You can retrieve them with `git show 766b79705d:scripts/<filename>`.
+> 2027-01-01 (A2776). The November split maps and mover are retired. To replay a split, use the map and mover from the commit that added that map. Find it with `git log -1 --diff-filter=A -- scripts/<map>-split.json`.
 
 Give connection setup and signed-in services their own Server files, each under 1,000 lines.
 Lane H’s `SPLIT-SERVER-FILES` records the owner’s 24 November size request and the watcher’s

@@ -1,6 +1,6 @@
 # A2374: Find a customer, on the Dashboard and the till
 
-> 2027-01-01 (A2776). The November split maps and mover are retired. You can retrieve them with `git show 766b79705d:scripts/<filename>`.
+> 2027-01-01 (A2776). The November split maps and mover are retired. To replay a split, use the map and mover from the commit that added that map. Find it with `git log -1 --diff-filter=A -- scripts/<map>-split.json`.
 
 Design: [Find a customer](../specs/2026-12-24-a2374-find-a-customer-design.md) ("the design").
 **The owner approved both halves** on 24 December 2026, recorded by the watcher at 17:37. Dashboard: "Yes, build it (Recommended)", as drawn, with the weekday rule and the menu beside the title. Till: "Yes, everybody (Recommended)": everybody sees bookings to come with name, phone and note, changing or cancelling one asks for a manager's PIN, and one with money paid is cancelled on the Dashboard.

@@ -1,6 +1,6 @@
 # Split the working-order server file
 
-> 2027-01-01 (A2776). The November split maps and mover are retired. You can retrieve them with `git show 766b79705d:scripts/<filename>`.
+> 2027-01-01 (A2776). The November split maps and mover are retired. To replay a split, use the map and mover from the commit that added that map. Find it with `git log -1 --diff-filter=A -- scripts/<map>-split.json`.
 
 The 24 November Lane H queue assigns `working-order.ts` first. Developers should be able to find an order operation in a file named for it and run the same move on an open branch. Keep the product code in the Server package. Share the single script with lanes D and K and post its commit in all three lanes' `questions.md` files. Each later server file gets its own plan. Retire the move maps and tool when this queued split work ends.
 
