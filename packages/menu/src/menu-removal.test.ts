@@ -258,19 +258,6 @@ describe("a product made Inactive comes off every menu", () => {
     await expectStillOnEveryMenu(r, r.croquette);
   });
 
-  it("through the product editor's save with active false", async () => {
-    const r = await removalFixture();
-    const bread = await pricedBread(r);
-    for (const productId of [r.omelette, bread])
-      await app(async (tx) => {
-        const value = await readProductEditor(tx, productId);
-        await saveProductEditor(tx, productId, { ...value, active: false }, "en");
-      });
-    await expectOffEveryMenu(r, r.omelette);
-    await expectOffEveryMenu(r, bread);
-    await expectStillOnEveryMenu(r, r.croquette);
-  });
-
   it("for every product one Disable of a product selection names", async () => {
     const r = await removalFixture();
     const bread = await pricedBread(r);
@@ -511,12 +498,11 @@ const bothMenus = (r: VariantRemoval) => [r.tapas, r.terrace].sort();
 describe("a variant made Inactive loses its price on every menu", () => {
   const ways: [string, (r: VariantRemoval) => Promise<unknown>][] = [
     [
-      "through its own editor save",
+      "through selection Delete",
       (r) =>
-        app(async (tx) => {
-          const value = await readProductEditor(tx, r.omeletteHalf);
-          await saveProductEditor(tx, r.omeletteHalf, { ...value, active: false }, "en");
-        }),
+        app((tx) =>
+          deleteProductItems(tx, { productIds: [r.omeletteHalf], categoryIds: [] }, "delete"),
+        ),
     ],
     [
       "through its product's editor save sending it Inactive",
@@ -605,7 +591,7 @@ describe("saving a product or variant that was Inactive already", () => {
           const value = await readProductEditor(tx, id);
           await saveProductEditor(tx, id, { ...value, active: false }, "en");
         });
-      await editorSave(r.croquette);
+      await app((tx) => deleteProducts(tx, [r.croquette]));
       await expect(editorSave(r.croquetteHalf)).rejects.toMatchObject({
         code: "product.deleted",
         params: { productId: r.croquetteHalf },

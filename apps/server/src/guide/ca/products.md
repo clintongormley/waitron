@@ -327,6 +327,7 @@ quadrat que la fila del producte. Tria la foto o el quadrat per obrir la pàgina
 Si l’IVA per emportar d’una variant és diferent del del producte, la llista ho indica
 sota el preu de la variant. Tria **Elimina** al menú de la fila d’un producte o d’una variant per treure’l definitivament de
 Productes. Les vendes passades es conserven.
+Si algú altre ja ha eliminat el producte o la variant, la finestra es tanca quan confirmes.
 
 Una variant segueix el seu producte a totes les cartes on és el producte, també una variant que afegeixis més tard.
 Una carta posa preu a un producte amb variants només a través de les variants, així que afegir la primera

@@ -470,7 +470,8 @@ Content-Type: application/json
 }
 ```
 
-The successful response is `204 No Content`. In `folders/move` and `folders/delete`, a missing
+The successful response is `204 No Content`. Only `folders/delete` accepts a variant ID.
+In `folders/move` and `folders/delete`, a missing
 product or variant ID is `product.not_found` (400) and a missing category is `category.not_found`
 (400); a category move into itself or its descendants
 is `category.parent_cycle` (409). A category name that would match a sibling's is
@@ -495,7 +496,7 @@ sending the removed `categoryIds` or `labelIds`, is refused with `product.invali
 deleting a category while a child still names it. `menus` holds its home order, and
 `sections` holds the root and Home roles. `deleteMenu` detaches a menu from working menus, keeps
 its Home positions as named missing shortcuts, and ends its own live and scheduled editions.
-`menu.deleted` records the menu name and person. The menu and recorded editions stay in the database.
+A cancelled scheduled edition keeps the ID of the person who cancelled it. The menu and recorded editions stay in the database.
 Configuration export omits the menu and rows that reference it. Reset a test venue to clear photo
 references from menus archived before this change.
 

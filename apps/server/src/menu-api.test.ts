@@ -77,6 +77,13 @@ it("does not expose the retired product PATCH route or change a product through 
   expect((await send(app, "GET", `/management-api/products/${productId}/editor`)).status).toBe(200);
 });
 
+async function deleteThroughFolders(app: Hono, productId: string) {
+  const response = await send(app, "POST", "/management-api/folders/delete", {
+    body: { productIds: [productId], categoryIds: [], contents: "delete" },
+  });
+  expect(response.status).toBe(204);
+}
+
 describe("folder selection routes", () => {
   async function folder(app: Hono, name: string, parentId: string | null = null) {
     const response = await send(app, "POST", "/management-api/categories", {
@@ -1281,7 +1288,7 @@ describe("product deletion route boundaries", () => {
           sql`select person_id from activity_log where kind = 'product.deleted' and subject_id = ${productId}`,
         )
       ).rows,
-    ).toEqual([{ person_id: managerPersonId }]);
+    ).toEqual([]);
     const response = await saveEditorFixture(app, productId, { active: true });
     expect(response.status).toBe(409);
     expect(await response.json()).toEqual({
@@ -1292,7 +1299,7 @@ describe("product deletion route boundaries", () => {
     ).toEqual([{ active: 0 }]);
   });
 
-  it.each(["editor", "folders", "preview"] as const)(
+  it.each(["folders", "preview"] as const)(
     "answers a %s deletion on a published menu with 409 and its menu name",
     async (route) => {
       const app = mountApp();
@@ -1302,11 +1309,9 @@ describe("product deletion route boundaries", () => {
           ? await send(app, "POST", "/management-api/products/menus", {
               body: { productIds: [productId], checkDelete: true },
             })
-          : route === "editor"
-            ? await saveEditorFixture(app, productId, { active: false })
-            : await send(app, "POST", "/management-api/folders/delete", {
-                body: { productIds: [productId], categoryIds: [], contents: "delete" },
-              });
+          : await send(app, "POST", "/management-api/folders/delete", {
+              body: { productIds: [productId], categoryIds: [], contents: "delete" },
+            });
       expect(response.status).toBe(409);
       expect(await response.json()).toEqual({
         error: {
@@ -1323,22 +1328,18 @@ describe("product deletion route boundaries", () => {
     },
   );
 
-  it("deletes through the editor while preserving its stored disabled course", async () => {
+  it("refuses an editor deletion and deletes through folders while preserving its stored disabled course", async () => {
     const app = mountApp();
     const productId = await createNamedProductVia(app, `Course archive ${crypto.randomUUID()}`);
     const { courseId } = await seedRouting();
     expect((await saveEditorFixture(app, productId, { courseId })).status).toBe(200);
     await suite.db.execute(sql`update kitchen_courses set active = false where id = ${courseId}`);
     const response = await saveEditorFixture(app, productId, { active: false });
-    expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ id: productId, active: false, courseId });
-    expect(
-      (
-        await suite.db.execute(
-          sql`select person_id from activity_log where kind = 'product.deleted' and subject_id = ${productId}`,
-        )
-      ).rows,
-    ).toEqual([{ person_id: managerPersonId }]);
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({
+      error: { code: "product.invalid", params: { field: "active" } },
+    });
+    await deleteThroughFolders(app, productId);
     expect(
       (await suite.db.execute(sql`select active, course_id from products where id = ${productId}`))
         .rows,
@@ -2755,7 +2756,7 @@ describe("mountMenuApi — products", () => {
       expect(removed.status).toBe(200);
       expect(await removed.json()).toMatchObject({ active: true, categoryId: null });
       expect(await storedCategory()).toBeNull();
-      expect((await put(false)).status).toBe(200);
+      await deleteThroughFolders(app, variantId);
       await plantCategory();
       expect(await storedCategory()).toBe(ownCategoryId);
       const restored = await put(true);
@@ -2822,7 +2823,7 @@ describe("mountMenuApi — products", () => {
       expect(removed.status).toBe(200);
       expect(await removed.json()).toMatchObject({ active: true, unitId: null });
       expect(await storedUnit()).toEqual({ unit_id: null });
-      expect((await put(false)).status).toBe(200);
+      await deleteThroughFolders(app, variantId);
       await plantUnit();
       expect(await storedUnit()).toEqual({ unit_id: kgUnitId });
       const restored = await put(true);
@@ -3218,8 +3219,11 @@ describe("mountMenuApi — products", () => {
     const updated = await send(app, "PUT", `/management-api/products/${saved.id}/editor`, {
       body: await editorBody(app, { active: false, available: true }),
     });
-    expect(updated.status).toBe(200);
-    expect(await updated.json()).toMatchObject({ active: false, available: true });
+    expect(updated.status).toBe(400);
+    expect(await updated.json()).toMatchObject({
+      error: { code: "product.invalid", params: { field: "active" } },
+    });
+    await deleteThroughFolders(app, saved.id);
     const read = await send(app, "GET", `/management-api/products/${saved.id}/editor`);
     expect(await read.json()).toMatchObject({ active: false, available: true });
     const listed = await send(app, "GET", `/management-api/products`);
@@ -3257,10 +3261,7 @@ describe("mountMenuApi — products", () => {
       [inactiveOffer, true],
     ]);
 
-    const deleted = await send(app, "PUT", `/management-api/products/${inactiveId}/editor`, {
-      body: await editorBody(app, { name: "Chips", active: false, available: true }),
-    });
-    expect(deleted.status).toBe(200);
+    await deleteThroughFolders(app, inactiveId);
     expect(await listed()).toEqual([unavailableOffer]);
     expect(await availability()).toEqual([[unavailableOffer, false]]);
   });

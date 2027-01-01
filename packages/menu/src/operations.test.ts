@@ -15,7 +15,7 @@ import {
   taxpayer,
   units,
   withTransaction,
-  readActivityForSubject,
+  activityLog,
 } from "@waitron/db";
 import {
   seedTaxpayer,
@@ -2108,21 +2108,12 @@ it("refuses edits to inactive menu details", async () => {
   });
 });
 
-it("records menu deletion once with the name and the given person", async () => {
-  const personId = await seedPerson(fx.db);
+it("deactivates a menu without recording its deletion", async () => {
   const menu = await withTransaction(fx.db, (tx) => createMenu(tx, { name: "Winter lunch" }));
-  await withTransaction(fx.db, (tx) => deactivateMenu(tx, menu.id, personId));
-  const entries = await readActivityForSubject(fx.db, { kind: "menu", id: menu.id });
-  expect(entries).toHaveLength(1);
-  expect(entries[0]).toMatchObject({
-    kind: "menu.deleted",
-    subjectKind: "menu",
-    subjectId: menu.id,
-    personId,
-    data: { name: "Winter lunch" },
-  });
-  await withTransaction(fx.db, (tx) => deactivateMenu(tx, menu.id, personId));
-  expect(await readActivityForSubject(fx.db, { kind: "menu", id: menu.id })).toEqual(entries);
+  await withTransaction(fx.db, (tx) => deactivateMenu(tx, menu.id));
+  expect(await fx.db.select().from(activityLog).where(eq(activityLog.subjectId, menu.id))).toEqual(
+    [],
+  );
 });
 
 describe("the hidden products behind a custom item", () => {

@@ -58,6 +58,29 @@ files:
   in the unique-name check, and keep their order after the listed ones.
 ### 1b. Use one deletion path and remove deletion records
 
+**Reuse search.** Searching for `deleteProducts`, `deleteProductItems`, `readTree` and the three activity kinds found the selection route, its existing published-menu check and its price, photo and extras cleanup. Use them for a single row and reuse the database deletion for variants marked in the editor. Only Delete takes the existing “any” product scope. Keep the person who cancels a scheduled menu. The staff download reads all activity by person, so existing records remain until pruned.
+
+**Current design.** Products list, tree and Add, 24 November 2026, `shots/products-mock-b2-list.png` and siblings in `docs/design/dashboard-menus.md`, Products list redesign spec of 24 November. No change to layout or words.
+
+**Pieces used.** Keep the row menu in `product-list.ts`, the existing `wt-delete-dialog` and extras warning in `products-screen.ts`, and the selection request in `catalog-api.ts`. Check the request and dialog in the browser, refusal and repeated deletion through the routes, and retained rows, cleanup and absence of new activity in database tests.
+
+Land-check:
+product: 10-85
+tests: 55-230
+files:
+- apps/dashboard/src/screens/products-screen*.ts
+- apps/server/src/menu-*.ts
+- apps/server/src/*test.ts
+- apps/server/src/guide/*/products.md
+- packages/db/src/activity-kinds.ts
+- packages/menu/src/*.ts
+- packages/media/src/*.ts
+- packages/shared/src/menu-document/product-types.ts
+- docs/developers/product-categories.md
+- docs/developers/products.md
+- docs/backlog.md
+- docs/superpowers/specs/2027-01-01-a2788-simpler-product-saving-design.md
+
 The staff personal-data download (`personal-data-staff-actions.ts`) also reads deletion records. Check it when removing them.
 
 - **Deleting a variant in its product's window calls `deleteProducts`**, before the other writes, in place of its own copy (`box[2]`).

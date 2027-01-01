@@ -233,12 +233,12 @@ it.each(PHOTO_HOLDERS.map((holder) => `${holder.table}.${holder.column}` as Phot
       const clear = await SEED_USE[key](tx, image.filename);
       expect(await usageCount(tx, image.id)).toBe(1);
       expect(await listImageUsages(tx, image.id)).toHaveLength(1);
-      expect((await deleteImage(tx, image.id, null)).deleted).toBe(false);
+      expect((await deleteImage(tx, image.id)).deleted).toBe(false);
 
       await clear();
       expect(await usageCount(tx, image.id)).toBe(0);
       expect(await listImageUsages(tx, image.id)).toEqual([]);
-      expect(await deleteImage(tx, image.id, null)).toEqual({ deleted: true, uses: [] });
+      expect(await deleteImage(tx, image.id)).toEqual({ deleted: true, uses: [] });
     });
   },
 );

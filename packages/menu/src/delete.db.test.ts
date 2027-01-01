@@ -87,7 +87,7 @@ it.each([
     app((tx) => tx.delete(mediaImages).where(eq(mediaImages.filename, photo)).returning());
   await expect(deletePhoto()).rejects.toThrow("products_media_image_fk");
 
-  if (kind === "dish") await app((tx) => deleteProducts(tx, [id], "person-1"));
+  if (kind === "dish") await app((tx) => deleteProducts(tx, [id]));
   else if (kind === "dish with a photo in the delete request")
     await app((tx) => updateProduct(tx, id, { active: false, image: photo }));
   else if (kind === "variant deleted by its own id") await app((tx) => deleteProducts(tx, [id]));
@@ -545,22 +545,26 @@ describe("deleting products", () => {
     ).rejects.toMatchObject(deletedProductRefusal(f.burger));
     expect(await app((tx) => readProductEditor(tx, f.burger))).toEqual(value);
   });
-  it("a deleting editor save releases photos without saving the other draft changes", async () => {
+  it("refuses deletion by editor save and releases photos on Delete", async () => {
     const f = await menusFixture(fx.db);
     const value = await app((tx) => readProductEditor(tx, f.lemonade));
-    await app((tx) =>
-      saveProductEditor(
-        tx,
-        f.lemonade,
-        {
-          ...value,
-          active: false,
-          name: "Renamed",
-          variants: value.variants.map((v) => ({ ...v, name: `${v.name} x` })),
-        },
-        "en",
+    await expect(
+      app((tx) =>
+        saveProductEditor(
+          tx,
+          f.lemonade,
+          {
+            ...value,
+            active: false,
+            name: "Renamed",
+            variants: value.variants.map((v) => ({ ...v, name: `${v.name} x` })),
+          },
+          "en",
+        ),
       ),
-    );
+    ).rejects.toMatchObject({ code: "product.invalid", params: { field: "active" } });
+    expect(await app((tx) => readProductEditor(tx, f.lemonade))).toEqual(value);
+    await app((tx) => deleteProducts(tx, [f.lemonade]));
     const after = await app((tx) => readProductEditor(tx, f.lemonade));
     expect(after).toEqual({
       ...value,
@@ -987,53 +991,13 @@ it("lets an active variant reuse an archived variant's staff name while preservi
   ).rejects.toMatchObject({ code: "product.name_taken" });
 });
 
-describe("product deletion history", () => {
-  it.each(["person-1", null])(
-    "records an archived product with its variants and person %s",
-    async (personId) => {
-      const f = await menusFixture(fx.db);
-      if (personId !== null)
-        await seedPerson(fx.db, { id: personId, displayName: "Archive manager" });
-      await app(async (tx) => {
-        const existing = await listProductVariants(tx, f.lemonade);
-        await setProductVariants(
-          tx,
-          f.lemonade,
-          [
-            ...existing,
-            {
-              name: "Small",
-              customerName: null,
-              kitchenName: null,
-              image: null,
-              unitPrice: null,
-              available: true,
-            },
-          ],
-          "en",
-        );
-      });
-      const variants = (await app((tx) => listProductVariants(tx, f.lemonade)))
-        .filter((v) => v.active)
-        .map((v) => v.id)
-        .sort();
-      await app((tx) => deleteProducts(tx, [f.lemonade], personId));
-      const entries = await readActivityForSubject(fx.db, { kind: "product", id: f.lemonade });
-      expect(entries).toHaveLength(1);
-      expect(entries[0]).toMatchObject({
-        kind: "product.deleted",
-        personId,
-        data: { name: "Lemonade", variantIds: variants },
-      });
-      await app((tx) => deleteProducts(tx, [f.lemonade], personId));
-      expect(await readActivityForSubject(fx.db, { kind: "product", id: f.lemonade })).toEqual(
-        entries,
-      );
-    },
-  );
+it("deletes a family without recording the deletion", async () => {
+  const f = await menusFixture(fx.db);
+  await app((tx) => deleteProducts(tx, [f.lemonade]));
+  expect(await readActivityForSubject(fx.db, { kind: "product", id: f.lemonade })).toEqual([]);
 });
 
-it("records each product once when a bulk folder deletion also selects its products", async () => {
+it("deletes every selected product also reached through its folder without recording activity", async () => {
   await menusFixture(fx.db);
   const ids = Array.from(
     { length: 1000 },
@@ -1053,10 +1017,17 @@ it("records each product once when a bulk folder deletion also selects its produ
     // Selecting the full set twice exposes repeats regardless of the folder query's row order.
     await deleteProductItems(tx, { productIds: ids, categoryIds: [folder.id] }, "delete");
   });
-  expect(await readActivityForSubject(fx.db, { kind: "product", id: ids.at(-1)! })).toHaveLength(1);
-  const events = await fx.db
-    .select({ subjectId: activityLog.subjectId })
-    .from(activityLog)
-    .where(eq(activityLog.kind, "product.deleted"));
-  expect(events.map((row) => row.subjectId).sort()).toEqual(ids);
+  const removed = await fx.db
+    .select({ id: products.id })
+    .from(products)
+    .where(eq(products.active, false));
+  expect(
+    removed
+      .map((row) => row.id)
+      .filter((id) => ids.includes(id))
+      .sort(),
+  ).toEqual(ids);
+  expect(
+    await fx.db.select().from(activityLog).where(eq(activityLog.kind, "product.deleted")),
+  ).toEqual([]);
 });

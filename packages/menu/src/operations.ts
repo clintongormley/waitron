@@ -26,7 +26,6 @@ import {
 } from "@waitron/shared";
 import {
   menus,
-  recordActivity,
   categories,
   menuItems,
   menuItemVariantOverrides,
@@ -818,23 +817,11 @@ export async function updateMenuDetails(
   }
 }
 
-export async function deactivateMenu(
-  tx: Transaction,
-  id: string,
-  personId: string | null = null,
-): Promise<void> {
-  const [row] = await tx
+export async function deactivateMenu(tx: Transaction, id: string): Promise<void> {
+  await tx
     .update(menus)
     .set({ active: false, isDefault: false, updatedAt: now() })
-    .where(and(eq(menus.id, id), eq(menus.active, true)))
-    .returning({ name: menus.name });
-  if (row !== undefined)
-    await recordActivity(tx, {
-      kind: "menu.deleted",
-      subjectId: id,
-      personId,
-      data: { name: row.name },
-    });
+    .where(and(eq(menus.id, id), eq(menus.active, true)));
 }
 
 /** A caller creating several products passes `rates` from one {@link readNewProductVatRates},
@@ -1028,9 +1015,8 @@ export async function updateProduct(
   tx: Transaction,
   id: string,
   patch: UpdateProductInput,
-  personId: string | null = null,
 ): Promise<void> {
-  await patchProduct(tx, id, patch, true, personId);
+  await patchProduct(tx, id, patch, true);
 }
 
 /** {@link updateProduct} without the unique-name check, because the editor checks the whole family
@@ -1039,9 +1025,8 @@ export async function updateProductSkippingNameCheck(
   tx: Transaction,
   id: string,
   patch: UpdateProductInput,
-  personId: string | null = null,
 ): Promise<void> {
-  await patchProduct(tx, id, patch, false, personId);
+  await patchProduct(tx, id, patch, false);
 }
 
 async function patchProduct(
@@ -1049,7 +1034,6 @@ async function patchProduct(
   id: string,
   patch: UpdateProductInput,
   checkNames: boolean,
-  personId: string | null,
 ): Promise<void> {
   if (patch.name !== undefined && !patch.name.trim())
     throw new AppError("product.invalid", { field: "name" });
@@ -1060,7 +1044,7 @@ async function patchProduct(
   if (row !== undefined && (!row.active || row.parentActive === false))
     throw new AppError("product.deleted", { productId: id });
   const deleting = patch.active === false && row?.active === true;
-  if (deleting) await deleteProducts(tx, [id], personId);
+  if (deleting) await deleteProducts(tx, [id]);
   if (patch.active === true && row?.parentId != null)
     await assertNotOfferedAsExtra(tx, row.parentId, "active");
   if (namesChange && row !== undefined)

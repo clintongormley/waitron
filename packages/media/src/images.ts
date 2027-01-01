@@ -12,7 +12,6 @@ import {
   validateContentTranslations,
 } from "@waitron/menu";
 import {
-  recordActivity,
   menus,
   customThemes,
   customerMenuStyles,
@@ -487,7 +486,6 @@ export async function pruneBlobs(
 export async function deleteImage(
   tx: Transaction,
   imageId: string,
-  personId: string | null,
 ): Promise<{ deleted: boolean; uses: ImageUsage[] }> {
   // No attach can slip between the usage check and the delete: one write transaction runs on the
   // venue file at a time (the pattern is on `assertExtraListForWrite`,
@@ -497,8 +495,6 @@ export async function deleteImage(
       id: mediaImages.id,
       originalHash: mediaImages.originalHash,
       sourceHash: mediaImages.sourceHash,
-      filename: mediaImages.filename,
-      names: mediaImages.names,
     })
     .from(mediaImages)
     .where(eq(mediaImages.id, imageId));
@@ -507,12 +503,6 @@ export async function deleteImage(
   if (uses.length > 0) return { deleted: false, uses };
   await tx.delete(mediaImages).where(eq(mediaImages.id, imageId));
   await pruneBlobs(tx, [image.originalHash, image.sourceHash]);
-  await recordActivity(tx, {
-    kind: "photo.deleted",
-    subjectId: imageId,
-    personId,
-    data: { filename: image.filename, names: image.names },
-  });
   return { deleted: true, uses: [] };
 }
 

@@ -6,7 +6,7 @@ import { listCategories, vacateCategories, validateParent, type Category } from 
 import { assertCategoryNamesFree } from "./category-names.js";
 import { deleteProducts } from "./delete.js";
 import { readLiveProductRows, readRequiredProductRows } from "./required-product-rows.js";
-import { isTopLevelProduct } from "./variant-fallback.js";
+import { isTopLevelProduct, type ProductScope } from "./variant-fallback.js";
 import "./errors.js";
 
 export interface ProductSelection {
@@ -89,8 +89,12 @@ class FolderTree {
   }
 }
 
-async function readTree(tx: Transaction, selection: ProductSelection): Promise<FolderTree> {
-  await readRequiredProductRows(tx, selection.productIds, "top-level");
+async function readTree(
+  tx: Transaction,
+  selection: ProductSelection,
+  scope: ProductScope,
+): Promise<FolderTree> {
+  await readRequiredProductRows(tx, selection.productIds, scope);
   const tree = new FolderTree(await listCategories(tx));
   for (const id of selection.categoryIds) tree.require(id);
   return tree;
@@ -112,7 +116,7 @@ export async function moveProductItems(
   selection: ProductSelection,
   to: string | null,
 ): Promise<void> {
-  const tree = await readTree(tx, selection);
+  const tree = await readTree(tx, selection, "top-level");
   await validateMove(tx, tree, selection, to);
   for (const batch of batches(selection.productIds))
     await tx
@@ -142,7 +146,7 @@ async function validateMove(
 export type ProductItemsChange = { kind: "move"; selection: ProductSelection; to: string | null };
 
 export async function projectProductItems(tx: Transaction, { selection, to }: ProductItemsChange) {
-  const tree = await readTree(tx, selection);
+  const tree = await readTree(tx, selection, "top-level");
   await validateMove(tx, tree, selection, to);
   const moved = new Set(selection.categoryIds);
   const direct = new Set(selection.productIds);
@@ -164,9 +168,8 @@ export async function deleteProductItems(
   selection: ProductSelection,
   contents: FolderContents,
   shown?: readonly ShownFolderCounts[],
-  personId: string | null = null,
 ): Promise<void> {
-  const tree = await readTree(tx, selection);
+  const tree = await readTree(tx, selection, "any");
   if (shown !== undefined) await assertContentsAsShown(tx, tree, selection.categoryIds, shown);
   if (contents === "move_up") await assertMovedUpNamesFree(tx, tree, selection.categoryIds);
   const reached = [...selection.productIds];
@@ -179,7 +182,7 @@ export async function deleteProductItems(
         .from(products)
         .where(and(inArray(products.categoryId, batch), isTopLevelProduct)))
         reached.push(row.id);
-  await deleteProducts(tx, reached, personId);
+  await deleteProducts(tx, reached);
   if (contents === "move_up") {
     for (const id of tree.byDepth(selection.categoryIds, "deepest"))
       await removeFolder(tx, id, tree.parent(id));

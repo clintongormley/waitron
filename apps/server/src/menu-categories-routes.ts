@@ -120,9 +120,7 @@ export function mountMenuCategoryRoutes(app: Hono, gated: GatedWork, log: Logger
       const shown = selection.categoryIds.length
         ? shownBody(body.shown, selection.categoryIds)
         : undefined;
-      await gated(c, session, (tx, personId) =>
-        deleteProductItems(tx, selection, contents, shown, personId),
-      );
+      await gated(c, session, (tx) => deleteProductItems(tx, selection, contents, shown));
       return c.body(null, 204);
     }),
   );

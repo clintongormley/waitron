@@ -238,7 +238,7 @@ export const MEDIA_ROUTES: ModuleRoutes = {
       run(c, log, async () => {
         const session = requireManagementSession(c);
         const id = requireUuidParam(c.req.param("id"), "ImageId");
-        return c.json(await gated(session, (tx, personId) => deleteImage(tx, id, personId)));
+        return c.json(await gated(session, (tx) => deleteImage(tx, id)));
       }),
     );
     const renditions = new RenditionCache();

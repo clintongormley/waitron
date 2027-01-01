@@ -168,7 +168,7 @@ export interface ProductEditorInput {
    * and clears a unit the variant still stores. */
   unitId: string | null;
   unitPrice: string | null;
-  /** Writes `products.active`; Delete sends false. Required. */
+  /** The editor reads deleted rows but accepts only true here on save. */
   active: boolean;
   /** Writes `products.available`: "sold out for now". */
   available: boolean;

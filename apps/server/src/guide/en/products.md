@@ -327,6 +327,7 @@ square as its product's row. Choose the photo or square to open the variant's ow
 If a variant's VAT when taken away differs from its product's, the list notes it
 under the variant's price. Choose **Delete** in a product or variant's row menu to remove it permanently from
 Products. Its past sales stay on record.
+If someone else has already deleted it, confirming closes the window.
 
 A variant follows its product onto every menu the product is on, including a variant you add later.
 A menu prices a product with variants only through its variants, so adding a product's first

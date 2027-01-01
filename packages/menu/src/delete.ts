@@ -7,7 +7,6 @@ import {
   sectionMembers,
   sections,
   now,
-  recordActivity,
   products,
   type Transaction,
 } from "@waitron/db";
@@ -48,7 +47,7 @@ export async function deleteMenu(tx: Transaction, menuId: string, personId: stri
     .set({ state: "cancelled", cancelledAt: at, cancelledBy: personId })
     .where(and(eq(menuReleases.menuId, menuId), eq(menuReleases.state, "queued")));
   await detachMenuSections(tx, menuId);
-  await deactivateMenu(tx, menuId, personId);
+  await deactivateMenu(tx, menuId);
 }
 
 export async function countOwnedMenuProducts(tx: Transaction, menuId: string): Promise<number> {
@@ -204,13 +203,12 @@ export async function assertProductWritable(tx: Transaction, productId: string):
 }
 
 export async function checkProductDeletion(tx: Transaction, ids: readonly string[]) {
-  const named: { id: string; name: string; parentId: string | null; active: boolean }[] = [];
+  const named: { id: string; parentId: string | null; active: boolean }[] = [];
   for (const batch of batches([...new Set(ids)]))
     named.push(
       ...(await tx
         .select({
           id: products.id,
-          name: products.name,
           parentId: products.parentId,
           active: products.active,
         })
@@ -218,45 +216,23 @@ export async function checkProductDeletion(tx: Transaction, ids: readonly string
         .where(and(inArray(products.id, batch), manageableProduct))),
     );
   const dishes = named.filter((r) => r.active && r.parentId === null).map((r) => r.id);
-  const dishIds = new Set(dishes);
   const variants = new Set(named.filter((r) => r.active && r.parentId !== null).map((r) => r.id));
-  const variantsByParent = new Map<string, string[]>();
   for (const batch of batches(dishes))
     for (const variant of await tx
-      .select({ id: products.id, parentId: products.parentId })
+      .select({ id: products.id })
       .from(products)
       .where(and(inArray(products.parentId, batch), eq(products.active, true)))) {
       variants.add(variant.id);
-      const held = variantsByParent.get(variant.parentId!) ?? [];
-      held.push(variant.id);
-      variantsByParent.set(variant.parentId!, held);
     }
   const all = [...dishes, ...variants];
   await assertOffPublishedMenus(tx, all);
-  return { named, dishes, dishIds, variants, variantsByParent, all };
+  return { dishes, variants, all };
 }
 
-export async function deleteProducts(
-  tx: Transaction,
-  ids: readonly string[],
-  personId: string | null = null,
-): Promise<void> {
-  const { named, dishes, dishIds, variants, variantsByParent, all } = await checkProductDeletion(
-    tx,
-    ids,
-  );
+export async function deleteProducts(tx: Transaction, ids: readonly string[]): Promise<void> {
+  const { dishes, variants, all } = await checkProductDeletion(tx, ids);
   await markInactive(tx, all);
   await removeFromExtraLists(tx, all);
-  await takeOffMenus(tx, dishes);
+  if (dishes.length) await takeOffMenus(tx, dishes);
   await dropMenuPrices(tx, [...variants]);
-  for (const row of named.filter((row) => row.active && !dishIds.has(row.parentId ?? "")))
-    await recordActivity(tx, {
-      kind: "product.deleted",
-      subjectId: row.id,
-      personId,
-      data: {
-        name: row.name,
-        variantIds: (variantsByParent.get(row.id) ?? []).sort(),
-      },
-    });
 }
