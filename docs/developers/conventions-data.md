@@ -4164,7 +4164,9 @@ same list from the spare itself. `applyCloudEmergencyChart` refuses a list unles
 the only serving primary and bars this box, its signature verifies, its term is higher than the held
 list's, and the held list has the signer as `serving-secondary`. A reply with no list ends Cloud access
 and stops nothing. While safe mode holds Cloud off, `cloud.takeover` tries the restore check first and
-this one only if that finds no replacement. Cloud takes the spare's word: neither Cloud nor this check
+this one only if that finds no replacement. Its renewal names the saved spare under the same checks as
+an ordinary one, because Cloud forgets the spare after a renewal that names none; if Cloud refuses the
+name, it asks again without it. Cloud takes the spare's word: neither Cloud nor this check
 establishes that the main box was off. See `cloud-emergency-stop.test.ts` and “a live main box stops selling on its
 spare's list from Cloud” in `boot.safe-mode.test.ts`.
 

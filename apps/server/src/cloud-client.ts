@@ -438,7 +438,13 @@ export function createCloudConnection(input: CloudConnectionOptions) {
     state?.version === 2 ? project(state) : signInStatus(state);
   return {
     startupReplacement: (signal: AbortSignal, wentLive?: () => void) =>
-      startupReplacement(read, signal, options.environment, wentLive),
+      startupReplacement(
+        read,
+        signal,
+        options.environment,
+        wentLive,
+        options.validateEmergencySpare,
+      ),
     async plannedHandoverSource() {
       const state = await read();
       const registration = state?.view?.registration;

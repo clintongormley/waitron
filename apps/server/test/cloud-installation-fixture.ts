@@ -166,7 +166,8 @@ export async function installationFixture(
     const savedOperation = lifecycle?.pending?.operationId === values[4];
     // An email grant lookup saves no operation, and can arrive while a refresh is waiting on its own.
     if (options.startupRenewal && !savedOperation && values[2] === "renew") {
-      expect(values[7]).toBe("{}");
+      const { emergencySpare } = saved;
+      expect(["{}", JSON.stringify({ emergencySpare })]).toContain(values[7]);
     } else if (options.emailConfiguration && !savedOperation) {
       expect(values[2]).toBe("configuration");
       if (!statesAddress(values[7])) expect(configurationBodies).toContain(values[7]);
