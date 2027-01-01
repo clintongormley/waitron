@@ -99,21 +99,31 @@ function refunded(
       state: "completed" as const,
       createdAt: "2026-09-30T20:10:00.000Z",
       completedAt: "2026-09-30T20:10:00.000Z",
+      ...(paymentId === booking.id && { method: "cash" as const }),
     },
     balance: balanceOf(balance),
   };
 }
 
-const due = (correctionDue?: CorrectionDue) => ({
+type BookingCorrection = CorrectionDue & { emailAvailable?: boolean };
+const due = (correction?: BookingCorrection) => ({
   printers: [],
   emailAvailable: true,
   emailNeedsReceiptContact: false,
-  correctionDue,
+  bookingCorrections: correction ? { booking: { emailAvailable: true, ...correction } } : {},
 });
 const ana = "ana@example.com";
 const eva = "eva@example.com";
 const toEva = { medium: "email", recipient: eva };
 const known = due({ fullInvoice: false, emailedTo: ana });
+
+/** A bill with no receipt of its own yet, whose extra is its booking payment's. */
+const bookingOverpaid = (payment: BillPaymentView = booking): BillBalance => ({
+  ...over([cashPaid], [cashOffer({ paymentId: booking.id })]),
+  payments: [cashPaid, payment],
+  saleId: undefined,
+});
+const cashRefunds = ["payment.take", "sale.refund"];
 
 let sent: { paymentId: string; request: BillRefundRequest }[];
 
@@ -139,6 +149,17 @@ async function openApp(overrides: Record<string, unknown> = {}, permissions?: st
   await openTable(el, permissions);
   return { el, api };
 }
+/** The box corrects the booking's own receipt at its refund, and leaves the bill open. */
+const bookingReads = (receipt?: BillRefundResult["receipt"]) => ({
+  getBillBalance: answers(bookingOverpaid()),
+  getInvoiceDeliveryOptions: answers(known),
+  refundBillPayment: (request: BillRefundRequest, paymentId: string) => ({
+    ...staysOpen(request, paymentId),
+    ...(receipt && { receipt }),
+  }),
+});
+const openBooking = (overrides: Record<string, unknown> = {}, permissions = cashRefunds) =>
+  openApp({ ...bookingReads(), ...overrides }, permissions);
 const sheet = (el: TillApp) => el.shadowRoot!.querySelector("till-bill-refund-dialog");
 const inSheet = <T extends HTMLElement = HTMLElement>(el: TillApp, selector: string) =>
   sheet(el)?.shadowRoot!.querySelector<T>(selector) ?? null;
@@ -182,7 +203,7 @@ it("reads where the correction goes again after a failed read, and sends what st
     .fn()
     .mockRejectedValueOnce(new TypeError("offline"))
     .mockResolvedValue(known);
-  const { el } = await openApp({ getInvoiceDeliveryOptions });
+  const { el } = await openBooking({ getInvoiceDeliveryOptions });
   await openRefund(el);
   await expect.poll(() => address(el)?.value).toBe(ana);
   expect(getInvoiceDeliveryOptions).toHaveBeenCalledTimes(2);
@@ -193,9 +214,9 @@ it("reads where the correction goes again after a failed read, and sends what st
 });
 
 it("sends the address with an approver's PIN", async () => {
-  const guarded = { ...cashPaid, refundNeeds: { toCard: null, inCash: "sale.refund" } };
-  const { el } = await openApp(
-    { getBillBalance: answers(over([guarded as never], [cashOffer({ paymentId: cashPaid.id })])) },
+  const guarded = { ...booking, refundNeeds: { toCard: null, inCash: "sale.refund" } };
+  const { el } = await openBooking(
+    { getBillBalance: answers(bookingOverpaid(guarded as never)) },
     [],
   );
   await openRefund(el);
@@ -296,10 +317,10 @@ describe("a window opened before SumUp showed one of two cards returned", () => 
 
 it("resends the same refund under a corrected address after a lost answer", async () => {
   let offline = true;
-  const { el } = await openApp({
+  const { el } = await openBooking({
     refundBillPayment: (request: BillRefundRequest, paymentId: string) => {
       if (offline) throw new TypeError("Failed to fetch");
-      return refunded(request, paymentId);
+      return staysOpen(request, paymentId);
     },
   });
   await openRefund(el);
@@ -322,15 +343,17 @@ const paidOver = (payment: BillPaymentView) =>
  * the bill, and loses its answers until `online`. */
 function losingBox(payment: BillPaymentView) {
   const refunds: BillRefundView[] = [];
+  const booked = payment.method === "booking_advance";
   const balance = () =>
     refunds.length === 0
-      ? paidOver(payment)
+      ? booked
+        ? bookingOverpaid(payment)
+        : paidOver(payment)
       : balanceOf({
-          saleId: "sale-1",
-          status: "settled",
+          ...(!booked && { saleId: "sale-1", status: "settled" }),
           received: "120.00",
           outstanding: "0.00",
-          payments: [{ ...payment, refunds: [...refunds] }, booking],
+          payments: [{ ...payment, refunds: [...refunds] }, booked ? cashPaid : booking],
         });
   const box = {
     online: false,
@@ -569,9 +592,9 @@ it.each(["cannot be read", "holds another till's refund"])(
   },
 );
 
-it("sends the receipt staff chose once a lost refund is found made (payments)", async () => {
-  const { el } = await openApp(boxReads(losingBox(cashPaid)));
-  await openFrom(el, "payments");
+it("sends the receipt staff chose once a lost refund is found made", async () => {
+  const { el } = await openBooking(boxReads(losingBox(booking)));
+  await openRefund(el);
   await chooseEmail(el, eva);
   await pressRefund(el);
   await expect.poll(() => sheet(el), { timeout: 5_000 }).toBeNull();
@@ -761,12 +784,12 @@ async function changePerson(el: TillApp, unsaved = false) {
 it.each(["another bill", "sign-out"])(
   "forgets the address typed on a till that may not print after %s",
   async (after) => {
-    const { el } = await openApp({
+    const { el } = await openBooking({
       getTill: answers({ ...orderTakingTill, capabilities: ["take-cash"] }),
       getInvoiceDeliveryOptions: answers(due({ fullInvoice: false })),
       getPartyBills: answers([overpaidBill(), overpaidBill("wo-5", 2)]),
       getBillBalance: vi.fn(async (workingOrderId: string) => ({
-        ...cashOverpaid(),
+        ...bookingOverpaid(),
         workingOrderId,
       })),
     });
@@ -787,18 +810,25 @@ it.each(["another bill", "sign-out"])(
 
 const listed = { way: "listed", saleId: "sale-corrected" } as const;
 it.each([
-  { when: "the till knows it corrects a receipt", options: known, emailed: 0 },
-  { when: "only the box's answer says so", options: due(), receipt: listed, emailed: 0 },
-  { when: "it corrects nothing", options: due(), emailed: 1 },
+  { when: "the till knows it corrects a receipt", booked: true, options: known, emailed: 0 },
+  {
+    when: "only the box's answer says so",
+    booked: true,
+    options: null,
+    receipt: listed,
+    emailed: 0,
+  },
+  { when: "it corrects nothing", booked: false, options: due(), emailed: 1 },
 ])(
   "emails an address Pay still held $emailed times after a refund when $when",
-  async ({ options, receipt, emailed }) => {
+  async ({ booked, options, receipt, emailed }) => {
     const requestEmailDelivery = answers({});
     const printReceipt = answers(undefined);
-    const { el } = await openApp({
+    const { el } = await (booked ? openBooking : openApp)({
       requestEmailDelivery,
       printReceipt,
-      getInvoiceDeliveryOptions: answers(options),
+      getInvoiceDeliveryOptions: options ? answers(options) : unread.getInvoiceDeliveryOptions,
+      // The answer finds the bill closed on another till, so its own receipt is still owed.
       refundBillPayment: (request: BillRefundRequest, paymentId: string) => ({
         ...refunded(request, paymentId),
         ...(receipt && { receipt }),
@@ -851,18 +881,25 @@ function listedReads(invoiceType?: "R4" | "F1") {
     history: [current],
   });
   const reads = answers(status(attempt, { designation: "original" }));
+  const send = vi.fn(async () => {
+    const queued = { ...attempt, id: "d-2", medium: "email", status: "queued" };
+    reads.mockResolvedValue(status({ ...queued, status: "sent" }, null));
+    reads.mockRejectedValueOnce(new TypeError()).mockResolvedValueOnce(status(queued, null));
+    return queued;
+  });
+  const printed = answers({ status: "done" });
+  const correction = { ...invoiceOf("-10.00"), invoiceType, deliveryTracked: !invoiceType };
   return {
     getFiledTicket: answers({ ...invoiceOf("120.00"), invoiceType }),
-    getReceiptPrintStatus: answers({ status: "done" }),
+    getTransactionReceipt: answers(correction),
+    getTransactionDeliveries: reads,
+    getTransactionReceiptPrint: printed,
+    getReceiptPrintStatus: printed,
     reprintTransaction: answers(undefined),
     getReceiptEmailDeliveries: reads,
     getInvoiceDeliveries: reads,
-    requestEmailDelivery: vi.fn(async () => {
-      const queued = { ...attempt, id: "d-2", medium: "email", status: "queued" };
-      reads.mockResolvedValue(status({ ...queued, status: "sent" }, null));
-      reads.mockRejectedValueOnce(new TypeError()).mockResolvedValueOnce(status(queued, null));
-      return queued;
-    }),
+    requestEmailDelivery: send,
+    emailTransactionInvoice: send,
   };
 }
 
@@ -958,10 +995,10 @@ it.each([
 ] as const)(
   "when %s was chosen, offers by email what the box listed (%#)",
   async (chosen, roles, why, invoiceType?: "R4") => {
-    const { el, api } = await openApp({
+    const { el, api } = await openBooking({
+      ...bookingReads(listed),
       ...listedReads(invoiceType),
       getDeviceEquipment: answers({ roles }),
-      refundBillPayment: answering(listed),
     });
     await openRefund(el);
     await typeAddress(el, eva);
@@ -995,11 +1032,11 @@ it.each([
 const unread = { getInvoiceDeliveryOptions: vi.fn().mockRejectedValue(new TypeError("offline")) };
 const barred = { "The receipt cannot be printed or emailed.": {}, "Receipt not sent": unread };
 it.each(Object.entries(barred))("where Print is barred, says only: %s", async (why, options) => {
-  const { el } = await openApp({
+  const { el } = await openBooking({
+    ...bookingReads(listed),
     ...listedReads(),
     ...options,
     getTill: mayNotPrint,
-    refundBillPayment: answering(listed),
   });
   await openRefund(el);
   await pressRefund(el);
@@ -1021,16 +1058,18 @@ it("says of a new invoice for the customer waiting: Full invoice not delivered",
   await expect.poll(() => said(el) || toast(el)).toContain("Full invoice not delivered");
 });
 
-const noWay = { getInvoiceDeliveryOptions: answers({ ...known, emailAvailable: false }) };
+const noWay = {
+  getInvoiceDeliveryOptions: answers(due({ fullInvoice: false, emailAvailable: false })),
+};
 it.each([
   ["the address was left blank where Print is not offered", { getTill: mayNotPrint }],
   ["the sheet said it could go no way", noWay],
   ["the sheet said so on a till that may not print", { ...noWay, getTill: mayNotPrint }],
 ] as const)("opens no window when %s", async (_, till) => {
-  const { el } = await openApp({
+  const { el } = await openBooking({
+    ...bookingReads(listed),
     ...listedReads(),
     ...till,
-    refundBillPayment: answering(listed),
   });
   await openRefund(el);
   await expect.poll(() => inSheet(el, ".receipt-way, .receipt-unavailable")).not.toBeNull();
@@ -1142,14 +1181,18 @@ async function refundAtCounter(
   over: Record<string, unknown> = {},
   excess?: string | null,
 ) {
-  const el = await openAtCounter({ refundBillPayment: answering(receipt), ...over }, excess);
+  const answer = { refundBillPayment: answering(receipt), ...over };
+  const el = await openAtCounter(answer, excess, receipt && cashRefunds);
   await expect.poll(() => inSheet(el, "[data-refund-continue]")).not.toBeNull();
   await pressRefund(el);
   return el;
 }
 
+/** A refund's answer that finds the bill closed on another till meanwhile. */
+const closedElsewhere = { ...bookingReads(), refundBillPayment: answering(listed) };
+
 it("starts the Counter's new sale once the listed receipt's window closes", async () => {
-  const el = await refundAtCounter(listed);
+  const el = await refundAtCounter(listed, closedElsewhere);
   await expect.poll(() => said(el)).not.toBe("");
   await flush(el);
   expect(outcome(el)).toBe(done);
@@ -1171,7 +1214,10 @@ const cardRefunds = (states: readonly BillRefundView["state"][], left?: object) 
 const cardPaid = () => over([reader], [{ ...cardOffer, paymentId: reader.id }]);
 const byCard = { getBillBalance: answers(cardPaid()) };
 const pendingText = t("bill_refund.pending").replace("{amount}", "€10.00");
-const unreadable = { getFiledTicket: vi.fn().mockRejectedValue(new TypeError("offline")) };
+const unreadable = {
+  ...closedElsewhere,
+  getTransactionReceipt: vi.fn().mockRejectedValue(new TypeError("offline")),
+};
 it.each([
   [undefined, {}, done],
   [undefined, {}, done, null],
@@ -1423,9 +1469,9 @@ it.each(["cash", "card"] as const)(
 
 it("says and opens nothing for the next person while a refund's receipt is being read", async () => {
   const ticket = deferred<object>();
-  const getFiledTicket = vi.fn(() => ticket.promise);
-  const el = await refundAtCounter(listed, { getFiledTicket });
-  await expect.poll(() => getFiledTicket).toHaveBeenCalledOnce();
+  const getTransactionReceipt = vi.fn(() => ticket.promise);
+  const el = await refundAtCounter(listed, { ...closedElsewhere, getTransactionReceipt });
+  await expect.poll(() => getTransactionReceipt).toHaveBeenCalledOnce();
   await changePerson(el);
   emit(shell(el), "screen-select", { screen: "counter" });
   await flush(el);
@@ -1467,15 +1513,20 @@ const receiptDue = { fullInvoice: false };
 const full = { fullInvoice: true };
 
 async function finishTable(
-  correction: CorrectionDue | undefined,
+  correction: BookingCorrection | undefined,
   more: Record<string, unknown> = {},
 ) {
-  const { el, api } = await openApp({
+  const unused = { ...bookingOverpaid(), payments: [booking] };
+  const { el, api } = await (correction ? openBooking : openApp)({
     ...listedReads(correction?.fullInvoice ? "R4" : undefined),
     getDeviceEquipment: answers({ roles: unset }),
     getInvoiceDeliveryOptions: answers(due(correction)),
     readCurrentOrders: async () => sentCurrent([]),
-    getBillBalance: answers({ ...cardPaid(), total: "0.00", received: "10.00" }),
+    getBillBalance: answers({
+      ...(correction ? unused : cardPaid()),
+      total: "0.00",
+      received: "10.00",
+    }),
     finishTable: vi
       .fn()
       .mockRejectedValueOnce({ code: "party.unserved_dishes", partyId: "v1", dishes: [] })
@@ -1539,9 +1590,9 @@ it("asks nothing when no correction is due, and a failed refund stays open", asy
 });
 
 it("keeps each bill’s email choice with its own refund", async () => {
-  const { el, api } = await openApp({
+  const { el, api } = await openBooking({
     getPartyBills: answers([overpaidBill(), overpaidBill("wo-5", 2)]),
-    getBillBalance: vi.fn(async (id: string) => ({ ...cashOverpaid(), workingOrderId: id })),
+    getBillBalance: vi.fn(async (id: string) => ({ ...bookingOverpaid(), workingOrderId: id })),
   });
   await openRefund(el);
   await typeAddress(el, eva);
@@ -1629,7 +1680,7 @@ it("keeps the address typed after Finish when staff then pick a printer", async 
 it.each([receiptDue, full])(
   "leaves printing to the box on settlement after picking a printer: %o",
   async (way) => {
-    const { el, api } = await finishTable(way, picking());
+    const { el, api } = await finishTable(way, { ...picking(), refundBillPayment: refunded });
     await pickPrinter(el);
     await refundAndClose(el);
     expect(sent).toHaveLength(1);
@@ -1648,7 +1699,7 @@ it.each([
 ])("after Finish and a picked printer, when %s, the window says so", async (_, way, to, why) => {
   const { el, api } = await finishTable(
     { ...way, emailedTo: ana },
-    { ...picking(), refundBillPayment: answering({ way: "listed", saleId: "sale-corrected" }) },
+    { ...picking(), refundBillPayment: bookingReads(listed).refundBillPayment },
   );
   await pickPrinter(el);
   if (to) await typeAddress(el, to);
@@ -1672,8 +1723,9 @@ it.each([
   const printReceipt = vi.fn().mockRejectedValue({ code: "storage.disk_full", status: 507 });
   const first = { ...listedReads(), ...firstReceipt, ...given(), printReceipt };
   const getInvoiceDeliveries = answers(null);
-  const { el } = await openApp({
+  const { el } = await (way ? openBooking : openApp)({
     ...first,
+    ...(way && { getBillBalance: answers(bookingOverpaid()) }),
     getInvoiceDeliveries,
     getTransactionReceipt: answers(invoiceOf("-10.00")),
     getTransactionDeliveries: getInvoiceDeliveries,
@@ -1687,8 +1739,11 @@ it.each([
 });
 
 it.each([undefined, "R4" as const])("prints a refund's listed correction (%s)", async (type) => {
-  const refundBillPayment = answering({ way: "listed", saleId: "sale-corrected" });
-  const { el, api } = await openApp({ ...listedReads(type), ...given(), refundBillPayment });
+  const { el, api } = await openBooking({
+    ...bookingReads(listed),
+    ...listedReads(type),
+    ...given(),
+  });
   await openRefund(el);
   await refundAndClose(el);
   await expect.poll(() => text(printOn(el))).toBe("Print on Barra");
