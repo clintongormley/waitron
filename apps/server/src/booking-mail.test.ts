@@ -599,13 +599,14 @@ describe("the link in a booking guest's email", () => {
   });
 
   it.each([
-    ["ca-ES-valencia", "?lang=ca-ES-valencia"],
-    ["fr&x", "?lang=fr%26x"],
-    [null, ""],
-  ])("opens it in the booking's own language, %s", async (language, search) => {
+    ["ca-ES-valencia", "ca-ES-valencia", "ca-ES-valencia"],
+    ["fr", "es", "es-ES"],
+    [null, "es", "es-ES"],
+  ])("opens it in the email's language when the booking's is %s", async (language, used, tag) => {
     await online(departmentId, { address: "green" });
     await sendKind("booking_confirmed", linked(), language);
-    expect(new URL(urls()[0]!).search).toBe(search);
+    expect(sent()[0]!.html).toContain(`<html lang="${tag}">`);
+    expect(new URL(urls()[0]!).search).toBe(`?lang=${used}`);
     expect(sent()[0]!.html).toContain(`href="${urls()[0]}"`);
   });
 
