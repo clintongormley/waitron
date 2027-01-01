@@ -1,4 +1,4 @@
-import { and, eq, inArray, or, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, or, isNull, sql, type GetColumnData } from "drizzle-orm";
 import {
   ticketItems,
   orderGroups,
@@ -26,10 +26,15 @@ import { fingerprint, partyFamily } from "./parties.js";
 import {
   enqueueAllergyCorrectionSlips,
   foldPortionNotices,
+  toNoticeItem,
   type CorrectionItem,
 } from "./kitchen-ticket-corrections.js";
-import { allergyClashes, canonicalAllergens, thousandthsToDecimal } from "@waitron/shared";
+import { allergyClashes, canonicalAllergens } from "@waitron/shared";
 import { kitchenAllergenLabel } from "./i18n/kitchen-allergy.js";
+
+function allergenWords(map: AllergenMap, language: "en" | "es") {
+  return Object.entries(map).map(([code, entry]) => kitchenAllergenLabel(code, entry, language));
+}
 
 export async function readAsServedAllergens(
   tx: Transaction,
@@ -180,10 +185,7 @@ export async function resolveKitchenAllergyBlocks(
       const guests = parties.get(owner)!.flatMap(({ who, allergens }) => {
         const clashes = allergyClashes(served, allergens);
         if (!Object.keys(clashes).length) return [];
-        const labels = (language: "en" | "es") =>
-          Object.entries(clashes).map(([code, entry]) =>
-            kitchenAllergenLabel(code, entry, language),
-          );
+        const labels = (language: "en" | "es") => allergenWords(clashes, language);
         return [{ who, clashes, labels: { en: labels("en"), es: labels("es") } }];
       });
       blocks.set(ticket.id, guests.length ? { forTable: typeof owner === "string", guests } : null);
@@ -192,12 +194,8 @@ export async function resolveKitchenAllergyBlocks(
     const allergens = canonicalAllergens([guest.allergens]);
     const clashes = allergyClashes(served, allergens);
     const labels = (language: "en" | "es") => ({
-      avoids: Object.entries(allergens).map(([code, entry]) =>
-        kitchenAllergenLabel(code, entry, language),
-      ),
-      clashes: Object.entries(clashes).map(([code, entry]) =>
-        kitchenAllergenLabel(code, entry, language),
-      ),
+      avoids: allergenWords(allergens, language),
+      clashes: allergenWords(clashes, language),
     });
     blocks.set(ticket.id, {
       ...(confirmsClashes(guest.acceptedClashes, clashes) && { sentAnyway: true as const }),
@@ -357,9 +355,7 @@ async function changedIngredientBlocks(
         return [row.id, current];
       const labels = (language: "en" | "es") => ({
         ...current.labels[language],
-        clashes: Object.entries(clashes).map(([code, entry]) =>
-          kitchenAllergenLabel(code, entry, language),
-        ),
+        clashes: allergenWords(clashes, language),
       });
       const instructions = { ...current };
       delete instructions.sentAnyway;
@@ -378,6 +374,75 @@ async function changedIngredientBlocks(
 const allergyKey = (item: { allergyBlock: KitchenAllergyBlock | null }) =>
   fingerprint({ block: item.allergyBlock });
 
+type AllergyChange = CorrectionItem & { allergyBlock: KitchenAllergyBlock | null };
+
+const changeColumns = {
+  id: ticketItems.id,
+  lineId: workingOrderLines.id,
+  orderId: workingOrderLines.workingOrderId,
+  stationId: ticketItems.stationId,
+  firedAt: ticketItems.firedAt,
+  madeHere: ticketItems.madeHere,
+  state: ticketItems.state,
+  quantity: workingOrderLines.quantity,
+  firedQuantity: ticketItems.quantity,
+  served: workingOrderLines.servedQuantity,
+  orderStatus: workingOrders.status,
+  collectedAt: workingOrders.collectedAt,
+};
+
+type ChangeRow = { [K in keyof typeof changeColumns]: GetColumnData<(typeof changeColumns)[K]> };
+
+function addAllergyChange(
+  byOrder: Map<string, AllergyChange[]>,
+  row: ChangeRow & { group: number | null },
+  cancelled: ReadonlyMap<string, number>,
+  allergyBlock: KitchenAllergyBlock | null,
+) {
+  if (row.madeHere || row.orderStatus === "abandoned" || row.collectedAt !== null) return;
+  const quantity = Math.min(
+    row.firedQuantity ?? row.quantity,
+    serviceQuantities(row.quantity, row.served, cancelled.get(row.lineId) ?? 0).remaining,
+  );
+  if (quantity <= 0) return;
+  const items = byOrder.get(row.orderId) ?? [];
+  items.push({
+    workingOrderLineId: row.lineId,
+    stationId: row.stationId,
+    quantity,
+    wasStarted: row.state !== "queued",
+    allergyBlock,
+    ...(row.firedAt === null && row.group !== null ? { group: row.group } : {}),
+  });
+  byOrder.set(row.orderId, items);
+}
+
+async function sendAllergyChanges(
+  tx: Transaction,
+  cfg: TradingContext,
+  byOrder: Map<string, AllergyChange[]>,
+): Promise<void> {
+  for (const [orderId, items] of byOrder) {
+    const { notices, read } = await foldPortionNotices(tx, cfg, items, allergyKey);
+    // Insertion order breaks ties on the kitchen display. Only batch adjacent warnings.
+    for (let start = 0; start < notices.length;) {
+      const first = notices[start]!;
+      const key = allergyKey(first);
+      let end = start + 1;
+      while (end < notices.length && allergyKey(notices[end]!) === key) end++;
+      await VENUE_SERVICE.recordKitchenNotices(
+        tx,
+        orderId,
+        notices.slice(start, end).map(toNoticeItem),
+        first.allergyBlock === null ? "allergy_removed" : "allergy_changed",
+        { allergyBlock: first.allergyBlock },
+      );
+      start = end;
+    }
+    await enqueueAllergyCorrectionSlips(tx, cfg, orderId, items, read);
+  }
+}
+
 async function enqueueKitchenAllergyUpdates(
   tx: Transaction,
   cfg: TradingContext,
@@ -395,19 +460,8 @@ async function enqueueKitchenAllergyUpdates(
       : inArray(workingOrders.partyId, await partyFamily(tx, changes.partyId));
   const rows = await tx
     .select({
-      id: ticketItems.id,
-      lineId: workingOrderLines.id,
+      ...changeColumns,
       parentId: workingOrderLines.parentLineId,
-      orderId: workingOrderLines.workingOrderId,
-      stationId: ticketItems.stationId,
-      firedAt: ticketItems.firedAt,
-      madeHere: ticketItems.madeHere,
-      state: ticketItems.state,
-      quantity: workingOrderLines.quantity,
-      firedQuantity: ticketItems.quantity,
-      served: workingOrderLines.servedQuantity,
-      orderStatus: workingOrders.status,
-      collectedAt: workingOrders.collectedAt,
       partyState: parties.state,
       counterAnswer: workingOrders.allergyAnswer,
       group: orderGroups.displayNumber,
@@ -460,10 +514,7 @@ async function enqueueKitchenAllergyUpdates(
     tx,
     selected.map((row) => row.lineId),
   );
-  const byOrder = new Map<
-    string,
-    (CorrectionItem & { allergyBlock: KitchenAllergyBlock | null })[]
-  >();
+  const byOrder = new Map<string, AllergyChange[]>();
   for (const row of selected) {
     const current = frozen.get(row.id)!.currentBlock;
     // Moving to the Counter can leave the answer unknown. Only an answer can clear the warning.
@@ -481,54 +532,15 @@ async function enqueueKitchenAllergyUpdates(
       fingerprint({ guests: current.guests }) === fingerprint({ guests: block.guests })
     )
       continue;
-    const remaining = Math.min(
-      row.firedQuantity ?? row.quantity,
-      serviceQuantities(row.quantity, row.served, cancelled.get(row.lineId) ?? 0).remaining,
-    );
     // The ticket's HOLD mark also counts after its group fires to a station waiting for the pass.
     const exposed =
       row.firedAt !== null ||
       hasUngroupedHoldPaper(row) ||
       (row.groupState === "held" && row.holdPrintedAt !== null);
-    if (
-      remaining <= 0 ||
-      !exposed ||
-      row.madeHere ||
-      row.collectedAt !== null ||
-      row.orderStatus === "abandoned" ||
-      (partyId !== null && row.partyState !== "open")
-    )
-      continue;
-    const items = byOrder.get(row.orderId) ?? [];
-    items.push({
-      workingOrderLineId: row.lineId,
-      stationId: row.stationId,
-      quantity: remaining,
-      wasStarted: row.state !== "queued",
-      allergyBlock: block,
-      ...(row.firedAt === null && row.group !== null ? { group: row.group } : {}),
-    });
-    byOrder.set(row.orderId, items);
+    if (exposed && (partyId === null || row.partyState === "open"))
+      addAllergyChange(byOrder, row, cancelled, block);
   }
-  for (const [orderId, items] of byOrder) {
-    const { notices, read } = await foldPortionNotices(tx, cfg, items, allergyKey);
-    for (const item of notices)
-      await VENUE_SERVICE.recordKitchenNotices(
-        tx,
-        orderId,
-        [
-          {
-            workingOrderLineId: item.workingOrderLineId,
-            stationId: item.stationId,
-            quantity: thousandthsToDecimal(item.quantity),
-            wasStarted: item.wasStarted,
-          },
-        ],
-        item.allergyBlock === null ? "allergy_removed" : "allergy_changed",
-        { allergyBlock: item.allergyBlock },
-      );
-    await enqueueAllergyCorrectionSlips(tx, cfg, orderId, items, read);
-  }
+  await sendAllergyChanges(tx, cfg, byOrder);
 }
 
 /** Gives each `to` dish line the guest tick its `from` dish line holds, if any. */
@@ -575,19 +587,8 @@ export async function notifyKitchenAllergyDestination(
   if (ticketItemIds.length === 0) return;
   const rows = await tx
     .select({
-      id: ticketItems.id,
-      lineId: workingOrderLines.id,
-      orderId: workingOrderLines.workingOrderId,
-      stationId: ticketItems.stationId,
-      quantity: workingOrderLines.quantity,
-      firedQuantity: ticketItems.quantity,
-      served: workingOrderLines.servedQuantity,
-      state: ticketItems.state,
-      madeHere: ticketItems.madeHere,
-      status: workingOrders.status,
-      collectedAt: workingOrders.collectedAt,
+      ...changeColumns,
       group: orderGroups.displayNumber,
-      firedAt: ticketItems.firedAt,
     })
     .from(ticketItems)
     .innerJoin(workingOrderLines, eq(workingOrderLines.id, ticketItems.workingOrderLineId))
@@ -612,39 +613,11 @@ export async function notifyKitchenAllergyDestination(
     tx,
     changed.map(({ row }) => row.lineId),
   );
-  const byOrder = new Map<
-    string,
-    (CorrectionItem & { allergyBlock: KitchenAllergyBlock | null })[]
-  >();
+  const byOrder = new Map<string, AllergyChange[]>();
   for (const { row, copy } of changed) {
-    const quantity = Math.min(
-      row.firedQuantity ?? row.quantity,
-      serviceQuantities(row.quantity, row.served, cancelled.get(row.lineId) ?? 0).remaining,
-    );
-    if (quantity <= 0 || row.madeHere || row.status === "abandoned" || row.collectedAt !== null)
-      continue;
-    const item = {
-      workingOrderLineId: row.lineId,
-      stationId: row.stationId,
-      quantity,
-      wasStarted: row.state !== "queued",
-      allergyBlock: copy.currentBlock,
-      ...(row.firedAt === null && row.group !== null ? { group: row.group } : {}),
-    };
-    byOrder.set(row.orderId, [...(byOrder.get(row.orderId) ?? []), item]);
+    addAllergyChange(byOrder, row, cancelled, copy.currentBlock);
   }
-  for (const [orderId, items] of byOrder) {
-    const { notices, read } = await foldPortionNotices(tx, cfg, items, allergyKey);
-    for (const item of notices)
-      await VENUE_SERVICE.recordKitchenNotices(
-        tx,
-        orderId,
-        [{ ...item, quantity: thousandthsToDecimal(item.quantity) }],
-        item.allergyBlock === null ? "allergy_removed" : "allergy_changed",
-        { allergyBlock: item.allergyBlock },
-      );
-    await enqueueAllergyCorrectionSlips(tx, cfg, orderId, items, read);
-  }
+  await sendAllergyChanges(tx, cfg, byOrder);
 }
 
 export type HeldAllergies = Pick<PartyAllergyGuest, "who" | "allergens">[];

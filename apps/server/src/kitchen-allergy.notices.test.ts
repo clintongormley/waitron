@@ -963,7 +963,13 @@ describe("A803 portions", () => {
 
   it("A803 portions: the same two dishes unbound keep a notice each, as today", async () => {
     const p = await sentTwo(false);
-    await edit(p, patch(p, { note: "Fresh tools" }));
+    const record = vi.spyOn(VENUE_SERVICE, "recordKitchenNotices");
+    try {
+      await edit(p, patch(p, { note: "Fresh tools" }));
+      expect(record).toHaveBeenCalledTimes(1);
+    } finally {
+      record.mockRestore();
+    }
     expect(await shown()).toEqual([
       { kind: "allergy_changed", quantity: "1.000", lineName: "BURG" },
       { kind: "allergy_changed", quantity: "1.000", lineName: "BURG" },
@@ -982,6 +988,13 @@ describe("A803 portions", () => {
       },
       ticks: [{ line: { kind: "working", id: p.lineIds[1]! }, guestIndex: 1 }],
     });
+    expect(
+      (await notices())
+        .map(({ allergyBlock }) =>
+          allergyBlock && "who" in allergyBlock ? allergyBlock.who : null,
+        )
+        .sort(),
+    ).toEqual(["Second guest", "Window guest"]);
     expect(await shown()).toEqual([
       { kind: "allergy_changed", quantity: "1.000", lineName: "BURG" },
       { kind: "allergy_changed", quantity: "1.000", lineName: "BURG" },
