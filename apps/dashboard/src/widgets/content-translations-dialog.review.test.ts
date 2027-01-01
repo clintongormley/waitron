@@ -486,6 +486,9 @@ it("routes an abbreviation refusal to that unit field without marking its name",
   await control("abbreviation").updateComplete;
   await control("name").updateComplete;
   await userEvent.fill(control("name").shadowRoot!.querySelector("input")!, "Customer kilogram");
+  await userEvent.click(control("name").shadowRoot!.querySelector("input")!);
+  await userEvent.keyboard("{Enter}");
+  expect(save).not.toHaveBeenCalled();
   await userEvent.fill(control("abbreviation").shadowRoot!.querySelector("input")!, "K");
   button(el, "save").click();
   await vi.waitFor(() => expect(control("abbreviation").error).toBe(codeMessage("unit.invalid")));
@@ -498,6 +501,9 @@ it("routes an abbreviation refusal to that unit field without marking its name",
   await userEvent.fill(control("abbreviation").shadowRoot!.querySelector("input")!, "kg");
   button(el, "save").click();
   await vi.waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+  await vi.waitFor(() => expect(control("name").disabled).toBe(true));
+  button(el, "save").click();
+  expect(save).toHaveBeenCalledTimes(2);
   expect(save).toHaveBeenLastCalledWith({
     edits: [
       {

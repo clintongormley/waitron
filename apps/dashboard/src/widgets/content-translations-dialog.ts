@@ -20,7 +20,6 @@ import {
   baseStyles,
   draftScopeFor,
   saveActionState,
-  submitOnEnter,
   type DraftScope,
   type LeaveCoordinator,
   type LeaveReason,
@@ -735,7 +734,6 @@ export class ContentTranslationsDialog extends LitElement {
       .beforeClose=${this.#beforeClose}
       heading=${this.reviewNames ? t("translations.review_title") : this.languageView ? fill("translations.language_title", { language }) : t("content_languages.edit_translations")}
       @wt-close=${this.#closed}
-      @keydown=${(event: KeyboardEvent) => !this.reviewNames && submitOnEnter(event, this.shadowRoot!.querySelector<HTMLElement>("[data-test=save]"))}
     >
       ${
         this.reviewNames && config && !(finished && review.total)

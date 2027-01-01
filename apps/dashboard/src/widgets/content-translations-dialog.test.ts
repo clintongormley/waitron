@@ -418,30 +418,6 @@ describe("staged translation dialog", () => {
     await click(el, "save");
     await vi.waitFor(() => expect(el.open).toBe(false));
   });
-  it("sends once while busy and submits a valid name with native Enter", async () => {
-    let finish!: (value: { saved: TranslationCell[] }) => void;
-    const save = vi.fn(
-      () =>
-        new Promise<{ saved: TranslationCell[] }>((resolve) => {
-          finish = resolve;
-        }),
-    );
-    const { el } = await mount([target()], { saveContentTranslations: save });
-    await edit(el, "one", "Croquette");
-    const input = field(el, "one").shadowRoot!.querySelector("input")!;
-    await userEvent.click(input);
-    await userEvent.keyboard("{Enter}");
-    await vi.waitFor(() => expect(save).toHaveBeenCalledOnce());
-    await click(el, "save");
-    expect(save).toHaveBeenCalledOnce();
-    expect(field(el, "one").disabled).toBe(true);
-    finish({
-      saved: [
-        cell("one", "es", { text: "Croquette", effectiveText: "Croquette", expected: "saved" }),
-      ],
-    });
-    await vi.waitFor(() => expect(el.open).toBe(false));
-  });
   it("retains every editor address, context label and localized kind option", async () => {
     const rows = [
       target("prod-1", { name: "STAFF Bread" }),
