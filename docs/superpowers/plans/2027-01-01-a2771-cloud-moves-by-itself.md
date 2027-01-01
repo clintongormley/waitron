@@ -101,6 +101,7 @@ files:
 - apps/server/src/cloud-installation.ts
 - apps/server/src/cloud-installation.test.ts
 - apps/server/src/node-membership-api.ts
+- apps/server/test/cloud-installation-fixture.ts
 - apps/server/src/boot.ts
 - apps/server/src/boot.safe-mode.test.ts
 - apps/server/src/handover-fetch.test.ts
