@@ -122,7 +122,8 @@ export class BookingDetails {
         this.#sent = result;
         sessionStorage.removeItem(this.#key);
         this.#retry = "";
-      } else {
+      } else if (response.status === 503) this.#retry = body;
+      else {
         const { error } = (await response.json()) as {
           error: {
             code: string;
@@ -137,6 +138,7 @@ export class BookingDetails {
         };
         if (error.code === "booking.full") this.#full = error.params;
         else if (error.code === "booking.asks_staff") {
+          this.#previous = JSON.stringify({ ...JSON.parse(body), kind: "request" });
           slot.asks = error.params.asks;
           slot.asksLimit = error.params.asksLimit;
         } else if (error.code === "request.invalid") {
@@ -197,11 +199,7 @@ export class BookingDetails {
         }`;
     const offline = slot.asks ? t.requestOffline : t.bookOffline;
     const refusal =
-      this.#error === "booking.too_many"
-        ? unavailable
-        : this.#error === "venue.unavailable"
-          ? t.bookOff
-          : (t[this.#error] ?? t.checkFailed);
+      this.#error === "booking.too_many" ? unavailable : (t[this.#error] ?? t.checkFailed);
     if (this.#full) {
       const pick = (time: Time, id: string) => {
         this.#full = undefined;

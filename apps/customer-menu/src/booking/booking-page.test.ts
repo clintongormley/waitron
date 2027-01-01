@@ -1082,6 +1082,7 @@ it("keeps details after now full and uses the box's decision when a new time nee
   await expect.poll(() => root.textContent).toContain("Request sent");
   const bodies = send.mock.calls.map((call) => JSON.parse(call[1].body));
   expect(bodies[1].kind).toBe("booking");
+  expect(bodies[2].submissionId).toBe(bodies[1].submissionId);
   expect(bodies[2]).toMatchObject({ kind: "request", time: "20:45" });
   expect(bodies[1]).toEqual({
     ...bodies[0],
@@ -1125,6 +1126,25 @@ it.each([
     .toContain(message);
   expect(input("phone").value).toBe("+34600000002");
   expect(root.textContent).toContain("Change");
+});
+
+it.each([
+  ["Book table", "We could not confirm your booking."],
+  ["Send request", "We don’t know whether your request arrived."],
+] as const)("keeps %s pending after a 503", async (button, message) => {
+  const root = await details(button === "Book table" ? {} : { asks: "always" }, {
+    privacyNoticeUrl: undefined,
+  });
+  fill(root);
+  const send = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () =>
+    Response.json({ error: { code: "venue.unavailable", params: {} } }, { status: 503 }),
+  );
+  vi.stubGlobal("fetch", send);
+  press(root, button);
+  await expect.poll(() => root.innerText).toContain("Try again");
+  expect(root.innerText).toContain(message);
+  press(root, "Try again");
+  expect(send.mock.calls[1]![1].body).toBe(send.mock.calls[0]![1].body);
 });
 
 it("keeps the original booking through a lost reply, reload and rate limit", async () => {
