@@ -581,7 +581,8 @@ export class ContentTranslationsDialog extends LitElement {
     const reader = this.reader,
       draft = reader?.drafts;
     const config = reader?.page?.config ?? this.config;
-    const keep = this.#keep() !== null;
+    const opening = this.#show === "outdated" && (this.loading || this.reading);
+    const keep = this.#keep() !== null || (opening && !this.uncertain && !this.#count());
     const action = keep ? { variant: "secondary" as const, unchanged: false } : this.#state();
     const faults = this.#faults();
     const locked = this.busy || this.uncertain !== null;

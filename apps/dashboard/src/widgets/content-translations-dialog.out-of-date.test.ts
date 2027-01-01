@@ -245,6 +245,25 @@ it("keeps exactly the shown out-of-date fields, then shows the next item without
   expect(foot(el)).toEqual(NOTHING_TO_SAVE);
 });
 
+it("holds Keep as it is on the button, switched off, while the next out-of-date item loads", async () => {
+  const { el, api } = await mount([item("tray", old("tray")), item("box", old("box"))]);
+  const read = api.getContentTranslationTargets.getMockImplementation()!;
+  let arrive!: () => void;
+  const held = new Promise<void>((resolve) => (arrive = resolve));
+  api.getContentTranslationTargets.mockImplementationOnce(async (query) => {
+    await held;
+    return read(query);
+  });
+  save(el).click();
+  await vi.waitFor(() => expect(api.getContentTranslationTargets).toHaveBeenCalledTimes(2));
+  await el.updateComplete;
+  expect(view(el).rows).toEqual([]);
+  expect(foot(el)).toEqual({ ...KEEP, disabled: true });
+  arrive();
+  await shows(el, "box");
+  expect(foot(el)).toEqual(KEEP);
+});
+
 it("saves only the typed language, and offers Keep again once the saved text is typed back", async () => {
   const { el, api } = await mount([
     item("tray", old("tray"), old("tray", "fr")),
