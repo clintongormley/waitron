@@ -15,7 +15,7 @@ import { isUnreachableReadError } from "@waitron/dashboard-kit";
 import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { currentLocale, t } from "../i18n/t.js";
-import { TranslationDrafts } from "./content-translations-model.js";
+import { keepName, TranslationDrafts } from "./content-translations-model.js";
 import "./content-translations-window.js";
 import { detailRow, detailListStyles } from "@waitron/ui/src/detail-list.js";
 import "./inherited-mark.js";
@@ -90,7 +90,8 @@ export const translationActionStyles = css`
       margin-block-start: var(--wt-space-2);
     }
   }
-  .translation-warning {
+  .translation-action.translation-warning {
+    gap: var(--wt-space-2);
     color: var(--wt-color-warning);
   }
   .translation-action {
@@ -111,6 +112,8 @@ export function translatedField(
   fallback: string | null | Texts | undefined | ((language: string) => string),
   readDescription?: () => Texts,
   read?: TranslationRead,
+  reviewed?: TranslationBatch,
+  keep?: (batch: TranslationBatch) => void,
 ) {
   const [main = "en", ...others] = context.locales;
   const parent = typeof fallback === "object" ? fallback : undefined;
@@ -121,13 +124,28 @@ export function translatedField(
       (readDescription && parent) || typeof fallback === "function"
         ? hint(language)
         : defaultLanguageHint(value, language, undefined);
-    const saved =
-      typeof read === "object"
-        ? read?.rows[0]?.cells.find((cell) => cell.language === language && cell.field === "name")
-        : undefined;
+    const saved = translationData(read)?.rows[0]?.cells.find(
+      (cell) => cell.language === language && cell.field === "name",
+    );
     const warning =
-      saved?.was !== undefined && saved.text === text
-        ? html`<div class="translation-warning">${t("translations.out_of_date")}</div>`
+      saved?.was !== undefined &&
+      saved.text === text &&
+      !reviewed?.edits.some((edit) => edit.language === language)
+        ? html`<div class="translation-warning translation-action">
+            ${t("translations.out_of_date")}
+            ${
+              keep && saved.eligible
+                ? html`<wt-button
+                    variant="secondary"
+                    size="sm"
+                    aria-label=${[t("translations.keep_as_is"), formLanguageName(language)].join(", ")}
+                    ?disabled=${context.busy}
+                    @click=${() => keep({ edits: [...(reviewed?.edits ?? []), keepName(saved)] })}
+                    >${t("translations.keep_as_is")}</wt-button
+                  >`
+                : nothing
+            }
+          </div>`
         : nothing;
     const error = context.error(`${key}-${language}`);
     if (readDescription && !languageText(value, main).trim() && !text && !inherited && !error)
@@ -180,6 +198,10 @@ function currentOffers(read: TranslationRead, value: FormTranslationValue & { na
     : [];
 }
 
+export function translationData(read: TranslationRead) {
+  return read && typeof read === "object" ? read : undefined;
+}
+
 export function translationAction(
   read: TranslationRead,
   value: FormTranslationValue & { name: string },
@@ -197,7 +219,7 @@ export function translationAction(
         ${t("content_languages.edit_translations")}
       </wt-button>
       <span role="status"
-        >${staged ? t("translations.not_saved") : currentOffers(read, value).length ? t("translations.waiting_review") : nothing}</span
+        >${staged || value.reviewedNames ? t("translations.not_saved") : currentOffers(read, value).length ? t("translations.waiting_review") : nothing}</span
       >
     </div>
     ${
@@ -236,6 +258,9 @@ export function productTranslations(
           ...(cell.unavailableReason === "inactive" &&
           (kind === "option_list" || kind === "option_label" || kind === "extra_list")
             ? { eligible: true, unavailableReason: null }
+            : {}),
+          ...(value.reviewedNames?.edits.some((edit) => edit.language === cell.language)
+            ? { was: undefined }
             : {}),
         })),
       }

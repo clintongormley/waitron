@@ -180,6 +180,9 @@ cambiarlas. Pulsa **Listo** para volver al formulario con los cambios. Si editas
 dentro de un producto, guarda primero la variante. Pulsa **Guardar** en el producto para
 conservar los cambios.
 
+Si un nombre marcado como **Sin actualizar** sigue siendo correcto, elige **Dejar como está** a su lado.
+Guarda el producto para quitar el aviso de ese idioma.
+
 ## Da al producto una categoría principal {#category}
 
 El campo **Categoría** muestra la ruta completa, por ejemplo **Bebidas › Bebidas alcohólicas ›

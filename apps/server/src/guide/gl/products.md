@@ -169,6 +169,9 @@ cambialas. Preme **Feito** para volver ao formulario cos cambios. Se editas unha
 dentro dun produto, garda primeiro a variante. Preme **Garda** no produto para conservar
 os cambios.
 
+Se un nome marcado como **Sen actualizar** segue a ser correcto, escolle **Déixao como está** ao seu carón.
+Garda o produto para quitar o aviso dese idioma.
+
 ## Asígnalle unha categoría principal {#category}
 
 En **Categoría** verás o camiño completo, por exemplo **Bebidas › Bebidas alcohólicas › Cócteles**.

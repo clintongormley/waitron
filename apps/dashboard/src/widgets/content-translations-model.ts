@@ -39,6 +39,9 @@ const reference = ({ kind, id, language, field }: TranslationCellRef): Translati
   language,
   field,
 });
+export function keepName(cell: TranslationCell): TranslationCellEdit {
+  return { ...reference(cell), expected: cell.expected, text: cell.text };
+}
 const itemKey = ({ kind, id }: TranslationCellRef): string => JSON.stringify([kind, id]);
 const sameConfig = (left: ContentLanguages, right: ContentLanguages): boolean =>
   left.defaultLanguage === right.defaultLanguage &&
@@ -407,11 +410,7 @@ export class TranslationDrafts {
       (cell) => cell.was && cell.eligible && languages.includes(cell.language),
     );
     return {
-      edits: outdated.map((cell) => ({
-        ...reference(cell),
-        expected: cell.expected,
-        text: cell.text,
-      })),
+      edits: outdated.map(keepName),
     };
   }
   personalSubmission(): Batch {

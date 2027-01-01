@@ -171,6 +171,9 @@ Davall de cada camp pots llegir les traduccions. Tria **Edita les traduccions** 
 Prem **Fet** per tornar al formulari amb els canvis. Si edites una variant dins d’un producte,
 guarda primer la variant. Prem **Guarda** al producte per conservar els canvis.
 
+Si un nom marcat com a **Sense actualitzar** encara és correcte, tria **Deixa-ho com està** al costat del nom.
+Guarda el producte per llevar l’avís d’eixe idioma.
+
 ## Dona una categoria principal al producte {#category}
 
 El camp **Categoria** mostra la ruta completa, per exemple **Begudes › Begudes alcohòliques › Còctels**.

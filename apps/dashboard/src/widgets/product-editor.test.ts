@@ -8390,3 +8390,59 @@ it("leaves room for a translation next to a long regional language at phone widt
   const list = el.shadowRoot!.querySelector("dl.customer-name")!;
   expect(list.querySelector("dd")!.clientWidth).toBeGreaterThan(list.clientWidth * 0.4);
 });
+
+it("keeps only the chosen out-of-date name on the product's Save", async () => {
+  inLocale("en-GB");
+  const customerName = { en: "Cup", fr: "Old cup", es: "Small cup" };
+  const locales = Object.keys(customerName);
+  const target = { kind: "product", id: saved.id, field: "name" };
+  const el = await mountWithPhoto({
+    value: { ...saved, customerName },
+    locales,
+    api: {
+      imageLibraryRequest: async () => ({ images: [], total: 0, unusedTotal: 0 }),
+      getContentTranslationTargets: async () => ({
+        config: { defaultLanguage: "en", languages: locales },
+        rows: [
+          {
+            ...target,
+            name: saved.name,
+            cells: Object.entries(customerName).map(([language, text]) => ({
+              ...target,
+              language,
+              text,
+              eligible: true,
+              expected: language,
+              ...(language === "en" ? {} : { was: "Mug" }),
+            })),
+          },
+        ],
+      }),
+    } as never,
+  });
+  const submit = vi.fn();
+  el.addEventListener("wt-submit", submit);
+  await openSection(el, "details");
+  const details = section(el, "details");
+  await expect.element(page.getByText("Out of date").first()).toBeVisible();
+  expect(saveButton(el).disabled).toBe(true);
+  await page.getByRole("button", { name: /Keep as it is.*French/ }).click({ timeout: 2000 });
+  expect(details.querySelectorAll(".translation-warning")).toHaveLength(1);
+  expect(details.textContent).toContain("Not saved yet");
+  expect(submit).not.toHaveBeenCalled();
+  expect(saveButton(el).disabled).toBe(false);
+  await page.getByRole("button", { name: "Edit translations" }).click();
+  const window = el.shadowRoot!.querySelector("dashboard-form-translations")!;
+  const fields = window.shadowRoot!.querySelector(
+    "dashboard-content-translation-window",
+  )!.shadowRoot!;
+  const inputs = fields.querySelectorAll("wt-input");
+  expect(inputs[1]!.getAttribute("help-text")).not.toContain("Mug");
+  expect(inputs[2]!.getAttribute("help-text")).toContain("Mug");
+  await page.elementLocator(window).getByRole("button", { name: "Cancel" }).click();
+  await vi.waitFor(() => expect(window.isConnected).toBe(false));
+  save(el);
+  expect(submit.mock.calls[0]![0].detail.body.reviewedNames.edits).toEqual([
+    { ...target, language: "fr", text: "Old cup", expected: "fr" },
+  ]);
+});

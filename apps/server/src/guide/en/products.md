@@ -171,6 +171,9 @@ the other languages below each field. Choose **Edit translations** to change the
 **Done** puts your changes back in the form. If you’re editing a variant inside a product,
 save the variant first. Choose **Save** on the product to keep your changes.
 
+If a name marked **Out of date** still fits, choose **Keep as it is** beside it.
+Save the product to clear the warning for that language.
+
 ## Give the product a main category {#category}
 
 The **Category** field shows the full path, such as **Drinks › Alcoholic drinks › Cocktails**.

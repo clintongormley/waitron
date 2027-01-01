@@ -22,6 +22,7 @@ import {
   translatedField,
   translationAction,
   translationsChanged,
+  translationData,
   translationActionStyles,
   type TranslationRead,
 } from "./form-translations.js";
@@ -358,6 +359,12 @@ export class VariantForm extends LitElement {
           this.name,
           undefined,
           this.page,
+          this.reviewedNames,
+          (batch) => {
+            this.reviewedNames = batch;
+            this.#scope?.changed();
+            this.requestUpdate();
+          },
         )}
         ${
           this.locales.length > 1
@@ -400,7 +407,7 @@ export class VariantForm extends LitElement {
             "variant",
             this.locales,
             this.#currentValue(),
-            typeof this.page === "object" ? (this.page ?? undefined) : undefined,
+            translationData(this.page),
             undefined,
             (value) => {
               this.reviewedNames = value.reviewedNames;

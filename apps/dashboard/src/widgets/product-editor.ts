@@ -4,6 +4,7 @@ import {
   readProductTranslations,
   translationAction,
   translationsChanged,
+  translationData,
   translationActionStyles,
   translatedField,
   type TranslationRead,
@@ -1266,6 +1267,8 @@ export class ProductEditor extends LitElement {
         this.draft.name,
         undefined,
         this.translationPage,
+        this.draft.reviewedNames,
+        (batch) => this.change("reviewedNames", batch),
       )}
       ${translatedField(
         this.fields(),
@@ -1954,9 +1957,7 @@ export class ProductEditor extends LitElement {
               this.inherited ? "variant" : "product",
               this.locales,
               this.draft,
-              typeof this.translationPage === "object"
-                ? (this.translationPage ?? undefined)
-                : undefined,
+              translationData(this.translationPage),
               this.inherited?.description,
               (value) => {
                 this.translationsStaged = true;

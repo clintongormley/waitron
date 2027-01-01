@@ -624,3 +624,33 @@ it("starts again when reopened: no messages and Save quiet", async () => {
   expect(saveOf(el).getAttribute("variant")).toBe("primary");
   expect(saveOf(el).hasAttribute("disabled")).toBe(false);
 });
+
+it("stages an unchanged variant name for its parent on Save", async () => {
+  const edit = {
+    kind: "variant",
+    id: halfPortion.id,
+    language: "en",
+    field: "name",
+    text: "Half portion",
+    expected: "original",
+  };
+  const el = await mountForm({
+    value: halfPortion,
+    api: {
+      ...stubApi(),
+      getContentTranslationTargets: vi.fn().mockResolvedValue({
+        config: { defaultLanguage: "es", languages: ["es", "en"] },
+        rows: [{ name: halfPortion.name, cells: [{ ...edit, eligible: true, was: "Small" }] }],
+      }),
+    },
+  });
+  const submit = vi.fn();
+  el.addEventListener("wt-submit", submit);
+  await expect.element(page.getByText(t("translations.out_of_date"))).toBeVisible();
+  await page
+    .getByRole("button", { name: new RegExp(t("translations.keep_as_is")) })
+    .click({ timeout: 2000 });
+  expect(el.shadowRoot!.textContent).toContain(t("translations.not_saved"));
+  await click(el, "variant-save");
+  expect(submit.mock.calls[0]![0].detail.value.reviewedNames).toEqual({ edits: [edit] });
+});
