@@ -82,7 +82,8 @@ principal. O editor amosa os nomes no idioma principal a carón dos do idioma qu
 Escolle **Sen traducir** para completar os nomes que faltan ou **Todo** para revisar tamén os que xa tes.
 En **Idiomas**, escolle que idiomas queres ver a carón do principal.
 
-Se ao abrir o editor un campo baleiro amosa un nome en gris, déixao baleiro para usar ese nome.
+Unha frecha indica un nome herdado.
+Deixa o campo en branco para usalo. Se falta unha tradución, o campo indica en que idioma verán o nome os clientes.
 Escríbeo se queres gardalo como tradución a ese idioma. Baleira o campo para retirar a tradución
 gardada.
 
@@ -95,7 +96,7 @@ Preme **Garda e seguinte** antes de continuar. No último elemento de **Todo**, 
 Se mentres traballas cambia un nome gardado ou a configuración dos idiomas, compara **Ao abrir**,
 **Actual** e **O teu borrador**. Para ese campo, escolle **Conserva o borrador**,
 **Usa o nome actual** ou **Descarta o cambio**. Se ao gardar non recibes confirmación,
-**Volve tentar estes cambios** envía de novo o mesmo lote. **Revisa a última versión** permíteche
+**Volve tentar estes cambios** envía de novo o mesmo lote. **Revisa estes cambios** permíteche
 ler os nomes actuais e decidir que facer con cada campo enviado antes de preparar outro lote.
 
 Se o local está conectado a Waitron Cloud e alí ten activada a opción **Traduce todo**, prémea

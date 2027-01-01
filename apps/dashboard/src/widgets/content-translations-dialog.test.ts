@@ -473,10 +473,16 @@ describe("translation dialog", () => {
       });
     }
     expect(windowFor(el)?.rows.map(({ id }) => id)).toEqual(["first"]);
+    await click(el, "skip");
+    await vi.waitFor(() => expect(q(el, "[data-test=complete]")).toBeTruthy());
+    expect(q(el, "[name=kind]")).toBeTruthy();
     q(el, "[name=search]")!.dispatchEvent(
       new CustomEvent("wt-change", { detail: { value: "not present" } }),
     );
     await vi.waitFor(() => expect(q(el, "[data-test=complete]")).toBeTruthy());
+    await vi.waitFor(() =>
+      expect(read).toHaveBeenLastCalledWith(expect.objectContaining({ search: "not present" })),
+    );
     expect(windowFor(el)).toBeNull();
     expect(q(el, "[data-test=complete] .empty-read-message")!.textContent!.trim()).toBe(
       "Nada coincide con tu búsqueda ni con tus filtros.",

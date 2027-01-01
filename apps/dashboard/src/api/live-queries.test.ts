@@ -222,6 +222,7 @@ it.each([
   ["getContentTranslationGaps", [], "menus"],
   ["getContentTranslationGaps", [], "kitchen_courses"],
   ["getContentTranslationGaps", [], "media_images"],
+  ["getContentTranslationGaps", [], "content_suggestions"],
   ["getContentTranslationTargets", [translationQuery], "adjustment_reasons"],
   ["getContentTranslationTargets", [translationQuery], "content_suggestions"],
   [
@@ -514,8 +515,6 @@ it.each([
   ["joinRequests", ["print_agent"], ["join_requests"]],
   // The server works the rules out once at boot, so no table change moves them.
   ["getContentLanguageRules", [], []],
-  // `listTranslationGapReport` (packages/menu/src/content-translation-report.ts): the setting,
-  // then each table it names a row from.
   [
     "getContentTranslationGaps",
     [],
@@ -532,6 +531,7 @@ it.each([
       "kitchen_courses",
       "media_images",
       "adjustment_reasons",
+      "content_suggestions",
     ],
   ],
 ] as const)("subscribes %s %j to its live sources", async (name, args, types) => {

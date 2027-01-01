@@ -79,8 +79,9 @@ language you chose.
 Choose **Missing** to fill gaps or **Everything** to check existing names too.
 Use **Languages** to add another language alongside the main one.
 
-If a field is blank when you open the editor and shows a name in grey, leave it blank to use that
-name. Type the name to save it as a translation for that language. Clear a field to remove its saved translation.
+An arrow marks a name you can inherit.
+Leave the field blank to use it. If a translation is missing, the field tells you which language customers will see.
+Type the name to save it as a translation for that language. Clear a field to remove its saved translation.
 
 Saved translations update the working menus that use those definitions. Check the menu preview
 and publish separately when you want its new text on the till. Saving translations keeps the
@@ -91,7 +92,7 @@ Choose **Save and next** before moving on. On the last item in **Everything**, c
 If a saved name or the language settings change while you work, compare **When opened**,
 **Current** and **Your draft**.
 Choose **Keep draft**, **Use current name** or **Discard edit** for that field. If a Save gets no
-confirmed answer, **Retry these changes** sends the same batch again. **Review latest** lets
+confirmed answer, **Retry these changes** sends the same batch again. **Review these changes** lets
 you read the current names and decide each submitted field before preparing a different batch.
 
 If your venue is connected to Waitron Cloud and Translate all is switched on for it there,

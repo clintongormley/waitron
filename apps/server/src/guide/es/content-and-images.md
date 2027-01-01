@@ -86,8 +86,9 @@ El editor muestra los nombres del idioma principal junto a los del idioma que el
 Elige **Sin traducir** para completar los nombres que faltan o **Todo** para revisar también los que ya tienes.
 En **Idiomas**, elige qué idiomas quieres ver junto al principal.
 
-Si un campo está vacío al abrir el editor y muestra un nombre en gris, déjalo vacío para usar ese
-nombre. Escríbelo para guardarlo como traducción en ese idioma. Vacía un campo para eliminar su traducción
+Una flecha indica un nombre heredado.
+Deja el campo en blanco para usarlo. Si falta una traducción, el campo indica en qué idioma verán el nombre los clientes.
+Escríbelo para guardarlo como traducción en ese idioma. Vacía un campo para eliminar su traducción
 guardada.
 
 Las traducciones guardadas actualizan las cartas de trabajo que usan esas definiciones. Revisa la
@@ -99,7 +100,7 @@ Pulsa **Guardar y siguiente** antes de continuar. En el último elemento de **To
 Si cambia un nombre guardado o la configuración de idiomas mientras trabajas, compara
 **Al abrir**, **Actual** y **Tu borrador**.
 Elige **Conservar borrador**, **Usar nombre actual** o **Descartar cambio** para ese campo. Si no se
-confirma un guardado, **Reintentar estos cambios** envía el mismo lote. **Revisar última versión**
+confirma un guardado, **Reintentar estos cambios** envía el mismo lote. **Revisar estos cambios**
 te permite leer los nombres actuales y decidir cada campo enviado antes de preparar otro lote.
 
 Si tu local tiene Traducir todo activado en Waitron Cloud, pulsa **Traducir todo** en la página

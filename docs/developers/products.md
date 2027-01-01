@@ -482,6 +482,9 @@ On Translations, the missing count opens Missing, the suggestion count opens To 
 and the language row opens Everything. Each starts with the selected language and shows
 the main language alongside it. Use Languages, Show, Kind and Search to change the list.
 The last item in Everything has Save instead of Save and next.
+The required-language warning counts every gap. Missing leaves out names with a waiting
+suggestion. A unit still appears if its abbreviation is blank. The count response includes
+`missing` when it differs from the full `count`.
 
 Review opens one item at a time. Save and next submits the visible languages together,
 dismissing suggestions you undid. Skip and the back arrow leave suggestions waiting.
@@ -513,7 +516,7 @@ admits at most 100 fields. Both have a 262144-byte request limit.
 The Save route bounds each raw non-null value at 4096 UTF-8 bytes before trimming; the editor
 sends trimmed values. The ordinary map validator trims before applying its normalized-value
 bound. A direct API caller must account for surrounding spaces in the raw Save limit.
-An uncertain write retains the exact batch for Retry these changes. Review latest restores the
+An uncertain write retains the exact batch for Retry these changes. Review these changes restores the
 submitted fields for explicit per-field decisions before a different request can be prepared.
 
 Translate all at the head of the Translations page asks Waitron Cloud for every enabled main

@@ -10,7 +10,7 @@ import { page, userEvent } from "vitest/browser";
 import { registerIcons } from "@waitron/ui";
 import { DASHBOARD_ICONS } from "../icons.js";
 registerIcons(DASHBOARD_ICONS);
-import { currentLocale, setLocale } from "../i18n/t.js";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
 import "./content-languages-screen.js";
 import type { ContentLanguagesScreen } from "./content-languages-screen.js";
 
@@ -27,23 +27,25 @@ function stubApi(
   rules: unknown = NO_RULES,
   gaps: unknown = [],
 ): DashboardApi {
+  const waiting = (gaps as { waiting?: number }[]).find((row) => row.waiting)?.waiting ?? 0;
   return {
     getContentLanguages: vi.fn(read),
     getContentLanguageRules: vi.fn().mockResolvedValue(rules),
     getContentTranslationGaps: vi.fn(async () =>
       (gaps as LanguageTranslationGaps[]).map(({ language, gaps }) => ({
         language,
-        count: gaps.length,
+        count: gaps.length && waiting ? 1310 : gaps.length,
+        missing: gaps.length && waiting ? 1310 - waiting : undefined,
       })),
     ),
     getContentSuggestions: vi.fn(async () => ({
       config: { defaultLanguage: "es", languages: ["es", "ca", "en"] },
       required: [],
       configuration: "suggestion-config",
-      run: null,
+      run: waiting ? { state: "done", waiting, waitingByLanguage: { ca: waiting } } : null,
       suggestions: [],
       next: null,
-      service: "not_connected" as const,
+      service: waiting ? "on" : "not_connected",
       cloudOrigin: null,
     })),
     getContentTranslationReferences: vi.fn(async () => [{ kind: "product", id: "dish" }]),
@@ -74,7 +76,7 @@ function stubApi(
                   language,
                   field,
                   owners,
-                  text: null,
+                  text: language === "es" ? "Default name" : null,
                   inheritedText: null,
                   effectiveText: null,
                   defaultText: "Default name",
@@ -134,6 +136,7 @@ describe.each(["light", "dark"] as const)("content-languages-screen a11y (%s the
             { language: "es", gaps: [] },
             {
               language: "ca",
+              waiting: 149,
               gaps: [{ kind: "product", id: "dish", name: "STAFF Soup", reason: "partial" }],
             },
             { language: "en", gaps: [] },
@@ -150,6 +153,18 @@ describe.each(["light", "dark"] as const)("content-languages-screen a11y (%s the
         "[data-test=missing-translations-ca]",
       )!;
       await action.updateComplete;
+      if (locale === "en-GB") {
+        expect.soft(action.textContent).toContain("1,161 missing");
+        expect
+          .soft(el.shadowRoot!.querySelector("[data-test=required-gaps-ca]")?.textContent)
+          .toContain("1,310");
+      }
+      const review = table.shadowRoot!.querySelector("[data-test=review-translations-ca]")!;
+      const first = review.getBoundingClientRect(),
+        second = action.getBoundingClientRect();
+      expect
+        .soft(Math.max(second.left - first.right, second.top - first.bottom))
+        .toBeGreaterThanOrEqual(8);
       const trigger = action.shadowRoot!.querySelector("a")!;
       const icon = action.querySelector("wt-icon")!;
       await icon.updateComplete;
@@ -178,6 +193,12 @@ describe.each(["light", "dark"] as const)("content-languages-screen a11y (%s the
         const field = window?.shadowRoot?.querySelector('wt-input[lang="ca"]');
         expect(field).toBeInstanceOf(HTMLElement);
         expect(field!.shadowRoot!.querySelector("input")!.value).toBe("");
+        expect(field!.shadowRoot!.querySelector("input")!.placeholder).toBe(
+          t("translations.blank").replace(
+            "{language}",
+            new Intl.DisplayNames([locale], { type: "language" }).of("es")!,
+          ),
+        );
         expect(dialog.shadowRoot!.querySelector('[data-test="read-error"]')).toBeNull();
       });
       await expectNoA11yViolations(host);

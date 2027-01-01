@@ -81,7 +81,8 @@ principal al costat dels de l’idioma triat.
 Tria **Sense traduir** per completar els noms que falten o **Tot** per revisar també els que ja tens.
 A **Idiomes**, tria quins idiomes vols veure al costat del principal.
 
-Si en obrir l’editor un camp buit mostra un nom en gris, deixa’l buit per fer servir aquell nom.
+Una fletxa indica un nom heretat.
+Deixa el camp en blanc per a usar-lo. Si falta una traducció, el camp indica en quin idioma voran el nom els clients.
 Escriu-lo per guardar-lo com a traducció de l’idioma. Buida el camp per eliminar la traducció guardada.
 
 En guardar les traduccions s’actualitzen les cartes en preparació que fan servir estos noms.
@@ -93,7 +94,7 @@ Prem **Guarda i següent** abans de continuar. A l’últim element de **Tot**, 
 Si mentre treballes canvia un nom guardat o els ajustos d’idioma, compara **En obrir**, **Actual**
 i **El teu esborrany**. Tria **Conserva l’esborrany**, **Usa el nom actual** o **Descarta
 el canvi** per al camp. Si no reps confirmació en guardar, **Torna a guardar estos canvis** envia
-el mateix grup de camps. Amb **Revisa l’última versió** pots llegir els noms actuals i decidir
+el mateix grup de camps. Amb **Revisa estos canvis** pots llegir els noms actuals i decidir
 què fas amb cada camp enviat abans de preparar un grup diferent.
 
 Si el local està connectat a Waitron Cloud i hi tens activat **Traduïx-ho tot**, prem

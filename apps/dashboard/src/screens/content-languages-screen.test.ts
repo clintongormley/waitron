@@ -581,7 +581,10 @@ it("opens fresh translation fields for a language just added", async () => {
   expect(field!.value).toBe("");
   expect(field!.getAttribute("lang")).toBe("fr");
   expect(table.shadowRoot!.textContent).toContain("STAFF Cheese");
-  expect(field!.inherited?.value).toBe("Formatge");
+  expect(field!.inherited).toBeUndefined();
+  expect(field!.placeholder).toBe(
+    t("translations.blank").replace("{language}", name("ca").toLowerCase()),
+  );
   translations(el)
     .shadowRoot!.querySelector("wt-combobox[multiple]")!
     .dispatchEvent(new CustomEvent("wt-change", { detail: { values: ["fr", "de"] } }));

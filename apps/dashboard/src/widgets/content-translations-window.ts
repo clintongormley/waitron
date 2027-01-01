@@ -506,7 +506,11 @@ export class ContentTranslationWindow extends LitElement {
                             const was = undo && this.drafts.baseline(cell)?.text;
                             const unnamedImage =
                               cell.kind === "image" && cell.effectiveDefaultText === null;
-                            const secondaryLanguage = this.main && language !== this.main;
+                            const secondaryLanguage = this.main
+                              ? language !== this.main
+                              : language !== this.drafts.defaultLanguage &&
+                                !cell.inheritedText?.trim() &&
+                                !!cell.effectiveDefaultText?.trim();
                             const base = regionalBases.get(language);
                             const baseName = base && columnName(base, false);
                             const fieldName =

@@ -571,7 +571,7 @@ export class ContentTranslationsDialog extends LitElement {
     const last = this.#show === "everything" && review && reader.index + 1 === review.total;
     const finished = review && reader.index === review.total;
     const closeOnly = finished;
-    const compact = closeOnly && review?.total !== 0;
+    const compact = closeOnly && review?.total !== 0 && !this.kind && !this.search.trim();
     const fields =
       reader && config
         ? html`<dashboard-content-translation-window
@@ -614,7 +614,7 @@ export class ContentTranslationsDialog extends LitElement {
       @wt-close=${this.#closed}
     >
       ${
-        config && !(finished && review.total)
+        config && !compact
           ? translationFilters(
               config,
               {

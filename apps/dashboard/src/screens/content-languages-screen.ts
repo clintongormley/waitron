@@ -139,6 +139,11 @@ export class ContentLanguagesScreen extends LitElement {
         padding-block: var(--wt-space-1);
         vertical-align: middle;
       }
+      wt-data-table::part(language-counts) {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--wt-space-2);
+      }
       wt-data-table::part(missing-count),
       wt-data-table::part(required-count) {
         white-space: nowrap;
@@ -480,7 +485,7 @@ export class ContentLanguagesScreen extends LitElement {
                   : "content_gaps.required_warning",
               {
                 area: area ?? "",
-                count: String(count),
+                count: formatCount(count),
                 language: area ? contentName(language) : baseName(language),
                 main: baseName(config.defaultLanguage),
               },
@@ -520,7 +525,7 @@ export class ContentLanguagesScreen extends LitElement {
           title: languageName(code),
           detail: phoneRowJoined(
             [this.#languageBadge(code, config, rules), this.#names(code, rules)],
-            " · ",
+            this.suggestions?.run?.waitingByLanguage?.[code] ? "" : " · ",
           ),
         })}
         .rowKey=${(code: string) => code}
@@ -558,17 +563,19 @@ export class ContentLanguagesScreen extends LitElement {
       return fill("content_languages.inherits", {
         language: baseName(code),
       });
-    const count = this.gaps?.find((entry) => entry.language === code)?.count;
+    const entry = this.gaps?.find((entry) => entry.language === code);
+    const count = entry?.missing ?? entry?.count;
     return count === undefined
       ? t("content_gaps.loading")
       : count === 0
         ? t("content_gaps.none")
-        : fill("content_gaps.count", { count: String(count) });
+        : fill("content_gaps.count", { count: formatCount(count) });
   }
 
   #count(code: string): number {
     if (this.gapsFailed || isRegionalContentLanguage(code)) return 0;
-    return this.gaps?.find((entry) => entry.language === code)?.count ?? 0;
+    const entry = this.gaps?.find((entry) => entry.language === code);
+    return entry?.missing ?? entry?.count ?? 0;
   }
 
   #countLink(code: string, view: "missing" | "review", label: string, required = false) {
@@ -591,8 +598,10 @@ export class ContentLanguagesScreen extends LitElement {
   #names(code: string, rules: TranslationLanguageRules) {
     const waiting = this.suggestions?.run?.waitingByLanguage?.[code];
     if (!waiting) return this.#gaps(code, rules);
-    return html`${this.#countLink(code, "review", fill("translations.review_count", { count: formatCount(waiting) }))}
-    ${this.#count(code) || isRegionalContentLanguage(code) ? this.#gaps(code, rules) : nothing}`;
+    return html`<span part="language-counts"
+      >${this.#countLink(code, "review", fill("translations.review_count", { count: formatCount(waiting) }))}
+      ${this.#count(code) || isRegionalContentLanguage(code) ? this.#gaps(code, rules) : nothing}</span
+    >`;
   }
 
   #gaps(code: string, rules: TranslationLanguageRules) {

@@ -10,6 +10,7 @@ import type {
 } from "@waitron/shared";
 import { sql } from "drizzle-orm";
 import { TRANSLATION_GAP_KINDS as KIND_ORDER } from "@waitron/shared";
+import { missingWithoutSuggestion } from "./content-suggestion-store.js";
 import { translationGapsQuery } from "./content-translation-candidates.js";
 import { outOfDateItems } from "./content-translation-sources.js";
 export type {
@@ -67,19 +68,34 @@ export async function listTranslationGapCounts(
   config: ContentLanguages,
   kinds: readonly TranslationGapKind[] = KIND_ORDER,
   contributions?: readonly ContentTranslationContribution[],
+  required: string[] = [],
 ): Promise<LanguageTranslationGapCount[]> {
+  const withoutSuggestion = await missingWithoutSuggestion(
+    tx,
+    { config, required, ...(contributions && { contributions }) },
+    kinds,
+    sql`gaps.language`,
+    sql`gaps.id`,
+  );
   const result = await tx.execute<{
     language: string;
     count: number;
+    missing: number;
     outOfDate: number | null;
   }>(sql`${translationGapsQuery(config, kinds, contributions)},
       old as (select language, count(*) as total from (${outOfDateItems(config)}) group by language)
-    select enabled.value as language, count(gaps.id) as count, old.total as outOfDate
+    select enabled.value as language, count(gaps.id) as count, old.total as outOfDate,
+      count(gaps.id) filter (where ${withoutSuggestion}) as missing
     from json_each(${JSON.stringify(config.languages)}) as enabled
       left join gaps on gaps.language = enabled.value
       left join old on old.language = enabled.value
     group by enabled.key order by enabled.key`);
-  return result.rows.map(({ outOfDate, ...row }) => (outOfDate ? { ...row, outOfDate } : row));
+  return result.rows.map(({ language, count, missing, outOfDate }) => ({
+    language,
+    count,
+    ...(missing !== count && { missing }),
+    ...(outOfDate && { outOfDate }),
+  }));
 }
 
 function compare(a: string, b: string): number {
