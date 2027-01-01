@@ -107,6 +107,9 @@ describe("a box asking to join, on the Servers screen", () => {
     expect(find(el, `join-started-again-${REQUEST}`)).toBeNull();
     expect(find(el, `join-check-${REQUEST}`)!.textContent).toContain("Check");
     expect(find(el, `join-dismiss-${REQUEST}`)!.textContent).toContain("Dismiss");
+    expect(find(el, `join-dismiss-${REQUEST}`)!.nextElementSibling).toBe(
+      find(el, `join-check-${REQUEST}`),
+    );
 
     const again = await mount(
       stubApi({
