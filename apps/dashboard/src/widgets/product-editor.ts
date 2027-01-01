@@ -1284,6 +1284,7 @@ export class ProductEditor extends LitElement {
         this.locales.length > 1
           ? translationAction(
               this.translationPage,
+              this.draft,
               this.suspended && !this.translationsOpen,
               this.translationsStaged && translationsChanged(this.draft, this.#baseline),
               () => (this.translationsOpen = true),
@@ -1967,7 +1968,7 @@ export class ProductEditor extends LitElement {
               this.inherited?.description,
               (value) => {
                 this.translationsStaged = true;
-                if (value.reviewedNames) this.change("reviewedNames", value.reviewedNames);
+                this.change("reviewedNames", value.reviewedNames);
                 this.change("customerName", value.customerName);
                 this.change("description", value.description ?? null);
                 this.translationsOpen = false;

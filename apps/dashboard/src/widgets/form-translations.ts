@@ -159,8 +159,20 @@ export function translationsChanged(
   );
 }
 
+function currentOffers(read: TranslationRead, value: FormTranslationValue & { name: string }) {
+  if (!read || typeof read === "string" || !read.offers?.length) return [];
+  const saved = read.rows[0];
+  const main = read.config.defaultLanguage;
+  const original = saved?.cells.find((cell) => cell.language === main)?.text;
+  return saved?.name === value.name.trim() &&
+    (original ?? "") === (value.customerName?.[main]?.trim() ?? "")
+    ? read.offers
+    : [];
+}
+
 export function translationAction(
   read: TranslationRead,
+  value: FormTranslationValue & { name: string },
   busy: boolean,
   staged: boolean,
   open: () => void,
@@ -175,7 +187,7 @@ export function translationAction(
         ${t("content_languages.edit_translations")}
       </wt-button>
       <span role="status"
-        >${staged ? t("translations.not_saved") : typeof read === "object" && read?.offers?.length ? t("translations.waiting_review") : nothing}</span
+        >${staged ? t("translations.not_saved") : currentOffers(read, value).length ? t("translations.waiting_review") : nothing}</span
       >
     </div>
     ${
@@ -229,7 +241,7 @@ export function productTranslations(
   return html`<dashboard-form-translations
     .draftParent=${parent}
     .config=${page?.config ?? { languages, defaultLanguage: languages[0] }}
-    .offers=${page?.offers ?? []}
+    .offers=${currentOffers(page, value)}
     .parentDescriptions=${parentDescriptions}
     .item=${item}
     .value=${value}
@@ -297,7 +309,14 @@ export class FormTranslations extends LitElement {
     const reviewed = new Map(this.value.reviewedNames?.edits.map((edit) => [edit.language, edit]));
     for (const edit of this.#drafts.submission().edits) {
       customerName[edit.language] = edit.text ?? "";
-      if (this.item.id) reviewed.set(edit.language, edit);
+      if (!this.item.id) continue;
+      const saved = this.item.cells.find((cell) => cell.language === edit.language);
+      if (
+        saved?.text === edit.text &&
+        !this.offers.some((offer) => offer.language === edit.language)
+      )
+        reviewed.delete(edit.language);
+      else reviewed.set(edit.language, edit);
     }
     return {
       customerName: translations(customerName),

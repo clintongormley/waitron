@@ -1347,7 +1347,7 @@ it.each(["product", "variant", "nested variant"] as const)(
           }));
           const cell = cells.find((c) => c.language === language)!;
           return {
-            rows: [{ ...ref, name: value.name, cells }],
+            rows: [{ ...ref, name: nested ? small.name : value.name, cells }],
             offers: [{ ...cell, id: "offer", itemId: ref!.id, cell, text: "Suggested coffee" }],
             config: { defaultLanguage: "en", languages },
           };
@@ -4826,37 +4826,67 @@ async function typeDescription(fields: ShadowRoot, index: number, text: string) 
   );
 }
 
-it("uses the draft staff name for a saved product with no customer name", async () => {
+async function savedTranslationForm(spanish: string | null, suggest = false) {
   inLocale("en-GB");
-  const el = await mountWithPhoto({
-    value: { ...saved, customerName: null },
-    locales: ["en", "es"],
+  const languages = ["en", "es"];
+  const cells = languages.map((language) => ({
+    kind: "product",
+    id: saved.id,
+    language,
+    staffText: "Coffee",
+    field: "name",
+    eligible: true,
+    text: language === "en" ? null : spanish,
+    inheritedText: null,
+    expected: "saved",
+  }));
+  const cell = cells[1]!;
+  return mountWithPhoto({
+    value: { ...saved, customerName: spanish ? { es: spanish } : null },
+    locales: languages,
     api: {
       imageLibraryRequest: async () => ({ images: [], total: 0, unusedTotal: 0 }),
       getContentTranslationTargets: async () => ({
-        rows: [
-          {
-            kind: "product",
-            id: saved.id,
-            name: "Coffee",
-            cells: ["en", "es"].map((language) => ({
-              kind: "product",
-              id: saved.id,
-              language,
-              staffText: "Coffee",
-              field: "name",
-              eligible: true,
-              text: null,
-              inheritedText: null,
-              expected: "saved",
-            })),
-          },
-        ],
-        offers: [],
-        config: { languages: ["en", "es"], defaultLanguage: "en" },
+        rows: [{ kind: "product", id: saved.id, name: "Coffee", cells }],
+        offers: suggest
+          ? [{ ...cell, id: "offer", itemId: saved.id, cell, text: "Suggested coffee" }]
+          : [],
+        config: { languages, defaultLanguage: "en" },
       }),
     } as never,
   });
+}
+
+it.each(["name", "customer-name-en"])(
+  "drops coffee suggestions after renaming the source via %s",
+  async (key) => {
+    const el = await savedTranslationForm(null, true);
+    await openSection(el, "details");
+    expect(section(el, "details").textContent).toContain("Suggestions to review");
+    await input(el, key, "Green tea");
+    expect(section(el, "details").textContent).not.toContain("Suggestions to review");
+    const fields = await translationFields(el);
+    expect(fields.querySelectorAll("wt-input")[1]!.value).toBe("");
+  },
+);
+
+it("clears the unsaved message for a restored translated name", async () => {
+  const el = await savedTranslationForm("House blend");
+  for (const text of ["Changed", "House blend"]) {
+    const fields = await translationFields(el);
+    await userEvent.fill(
+      fields.querySelectorAll("wt-input")[1]!.shadowRoot!.querySelector("input")!,
+      text,
+    );
+    await page.getByRole("button", { name: t("action.done"), exact: true }).click();
+    await el.updateComplete;
+    expect(saveButton(el).hasAttribute("disabled")).toBe(text === "House blend");
+  }
+  expect(section(el, "details").textContent).not.toContain("Not saved yet");
+});
+
+it("uses the draft staff name for a saved product with no customer name", async () => {
+  const el = await savedTranslationForm(null);
   await input(el, "name", "New staff name");
   const fields = await translationFields(el);
   expect(fields.querySelector("wt-input")!.inherited?.value).toBe("New staff name");

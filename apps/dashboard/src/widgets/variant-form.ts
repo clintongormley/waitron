@@ -363,6 +363,7 @@ export class VariantForm extends LitElement {
           this.locales.length > 1
             ? translationAction(
                 this.page,
+                this.#currentValue(),
                 this.busy,
                 this.staged && translationsChanged(this.#currentValue(), this.value),
                 () => (this.editing = true),
