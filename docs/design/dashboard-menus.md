@@ -485,6 +485,35 @@ there; the list at the top of its Patterns says which file holds which. Who deci
     product's field shows its Name. A photo's shows nothing inherited, and its hint asks for a name:
     "Enter a name", or "Add a main-language name too" in another language. A missing name still
     counts as missing.
+- **Translations in a form (built: products and variants):**
+  `mockups/2026-12-31-translations/pictures/` `07` to `09d`, with ↳ and the value in a blank field
+  where they say "Blank: shows in Spanish". Spec:
+  `2026-12-31-a2736-translations-one-at-a-time-design.md`, "In a form". Approved 1 Jan 2027. The
+  form has fields for the main language only. The other languages stand under each field to read: the
+  language in grey, then its text, whole, or "Missing" («Sin traducir») in grey. An inherited value
+  stands in grey after ↳, its later lines starting under its first word. A description blank in the
+  main language lists only the languages that have or inherit one. On a phone each language stands
+  4 px above its description, with 12 px before the next language. A nested variant's form has names
+  only.
+  - **Edit translations** («Editar traducciones») is one outlined button under the last of these
+    fields, in every venue with more than one language. Beside it, or under it where there is no
+    room, in grey: "Suggestions to review", or "Not saved yet" after Done while what it put in
+    the form is not saved. While the saved translations could not be read,
+    the button is greyed and the panel under it has Try again.
+  - **Out of date** is amber, under the text on its language's line. It goes when that text is
+    changed.
+  - **The window** opens over the form, with the item's name as its heading, its kind in grey, no
+    filters, and Cancel and Done. Languages stand two to a row; on a phone one to a row, at full
+    height. On a computer it is 680 px high with descriptions and the medium height with names alone.
+    Opening it asks nothing of the AI. A blank description shows ↳ and the text that would be used,
+    or nothing where there is none. A variant takes its product's descriptions only while it has none
+    in any language.
+  - **Done** puts the texts in the form, and the form's Save keeps them. It is grey until something
+    is suggested, typed or undone, and again when everything is as it was when the window opened.
+    Undoing a suggestion that was already waiting counts as a change.
+  - **A refused Save** shows the form's ordinary sentence. The window does not open by itself.
+  - Not built yet: Translate and Suggest again in the window, Keep as it is in a form, and the other
+    forms.
 - **Ways to order:** the list and Collection's window are gone; each department's Online collection
   and Online table orders tabs replace them (A2523, #7726, #7729), and with them
   `mockups/2026-12-22-online-ordering/` `b6` (top half) and `d1`. The period editor's Online
