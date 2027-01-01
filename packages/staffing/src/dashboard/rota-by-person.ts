@@ -35,7 +35,7 @@ export class RotaByPerson extends LitElement {
     RotaByRole.styles,
     costFigureStyles,
     css`
-      small.owed {
+      th small {
         font-weight: var(--wt-font-weight-normal);
       }
 
@@ -97,7 +97,8 @@ export class RotaByPerson extends LitElement {
                     <span>${p.name}</span>${this.canManage ? personMenu(p, this, "start") : nothing}
                   </div>
                   ${weekHours(contractHours(p, hours(p), this.canManage), this.week, this.breaches, p, this.canManage ? this.rules : undefined)}
-                  ${underName(this.timeOff?.get(p.personId), this.week.week)} ${personCost(p, this)}
+                  ${underName(this.timeOff?.get(p.personId), this.week.week, this.today || this.week.week)}
+                  ${personCost(p, this)}
                 </th>
                 ${this.week.days.map((day) => {
                   const shifts = personDayShifts(this.week, p.personId, day);

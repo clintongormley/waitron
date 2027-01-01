@@ -1,3 +1,4 @@
+import { addMonths } from "@waitron/venue-service/dashboard/calendar-grid";
 import type { SumLine } from "@waitron/ui";
 import { html, nothing } from "lit";
 import { currentLocale } from "@waitron/dashboard-kit";
@@ -17,19 +18,22 @@ export function deadlines(balance: Balance, today?: string) {
   }
   return [...sums.keys()].sort().map((by) => ({
     by,
+    minutes: sums.get(by)!,
     date: formatDateRange(by, by, currentLocale(), !!today && by.slice(0, 4) !== today.slice(0, 4)),
     time: duration(sums.get(by)!),
   }));
 }
 
-export function underName(balance: Balance | undefined, monday: string) {
+export function underName(balance: Balance | undefined, monday: string, today: string) {
   if (!balance) return nothing;
   const last = addDay(monday, 28);
-  return deadlines(balance)
-    .filter((d) => d.by <= last)
+  return deadlines(balance, today)
+    .filter((d) => d.by < today || d.by <= last)
     .map(
-      ({ date, time }) =>
-        html`<small class="warning owed">${tf("staffing.off.by", { date, time })}</small>`,
+      ({ by, date, time }) =>
+        html`<small class=${by < today ? "danger" : "warning"}
+          >${tf(by < today ? "staffing.year.late" : "staffing.off.by", { date, time })}</small
+        >`,
     );
 }
 
@@ -44,18 +48,36 @@ export function pickerBalance(balance?: Balance) {
   >`;
 }
 
-export function weeklyBalance(today: string, balance?: Balance) {
+export function weeklyBalance(today: string, monday: string, balance?: Balance) {
   if (!balance?.totalMinutes) return nothing;
   const time = duration(Math.abs(balance.totalMinutes));
   if (balance.totalMinutes < 0)
     return html`<div class="muted">${tf("staffing.off.make_up", { time })}</div>`;
-  const last = addDay(today, 28);
+  const last = addDay(monday, 28);
   const title = t("staffing.off.title");
-  const lines: SumLine[] = deadlines(balance, today).map(({ by, date, time }) => ({
-    label: tf(by < today ? "staffing.off.late" : "staffing.off.until", { date }),
-    value: time,
-    tone: by < today ? "danger" : by <= last ? "warning" : undefined,
-  }));
+  const lines: SumLine[] = [];
+  let previous: string | undefined;
+  let minutes = 0;
+  for (const entry of deadlines(balance, today)) {
+    const { by, date } = entry;
+    const tone = by < today ? "danger" : by <= last ? "warning" : undefined;
+    const grouped = !tone && previous && addMonths(previous.slice(0, 7), 1) === by.slice(0, 7);
+    if (grouped) lines.pop();
+    minutes = entry.minutes + (grouped ? minutes : 0);
+    previous = tone ? undefined : by;
+    lines.push({
+      label: tf(
+        grouped
+          ? "staffing.off.monthly"
+          : tone === "danger"
+            ? "staffing.off.late"
+            : "staffing.off.until",
+        { date },
+      ),
+      value: duration(minutes),
+      tone,
+    });
+  }
   return html`<h3>${title}</h3>
     <wt-sum-lines
       label=${title}

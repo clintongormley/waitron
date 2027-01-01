@@ -211,7 +211,7 @@ describe("the Rota by person", () => {
     ];
     await grid.updateComplete;
     expect(root.querySelector("[data-person=joan] th")!.textContent).toContain(
-      "183 h extra to give back this year. Bar: up to 182 h.",
+      "183 extra hours to give back this year. Bar: up to 182 h.",
     );
   });
   it("opens prefilled new shifts and existing shifts, preserving the view in week navigation", async () => {

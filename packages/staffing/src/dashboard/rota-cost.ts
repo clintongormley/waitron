@@ -11,7 +11,7 @@ import { t, tf } from "./strings.js";
 
 export const money = (cents: number) => formatMoney(centsToDecimal(cents), currentLocale());
 
-function label(line: Cost["lines"][number]): string {
+function label(line: Cost["lines"][number], partTime: boolean): string {
   const time = "minutes" in line ? formatDayLength(line.minutes) : "";
   switch (line.kind) {
     case "normal":
@@ -19,6 +19,10 @@ function label(line: Cost["lines"][number]): string {
         ? tf("staffing.cost.work", { time })
         : tf("staffing.cost.normal", { time, price: money(line.hourCents) });
     case "extra_paid":
+      if (partTime)
+        return line.hourCents === null
+          ? tf("staffing.cost.part_paid", { time })
+          : tf("staffing.cost.part_price", { time, price: money(line.hourCents) });
       return line.hourCents === null
         ? tf(line.minutes === 60 ? "staffing.cost.paid_one" : "staffing.cost.paid", { time })
         : tf(line.minutes === 60 ? "staffing.cost.extra_one" : "staffing.cost.extra", {
@@ -86,6 +90,7 @@ export class RotaCost extends LitElement {
     contractedMinutes: number | null;
   };
   @property({ attribute: false }) people: readonly { personId: string; name: string }[] = [];
+  @property() monday = "";
   @property() today = "";
   @property({ attribute: false }) timeOff?: Balance;
   @property({ attribute: false }) cost?: Cost;
@@ -100,7 +105,9 @@ export class RotaCost extends LitElement {
     const { limitMinutes, paid } = this.yearExtra;
     const minutes = this.yearExtra.usedMinutes;
     if (!minutes && !paid) return nothing;
-    const label = t("staffing.cost.year");
+    const label = t(
+      this.contractExtra !== undefined ? "staffing.cost.part_year" : "staffing.cost.year",
+    );
     const lines: SumLine[] = [];
     if (minutes)
       lines.push({
@@ -151,13 +158,13 @@ export class RotaCost extends LitElement {
   }
 
   override render() {
-    return html`${this.hours()}${this.year()}${weeklyBalance(this.today, this.timeOff)}${
+    return html`${this.hours()}${this.year()}${weeklyBalance(this.today, this.monday || this.today, this.timeOff)}${
       this.cost
         ? html`${
             this.cost.totalCents
               ? html`${this.person ? html`<h3>${t("staffing.cost.week_cost")}</h3>` : nothing}<wt-sum-lines
                     label=${t("staffing.cost.total")}
-                    .lines=${this.cost.lines.map((line) => ({ label: label(line), value: money(line.cents) }))}
+                    .lines=${this.cost.lines.map((line) => ({ label: label(line, this.contractExtra !== undefined), value: money(line.cents) }))}
                     total-label=${t(this.person ? "staffing.cost.total" : "staffing.cost.sum")}
                     total=${money(this.cost.totalCents)}
                   ></wt-sum-lines>`

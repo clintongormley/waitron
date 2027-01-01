@@ -52,6 +52,7 @@ export function personPopup(grid: Grid) {
             <rota-cost
               .people=${grid.week.people}
               .today=${grid.today || grid.week.week}
+              .monday=${grid.week.week}
               .yearExtra=${grid.rules?.yearExtra?.[person.personId]}
               .timeOff=${grid.rules?.draftTimeOff?.[person.personId] ?? grid.timeOff?.get(person.personId)}
               .contractExtra=${contract && !contract.rules.fullTime ? contract.extra : undefined}

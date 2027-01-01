@@ -6,7 +6,7 @@ import { limitSentence } from "@waitron/workforce/dashboard/limit-text";
 import { offsetMinutes } from "@waitron/venue-service/hours-occurrences";
 import { wall, type Slot } from "../slots.js";
 import type { RotaWeek } from "../staffing-types.js";
-import { businessDayNow, fullMonthText } from "./rota-format.js";
+import { annualExtra, businessDayNow, fullMonthText } from "./rota-format.js";
 import { slotInstants } from "./rota-model.js";
 import { dateLabel } from "./format.js";
 import { rosterWeeks, validateRoster, weekStartOf } from "@waitron/workforce/roster-validation";
@@ -41,7 +41,7 @@ export function breachText(
     if (breach.allowance) {
       const { minutes, limitMinutes, source } = breach.allowance;
       return tf("staffing.breach.allowance", {
-        extraMinutes: formatDayLength(minutes),
+        extraMinutes: annualExtra(formatDayLength(minutes)),
         maxMinutes: formatDayLength(limitMinutes),
         source: source.kind === "profile" ? source.name : t("staffing.breach.custom"),
       });
@@ -112,6 +112,7 @@ export function breachText(
     if (typeof value === "number" && key.endsWith("Minutes")) values[key] = formatDayLength(value);
     else if (typeof value === "string") values[key] = value;
   }
+  if (breach.kind === "part_time_year") values.extraMinutes = annualExtra(values.extraMinutes!);
   return tf(`staffing.breach.${breach.kind}`, values);
 }
 export function shiftBreaches(breaches: readonly RosterBreach[], shiftId: string): RosterBreach[] {

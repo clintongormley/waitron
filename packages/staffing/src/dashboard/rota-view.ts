@@ -134,6 +134,10 @@ export class RotaView extends LitElement {
         color: var(--wt-color-success);
         font-weight: var(--wt-font-weight-medium);
       }
+      .labour {
+        text-align: start;
+      }
+      .labour:has(.danger),
       .labour .danger {
         color: var(--wt-color-danger);
       }
@@ -854,10 +858,8 @@ export class RotaView extends LitElement {
     >
       ${read.days.map(({ businessDay, notInSlot }) => {
         const { counts, closed } = rotaModel(read, show).days.get(businessDay)!;
-        const broken = this.#summary?.brokenDays.has(businessDay);
-        const attention =
-          broken ||
-          counts.unfilled + counts.partly + counts.over > 0 ||
+        const broken =
+          this.#summary?.brokenDays.has(businessDay) ||
           read.shifts.some((s) => {
             const loose = notInSlot.some((n) => n.shiftId === s.shiftId);
             if (!loose && s.businessDay !== businessDay) return false;
@@ -866,6 +868,7 @@ export class RotaView extends LitElement {
               : loose || show.kind === "everyone" || (s.area && areaKey(s.area) === show.key);
             return visible && conflict(read, s.personId, s);
           });
+        const attention = broken || counts.unfilled + counts.partly + counts.over > 0;
         return html`<button
           type="button"
           ?data-broken=${broken}

@@ -57,7 +57,7 @@ it("warns only past the part-time yearly limit when previewing extra hours", () 
   expect(candidateWarnings(week, { ...slot, endsAt: "13:00" }, "ana", rules)).toEqual([]);
   const warnings = candidateWarnings(week, slot, "ana", rules);
   expect(warnings).toMatchObject([{ kind: "part_time_year", extraMinutes: 1620 }]);
-  expect(rotaBreachText(week, warnings[0]!)).toBe("27 h extra this year. Bar: up to 26 h.");
+  expect(rotaBreachText(week, warnings[0]!)).toBe("27 extra hours this year. Bar: up to 26 h.");
 });
 
 it("warns at exactly a full month for a part-time shift in the picker", () => {
@@ -99,7 +99,7 @@ it("explains the yearly allowance behind the weekly warning", () => {
   };
   const warnings = candidateWarnings(week, slot, "ana", rules);
   expect(warnings.map((warning) => rotaBreachText(week, warning))).toEqual([
-    "188 h extra to give back this year. Bar: up to 182 h.",
+    "188 extra hours to give back this year. Bar: up to 182 h.",
   ]);
   expect(rotaBreachText(week, warnings[0]!, true)).toBe("6 h over the limit");
 });

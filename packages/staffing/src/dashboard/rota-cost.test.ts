@@ -238,7 +238,7 @@ it.each([true, false])(
     expect(owed!.totalLabel).toBe("Total");
     expect(owed!.lines).toEqual([
       { label: "Was due by 28\u00a0Dec", value: "4\u00a0h", tone: "danger" },
-      { label: "By 26\u00a0Jan\u00a02027", value: "197\u00a0h", tone: "warning" },
+      { label: "By 26\u00a0Jan\u00a02027", value: "197\u00a0h" },
       { label: "By 31\u00a0Jan\u00a02027", value: "5\u00a0h" },
     ]);
     const deadlines = owed!.shadowRoot!.querySelectorAll("dd");
@@ -259,6 +259,20 @@ it.each([true, false])(
     await content.updateComplete;
     expect(year!.lines).toEqual([{ label: "Worked and planned", value: "16 / 18 h" }]);
     expect(owed!.total).toBe("212\u00a0h");
+    expect(owed!.lines.at(-1)?.label).toBe("By 31\u00a0Mar\u00a02027");
+    const balance = grid.rules.draftTimeOff!.ana!;
+    grid.rules = {
+      ...grid.rules,
+      draftTimeOff: {
+        ana: { totalMinutes: 213 * 60, owed: [...balance.owed, { minutes: 60, by: "2027-02-28" }] },
+      },
+    };
+    await grid.updateComplete;
+    await content.updateComplete;
+    expect(owed!.lines.at(-1)).toMatchObject({
+      label: "By 31\u00a0Mar\u00a02027, month by month",
+      value: "12\u00a0h",
+    });
     grid.rules = workRules({ maxExtraWeekMinutes: 360 }, { ana: 1800 });
     await grid.updateComplete;
     await content.updateComplete;
@@ -497,8 +511,8 @@ it("shows hours to make up without an invented deadline or cost", async () => {
 });
 
 it.each([
-  [248, 273, "warning", "248 / 273 h"],
-  [212, 205, "danger", "212 h extra this year. Bar: up to 205 h."],
+  [248, 273, "warning", "248 / 273 extra hours this year"],
+  [212, 205, "danger", "212 extra hours this year. Bar: up to 205 h."],
 ] as const)(
   "shows %i against %i under a part-timer at contract hours",
   async (used, limit, tone, text) => {
@@ -529,13 +543,31 @@ it.each([
         },
       },
     };
-    grid.breaches = [];
+    grid.breaches =
+      tone === "danger"
+        ? [
+            {
+              kind: "part_time_year",
+              personId: "ana",
+              weekStart: grid.week.week,
+              extraMinutes: used * 60,
+              maxMinutes: limit * 60,
+              source: { kind: "profile", name: "Bar" },
+            },
+          ]
+        : [];
     document.body.append(grid);
     onTestFinished(() => grid.remove());
     await grid.updateComplete;
     const row = grid.shadowRoot!.querySelector('[data-person="ana"] th')!;
     expect(row.textContent).toContain("30 / 30 h");
-    expect(row.querySelector("small." + tone)?.textContent).toContain(text);
+    expect(row.querySelector(".hours")?.textContent?.trim()).toBe("30 / 30 h");
+    const sentence = row.querySelector("small." + tone)!;
+    expect(sentence.textContent).toContain(text);
+    expect(getComputedStyle(sentence).fontWeight).toBe("400");
+    grid.breaches = [];
+    await grid.updateComplete;
+    expect(row.querySelector("small.danger")).toBeNull();
   },
 );
 
@@ -558,6 +590,8 @@ it.each([
     expect(lists[0]!.lines.at(-1)!.label).toBe(
       words[over ? "staffing.cost.part_over" : "staffing.cost.part_extra"],
     );
-    expect(lists[1]!.lines[2]!.label).toContain(words["staffing.cost.year_paid"].toLowerCase());
+    expect(lists[1]!.lines[2]!.label.toLowerCase()).toContain(
+      words["staffing.cost.part_extra"].toLowerCase(),
+    );
   },
 );

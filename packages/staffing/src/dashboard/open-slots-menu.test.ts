@@ -348,7 +348,7 @@ it("shows both part-time limits crossed by an open slot even within the weekly l
     },
   });
   const slot = root.querySelector("[data-slot=empty]")!;
-  expect(normal(slot.textContent!)).toContain("29 h extra this year. Bar: up to 26 h.");
+  expect(normal(slot.textContent!)).toContain("29 extra hours this year. Bar: up to 26 h.");
   expect(normal(slot.textContent!)).toContain(
     "Part time, but 160 h in December. Full time is 160 h.",
   );

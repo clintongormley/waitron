@@ -15,6 +15,11 @@ export function yearHours(minutes: number, limit: number | null) {
   return hours(minutes) + (limit === null ? "" : " / " + hours(limit)) + " h";
 }
 
+export function annualExtra(time: string) {
+  if (currentLocale() !== "en" || !time.endsWith(" h")) return time;
+  return time.slice(0, -2) + (time === "1 h" ? " extra hour" : " extra hours");
+}
+
 export function yearTone(minutes: number, limit: number | null) {
   if (limit === null) return undefined;
   if (minutes > limit) return "danger";

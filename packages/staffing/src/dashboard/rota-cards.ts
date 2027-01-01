@@ -6,12 +6,12 @@ import { EVERYONE, compareRoleCards, rotaModel, type Show } from "./rota-model.j
 import { rotaPath } from "./rota-path.js";
 import { plannedMinutes } from "@waitron/workforce/contract-hours";
 import { capitaliseFirst, formatDayLength, formatTimeRange } from "@waitron/shared";
-import type { RosterBreach } from "@waitron/workforce/roster-validation";
+import { weekContract, type RosterBreach } from "@waitron/workforce/roster-validation";
 import { html, nothing, type TemplateResult } from "lit";
 import { areaKey, type Slot, type SlotStatus } from "../slots.js";
 import type { RotaWeek } from "../staffing-types.js";
 import { clockAt } from "@waitron/venue-service/service-range";
-import { shiftTime, yearHours, yearTone } from "./rota-format.js";
+import { annualExtra, shiftTime, yearHours, yearTone } from "./rota-format.js";
 import {
   breachText,
   rotaBreachText,
@@ -94,7 +94,10 @@ function swapNote(week: RotaWeek, shiftId: string) {
     : nothing;
 }
 function cardWarning(week: RotaWeek, breach: RosterBreach) {
-  return rotaBreachText(week, breach, true)
+  return durationWords(rotaBreachText(week, breach, true));
+}
+function durationWords(words: string) {
+  return words
     .split(/(\d+ (?:h|min)\b)/g)
     .map((part, i) => (i % 2 ? html`<span style="white-space: nowrap">${part}</span>` : part));
 }
@@ -153,13 +156,11 @@ function partTimeWarning(
   const year = rules?.yearExtra?.[personId];
   if (!limit || !year) return nothing;
   const extraMinutes = year.usedMinutes;
-  const tone = yearTone(extraMinutes, limit.maxMinutes);
-  if (!tone) return nothing;
-  const text =
-    tone === "danger"
-      ? breachText({ kind: "part_time_year", personId, ...limit, extraMinutes })
-      : t("staffing.cost.year") + " · " + yearHours(extraMinutes, limit.maxMinutes);
-  return html`<small class=${tone}>${text}</small>`;
+  if (yearTone(extraMinutes, limit.maxMinutes) !== "warning") return nothing;
+  const hours = yearHours(extraMinutes, limit.maxMinutes);
+  return html`<small class="warning"
+    >${tf("staffing.rota.part_near", { hours: annualExtra(hours) })}</small
+  >`;
 }
 
 export function weekHours(
@@ -174,11 +175,23 @@ export function weekHours(
     .filter((b) => b.personId === personId && "weekStart" in b)
     .sort((a, b) => Number(a.kind === "days_off") - Number(b.kind === "days_off"));
   const result = weeklyExtra(breaches, person);
+  const partTime = rules && weekContract(rules, personId, week.week)?.rules.fullTime === false;
   const extra =
-    result && !result.over ? tf("staffing.rota.extra_hours", { extra: result.time }) : "";
+    result && !result.over
+      ? tf(partTime ? "staffing.rota.part_hours" : "staffing.rota.extra_hours", {
+          extra: result.time,
+        })
+      : "";
+  const limit = weekly.find((b) => b.kind === "exceeds_weekly_max");
   return html`<small class="hours"
-      >${label}${extra ? ` · ${extra}` : ""}${weekly.map((b) => html` · <span class="danger" style="display: inline-block">${cardWarning(week, b)}</span>`)}</small
-    >${weekly.map((b) => (b.kind === "exceeds_weekly_max" && b.allowance ? html`<small class="danger">${breachText(b)}</small>` : nothing))}${weekly.some((b) => b.kind === "part_time_year") ? nothing : partTimeWarning(person, rules)}`;
+      >${label}${extra ? ` · ${extra}` : ""}${limit ? html` · <span class="danger" style="display: inline-block">${cardWarning(week, limit)}</span>` : nothing}</small
+    >${weekly.map((b) =>
+      b.kind === "exceeds_weekly_max"
+        ? b.allowance
+          ? html`<small class="danger">${durationWords(breachText(b))}</small>`
+          : nothing
+        : html`<small class="danger">${cardWarning(week, b)}</small>`,
+    )}${partTimeWarning(person, rules)}`;
 }
 function areaNotes(host: CardHost, shiftId: string) {
   const shift = shiftOf(host.week, shiftId);

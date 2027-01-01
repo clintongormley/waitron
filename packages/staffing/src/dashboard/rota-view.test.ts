@@ -2876,7 +2876,7 @@ it("marks a conflict in another area on the phone only when Person shows that sh
   await el.updateComplete;
   expect(marked()).toBe(true);
   const clash = q(el, '[data-test=strip] [data-day="2026-12-01"] .dot')!;
-  expect(getComputedStyle(clash).backgroundColor).toBe(tokenColour("--wt-color-warning"));
+  expect(getComputedStyle(clash).backgroundColor).toBe(tokenColour("--wt-color-danger"));
 });
 
 it("closes the slot picker when switching layouts in the same area", async () => {
@@ -3106,7 +3106,7 @@ describe("time off on the rota", () => {
       )!;
       expect(getComputedStyle(due).fontWeight).toBe("400");
       expect(row("marc")).not.toContain("29\u00a0Dec");
-      expect(row("laia")).toContain("30\u00a0min off owed by 29\u00a0Nov");
+      expect(row("laia")).toContain("30\u00a0min were due by 29\u00a0Nov");
       expect(row("joan")).not.toContain("make up");
       expect(el.shadowRoot!.querySelector("[data-test=labour-count]")).toBeNull();
       el.canWrite = false;

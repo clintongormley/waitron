@@ -327,11 +327,11 @@ function checkWeek(days: readonly Workday[], data: WorkRulesData): RosterBreach[
     }
     const paid = data.paidYear?.[personId];
     const year = paid ?? data.partTimeYear?.[personId];
-    if (year?.weekStart === weekStart && asked !== null && plannedMinutes > asked) {
+    if (year?.weekStart === weekStart && asked !== null && (!paid || plannedMinutes > asked)) {
       const covered = paid ? (data.weekAllowanceMinutes?.[weekStart]?.[personId] ?? 0) : 0;
       const extraMinutes = year.usedMinutes + contribution - covered;
       const { maxMinutes, source } = year;
-      if (contribution > covered && extraMinutes > maxMinutes)
+      if ((!paid || contribution > covered) && extraMinutes > maxMinutes)
         breaches.push({
           kind: paid ? "paid_year" : "part_time_year",
           personId,

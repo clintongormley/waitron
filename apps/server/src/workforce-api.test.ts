@@ -1580,12 +1580,13 @@ describe("roster warnings while planning", () => {
   );
 
   it.each([
-    ["paid_year", 0, 720, 600],
-    ["paid_year", 50, 180, 120],
-    ["part_time_year", 0, 1920, 1620],
+    ["paid_year", 0, 720, 600, "2026-03-09"],
+    ["paid_year", 50, 180, 120, "2026-03-09"],
+    ["part_time_year", 0, 1920, 1620, "2026-03-09"],
+    ["part_time_year", 0, 1920, 1620, "2026-03-16"],
   ] as const)(
-    "checks %s after two busy weeks with allowance %i",
-    async (kind, allowance, extraMinutes, maxMinutes) => {
+    "checks %s after two busy weeks with allowance %i (%i of %i on %s)",
+    async (kind, allowance, extraMinutes, maxMinutes, weekStart) => {
       await seedRules({
         fullTimeYearMinutes: 1800 * 60,
         maxAdditionalYearBasisPoints: 200,
@@ -1600,20 +1601,27 @@ describe("roster warnings while planning", () => {
       await busy("2026-03-02", "published");
       await busy("2026-03-02", "draft");
       await busy("2026-03-09", "draft");
+      if (weekStart === "2026-03-16") {
+        const draft = await version(weekStart, "draft");
+        for (let day = 16; day <= 20; day++) {
+          const date = "2026-03-" + day;
+          await planned(date + "T08:00:00Z", date + "T14:00:00Z", draft);
+        }
+      }
       vi.useFakeTimers({ toFake: ["Date"] });
       try {
         vi.setSystemTime(new Date("2026-03-01T12:00:00Z"));
         const session = await withTransaction(suite.db, (tx) =>
           startManagementSession(tx, { method: "password", personId }),
         );
-        const response = await read("2026-03-09", `${MANAGEMENT_COOKIE}=${session.token}`);
+        const response = await read(weekStart, `${MANAGEMENT_COOKIE}=${session.token}`);
         expect(response.status).toBe(200);
         expect(await response.json()).toMatchObject({
           breaches: [
             {
               kind,
               personId,
-              weekStart: "2026-03-09",
+              weekStart,
               extraMinutes,
               maxMinutes,
               source: BAR,
