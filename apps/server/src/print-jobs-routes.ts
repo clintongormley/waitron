@@ -8,6 +8,7 @@ import {
 } from "@waitron/db";
 import {
   MAX_DELIVERY_ATTEMPTS,
+  originalPrintDoneOrTrying,
   textGrid,
   jobWidthDots,
   canResendPrintJob,
@@ -22,6 +23,7 @@ import {
 import { isPrintSendFailureCode } from "@waitron/print-agent";
 import { AppError } from "@waitron/shared";
 import { eq, sql, desc, and, exists, or, ne, lt, inArray } from "drizzle-orm";
+import { alias } from "drizzle-orm/sqlite-core";
 import type { Hono } from "hono";
 import { readSendingPagePrinters, pagePrinterHold } from "./invoice-delivery-status.js";
 import { assertPrintPayload, emailBlockingOriginalReceipt } from "./invoice-print.js";
@@ -81,6 +83,7 @@ export function mountPrintJobsRoutes(
           .orderBy(sql`${printJobs.deliveredAt} desc nulls last`, desc(printJobs.id))
           .limit(RECENT_JOBS_LIMIT)
           .offset(offset);
+        const other = alias(printJobs, "other_original");
         const jobs = await tx
           .select({
             id: printJobs.id,
@@ -109,8 +112,18 @@ export function mountPrintJobsRoutes(
               ? sql<number>`case when ${printers.transport} = 'network_tcp'
                 then ${exhaustedWithoutReplacement(deps.now?.() ?? new Date())} else 0 end`
               : sql<number>`0`,
-            emailBlocksOriginal: sql<number>`case when ${printJobs.receiptCopy} = 0
-              then ${exists(emailBlockingOriginalReceipt(tx, printJobs.saleId))} else 0 end`,
+            reservedOriginal: sql<number>`case when ${printJobs.receiptCopy} = 0 then
+              ${exists(emailBlockingOriginalReceipt(tx, printJobs.saleId))} or ${exists(
+                tx
+                  .select({ id: other.id })
+                  .from(other)
+                  .where(
+                    and(
+                      originalPrintDoneOrTrying(printJobs.saleId, other),
+                      ne(other.id, printJobs.id),
+                    ),
+                  ),
+              )} else 0 end`,
             // `jobWidthDots` reads a printout's width from its first ten bytes alone.
             head: sql<Uint8Array | null>`substr(${printJobs.payload}, 1, 10)`,
             documentVersion: sql<unknown>`json_extract(${printJobs.reprintDocument}, '$.version')`,
@@ -146,35 +159,6 @@ export function mountPrintJobsRoutes(
             ),
           )
           .orderBy(desc(printJobs.createdAt), desc(printJobs.id));
-        const reserved = await tx
-          .select({ id: printJobs.id, saleId: printJobs.saleId })
-          .from(printJobs)
-          .where(
-            and(
-              inArray(
-                printJobs.saleId,
-                jobs.flatMap((job) =>
-                  job.receiptCopy === false && job.saleId !== null ? [job.saleId] : [],
-                ),
-              ),
-              eq(printJobs.receiptCopy, false),
-              or(
-                eq(printJobs.status, "done"),
-                eq(printJobs.status, "queued"),
-                eq(printJobs.status, "printing"),
-                and(eq(printJobs.status, "failed"), lt(printJobs.attempts, MAX_DELIVERY_ATTEMPTS)),
-              ),
-            ),
-          );
-        const reservedJobs = new Map<string | null, Set<string>>();
-        for (const { id, saleId } of reserved) {
-          const ids = reservedJobs.get(saleId) ?? new Set<string>();
-          reservedJobs.set(saleId, ids.add(id));
-        }
-        const reservedByAnother = (job: { id: string; saleId: string | null }): boolean => {
-          const ids = reservedJobs.get(job.saleId);
-          return ids !== undefined && (ids.size > 1 || !ids.has(job.id));
-        };
         const targets = (
           await tx
             .select({
@@ -252,7 +236,7 @@ export function mountPrintJobsRoutes(
             documentBuilder,
             linked,
             moveExhausted,
-            emailBlocksOriginal,
+            reservedOriginal,
             ...job
           }) => {
             const printout = label({
@@ -310,9 +294,6 @@ export function mountPrintJobsRoutes(
               },
               move,
             );
-            const reservedOriginal =
-              receiptCopy === false &&
-              (emailBlocksOriginal === 1 || reservedByAnother({ id: job.id, saleId }));
             if (withMoveOffers && printerDeletedAt === null && !reservedOriginal && move)
               moveCandidates.push({ ...job, ...where });
             return {
