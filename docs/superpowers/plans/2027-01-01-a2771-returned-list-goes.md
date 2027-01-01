@@ -157,6 +157,7 @@ files:
 - apps/server/src/return-records.real.test.ts
 - apps/server/src/returned-corrective-names.test.ts
 - apps/server/src/invoice-correction-api.test.ts
+- apps/server/src/find-bill-transactions.test.ts
 - apps/server/src/guide/*
 - apps/server/test-durations.json
 - packages/fiscal/src/backend.ts
@@ -164,6 +165,8 @@ files:
 - packages/fiscal-verifactu/src/backend.ts
 - packages/fiscal-verifactu/src/returned-invoices*
 - packages/fiscal-verifactu/src/filed-installation.test.ts
+- packages/fiscal-verifactu/src/testing/returned-invoice.ts
+- packages/db/src/english-only.ts
 - scripts/staff-catalogues.test.ts
 - docs/*
 ```
