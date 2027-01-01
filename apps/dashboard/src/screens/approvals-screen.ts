@@ -502,15 +502,7 @@ export class ApprovalsScreen extends LitElement {
     reasonLabel: string,
     decide: (decision: "approved" | "rejected", reason?: string) => Promise<void>,
   ) {
-    return html`<div class="actions">
-      <wt-button
-        variant="primary"
-        data-test=${"approve-" + id}
-        aria-label=${t("approvals.approve") + ": " + label}
-        .loading=${this.deciding?.id === id && this.deciding.decision === "approved"}
-        @click=${() => void decide("approved")}
-        >${t("approvals.approve")}</wt-button
-      >
+    return html`<div class="actions button-row">
       <wt-button
         variant="secondary"
         data-test=${"reject-" + id}
@@ -523,6 +515,14 @@ export class ApprovalsScreen extends LitElement {
             );
         }}
         >${t("approvals.decline")}</wt-button
+      >
+      <wt-button
+        variant="primary"
+        data-test=${"approve-" + id}
+        aria-label=${t("approvals.approve") + ": " + label}
+        .loading=${this.deciding?.id === id && this.deciding.decision === "approved"}
+        @click=${() => void decide("approved")}
+        >${t("approvals.approve")}</wt-button
       >
     </div>`;
   }
