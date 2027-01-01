@@ -404,15 +404,6 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
 - **The picker collapses on `focusout` alone** (`#finishEditing`). If the editor is reported
   snapping shut mid-selection, make the collapse depend on `relatedTarget`.
 
-- **A2763. Tidy up the menu package's repeated and unused code (owner, 2027-01-01).**
-  First, put back the checks on menu
-  requests that A2734 and A2739 removed (owner, 2027-01-01): today a wrong request can wipe a set menu's
-  supplements without a word.
-  The accountant's list should use the invoices' VAT split so 4% refunds stop differing by a cent.
-  Remove code only tests use, copies in products and options, and the hand-written backup checks.
-  Apply the length check to product descriptions too.
-  [Design](superpowers/specs/2027-01-01-a2763-menu-code-tidy-up-design.md)
-
 - **A2788. Simpler product saving, and four faults (owner, 2027-01-01).** An older window can delete a variant a colleague just added: only Delete deletes. Say when a photo, variant or list was
   deleted meanwhile. Open is no longer blocked with nothing to save. Refuse unknown fields from one list, and remove the older product requests, the older diet answers and the records of deletions no page shows.
   [Design](superpowers/specs/2027-01-01-a2788-simpler-product-saving-design.md)
