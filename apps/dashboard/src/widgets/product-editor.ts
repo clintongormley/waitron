@@ -4,6 +4,7 @@ import {
   readProductTranslations,
   translationAction,
   translationActionStyles,
+  translatedField,
   type TranslationRead,
 } from "./form-translations.js";
 import {
@@ -83,11 +84,9 @@ import {
 } from "./classification-fields.js";
 import { menuColourField, menuColourUsers } from "./menu-colour-choices.js";
 import {
-  descriptionHint,
   inheritedValue,
   namesLine,
   translations,
-  optionalTextFields,
   priceLabel,
   switchField,
   textField,
@@ -733,9 +732,6 @@ export class ProductEditor extends LitElement {
     });
     return rows;
   }
-  private get language() {
-    return this.locales[0] ?? "en";
-  }
   private get inherited() {
     return this.value?.inherited ?? null;
   }
@@ -1284,24 +1280,22 @@ export class ProductEditor extends LitElement {
   private renderDescriptors() {
     return html`<fieldset class="group" data-group="menu">
       <legend class="group-label">${t("editor.group_menu")}</legend>
-      ${optionalTextFields(
+      ${translatedField(
         this.fields(),
         "customer-name",
         t("editor.customer_name"),
         this.draft.customerName ?? {},
         (value) => this.change("customerName", value),
         this.draft.name,
-        this.language,
       )}
-      ${optionalTextFields(
+      ${translatedField(
         this.fields(),
         "description",
         t("editor.description"),
         this.draft.description ?? {},
         (value) => this.change("description", value),
-        descriptionHint(this.draft.description ?? {}, this.inherited?.description, this.language),
-        undefined,
-        { textarea: { readValue: () => this.draft.description ?? {} } },
+        this.inherited?.description,
+        () => this.draft.description ?? {},
       )}
       ${
         this.locales.length > 1

@@ -16,7 +16,17 @@ import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { TranslationDrafts } from "./content-translations-model.js";
 import "./content-translations-window.js";
-import { translations } from "./form-fields.js";
+import { detailRow, detailListStyles } from "@waitron/ui/src/detail-list.js";
+import "./inherited-mark.js";
+import {
+  defaultLanguageHint,
+  descriptionHint,
+  formLanguageName,
+  languageText,
+  optionalTextFields,
+  translations,
+  type FieldContext,
+} from "./form-fields.js";
 import { sameValue } from "./product-editor-model.js";
 
 type Texts = Record<string, string>;
@@ -45,6 +55,26 @@ export function readProductTranslations(
 export type TranslationRead = Awaited<ReturnType<typeof readProductTranslations>> | null;
 
 export const translationActionStyles = css`
+  ${detailListStyles}
+  dl.details {
+    grid-template-columns: fit-content(45%) minmax(0, 1fr);
+    overflow-wrap: anywhere;
+    padding-inline: var(--wt-space-3);
+    margin-block-start: 0;
+    white-space: pre-wrap;
+  }
+  .translation-missing {
+    color: var(--wt-color-text-muted);
+  }
+  @media (max-width: 599px) {
+    dl.details.description {
+      grid-template-columns: minmax(0, 1fr);
+      row-gap: var(--wt-space-1);
+    }
+    dl.details.description > div + div > dt {
+      margin-block-start: var(--wt-space-2);
+    }
+  }
   .translation-action {
     display: flex;
     flex-wrap: wrap;
@@ -54,6 +84,51 @@ export const translationActionStyles = css`
     font-size: var(--wt-font-size-sm);
   }
 `;
+
+export function translatedField(
+  context: FieldContext,
+  key: string,
+  label: string,
+  value: Texts,
+  change: (value: Texts) => void,
+  fallback: string | null | Texts | undefined,
+  readDescription?: () => Texts,
+) {
+  const [main = "en", ...others] = context.locales;
+  const parent = typeof fallback === "string" ? undefined : fallback;
+  const hint = descriptionHint(value, parent, main);
+  const rows = others.flatMap((language) => {
+    const text = languageText(value, language).trim();
+    const inherited =
+      readDescription && parent ? hint(language) : defaultLanguageHint(value, language, undefined);
+    const error = context.error(`${key}-${language}`);
+    if (readDescription && !languageText(value, main).trim() && !text && !inherited && !error)
+      return [];
+    const shown =
+      text ||
+      (inherited
+        ? html`<dashboard-inherited-mark spoken=${t("inherit.suffix")}
+            >${inherited}</dashboard-inherited-mark
+          >`
+        : html`<span class="translation-missing">${t("translations.filter_missing")}</span>`);
+    return [
+      detailRow(
+        formLanguageName(language),
+        html`${shown}${error ? html`<div class="error">${error}</div>` : nothing}`,
+      ),
+    ];
+  });
+  return html`${optionalTextFields(
+    { ...context, locales: context.locales.slice(0, 1) },
+    key,
+    label,
+    value,
+    change,
+    typeof fallback === "string" ? fallback : hint,
+    main,
+    readDescription ? { textarea: { readValue: readDescription } } : {},
+  )}${rows.length ? html`<dl class="details ${key}">${rows}</dl>` : nothing}`;
+}
 
 export function translationAction(
   read: TranslationRead,

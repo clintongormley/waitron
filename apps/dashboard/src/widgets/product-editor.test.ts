@@ -4762,30 +4762,42 @@ async function mountBilingualVariant(description: ProductEditorDraft["descriptio
   });
   return el;
 }
-const descriptionFallbacks = (el: ProductEditor, locales = ["en", "es"]) =>
-  locales.map(
-    (locale) =>
-      control<HTMLElementTagNameMap["wt-textarea"]>(el, `description-${locale}`).inherited?.value ??
-      "",
+async function translationFields(el: ProductEditor) {
+  await openSection(el, "details");
+  await page
+    .getByRole("button", { name: t("content_languages.edit_translations") })
+    .click({ timeout: 2000 });
+  return el
+    .shadowRoot!.querySelector("dashboard-form-translations")!
+    .shadowRoot!.querySelector("dashboard-content-translation-window")!.shadowRoot!;
+}
+const descriptionFallbacks = (fields: ShadowRoot) =>
+  [...fields.querySelectorAll("wt-textarea")].map((field) => field.inherited?.value ?? "");
+async function typeDescription(fields: ShadowRoot, index: number, text: string) {
+  await userEvent.fill(
+    fields.querySelectorAll("wt-textarea")[index]!.shadowRoot!.querySelector("textarea")!,
+    text,
   );
+}
 
 it("hints a variant's description with its parent's only while every language is blank", async () => {
   const el = await mountBilingualVariant();
-  for (const locale of ["en", "es"]) {
-    const field = control<HTMLElementTagNameMap["wt-textarea"]>(el, `description-${locale}`);
+  const fields = await translationFields(el);
+  for (const field of fields.querySelectorAll("wt-textarea")) {
     expect(field.shadowRoot!.querySelector("textarea")!.rows).toBe(2);
     expect(field.hasAttribute("autogrow")).toBe(true);
   }
-  expect(descriptionFallbacks(el)).toEqual(["Roasted in house", "House roasted"]);
-  await input(el, "description-en", "Served in a glass");
-  expect(descriptionFallbacks(el)).toEqual(["", "Served in a glass"]);
-  await input(el, "description-en", "  ");
-  expect(descriptionFallbacks(el)).toEqual(["Roasted in house", "House roasted"]);
+  expect(descriptionFallbacks(fields)).toEqual(["Roasted in house", "House roasted"]);
+  await typeDescription(fields, 0, "Served in a glass");
+  expect(descriptionFallbacks(fields)).toEqual(["", "Served in a glass"]);
+  await typeDescription(fields, 0, "  ");
+  expect(descriptionFallbacks(fields)).toEqual(["Roasted in house", "House roasted"]);
 });
 
 it("shows no description hint on a variant described only in a language other than the default", async () => {
   const el = await mountBilingualVariant({ es: "Served by the glass" });
-  expect(descriptionFallbacks(el)).toEqual(["", ""]);
+  const fields = await translationFields(el);
+  expect(descriptionFallbacks(fields)).toEqual(["", ""]);
 });
 
 it("hints a product's blank description in another language with the default-language one, as it is typed", async () => {
@@ -4795,11 +4807,12 @@ it("hints a product's blank description in another language with the default-lan
     locales: ["en", "es"],
     units: [unit],
   });
-  expect(descriptionFallbacks(el)).toEqual(["", "Freshly roasted"]);
-  await input(el, "description-en", "Dark roast");
-  expect(descriptionFallbacks(el)).toEqual(["", "Dark roast"]);
-  await input(el, "description-en", "");
-  expect(descriptionFallbacks(el)).toEqual(["", ""]);
+  const fields = await translationFields(el);
+  expect(descriptionFallbacks(fields)).toEqual(["", "Freshly roasted"]);
+  await typeDescription(fields, 0, "Dark roast");
+  expect(descriptionFallbacks(fields)).toEqual(["", "Dark roast"]);
+  await typeDescription(fields, 0, "");
+  expect(descriptionFallbacks(fields)).toEqual(["", ""]);
 });
 
 it("leaves a product's default-language description unhinted when only another language has one", async () => {
@@ -4822,7 +4835,8 @@ it("hints a variant's description in a language its parent left blank with the p
     units: [unit, litre],
     categories,
   });
-  expect(descriptionFallbacks(el)).toEqual(["Roasted in house", "Roasted in house"]);
+  const fields = await translationFields(el);
+  expect(descriptionFallbacks(fields)).toEqual(["Roasted in house", "Roasted in house"]);
 });
 
 it("hints a variant's blank language with its own default-language description, as it is typed", async () => {
@@ -4837,15 +4851,19 @@ it("hints a variant's blank language with its own default-language description, 
     units: [unit, litre],
     categories,
   });
-  expect(descriptionFallbacks(el, ["es", "ca"])).toEqual(["", "Served by the glass"]);
-  await input(el, "description-es", "Served in a goblet");
-  expect(descriptionFallbacks(el, ["es", "ca"])).toEqual(["", "Served in a goblet"]);
+  const fields = await translationFields(el);
+  expect(descriptionFallbacks(fields)).toEqual(["", "Served by the glass"]);
+  await typeDescription(fields, 0, "Served in a goblet");
+  expect(descriptionFallbacks(fields)).toEqual(["", "Served in a goblet"]);
 });
 
 it("saves a variant's description as null once every language is blanked again", async () => {
   const el = await mountBilingualVariant({ en: "Served in a glass", es: "Served by the glass" });
   await input(el, "description-en", "");
-  await input(el, "description-es", " ");
+  const fields = await translationFields(el);
+  await typeDescription(fields, 1, " ");
+  await page.getByRole("button", { name: t("action.done"), exact: true }).click();
+  await el.updateComplete;
   const submit = vi.fn();
   el.addEventListener("wt-submit", submit);
   save(el);
@@ -4864,13 +4882,16 @@ it("hints a product's blank names with what they fall back to, following the fie
     locales: ["en", "es"],
     units: [unit],
   });
-  expect(nameHints(el, ["en", "es"])).toEqual(["Coffee", "Coffee", "Coffee"]);
+  expect(nameHints(el, ["en"])).toEqual(["Coffee", "Coffee"]);
   await input(el, "customer-name-en", "House coffee");
-  expect(nameHints(el, ["en", "es"])).toEqual(["Coffee", "Coffee", "House coffee"]);
+  expect(nameHints(el, ["en"])).toEqual(["Coffee", "Coffee"]);
+  expect(el.shadowRoot!.querySelector("dl.customer-name dd")!.textContent!.trim()).toBe(
+    t("translations.filter_missing"),
+  );
   await input(el, "name", "Espresso");
-  expect(nameHints(el, ["en", "es"])).toEqual(["Espresso", "Espresso", "House coffee"]);
+  expect(nameHints(el, ["en"])).toEqual(["Espresso", "Espresso"]);
   await input(el, "customer-name-en", " ");
-  expect(nameHints(el, ["en", "es"])).toEqual(["Espresso", "Espresso", "Espresso"]);
+  expect(nameHints(el, ["en"])).toEqual(["Espresso", "Espresso"]);
 });
 
 it("never hints a product's customer-facing names with its kitchen name, which keeps its own text", async () => {
@@ -4882,12 +4903,14 @@ it("never hints a product's customer-facing names with its kitchen name, which k
   });
   const kitchenName = () => control<{ value: string }>(el, "kitchen-name").value;
   expect(kitchenName()).toBe("BAR");
-  expect(nameHints(el, ["en", "es"]).slice(1)).toEqual(["Coffee", "Coffee"]);
+  expect(nameHints(el, ["en"]).slice(1)).toEqual(["Coffee"]);
   await input(el, "customer-name-en", "House coffee");
-  expect(nameHints(el, ["en", "es"]).slice(1)).toEqual(["Coffee", "House coffee"]);
+  expect(nameHints(el, ["en"]).slice(1)).toEqual(["Coffee"]);
   await input(el, "kitchen-name", "ESPRESSO BAR");
   expect(kitchenName()).toBe("ESPRESSO BAR");
-  expect(nameHints(el, ["en", "es"]).slice(1)).toEqual(["Coffee", "House coffee"]);
+  expect(nameHints(el, ["en"]).slice(1)).toEqual(["Coffee"]);
+  const fields = await translationFields(el);
+  expect(fields.querySelectorAll("wt-input")[1]!.inherited?.value).toBe("House coffee");
 });
 
 it("hints a variant's blank names on its own page with the variant's name", async () => {
@@ -5600,7 +5623,7 @@ it("offers Edit courses… on a variant's page too", async () => {
   });
 });
 
-it("describes the product in a shared text area per language, the language in its label", async () => {
+it("edits the second description in the window and shows its refusal under that language", async () => {
   inLocale("en-GB");
   const { el } = await mountWidget<ProductEditor>("dashboard-product-editor", {
     open: true,
@@ -5610,23 +5633,22 @@ it("describes the product in a shared text area per language, the language in it
   });
   await openSection(el, "details");
   const english = sharedField(el, "wt-textarea", "description-en");
-  const spanish = sharedField(el, "wt-textarea", "description-es");
-  expect(english).not.toBeNull();
   expect(english.label).toBe(`${t("editor.description")} · English`);
-  expect(spanish.label).toBe(`${t("editor.description")} · Spanish`);
   expect(english.value).toBe("Freshly roasted");
-  expect(spanish.value).toBe("");
-  for (const [field, value] of [
-    [english, "Dark roast"],
-    [spanish, "Just roasted"],
-  ] as const) {
-    field.dispatchEvent(new CustomEvent("wt-change", { detail: { value }, bubbles: true }));
-  }
+  const row = () => el.shadowRoot!.querySelector("dl.description")!;
+  expect(row().querySelector("dt")!.textContent).toBe("Spanish");
+  expect(row().querySelector("dd")!.textContent!.trim()).toBe("Missing");
+  await input(el, "description-en", "Dark roast");
+  const fields = await translationFields(el);
+  expect(fields.querySelectorAll("wt-textarea")[1]!.value).toBe("");
+  await typeDescription(fields, 1, "Just roasted");
+  await page.getByRole("button", { name: t("action.done"), exact: true }).click();
   await el.updateComplete;
   expect(el.currentValue.description).toEqual({ en: "Dark roast", es: "Just roasted" });
+  expect(row().querySelector("dd")!.textContent!.trim()).toBe("Just roasted");
   el.fieldErrors = { "description-es": t("editor.field_rejected") };
   await el.updateComplete;
-  expect(spanish.error).toBe(t("editor.field_rejected"));
+  expect(row().querySelector(".error")!.textContent).toBe(t("editor.field_rejected"));
   expect(english.error).toBe("");
 });
 
@@ -5638,7 +5660,7 @@ it.each(["en-GB", "es-ES"] as const)(
     onTestFinished(() => page.viewport(...size));
     await page.viewport(390, 844);
     const value = { ...product, description: null };
-    const el = await mountPricing(value, { locales: ["en-US", "es-DO"] });
+    const el = await mountPricing(value, { locales: ["es-DO", "en-US"] });
     await openSection(el, "details");
     const field = control<HTMLElementTagNameMap["wt-input"]>(el, "customer-name-es-DO");
     await field.updateComplete;
@@ -5728,7 +5750,10 @@ it("locks the course dropdown and every description while a save is in flight", 
   });
   const locked = () => [
     combobox(el, "product-course")!.disabled,
-    ...["en", "es"].map((locale) => control<WtTextarea>(el, `description-${locale}`).disabled),
+    control<WtTextarea>(el, "description-en").disabled,
+    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+      ".translation-action wt-button",
+    )!.disabled,
   ];
   expect(locked()).toEqual([false, false, false]);
   el.busy = true;
@@ -7563,10 +7588,11 @@ it("submits only entered regional product names and clearing a version restores 
     { ...saved, name: "chips", customerName: { en: "chips" } },
     { locales: ["en", "en-US", "es"] },
   );
-  await openSection(el, "details");
-  const us = control<HTMLElementTagNameMap["wt-input"]>(el, "customer-name-en-US");
+  const us = (await translationFields(el)).querySelectorAll("wt-input")[1]!;
   expect([us.value, us.inherited?.value]).toEqual(["", "chips"]);
-  await input(el, "customer-name-en-US", "fries");
+  await userEvent.fill(us.shadowRoot!.querySelector("input")!, "fries");
+  await page.getByRole("button", { name: t("action.done"), exact: true }).click();
+  await el.updateComplete;
   const submitted = vi.fn();
   el.addEventListener("wt-submit", submitted);
   save(el);
@@ -7574,12 +7600,18 @@ it("submits only entered regional product names and clearing a version restores 
     en: "chips",
     "en-US": "fries",
   });
+  el.remove();
   const edited = await mountPricing(
     { ...saved, name: "chips", customerName: { en: "chips", "en-US": "fries" } },
     { locales: ["en", "en-US", "es"] },
   );
-  await openSection(edited, "details");
-  await input(edited, "customer-name-en-US", "");
+  const override = (await translationFields(edited)).querySelectorAll("wt-input")[1]!;
+  await userEvent.fill(override.shadowRoot!.querySelector("input")!, "");
+  await page.getByRole("button", { name: t("action.done"), exact: true }).click();
+  await edited.updateComplete;
+  expect(
+    edited.shadowRoot!.querySelector("dl.customer-name dashboard-inherited-mark")!.textContent,
+  ).toBe("chips");
   const cleared = vi.fn();
   edited.addEventListener("wt-submit", cleared);
   save(edited);
@@ -8186,4 +8218,43 @@ describe("the takeaway VAT changes scheduled for later days", () => {
     expect(fresh.shadowRoot!.querySelector("[data-test=takeaway-vat-changes]")).toBeNull();
     expect(changeFrom(fresh)).toBeNull();
   });
+});
+
+it("shows only main inputs and distinguishes missing names from regional inheritance in Details", async () => {
+  inLocale("en-GB");
+  const el = await mountPricing(
+    {
+      ...product,
+      customerName: { en: "House blend", es: "House roast" },
+      description: { es: "A long first line\nA complete second line" },
+    },
+    { locales: ["en", "es", "es-DO", "fr"] },
+  );
+  await openSection(el, "details");
+  const root = el.shadowRoot!;
+  expect(root.querySelectorAll('wt-input[name^="customer-name-"]')).toHaveLength(1);
+  expect(root.querySelectorAll('wt-textarea[name^="description-"]')).toHaveLength(1);
+  const [names, descriptions] = root.querySelectorAll("dl.details");
+  expect([...names!.querySelectorAll("dd")].map((row) => row.textContent!.trim())).toEqual([
+    "House roast",
+    "House roast",
+    "Missing",
+  ]);
+  expect(names!.querySelector("dashboard-inherited-mark")!.textContent).toBe("House roast");
+  expect(descriptions!.querySelectorAll("dd")).toHaveLength(2);
+  expect(descriptions!.querySelector("dd")!.textContent!.trim()).toBe(
+    "A long first line\nA complete second line",
+  );
+  expect(descriptions!.textContent).not.toContain("Missing");
+});
+
+it("leaves room for a translation next to a long regional language at phone width", async () => {
+  inLocale("es-ES");
+  const size = [window.innerWidth, window.innerHeight] as const;
+  onTestFinished(() => page.viewport(...size));
+  await page.viewport(390, 844);
+  const el = await mountPricing(product, { locales: ["en", "es-DO", "fr"] });
+  await openSection(el, "details");
+  const list = el.shadowRoot!.querySelector("dl.customer-name")!;
+  expect(list.querySelector("dd")!.clientWidth).toBeGreaterThan(list.clientWidth * 0.4);
 });

@@ -2674,6 +2674,12 @@ For a variant, pass `parentDescriptions` for hints while every description is bl
 Listen on the window for `description-change`. Its `detail` holds the new map, separate
 from the name edits in `TranslationDrafts`.
 
+Use `translatedField` from `widgets/form-translations.ts` with `translationActionStyles`
+to edit the first language and list the others under it. Pass the staff name for a
+customer name. For a description, pass the parent’s descriptions (if any) and a
+function that reads the draft’s current descriptions. Give the field context an
+`error` function keyed by field and language, such as `description-en`.
+
 When you open translations from a form, mount `dashboard-form-translations` for that
 opening. Pass the language configuration, item, waiting offers and current form values.
 Use an empty item id for a new product. The dialog uses `fieldsOnly` to omit the link
