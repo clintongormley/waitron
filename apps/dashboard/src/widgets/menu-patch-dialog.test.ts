@@ -1,3 +1,4 @@
+import { editSecondName } from "./form-translations.test-fixture.js";
 import { EMPTY_REQUIRED } from "@waitron/ui";
 import { applyMenuPatch } from "@waitron/menu/src/menu-patch.js";
 import { LiveData } from "@waitron/dashboard-kit";
@@ -199,7 +200,7 @@ const form = (el: MenuPatchDialog) => el.shadowRoot!.querySelector('[data-test="
 const fieldNames = (el: MenuPatchDialog) =>
   [
     ...form(el).querySelectorAll(
-      'wt-input, wt-price-input, wt-combobox, dashboard-image-upload, input[type="checkbox"]',
+      'wt-input, wt-textarea, wt-price-input, wt-combobox, dashboard-image-upload, input[type="checkbox"]',
     ),
   ].map((field) => field.getAttribute("name") ?? field.localName);
 
@@ -418,16 +419,14 @@ it("shows a dish's patchable fields and nothing else, in every content language"
   expect(fieldNames(el)).toEqual([
     "name",
     "customer-name-en",
-    "customer-name-es",
     "kitchen-name",
     "description-en",
-    "description-es",
     "dashboard-image-upload",
     "price",
   ]);
   expect(field(el, "wt-input", "name").value).toBe("Soup");
   expect(field(el, "wt-input", "name").required).toBe(true);
-  expect(field(el, "wt-input", "customer-name-es").value).toBe("Soup for diners");
+  expect(form(el).querySelector(".customer-name")?.textContent).toContain("Soup for diners");
   expect(field(el, "wt-input", "kitchen-name").value).toBe("SOUP KITCHEN");
   expect(field(el, "wt-price-input", "price").value).toBe("3.00");
   expect(form(el).querySelector("wt-combobox")).toBeNull();
@@ -439,14 +438,9 @@ it("shows a dish's patchable fields and nothing else, in every content language"
 it("shows a section's internal name, customer names and picture", async () => {
   const el = await mount();
   await pick(el, "Drinks");
-  expect(fieldNames(el)).toEqual([
-    "internal-name",
-    "names-en",
-    "names-es",
-    "dashboard-image-upload",
-  ]);
+  expect(fieldNames(el)).toEqual(["internal-name", "names-en", "dashboard-image-upload"]);
   expect(field(el, "wt-input", "internal-name").required).toBe(true);
-  expect(field(el, "wt-input", "names-es").value).toBe("Drinks for diners");
+  expect(form(el).querySelector(".names")?.textContent).toContain("Drinks for diners");
 });
 
 it("marks an item changed when its price is edited, and unmarks it when set back", async () => {
@@ -508,6 +502,20 @@ it("stages a translated name only for the edited language", async () => {
       value: { en: "Daily soup" },
     },
   ]);
+});
+
+it("stages a live name and description together on Done", async () => {
+  const el = await mount();
+  await pick(el, "Soup");
+  await editSecondName(el, "Daily soup", "With bread");
+  expect(el.changes).toEqual([
+    { target: soup, field: "customerName", value: { es: "Daily soup" } },
+    { target: soup, field: "description", value: { es: "With bread" } },
+  ]);
+  expect(form(el).querySelector(".description")?.textContent).toContain("With bread");
+  expect(form(el).querySelector('[role="status"]')?.textContent).toContain(
+    t("translations.not_saved"),
+  );
 });
 
 it("stages a kitchen name and a picture", async () => {
@@ -596,9 +604,9 @@ it("shows a price the patch refuses under the field", async () => {
 it("shows a translated name the patch refuses under the language that breaks it", async () => {
   const el = await mount();
   await pick(el, "Soup");
-  await type(el, "wt-input", "customer-name-es", "x".repeat(4097));
+  await editSecondName(el, "x".repeat(4097));
   await press(el, "review");
-  expect(field(el, "wt-input", "customer-name-es").error).toBe(
+  expect(form(el).querySelector(".customer-name .error")?.textContent).toBe(
     codeMessage("content.translation_invalid"),
   );
   expect(field(el, "wt-input", "customer-name-en").error).toBe("");
@@ -631,7 +639,6 @@ it("lists a dish's variants as links that pick them, and says it sells through t
   expect(fieldNames(el)).toEqual([
     "name",
     "customer-name-en",
-    "customer-name-es",
     "kitchen-name",
     "dashboard-image-upload",
     "price",
@@ -816,10 +823,8 @@ it("offers no price on a dish sold through its variants", async () => {
   expect(fieldNames(el)).toEqual([
     "name",
     "customer-name-en",
-    "customer-name-es",
     "kitchen-name",
     "description-en",
-    "description-es",
     "dashboard-image-upload",
   ]);
 });
@@ -887,7 +892,7 @@ it(`fits a dish's variants and their values in the form at 390 px`, async () => 
 it("shows only a list's three name fields", async () => {
   const el = await mount();
   await pick(el, "Toppings");
-  expect(fieldNames(el)).toEqual(["name", "customer-name-en", "customer-name-es", "kitchen-name"]);
+  expect(fieldNames(el)).toEqual(["name", "customer-name-en", "kitchen-name"]);
   await type(el, "wt-input", "name", "Add-ons");
   expect(el.changes).toEqual([
     {
@@ -907,12 +912,7 @@ it("offers a photo even when the included folder sets it to blank", async () => 
   drinks.fixed = { image: null };
   const el = await mount(stubApi({ getLiveMenu: vi.fn(async () => live(3, document)) }));
   await pick(el, "Drinks");
-  expect(fieldNames(el)).toEqual([
-    "internal-name",
-    "names-en",
-    "names-es",
-    "dashboard-image-upload",
-  ]);
+  expect(fieldNames(el)).toEqual(["internal-name", "names-en", "dashboard-image-upload"]);
 });
 
 /** Lunch whose Starters is shown only through a folder that fixes its English name. */
@@ -935,10 +935,10 @@ it("edits a folder name and reviews only the language changed", async () => {
     const input = field(el, "wt-input", name);
     return { value: input.value, disabled: input.disabled, hint: input.hint };
   };
-  expect([shown("names-en"), shown("names-es")]).toEqual([
-    { value: "Fixed English", disabled: false, hint: "" },
-    { value: "First plates", disabled: false, hint: "" },
-  ]);
+  expect(shown("names-en")).toEqual({ value: "Fixed English", disabled: false, hint: "" });
+  expect(form(el).querySelector(".names")?.textContent).toContain("First plates");
+  await editSecondName(el, "Appetisers");
+  await editSecondName(el, "First plates");
   await type(el, "wt-input", "names-en", "To start");
   await press(el, "review");
   expect(reviewLines(el)).toEqual([
@@ -1352,7 +1352,7 @@ it.each(["content.translation_required", "content.translation_invalid"])(
     await press(el, "review");
     await press(el, "put-live");
     expect(field(el, "wt-input", "customer-name-en").error).toBe(codeMessage(reason));
-    expect(field(el, "wt-input", "customer-name-es").error).toBe("");
+    expect(form(el).querySelector(".customer-name .error")).toBeNull();
   },
 );
 
@@ -1641,11 +1641,11 @@ it("saves both edits when English is switched off before the box receives them",
   const el = await mount(api);
   await pick(el, "Soup");
   await type(el, "wt-input", "customer-name-es", "Daily soup");
-  await type(el, "wt-input", "customer-name-en", "Fresh soup");
+  await editSecondName(el, "Fresh soup");
   setContentLanguages({ defaultLanguage: "es", languages: ["es"] });
   await flush(el);
-  expect(field(el, "wt-input", "customer-name-en").value).toBe("Fresh soup");
-  await type(el, "wt-input", "customer-name-en", "Seasonal soup");
+  expect(form(el).querySelector(".customer-name")?.textContent).toContain("Fresh soup");
+  await editSecondName(el, "Seasonal soup");
   await press(el, "review");
   expect(reviewLines(el)).toHaveLength(2);
   await press(el, "put-live");

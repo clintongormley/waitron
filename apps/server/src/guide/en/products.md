@@ -651,8 +651,9 @@ change:
 Ctrl-click **Patch live menu…** or an item in the window (Cmd-click on a Mac) to open it in a new
 tab.
 
-Customer-facing names and descriptions show a field for each language. Choose the field labelled
-with the language you’re writing in, such as **Customer-facing name · English**. Leave a field
+Enter customer-facing names and descriptions in the main language. If you use several languages,
+choose **Edit translations** to change the others. Choose **Done** to return to the patch
+with your changes. Leave a field
 blank to use the text beside the arrow or type the text you want to fix in the live menu. Choose
 or remove an image as you would in the product editor. A dish with variants is charged at each variant's own
 price, so correct the price on its variants, which its form lists with their price; correcting the dish

@@ -37,11 +37,18 @@ import { MenuPatchItemAddress } from "../screens/menu-window-address.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import {
   languageText,
-  optionalTextFields,
+  translations,
   priceField,
   textField,
   type FieldContext,
 } from "./form-fields.js";
+import {
+  productTranslations,
+  translatedField,
+  translationAction,
+  translationActionStyles,
+} from "./form-translations.js";
+import { sameValue } from "./product-editor-model.js";
 import "./image-upload.js";
 import type { ImageUploader } from "./image-upload.js";
 import { MenuPatchDraft, patchTree, targetKey } from "./menu-patch-draft.js";
@@ -97,6 +104,7 @@ const targetOf = (key: string) => key.slice(0, key.lastIndexOf("/"));
 export class MenuPatchDialog extends LitElement {
   static override styles = [
     menuPatchDialogStyles,
+    translationActionStyles,
     dashboardReadNoticeStyles,
     emptyReadMessageStyles,
   ];
@@ -136,6 +144,7 @@ export class MenuPatchDialog extends LitElement {
   /** A refusal that names no field the form shows. */
   @state() private refusal: Refusal | null = null;
   @state() private queued: MenuPublicationsAnswer["editions"] = [];
+  @state() private translating = false;
   #languages = currentContentLanguages();
   #draft: MenuPatchDraft | null = null;
   readonly #feedback = new FormFeedback(this);
@@ -205,6 +214,7 @@ export class MenuPatchDialog extends LitElement {
     this.readError = null;
     this.search = "";
     this.picked = null;
+    this.translating = false;
     this.itemGone = false;
     this.step = "edit";
     this.busy = false;
@@ -498,6 +508,7 @@ export class MenuPatchDialog extends LitElement {
    * heading. */
   async #pick(target: MenuPatchTarget): Promise<void> {
     const pressed = (this.renderRoot as ShadowRoot).activeElement;
+    this.translating = false;
     this.picked = targetKey(target);
     this.itemGone = false;
     await this.updateComplete;
@@ -659,16 +670,82 @@ export class MenuPatchDialog extends LitElement {
     const fields = PATCH_FIELDS[target.kind].filter(
       (field) => this.#liveValue(target, field) !== undefined,
     );
+    const lastTranslated = fields.filter((key) => TRANSLATED.has(key)).at(-1);
     const offer = target.kind === "offer" ? this.live!.document.offers[target.menuItemId]! : null;
     return html`<div class="form" data-test="form">
       <h3 tabindex="-1">${label}</h3>
-      ${fields.map((field) => this.#renderField(target, field))}
+      ${fields.map(
+        (field) =>
+          html`${this.#renderField(target, field)}
+          ${
+            field === lastTranslated
+              ? this.#translations(target, fields.includes("description"))
+              : nothing
+          }`,
+      )}
       ${renderVariants(offer, {
         menuId: this.menuId,
         pick: (target) => this.#pick(target),
         values: (target) => this.#variantValues(target),
       })}
     </div>`;
+  }
+
+  #translations(target: MenuPatchTarget, descriptions: boolean) {
+    const { languages } = this.#languages;
+    if (languages.length < 2) return nothing;
+    const field = target.kind === "section" ? "names" : "customerName";
+    const texts = (key: string) =>
+      translations((this.#shown(target, key) as Record<string, string> | null) ?? {});
+    const value = {
+      name: this.#shown(target, target.kind === "section" ? "internalName" : "name") as string,
+      customerName: texts(field),
+      description: descriptions ? texts("description") : undefined,
+    };
+    const staged = this.changes.some(
+      (edit) => targetKey(edit.target) === targetKey(target) && TRANSLATED.has(edit.field),
+    );
+    const close = () => {
+      this.translating = false;
+    };
+    const kind =
+      target.kind === "list"
+        ? target.listKind === "options"
+          ? "option_list"
+          : "extra_list"
+        : target.kind === "offer" || target.kind === "extra"
+          ? "product"
+          : target.kind;
+    return html`${translationAction(
+      undefined,
+      value,
+      this.busy,
+      staged,
+      () => {
+        this.translating = true;
+      },
+      async () => {},
+    )}
+    ${
+      this.translating
+        ? productTranslations(
+            this,
+            kind,
+            languages,
+            value,
+            undefined,
+            undefined,
+            (next) => {
+              if (!sameValue(next.customerName, value.customerName))
+                this.#change(target, field, next.customerName ?? {});
+              if (descriptions && !sameValue(next.description, value.description))
+                this.#change(target, "description", next.description ?? {});
+              close();
+            },
+            close,
+          )
+        : nothing
+    }`;
   }
 
   #renderField(target: MenuPatchTarget, field: string): TemplateResult {
@@ -702,7 +779,7 @@ export class MenuPatchDialog extends LitElement {
       case "customerName":
       case "names":
       case "description": {
-        return html`${optionalTextFields(
+        return translatedField(
           context,
           name!,
           t(
@@ -715,8 +792,12 @@ export class MenuPatchDialog extends LitElement {
           (value as Record<string, string> | null) ?? {},
           change,
           field === "customerName" ? (this.#shown(target, "name") as string) : "",
-          languages.defaultLanguage,
-        )}`;
+          field === "description"
+            ? () => (this.#shown(target, field) as Record<string, string> | null) ?? {}
+            : undefined,
+          undefined,
+          true,
+        );
       }
       case "kitchenName":
         return textField(

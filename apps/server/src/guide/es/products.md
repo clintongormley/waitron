@@ -700,9 +700,9 @@ opciones**. Elige un elemento para ver lo que puedes cambiar:
 Para abrir la corrección o uno de sus elementos en una pestaña nueva, mantén pulsada la tecla Ctrl
 (Cmd en Mac) y haz clic en **Corregir la carta publicada…** o en el elemento.
 
-Los nombres para el cliente y las descripciones muestran un campo por cada idioma. Elige el
-campo del idioma en el que escribes, como **Nombre para el cliente · Español**.
-Deja el campo vacío para usar el texto que aparece junto a la flecha o escribe el que quieras
+Escribe los nombres para el cliente y las descripciones en el idioma principal. Si usas varios
+idiomas, elige **Editar traducciones** para cambiar los demás. Pulsa **Listo** para volver
+al formulario con los cambios. Deja el campo vacío para usar el texto que aparece junto a la flecha o escribe el que quieras
 fijar en la carta publicada. Elige o quita una imagen igual que en el editor de productos. Un plato con variantes se cobra al
 precio de cada variante, así que corrige el precio en sus variantes, que su formulario muestra con su precio; corregir el
 plato nunca las cambia. Un cambio en un extra, en una opción o en el nombre de una lista se hace en

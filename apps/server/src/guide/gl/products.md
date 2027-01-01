@@ -652,8 +652,9 @@ Escolle un elemento para ver que podes cambiar.
 Preme con Ctrl (Comando nun Mac) en **Corrixe a carta publicada…** ou nun elemento da xanela para
 abrilo noutra lapela.
 
-Os nomes para a clientela e as descricións teñen un campo por idioma. Escolle o do idioma
-no que escribes, por exemplo **Nome para a clientela · Inglés**. Déixao baleiro para usar o texto
+Escribe os nomes para a clientela e as descricións no idioma principal. Se usas varios idiomas,
+escolle **Edita as traducións** para cambiar os demais. Preme **Feito** para volver ao formulario
+cos cambios. Deixa o campo baleiro para usar o texto
 xunto á frecha ou escribe o que queiras fixar na carta publicada. Escolle ou retira a imaxe igual
 que no editor do produto.
 

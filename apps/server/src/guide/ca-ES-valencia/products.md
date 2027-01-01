@@ -650,8 +650,9 @@ canviar:
 Fes Ctrl+clic en **Corregix la carta publicada…** o en un element de la finestra (Ordre+clic en un
 Mac) per obrir-lo en una pestanya nova.
 
-Els noms per als clients i les descripcions mostren un camp per idioma. Tria el camp amb l’etiqueta
-de l’idioma en què escrius, com **Nom per als clients · Anglès**. Deixa un camp
+Escriu els noms per als clients i les descripcions en l’idioma principal. Si fas servir més
+d’un idioma, tria **Edita les traduccions** per canviar els altres. Prem **Fet** per tornar
+al formulari amb els canvis. Deixa un camp
 en blanc per usar el text del costat de la fletxa o escriu el text que vols fixar a la carta publicada. Tria
 o trau una imatge com ho faries a l’editor del producte. Un plat amb variants es cobra al preu de cada variant,
 així que corregix el preu a les variants, que el formulari del plat mostra amb el seu preu; corregir el plat
