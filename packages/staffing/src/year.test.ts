@@ -365,6 +365,7 @@ it("keeps the last business day on screen after midnight on New Year’s Eve", a
   const result = await withTransaction(suite.db, (tx) =>
     readStaffingYear(tx, 2026, new Date("2027-01-01T00:30:00Z")),
   );
+  expect(result.today).toBe("2026-12-31");
   expect(result.seasons[0]?.start).toBe("2026-12-31");
 });
 
@@ -406,6 +407,7 @@ it("keeps the original carry after leave is taken and shows people in a past yea
     })),
   );
   expect(await read(2025)).toMatchObject({
+    today: "2026-12-24",
     seasons: [],
     people: [
       {

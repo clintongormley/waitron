@@ -44,7 +44,7 @@ export async function readStaffingYear(tx: Transaction, year: number, at: Date) 
     return { contracts, people: names.map(({ id, name }) => ({ ...byId.get(id)!, name })) };
   }
   if (!days.length)
-    return { seasons, hasContracts: false, roles: [], people: (await readYear()).people };
+    return { today, seasons, hasContracts: false, roles: [], people: (await readYear()).people };
   const calendar = await readSeasons(tx);
   const plan = await readDayPlan(tx, days, calendar);
   const paintedSeasons = new Set<string>();
@@ -186,6 +186,7 @@ export async function readStaffingYear(tx: Transaction, year: number, at: Date) 
     season.contracted = contracted;
   }
   return {
+    today,
     seasons,
     people: yearPeople,
     hasContracts: contracts.length > 0,

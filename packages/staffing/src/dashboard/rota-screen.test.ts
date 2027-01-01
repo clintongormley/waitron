@@ -1435,13 +1435,22 @@ it("leaves Winter and the total open when only Summer has staffing", async () =>
 });
 
 it("keeps each person's booked and carried holidays in past years on desktop and phone", async () => {
-  const { screen, request } = await mount("/rota/view/year/year/2027");
+  const { screen, request } = await mount(
+    "/rota/view/year/year/2027",
+    ["schedule.manage"],
+    undefined,
+    "en",
+    undefined,
+    undefined,
+    "2026-12-15T12:00:00Z",
+  );
   screen.style.width = "1280px";
   const year = () => screen.renderRoot.querySelector("staffing-year")!;
   await expect.poll(() => year()?.shadowRoot?.textContent).toContain("2 h short");
   request.mockImplementationOnce(async () => ({
     seasons: [],
     roles: [],
+    today: "2026-12-16",
     hasContracts: false,
     people: [
       {

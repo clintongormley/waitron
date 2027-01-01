@@ -240,9 +240,9 @@ export class RotaYear extends LitElement {
         })}
       </div>
       ${error ? firstReadNotice(error.unreachable ? "unreachable" : { failed: error.message }, readStateCopy(locale), () => this.watch(true), true) : nothing}
-      ${this.read ? html`${this.table(this.read)}${this.people(this.read.people)}` : error || this.stage === "quiet" ? nothing : html`<div class="first-content-read">${listReadShapes()}${firstReadNotice(this.stage, readStateCopy(locale))}</div>`}`;
+      ${this.read ? html`${this.table(this.read)}${this.people(this.read)}` : error || this.stage === "quiet" ? nothing : html`<div class="first-content-read">${listReadShapes()}${firstReadNotice(this.stage, readStateCopy(locale))}</div>`}`;
   }
-  private people(people: StaffingYear["people"]) {
+  private people({ people, today }: StaffingYear) {
     if (!people.length) return nothing;
     type Person = StaffingYear["people"][number];
     const title = t("staffing.year.people");
@@ -263,14 +263,10 @@ export class RotaYear extends LitElement {
         return { tone: "muted", value: tf("staffing.off.make_up", { time }) };
       const [first] = deadlines(balance);
       if (!first) return { value: time };
-      const late = first.by < this.today;
+      const late = first.by < today;
       return {
         value: time,
-        detailTone: late
-          ? "danger"
-          : this.today && first.by <= addDay(this.today, 28)
-            ? "warning"
-            : undefined,
+        detailTone: late ? "danger" : first.by <= addDay(today, 28) ? "warning" : undefined,
         detail: tf(late ? "staffing.year.late" : "staffing.year.by", {
           time: first.time,
           date: first.date,
