@@ -16,6 +16,7 @@ import {
   endA4PrintJobs,
   expireInvoiceDeliveryClaims,
   reportInvoiceDelivery,
+  recordPrintResult,
   type InvoiceDeliveryClaim,
 } from "./invoice-delivery.js";
 
@@ -122,25 +123,39 @@ export async function claimInvoicePagePrint(
   };
 }
 
+type HeldSample = {
+  jobId: string;
+  holder: string;
+  status: string;
+  error: string | null;
+  failureAt: string | null;
+};
+
 /**
  * Moves the lease forward for the current holder of a claim still being sent, and records what the
  * printer is holding the job for, or `null` when it is not holding it.
  */
 export async function renewInvoicePagePrint(
   tx: Transaction,
-  claim: InvoiceDeliveryClaim,
+  claim: InvoiceDeliveryClaim | HeldSample,
   hold: A4HoldCode | null,
   now = new Date(),
 ): Promise<"renewed" | "lost"> {
   await expireInvoiceDeliveryClaims(tx, now);
-  const activeClaim = tx
-    .select({ id: invoiceDeliveries.printJobId })
-    .from(invoiceDeliveries)
-    .where(and(a4DeliveryClaim(claim), eq(invoiceDeliveries.status, "sending")));
+  const activeClaim =
+    "jobId" in claim
+      ? eq(printJobs.id, claim.jobId)
+      : inArray(
+          printJobs.id,
+          tx
+            .select({ id: invoiceDeliveries.printJobId })
+            .from(invoiceDeliveries)
+            .where(and(a4DeliveryClaim(claim), eq(invoiceDeliveries.status, "sending"))),
+        );
   const renewed = await tx
     .update(printJobs)
     .set({ claimedAt: now.toISOString(), printerHold: hold })
-    .where(and(eq(printJobs.status, "printing"), inArray(printJobs.id, activeClaim)))
+    .where(and(eq(printJobs.status, "printing"), activeClaim))
     .returning({ id: printJobs.id });
   return renewed.length === 0 ? "lost" : "renewed";
 }
@@ -151,10 +166,28 @@ export async function renewInvoicePagePrint(
  */
 export async function reportInvoicePagePrint(
   tx: Transaction,
-  claim: InvoiceDeliveryClaim,
+  claim: InvoiceDeliveryClaim | HeldSample,
   outcome: A4DeliveryOutcome,
   now = new Date(),
 ): Promise<{ updated: boolean; historical: boolean; repeated: boolean }> {
+  if ("jobId" in claim) {
+    const lateSuccess =
+      outcome.status === "sent" &&
+      claim.failureAt === null &&
+      (claim.error === "timeout" || claim.error === "restart");
+    const updated = claim.status === "printing" || lateSuccess;
+    if (updated) {
+      await recordPrintResult(
+        tx,
+        claim.jobId,
+        claim.holder,
+        outcome.status === "sent" ? outcome : { ...outcome, status: "failed" },
+        now,
+        true,
+      );
+    }
+    return { updated, historical: false, repeated: !updated };
+  }
   const [delivery] = await tx
     .select({ medium: invoiceDeliveries.medium })
     .from(invoiceDeliveries)

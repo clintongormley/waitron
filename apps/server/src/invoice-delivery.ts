@@ -615,33 +615,51 @@ async function recordDeliveryReport(
       );
   }
   if (!historical && delivery.printJobId !== null && holder !== undefined) {
-    let lastDeliveryFailure = outcome.status === "sent" ? undefined : outcome.printFailure;
-    if (delivery.medium === "a4" && outcome.status === "failed") {
-      lastDeliveryFailure =
-        outcome.failureCode === "printer_unreachable"
-          ? "print_job.could_not_connect"
-          : "print_job.delivery_failed";
-    }
-    await tx
-      .update(printJobs)
-      .set(
-        outcome.status === "sent"
-          ? { status: "done", deliveredAt: now.toISOString(), lastError: null }
-          : {
-              status: "failed",
-              attempts: MAX_DELIVERY_ATTEMPTS,
-              lastError: outcome.printFailure ?? outcome.failureCode,
-              ...(lastDeliveryFailure === undefined
-                ? {}
-                : {
-                    lastDeliveryFailure,
-                    lastDeliveryFailureAt: now.toISOString(),
-                  }),
-            },
-      )
-      .where(and(eq(printJobs.id, delivery.printJobId), eq(printJobs.claimedBy, holder)));
+    await recordPrintResult(
+      tx,
+      delivery.printJobId,
+      holder,
+      outcome,
+      now,
+      delivery.medium === "a4",
+    );
   }
   return { updated: !historical, historical };
+}
+
+export async function recordPrintResult(
+  tx: Transaction,
+  jobId: string,
+  holder: string,
+  outcome: InvoiceDeliveryOutcome,
+  now: Date,
+  a4: boolean,
+) {
+  let lastDeliveryFailure = outcome.status === "sent" ? undefined : outcome.printFailure;
+  if (a4 && outcome.status === "failed") {
+    lastDeliveryFailure =
+      outcome.failureCode === "printer_unreachable"
+        ? "print_job.could_not_connect"
+        : "print_job.delivery_failed";
+  }
+  await tx
+    .update(printJobs)
+    .set(
+      outcome.status === "sent"
+        ? { status: "done", deliveredAt: now.toISOString(), lastError: null }
+        : {
+            status: "failed",
+            attempts: MAX_DELIVERY_ATTEMPTS,
+            lastError: outcome.printFailure ?? outcome.failureCode,
+            ...(lastDeliveryFailure === undefined
+              ? {}
+              : {
+                  lastDeliveryFailure,
+                  lastDeliveryFailureAt: now.toISOString(),
+                }),
+          },
+    )
+    .where(and(eq(printJobs.id, jobId), eq(printJobs.claimedBy, holder)));
 }
 
 export async function settleInvoiceEmail(

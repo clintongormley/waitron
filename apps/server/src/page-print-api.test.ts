@@ -622,6 +622,56 @@ describe("the hold a renewal reports", () => {
   });
 });
 
+describe("stored sample jobs", () => {
+  it.each([
+    [{ status: "sent" }, { status: "done", lastError: null }],
+    [
+      { status: "failed", failureCode: "printer_unreachable" },
+      {
+        status: "failed",
+        lastError: "printer_unreachable",
+        lastDeliveryFailure: "print_job.could_not_connect",
+      },
+    ],
+    [
+      { status: "unknown", failureCode: "timeout" },
+      {
+        status: "failed",
+        lastError: "timeout",
+        lastDeliveryFailure: "print_job.delivery_failed",
+      },
+    ],
+  ] as const)("only accepts the holder's first result: %j", async (outcome, expected) => {
+    const v = await venue();
+    const office = await printer(v.agentOne);
+    const { jobId } = await withTransaction(suite.db, (tx) =>
+      enqueueA4PrintJob(tx, office, null, at(0).toISOString()),
+    );
+    const job = async () =>
+      (await suite.db.select().from(printJobs).where(eq(printJobs.id, jobId)))[0];
+    await lost(await result(v, jobId, outcome));
+    expect((await claim(v))?.id).toBe(jobId);
+    await lost(await result(v, jobId, outcome, v.tokenTwo));
+    if (outcome.status === "sent") {
+      v.state.now = at(30_000);
+      await lost(await renew(v, jobId, {}, v.tokenTwo));
+      expect((await renew(v, jobId, { hold: "paper_out" })).status).toBe(204);
+      expect(await job()).toMatchObject({
+        printerHold: "paper_out",
+        claimedAt: at(30_000).toISOString(),
+      });
+      v.state.now = at(65_000);
+    }
+    expect((await result(v, jobId, outcome)).status).toBe(204);
+    const done = await job();
+    expect(done).toMatchObject(expected);
+    await lost(await renew(v, jobId, {}));
+    v.state.now = at(75_000);
+    expect((await result(v, jobId, { status: "sent" })).status).toBe(204);
+    expect(await job()).toEqual(done);
+  });
+});
+
 describe("reporting a page job", () => {
   it("records the outcome, and answers a repeat, agreeing or not, with the same success", async () => {
     const v = await venue();

@@ -85,16 +85,24 @@ function testPageClaim({ id, holder }: PageClaim): InvoiceDeliveryClaim {
   return { deliveryId: id, generation: 1, holder };
 }
 
-async function deliveryClaim(
-  tx: Transaction,
-  { id, holder }: PageClaim,
-): Promise<InvoiceDeliveryClaim> {
-  const [delivery] = await tx
-    .select({ deliveryId: invoiceDeliveries.id, generation: invoiceDeliveries.generation })
-    .from(invoiceDeliveries)
-    .where(and(eq(invoiceDeliveries.medium, "a4"), eq(invoiceDeliveries.printJobId, id)));
-  if (!delivery) throw new AppError("invoice_delivery.claim_lost", {});
-  return { ...delivery, holder };
+async function heldPage(tx: Transaction, { id, holder }: PageClaim) {
+  const [job] = await tx
+    .select({
+      page: printJobs.pageDocument,
+      status: printJobs.status,
+      error: printJobs.lastError,
+      failureAt: printJobs.lastDeliveryFailureAt,
+      delivery: { deliveryId: invoiceDeliveries.id, generation: invoiceDeliveries.generation },
+    })
+    .from(printJobs)
+    .leftJoin(
+      invoiceDeliveries,
+      and(eq(invoiceDeliveries.medium, "a4"), eq(invoiceDeliveries.printJobId, printJobs.id)),
+    )
+    .where(and(eq(printJobs.kind, "a4"), eq(printJobs.id, id), eq(printJobs.claimedBy, holder)));
+  if (job?.page === "test_page") return { jobId: id, holder, ...job };
+  if (!job?.delivery) throw new AppError("invoice_delivery.claim_lost", {});
+  return { ...job.delivery, holder };
 }
 
 /** What an agent may report; `printer_disabled` and `switched` are the server's own. */
@@ -253,7 +261,7 @@ export function mountPagePrintApi(app: Hono, deps: PagePrintApiDeps, log: Logger
       }
       const at = now();
       const renewed = await withTransaction(deps.db, async (tx) =>
-        renewInvoicePagePrint(tx, await deliveryClaim(tx, claim), hold, at),
+        renewInvoicePagePrint(tx, await heldPage(tx, claim), hold, at),
       );
       if (renewed === "lost") throw new AppError("invoice_delivery.claim_lost", {});
       return c.body(null, 204);
@@ -271,7 +279,7 @@ export function mountPagePrintApi(app: Hono, deps: PagePrintApiDeps, log: Logger
         return c.body(null, 204);
       }
       const reported = await withTransaction(deps.db, async (tx) =>
-        reportInvoicePagePrint(tx, await deliveryClaim(tx, claim), outcome, now()),
+        reportInvoicePagePrint(tx, await heldPage(tx, claim), outcome, now()),
       );
       if (!reported.updated && !reported.historical && !reported.repeated) {
         throw new AppError("invoice_delivery.claim_lost", {});
