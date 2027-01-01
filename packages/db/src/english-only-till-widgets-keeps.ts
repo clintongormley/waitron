@@ -10,7 +10,7 @@ export const TILL_WIDGETS_KEEPS = {
   "apps/till/src/widgets/cancel-credit-dialog.test.ts": {
     reason:
       "the till's own Spanish cancel-and-reopen wording: its refusals, confirmation, heading and done messages",
-    findings: 25,
+    findings: 19,
   },
   "apps/till/src/widgets/find-bill-dialog.test.ts": {
     reason: "the till's own Spanish refusal for the simplified-invoice limit",

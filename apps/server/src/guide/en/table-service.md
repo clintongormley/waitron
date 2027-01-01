@@ -1481,10 +1481,9 @@ or paid food still needs serving. Serve the remaining food, then choose **Finish
 everyone has finished.
 
 If you recorded a bill as unpaid, reopen it if the guests return to split it or you recorded it that way by mistake. While the table
-is still open, open **⋮** and choose **Reopen bill** under that bill. Once the table has closed, open
-the bill in **Bills**, choose **Reopen bill**, then pick **The counter** or a free or seated
-table under **Reopen at**: the reopened bill goes there. On the counter it opens as a Counter order
-and is paid there like any other.
+is still open, open **⋮** and choose **Reopen bill** under that bill. Once the table has closed, or for a
+Counter order, open the bill in **Bills** and choose **Reopen bill**. The same bill opens again and keeps its
+receipt or invoice, its discounts and its payments.
 
 At day end, Waitron closes the bills opened that day and frees their tables. It does the same with
 Counter orders. The dishes it charges for depend on the bill:
@@ -1508,9 +1507,11 @@ What happens next depends on the bill:
   dashboard lists it: print it from **Orders** there.
 - **There is still money to pay:** Waitron records the rest as unpaid. When the guest comes back, open the bill in
   [**Bills**](table-service.md#find-a-bill) and take the payment with **Pay**. If the guest wants a
-  receipt and it has already printed, choose **Print again** for a marked copy. You can
-  reopen a table's bill to change it only if at least one of its dishes was marked as served. You cannot
-  reopen a Counter order left unpaid this way.
+  receipt and it has already printed, choose **Print again** for a marked copy. To
+  change the bill, choose **Reopen bill** there, unless **Cancel bill** is offered instead. A bill from an earlier
+  business day needs **Issue corrective receipts and invoices**, or the PIN of someone who has it, and takes no new dishes.
+  If the guests had already paid on the old box before an emergency switch or a restore, reopen the bill, discount each dish by 100%, then
+  choose **Close**.
   If the bill was a mistake, choose **Cancel bill** there. That cancels its receipt too. It works for a table's bill
   and a Counter order, as long as no dish was marked as served and nothing is paid on it, but not if another
   box took over, or there was a restore, after the receipt was issued.
@@ -1645,7 +1646,7 @@ handover.
   bill first, the extra is in **Bills**, under **Overpaid**.
 - Choose **Close** to finish. If you changed nothing, it closes the bill at once. Otherwise it opens the
   same page as at a table, where you choose how to send the corrected receipt or invoice. Going back to **Bills** also closes a bill you
-  just reopened from its receipt.
+  just reopened there.
 
 While a card payment or refund is under way, you cannot change or close the bill. To carry on later,
 open **Bills** → **Open** and tap the bill marked **Reopened**.
@@ -1659,9 +1660,8 @@ so.
 
 ## When Reopen bill cancels the receipt {#reopen-cancels}
 
-**Reopen bill** opens a window first when the guests left without paying and you recorded the bill as
-unpaid. The same window opens when you choose **Split equally** or **An amount** in **Pay** on a
-printed bill, unless it is still open after **Reopen bill**. Confirming it cancels the receipt or invoice and puts the dishes on
+**Reopen bill** opens in a window when you choose **Split equally** or **An amount** in **Pay** on a
+printed bill, unless the bill is still open after **Reopen bill**. Confirming it cancels the receipt or invoice and puts the dishes on
 a new bill. If this device can print receipts, a cancellation receipt prints: give it to the
 customer. Money already paid counts towards the new bill. Its discounts come back on it, and you can
 remove them before you print it. If the bill had a full invoice, the new bill starts as a full

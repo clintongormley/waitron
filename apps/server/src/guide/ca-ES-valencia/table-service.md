@@ -1542,9 +1542,8 @@ quan tots hagen acabat.
 
 Si vas registrar un compte com a impagat, torna’l a obrir si els clients tornen per a dividir-lo o si el vas tancar per error. Mentre
 la taula encara està oberta, obri **⋮** i tria **Reobri el compte** davall d’eixe compte. Quan la
-taula ja s’ha tancat, obri el compte en **Comptes**, tria **Reobri el compte** i
-després tria **El taulell** o una taula lliure o ocupada en **Reobri a**: el compte reobert va allí.
-En el taulell s’obri com a comanda del Taulell i es cobra allí com qualsevol altra.
+taula ja s’ha tancat, o si és una comanda del Taulell, obri el compte en **Comptes** i tria **Reobri el compte**. Es
+torna a obrir el mateix compte, que conserva el tiquet o la factura, els descomptes i els pagaments.
 
 Quan acaba el dia de treball, Waitron tanca els comptes oberts eixe dia i deixa lliures les taules. Fa el mateix amb les
 comandes del Taulell. Els plats que cobra depenen del compte:
@@ -1569,9 +1568,11 @@ El que passa després depén del compte:
   **Avisos** del tauler: imprimix-lo des de **Comandes** allí.
 - **Queden diners per cobrar:** Waitron registra la resta com a no pagada. Quan el client torne, obri el compte en
   [**Comptes**](table-service.md#find-a-bill) i cobra’l amb **Cobra**. Si vol un tiquet i el seu ja
-  s’ha imprés, tria **Torna a imprimir** per a donar-li una còpia marcada. Només pots reobrir el compte d’una
-  taula per a canviar-lo si almenys un dels plats es va marcar com a servit. Una comanda del Taulell que ha
-  quedat així sense pagar no es pot reobrir.
+  s’ha imprés, tria **Torna a imprimir** per a donar-li una còpia marcada. Per a canviar el
+  compte, tria-hi **Reobri el compte**, tret que en lloc seu hi haja **Cancel·la el compte**. Per a un compte d’una jornada
+  anterior necessites **Emet rebuts i factures rectificatius** o el PIN d’algú que tinga este permís, i no admet plats nous.
+  Si els clients ja havien pagat en el servidor anterior abans d’un canvi d’emergència o d’una restauració, reobri el compte, aplica un
+  descompte del 100 % a cada plat i tria **Tanca**.
   Si el compte va ser un error, tria-hi **Cancel·la el compte**. Així també se’n cancel·la el tiquet. Servix per al
   compte d’una taula i per a una comanda del Taulell, sempre que cap plat s’haja marcat com a servit i no hi haja res
   pagat, però no si un altre servidor va prendre el relleu o hi va haver una restauració després d’emetre el
@@ -1713,7 +1714,7 @@ d’entregar-la. En les comandes per recollir, **Reobri el compte** apareix desp
   el compte, l’import sobrant està en **Comptes**, en **Pagat de més**.
 - Tria **Tanca** per a acabar. Si no has canviat res, tanca el compte a l’instant. Si ha canviat alguna cosa, obri la
   mateixa pàgina que en una taula, on tries com entregar el tiquet o la factura corregits. Tornar a **Comptes** també tanca un compte que acabes de
-  reobrir des del tiquet.
+  reobrir allí.
 
 Mentres hi ha un pagament amb targeta o una devolució en curs, no pots canviar ni tancar el compte.
 Per a continuar més tard, obri **Comptes** → **Oberts** i toca el compte marcat com a **Reobert**.
@@ -1727,8 +1728,7 @@ indica.
 
 ## Quan Reobri el compte anul·la el tiquet {#reopen-cancels}
 
-**Reobri el compte** obri abans una finestra si els clients se’n van anar sense pagar i vas registrar el
-compte com a no pagat. La mateixa finestra s’obri quan tries **Dividix a parts iguals** o **Un import** en
+**Reobri el compte** s’obri en una finestra quan tries **Dividix a parts iguals** o **Un import** en
 **Cobra** en un compte imprés, llevat que continue obert després de **Reobri el compte**. Quan la confirmes, s’anul·la el tiquet o la factura i els
 plats passen a un compte nou. Si este dispositiu pot imprimir tiquets, s’imprimix un tiquet
 d’anul·lació: dona’l al client. Els diners ja pagats compten per al compte nou. Els seus descomptes hi
