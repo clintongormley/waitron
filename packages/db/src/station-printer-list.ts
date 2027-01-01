@@ -13,7 +13,7 @@ export const stationPrinterPairs = Object.assign(
 
 export function readStationPrinterPairs(
   tx: Transaction | Database,
-  filter?: { stationIds?: readonly string[]; printerId?: string; activeStationsOnly?: boolean },
+  filter?: { stationIds?: readonly string[]; activeStationsOnly?: boolean },
 ): Promise<{ stationId: string; printerId: string }[]> {
   return tx
     .select({ stationId: stationPrinterPairs.stationId, printerId: stationPrinterPairs.printerId })
@@ -24,9 +24,6 @@ export function readStationPrinterPairs(
         filter?.stationIds === undefined
           ? undefined
           : inArray(kitchenStations.id, [...filter.stationIds]),
-        filter?.printerId === undefined
-          ? undefined
-          : eq(stationPrinterPairs.printerId, filter.printerId),
         filter?.activeStationsOnly === true ? eq(kitchenStations.active, true) : undefined,
       ),
     )

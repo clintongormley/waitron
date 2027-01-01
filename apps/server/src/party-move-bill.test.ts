@@ -90,7 +90,8 @@ import {
   type PartyVenue,
 } from "./testing/party-venue.js";
 import { createPrinter } from "@waitron/printing";
-import { attachPrinterToStation, detachPrinterFromStation } from "./station-printers.js";
+import { attachPrinterToStation } from "./station-printers.js";
+import { detachPrinterFromStation } from "./testing/station-printers.js";
 import { setStationsWaitForPass } from "./testing/pass-waiting.js";
 import { printedLines } from "./testing/decode-ticket.js";
 import { needingMoving, plannedZone } from "./testing/floor-today-venue.js";

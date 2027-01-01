@@ -1,6 +1,6 @@
 // Keeps this host's `station.*` codes reachable from the file that throws them.
 import "./errors.js";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { AppError } from "@waitron/shared";
 import { refuseDeletedPrinters } from "@waitron/printing";
 import {
@@ -9,7 +9,6 @@ import {
   printers,
   readStationPrinterPairs,
   withPrinter,
-  withoutId,
 } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 
@@ -24,31 +23,28 @@ export async function attachPrinterToStation(
   tx: Transaction,
   { stationId, printerId }: StationPrinter,
 ): Promise<void> {
-  const [live] = await tx
-    .select({ id: kitchenStations.id, printerIds: kitchenStations.printerIds })
-    .from(kitchenStations)
-    .where(and(eq(kitchenStations.id, stationId), eq(kitchenStations.active, true)));
-  if (live === undefined) throw new AppError("station.not_found", { stationId });
-
-  const [printer] = await tx
-    .select({ id: printers.id })
-    .from(printers)
-    .where(and(isReceiptPrinter(), eq(printers.id, printerId), eq(printers.active, true)));
-  if (printer === undefined) throw new AppError("printer.not_found", { id: printerId });
-
+  const live = await requireStation(tx, stationId);
+  await requireActivePrinters(tx, [printerId]);
   await tx
     .update(kitchenStations)
     .set({ printerIds: withPrinter(live.printerIds, printerId) })
     .where(eq(kitchenStations.id, stationId));
 }
 
-export async function putPrinterOnEveryStation(tx: Transaction, printerId: string): Promise<void> {
-  const [printer] = await tx
+async function requireActivePrinters(tx: Transaction, ids: string[]) {
+  if (!ids.length) return;
+  const active = await tx
     .select({ id: printers.id })
     .from(printers)
-    .where(and(isReceiptPrinter(), eq(printers.id, printerId), eq(printers.active, true)));
-  if (printer === undefined) throw new AppError("printer.not_found", { id: printerId });
+    .where(and(isReceiptPrinter(), inArray(printers.id, ids), eq(printers.active, true)));
+  const found = new Set(active.map(({ id }) => id));
+  for (const id of ids) {
+    if (!found.has(id)) throw new AppError("printer.not_found", { id });
+  }
+}
 
+export async function putPrinterOnEveryStation(tx: Transaction, printerId: string): Promise<void> {
+  await requireActivePrinters(tx, [printerId]);
   const stations = await tx
     .select({ id: kitchenStations.id, printerIds: kitchenStations.printerIds })
     .from(kitchenStations)
@@ -62,61 +58,40 @@ export async function putPrinterOnEveryStation(tx: Transaction, printerId: strin
   }
 }
 
-export async function detachPrinterFromStation(
-  tx: Transaction,
-  { stationId, printerId }: StationPrinter,
-): Promise<void> {
-  await requireStation(tx, stationId);
-  await refuseDeletedPrinters(tx, [printerId]);
-  await removeMapping(tx, { stationId, printerId });
-}
-
-async function removeMapping(tx: Transaction, { stationId, printerId }: StationPrinter) {
-  const [station] = await tx
-    .select({ printerIds: kitchenStations.printerIds })
-    .from(kitchenStations)
-    .where(eq(kitchenStations.id, stationId));
-  await tx
-    .update(kitchenStations)
-    .set({ printerIds: withoutId(station!.printerIds, printerId) })
-    .where(eq(kitchenStations.id, stationId));
-}
-
 export async function replaceStationPrinters(
   tx: Transaction,
   stationId: string,
   printerIds: readonly string[],
 ): Promise<void> {
-  await requireStation(tx, stationId);
-  await refuseDeletedPrinters(tx, printerIds);
-  const current = await listStationPrinters(tx, { stationId });
-  for (const printerId of printerIds) {
-    if (!current.some((row) => row.printerId === printerId)) {
-      await attachPrinterToStation(tx, { stationId, printerId });
-    }
-  }
-  for (const row of current) {
-    if (!printerIds.includes(row.printerId)) await removeMapping(tx, row);
-  }
+  const station = await requireStation(tx, stationId);
+  const ids = [...new Set(printerIds)].sort();
+  await refuseDeletedPrinters(tx, ids);
+  await requireActivePrinters(
+    tx,
+    ids.filter((id) => !station.printerIds.includes(id)),
+  );
+  await tx
+    .update(kitchenStations)
+    .set({ printerIds: ids })
+    .where(eq(kitchenStations.id, stationId));
 }
 
 export async function listStationPrinters(
   tx: Transaction,
-  filter?: { stationId?: string; printerId?: string },
+  filter?: { stationId?: string },
 ): Promise<StationPrinter[]> {
   if (filter?.stationId !== undefined) await requireStation(tx, filter.stationId);
-  if (filter?.printerId !== undefined) await refuseDeletedPrinters(tx, [filter.printerId]);
   return readStationPrinterPairs(tx, {
     stationIds: filter?.stationId === undefined ? undefined : [filter.stationId],
-    printerId: filter?.printerId,
     activeStationsOnly: true,
   });
 }
 
-async function requireStation(tx: Transaction, stationId: string): Promise<void> {
+async function requireStation(tx: Transaction, stationId: string) {
   const [row] = await tx
-    .select({ id: kitchenStations.id })
+    .select({ printerIds: kitchenStations.printerIds })
     .from(kitchenStations)
     .where(and(eq(kitchenStations.id, stationId), eq(kitchenStations.active, true)));
   if (!row) throw new AppError("station.not_found", { stationId });
+  return row;
 }

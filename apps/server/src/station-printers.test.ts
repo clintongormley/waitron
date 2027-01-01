@@ -14,11 +14,10 @@ import { seedNode, seedVenue } from "@waitron/db/testing/seed.js";
 import { createPrinter, updatePrinter } from "@waitron/printing";
 
 import { createStation } from "./kitchen.js";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { deletePrinter } from "./printer-delete.js";
 import {
   attachPrinterToStation,
-  detachPrinterFromStation,
   listStationPrinters,
   replaceStationPrinters,
 } from "./station-printers.js";
@@ -79,10 +78,10 @@ describe("station→printer mapping verbs", () => {
     const p1 = await printer("Kitchen");
     await asApp((tx) => attachPrinterToStation(tx, { stationId: s1, printerId: p1 }));
 
-    await asApp((tx) => detachPrinterFromStation(tx, { stationId: s1, printerId: p1 }));
+    await asApp((tx) => replaceStationPrinters(tx, s1, []));
     expect(await asApp((tx) => listStationPrinters(tx))).toEqual([]);
 
-    await asApp((tx) => detachPrinterFromStation(tx, { stationId: s1, printerId: p1 }));
+    await asApp((tx) => replaceStationPrinters(tx, s1, []));
     expect(await asApp((tx) => listStationPrinters(tx))).toEqual([]);
   });
 
@@ -123,7 +122,7 @@ describe("station→printer mapping verbs", () => {
     ).rejects.toMatchObject({ code: "printer.not_found", params: { id: printerId } });
   });
 
-  it("filters the listing by stationId and by printerId", async () => {
+  it("filters the listing by stationId", async () => {
     await setupVenue();
     const s1 = await station("Main kitchen");
     const s2 = await station("Griddle");
@@ -148,11 +147,6 @@ describe("station→printer mapping verbs", () => {
     expect(byStation).toHaveLength(2);
     expect(byStation).toContainEqual({ stationId: s1, printerId: p1 });
     expect(byStation).toContainEqual({ stationId: s1, printerId: p2 });
-
-    const byPrinter = await asApp((tx) => listStationPrinters(tx, { printerId: p1 }));
-    expect(byPrinter).toHaveLength(2);
-    expect(byPrinter).toContainEqual({ stationId: s1, printerId: p1 });
-    expect(byPrinter).toContainEqual({ stationId: s2, printerId: p1 });
   });
 });
 
@@ -177,8 +171,8 @@ describe("station→printer mapping verbs naming a deleted printer", () => {
       .from(stationPrinterPairs)
       .orderBy(stationPrinterPairs.stationId, stationPrinterPairs.printerId);
 
-  it("refuses attaching, detaching and listing by it with printer.not_found, changing nothing", async () => {
-    const { s1, gone } = await venueWithLinks();
+  it("refuses attaching and replacing with it with printer.not_found, changing nothing", async () => {
+    const { gone } = await venueWithLinks();
     const s2 = await station("Griddle");
     await asApp((tx) => deletePrinter(tx, gone));
     const before = await allLinks();
@@ -186,8 +180,6 @@ describe("station→printer mapping verbs naming a deleted printer", () => {
     for (const run of [
       (tx: Transaction): Promise<unknown> =>
         attachPrinterToStation(tx, { stationId: s2, printerId: gone }),
-      (tx: Transaction) => detachPrinterFromStation(tx, { stationId: s1, printerId: gone }),
-      (tx: Transaction) => listStationPrinters(tx, { printerId: gone }),
       (tx: Transaction) => replaceStationPrinters(tx, s2, [gone]),
     ]) {
       await expect(asApp(run)).rejects.toMatchObject({
@@ -229,12 +221,13 @@ describe("station→printer mapping verbs naming a deleted printer", () => {
     const { s1, gone, kept } = await venueWithLinks();
     await asApp((tx) => updatePrinter(tx, gone, { active: false }));
 
-    expect(await asApp((tx) => listStationPrinters(tx, { printerId: gone }))).toEqual([
-      { stationId: s1, printerId: gone },
-    ]);
+    expect(await asApp((tx) => listStationPrinters(tx, { stationId: s1 }))).toContainEqual({
+      stationId: s1,
+      printerId: gone,
+    });
     await asApp((tx) => replaceStationPrinters(tx, s1, [gone, kept]));
     expect(await allLinks()).toContainEqual({ stationId: s1, printerId: gone });
-    await asApp((tx) => detachPrinterFromStation(tx, { stationId: s1, printerId: gone }));
+    await asApp((tx) => replaceStationPrinters(tx, s1, [kept]));
     expect(await allLinks()).toEqual([{ stationId: s1, printerId: kept }]);
   });
 });
@@ -251,7 +244,6 @@ it("configuration printer lists hide removed stations", async () => {
   for (const action of [
     () => asApp((tx) => listStationPrinters(tx, { stationId })),
     () => asApp((tx) => attachPrinterToStation(tx, { stationId, printerId })),
-    () => asApp((tx) => detachPrinterFromStation(tx, { stationId, printerId })),
     () => asApp((tx) => replaceStationPrinters(tx, stationId, [])),
   ])
     await expect(action()).rejects.toMatchObject({
@@ -269,7 +261,12 @@ it("attaches one sorted copy and replaces it with exactly the requested sorted l
   for (const printerId of [ids[1]!, ids[0]!, ids[1]!])
     await asApp((tx) => attachPrinterToStation(tx, { stationId: id, printerId }));
   expect(await stored()).toEqual([ids[0], ids[1]]);
-  await asApp((tx) => replaceStationPrinters(tx, id, [ids[2]!, ids[0]!, ids[2]!]));
+  await asApp(async (tx) => {
+    const writes = () => tx.all<{ n: number }>(sql`select total_changes() as n`)[0]!.n;
+    const before = writes();
+    await replaceStationPrinters(tx, id, [ids[2]!, ids[0]!, ids[2]!]);
+    expect(writes() - before).toBe(1);
+  });
   expect(await stored()).toEqual([ids[0], ids[2]]);
 });
 
