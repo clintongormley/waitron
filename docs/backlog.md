@@ -413,7 +413,7 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
   Apply the length check to product descriptions too.
   [Design](superpowers/specs/2027-01-01-a2763-menu-code-tidy-up-design.md)
 
-- **Translations, one item at a time (A2736).** Review and Translate in one window, Accept all, Edit translations in every form with names, descriptions included; typing works without the paid service. The bell counts items still to review. Accept all fills blank names and offers corrections separately. Review, Out of date, Missing and Everything show one item at a time. Descriptions need Cloud work and a quality trial before launch.
+- **Translations, one item at a time (A2736).** Review and Translate in one window, Accept all, extend Edit translations from products and variants to the remaining forms with names and descriptions. Add requests for one item, including an unsaved draft; typing works without the paid service. The bell counts items still to review. Accept all fills blank names and offers corrections separately. Review, Out of date, Missing and Everything show one item at a time. Descriptions need Cloud work and a quality trial before launch.
   [Design](superpowers/specs/2026-12-31-a2736-translations-one-at-a-time-design.md)
   Suggest again, also on an out-of-date item, waits for the one-item run.
 
