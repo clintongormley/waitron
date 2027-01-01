@@ -179,7 +179,7 @@ const printers: Printer[] = [
     lastDeliveryFailure: null,
     lastDeliveryFailureAt: null,
     lastPrintAgentId: null,
-    active: false,
+    active: true,
   },
   {
     id: "p3",
@@ -200,7 +200,7 @@ const printers: Printer[] = [
     lastDeliveryFailure: null,
     lastDeliveryFailureAt: null,
     lastPrintAgentId: null,
-    active: false,
+    active: true,
   },
 ];
 

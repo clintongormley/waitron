@@ -15,7 +15,7 @@ import {
 
 useLocale("en-GB");
 
-const ready = { active: true, transport: "network_tcp", seenNow: true } as const;
+const ready = { transport: "network_tcp", seenNow: true } as const;
 
 describe("printer list status", () => {
   it.each([
@@ -34,13 +34,12 @@ describe("printer list status", () => {
     ).toBe(status);
   });
 
-  it("puts disabled and missing printers before a hold or a failed attempt", () => {
+  it("puts a missing printer before a hold or a failed attempt", () => {
     const held = {
       ...ready,
       printerHold: "paper_out",
       lastDeliveryFailure: "print_job.delivery_failed",
     } as const;
-    expect(printerListStatus({ ...held, active: false })).toBe("off");
     expect(printerListStatus({ ...held, transport: "usb", seenNow: false })).toBe("unreachable");
     expect(
       printerListStatus({ ...held, lastDeliveryFailure: "print_job.connection_refused" }),
@@ -292,14 +291,14 @@ describe("while no print agent answers", () => {
     );
   });
 
-  it.each([
-    [{ active: false }, "Turned off"],
-    [{ lastDeliveryFailure: "print_job.delivery_failed" }, "Print failed"],
-  ] as const)("keeps the printer's own state %o as %s", (over, label) => {
-    const text = cellText(rowOf(over, silent));
-    expect(text.label).toBe(label);
-    expect(text.detail).not.toContain("isn’t answering");
-  });
+  it.each([[{ lastDeliveryFailure: "print_job.delivery_failed" }, "Print failed"]] as const)(
+    "keeps the printer's own state %o as %s",
+    (over, label) => {
+      const text = cellText(rowOf(over, silent));
+      expect(text.label).toBe(label);
+      expect(text.detail).not.toContain("isn’t answering");
+    },
+  );
 
   it.each(["usb", "bluetooth"] as const)(
     "blames the silent agent, not the %s printer it can't report, waiting or not",

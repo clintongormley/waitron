@@ -15,7 +15,12 @@ import { tableSearchInput } from "@waitron/ui/src/test-helpers.js";
 import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import type { DashboardApi } from "../api/client.js";
-import type { Printer, PrinterProfileOffer, PrinterStationName } from "../api/printing-api.js";
+import type {
+  DiscoveredPrinter,
+  Printer,
+  PrinterProfileOffer,
+  PrinterStationName,
+} from "../api/printing-api.js";
 import { PrintersScreen } from "./printers-screen.js";
 import { LiveData } from "@waitron/dashboard-kit";
 import {
@@ -214,7 +219,7 @@ describe("printers-screen", () => {
     printerRowLink(el, "p2").click();
     await flush(el);
 
-    // p2 is cloud_poll + inactive: host/port/localKey are empty, pollId is "poll-1".
+    // p2 is cloud_poll: host/port/localKey are empty, pollId is "poll-1".
     expect(text(el, "[data-test=printer-transport-p2]")).toBe("Sondeo en la nube · poll-1");
     openDetailsEdit(el);
     await flush(el);
@@ -395,7 +400,7 @@ it("opens the details form from a printer row's Edit action", async () => {
   await expect.poll(() => trigger.matches(":focus")).toBe(true);
 });
 
-it("shows system-switched-off printers without manual on/off controls", async () => {
+it("lists every printer without on/off controls", async () => {
   const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api: stubApi() });
   await flush(el);
   await selectTab(el, "printers");
@@ -404,12 +409,9 @@ it("shows system-switched-off printers without manual on/off controls", async ()
   expect(
     q(el, '[data-test="printer-row-p2"]')!.closest("tr")!.querySelector('[part~="job-status"]')
       ?.parentElement?.textContent,
-  ).toContain(t("printers.list_off"));
+  ).toContain(t("printers.list_unused"));
   expect(q(el, '[data-test^="deactivate-printer-"]')).toBeNull();
-  expect(q(el, '[data-test="printer-add-again-p2"]')?.parentElement?.textContent).toContain(
-    t("printers.list_off"),
-  );
-  expect(q(el, '[data-test="printer-add-again-p1"]')).toBeNull();
+  expect(q(el, '[data-test^="printer-add-again-"]')).toBeNull();
   await openPrinterDetails(el);
   expect(q(el, '[name="printer-detail-active"]')).toBeNull();
 });
@@ -476,9 +478,17 @@ it.each(["usb", "bluetooth", "network_tcp"] as const)(
   },
 );
 
-it("keeps a disabled printer available when adding it again fails", async () => {
+it("keeps a deleted printer available when adding it again fails", async () => {
+  const stored = printers[2]!;
+  const device: DiscoveredPrinter = {
+    ...discovered[1]!,
+    alreadyRegistered: false,
+    printerId: null,
+    retainedName: stored.name,
+  };
   const api = stubApi({
-    listDiscoveredPrinters: vi.fn().mockResolvedValue([discovered[1]!]),
+    listPrinters: vi.fn().mockResolvedValue(printers.filter(({ id }) => id !== stored.id)),
+    listDiscoveredPrinters: vi.fn().mockResolvedValue([device]),
     createPrinter: vi.fn().mockRejectedValue({ code: "printer.not_found" }),
   });
   const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
@@ -489,8 +499,8 @@ it("keeps a disabled printer available when adding it again fails", async () => 
   expect(api.createPrinter).toHaveBeenCalledOnce();
   expect(q(el, "[data-test='register-a1:SN-2']")).not.toBeNull();
   expect(text(el, "[role=alert]")).toContain(codeMessage("printer.not_found"));
-  expect(await bottomOf(el, footerOf("new-printer-modal"))).toBe(codeMessage("printer.not_found"));
-  expect(topAlertOf(el, "new-printer-modal")).toBeNull();
+  expect(await bottomOf(el, footerOf("name-printer-modal"))).toBe(codeMessage("printer.not_found"));
+  expect(topAlertOf(el, "name-printer-modal")).toBeNull();
 });
 
 it.each(["printers", "queue"] as const)(

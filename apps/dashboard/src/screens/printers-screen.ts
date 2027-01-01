@@ -281,7 +281,6 @@ interface EditablePrinter {
     portable: boolean;
     pickupRoles: Printer["pickupRoles"];
   };
-  active: boolean;
 }
 
 type CalibrationSettings = ReceiptPrinterSettings;
@@ -552,10 +551,6 @@ export class PrintersScreen extends LitElement {
     })) === "proceeded";
 
   #namePrinter(device: DiscoveredPrinter): void {
-    if (this.#disabledPrinter(device)) {
-      void this.#registerDiscovered(device);
-      return;
-    }
     this.#holdAddPrinterPosition();
     this.#disposePrinterNameDraft();
     this.namingPrinter = device;
@@ -1032,7 +1027,7 @@ export class PrintersScreen extends LitElement {
           this.#pairedReports.set(d.printerId, d);
     }
     // The dialog's own close report comes a task later, or never if it was not yet drawn, and a
-    // printer active again by then would bring the dialog back.
+    // printer listed again by then would bring the dialog back.
     if (
       changed.has("printers") &&
       this.everyStationId !== null &&
@@ -1607,21 +1602,13 @@ export class PrintersScreen extends LitElement {
     if (this.probeStatus === "pending") this.probeStatus = "missing";
   }
 
-  #disabledPrinter(device: DiscoveredPrinter): Printer | undefined {
-    return device.ippOnly
-      ? undefined
-      : this.printers.find((printer) => printer.id === device.printerId && !printer.active);
-  }
-
   /**
    * An office printer's row, matched against the venue's page printers by its IPP queue and the
-   * agent reporting it — never by the receipt printers' marks. Undefined for any other device, and
-   * for a disabled receipt registration, which stays re-addable as one.
+   * agent reporting it — never by the receipt printers' marks. Undefined for any other device.
    */
   #officeRow(device: DiscoveredPrinter): OfficeRow | undefined {
     if (device.office === undefined && device.pagePrinter !== true && device.ippOnly !== true)
       return undefined;
-    if (this.#disabledPrinter(device) !== undefined) return undefined;
     const report = device.office;
     if (report === undefined || !device.host)
       return { kind: "refused", reason: "printers.page_printer_no_answer" };
@@ -1709,18 +1696,15 @@ export class PrintersScreen extends LitElement {
   }
 
   #canAdd(device: DiscoveredPrinter): boolean {
-    return (
-      !this.#registeredDevices.has(deviceKey(device)) &&
-      (!device.alreadyRegistered || this.#disabledPrinter(device) !== undefined)
-    );
+    return !this.#registeredDevices.has(deviceKey(device)) && !device.alreadyRegistered;
   }
 
-  /** A Bluetooth device registered to a switched-on printer that no agent reports paired, such as
+  /** A Bluetooth device registered to a printer that no agent reports paired, such as
    * one unpaired on the box outside Waitron: it is offered Pair, which adds nothing. */
   #canPairOnly(device: DiscoveredPrinter): boolean {
     const printer =
       device.transport === "bluetooth"
-        ? this.printers.find(({ id, active }) => id === device.printerId && active)
+        ? this.printers.find(({ id }) => id === device.printerId)
         : undefined;
     return printer !== undefined && !this.#pairedReports.has(printer.id);
   }
@@ -1731,7 +1715,6 @@ export class PrintersScreen extends LitElement {
     const name = (
       device.retainedName ??
       this.discoveredNames[key] ??
-      this.#disabledPrinter(device)?.name ??
       discoveredPrinterLabel(device)
     ).trim();
     this.#printerNameFeedback.press();
@@ -1759,7 +1742,6 @@ export class PrintersScreen extends LitElement {
     this.errorKey = null;
     this.purposeRefused = {};
     try {
-      const disabled = this.#disabledPrinter(device);
       const { id: createdId, outcome } = await this.api.createPrinter(
         device.transport === "network_tcp"
           ? {
@@ -1816,10 +1798,7 @@ export class PrintersScreen extends LitElement {
         await this.#closeModal("new-printer-modal");
       }
       const calibrate =
-        outcome === "enabled" ||
-        outcome === "restored" ||
-        disabled ||
-        device.retainedName !== undefined
+        outcome === "enabled" || outcome === "restored" || device.retainedName !== undefined
           ? undefined
           : () => {
               this.#openPrinter({
@@ -2158,7 +2137,7 @@ export class PrintersScreen extends LitElement {
   }
 
   async #printTestPage(p: Printer): Promise<void> {
-    if (!p.active || this.testPagesPrinting.has(p.id)) return;
+    if (this.testPagesPrinting.has(p.id)) return;
     this.errorKey = null;
     this.#listRefusals.clear();
     this.testPageSent = null;
@@ -2557,7 +2536,6 @@ export class PrintersScreen extends LitElement {
       id: p.id,
       name: p.name,
       transport: p.transport,
-      active: p.active,
       host: p.host ?? "",
       port: p.port === null ? "" : String(p.port),
       localKey: p.localKey ?? "",
@@ -2599,11 +2577,10 @@ export class PrintersScreen extends LitElement {
   }
 
   get #everyStationPrinter(): Printer | undefined {
-    return this.printers.find((p) => p.id === this.everyStationId && p.active);
+    return this.printers.find((p) => p.id === this.everyStationId);
   }
 
   #openEveryStation(p: Printer, opener: HTMLElement): void {
-    if (!p.active) return;
     this.#closeEveryStation();
     this.#everyStationOpener = opener;
     this.errorKey = null;
@@ -2633,9 +2610,7 @@ export class PrintersScreen extends LitElement {
       if (code === "printer.not_found") {
         this.#closeEveryStation();
         await this.#load();
-        // A switched-off printer is refused this way too, and its row already explains itself.
-        if (this.everyStationId === null && !this.printers.some(({ id }) => id === printer.id))
-          this.listRefusalKey = code;
+        if (this.everyStationId === null) this.listRefusalKey = code;
         return;
       }
       this.everyStationSending = false;
@@ -2688,7 +2663,6 @@ export class PrintersScreen extends LitElement {
       <wt-button
         icon="menu-print"
         data-test=${`print-test-page-${p.id}`}
-        ?disabled=${!p.active}
         ?loading=${this.testPagesPrinting.has(p.id)}
         @click=${() => void this.#printTestPage(p)}
         >${t("printers.print_test_page")}</wt-button
@@ -2707,7 +2681,6 @@ export class PrintersScreen extends LitElement {
           ? html`<wt-button
               icon="menu-default"
               data-test=${`every-station-${p.id}`}
-              ?disabled=${!p.active}
               @click=${(event: Event) => {
                 const button = event.currentTarget as HTMLElement;
                 this.#openEveryStation(p, this.#rowMenuButton(button) ?? button);
@@ -4604,7 +4577,6 @@ export class PrintersScreen extends LitElement {
                         ${printerConnection(d, {
                           office: office.has(d),
                           distinguish: office.has(d) && sharesOfficeHost(found, d),
-                          portable: this.#disabledPrinter(d)?.portable,
                         })}
                         ${d.localKey && sharesBluetoothName(displayed, d) ? html` · ${wrappedBluetoothAddress(d.localKey)}` : nothing}
                       </div>

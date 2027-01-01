@@ -336,7 +336,6 @@ describe("printer configuration tabs", () => {
     [[], [], "agents"],
     [[{ ...agents[0]!, active: false }], printers, "agents"],
     [agents, [], "printers"],
-    [agents, printers.map((p) => ({ ...p, active: false })), "printers"],
     [agents, printers, "printers"],
   ])("selects the useful first tab for setup %#", async (agentRows, printerRows, selected) => {
     const api = stubApi({
@@ -458,44 +457,37 @@ describe("the Printers tab at phone width", () => {
   });
 
   it.each([
-    [320, "ca-ES", "Aquesta impressora està desactivada a Waitron."],
-    [390, "ca-ES-valencia", "Esta impressora està desactivada a Waitron."],
-  ] as const)(
-    "fits printer status and the full disabled-printer hint at %d px in %s",
-    async (width, locale, wording) => {
-      const previous = currentLocale();
-      const { innerWidth, innerHeight } = window;
-      setLocale(locale);
-      try {
-        await page.viewport(width, 844);
-        const { el, host } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
-          api: stubApi(),
-        });
-        if (width === 320) host.style.setProperty("--wt-font-size-md", "var(--wt-font-size-xl)");
-        await flush(el);
-        await selectTab(el, "printers");
-        await document.fonts.ready;
+    [320, "ca-ES"],
+    [390, "ca-ES-valencia"],
+  ] as const)("fits printer status at %d px in %s", async (width, locale) => {
+    const previous = currentLocale();
+    const { innerWidth, innerHeight } = window;
+    setLocale(locale);
+    try {
+      await page.viewport(width, 844);
+      const { el, host } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
+        api: stubApi(),
+      });
+      if (width === 320) host.style.setProperty("--wt-font-size-md", "var(--wt-font-size-xl)");
+      await flush(el);
+      await selectTab(el, "printers");
+      await document.fonts.ready;
 
-        const hint = q(el, "[data-test=printer-add-again-p2]")!;
-        expect.soft(hint.textContent?.trim()).toBe(wording);
-        const textRange = document.createRange();
-        const bounds = q(el, "[data-test=printers-table]")!.getBoundingClientRect();
-        const unused = q(el, '[data-test="printer-row-p1"]')!
-          .closest("tr")!
-          .querySelector('[part="phone-row-end"]')!;
-        expect(unused.textContent?.trim()).toBe(t("printers.list_unused"));
-        for (const element of [hint, unused]) {
-          textRange.selectNodeContents(element);
-          const text = textRange.getBoundingClientRect();
-          expect(text.left).toBeGreaterThanOrEqual(bounds.left);
-          expect(text.right).toBeLessThanOrEqual(bounds.right);
-        }
-      } finally {
-        setLocale(previous);
-        await page.viewport(innerWidth, innerHeight);
-      }
-    },
-  );
+      const textRange = document.createRange();
+      const bounds = q(el, "[data-test=printers-table]")!.getBoundingClientRect();
+      const unused = q(el, '[data-test="printer-row-p1"]')!
+        .closest("tr")!
+        .querySelector('[part="phone-row-end"]')!;
+      expect(unused.textContent?.trim()).toBe(t("printers.list_unused"));
+      textRange.selectNodeContents(unused);
+      const text = textRange.getBoundingClientRect();
+      expect(text.left).toBeGreaterThanOrEqual(bounds.left);
+      expect(text.right).toBeLessThanOrEqual(bounds.right);
+    } finally {
+      setLocale(previous);
+      await page.viewport(innerWidth, innerHeight);
+    }
+  });
 
   const phonePrinters: Printer[] = [
     {

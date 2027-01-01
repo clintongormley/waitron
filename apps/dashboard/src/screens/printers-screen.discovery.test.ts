@@ -471,10 +471,11 @@ describe("printers-screen", () => {
     }
   });
 
-  it.each([true, false])(
-    "recognizes a registered address (active=%s) and preserves Enable",
-    async (active) => {
-      const row = { ...printers[0]!, active };
+  it.each(["registered", "deleted"] as const)(
+    "recognizes the address of a %s printer, and offers Add only for a deleted one",
+    async (state) => {
+      const registered = state === "registered";
+      const row = printers[0]!;
       const target = {
         host: row.host!,
         port: row.port!,
@@ -487,11 +488,12 @@ describe("printers-screen", () => {
         port: target.port,
         lastSeenAt: new Date(target.requestedAt).toISOString(),
         seenNow: false,
-        alreadyRegistered: true,
-        printerId: row.id,
+        alreadyRegistered: registered,
+        printerId: registered ? row.id : null,
+        retainedName: registered ? undefined : row.name,
       };
       const api = stubApi({
-        listPrinters: vi.fn().mockResolvedValue([row]),
+        listPrinters: vi.fn().mockResolvedValue(registered ? [row] : []),
         listDiscoveredPrinters: vi.fn().mockResolvedValue([device]),
         probePrinterAddress: vi.fn().mockResolvedValue(target),
       });
@@ -504,10 +506,10 @@ describe("printers-screen", () => {
       q(el, "[data-test=probe-printer]")!.click();
       await flush(el);
       expect(text(el, "[data-test=probe-status]")).toContain(
-        t(active ? "printers.probe_registered" : "printers.probe_found"),
+        t(registered ? "printers.probe_registered" : "printers.probe_found"),
       );
       const add = q(el, `[data-test='register-a1:${target.host}:${target.port}']`);
-      if (active) expect(add).toBeNull();
+      if (registered) expect(add).toBeNull();
       else {
         expect(add!.textContent).toContain(t("action.add"));
         await addDiscovered(el, add!);
@@ -522,57 +524,6 @@ describe("printers-screen", () => {
       }
     },
   );
-
-  it("keeps Enable for a disabled registration even when the agent marks it an office printer", async () => {
-    const row = { ...printers[0]!, active: false };
-    const target = {
-      host: row.host!,
-      port: row.port!,
-      requestedAt: Date.now(),
-      expiresAt: Date.now() + 30000,
-    };
-    const device: DiscoveredPrinter = {
-      ...discoveredNetwork[0]!,
-      host: target.host,
-      port: target.port,
-      pagePrinter: true,
-      lastSeenAt: new Date(target.requestedAt).toISOString(),
-      seenNow: false,
-      alreadyRegistered: true,
-      printerId: row.id,
-    };
-    const api = stubApi({
-      listPrinters: vi.fn().mockResolvedValue([row]),
-      listDiscoveredPrinters: vi.fn().mockResolvedValue([device]),
-      probePrinterAddress: vi.fn().mockResolvedValue(target),
-    });
-    const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
-    await flush(el);
-    await openDiscovery(el);
-    const key = `${target.host}:${target.port}`;
-    // The retained registration stays re-addable (conventions-ui.md): no office-printer treatment.
-    expect(q(el, `[data-test='page-printer-a1:${key}']`)).toBeNull();
-    expect(q(el, `[data-test='discovered-row-a1:${key}']`)!.getAttribute("part")).toBe(
-      "discovered-details",
-    );
-
-    q(el, "[data-test=probe-host]")!.dispatchEvent(
-      new CustomEvent("wt-change", { detail: { value: target.host } }),
-    );
-    q(el, "[data-test=probe-printer]")!.click();
-    await flush(el);
-    expect(text(el, "[data-test=probe-status]")).toContain(t("printers.probe_found"));
-    const add = q(el, `[data-test='register-a1:${key}']`);
-    expect(add!.textContent).toContain(t("action.add"));
-    await addDiscovered(el, add!);
-    await flush(el);
-    expect(api.createPrinter).toHaveBeenCalledWith({
-      name: row.name,
-      transport: row.transport,
-      host: row.host,
-      port: row.port,
-    });
-  });
 
   it("shows a refresh error without claiming the address failed to respond", async () => {
     const api = stubApi({

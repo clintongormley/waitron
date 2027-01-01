@@ -961,20 +961,19 @@ describe("printers-screen Bluetooth pairing", () => {
     expect(q(el, sel(`discovered-row-a1:${OTHER}`))).not.toBeNull();
   });
 
-  it("keeps a wrongly-described registered printer reachable in its printer row and through Show all", async () => {
-    const stored = btPrinter("p4", OTHER, false);
+  it("offers Add for a wrongly-described deleted printer its agent still reports paired", async () => {
+    const stored = btPrinter("p4", OTHER, true);
     const device: DiscoveredPrinter = {
       ...headphones,
       paired: true,
       seenNow: false,
-      alreadyRegistered: true,
-      printerId: "p4",
+      alreadyRegistered: false,
+      printerId: null,
+      retainedName: stored.name,
     };
-    const { el, api } = await mountPairing([device], {
-      listPrinters: vi.fn().mockResolvedValue([...printers, stored]),
-    });
+    const { el, api } = await mountPairing([device]);
     await selectTab(el, "printers");
-    expect(q(el, sel("printer-row-p4"))).not.toBeNull();
+    expect(q(el, sel("printer-row-p4"))).toBeNull();
     await openDiscovery(el);
     expect(q(el, sel(`discovered-row-a1:${OTHER}`))).not.toBeNull();
     expect(text(el, sel(`register-a1:${OTHER}`))).toBe(t("action.add"));
@@ -987,33 +986,12 @@ describe("printers-screen Bluetooth pairing", () => {
     });
   });
 
-  it("a registered, switched-off printer, not paired and not marked as a printer, is reachable through Show all with Pair", async () => {
-    const stored = btPrinter("p4", OTHER, false);
-    const device: DiscoveredPrinter = {
-      ...headphones,
-      seenNow: false,
-      alreadyRegistered: true,
-      printerId: "p4",
-    };
-    const { el } = await mountPairing([device], {
-      listPrinters: vi.fn().mockResolvedValue([...printers, stored]),
-    });
-    await selectTab(el, "printers");
-    expect(q(el, sel("printer-row-p4"))).not.toBeNull();
-    await openDiscovery(el);
-    expect(q(el, sel(`discovered-row-a1:${OTHER}`))).toBeNull();
-    q(el, sel("show-all-bluetooth"))!.click();
-    await flush(el);
-    expect(text(el, sel(`pair-a1:${OTHER}`))).toBe(t("printers.bluetooth_pair"));
-    expect(q(el, sel(`register-a1:${OTHER}`))).toBeNull();
-  });
-
-  it("offers Delete for paired and unpaired Bluetooth printers regardless of whether they are switched on", async () => {
+  it("offers Delete for paired and unpaired Bluetooth printers", async () => {
     const rows = [
-      btPrinter("p4", ADDRESS, false),
-      btPrinter("p5", "11:11:11:11:11:11", false),
+      btPrinter("p4", ADDRESS, true),
+      btPrinter("p5", "11:11:11:11:11:11", true),
       btPrinter("p6", "22:22:22:22:22:22", true),
-      btPrinter("p7", "33:33:33:33:33:33", false),
+      btPrinter("p7", "33:33:33:33:33:33", true),
     ];
     const reported = (printerId: string, localKey: string, paired?: true): DiscoveredPrinter => ({
       ...barPrinter,
@@ -1036,33 +1014,6 @@ describe("printers-screen Bluetooth pairing", () => {
     for (const { id } of rows) {
       expect(q(el, sel(`delete-printer-${id}`)), id).not.toBeNull();
       expect(q(el, sel(`forget-pairing-${id}`)), id).toBeNull();
-    }
-  });
-
-  it("offers Pair and add for a switched-off added printer no agent reports paired, and its pairing restores the registration", async () => {
-    const stored = btPrinter("p9", ADDRESS, false);
-    const device: DiscoveredPrinter = { ...barPrinter, alreadyRegistered: true, printerId: "p9" };
-    const passive = vi
-      .fn<() => Promise<DiscoveredPrinter[]>>()
-      .mockResolvedValue([{ ...device, bluetoothCommand: finishedCommand("pair", "succeeded") }]);
-    const { el, api } = await mountPairing([device], {
-      listPrinters: vi.fn().mockResolvedValue([...printers, stored]),
-      background: stubApi({ listDiscoveredPrinters: passive }),
-    });
-    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
-    try {
-      await openDiscovery(el);
-      expect(text(el, sel(`pair-a1:${ADDRESS}`))).toBe(t("printers.bluetooth_pair"));
-      await submitPair(el);
-      expect(text(el, sel(`discovered-command-a1:${ADDRESS}`))).toBe(
-        t("printers.bluetooth_pairing"),
-      );
-      await vi.advanceTimersByTimeAsync(SCAN_POLL_MS);
-      await flush(el);
-      expect(api.createPrinter).toHaveBeenCalledOnce();
-      expect(q(el, sel("name-printer-modal"))).toBeNull();
-    } finally {
-      vi.useRealTimers();
     }
   });
 

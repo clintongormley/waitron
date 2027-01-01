@@ -1059,13 +1059,18 @@ describe("Print test page in a printer's row menu", () => {
     expect(q(el, "wt-modal[open], wt-dialog[open]")).toBeNull();
   });
 
-  it("is shown disabled for a switched-off printer, and pressing it sends nothing", async () => {
-    const { api, el } = await mounted({ printTestPage: vi.fn() });
-    expect(isDisabled(el, "print-test-page-p2")).toBe(true);
-    q(el, sel("print-test-page-p2"))!.click();
-    await flush(el);
-    expect(api.printTestPage).not.toHaveBeenCalled();
-  });
+  it.each(printers.map(({ id }) => id))(
+    "can be pressed on every listed printer: %s",
+    async (id) => {
+      const { api, el } = await mounted({
+        printTestPage: vi.fn().mockResolvedValue({ jobId: "page-1" }),
+      });
+      expect(isDisabled(el, `print-test-page-${id}`)).toBe(false);
+      q(el, sel(`print-test-page-${id}`))!.click();
+      await flush(el);
+      expect(api.printTestPage).toHaveBeenCalledExactlyOnceWith(id);
+    },
+  );
 
   it("cannot be pressed a second time while the first request is on its way", async () => {
     let answer!: (value: { jobId: string }) => void;
