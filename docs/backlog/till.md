@@ -442,9 +442,9 @@ cuts the work into pull requests. Every point below is the owner's unless marked
   - On an open bill the till can offer Tip even before a refund or reopening. The tip of a payment
     with a receipt of its own, a booking's included, is offered also after another box gave that
     payment back, since using it pays no money out. There is no undo.
-  - It is neither offered nor taken while a card payment or refund is under way, while a
-    correction of the bill's own receipt is open (the correction of a payment's own receipt does not
-    stop it, even for the tip on that receipt), or on a copied bill staff have not answered for.
+  - It is neither offered nor taken while a card payment or refund is under way, while the bill's own
+    receipt is being corrected and a payment on it has one of the tips, or on a copied bill staff have
+    not answered for. A tip on a payment's own receipt can be used while that receipt is being corrected.
   - A tip that was paid in cash shows a line "cash 0.00, tips −€2.00" on the day it is used.
   - Paid offers no payment slip for a tip. The guest’s receipt lists a tip from a payment with
     its own receipt by that receipt’s number (“Tip from advance payment A/1”) and keeps any other card
@@ -463,10 +463,12 @@ cuts the work into pull requests. Every point below is the owner's unless marked
     tip included.
   - Notes given back from it are listed whole under one card, on the receipt, the guest's phone and the
     Dashboard's order, also when several cards' tips were used, unless all of it went back before the
-    bill closed.
-  - After an emergency switch, a card from which the old box gave back or used a tip staff had kept,
-    before the last copy, can give nothing more back on the new box for a closed bill, so its tip is
-    not offered there.
+    bill closed. On the receipt, a tip from a payment with its own receipt has a smaller line instead.
+  - After an emergency switch, a payment on the bill's own receipt from which the old box gave back or
+    used a tip staff had kept, before the last copy, can give nothing more back on the new box for a
+    closed bill, so its tip is not offered there.
+  - If the old box gave back only the tip of a payment, and the new box used that tip before it heard of
+    that, the bill does not ask for the tip again, also after Reopen bill. Managers are not always told.
   - A tip the old box used after the last copy on a bill it then closed counts on the new box as cash:
     card 24.90 and cash 2.00 in place of card 26.90. The total and the tips are right if the card was
     also taken after the copy; if it was in the copy, both are too high by the tip used.
