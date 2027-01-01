@@ -87,6 +87,7 @@ it.each([true, false, "bell", "already open"] as const)(
       const screen = el.shadowRoot!.querySelector("dashboard-handover-intervals-screen")!;
       expect(screen.shadowRoot!.querySelectorAll("wt-data-table")).toHaveLength(0);
       expect(screen.shadowRoot!.querySelectorAll("h2")).toHaveLength(0);
+      if (allowed === true) expect(list).toHaveBeenCalledOnce();
     } else {
       await vi.waitFor(() => expect(location.pathname).toBe("/overview"));
       expect(el.shadowRoot!.querySelector('[data-test="nav-handover-intervals"]')).toBeNull();

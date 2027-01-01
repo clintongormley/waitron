@@ -249,9 +249,9 @@ Fins que hi arriben els seus, a **Sistema → Servidors** del nou hi diu **S’e
 Mentrestant no pots tornar a traspassar el local ni retirar l’antic. Si a la pàgina de l’antic
 encara hi diu que envia dades quan el nou ja no espera, deixa’l encès.
 
-Si l’antic deixa d’enviar dades abans que el nou deixe d’esperar, reinicia’l perquè les torne a
-enviar. Si diu que el principal no ha pogut desar algunes hores, reiniciar-lo no servix.
-[Descarrega’n les dades](servers.md#handed-over).
+Si l’antic deixa d’enviar dades abans que el nou deixe d’esperar, reinicia l’antic perquè les torne a
+enviar. Si la pàgina de l’antic diu que el principal no ha pogut desar algunes de les seues hores
+treballades, reiniciar l’antic no servix. [Descarrega’n les dades](servers.md#handed-over).
 
 Les vendes i els pagaments que retorna l’antic compten en **Vendes i cobraments** el dia que arriben, perquè
 els totals d’un dia ja no canvien una volta escrit l’informe. Si l’antic va vendre 123,45 € el dia 23 i els retorna el 24, l’informe

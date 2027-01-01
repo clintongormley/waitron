@@ -85,7 +85,7 @@ async function findABillNames(): Promise<Record<string, string>> {
 }
 
 /** The invoice numbers `correctiveNames` calls a cancellation. */
-async function dashboardCancellations(): Promise<string[]> {
+async function alertCancellations(): Promise<string[]> {
   const held = current.db.all<{ id: string; number: string }>(sql`
     select s.id, i.code || '/' || s.invoice_number as number
     from sales s join invoice_series i on i.id = s.series_id`);
@@ -121,7 +121,7 @@ async function namesHere(correctives: { id: string; number: string }[]) {
     if (await withTransaction(current.db, (tx) => cancelsWhatItCorrects(tx, id))) till.push(number);
   return {
     findABill: await findABillNames(),
-    dashboard: await dashboardCancellations(),
+    alert: await alertCancellations(),
     till,
   };
 }
@@ -139,7 +139,7 @@ it("names a give-back of all but what an advance paid by the receipt's total, it
   const { number } = correctives[0]!;
   expect(await namesHere(correctives)).toEqual({
     findABill: { [number]: "cancellation" },
-    dashboard: [number],
+    alert: [number],
     till: [number],
   });
 });
@@ -166,7 +166,7 @@ it("names a give-back of a whole meal an advance paid for, which came back at 0.
   ).toEqual({ total: 0, lines: 0 });
   const names = await namesHere(correctives);
   expect(names.findABill[number]).toBe("cancellation");
-  expect(names.dashboard).toContain(number);
+  expect(names.alert).toContain(number);
   expect(names.till).toEqual([number]);
   const paper = await withTransaction(current.db, (tx) =>
     readTransactionReceipt(venue.backend, tx, venue.cfg, id),
@@ -229,7 +229,7 @@ describe.each([
       const [earlier, later] = correctives.map(({ number }) => number);
       expect(await namesHere(correctives)).toEqual({
         findABill: { [earlier!]: "correction", [later!]: "cancellation" },
-        dashboard: [later],
+        alert: [later],
         till: [later],
       });
     },

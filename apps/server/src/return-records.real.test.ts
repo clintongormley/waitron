@@ -1119,8 +1119,12 @@ it("counts returned VAT and settled payments without changing the new main's own
     await withTransaction(current.db, (tx) => listAccountantExport(tx, day)),
     "en",
   );
-  const numbers = worksheetRows(worksheetText(workbook)).map((cells) => cells.join("|"));
-  expect(numbers.filter((line) => line.includes("GSource/1"))).toHaveLength(1);
+  const returned = worksheetRows(worksheetText(workbook)).filter(
+    (cells) => cells[2] === "GSource/1",
+  );
+  expect(returned.map((cells) => cells.slice(11, 15))).toEqual([
+    ["21.00", "102.02", "21.43", "123.45"],
+  ]);
   expect(mapModelo303(vat).boxes).toMatchObject({
     "07": "204.04",
     "09": "42.86",

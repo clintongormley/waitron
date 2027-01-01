@@ -2353,11 +2353,3 @@ describe("dashboard-sales-screen accountant workbook", () => {
     expect(error(el)).toBeNull();
   });
 });
-
-it("shows the day's totals with no notice of another box's records", async () => {
-  const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api: stubApi() });
-  await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("[data-test=tender-table]")).not.toBeNull(),
-  );
-  expect(el.shadowRoot!.querySelector("dashboard-handover-report-warning")).toBeNull();
-});

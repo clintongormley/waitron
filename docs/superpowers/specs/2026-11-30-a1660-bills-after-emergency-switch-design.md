@@ -82,6 +82,8 @@ November, 14:21). The watcher also ruled on 2026-12-05 at 12:57 that the dashboa
 (2026-12-05), C4's "not yet received" reads "From staff's answer; no returned invoice is linked to
 this bill".
 
+_2027-01-01 (A2771): the Returned invoices list and the list of past switches were removed; this list is now the first on the page._
+
 Each piece is its own pull request or pair, and leaves `main` working on its own. Order: 2, 3, 4,
 then 5, the newest fiscal ground, last. Frame 1 (Pay refused, naming the old invoice) is gone: the
 owner chose that a bill the old box sold closes by itself (14:03).

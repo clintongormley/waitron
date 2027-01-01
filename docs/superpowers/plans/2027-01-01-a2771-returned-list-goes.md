@@ -1,6 +1,6 @@
 # A2771 entry 5: the Returned invoices list, the list of past switches and the warning go
 
-Lane O, 1 January 2027. Status: built, not landed. Branch `refactor/o-a2771-returned-list`, on main `7762cc8833`.
+Lane O, 1 January 2027. Status: built, not landed. Branch `refactor/o-a2771-returned-list`, on main `0fdc4dddc0`.
 Owner, 1 January 2027, 17:58: "Yes, delete all three (Recommended)". The Servers page and the alert for a refusal stay.
 Question and answer: `~/waitron-campaign-shared/desk/done/20270101-1614-o-a2771-returned-invoices-and-warning.md`.
 
@@ -94,7 +94,7 @@ Guides, `servers.md#reconciliation` in English, Spanish, Catalan, Valencian and 
 - **Kept, pointed at another address:** `apps/server/src/cloud-remote.test.ts:377` expects `reports/handover-warning` to answer from outside, and fails once it is off the list (run by the reader). It asks for `reports/overview` instead.
 - **Kept, rewritten to ask `correctiveNames` directly:** `returned-corrective-names.test.ts`. Its expected names do not change.
 - **Kept, reading the table directly:** two checks in `return-records.real.test.ts` (lines 208 and 618) on which records were marked.
-- Three lines leave `apps/server/test-durations.json`. `scripts/dashboard-client-split.json` names some of these calls too; no program reads it, so it is left alone.
+- Three lines leave `apps/server/test-durations.json`.
 
 **Docs in the same change:** `docs/backlog/replication-cloud.md` (lines 42, 55, 471, 600), `docs/backlog.md` (708), `docs/backlog/fiscal.md` (1688), `docs/developers/conventions-data.md` (7136), `design-system.md` (744), `testing-guide.md` (4065).
 
@@ -110,9 +110,9 @@ Guides, `servers.md#reconciliation` in English, Spanish, Catalan, Valencian and 
 
 ## Current design
 
-- **Bills from before a switch or restore, and Payment differences:** `mockups/from-lanes/k-a2270/revised/second/drawings/report-1440-*` and `…/revised/phone/drawings/`. Owner, 22 December 2026, with two changes: no "The new box kept its own figures.", and the alert's button reads "View payment differences". Rules: DESIGN.md lines 1625 and 1626, `docs/design/dashboard-money.md:50`, all unchanged. Set aside: frame 3 of `2026-11-30-a1660-bills-after-switch` (older; it drew the list on Servers).
+- **Bills from before a switch or restore, and Payment differences:** `mockups/from-lanes/k-a2270/revised/second/drawings/report-1440-*` and `…/revised/phone/drawings/`. Owner, 22 December 2026, with two changes: no "The new box kept its own figures.", and the alert's button reads "View payment differences". Rules: DESIGN.md lines 1630 and 1631, `docs/design/dashboard-money.md:50`, all unchanged. Set aside: frame 3 of `2026-11-30-a1660-bills-after-switch` (older; it drew the list on Servers).
 - **Sales and VAT:** as built on main, without the notice. Nothing moves except upwards.
-- `Design rule change:` lines for lane P: 1519, 1534 and 1535 stop naming Handover intervals, because one read is left on the page and its failure is drawn in its table.
+- `Design rule change:` lines for lane P: DESIGN.md 1513, 1522, 1534, 1537 and 1538; `docs/design/dashboard-money.md` 145 and 146; `docs/design/dashboard-devices.md` 113.
 
 ## Pieces used
 
@@ -123,7 +123,7 @@ Guides, `servers.md#reconciliation` in English, Spanish, Catalan, Valencian and 
 
 1. **The refund check.** In `return-records.real.test.ts`, "returns a cash kept tip…", take `hasReturnedInvoices` off the backend handed to `reserveTenderRefund`. Fails first at `await expect(reserve("10.00", "0.00")).rejects.toMatchObject({ code: "sale.correction_not_admitted" })`, which gets another code, and the next line, the same from a bill, reserves the money (run: €5.00 reserved). The override leaves the test with the method. Add the case where the old box had already given back €5.00 or €20.00: €5.00, €10.00 and €20.00 are each refused and `refunds` is unchanged; and the case of a receipt this box held whose cancellation came back. Keep the case that must still be served: €1.00 on this box's own receipt. Then read `returned_rows`. Correct the fixture in `invoice-correction-api.test.ts:923`. Prove it both ways: without the check the first case fails again; with a check that ignores the dishes, the last line (`tender.refund_needs_correction`) fails.
 2. **Nothing else is lost.** Add two reads to "counts returned VAT and settled payments…" (`return-records.real.test.ts:1036`), which already checks VAT: the returned receipt is in Invoices and in the accountant's spreadsheet, once each. This passes before and after; it is the control for step 4.
-3. **The screens.** Sales: with an API that has no `getHandoverWarning`, the page shows its totals and no `dashboard-handover-report-warning`; fails first on that element. VAT: the same. `dashboard-app.handover-intervals.test.ts`: there is no **Returned invoices** table and no table of switches; fails first because both are there. Its four cases stay: who may open it, and the alert that moves focus to **Payment differences**. `copied-bills-list.test.ts`: a box that cannot be reached shows one failure in the table, and Try again reads once. Then delete.
+3. **The screens.** Sales: no test of its own; the existing tests of its totals stay. VAT: the introduction comes straight after the page heading; fails first because the warning stands between them. `dashboard-app.handover-intervals.test.ts`: there is no **Returned invoices** table and no table of switches; fails first because both are there. Its four cases stay: who may open it, and the alert that moves focus to **Payment differences**. `copied-bills-list.test.ts`: a box that cannot be reached shows one failure in the table, and Try again reads once. Then delete.
 4. **The server.** Point `cloud-remote.test.ts:377` at `reports/overview`, then delete the routes, the reads, the seat in `packages/fiscal` and the three entries in `cloud-remote-management.ts`. No test that the addresses are gone: types and that test cover it.
 5. **Words and guides**, in the same commit as their screens. `git grep -nE "handover_warning|returned_invoices\."` prints nothing outside `docs/superpowers`, and of `handover_intervals.*` only `title`, `zone` and `guide` are left.
 6. **Checks:** the focused suites of steps 1 to 4, all of `scripts/` that lane rules name for a Dashboard screen, `guide-content.test.ts`, `scripts/guide-links.test.ts`, `scripts/live-subscriptions.test.ts`, `scripts/staff-catalogues.test.ts`, types of `dashboard`, `server`, `fiscal`, `fiscal-verifactu`. Pictures of the page, Sales and VAT, light and dark, 390 and 1280; the cheap first read; lane P.
