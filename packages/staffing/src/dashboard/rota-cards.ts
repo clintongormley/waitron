@@ -129,8 +129,19 @@ export function weeklyExtra(
     if (breach.personId === personId && breach.kind === "exceeds_weekly_max")
       return { over: true, time: formatDayLength(breach.plannedMinutes - breach.maxMinutes) };
   }
-  if (contractedMinutes && plannedMinutes > contractedMinutes)
-    return { over: false, time: formatDayLength(plannedMinutes - contractedMinutes) };
+  if (!contractedMinutes || plannedMinutes <= contractedMinutes) return;
+  const extra = plannedMinutes - contractedMinutes;
+  for (const breach of breaches) {
+    if (
+      breach.personId === personId &&
+      (breach.kind === "part_time_year" || breach.kind === "paid_year")
+    )
+      return {
+        over: true,
+        time: formatDayLength(Math.min(extra, breach.extraMinutes - breach.maxMinutes)),
+      };
+  }
+  return { over: false, time: formatDayLength(extra) };
 }
 
 function partTimeWarning(
@@ -167,7 +178,7 @@ export function weekHours(
     result && !result.over ? tf("staffing.rota.extra_hours", { extra: result.time }) : "";
   return html`<small class="hours"
       >${label}${extra ? ` · ${extra}` : ""}${weekly.map((b) => html` · <span class="danger" style="display: inline-block">${cardWarning(week, b)}</span>`)}</small
-    >${weekly.some((b) => b.kind === "part_time_year") ? nothing : partTimeWarning(person, rules)}`;
+    >${weekly.map((b) => (b.kind === "exceeds_weekly_max" && b.allowance ? html`<small class="danger">${breachText(b)}</small>` : nothing))}${weekly.some((b) => b.kind === "part_time_year") ? nothing : partTimeWarning(person, rules)}`;
 }
 function areaNotes(host: CardHost, shiftId: string) {
   const shift = shiftOf(host.week, shiftId);

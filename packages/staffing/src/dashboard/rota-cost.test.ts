@@ -264,6 +264,24 @@ it.each([true, false])(
       label: "Extra hours in the contract",
       value: "Up to 6 h",
     });
+    grid.rules = workRules({ maxExtraWeekMinutes: null }, { ana: 1800 });
+    grid.breaches = [
+      {
+        kind: "part_time_year",
+        personId: "ana",
+        weekStart: grid.week.week,
+        extraMinutes: 212 * 60,
+        maxMinutes: 205 * 60,
+        source: { kind: "profile", name: "Bar" },
+      },
+    ];
+    await grid.updateComplete;
+    await content.updateComplete;
+    expect(weekLines.lines.at(-1)).toEqual({
+      label: "Extra, over the limit",
+      value: "7 h",
+      tone: "danger",
+    });
     grid.rules = workRules({ maxExtraWeekMinutes: 0 }, { ana: 1800 });
     await grid.updateComplete;
     await content.updateComplete;

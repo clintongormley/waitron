@@ -198,6 +198,21 @@ describe("the Rota by person", () => {
       getComputedStyle(root.querySelector("[data-shift=filled] .danger")!).color,
     );
     expect(root.querySelector("[data-person=marc]")!.textContent).not.toContain("9 h rest");
+    grid.breaches = [
+      {
+        kind: "exceeds_weekly_max",
+        personId: "joan",
+        weekStart: grid.week.week,
+        plannedMinutes: 2460,
+        maxMinutes: 2400,
+        source: { kind: "contract" },
+        allowance: { minutes: 183 * 60, limitMinutes: 182 * 60, source: barProfile },
+      },
+    ];
+    await grid.updateComplete;
+    expect(root.querySelector("[data-person=joan] th")!.textContent).toContain(
+      "183 h extra to give back this year. Bar: up to 182 h.",
+    );
   });
   it("opens prefilled new shifts and existing shifts, preserving the view in week navigation", async () => {
     const { el, root } = await mount();
