@@ -273,8 +273,6 @@ Usa variantes para formas del mismo producto que necesitan nombres y precios dis
 solo y uno doble. Cada variante tiene su propia disponibilidad. Reordenar o editar las variantes
 conserva su identidad, así que los ajustes de una carta para una variante siguen apuntando a ella.
 
-Al guardar la eliminación de la última variante, en **Variantes** solo queda **Añadir variante**.
-
 Las variantes están bajo el precio, en su propio grupo, **Variantes**. Elige **Añadir variante** para
 añadir una. Se abre una ventana pequeña donde das a la variante sus tres nombres (del personal, para el
 cliente y de estación), su precio, su imagen y su disponibilidad; el nombre para el cliente y el de
