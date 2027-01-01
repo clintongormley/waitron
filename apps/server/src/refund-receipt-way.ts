@@ -48,7 +48,6 @@ export function parseRefundReceiptWay(
 
 export async function readRefundReceipt(
   tx: Transaction,
-  _billId: string,
   { id, completedAt }: { id: string; completedAt: string | null },
   method?: BillPaymentMethod,
 ): Promise<RefundReceipt | undefined> {

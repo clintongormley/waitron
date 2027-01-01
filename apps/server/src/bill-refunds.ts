@@ -192,7 +192,7 @@ async function resultOf(
   replayed: boolean,
   originalMethod?: BillPaymentMethod,
 ): Promise<BillRefundResult> {
-  const receipt = await readRefundReceipt(tx, workingOrderId, refund, originalMethod);
+  const receipt = await readRefundReceipt(tx, refund, originalMethod);
   return {
     refund: {
       ...toRefundView({ ...refund, paymentId }, originalMethod),
