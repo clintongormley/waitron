@@ -597,6 +597,17 @@ _Formerly A3, A8 and B6; part of A9._ Detail: [backlog/printers.md](backlog/prin
 - **A4 layouts.** Decide which roll printouts also need A4.
   [Detail](backlog/printers.md#a4-layouts)
 
+- **A2774. A simpler print agent, and four faults in printing (owner, 2027-01-01).** An agent on another computer can't connect; a printer
+  that is off holds up the others; "it printed" is not sent again; a full invoice waits after the clock is put back. Then delete the second
+  secret on each invoice, make an A4 test page an ordinary printout, and remove about 1,000 lines (an estimate from reading).
+  [Design](superpowers/specs/2027-01-01-a2774-simpler-print-agent-design.md)
+
+- **A2775. One set of rules for receipts and full invoices (owner, 2027-01-01; to be traced before a design).** A full invoice has a second record of
+  how it reached the customer, and gives up after one failed connection. A printed receipt has no such record, and tries five times.
+  The owner chose one record and one set of rules: try again when the printer can't be reached, and **print again when the agent says
+  nothing for a minute**, for both. Told that this can print a second original of an invoice, the owner answered "i'm ok with that".
+  When a printer stops halfway, the page said staff decide; confirm that after the trace. Comes after A2774.
+
 - **A4 receipt copies.** When adding A4 receipt printing, have the copy-audit writer require a
   receipt-page job. Test that it accepts a receipt page and refuses an A4 invoice page.
 
