@@ -264,42 +264,44 @@ function calendarDayBox(view: CalendarDayBoxView) {
           >`
         : nothing
     }
-    ${
-      special
-        ? html`<wt-button
-            variant="primary"
-            data-test="special-edit"
-            data-own-click
-            href=${special.href}
-            @click=${followDayLink(special.open)}
-            >${format("day.edit_special", { name: special.name })}</wt-button
-          >`
-        : season
-          ? html`<a
-              class="week-action"
-              data-test="edit-week"
-              data-own-click
-              ?data-primary=${!readOnly}
-              href=${season.href}
-              @click=${followDayLink(season.open)}
-              >${format(readOnly ? "day.view_week" : "day.edit_week", { season: season.name })}</a
+    <div class="button-row">
+      ${
+        addSpecial
+          ? html`<wt-button variant="secondary" data-test="special-add" @click=${addSpecial}
+              >${t("day.make_special")}</wt-button
             >`
           : nothing
-    }
-    ${
-      addSpecial
-        ? html`<wt-button variant="secondary" data-test="special-add" @click=${addSpecial}
-            >${t("day.make_special")}</wt-button
-          >`
-        : nothing
-    }
-    ${
-      openWeek
-        ? html`<wt-button variant="secondary" data-test="open-week" @click=${openWeek}
-            >${t("day.open_week")}</wt-button
-          >`
-        : nothing
-    }
+      }
+      ${
+        openWeek
+          ? html`<wt-button variant="secondary" data-test="open-week" @click=${openWeek}
+              >${t("day.open_week")}</wt-button
+            >`
+          : nothing
+      }
+      ${
+        special
+          ? html`<wt-button
+              variant="primary"
+              data-test="special-edit"
+              data-own-click
+              href=${special.href}
+              @click=${followDayLink(special.open)}
+              >${format("day.edit_special", { name: special.name })}</wt-button
+            >`
+          : season
+            ? html`<a
+                class="week-action"
+                data-test="edit-week"
+                data-own-click
+                ?data-primary=${!readOnly}
+                href=${season.href}
+                @click=${followDayLink(season.open)}
+                >${format(readOnly ? "day.view_week" : "day.edit_week", { season: season.name })}</a
+              >`
+            : nothing
+      }
+    </div>
   </calendar-day-box>`;
 }
 

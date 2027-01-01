@@ -140,7 +140,7 @@ export class CalendarDayBox extends LitElement {
         display: inline-block;
         max-width: 100%;
       }
-      .actions {
+      :not(.sectioned) > .actions {
         display: flex;
         flex-wrap: wrap;
         gap: var(--wt-space-2);
@@ -149,11 +149,7 @@ export class CalendarDayBox extends LitElement {
       .actions[hidden] {
         display: none;
       }
-      .sectioned .actions {
-        row-gap: 0;
-        margin-block-start: 0;
-      }
-      .sectioned .actions ::slotted(*) {
+      .sectioned .actions ::slotted(:not(:empty)) {
         margin-block-start: var(--wt-space-2);
       }
     `,

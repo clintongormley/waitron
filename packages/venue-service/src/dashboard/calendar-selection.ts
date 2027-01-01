@@ -2,7 +2,7 @@ import { currentLocale } from "@waitron/dashboard-kit";
 import { formatDateRange } from "@waitron/shared";
 import { css, html, nothing, type LitElement, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
-import { togglePillTick } from "@waitron/ui";
+import { buttonRowStyles, togglePillTick } from "@waitron/ui";
 import { HOURS_RANGE_MAX_DAYS, type LocalDate } from "../hours-types.js";
 import { addDays } from "../hours-rules.js";
 import { format } from "./hours-view.js";
@@ -12,14 +12,11 @@ import type { OpeningHoursMonth, OpeningHoursYear } from "../opening-hours-calen
 import { t } from "./strings.js";
 
 export const calendarSelectionStyles = css`
+  ${buttonRowStyles}
   .calendar-selection {
     position: sticky;
     inset-block-end: 0;
     z-index: 1;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--wt-space-2);
     margin-block-start: var(--wt-space-2);
     padding: var(--wt-space-3);
     border: var(--wt-field-line-width) solid var(--wt-color-border);
@@ -266,7 +263,7 @@ export function calendarSelection(options: {
   const ranges = runs.map(([from, to]) => formatDateRange(from, to, currentLocale())).join(" · ");
   const summary = done ? ranges.replace(/\s*–\s*/g, "–") : ranges;
   return html`<div
-    class="calendar-selection"
+    class="calendar-selection button-row"
     data-test="selection-bar"
     ?data-mode=${done !== undefined}
     role="region"
