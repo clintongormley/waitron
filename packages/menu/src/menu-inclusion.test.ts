@@ -9,7 +9,20 @@ import { readMenuStructure, requireMenuRoot } from "./menu-structure.js";
 import { addMember, createSectionIn, readSection, removeMember } from "./sections.js";
 import { readMenuHome } from "./menu-home.js";
 import { listContentTranslationGaps } from "./content-languages.js";
-import { loadSectionGraph } from "./section-graph.js";
+import { activePlacements, placesOf, includedMenus } from "./menu-inclusion.js";
+import { loadSectionGraph, placementsByProduct, type SectionGraph } from "./section-graph.js";
+
+function productPlaces(graph: SectionGraph, menuId: string, productId: string) {
+  const paths = placementsByProduct(graph, graph.rootByMenu.get(menuId)!).get(productId)!;
+  return placesOf(
+    graph,
+    includedMenus(graph, menuId),
+    activePlacements(
+      graph,
+      paths.map((path) => path.slice(1)),
+    ),
+  );
+}
 
 const fx = useMenuDb();
 const app = <T>(fn: (tx: Transaction) => Promise<T>) => withTransaction(fx.db, fn);
@@ -104,11 +117,10 @@ describe("menu inclusions and owned sections", () => {
       const own = await createSectionIn(tx, f.ar, { internalName: "Specials" });
       await addMember(tx, own.id, product(lager!));
     });
-    const { includedMenus, placesOf } = await import("./menu-inclusion.js");
     const graph = await app(loadSectionGraph);
     expect(includedMenus(graph, f.a)).toEqual([f.b]);
-    expect(placesOf(graph, f.a, lager!)).toEqual({ own: true, via: [f.b] });
-    expect(placesOf(graph, f.a, merlot!)).toEqual({ own: false, via: [f.b] });
+    expect(productPlaces(graph, f.a, lager!)).toEqual({ own: true, via: [f.b] });
+    expect(productPlaces(graph, f.a, merlot!)).toEqual({ own: false, via: [f.b] });
   });
 
   it("returns section presentation and inclusion choices with root IDs, excluding inactive menus", async () => {
@@ -204,11 +216,16 @@ describe("menu inclusions and owned sections", () => {
     });
     const { sql } = await import("drizzle-orm");
     await fx.db.execute(sql`update menus set active = 0 where id = ${f.c}`);
-    const { includedMenus, placesOf } = await import("./menu-inclusion.js");
     expect(includedMenus(await app(loadSectionGraph), f.b)).toEqual([]);
-    expect(placesOf(await app(loadSectionGraph), f.a, wine.id)).toEqual({ own: false, via: [] });
+    expect(productPlaces(await app(loadSectionGraph), f.a, wine.id)).toEqual({
+      own: false,
+      via: [],
+    });
     await fx.db.execute(sql`update menus set active = 1 where id = ${f.c}`);
-    expect(placesOf(await app(loadSectionGraph), f.a, wine.id)).toEqual({ own: false, via: [f.b] });
+    expect(productPlaces(await app(loadSectionGraph), f.a, wine.id)).toEqual({
+      own: false,
+      via: [f.b],
+    });
   });
   it("refuses a malformed direct member ref with the domain code", async () => {
     const f = await fixture();

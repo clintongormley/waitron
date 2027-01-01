@@ -49,6 +49,7 @@ export interface SectionGraph {
   ownerMenu(sectionId: string): string | null;
   section(sectionId: string): SectionRow | undefined;
   menu(menuId: string): { name: string; active: boolean; kind: MenuKind } | undefined;
+  readonly rootByMenu: ReadonlyMap<string, string>;
   roots(): { menuId: string; sectionId: string }[];
   /** How an include shows its menu; a member with no stored setting is a folder that follows. */
   folder(memberId: string): IncludeFolder;
@@ -92,6 +93,9 @@ export function buildSectionGraph(
   menuRows: readonly { id: string; name: string; active: boolean; kind?: MenuKind }[] = [],
 ): SectionGraph {
   const byMenu = new Map(menuRows.map((row) => [row.id, { ...row, kind: row.kind ?? "menu" }]));
+  const roots = sections
+    .filter((row) => row.role === "menu_root")
+    .map((row) => ({ menuId: row.ownerMenuId, sectionId: row.id }));
   const setMenuRoots = new Map(
     sections
       .filter((row) => row.role === "menu_root" && byMenu.get(row.ownerMenuId)?.kind === "set_menu")
@@ -120,10 +124,8 @@ export function buildSectionGraph(
   return {
     section: (sectionId) => byId.get(sectionId),
     menu: (menuId) => byMenu.get(menuId),
-    roots: () =>
-      sections
-        .filter((row) => row.role === "menu_root")
-        .map((row) => ({ menuId: row.ownerMenuId!, sectionId: row.id })),
+    rootByMenu: new Map(roots.map((root) => [root.menuId, root.sectionId])),
+    roots: () => roots,
     children: (sectionId) =>
       byId.get(sectionId)?.role === "home_layout"
         ? []
@@ -165,24 +167,9 @@ export async function loadSectionGraph(tx: Transaction): Promise<SectionGraph> {
   return buildSectionGraph(sectionRows, memberRows, menuRows);
 }
 
-function childSections(graph: SectionGraph, sectionId: string): string[] {
-  return graph
-    .children(sectionId)
-    .flatMap((member) => (member.ref.kind === "section" ? [member.ref.sectionId] : []));
-}
-
 /** Would `parentId` holding `childId` let a section reach itself? */
 export function wouldCreateCycle(graph: SectionGraph, parentId: string, childId: string): boolean {
-  const seen = new Set<string>();
-  const pending = [childId];
-  while (pending.length > 0) {
-    const current = pending.pop()!;
-    if (current === parentId) return true;
-    if (seen.has(current)) continue;
-    seen.add(current);
-    pending.push(...childSections(graph, current));
-  }
-  return false;
+  return childId === parentId || reachableFrom(graph, childId).sections.has(parentId);
 }
 
 /**

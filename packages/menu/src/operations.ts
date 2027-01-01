@@ -2,7 +2,7 @@ import type { CalendarColour } from "@waitron/shared";
 import { productDeclarationValues } from "./declaration-values.js";
 import { nameOf } from "./section-members.js";
 import { combineOffer } from "./menu-combine.js";
-import { includedMenus, placesOf } from "./menu-inclusion.js";
+import { activePlacements, includedMenus, placesOf } from "./menu-inclusion.js";
 import { readOfferedModifiers } from "./offered-modifiers.js";
 import { readProductModifiers } from "./product-modifiers.js";
 import { and, eq, inArray } from "drizzle-orm";
@@ -83,11 +83,7 @@ import {
   touchSetMenu,
 } from "./set-menus.js";
 import { priceOrNull } from "./offer-price.js";
-import {
-  assertNotOfferedAsExtra,
-  menuVariantsOfItems,
-  parentsWithActiveVariants,
-} from "./variants.js";
+import { assertNotOfferedAsExtra, parentsWithActiveVariants } from "./variants.js";
 import { assertFamilyNamesFree, assertUpdatedNamesFree, readUpdatedName } from "./product-names.js";
 import {
   assignProductUnit,
@@ -557,7 +553,7 @@ export async function listMenuOffers(
 ): Promise<MenuOffer[]> {
   if (menuIds.length === 0) return [];
   const roots = await menuRoots(tx, menuIds);
-  return offersOn(tx, roots, options.graph ?? (await loadSectionGraph(tx)), options);
+  return (await offersOn(tx, roots, options.graph ?? (await loadSectionGraph(tx)), options)).offers;
 }
 
 interface OfferOptions {
@@ -655,18 +651,19 @@ async function offersOn(
   roots: ReadonlyMap<string, string>,
   graph: SectionGraph,
   options: OfferOptions,
-): Promise<MenuOffer[]> {
+) {
   const allRoots = new Map(roots);
   const include = (menuId: string): void => {
     for (const id of includedMenus(graph, menuId)) {
       if (allRoots.has(id)) continue;
-      allRoots.set(id, graph.roots().find((root) => root.menuId === id)!.sectionId);
+      allRoots.set(id, graph.rootByMenu.get(id)!);
       include(id);
     }
   };
   for (const id of roots.keys()) include(id);
   const { rows: offered, placementsOf } = await offerRowsOn(tx, allRoots, graph);
-  if (offered.length === 0) return [];
+  const rowsById = new Map(offered.map((row) => [row.id, row]));
+  if (offered.length === 0) return { offers: [], rowsById };
   const offeredByItem = await readOfferedModifiers(
     tx,
     offered.map((row) => ({ productId: row.productId, menuItemId: row.id })),
@@ -687,7 +684,7 @@ async function offersOn(
       productId: row.productId,
       grossPrice: pricedOnVariants ? null : priceOrNull(row.grossPrice),
       menuName: row.menuName,
-      placements: placementsOf(row),
+      placements: activePlacements(graph, placementsOf(row)),
       name: row.name,
       customerName: row.customerName,
       kitchenName: row.kitchenName,
@@ -704,12 +701,13 @@ async function offersOn(
     if (held !== undefined) return held;
     const result = new Map<string, MenuOffer>();
     byMenu.set(menuId, result);
-    for (const id of includedMenus(graph, menuId)) combine(id);
+    const children = includedMenus(graph, menuId);
+    for (const id of children) combine(id);
     if (!graph.menu(menuId)?.active) return result;
     for (const offer of raw.filter((offer) => offer.menuId === menuId)) {
-      const places = placesOf(graph, menuId, offer.productId);
+      const places = placesOf(graph, children, offer.placements);
       if (!places.own && places.via.length === 0) continue;
-      const row = offered.find((row) => row.id === offer.id)!;
+      const row = rowsById.get(offer.id)!;
       const included = places.via.flatMap((id) => {
         const included = byMenu.get(id)!.get(offer.productId);
         return included === undefined
@@ -735,11 +733,6 @@ async function offersOn(
       });
       result.set(offer.productId, {
         ...offer,
-        placements: offer.placements.filter((path) =>
-          path.every(
-            (id) => graph.role(id) !== "menu_root" || graph.menu(graph.ownerMenu(id)!)?.active,
-          ),
-        ),
         combined,
         unitPrice:
           combined.price.state === "decided"
@@ -766,7 +759,7 @@ async function offersOn(
     return left < right ? -1 : left > right ? 1 : a < b ? -1 : a > b ? 1 : 0;
   }))
     result.push(...combine(id).values());
-  return result;
+  return { offers: result, rowsById };
 }
 
 /**
@@ -778,31 +771,26 @@ export async function menuPrices(tx: Transaction, menuId: string): Promise<MenuP
   const rootSectionId = await requireMenuRoot(tx, menuId);
   const graph = await loadSectionGraph(tx);
   const roots = new Map([[menuId, rootSectionId]]);
-  const combinedOffers = await offersOn(tx, roots, graph, {});
-  const combinedByProduct = new Map(combinedOffers.map((offer) => [offer.productId, offer]));
-  const { rows } = await offerRowsOn(tx, roots, graph);
-  if (rows.length === 0) return [];
-  const variantsByItem = await menuVariantsOfItems(
-    tx,
-    rows.map((row) => row.id),
-  );
-  return rows
-    .filter((row) => combinedByProduct.has(row.productId))
-    .map((row) => {
-      const combinedOffer = combinedByProduct.get(row.productId)!;
-      return {
-        menuItemId: row.id,
-        productId: row.productId,
-        name: row.name,
-        categoryId: row.categoryId,
-        placements: combinedOffer.placements,
-        override: combinedOffer.grossPrice,
-        effectivePrice: combinedOffer.unitPrice,
-        combined: combinedOffer.combined,
-        available: row.available,
-        variants: variantsByItem.get(row.id) ?? [],
-      };
-    });
+  const { offers, rowsById } = await offersOn(tx, roots, graph, {});
+  return offers.map((offer) => {
+    const { categoryId, available } = rowsById.get(offer.id)!;
+    return {
+      menuItemId: offer.id,
+      productId: offer.productId,
+      name: offer.name,
+      categoryId,
+      placements: offer.placements,
+      override: offer.grossPrice,
+      effectivePrice: offer.unitPrice,
+      combined: offer.combined,
+      available,
+      variants: offer.variants.map(({ id, menuPrice, available }) => ({
+        variantId: id,
+        price: menuPrice,
+        available,
+      })),
+    };
+  });
 }
 
 type OfferVariantRow = Omit<MenuOfferVariant, "unitPrice"> & { productPrice: Decimal | null };

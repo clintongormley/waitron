@@ -85,10 +85,10 @@ export async function checkRef(
   if (ref?.kind === "set_menu") {
     if (home) throw new AppError("set_menu.wrong_place", { menuId: ref.menuId });
     const menu = graph.menu(ref.menuId);
-    const root = graph.roots().find(({ menuId }) => menuId === ref.menuId);
+    const root = graph.rootByMenu.get(ref.menuId);
     if (menu?.kind !== "set_menu" || !menu.active || root === undefined)
       throw new AppError("set_menu.not_found", { menuId: ref.menuId });
-    stored = { kind: "section", sectionId: root.sectionId };
+    stored = { kind: "section", sectionId: root };
   } else if (ref?.kind === "section" && typeof ref.sectionId === "string") {
     const role = graph.role(ref.sectionId);
     if (role === undefined)
@@ -165,18 +165,4 @@ export async function insertMember(
     .values({ sectionId, position: at, ...refColumns(stored) })
     .returning();
   return { id: row!.id, position: row!.position, ref };
-}
-
-export async function deleteMember(
-  tx: Transaction,
-  sectionId: string,
-  members: readonly SectionMember<MemberRef | TileRef>[],
-  memberId: string,
-): Promise<void> {
-  heldMember(members, sectionId, memberId);
-  await tx.delete(sectionMembers).where(eq(sectionMembers.id, memberId));
-  await renumber(
-    tx,
-    members.filter((member) => member.id !== memberId),
-  );
 }

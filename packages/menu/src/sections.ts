@@ -24,14 +24,13 @@ import {
 import {
   appendProductMembers,
   checkRef,
-  deleteMember,
   heldMember,
   insertMember,
   membersOf,
   nameOf,
   productsAbsentFromList,
-  renumber,
 } from "./section-members.js";
+import { removeListMembers } from "./menu-removal.js";
 import { onStructureChanged } from "./section-structure.js";
 import { refuseIneligibleSetMenuProducts } from "./set-menus.js";
 import type {
@@ -262,12 +261,7 @@ export async function removeMember(
   sectionId: string,
   memberId: string,
 ): Promise<void> {
-  const graph = await loadSectionGraph(tx);
-  requireWritableList(graph, sectionId);
-  const member = heldMember(graph.children(sectionId), sectionId, memberId);
-  refuseOwnedMember(graph, member);
-  await deleteMember(tx, sectionId, graph.children(sectionId), memberId);
-  await onStructureChanged(tx, menusContaining(graph, sectionId), graph);
+  return removeMembers(tx, [{ listId: sectionId, memberId }]);
 }
 
 /** A member named by the list holding it. */
@@ -292,31 +286,16 @@ function heldMembers(
   });
 }
 
-async function writeStructureChange(
-  tx: Transaction,
-  graph: SectionGraph,
-  lists: Iterable<string>,
-): Promise<void> {
-  const menus = new Set<string>();
-  for (const list of lists) for (const menu of menusContaining(graph, list)) menus.add(menu);
-  await onStructureChanged(tx, [...menus].sort(), graph);
-}
-
 /** Removes members from their lists; naming an owned section refuses the whole request. */
 export async function removeMembers(tx: Transaction, members: readonly MemberAt[]): Promise<void> {
   const graph = await loadSectionGraph(tx);
   const removing = heldMembers(graph, members);
   for (const { member } of removing) refuseOwnedMember(graph, member);
-  const removedIds = new Set(removing.map(({ member }) => member.id));
-  for (const batch of batches([...removedIds]))
-    await tx.delete(sectionMembers).where(inArray(sectionMembers.id, batch));
-  const lists = new Set(removing.map(({ listId }) => listId));
-  for (const listId of lists)
-    await renumber(
-      tx,
-      graph.children(listId).filter((member) => !removedIds.has(member.id)),
-    );
-  await writeStructureChange(tx, graph, lists);
+  await removeListMembers(
+    tx,
+    graph,
+    removing.map(({ listId, member }) => ({ sectionId: listId, id: member.id })),
+  );
 }
 
 function refuseOwnedMember(graph: SectionGraph, member: SectionMember): void {

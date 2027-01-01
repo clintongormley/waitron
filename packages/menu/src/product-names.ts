@@ -1,9 +1,21 @@
-import { and, asc, eq, isNull, notInArray } from "drizzle-orm";
+import { and, asc, eq, isNull, notInArray, inArray } from "drizzle-orm";
 import { products, type Transaction } from "@waitron/db";
 import { AppError } from "@waitron/shared";
 import { firstNewClash, foldName } from "./name-uniqueness.js";
 import { notCustomItem, parentJoin, parentProducts, productWithId } from "./variant-fallback.js";
 import "./errors.js";
+import { batches } from "./batches.js";
+
+export async function productNamesById(tx: Transaction, ids: readonly string[]) {
+  const names = new Map<string, string>();
+  for (const batch of batches(ids))
+    for (const row of await tx
+      .select({ id: products.id, name: products.name })
+      .from(products)
+      .where(inArray(products.id, batch)))
+      names.set(row.id, row.name);
+  return names;
+}
 
 /** A stored product or variant, as the unique-name rule reads it. */
 export interface StoredName {

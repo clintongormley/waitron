@@ -1,3 +1,4 @@
+import { productNamesById } from "./product-names.js";
 import { assertMenuWritable } from "./delete.js";
 import { navigateMenuChanges } from "./menu-navigation.js";
 import { menuContentWarnings } from "./menu-content-warnings.js";
@@ -256,41 +257,10 @@ export async function readLiveDocuments(
   menuIds: readonly string[],
 ): Promise<Map<string, { versionId: string; document: MenuDocument }>> {
   const versions = await liveVersions(tx, menuIds, "metadata");
-  let cache = documentCaches.get(tx);
-  if (cache === undefined) documentCaches.set(tx, (cache = new Map()));
-  const found = new Map<string, MenuDocument>();
-  const missing: string[] = [];
-  const menuOfVersion = new Map(
-    [...versions].map(([menuId, { versionId }]) => [versionId, menuId]),
+  const found = await cachedDocuments(
+    tx,
+    new Map([...versions.values()].map(({ versionId, contentHash }) => [versionId, contentHash])),
   );
-  for (const { versionId, contentHash } of versions.values()) {
-    const kept = cache.get(versionId);
-    if (kept?.contentHash === contentHash) {
-      // A cache hit reuses the frozen document validated on its first read.
-      cache.delete(versionId);
-      cache.set(versionId, kept);
-      found.set(versionId, kept.document);
-    } else missing.push(versionId);
-  }
-  for (const batch of batches(missing))
-    for (const row of await tx
-      .select({
-        id: menuVersions.id,
-        contentHash: menuVersions.contentHash,
-        document: menuVersions.document,
-      })
-      .from(menuVersions)
-      .where(inArray(menuVersions.id, batch))) {
-      requireCurrentFormat(menuOfVersion.get(row.id)!, row.document.format);
-      const document = deepFreeze(row.document);
-      found.set(row.id, document);
-      cache.delete(row.id);
-      cache.set(row.id, { contentHash: row.contentHash, document });
-    }
-  for (const versionId of cache.keys()) {
-    if (cache.size <= CACHED_DOCUMENTS) break;
-    cache.delete(versionId);
-  }
   const live = new Map<string, { versionId: string; document: MenuDocument }>();
   for (const [menuId, { versionId }] of versions) {
     const document = found.get(versionId)!;
@@ -327,14 +297,19 @@ export async function readRecordedDocuments(
   tx: Transaction,
   versionIds: readonly string[],
 ): Promise<Map<string, MenuDocument>> {
+  return cachedDocuments(tx, new Map(versionIds.map((id) => [id, undefined])));
+}
+
+async function cachedDocuments(tx: Transaction, versions: ReadonlyMap<string, string | undefined>) {
   let cache = documentCaches.get(tx);
   if (cache === undefined) documentCaches.set(tx, (cache = new Map()));
   const documents = new Map<string, MenuDocument>();
   const missing: string[] = [];
   // menu_versions is append-only, so a validated cached version can be reused as recorded.
-  for (const versionId of new Set(versionIds)) {
+  for (const [versionId, hash] of versions) {
     const kept = cache.get(versionId);
-    if (kept === undefined) missing.push(versionId);
+    if (kept === undefined || (hash !== undefined && kept.contentHash !== hash))
+      missing.push(versionId);
     else {
       cache.delete(versionId);
       cache.set(versionId, kept);
@@ -355,6 +330,7 @@ export async function readRecordedDocuments(
       requireCurrentFormat(row.menuId, row.document.format);
       const document = deepFreeze(row.document);
       documents.set(row.id, document);
+      cache.delete(row.id);
       cache.set(row.id, { contentHash: row.contentHash, document });
     }
   }
@@ -601,13 +577,7 @@ async function shortcutWarnings(
   sectionNames: ReadonlyMap<string, string>,
 ): Promise<{ kind: "shortcut_missing"; name: string }[]> {
   const productIds = omitted.flatMap(({ ref }) => (ref.kind === "product" ? [ref.productId] : []));
-  const productNames = new Map<string, string>();
-  for (const batch of batches(productIds))
-    for (const row of await tx
-      .select({ id: products.id, name: products.name })
-      .from(products)
-      .where(inArray(products.id, batch)))
-      productNames.set(row.id, row.name);
+  const productNames = await productNamesById(tx, productIds);
   return omitted.map(({ ref }) => ({
     kind: "shortcut_missing",
     name:
