@@ -862,8 +862,8 @@ describe("till-app: a reader refused at Take payment, and a printer that has gon
   }
   const field = (el: TillApp, name: string) =>
     row(el).shadowRoot!.querySelector<WtCombobox>(`wt-combobox[name="${name}"]`)!;
-  const printerWarning = (el: TillApp) =>
-    row(el).shadowRoot!.querySelector("[data-pay-printer-warning]")?.textContent!.trim();
+  const printerCrossedOut = (el: TillApp) =>
+    deviceSheet(el)!.shadowRoot!.querySelector("[data-printer-off]") !== null;
   const bottom = (el: TillApp) =>
     sheet(el)!.shadowRoot!.querySelector<HTMLElement & { error: string }>("wt-form-actions")!.error;
   const shownText = (root: ParentNode): string =>
@@ -1100,10 +1100,7 @@ describe("till-app: a reader refused at Take payment, and a printer that has gon
       expect(currentLocale()).toBe("es-ES");
       expect(devicesOpen(el)).toBe(refused);
       if (refused) expect(field(el, "cardReaderId").error).toBe(t("bill_pay.reader_not_held"));
-      else
-        expect(printerWarning(el)).toBe(
-          t("pay_equipment.printer_switched_off").replace("{item}", "Barra"),
-        );
+      else expect(printerCrossedOut(el)).toBe(true);
       const panel = dialog(el)!
         .shadowRoot!.querySelector("wt-dialog")!
         .shadowRoot!.querySelector<HTMLElement>("dialog")!;
@@ -1662,8 +1659,6 @@ describe("till-app: a reader refused at Take payment, and a printer that has gon
             chosen: null,
             default: UNAVAILABLE_BAR_PRINTER,
           };
-    const switchedOffLine = (): string =>
-      t("pay_equipment.printer_switched_off").replace("{item}", "Barra");
 
     async function onForm(receipt: RoleEquipment) {
       const { el } = await mountApp(
@@ -1684,26 +1679,17 @@ describe("till-app: a reader refused at Take payment, and a printer that has gon
     }
 
     it.each([
-      ["chosen and switched off", off("item"), switchedOffLine],
-      ["the default, switched off", off("default"), switchedOffLine],
-      [
-        "listed with none set",
-        roleOf("receipt", null, [BAR_PRINTER, TERRACE_PRINTER]),
-        (): undefined => undefined,
-      ],
+      ["chosen and unavailable", off("item")],
+      ["the default, unavailable", off("default")],
+      ["listed with none set", roleOf("receipt", null, [BAR_PRINTER, TERRACE_PRINTER])],
     ] as const)(
-      "a printer %s marks the device button and warns in the picker only if switched off; Charge stays enabled and the card is sent",
-      async (_how, receipt, warning) => {
+      "a printer %s crosses out the device button's printer; Charge stays enabled and the card is sent",
+      async (_how, receipt) => {
         const el = await onForm(receipt);
 
         expect(deviceSheetOpen(el)).toBe(false);
-        expect(
-          deviceSheet(el)!.shadowRoot!.querySelector(
-            _how === "listed with none set" ? "[data-printer-off]" : "[data-device-sheet-badge]",
-          ),
-        ).not.toBeNull();
+        expect(printerCrossedOut(el)).toBe(true);
         expect(field(el, "receiptPrinterId").value).toBe("");
-        expect(printerWarning(el)).toBe(warning());
         expect(continueDisabled(el)).toBe(false);
         await takeCard(el);
       },
@@ -1721,7 +1707,7 @@ describe("till-app: a reader refused at Take payment, and a printer that has gon
       expect(deviceSheet(el)).not.toBeNull();
       expect(deviceSheetOpen(el)).toBe(false);
       expect(field(el, "receiptPrinterId").value).toBe(TERRACE_PRINTER.id);
-      expect(printerWarning(el)).toBeUndefined();
+      expect(printerCrossedOut(el)).toBe(false);
       await takeCard(el);
     });
 
@@ -1731,11 +1717,11 @@ describe("till-app: a reader refused at Take payment, and a printer that has gon
       expect(deviceSheet(el)).not.toBeNull();
       expect(deviceSheetOpen(el)).toBe(false);
       expect(field(el, "receiptPrinterId")).toBeNull();
-      expect(printerWarning(el)).toBeUndefined();
+      expect(printerCrossedOut(el)).toBe(true);
       await takeCard(el);
     });
 
-    it("the presented sheet shows the switched-off printer's warning and still takes the card", async () => {
+    it("the presented sheet crosses out an unavailable printer and still takes the card", async () => {
       const pay = vi
         .fn()
         .mockResolvedValue({ outcome: "captured", ticket: invoiceOf("120.00", "F2") });
@@ -1753,9 +1739,9 @@ describe("till-app: a reader refused at Take payment, and a printer that has gon
       await settled(el);
 
       expect(devicesOpen(el)).toBe(false);
-      expect(deviceSheet(el)!.badge).toBe(true);
+      expect(deviceSheet(el)!.noPrinter).toBe(true);
       const equipment = await openDeviceSheet(el);
-      expect(printerWarning(el)).toBe(switchedOffLine());
+      expect(field(el, "receiptPrinterId").value).toBe("");
       equipment.hide();
       await expect.poll(() => devicesOpen(el)).toBe(false);
       const take = presented(el)!.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(

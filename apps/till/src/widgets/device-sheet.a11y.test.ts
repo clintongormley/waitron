@@ -79,13 +79,13 @@ describe.each(["light", "dark"] as const)("till-device-sheet a11y (%s theme)", (
     const { el, host } = await opened(theme, {
       equipment: equipmentWith(R2, OFF),
       capabilities: [...CARD_AND_RECEIPT, "open-cash-drawer"],
-      badge: true,
+      noPrinter: true,
     });
     el.equipment = equipmentWith(R4, OFF);
     el.notice = { message: "Picked up Reader 4", tone: "info" };
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector<WtCombobox>('[name="cardReaderId"]')!.highlight).toBe(true);
-    expect(el.shadowRoot!.querySelector("[data-pay-printer-warning]")).not.toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-printer-off]")).not.toBeNull();
     await expectNoA11yViolations(host);
   });
 

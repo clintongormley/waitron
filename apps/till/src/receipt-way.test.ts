@@ -125,17 +125,20 @@ it("says neither way is available and still lets staff take cash", async () => {
   await expect.poll(() => root.querySelector("[data-cash-pay]")).not.toBeNull();
 });
 
-it.each([true, false])(
-  "keeps the assigned printer (available %s) without asking",
-  async (available) => {
-    const root = await pay({
-      equipment: { roles: [roleOf("receipt", { ...BAR_PRINTER, available }, [])] },
-    });
-    expect(root.querySelector(ways)).toBeNull();
-    expect(address(root)).toBeNull();
-    expect(invoice(root)).toBeTruthy();
-  },
-);
+it("keeps the assigned printer without asking", async () => {
+  const root = await pay({ equipment: { roles: [roleOf("receipt", BAR_PRINTER, [])] } });
+  expect(root.querySelector(ways)).toBeNull();
+  expect(address(root)).toBeNull();
+  expect(invoice(root)).toBeTruthy();
+});
+
+it("asks as with no printer when the assigned one is unavailable", async () => {
+  const off = { ...BAR_PRINTER, available: false };
+  const root = await pay({ equipment: { roles: [roleOf("receipt", off, [])] } });
+  expect(root.querySelector(ways)).not.toBeNull();
+  expect(address(root)).toBeNull();
+  expect(invoice(root)).toBeTruthy();
+});
 
 it.each(["sent", "lost", "refused", "print", "final amount"])(
   "uses the receipt choice after Cash before Paid reads delivery, outside the payment (%s)",

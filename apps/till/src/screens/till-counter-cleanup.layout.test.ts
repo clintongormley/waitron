@@ -255,10 +255,7 @@ for (const kind of ["counter", "table"] as const) {
     };
     for (const [equipment, expected] of [
       [null, "No receipt printer"],
-      [
-        { id: "receipt", name: "Front printer", available: false },
-        "Receipt printer unavailable: Front printer",
-      ],
+      [{ id: "receipt", name: "Front printer", available: false }, "No receipt printer"],
     ] as const) {
       screen.receiptEquipment = equipment;
       await el.updateComplete;

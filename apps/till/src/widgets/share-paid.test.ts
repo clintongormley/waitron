@@ -169,9 +169,9 @@ describe("sharePaidScreen", () => {
       "Separate receipt not printed: no receipt printer is assigned to this device",
     ],
     [
-      "its receipt printer switched off",
+      "its receipt printer unavailable",
       printers(false),
-      "Separate receipt not printed: Bar is switched off",
+      "Separate receipt not printed: no receipt printer is assigned to this device",
     ],
   ])("says where an own receipt went on a device with %s", (_, equipment, line) => {
     expect(shown({ ownReceipt: true, equipment }).receiptLine).toBe(line);
@@ -181,7 +181,7 @@ describe("sharePaidScreen", () => {
     const pending = { ownReceipt: true, taken: { pending: "24.44" } };
     expect(shown(pending).receiptLine).toBe("Separate receipt prints when the card goes through");
     expect(shown({ ...pending, equipment: printers(false) }).receiptLine).toBe(
-      "Separate receipt not printed: Bar is switched off",
+      "Separate receipt not printed: no receipt printer is assigned to this device",
     );
   });
 
@@ -220,7 +220,6 @@ describe("sharePaidScreen", () => {
   });
 
   const notPrinted = "Separate invoice not printed: no receipt printer is assigned to this device";
-  const barOff = "Separate invoice not printed: Bar is switched off";
   const onBar = { by: "print", printer: "Bar", printerId: BAR_PRINTER.id } as const;
   it.each([
     [
@@ -229,9 +228,14 @@ describe("sharePaidScreen", () => {
       null,
       "Separate invoice sent to Bar",
     ],
-    ["no saved delivery, its receipt printer off", printers(false), null, barOff],
+    ["no saved delivery, its receipt printer unavailable", printers(false), null, notPrinted],
     ["no saved delivery, no receipt printer", printers(null), null, notPrinted],
-    ["the bill's delivery on its receipt printer, switched off", printers(false), onBar, barOff],
+    [
+      "the bill's delivery on its receipt printer, unavailable",
+      printers(false),
+      onBar,
+      "Separate invoice goes to Bar",
+    ],
     [
       "the bill's delivery on its receipt printer, switched on",
       printers(true),
@@ -252,7 +256,7 @@ describe("sharePaidScreen", () => {
     expect(shown(pending).receiptLine).toBe("Separate invoice is sent when the card goes through");
     setLocale("es");
     expect(shown({ ownReceipt: true, equipment: printers(false), invoice }).receiptLine).toBe(
-      fill(es["paid.own_invoice_printer_off"], { printer: "Bar" }),
+      es["paid.own_invoice_no_printer"],
     );
   });
 

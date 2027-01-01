@@ -121,7 +121,7 @@ describe("till-device-sheet", () => {
       const { el } = await mountSheet();
       const trigger = sheet(el).shadowRoot!.querySelector("button[part=trigger]")!;
       expect(trigger.getAttribute("aria-label")).toBe(label);
-      el.badge = true;
+      el.noPrinter = true;
       await el.updateComplete;
       await sheet(el).updateComplete;
       expect(trigger.getAttribute("aria-label")).toBe(warning);
@@ -615,11 +615,14 @@ describe("till-device-sheet", () => {
   });
 
   it("shows a reader refusal under Card reader, and a printer problem on the button", async () => {
-    const { el } = await mountSheet({ errors: { card_terminal: "Take it first" }, badge: true });
+    const { el } = await mountSheet({
+      errors: { card_terminal: "Take it first" },
+      noPrinter: true,
+    });
 
     expect(box(el, "cardReaderId").error).toBe("Take it first");
     expect(box(el, "receiptPrinterId").error).toBe("");
-    expect(sheet(el).querySelector('[slot="badge"]')).not.toBeNull();
+    expect(sheet(el).querySelector("[data-printer-off]")).not.toBeNull();
   });
 
   it("keeps a reader refusal on screen when the reader list comes back empty", async () => {
@@ -741,16 +744,9 @@ describe("till-device-sheet: the Invoice printer row", () => {
     expect(el.shadowRoot!.querySelector("[data-pay-note=invoice]")).not.toBeNull();
   });
 
-  it("shows its refusal under it, and the switched-off warning only when it names the receipt printer", async () => {
-    const off = equipmentItem("p1", "Bar", { available: false });
-    const switchedOff = { ...equipment(), roles: [roleOf("receipt", off, [off])] };
-    const { el } = await mountInvoice({ equipment: switchedOff, errors: { invoice: "Gone" } });
+  it("shows its refusal under it", async () => {
+    const { el } = await mountInvoice({ errors: { invoice: "Gone" } });
     expect(box(el, "invoicePrinterId").error).toBe("Gone");
-    const warning = () => el.shadowRoot!.querySelector("[data-pay-printer-warning]");
-    expect(warning()).toBeNull();
-    el.invoicePrinter = listed("Bar");
-    await el.updateComplete;
-    expect(warning()).not.toBeNull();
   });
 
   async function openInvoiceList(el: TillDeviceSheet) {
