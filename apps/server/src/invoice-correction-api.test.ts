@@ -1801,6 +1801,10 @@ describe("the corrective invoice's paper", () => {
       const reprinted = await send(venue.app, venue.cookie, "POST", reprint, {});
       expect(reprinted.status, JSON.stringify(reprinted.json)).toBe(200);
     });
+    expect(await alertsOf(venue, correctiveSaleId)).toEqual([]);
+    venue.db.run(sql`update print_jobs set status = 'failed', attempts = ${MAX_DELIVERY_ATTEMPTS},
+      last_error = 'refused', claimed_at = ${new Date().toISOString()}
+      where sale_id = ${correctiveSaleId}`);
     expect(await alertsOf(venue, correctiveSaleId)).toEqual(["failed"]);
     venue.db.run(sql`update print_jobs set status = 'done' where sale_id = ${correctiveSaleId}`);
     expect(await alertsOf(venue, correctiveSaleId)).toEqual([]);
