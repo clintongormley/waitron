@@ -241,20 +241,10 @@ export class ServersScreen extends LitElement {
         font-size: var(--wt-font-size-lg);
         color: var(--wt-color-text);
       }
-      .join-row {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: var(--wt-space-2) var(--wt-space-3);
-      }
-      .join-row > * {
-        flex-grow: 1;
-      }
       .join-details {
         display: flex;
         flex-direction: column;
         gap: var(--wt-space-1);
-        flex-grow: 9999;
         overflow-wrap: anywhere;
       }
       .join-asking {
@@ -615,7 +605,7 @@ export class ServersScreen extends LitElement {
           const asking = fill("servers.join_asking", { address: request.address });
           return html`<li data-test="join-row-${request.id}">
             <wt-card>
-              <div class="join-row">
+              <div class="with-button-row">
                 <div class="join-details">
                   <span class="join-asking">${asking}</span>
                   <span class="join-meta">${formatRecentMinute(request.askedAt)}</span>

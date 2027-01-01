@@ -3674,6 +3674,10 @@ children. A single button stays at the start. With two or more, the last takes t
 even when it wraps. Put Back, Cancel or Stop first, then any Delete, then the main action.
 Keep messages outside the row so the last child is a button.
 
+To put actions beside a heading, give their parent the class `with-button-row`. Put the
+heading first and the `button-row` second. The buttons stay together at the right until
+the row wraps below the heading, where it fills the line.
+
 ### One action per row or card — matching what it actually opens
 
 Which action a card or a row gets, and where it stands, is in
