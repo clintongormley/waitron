@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
+import { contributedImages } from "../test/contributed-images.js";
 import { contentSuggestions, optionLabels, optionLists, products } from "@waitron/db";
 import { deactivateProduct } from "./operations.js";
 import { writeContentLanguages } from "./content-languages.js";
@@ -891,5 +892,91 @@ it("counts offered items once across languages while a new job runs", async () =
     state: "running",
     waiting: 3,
     waitingByLanguage: { ca: 1, es: 2, en: 3 },
+  });
+});
+
+describe("suggestions for names another module contributes", () => {
+  const TERRACE = { ca: "CLIENT-CA Terrassa", en: "CLIENT-EN Terrrace" };
+  const TOO_LONG = "x".repeat(201);
+  /** Accepts a set of names with a main-language one and none past 200 characters, as the media
+   * module does. */
+  const images = contributedImages(
+    () => sql`select 'beach' as id, 'STAFF Beach' as name, null as names
+      union all select 'terrace', 'STAFF Terrace', ${JSON.stringify(TERRACE)}`,
+    {
+      acceptsSuggestion: (names, config) =>
+        !!names[config.defaultLanguage] && Object.values(names).every((name) => name.length <= 200),
+    },
+  );
+  const withImages = { ...context, contributions: [images] };
+
+  async function suggest(
+    rows: {
+      id: string;
+      language: string;
+      text?: string;
+      fix?: { wrong: string; right: string };
+    }[],
+  ) {
+    await seedSuggestionVenue(suite.db);
+    return app(async (tx) => {
+      const { cells } = await resolveTranslationCells(
+        tx,
+        rows.map(({ id, language }) => ({ kind: "image", id, language, field: "name" })),
+        withImages,
+      );
+      await tx.insert(contentSuggestions).values(
+        rows.map(({ id, language, text, fix }, i) => ({
+          kind: "image" as const,
+          itemId: id,
+          language,
+          text: text ?? null,
+          // A correction is stored without the staff name and source language a new name carries.
+          expected: fix ? cells[i]!.expected : suggestionEvidence(cells[i]!, "ca"),
+          ...(fix ? { fixField: language, fixWrong: fix.wrong, fixRight: fix.right } : {}),
+        })),
+      );
+      const { suggestions } = await listContentSuggestions(tx, {}, withImages);
+      return suggestions.map(({ itemId, language, offered }) => [itemId, language, offered]);
+    });
+  }
+
+  it("does not offer a name the module would refuse to save", async () => {
+    expect(
+      await suggest([
+        { id: "beach", language: "ca", text: "CLIENT-CA Platja" },
+        { id: "beach", language: "es", text: TOO_LONG },
+      ]),
+    ).toEqual([
+      ["beach", "ca", true],
+      ["beach", "es", false],
+    ]);
+  });
+
+  it("offers another language's name beside the main name offered with it, and not without it", async () => {
+    expect(
+      await suggest([
+        { id: "beach", language: "ca", text: "CLIENT-CA Platja" },
+        { id: "beach", language: "en", text: "CLIENT-EN Beach" },
+      ]),
+    ).toEqual([
+      ["beach", "ca", true],
+      ["beach", "en", true],
+    ]);
+    await app((tx) => tx.delete(contentSuggestions).where(eq(contentSuggestions.language, "ca")));
+    const { suggestions } = await app((tx) => listContentSuggestions(tx, {}, withImages));
+    expect(suggestions).toMatchObject([{ itemId: "beach", language: "en", offered: false }]);
+  });
+
+  it("offers a spelling correction only when the module accepts the corrected name", async () => {
+    expect(
+      await suggest([
+        { id: "terrace", language: "ca", fix: { wrong: TERRACE.ca, right: TOO_LONG } },
+        { id: "terrace", language: "en", fix: { wrong: TERRACE.en, right: "CLIENT-EN Terrace" } },
+      ]),
+    ).toEqual([
+      ["terrace", "ca", false],
+      ["terrace", "en", true],
+    ]);
   });
 });

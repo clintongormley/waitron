@@ -167,19 +167,6 @@ export async function insertMember(
   return { id: row!.id, position: row!.position, ref };
 }
 
-/** Fills a new, empty list with the refs given, at positions 0..n-1. */
-export async function writeMembers(
-  tx: Transaction,
-  sectionId: string,
-  refs: readonly ShortcutRef[],
-): Promise<void> {
-  let position = 0;
-  for (const batch of batches(refs))
-    await tx
-      .insert(sectionMembers)
-      .values(batch.map((ref) => ({ sectionId, position: position++, ...refColumns(ref) })));
-}
-
 export async function deleteMember(
   tx: Transaction,
   sectionId: string,

@@ -17,7 +17,7 @@ import {
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedTaxpayer, seedVenueSettings } from "@waitron/db/testing/seed.js";
 import type { ContentLanguages } from "@waitron/shared";
-import type { ContentTranslationContribution } from "@waitron/module";
+import { contributedImages } from "../test/contributed-images.js";
 import {
   listContentTranslationGaps,
   readContentLanguages,
@@ -597,20 +597,13 @@ describe("the missing-translations report", () => {
 });
 
 describe("another module's contributed names", () => {
-  function images(seen: string[]): ContentTranslationContribution {
-    return {
-      kind: "image",
-      permission: "menu.manage",
-      href: "/images",
-      candidates(mainLanguage) {
-        seen.push(mainLanguage);
-        return sql`select 'image-terrace' as id, 'Terrace photo' as name,
-            '{"es":"CLIENT-ES Terraza","ca":"CLIENT-CA Terrassa"}' as names
-          union all select 'image-bar', 'Bar photo', null`;
-      },
-      writeNames: async () => {},
-    };
-  }
+  const images = (seen: string[]) =>
+    contributedImages((mainLanguage) => {
+      seen.push(mainLanguage);
+      return sql`select 'image-terrace' as id, 'Terrace photo' as name,
+          '{"es":"CLIENT-ES Terraza","ca":"CLIENT-CA Terrassa"}' as names
+        union all select 'image-bar', 'Bar photo', null`;
+    });
 
   it("lists a contributed image missing a language, named by its main-language name", async () => {
     await seedTaxpayer(suite.db);

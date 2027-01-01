@@ -18,8 +18,10 @@ import { requireMenuRoot } from "./menu-structure.js";
 import { resolveTranslationTargets } from "./content-translation-targets.js";
 import { writeContentLanguages } from "./content-languages.js";
 import { listTranslationGapCounts } from "./content-translation-report.js";
-import { listTranslationItems } from "./content-translation-pages.js";
-import type { TranslationQuery } from "./content-translation-types.js";
+import { listTranslationItems, listTranslationReferences } from "./content-translation-pages.js";
+import { resolveTranslationCells } from "./content-translation-cells.js";
+import type { TranslationQuery, TranslationReferenceQuery } from "./content-translation-types.js";
+import { suggestionEvidence } from "../test/suggestion-fixture.js";
 
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
 beforeEach(() => seedVenueSettings(suite.db));
@@ -573,6 +575,97 @@ describe("multilingual item pages", () => {
     ).rejects.toMatchObject({
       code: "content.translation_stale",
       params: { scope: "configuration" },
+    });
+  });
+});
+
+describe("the list behind reviewing one item at a time", () => {
+  /** Soup, Stew and the dinner menu lack English and Catalan, Tea lacks only Catalan, and Bread and
+   * the other menu lack nothing. */
+  async function venue(tx: Transaction) {
+    const { product: bread, menu } = await fixture(tx);
+    const root = await requireMenuRoot(tx, menu);
+    const add = async (label: string, customerName: Record<string, string>) =>
+      (
+        await createProduct(tx, {
+          categoryId: null,
+          name: `STAFF ${label}`,
+          kitchenName: `KITCHEN ${label}`,
+          customerName,
+          unitPrice: "3.00",
+          pricingUnit: "each",
+        })
+      ).id;
+    const soup = await add("Soup", { es: "CLIENT ES soup" });
+    const stew = await add("Stew", { es: "CLIENT ES stew" });
+    const tea = await add("Tea", { es: "CLIENT ES tea", en: "CLIENT Tea" });
+    const evening = await createMenu(tx, {
+      name: "STAFF Dinner",
+      names: { es: "CLIENT ES dinner" },
+    });
+    const dinner = await requireMenuRoot(tx, evening.id);
+    return { bread, root, soup, stew, tea, dinner };
+  }
+  const kinds = ["product", "menu"] as const;
+  const list = (tx: Transaction, show: TranslationReferenceQuery["show"], ...languages: string[]) =>
+    listTranslationReferences(tx, { show, languages }, context, kinds);
+  const dishes = (...ids: string[]) => ids.sort().map((id) => ({ kind: "product", id }));
+
+  it("lists every item, or only those missing a name in a chosen language", async () => {
+    await seedTaxpayer(suite.db);
+    await withTransaction(suite.db, async (tx) => {
+      const { bread, root, soup, stew, tea, dinner } = await venue(tx);
+      const menu = { kind: "menu", id: dinner };
+      expect(await list(tx, "everything", "en")).toEqual([
+        ...dishes(bread, soup, stew, tea),
+        ...[root, dinner].sort().map((id) => ({ kind: "menu", id })),
+      ]);
+      expect(await list(tx, "missing", "en")).toEqual([...dishes(soup, stew), menu]);
+      expect(await list(tx, "missing", "en", "ca")).toEqual([...dishes(soup, stew, tea), menu]);
+    });
+  });
+
+  it("lists for review only items with a suggestion offered in a chosen language, in the list's order", async () => {
+    await seedTaxpayer(suite.db);
+    await withTransaction(suite.db, async (tx) => {
+      const { bread, soup, stew, tea, dinner } = await venue(tx);
+      const menu = { kind: "menu", id: dinner } as const;
+      const suggested = [
+        { ...menu, language: "en" },
+        { kind: "product", id: stew, language: "en" },
+        { kind: "product", id: soup, language: "en" },
+        { kind: "product", id: tea, language: "ca" },
+        // Bread already has an English name, so this one is not offered.
+        { kind: "product", id: bread, language: "en" },
+      ] as const;
+      const { cells } = await resolveTranslationCells(
+        tx,
+        suggested.map((cell) => ({ ...cell, field: "name" as const })),
+        context,
+      );
+      await tx.insert(contentSuggestions).values(
+        cells.map((cell) => ({
+          kind: cell.kind,
+          itemId: cell.id,
+          language: cell.language,
+          text: "CLIENT suggested",
+          expected: suggestionEvidence(cell, "es"),
+        })),
+      );
+      expect(await list(tx, "review", "en")).toEqual([...dishes(soup, stew), menu]);
+      expect(await list(tx, "review", "ca")).toEqual(dishes(tea));
+    });
+  });
+
+  it.each([
+    ["an unknown choice", "other" as "review", "en"],
+    ["a language that is not enabled", "everything", "fr"],
+  ] as const)("refuses %s", async (_name, show, language) => {
+    await withTransaction(suite.db, async (tx) => {
+      await writeContentLanguages(tx, { defaultLanguage: "es", languages: ["es", "en"] });
+      await expect(list(tx, show, language)).rejects.toMatchObject({
+        code: "content.translation_invalid",
+      });
     });
   });
 });
