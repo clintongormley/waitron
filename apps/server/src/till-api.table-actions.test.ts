@@ -1564,7 +1564,7 @@ describe("A803 race replay: through the route", () => {
       expect(counts()).toEqual({
         parties: before.parties + 1,
         bills: before.bills + (winner === "loose" ? 1 : 0),
-        notices: before.notices + 1,
+        notices: before.notices + 2,
         events: before.events + 1,
       });
       expect(partyRow(anna.partyId)).toEqual({
