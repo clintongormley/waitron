@@ -159,6 +159,8 @@ it("keeps a corrected overnight finish with its clock-in across a month boundary
     ],
     reason: "Missed night shift",
   });
+  expect((await day("2026-01-31")).items).toHaveLength(1);
+  expect(await day("2026-02-01")).toMatchObject({ items: [], record: { entries: [] } });
   await send({ action: "approve", itemId: request.commandId }, manager, manager);
   const worked = await day("2026-01-31");
   expect(worked.record.sessions.map((s) => s.workedMinutes)).toEqual([360]);

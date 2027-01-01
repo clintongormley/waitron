@@ -1906,6 +1906,9 @@ it.each([
       await send(await command({ action: "approve", itemId: prior.entryIds[0]! }), manager);
     const day = await workDay();
     expect(day.record.sessions.map((s) => s.workedMinutes)).toEqual([minutes]);
+    expect(day.record.entries.filter((row) => row.effective)).toHaveLength(2);
+    expect(day.items.map((item) => item.id)).toContain(value.commandId);
+    expect(await workDay("2026-01-06")).toMatchObject({ items: [], record: { entries: [] } });
     expect(day.approval?.status).toBe(pending ? "approved" : "pending");
     const history = await readRecordedEntries(suite.db, { personId });
     expect(history).toEqual(expect.arrayContaining(requests));
