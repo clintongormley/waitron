@@ -17,7 +17,11 @@ import type {
   TranslationReferenceQuery,
   TranslationRef,
 } from "@waitron/menu/src/content-translation-types.js";
-import { requireTranslationPermission, translationKindsFor } from "./menu-api-deps.js";
+import {
+  permissionFor,
+  requireTranslationPermission,
+  translationKindsFor,
+} from "./menu-api-deps.js";
 import type { Logger } from "./logger.js";
 import "@waitron/menu/src/errors.js";
 
@@ -25,6 +29,7 @@ export type GatedWork = <T>(
   c: Context,
   sessionId: string,
   fn: (tx: Transaction, personId: string, authority: PersonAuthority) => Promise<T>,
+  permission?: string,
 ) => Promise<T>;
 
 const run = createErrorBoundary(
@@ -167,19 +172,33 @@ export function mountContentTranslationsApi(
       );
     }),
   );
+  function readTargets<T>(
+    c: Context,
+    session: string,
+    targets: readonly { kind: unknown }[],
+    read: (tx: Transaction, authority: PersonAuthority) => Promise<T>,
+  ) {
+    const [first, ...rest] = targets;
+    return gated(
+      c,
+      session,
+      (tx, _personId, authority) => {
+        requireTranslationPermission(
+          authority,
+          context,
+          rest.map(({ kind }) => kind),
+        );
+        return read(tx, authority);
+      },
+      permissionFor(context, first?.kind),
+    );
+  }
   app.get(`${path}/cells`, (c) =>
     run(c, log, async () => {
       const session = requireManagementSession(c);
       const input = cells(c);
       return c.json(
-        await gated(c, session, (tx, _personId, authority) => {
-          requireTranslationPermission(
-            authority,
-            context,
-            input.map(({ kind }) => kind),
-          );
-          return resolveTranslationCells(tx, input, context);
-        }),
+        await readTargets(c, session, input, (tx) => resolveTranslationCells(tx, input, context)),
       );
     }),
   );
@@ -187,13 +206,10 @@ export function mountContentTranslationsApi(
     run(c, log, async () => {
       const session = requireManagementSession(c);
       const input = query(c);
+      const targets = "targets" in input ? input.targets : [];
       return c.json(
-        await gated(c, session, async (tx, _personId, authority) => {
-          requireTranslationPermission(
-            authority,
-            context,
-            "targets" in input ? input.targets.map(({ kind }) => kind) : [input.kind],
-          );
+        await readTargets(c, session, targets, async (tx, authority) => {
+          if (!("targets" in input)) requireTranslationPermission(authority, context, [input.kind]);
           const kinds = translationKindsFor(authority, context);
           return { ...(await listTranslationItems(tx, input, context, kinds)), kinds };
         }),

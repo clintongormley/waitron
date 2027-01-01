@@ -31,7 +31,7 @@ import {
   withPassiveManagementRead,
 } from "@waitron/identity";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
-import { HARDWARE_UNITS } from "@waitron/shared";
+import { HARDWARE_UNITS, TRANSLATION_GAP_KINDS } from "@waitron/shared";
 import { readImage, uploadImage } from "@waitron/media";
 import { samplePreparedImage } from "@waitron/media/testing/sample-image.js";
 import {
@@ -284,6 +284,52 @@ it("reports the language of an image name that is too long in a mixed-language s
   });
 });
 
+it("reads course and reason targets and cells with form access alone, keeping menu reads and writes gated", async () => {
+  await suite.db.insert(kitchenCourses).values({ id: "first", name: "First course" });
+  await suite.db.insert(adjustmentReasons).values({
+    id: "broken",
+    name: "Broken",
+    names: { es: "Broken" },
+    kind: "void",
+    actions: ["cancel"],
+    position: 0,
+  });
+  const targets = [
+    { kind: "course", id: "first" },
+    { kind: "adjustment_reason", id: "broken" },
+  ] as const;
+  const draft = await batch([...targets]);
+  await app((tx) => removeBuiltInPermissionForTest(tx, "manager", "menu.manage"));
+  for (const { kind, id } of targets) {
+    const query = "?language=en&target=" + kind + ":" + id;
+    const result = await page(query);
+    expect(result.rows).toMatchObject([{ kind, id }]);
+    expect(result.kinds).not.toContain("product");
+    const cells = new URLSearchParams({ cell: JSON.stringify([kind, id, "en", "name"]) });
+    const response = await send("GET", undefined, managerCookie, path + "/cells?" + cells);
+    expect(await response.json()).toMatchObject({ cells: [{ kind, id }] });
+  }
+  for (const kind of TRANSLATION_GAP_KINDS) {
+    if (kind === "course" || kind === "adjustment_reason") continue;
+    const target = `&target=${kind}:other`;
+    const cell = new URLSearchParams({ cell: JSON.stringify([kind, "other", "en", "name"]) });
+    const course = new URLSearchParams({ cell: JSON.stringify(["course", "first", "en", "name"]) });
+    for (const suffix of [
+      "?language=en" + target,
+      "?language=en&target=course:first" + target,
+      "/cells?" + cell,
+      `/cells?${course}&${cell}`,
+    ])
+      await error(
+        await send("GET", undefined, managerCookie, path + suffix),
+        403,
+        "authorization.not_permitted",
+      );
+  }
+  await error(await send("GET"), 403, "authorization.not_permitted");
+  await error(await send("PUT", draft), 403, "authorization.not_permitted");
+});
+
 it("saves only the reason's translations and refuses a mixed batch after adjustment access is removed", async () => {
   const { product } = await fixture();
   await suite.db.insert(adjustmentReasons).values({
@@ -450,6 +496,11 @@ it("hides course names from menu-only readers and refuses a mixed save after ven
 
   expect(await missingCounts()).toEqual(
     full.map(({ language, count }) => ({ language, count: count - 1 })),
+  );
+  await error(
+    await send("GET", undefined, managerCookie, path + "?language=en&missing=all&kind=course"),
+    403,
+    "authorization.not_permitted",
   );
   const menuOnly = await page("?missing=all");
   expect(menuOnly.rows.some(({ kind }) => kind === "course")).toBe(false);

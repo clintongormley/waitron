@@ -2059,7 +2059,11 @@ async function seedWaiting(jobId: string, count: number): Promise<void> {
 
 function readNotice() {
   return withTransaction(suite.db, (tx) =>
-    contentSuggestionsAlertSource({ fallbackLanguage: "en", required: [] }).read({ tx, now: NOW }),
+    contentSuggestionsAlertSource({ fallbackLanguage: "en", required: [] }).read({
+      tx,
+      now: NOW,
+      held: new Set(["menu.manage"]),
+    }),
   );
 }
 
@@ -2328,6 +2332,7 @@ it("counts only offered names and drops the notice when none remain", async () =
     await contentSuggestionsAlertSource({ fallbackLanguage: "en", required: [] }).read({
       tx: suite.db,
       now: NOW,
+      held: new Set(["menu.manage"]),
     }),
   ).toEqual(await readNotice());
   await suite.db.update(products).set({ active: false }).where(eq(products.id, "p2"));

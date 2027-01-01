@@ -111,11 +111,11 @@ async function requireMenuIdBody(c: Context): Promise<string> {
 export function mountMenuApi(app: Hono, deps: MenuApiDeps, log: Logger): void {
   const epoch = crypto.randomUUID();
   let sequence = 0;
-  const gated: GatedWork = (c, sessionId, fn) =>
+  const gated: GatedWork = (c, sessionId, fn, permission = MENU_WRITE_PERMISSION) =>
     withTransaction(deps.db, async (tx) => {
       const { authorizedBy, authority } = await authorizeManager(tx, {
         managementSessionId: sessionId,
-        permission: MENU_WRITE_PERMISSION,
+        permission,
       });
       const result = await fn(tx, authorizedBy, authority);
       if (c.req.method !== "GET") sequence++;
