@@ -88,6 +88,7 @@ describe("QUERY_DEPENDENCIES", () => {
     expect(Object.keys(QUERY_DEPENDENCIES)).toEqual([
       "staff-roles",
       "painter-staff-roles",
+      "staffing-year",
       "staffing-month",
       "rota-cost",
       "rota-warnings",
