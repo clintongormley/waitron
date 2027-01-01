@@ -656,8 +656,8 @@ and every other station's that names it, and clears only eligible unsent/open-dr
 order lines, draft events and groups stay unchanged.
 
 An Every station screen keeps the deleted station visible while its queue has dishes. The
-screen reads historical states through `routingAt().stations()`; setup and new selections use
-the active-only `stationStates` map. The actual-delete ready-dish case in
+screen asks `stationStates` to include deleted stations. By default, `stationStates` returns
+only active stations. The actual-delete ready-dish case in
 `apps/server/src/device-api.test.ts` checks the screen, notice acknowledgement and disappearance
 after collection.
 

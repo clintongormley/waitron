@@ -753,7 +753,7 @@ describe("the No category row", () => {
       noReplacement: false,
     });
     expect(chooseExtraMaker(stops, bread, "terrace", null, "grill")).toEqual({
-      outcome: { kind: "follows_dish", why: "no_preparation" },
+      outcome: { kind: "follows_dish" },
       decidedBy: decidedByCell(noCategory, null),
       fallbacks: [],
     });
@@ -948,7 +948,7 @@ describe("former station hours do not close stations", () => {
           {
             fallbackId: "downstairs",
             hours: [{ weekday: FRI, opensAt: "19:00", closesAt: "21:00" }],
-            today: "open" as const,
+            today: null,
           },
         ],
       ]),
@@ -1077,7 +1077,7 @@ describe("former station date schedules do not close stations", () => {
   it("keeps the switch, default and daily close independent of former dates", () => {
     const closedDate = new Map([["2026-10-06", []]]);
     expect(
-      status(schedule({ weekSet: true, dates: closedDate, today: "open" }), tuesday("12:00")),
+      status(schedule({ weekSet: true, dates: closedDate, today: null }), tuesday("12:00")),
     ).toEqual({ open: true, why: "open" });
     expect(
       status(
@@ -1360,7 +1360,7 @@ describe("chooseExtraMakerBeside", () => {
   it("compares the extra's station with its dish's", () => {
     expect(
       chooseExtraMakerBeside(extrasRules, dishAt(station("fryer")), chips, null, null)?.outcome,
-    ).toEqual({ kind: "follows_dish", why: "same_station" });
+    ).toEqual({ kind: "follows_dish" });
     expect(
       chooseExtraMakerBeside(extrasRules, dishAt(station("grill")), chips, null, null),
     ).toEqual({
@@ -1387,23 +1387,20 @@ describe("chooseExtraMaker", () => {
   it("keeps an extra no cell decides with its dish, with or without an active default", () => {
     expect(chooseExtraMaker(extrasRules, cheese, null, null, "grill").outcome).toEqual({
       kind: "follows_dish",
-      why: "no_rule",
     });
     expect(
       chooseExtraMaker({ ...extrasRules, defaultStationId: null }, cheese, null, null, "grill")
         .outcome,
-    ).toEqual({ kind: "follows_dish", why: "no_rule" });
+    ).toEqual({ kind: "follows_dish" });
   });
   it("keeps a no-preparation extra with its dish", () => {
     expect(chooseExtraMaker(extrasRules, sauce, null, null, "grill").outcome).toEqual({
       kind: "follows_dish",
-      why: "no_preparation",
     });
   });
   it("keeps an extra with its dish when both are made at one station", () => {
     expect(chooseExtraMaker(extrasRules, chips, null, null, "fryer").outcome).toEqual({
       kind: "follows_dish",
-      why: "same_station",
     });
   });
   it("lets an All categories × zone cell decide for an extra as for a dish", () => {
@@ -1412,7 +1409,7 @@ describe("chooseExtraMaker", () => {
       cells: cells([all, "terrace", station("terraceKitchen")]),
     };
     expect(chooseExtraMaker(rules, chips, "terrace", null, "terraceKitchen")).toEqual({
-      outcome: { kind: "follows_dish", why: "same_station" },
+      outcome: { kind: "follows_dish" },
       decidedBy: decidedByCell(all, "terrace"),
       fallbacks: [],
     });
@@ -1425,7 +1422,7 @@ describe("chooseExtraMaker", () => {
       fallbacks: [],
     });
     expect(chooseExtraMaker(rules, cheese, "indoors", null, "grill")).toEqual({
-      outcome: { kind: "follows_dish", why: "no_rule" },
+      outcome: { kind: "follows_dish" },
       decidedBy: { kind: "default" },
       fallbacks: [],
     });
@@ -1442,7 +1439,6 @@ describe("chooseExtraMaker", () => {
     });
     expect(chooseExtraMaker(byCategory, cheese, null, null, "kitchen").outcome).toEqual({
       kind: "follows_dish",
-      why: "same_station",
     });
     const byProduct = {
       ...extrasRules,
@@ -1468,7 +1464,6 @@ describe("chooseExtraMaker", () => {
     });
     expect(chooseExtraMaker(rules, chips, null, at(FRI, "20:00"), "kitchen").outcome).toEqual({
       kind: "follows_dish",
-      why: "same_station",
     });
   });
   it("keeps an extra with its dish when none of its stations is open", () => {
@@ -1480,7 +1475,7 @@ describe("chooseExtraMaker", () => {
       ]),
     };
     expect(chooseExtraMaker(rules, chips, null, at(FRI, "20:00"), "grill")).toEqual({
-      outcome: { kind: "follows_dish", why: "no_replacement" },
+      outcome: { kind: "follows_dish" },
       decidedBy: decidedByCell(category("sides"), null),
       fallbacks: [{ stationId: "fryer", why: "closed_by_hand" }],
     });

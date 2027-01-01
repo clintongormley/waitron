@@ -668,7 +668,7 @@ describe("A773 pass board: scoped", () => {
       await setStationToday(
         tx,
         venue.stations.grill,
-        "closed",
+        { to: null },
         new Date(AT),
         await seedActivityActor(tx),
       );
@@ -764,7 +764,7 @@ describe("A773 pass board: scoped", () => {
       await setStationToday(
         tx,
         venue.stations.grill,
-        "closed",
+        { to: null },
         new Date(AT),
         await seedActivityActor(tx),
       );
@@ -792,7 +792,7 @@ describe("A773 pass board: scoped", () => {
         undefined,
         "leave",
         async (at) =>
-          setStationToday(tx, venue.stations.grill, "closed", at, await seedActivityActor(tx)),
+          setStationToday(tx, venue.stations.grill, { to: null }, at, await seedActivityActor(tx)),
         { deviceId: venue.cfg.origin.deviceId, personId: null },
       );
       const left = await burger();
@@ -811,7 +811,7 @@ describe("A773 pass board: scoped", () => {
       await setStationToday(
         tx,
         venue.stations.grill,
-        "closed",
+        { to: null },
         new Date(twoDaysBefore),
         await seedActivityActor(tx),
       );
@@ -843,7 +843,7 @@ describe("A773 pass board: scoped", () => {
       await setStationToday(
         tx,
         venue.stations.fryer,
-        "closed",
+        { to: null },
         new Date(AT),
         await seedActivityActor(tx),
       );

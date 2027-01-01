@@ -811,10 +811,9 @@ describe("editing split-off extras", () => {
       await setStationToday(
         tx,
         venue.stations.fryer,
-        "closed",
+        { to: venue.stations.grill },
         new Date(),
         await seedActivityActor(tx),
-        venue.stations.grill,
       );
       await edit(tx, venue, 1, { portionLineNos: [], note: "No salt" });
       expect((await state(tx, id)).items.map((item) => item.stationId)).toEqual([

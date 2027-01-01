@@ -36,3 +36,7 @@ export type WireDateHoursCell = import("../src/hours-types.js").DateHoursCell;
 
 // @ts-expect-error Configured fallbacks have no routing wire field (A366 slice 4 B1b).
 export type RetiredFallback = import("../src/routing-types.js").StationTimes["fallbackStationId"];
+
+type DailyChoice<T extends "closed" | null> = T;
+export type RoutingChoice = DailyChoice<import("../src/routing.js").StationTiming["today"]>;
+export type ScreenChoice = DailyChoice<import("../src/routing-types.js").StationTimes["today"]>;

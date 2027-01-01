@@ -279,9 +279,12 @@ export async function judgeLateUnsent(
   if (pending.length === 0) return null;
   const { at: now } = routing;
   const zone = await VENUE_SERVICE.resolveZoneContext(tx, order.zoneId);
-  const service = await VENUE_SERVICE.resolveDepartmentService(tx, zone.departmentId, now, {
-    zone: "all",
-  });
+  const resolver = await routing();
+  // Collection routes can use pickup time, but the cutoff is judged at send time.
+  const service =
+    resolver.at.getTime() === now.getTime()
+      ? await resolver.serviceFor(zone.departmentId)
+      : await VENUE_SERVICE.resolveDepartmentService(tx, zone.departmentId, now, { zone: "all" });
   const periodOf = new Map(service.endedMenus.map((menu) => [menu.menuId, menu]));
   const contexts = await VENUE_SERVICE.listLineContexts(tx, orderId);
   const contextOf = new Map(contexts.map((context) => [context.workingOrderLineId, context]));
@@ -289,7 +292,7 @@ export async function judgeLateUnsent(
   for (const { lineId } of pending) {
     const departmentId = contextOf.get(lineId)?.departmentId;
     if (departmentId !== undefined && !settings.has(departmentId))
-      settings.set(departmentId, await (await routing()).lastOrdersFor(departmentId));
+      settings.set(departmentId, await resolver.lastOrdersFor(departmentId));
   }
   const routed = new Map<string, LastOrdersDecision>();
   const stops = new Map<string, string | null>();

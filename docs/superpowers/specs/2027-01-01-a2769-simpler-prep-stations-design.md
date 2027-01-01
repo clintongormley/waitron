@@ -146,6 +146,87 @@ files:
 go to the station it was sent to, or to the default. Delete the steps, reasons and "no replacement" results nothing can reach, and
 the Dashboard's words for them. Ask which stations are open without loading every route and category.
 
+### Part 2a. Read stations and close or reopen one
+
+Share the timetable for routing and last orders at the same time. Reopen by clearing the closure.
+Drop the duplicate byHand field and return just the destination for an extra.
+
+Land-check:
+product: 180-200
+tests: 330-350
+files:
+- apps/server/src/*.test.ts
+- apps/server/src/device-station-reads.ts
+- apps/server/src/kitchen.ts
+- apps/server/src/station-today-api.ts
+- apps/server/src/working-order-late-send.ts
+- apps/till/src/*.test.ts
+- apps/till/src/api/*.test.ts
+- apps/till/src/api/kitchen-api.ts
+- apps/till/src/screens/*.test.ts
+- apps/till/src/screens/till-station-board.ts
+- apps/till/src/state/*.test.ts
+- apps/till/src/widgets/*.test.ts
+- docs/developers/conventions-data.md
+- docs/superpowers/specs/2027-01-01-a2769-simpler-prep-stations-design.md
+- packages/module/src/module.ts
+- packages/venue-service/src/*.test.ts
+- packages/venue-service/src/routing-store.ts
+- packages/venue-service/src/routing-types.ts
+- packages/venue-service/src/routing.ts
+- packages/venue-service/src/station-times.ts
+- packages/venue-service/test/retired-station-hours.test-d.ts
+
+### Part 2b. Routing and screen results
+
+Follow the daily destination without recording steps. Keep one availability flag per station in the queue.
+Remove the disabled route warnings and the promise that the till will ask.
+Keep only the unavailable notice for a deleted station on the till. In the three routing alerts,
+describe a missing default or a closed station (watcher, 1 January at 19:21).
+After part 1d lands, remove the switched-off default checks in the till menu route and their tests
+(watcher, 1 January at 18:32). Allow up to ten added product lines and ten test lines for that edit.
+
+Land-check:
+product: 110-140
+tests: 165-190
+files:
+- apps/dashboard/src/api/devices-api.ts
+- apps/dashboard/src/i18n/alert-messages.ts
+- apps/dashboard/src/i18n/alerts.test.ts
+- apps/dashboard/src/screens/*.test.ts
+- apps/dashboard/src/testing/device-settings-fixture.ts
+- apps/dashboard/src/widgets/*.test.ts
+- apps/server/src/*.test.ts
+- apps/server/src/device-kitchen-screen.ts
+- apps/server/src/device-station-reads.ts
+- apps/server/src/till-menu-routes.ts
+- apps/till/src/api/*.test.ts
+- apps/till/src/api/kitchen-api.ts
+- apps/till/src/screens/*.test.ts
+- apps/till/src/screens/till-station-board.ts
+- apps/till/src/screens/till-station-screen.ts
+- apps/till/src/state/*.test.ts
+- apps/till/src/state/station-screen-settings.ts
+- apps/till/src/widgets/station-tabs.ts
+- apps/till/src/widgets/station-today.ts
+- apps/till/src/widgets/station-today.test.ts
+- apps/till/src/i18n/strings.ts
+- apps/till/src/i18n/strings/kitchen.ts
+- packages/module/src/module.ts
+- packages/venue-service/src/*.test.ts
+- packages/venue-service/src/dashboard/*.test.ts
+- packages/venue-service/src/dashboard/prep-stations-screen.ts
+- packages/venue-service/src/dashboard/routing-cell-editor.ts
+- packages/venue-service/src/dashboard/routing-grid.ts
+- packages/venue-service/src/dashboard/routing-preview.ts
+- packages/venue-service/src/dashboard/station-delete-copy.ts
+- packages/venue-service/src/dashboard/strings.ts
+- packages/venue-service/src/kitchen-screens.ts
+- packages/venue-service/src/routing-store.ts
+- packages/venue-service/src/routing-types.ts
+- packages/venue-service/src/routing.ts
+- packages/venue-service/src/station-delete-routing.ts
+
 ## 3. One list of what would move
 
 `routing[6]`, `printing[8]`.

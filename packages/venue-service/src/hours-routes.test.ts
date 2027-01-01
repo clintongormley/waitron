@@ -369,7 +369,7 @@ describe("Hours when the venue's clock changes", () => {
     const at = new Date("2026-10-15T00:30:00Z");
     expect(await barStatus(fx, at)).toEqual({ open: true, why: "open" });
     await withTransaction(db, async (tx) =>
-      setStationToday(tx, fx.bar.id, "closed", at, await seedActivityActor(tx)),
+      setStationToday(tx, fx.bar.id, { to: null }, at, await seedActivityActor(tx)),
     );
     const before = await model(at);
     expect(before.today).toBe("2026-10-15");

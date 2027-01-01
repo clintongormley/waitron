@@ -7,7 +7,7 @@ const station = {
   id: "kitchen",
   name: "Kitchen",
   available: true as const,
-  today: { open: true, isDefault: true, byHand: null, sendsTo: null, why: "default" as const },
+  today: { open: true, isDefault: true, sendsTo: null, why: "default" as const },
   queue: [],
   notices: [],
   printersDown: [],

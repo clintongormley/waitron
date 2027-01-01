@@ -247,20 +247,13 @@ export interface ServiceZoneSummary {
 
 /** Where an extra pick is made, given where its dish is going. */
 export type ExtraMakerOutcome =
-  | { readonly kind: "made"; readonly stationId: string }
-  | {
-      readonly kind: "follows_dish";
-      /** no_rule: no saved routing cell covers it; no_preparation: it needs no preparation;
-       *  no_replacement: its station and every fallback are closed; same_station: made with its dish. */
-      readonly why: "no_rule" | "no_preparation" | "no_replacement" | "same_station";
-    };
+  { readonly kind: "made"; readonly stationId: string } | { readonly kind: "follows_dish" };
 
 export interface StationTodayState {
   readonly open: boolean;
   readonly isDefault: boolean;
   readonly active: boolean;
   readonly name: string;
-  readonly byHand: "open" | "closed" | null;
   readonly sendsTo: string | null;
   readonly why: "default" | "open" | "closed_by_hand" | "switched_off";
 }
@@ -269,6 +262,9 @@ export interface StationTodayState {
  *  transaction it was opened on. Use the resolver only inside that transaction. */
 export interface MakerResolver {
   readonly at: Date;
+  serviceFor(
+    departmentId: string,
+  ): ReturnType<VenueServiceContribution["resolveDepartmentService"]>;
   lastOrdersFor(departmentId: string): Promise<LastOrderService | undefined>;
   productsSoldIn(menuIds: readonly string[]): Promise<ReadonlySet<string>>;
   /** Station states from this resolver's rules and moment, including switched-off stations. */
@@ -822,8 +818,11 @@ export interface VenueServiceContribution {
     extras: readonly { key: string; productId: string; dishStationId: string | null }[],
     at: Date,
   ): Promise<ReadonlyMap<string, ExtraMakerOutcome>>;
-  /** Every station's state at one instant, including stations switched off. */
-  stationStates(tx: Transaction, at: Date): Promise<ReadonlyMap<string, StationTodayState>>;
+  stationStates(
+    tx: Transaction,
+    at: Date,
+    options?: { includeDeleted?: boolean },
+  ): Promise<ReadonlyMap<string, StationTodayState>>;
   stationDestinations(
     tx: Transaction,
     stationId: string,

@@ -32,7 +32,6 @@ const station = {
   isDefault: true,
   active: true,
   open: true,
-  byHand: null,
   sendsTo: null,
   why: "default",
 } as const;

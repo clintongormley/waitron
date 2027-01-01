@@ -37,7 +37,6 @@ const stations: Station[] = [
     isDefault: true,
     active: true,
     open: true,
-    byHand: null,
     sendsTo: null,
     why: "default" as const,
   },
@@ -47,7 +46,6 @@ const stations: Station[] = [
     isDefault: false,
     active: true,
     open: true,
-    byHand: null,
     sendsTo: null,
     why: "open" as const,
   },
@@ -917,7 +915,6 @@ describe("till-station-screen", () => {
             today: {
               open: true,
               isDefault: false,
-              byHand: null,
               sendsTo: null,
               why: "open" as const,
             },
@@ -944,7 +941,7 @@ describe("till-station-screen device mode", () => {
     id: "st-dev",
     name: "Kitchen",
     available: true as const,
-    today: { open: true, isDefault: false, byHand: null, sendsTo: null, why: "open" as const },
+    today: { open: true, isDefault: false, sendsTo: null, why: "open" as const },
     printersDown: [],
     queue: kitchenQueue,
     notices: [],
@@ -995,7 +992,6 @@ describe("till-station-screen device mode", () => {
             today: {
               open: true,
               isDefault: false,
-              byHand: null,
               sendsTo: null,
               why: "open" as const,
             },
@@ -1216,7 +1212,6 @@ describe("till-station-screen device mode", () => {
             today: {
               open: true,
               isDefault: false,
-              byHand: null,
               sendsTo: null,
               why: "open" as const,
             },
@@ -1377,7 +1372,6 @@ describe("till-station-screen device mode", () => {
             today: {
               open: true,
               isDefault: false,
-              byHand: null,
               sendsTo: null,
               why: "open" as const,
             },
@@ -1484,7 +1478,7 @@ describe("till-station-screen device mode with several stations (A366 decision 7
     id,
     name,
     available: true as const,
-    today: { open: true, isDefault: false, byHand: null, sendsTo: null, why: "open" as const },
+    today: { open: true, isDefault: false, sendsTo: null, why: "open" as const },
     queue,
     notices,
     printersDown: [] as { printerId: string; printerName: string; since: string }[],
@@ -1508,7 +1502,6 @@ describe("till-station-screen device mode with several stations (A366 decision 7
     today: {
       open: false,
       isDefault: false,
-      byHand: null,
       sendsTo: null,
       why: "switched_off" as const,
     },
@@ -2964,7 +2957,6 @@ describe("till-station-screen follows its device's station screen choice (A366 d
       isDefault: true,
       active: true,
       open: true,
-      byHand: null,
       sendsTo: null,
       why: "default",
     },
@@ -2974,7 +2966,6 @@ describe("till-station-screen follows its device's station screen choice (A366 d
       isDefault: false,
       active: true,
       open: true,
-      byHand: null,
       sendsTo: null,
       why: "open",
     },
@@ -2984,7 +2975,6 @@ describe("till-station-screen follows its device's station screen choice (A366 d
       isDefault: false,
       active: true,
       open: true,
-      byHand: null,
       sendsTo: null,
       why: "open",
     },
@@ -3669,7 +3659,6 @@ describe("till-station-screen kitchen notices", () => {
               today: {
                 open: true,
                 isDefault: false,
-                byHand: null,
                 sendsTo: null,
                 why: "open" as const,
               },
@@ -3710,7 +3699,6 @@ describe("till-station-screen kitchen notices", () => {
               today: {
                 open: true,
                 isDefault: false,
-                byHand: null,
                 sendsTo: null,
                 why: "open" as const,
               },
@@ -3897,7 +3885,7 @@ describe("till-station-screen 15-second refresh", () => {
         id,
         name,
         available: true as const,
-        today: { open: true, isDefault: false, byHand: null, sendsTo: null, why: "open" as const },
+        today: { open: true, isDefault: false, sendsTo: null, why: "open" as const },
         queue,
         notices: [],
         printersDown: [],
@@ -4000,7 +3988,7 @@ describe("till-station-screen 15-second refresh", () => {
           id: "st-dev",
           name: "Kitchen",
           available: true,
-          today: { open: true, isDefault: false, byHand: null, sendsTo: null, why: "open" },
+          today: { open: true, isDefault: false, sendsTo: null, why: "open" },
           printersDown: [],
           queue: [order(bumpMode)],
           notices: [],
@@ -4056,7 +4044,6 @@ describe("till-station-screen 15-second refresh", () => {
               today: {
                 open: true,
                 isDefault: false,
-                byHand: null,
                 sendsTo: null,
                 why: "open" as const,
               },
@@ -4076,7 +4063,6 @@ describe("till-station-screen 15-second refresh", () => {
               today: {
                 open: true,
                 isDefault: false,
-                byHand: null,
                 sendsTo: null,
                 why: "open" as const,
               },
@@ -4280,7 +4266,6 @@ describe("till-station-screen 15-second refresh", () => {
           today: {
             open: true,
             isDefault: false,
-            byHand: null,
             sendsTo: null,
             why: "open" as const,
           },
@@ -4302,7 +4287,6 @@ describe("till-station-screen 15-second refresh", () => {
               today: {
                 open: true,
                 isDefault: false,
-                byHand: null,
                 sendsTo: null,
                 why: "open" as const,
               },
@@ -4463,7 +4447,6 @@ describe("till-station-screen 15-second refresh", () => {
               today: {
                 open: true,
                 isDefault: false,
-                byHand: null,
                 sendsTo: null,
                 why: "open" as const,
               },
@@ -4482,7 +4465,6 @@ describe("till-station-screen 15-second refresh", () => {
               today: {
                 open: true,
                 isDefault: false,
-                byHand: null,
                 sendsTo: null,
                 why: "open" as const,
               },
@@ -4521,7 +4503,6 @@ describe("till-station-screen 15-second refresh", () => {
               today: {
                 open: true,
                 isDefault: false,
-                byHand: null,
                 sendsTo: null,
                 why: "open" as const,
               },
@@ -4541,7 +4522,6 @@ describe("till-station-screen 15-second refresh", () => {
               today: {
                 open: true,
                 isDefault: false,
-                byHand: null,
                 sendsTo: null,
                 why: "open" as const,
               },
@@ -4578,7 +4558,6 @@ describe("till-station-screen 15-second refresh", () => {
           today: {
             open: true,
             isDefault: false,
-            byHand: null,
             sendsTo: null,
             why: "open" as const,
           },
@@ -4606,7 +4585,6 @@ describe("till-station-screen 15-second refresh", () => {
               today: {
                 open: true,
                 isDefault: false,
-                byHand: null,
                 sendsTo: null,
                 why: "open" as const,
               },
@@ -4626,7 +4604,6 @@ describe("till-station-screen 15-second refresh", () => {
               today: {
                 open: true,
                 isDefault: false,
-                byHand: null,
                 sendsTo: null,
                 why: "open" as const,
               },
@@ -4663,7 +4640,6 @@ describe("till-station-screen 15-second refresh", () => {
           today: {
             open: true,
             isDefault: false,
-            byHand: null,
             sendsTo: null,
             why: "open" as const,
           },
@@ -4693,7 +4669,6 @@ describe("till-station-screen 15-second refresh", () => {
                 today: {
                   open: true,
                   isDefault: false,
-                  byHand: null,
                   sendsTo: null,
                   why: "open" as const,
                 },
@@ -5138,7 +5113,6 @@ describe("till-station-screen out-of-date banner", () => {
           today: {
             open: true,
             isDefault: false,
-            byHand: null,
             sendsTo: null,
             why: "open" as const,
           },
@@ -5338,7 +5312,6 @@ describe.each([false, true])("printer warnings (device mode: %s)", (deviceMode) 
                 today: {
                   open: true,
                   isDefault: true,
-                  byHand: null,
                   sendsTo: null,
                   why: "default" as const,
                 },
@@ -5431,7 +5404,6 @@ describe("operator station-today controls", () => {
         ...stations[1]!,
         name: "Bar",
         open: !closed,
-        byHand: closed ? "closed" : null,
         sendsTo: closed ? "st-1" : null,
         why: closed ? "closed_by_hand" : "open",
       },
@@ -5486,7 +5458,6 @@ describe("operator station-today controls", () => {
               : {
                   ...row,
                   open: body.state === "open",
-                  byHand: body.state,
                   sendsTo: body.sendsToStationId ?? null,
                   why: body.state === "open" ? "open" : "closed_by_hand",
                 },
@@ -5506,9 +5477,7 @@ describe("operator station-today controls", () => {
       writes,
       closeFromElsewhere: () => {
         rows = rows.map((row) =>
-          row.id !== "st-2"
-            ? row
-            : { ...row, open: false, byHand: "closed", sendsTo: "st-1", why: "closed_by_hand" },
+          row.id !== "st-2" ? row : { ...row, open: false, sendsTo: "st-1", why: "closed_by_hand" },
         );
       },
       failRefresh: () => {
@@ -5674,7 +5643,6 @@ describe("kitchen display station-today controls", () => {
     let today = {
       open: !closed,
       isDefault: false,
-      byHand: closed ? ("closed" as const) : null,
       sendsTo: closed ? { id: "pass", name: "Pass" } : null,
       why: closed ? ("closed_by_hand" as const) : ("open" as const),
     };
@@ -5709,7 +5677,6 @@ describe("kitchen display station-today controls", () => {
           today = {
             open: false,
             isDefault: false,
-            byHand: "closed",
             sendsTo: { id: "pass", name: "Pass" },
             why: "closed_by_hand",
           };
@@ -5744,7 +5711,6 @@ describe("kitchen display station-today controls", () => {
         today = {
           open: false,
           isDefault: false,
-          byHand: "closed",
           sendsTo: { id: "pass", name: "Pass" },
           why: "closed_by_hand",
         };
@@ -5841,7 +5807,7 @@ describe("till-station-screen moves a dish to another station (A439)", () => {
     id: "st-dev",
     name: "Kitchen",
     available: true as const,
-    today: { open: true, isDefault: false, byHand: null, sendsTo: null, why: "open" as const },
+    today: { open: true, isDefault: false, sendsTo: null, why: "open" as const },
     printersDown: [],
     queue: kitchenQueue,
     notices: [],
@@ -6480,7 +6446,7 @@ describe("moving the dishes a card names", () => {
     id: "st-dev",
     name: "Kitchen",
     available: true as const,
-    today: { open: true, isDefault: false, byHand: null, sendsTo: null, why: "open" as const },
+    today: { open: true, isDefault: false, sendsTo: null, why: "open" as const },
     printersDown: [],
     queue: kitchenQueue,
     notices: [],
@@ -7182,7 +7148,7 @@ describe("the Columns window on the till", () => {
               id: "st-1",
               name: "Kitchen",
               available: true,
-              today: { open: true, isDefault: true, byHand: null, sendsTo: null, why: "open" },
+              today: { open: true, isDefault: true, sendsTo: null, why: "open" },
               printersDown: [],
               queue: kitchenQueue,
               notices: [],

@@ -105,10 +105,9 @@ describe("device made-here stations", () => {
       await setStationToday(
         tx,
         bar.id,
-        "closed",
+        { to: downstairs.id },
         new Date(),
         await seedActivityActor(tx),
-        downstairs.id,
       );
       const orderId = randomUUID();
       await createOpenOrder(tx, venue.cfg, orderId, [], null);

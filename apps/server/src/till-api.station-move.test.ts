@@ -65,7 +65,7 @@ const call = async (path: string, body: unknown, cookie = venue.cookie) => {
 describe("GET /api/stations", () => {
   it("reports the current open state of active stations", async () => {
     await inTx(venue, async (tx) =>
-      setStationToday(tx, grill, "closed", new Date(), await seedActivityActor(tx)),
+      setStationToday(tx, grill, { to: null }, new Date(), await seedActivityActor(tx)),
     );
     const response = await send(venue.app, venue.cookie, "GET", "/api/stations");
     expect(response.status).toBe(200);

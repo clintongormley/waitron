@@ -211,7 +211,6 @@ export interface Station {
   isDefault: boolean;
   active: boolean;
   open: boolean;
-  byHand: "open" | "closed" | null;
   sendsTo: string | null;
   why: "default" | "open" | "closed_by_hand" | "switched_off";
 }
@@ -308,7 +307,6 @@ export interface DeviceWorkedStation {
   today: {
     open: boolean;
     isDefault: boolean;
-    byHand: Station["byHand"];
     sendsTo: { id: string; name: string } | null;
     why: Station["why"];
   };

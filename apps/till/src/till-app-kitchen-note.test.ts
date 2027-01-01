@@ -1278,7 +1278,6 @@ it.each([false, true])(
             isDefault: true,
             active: true,
             open: true,
-            byHand: null,
             sendsTo: null,
             why: "default",
           },

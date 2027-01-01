@@ -67,6 +67,7 @@ import {
   setRoutingCell,
   clearRoutingCell,
 } from "./routing-store.js";
+import * as timetable from "./menu-timetable.js";
 import * as periodReads from "./routing-periods.js";
 import { readBusinessDayScheduleRevision } from "./business-day-schedule.js";
 import { VENUE_SERVICE_CONFIGURATION_TRANSFER } from "./configuration-transfer.js";
@@ -665,7 +666,6 @@ describe("resolveMakers", () => {
         active: true,
         isDefault: false,
         name: "Terrace Bar",
-        byHand: "closed",
         sendsTo: f.bar,
         why: "closed_by_hand",
       };
@@ -686,7 +686,6 @@ describe("resolveMakers", () => {
         active: true,
         isDefault: false,
         name: "Terrace Bar",
-        byHand: null,
         sendsTo: null,
         why: "open",
       });
@@ -706,14 +705,12 @@ describe("resolveMakers", () => {
       expect((await stationStates(tx, at)).get(f.terraceBar)).toMatchObject({
         open: true,
         why: "open",
-        byHand: null,
         sendsTo: null,
       });
-      await setStationToday(tx, f.terraceBar, "open", at, await seedActivityActor(tx));
+      await setStationToday(tx, f.terraceBar, null, at, await seedActivityActor(tx));
       expect((await stationStates(tx, at)).get(f.terraceBar)).toMatchObject({
         open: true,
         why: "open",
-        byHand: null,
         sendsTo: null,
       });
       await tx.run(
@@ -722,14 +719,12 @@ describe("resolveMakers", () => {
       expect((await stationStates(tx, at)).get(f.terraceBar)).toMatchObject({
         open: true,
         why: "open",
-        byHand: null,
         sendsTo: null,
       });
       expect((await stationStates(tx, at)).get(f.switchedOff)).toBeUndefined();
       expect((await (await routingAt(tx, at)).stations()).get(f.switchedOff)).toMatchObject({
         open: false,
         why: "switched_off",
-        byHand: null,
         sendsTo: f.bar,
       });
     }));
@@ -776,7 +771,7 @@ describe("resolveMakers", () => {
       await setStationToday(
         tx,
         f.terraceBar,
-        "closed",
+        { to: null },
         new Date("2026-10-02T18:00:00Z"),
         await seedActivityActor(tx),
       );
@@ -817,6 +812,27 @@ describe("resolveMakers", () => {
         route: { kind: "station", stationId: f.terraceBar },
       });
     }));
+  it("reads station availability without menu routes or categories, including deleted stations on request", async () =>
+    scoped(async (tx) => {
+      const f = await fixture(tx);
+      const at = new Date("2026-10-02T20:00:00Z");
+      const session = (
+        tx as unknown as { session: { prepareQuery: (query: { sql: string }) => unknown } }
+      ).session;
+      const prepared = vi.spyOn(session, "prepareQuery");
+      try {
+        expect((await stationStates(tx, at)).has(f.switchedOff)).toBe(false);
+        const all = await stationStates(tx, at, { includeDeleted: true });
+        expect(prepared.mock.calls.map(([query]) => query.sql).join(" ")).not.toMatch(
+          /routing_cells|routing_cell_periods|categories/,
+        );
+        expect(all).toEqual(await (await routingAt(tx, at)).stations());
+        expect(all.get(f.switchedOff)).toMatchObject({ active: false, sendsTo: f.bar });
+      } finally {
+        prepared.mockRestore();
+      }
+    }));
+
   it("reports every station's active and open state at an instant", async () =>
     scoped(async (tx) => {
       const f = await fixture(tx);
@@ -829,7 +845,6 @@ describe("resolveMakers", () => {
         isDefault: true,
         active: true,
         name: "Bar",
-        byHand: null,
         sendsTo: null,
         why: "default",
       });
@@ -838,7 +853,6 @@ describe("resolveMakers", () => {
         isDefault: false,
         active: true,
         name: "Terrace Bar",
-        byHand: null,
         sendsTo: null,
         why: "open",
       });
@@ -852,7 +866,6 @@ describe("resolveMakers", () => {
         isDefault: false,
         active: false,
         name: "Off",
-        byHand: null,
         sendsTo: f.bar,
         why: "switched_off",
       });
@@ -2131,7 +2144,7 @@ describe("timed routing", () => {
       );
       await setCategoryCell(tx, f.cocktails, { kind: "station", stationId: f.terraceBar });
       const { at } = fridayLate;
-      await setStationToday(tx, f.terraceBar, "closed", at, await seedActivityActor(tx));
+      await setStationToday(tx, f.terraceBar, { to: null }, at, await seedActivityActor(tx));
       const mojito = factsOf(f.mojito, f.mojito, f.cocktails);
       expect(await storedChoice(tx, mojito, null, fridayLate)).toEqual({
         route: { kind: "station", stationId: f.bar },
@@ -2143,7 +2156,7 @@ describe("timed routing", () => {
         mojito: { kind: "made", route: station(f.bar) },
         terraceBar: { open: false, why: "closed_by_hand" },
       });
-      await setStationToday(tx, f.terraceBar, "open", at, await seedActivityActor(tx));
+      await setStationToday(tx, f.terraceBar, null, at, await seedActivityActor(tx));
       expect(await routedAt(tx, f, at)).toMatchObject({
         mojito: { kind: "made", route: station(f.terraceBar) },
         terraceBar: { open: true, why: "open" },
@@ -2152,7 +2165,7 @@ describe("timed routing", () => {
         route: station(f.terraceBar),
         fallbacks: [],
       });
-      await setStationToday(tx, f.terraceBar, "closed", at, await seedActivityActor(tx));
+      await setStationToday(tx, f.terraceBar, { to: null }, at, await seedActivityActor(tx));
       expect(await routedAt(tx, f, at)).toMatchObject({
         mojito: { kind: "made", route: station(f.bar) },
         terraceBar: { open: false, why: "closed_by_hand" },
@@ -2182,7 +2195,7 @@ describe("timed routing", () => {
         sql`update settings set doc = json_set(doc, '$.timeZone', ${"UTC"}) where module = 'business_day'`,
       );
       await setCategoryCell(tx, f.cocktails, { kind: "station", stationId: f.terraceBar });
-      await setStationToday(tx, f.terraceBar, "closed", at, await seedActivityActor(tx));
+      await setStationToday(tx, f.terraceBar, { to: null }, at, await seedActivityActor(tx));
       expect(await routedAt(tx, f, at)).toMatchObject({
         mojito: { kind: "made", route: station(f.bar) },
         terraceBar: { open: false, why: "closed_by_hand" },
@@ -2264,7 +2277,7 @@ describe("extra maker resolution", () => {
       ).toEqual(
         new Map([
           ["chips", { kind: "made", stationId: f.fryer }],
-          ["cheese", { kind: "follows_dish", why: "no_rule" }],
+          ["cheese", { kind: "follows_dish" }],
         ]),
       );
       const rules = await loadRoutingRules(tx, null);
@@ -2280,7 +2293,7 @@ describe("extra maker resolution", () => {
           fallbacks: [],
         },
         {
-          outcome: { kind: "follows_dish", why: "no_rule" },
+          outcome: { kind: "follows_dish" },
           decidedBy: { kind: "default" },
           fallbacks: [],
         },
@@ -2291,7 +2304,7 @@ describe("extra maker resolution", () => {
       const f = await extrasFixture(tx);
       await setCategoryCell(tx, f.cocktails, { kind: "station", stationId: f.grill });
       await tx.update(kitchenStations).set({ active: false }).where(eq(kitchenStations.id, f.bar));
-      await setStationToday(tx, f.grill, "closed", fixedInstant, await seedActivityActor(tx));
+      await setStationToday(tx, f.grill, { to: null }, fixedInstant, await seedActivityActor(tx));
       expect((await resolveMakers(tx, null, [f.mojito], fixedInstant)).get(f.mojito)).toEqual({
         kind: "no_replacement",
         stationId: f.grill,
@@ -2338,8 +2351,8 @@ describe("extra maker resolution", () => {
       ).toEqual(
         new Map([
           ["a", { kind: "made", stationId: f.fryer }],
-          ["b", { kind: "follows_dish", why: "no_rule" }],
-          ["c", { kind: "follows_dish", why: "same_station" }],
+          ["b", { kind: "follows_dish" }],
+          ["c", { kind: "follows_dish" }],
         ]),
       );
     }));
@@ -2379,7 +2392,7 @@ describe("extra maker resolution", () => {
         .update(kitchenStations)
         .set({ isDefault: false })
         .where(eq(kitchenStations.id, f.bar));
-      await setStationToday(tx, f.fryer, "closed", fixedInstant, await seedActivityActor(tx));
+      await setStationToday(tx, f.fryer, { to: null }, fixedInstant, await seedActivityActor(tx));
       expect(
         await resolveExtraMakers(
           tx,
@@ -2387,7 +2400,7 @@ describe("extra maker resolution", () => {
           [{ key: "a", productId: f.chips, dishStationId: f.grill }],
           fixedInstant,
         ),
-      ).toEqual(new Map([["a", { kind: "follows_dish", why: "no_replacement" }]]));
+      ).toEqual(new Map([["a", { kind: "follows_dish" }]]));
     }));
   it("uses canonical product spellings and effective variant folders while preserving every pick key", async () =>
     scoped(async (tx) => {
@@ -2593,7 +2606,7 @@ describe("routing from cells", () => {
         ),
       ).toEqual([
         {
-          outcome: { kind: "follows_dish", why: "same_station" },
+          outcome: { kind: "follows_dish" },
           decidedBy: { kind: "cell", address: variantCell },
           fallbacks: [],
         },
@@ -2615,7 +2628,7 @@ describe("routing from cells", () => {
         ),
       ).toEqual(
         new Map([
-          ["variant", { kind: "follows_dish", why: "same_station" }],
+          ["variant", { kind: "follows_dish" }],
           ["cheese", { kind: "made", stationId: f.terraceBar }],
         ]),
       );
@@ -2633,7 +2646,13 @@ describe("routing from cells", () => {
       const f = await extrasFixture(tx);
       const address: CellAddress = { row: categoryRow(f.sides), zoneId: null };
       await setRoutingCell(tx, address, station(f.terraceBar));
-      await setStationToday(tx, f.terraceBar, "closed", fixedInstant, await seedActivityActor(tx));
+      await setStationToday(
+        tx,
+        f.terraceBar,
+        { to: null },
+        fixedInstant,
+        await seedActivityActor(tx),
+      );
       expect((await resolveMakers(tx, null, [f.chips], fixedInstant)).get(f.chips)).toEqual({
         kind: "made",
         route: station(f.bar),
@@ -2658,7 +2677,7 @@ describe("routing from cells", () => {
       ).toEqual(
         new Map([
           ["a", { kind: "made", stationId: f.bar }],
-          ["b", { kind: "follows_dish", why: "no_rule" }],
+          ["b", { kind: "follows_dish" }],
         ]),
       );
     }));
@@ -2669,7 +2688,13 @@ describe("routingAt", () => {
     scoped(async (tx) => {
       const f = await fixture(tx);
       const resolver = await routingAt(tx, fixedInstant);
-      await setStationToday(tx, f.terraceBar, "closed", fixedInstant, await seedActivityActor(tx));
+      await setStationToday(
+        tx,
+        f.terraceBar,
+        { to: null },
+        fixedInstant,
+        await seedActivityActor(tx),
+      );
       await tx
         .update(kitchenStations)
         .set({ active: false })
@@ -2679,7 +2704,6 @@ describe("routingAt", () => {
         active: true,
         isDefault: false,
         name: "Terrace Bar",
-        byHand: null,
         sendsTo: null,
         why: "open",
       });
@@ -2752,7 +2776,7 @@ describe("routingAt", () => {
       );
       const fresh = await routingAt(tx, fixedInstant);
       expect(await fresh.extraMakers(null, extras)).toEqual(
-        new Map([["a", { kind: "follows_dish", why: "same_station" }]]),
+        new Map([["a", { kind: "follows_dish" }]]),
       );
       expect(await fresh.makers(null, [f.chips])).toEqual(
         new Map([[f.chips, { kind: "made", route: { kind: "station", stationId: f.grill } }]]),
@@ -3011,6 +3035,22 @@ describe("routing during a service period", () => {
         );
       }),
   );
+
+  it("reads one timetable for the route and last orders in the same department", async () =>
+    scoped(async (tx) => {
+      const f = await periodFixture(tx);
+      const resolver = await routingAt(tx, fridayAt("13:00"));
+      const read = vi.spyOn(timetable, "resolveDepartmentService");
+      try {
+        expect((await resolver.makers(f.terrace, [f.mojito])).get(f.mojito)).toEqual(
+          made(f.downstairs),
+        );
+        expect(await resolver.lastOrdersFor(f.department)).toBeDefined();
+        expect(read).toHaveBeenCalledTimes(1);
+      } finally {
+        read.mockRestore();
+      }
+    }));
 
   it("reads a department's period once per routing call, however many dishes and zones", async () =>
     scoped(async (tx) => {
@@ -3713,7 +3753,7 @@ describe("saving a cell's period choices", () => {
         await lunch.extraMakers(f.terrace, [
           { key: "x", productId: f.mojito, dishStationId: f.bar },
         ]),
-      ).toEqual(new Map([["x", { kind: "follows_dish", why: "no_preparation" }]]));
+      ).toEqual(new Map([["x", { kind: "follows_dish" }]]));
       const later = await routingAt(tx, new Date("2026-10-02T15:00:00Z"));
       expect(await later.makers(f.terrace, [f.mojito])).toEqual(
         new Map([[f.mojito, { kind: "made", route: station(f.upstairs) }]]),

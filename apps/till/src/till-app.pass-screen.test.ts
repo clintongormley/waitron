@@ -910,7 +910,7 @@ describe("A773 pass screen: app", () => {
             queue: [],
             notices: [],
             printersDown: [],
-            today: { open: true, isDefault: true, byHand: null, sendsTo: null, why: "default" },
+            today: { open: true, isDefault: true, sendsTo: null, why: "default" },
           },
         ],
       }),
@@ -936,7 +936,7 @@ describe("A773 pass screen: app", () => {
         queue: [],
         notices: [],
         printersDown: [],
-        today: { open: true, isDefault: true, byHand: null, sendsTo: null, why: "default" },
+        today: { open: true, isDefault: true, sendsTo: null, why: "default" },
       },
     ];
     let finish!: (board: DevicePassBoard) => void;
@@ -988,7 +988,7 @@ describe("A773 pass screen: app", () => {
               queue: [],
               notices: [],
               printersDown: [],
-              today: { open: true, isDefault: true, byHand: null, sendsTo: null, why: "default" },
+              today: { open: true, isDefault: true, sendsTo: null, why: "default" },
             },
           ],
           canControl: true,

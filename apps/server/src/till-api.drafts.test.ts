@@ -1071,7 +1071,7 @@ describe("custom items at a table", () => {
     const fallback = eq(kitchenStations.isDefault, true);
     await inTx(venue, async (tx) => {
       await setRoutingCell(tx, cell, { kind: "station", stationId: bar!.id });
-      await setStationToday(tx, bar!.id, "closed", new Date(), await seedActivityActor(tx));
+      await setStationToday(tx, bar!.id, { to: null }, new Date(), await seedActivityActor(tx));
       await tx.update(kitchenStations).set({ active: false }).where(fallback);
     });
     try {
@@ -1152,7 +1152,7 @@ describe("POST /api/dead-ends/draft", () => {
         { row: { kind: "product", productId: fish.id }, zoneId: null },
         { kind: "station", stationId: bar!.id },
       );
-      await setStationToday(tx, bar!.id, "closed", new Date(), await seedActivityActor(tx));
+      await setStationToday(tx, bar!.id, { to: null }, new Date(), await seedActivityActor(tx));
     });
     const [defaultStation] = await inTx(venue, (tx) =>
       tx
@@ -1226,7 +1226,7 @@ describe("a draft's chosen station at submission", () => {
         { row: { kind: "product", productId: beer!.id }, zoneId: null },
         { kind: "station", stationId: bar!.id },
       );
-      await setStationToday(tx, bar!.id, "closed", new Date(), await seedActivityActor(tx));
+      await setStationToday(tx, bar!.id, { to: null }, new Date(), await seedActivityActor(tx));
     });
     const chosen = await anna("PUT", `/api/parties/${party.partyId}/drafts`, {
       billId: await openBillOf(party.partyId),

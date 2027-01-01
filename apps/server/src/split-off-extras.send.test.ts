@@ -743,16 +743,15 @@ describe("sending split-off extras", () => {
             extras: [{ listId, picks: [{ productId: chips!, quantity: 1 }] }],
           },
         ]);
-      await setStationToday(tx, fryer.id, "closed", new Date(), await seedActivityActor(tx));
+      await setStationToday(tx, fryer.id, { to: null }, new Date(), await seedActivityActor(tx));
       const without = await order();
       expect((await recordsFor(tx, without)).map((row) => row.stationId)).toEqual([grill.id]);
       await setStationToday(
         tx,
         fryer.id,
-        "closed",
+        { to: kitchen.id },
         new Date(),
         await seedActivityActor(tx),
-        kitchen.id,
       );
       const withDestination = await order();
       expect((await recordsFor(tx, withDestination)).map((row) => row.stationId).sort()).toEqual(
@@ -902,7 +901,7 @@ describe("sending split-off extras", () => {
         .update(kitchenStations)
         .set({ active: false })
         .where(eq(kitchenStations.isDefault, true));
-      await setStationToday(tx, grill.id, "closed", new Date(), await seedActivityActor(tx));
+      await setStationToday(tx, grill.id, { to: null }, new Date(), await seedActivityActor(tx));
       await expect(
         fireLines(tx, cfg, orderId, await unsentDishLines(tx, orderId)),
       ).rejects.toMatchObject({ code: "station.no_default", params: { dishes: "Burger" } });

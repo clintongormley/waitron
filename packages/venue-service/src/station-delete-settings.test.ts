@@ -577,7 +577,7 @@ it("omits deleted stations from public routing and screen offerings while retain
     await setProfileKitchenScreens(tx, pid, {
       station: { stationIds: [f.gone, f.other], zoneIds: null },
     });
-    await setStationToday(tx, f.gone, "closed", at, await seedActivityActor(tx), f.home);
+    await setStationToday(tx, f.gone, { to: f.home }, at, await seedActivityActor(tx));
     await tx.update(kitchenStations).set({ active: false }).where(eq(kitchenStations.id, f.gone));
     expect((await routingModel(tx, at)).stations.map((row) => row.id)).toEqual([f.home, f.other]);
     expect((await routingModel(tx, at)).stationTimes.map((row) => row.stationId)).toEqual([
@@ -590,7 +590,6 @@ it("omits deleted stations from public routing and screen offerings while retain
     ]);
     expect((await (await routingAt(tx, at)).stations()).get(f.gone)).toMatchObject({
       active: false,
-      byHand: "closed",
     });
   });
 });

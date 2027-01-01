@@ -673,7 +673,13 @@ describe("dish extras on kitchen tickets", () => {
       };
       const orderId = party.tabId;
       await addTabRound(tx, cfg, orderId, [pick]);
-      await setStationToday(tx, stations.fryer, "closed", new Date(), await seedActivityActor(tx));
+      await setStationToday(
+        tx,
+        stations.fryer,
+        { to: null },
+        new Date(),
+        await seedActivityActor(tx),
+      );
       await addTabRound(tx, cfg, orderId, [pick]);
       const before = new Set((await printJobsFor(tx)).map((job) => job.id));
       await reprintOrderTickets(tx, cfg, orderId);

@@ -397,7 +397,7 @@ describe("the till's station day", () => {
   it("a rejected destination leaves dishes and closure unchanged", async () => {
     const item = await stationDish();
     await inTx(v, async (tx) =>
-      setStationToday(tx, pastry, "closed", new Date(), await seedActivityActor(tx), bar),
+      setStationToday(tx, pastry, { to: bar }, new Date(), await seedActivityActor(tx)),
     );
     const before = await rows();
     const answer = await call("PUT", today(), {
@@ -461,19 +461,18 @@ describe("the till's station day", () => {
     ]);
     const listed = await call("GET", "/api/stations");
     expect(listed.status).toBe(200);
+    expect(listed.json).not.toContainEqual(expect.objectContaining({ byHand: expect.any(String) }));
     expect(listed.json).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
           id: grill,
           open: false,
-          byHand: "closed",
           sendsTo: bar,
           why: "closed_by_hand",
         }),
         expect.objectContaining({
           id: bar,
           open: true,
-          byHand: null,
           sendsTo: null,
           why: "default",
         }),
@@ -550,7 +549,7 @@ describe("the till's station day", () => {
   });
   it("refuses a destination closed since the choices were read", async () => {
     await inTx(v, async (tx) =>
-      setStationToday(tx, pastry, "closed", new Date(), await seedActivityActor(tx), bar),
+      setStationToday(tx, pastry, { to: bar }, new Date(), await seedActivityActor(tx)),
     );
     const before = await rows();
     const answer = await call("PUT", today(), { state: "closed", sendsToStationId: pastry });
@@ -560,7 +559,7 @@ describe("the till's station day", () => {
   });
   it("opens a closed station and clears its manual destination", async () => {
     await inTx(v, async (tx) =>
-      setStationToday(tx, grill, "closed", new Date(), await seedActivityActor(tx), bar),
+      setStationToday(tx, grill, { to: bar }, new Date(), await seedActivityActor(tx)),
     );
     expect((await call("PUT", today(), { state: "open" })).status).toBe(204);
     expect(await rows()).toEqual([]);
@@ -570,7 +569,6 @@ describe("the till's station day", () => {
         expect.objectContaining({
           id: grill,
           open: true,
-          byHand: null,
           sendsTo: null,
           why: "open",
         }),
@@ -828,13 +826,13 @@ describe("the kitchen display's station day", () => {
     ]);
     const answer = await deviceCall("GET", "/api/device/station-screen");
     expect(answer.status).toBe(200);
+    expect((answer.json.stations as unknown[])[0]).not.toHaveProperty("today.byHand");
     expect((answer.json.stations as unknown[])[0]).toMatchObject({
       id: grill,
       name: "Grill",
       today: {
         open: false,
         isDefault: false,
-        byHand: "closed",
         sendsTo: { id: bar, name: "Bar" },
         why: "closed_by_hand",
       },
@@ -842,7 +840,7 @@ describe("the kitchen display's station day", () => {
   });
   it("reopens its station with a manager PIN and clears the destination", async () => {
     await inTx(v, async (tx) =>
-      setStationToday(tx, grill, "closed", new Date(), await seedActivityActor(tx), bar),
+      setStationToday(tx, grill, { to: bar }, new Date(), await seedActivityActor(tx)),
     );
     expect(
       (
@@ -856,7 +854,7 @@ describe("the kitchen display's station day", () => {
     const answer = await deviceCall("GET", "/api/device/station-screen");
     expect((answer.json.stations as unknown[])[0]).toMatchObject({
       name: "Grill",
-      today: { open: true, isDefault: false, byHand: null, sendsTo: null, why: "open" },
+      today: { open: true, isDefault: false, sendsTo: null, why: "open" },
     });
   });
   it("hides a deleted assigned station since enrollment", async () => {

@@ -7047,7 +7047,7 @@ describe("special days in a configuration transfer", () => {
       });
       await insertSpecialDay(tx, { date: "2027-01-01", name: "New Year" });
       const personId = await seedPerson(tx, { displayName: "Today actor" });
-      await setStationToday(tx, bar.id, "closed", AT, {
+      await setStationToday(tx, bar.id, { to: null }, AT, {
         personId,
         deviceId: null,
         authorizedBy: personId,

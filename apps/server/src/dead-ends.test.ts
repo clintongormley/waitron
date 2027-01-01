@@ -44,7 +44,7 @@ describe("findDeadEnds", () => {
         .update(kitchenStations)
         .set({ isDefault: false })
         .where(eq(kitchenStations.id, kitchen!.id));
-      await setStationToday(tx, bar!.id, "closed", at, await seedActivityActor(tx));
+      await setStationToday(tx, bar!.id, { to: null }, at, await seedActivityActor(tx));
     });
     const litres = { unitName: { en: "l" }, hardwareUnit: "l" as const };
     const answer = await inTx(v, (tx) =>
@@ -109,7 +109,7 @@ describe("findDeadEnds", () => {
       })
       .returning({ id: kitchenStations.id });
     await inTx(v, async (tx) =>
-      setStationToday(tx, bar!.id, "closed", at, await seedActivityActor(tx), destination!.id),
+      setStationToday(tx, bar!.id, { to: destination!.id }, at, await seedActivityActor(tx)),
     );
     const replaced = await inTx(v, (tx) =>
       findDeadEnds(

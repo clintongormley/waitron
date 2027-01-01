@@ -481,7 +481,7 @@ async function routeAllToDefault(v: Venue): Promise<string> {
 const closeDefault = async (v: Venue) => {
   const id = await routeAllToDefault(v);
   await inTx(v.venue, async (tx) =>
-    setStationToday(tx, id, "closed", new Date(), await seedActivityActor(tx)),
+    setStationToday(tx, id, { to: null }, new Date(), await seedActivityActor(tx)),
   );
   return id;
 };

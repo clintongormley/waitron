@@ -236,7 +236,6 @@ describe("till-basket: a stored counter order", () => {
         isDefault: false,
         active: true,
         open: true,
-        byHand: null,
         sendsTo: null,
         why: "open" as const,
       },
@@ -246,7 +245,6 @@ describe("till-basket: a stored counter order", () => {
         isDefault: true,
         active: true,
         open: true,
-        byHand: null,
         sendsTo: null,
         why: "default" as const,
       },
@@ -272,7 +270,6 @@ describe("till-basket: a stored counter order", () => {
       isDefault: id === "grill",
       active: true,
       open: true,
-      byHand: null,
       sendsTo: null,
       why: "open" as const,
     });

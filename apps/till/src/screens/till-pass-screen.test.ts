@@ -522,7 +522,7 @@ describe("A773 pass screen", () => {
               id: "st-1",
               name: "Kitchen",
               available: true,
-              today: { open: true, isDefault: false, byHand: null, sendsTo: null, why: "open" },
+              today: { open: true, isDefault: false, sendsTo: null, why: "open" },
               queue: [],
               notices: [],
               printersDown: [],

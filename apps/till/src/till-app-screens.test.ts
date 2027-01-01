@@ -227,7 +227,6 @@ describe("till-app", () => {
             today: {
               open: true,
               isDefault: false,
-              byHand: null,
               sendsTo: null,
               why: "open" as const,
             },
@@ -2231,7 +2230,6 @@ describe("till-app", () => {
               today: {
                 open: true,
                 isDefault: false,
-                byHand: null,
                 sendsTo: null,
                 why: "open" as const,
               },
@@ -3237,7 +3235,6 @@ describe("till-app", () => {
             today: {
               open: true,
               isDefault: false,
-              byHand: null,
               sendsTo: null,
               why: "open" as const,
             },
@@ -4062,7 +4059,7 @@ describe("till-app: a box update while a kitchen display's dish move still waits
   });
   afterEach(resetPage);
 
-  const today = { open: true, isDefault: false, byHand: null, sendsTo: null, why: "open" as const };
+  const today = { open: true, isDefault: false, sendsTo: null, why: "open" as const };
 
   /** An enrolled kitchen display with one queued dish, whose Move has been sent to Barra. */
   async function movedOnKitchenDisplay(deviceMoveDishStation: () => Promise<unknown>) {

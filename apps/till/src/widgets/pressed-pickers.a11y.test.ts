@@ -23,7 +23,6 @@ const stations: Station[] = ["Kitchen", "Bar"].map((name, index) => ({
   isDefault: index === 0,
   active: true,
   open: true,
-  byHand: null,
   sendsTo: null,
   why: index === 0 ? "default" : "open",
 }));

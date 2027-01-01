@@ -924,18 +924,16 @@ describe("opening hours", () => {
         await setStationToday(
           tx,
           upstairs.id,
-          "closed",
+          { to: downstairs.id },
           new Date(),
           await seedActivityActor(tx),
-          downstairs.id,
         );
         await setStationToday(
           tx,
           downstairs.id,
-          "closed",
+          { to: upstairs.id },
           new Date(),
           await seedActivityActor(tx),
-          upstairs.id,
         );
         await fireLines(tx, cfg, orderId, await fireableLines(tx, orderId));
         expect(await ticketItemsFor(tx, orderId)).toEqual([
@@ -967,10 +965,9 @@ describe("opening hours", () => {
         await setStationToday(
           tx,
           upstairs.id,
-          "closed",
+          { to: downstairs.id },
           new Date(),
           await seedActivityActor(tx),
-          downstairs.id,
         );
         const { id } = await fireContextless(tx, cfg, [product]);
         expect((await ticketItemsFor(tx, id))[0]!.stationId).toBe(downstairs.id);
@@ -1012,10 +1009,9 @@ describe("opening hours", () => {
         await setStationToday(
           tx,
           upstairs.id,
-          "closed",
+          { to: downstairs.id },
           new Date(),
           await seedActivityActor(tx),
-          downstairs.id,
         );
         const second = await fireContextless(tx, cfg, [product]);
         expect((await ticketItemsFor(tx, second.id))[0]!.stationId).toBe(downstairs.id);
@@ -1097,7 +1093,13 @@ describe("opening hours", () => {
       try {
         await addRound(tx, cfg, tabId, [line(product)]);
         expect((await ticketItemsFor(tx, tabId))[0]!.stationId).toBe(upstairs.id);
-        await setStationToday(tx, upstairs.id, "closed", new Date(), await seedActivityActor(tx));
+        await setStationToday(
+          tx,
+          upstairs.id,
+          { to: null },
+          new Date(),
+          await seedActivityActor(tx),
+        );
         const [{ revision }] = await tx
           .select({ revision: workingOrders.revision })
           .from(workingOrders)
@@ -1205,7 +1207,13 @@ describe("opening hours", () => {
         expect(original!.makeAtStationId).toBeNull();
         expect((await ticketItemsFor(tx, tabId))[0]!.stationId).toBe(upstairs.id);
 
-        await setStationToday(tx, upstairs.id, "closed", new Date(), await seedActivityActor(tx));
+        await setStationToday(
+          tx,
+          upstairs.id,
+          { to: null },
+          new Date(),
+          await seedActivityActor(tx),
+        );
         const [{ revision }] = await tx
           .select({ revision: workingOrders.revision })
           .from(workingOrders)
@@ -1258,10 +1266,9 @@ describe("opening hours", () => {
       await setStationToday(
         tx,
         upstairs.id,
-        "closed",
+        { to: downstairs.id },
         new Date("2026-10-02T19:00:00Z"),
         await seedActivityActor(tx),
-        downstairs.id,
       );
       const product = await makeProduct(tx, { categoryId: drinks.id });
       const orderId = randomUUID();
@@ -1353,7 +1360,13 @@ describe("opening hours", () => {
       vi.useFakeTimers({ toFake: ["Date"] });
       vi.setSystemTime(new Date("2026-10-02T18:00:00Z"));
       try {
-        await setStationToday(tx, upstairs.id, "closed", new Date(), await seedActivityActor(tx));
+        await setStationToday(
+          tx,
+          upstairs.id,
+          { to: null },
+          new Date(),
+          await seedActivityActor(tx),
+        );
         await expect(fireLines(tx, cfg, orderId, lines)).rejects.toMatchObject({
           code: "station.no_default",
           params: { dishes: "Line" },
@@ -1473,10 +1486,9 @@ describe("a sale on a Spanish public holiday", () => {
       setStationToday(
         tx,
         upstairs.id,
-        "closed",
+        { to: downstairs.id },
         new Date(`${HOLIDAY}T10:00:00Z`),
         await seedActivityActor(tx),
-        downstairs.id,
       ),
     );
     const afterSpecialDate = await saleOn(HOLIDAY);

@@ -50,9 +50,9 @@ import {
 import type { LateSendConfirmation } from "./late-send.js";
 import { updateHeldOrder, updateOrderLine } from "./working-order-held-write.js";
 import { createOpenOrder } from "./working-order-open.js";
-import { lateUnsentDishes } from "./working-order-late-send.js";
+import { judgeLateUnsent, lateUnsentDishes } from "./working-order-late-send.js";
 import { readLastOrders } from "./till-last-orders.js";
-import { fireableLineColumns } from "./working-order-kitchen-fire.js";
+import { fireableLineColumns, routingOnce } from "./working-order-kitchen-fire.js";
 import { readBillEditState } from "./bill-editing.js";
 import { createTable } from "./testing/live-table.js";
 import { placeGroups } from "./testing/group-submit-fixture.js";
@@ -604,10 +604,9 @@ it.each([
           await setStationToday(
             tx,
             v.stations.bar,
-            "closed",
+            { to: standIn.id },
             new Date(),
             await seedActivityActor(tx),
-            standIn.id,
           );
           return standIn.id;
         })
@@ -743,7 +742,7 @@ it("keeps an unroutable Dinner dish out of the Lunch refusal", async () => {
       .update(kitchenStations)
       .set({ isDefault: false })
       .where(eq(kitchenStations.id, kitchen));
-    await setStationToday(tx, bar, "closed", new Date(), await seedActivityActor(tx));
+    await setStationToday(tx, bar, { to: null }, new Date(), await seedActivityActor(tx));
   });
   const send = sendAtTable(v, [{ menuItemId: v.toast.brunch, quantity: "1" }]);
   await expect(send).rejects.toMatchObject({ code: "station.no_default" });
@@ -778,6 +777,42 @@ it("asks before placing a parked main once Kitchen stops", async () => {
   at("14:45");
   const reply = await sendAsTill(v, "POST", `/api/working-orders/${id}/place`);
   expect(reply).toMatchObject({ status: 409, body: { error: { code: "menu_period.ended" } } });
+});
+
+it("shares the timetable for a parked dish only when routing and sending at the same time", async () => {
+  at("14:44");
+  const v = await venueWithLastOrders();
+  const id = randomUUID();
+  await open(v, [{ menuItemId: v.salad, quantity: "1" }], id);
+  const earlier = new Date();
+  at("14:45");
+  await withTransaction(suite.db, async (tx) => {
+    const lines = await tx
+      .select(fireableLineColumns)
+      .from(workingOrderLines)
+      .where(eq(workingOrderLines.workingOrderId, id));
+    const session = (
+      tx as unknown as { session: { prepareQuery: (query: { sql: string }) => unknown } }
+    ).session;
+    const prepared = vi.spyOn(session, "prepareQuery");
+    try {
+      for (const routeAt of [new Date(), earlier]) {
+        prepared.mockClear();
+        const routing = routingOnce(tx, new Date(), routeAt);
+        await (await routing()).lastOrdersFor(v.restaurant);
+        const judged = await judgeLateUnsent(tx, id, lines, routing);
+        expect(judged?.late.map((dish) => dish.stationId)).toEqual([v.stations.kitchen]);
+        expect(
+          prepared.mock.calls.filter(
+            ([query]) =>
+              query.sql.includes('from "menu_periods"') && query.sql.includes('"last_orders"'),
+          ),
+        ).toHaveLength(routeAt === earlier ? 2 : 1);
+      }
+    } finally {
+      prepared.mockRestore();
+    }
+  });
 });
 
 it("uses Lunch's cutoff after a parked dish moves to another department", async () => {

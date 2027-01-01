@@ -16,7 +16,6 @@ const station = {
   isDefault: false,
   active: true,
   open: true,
-  byHand: null,
   sendsTo: null,
   why: "open",
 } as const;
@@ -70,15 +69,8 @@ function confirm(d: TillStationTodayDialog) {
 }
 it.each([
   ["open", {}, "Open", "Close for today"],
-  ["open ignores an old override", { byHand: "open" }, "Open", "Close for today"],
   [
     "closed by hand",
-    { open: false, byHand: "closed", why: "closed_by_hand", sendsTo: "bar" },
-    "Closed for today → Bar",
-    "Open for today",
-  ],
-  [
-    "closed without an override flag",
     { open: false, why: "closed_by_hand", sendsTo: "bar" },
     "Closed for today → Bar",
     "Open for today",
@@ -166,7 +158,6 @@ it.each(["pin.invalid", "pin.throttled"])(
         station: {
           ...station,
           open: false,
-          byHand: "closed",
           why: "closed_by_hand",
           sendsTo: "pass",
         },
@@ -224,7 +215,6 @@ it("counts the manager's wait down in the PIN prompt after too many wrong PINs",
       station: {
         ...station,
         open: false,
-        byHand: "closed",
         why: "closed_by_hand",
         sendsTo: "pass",
       },
@@ -800,13 +790,13 @@ describe.each(["en", "es"] as const)(
   "current station states without schedule wording in %s",
   (locale) => {
     it.each([
-      [{ byHand: "open" }, "Open", "Abierta"],
+      [{}, "Open", "Abierta"],
       [
-        { open: false, byHand: null, why: "closed_by_hand", sendsTo: "bar" },
+        { open: false, why: "closed_by_hand", sendsTo: "bar" },
         "Closed for today → Bar",
         "Cerrada por hoy → Bar",
       ],
-      [{ open: false, byHand: null, why: "closed_by_hand" }, "Closed for today", "Cerrada por hoy"],
+      [{ open: false, why: "closed_by_hand" }, "Closed for today", "Cerrada por hoy"],
     ] as const)("renders %j as a current state", async (changes, english, spanish) => {
       setLocale(locale);
       try {
@@ -837,8 +827,8 @@ it.each([
     setLocale(locale);
     for (const changes of [
       {},
-      { open: false, byHand: "closed", why: "closed_by_hand", sendsTo: "bar" },
-      { open: false, byHand: "closed", why: "closed_by_hand" },
+      { open: false, why: "closed_by_hand", sendsTo: "bar" },
+      { open: false, why: "closed_by_hand" },
       { isDefault: true, why: "default" },
       { active: false, open: false, why: "switched_off" },
     ] as const) {

@@ -354,7 +354,7 @@ describe("release", () => {
     const oldGrillJobs = (await jobs(grillPrinter)).length;
     const at = new Date("2026-10-02T18:45:00.000Z");
     await inTx(venue, async (tx) => {
-      await setStationToday(tx, bar, "closed", at, await seedActivityActor(tx));
+      await setStationToday(tx, bar, { to: null }, at, await seedActivityActor(tx));
       await tx
         .update(workingOrders)
         .set({ status: "settled", settledAt: at.toISOString() })
@@ -434,7 +434,7 @@ describe("release", () => {
         .update(kitchenStations)
         .set({ isDefault: false })
         .where(eq(kitchenStations.id, grill));
-      await setStationToday(tx, bar, "closed", at, await seedActivityActor(tx));
+      await setStationToday(tx, bar, { to: null }, at, await seedActivityActor(tx));
     });
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(at);
@@ -484,7 +484,7 @@ describe("release", () => {
         .update(kitchenStations)
         .set({ isDefault: true })
         .where(eq(kitchenStations.id, grill));
-      await setStationToday(tx, bar, "closed", at, await seedActivityActor(tx));
+      await setStationToday(tx, bar, { to: null }, at, await seedActivityActor(tx));
     });
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(at);
@@ -561,7 +561,7 @@ describe("release", () => {
         .update(kitchenStations)
         .set({ isDefault: true })
         .where(eq(kitchenStations.id, grill));
-      await setStationToday(tx, bar, "closed", at, await seedActivityActor(tx));
+      await setStationToday(tx, bar, { to: null }, at, await seedActivityActor(tx));
     });
     const before = (await jobs(grillPrinter)).length;
     vi.useFakeTimers({ toFake: ["Date"] });
@@ -627,7 +627,7 @@ describe("release", () => {
     const at = new Date("2026-10-02T18:45:00.000Z");
     await handleOpenReleaseAlerts(at);
     await inTx(venue, async (tx) =>
-      setStationToday(tx, grill, "closed", at, await seedActivityActor(tx)),
+      setStationToday(tx, grill, { to: null }, at, await seedActivityActor(tx)),
     );
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(at);
@@ -664,7 +664,7 @@ describe("release", () => {
         .update(kitchenStations)
         .set({ isDefault: true })
         .where(eq(kitchenStations.id, grill));
-      await setStationToday(tx, bar, "closed", at, await seedActivityActor(tx));
+      await setStationToday(tx, bar, { to: null }, at, await seedActivityActor(tx));
     });
     const barJobs = (await jobs(barPrinter)).length;
     vi.useFakeTimers({ toFake: ["Date"] });
@@ -740,7 +740,7 @@ describe("release", () => {
         .update(ticketItems)
         .set({ stationId: grill })
         .where(eq(ticketItems.workingOrderLineId, group.lineId));
-      await setStationToday(tx, grill, "closed", at, await seedActivityActor(tx));
+      await setStationToday(tx, grill, { to: null }, at, await seedActivityActor(tx));
     });
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(at);
@@ -829,7 +829,7 @@ describe("release", () => {
         .update(kitchenStations)
         .set({ isDefault: true })
         .where(eq(kitchenStations.id, grill));
-      await setStationToday(tx, bar, "closed", at, await seedActivityActor(tx));
+      await setStationToday(tx, bar, { to: null }, at, await seedActivityActor(tx));
       return id;
     });
     vi.useFakeTimers({ toFake: ["Date"] });
@@ -878,7 +878,7 @@ describe("release", () => {
         .update(ticketItems)
         .set({ madeHere: true })
         .where(eq(ticketItems.workingOrderLineId, group.lineId));
-      await setStationToday(tx, bar, "closed", at, await seedActivityActor(tx));
+      await setStationToday(tx, bar, { to: null }, at, await seedActivityActor(tx));
     });
     const grillJobs = (await jobs(grillPrinter)).length;
     vi.useFakeTimers({ toFake: ["Date"] });
@@ -980,7 +980,7 @@ describe("release", () => {
     ).toEqual([false]);
     const at = new Date("2026-10-02T18:45:00.000Z");
     await inTx(venue, async (tx) => {
-      await setStationToday(tx, grill, "closed", at, await seedActivityActor(tx));
+      await setStationToday(tx, grill, { to: null }, at, await seedActivityActor(tx));
     });
     const barJobs = (await jobs(barPrinter)).length;
     vi.useFakeTimers({ toFake: ["Date"] });
@@ -1074,7 +1074,13 @@ describe("release", () => {
     );
     expect(chips).toMatchObject({ stationId: split.stations.fryer, firedAt: null });
     await splitTx(async (tx) => {
-      await setStationToday(tx, split.stations.fryer, "closed", at, await seedActivityActor(tx));
+      await setStationToday(
+        tx,
+        split.stations.fryer,
+        { to: null },
+        at,
+        await seedActivityActor(tx),
+      );
     });
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(at);
@@ -1188,10 +1194,9 @@ describe("release", () => {
         await setStationToday(
           tx,
           bar,
-          "closed",
+          { to: grill },
           new Date("2026-10-02T19:00:00.000Z"),
           await seedActivityActor(tx),
-          grill,
         );
       });
       const RealDate = globalThis.Date;
@@ -1554,7 +1559,7 @@ describe("moveDishesToStation", () => {
         .update(kitchenStations)
         .set({ isDefault: true })
         .where(eq(kitchenStations.id, downstairs.id));
-      await setStationToday(tx, bar, "closed", at, await seedActivityActor(tx));
+      await setStationToday(tx, bar, { to: null }, at, await seedActivityActor(tx));
       const [held] = await tx
         .select()
         .from(ticketItems)
@@ -2379,7 +2384,7 @@ describe("moveDishesToStation", () => {
     ).rejects.toMatchObject({ code: "station.not_found", params: { stationId: inactive } });
     expect(await snapshot(tabId, item.id)).toEqual(before);
     await inTx(venue, async (tx) =>
-      setStationToday(tx, grill, "closed", new Date(), await seedActivityActor(tx)),
+      setStationToday(tx, grill, { to: null }, new Date(), await seedActivityActor(tx)),
     );
     try {
       const result = await inTx(venue, (tx) =>
@@ -3360,7 +3365,7 @@ describe("moveDishesToStation", () => {
             .update(kitchenStations)
             .set({ isDefault: true })
             .where(eq(kitchenStations.id, grill));
-          await setStationToday(tx, bar, "closed", at, await seedActivityActor(tx));
+          await setStationToday(tx, bar, { to: null }, at, await seedActivityActor(tx));
         });
         const barBefore = (await jobs(barPrinter)).length;
         const grillBefore = (await jobs(grillPrinter)).length;

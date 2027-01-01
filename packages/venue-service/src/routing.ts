@@ -44,21 +44,8 @@ export interface RoutingRules {
   readonly zoneDepartment?: ReadonlyMap<string, string>; // zoneId → departmentId
 }
 
-/** One weekly interval. Only the HH:MM portion of each endpoint counts. */
-export interface WeeklyInterval {
-  readonly weekday: number;
-  readonly opensAt: string;
-  readonly closesAt: string;
-}
-
-/** One opening on its own date; a close at or before the open ends the next day. */
-export interface DayPeriod {
-  readonly opensAt: string;
-  readonly closesAt: string;
-}
-
 export interface StationTiming {
-  readonly today: "open" | "closed" | null;
+  readonly today: "closed" | null;
   readonly todaySendsTo?: string | null;
 }
 
@@ -206,20 +193,28 @@ export function selectRoutingCell(
   return { target: null, decidedBy: null };
 }
 
+export type StationRules = Pick<RoutingRules, "activeStationIds" | "defaultStationId" | "timing">;
+
 export function stationStatus(
-  rules: RoutingRules,
+  rules: StationRules,
   stationId: string,
   moment: RoutingMoment | null,
 ): StationStatus {
   if (!rules.activeStationIds.has(stationId)) return { open: false, why: "switched_off" };
-  if (stationId === rules.defaultStationId) return { open: true, why: "default" };
-  if (moment !== null && rules.timing.get(stationId)?.today === "closed")
-    return { open: false, why: "closed_by_hand" };
+  return activeStationStatus(
+    stationId === rules.defaultStationId,
+    moment !== null && rules.timing.get(stationId)?.today === "closed",
+  );
+}
+
+export function activeStationStatus(isDefault: boolean, closedToday: boolean): StationStatus {
+  if (isDefault) return { open: true, why: "default" };
+  if (closedToday) return { open: false, why: "closed_by_hand" };
   return { open: true, why: "open" };
 }
 
 function walkFallbacks(
-  rules: RoutingRules,
+  rules: StationRules,
   start: string | null,
   moment: RoutingMoment | null,
   seen: Set<string>,
@@ -249,7 +244,7 @@ export function followFallbacks(
 }
 
 export function closedSendsTo(
-  rules: RoutingRules,
+  rules: StationRules,
   stationId: string,
   moment: RoutingMoment | null,
 ): string | null {
@@ -328,18 +323,12 @@ export function chooseExtraMaker(
   moment: RoutingMoment | null,
   dishStationId: string | null,
 ): ExtraChoice {
-  const choice = chooseMaker(rules, extra, zoneId, moment);
+  const { route, decidedBy, fallbacks } = chooseMaker(rules, extra, zoneId, moment);
   const outcome: ExtraMakerOutcome =
-    choice.decidedBy === null || choice.decidedBy.kind === "default"
-      ? { kind: "follows_dish", why: "no_rule" }
-      : choice.route === null
-        ? { kind: "follows_dish", why: "no_replacement" }
-        : choice.route.kind === "no_preparation"
-          ? { kind: "follows_dish", why: "no_preparation" }
-          : choice.route.stationId === dishStationId
-            ? { kind: "follows_dish", why: "same_station" }
-            : { kind: "made", stationId: choice.route.stationId };
-  return { outcome, decidedBy: choice.decidedBy, fallbacks: choice.fallbacks };
+    decidedBy?.kind === "cell" && route?.kind === "station" && route.stationId !== dishStationId
+      ? { kind: "made", stationId: route.stationId }
+      : { kind: "follows_dish" };
+  return { outcome, decidedBy, fallbacks };
 }
 
 /** Where an extra goes beside a dish routed as `dish`, or null while the dish has no route: its

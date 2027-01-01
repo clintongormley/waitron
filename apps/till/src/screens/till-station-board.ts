@@ -413,7 +413,6 @@ function stationToday(
       active: today.why !== "switched_off",
       isDefault: today.isDefault,
       open: today.open,
-      byHand: today.byHand,
       sendsTo: today.sendsTo?.id ?? null,
       why: today.why,
     }}

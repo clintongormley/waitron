@@ -24,7 +24,6 @@ const station = (id: string, name: string, isDefault: boolean): Station => ({
   isDefault,
   active: true,
   open: true,
-  byHand: null,
   sendsTo: null,
   why: "open",
 });
