@@ -273,7 +273,7 @@ export interface AdvancePaymentMoney {
   tipGivenBack: number;
   /** Refunded cents still included in `left` outside an invoice correction. */
   givenBack: number;
-  /** What late card refunds gave back that no filed correction takes off, less what the old box took
+  /** What the card company gave back that no filed correction takes off, less what the old box took
    * back with no refund coming back for it. */
   lateRefund?: number;
   /** The applied cents of its completed refunds that no filed correction takes off. */

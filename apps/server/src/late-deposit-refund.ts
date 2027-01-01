@@ -182,8 +182,9 @@ async function correctLate(
   }
 }
 
-/** {@link correctLate} for every refund still waiting on a deposit of `billId`: late ones, and those
- * found at the card provider, which nobody here gave, in the name of whoever reopened the bill. */
+/** {@link correctLate} for every refund still waiting on a deposit of `billId`. One found at the card
+ * provider, which nobody here gave, is asked for by whoever reopened the bill and authorized by who
+ * approved that, if anybody did. */
 export async function correctWaitingLate(
   tx: Transaction,
   deps: InvoiceCorrectionDeps,

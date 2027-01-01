@@ -315,8 +315,8 @@ function overBillSql(sale: SQL, less: SQL): SQL {
             and ${closedReopening(sql`dc`, sql`db`)}))), 0))`;
 }
 
-/** What the advance `av` has given back toward its own corrections not filed, or late with none yet, in
- * cents. */
+/** What the advance `av` has given back toward its own corrections not filed, or by the card company
+ * with none yet, in cents. */
 const unfiledBackSql = sql`(coalesce((select sum(ur.applied_amount) from invoice_corrections uc
             join invoice_correction_refunds ul on ul.invoice_correction_id = uc.id
             join refunds ur on ur.id = ul.tender_refund_id

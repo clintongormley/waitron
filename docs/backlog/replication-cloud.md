@@ -340,20 +340,20 @@ If both returns appear together and the box cannot tell them apart, the daily ch
 After more than an hour, a recovery pass warns staff with refund rights in **Check card payments**.
 Once the outcome is confirmed, the next payment check that runs can use the saved list and warn
 staff with report access about the outside refund. By default it reads periods starting less than
-31 days ago. If the answer ages out, that check needs fresh evidence. Correcting the receipt
-remains open ([A2396](../superpowers/plans/2026-12-26-a2396-found-refunds.md)).
+31 days ago. If the answer ages out, that check needs fresh evidence. Nothing corrects
+the receipt by itself: staff press **Reopen bill** and then **Close**, or leave the reopened bill to the
+night's close ([A2396](../superpowers/plans/2026-12-26-a2396-found-refunds.md)).
 The check does not look for Stripe refunds.
 **Reopen bill**, at its table or on its receipt in Bills, then **Pay**, takes such money again (A2759).
 A 5.00 refund made in SumUp's own app on a 10.00 card payment with its own receipt stops **Print** and
 **Close** on a bill never closed, while 5.00 of food is left. The next day close ends it with 10.00 filed;
-**Reopen bill** and then **Close** file 5.00, as they do on any closed bill (A2770). Recording it as given
-back outside Waitron lets the open bill print, but the closed bill then asks the guest for 5.00 they do not
-owe (run on `main`, 30 December 2026, before A2770; not run since). A closed bill nobody reopens stays filed
-too high, and the alert is the only sign. Where staff had already given the same money back on the closed
-bill, **Reopen bill** and **Close** print two more papers that cancel out. After a switch of boxes, such a
-refund found only by the replaced box leaves the reopened bill stuck: **Close** is refused and 10.00 stays
-filed for 5.00 of food (run, 1 January 2027; no way out found). Two deposits with every dish taken off and
-20.00 returned keep 3.00 filed, as after a late card refund
+**Reopen bill** and then **Close** file 5.00 (A2770). A closed bill nobody reopens stays filed too high. If
+the whole 10.00 was refunded and the guest does not pay the 5.00 again, **Close** is refused, and the night's
+close files the right 5.00. If staff pressed **Refund** on the closed bill and the box counted the app's money
+towards it, **Reopen bill** and **Close** then print two more papers that cancel out. After a switch of boxes,
+such a refund found only by the replaced box leaves the reopened bill stuck: **Close** is refused and 10.00
+stays filed for 5.00 of food (run, 1 January 2027; no way out found). Deposits of 10.00 and 3.00, every dish
+taken off and 20.00 given back, 10.00 of it in the app, keep 3.00 filed, as after a late card refund
 ([limits](fiscal.md#decisions-and-deliberate-limits)).
 A trial that counted the old box's refund on the new box (24 December 2026, not landed;
 `~/waitron-campaign-j/receipts/a1342-readback/report2`) made both boxes file a correction for the

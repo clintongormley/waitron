@@ -168,7 +168,7 @@ export async function closeReopenedBill(
     { ...sources, chosenCardAllowed: undefined, personId: operator.personId },
     closingAbove,
   );
-  // A late refund that does not fit an open correction needs one of its own once that is filed.
+  // A refund that does not fit an open correction needs one of its own once that is filed.
   while (true) {
     await correctWaitingLate(tx, deps, cfg, billId);
     const waiting = await waitingAdvanceCorrections(tx, billId);

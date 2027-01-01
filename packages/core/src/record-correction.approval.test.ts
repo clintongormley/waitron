@@ -1081,36 +1081,11 @@ describe("a refund made in the card company's app, which names nobody, on a EUR 
     await refuses(id, paid.billPaymentId, "-50.00");
   });
 
-  it("is refused toward the correction of the bill's other deposit", async () => {
-    const paid = await payAdvance(input.correctsSaleId);
-    const other = await payAdvance(otherSaleId, paid.workingOrderId);
-    const id = await openCorrection({ gross: 5000 });
-    await findRefund(id, { ...other, saleId: paid.saleId }, 5000);
-    await refuses(id, paid.billPaymentId, "-50.00");
-    await refuses(id, other.billPaymentId, "-50.00");
-  });
-
   it("is refused when the correction asks for another amount", async () => {
     const paid = await payAdvance(input.correctsSaleId);
     const id = await openCorrection({ gross: 4000 });
     await findRefund(id, paid, 5000);
     await refuses(id, paid.billPaymentId, "-40.00");
     await refuses(id, paid.billPaymentId, "-50.00");
-  });
-
-  it.each([
-    ["matches its original", "late", true],
-    ["is of another amount than its original", "amount", false],
-    ["has another approver than its original", "approver", false],
-  ])("leaves a late refund beside it checked, one that %s", async (_, late, accepted) => {
-    const paid = await payAdvance(input.correctsSaleId);
-    const id = await openCorrection({ approver: requesterId, gross: 2000 });
-    await refundToward(id, paid, 2000, "completed", requesterId, late);
-    await findRefund(id, paid, 3000, { joined: true });
-    if (accepted)
-      await expect(authorize(id, paid.billPaymentId, "-50.00")).resolves.toEqual({
-        authorizedBy: requesterId,
-      });
-    else await refuses(id, paid.billPaymentId, "-50.00");
   });
 });

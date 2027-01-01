@@ -159,11 +159,9 @@ export async function authorizeAdvanceRefund(
   const arrived = standing.filter((r) => r.lateRefundOf || r.source === "payment_check");
   const holds = arrived.length > 0 ? await standsAtCents(tx, target) : Infinity;
   for (const late of arrived) {
-    const original = tx
-      .select()
-      .from(refunds)
-      .where(eq(refunds.id, late.lateRefundOf ?? late.id))
-      .get();
+    const original = late.lateRefundOf
+      ? tx.select().from(refunds).where(eq(refunds.id, late.lateRefundOf)).get()
+      : undefined;
     const opened = late.submissionId === request.submissionId;
     const asked = opened ? request.gross : late.amount;
     if (

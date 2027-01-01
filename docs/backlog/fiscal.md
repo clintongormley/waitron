@@ -2091,6 +2091,8 @@ Never both; once it is filed, a replayed request sends nothing more._
 _2026-12-22 (A2011 part 3m; watcher, 2026-12-22 03:58): one a person waits for that could not be queued to print is
 emailed to that same address when the box can send email, with no choice shown; one that goes neither way,
 a background one included, is listed as not delivered._
+_2027-01-01 (A2770): one the night's close both opens and files has no till; when it is not emailed, it prints on the
+venue's own printer._
 _2026-11-15 (A1407): a replacement corrective's first till reprint is its original; later ones are
 copies._
 _2026-12-16 (A2011 part 3l): when **Send the replacement** has already printed it, every till print

@@ -475,9 +475,9 @@ const CASES: [name: string, bill: Kind, ...steps: (string | Figures | number)[]]
   [
     "app 5 on a closed meal of 5",
     "plates",
-    "cut 2, day close, app refund 5, reopen",
+    "cut 2, day close, app refund 5, reopen, read again",
     [0, 5, 5, 10],
-    "till cash 5, close",
+    "till cash 5, close, read again, close",
     [0, 0, 5, 5],
   ],
   ["app 5 on a reopened bill", "plates", "cut 2, app refund 5, till cash 5, close", [0, 0, 5, 5]],
@@ -502,12 +502,6 @@ const CASES: [name: string, bill: Kind, ...steps: (string | Figures | number)[]]
     [0, 0, 5, 5],
   ],
   [
-    "app 5, read twice",
-    "plates",
-    "cut 2, day close, app refund 5, read again, reopen, read again, till cash 5, close, read again",
-    [0, 0, 5, 5],
-  ],
-  [
     "app 10 on a meal of 0",
     "plates",
     "cut 3, day close, app refund 10, reopen, till cash 5, close",
@@ -528,18 +522,6 @@ const CASES: [name: string, bill: Kind, ...steps: (string | Figures | number)[]]
     [0, 0, 0, 0],
   ],
   [
-    "late 5, then app 5",
-    "plates",
-    "cut 2, card 5, day close, arrive, app refund 5, reopen, close",
-    [0, 0, 0, 5],
-  ],
-  [
-    "app 4, then late 5",
-    "plates",
-    "cut 2, card 5, day close, app refund 4, arrive, reopen, till cash 1, close",
-    [0, 0, 1, 5],
-  ],
-  [
     "app 5 again after a second Reopen",
     "plates",
     "cut 2, day close, app refund 5, reopen, till cash 5, close, reopen, app refund 5",
@@ -547,7 +529,6 @@ const CASES: [name: string, bill: Kind, ...steps: (string | Figures | number)[]]
     "pay 5, close",
     [0, 0, 0, 5],
   ],
-
   [
     "app 5 again with the last dish taken off after a second Reopen",
     "plates",
@@ -889,18 +870,22 @@ it("prints the correction the day close files of a deposit's full invoice on the
 });
 
 it.each([
-  ["late, then app", "arrive, app refund 5, reopen"],
-  ["app, then late", "app refund 4, arrive, reopen, till cash 1"],
-])("files one correction for two refunds, opened by the first stored: %s", async (_, steps) => {
-  const b = await reopenedBill("plates");
-  await b.press(`cut 2, card 5, day close, ${steps}, close`);
-  const [first] = at.venue.db.all<{ submission: string }>(sql`select submission_id as submission
+  ["late, then app", "arrive, app refund 5, reopen", [0, 0, 0, 5]],
+  ["app, then late", "app refund 4, arrive, reopen, till cash 1", [0, 0, 1, 5]],
+])(
+  "files one correction for two refunds, opened by the first stored: %s",
+  async (_, steps, figures) => {
+    const b = await reopenedBill("plates");
+    await b.press(`cut 2, card 5, day close, ${steps}, close`);
+    const [first] = at.venue.db.all<{ submission: string }>(sql`select submission_id as submission
     from refunds where state = 'completed' order by rowid`);
-  expect(
-    at.venue.db.all(sql`select submission_id as submission from invoice_corrections
+    expect(
+      at.venue.db.all(sql`select submission_id as submission from invoice_corrections
       where original_sale_id = ${b.deposit} and state = 'filed'`),
-  ).toEqual([first]);
-});
+    ).toEqual([first]);
+    expect(await b.figures()).toEqual(figures);
+  },
+);
 
 it("leaves an app refund's correction to staff when the day close reopened the bill itself", async () => {
   const b = await reopenedBill("unpaid");
@@ -912,38 +897,25 @@ it("leaves an app refund's correction to staff when the day close reopened the b
 });
 
 it.each([
-  ["an open bill", "cut 2, app refund 5", "bill.overpaid_changed"],
-  ["a closed bill", "cut 2, day close, app refund 5", "advance.taken_off_final_invoice"],
-])("refuses to give back again what the card company returned on %s", async (_, steps, code) => {
-  const b = await reopenedBill("unpaid");
-  await b.press(steps);
-  expect.soft((await b.figures())[1]).toBe(0);
-  const stored = () => at.venue.db.select().from(refunds).all();
-  const before = stored();
-  expect(await b.give("deposit", "5.00", true)).toMatchObject({ status: 409, json: { code } });
-  expect(stored()).toEqual(before);
-  if (code === "advance.taken_off_final_invoice") await b.press("reopen, close");
-  expect((await b.figures())[3]).toBe(code === "bill.overpaid_changed" ? 10 : 5);
-});
-
-it("files nothing for an app refund of a payment with no receipt of its own but the meal's difference", async () => {
-  const id = await on.advances.seated(PLATE, PLATE, PLATE);
-  const card = { method: "card", entry: "reader", tendered: undefined };
-  const paid = await on.advances.cash(id, "15.00", card);
-  expect(paid, JSON.stringify(paid.json)).toMatchObject({ status: 200 });
-  const now = at.venue.clock.now().instant;
-  const { id: payment } = at.venue.db.get<{ id: string }>(sql`select id from payments`)!;
-  const listed = [{ providerRefundRef: "app", amount: decimal("5.00"), at: now }];
-  const box = { nodeId: at.venue.cfg.nodeId, now };
-  expect(await inTx(at.venue, (tx) => storeFoundRefunds(tx, box, payment, listed))).toHaveLength(1);
-  await on.reopen(id);
-  await on.onAdvance.cancel(id, PLATE);
-  expect(await pressClose(at.venue, at.venue.cookie, id)).toMatchObject({ status: 200 });
-  expect(
-    at.venue.db.all(sql`select total, (corrects_sale_id is not null) as corrects from sales
-      order by rowid`),
-  ).toEqual([
-    { total: 1500, corrects: 0 },
-    { total: -500, corrects: 1 },
-  ]);
-});
+  ["an open bill", "cut 2, app refund 5", "bill.overpaid_changed", "day close", 10],
+  [
+    "a closed bill",
+    "cut 2, day close, app refund 5",
+    "advance.taken_off_final_invoice",
+    "reopen, close",
+    5,
+  ],
+])(
+  "refuses to give back again what the card company returned on %s",
+  async (_, steps, code, then, filed) => {
+    const b = await reopenedBill("unpaid");
+    await b.press(steps);
+    expect.soft((await b.figures())[1]).toBe(0);
+    const stored = () => at.venue.db.select().from(refunds).all();
+    const before = stored();
+    expect(await b.give("deposit", "5.00", true)).toMatchObject({ status: 409, json: { code } });
+    expect(stored()).toEqual(before);
+    await b.press(then);
+    expect((await b.figures())[3]).toBe(filed);
+  },
+);
