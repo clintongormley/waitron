@@ -75,7 +75,8 @@ You store one allergen declaration. Saving sorts cereal and nut kinds and remove
 The diet profile is calculated when read from the declared override over unknown vegan and
 vegetarian values; it is not stored separately (`overlayDietProfile`). Deleting products, menus and photos
 writes no deletion entry in `activity_log`. The staff personal-data download and the old box’s data workbook
-still include earlier activity while the box keeps it (`apps/server/src/personal-data-staff-actions.ts`).
+still include earlier activity while the box keeps it (`apps/server/src/personal-data-staff-actions.ts`
+and `apps/server/src/old-box-data-since.ts`).
 
 The three resolvers, one per audience:
 
