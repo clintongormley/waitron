@@ -97,10 +97,11 @@ export class RotaCost extends LitElement {
 
   private year() {
     if (!this.yearExtra || !this.person) return nothing;
-    const { usedMinutes, limitMinutes, paid } = this.yearExtra;
+    const { includePlan, usedMinutes, limitMinutes, paid } = this.yearExtra;
     const { plannedMinutes, contractedMinutes } = this.person;
-    const minutes =
-      usedMinutes + Math.max(0, plannedMinutes - (contractedMinutes ?? plannedMinutes));
+    const extra =
+      includePlan && contractedMinutes ? Math.max(0, plannedMinutes - contractedMinutes) : 0;
+    const minutes = usedMinutes + extra;
     if (!minutes && !paid) return nothing;
     const label = t("staffing.cost.year");
     const lines: SumLine[] = [];

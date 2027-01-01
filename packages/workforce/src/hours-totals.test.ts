@@ -943,12 +943,13 @@ describe("the year", () => {
       .toMatchObject({ extraMinutes: mins("16"), ordinaryMinutes: mins("323:49") });
     expect(await past()).toBe(false);
     const rules = await run(async (tx) =>
-      api.readWeekRules(tx, "2026-03-09", [personId], at("2026-03-05"), {
+      api.readWeekRules(tx, "2026-02-09", [personId], at("2026-03-05"), {
         data: await api.readWorkRules(tx, { personIds: [personId] }),
         shifts: [],
       }),
     );
     expect(rules.yearExtra?.[personId]).toEqual({
+      includePlan: false,
       usedMinutes: mins("16"),
       limitMinutes: mins("18"),
       paid: { minutes: mins("12"), limitMinutes: mins("80") },

@@ -181,6 +181,7 @@ it.each([true, false])(
       ...workRules({}, { ana: 1800 }),
       yearExtra: {
         ana: {
+          includePlan: true,
           usedMinutes: 178 * 60,
           limitMinutes: 182 * 60,
           paid: { minutes: 74 * 60, limitMinutes: 80 * 60 },
@@ -241,6 +242,13 @@ it.each([true, false])(
     ]);
     const deadlines = owed!.shadowRoot!.querySelectorAll("dd");
     expect(getComputedStyle(deadlines[0]!).color).not.toBe(getComputedStyle(deadlines[2]!).color);
+    grid.rules = {
+      ...grid.rules,
+      yearExtra: { ana: { includePlan: false, usedMinutes: 16 * 60, limitMinutes: 18 * 60 } },
+    };
+    await grid.updateComplete;
+    await content.updateComplete;
+    expect(year!.lines).toEqual([{ label: "Worked and planned", value: "16 / 18 h" }]);
     grid.rules = workRules({ maxExtraWeekMinutes: 360 }, { ana: 1800 });
     await grid.updateComplete;
     await content.updateComplete;

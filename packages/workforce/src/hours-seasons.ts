@@ -304,6 +304,7 @@ export async function readWeekRules(
     }
     const limit = checkPartTime ? annualContract(eligible, country, year).limit : null;
     (data.yearExtra ??= {})[personId] = {
+      includePlan: !finished(monthOf(addDay(week, 6))),
       usedMinutes: used + projectedPaid,
       limitMinutes: allowance ? allowanceMinutes : limit === null ? null : Math.round(limit),
       ...(payroll?.minutes && {
