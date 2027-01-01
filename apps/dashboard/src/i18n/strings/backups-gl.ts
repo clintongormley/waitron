@@ -142,7 +142,7 @@ export const galicianBackups = {
   "backup.fault.none_yet.first": "Aínda non hai copias",
   "backup.fault.off.first": "Copias desactivadas",
   "backup.fault.scheduled_off.first": "Copias programadas desactivadas",
-  "backup.fault.not_main_box.first": "As copias fainas o servidor principal",
+  "backup.fault.not_main_box.first": "As copias fanse no servidor principal",
   "backup.fault.failed.first": "Fallou a última copia de seguridade {place}",
   "backup.fault.overdue.first": "As copias de seguridade {place} van con atraso",
   "backup.fault.not_checked.first": "Non se puideron comprobar as copias de seguridade {place}",
@@ -151,7 +151,16 @@ export const galicianBackups = {
   "backup.fault.cloud_disconnected.first": "Este servidor xa non está conectado a Waitron Cloud",
   "backup.fault.settings_unusable.first":
     "As copias de seguridade programadas están desactivadas porque non se puideron usar os axustes gardados",
-  "backup.fault.timed_out.reason": "O almacenamento non respondeu a tempo.",
+  "backup.fault.timed_out_saving.reason":
+    "Esgotouse o tempo para gardar esta copia no almacenamento fóra do servidor. Comproba que tanto este servidor como o almacenamento estean en liña e poidan comunicarse. As copias retomaranse automaticamente á seguinte hora programada.",
+  "backup.fault.timed_out_saving_folder.reason":
+    "Esgotouse o tempo para gardar esta copia no cartafol deste servidor. Comproba o disco onde está o cartafol. As copias retomaranse automaticamente á seguinte hora programada.",
+  "backup.fault.timed_out_listing.reason":
+    "Esgotouse o tempo para ler a lista de copias que hai alí e este servidor non sabe se están ao día. As copias que xa tes non se ven afectadas. Comproba que tanto este servidor como o almacenamento estean en liña e volve abrir esta páxina.",
+  "backup.fault.timed_out_deleting.reason":
+    "Esgotouse o tempo para borrar as copias antigas. Gardouse a copia nova. Este servidor borrará as antigas despois da seguinte copia.",
+  "backup.fault.timed_out_listing_folder.reason":
+    "Esgotouse o tempo para ler a lista de copias deste cartafol e o servidor non sabe se están ao día. As copias existentes non se ven afectadas. Comproba que se pode acceder ao cartafol e volve abrir esta páxina.",
   "backup.fault.key_refused.reason": "O almacenamento rexeitou a chave de acceso.",
   "backup.fault.disk_low.first":
     "A última copia de seguridade non se gardou porque o disco deste servidor está demasiado cheo",

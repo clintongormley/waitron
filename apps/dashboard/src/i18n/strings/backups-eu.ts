@@ -145,7 +145,7 @@ export const basqueBackups = {
   "backup.fault.none_yet.first": "Oraindik ez dago segurtasun-kopiarik",
   "backup.fault.off.first": "Segurtasun-kopiak desaktibatuta daude",
   "backup.fault.scheduled_off.first": "Programatutako kopiak desaktibatuta daude",
-  "backup.fault.not_main_box.first": "Waitron zerbitzari nagusiak egiten ditu segurtasun-kopiak",
+  "backup.fault.not_main_box.first": "Segurtasun-kopiak zerbitzari nagusian egiten dira",
   "backup.fault.failed.first": "Huts egin du azken segurtasun-kopia {place} bidaltzeak",
   "backup.fault.overdue.first": "Atzeratuta daude {place} bidaltzeko segurtasun-kopiak",
   "backup.fault.not_checked.first": "Ezin izan dira egiaztatu {place} bidalitako segurtasun-kopiak",
@@ -156,7 +156,16 @@ export const basqueBackups = {
     "Waitron zerbitzari hau jada ez dago Waitron Cloudera konektatuta",
   "backup.fault.settings_unusable.first":
     "Programatutako kopiak desaktibatuta daude ezin izan direlako gordetako ezarpenak erabili",
-  "backup.fault.timed_out.reason": "Biltegiak ez du garaiz erantzun.",
+  "backup.fault.timed_out_saving.reason":
+    "Denbora agortu da segurtasun-kopia hau zerbitzaritik kanpoko biltegian gordetzean. Egiaztatu zerbitzari hau eta biltegia konektatuta daudela eta elkarrekin komunikatu daitezkeela. Segurtasun-kopiak automatikoki berrabiaraziko dira programatutako hurrengo orduan.",
+  "backup.fault.timed_out_saving_folder.reason":
+    "Denbora agortu da segurtasun-kopia hau zerbitzari honetako karpetan gordetzean. Egiaztatu karpeta dagoen diskoa. Segurtasun-kopiak automatikoki berrabiaraziko dira programatutako hurrengo orduan.",
+  "backup.fault.timed_out_listing.reason":
+    "Denbora agortu da hango segurtasun-kopien zerrenda irakurtzean, eta zerbitzari honek ez daki egunean dauden. Lehendik dituzun segurtasun-kopiek ez dute aldaketarik izan. Egiaztatu zerbitzari hau eta biltegia konektatuta daudela, eta ireki berriro orri hau.",
+  "backup.fault.timed_out_deleting.reason":
+    "Denbora agortu da segurtasun-kopia zaharrak ezabatzean. Segurtasun-kopia berria gorde da. Zerbitzari honek hurrengo segurtasun-kopiaren ondoren ezabatuko ditu zaharrak.",
+  "backup.fault.timed_out_listing_folder.reason":
+    "Denbora agortu da karpeta honetako segurtasun-kopien zerrenda irakurtzean, eta zerbitzariak ez daki egunean dauden. Lehendik dituzun segurtasun-kopiek ez dute aldaketarik izan. Egiaztatu karpeta atzitu daitekeela, eta ireki berriro orri hau.",
   "backup.fault.key_refused.reason": "Biltegiak sarbide-gakoa ukatu du.",
   "backup.fault.disk_low.first":
     "Azken segurtasun-kopia ez da gorde zerbitzari honen diskoa beteegia dagoelako",

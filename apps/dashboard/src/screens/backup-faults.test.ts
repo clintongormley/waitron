@@ -86,7 +86,7 @@ describe("each block's first line and its button", () => {
       `Backups to ${OFF_BOX} are overdue`,
       "change_destination",
     ],
-    ["not-checked", "backups", "danger", `Backups to ${OFF_BOX} could not be checked`, "run_now"],
+    ["not-checked", "backups", "danger", `Backups to ${OFF_BOX} couldn't be checked`, "run_now"],
     ["new-storage", "backups", "warning", `No backup to ${OFF_BOX} yet`, "run_now"],
     [
       "disk-low",
@@ -204,7 +204,7 @@ describe("each block's first line and its button", () => {
       "This box is no longer connected to Waitron Cloud",
       "connect_cloud",
     ],
-    ["not-main-box", "backups", "muted", "The main box makes the backups", null],
+    ["not-main-box", "backups", "muted", "Backups run on the main box", null],
   ])("%s, in its block: %s", (state, name, ...expected) => {
     const found = front(STATES[state]);
     expect(line(block(found, name))).toEqual(expected);
@@ -701,7 +701,8 @@ describe("what it does not say", () => {
 });
 
 describe("the scheduled backup's row", () => {
-  const STORAGE_SLOW = "The storage did not answer in time.";
+  const STORAGE_SLOW =
+    "Timed out saving this backup to the off-box storage. Ensure that both this box and the off-box storage are online and can talk to each other. Backups will restart automatically at the next scheduled time.";
   it.each<[string, Partial<BackupDestinationStatus>, object]>([
     ["failed", FAILED, { badge: "failed", reason: STORAGE_SLOW, time: BEFORE }],
     ["refused", REFUSED, { badge: "failed", reason: "The storage refused the access key." }],
@@ -713,16 +714,29 @@ describe("the scheduled backup's row", () => {
     ["overdue", LATE, { badge: "overdue", reason: null, time: BEFORE }],
     ["awaiting its first", FIRST, { badge: null, time: null, word: "not_yet" }],
     ["still empty", EMPTY, { badge: "overdue", time: null, word: "not_yet" }],
-    ["unread", UNREAD, { badge: "unchecked", reason: STORAGE_SLOW, time: null, word: null }],
+    [
+      "unread",
+      UNREAD,
+      {
+        badge: "unchecked",
+        reason:
+          "Timed out reading the list of backups there, so this box can't tell whether they are up to date. Existing backups aren't affected. Ensure that both this box and the off-box storage are online, then open this page again.",
+        time: null,
+        word: null,
+      },
+    ],
     [
       "with old backups not deleted",
       { pruneErrorCode: "backup.destination_timed_out" },
-      { badge: null, oldBackups: `Old backups here could not be removed. ${STORAGE_SLOW}` },
+      {
+        badge: null,
+        oldBackups: `The old backups here couldn't be deleted. Timed out deleting old backups. The new backup was saved. This box will delete the old backups after the next backup.`,
+      },
     ],
     [
       "with old backups not deleted for no known cause",
       { pruneErrorCode: "unknown" },
-      { oldBackups: "Old backups here could not be removed." },
+      { oldBackups: "The old backups here couldn't be deleted." },
     ],
   ])("a place %s", (_name, over, expected) => {
     expect(placeOf(front(bad(over)), "bucket")).toMatchObject(expected);

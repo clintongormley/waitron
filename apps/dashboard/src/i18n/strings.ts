@@ -3289,7 +3289,7 @@ export const en = {
   "backup.reload_failed_retry":
     "This box will try again when it restarts, or when the scheduled backup settings are saved again.",
   "backup.destination.local": "On this box",
-  "backup.destination.prune_failed": "Old backups here could not be removed",
+  "backup.destination.prune_failed": "The old backups here couldn't be deleted",
   "backup.destination.title": "Where",
   "backup.destination.label": "Backup folder",
   "backup.destination.bucket": "Off-box storage",
@@ -3348,16 +3348,25 @@ export const en = {
   "backup.fault.none_yet.first": "No backup yet",
   "backup.fault.off.first": "Backups off",
   "backup.fault.scheduled_off.first": "Scheduled backups off",
-  "backup.fault.not_main_box.first": "The main box makes the backups",
+  "backup.fault.not_main_box.first": "Backups run on the main box",
   "backup.fault.failed.first": "The last backup {place} failed",
   "backup.fault.overdue.first": "Backups {place} are overdue",
-  "backup.fault.not_checked.first": "Backups {place} could not be checked",
+  "backup.fault.not_checked.first": "Backups {place} couldn't be checked",
   "backup.fault.none_yet_place.first": "No backup {place} yet",
   "backup.fault.cloud_not_reached.first": "Backups are not reaching Waitron Cloud",
   "backup.fault.cloud_disconnected.first": "This box is no longer connected to Waitron Cloud",
   "backup.fault.settings_unusable.first":
     "Scheduled backups are off because their saved settings could not be used",
-  "backup.fault.timed_out.reason": "The storage did not answer in time.",
+  "backup.fault.timed_out_saving.reason":
+    "Timed out saving this backup to the off-box storage. Ensure that both this box and the off-box storage are online and can talk to each other. Backups will restart automatically at the next scheduled time.",
+  "backup.fault.timed_out_saving_folder.reason":
+    "Timed out saving this backup to the folder on this box. Check the drive that holds the folder. Backups will restart automatically at the next scheduled time.",
+  "backup.fault.timed_out_listing.reason":
+    "Timed out reading the list of backups there, so this box can't tell whether they are up to date. Existing backups aren't affected. Ensure that both this box and the off-box storage are online, then open this page again.",
+  "backup.fault.timed_out_deleting.reason":
+    "Timed out deleting old backups. The new backup was saved. This box will delete the old backups after the next backup.",
+  "backup.fault.timed_out_listing_folder.reason":
+    "Timed out reading the list of backups in this folder, so this box can't tell whether they are up to date. Existing backups aren't affected. Check that the folder is accessible, then open this page again.",
   "backup.fault.key_refused.reason": "The storage refused the access key.",
   "backup.fault.disk_low.first": "The last backup wasn't saved because this box's disk is too full",
   "backup.fault.disk_low.reason":
@@ -9097,8 +9106,8 @@ export const es: Record<StringKey, string> = {
   "backup.fault.none_yet.first": "Todavía no hay copias",
   "backup.fault.off.first": "Copias desactivadas",
   "backup.fault.scheduled_off.first": "Copias programadas desactivadas",
-  "backup.fault.not_main_box.first": "Las copias las hace el servidor principal",
-  "backup.fault.failed.first": "La última copia de seguridad {place} falló",
+  "backup.fault.not_main_box.first": "Las copias se hacen en el servidor principal",
+  "backup.fault.failed.first": "La última copia de seguridad {place} ha fallado",
   "backup.fault.overdue.first": "Las copias de seguridad {place} están atrasadas",
   "backup.fault.not_checked.first": "No se han podido comprobar las copias de seguridad {place}",
   "backup.fault.none_yet_place.first": "Todavía no hay copias de seguridad {place}",
@@ -9106,7 +9115,16 @@ export const es: Record<StringKey, string> = {
   "backup.fault.cloud_disconnected.first": "Este servidor ya no está conectado a Waitron Cloud",
   "backup.fault.settings_unusable.first":
     "Las copias programadas están desactivadas porque no se han podido usar sus ajustes guardados",
-  "backup.fault.timed_out.reason": "El almacenamiento no ha respondido a tiempo.",
+  "backup.fault.timed_out_saving.reason":
+    "Se ha agotado el tiempo para guardar esta copia en el almacenamiento fuera del servidor. Comprueba que tanto este servidor como el almacenamiento estén en línea y puedan comunicarse. Las copias se reanudarán automáticamente a la próxima hora programada.",
+  "backup.fault.timed_out_saving_folder.reason":
+    "Se ha agotado el tiempo para guardar esta copia en la carpeta de este servidor. Comprueba el disco donde está la carpeta. Las copias se reanudarán automáticamente a la próxima hora programada.",
+  "backup.fault.timed_out_listing.reason":
+    "Se ha agotado el tiempo para leer la lista de copias que hay allí, así que este servidor no sabe si están al día. Las copias que ya tienes no se ven afectadas. Comprueba que tanto este servidor como el almacenamiento estén en línea y vuelve a abrir esta página.",
+  "backup.fault.timed_out_deleting.reason":
+    "Se ha agotado el tiempo para borrar las copias antiguas. La copia nueva se ha guardado. Este servidor borrará las antiguas después de la próxima copia.",
+  "backup.fault.timed_out_listing_folder.reason":
+    "Se ha agotado el tiempo para leer la lista de copias de esta carpeta y el servidor no sabe si están al día. Las copias existentes no se ven afectadas. Comprueba que se puede acceder a la carpeta y vuelve a abrir esta página.",
   "backup.fault.key_refused.reason": "El almacenamiento ha rechazado la clave de acceso.",
   "backup.fault.disk_low.first":
     "La última copia de seguridad no se ha guardado porque el disco de este servidor está demasiado lleno",

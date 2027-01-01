@@ -442,7 +442,9 @@ describe.each(["light", "dark"] as const)("backup-screen a11y (%s theme)", (them
     );
     const local = q(el, "[data-test=place-primary]")!.textContent;
     expect(local).toContain(t("backup.front.failed"));
-    expect(local).toContain(t("backup.fault.timed_out.reason"));
+    expect(local).toContain(
+      "Timed out saving this backup to the folder on this box. Check the drive that holds the folder. Backups will restart automatically at the next scheduled time.",
+    );
     expect(local).toContain(t("backup.destination.prune_failed"));
     expect(q(el, "[data-test=place-bucket]")!.textContent).toContain(t("backup.front.unchecked"));
     await expectNoA11yViolations(host);
@@ -503,7 +505,7 @@ describe.each(["light", "dark"] as const)("backup-screen a11y (%s theme)", (them
     const folder = q(el, "[data-test=destination]") as HTMLElementTagNameMap["wt-input"];
     expect(folder.error).toBe(EMPTY_REQUIRED);
     expect(actions().error).toBe(
-      `${codeMessage("backup.archive_test_failed")} ${t("backup.fault.timed_out.reason")} 1 field is not valid.`,
+      `${codeMessage("backup.archive_test_failed")} ${t("backup.archive_test.timed_out")} 1 field is not valid.`,
     );
     await expectNoA11yViolations(host);
   });

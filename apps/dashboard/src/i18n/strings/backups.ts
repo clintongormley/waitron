@@ -121,7 +121,7 @@ export const catalanBackups = {
   "backup.fault.none_yet.first": "Encara no hi ha còpies",
   "backup.fault.off.first": "Còpies desactivades",
   "backup.fault.scheduled_off.first": "Còpies programades desactivades",
-  "backup.fault.not_main_box.first": "Les còpies les fa el servidor principal",
+  "backup.fault.not_main_box.first": "Les còpies es fan al servidor principal",
   "backup.fault.failed.first": "Ha fallat l’última còpia de seguretat {place}",
   "backup.fault.overdue.first": "Les còpies de seguretat {place} van amb retard",
   "backup.fault.not_checked.first": "No s’han pogut comprovar les còpies de seguretat {place}",
@@ -130,7 +130,16 @@ export const catalanBackups = {
   "backup.fault.cloud_disconnected.first": "Aquest servidor ja no està connectat a Waitron Cloud",
   "backup.fault.settings_unusable.first":
     "Les còpies programades estan desactivades perquè no s’han pogut fer servir els ajustos desats",
-  "backup.fault.timed_out.reason": "L’emmagatzematge no ha respost a temps.",
+  "backup.fault.timed_out_saving.reason":
+    "S’ha esgotat el temps per desar aquesta còpia a l’emmagatzematge fora del servidor. Comprova que tant aquest servidor com l’emmagatzematge estiguin en línia i es puguin comunicar. Les còpies es reprendran automàticament a la pròxima hora programada.",
+  "backup.fault.timed_out_saving_folder.reason":
+    "S’ha esgotat el temps per desar aquesta còpia a la carpeta d’aquest servidor. Comprova el disc on és la carpeta. Les còpies es reprendran automàticament a la pròxima hora programada.",
+  "backup.fault.timed_out_listing.reason":
+    "S’ha esgotat el temps per llegir la llista de còpies que hi ha allà i aquest servidor no sap si estan al dia. Les còpies que ja tens no es veuen afectades. Comprova que tant aquest servidor com l’emmagatzematge estiguin en línia i torna a obrir aquesta pàgina.",
+  "backup.fault.timed_out_deleting.reason":
+    "S’ha esgotat el temps per esborrar les còpies antigues. La còpia nova s’ha desat. Aquest servidor esborrarà les antigues després de la pròxima còpia.",
+  "backup.fault.timed_out_listing_folder.reason":
+    "S’ha esgotat el temps per llegir la llista de còpies d’aquesta carpeta i el servidor no sap si estan al dia. Les còpies existents no es veuen afectades. Comprova que es pugui accedir a la carpeta i torna a obrir aquesta pàgina.",
   "backup.fault.key_refused.reason": "L’emmagatzematge ha rebutjat la clau d’accés.",
   "backup.fault.disk_low.first":
     "L’última còpia de seguretat no s’ha desat perquè el disc d’aquest servidor és massa ple",
@@ -395,6 +404,16 @@ export const valencianBackups = {
   "backup.front.print": "Imprimix",
   "backup.fault.only_on_box.first": "Còpies només en este servidor",
   "backup.fault.cloud_disconnected.first": "Este servidor ja no està connectat a Waitron Cloud",
+  "backup.fault.timed_out_saving.reason":
+    "S’ha esgotat el temps per a guardar esta còpia a l’emmagatzematge fora del servidor. Comprova que tant este servidor com l’emmagatzematge estiguen en línia i es puguen comunicar. Les còpies es reprendran automàticament a la pròxima hora programada.",
+  "backup.fault.timed_out_saving_folder.reason":
+    "S’ha esgotat el temps per a guardar esta còpia a la carpeta d’este servidor. Comprova el disc on està la carpeta. Les còpies es reprendran automàticament a la pròxima hora programada.",
+  "backup.fault.timed_out_listing.reason":
+    "S’ha esgotat el temps per a llegir la llista de còpies que hi ha allà i este servidor no sap si estan al dia. Les còpies que ja tens no es veuen afectades. Comprova que tant este servidor com l’emmagatzematge estiguen en línia i torna a obrir esta pàgina.",
+  "backup.fault.timed_out_deleting.reason":
+    "S’ha esgotat el temps per a esborrar les còpies antigues. La còpia nova s’ha guardat. Este servidor esborrarà les antigues després de la pròxima còpia.",
+  "backup.fault.timed_out_listing_folder.reason":
+    "S’ha esgotat el temps per a llegir la llista de còpies d’esta carpeta i el servidor no sap si estan al dia. Les còpies existents no es veuen afectades. Comprova que es puga accedir a la carpeta i torna a obrir esta pàgina.",
   "backup.fault.settings_unusable.first":
     "Les còpies programades estan desactivades perquè no s’han pogut fer servir els ajustos guardats",
   "backup.fault.disk_low.first":

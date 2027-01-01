@@ -1137,7 +1137,7 @@ describe("a backup destination named in words", () => {
     },
     es: {
       overdue: "Las copias de seguridad … están atrasadas.",
-      failed: "La última copia de seguridad … falló.",
+      failed: "La última copia de seguridad … ha fallado.",
     },
     "gl-ES": {
       overdue: "As copias de seguridade … van con atraso.",
@@ -1209,7 +1209,7 @@ describe("a backup destination named in words", () => {
   it("words each reason a destination is reported, in five languages", () => {
     const REASONS: Record<Locale, { unchecked: string; noneYet: string; cloudEnded: string }> = {
       en: {
-        unchecked: "Backups … could not be checked.",
+        unchecked: "Backups … couldn't be checked.",
         noneYet: "No backup … yet.",
         cloudEnded: "This box is no longer connected to Waitron Cloud.",
       },

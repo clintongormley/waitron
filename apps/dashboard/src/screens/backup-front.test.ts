@@ -133,7 +133,7 @@ it("shows last and next by place and links the confirmed copy's age", async () =
   });
   await vi.waitFor(() => expect(first(el)).not.toBe(""));
   expect(says(el, "scheduled")[2]).toBe(
-    "Waitron Cloud · weekly Today 01:52 Next backup Sun 27 Dec 02:50 Old backups here could not be removed.",
+    "Waitron Cloud · weekly Today 01:52 Next backup Sun 27 Dec 02:50 The old backups here couldn't be deleted.",
   );
   expect(says(el, "continuous")[1]).toBe("2 min ago");
   expect(link(row(el, "continuous")!)?.getAttribute("href")).toBe("/backup/view/continuous");
@@ -163,7 +163,8 @@ it("a spare box's row opens nothing", async () => {
   expect(time("continuous")).toBeCloseTo(time("scheduled"), 0);
 });
 
-const SLOW = "The storage did not answer in time.";
+const SLOW =
+  "Timed out saving this backup to the off-box storage. Ensure that both this box and the off-box storage are online and can talk to each other. Backups will restart automatically at the next scheduled time.";
 const STOPPED = "New changes are not reaching it. The box could not start the copy.";
 it.each<[State, string, string, string]>([
   ["continuous-stopped", "continuous", "1 day ago", STOPPED],
@@ -487,7 +488,7 @@ it.each<[string, Given, Partial<BackupFrontPage>, string[]]>([
   const rows = [...el.shadowRoot!.querySelectorAll<HTMLElement>("wt-disclosure wt-menu-row")];
   expect(rows.map(({ dataset }) => dataset["test"])).toEqual(expected.map((name) => `row-${name}`));
   expect(row(el, "continuous") !== null).toBe(
-    given.demo !== true && first(el) !== "The main box makes the backups",
+    given.demo !== true && first(el) !== "Backups run on the main box",
   );
 });
 
@@ -614,5 +615,5 @@ it("says under a place that its old backups were not deleted", async () => {
   const status = scheduled([place("bucket", { pruneErrorCode: "unknown" }), place("primary")]);
   const { el } = await mount({ status });
   await vi.waitFor(() => expect(first(el)).toBe("Backups up to date"));
-  expect(says(el, "scheduled")[2]).toContain("Old backups here could not be removed.");
+  expect(says(el, "scheduled")[2]).toContain("The old backups here couldn't be deleted.");
 });

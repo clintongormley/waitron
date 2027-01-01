@@ -142,8 +142,8 @@ function listed(list: string, value: unknown): string {
   return alertWords({ en: slot, es: slot }, { value }, currentLocale());
 }
 
-function causeOf(code: string): string | null {
-  if (code === "backup.destination_timed_out") return why("timed_out");
+function causeOf(code: string, timeout: Named<"reason">): string | null {
+  if (code === "backup.destination_timed_out") return why(timeout);
   return hasCodeMessage(code) ? codeMessage(code) : null;
 }
 
@@ -334,19 +334,29 @@ function placeRow(place: BackupDestinationStatus): PlaceRow {
   };
   if (cloudEnded(place)) return { ...row, badge: "not_connected", reason: null };
   if (place.readErrorCode !== null)
-    return { ...row, badge: "unchecked", reason: causeOf(place.readErrorCode) };
+    return {
+      ...row,
+      badge: "unchecked",
+      reason: causeOf(
+        place.readErrorCode,
+        place.id === "primary" ? "timed_out_listing_folder" : "timed_out_listing",
+      ),
+    };
   const reason = place.keyRefused
     ? why("key_refused")
     : place.uploadErrorCode === null
       ? null
-      : causeOf(place.uploadErrorCode);
+      : causeOf(
+          place.uploadErrorCode,
+          place.id === "primary" ? "timed_out_saving_folder" : "timed_out_saving",
+        );
   if (place.stale && !awaitingFirst(place)) return { ...row, badge: "overdue", reason };
   return { ...row, badge: failed(place) ? "failed" : null, reason };
 }
 
 function oldBackups({ pruneErrorCode }: BackupDestinationStatus): string | null {
   if (pruneErrorCode === null) return null;
-  const cause = causeOf(pruneErrorCode);
+  const cause = causeOf(pruneErrorCode, "timed_out_deleting");
   return `${t("backup.destination.prune_failed")}.${cause === null ? "" : ` ${cause}`}`;
 }
 

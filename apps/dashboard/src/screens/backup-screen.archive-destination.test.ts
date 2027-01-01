@@ -169,10 +169,10 @@ describe("each place's row", () => {
     const label = cloudWeekly === "now" ? "Waitron Cloud · weekly" : "Waitron Cloud";
     expect(q(el, "[data-test=archive-cloud]")?.getAttribute("label")).toBe(label);
     expect(placeRows(el)).toEqual([
-      [label, "Today 02:00", "Old backups here could not be removed."],
+      [label, "Today 02:00", "The old backups here couldn't be deleted."],
     ]);
     expect(words(q(el, "[data-test=place-cloud] [slot=below]"))).toMatch(
-      /Next backup\s*Today 23:00\s*Old backups/,
+      /Next backup\s*Today 23:00\s*The old backups/,
     );
   });
 
@@ -205,7 +205,11 @@ describe("each place's row", () => {
     [
       "a storage that did not answer",
       { ...good, uploadErrorCode: "backup.destination_timed_out" },
-      ["Today 02:00", "Failed", "The storage did not answer in time."],
+      [
+        "Today 02:00",
+        "Failed",
+        "Timed out saving this backup to the off-box storage. Ensure that both this box and the off-box storage are online and can talk to each other. Backups will restart automatically at the next scheduled time.",
+      ],
     ],
     [
       "a refused access key",
@@ -228,12 +232,24 @@ describe("each place's row", () => {
       { ...good, pruneErrorCode: "backup.destination_cancelled" },
       [
         "Today 02:00",
-        `Old backups here could not be removed. ${codeMessage("backup.destination_cancelled")}`,
+        `The old backups here couldn't be deleted. ${codeMessage("backup.destination_cancelled")}`,
       ],
     ],
   ])("says in its own row: %s", async (_what, bucket, says) => {
     const { el } = await mount(withOutcomes(good, bucket));
     expect(placeRows(el)).toEqual([["Off-box storage", ...says], here]);
+  });
+
+  it("points to the folder when this box cannot list its local backups in time", async () => {
+    const { el } = await mount(
+      withOutcomes({ readErrorCode: "backup.destination_timed_out" }, good),
+    );
+    expect(placeRows(el)[1]).toEqual([
+      "On this box",
+      "",
+      "Not checked",
+      "Timed out reading the list of backups in this folder, so this box can't tell whether they are up to date. Existing backups aren't affected. Check that the folder is accessible, then open this page again.",
+    ]);
   });
 
   const NOWHERE = { ...TWO, backupStatus: { configured: true as const, destinations: [] } };

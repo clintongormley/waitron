@@ -329,7 +329,7 @@ export const ALERT_MESSAGES: Readonly<
     variants: {
       unchecked: {
         mode: "replace",
-        en: "Backups {destination:backup_destination} could not be checked.",
+        en: "Backups {destination:backup_destination} couldn't be checked.",
         es: "No se han podido comprobar las copias de seguridad {destination:backup_destination}.",
         "eu-ES":
           "Ezin izan dira egiaztatu {destination:backup_destination} bidalitako segurtasun-kopiak.",
@@ -359,7 +359,7 @@ export const ALERT_MESSAGES: Readonly<
   },
   "backup.destination_failed": {
     en: "The last backup {destination:backup_destination} failed.",
-    es: "La última copia de seguridad {destination:backup_destination} falló.",
+    es: "La última copia de seguridad {destination:backup_destination} ha fallado.",
     "eu-ES": "Huts egin du azken segurtasun-kopia {destination:backup_destination} bidaltzeak.",
     "gl-ES": "Fallou a última copia de seguridade {destination:backup_destination}.",
     "ca-ES": "Ha fallat l’última còpia de seguretat {destination:backup_destination}.",
