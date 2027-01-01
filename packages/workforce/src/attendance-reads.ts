@@ -1,5 +1,5 @@
 import { approvalTimes, comparisonsForPerson, requestDay } from "./attendance-comparison.js";
-import { approvalsForPerson } from "./day-approvals.js";
+import { approvalsForPerson, finishedDays } from "./day-approvals.js";
 import type { PaidBreakPolicy } from "./ruleset.js";
 import { and, eq, getTableColumns, inArray, isNull, sql } from "drizzle-orm";
 import { readVenue, type Transaction } from "@waitron/db";
@@ -204,7 +204,17 @@ export async function readAttendanceDay(
   const dayPolicy = breakPolicyForDate(record.closures, policy)(scope.date);
   const finished = approvalsForPerson(record.entries.map(({ entry }) => entry)).get(scope.date);
   const approval = finished?.approval;
-  record.entries = record.entries.filter(({ entry }) => entry.entryKind !== "day_approval");
+  // Period records include events by calendar date. The day editor owns a shift on its start date.
+  const byId = new Map(entries.map((entry) => [entry.entryId, entry]));
+  const elsewhere = new Set<string>();
+  for (const [date, { times }] of finishedDays(entries)) {
+    if (date === scope.date) continue;
+    for (const time of times) elsewhere.add(recordRoot(time, byId).entryId);
+  }
+  record.entries = record.entries.filter(
+    ({ entry }) =>
+      entry.entryKind !== "day_approval" && !elsewhere.has(recordRoot(entry, byId).entryId),
+  );
   const shown = new Set(record.entries.map((e) => e.entry.entryId));
   const clockOutPreviewEntries = openShiftEntriesAfterDay(entries, scope.date, shown);
   const nextIn = nextClockInAfter(entries, shown);
