@@ -147,8 +147,6 @@ function kindLabel(name: string, kind: ProductModifierRef["kind"]): string {
   return `${name}${SUMMARY_SEPARATOR}${t(KIND_TITLE[kind])}`;
 }
 
-/** Which field names the folding section holds, as PREFIXES. A section holding a validation
- * error cannot stay collapsed, and this is what its `has-error` is computed from. */
 const SECTION_FIELDS = {
   details: [
     "kitchen-name",
@@ -162,13 +160,7 @@ const SECTION_FIELDS = {
 } as const;
 type SectionName = keyof typeof SECTION_FIELDS;
 
-/**
- * The field names the SERVER uses when it rejects a product body
- * (`packages/menu/src/product-editor-input.ts`), mapped onto this editor's field names, or a
- * key only the message above Save shows. A value ending in "-" names a translated field: the server
- * names such a field once for all of its languages, so there is no single language to point at and
- * the default content language's input is used.
- */
+/** The server names a whole translation map, so show its refusal on the main language. */
 const SERVER_FIELDS: Record<string, string> = {
   name: "name",
   customerName: "customer-name-",
@@ -185,16 +177,10 @@ const SERVER_FIELDS: Record<string, string> = {
   courseId: "product-course",
 };
 
-/**
- * The editor field a rejected product write's `field` belongs to, or null when this editor cannot
- * show it. A key with no input of its own (`active`) is shown in the message above Save alone.
- */
 export function productEditorField(field: string, defaultLanguage: string): string | null {
   const variant = /^variants\.(\d+)\.(name|unitPrice|active)$/.exec(field);
   if (variant) return `variant-${variant[1]}-${variant[2] === "unitPrice" ? "price" : variant[2]}`;
-  // A refused attachment (`modifiers.<n>.id`, thrown by packages/menu/src/product-modifiers.ts
-  // when a list was deleted or is named twice) points at the Extras and options group's one control,
-  // whatever position it names: the attached rows are a table with no input of their own.
+  // Attached rows have no input of their own.
   if (/^modifiers\.\d+\.id$/.test(field)) return "modifier";
   const mapped = SERVER_FIELDS[field];
   if (mapped === undefined) return null;
@@ -203,8 +189,6 @@ export function productEditorField(field: string, defaultLanguage: string): stri
 
 const VARIANT_KEY = /^variant-(\d+)-(?:name|price|active)$/;
 
-/** The error key a change to each draft field answers, so a refusal of that field goes once the
- * operator has changed it. A translated field's key is its prefix, completed per language. */
 const DRAFT_ERROR_KEYS: Partial<Record<keyof ProductEditorDraft, string>> = {
   name: "name",
   customerName: "customer-name-",
@@ -572,8 +556,6 @@ export class ProductEditor extends LitElement {
     }
     this.#vatSchedule.setToday(this.takeawayVatToday);
     if ((changed.has("busy") && !this.busy) || changed.has("fieldErrors")) this.submitted = false;
-    // A field error the SERVER reported is surfaced the same way a local one is: its section opens
-    // and focus goes to it, so a rejected save never hides its reason behind a folded header.
     if (changed.has("fieldErrors")) {
       this.feedback.newRefusal();
       // A refused unit opens the chooser once, so its message is on screen beside the dropdown.
@@ -666,8 +648,6 @@ export class ProductEditor extends LitElement {
       SECTION_FIELDS[section].some((field) => key.startsWith(field)),
     );
   }
-  /** The keys this form shows a message under a field for. A variant's problems are shown on its
-   * row, which `variantRows` covers. */
   private shownFields(): ReadonlySet<string> {
     const keys = [
       "name",
