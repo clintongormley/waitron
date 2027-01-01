@@ -1284,6 +1284,8 @@ close-reopened yet.)
 (2027-01-01: the till's switch to a receipt (#8230), and `GET /api/sales/:id/receipt`, `/receipt/retry` and
 `/receipt/handover` (A2764), now read the latest version.)
 
+(2027-01-01, later: A2764 removed `/receipt/handover`; a printed full invoice counts as delivered.)
+
 **Files:**
 - Create: `apps/server/src/bill-reopen-close.ts`, test `bill-reopen-close.test.ts`;
   `apps/server/src/bill-reopen-change.ts` (`changeSinceLastClose`), test `bill-reopen-change.test.ts`;
