@@ -411,7 +411,6 @@ it("lists every printer without on/off controls", async () => {
       ?.parentElement?.textContent,
   ).toContain(t("printers.list_unused"));
   expect(q(el, '[data-test^="deactivate-printer-"]')).toBeNull();
-  expect(q(el, '[data-test^="printer-add-again-"]')).toBeNull();
   await openPrinterDetails(el);
   expect(q(el, '[name="printer-detail-active"]')).toBeNull();
 });

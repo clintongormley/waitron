@@ -163,13 +163,7 @@ export class PrintJobReprintDialog extends LitElement {
           }),
         }))}
         .value=${this.printerId}
-        .error=${
-          this.printerErrorKey === null
-            ? ""
-            : job?.kind === "a4"
-              ? t("printers.reprint_destination_unavailable")
-              : codeMessage(this.printerErrorKey)
-        }
+        .error=${this.printerErrorKey === null ? "" : codeMessage(this.printerErrorKey)}
         @wt-change=${(event: CustomEvent<{ value: string }>) => {
           event.stopPropagation();
           this.printerId = event.detail.value;

@@ -2628,12 +2628,12 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Este documento só se pode volver imprimir na súa impresora.",
   },
   "print_job.printer_unsuitable": {
-    "eu-ES": "Inprimagailu hori ezabatuta dago, edo estuegia da dokumentu honetarako.",
-    en: "That printer is deleted or narrower than this printout.",
-    es: "Esa impresora está eliminada o es más estrecha que esta impresión.",
-    "ca-ES": "Aquesta impressora s’ha eliminat o és massa estreta per al document.",
-    "ca-ES-valencia": "Esta impressora s’ha eliminat o és massa estreta per al document.",
-    "gl-ES": "A impresora está eliminada ou é máis estreita ca o documento.",
+    "eu-ES": "Inprimagailu hori ez dago erabilgarri.",
+    en: "That printer is unavailable.",
+    es: "Esa impresora no está disponible.",
+    "ca-ES": "Aquesta impressora no està disponible.",
+    "ca-ES-valencia": "Esta impressora no està disponible.",
+    "gl-ES": "Esa impresora non está dispoñible.",
   },
   "print_job.not_found": {
     "eu-ES": "Inprimatze-lan hori jada ez dago",

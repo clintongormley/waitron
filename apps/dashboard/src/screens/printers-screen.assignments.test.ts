@@ -1252,18 +1252,20 @@ describe("Putting a printer on every station", () => {
     await vi.waitFor(() => expect(dialogOf(el).open).toBe(false));
     await flush(el);
     expect(vi.mocked(api.listPrinters).mock.calls.length).toBeGreaterThan(reads);
-    expect(q(el, "p.error")).toBeNull();
+    expect(listRefusal(el)?.message).toBe(codeMessage("printer.not_found"));
     expect(await dialogMessageOf(dialogOf(el))).toBe("");
     expect(noticeOf(el)).toBeNull();
-    expect(q(el, sel("every-station-p1"))).not.toBeNull();
+    expect(q(el, sel("every-station-p2"))).not.toBeNull();
 
     answerList([printers[0]!, bar]);
-    await vi.waitFor(() => expect(listRefusal(el)?.message).toBe(codeMessage("printer.not_found")));
+    await vi.waitFor(() => expect(q(el, sel("every-station-p2"))).toBeNull());
+    await flush(el);
+    expect(listRefusal(el)?.message).toBe(codeMessage("printer.not_found"));
     expect(q(el, sel("every-station-p1"))).not.toBeNull();
     expect(noticeOf(el)).toBeNull();
   });
 
-  it("on printer.not_found says so once the list no longer has the printer", async () => {
+  it("on printer.not_found still says so once the list no longer has the printer", async () => {
     const { api, el } = await mounted({
       putPrinterOnEveryStation: vi.fn().mockRejectedValue({ code: "printer.not_found" }),
     });
@@ -1272,43 +1274,50 @@ describe("Putting a printer on every station", () => {
     await confirm(el);
     await vi.waitFor(() => expect(dialogOf(el).open).toBe(false));
     await flush(el);
-    expect(q(el, "p.error")).toBeNull();
+    expect(listRefusal(el)?.message).toBe(codeMessage("printer.not_found"));
     expect(q(el, sel("every-station-p1"))).not.toBeNull();
-
-    answerList([bar]);
-    await vi.waitFor(() =>
-      expect(
-        el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
-          "#printers-table wt-banner",
-        )?.message,
-      ).toBe(codeMessage("printer.not_found")),
-    );
-    expect(q(el, sel("every-station-p1"))).toBeNull();
-    expect(noticeOf(el)).toBeNull();
-  });
-
-  it("drops that message when another printer's dialog opened during the reload", async () => {
-    const { api, el } = await mounted({
-      putPrinterOnEveryStation: vi.fn().mockRejectedValue({ code: "printer.not_found" }),
-    });
-    await openFor(el);
-    const answerList = pendingList(api);
-    await confirm(el);
-    await vi.waitFor(() => expect(dialogOf(el).open).toBe(false));
-    await flush(el);
-    await openFor(el, "p5");
-    expect(dialogOf(el).open).toBe(true);
 
     answerList([bar]);
     await vi.waitFor(() => expect(q(el, sel("every-station-p1"))).toBeNull());
     await flush(el);
-    expect(dialogOf(el).open).toBe(true);
-    const closed = dialogClosed(dialogOf(el));
-    q(el, sel("every-station-cancel"))!.click();
-    await closed;
-    await flush(el);
-    expect(q(el, "p.error")).toBeNull();
+    expect(listRefusal(el)?.message).toBe(codeMessage("printer.not_found"));
+    expect(noticeOf(el)).toBeNull();
   });
+
+  it.each([
+    ["cancelled before the reload answers", true],
+    ["still open when the reload answers", false],
+  ] as const)(
+    "drops that message when another printer's dialog opened during the reload, %s",
+    async (_, cancelledFirst) => {
+      const { api, el } = await mounted({
+        putPrinterOnEveryStation: vi.fn().mockRejectedValue({ code: "printer.not_found" }),
+      });
+      const cancel = async () => {
+        const closed = dialogClosed(dialogOf(el));
+        q(el, sel("every-station-cancel"))!.click();
+        await closed;
+        await flush(el);
+      };
+      await openFor(el);
+      const answerList = pendingList(api);
+      await confirm(el);
+      await vi.waitFor(() =>
+        expect(listRefusal(el)?.message).toBe(codeMessage("printer.not_found")),
+      );
+      await openFor(el, "p5");
+      expect(dialogOf(el).open).toBe(true);
+      expect(listRefusal(el)).toBeNull();
+      if (cancelledFirst) await cancel();
+
+      answerList([bar]);
+      await vi.waitFor(() => expect(q(el, sel("every-station-p1"))).toBeNull());
+      await flush(el);
+      expect(dialogOf(el).open).toBe(!cancelledFirst);
+      if (!cancelledFirst) await cancel();
+      expect(listRefusal(el)).toBeNull();
+    },
+  );
 
   it("opens without a refusal left on the page by the last attempt", async () => {
     const { api, el } = await mounted({
@@ -1320,18 +1329,16 @@ describe("Putting a printer on every station", () => {
     await openFor(el);
     vi.mocked(api.listPrinters).mockResolvedValue([bar]);
     await confirm(el);
-    await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("#printers-table wt-banner")).not.toBeNull(),
-    );
+    await vi.waitFor(() => expect(listRefusal(el)).not.toBeNull());
     await flush(el);
 
     await openFor(el, "p5");
-    expect(q(el, "p.error")).toBeNull();
+    expect(listRefusal(el)).toBeNull();
     await confirm(el);
     expect(noticeOf(el)!.textContent!.trim()).toBe(
       fill("printers.every_station_done", { name: "Bar" }),
     );
-    expect(q(el, "p.error")).toBeNull();
+    expect(listRefusal(el)).toBeNull();
   });
 
   it("keeps the dialog open on a refusal, shows its message once, and lets the person retry", async () => {
@@ -1345,7 +1352,7 @@ describe("Putting a printer on every station", () => {
     await confirm(el);
     expect(dialogOf(el).open).toBe(true);
     expect(await dialogMessageOf(dialogOf(el))).toBe(codeMessage("connection.failed"));
-    expect(q(el, "p.error[role=alert]")).toBeNull();
+    expect(listRefusal(el)).toBeNull();
     expect(noticeOf(el)).toBeNull();
     expect(confirmOf(el).disabled).toBe(false);
     expect(confirmOf(el).loading).toBe(false);
@@ -1463,7 +1470,7 @@ describe("Putting a printer on every station", () => {
     answerWith([printers[0]!, bar]);
     await flush(el);
     expect(q(el, sel("every-station-p1"))!.hasAttribute("disabled")).toBe(false);
-    expect(q(el, "p.error")).toBeNull();
+    expect(listRefusal(el)?.message).toBe(codeMessage("printer.not_found"));
     expect(dialogOf(el).open).toBe(false);
   });
 

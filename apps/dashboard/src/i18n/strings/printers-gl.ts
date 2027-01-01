@@ -126,7 +126,6 @@ export const galicianPrinters = {
     "Non se puido enviar a reimpresión do traballo orixinal ({time}). {reason}",
   "printers.preview_invoice_paper": "Papel da factura",
   "printers.preview_invoice_page": "Páxina {page} da factura",
-  "printers.reprint_destination_unavailable": "Esa impresora non está dispoñible.",
   "printers.preview_paper": "Papel do tícket",
   "printers.preview_cut": "Corte do papel",
   "printers.preview_image": "Imaxe impresa",

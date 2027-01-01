@@ -291,14 +291,11 @@ describe("while no print agent answers", () => {
     );
   });
 
-  it.each([[{ lastDeliveryFailure: "print_job.delivery_failed" }, "Print failed"]] as const)(
-    "keeps the printer's own state %o as %s",
-    (over, label) => {
-      const text = cellText(rowOf(over, silent));
-      expect(text.label).toBe(label);
-      expect(text.detail).not.toContain("isn’t answering");
-    },
-  );
+  it("keeps the printer's own failed print while no agent answers", () => {
+    const text = cellText(rowOf({ lastDeliveryFailure: "print_job.delivery_failed" }, silent));
+    expect(text.label).toBe("Print failed");
+    expect(text.detail).not.toContain("isn’t answering");
+  });
 
   it.each(["usb", "bluetooth"] as const)(
     "blames the silent agent, not the %s printer it can't report, waiting or not",

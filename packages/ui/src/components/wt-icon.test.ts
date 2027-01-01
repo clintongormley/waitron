@@ -40,7 +40,6 @@ const ICONS = [
   "menu-follow-season",
   "menu-cancel-publication",
   "menu-disconnect",
-  "menu-pair",
   "menu-merge",
   "menu-split",
   "menu-discount",

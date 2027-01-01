@@ -152,7 +152,6 @@ export const basquePrinters = {
   "printers.preview_graphics_omitted": "Ezin izan dira irudi batzuk erakutsi.",
   "printers.preview_incomplete": "Edukiaren zati bat ezin izan da aurrebistan erakutsi.",
   "printers.preview_empty": "Lan honek ez du inprimatzeko edukirik.",
-  "printers.reprint_destination_unavailable": "Inprimagailu hori ez dago erabilgarri.",
   "printers.reprint_printer": "Inprimatu hemen",
   "printers.reprint_wide_enough":
     "Inprimaki hau bezain zabalak edo zabalagoak diren inprimagailuak bakarrik agertzen dira.",

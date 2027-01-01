@@ -1235,7 +1235,7 @@ describe.each(["light", "dark"] as const)("printers-screen a11y (%s theme)", (th
     }
   });
 
-  it("renders the Pair offered for a switched-on printer whose pairing was forgotten, and its dialog, accessibly", async () => {
+  it("renders the Pair offered for an added printer whose pairing was forgotten, and its dialog, accessibly", async () => {
     const forgotten: DiscoveredPrinter = {
       ...bluetooth[0]!,
       localKey: "22:22:22:22:22:22",

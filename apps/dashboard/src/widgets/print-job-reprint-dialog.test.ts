@@ -134,8 +134,11 @@ it.each([
   },
 );
 
-it("puts an unavailable destination refusal beneath the A4 printer choice", async () => {
-  const { el } = await mount(job({ kind: "a4", pageDocument: "invoice" }), {
+it.each([
+  ["A4 document", { kind: "a4", pageDocument: "invoice" }],
+  ["receipt", {}],
+] as const)("says beneath the printer choice that it is unavailable for a %s", async (_, over) => {
+  const { el } = await mount(job(over), {
     resendPrintJob: vi.fn().mockRejectedValue({ code: "print_job.printer_unsuitable" }),
   });
   reprint(el).click();

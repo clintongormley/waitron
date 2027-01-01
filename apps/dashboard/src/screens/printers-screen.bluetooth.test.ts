@@ -67,13 +67,13 @@ describe("printers-screen Bluetooth pairing", () => {
     name: "Headphones",
     printerLike: undefined,
   };
-  const btPrinter = (id: string, localKey: string, active: boolean): Printer => ({
+  const btPrinter = (id: string, localKey: string): Printer => ({
     ...printers[2]!,
     id,
     name: `BT ${id}`,
     transport: "bluetooth",
     localKey,
-    active,
+    active: true,
   });
   /** How long the server says it keeps a pending command, in the 202 and on discovered rows. */
   const EXPIRES_MS = 120_000;
@@ -186,7 +186,7 @@ describe("printers-screen Bluetooth pairing", () => {
       try {
         const { el } = await mountPairing(
           [{ ...barPrinter, ...(isAdded ? { alreadyRegistered: true, printerId: "p9" } : {}) }],
-          { listPrinters: vi.fn().mockResolvedValue([btPrinter("p9", ADDRESS, true)]) },
+          { listPrinters: vi.fn().mockResolvedValue([btPrinter("p9", ADDRESS)]) },
         );
         await openDiscovery(el);
         expect(text(el, sel(`pair-a1:${ADDRESS}`))).toBe(words);
@@ -962,7 +962,7 @@ describe("printers-screen Bluetooth pairing", () => {
   });
 
   it("offers Add for a wrongly-described deleted printer its agent still reports paired", async () => {
-    const stored = btPrinter("p4", OTHER, true);
+    const stored = btPrinter("p4", OTHER);
     const device: DiscoveredPrinter = {
       ...headphones,
       paired: true,
@@ -988,10 +988,10 @@ describe("printers-screen Bluetooth pairing", () => {
 
   it("offers Delete for paired and unpaired Bluetooth printers", async () => {
     const rows = [
-      btPrinter("p4", ADDRESS, true),
-      btPrinter("p5", "11:11:11:11:11:11", true),
-      btPrinter("p6", "22:22:22:22:22:22", true),
-      btPrinter("p7", "33:33:33:33:33:33", true),
+      btPrinter("p4", ADDRESS),
+      btPrinter("p5", "11:11:11:11:11:11"),
+      btPrinter("p6", "22:22:22:22:22:22"),
+      btPrinter("p7", "33:33:33:33:33:33"),
     ];
     const reported = (printerId: string, localKey: string, paired?: true): DiscoveredPrinter => ({
       ...barPrinter,
@@ -1017,8 +1017,8 @@ describe("printers-screen Bluetooth pairing", () => {
     }
   });
 
-  describe("an added printer that is switched on", () => {
-    const added = btPrinter("p8", ADDRESS, true);
+  describe("an added printer", () => {
+    const added = btPrinter("p8", ADDRESS);
     const reported: DiscoveredPrinter = {
       ...barPrinter,
       paired: true,

@@ -2609,8 +2609,8 @@ export class PrintersScreen extends LitElement {
       const code = codeOf(error);
       if (code === "printer.not_found") {
         this.#closeEveryStation();
+        this.listRefusalKey = code;
         await this.#load();
-        if (this.everyStationId === null) this.listRefusalKey = code;
         return;
       }
       this.everyStationSending = false;
@@ -4523,7 +4523,7 @@ export class PrintersScreen extends LitElement {
           this.pagePrintersAddedHere.has(row.key) || this.#listed(row) || pairOnly.has(row.device),
       )
       .map(({ device }) => device);
-    // A device registered to a switched-on printer is a printer, whatever the scan decoded.
+    // A device registered to a printer is a printer, whatever the scan decoded.
     const shown = (d: DiscoveredPrinter) =>
       d.transport !== "bluetooth" ||
       d.printerLike === true ||

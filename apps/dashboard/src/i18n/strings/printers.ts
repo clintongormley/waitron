@@ -203,7 +203,6 @@ export const catalanPrinters = {
     "No s’ha pogut tornar a enviar el treball original ({time}). {reason}",
   "printers.preview_invoice_paper": "Paper de factura",
   "printers.preview_invoice_page": "Pàgina {page} de la factura",
-  "printers.reprint_destination_unavailable": "La impressora no està disponible.",
   "printers.preview_paper": "Paper de tiquets",
   "printers.preview_cut": "Tall del paper",
   "printers.preview_image": "Imatge impresa",

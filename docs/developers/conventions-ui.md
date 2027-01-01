@@ -64,9 +64,9 @@ says when scheduled backups restart. The email still gives the two sizes without
 
 A fourth exception, the owner's of 2026-11-10 (A405 PR 4, #2678): when a print-queue Reprint has
 nowhere to go, the dialog names no next step. It says only that no other active printer can take the
-printout (`printers.reprint_none_elsewhere` in `apps/dashboard/src/i18n/strings.ts`). It used to say
-the printer was disabled; since the owner's decision of 2027-01-01 (A2764, #8289), “only working or
-deleted”, a receipt printer is never disabled.
+printout (`printers.reprint_none_elsewhere` in `apps/dashboard/src/i18n/strings.ts`). The
+Dashboard no longer calls a receipt printer disabled (owner, 2027-01-01, A2764: “only working or
+deleted”).
 
 A fifth exception, the owner's of 2026-12-12 (A1945, #5670): where **Check again** cannot settle a
 card payment, the till says “Check again, or ask a manager to finalise the payment in the
