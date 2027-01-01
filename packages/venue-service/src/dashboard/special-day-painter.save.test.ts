@@ -786,7 +786,7 @@ describe("a refused save", () => {
       refusals: [
         {
           code: "special_day.invalid",
-          params: { field: "paint.1.ranges.0.startsAt", reason: "clock_skips", date: DEC_25 },
+          params: { field: "paint.1.ranges", reason: "step" },
         },
       ],
     });
@@ -795,11 +795,11 @@ describe("a refused save", () => {
     await pick(painter, "zone:z2");
     await drag(painter, DEC_15, at("21:00"), at("22:00"));
     await save(painter, writes);
-    const message = `Restaurant, 25 Dec 2026: The clock skips this time on this date.`;
+    const message = `Restaurant, 25 Dec 2026: Check this day's time ranges and periods.`;
     expect(frame(painter).refusal).toBe(message);
     expect(pickerValue(painter)).toBe("d1");
     expect([...grid(painter).columnErrors]).toEqual([
-      [DEC_25, "The clock skips this time on this date."],
+      [DEC_25, "Check this day's time ranges and periods."],
     ]);
     await pick(painter, "zone:z2");
     expect(grid(painter).columnErrors.size).toBe(0);

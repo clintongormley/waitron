@@ -63,13 +63,7 @@ import { PeriodEditing } from "./period-editing.js";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
 import { guideHref } from "./help-guide.js";
 import { periodColourStyles } from "./period-colour-styles.js";
-import {
-  departmentOf,
-  droppedNotice,
-  ownerName,
-  refusalReason,
-  removedPeriods,
-} from "./painter-labels.js";
+import { departmentOf, droppedNotice, ownerName, removedPeriods } from "./painter-labels.js";
 import { browserToday, format } from "./hours-view.js";
 import { t } from "./strings.js";
 import { clockChangeConflictText } from "./clock-change-conflict.js";
@@ -1045,7 +1039,6 @@ export class SpecialDayPainter extends LitElement {
   private refusePaint(
     params: {
       field?: unknown;
-      reason?: unknown;
       date?: unknown;
       departmentId?: unknown;
       zoneId?: unknown;
@@ -1074,10 +1067,7 @@ export class SpecialDayPainter extends LitElement {
     }
     if (id === undefined) return false;
     const owner = zoned ? zoneKey(id) : departmentKey(id);
-    const reason =
-      params.reason === "clock_skips"
-        ? refusalReason("special_day.invalid", params.reason)
-        : t("opening.check_day");
+    const reason = t("opening.check_day");
     const name = ownerName(this.model, owner);
     const column = date !== undefined && this.draft.dates.some((entry) => entry.date === date);
     this.refused = {

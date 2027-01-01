@@ -14,7 +14,7 @@ import {
 import { AppError, isUuid, type BusinessDayClock, type ErrorParams } from "@waitron/shared";
 import { assertBusinessDayScheduleWrite, writeHours } from "./business-day-schedule.js";
 import type { PaintRange, ZonePaint } from "./day-paint.js";
-import { isReadableClock, venueLocalMoment } from "./hours-clock.js";
+import { venueLocalMoment } from "./hours-clock.js";
 import { daysBetween, isLocalDate } from "./hours-rules.js";
 import type { LocalDate } from "./hours-types.js";
 import {
@@ -39,12 +39,7 @@ import { storedTime, wireTime } from "./operations.js";
 import { readHolidayDates, type HolidayReads } from "./holidays.js";
 import { joinTouching } from "./season-weeks.js";
 import { inForceClock, scheduleCutovers, settledClock } from "./service-day-context.js";
-import {
-  clockTimeSkippedInDay,
-  parseRanges,
-  type ClosedRange,
-  type AtPosition,
-} from "./service-day.js";
+import { parseRanges, type ClosedRange, type AtPosition } from "./service-day.js";
 import "./errors.js";
 
 /** The holiday lists the rules need over the years given: none, and nothing read, when no rule is
@@ -94,23 +89,6 @@ function specialDatesStandingIn<T extends SpecialDayDateRule>(
     (rule, at) => specialDateIn(rule, at, holidays),
     followsHolidayIn,
   );
-}
-
-/** The first range end the clocks skip on a special-day date's business day, or null; a repeating
- *  date is checked at its next occurrence from `from`. */
-export function firstSkippedEnd<T extends ClosedRange>(
-  clock: BusinessDayClock,
-  rule: SpecialDayDateRule,
-  from: LocalDate,
-  ranges: readonly T[],
-  holidays: HolidayDates,
-): { range: T; end: "startsAt" | "endsAt"; date: LocalDate } | null {
-  const date = rule.repeats ? (nextSpecialDate(rule, from, holidays) ?? rule.date) : rule.date;
-  for (const range of ranges)
-    for (const end of ["startsAt", "endsAt"] as const)
-      if (clockTimeSkippedInDay(clock, date, range[end], end === "endsAt"))
-        return { range, end, date };
-  return null;
 }
 
 /** The special-day date standing on each of `days` (null when none), with its paint for every
@@ -440,7 +418,7 @@ function parseEntries<T extends ClosedRange>(
 /** The paint of `stored` that the save keeps without the request naming it — on a kept date, for an
  *  owner and date the request does not paint — parsed as the save's own paint is. The request never
  *  sent it, so a refusal names the list and the owner and date instead of a request path. */
-function retainedEntries<T extends ClosedRange>(
+function checkRetainedRanges<T extends ClosedRange>(
   stored: readonly { ownerId: string; date: LocalDate; ranges: readonly unknown[] }[],
   list: "paint" | "zonePaint",
   ownerKey: "departmentId" | "zoneId",
@@ -448,20 +426,14 @@ function retainedEntries<T extends ClosedRange>(
   dates: ReadonlySet<LocalDate>,
   cutoversOf: CutoversOf,
   read: (entry: Record<string, unknown>, at: string, range: ClosedRange) => T,
-): ParsedEntry<T>[] {
+): void {
   const named = new Set(supplied.map((entry) => `${entry.ownerId}|${entry.date}`));
-  return stored
-    .filter((entry) => dates.has(entry.date) && !named.has(`${entry.ownerId}|${entry.date}`))
-    .map(({ ownerId, date, ranges }) => {
-      const refuse = (_path: string, extra: Refusal): never =>
-        invalid(list, { [ownerKey]: ownerId, date, ...extra });
-      return {
-        ownerId,
-        date,
-        ranges: parseOwnRanges(ranges, list, cutoversOf, date, refuse, read),
-        refuse,
-      };
-    });
+  for (const { ownerId, date, ranges } of stored) {
+    if (!dates.has(date) || named.has(`${ownerId}|${date}`)) continue;
+    const refuse = (_path: string, extra: Refusal): never =>
+      invalid(list, { [ownerKey]: ownerId, date, ...extra });
+    parseOwnRanges(ranges, list, cutoversOf, date, refuse, read);
+  }
 }
 
 function parseInput(
@@ -578,39 +550,6 @@ async function assertOwnPeriods(
 // one range.
 const samePeriod = (a: PaintRange, b: PaintRange) => a.periodId === b.periodId;
 const sameKind = (a: ZonePaint, b: ZonePaint) => a.kind === b.kind;
-
-/** Refuses a painted time the clocks skip on the date's business day, checking each entry's ranges
- *  as `asStored` gives them. A repeating date is checked at its next occurrence from the venue's
- *  today. */
-function assertNoSkippedTimes<T extends ClosedRange>(
-  clock: BusinessDayClock,
-  today: LocalDate | null,
-  ruleOf: (date: LocalDate) => SpecialDayDateRule,
-  holidays: HolidayDates,
-  entries: readonly ParsedEntry<T>[],
-  asStored: (ranges: AtPosition<T>[]) => AtPosition<T>[],
-): void {
-  if (!isReadableClock(clock)) return;
-  for (const entry of entries) {
-    const skipped = firstSkippedEnd(
-      clock,
-      ruleOf(entry.date),
-      today ?? entry.date,
-      asStored(entry.ranges),
-      holidays,
-    );
-    if (skipped === null) continue;
-    // One owner's ranges on a date never overlap, so an end time names one range of the entry.
-    const { position } =
-      skipped.end === "endsAt"
-        ? entry.ranges.find((range) => range.endsAt === skipped.range.endsAt)!
-        : skipped.range;
-    entry.refuse(`ranges.${position}.${skipped.end}`, {
-      reason: "clock_skips",
-      date: skipped.date,
-    });
-  }
-}
 
 /** Refuses a date that another special day of the venue also stands on;
  *  `holidays` covers the rules' years through `holidayHorizon`. */
@@ -809,7 +748,7 @@ export async function saveSpecialDay(
   const specialDayId = await writeHours(
     tx,
     { at, clock, changeKind: timed ? "time" : "metadata", expectedClockRevision },
-    () => writeSpecialDay(tx, id, at, clock, stored, parsed),
+    () => writeSpecialDay(tx, id, stored, parsed),
   );
   return readSpecialDay(tx, specialDayId);
 }
@@ -817,8 +756,6 @@ export async function saveSpecialDay(
 async function writeSpecialDay(
   tx: Transaction,
   id: string | null,
-  at: Date,
-  clock: BusinessDayClock,
   stored: SpecialDayDetail | null,
   parsed: ReturnType<typeof parseInput>,
 ): Promise<string> {
@@ -828,10 +765,9 @@ async function writeSpecialDay(
     parsed.zonePaint.map((entry) => entry.ownerId),
   );
   await assertOwnPeriods(tx, parsed.paint);
-  // Kept paint changes meaning only when the repeat setting changes; otherwise a yearly day's next
-  // occurrence moving on would refuse a rename over paint the request never touched.
+  // Kept paint changes meaning only when the repeat setting changes.
   const recheck = stored !== null && stored.repeatsYearly !== parsed.repeatsYearly;
-  const retainedPaint = retainedEntries(
+  checkRetainedRanges(
     (recheck ? stored.paint : []).map(({ departmentId, ...entry }) => ({
       ownerId: departmentId,
       ...entry,
@@ -843,7 +779,7 @@ async function writeSpecialDay(
     parsed.cutoversOf,
     readPaintRange,
   );
-  const retainedZonePaint = retainedEntries(
+  checkRetainedRanges(
     (recheck ? stored.zonePaint : []).map(({ zoneId, ...entry }) => ({
       ownerId: zoneId,
       ...entry,
@@ -870,16 +806,6 @@ async function writeSpecialDay(
         invalid(`dates.${index}.date`, { reason: "overlap" });
   });
   const ruleOf = new Map(rules.map((rule) => [rule.date, rule]));
-  const today = venueLocalMoment(at, clock)?.civilDate ?? null;
-  const skipCheck = <T extends ClosedRange>(
-    entries: readonly ParsedEntry<T>[],
-    asStored: (ranges: AtPosition<T>[]) => AtPosition<T>[],
-  ) => assertNoSkippedTimes(clock, today, (date) => ruleOf.get(date)!, holidays, entries, asStored);
-  // The writes below join only the request's paint; retained rows stay as they are stored.
-  skipCheck(parsed.paint, (ranges) => joinTouching(ranges, samePeriod));
-  skipCheck(parsed.zonePaint, (ranges) => joinTouching(ranges, sameKind));
-  skipCheck(retainedPaint, (ranges) => ranges);
-  skipCheck(retainedZonePaint, (ranges) => ranges);
   await assertDatesFree(tx, id, rules, holidays);
 
   const values = { name: parsed.name, repeatsYearly: parsed.repeatsYearly };

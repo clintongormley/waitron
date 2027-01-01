@@ -1781,18 +1781,14 @@ describe("special days in a configuration bundle", () => {
     expect(() => validate(zoneOverlap, clock)).toThrowError(refusal("opening_hours"));
   });
 
-  // With the 06:00 changeover, 02:15 on Sunday 29 March 2026 belongs to business day 28 March and
-  // does not happen in Madrid; in 2025 the clocks changed on 30 March and in 2027 on 28 March.
-  it("refuses paint starting at a time the clocks skip on its date, a repeating date at its next occurrence from the bundle's creation", () => {
-    expect(() => validate(painted("2026-03-28", 0, "02:15:00", "03:00:00"), clock)).toThrowError(
-      refusal("opening_hours"),
-    );
+  it("accepts special and yearly hours in the skipped hour for departments and zones", () => {
+    expect(() => validate(painted("2026-03-28", 0, "02:15:00", "03:00:00"), clock)).not.toThrow();
     expect(() => validate(painted("2026-03-29", 0, "02:15:00", "03:00:00"), clock)).not.toThrow();
     const repeating = painted("2025-03-28", 1, "02:15:00", "03:00:00");
     expect(() => validate(repeating, clock)).not.toThrow();
     expect(() =>
       validate(repeating, { ...clock, createdAt: new Date("2026-01-10T10:00:00Z") }),
-    ).toThrowError(refusal("opening_hours"));
+    ).not.toThrow();
     const zone = painted("2026-03-28", 0, "22:00:00", "03:00:00");
     zone.opening_hours = [
       {
@@ -1809,7 +1805,7 @@ describe("special days in a configuration bundle", () => {
       },
     ];
     zone.special_day_dates![0]!.id = "fiesta-15";
-    expect(() => validate(zone, clock)).toThrowError(refusal("opening_hours"));
+    expect(() => validate(zone, clock)).not.toThrow();
   });
 
   it("accepts special-date closure tails independently of department paint", () => {
@@ -1833,8 +1829,6 @@ describe("special days in a configuration bundle", () => {
     expect(() => validate(tables, clock)).not.toThrow();
   });
 
-  // 02:30 on 29 March 2026 does not happen in Madrid, but `clockTimeSkippedInDay`, the writer's
-  // check, reads an end at the changeover as the day's own end.
   it("accepts paint ending at the changeover on the night the clocks skip it", () => {
     const tables = painted("2026-03-28", 0, "22:00:00", "02:30:00");
     expect(() => validate(tables, { ...clock, dayCutover: "02:30" })).not.toThrow();

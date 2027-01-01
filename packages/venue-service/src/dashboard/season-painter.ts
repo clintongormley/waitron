@@ -631,7 +631,7 @@ export class SeasonPainter extends LitElement {
     sentDays: ReadonlyMap<string, readonly number[]>,
   ) {
     const code = codeOf(error);
-    const params = (error as { params?: { field?: unknown; reason?: unknown } } | null)?.params;
+    const params = (error as { params?: { field?: unknown } } | null)?.params;
     if (code === "hours.clock_changed") {
       this.refused = { message: t(code) };
       return;
@@ -654,7 +654,7 @@ export class SeasonPainter extends LitElement {
     const owner = zoned ? zoneKey(id) : departmentKey(id);
     const weekday = match[3] === undefined ? undefined : sentDays.get(owner)?.[Number(match[3])];
     const name = ownerName(this.model, owner);
-    const reason = refusalReason(code, params?.reason);
+    const reason = refusalReason(code);
     this.refused = {
       message:
         weekday === undefined

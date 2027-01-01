@@ -913,7 +913,7 @@ named below. The season painter saves through `PUT …/seasons/:seasonId/weeks`;
 department hours. `zoneClosureDays` intersects the layered zone closures with the department's
 resolved hours for the actual business day, sharing one day plan and batched department read.
 A department without hours, including an inactive one, contributes no effective zone closure.
-Time shape, permitted endpoints, overlap, skipped-time, ownership and business-day-change checks
+Time shape, permitted endpoints, overlap, ownership and business-day-change checks
 remain at their existing writers. The reader cases are in `zone-closed-times.test.ts`; route and import
 acceptance cases are in `menu-timetable-routes.test.ts`, `special-days-routes.test.ts` and
 `configuration-transfer.test.ts` under `packages/venue-service/src/`.
@@ -1087,8 +1087,11 @@ cannot hide the hours of a future period. The same clock check covers the result
 
 A configuration transfer carries both tables (`VENUE_SERVICE_CONFIGURATION_TRANSFER`). The import refuses, as `setup.request_invalid` naming
 the field, a bundle the writer could not have stored: two special-day dates on one date; a
-special-day day row with a season or a weekday; paint off the quarter-hour (an endpoint exactly at the changeover excepted) or overlapping; paint at a time the clocks skip, a repeating date checked at its
-next occurrence from the venue's date of the bundle's `createdAt`. Zone closure tails outside
+special-day day row with a season or a weekday; paint off the quarter-hour (an endpoint exactly at the changeover excepted) or overlapping.
+**2027-01-01, A2769.** You can save and import special-day hours in the hour the clocks skip.
+In the Madrid test venue, the business day starts at 06:00. Its 22:00–02:30 service closes as the clock jumps to 03:00.
+`apps/server/src/configuration-transfer.hours.test.ts` checks the service just before and at the jump,
+both before and after transfer. Zone closure tails outside
 department hours are accepted and become effective only where the resolved hours overlap them. The cases are under "special days in a configuration bundle" in
 `packages/venue-service/src/configuration-transfer.test.ts` and "special days in a configuration
 transfer" in `apps/server/src/configuration-transfer.test.ts`.
@@ -2435,9 +2438,7 @@ argument, `{ createdAt, timeZone, dayCutover }`, which `validateConfigurationBun
 (`apps/server/src/configuration-transfer.ts`) fills from the bundle and passes to every module's
 `validate` before the import writes anything. Core, menu and media take only the tables.
 Venue-service's `validateSeasonWeeks` (`packages/venue-service/src/configuration-transfer.ts`)
-checks ranges against the exported day changeover, and uses the bundle's time zone to refuse
-special-day paint at a time the clocks skip, a repeating date at its next occurrence from the
-bundle's `createdAt` (`refuseSkippedPaint`). The menu validator takes only the tables. The station-hours validator was removed in A366 slice 4.
+checks ranges against the exported day changeover. The menu validator takes only the tables. The station-hours validator was removed in A366 slice 4.
 
 ### Service-period configuration
 
@@ -2487,6 +2488,8 @@ business dates too (`saveSpecialDateMenus`, `packages/venue-service/src/menu-tim
 The station-hour assertions were retained at that checkpoint. **2026-10-10:** slice 4 Part B
 retires their subject, the station-hours schema and its writers. The menu endpoint checks remain.
 These experiments are not a complete-slice result.
+
+**2027-01-01, A2769.** The skipped-hour checks described above no longer apply to special-day hours. See the transfer test in `apps/server/src/configuration-transfer.hours.test.ts`.
 
 ### Today's station destination
 
