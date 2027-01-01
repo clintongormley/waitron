@@ -5498,7 +5498,7 @@ BEGIN
     SET made_from = json_patch(excluded.made_from, translation_sources.made_from);
 END;
 --> statement-breakpoint
--- A map that is not valid JSON is skipped, so no name's save is refused here.
+-- A map that is not valid JSON is skipped, so it never refuses a name's save.
 CREATE TRIGGER products_translation_sources_update
 AFTER UPDATE OF customer_name ON products
 FOR EACH ROW

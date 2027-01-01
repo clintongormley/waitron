@@ -4686,8 +4686,8 @@ beside. A name trigger inserts one marker row with an empty language, holding th
   delete trigger if its rows are really deleted.
 - `kind` is one per table: a variant is stored as `product`, a menu or set menu as `section`.
 - The rule skips a name that is not valid JSON and a key that is not a language code. Every form saves
-  names as a map of language to text, and the rule refuses none of those. JSON nested about 1,000
-  levels deep, which no form accepts, does fail.
+  names as a map of language to text, and the rule refuses none of those. JSON nested exactly
+  1,000 levels deep, SQLite's limit, does fail; no form accepts it.
 - Saving a menu deletes its `section_members` and adds them again under the same ids, so that delete
   keeps rows instead of removing them. `onStructureChanged`, which every writer that takes a
   member out of a menu's list calls after its writes, removes the rows of folders that are gone.
