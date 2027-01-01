@@ -203,9 +203,10 @@ it("updates a set menu's price", async () => {
 });
 
 it("reads the draft details and refuses an ordinary menu at the same route", async () => {
-  const { send, draft, set, full, starter, main } = await fixture();
+  const { send, draft, set, root, full, starter, main } = await fixture();
   expect(await json(await send("GET", draft), 200)).toEqual({
     id: set.id,
+    rootSectionId: root,
     name: "Daily menu",
     names: {},
     price: "14.00",
