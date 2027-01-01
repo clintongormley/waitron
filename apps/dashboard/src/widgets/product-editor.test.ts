@@ -1324,7 +1324,10 @@ it.each(["product", "variant", "nested variant"] as const)(
     let release!: () => void;
     const pending = new Promise<void>((resolve) => (release = resolve));
     const el = await mountWithPhoto({
-      value: { ...value, customerName: kind === "product" ? { fr: "Old coffee" } : null },
+      value: {
+        ...value,
+        customerName: kind === "product" ? { en: "House coffee", fr: "Old coffee" } : null,
+      },
       locales: kind === "product" ? ["en", "es", "fr"] : ["en", "es"],
       api: {
         imageLibraryRequest: async () => ({ images: [], total: 0, unusedTotal: 0 }),
@@ -1342,7 +1345,9 @@ it.each(["product", "variant", "nested variant"] as const)(
             language,
             expected: "saved",
             eligible: true,
-            ...(language === "fr" ? { text: "Old coffee", was: "Old source" } : { text: null }),
+            ...(language === "fr"
+              ? { text: "Old coffee", was: "Old source" }
+              : { text: kind === "product" && language === "en" ? "House coffee" : null }),
             inheritedText: null,
           }));
           const cell = cells.find((c) => c.language === language)!;
