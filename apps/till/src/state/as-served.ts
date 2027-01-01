@@ -1,6 +1,3 @@
-// Deep imports, not the barrel, which would pull the DB layer into the browser bundle.
-import { UNDECLARED_DIET, overlayDietProfile, expandDietaryDeclarations } from "@waitron/shared";
-import type { DietaryLabel, DietOverride, DietProfile } from "@waitron/shared";
 import type { OrderLine } from "./working-order.js";
 
 /** `pending` when the dish's own allergens are unreviewed (a null base). */
@@ -15,23 +12,4 @@ export function asServedAllergens(line: OrderLine): AsServedAllergens {
     allergens: line.product.allergens ?? {},
     pending: line.product.allergens == null,
   };
-}
-
-/** The dish's OWN diet profile, with no modifier overlay. Direct declarations take precedence. */
-export function asServedDiet(line: OrderLine): DietProfile {
-  if (line.product.dietaryDeclarations !== undefined) {
-    const declarations = expandDietaryDeclarations(
-      line.product.dietaryDeclarations as DietaryLabel[],
-    );
-    const result: DietProfile = {
-      vegan: declarations.includes("vegan") ? "yes" : "unknown",
-      vegetarian: declarations.includes("vegetarian") ? "yes" : "unknown",
-      contains: [],
-    };
-    if (declarations.includes("halal")) result.halal = "yes";
-    if (declarations.includes("kosher")) result.kosher = "yes";
-    return result;
-  }
-  const override: DietOverride | null = line.product.dietOverride ?? null;
-  return overlayDietProfile(UNDECLARED_DIET, override);
 }

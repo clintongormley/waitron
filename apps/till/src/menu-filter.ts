@@ -31,7 +31,7 @@ export function filterProductsByDiet(
 ): TillProduct[] {
   const label = DIET_LABEL_FOR[predicate];
   return products.filter((product) =>
-    nutritionDietLabels(product.diet, product.dietaryDeclarations).includes(label),
+    nutritionDietLabels(product.dietaryDeclarations).includes(label),
   );
 }
 

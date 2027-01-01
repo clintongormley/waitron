@@ -737,7 +737,7 @@ export class TillSentOrders extends LitElement {
     return this.#pressedNow ?? this.now;
   }
   #marks(row: CurrentOrderRow): TemplateResult {
-    return html`${nutritionIcons(row.nutrition?.allergens, nutritionDietLabels(undefined, row.nutrition?.dietaryDeclarations))}${this.coursePrices === undefined ? setMenuTag(this.#setMenuDishes.get(row.lineId)?.price) : nothing}${allergyMark(this.allergy, { kind: "working", id: row.lineId })}`;
+    return html`${nutritionIcons(row.nutrition?.allergens, nutritionDietLabels(row.nutrition?.dietaryDeclarations))}${this.coursePrices === undefined ? setMenuTag(this.#setMenuDishes.get(row.lineId)?.price) : nothing}${allergyMark(this.allergy, { kind: "working", id: row.lineId })}`;
   }
   #sectionName(section: SentSection): string {
     const held = isHeld(section) ? this.heldNames.get(section.group!.id) : undefined;

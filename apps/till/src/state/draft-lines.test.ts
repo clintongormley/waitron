@@ -11,7 +11,7 @@ import {
 import { lineBlock } from "./menu-refresh.js";
 import { draftLayout, draftLinePrice } from "./draft-layout.js";
 import { productAsVariant } from "./order-line.js";
-import { asServedAllergens, asServedDiet } from "./as-served.js";
+import { asServedAllergens } from "./as-served.js";
 import { nutritionDietLabels } from "../diet-labels.js";
 import { WorkingOrderStore, type OrderLine } from "./working-order.js";
 import type { Place } from "./draft-place.js";
@@ -562,7 +562,7 @@ describe("fromDraftLine", () => {
       expect(line.product.variantId).toBe("v-double");
       expect(declared()).toEqual(notReviewed);
       expect(asServedAllergens(line).pending).toBe(true);
-      expect(nutritionDietLabels(asServedDiet(line), line.product.dietaryDeclarations)).toEqual([]);
+      expect(nutritionDietLabels(line.product.dietaryDeclarations)).toEqual([]);
       expect(lineBlock(line, withoutVariant.get(dish.id))).toMatchObject({
         reason: "variant_removed",
       });
@@ -979,7 +979,7 @@ describe("a set-menu draft line whose own version is not the copy on sale", () =
   });
   const shown = (restored: OrderLine) => ({
     dish: restored.product.allergens,
-    labels: nutritionDietLabels(asServedDiet(restored), restored.product.dietaryDeclarations),
+    labels: nutritionDietLabels(restored.product.dietaryDeclarations),
     variants: restored.product.variants!.map(({ id, allergens }) => [id, allergens]),
     extras: [restored.product.offeredModifiers!, restored.product.modifierAvailability!].map(
       (lists) =>

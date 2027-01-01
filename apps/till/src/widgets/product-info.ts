@@ -33,7 +33,7 @@ export function dishFacts(
     .nutrition=${
       {
         allergens: allergens ?? {},
-        diets: nutritionDietLabels(product.diet, product.dietaryDeclarations),
+        diets: nutritionDietLabels(product.dietaryDeclarations),
         locale: currentLocale(),
         contains: t("allergens.contains"),
         dietary: t("product_info.dietary"),

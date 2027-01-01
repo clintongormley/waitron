@@ -817,37 +817,18 @@ describe("till-basket", () => {
 
   it.each([
     {
-      name: "plant-only reviewed",
-      override: { vegan: "yes", vegetarian: "yes" },
-      labels: ["vegan", "vegetarian"],
+      name: "vegan",
+      declarations: ["vegan"],
+      labels: ["vegan", "vegetarian", "no_meat", "no_fish"],
     },
-    {
-      name: "meat",
-      override: { vegan: "no", vegetarian: "no", addContains: ["meat"] },
-      labels: [],
-    },
-    { name: "pending diet", override: null, labels: [] },
-    {
-      name: "halal and kosher overrides",
-      override: {
-        vegan: "no",
-        vegetarian: "no",
-        addContains: ["meat"],
-        halal: "yes",
-        kosher: "yes",
-      },
-      labels: ["halal", "kosher"],
-    },
-    { name: "partly resolved pending diet", override: { vegan: "no" }, labels: [] },
-    { name: "other animal", override: { vegan: "no", vegetarian: "no" }, labels: [] },
-  ])("shows only positive inline diet icons for $name", async ({ override, labels }) => {
+    { name: "no labels", declarations: [], labels: [] },
+    { name: "halal and kosher", declarations: ["halal", "kosher"], labels: ["halal", "kosher"] },
+    { name: "absent declarations", declarations: undefined, labels: [] },
+  ])("shows only declared inline diet icons for $name", async ({ declarations, labels }) => {
     const store = new WorkingOrderStore();
+    const dish = { ...coffee, allergens: {}, dietOverride: { vegan: "yes" as const } };
     store.addProduct(
-      {
-        ...coffee,
-        allergens: {},
-        dietOverride: override as TillProduct["dietOverride"],
-      },
+      declarations === undefined ? dish : { ...dish, dietaryDeclarations: declarations },
       "1",
     );
     const { el } = await mountWidget<TillBasket>("till-basket", { store });
