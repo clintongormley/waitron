@@ -1,4 +1,3 @@
-import { prepareNameReview } from "./content-translations.js";
 import { and, asc, count, eq, inArray, isNull } from "drizzle-orm";
 import {
   settings,
@@ -226,9 +225,13 @@ export async function updateUnit(
         values[field] = mergeOptionalTranslations(stored.unit[field], patch[field], config) ?? {};
       }
     }
-    settle = await prepareNameReview(tx, patch.reviewedNames, config, [
-      { kind: "unit", id: unitId, customerName: values.name, abbreviation: values.abbreviation },
-    ]);
+    if (patch.reviewedNames !== undefined) {
+      // The translation readers use the product projection, which needs the unit columns at startup.
+      const { prepareNameReview } = await import("./content-translations.js");
+      settle = await prepareNameReview(tx, patch.reviewedNames, config, [
+        { kind: "unit", id: unitId, customerName: values.name, abbreviation: values.abbreviation },
+      ]);
+    }
   }
   if (patch.measure !== undefined) values.measure = patch.measure;
   if (values.staffName !== undefined) await requireAvailableUnitName(tx, values.staffName, unitId);
