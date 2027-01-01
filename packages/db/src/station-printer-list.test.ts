@@ -21,7 +21,7 @@ it("adds a printer in sorted order without repeating an existing id or changing 
   expect(ids).toEqual(["q", "p", "q"]);
 });
 
-it("filters stations in SQL and reads pairs in order", async () => {
+it("reads pairs in order and can skip inactive stations", async () => {
   await suite.db.insert(kitchenStations).values([
     { id: "one", name: "One", printerIds: ["q", "p"] },
     { id: "two", name: "Two", printerIds: ["p"], active: false },
@@ -32,15 +32,10 @@ it("filters stations in SQL and reads pairs in order", async () => {
     { stationId: "one", printerId: "q" },
     { stationId: "two", printerId: "p" },
   ]);
-  expect(await readStationPrinterPairs(suite.db, { stationIds: ["one"] })).toEqual([
-    { stationId: "one", printerId: "p" },
-    { stationId: "one", printerId: "q" },
-  ]);
   expect(await readStationPrinterPairs(suite.db, { activeStationsOnly: true })).toEqual([
     { stationId: "one", printerId: "p" },
     { stationId: "one", printerId: "q" },
   ]);
-  expect(await readStationPrinterPairs(suite.db, { stationIds: [] })).toEqual([]);
   expect(
     await suite.db
       .select({

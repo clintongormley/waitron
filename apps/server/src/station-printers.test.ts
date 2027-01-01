@@ -133,7 +133,7 @@ describe("station→printer mapping verbs", () => {
     ).rejects.toMatchObject({ code: "printer.not_found", params: { id: printerId } });
   });
 
-  it("filters the listing by stationId", async () => {
+  it("attaches a shared printer to two stations and a second printer to just one", async () => {
     await setupVenue();
     const s1 = await station("Main kitchen");
     const s2 = await station("Griddle");
@@ -153,13 +153,6 @@ describe("station→printer mapping verbs", () => {
     expect(all).toContainEqual({ stationId: s1, printerId: p1 });
     expect(all).toContainEqual({ stationId: s1, printerId: p2 });
     expect(all).toContainEqual({ stationId: s2, printerId: p1 });
-
-    const byStation = await asApp((tx) =>
-      readStationPrinterPairs(tx, { stationIds: [s1], activeStationsOnly: true }),
-    );
-    expect(byStation).toHaveLength(2);
-    expect(byStation).toContainEqual({ stationId: s1, printerId: p1 });
-    expect(byStation).toContainEqual({ stationId: s1, printerId: p2 });
   });
 });
 
@@ -235,9 +228,7 @@ describe("station→printer mapping verbs naming a deleted printer", () => {
     await asApp((tx) => updatePrinter(tx, gone, { active: false }));
 
     expect(
-      await asApp((tx) =>
-        readStationPrinterPairs(tx, { stationIds: [s1], activeStationsOnly: true }),
-      ),
+      await asApp((tx) => readStationPrinterPairs(tx, { activeStationsOnly: true })),
     ).toContainEqual({
       stationId: s1,
       printerId: gone,

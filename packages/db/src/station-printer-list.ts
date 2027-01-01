@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { Database, Transaction } from "./client.js";
 import { kitchenStations } from "./schema/kitchen-stations.js";
 
@@ -13,20 +13,13 @@ export const stationPrinterPairs = Object.assign(
 
 export function readStationPrinterPairs(
   tx: Transaction | Database,
-  filter?: { stationIds?: readonly string[]; activeStationsOnly?: boolean },
+  filter?: { activeStationsOnly?: boolean },
 ): Promise<{ stationId: string; printerId: string }[]> {
   return tx
     .select({ stationId: stationPrinterPairs.stationId, printerId: stationPrinterPairs.printerId })
     .from(stationPrinterPairs)
     .innerJoin(kitchenStations, eq(kitchenStations.id, stationPrinterPairs.stationId))
-    .where(
-      and(
-        filter?.stationIds === undefined
-          ? undefined
-          : inArray(kitchenStations.id, [...filter.stationIds]),
-        filter?.activeStationsOnly === true ? eq(kitchenStations.active, true) : undefined,
-      ),
-    )
+    .where(filter?.activeStationsOnly === true ? eq(kitchenStations.active, true) : undefined)
     .orderBy(stationPrinterPairs.stationId, stationPrinterPairs.printerId);
 }
 
