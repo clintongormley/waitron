@@ -126,7 +126,7 @@ Si no se carga la lista de impresoras, pulsa **Reintentar**. Puedes imprimir la 
 
 ## Después de importar una configuración {#after-import}
 
-Las impresoras USB, Bluetooth y de red siguen activadas o desactivadas, como estaban. Algunas necesitan algo más:
+Las impresoras USB, Bluetooth y de red conservan su configuración. Algunas necesitan algo más:
 
 - **Impresoras USB:** si es otro servidor, conéctalas a él.
 - **Impresoras Bluetooth:** si es otro servidor, pon en modo de emparejamiento cada impresora que estaba emparejada con el anterior, porque el emparejamiento se queda allí. Abre **Añadir impresora**, elige **Emparejar** junto a ella, introduce su PIN y vuelve a elegir **Emparejar**.

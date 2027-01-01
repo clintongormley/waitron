@@ -2337,6 +2337,9 @@ destination's own, and the exporting person's becomes the administrator that set
 puts both in foreign-key columns (read from `pragma_foreign_key_list`) and in the columns a module
 lists as `references`. At the declared `jsonReferences` paths it puts only the built-in role's; the
 exporting person's id there is refused. The export leaves out the columns a table lists in `omit`.
+When a setup file is imported, a receipt printer that does not arrive working arrives deleted, so no
+station, profile, venue or department names it (A2764). A Go live copy leaves each printer switched
+on or off as it was.
 
 A transfer table or settings document can declare `restricted`. If you call
 `buildConfigurationBundle` without its permission in `include`, the file gets the replacement
@@ -8078,6 +8081,8 @@ An import keeps the ids in the file, so the venue's and departments' chosen prin
 collection settings now cross. The new `bankAccount` field crosses with them, and is saved only when
 the file's country and tax ID are the new venue's. A format-72 file lacks those choices and is
 refused as outdated.
+_2027-01-01: a chosen receipt printer that does not arrive working arrives deleted, and the choice is
+cleared (A2764)._
 
 `scripts/transferred-fields.ts` says what moves and what stays, except that a table its module
 classifies `ledger` or `local` stays without being listed. Its guard,

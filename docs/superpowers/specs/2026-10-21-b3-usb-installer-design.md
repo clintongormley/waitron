@@ -1393,6 +1393,9 @@ Only the settings in this inventory travel; it is not a copy of all application 
   enrols its own agent (branch fix/a-import-checks)._
   _2026-12-24: USB, Bluetooth and network receipt printers now arrive switched on or off as they
   were; office (A4), cloud and demo printers still arrive inactive (A2370)._
+  _2027-01-01: a receipt printer that was switched off now arrives deleted, and so do cloud and demo
+  printers; a working one still arrives working, and an office (A4) printer still arrives inactive
+  (A2764)._
 - Product name keys, dining-table clearing state and short-name keys are omitted; import rebuilds
   the product/table keys through the modules' `afterImport` hooks
   (`packages/db/src/configuration-transfer.ts:74`, `:83`, `:112`,

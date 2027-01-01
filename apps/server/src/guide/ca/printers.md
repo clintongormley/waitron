@@ -141,7 +141,7 @@ imprimir l’etiqueta des d’aquest ordinador.
 
 ## Després d’importar una configuració {#after-import}
 
-Les impressores USB, Bluetooth i de xarxa continuen activades o desactivades, tal com estaven. Algunes necessiten alguna cosa més:
+Les impressores USB, Bluetooth i de xarxa conserven la configuració. Algunes necessiten alguna cosa més:
 
 - **Impressores USB:** si és un altre servidor, connecta-les-hi.
 - **Impressores Bluetooth:** si és un altre servidor, posa en mode d’aparellament cada impressora que estava aparellada amb l’anterior, perquè l’aparellament s’hi queda. Obre **Afegeix una impressora**, tria **Aparella** al costat del nom, introdueix el PIN i torna a triar **Aparella**.

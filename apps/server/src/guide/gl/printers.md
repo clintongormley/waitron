@@ -134,7 +134,7 @@ a etiqueta desde este ordenador.
 
 ## Despois de importar unha configuración {#after-import}
 
-As impresoras USB, Bluetooth e de rede seguen activadas ou desactivadas, como estaban. Algunhas precisan algo máis:
+As impresoras USB, Bluetooth e de rede conservan a súa configuración. Algunhas precisan algo máis:
 
 - **Impresoras USB:** se é outro servidor, conéctaas a el.
 - **Impresoras Bluetooth:** se é outro servidor, pon en modo de emparellamento cada impresora que estaba emparellada co anterior, porque o emparellamento queda alí. Abre **Engade unha impresora**, escolle **Emparella** ao seu carón, introduce o PIN e volve escoller **Emparella**.
