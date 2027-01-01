@@ -721,7 +721,7 @@ it("files nothing while a card waits or after a crash, and once when two people 
   const card = await strandedPending(box.venue, billId, 400);
   const waiting = [
     await pressClose(box.venue, cookie, billId),
-    await on(box).settled.leaveUnpaid(on(box).partyOf(billId), billId),
+    await on(box).settled.leaveUnpaid(billId),
   ];
   expect(waiting).toMatchObject([
     { status: 409, json: { code: "order.payment_in_flight" } },

@@ -29,7 +29,6 @@ import { updateHeldOrder, updateOrderLine } from "./working-order-held-write.js"
 import { parkOrder } from "./working-order-open.js";
 import { mergeBills, moveDishes } from "./bill-actions.js";
 import { applyAdjustment } from "./adjustments-apply.js";
-import { recordUnpaidDeparture } from "./unpaid-departure.js";
 import { creditWholeInvoice, readOrderInvoice } from "./cancel-credit.js";
 import { createTable } from "./testing/live-table.js";
 import { openPartyTab, fireAll, splitPartyBill } from "./testing/serve-line.js";
@@ -200,13 +199,13 @@ describe("direct economic orchestration before startup admission", () => {
       "move-dishes",
       "merge",
       "adjustment",
-      "departure",
       "cancel",
       "auto-issue",
       "unpaid-issue",
       "credit",
     ] as const)(`${state} blocks %s before economic writes`, async (operation) => {
-      let { id, line } = await held();
+      const { id: heldId, line } = await held();
+      let id = heldId;
       let partyId = "";
       let fromBillId = "";
       if (operation === "merge") {
@@ -216,17 +215,6 @@ describe("direct economic orchestration before startup admission", () => {
             splitPartyBill(tx, venue.cfg, id, [{ lineNo: 1, quantity: "1" }]),
           )
         ).billId;
-      }
-      if (operation === "departure") {
-        const table = await tableBill();
-        id = table.tabId;
-        partyId = table.partyId;
-        line = (
-          await venue.db
-            .select()
-            .from(workingOrderLines)
-            .where(eq(workingOrderLines.workingOrderId, id))
-        )[0]!;
       }
       if (operation === "cancel" || operation === "credit") await issued(id);
       if (operation === "auto-issue") await received(id, 2420);
@@ -285,20 +273,6 @@ describe("direct economic orchestration before startup admission", () => {
               ].sort((a, b) => a.billId.localeCompare(b.billId)),
             });
           if (operation === "adjustment") return applyAdjustment(tx, venue.cfg, command, "en-GB");
-          if (operation === "departure")
-            return recordUnpaidDeparture(
-              tx,
-              deps,
-              venue.cfg,
-              partyId,
-              {
-                billId: id,
-                expectedPartyRevision: 0,
-                expectedEdits: [await readBillEditState(tx, id)],
-                reason: "Guest left",
-              },
-              actor,
-            );
           if (operation === "auto-issue")
             return issueIfFullyPaid(tx, deps, venue.cfg, id, venue.operatorId);
           if (operation === "unpaid-issue")
@@ -616,157 +590,129 @@ it.each(["move-dishes", "merge"] as const)(
   },
 );
 
-it.each([
-  "save",
-  "cancel",
-  "line",
-  "move-dishes",
-  "adjustment",
-  "auto-issue",
-  "departure",
-  "credit",
-] as const)("%s dates one new fiscal record in the venue zone at night", async (operation) => {
-  const { id: originalId, line, lines } = await held(operation === "move-dishes" ? "two" : "one");
-  let id = originalId;
-  const reading = venue.clock.now();
-  const clock = {
-    ...venue.clock,
-    now: () => ({ ...reading, instant: new Date("2026-10-14T23:30:00Z"), offsetMinutes: 0 }),
-  };
-  const deps = { ...fiscal(ready), clock };
-  let partyId = "";
-  if (operation === "departure") {
-    const party = await tableBill();
-    id = party.tabId;
-    partyId = party.partyId;
-  } else if (operation === "credit") await issued(id);
-  // The save lowers the count, which the whole-order save refuses for a dish the kitchen has.
-  else
-    await received(
-      id,
-      operation === "auto-issue" || operation === "line" ? 2420 : 1210,
-      operation !== "save",
-    );
-  const actor = await operator();
-  const before = venue.db.all(sql`select * from verifactu_records order by rowid`);
-  const authority = { admission: ready, operatorId: venue.adminId, expectedEdit: null };
-  if (operation === "save") {
-    await updateHeldOrder(
-      deps,
-      venue.cfg,
-      id,
-      {
-        ...authority,
-        revision: 0,
-        lines: [{ workingOrderLineId: line.id, menuItemId: offer, quantity: "1" }],
-      },
-      { fiscal: deps, saleCfg: venue.cfg },
-    );
-    expect(venue.db.all(sql`select * from verifactu_records order by rowid`)).toEqual(before);
-    const app = new Hono();
-    mountTillApi(
-      app,
-      { ...deps, cfg: venue.cfg, secureCookies: false, venueLocale: "en-GB", pool: venue.pool },
-      quiet,
-    );
-    const pressed = await pressClose({ db: venue.db, app }, venue.cookie, id);
-    expect(pressed.status, JSON.stringify(pressed.json)).toBe(200);
-  } else if (operation === "cancel") {
-    await withTransaction(venue.db, async (tx) => {
-      const { target, lineId, body } = await observedCancelItem(tx, id, line.lineNo, "1");
-      await cancelItem(
-        tx,
-        venue.cfg,
-        target,
-        lineId,
-        { ...body, admission: ready },
-        venue.adminId,
-        undefined,
-        {
-          fallbackLocale: venue.cfg.locale,
-          completeAdjustment: (billId) =>
-            issueIfFullyPaid(tx, deps, venue.cfg, billId, venue.adminId),
-        },
+it.each(["save", "cancel", "line", "move-dishes", "adjustment", "auto-issue", "credit"] as const)(
+  "%s dates one new fiscal record in the venue zone at night",
+  async (operation) => {
+    const { id, line, lines } = await held(operation === "move-dishes" ? "two" : "one");
+    const reading = venue.clock.now();
+    const clock = {
+      ...venue.clock,
+      now: () => ({ ...reading, instant: new Date("2026-10-14T23:30:00Z"), offsetMinutes: 0 }),
+    };
+    const deps = { ...fiscal(ready), clock };
+    if (operation === "credit") await issued(id);
+    // The save lowers the count, which the whole-order save refuses for a dish the kitchen has.
+    else
+      await received(
+        id,
+        operation === "auto-issue" || operation === "line" ? 2420 : 1210,
+        operation !== "save",
       );
-    });
-  } else
-    await withTransaction(venue.db, async (tx) => {
-      if (operation === "departure") {
-        await recordUnpaidDeparture(
-          tx,
-          deps,
-          venue.cfg,
-          partyId,
-          {
-            billId: id,
-            expectedPartyRevision: 0,
-            expectedEdits: [await readBillEditState(tx, id)],
-            reason: "Guest left",
-          },
-          actor,
-        );
-        return;
-      }
-      if (operation === "credit") {
-        await creditWholeInvoice(
-          tx,
-          deps,
-          venue.cfg,
-          (await readOrderInvoice(tx, id))!,
-          {
-            sessionId: actor.sessionId,
-          },
-          { reason: "article_80", personId: actor.personId },
-        );
-        return;
-      }
-      if (operation === "line")
-        await updateOrderLine(
-          tx,
-          venue.cfg,
-          id,
-          1,
-          { portionLineNos: [], note: "No salt" },
-          0,
-          authority,
-        );
-      if (operation === "move-dishes")
-        await moveDishes(tx, venue.cfg, id, null, [lines[1]!.id], {
+    const actor = await operator();
+    const before = venue.db.all(sql`select * from verifactu_records order by rowid`);
+    const authority = { admission: ready, operatorId: venue.adminId, expectedEdit: null };
+    if (operation === "save") {
+      await updateHeldOrder(
+        deps,
+        venue.cfg,
+        id,
+        {
           ...authority,
-          expectedEdits: [await readBillEditState(tx, id)],
-        });
-      if (operation === "adjustment")
-        await applyAdjustment(
+          revision: 0,
+          lines: [{ workingOrderLineId: line.id, menuItemId: offer, quantity: "1" }],
+        },
+        { fiscal: deps, saleCfg: venue.cfg },
+      );
+      expect(venue.db.all(sql`select * from verifactu_records order by rowid`)).toEqual(before);
+      const app = new Hono();
+      mountTillApi(
+        app,
+        { ...deps, cfg: venue.cfg, secureCookies: false, venueLocale: "en-GB", pool: venue.pool },
+        quiet,
+      );
+      const pressed = await pressClose({ db: venue.db, app }, venue.cookie, id);
+      expect(pressed.status, JSON.stringify(pressed.json)).toBe(200);
+    } else if (operation === "cancel") {
+      await withTransaction(venue.db, async (tx) => {
+        const { target, lineId, body } = await observedCancelItem(tx, id, line.lineNo, "1");
+        await cancelItem(
           tx,
           venue.cfg,
+          target,
+          lineId,
+          { ...body, admission: ready },
+          venue.adminId,
+          undefined,
           {
-            ...authority,
-            submissionId: randomUUID(),
-            orderId: id,
-            expectedRevision: 0,
-            lineId: line.id,
-            reasonId: venue.db.all<{ id: string }>(
-              sql`select id from adjustment_reasons where kind = 'void' limit 1`,
-            )[0]!.id,
-            action: "cancel",
-            quantity: "1",
-            note: null,
+            fallbackLocale: venue.cfg.locale,
+            completeAdjustment: (billId) =>
+              issueIfFullyPaid(tx, deps, venue.cfg, billId, venue.adminId),
           },
-          "en-GB",
         );
-      await issueIfFullyPaid(tx, deps, venue.cfg, id, actor.personId);
-    });
-  const after = venue.db.all<{ fecha_expedicion_factura: string }>(
-    sql`select * from verifactu_records order by rowid`,
-  );
-  expect(after.slice(0, before.length)).toEqual(before);
-  expect(after).toHaveLength(before.length + 1);
-  expect(after.at(-1)!.fecha_expedicion_factura).toBe("2026-10-15");
-  const [sale] = venue.db.all(
-    sql`select issued_at, issued_offset_minutes from sales where id = (select sale_id from verifactu_records order by rowid desc limit 1)`,
-  );
-  expect(sale).toEqual({ issued_at: "2026-10-14T23:30:00.000Z", issued_offset_minutes: 120 });
-});
+      });
+    } else
+      await withTransaction(venue.db, async (tx) => {
+        if (operation === "credit") {
+          await creditWholeInvoice(
+            tx,
+            deps,
+            venue.cfg,
+            (await readOrderInvoice(tx, id))!,
+            {
+              sessionId: actor.sessionId,
+            },
+            { reason: "article_80", personId: actor.personId },
+          );
+          return;
+        }
+        if (operation === "line")
+          await updateOrderLine(
+            tx,
+            venue.cfg,
+            id,
+            1,
+            { portionLineNos: [], note: "No salt" },
+            0,
+            authority,
+          );
+        if (operation === "move-dishes")
+          await moveDishes(tx, venue.cfg, id, null, [lines[1]!.id], {
+            ...authority,
+            expectedEdits: [await readBillEditState(tx, id)],
+          });
+        if (operation === "adjustment")
+          await applyAdjustment(
+            tx,
+            venue.cfg,
+            {
+              ...authority,
+              submissionId: randomUUID(),
+              orderId: id,
+              expectedRevision: 0,
+              lineId: line.id,
+              reasonId: venue.db.all<{ id: string }>(
+                sql`select id from adjustment_reasons where kind = 'void' limit 1`,
+              )[0]!.id,
+              action: "cancel",
+              quantity: "1",
+              note: null,
+            },
+            "en-GB",
+          );
+        await issueIfFullyPaid(tx, deps, venue.cfg, id, actor.personId);
+      });
+    const after = venue.db.all<{ fecha_expedicion_factura: string }>(
+      sql`select * from verifactu_records order by rowid`,
+    );
+    expect(after.slice(0, before.length)).toEqual(before);
+    expect(after).toHaveLength(before.length + 1);
+    expect(after.at(-1)!.fecha_expedicion_factura).toBe("2026-10-15");
+    const [sale] = venue.db.all(
+      sql`select issued_at, issued_offset_minutes from sales where id = (select sale_id from verifactu_records order by rowid desc limit 1)`,
+    );
+    expect(sale).toEqual({ issued_at: "2026-10-14T23:30:00.000Z", issued_offset_minutes: 120 });
+  },
+);
 
 it("refuses draft-save admission before attempting its first insert", async () => {
   const party = await tableBill();

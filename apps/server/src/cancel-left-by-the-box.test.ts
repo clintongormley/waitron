@@ -223,7 +223,7 @@ describe("cancelling a bill the box left unpaid", () => {
     must(await bills.serve(v(), { partyId: orderOf(bill).party }, bill, "Octopus"));
   const record = async (bill: string) => {
     must(await bills.serve(v(), { partyId: orderOf(bill).party }, bill));
-    must((await settled.leaveUnpaid(orderOf(bill).party, bill)) as never);
+    must((await settled.leaveUnpaid(bill)) as never);
   };
 
   it.each([

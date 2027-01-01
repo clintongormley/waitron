@@ -156,7 +156,7 @@ export function settledBillSteps(venueOf: () => BillVenue) {
     )[0]!;
 
   /** Records the bill left unpaid, charging the dishes served. */
-  const leaveUnpaid = (_partyId: string, billId: string) =>
+  const leaveUnpaid = (billId: string) =>
     leaveUnpaidOnTill(venueOf(), billId, { override: ADMIN_PIN() });
 
   const departuresOf = (billId: string) =>

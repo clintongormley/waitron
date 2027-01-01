@@ -1627,7 +1627,7 @@ describe("A reopened bill closed with more paid than its new total", () => {
   });
 
   it("keeps the table open when its other bill is left unpaid", async () => {
-    const { partyId, tabId } = await seatedWith(venue, "Octopus", "Croquettes");
+    const { tabId } = await seatedWith(venue, "Octopus", "Croquettes");
     const { billId: other } = await inTx(venue, (tx) =>
       splitPartyBill(tx, venue.cfg, tabId, [{ lineNo: 2 }]),
     );
@@ -1638,7 +1638,7 @@ describe("A reopened bill closed with more paid than its new total", () => {
     ok(await close(tabId, "print"));
 
     serveSent(venue, other);
-    const left = await settled.leaveUnpaid(partyId, other);
+    const left = await settled.leaveUnpaid(other);
 
     ok(left);
     expect(left.json).toMatchObject({ state: "open" });

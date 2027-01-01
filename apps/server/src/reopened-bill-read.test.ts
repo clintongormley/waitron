@@ -226,7 +226,7 @@ describe("GET /api/working-orders/:id/reopening on a closed bill", () => {
   it("offers a bill left unpaid", async () => {
     const party = await seatedWith(venue, TORTE);
     serveSent(venue, party.tabId);
-    ok(await steps.leaveUnpaid(party.partyId, party.tabId));
+    ok(await steps.leaveUnpaid(party.tabId));
     expect(ok(await reopening(party.tabId))).toMatchObject({ mayReopen: true });
   });
 

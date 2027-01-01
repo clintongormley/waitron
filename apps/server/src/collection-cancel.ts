@@ -84,7 +84,7 @@ export async function stopCollection(
   tx.run(
     sql`update collection_schedule set cancelled_at=${now.toISOString()} where order_id=${orderId}`,
   );
-  await stopDepartureKitchen(tx, cfg, [orderId], personId, true);
+  await stopDepartureKitchen(tx, cfg, [orderId], personId);
 }
 
 /** The order a guest may still cancel, with what is `left` to give back in cents, or null. Must
@@ -201,5 +201,5 @@ export async function stopReturnedCollection(
     where o.id=${orderId} and o.status in ('settled','open') and o.collected_at is null
     and s.id=${saleId} and s.corrects_sale_id is null
     ) returning order_id`);
-  if (stopped) await stopDepartureKitchen(tx, cfg, [orderId], undefined, true);
+  if (stopped) await stopDepartureKitchen(tx, cfg, [orderId], undefined);
 }

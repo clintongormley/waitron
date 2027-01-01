@@ -1,4 +1,4 @@
-import { requireEconomicWrite, type TradingAdmission } from "./trading-admission.js";
+import type { TradingAdmission } from "./trading-admission.js";
 import type { AttendanceRecorder } from "./attendance-capture.js";
 import { clearBillRequestIfPaid } from "./bill-request.js";
 import { captureKitchenActivity } from "./attendance-capture.js";
@@ -16,43 +16,20 @@ import {
 } from "@waitron/db";
 import type { Database, Transaction } from "@waitron/db";
 import type { TrustedClock, TrustedReading, FiscalBackend } from "@waitron/fiscal";
-import { authorize } from "@waitron/identity";
-import type { Override, PinAttempts } from "@waitron/identity";
-import { AppError, decimalToCents } from "@waitron/shared";
+import { decimalToCents } from "@waitron/shared";
 import type { Decimal, DeviceId, SaleId, SaleSource } from "@waitron/shared";
-import {
-  checkAndBumpParty,
-  checkPartyRevision,
-  partyRevision,
-  readBillsOfParties,
-  type FamilyBill,
-} from "./parties.js";
-import { owesBeforeSettlement, closeParty, handOverFinishedBills } from "./party-close.js";
-import { parseBillEditExpecteds, requireBillEditors } from "./bill-editing.js";
-import { assertBillHasNoUnsent } from "./bill-unsent.js";
+import { partyRevision, readBillsOfParties, type FamilyBill } from "./parties.js";
+import { closeParty, handOverFinishedBills } from "./party-close.js";
 import { readPartyFinishReadiness } from "./finish-party-service.js";
 import type { BillEditExpected } from "./order-drafts.js";
-import { stillOwedOnIssuedBill } from "./bill-payment-rows.js";
-import { issuedBillStanding } from "./bill-payment-money.js";
-import { refuseWhileAdvanceCorrectionOpen } from "./bill-advances.js";
-import { isCancelled } from "./cancelled-bill.js";
-import { isReopenedIn } from "./reopened-party-guard.js";
-import { closeReopenedBillFirst } from "./bill-reopen-close.js";
-import { readIssuedSales } from "./sale-due.js";
 import type { Logger } from "./logger.js";
 import { pinnedAt } from "./issue-moment.js";
 import type { DeviceRequestConfig, TradingContext } from "./trading-context.js";
 import { deliverDepartureReceipt } from "./receipt-undelivered.js";
-import {
-  completePrepaidBooking,
-  refuseBillPaymentInFlight,
-  settleIssuedOwingNothing,
-} from "./till-sale.js";
+import { completePrepaidBooking, settleIssuedOwingNothing } from "./till-sale.js";
 import { markOrderPlaced } from "./working-order-counter.js";
 import { issueUnpaidInvoice, priceForIssuance } from "./working-order-invoice.js";
 import { readInvoiceNumbers } from "./stored-order-lines.js";
-import { ordersWithUnfiredDish } from "./working-order-serving.js";
-import { refuseChangedInvoice, type InvoiceIdentity } from "./merge-invoice.js";
 import "./errors.js";
 import { dishKitchenItems } from "./dish-kitchen.js";
 import { isStarted } from "./kitchen-ticket-state.js";
@@ -61,16 +38,6 @@ import {
   enqueueServiceCancellation,
   writeServiceCancellations,
 } from "./line-service-cancel.js";
-
-export interface UnpaidDepartureRequest {
-  billId: string;
-  expectedPartyRevision: number;
-  expectedEdits: BillEditExpected[];
-  /** Trimmed, 1 to 500 characters. */
-  reason: string;
-  override?: Override;
-  shownInvoice?: InvoiceIdentity | null;
-}
 
 /** One bill left unpaid, as the departure answers it. */
 export interface RecordedDeparture {
@@ -89,83 +56,6 @@ export interface UnpaidDepartureDeps {
   log?: Logger;
   attendance?: AttendanceRecorder;
   invoiceEmailAvailable?: (tx: Transaction) => Promise<boolean>;
-}
-
-export async function recordUnpaidDeparture(
-  tx: Transaction,
-  deps: UnpaidDepartureDeps,
-  cfg: DeviceRequestConfig,
-  partyId: string,
-  req: UnpaidDepartureRequest,
-  operator: { personId: string; sessionId: string; attempts: PinAttempts },
-): Promise<{ state: "open" | "closed"; departures: RecordedDeparture[] }> {
-  await requireEconomicWrite(tx, cfg, deps.admission);
-  const { authorizedBy } = await authorize(
-    tx,
-    { sessionId: operator.sessionId, permission: "sale.void", override: req.override },
-    operator.attempts,
-  );
-  const reading = deps.clock.now();
-  await deps.backend.refuseUntilRecordable(tx, reading);
-  // Closing a reopened bill moves the party's revision on: the checks after it read the new one.
-  let expectedPartyRevision = req.expectedPartyRevision;
-  if (await isReopenedIn(tx, partyId, req.billId)) {
-    await checkPartyRevision(tx, partyId, expectedPartyRevision, "any");
-    await requireBillEditors(
-      tx,
-      [req.billId],
-      operator.personId,
-      parseBillEditExpecteds(req.expectedEdits).filter((edit) => edit.billId === req.billId),
-    );
-    await closeReopenedBillFirst(tx, deps, cfg, req.billId, operator.personId);
-    expectedPartyRevision = await partyRevision(tx, partyId);
-  }
-  await checkPartyRevision(tx, partyId, expectedPartyRevision, "open");
-  const bills = (await readBillsOfParties(tx, [partyId])).get(partyId)!;
-  const bill = bills.find((row) => row.workingOrderId === req.billId);
-  if (bill === undefined || !(await owesBeforeSettlement(tx, req.billId, bill)))
-    throw new AppError("unpaid_departure.nothing_outstanding", { partyId });
-  await refuseChangedInvoice(tx, req.billId, req.shownInvoice);
-  // An issued bill files nothing here, so the refusal cannot wait for issueUnpaidInvoice.
-  if (bill.fromCopy) throw new AppError("copied_bill.unanswered", { workingOrderId: req.billId });
-  await checkAndBumpParty(tx, partyId, expectedPartyRevision, "open");
-  const expectedEdits = parseBillEditExpecteds(req.expectedEdits);
-  await requireBillEditors(
-    tx,
-    [req.billId],
-    operator.personId,
-    expectedEdits.filter((edit) => edit.billId === req.billId),
-  );
-  await assertBillHasNoUnsent(tx, req.billId);
-  const issued = (await readIssuedSales(tx, [req.billId])).get(req.billId);
-  if (issued === undefined && (await ordersWithUnfiredDish(tx, [req.billId])).has(req.billId))
-    throw new AppError("unpaid_departure.unfired_dishes", { workingOrderId: req.billId });
-  await refuseBillPaymentInFlight(tx, req.billId, bill.status);
-  // Filing the correction reopens the bill in a person's name, so it would stop reading as left unpaid.
-  if (issued !== undefined) await refuseWhileAdvanceCorrectionOpen(tx, req.billId);
-  if (await isCancelled(tx, req.billId))
-    throw new AppError("unpaid_departure.nothing_outstanding", { partyId });
-
-  const { saleId, amountDue: due } =
-    issued ?? (await issueOwing(tx, deps, cfg, bill, reading, operator.personId));
-  const owed = await stillOwedOnIssuedBill(tx, req.billId, due);
-  const standing = issuedBillStanding(due, owed);
-  if (standing === "overpaid") throw new AppError("bill.overpaid", { workingOrderId: req.billId });
-  if (standing === "nothing_owed")
-    throw new AppError("unpaid_departure.nothing_outstanding", { partyId });
-  return leaveUnpaid(tx, deps, cfg, {
-    bill,
-    saleId,
-    issuedNow: issued === undefined,
-    due,
-    owed,
-    partyId,
-    expectedEdits,
-    reason: req.reason,
-    operatorId: operator.personId,
-    authorizedBy,
-    activityKey: `unpaid-departure:${partyId}:${req.expectedPartyRevision}`,
-  });
 }
 
 /** Issues the invoice `bill` is owed against, dated at `reading`, and places the bill if it was open.
@@ -196,9 +86,9 @@ export async function issueOwing(
 
 /**
  * Records the issued `bill` left unpaid for `owed`, or settles it when `due` is 0.00; delivers the
- * receipt of a sale `issuedNow` ({@link deliverDepartureReceipt}); stops its kitchen work, or with
- * `stopEveryDish` every dish not served, and closes the party when nothing else keeps it open. A
- * bill with no party answers `closed`.
+ * receipt of a sale `issuedNow` ({@link deliverDepartureReceipt}); stops every dish
+ * not served, and closes the party when nothing else keeps it open. A bill with no party answers
+ * `closed`.
  */
 export async function leaveUnpaid(
   tx: Transaction,
@@ -219,7 +109,6 @@ export async function leaveUnpaid(
     authorizedBy: string;
     /** Names this request's attendance activity. */
     activityKey: string;
-    stopEveryDish?: true;
   },
 ): Promise<{ state: "open" | "closed"; departures: RecordedDeparture[] }> {
   const { bill, saleId, due, partyId, expectedEdits, operatorId } = left;
@@ -244,13 +133,7 @@ export async function leaveUnpaid(
       saleId,
       personId: operatorId,
     });
-  const stopped = await stopDepartureKitchen(
-    tx,
-    cfg,
-    [billId],
-    operatorId,
-    left.stopEveryDish === true,
-  );
+  const stopped = await stopDepartureKitchen(tx, cfg, [billId], operatorId);
   await captureKitchenActivity(
     tx,
     deps.attendance === undefined ? undefined : { recorder: deps.attendance, clock: deps.clock },
@@ -297,15 +180,14 @@ export async function leaveUnpaid(
   return { ...closed, departures };
 }
 
-/** Takes the bills' unserved dishes off service: those with a fired kitchen item not `madeHere`, or
- * with `everyDish` all of them, correcting the hold paper of the held ones. On a bill `operatorId`
- * left unpaid they carry the departure's own time, which is how `servedOrCharged` knows them. */
+/** Takes the bills' unserved dishes off service, correcting the hold paper of the held ones. On a
+ * bill `operatorId` left unpaid they carry the departure's own time, which is how `servedOrCharged`
+ * knows them. Answers as `kitchenBillIds` those with a kitchen item not `madeHere`. */
 export async function stopDepartureKitchen(
   tx: Transaction,
   cfg: TradingContext,
   billIds: string[],
   operatorId: string | undefined,
-  everyDish: boolean,
 ): Promise<{ kitchenBillIds: string[]; cancelledBillIds: string[] }> {
   const bills = await tx
     .select({ id: workingOrders.id })
@@ -326,16 +208,13 @@ export async function stopDepartureKitchen(
     .from(ticketItems)
     .innerJoin(workingOrderLines, eq(workingOrderLines.id, ticketItems.workingOrderLineId))
     .where(inArray(workingOrderLines.workingOrderId, ids));
-  const remote = new Set(
-    tickets.filter((item) => !item.madeHere).map((item) => item.workingOrderLineId),
-  );
   const kitchenBillIds = [
     ...new Set(tickets.filter((item) => !item.madeHere).map((item) => item.workingOrderId)),
   ];
   const rows = await tx
     .select()
     .from(workingOrderLines)
-    .where(inArray(workingOrderLines.workingOrderId, everyDish ? ids : kitchenBillIds));
+    .where(inArray(workingOrderLines.workingOrderId, ids));
   const dishes = rows.filter((line) => line.parentLineId === null);
   const priors = await tx
     .select()
@@ -355,37 +234,25 @@ export async function stopDepartureKitchen(
       dish.quantity -
       dish.servedQuantity -
       (priors.find((row) => row.lineId === dish.id)?.quantity ?? 0);
-    return off > 0 &&
-      (everyDish ||
-        (work.get(dish.id) ?? []).some(
-          (item) => remote.has(item.workingOrderLineId) && item.firedAt !== null,
-        ))
-      ? [{ dish, off }]
-      : [];
+    return off > 0 ? [{ dish, off }] : [];
   });
   const families = serviceCancellationFamilies(rows, taken, priors);
-  let hold: Parameters<typeof enqueueServiceCancellation>[6];
-  if (everyDish) {
-    const groupIds = taken.flatMap(({ dish }) => dish.groupId ?? []);
-    const groups = await tx.select().from(orderGroups).where(inArray(orderGroups.id, groupIds));
-    const onPaper = groups.filter(
-      (group) => group.state !== "held" || group.holdPrintedAt !== null,
-    );
-    hold = { groupOf: (dish) => onPaper.find((group) => group.id === dish.groupId) };
-  }
+  const groupIds = taken.flatMap(({ dish }) => dish.groupId ?? []);
+  const groups = await tx.select().from(orderGroups).where(inArray(orderGroups.id, groupIds));
+  const onPaper = groups.filter((group) => group.state !== "held" || group.holdPrintedAt !== null);
   const cancelledBillIds = [...new Set(taken.map(({ dish }) => dish.workingOrderId))];
   for (const billId of cancelledBillIds) {
     const selected = families.filter(({ dish }) => dish.workingOrderId === billId);
-    await enqueueServiceCancellation(tx, cfg, billId, selected, work, undefined, hold);
+    await enqueueServiceCancellation(tx, cfg, billId, selected, work, undefined, {
+      groupOf: (dish) => onPaper.find((group) => group.id === dish.groupId),
+    });
     const stoppedAt = (await departedAt(tx, billId, operatorId)) ?? nowIso();
     for (const family of selected)
       await writeServiceCancellations(
         tx,
         [family],
         operatorId,
-        (work.get(family.dish.id) ?? []).some(
-          (item) => (everyDish || remote.has(item.workingOrderLineId)) && isStarted(item.state),
-        ),
+        (work.get(family.dish.id) ?? []).some((item) => isStarted(item.state)),
         // A row that already holds a kept charge keeps its time, so it still counts as charged.
         family.prior?.cancelledAt ?? stoppedAt,
       );

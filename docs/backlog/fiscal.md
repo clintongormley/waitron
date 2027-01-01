@@ -1003,8 +1003,7 @@ stands at._
     is right straight away; your bills rule for the number stays." The answer that said it went with
     the route (2026-12-16)._
     _2027-01-01 (A2759): a closed bill that a refund left owing is never recorded as left unpaid by
-    staff. Close without paying refuses it, and so does `POST /api/parties/:id/unpaid-departure`, which
-    the till no longer calls._
+    staff. Close without paying refuses it._
   - **Done by B34 (#1077, 2026-10-03; owner, 2026-10-02): a counter order invoiced when it was placed and still
     unpaid can be cancelled with a credit note at the till.**
     _2026-12-16: the box cancels a Counter order through Close without paying
@@ -2542,7 +2541,7 @@ check against a second clock, and dropped the installation code from the sheet; 
   person and stage. Receipt: [plan §1](../superpowers/plans/2026-10-18-a795-aeat-certificate-after-setup.md).
 
 - **A845 (#1895), owner decision 2026-10-17: cancelling an invoiced bill checks the permission first**, as
-  the refund and unpaid-departure routes do: "not permitted" (with the PIN checked and
+  the refund route does: "not permitted" (with the PIN checked and
   counted) comes before any payment refusal.
   Close without paying checks this when a card is at the reader, a payment on account is held
   or a card refund is in progress (`apps/server/src/cancel-invoiced-order.test.ts`,

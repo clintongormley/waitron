@@ -40,7 +40,7 @@ export async function closeParty(
 }
 
 export async function observedClosingBody(db: Database, path: string, body: unknown) {
-  const match = /^\/api\/parties\/([^/]+)\/(?:finish|unpaid-departure)$/.exec(path);
+  const match = /^\/api\/parties\/([^/]+)\/finish$/.exec(path);
   if (
     match === null ||
     body === null ||

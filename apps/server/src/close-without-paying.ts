@@ -917,7 +917,6 @@ export async function closeWithoutPaying(
         operatorId,
         authorizedBy: approvedBy ?? operatorId,
         activityKey: `close-without-paying:${billId}:${req.submissionId}`,
-        stopEveryDish: true,
       });
       // A bill with no receipt before files its first one, and no corrective.
       const receipt = prepared.saleId === null ? saleId : filed;

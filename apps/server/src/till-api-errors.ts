@@ -213,8 +213,6 @@ export const STATUS: Record<string, ContentfulStatusCode> = {
   "tab.free_item_with_dish": 409,
   "party.bill_outstanding": 409,
   "party.unserved_dishes": 409,
-  "unpaid_departure.nothing_outstanding": 409,
-  "unpaid_departure.unfired_dishes": 409,
   "meal_end.already_issued": 409,
   "meal_end.no_printer": 409,
   "meal_end.delivery_unavailable": 409,

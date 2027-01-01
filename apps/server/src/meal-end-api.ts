@@ -24,7 +24,7 @@ import { checkZones } from "./zone-access.js";
 import { parseShownInvoice } from "./merge-invoice.js";
 import "./errors.js";
 
-/** The body, refused field by field as `management.request_invalid`, as an unpaid departure's is. */
+/** The body, refused field by field as `management.request_invalid`. */
 function parseEndMeal(body: Record<string, unknown>): EndMealRequest {
   const expectedPartyRevision = requireRevision(
     body.expectedPartyRevision,

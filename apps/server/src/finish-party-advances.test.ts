@@ -1104,7 +1104,7 @@ describe("a refund of a booking's payment", () => {
       await expect(steps.pay(billId, "cash", "6.00")).rejects.toThrow(
         '"code":"working_order.not_open"',
       );
-      expect(await steps.leaveUnpaid(partyId, billId)).toMatchObject({
+      expect(await steps.leaveUnpaid(billId)).toMatchObject({
         status: 409,
         json: { code: "bill.nothing_outstanding", params: { workingOrderId: billId } },
       });

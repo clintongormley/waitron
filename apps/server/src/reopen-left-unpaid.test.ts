@@ -354,7 +354,7 @@ const KINDS: Record<string, Kind> = {
     },
     async leave(box, billId) {
       await printed(box, billId);
-      on(box).ok(await on(box).settled.leaveUnpaid(on(box).partyOf(billId), billId));
+      on(box).ok(await on(box).settled.leaveUnpaid(billId));
     },
   },
   "a finished table": { open: atTable, leave: atNight },

@@ -52,6 +52,7 @@ import { enrolDeviceForTest } from "./testing/enrol.js";
 import { printOrderForTest } from "./testing/issue-order.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
 import { serveLine } from "./testing/serve-line.js";
+import { leaveUnpaidOnTill } from "./testing/cancel-bill.js";
 import { clockAt } from "./testing/deferred-close-fixture.js";
 import { undeliveredSaleIds } from "./testing/undelivered-alerts.js";
 import { receiptPrinter } from "./testing/venue-printing.js";
@@ -504,7 +505,6 @@ const ROUTES: readonly Row[] = [
   ordering("POST", `/api/parties/${id}/drafts/${id}/submit`),
   ordering("POST", `/api/parties/${id}/drafts/${id}/discard`),
   ordering("POST", `/api/parties/${id}/bills/${id}/recall`),
-  ordering("POST", `/api/parties/${id}/unpaid-departure`),
   ordering("POST", `/api/parties/${id}/end-meal`),
   ordering("GET", `/api/bills/${id}/close-without-paying`),
   ordering("POST", `/api/bills/${id}/close-without-paying`),
@@ -2109,17 +2109,8 @@ describe("the person's permission and the profile's action are both needed", () 
   it("refuses Reopen naming a table on a till without take-orders, filing nothing", async () => {
     const everything = (await signIn(CAPABILITY_FLAGS)).cookie;
     const billId = await printedTableBill();
-    const [bill] = await suite.db
-      .select({ partyId: workingOrders.partyId })
-      .from(workingOrders)
-      .where(eq(workingOrders.id, billId));
-    const left = await send(everything, "POST", `/api/parties/${bill!.partyId}/unpaid-departure`, {
-      billId,
-      expectedPartyRevision: await revisionOf(v, bill!.partyId!),
-      expectedEdits: [await withTransaction(suite.db, (tx) => readBillEditState(tx, billId))],
-      reason: "Left without paying",
-    });
-    expect(left.status, JSON.stringify(left.body)).toBe(200);
+    const left = await leaveUnpaidOnTill({ app, cookie: everything, db: suite.db }, billId);
+    expect(left.status, JSON.stringify(left.json)).toBe(200);
     const reopen = async (cookie: string) =>
       send(cookie, "POST", `/api/working-orders/${billId}/split-after-print`, {
         to: { tableId: await v.table(`Free ${randomUUID().slice(0, 8)}`) },
@@ -2142,17 +2133,8 @@ describe("the person's permission and the profile's action are both needed", () 
   it("refuses Reopen naming the counter on a till without take-orders, filing nothing", async () => {
     const everything = (await signIn(CAPABILITY_FLAGS)).cookie;
     const billId = await printedTableBill();
-    const [bill] = await suite.db
-      .select({ partyId: workingOrders.partyId })
-      .from(workingOrders)
-      .where(eq(workingOrders.id, billId));
-    const left = await send(everything, "POST", `/api/parties/${bill!.partyId}/unpaid-departure`, {
-      billId,
-      expectedPartyRevision: await revisionOf(v, bill!.partyId!),
-      expectedEdits: [await withTransaction(suite.db, (tx) => readBillEditState(tx, billId))],
-      reason: "Left without paying",
-    });
-    expect(left.status, JSON.stringify(left.body)).toBe(200);
+    const left = await leaveUnpaidOnTill({ app, cookie: everything, db: suite.db }, billId);
+    expect(left.status, JSON.stringify(left.json)).toBe(200);
     const reopen = (cookie: string) =>
       send(cookie, "POST", `/api/working-orders/${billId}/split-after-print`, {
         to: { counter: { zoneId: null } },

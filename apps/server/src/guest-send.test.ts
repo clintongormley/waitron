@@ -14,7 +14,6 @@ import { refundPayment, type BillRefundDeps } from "./bill-refunds.js";
 import { parseTransactionsQuery } from "./find-bill-query.js";
 import { readFindTransactions } from "./find-bill-transactions.js";
 import { createPinThrottle } from "@waitron/identity";
-import { recordUnpaidDeparture } from "./unpaid-departure.js";
 import { outstandingBills, overpaidReport } from "./overpaid-bills.js";
 import { overpaidBillAlertSource } from "./overpaid-bill-alert.js";
 import { readFindBill, restoredCardIds } from "./find-bill-bills.js";
@@ -46,6 +45,8 @@ import { seedNode, seedZone, seedVenueSettings } from "@waitron/db/testing/seed.
 import { mergeCheckedBills } from "./bill-actions.js";
 import { closeZeroBill } from "./bill-payments.js";
 import { readBillEditState } from "./bill-editing.js";
+import { cancelBillDirectly } from "./testing/cancel-bill.js";
+import { markServedAtTable } from "./testing/serve-line.js";
 import { payingPhone } from "./guest-payment.js";
 import { floorDeletionFor } from "./floor-delete.js";
 import { moveGuests, joinTables } from "./testing/table-action-fixture.js";
@@ -4390,26 +4391,18 @@ it("excludes phone money refunded before staff add food", async () => {
 
 it.each(["printed", "left unpaid"])("counts the phone payment on a bill %s", async (stage) => {
   const order = await foodBesidePhoneRefund(false, 34);
-  const { billId, partyId, paymentDeps, v } = order;
+  const { billId, paymentDeps, v } = order;
   await printWithBooking(order, "4.00");
   if (stage === "left unpaid") {
     const personId = await seedManager(db, { email: "shift@example.org", role: "admin" });
     const sessionId = await openTillSession(db, { deviceId: v.cfg.origin.deviceId, personId });
-    const expectedPartyRevision = await revisionOf(partyId);
-    await inTx(async (tx) =>
-      recordUnpaidDeparture(
-        tx,
-        paymentDeps,
-        v.cfg,
-        partyId,
-        {
-          billId,
-          expectedPartyRevision,
-          expectedEdits: [await readBillEditState(tx, billId)],
-          reason: "Left before paying",
-        },
-        { personId, sessionId, attempts: { throttle: createPinThrottle(), slot: "departure" } },
-      ),
+    markServedAtTable({ db }, billId);
+    await cancelBillDirectly(
+      paymentDeps,
+      v.cfg,
+      billId,
+      { personId, sessionId, attempts: { throttle: createPinThrottle(), slot: "departure" } },
+      "unpaid",
     );
   }
   await inTx(async (tx) => {

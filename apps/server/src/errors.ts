@@ -708,14 +708,6 @@ declare module "@waitron/shared" {
      */
     "party.bill_outstanding": { partyId: string };
     "party.unserved_dishes": { partyId: string; dishes: UnservedDish[] };
-    "unpaid_departure.nothing_outstanding": { partyId: string };
-    /**
-     * Record unpaid departure found a bill it would invoice — open, or presented with no invoice
-     * yet — holding a dish the kitchen is not making: never sent, held in its group or by its
-     * kitchen item, or waiting for the pass and not served whole. Staff
-     * cancel it first.
-     */
-    "unpaid_departure.unfired_dishes": { workingOrderId: string };
     /** Print the bill found the bill already has its ticket. */
     "meal_end.already_issued": { workingOrderId: string };
     /**
@@ -960,7 +952,7 @@ declare module "@waitron/shared" {
     /** Keep as tip or a refund asking for an amount that no longer matches what the bill is paid over
      * its total now, `overpaid`. */
     "bill.overpaid_changed": { workingOrderId: string; overpaid: string };
-    /** Printing a bill, recording it as an unpaid departure, or taking a booking's advance off it,
+    /** Printing a bill, or taking a booking's advance off it,
      * when it holds, or would then hold, more than it comes to; or closing a reopened bill that comes
      * to less than its advances, itself or before another bill is paid, except by the day close or once another box corrected it; or
      * moving a paid bill to the Counter while it holds more than it comes to. */

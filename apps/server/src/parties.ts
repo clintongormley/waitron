@@ -172,7 +172,7 @@ export interface PartyBill {
   /** Its sale's total plus its correctives, whether or not the bill has been paid, or 0.00 once the
    * sale is voided; absent while no sale is filed. */
   amountDue?: string;
-  /** What an open or placed bill with a filed sale still owes, as the unpaid departure counts it
+  /** What an open or placed bill with a filed sale still owes, as leaving it unpaid counts it
    * ({@link stillOwedOf}): its amount due less what its own payments kept, below zero when they
    * kept more. On a reopened bill `readTillPartyBills` puts what `reopenedBillMoney` reads it as
    * owing here. Absent on any other bill. */

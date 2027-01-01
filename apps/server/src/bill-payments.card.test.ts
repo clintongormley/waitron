@@ -230,13 +230,13 @@ async function settleInTwoShares(billId: string) {
 it.each(["receipt", "full invoice"])(
   "settles a %s left unpaid once across two shares",
   async (kind) => {
-    const { partyId, tabId } = await seatedWith(venue, "Seafood rice");
+    const { tabId } = await seatedWith(venue, "Seafood rice");
     if (kind === "full invoice") {
       await venue.db.update(taxpayer).set({ taxpayerDomicile: "8 Main Street, Madrid" });
       await chooseFullInvoice(venue, tabId);
     }
     serveSent(venue, tabId);
-    const left = await settledBillSteps(() => venue).leaveUnpaid(partyId, tabId);
+    const left = await settledBillSteps(() => venue).leaveUnpaid(tabId);
     expect(left.status, JSON.stringify(left.json)).toBe(200);
     expect(await settleInTwoShares(tabId)).toMatchObject({
       counterparty_tax_id: kind === "full invoice" ? CUSTOMER_TAX_ID : null,

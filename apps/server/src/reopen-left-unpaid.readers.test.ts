@@ -361,7 +361,7 @@ it("counts only the dish served on a bill left twice, once", async () => {
     run(async (tx) => (await servedOrCharged(tx, bill.billId)).map(({ dishName }) => dishName));
   await bill.leave("first");
   await run(async (tx) => {
-    await stopDepartureKitchen(tx, venue.cfg, [bill.billId], venue.operator.personId, true);
+    await stopDepartureKitchen(tx, venue.cfg, [bill.billId], venue.operator.personId);
     await tx
       .update(workingOrders)
       .set({ collectedAt: new Date().toISOString() })
