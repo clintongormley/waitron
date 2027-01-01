@@ -26,6 +26,13 @@ export interface GuestBooking {
   canCancel: boolean;
   /** A payment staff could still keep or give back. */
   hasPayment: boolean;
+  part: "afternoon" | "evening";
+  /** How long the table waits for a late guest. */
+  lateMinutes: number;
+  /** Where the booking opens: its department's address, or the first one's where that has none. */
+  address: string;
+  /** The department the booking is for, also where `address` is another's. */
+  department: string;
 }
 
 export interface GuestTimeAsk {
@@ -82,13 +89,24 @@ export interface GuestDetails {
 export interface BookingGuestSaves {
   /** Null for no such booking; "erased" when it holds no email. */
   link(tx: Transaction, id: string): Promise<{ businessDay: string } | "erased" | null>;
+  /** Null while no department has an address for bookings. */
   read(
     tx: Transaction,
     id: string,
     now: Date,
-    settings: { lastChangeMinutes: number },
     core: Pick<BookingAdvanceServices, "describeAdvances">,
-  ): Promise<GuestBooking>;
+  ): Promise<GuestBooking | null>;
+  /** The department with this address, also while it takes no bookings. */
+  departmentAt(tx: Transaction, address: string): Promise<string | null>;
+  checkOffer: CheckOffer;
+  /** For a time that is full: up to four others that day, the nearest, in the area asked for; and
+   * the other areas free at that time, none when the guest asked for anywhere. */
+  alternatives(
+    tx: Transaction,
+    room: BookingRoom,
+    ask: GuestTimeAsk,
+    now: Date,
+  ): Promise<{ times: Time[]; zones: { id: string; name: string }[] }>;
   /** Cancels a booking and withdraws a request; one already cancelled or withdrawn stays as it is.
    * After `freed`, the caller runs {@link arrange} once this has committed. */
   cancel(tx: Transaction, id: string, now: Date): Promise<{ freed: boolean } | "not_cancellable">;
@@ -108,7 +126,6 @@ export interface BookingGuestSaves {
     tx: Transaction,
     id: string,
     ask: Omit<GuestTimeAsk, "changing" | "departmentId">,
-    settings: { lastChangeMinutes: number },
     offer: CheckOffer,
     room: BookingRoom,
     now: Date,

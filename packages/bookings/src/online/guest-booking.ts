@@ -1,4 +1,4 @@
-import { floorZones, withRecoverableWrite, type Transaction } from "@waitron/db";
+import { departments, floorZones, withRecoverableWrite, type Transaction } from "@waitron/db";
 import type { BookingGuestSaves, OfferedBookingTime } from "@waitron/module";
 import { AppError, hasCode } from "@waitron/shared";
 import { eq } from "drizzle-orm";
@@ -15,6 +15,9 @@ import { arrangeAfterClosure } from "../routes.js";
 import type { GuestPlaces } from "../settle-room.js";
 import { venueWallClockAt } from "../wall-clock.js";
 import { queueBookingEmail } from "./guest-mail.js";
+import { alternatives, checkOffer } from "./read-offer.js";
+import { guestRules, readAddressed } from "./settings.js";
+import { partOf } from "./time-rows.js";
 
 const CLOSED_BY_GUEST = { booked: "cancelled", requested: "withdrawn" } as const;
 
@@ -26,8 +29,9 @@ function guestCancelsTo({ status, untilAt }: Booking, now: Date) {
 function changeableUntil(
   { status, arrivesAt }: Booking,
   now: Date,
-  { lastChangeMinutes }: { lastChangeMinutes: number },
+  lastChangeMinutes: number | null | undefined,
 ) {
+  if (lastChangeMinutes == null) return null;
   const until = new Date(Date.parse(arrivesAt) - lastChangeMinutes * 60_000);
   return status === "booked" && now < until ? until.toISOString() : null;
 }
@@ -73,8 +77,16 @@ export const BOOKINGS_GUEST_SAVES: BookingGuestSaves = {
     return booking.email ? { businessDay: booking.businessDay } : "erased";
   },
 
-  async read(tx, id, now, settings, core) {
+  async read(tx, id, now, core) {
     const booking = await readListedBooking(tx, id, core);
+    const { departmentId, businessDay, bookingDate } = booking;
+    const rules = await guestRules(tx, departmentId);
+    if (!rules) return null;
+    const [department] = await tx
+      .select({ name: departments.name })
+      .from(departments)
+      .where(eq(departments.id, departmentId));
+    const time = booking.bookingTime.slice(0, 5);
     const { arrivesAt, untilAt, openEnded, wantedZoneId } = booking;
     const [zone] =
       wantedZoneId === null
@@ -88,16 +100,20 @@ export const BOOKINGS_GUEST_SAVES: BookingGuestSaves = {
       name: booking.contactName,
       party: booking.partySize,
       zone: zone ?? null,
-      businessDay: booking.businessDay,
-      date: booking.bookingDate,
-      time: booking.bookingTime.slice(0, 5),
+      businessDay,
+      date: bookingDate,
+      time,
+      part: partOf(businessDay, bookingDate, time),
       until: openEnded ? null : (await venueWallClockAt(tx, new Date(untilAt))).time,
       open_ended: openEnded,
       arrivesAt,
       untilAt: openEnded ? null : untilAt,
-      changeUntil: changeableUntil(booking, now, settings),
+      changeUntil: changeableUntil(booking, now, rules.lastChangeMinutes),
       canCancel: guestCancelsTo(booking, now) !== undefined,
       hasPayment: booking.payments.some(({ waiting }) => waiting),
+      lateMinutes: rules.lateMinutes,
+      address: rules.address,
+      department: department!.name,
     };
   },
 
@@ -152,7 +168,7 @@ export const BOOKINGS_GUEST_SAVES: BookingGuestSaves = {
     });
   },
 
-  async change(tx, id, ask, settings, offer, room, now) {
+  async change(tx, id, ask, offer, room, now) {
     const booking = await getBooking(tx, id);
     if (!booking) throw new AppError("booking.not_found", { bookingId: id });
     const { departmentId } = booking;
@@ -164,7 +180,8 @@ export const BOOKINGS_GUEST_SAVES: BookingGuestSaves = {
       booking.bookingTime.slice(0, 5) === ask.time
     )
       return { changed: false };
-    if (!changeableUntil(booking, now, settings)) return "not_changeable";
+    const rules = await guestRules(tx, departmentId);
+    if (!changeableUntil(booking, now, rules?.lastChangeMinutes)) return "not_changeable";
     const offered = await offer(tx, room, { ...ask, departmentId, changing: id }, now);
     if (typeof offered === "string") return offered;
     if (offered.asks !== null) return asksStaff(offered);
@@ -189,6 +206,14 @@ export const BOOKINGS_GUEST_SAVES: BookingGuestSaves = {
       if (!served) throw noTable;
       return { changed: true };
     });
+  },
+
+  checkOffer,
+  alternatives,
+
+  async departmentAt(tx, address) {
+    const { doc, known } = await readAddressed(tx);
+    return known.find(({ id }) => doc[id]!.address === address)?.id ?? null;
   },
 
   arrange: arrangeAfterClosure,

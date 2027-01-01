@@ -1,5 +1,5 @@
 import { readVenueClock, type Transaction } from "@waitron/db";
-import type { BookingRoom } from "@waitron/module";
+import type { BookingRoom, GuestTimeAsk } from "@waitron/module";
 import { addDays, rangeDates, resolveDepartmentsDays } from "@waitron/venue-service";
 import { and, eq } from "drizzle-orm";
 import { bookingsWhere } from "../booking-rows.js";
@@ -21,6 +21,7 @@ import { readPaintedDays } from "./painted-day.js";
 import { activeZoneIds } from "./profiles.js";
 import { arrivalsOn, type BookingRefusal } from "./refusals.js";
 import { readOnlineBookingSettings } from "./settings.js";
+import { timeRows } from "./time-rows.js";
 
 type DepartmentAsk = Omit<GuestAsk, "changing"> & {
   departmentId: string;
@@ -136,6 +137,38 @@ export async function checkOffer(
   if (typeof day === "string") return day;
   const arrival = day.arrivals.find(({ date, time }) => date === ask.date && time === ask.time);
   return offerAt(day, guest, arrival);
+}
+
+const OTHER_TIMES = 4;
+
+/** What else is free on the day asked for: the nearest times, and the areas free at that time. */
+export async function alternatives(
+  tx: Transaction,
+  room: BookingRoom,
+  ask: GuestTimeAsk,
+  now: Date,
+) {
+  const { departmentId, zoneId, date, time } = ask;
+  const businessDay = (await room.arrival(tx, ask))?.businessDay;
+  if (businessDay === undefined) return { times: [], zones: [] };
+  const offers = await offerDay(tx, room, { ...ask, zoneId: null }, businessDay, now);
+  const isAsked = (offer: OfferedTime) => offer.date === date && offer.time === time;
+  const clock = (at: { date: string; time: string }) => Date.parse(`${at.date}T${at.time}Z`);
+  const away = (offer: OfferedTime) => Math.abs(clock(offer) - clock(ask));
+  const nearest = offers
+    .filter((offer) => !isAsked(offer) && (zoneId === null || offer.zoneIds.includes(zoneId)))
+    .sort((a, b) => away(a) - away(b))
+    .slice(0, OTHER_TIMES)
+    .sort((a, b) => clock(a) - clock(b))
+    .map((offer) => (zoneId === null ? offer : { ...offer, zoneIds: [zoneId] }));
+  const free = zoneId === null ? [] : (offers.find(isAsked)?.zoneIds ?? []);
+  const { zones } = await room.day(tx, { departmentId, businessDay });
+  return {
+    times: await timeRows(tx, room, departmentId, businessDay, nearest),
+    zones: zones
+      .filter(({ id }) => id !== zoneId && free.includes(id))
+      .map(({ id, name }) => ({ id, name })),
+  };
 }
 
 export async function nextForTwo(

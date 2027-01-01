@@ -39,7 +39,6 @@ export interface GuestBookingDeps {
   departmentAt: (tx: Transaction, address: string) => Promise<string | null>;
   serving: () => boolean;
   now: () => Date;
-  lastChangeMinutes: number;
   log: Logger;
 }
 
@@ -108,12 +107,11 @@ function refuseUnlessServing({ serving }: GuestBookingDeps) {
   if (!serving()) refuse(503, "venue.unavailable", {});
 }
 
-const readOne = (
-  tx: Transaction,
-  { saves, core, lastChangeMinutes }: GuestBookingDeps,
-  id: string,
-  now: Date,
-) => saves.read(tx, id, now, { lastChangeMinutes }, core);
+async function readOne(tx: Transaction, { saves, core }: GuestBookingDeps, id: string, now: Date) {
+  const booking = await saves.read(tx, id, now, core);
+  if (!booking) refuse(404, "booking.not_offered", {});
+  return booking;
+}
 
 function refuseZone(error: unknown): never {
   if (
@@ -190,16 +188,16 @@ export function changeBooking(deps: GuestBookingDeps, key: string, value: unknow
     const body = object(value, "body");
     only(body, ["party", "zone", "date", "time"]);
     const ask = readAsk(body);
-    const { db, saves, offer, room, log, lastChangeMinutes } = deps;
+    const { db, saves, offer, room, log } = deps;
     const { id, changed, booking } = await withTransaction(db, async (tx) => {
       refuseUnlessServing(deps);
       const now = deps.now();
       const id = await bookingOf(tx, deps, key, now);
-      const saved = await saves
-        .change(tx, id, ask, { lastChangeMinutes }, offer, room, now)
-        .catch(refuseZone);
+      const saved = await saves.change(tx, id, ask, offer, room, now).catch(refuseZone);
+      // First, so that a venue without an address answers 404 and not why the save was refused.
+      const booking = await readOne(tx, deps, id, now);
       refuseUnsaved(saved);
-      return { id, changed: saved.changed, booking: await readOne(tx, deps, id, now) };
+      return { id, changed: saved.changed, booking };
     });
     if (changed) await saves.arrange(db, room, id, log);
     return booking;
@@ -215,8 +213,9 @@ export function cancelBooking(deps: GuestBookingDeps, key: string, body: unknown
       const now = deps.now();
       const id = await bookingOf(tx, deps, key, now);
       const cancelled = await saves.cancel(tx, id, now);
+      const booking = await readOne(tx, deps, id, now);
       if (typeof cancelled === "string") refuse(409, `booking.${cancelled}`, {});
-      return { id, freed: cancelled.freed, booking: await readOne(tx, deps, id, now) };
+      return { id, freed: cancelled.freed, booking };
     });
     if (freed) await saves.arrange(db, room, id, log);
     return booking;

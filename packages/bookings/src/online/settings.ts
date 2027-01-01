@@ -83,6 +83,28 @@ export async function readRetainedOnlineBookingSettings(tx: Transaction, departm
   return { revision, doc: doc[departmentId] ?? standard() };
 }
 
+/** Every department's settings, and the departments with an address, also while switched off. */
+export async function readAddressed(tx: Transaction) {
+  const { doc } = await readSettings(tx, ONLINE_BOOKING_SETTINGS);
+  return { doc, known: (await listDepartments(tx)).filter(({ id }) => doc[id]?.address) };
+}
+
+/** What a guest's booking keeps to, also in a deleted department. Null when no department has an
+ * address. */
+export async function guestRules(tx: Transaction, departmentId: string) {
+  const { doc, known } = await readAddressed(tx);
+  const own = known.find(({ id }) => id === departmentId);
+  const shown = own ?? known[0];
+  if (!shown) return null;
+  const { lateMinutes, lastChangeMinutes } = doc[departmentId] ?? standard();
+  return {
+    address: doc[shown.id]!.address!,
+    lateMinutes,
+    // The page at another department's address cannot offer this one's times.
+    lastChangeMinutes: own ? lastChangeMinutes : null,
+  };
+}
+
 export async function saveOnlineBookingSettings(
   tx: Transaction,
   departmentId: string,

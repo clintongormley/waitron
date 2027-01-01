@@ -1,7 +1,12 @@
 import { randomUUID } from "node:crypto";
-import { bookings, bookingTables, BOOKINGS_GUEST_SAVES as saves } from "@waitron/bookings";
+import {
+  bookings,
+  bookingTables,
+  BOOKINGS_GUEST_SAVES as saves,
+  ONLINE_BOOKING_SETTINGS,
+} from "@waitron/bookings";
 import { at, businessDay, oneTable } from "@waitron/bookings/testing/one-table.js";
-import { serviceCommands, withTransaction } from "@waitron/db";
+import { readSettings, saveSettings, serviceCommands, withTransaction } from "@waitron/db";
 import { seedVenue, seedVenueSettings } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -30,6 +35,15 @@ const badField = (field: string) => refused(400, "request.invalid", { field });
 let floor: Awaited<ReturnType<typeof oneTable>>;
 let deps: GuestBookingDeps;
 
+const storeSettings = (doc: Parameters<typeof ONLINE_BOOKING_SETTINGS.parse>[0]) =>
+  withTransaction(suite.db, async (tx) => {
+    const { revision: expectedRevision } = await readSettings(tx, ONLINE_BOOKING_SETTINGS);
+    const parsed = ONLINE_BOOKING_SETTINGS.parse(doc);
+    if (!parsed.ok) throw new Error(parsed.field);
+    const change = { doc: parsed.doc, expectedRevision, personId: null };
+    await saveSettings(tx, ONLINE_BOOKING_SETTINGS, change);
+  });
+
 beforeEach(async () => {
   vi.setSystemTime(at("12:00"));
   await seedVenue(suite.db, { timeZone: "Europe/Madrid" });
@@ -39,6 +53,17 @@ beforeEach(async () => {
     privacyNoticeUrl: "https://example.test/privacy",
   });
   floor = await withTransaction(suite.db, oneTable);
+  await storeSettings({
+    [floor.ask.departmentId]: {
+      enabled: true,
+      address: "sol",
+      opens: { kind: "daily", days: 60 },
+      lastBookingMinutes: 60,
+      lastChangeMinutes: 120,
+      lateMinutes: 15,
+      message: {},
+    },
+  });
   deps = {
     db: suite.db,
     ring: { current: { version: 1, key: Buffer.alloc(32, 7) } },
@@ -59,7 +84,6 @@ beforeEach(async () => {
     departmentAt: async (_tx, address) => (address === "sol" ? floor.ask.departmentId : null),
     serving: () => true,
     now: () => new Date(),
-    lastChangeMinutes: 120,
     log: vi.fn(),
   };
 });
@@ -392,6 +416,21 @@ describe("a guest's key", () => {
       expect(await act(key)).toEqual(refused(410, "booking.link_ended"));
     }
     expect(await status(await idOf())).toBe("booked");
+  });
+
+  it("finds nothing, and does nothing, while no department has an address", async () => {
+    const { key } = await placed();
+    await storeSettings({});
+    const before = await stored();
+    for (const act of [
+      () => readBooking(deps, key),
+      () => changeBooking(deps, key, move()),
+      () => cancelBooking(deps, key, {}),
+    ])
+      expect(await act()).toEqual(refused(404, "booking.not_offered"));
+    expect(await stored()).toEqual(before);
+    await suite.db.update(bookings).set({ status: "seated" });
+    expect(await cancelBooking(deps, key, {})).toEqual(refused(404, "booking.not_offered"));
   });
 
   it("changes its own booking and no other, and answers the same change the same", async () => {
