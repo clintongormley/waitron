@@ -408,7 +408,6 @@ const en = {
   "prep.preview_count_many": "{count} products",
   "prep.preview_none": "No product changes its usual station.",
   "prep.preview_product": "Product",
-  "prep.no_station": "No station",
   "prep.load_error": "Prep stations could not be loaded.",
   "prep.pass_gap":
     "Nothing fires dishes from {stations} in {zone}: no pass covers them there. Set one up under {devices}.",
@@ -1468,7 +1467,6 @@ const es: Record<keyof typeof en, string> = {
   "prep.preview_count_many": "{count} productos",
   "prep.preview_none": "Ningún producto cambia de estación habitual.",
   "prep.preview_product": "Producto",
-  "prep.no_station": "Sin estación",
   "prep.load_error": "No se pudieron cargar las estaciones de preparación.",
   "prep.pass_gap":
     "Nadie marcha los platos de {stations} en {zone}: ningún pase los cubre allí. Configura uno en {devices}.",
@@ -3075,7 +3073,6 @@ const ca = {
   "prep.preview_count_many": "{count} productes",
   "prep.preview_none": "Cap producte canvia d’estació habitual.",
   "prep.preview_product": "Producte",
-  "prep.no_station": "Sense estació",
   "prep.load_error": "No s’han pogut carregar les estacions de preparació.",
   "prep.pass_gap":
     "Cap passe envia els plats de {stations} a {zone}. Configuració del passe: {devices}.",
@@ -3767,7 +3764,6 @@ const gl = {
   "prep.preview_count_many": "{count} produtos",
   "prep.preview_none": "Ningún produto cambia de estación habitual.",
   "prep.preview_product": "Produto",
-  "prep.no_station": "Sen estación",
   "prep.load_error": "Non se puideron cargar as estacións de preparación.",
   "prep.pass_gap":
     "Ningún pase cobre {stations} en {zone}, polo que ninguén pode mandar preparar os seus pratos. Os pases configúranse en {devices}.",
@@ -5030,7 +5026,6 @@ const eu = {
   "prep.preview_count_many": "{count} produktu",
   "prep.preview_none": "Produktu guztiek ohiko partidan jarraituko dute.",
   "prep.preview_product": "Produktua",
-  "prep.no_station": "Partidarik ez",
   "prep.load_error": "Ezin izan dira sukaldeko partidak kargatu.",
   "prep.pass_gap":
     "{zone} eremuan ez dago {stations} partidetako platerak prestatzeko agindua emango duen paserik. {devices} atalean konfigura dezakezu.",

@@ -378,7 +378,6 @@ describe("chooseMaker", () => {
     expect(chooseMaker(rules, mojito, null, null)).toEqual({
       route: station("kitchen"),
       decidedBy: decidedByCell(category("cocktails"), null),
-      redirectedFrom: "cocktailBar",
     });
     const withFallback = {
       ...rules,
@@ -389,7 +388,6 @@ describe("chooseMaker", () => {
     expect(chooseMaker(withFallback, mojito, null, null)).toEqual({
       route: station("kitchen"),
       decidedBy: decidedByCell(category("cocktails"), null),
-      redirectedFrom: "cocktailBar",
     });
     const closedByHand: RoutingRules = {
       ...rules,
@@ -413,7 +411,6 @@ describe("chooseMaker", () => {
     expect(chooseMaker(closedByHand, mojito, null, at(FRI, "20:00"))).toEqual({
       route: station("kitchen"),
       decidedBy: decidedByCell(category("cocktails"), null),
-      redirectedFrom: "cocktailBar",
     });
   });
 
@@ -428,14 +425,12 @@ describe("chooseMaker", () => {
     expect(chooseMaker(rules, mojito, null, null)).toEqual({
       route: station("kitchen"),
       decidedBy: decidedByCell(category("cocktails"), null),
-      redirectedFrom: "cocktailBar",
     });
     expect(
       chooseMaker({ ...rules, timing: new Map<string, FormerStationTiming>() }, mojito, null, null),
     ).toEqual({
       route: station("kitchen"),
       decidedBy: decidedByCell(category("cocktails"), null),
-      redirectedFrom: "cocktailBar",
     });
   });
 
@@ -1113,7 +1108,6 @@ describe("daily destinations and the default", () => {
     expect(chooseMaker(rules, lager, null, at(FRI, "22:00"))).toEqual({
       route: station("downstairs"),
       decidedBy: decidedByCell(category("drinks"), null),
-      redirectedFrom: "upstairs",
     });
     expect(
       chooseMaker(
@@ -1136,7 +1130,6 @@ describe("daily destinations and the default", () => {
     expect(chooseMaker(closed, lager, null, at(FRI, "22:00"))).toEqual({
       route: station("kitchen"),
       decidedBy: decidedByCell(category("drinks"), null),
-      redirectedFrom: "upstairs",
     });
   });
 
@@ -1195,7 +1188,6 @@ describe("today's chosen station destination", () => {
     expect(chooseMaker(rules, lager, null, at(FRI, "20:00"))).toEqual({
       route: station("bar"),
       decidedBy: decidedByCell(category("drinks"), null),
-      redirectedFrom: "grill",
     });
     expect(closedSendsTo(rules, "grill", at(FRI, "20:00"))).toBe("bar");
   });
@@ -1229,7 +1221,6 @@ describe("today's chosen station destination", () => {
     expect(chooseMaker(off, lager, null, at(FRI, "20:00"))).toEqual({
       route: station("kitchen"),
       decidedBy: decidedByCell(category("drinks"), null),
-      redirectedFrom: "grill",
     });
     expect(closedSendsTo(off, "grill", at(FRI, "20:00"))).toBe("kitchen");
   });
@@ -1756,7 +1747,6 @@ describe("a cell's period lines", () => {
     ).toEqual({
       route: station("patioBar"),
       decidedBy: byLunch,
-      redirectedFrom: "downstairs",
     });
   });
 });

@@ -534,16 +534,14 @@ export class RoutingCellEditor extends LitElement {
 
   private routeExplanation(cell: RoutingCellEditorCell) {
     const target = cell.target;
-    const station =
-      target === null
-        ? t("routing.no_station")
-        : target.kind === "no_preparation"
-          ? t("prep.no_preparation")
-          : (this.stations.find((s) => s.id === target.stationId)?.name ?? target.stationId);
-    if (target === null && (this.defaultRoute || this.inherited))
+    if (target === null)
       return html`<p class="note" data-test="route-explanation">
         ${t("routing.default_missing")}
       </p>`;
+    const station =
+      target.kind === "no_preparation"
+        ? t("prep.no_preparation")
+        : (this.stations.find((s) => s.id === target.stationId)?.name ?? target.stationId);
     if (this.defaultRoute)
       return html`<p class="note" data-test="route-explanation">
         ${t("prep.default_destination")} <strong>${station}</strong>.

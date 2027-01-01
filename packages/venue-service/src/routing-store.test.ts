@@ -1001,7 +1001,6 @@ describe("timed routing", () => {
       expect(await storedChoice(tx, mojito, null, fridayLate)).toEqual({
         route: { kind: "station", stationId: f.bar },
         decidedBy: { kind: "cell", address: { row: categoryRow(f.cocktails), zoneId: null } },
-        redirectedFrom: f.terraceBar,
       });
       expect(await routedAt(tx, f, at)).toMatchObject({
         mojito: { kind: "made", route: station(f.bar) },
@@ -1022,7 +1021,6 @@ describe("timed routing", () => {
       });
       expect(await storedChoice(tx, mojito, null, fridayLate)).toMatchObject({
         route: station(f.bar),
-        redirectedFrom: f.terraceBar,
       });
     }));
   it("does not apply hours while the venue clock cannot be read", async () =>
@@ -1054,7 +1052,6 @@ describe("timed routing", () => {
         await storedChoice(tx, factsOf(f.mojito, f.mojito, f.cocktails), null, fridayLate),
       ).toMatchObject({
         route: { kind: "station", stationId: f.bar },
-        redirectedFrom: f.terraceBar,
       });
     }));
 });
@@ -1505,7 +1502,7 @@ describe("routing from cells", () => {
       });
       expect(chosen.route).toEqual(station(f.bar));
       expect(chosen.decidedBy).toEqual({ kind: "cell", address });
-      expect(chosen.redirectedFrom).toBe(f.terraceBar);
+      expect(chosen).not.toHaveProperty("redirectedFrom");
       expect(
         await resolveExtraMakers(
           tx,

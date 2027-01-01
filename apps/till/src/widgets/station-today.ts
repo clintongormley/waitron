@@ -363,8 +363,8 @@ export class TillStationToday extends LitElement {
   }
   override render() {
     const station = this.station;
-    if (!station || (!station.active && !this.chip)) return nothing;
-    const canChange = station.active && !station.isDefault;
+    if (!station?.active) return nothing;
+    const canChange = !station.isDefault;
     const action = this.nameAction
       ? t(station.open ? "station_today.dialog_heading" : "station_today.open_named").replace(
           "{station}",

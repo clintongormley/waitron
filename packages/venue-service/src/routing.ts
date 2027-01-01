@@ -292,7 +292,7 @@ function chooseFromRow(
   return {
     route: stationId === null ? null : { kind: "station", stationId },
     decidedBy,
-    ...(stationId === target.stationId ? {} : { redirectedFrom: target.stationId }),
+    ...(stationId === null ? { redirectedFrom: target.stationId } : {}),
   };
 }
 

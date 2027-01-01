@@ -35,8 +35,8 @@ export function routingMoveList(preview: ProductItemsRoutingPreview) {
         products.set(id, row);
       }
       return {
-        from: first.from ? targetName(first.from) : t("prep.no_station"),
-        to: first.to ? targetName(first.to) : t("prep.no_station"),
+        from: first.from ? targetName(first.from) : t("routing.no_station"),
+        to: first.to ? targetName(first.to) : t("routing.no_station"),
         rows: [...products.values()].sort((a, b) => a.name.localeCompare(b.name)),
       };
     })

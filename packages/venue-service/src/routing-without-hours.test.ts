@@ -88,7 +88,6 @@ describe("routing without station hours", () => {
           kind: "cell",
           address: { row: { kind: "product", productId: "coffee" }, zoneId: null },
         },
-        redirectedFrom: "bar",
       });
       expect(closedSendsTo(rules, "bar", moment)).toBe("kitchen");
     },
