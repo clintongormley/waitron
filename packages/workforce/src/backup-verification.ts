@@ -1,6 +1,6 @@
-import { compareBackupTables } from "@waitron/db";
+import { compareBackupTables, hasBackupTable } from "@waitron/db";
 import type { BackupVerificationContribution } from "@waitron/module";
-import type { BackupQuery, BackupRow, BackupValue } from "@waitron/store";
+import type { BackupQuery, BackupRow } from "@waitron/store";
 import { SOURCES, type Source } from "@waitron/shared";
 import { WORKFORCE_OWN_CLASSIFICATION } from "./classification.js";
 import { verifyChain, type VerifiableEntry } from "./chain-hash.js";
@@ -48,17 +48,6 @@ export const WORKFORCE_BACKUP_VERIFICATION: BackupVerificationContribution = {
   },
 };
 
-async function first(query: BackupQuery, statement: string, values: readonly BackupValue[] = []) {
-  for await (const row of query.rows(statement, values)) return row;
-  return undefined;
-}
-async function has(query: BackupQuery, table: string): Promise<boolean> {
-  return (
-    (await first(query, "select name from sqlite_schema where type='table' and name=?", [
-      table,
-    ])) !== undefined
-  );
-}
 class InvalidEvidence extends Error {}
 function text(row: BackupRow, field: string): string {
   const value = row[field];
@@ -128,7 +117,7 @@ function chainScope(row: BackupRow): string {
 async function checkTime(query: BackupQuery): Promise<boolean> {
   const groups = new Map<string, VerifiableEntry[]>();
   let chain = true;
-  if (await has(query, "time_entries")) {
+  if (await hasBackupTable(query, "time_entries")) {
     for await (const row of query.rows(
       "select * from time_entries order by node_id, sequence_no",
     )) {
@@ -156,7 +145,7 @@ function json(row: BackupRow, field: string): unknown {
   }
 }
 async function checkClosures(query: BackupQuery): Promise<boolean> {
-  if (!(await has(query, "pay_period_closures"))) return true;
+  if (!(await hasBackupTable(query, "pay_period_closures"))) return true;
   const groups = new Map<string, PayPeriodClosure[]>();
   let valid = true;
   for await (const row of query.rows("select * from pay_period_closures")) {

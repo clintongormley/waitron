@@ -2,12 +2,9 @@ import type { BackupQuery, BackupRow, BackupValue } from "@waitron/store";
 import { SOURCES } from "@waitron/shared";
 import { isMembershipDocument, verifyMembershipDocument } from "@waitron/membership";
 import { createPublicKey } from "node:crypto";
-import { isTable } from "drizzle-orm";
-import { getTableConfig } from "drizzle-orm/sqlite-core";
 import type { DeploymentEnvironment } from "./deployment.js";
 import { CORE_OWN_CLASSIFICATION } from "./classification.js";
 import { computeAmendmentHash } from "./order-amendment-hash.js";
-import * as schema from "./schema/index.js";
 
 export interface BackupTablePolicy {
   table: string;
@@ -15,16 +12,20 @@ export interface BackupTablePolicy {
   addedColumns: Readonly<Record<string, BackupValue>>;
 }
 
-function ident(name: string): string {
+export function ident(name: string): string {
   return `"${name.replaceAll('"', '""')}"`;
 }
 
-async function first(query: BackupQuery, statement: string, values?: readonly BackupValue[]) {
+export async function first(
+  query: BackupQuery,
+  statement: string,
+  values?: readonly BackupValue[],
+) {
   for await (const row of query.rows(statement, values)) return row;
   return undefined;
 }
 
-async function hasTable(query: BackupQuery, name: string): Promise<boolean> {
+export async function hasTable(query: BackupQuery, name: string): Promise<boolean> {
   return (
     (await first(query, "select name from sqlite_schema where type = 'table' and name = ?", [
       name,
@@ -108,41 +109,6 @@ export const CORE_BACKUP_TABLE_POLICIES: readonly BackupTablePolicy[] = CORE_OWN
     addedColumns: {},
   }),
 );
-
-async function referencesValid(query: BackupQuery): Promise<boolean> {
-  for (const value of Object.values(schema)) {
-    if (!isTable(value)) continue;
-    const config = getTableConfig(value);
-    if (!(await hasTable(query, config.name))) continue;
-    for (const key of config.foreignKeys) {
-      const { columns, foreignColumns, foreignTable } = key.reference();
-      const present = columns
-        .map((column) => `child.${ident(column.name)} is not null`)
-        .join(" and ");
-      const match = columns
-        .map(
-          (column, i) => `parent.${ident(foreignColumns[i]!.name)} = child.${ident(column.name)}`,
-        )
-        .join(" and ");
-      const parent = getTableConfig(foreignTable).name;
-      if (!(await hasTable(query, parent))) {
-        if (
-          await first(query, `select 1 from ${ident(config.name)} child where ${present} limit 1`)
-        )
-          return false;
-        continue;
-      }
-      if (
-        await first(
-          query,
-          `select 1 from ${ident(config.name)} child where ${present} and not exists (select 1 from ${ident(parent)} parent where ${match}) limit 1`,
-        )
-      )
-        return false;
-    }
-  }
-  return true;
-}
 
 async function membershipValid(query: BackupQuery): Promise<boolean> {
   const trust: Record<string, string> = Object.create(null) as Record<string, string>;
@@ -277,7 +243,6 @@ export async function verifyCoreBackupData(input: {
       )
     )
       return false;
-    if (!(await referencesValid(query))) return false;
     if (
       await first(
         query,

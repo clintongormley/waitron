@@ -1,3 +1,4 @@
+import * as placement from "./backup-data-placement.js";
 import * as compression from "./backup-compression.js";
 import { AppError } from "@waitron/shared";
 import { seedModuleSettings } from "../test/module-settings.js";
@@ -407,23 +408,78 @@ describe("complete backup verification", () => {
       modules: [],
     });
   });
-  it("checks SQLite foreign keys on the captured original", async () => {
-    const f = await fixture();
-    const db = new DatabaseSync(f.databasePath);
-    try {
-      db.exec("pragma foreign_keys=off");
-      db.exec(
-        `insert into invoice_series (id, node_id, code) values ('orphan-series', 'missing', 'ORPHAN')`,
-      );
-    } finally {
-      db.close();
+  describe("SQLite foreign keys", () => {
+    const owners = withRequired([...modules.map((m) => m.name), "staffing", "payments"]);
+    const source = useVenueDb({
+      migrations: migrationOptionsFor(orderedMigrationSets(owners), null),
+      resetPerTest: false,
+      setup: seedSource,
+    });
+    const orphanSeries =
+      "insert into invoice_series (id, node_id, code) values ('orphan-series', 'missing', 'ORPHAN')";
+    const orphans = [
+      ["core", orphanSeries],
+      [
+        "menu",
+        "insert into sections (id, owner_menu_id, internal_name) values ('section', 'missing', 'Starters')",
+      ],
+      [
+        "adjustments",
+        "insert into adjustment_lines (id, adjustment_id, line_id, reduction, quantity) values ('a', 'missing', 'l', 1, 1)",
+      ],
+      [
+        "venue-service",
+        "insert into department_transfer_destinations (source_department_id, destination_department_id) values ('a', 'missing')",
+      ],
+      [
+        "staffing",
+        "insert into staffing_days (id, department_id, season_id, weekday) values ('d', 'missing', 's', 1)",
+      ],
+      [
+        "payments",
+        "insert into card_readers (id, provider, provider_ref, name, created_at, held_by_device_id) values ('r', 'stripe', 'ref', 'Reader', '2026-10-20T00:00:00Z', 'missing')",
+      ],
+    ] as const;
+    function plant(file: string, statement: string) {
+      const db = new DatabaseSync(file, { enableForeignKeyConstraints: false });
+      try {
+        db.exec(statement);
+      } finally {
+        db.close();
+      }
     }
-    f.entries[1] = { name: "db.dump", bytes: await readFile(f.databasePath) };
-    await seal(f);
-    expect(await verify(f)).toMatchObject({
-      status: "invalid",
-      reason: "sqlite_integrity",
-      modules: [],
+    const fixtureOf = () => fixture({ db: source.db, node: source.node, modules: owners });
+    it("accepts the same backup with intact references", async () => {
+      const f = await fixtureOf();
+      await seal(f);
+      expect(await verify(f)).toMatchObject({ status: "passed", reason: "none" });
+    });
+    it.each(orphans)("checks %s on the captured original", async (_, statement) => {
+      const f = await fixtureOf();
+      plant(f.databasePath, statement);
+      f.entries[1] = { name: "db.dump", bytes: await readFile(f.databasePath) };
+      await seal(f);
+      const place = vi.spyOn(placement, "placeBackupDatabase");
+      expect(await verify(f)).toMatchObject({
+        status: "invalid",
+        reason: "sqlite_integrity",
+        modules: [],
+      });
+      expect(place).not.toHaveBeenCalled();
+    });
+    it.each(orphans)("checks %s on the placed copy independently", async (_, statement) => {
+      const f = await fixtureOf();
+      await seal(f);
+      const place = placement.placeBackupDatabase;
+      vi.spyOn(placement, "placeBackupDatabase").mockImplementation(async (...args) => {
+        await place(...args);
+        plant(join(args[1].venueDir, store.VENUE_FILE), statement);
+      });
+      expect(await verify(f)).toMatchObject({
+        status: "invalid",
+        reason: "sqlite_integrity",
+        modules: [],
+      });
     });
   });
   it("refuses an archive whose node.dump is not a database", async () => {

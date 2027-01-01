@@ -52,7 +52,6 @@ async function run(
     absent?: boolean;
     sourceSchema?: number;
     wrap?: (q: BackupQuery) => BackupQuery;
-    wrapAfter?: (q: BackupQuery) => BackupQuery;
   } = {},
 ) {
   const path = (db: Database) =>
@@ -64,7 +63,7 @@ async function run(
     try {
       return await OWNER.verifyRestoredData({
         before: options.wrap?.(before.query) ?? before.query,
-        after: options.wrapAfter?.(after.query) ?? after.query,
+        after: after.query,
         entries: {
           async read() {
             throw new Error("No entries declared");
@@ -101,15 +100,6 @@ async function corrupt(db: Database, statement: string) {
     for (const row of triggers) db.run(sql.raw(row.sql));
   }
 }
-function hideTable(table: string) {
-  return (q: BackupQuery): BackupQuery => ({
-    async *rows(statement, values) {
-      if (statement.includes("sqlite_schema") && values?.[0] === table) return;
-      yield* q.rows(statement, values);
-    },
-  });
-}
-
 describe("adjustment backup evidence", () => {
   it("retains issued adjustments after reason and line removal", async () => {
     expect(await run()).toEqual(passed);
@@ -166,29 +156,6 @@ describe("adjustment backup evidence", () => {
       expect((await run()).status).toBe("invalid");
     },
   );
-  it("checks the retained order reference on both copies", async () => {
-    expect(await run()).toEqual(passed);
-    for (const db of [original.db, restored.db])
-      await corrupt(db, "update adjustments set working_order_id='missing'");
-    expect((await run()).status).toBe("invalid");
-  });
-  it.each(["original", "restored"] as const)(
-    "refuses a missing requester in the %s copy",
-    async (copy) => {
-      expect(await run()).toEqual(passed);
-      const db = copy === "original" ? original.db : restored.db;
-      await corrupt(db, "delete from persons where id='requester'");
-      expect((await run()).status).toBe("invalid");
-    },
-  );
-  it("checks source references separately from migrated references", async () => {
-    expect(await run()).toEqual(passed);
-    expect((await run({ wrap: hideTable("working_orders") })).status).toBe("invalid");
-  });
-  it("checks migrated references independently", async () => {
-    expect(await run()).toEqual(passed);
-    expect((await run({ wrapAfter: hideTable("working_orders") })).status).toBe("invalid");
-  });
   it("zero schema cannot hide issued evidence", async () => {
     expect((await run({ sourceSchema: 0 })).status).toBe("invalid");
   });
@@ -200,11 +167,6 @@ describe("adjustment backup evidence", () => {
       sql`insert into adjustment_reasons (id,name,names,kind,actions,position,created_at) values ('reason','Current reason','{"en":"Current reason"}','comp','["comp"]',0,'2026-10-20T08:00:00.000Z')`,
     );
     expect((await run({ absent: true })).status).toBe("invalid");
-  });
-  it("accepts an absent parent when no row references it", async () => {
-    for (const db of [original.db, restored.db]) await corrupt(db, "delete from adjustments");
-    expect(await run()).toEqual(passed);
-    expect(await run({ wrap: hideTable("working_orders") })).toEqual(passed);
   });
   it("accepts a missing preparation column only with its restored default", async () => {
     const wrap = (q: BackupQuery): BackupQuery => ({
@@ -251,7 +213,7 @@ describe("adjustment backup evidence", () => {
       run({
         wrap: (q) => ({
           async *rows(statement, values) {
-            if (statement.includes("not exists")) throw failure;
+            if (statement.includes("order by")) throw failure;
             yield* q.rows(statement, values);
           },
         }),

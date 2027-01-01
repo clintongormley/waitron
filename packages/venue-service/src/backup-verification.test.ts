@@ -55,7 +55,6 @@ async function run(
     absent?: boolean;
     sourceSchema?: number;
     wrap?: (q: BackupQuery) => BackupQuery;
-    wrapAfter?: (q: BackupQuery) => BackupQuery;
   } = {},
 ) {
   const path = (db: Database) =>
@@ -67,7 +66,7 @@ async function run(
     try {
       return await OWNER.verifyRestoredData({
         before: options.wrap?.(before.query) ?? before.query,
-        after: options.wrapAfter?.(after.query) ?? after.query,
+        after: after.query,
         entries: {
           async read() {
             throw new Error("No entries declared");
@@ -104,15 +103,6 @@ async function corrupt(db: Database, statement: string) {
     for (const row of triggers) db.run(sql.raw(row.sql));
   }
 }
-function hideTable(table: string) {
-  return (q: BackupQuery): BackupQuery => ({
-    async *rows(statement, values) {
-      if (statement.includes("sqlite_schema") && values?.[0] === table) return;
-      yield* q.rows(statement, values);
-    },
-  });
-}
-
 describe("service backup evidence", () => {
   it("retains live and staged service rows", async () => {
     expect(await run()).toEqual(passed);
@@ -142,22 +132,6 @@ describe("service backup evidence", () => {
     await corrupt(restored.db, statement);
     expect((await run()).status).toBe("invalid");
   });
-  it.each(["update menu_periods set menu_id='missing'"])(
-    "checks live and staged service references on both copies: %s",
-    async (statement) => {
-      expect(await run()).toEqual(passed);
-      for (const db of [original.db, restored.db]) await corrupt(db, statement);
-      expect((await run()).status).toBe("invalid");
-    },
-  );
-  it("checks source references separately from the migrated copy", async () => {
-    expect(await run()).toEqual(passed);
-    expect((await run({ wrap: hideTable("menus") })).status).toBe("invalid");
-  });
-  it("checks migrated references independently", async () => {
-    expect(await run()).toEqual(passed);
-    expect((await run({ wrapAfter: hideTable("menus") })).status).toBe("invalid");
-  });
   it("zero schema cannot hide service data", async () => {
     expect((await run({ sourceSchema: 0 })).status).toBe("invalid");
   });
@@ -168,17 +142,13 @@ describe("service backup evidence", () => {
     restored.db.run(sql`insert into special_days (id,name) values ('invented','Invented day')`);
     expect((await run({ absent: true })).status).toBe("invalid");
   });
-  it("accepts an absent parent when no row references it", async () => {
-    expect(await run()).toEqual(passed);
-    expect(await run({ wrap: hideTable("kitchen_stations") })).toEqual(passed);
-  });
   it("keeps query failures distinct from corruption", async () => {
     const failure = new Error("private unavailable read");
     await expect(
       run({
         wrap: (q) => ({
           async *rows(statement, values) {
-            if (statement.includes("not exists")) throw failure;
+            if (statement.includes("order by")) throw failure;
             yield* q.rows(statement, values);
           },
         }),

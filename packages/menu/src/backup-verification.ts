@@ -1,12 +1,9 @@
-import { isTable } from "drizzle-orm";
-import { getTableConfig } from "drizzle-orm/sqlite-core";
-import { compareBackupTables, type BackupTablePolicy } from "@waitron/db";
+import { hasBackupTable, compareBackupTables, type BackupTablePolicy } from "@waitron/db";
 import type { BackupModuleStatus, BackupVerificationContribution } from "@waitron/module";
-import type { BackupQuery, BackupValue } from "@waitron/store";
+import type { BackupQuery } from "@waitron/store";
 import { MENU_TABLES } from "./classification.js";
 import { documentImages, menuDocumentHash, MENU_DOCUMENT_FORMAT } from "./menu-document.js";
 import type { MenuDocument } from "@waitron/shared";
-import * as schema from "@waitron/db/schema/menu.js";
 
 const immutableTables = ["menu_versions", "menu_version_images"];
 export const MENU_BACKUP_VERIFICATION: BackupVerificationContribution = {
@@ -46,51 +43,10 @@ export const MENU_BACKUP_VERIFICATION: BackupVerificationContribution = {
   },
 };
 
-function ident(name: string): string {
-  return `"${name.replaceAll('"', '""')}"`;
-}
-async function first(query: BackupQuery, statement: string, values: readonly BackupValue[] = []) {
-  for await (const row of query.rows(statement, values)) return row;
-  return undefined;
-}
-async function has(query: BackupQuery, table: string): Promise<boolean> {
-  return (
-    (await first(query, "select name from sqlite_schema where type='table' and name=?", [
-      table,
-    ])) !== undefined
-  );
-}
 async function checkMenu(query: BackupQuery): Promise<BackupModuleStatus> {
   let status: BackupModuleStatus = "passed";
-  for (const value of Object.values(schema)) {
-    if (!isTable(value)) continue;
-    const config = getTableConfig(value);
-    if (!(await has(query, config.name))) continue;
-    for (const key of config.foreignKeys) {
-      const { columns, foreignColumns, foreignTable } = key.reference();
-      const present = columns.map((c) => `child.${ident(c.name)} is not null`).join(" and ");
-      const parent = getTableConfig(foreignTable).name;
-      if (!(await has(query, parent))) {
-        if (
-          await first(query, `select 1 from ${ident(config.name)} child where ${present} limit 1`)
-        )
-          status = "invalid";
-        continue;
-      }
-      const match = columns
-        .map((c, i) => `parent.${ident(foreignColumns[i]!.name)}=child.${ident(c.name)}`)
-        .join(" and ");
-      if (
-        await first(
-          query,
-          `select 1 from ${ident(config.name)} child where ${present} and not exists (select 1 from ${ident(parent)} parent where ${match}) limit 1`,
-        )
-      )
-        status = "invalid";
-    }
-  }
-  if (!(await has(query, "menu_versions"))) return status;
-  const hasImages = await has(query, "menu_version_images");
+  if (!(await hasBackupTable(query, "menu_versions"))) return status;
+  const hasImages = await hasBackupTable(query, "menu_version_images");
   for await (const row of query.rows("select * from menu_versions")) {
     if (typeof row.document !== "string") {
       status = "invalid";
