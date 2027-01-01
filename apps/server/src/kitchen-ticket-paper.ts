@@ -54,14 +54,7 @@ async function readSentItems(
     .where(
       and(
         inArray(workingOrderLines.workingOrderId, [...orderIds]),
-        or(
-          isNotNull(ticketItems.firedAt),
-          and(
-            isNull(workingOrderLines.groupId),
-            isNotNull(ticketItems.requestedAt),
-            eq(ticketItems.holdPaperQueued, true),
-          ),
-        ),
+        or(isNotNull(ticketItems.firedAt), ungroupedHoldPaper()),
       ),
     );
   const held = [
@@ -144,6 +137,15 @@ export async function readOnHoldTickets(tx: Transaction, orderIds: readonly stri
         isNotNull(orderGroups.holdPrintedAt),
       ),
     );
+}
+
+export function ungroupedHoldPaper() {
+  return and(
+    isNull(workingOrderLines.groupId),
+    isNull(ticketItems.firedAt),
+    isNotNull(ticketItems.requestedAt),
+    eq(ticketItems.holdPaperQueued, true),
+  );
 }
 
 export function hasUngroupedHoldPaper(item: {

@@ -18,6 +18,7 @@ import type {
 } from "@waitron/module";
 import type { TradingContext } from "./trading-context.js";
 import { VENUE_SERVICE } from "./modules.js";
+import { hasUngroupedHoldPaper } from "./kitchen-ticket-paper.js";
 import { readLineNutrition } from "./line-nutrition.js";
 import { readLineCancellations, serviceQuantities } from "./line-service-state.js";
 import { survivingParty } from "./party-allergy.js";
@@ -482,10 +483,10 @@ async function enqueueKitchenAllergyUpdates(
       row.firedQuantity ?? row.quantity,
       serviceQuantities(row.quantity, row.served, cancelled.get(row.lineId) ?? 0).remaining,
     );
-    // Copy presence identifies the exact HOLD recipient; the group's stamp alone does not.
+    // The ticket's HOLD mark also counts after its group fires to a station waiting for the pass.
     const exposed =
       row.firedAt !== null ||
-      (row.requestedAt !== null && row.holdPaperQueued) ||
+      hasUngroupedHoldPaper(row) ||
       (row.groupState === "held" && row.holdPrintedAt !== null);
     if (
       remaining <= 0 ||

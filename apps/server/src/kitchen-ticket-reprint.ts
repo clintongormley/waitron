@@ -1,10 +1,15 @@
 import { type Transaction, workingOrderLines, ticketItems } from "@waitron/db";
 import { endMovedPrintJob, MAX_DELIVERY_ATTEMPTS } from "@waitron/printing";
-import { sql, eq, and, isNotNull, isNull } from "drizzle-orm";
+import { sql, eq, and, isNotNull } from "drizzle-orm";
 import { inIds } from "./in-ids.js";
 import { enqueueKitchenJobs } from "./kitchen-ticket-enqueue.js";
 import { type FiredItem, readStations } from "./kitchen-ticket-items.js";
-import { readOnHoldTickets, onHeldPaper, readWaitingOnHoldPaper } from "./kitchen-ticket-paper.js";
+import {
+  ungroupedHoldPaper,
+  readOnHoldTickets,
+  onHeldPaper,
+  readWaitingOnHoldPaper,
+} from "./kitchen-ticket-paper.js";
 import {
   mappingsByStation,
   routeKitchenTickets,
@@ -65,15 +70,7 @@ async function readReprintParts(
     })
     .from(ticketItems)
     .innerJoin(workingOrderLines, eq(workingOrderLines.id, ticketItems.workingOrderLineId))
-    .where(
-      and(
-        inIds(workingOrderLines.workingOrderId, orderIds),
-        isNull(workingOrderLines.groupId),
-        isNull(ticketItems.firedAt),
-        isNotNull(ticketItems.requestedAt),
-        eq(ticketItems.holdPaperQueued, true),
-      ),
-    );
+    .where(and(inIds(workingOrderLines.workingOrderId, orderIds), ungroupedHoldPaper()));
   const byOrder = (
     rows: readonly (Omit<FiredItem, "sentAt"> & {
       workingOrderId: string;
