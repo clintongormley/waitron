@@ -3355,6 +3355,12 @@ export const en = {
   "backup.fault.none_yet_place.first": "No backup {place} yet",
   "backup.fault.cloud_not_reached.first": "Backups are not reaching Waitron Cloud",
   "backup.fault.cloud_disconnected.first": "This box is no longer connected to Waitron Cloud",
+  "backup.fault.cloud_disconnected.reason":
+    "New changes and backups from this box aren't being saved to Waitron Cloud, but you can keep selling.",
+  "backup.fault.cloud_reconnect.reason": "Use Connect again to restart them.",
+  "backup.fault.cloud_demo.reason": "Choose another destination with Change destination.",
+  "backup.fault.cloud_elsewhere.reason":
+    "This venue went live on another box, so this box can't save backups to Waitron Cloud. Configure a different backup location or destination for this box.",
   "backup.fault.settings_unusable.first":
     "Scheduled backups are off because this box couldn't use the saved settings",
   "backup.fault.settings_unusable.reason":
@@ -9114,6 +9120,12 @@ export const es: Record<StringKey, string> = {
   "backup.fault.none_yet_place.first": "Todavía no hay copias de seguridad {place}",
   "backup.fault.cloud_not_reached.first": "Las copias no llegan a Waitron Cloud",
   "backup.fault.cloud_disconnected.first": "Este servidor ya no está conectado a Waitron Cloud",
+  "backup.fault.cloud_disconnected.reason":
+    "Los cambios y las copias nuevas de este servidor no se están guardando en Waitron Cloud, pero puedes seguir vendiendo.",
+  "backup.fault.cloud_reconnect.reason": "Usa «Volver a conectar» para reanudarlos.",
+  "backup.fault.cloud_demo.reason": "Elige otro destino en «Cambiar el destino».",
+  "backup.fault.cloud_elsewhere.reason":
+    "Este local se ha puesto en marcha en otro servidor, así que este no puede guardar copias en Waitron Cloud. Configura otra ubicación u otro destino para este servidor.",
   "backup.fault.settings_unusable.first":
     "Las copias programadas están desactivadas porque este servidor no ha podido usar los ajustes guardados",
   "backup.fault.settings_unusable.reason":

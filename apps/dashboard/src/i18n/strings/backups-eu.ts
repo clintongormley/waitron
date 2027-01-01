@@ -154,6 +154,12 @@ export const basqueBackups = {
     "Segurtasun-kopiak ez dira Waitron Cloud zerbitzura iristen",
   "backup.fault.cloud_disconnected.first":
     "Waitron zerbitzari hau jada ez dago Waitron Cloudera konektatuta",
+  "backup.fault.cloud_disconnected.reason":
+    "Zerbitzari honetako aldaketa eta babeskopia berriak ez dira Waitron Clouden gordetzen ari, baina saltzen jarrai dezakezu.",
+  "backup.fault.cloud_reconnect.reason": "Sakatu «Konektatu berriro» berriz gordetzen hasteko.",
+  "backup.fault.cloud_demo.reason": "Aukeratu beste helmuga bat «Aldatu helmuga» erabiliz.",
+  "backup.fault.cloud_elsewhere.reason":
+    "Lokal hau beste zerbitzari batean jarri da martxan. Horregatik, zerbitzari honek ezin ditu babeskopiak Waitron Clouden gorde. Konfiguratu beste kokaleku edo helmuga bat zerbitzari honetarako.",
   "backup.fault.settings_unusable.first":
     "Programatutako segurtasun-kopiak desaktibatuta daude zerbitzari honek ezin izan dituelako gordetako ezarpenak erabili",
   "backup.fault.settings_unusable.reason":

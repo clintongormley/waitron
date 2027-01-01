@@ -1901,7 +1901,9 @@ describe("the pages behind Backups", () => {
     const panel = panelOf(el);
     expect(
       panel.querySelector('[data-test="stream-state"] .fault > span')?.textContent?.trim(),
-    ).toBe("This box is no longer connected to Waitron Cloud.");
+    ).toBe(
+      "This box is no longer connected to Waitron Cloud. New changes and backups from this box aren't being saved to Waitron Cloud, but you can keep selling. Use Connect again to restart them.",
+    );
     expect(panel.querySelector('wt-button[href="/cloud"]')?.textContent?.trim()).toBe(
       "Connect again",
     );

@@ -128,6 +128,12 @@ export const catalanBackups = {
   "backup.fault.none_yet_place.first": "Encara no hi ha còpies de seguretat {place}",
   "backup.fault.cloud_not_reached.first": "Les còpies no arriben a Waitron Cloud",
   "backup.fault.cloud_disconnected.first": "Aquest servidor ja no està connectat a Waitron Cloud",
+  "backup.fault.cloud_disconnected.reason":
+    "Els canvis i les còpies noves d'aquest servidor no s'estan desant a Waitron Cloud, però pots continuar venent.",
+  "backup.fault.cloud_reconnect.reason": "Prem «Torna a connectar» per reprendre'ls.",
+  "backup.fault.cloud_demo.reason": "Tria una altra destinació amb «Canvia la destinació».",
+  "backup.fault.cloud_elsewhere.reason":
+    "Aquest local s'ha posat en marxa en un altre servidor i per això aquest no pot desar còpies a Waitron Cloud. Configura una altra ubicació o destinació per a aquest servidor.",
   "backup.fault.settings_unusable.first":
     "Les còpies programades estan desactivades perquè aquest servidor no ha pogut fer servir els ajustos desats",
   "backup.fault.settings_unusable.reason":
@@ -405,6 +411,12 @@ export const valencianBackups = {
   "backup.front.print": "Imprimix",
   "backup.fault.only_on_box.first": "Còpies només en este servidor",
   "backup.fault.cloud_disconnected.first": "Este servidor ja no està connectat a Waitron Cloud",
+  "backup.fault.cloud_disconnected.reason":
+    "Els canvis i les còpies noves d'este servidor no s'estan guardant a Waitron Cloud, però pots continuar venent.",
+  "backup.fault.cloud_reconnect.reason": "Prem «Torna a connectar» per a reprendre'ls.",
+  "backup.fault.cloud_demo.reason": "Tria una altra destinació amb «Canvia la destinació».",
+  "backup.fault.cloud_elsewhere.reason":
+    "Este local s'ha posat en marxa en un altre servidor i per això este no pot guardar còpies a Waitron Cloud. Configura una altra ubicació o destinació per a este servidor.",
   "backup.fault.timed_out_saving.reason":
     "S’ha esgotat el temps per a guardar esta còpia a l’emmagatzematge fora del servidor. Comprova que tant este servidor com l’emmagatzematge estiguen en línia i es puguen comunicar. Les còpies es reprendran automàticament a la pròxima hora programada.",
   "backup.fault.timed_out_saving_folder.reason":

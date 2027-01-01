@@ -31,7 +31,12 @@ import {
   type Given,
   type State,
 } from "../testing/backup-answers-fixture.js";
-import { backupFaults, type BackupFront, type BlockSays } from "./backup-faults.js";
+import {
+  backupFaults,
+  boxBackupSummary,
+  type BackupFront,
+  type BlockSays,
+} from "./backup-faults.js";
 
 const LANGUAGES = ["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"];
 afterEach(() => setLocale("en-GB"));
@@ -337,10 +342,16 @@ describe("each block's first line and its button", () => {
       const status = scheduled([
         place("cloud", { ...CLOUD_ENDED, ...(elsewhere ? { cloudElsewhere: true } : {}) }),
       ]);
-      const found = front({
-        status,
-        stream: stream({ state: "off", reason: "start_failed", stateSince: BEFORE, toCloud: true }),
+      const live = stream({
+        state: "off",
+        reason: "start_failed",
+        stateSince: BEFORE,
+        toCloud: true,
       });
+      const found = front({ status, stream: live });
+      const summary = boxBackupSummary(status, live.status, [], false);
+      expect(summary.fault).toBe("This box is no longer connected to Waitron Cloud");
+      expect(summary.details.join(" ")).not.toContain("Connect again");
       expect(line(found)).toEqual(["danger", "Backups are not reaching Waitron Cloud", null]);
       expect(found.copy?.line).toBe("This box is no longer connected to Waitron Cloud");
       expect(found.copy?.button).toEqual(
@@ -348,10 +359,13 @@ describe("each block's first line and its button", () => {
           ? { action: "open_cloud", filled: false }
           : { action: "connect_cloud", filled: true },
       );
-      expect(found.continuous?.reason).toBe("New changes are not reaching it.");
-      expect(front({ status, stream: stream(running()) }).button?.action).toBe(
-        elsewhere ? "change_destination" : "connect_cloud",
-      );
+      const reason = elsewhere
+        ? "This venue went live on another box, so this box can't save backups to Waitron Cloud. Configure a different backup location or destination for this box."
+        : "New changes and backups from this box aren't being saved to Waitron Cloud, but you can keep selling. Use Connect again to restart them.";
+      expect(found.continuous?.reason).toBe(reason);
+      const scheduledOnly = front({ status, stream: stream(running()) });
+      expect(placeOf(scheduledOnly, "cloud")?.reason).toBe(reason);
+      expect(scheduledOnly.button?.action).toBe(elsewhere ? "change_destination" : "connect_cloud");
     },
   );
 
@@ -360,6 +374,9 @@ describe("each block's first line and its button", () => {
     expect(front({ status: scheduled(elsewhere) }).button?.action).toBe("change_destination");
     const inDemo = { status: scheduled([place("cloud", CLOUD_ENDED)]), demo: true };
     expect(front(inDemo).button?.action).toBe("change_destination");
+    expect(placeOf(front(inDemo), "cloud")?.reason).toBe(
+      "New changes and backups from this box aren't being saved to Waitron Cloud, but you can keep selling. Choose another destination with Change destination.",
+    );
   });
 
   it("backups off are grey beside a live backup, and amber with none", () => {
@@ -763,7 +780,7 @@ describe("the scheduled backup's row", () => {
     const ended = place("cloud", { ...CLOUD_ENDED, uploadErrorCode: "cloud.unavailable" });
     expect(placeOf(front({ status: scheduled([ended]) }), "cloud")).toMatchObject({
       badge: "not_connected",
-      reason: null,
+      reason: expect.stringContaining("Use Connect again"),
       time: BEFORE,
     });
   });

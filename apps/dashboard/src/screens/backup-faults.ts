@@ -227,12 +227,17 @@ const STREAM_FAULTS: Readonly<
     ),
 };
 
+function cloudReason(cloud: BackupDestinationStatus, demo = false) {
+  if (cloud.cloudElsewhere) return why("cloud_elsewhere");
+  return why("cloud_disconnected") + " " + why(demo ? "cloud_demo" : "cloud_reconnect");
+}
+
 function disconnectedCopy(stream: CopyStatus, cloud?: BackupDestinationStatus) {
   if (!stream.status.toCloud || !cloud) return undefined;
   return copy(
     "stopped",
     first("cloud_disconnected"),
-    why("location_refused_cloud"),
+    cloudReason(cloud),
     cloud.cloudElsewhere ? "open_cloud" : "connect_cloud",
   );
 }
@@ -243,7 +248,12 @@ export function continuousDetail(
   scheduled?: BackupStatusView,
 ) {
   const ended = disconnectedCopy(stream, scheduled && placesOf(scheduled).find(cloudEnded));
-  if (ended) return { failure: undefined, fault: { ...ended, reason: null }, starting: false };
+  if (ended)
+    return {
+      failure: undefined,
+      fault: { ...ended, reason: ended.line + ". " + ended.reason },
+      starting: false,
+    };
   const { status } = stream;
   const spare = spareOf(status);
   const failure = streamFailureAlert(status);
@@ -565,7 +575,8 @@ export function boxBackupSummary(
   const fault =
     faults[0]?.line ?? (continuous.word === "starting" ? first("stream_starting") : undefined);
   const details = new Set(
-    faults.flatMap(({ line }) => {
+    faults.flatMap(({ line, action }) => {
+      if (action === "connect_cloud") return [line, why("cloud_disconnected")];
       const reason =
         stopped?.fault.line === line
           ? stopped.reason
@@ -662,21 +673,20 @@ function orderedFaults(
   const resealing = missingKey && stopReason === "reseal_required";
   const copyNamesKey = !demo && (resealing || unnumbered);
 
+  const cloudFault = ended
+    ? red(first("cloud_not_reached"), null)
+    : red(
+        first("cloud_disconnected"),
+        demo || cloud?.cloudElsewhere ? "change_destination" : "connect_cloud",
+      );
+
   // Red comes before amber; within each, this order is each block's.
   const faults: Fault[] = [
     ...when(resealing, ofCopy(red(noKey, "open_keys"))),
     ...when(copyNamesKey && loadedNoKey(status), red(first("off"), null)),
     ...when(missingKey && !unnumbered && loadedNoKey(status), red(noKey, "open_keys")),
     ...fromStream("stopped", "failed"),
-    ...when(
-      cloud,
-      ended
-        ? red(first("cloud_not_reached"), null)
-        : red(
-            first("cloud_disconnected"),
-            demo || cloud?.cloudElsewhere ? "change_destination" : "connect_cloud",
-          ),
-    ),
+    ...when(cloud, cloudFault),
     ...when(status.loadErrorCode !== null, red(first("settings_unusable"), "turn_on")),
     ...(stopped ? [stopped.fault] : []),
     ...atPlace(overdue, "danger", "overdue"),
@@ -700,7 +710,18 @@ function orderedFaults(
       ofCopy(amber(first(`stream_starting${spareOf(stream.status)}`), null)),
     ),
   ];
-  return { faults, continuous, places, onlyOnBox, stopped, ongoing, streamFaults, paused };
+  return {
+    faults,
+    continuous,
+    places,
+    onlyOnBox,
+    stopped,
+    ongoing,
+    streamFaults,
+    paused,
+    cloud,
+    cloudFault,
+  };
 }
 
 /**
@@ -722,14 +743,8 @@ export function backupFaults(answers: BackupAnswers): BackupFront | undefined {
       canDownload: false,
     };
 
-  const { faults, continuous, places, onlyOnBox, stopped, ongoing, paused } = orderedFaults(
-    status,
-    stream,
-    alerts.alerts,
-    demo,
-    pack,
-    answers.safeMode,
-  );
+  const { faults, continuous, places, onlyOnBox, stopped, ongoing, paused, cloud, cloudFault } =
+    orderedFaults(status, stream, alerts.alerts, demo, pack, answers.safeMode);
   const inCopy = (fault: Fault) =>
     fault.ofCopy === true && !demo && continuous.word !== "not_configured";
   const copyFault = faults.find(inCopy);
@@ -753,6 +768,10 @@ export function backupFaults(answers: BackupAnswers): BackupFront | undefined {
   const scheduled = scheduledRow(status, places, onlyOnBox, stopped, paused);
   if (status.loadErrorCode !== null && backupFault?.action === "turn_on")
     scheduled.reason = why("settings_unusable");
+  if (cloud && backupFault === cloudFault && cloudFault.action) {
+    const row = scheduled.places.find((place) => place.id === "cloud");
+    if (row) row.reason = cloudReason(cloud, demo);
+  }
   return {
     ...says(backupFault, quiet),
     ...(demo ? {} : { copy: says(copyFault, quietCopy(stream, continuous)), continuous }),

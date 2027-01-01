@@ -149,6 +149,12 @@ export const galicianBackups = {
   "backup.fault.none_yet_place.first": "Aínda non hai copias de seguridade {place}",
   "backup.fault.cloud_not_reached.first": "As copias non chegan a Waitron Cloud",
   "backup.fault.cloud_disconnected.first": "Este servidor xa non está conectado a Waitron Cloud",
+  "backup.fault.cloud_disconnected.reason":
+    "Os cambios e as copias novas deste servidor non se están a gardar en Waitron Cloud, pero podes seguir vendendo.",
+  "backup.fault.cloud_reconnect.reason": "Preme «Volve conectar» para retomalos.",
+  "backup.fault.cloud_demo.reason": "Escolle outro destino con «Cambia o destino».",
+  "backup.fault.cloud_elsewhere.reason":
+    "Este local púxose en marcha noutro servidor, polo que este non pode gardar copias en Waitron Cloud. Configura outra localización ou outro destino para este servidor.",
   "backup.fault.settings_unusable.first":
     "As copias de seguridade programadas están desactivadas porque este servidor non puido usar os axustes gardados",
   "backup.fault.settings_unusable.reason":
