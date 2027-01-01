@@ -165,3 +165,39 @@ lanes. 7 waits for bookings.
 ## When each part lands
 
 Put its merged commit in the watcher's done note. The logic map counts code as simplified from those commits.
+
+### Part 1b. Products and the Move preview
+
+**Reuse search.** Searching for `getFolderRouting` and `folderMadeAt` in the Dashboard found
+both the category warning and a refresh of the Move preview. Keep the existing preview request.
+Use `DashboardQueries.watchSent` to refresh it while a destination is selected and release it
+when Move closes (watcher, Lane G, 1 January 14:35).
+
+**Current design.** Keep the Products tree in DESIGN.md, List rows (#6505, December 2026).
+Remove its routing star and the failed-read notice under the owner's 1 January decision in §1.
+**Pieces used.** Keep the category counts in `product-list.ts` and the existing Move window
+in `product-browser.ts`. Check that a route change keeps Move disabled until its preview returns.
+
+Land-check:
+product: 45-90
+tests: 45-100
+files:
+- apps/dashboard/src/api/catalog-api.ts
+- apps/dashboard/src/api/client.test.ts
+- apps/dashboard/src/api/live-queries*.ts
+- apps/dashboard/src/dashboard-app*.test.ts
+- apps/dashboard/src/i18n/strings.ts
+- apps/dashboard/src/i18n/strings/products*.ts
+- apps/dashboard/src/screens/products-screen*.ts
+- apps/dashboard/src/screens/*-owners.unsaved.test.ts
+- apps/dashboard/src/widgets/folder-made-at*.ts
+- apps/dashboard/src/widgets/product-browser*.ts
+- apps/dashboard/src/widgets/product-editor.unsaved.test.ts
+- apps/dashboard/src/widgets/product-list*.ts
+- apps/dashboard/src/widgets/product-move-preview.ts
+- apps/server/scripts/a1308/time-today-wake.ts
+- apps/server/src/guide/*/products.md
+- docs/developers/product-categories.md
+- docs/superpowers/specs/2027-01-01-a2769-simpler-prep-stations-design.md
+- packages/db/src/english-only-dashboard-widgets-keeps.ts
+- scripts/live-today-wake.test.ts
