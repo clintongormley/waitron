@@ -1000,6 +1000,8 @@ The editor allows any number of variants, one included (`apps/dashboard/src/widg
   **Remove**. **Open** goes to the
   variant's own page and is shown only for a saved variant; it is disabled, with a line saying to
   save first, while the product form has unsaved changes, because opening the page replaces the form.
+  In Products and in a saved menu's Structure, closing a variant opened in the same tab returns
+  to its product. A copied link to the variant opens it directly, without a parent editor.
 - A click on a variant's row, or Enter on it, opens its edit window, as the menu's **Edit** does. The
   drag handle, the Available switch and the row menu keep their own clicks.
 - **Delete** stages `active: false` on a saved variant. Its row stays visible with

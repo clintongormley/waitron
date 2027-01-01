@@ -527,13 +527,15 @@ it("opens a variant at its own address, goes Back to the photo editor, and retur
         : value,
   });
   const editor = await menu.open(true);
-  await expect
-    .poll(() =>
-      editor
-        .shadowRoot!.querySelector("dashboard-image-upload")
-        ?.shadowRoot?.activeElement?.getAttribute("data-test"),
-    )
-    .toBe("choose-image");
+  const expectPhotoFocus = () =>
+    expect
+      .poll(() =>
+        editor
+          .shadowRoot!.querySelector("dashboard-image-upload")
+          ?.shadowRoot?.activeElement?.getAttribute("data-test"),
+      )
+      .toBe("choose-image");
+  await expectPhotoFocus();
   const openVariant = async () => {
     const variants = editor.shadowRoot!.querySelector("dashboard-variant-table")!;
     const actions =
@@ -555,6 +557,15 @@ it("opens a variant at its own address, goes Back to the photo editor, and retur
   await openVariant();
   await expect.poll(() => location.pathname).toBe(variantAddress);
   await expect.poll(() => editor.open && editor.value?.id).toBe("half");
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(() => location.pathname).toBe(photoAddress);
+  await expect.poll(() => editor.open && editor.value?.id).toBe("p-burger");
+  await expect.poll(() => editor.initialField).toBe("image");
+  await expectPhotoFocus();
+  await userEvent.keyboard("{Escape}");
+  const appearance = editor.shadowRoot!.querySelector("dashboard-product-appearance")!;
+  expect(appearance.shadowRoot!.activeElement).toBe(appearance.shadowRoot!.querySelector(".thumb"));
+  expect(editor.open).toBe(true);
   const closed = dialogClosed(editor.shadowRoot!.querySelector("wt-modal")!);
   await userEvent.keyboard("{Escape}");
   await closed;

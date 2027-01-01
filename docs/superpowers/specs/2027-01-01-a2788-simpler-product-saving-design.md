@@ -156,6 +156,25 @@ Show the number of statements before and after. This is the largest part and nob
 
 ## 7. The screens
 
+**Reuse search.** Searching for `openProduct`, `closeProduct` and `writeStep` found DialogEntryHistory in packages/ui. Start a step for each product while keeping the photo field. Searching for `downloadWrongVatRates` found the two callers in product-editor-vat and product-takeaway-vat-actions. Share their button and download.
+
+**Current design.** A2788 §7 (1 January 2027). Keep the existing Edit product window. The Products list (24 November) and allergens strip (31 December) in docs/design/dashboard-menus.md do not change. No new drawing.
+
+**Pieces used.** Keep the Open link in variant-table.ts, the dialog in product-editor-dialog.ts and the report's wt-button, formMessage, divertToPhone and saveFile. Check closing through Menus in the browser and finishing a download after the dialog clears its product.
+
+Land-check:
+product: 35-160
+tests: 10-100
+files:
+- apps/dashboard/src/screens/*menu*.ts
+- apps/dashboard/src/screens/products*.ts
+- apps/dashboard/src/widgets/*product*.ts
+- apps/dashboard/src/widgets/variant*.ts
+- apps/server/src/guide/*/products.md
+- docs/developers/products.md
+- docs/superpowers/specs/2027-01-01-a2788-simpler-product-saving-design.md
+
+
 - **Closing a variant's page goes back to its product in Menus too** (`screens[6]`, read only). Two tests pin the difference.
 - **The report of a takeaway VAT correction is saved even if the product is closed first**, with one copy of the download (`screens[12]`, `editor[13]`).
 - Add product no longer waits for units or a language, which always exist (`screens[2]`).

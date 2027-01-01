@@ -1,5 +1,5 @@
 import { pressOnBox } from "../testing/phone-press.js";
-import { afterEach, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import type { WtBanner, WtButton, WtCombobox, WtInput } from "@waitron/ui";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -10,6 +10,7 @@ import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import "./product-editor.js";
 
 afterEach(() => {
+  vi.restoreAllMocks();
   cleanupWidgets();
   setLocale("en-GB");
 });
@@ -161,17 +162,22 @@ it("with today 29 Nov, records 15 Sep as a correction, closes the window and off
   expect(downloadButton(el)!.variant).toBe("secondary");
 });
 
-it("downloads the report of the recording the answer named", async () => {
-  const { el, api } = await mount();
-  await record(el);
-  const createObjectURL = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:report");
-  vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+function captureDownloads() {
   const names: string[] = [];
   vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
     this: HTMLAnchorElement,
   ) {
     names.push(this.download);
   });
+  return names;
+}
+
+it("downloads the report of the recording the answer named", async () => {
+  const { el, api } = await mount();
+  await record(el);
+  const createObjectURL = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:report");
+  vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+  const names = captureDownloads();
   pressOnBox(downloadButton(el)!, "/vat-return");
   expect(api.downloadWrongVatRates).not.toHaveBeenCalled();
   downloadButton(el)!.click();
@@ -182,10 +188,30 @@ it("downloads the report of the recording the answer named", async () => {
   expect(recordedLine(el)).toBe(RECORDED);
 });
 
-it("announces the recorded line and names a report the answer leaves unnamed without a day", async () => {
-  onTestFinished(() => {
-    vi.restoreAllMocks();
+it("saves a requested report even after the product closes", async () => {
+  let finish!: () => void;
+  const report = new Promise<void>((resolve) => {
+    finish = resolve;
   });
+  const api = fakeApi({
+    downloadWrongVatRates: vi.fn(async () => {
+      await report;
+      return { blob: FILE, fileName: "correction.xlsx" };
+    }),
+  });
+  const { el } = await mount(api);
+  await record(el);
+  const names = captureDownloads();
+  downloadButton(el)!.click();
+  el.open = false;
+  el.value = null;
+  await el.updateComplete;
+  expect(api.downloadWrongVatRates).toHaveBeenCalledExactlyOnceWith("rec-1");
+  finish();
+  await expect.poll(() => names).toEqual(["correction.xlsx"]);
+});
+
+it("announces the recorded line and names a report the answer leaves unnamed without a day", async () => {
   const { el } = await mount(
     fakeApi({ downloadWrongVatRates: vi.fn().mockResolvedValue({ blob: FILE, fileName: null }) }),
   );
@@ -195,12 +221,7 @@ it("announces the recorded line and names a report the answer leaves unnamed wit
   ).toBe("status");
   vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:report");
   vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
-  const names: string[] = [];
-  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
-    this: HTMLAnchorElement,
-  ) {
-    names.push(this.download);
-  });
+  const names = captureDownloads();
   downloadButton(el)!.click();
   await settled(el);
   expect(names).toEqual(["wrong-vat-rates.xlsx"]);

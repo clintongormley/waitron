@@ -1,5 +1,4 @@
-import { divertToPhone } from "@waitron/ui/src/phone-action.js";
-import { formMessage, saveFile } from "@waitron/ui";
+import { reportAction, type ReportDownload } from "./product-takeaway-vat-report.js";
 import { html, nothing } from "lit";
 import type { ReactiveControllerHost } from "lit";
 import { formatAbsoluteDate } from "@waitron/shared";
@@ -25,12 +24,6 @@ type TakeawayVatHost = HTMLElement &
     canExport: boolean;
   };
 
-interface Recorded {
-  recordingId: string;
-  downloading: boolean;
-  refusal: unknown;
-}
-
 function sameProducts(a: readonly string[], b: readonly string[]): boolean {
   const set = new Set(a);
   return set.size === new Set(b).size && b.every((id) => set.has(id));
@@ -49,7 +42,7 @@ export class ProductTakeawayVatActions {
   #busy = false;
   #refusal: unknown = null;
   #selectionChanged = false;
-  #recorded: Recorded | null = null;
+  #recorded: ReportDownload | null = null;
 
   constructor(
     private readonly host: TakeawayVatHost,
@@ -109,26 +102,9 @@ export class ProductTakeawayVatActions {
 
   async #record(ids: string[], sent: TakeawayVatChange): Promise<ProductBatchNotice> {
     const { recordingId } = await this.host.api.correctTakeawayVatRates(ids, sent.rate, sent.from);
-    const recorded: Recorded = { recordingId, downloading: false, refusal: null };
+    const recorded: ReportDownload = { recordingId, downloading: false, refusal: null };
     this.#recorded = recorded;
     return { words: () => this.#recordedWords(sent), recordingId };
-  }
-
-  async #download(recorded: Recorded): Promise<void> {
-    if (divertToPhone("/vat-return")) return;
-    if (recorded.downloading) return;
-    recorded.downloading = true;
-    recorded.refusal = null;
-    this.host.requestUpdate();
-    try {
-      const file = await this.host.api.downloadWrongVatRates(recorded.recordingId);
-      saveFile(file.blob, file.fileName ?? "wrong-vat-rates.xlsx");
-    } catch (error) {
-      recorded.refusal = error;
-    } finally {
-      recorded.downloading = false;
-      this.host.requestUpdate();
-    }
   }
 
   /** The notice's Download the report button, for a recorded correction and `report.export`. */
@@ -142,21 +118,7 @@ export class ProductTakeawayVatActions {
       notice.recordingId !== recorded.recordingId
     )
       return nothing;
-    const { refusal } = recorded;
-    return html`<div slot="action">
-      ${formMessage(refusal === null ? "" : codeMessage(codeOf(refusal), currentLocale(), paramsOf(refusal)))}
-      <wt-button
-        data-test="takeaway-vat-download-report"
-        variant="secondary"
-        size="sm"
-        ?loading=${recorded.downloading}
-        @click=${(event: Event) => {
-          event.stopPropagation();
-          void this.#download(recorded);
-        }}
-        >${t("editor.takeaway_vat_download_report")}</wt-button
-      >
-    </div>`;
+    return html`<div slot="action">${reportAction(this.host, recorded)}</div>`;
   }
 
   async #save(event: CustomEvent<TakeawayVatSave>): Promise<void> {

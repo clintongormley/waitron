@@ -192,12 +192,10 @@ export class MenuStructureAddress {
   }
 
   openProduct(id: string, field: "image" | undefined): Promise<void> {
-    const history = this.#history[productEditor];
-    const current = this.product;
-    return history.writeStep(
+    return this.#history[productEditor].writeStep(
       id,
       { ...clearEditors, [productField]: field ?? null },
-      { start: current === null, replace: current !== null && !history.owns(current.id) },
+      { start: true },
     );
   }
 
