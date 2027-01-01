@@ -78,6 +78,7 @@ export class ContentTranslationsDialog extends LitElement {
   @property({ attribute: false }) api!: DashboardApi;
   @property({ attribute: false }) config: ContentLanguages | null = null;
   @property() language = "";
+  @property() initialShow: TranslationReferenceQuery["show"] = "review";
   @property() reviewLanguage = "";
   @property({ type: Boolean }) allNames = false;
   @property({ type: Boolean }) languageView = false;
@@ -155,8 +156,8 @@ export class ContentTranslationsDialog extends LitElement {
   protected override willUpdate(changed: Map<PropertyKey, unknown>): void {
     if (
       changed.has("open") ||
-      ((changed.has("reviewLanguage") || changed.has("language") || changed.has("allNames")) &&
-        this.open)
+      (this.open &&
+        ["initialShow", "reviewLanguage", "language", "allNames"].some((key) => changed.has(key)))
     ) {
       this.#generation++;
       this.reader?.close();
@@ -182,7 +183,7 @@ export class ContentTranslationsDialog extends LitElement {
       this.anchor = this.language;
       this.showEveryLanguage = !this.languageView;
       this.missing = this.allNames ? "all" : this.language;
-      this.#show = "review";
+      this.#show = this.initialShow;
       this.#reviewLanguages = this.reviewLanguage ? [this.reviewLanguage] : undefined;
       this.#reviewTarget = undefined;
       this.#showChanged = false;
@@ -475,6 +476,7 @@ export class ContentTranslationsDialog extends LitElement {
         ? reader.review.save(submitted)
         : this.api.saveContentTranslations(submitted));
       if (generation !== this.#generation || !this.open || !this.isConnected) return;
+      const leaving = this.#leave?.isAsking();
       reader.drafts.commit(submitted, result.saved);
       this.#scope?.commit({ edits: [] });
       this.uncertain = null;
@@ -483,7 +485,7 @@ export class ContentTranslationsDialog extends LitElement {
         this.requestUpdate();
         return;
       }
-      if (reader.review) {
+      if (reader.review && !leaving) {
         this.dispatchEvent(new CustomEvent("translation-reviewed"));
         this.attempted = false;
         await this.#advance(

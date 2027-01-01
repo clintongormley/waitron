@@ -82,23 +82,19 @@ orden del servicio, **Imagen** para la biblioteca de imágenes o **Motivo** para
 descuentos. Para editar el orden de platos necesitas **Cambiar ajustes del local**. Para
 editar los motivos necesitas **Gestionar descuentos**. Busca las
 imágenes sin nombre por el nombre de su archivo y escribe un nombre en el idioma principal.
-El editor muestra los nombres del idioma principal junto a los del idioma que elegiste. Activa
-**Mostrar todos los idiomas** si quieres trabajar en varios a la vez. Usa **Ir al idioma** para
-traer otro idioma a la vista.
+El editor muestra los nombres del idioma principal junto a los del idioma que elegiste.
+Elige **Sin traducir** para completar los nombres que faltan o **Todo** para revisar también los que ya tienes.
+En **Idiomas**, elige qué idiomas quieres ver junto al principal.
 
 Si un campo está vacío al abrir el editor y muestra un nombre en gris, déjalo vacío para usar ese
 nombre. Escríbelo para guardarlo como traducción en ese idioma. Vacía un campo para eliminar su traducción
-guardada. **Siguiente** y **Anterior** cambian de
-página conservando tus cambios. **Ver solo los editados** los reúne para que puedas revisarlos.
+guardada.
 
 Las traducciones guardadas actualizan las cartas de trabajo que usan esas definiciones. Revisa la
 vista previa y publica por separado para llevar el texto nuevo a la caja. Guardar traducciones
 conserva la publicación anterior y los nombres registrados con los pedidos.
 
-**Guardar cambios** guarda juntos los campos pendientes, incluidos los de otras páginas, hasta 100
-campos por lote. El nombre y la abreviatura de una unidad son campos separados. Si superas el límite,
-pulsa **Deshacer** junto a un campo editado antes de guardar. Cerrar una ventana con cambios propios sin guardar
-te pregunta qué hacer con ellos.
+Pulsa **Guardar y siguiente** antes de continuar. En el último elemento de **Todo**, pulsa **Guardar**.
 
 Si cambia un nombre guardado o la configuración de idiomas mientras trabajas, compara
 **Al abrir**, **Actual** y **Tu borrador**.

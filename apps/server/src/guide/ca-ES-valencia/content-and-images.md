@@ -77,22 +77,18 @@ textos d’un menú, **Pas del menú** per als passos, **Imatge** per a la bibli
 **Motiu** per a Cancel·lacions i descomptes. Per editar els passos cal **Canvia la configuració del
 local** i per editar els motius cal **Gestiona els descomptes**. Busca les imatges sense nom
 pel nom del fitxer i posa’ls un nom en l’idioma principal. L’editor mostra els noms de l’idioma
-principal al costat dels de l’idioma triat. Activa **Mostra tots els idiomes** per treballar amb
-diversos idiomes alhora i fes servir **Ves a l’idioma** per veure’n un altre.
+principal al costat dels de l’idioma triat.
+Tria **Sense traduir** per completar els noms que falten o **Tot** per revisar també els que ja tens.
+A **Idiomes**, tria quins idiomes vols veure al costat del principal.
 
 Si en obrir l’editor un camp buit mostra un nom en gris, deixa’l buit per fer servir aquell nom.
 Escriu-lo per guardar-lo com a traducció de l’idioma. Buida el camp per eliminar la traducció guardada.
-Amb **Següent** i **Anterior** canvies de pàgina sense perdre els canvis. Amb **Mostra només els
-modificats** els pots revisar plegats.
 
 En guardar les traduccions s’actualitzen les cartes en preparació que fan servir estos noms.
 Revisa la vista prèvia de la carta i publica-la a part quan vulgues que el text arribi a la caixa.
 La versió publicada i els noms registrats a les comandes es mantenen.
 
-**Guarda els canvis** guarda junts els camps editats, inclosos els d’altres pàgines, en grups de fins
-a 100 camps. El nom i l’abreviatura d’una unitat compten per separat. Si passes del límit, prem
-**Desfés** al costat d’un camp editat per traure’l del grup. Si tanques una finestra amb canvis
-teus pendents de guardar, et preguntarà què en vols fer.
+Prem **Guarda i següent** abans de continuar. A l’últim element de **Tot**, prem **Guarda**.
 
 Si mentre treballes canvia un nom guardat o els ajustos d’idioma, compara **En obrir**, **Actual**
 i **El teu esborrany**. Tria **Conserva l’esborrany**, **Usa el nom actual** o **Descarta

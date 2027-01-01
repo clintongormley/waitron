@@ -834,6 +834,7 @@ it("opens the last image name from its language even when Accept all excludes it
       text,
     };
     const { el } = await mount({
+      getContentTranslationReferences: async () => [{ kind: owners.kind, id: photo.id }],
       getContentTranslationTargets: async () => ({
         ...target,
         rows: [{ kind: owners.kind, id: photo.id, name: "Cake", owners, cells: [photo] }],
@@ -927,3 +928,55 @@ it("combines Show, Kind and Search and ends Everything with Save alone", async (
   expect(root.querySelector("[data-test=skip]")).toBeNull();
   expect(root.querySelector("[data-test=save]")?.textContent?.trim()).toBe("Save");
 });
+
+it.each(["missing", "everything"])(
+  "opens %s from the Spanish row without starting a run",
+  async (show) => {
+    const url = location.href;
+    const state = history.state;
+    onTestFinished(() => history.replaceState(state, "", url));
+    history.replaceState(null, "", "/translations");
+    const { el, api } = await mount({
+      getContentSuggestions: async () =>
+        read({
+          suggestions: [
+            {
+              ...offered("one"),
+              language: null,
+              cell: null,
+              expected: null,
+              text: null,
+              offered: false,
+              fix: { field: "internal", wrong: "STAFF one", right: "STAFF One" },
+            },
+          ],
+        }),
+    });
+    const link = () =>
+      el
+        .shadowRoot!.querySelector("wt-data-table")
+        ?.shadowRoot?.querySelector(
+          show === "missing"
+            ? "[data-test=missing-translations-es]"
+            : 'a[href="/translations/language/es"]',
+        );
+    await vi.waitFor(() => expect(link()).toBeTruthy());
+    await userEvent.click(link()!);
+    const dialog = el.shadowRoot!.querySelector(
+      "dashboard-content-translations-dialog",
+    )!.shadowRoot!;
+    await vi.waitFor(() =>
+      expect(dialog.querySelector("dashboard-content-translation-window")).toBeTruthy(),
+    );
+    expect(api.getContentTranslationReferences).toHaveBeenCalledExactlyOnceWith({
+      languages: ["es"],
+      show,
+    });
+    expect(dialog.querySelector("wt-combobox[name=show]")).toHaveProperty("value", show);
+    const item = dialog.querySelector("dashboard-content-translation-window")!.shadowRoot!;
+    expect(item.querySelector(".staff-note")?.textContent).toContain("STAFF One");
+    expect(item.querySelector("a")?.getAttribute("href")).toContain("one");
+    expect(dialog.querySelector("[data-test=save]")).toHaveProperty("disabled", true);
+    expect(api.startContentSuggestions).not.toHaveBeenCalled();
+  },
+);

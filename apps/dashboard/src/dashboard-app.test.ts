@@ -12945,6 +12945,7 @@ describe("inline translation application leave paths", () => {
           service: "not_connected" as const,
           cloudOrigin: null,
         })),
+        getContentTranslationReferences: vi.fn(async () => [{ kind: "product", id: "dish" }]),
         getContentTranslationTargets: vi.fn().mockResolvedValue({
           configuration: "suggestion-config",
           config,

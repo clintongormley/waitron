@@ -79,22 +79,18 @@ Usa **Amosa**, **Tipo** e **Busca nomes** para atopar o que queres traducir. Esc
 as quendas precisas o permiso **Cambia a configuración do local** e para editar os motivos,
 **Xestiona descontos**. Busca as imaxes sen nome polo nome do ficheiro e dálles un nome no idioma
 principal. O editor amosa os nomes no idioma principal a carón dos do idioma que escolliches.
-Activa **Amosa todos os idiomas** para traballar con varios á vez e usa **Vai ao idioma** para
-traer outro á vista.
+Escolle **Sen traducir** para completar os nomes que faltan ou **Todo** para revisar tamén os que xa tes.
+En **Idiomas**, escolle que idiomas queres ver a carón do principal.
 
 Se ao abrir o editor un campo baleiro amosa un nome en gris, déixao baleiro para usar ese nome.
 Escríbeo se queres gardalo como tradución a ese idioma. Baleira o campo para retirar a tradución
-gardada. **Seguinte** e **Anterior** cambian de páxina e conservan os cambios. Con
-**Amosa só os editados** podes revisalos xuntos.
+gardada.
 
 Ao gardar as traducións, actualízanse os borradores das cartas que usan eses elementos.
 Revisa a vista previa da carta e publícaa cando queiras que o texto novo chegue ao punto de venda.
 Ao gardar, a publicación actual e os nomes rexistrados nos pedidos quedan como estaban.
 
-**Garda os cambios** garda xuntos ata 100 campos por lote, incluídos os doutras páxinas.
-O nome e a abreviatura dunha unidade contan como dous campos. Se superas o límite, preme
-**Desfai** a carón dun campo editado para sacalo do lote. Se pechas unha xanela con cambios teus
-sen gardar, Waitron pregúntache que queres facer con eles.
+Preme **Garda e seguinte** antes de continuar. No último elemento de **Todo**, preme **Garda**.
 
 Se mentres traballas cambia un nome gardado ou a configuración dos idiomas, compara **Ao abrir**,
 **Actual** e **O teu borrador**. Para ese campo, escolle **Conserva o borrador**,

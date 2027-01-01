@@ -46,6 +46,7 @@ function stubApi(
       service: "not_connected" as const,
       cloudOrigin: null,
     })),
+    getContentTranslationReferences: vi.fn(async () => [{ kind: "product", id: "dish" }]),
     getContentTranslationTargets: vi.fn(
       async (query: TranslationQuery): Promise<TranslationItemPage> => {
         const language =

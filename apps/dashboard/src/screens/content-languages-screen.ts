@@ -68,6 +68,7 @@ const baseName = (code: string) =>
 
 const languageName = (code: string) => html`<span part="language-name">${contentName(code)}</span>`;
 
+type InitialShow = "review" | "missing" | "everything";
 type LanguageView = "missing" | "review" | null;
 const languageHref = (code: string, view: LanguageView) =>
   `/translations/language/${encodePathSegment(code)}${view ? `/view/${view}` : ""}`;
@@ -161,8 +162,7 @@ export class ContentLanguagesScreen extends LitElement {
   ];
   @property({ attribute: false }) api!: DashboardApi;
   @property({ type: Boolean }) canViewVenue = false;
-  @state() private allNames = false;
-  @state() private review: "all" | "language" | false = false;
+  @state() private initialShow: InitialShow = "review";
   @state() private suggestions: ContentSuggestionRead | null = null;
   @state() private suggestionReadError: { error: unknown } | null = null;
   @state() private suggestionActionError = "";
@@ -422,20 +422,13 @@ export class ContentLanguagesScreen extends LitElement {
     if (this.#url.read("dashboard") !== "translations") return;
     const code = this.#url.read("language");
     if (code === null) {
-      if (this.review !== "all") this.translating = false;
+      if (this.translationLanguage) this.translating = false;
       return;
     }
     if (!this.config || !this.rules) return;
     const view = this.#url.read("view");
-    const allNames = view !== "missing";
-    const review = view === "review" ? "language" : false;
-    if (
-      this.translating &&
-      this.review === review &&
-      this.translationLanguage === code &&
-      this.allNames === allNames
-    )
-      return;
+    const show = view === "review" || view === "missing" ? view : "everything";
+    if (this.translating && this.initialShow === show && this.translationLanguage === code) return;
     if (!this.config.languages.includes(code)) {
       if (this.loadFailed) return;
       this.translating = false;
@@ -444,27 +437,21 @@ export class ContentLanguagesScreen extends LitElement {
       return;
     }
     this.languageLinkUnavailable = false;
-    this.#open(code, allNames, review, this.opener);
+    this.#open(code, show, this.opener);
   }
 
   #closed(): void {
     this.translating = false;
-    if (this.review !== "all") {
+    if (this.translationLanguage) {
       void this.#languageEntry.close(this.translationLanguage, ["view"]);
     }
   }
 
-  #open(
-    language: string,
-    allNames: boolean,
-    review: "language" | "all" | false,
-    opener: HTMLElement | null = null,
-  ): void {
+  #open(language: string, show: InitialShow, opener: HTMLElement | null = null): void {
     if (!this.config || !this.rules) return;
     this.opener = opener;
-    this.review = review;
+    this.initialShow = show;
     this.translationLanguage = language;
-    this.allNames = allNames;
     this.translating = true;
   }
 
@@ -701,7 +688,7 @@ export class ContentLanguagesScreen extends LitElement {
         .reviewDisabled=${!this.config || !this.rules || (this.accepting && !this.selection)}
         @accept-all=${(event: CustomEvent<HTMLElement>) => void this.#confirmNames(event.detail)}
         @translate-all=${() => void this.#startRun()}
-        @review-suggestions=${() => this.#open(this.config?.defaultLanguage ?? "", true, "all")}
+        @review-suggestions=${() => this.#open("", "review")}
         ><h1 slot="heading">${t("content_languages.title")}</h1>
         <p class="help" slot="intro">
           ${
@@ -770,12 +757,11 @@ export class ContentLanguagesScreen extends LitElement {
                 .api=${this.api}
                 .config=${this.config}
                 .open=${this.translating}
-                .language=${this.translationLanguage}
-                .allNames=${this.allNames}
+                .language=${this.translationLanguage || this.config.defaultLanguage}
                 .opener=${this.opener}
-                .languageView=${!this.review}
-                .reviewNames=${!!this.review}
-                .reviewLanguage=${this.review === "language" ? this.translationLanguage : ""}
+                reviewNames
+                .initialShow=${this.initialShow}
+                .reviewLanguage=${this.translationLanguage}
                 @translation-reviewed=${this.#refreshTranslations}
                 @translations-closed=${(event: Event) => {
                   event.stopPropagation();

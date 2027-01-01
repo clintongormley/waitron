@@ -414,7 +414,7 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
   supplements without a word.
   [Design](superpowers/specs/2027-01-01-a2763-menu-code-tidy-up-design.md)
 
-- **Translations, one item at a time (A2736).** Review and Translate in one window, Accept all, Edit translations in every form with names, descriptions included; typing works without the paid service. The bell counts items still to review. Accept all fills blank names and offers corrections separately. Review shows one item at a time. Missing and Everything still use the paged editor. Descriptions need Cloud work and a quality trial before launch.
+- **Translations, one item at a time (A2736).** Review and Translate in one window, Accept all, Edit translations in every form with names, descriptions included; typing works without the paid service. The bell counts items still to review. Accept all fills blank names and offers corrections separately. Review, Missing and Everything show one item at a time. Descriptions need Cloud work and a quality trial before launch.
   [Design](superpowers/specs/2026-12-31-a2736-translations-one-at-a-time-design.md)
   The box records which translations are out of date and with what old name (A2740); showing that on
   the Languages page and in the window, with Keep as it is, remains to build.

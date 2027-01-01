@@ -75,22 +75,18 @@ the wording on a set menu, **Course** for a course name, **Image** for the Image
 for Cancellations and discounts. To edit courses, you need **Change venue settings**. To edit
 reasons, you need **Manage discounts**. Find unnamed images by their file names
 and enter a name in the main language. The editor shows your main-language names beside the
-language you chose. Turn on **Show every language** to work on
-several languages together, and use **Jump to language** to bring another one into view.
+language you chose.
+Choose **Missing** to fill gaps or **Everything** to check existing names too.
+Use **Languages** to add another language alongside the main one.
 
 If a field is blank when you open the editor and shows a name in grey, leave it blank to use that
 name. Type the name to save it as a translation for that language. Clear a field to remove its saved translation.
-**Next** and **Previous** change pages while
-retaining your edits. **Show only edited** brings them together when you need to check them.
 
 Saved translations update the working menus that use those definitions. Check the menu preview
 and publish separately when you want its new text on the till. Saving translations keeps the
 existing publication and recorded order names unchanged.
 
-**Save changes** saves your staged fields together, including edits on other pages, up to 100
-fields per batch. A unit's name and abbreviation are separate fields. If you exceed the limit,
-use **Undo** beside an edited field to take it out of the batch. Closing a dialog with
-your own unsaved edits asks what to do with them.
+Choose **Save and next** before moving on. On the last item in **Everything**, choose **Save**.
 
 If a saved name or the language settings change while you work, compare **When opened**,
 **Current** and **Your draft**.

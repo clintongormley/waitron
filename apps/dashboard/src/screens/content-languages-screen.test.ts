@@ -25,6 +25,7 @@ function api(overrides: Record<string, unknown> = {}): DashboardApi {
   return {
     getContentLanguages: vi.fn().mockResolvedValue(CONFIG),
     getContentLanguageRules: vi.fn().mockResolvedValue(NO_RULES),
+    getContentTranslationReferences: vi.fn().mockResolvedValue([]),
     getContentTranslationGaps: vi.fn().mockResolvedValue([]),
     getContentSuggestions: vi.fn(async () => ({
       config: { defaultLanguage: "en", languages: ["en", "es", "fr", "ca"] },
@@ -510,6 +511,7 @@ it("opens fresh translation fields for a language just added", async () => {
       service: "not_connected" as const,
       cloudOrigin: null,
     })),
+    getContentTranslationReferences: vi.fn().mockResolvedValue([{ kind: "product", id: "cheese" }]),
     getContentTranslationTargets: vi.fn(
       async (query: TranslationQuery): Promise<TranslationItemPage> => ({
         config,
@@ -529,7 +531,7 @@ it("opens fresh translation fields for a language just added", async () => {
               language,
               field: "name",
               owners: { kind: "product", parentId: null },
-              text: null,
+              text: language === "ca" ? "Formatge" : null,
               inheritedText: null,
               effectiveText: null,
               defaultText: "Formatge",
@@ -558,16 +560,20 @@ it("opens fresh translation fields for a language just added", async () => {
   );
   const table = translations(el).shadowRoot!.querySelector("dashboard-content-translation-window")!;
   await table.updateComplete;
-  expect(translationModal(el).heading).toBe("Traducciones en francés");
-  expect(
-    translations(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
-      "[name=missing]",
-    )!.value,
-  ).toBe("fr");
-  expect(translations(el).shadowRoot!.querySelector("[name=jump]")).toBeNull();
-  expect(table.shadowRoot!.querySelector('wt-input[lang="ca"]')).toBeNull();
+  expect(translationModal(el).heading).toBe("Revisar traducciones");
+  expect(translations(el).shadowRoot!.querySelector("wt-combobox[multiple]")).toHaveProperty(
+    "values",
+    ["fr"],
+  );
+  expect(translations(el).shadowRoot!.querySelector("[name=show]")).toHaveProperty(
+    "value",
+    "missing",
+  );
+  expect(table.shadowRoot!.querySelector('wt-input[lang="ca"]')).toHaveProperty(
+    "value",
+    "Formatge",
+  );
   expect(table.shadowRoot!.querySelector('wt-input[lang="de"]')).toBeNull();
-  expect(table.shadowRoot!.textContent).toContain("Formatge");
   const field = table.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
     "[name=translation-product-cheese-fr-name]",
   );
@@ -575,62 +581,50 @@ it("opens fresh translation fields for a language just added", async () => {
   expect(field!.value).toBe("");
   expect(field!.getAttribute("lang")).toBe("fr");
   expect(table.shadowRoot!.textContent).toContain("STAFF Cheese");
-  expect(field!.placeholder).toBe("En blanco: se muestra en catalán");
+  expect(field!.inherited?.value).toBe("Formatge");
   translations(el)
-    .shadowRoot!.querySelector("[name=show-every-language]")!
-    .dispatchEvent(
-      new CustomEvent("wt-change", { detail: { checked: true }, bubbles: true, composed: true }),
-    );
+    .shadowRoot!.querySelector("wt-combobox[multiple]")!
+    .dispatchEvent(new CustomEvent("wt-change", { detail: { values: ["fr", "de"] } }));
   await vi.waitFor(() =>
-    expect(translations(el).shadowRoot!.querySelector("[name=jump]")).not.toBeNull(),
-  );
-  await vi.waitFor(() =>
-    expect(table.shadowRoot!.querySelector('wt-input[lang="ca"]')).not.toBeNull(),
+    expect(
+      translations(el)
+        .shadowRoot!.querySelector("dashboard-content-translation-window")
+        ?.shadowRoot?.querySelector('wt-input[lang="de"]'),
+    ).toBeTruthy(),
   );
 });
 
-it("opens only the clicked language's staged editor, keeping it closed until asked", async () => {
+it("starts the missing list only on demand and keeps its filters when empty", async () => {
   setLocale("es-ES");
   const client = api({
-    getContentTranslationTargets: vi.fn(async (query: TranslationQuery) => ({
-      config: CONFIG,
-      required: [],
-      configuration: "suggestion-config",
-      next: null,
-      rows: [],
-      total:
-        "missing" in query && query.missing.mode === "language" && query.missing.language === "de"
-          ? 0
-          : 1,
-    })),
     getContentTranslationGaps: vi.fn().mockResolvedValue([{ language: "en", count: 1 }]),
   });
   const el = await mount(client);
+  expect(client.getContentTranslationReferences).not.toHaveBeenCalled();
   expect(translations(el).open).toBe(false);
   expect(client.getContentTranslationTargets).not.toHaveBeenCalled();
   q(el, "[data-test=missing-translations-en]")!.click();
   await flush(el);
   await vi.waitFor(() =>
-    expect(client.getContentTranslationTargets).toHaveBeenCalledExactlyOnceWith({
-      languages: ["ca", "en"],
-      missing: { mode: "language", language: "en" },
+    expect(client.getContentTranslationReferences).toHaveBeenCalledExactlyOnceWith({
+      languages: ["en"],
+      show: "missing",
     }),
   );
   expect(translations(el).open).toBe(true);
   expect(translations(el).language).toBe("en");
-  expect(translationModal(el).heading).toBe("Traducciones en inglés");
-  expect(
-    translations(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
-      "[name=missing]",
-    )!.value,
-  ).toBe("en");
-  expect(translations(el).shadowRoot!.querySelector("[name=jump]")).toBeNull();
-  const show = translations(el).shadowRoot!.querySelector("[name=missing]")!;
-  show.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "de" } }));
+  expect(translationModal(el).heading).toBe("Revisar traducciones");
+  const languages = translations(el).shadowRoot!.querySelector("wt-combobox[multiple]")!;
+  expect(languages).toHaveProperty("values", ["en"]);
+  languages.dispatchEvent(new CustomEvent("wt-change", { detail: { values: ["de"] } }));
   await vi.waitFor(() =>
-    expect(translations(el).shadowRoot!.querySelector("[data-test=complete]")).not.toBeNull(),
+    expect(client.getContentTranslationReferences).toHaveBeenLastCalledWith({
+      languages: ["de"],
+      show: "missing",
+    }),
   );
-  expect(show.isConnected).toBe(true);
+  expect(translations(el).shadowRoot!.querySelector("[data-test=complete]")).not.toBeNull();
+  expect(languages.isConnected).toBe(true);
   translationModal(el).dispatchEvent(
     new CustomEvent("wt-close", { bubbles: true, composed: true }),
   );
@@ -645,14 +639,15 @@ it("opens All names when Edit all is pressed on a complete language", async () =
   const el = await mount(client);
   rowLink(el, "en").click();
   await vi.waitFor(() =>
-    expect(client.getContentTranslationTargets).toHaveBeenCalledWith(
-      expect.objectContaining({ missing: { mode: "all" } }),
-    ),
+    expect(client.getContentTranslationReferences).toHaveBeenCalledWith({
+      languages: ["en"],
+      show: "everything",
+    }),
   );
   expect(translations(el).language).toBe("en");
 });
 
-it("keeps unknown counts and offers only Close when the chosen language has become complete", async () => {
+it("keeps unknown counts and hides Save when the chosen language has become complete", async () => {
   const el = await mount(
     api({
       getContentTranslationGaps: vi.fn().mockResolvedValue([{ language: "en", count: 1 }]),
@@ -668,7 +663,10 @@ it("keeps unknown counts and offers only Close when the chosen language has beco
     expect(translations(el).shadowRoot!.querySelector("[data-test=complete]")).not.toBeNull(),
   );
   expect(translations(el).shadowRoot!.querySelector("[data-test=save]")).toBeNull();
-  expect(translations(el).shadowRoot!.querySelector("[name=missing]")).toBeNull();
+  expect(translations(el).shadowRoot!.querySelector("[name=show]")).toHaveProperty(
+    "value",
+    "missing",
+  );
   const closed = new Promise((resolve) =>
     translationModal(el).addEventListener("wt-close", resolve, { once: true }),
   );
@@ -693,16 +691,18 @@ it("reopens for another language without keeping the preceding language's fields
   rowLink(el, "de").click();
   await flush(el);
   expect(translations(el).language).toBe("de");
-  expect(translationModal(el).heading).toBe("Traducciones en alemán");
-  expect(
-    translations(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
-      "[name=missing]",
-    )!.value,
-  ).toBe("all");
-  expect(translations(el).shadowRoot!.querySelector("[name=jump]")).toBeNull();
-  expect(client.getContentTranslationTargets).toHaveBeenNthCalledWith(2, {
-    languages: ["ca", "de"],
-    missing: { mode: "all" },
+  expect(translationModal(el).heading).toBe("Revisar traducciones");
+  expect(translations(el).shadowRoot!.querySelector("wt-combobox[multiple]")).toHaveProperty(
+    "values",
+    ["de"],
+  );
+  expect(translations(el).shadowRoot!.querySelector("[name=show]")).toHaveProperty(
+    "value",
+    "everything",
+  );
+  expect(client.getContentTranslationReferences).toHaveBeenNthCalledWith(2, {
+    languages: ["de"],
+    show: "everything",
   });
 });
 
@@ -729,13 +729,15 @@ it("opens the chosen language's target read while completeness is still loading"
   await flush(el);
   expect(translations(el).open).toBe(true);
   expect(translations(el).language).toBe("de");
-  expect(translationModal(el).heading).toBe("Traducciones en alemán");
-  expect(
-    translations(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
-      "[name=missing]",
-    )!.value,
-  ).toBe("all");
-  expect(translations(el).shadowRoot!.querySelector("[name=jump]")).toBeNull();
+  expect(translationModal(el).heading).toBe("Revisar traducciones");
+  expect(translations(el).shadowRoot!.querySelector("wt-combobox[multiple]")).toHaveProperty(
+    "values",
+    ["de"],
+  );
+  expect(translations(el).shadowRoot!.querySelector("[name=show]")).toHaveProperty(
+    "value",
+    "everything",
+  );
 });
 
 it.each(["es-ES", "en-GB"])(
@@ -820,7 +822,7 @@ it("closes a saved editor before the report refresh fails, keeping the failure o
   expect(translationModal(el).open).toBe(false);
 });
 
-it("a real translation PUT closes once before a failing report refresh", async () => {
+it("last Save in Everything stays on the item through a failed count refresh", async () => {
   const cell: TranslationCell = {
     kind: "product",
     id: "dish",
@@ -846,6 +848,7 @@ it("a real translation PUT closes once before a failing report refresh", async (
     cells: [cell],
   };
   const client = api({
+    getContentTranslationReferences: vi.fn().mockResolvedValue([{ kind: "product", id: "dish" }]),
     saveContentTranslations: vi.fn(async () => ({
       saved: [{ ...cell, text: "Soup", effectiveText: "Soup", expected: "saved" }],
     })),
@@ -881,14 +884,14 @@ it("a real translation PUT closes once before a failing report refresh", async (
     );
   await form.updateComplete;
   vi.mocked(client.getContentTranslationGaps).mockRejectedValue(new Error("offline"));
-  const outcomes: boolean[] = [];
-  form.addEventListener("translations-saved", () => outcomes.push(form.open));
+  const reviewed = vi.fn();
+  form.addEventListener("translation-reviewed", reviewed);
   form.shadowRoot!.querySelector<HTMLElement>("[data-test=save]")!.click();
   await vi.waitFor(() => expect(q(el, "[data-test=gaps-error]")).not.toBeNull());
-  await vi.waitFor(() => expect(location.pathname).toBe("/translations"));
-  expect(outcomes).toEqual([false]);
-  expect(form.open).toBe(false);
-  expect(translationModal(el).open).toBe(false);
+  expect(location.pathname).toBe("/translations/language/ca");
+  expect(reviewed).toHaveBeenCalledOnce();
+  expect(form.open).toBe(true);
+  expect(translationModal(el).open).toBe(true);
   expect(client.saveContentTranslations).toHaveBeenCalledExactlyOnceWith({
     edits: [
       {
@@ -988,9 +991,9 @@ it("opens All names for the exact regional version from its row link", async () 
   expect(endLink?.getAttribute("href")).toBe("/translations/language/en-GB");
   await userEvent.click(endLink!);
   await vi.waitFor(() =>
-    expect(client.getContentTranslationTargets).toHaveBeenCalledWith({
-      languages: ["ca", "en-GB"],
-      missing: { mode: "all" },
+    expect(client.getContentTranslationReferences).toHaveBeenCalledWith({
+      languages: ["en-GB"],
+      show: "everything",
     }),
   );
   expect(translations(el).language).toBe("en-GB");
@@ -1033,9 +1036,9 @@ describe.each([1280, 390])("a language row at %i px", (width) => {
     await click();
     expect(opens).toHaveBeenCalledOnce();
     await vi.waitFor(() =>
-      expect(client.getContentTranslationTargets).toHaveBeenCalledExactlyOnceWith({
-        languages: ["ca", "en"],
-        missing: { mode: "all" },
+      expect(client.getContentTranslationReferences).toHaveBeenCalledExactlyOnceWith({
+        languages: ["en"],
+        show: "everything",
       }),
     );
     expect(translations(el).open).toBe(true);
@@ -1065,27 +1068,27 @@ describe.each([1280, 390])("a language row at %i px", (width) => {
     );
     await userEvent.click(missing);
     await vi.waitFor(() =>
-      expect(client.getContentTranslationTargets).toHaveBeenCalledExactlyOnceWith({
-        languages: ["ca", "de"],
-        missing: { mode: "language", language: "de" },
+      expect(client.getContentTranslationReferences).toHaveBeenCalledExactlyOnceWith({
+        languages: ["de"],
+        show: "missing",
       }),
     );
-    expect(translations(el).allNames).toBe(false);
+    expect(translations(el).initialShow).toBe("missing");
     expect(location.pathname).toBe("/translations/language/de/view/missing");
   });
 });
 
 it.each([
-  ["/translations/language/en", { mode: "all" }],
-  ["/translations/language/en/view/missing", { mode: "language", language: "en" }],
-])("opens a copied address %s and clears it on close", async (path, missing) => {
+  ["/translations/language/en", "everything"],
+  ["/translations/language/en/view/missing", "missing"],
+])("opens a copied address %s and clears it on close", async (path, show) => {
   history.replaceState(null, "", path);
   const client = api();
   const el = await mount(client);
   await vi.waitFor(() =>
-    expect(client.getContentTranslationTargets).toHaveBeenCalledExactlyOnceWith({
-      languages: ["ca", "en"],
-      missing,
+    expect(client.getContentTranslationReferences).toHaveBeenCalledExactlyOnceWith({
+      languages: ["en"],
+      show,
     }),
   );
   const modal = translationModal(el);

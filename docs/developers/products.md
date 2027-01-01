@@ -478,16 +478,15 @@ Media and Adjustments contribute their name queries, writers, permissions and ed
 the translation routes and worker. An image with no saved name uses its file name in the editor
 and waits for manual entry. An image name save advances its image revision.
 
-On Translations, choose a missing count to open the editor for that language, or Edit all to
-include names that already have text. The editor puts your main-language names alongside the
-chosen language. Save includes your edits and accepted fixes for that language across pages.
-With Show every language on, it includes your edits across languages too. In either view it
-accepts suggestions only in the editable fields shown on the page.
+On Translations, the missing count opens Missing, the suggestion count opens To review
+and the language row opens Everything. Each starts with the selected language and shows
+the main language alongside it. Use Languages, Show, Kind and Search to change the list.
+The last item in Everything has Save instead of Save and next.
 
 Review opens one item at a time. Save and next submits the visible languages together,
 dismissing suggestions you undid. Skip and the back arrow leave suggestions waiting.
 Corrections to customer names appear alongside other suggestions. The item name links
-to its editor. If a staff spelling note is all that remains, open the language editor
+to its editor. If a staff spelling note is all that remains, choose Everything
 to see it. The note alone does not put the item in Review.
 
 Accept all reads the offered names across suggestion pages. By default it fills blanks.
@@ -495,10 +494,9 @@ Separate switches include replacements and main-language corrections. Each check
 keeps an item together and sends up to 100 fields. If a later save fails, earlier saves stand.
 
 The Translations page reads count summaries through
-`GET /management-api/content-translation-gaps`. The editor reads up to 50 items and the viewed
-language fields through `GET /management-api/content-translations`. Retained edits refresh through
-`GET /management-api/content-translations/cells`. These reads replace the old language-in-the-path
-routes. One `PUT /management-api/content-translations` submits the selected fields together, each
+`GET /management-api/content-translation-gaps`. The editor reads one item at a time through
+`GET /management-api/content-translations` and uses `GET /management-api/content-translations/cells`
+for additional fields. One `PUT /management-api/content-translations` submits the selected fields together, each
 with its item, language, field and saved baseline. Clearing a saved value sends `text: null`;
 the editor omits unchanged fields. The route also accepts a name with its unchanged value and
 a `suggestionId` to dismiss that suggestion alongside other edits. A retry with that ID leaves
@@ -510,9 +508,6 @@ It returns the kind and ID of each permitted match in kind order, then by ID. Ch
 for gaps in those languages or `show=everything` for all matches. Repeat `language` for
 each selected language. You can also narrow the list by `kind` and `search`.
 
-The editor mounts at most 50 rows and the visible language window; Jump to language changes that
-window without dropping a personal draft. Show, Kind and search select rows separately from
-the language window. Next, Previous and Show edited preserve edits outside the current page.
 One batch admits at most 100 changed fields, with a unit name and abbreviation counted separately.
 The Save route bounds each raw non-null value at 4096 UTF-8 bytes before trimming; the editor
 sends trimmed values. The ordinary map validator trims before applying its normalized-value
