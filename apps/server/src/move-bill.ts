@@ -21,7 +21,7 @@ import { assertBillHasNoUnsent } from "./bill-unsent.js";
 import { refuseBillWithPayments } from "./bill-payment-rows.js";
 import { guardPathParty } from "./bill-actions.js";
 import { refuseLeftUnpaid } from "./bill-reopen-state.js";
-import { enqueueMovedSlips, workStillToCome } from "./kitchen-ticket-moves.js";
+import { enqueueMovedSlips } from "./kitchen-ticket-moves.js";
 import { readSentWork, type SentWork } from "./kitchen-ticket-paper.js";
 import { keepDraftPlaces } from "./draft-split-target.js";
 import { refuseTakenOff } from "./floor-today-table.js";
@@ -342,9 +342,8 @@ async function moveBillOnce(
       destination.kind === "counter" ? "refuse" : "keep",
       { keepWaiting: destination.kind !== "counter" },
     ));
-  const sent =
+  const before =
     fromDishSplit === undefined ? await readSentWork(tx, billId) : fromDishSplit.kitchenBefore;
-  const before = path.status === "settled" ? await workStillToCome(tx, sent) : sent;
 
   let result: MoveBillResult;
   let held: string[] = [];
@@ -650,7 +649,7 @@ export async function moveSettledBillToCounter(
     .where(eq(workingOrders.id, billId));
   if (bill?.status !== "settled" || bill.collectedAt !== null || bill.partyId === null)
     throw new AppError("management.request_invalid", { field: "billId" });
-  const before = await workStillToCome(tx, await readSentWork(tx, billId));
+  const before = await readSentWork(tx, billId);
   await inheritKitchenNote(tx, cfg, from, { workingOrderId: billId }, "copy");
   await leaveParty(tx, billId, "refuse");
   await tx.insert(billDepartures).values({ billId, partyId: bill.partyId });

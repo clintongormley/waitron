@@ -76,7 +76,7 @@ import {
 } from "./testing/party-venue.js";
 import { offerProducts, type ZoneOffers } from "./testing/zone-offers.js";
 import "./errors.js";
-import { openPartyTab } from "./testing/serve-line.js";
+import { openPartyTab, serveLine } from "./testing/serve-line.js";
 import {
   joinTables,
   combineParties,
@@ -603,6 +603,26 @@ async function activeStationId(tx: Transaction, name: string): Promise<string> {
 }
 
 describe("a MOVED slip per order per station", () => {
+  it("lists only the dish still to serve when the party moves tables", async () => {
+    const v = await setupPartyVenue(db);
+    const grill = await stationWithPrinter(v, "Grill", ["Burger", "Paella"]);
+    const { partyId, tabId } = await seat(v, await v.table("Table 11"));
+    const destination = await v.table("Table 12");
+    await order(v, tabId, "Burger");
+    await order(v, tabId, "Paella");
+    await inTx(v, (tx) => serveLine(tx, v.cfg, tabId, 1));
+    const before = (await printedBy(grill)).length;
+    const command = await commandFor(v, partyId);
+
+    await inTx(v, (tx) =>
+      moveGuests(tx, v.cfg, partyId, destination, { ...command, otherPartyId: null }),
+    );
+
+    expect((await slipsSince(grill, before)).map((slip) => slip.slice(3))).toEqual([
+      ["PAELLA × 1", ""],
+    ]);
+  });
+
   it("prints one slip for each order at each station, listing that order's dishes there", async () => {
     const v = await setupPartyVenue(db);
     const grill = await stationWithPrinter(v, "Grill", ["Burger", "Paella"]);
