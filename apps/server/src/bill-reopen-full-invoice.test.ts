@@ -5,7 +5,19 @@ import { describe, expect, it } from "vitest";
 import { listAdjustmentReasons } from "@waitron/adjustments";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { billReopenings, printJobs, sales, taxpayer, workingOrders } from "@waitron/db";
+import { insertA4Printer } from "@waitron/db/testing/printers.js";
+import { decodeTicket } from "./testing/decode-ticket.js";
+import { listInvoicePrinter } from "./testing/invoice-printer.js";
+import {
+  devices,
+  invoiceSeries,
+  printAgents,
+  billReopenings,
+  printJobs,
+  sales,
+  taxpayer,
+  workingOrders,
+} from "@waitron/db";
 import { saleId as brandSaleId } from "@waitron/shared";
 import { changeSinceLastClose } from "./bill-reopen-change.js";
 import { statusOf, inTx, seatedWith, send } from "./testing/bill-venue.js";
@@ -228,6 +240,56 @@ describe("the change since a full invoice was last closed", () => {
 });
 
 describe("Print on a reopened full invoice's deliveries", () => {
+  it("switches a restated invoice from A4 to paper with the restated number", async () => {
+    const { billId, invoiceId } = await fullInvoice();
+    const latest = await correct(invoiceId, "5.00", "live");
+    await expectReopenedAs(billId, latest);
+    const office = await inTx(venue, async (tx) => {
+      const [agent] = await tx
+        .insert(printAgents)
+        .values({ name: "Office", tokenHash: "scrypt$x" })
+        .returning();
+      const pagePrinterId = await insertA4Printer(tx, {
+        name: "Office",
+        host: "192.0.2.20",
+        resolutionDpi: 600,
+        agentId: agent!.id,
+      });
+      const [device] = await tx.select().from(devices).where(eq(devices.id, venue.deviceId));
+      await listInvoicePrinter(tx, {
+        profileId: device!.deviceProfileId,
+        pagePrinterId,
+        isDefault: true,
+      });
+      return pagePrinterId;
+    });
+    const url = `/api/sales/${billId}/deliveries`;
+    const queued = await send(venue.app, venue.cookie, "POST", url, {
+      medium: "print",
+      printerId: office,
+      requestKey: randomUUID(),
+    });
+    expect(queued.status, JSON.stringify(queued.json)).toBe(200);
+    const answer = await send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `${url}/${queued.json.id}/to-receipt`,
+      {
+        requestKey: randomUUID(),
+      },
+    );
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const [invoice] = await venue.db
+      .select({ code: invoiceSeries.code, number: sales.invoiceNumber })
+      .from(sales)
+      .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
+      .where(eq(sales.id, latest));
+    const jobs = await venue.db.select().from(printJobs).where(eq(printJobs.saleId, latest));
+    const paper = jobs.find((job) => job.kind === "document");
+    expect(decodeTicket(paper!.payload)).toContain(`${invoice!.code}/${invoice!.number}`);
+  });
+
   it("prints its latest version, then each correction by differences filed after it", async () => {
     const { billId, invoiceId } = await fullInvoice();
     await expectReopenedAs(billId, invoiceId);
