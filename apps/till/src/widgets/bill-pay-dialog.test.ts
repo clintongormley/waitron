@@ -5443,6 +5443,7 @@ describe("till-bill-pay-dialog: a payment that has its own ticket", () => {
   const givenBackRow = (givenBack: string) =>
     balanceOf({
       ...takenOffRow,
+      status: "placed",
       payments: [{ ...takenOffRow.payments[0]!, left: "30.00", givenBack }],
     });
 

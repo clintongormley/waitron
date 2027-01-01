@@ -9,7 +9,7 @@ import type {
 import type { TenderRefundAcknowledgment } from "../api/tender-refund-types.js";
 import type { TillApi } from "../api/client.js";
 import { fill, t } from "../i18n/t.js";
-import { moneyPlus, refundableOnReopened, type RefundSubmission } from "../state/bill-payment.js";
+import { moneyPlus, type RefundSubmission } from "../state/bill-payment.js";
 import { overpaidOf, refundNeed, type RefundRight } from "../state/bill-state.js";
 import { NO_WAY, UNSENT, documentOf } from "../state/close-paid-bill.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
@@ -58,15 +58,11 @@ export function billRefunding(
 export function refundReceiptOf(open: BillPaying, payment: BillPaymentView): string | undefined {
   const { hasTicket, saleId } = payment;
   const takenOff = payment.takenOffBy !== undefined;
-  // Only a reopened bill holds too much, and its payments' own receipts refuse a refund.
-  const reopened = takenOff && overpaidOf(open.balance) !== null;
-  const tipAlone =
-    takenOff &&
-    open.balance?.status === "open" &&
-    isZeroDecimal(decimal(refundableOnReopened(payment).applied));
+  // On a reopened bill the payments' own receipts refuse a refund. Only a reopened bill holds too much.
+  const reopened =
+    takenOff && (open.balance?.status === "open" || overpaidOf(open.balance) !== null);
   const own = open.printed === true ? takenOff : hasTicket === true;
-  if (saleId !== undefined && own && !reopened && !tipAlone)
-    return payment.fullInvoiceSaleId ?? saleId;
+  if (saleId !== undefined && own && !reopened) return payment.fullInvoiceSaleId ?? saleId;
 }
 
 /** What the refund's request says of the choice: the box acts only on a correction it files. */

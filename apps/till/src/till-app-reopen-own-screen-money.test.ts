@@ -5,7 +5,12 @@ import { banner, emit, flush, saleResult, till } from "../test/party-app-fixture
 import { liveReadFixture } from "../test/live-connection.js";
 import { deferred } from "../test/clock-app.js";
 import type { PendingDiscountView } from "@waitron/shared";
-import type { BillPaymentView, BillRefundResult, BillRefundView } from "./api/payments-api.js";
+import type {
+  BillBalance,
+  BillPaymentView,
+  BillRefundResult,
+  BillRefundView,
+} from "./api/payments-api.js";
 import type { TillApp } from "./till-app.js";
 import {
   CLOSE,
@@ -1336,6 +1341,44 @@ describe("a guest's own receipt with a tip, taken off the bill's receipt", () =>
       { appliedAmount: "0.00", tipAmount: "27.00" },
       {},
     ]);
+  });
+
+  const reopenedWith = async (own: Partial<BillPaymentView>, money: Partial<BillBalance> = {}) => {
+    const other = { ...paidCard([]), id: "pay-2", applied: "10.00" };
+    const payments = [{ ...paid, ...own }, other];
+    box.balance = { outstanding: "0.00", overpaid: "0.00", ...money, payments };
+    const { el } = await openFromBills();
+    press(el, "[data-view-payments]");
+    const buttons = () => [
+      ...(el
+        .shadowRoot!.querySelector("till-bill-pay-dialog")
+        ?.shadowRoot!.querySelectorAll<HTMLElement>("[data-payment-refund]") ?? []),
+    ];
+    await expect.poll(() => buttons().length).toBeGreaterThan(0);
+    return { el, buttons, offered: () => buttons().map((button) => button.ariaLabel) };
+  };
+
+  it.each<[string, Partial<BillPaymentView>]>([
+    ["once its tip has gone back", { tipLeft: "0.00" }],
+    ["when it had no tip", { tip: "0.00", tipLeft: "0.00" }],
+    [
+      "when it has its own full invoice and no tip",
+      { tip: "0.00", tipLeft: "0.00", fullInvoiceSaleId: "own-invoice" },
+    ],
+  ])("offers no Refund beside it %s, and still one beside the other payment", async (_, own) => {
+    const { offered } = await reopenedWith(own);
+    expect(offered()).toEqual(["Refund payment 2, €10.00"]);
+  });
+
+  it("offers what an overpaid reopened bill can give back of it, in the ordinary window", async () => {
+    const { el, buttons, offered } = await reopenedWith(
+      { tip: "0.00", tipLeft: "0.00", refundableWithoutOwing: "5.00" },
+      { total: "25.00", outstanding: "-5.00", overpaid: "5.00" },
+    );
+    expect(offered()).toEqual(["Refund payment 1, €5.00", "Refund payment 2, €5.00"]);
+    buttons()[0]!.click();
+    await expect.poll(() => window(el)?.payment?.id).toBe("pay-1");
+    expect(receipt(el)).toBeNull();
   });
 
   it("still opens the guest's own receipt for the whole payment on a printed bill not yet paid", () => {

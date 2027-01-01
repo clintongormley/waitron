@@ -8,7 +8,6 @@ import {
   compareDecimal,
   divideDecimal,
   decimal,
-  isZeroDecimal,
   subtractDecimal,
   sumDecimals,
   toScale,
@@ -405,13 +404,11 @@ export function refundableOf(payment: BillPaymentView): { applied: string; tip: 
   return leftOf(payment);
 }
 
-/** {@link refundableOf} on a reopened bill not overpaid: only the tip, when the payment has one and
- * the bill's receipt took the payment's own receipt off. */
+/** {@link refundableOf} on a reopened bill not overpaid: only the tip, when the bill's receipt took
+ * the payment's own receipt off. */
 export function refundableOnReopened(payment: BillPaymentView): ReturnType<typeof leftOf> {
   const left = refundableOf(payment);
-  return payment.takenOffBy && !isZeroDecimal(decimal(left.tip))
-    ? { ...left, applied: "0.00" }
-    : left;
+  return payment.takenOffBy ? { ...left, applied: "0.00" } : left;
 }
 
 /** The window gives back only an issued bill's excess; a cancelled one waiting for its money gives
