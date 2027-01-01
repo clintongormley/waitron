@@ -8,7 +8,7 @@ code. The first two faults would go with it."), the answer was **"Yes"**.
 
 Three readers read `packages/menu` in full at ebf27da510, after A2734 and A2735 landed, looking for
 functions that do the same job. This removes the copies that give the same answers, the exported
-functions only tests use, and two small faults found on the way. Apart from those two faults nobody
+functions only tests use, and three small faults found on the way. Apart from those three faults nobody
 sees a difference.
 
 Every finding has its files, lines, known differences and risks in
@@ -24,7 +24,7 @@ differ, saying so in the pull request.
 
 - Small: one group below, split further if it grows. Each stands on its own.
 - Existing assertions stay as they are. A test may change how it sets up or which function it calls,
-  never what it expects. The two faults are the exception, each with a failing test first.
+  never what it expects. The three faults are the exception, each with a failing test first.
 - A merge that needs a flag or an option for each caller is not worth it. Leave those copies.
 - Say the product lines before and after.
 - A change to a read on the sale path says so in a line starting `Sale-path read changed:`.
@@ -94,14 +94,28 @@ ignored empty keys, as the walks do. If anything is caught only by a walk, share
 
 Leave the copies in `packages/fiscal-verifactu` alone.
 
+## 5. The accountant's list splits VAT with its own copy of the sum
+
+`refundVatShares` (`apps/server/src/accountant-export.ts:149`) rounds the VAT and takes the base as what is
+left. Invoices, and every other place that splits a price, round the base first. The two disagree when
+the amount lands on exactly half a cent: one amount in 26 at 4%, and never at 10% or 21%. Refunding
+10.53 at 4% gives 10.12 + 0.41 in the list and 10.13 + 0.40 on an invoice.
+
+**Fix: call `splitGross` from `@waitron/menu`, which the server already uses.** Replace the three lines that
+work out `tax` and the base, correct the comment above, and add the 10.53 case as the failing test. Tried
+on 2027-01-01. Nothing filed changes: the list only reports. Owner, the same day: "If you're reusing the same
+code, it should all work."
+
+This one goes first: it is small and a person could notice it.
+
 ## Not included
 
-- Anything that decides or files VAT: `baseFromGross` and its copies, and the takeaway rate writers,
+- Anything that decides or files VAT: moving `baseFromGross` to `@waitron/shared` so that `packages/core`
+  can drop its two copies, which give the same answer, and the takeaway rate writers,
   `setTakeawayVatRate` among them. Tax code comes last, and only with the owner's approval.
-- The accountant list's one-cent difference at 4%: question Q75 for the adviser.
 - The older `POST /management-api/products` request, which no screen in the code calls. Removing it is a
   question for the owner.
-- Copies that disagree (marked DIFFERS) other than the two faults, and the copies of canonical JSON, whose
+- Copies that disagree (marked DIFFERS) other than the three faults, and the copies of canonical JSON, whose
   text is hashed and stored.
 
 ## When it is done
