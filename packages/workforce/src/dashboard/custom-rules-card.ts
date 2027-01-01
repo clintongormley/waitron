@@ -112,7 +112,7 @@ export function contractChange(
   const previous = terms[terms.indexOf(row) - 1];
   const rules = (term: Terms) => {
     const profile = profiles.find((p) => p.id === term.profileId);
-    const base = profile && inForce(profile.versions, term.startsOn)?.figures;
+    const base = profile && inForce(profile.versions, row.startsOn)?.figures;
     return { ...(base ?? NEUTRAL_WORK_RULES.profileStart), ...term.differences };
   };
   const changes = previous && changedRules(rules(previous), rules(row));

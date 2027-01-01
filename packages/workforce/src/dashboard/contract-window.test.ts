@@ -747,14 +747,19 @@ it("keeps the typed hours, unsaved, after Cancel on the date they apply from", a
   expect(request).not.toHaveBeenCalled();
 });
 
-it("names the old and new stretch when only a custom rule changes", async () => {
+it("shows the changed stretch but leaves an intervening rest change in the profile", async () => {
   const terms = [first, planned].map((row, i) => ({
     ...row,
     minutesPerWeek: 2400,
     differences: { maxStretchMinutes: i ? 420 : 360 },
   }));
-  const { root } = await show([{ ...original, terms }]);
-  expect(root.querySelector("wt-menu-row")!.description).toContain(
-    "Most hours in one stretch: 6 h → 7 h",
+  const { root, data, el } = await show([{ ...original, terms }]);
+  const versions = data.profiles[0]!.versions;
+  const figures = { ...versions[0]!.figures, minRestMinutes: 660 };
+  versions.push({ id: "rest", startsOn: "2026-01-15", figures });
+  el.requestUpdate();
+  await el.updateComplete;
+  expect(root.querySelector("wt-menu-row")!.description).toBe(
+    "40 h · Floor\nMost hours in one stretch: 6 h → 7 h",
   );
 });
