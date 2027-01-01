@@ -221,7 +221,9 @@ it("names the unknown holiday year beside the current allowance in the accountan
     { method: "POST", headers: { cookie } },
   );
   const sheet = sheetNamed(unzipSync(new Uint8Array(await response.arrayBuffer())), "Payroll");
-  expect(worksheetRows(sheet!)[1]![13]).toBe("30 · Days left of 2026 not known");
+  const rows = worksheetRows(sheet!);
+  expect(rows[0]![14]).toBe("Holidays left");
+  expect(rows[1]![14]).toBe("30 · Days left of 2026 not known");
 });
 
 it("includes each month touched by the accountant range only for a Totals reader", async () => {

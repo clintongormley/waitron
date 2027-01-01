@@ -21,6 +21,7 @@ import {
   type Run as ContractRun,
 } from "./contract-hours.js";
 import type { ContractHours } from "./contract-hours.js";
+import { combineChanges, payrollAdjustments } from "./hours-totals-payroll.js";
 import { hoursDifferences } from "./hours-differences.js";
 import { difference, hoursOwed, payrollMonth, totalHours } from "./hours-owed.js";
 import type { GivenMonth, HoursOwed, OwedMonth } from "./hours-owed.js";
@@ -321,19 +322,6 @@ function runMonth(
   };
 }
 
-type Changes = NonNullable<RunTotals["payrollChanges"]>;
-
-function combineChanges(lines: Changes): Changes {
-  return [...new Set(lines.map((line) => line.month))].sort().flatMap((month) =>
-    [true, false].flatMap((partTime) => {
-      const minutes = sum(lines, (row) =>
-        row.month === month && !!row.partTime === partTime ? row.minutes : 0,
-      );
-      return minutes ? [{ month, minutes, ...(partTime && { partTime: true as const }) }] : [];
-    }),
-  );
-}
-
 function runPayroll(
   {
     closedAt,
@@ -356,7 +344,7 @@ function runPayroll(
   }
   const isClosed = (other: string) => closedAt.has(other);
   const carry = closing || month === oldestOpen;
-  const carried: Changes = [];
+  const carried: NonNullable<RunTotals["payrollChanges"]> = [];
   const { start, end } = periodOf(month);
   const parts = run.contracts.map(({ employmentId, startDate, endDate }) => {
     const own = (row: { employmentId: string }) => row.employmentId === employmentId;
@@ -380,22 +368,8 @@ function runPayroll(
       });
     }
     if (carry) {
-      const lines: Changes = [];
-      for (const row of earned)
-        if (row.month !== month && isClosed(row.month))
-          lines.push({
-            month: row.month,
-            minutes: row.minutes,
-            ...(!row.fullTime && { partTime: true }),
-          });
-      for (const row of given) {
-        lines.push(
-          { month: row.month, minutes: -row.extra.partTimeMinutes, partTime: true },
-          { month: row.month, minutes: -row.extra.fullTimeMinutes },
-        );
-      }
-      for (const row of sources?.filter(own) ?? []) lines.push({ ...row, minutes: -row.minutes });
-      for (const change of combineChanges(lines)) {
+      const prior = sources?.filter(own) ?? [];
+      for (const change of payrollAdjustments(month, isClosed, earned, given, prior)) {
         closing?.sources.push({ employmentId, ...change });
         carried.push(change);
       }
