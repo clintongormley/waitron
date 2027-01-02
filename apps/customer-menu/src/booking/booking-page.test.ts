@@ -70,6 +70,7 @@ function viewport(width: number, height: number) {
   onTestFinished(() => page.viewport(...original));
   return page.viewport(width, height);
 }
+const shownMonth = (root: HTMLElement) => root.querySelector(".booking-month strong")?.textContent;
 function press(root: HTMLElement, name: string) {
   const button = [...root.querySelectorAll<HTMLElement>("button,wt-choice-tile,wt-button")].find(
     (b) =>
@@ -234,11 +235,14 @@ it("puts the month in place of times on a phone and beside them on desktop", asy
   await expect.poll(() => root.textContent).toContain("Dinner");
   press(root, "More…");
   expect.soft(document.activeElement?.textContent).toBe("January 2027");
+  expect.soft(document.activeElement?.getAttribute("aria-live")).toBe("polite");
   const column = root.querySelector<HTMLElement>(".month-open")!;
   expect(column.getBoundingClientRect().width).toBe(0);
   expect(root.scrollWidth).toBeLessThanOrEqual(390);
+  await root.querySelector<HTMLElementTagNameMap["wt-button"]>(".booking-month wt-button")!
+    .updateComplete;
   expect
-    .soft(root.querySelector(".booking-month button")!.getBoundingClientRect().width)
+    .soft(root.querySelector(".booking-month wt-button")!.getBoundingClientRect().width)
     .toBeGreaterThanOrEqual(44);
   root.querySelector<HTMLElement>('.booking-calendar [label="9"]')!.click();
   await new Promise((resolve) => requestAnimationFrame(resolve));
@@ -262,6 +266,7 @@ import { menuAppearances } from "../../test/published-menu.js";
 import { prepareMenuAppearance } from "../customer-menu-appearance.js";
 import { WAITRON_DEFAULTS } from "@waitron/ui-core/theme/waitron";
 import { contrastRatio } from "@waitron/ui-core/theme";
+import { loadPhoneFont, PHONE_FONT } from "@waitron/ui/src/test-helpers.js";
 it.each(["dark", "light"] as const)(
   "keeps selected choices readable on the venue's %s page",
   async (theme) => {
@@ -328,6 +333,34 @@ it.each(["dark", "light"] as const)(
     expect(
       contrastRatio(hex(error.color), menuAppearances[theme].pageColor),
     ).toBeGreaterThanOrEqual(4.5);
+  },
+);
+it.each(["dark", "light"] as const)(
+  "draws the month bar's buttons like the day tiles and Call in the accent on a %s page",
+  async (theme) => {
+    await viewport(1280, 900);
+    const appearance = prepareMenuAppearance(WAITRON_DEFAULTS, menuAppearances[theme]);
+    const root = open({ front: { ...front, appearance } }, (url) => {
+      if (url.pathname.includes("/place/")) return { ...place, state: "paused" };
+      if (url.pathname.includes("/days/")) return { "2027-01-10": "open", "2027-01-12": "open" };
+      return [{ ...time, businessDay: "2027-01-10", date: "2027-01-10" }];
+    });
+    await expect.poll(() => root.textContent).toContain("Dinner");
+    const paint = (selector: string) => {
+      const { color, borderTopColor } = getComputedStyle(
+        root.querySelector(selector)!.shadowRoot!.querySelector("button,a")!,
+      );
+      return { color, border: borderTopColor };
+    };
+    const day = paint(".booking-calendar wt-choice-tile:not([disabled], [selected])");
+    for (const step of ["previous", "next", "today"])
+      expect.soft(paint(`.booking-month [data-step="${step}"]`), step).toEqual(day);
+    const probe = document.createElement("i");
+    probe.style.color = "var(--wt-color-primary-text)";
+    root.querySelector(".menu-front")!.append(probe);
+    const accent = getComputedStyle(probe).color;
+    expect(accent).not.toBe(day.color);
+    expect(paint("[href^='tel:']")).toEqual({ color: accent, border: accent });
   },
 );
 it("keeps Call at the bottom of a short phone page when online booking is off", async () => {
@@ -498,7 +531,7 @@ it("shows the calendar and times without a scheduled release", async () => {
     return [time];
   });
   await expect.poll(() => root.textContent).toContain("Dinner");
-  expect(root.textContent).toContain("January 2027");
+  expect(shownMonth(root)).toContain("January 2027");
 });
 it("opens the month beside times on a wide screen and keeps it after a choice", async () => {
   await viewport(1280, 900);
@@ -508,14 +541,14 @@ it("opens the month beside times on a wide screen and keeps it after a choice", 
     return [time];
   });
   await expect.poll(() => root.textContent).toContain("Dinner");
-  expect(root.textContent).toContain("January 2027");
+  expect(shownMonth(root)).toContain("January 2027");
   expect(root.querySelector("article")?.lang).toBe("en");
   press(root, "›");
-  await expect.poll(() => root.textContent).toContain("February 2027");
+  await expect.poll(() => shownMonth(root)).toContain("February 2027");
   press(root, "Terrace");
-  expect(root.textContent).toContain("February 2027");
+  expect(shownMonth(root)).toContain("February 2027");
   press(root, "Today");
-  expect(root.textContent).toContain("January 2027");
+  expect(shownMonth(root)).toContain("January 2027");
   press(root, "10");
   await expect.poll(() => root.textContent).toContain("Dinner");
   expect(root.querySelector(".booking-calendar [selected]")?.getAttribute("label")).toContain("10");
@@ -569,12 +602,14 @@ it.each([390, 1280])("reads only new dates past a full month at %i", async (widt
   await expect.poll(() => root.querySelector(".booking-days,.booking-calendar")).toBeTruthy();
   await expect.poll(() => root.textContent).toContain("Dinner");
   if (width === 390) press(root, "More…");
-  expect(root.textContent).toContain("February 2027");
+  expect(shownMonth(root)).toContain("February 2027");
   expect(root.querySelector(".booking-calendar [selected]")?.getAttribute("label")).toBe("20");
   press(root, "‹");
-  expect(root.textContent).toContain("January 2027");
+  expect(shownMonth(root)).toContain("January 2027");
   const arrow = () =>
-    root.querySelector(".booking-month strong + button")!.getBoundingClientRect().left;
+    root.querySelector('.booking-month [data-step="next"]')!.getBoundingClientRect().left;
+  await root.querySelector<HTMLElementTagNameMap["wt-button"]>('.booking-month [data-step="next"]')!
+    .updateComplete;
   const january = arrow();
   press(root, "›");
   await expect.poll(() => root.querySelector('[label="20"]:not([disabled])')).toBeTruthy();
@@ -585,6 +620,64 @@ it.each([390, 1280])("reads only new dates past a full month at %i", async (widt
   await expect.poll(() => root.textContent).toContain("Dinner");
   expect(reads).toEqual(["2027-01-09/2027-02-08", "2027-02-09/2027-02-28"]);
 });
+
+it.each(
+  [360, 390, 840, 1280].flatMap((width) =>
+    (["light", "dark"] as const).map((theme) => [width, theme] as const),
+  ),
+)(
+  "keeps the next arrow still and the name whole in Spanish at %i on a %s page",
+  async (width, theme) => {
+    await viewport(width, 844);
+    const appearance = prepareMenuAppearance(WAITRON_DEFAULTS, menuAppearances[theme]);
+    const root = open({ front: { ...front, language: "es", appearance } }, (url) => {
+      if (url.pathname.includes("/place/")) return { ...place, furthest: "2027-09-30" };
+      if (url.pathname.includes("/days/")) return { [url.searchParams.get("from")!]: "open" };
+      return [time];
+    });
+    await expect.poll(() => root.textContent).toContain("Dinner");
+    if (width < 840) press(root, guestMenuWords("es", "en").text.more!);
+    await document.fonts.ready;
+    const name = () => root.querySelector<HTMLElement>(".booking-month strong")!;
+    const arrows = new Map<string, string>();
+    for (const month of [
+      "Enero",
+      "Febrero",
+      "Marzo",
+      "Abril",
+      "Mayo",
+      "Junio",
+      "Julio",
+      "Agosto",
+      "Septiembre",
+    ]) {
+      await expect.poll(() => name().textContent).toBe(`${month} de 2027`);
+      const { left, top } = root
+        .querySelector('.booking-month [data-step="next"]')!
+        .getBoundingClientRect();
+      arrows.set(month, `${left}, ${top}`);
+      expect(name().scrollWidth).toBeLessThanOrEqual(name().clientWidth);
+      if (month !== "Septiembre") press(root, "›");
+    }
+    expect(new Set(arrows.values()).size, JSON.stringify([...arrows])).toBe(1);
+    expect(root.scrollWidth).toBeLessThanOrEqual(width);
+    const bar = root.querySelector(".booking-month")!;
+    expect(bar.lastElementChild!.getBoundingClientRect().right).toBeLessThanOrEqual(
+      bar.getBoundingClientRect().right,
+    );
+    const face = await loadPhoneFont();
+    onTestFinished(() => void document.fonts.delete(face));
+    root
+      .querySelector<HTMLElement>(".menu-front")!
+      .style.setProperty("--wt-font-family", PHONE_FONT);
+    expect(getComputedStyle(name()).fontFamily).toBe(PHONE_FONT);
+    // Georgia, the dark page's typeface on a Mac, draws September 8 px wider than this font.
+    name().style.paddingInline = "4px";
+    const range = document.createRange();
+    range.selectNodeContents(name());
+    expect(new Set([...range.getClientRects()].map(({ top }) => top)).size).toBe(1);
+  },
+);
 
 it("opens the first free month and keeps 5 February when four guests come", async () => {
   await viewport(1280, 900);
@@ -598,7 +691,7 @@ it("opens the first free month and keeps 5 February when four guests come", asyn
     return [{ ...time, businessDay: date, date }];
   });
   await expect.poll(() => root.textContent).toContain("Dinner");
-  expect(root.textContent).toContain("February 2027");
+  expect(shownMonth(root)).toContain("February 2027");
   expect(root.querySelector('.booking-calendar [label="28"]:not([disabled])')).toBeTruthy();
   root.querySelector<HTMLElement>('.booking-calendar [label="5"]')!.click();
   await expect.poll(() => root.textContent).toContain("Dinner");
@@ -639,15 +732,15 @@ it.each([390, 1280])("keeps times and retries a failed calendar turn at %i", asy
   }
   for (let attempt = 0; attempt < 2; attempt++) {
     fail();
-    await expect.poll(() => root.querySelector("wt-button")).toBeTruthy();
-    const retry = root.querySelector<HTMLElement>("wt-button")!;
+    await expect.poll(() => root.querySelector(".book-retry wt-button")).toBeTruthy();
+    const retry = root.querySelector<HTMLElement>(".book-retry wt-button")!;
     expect.soft(retry.getBoundingClientRect().width).toBeGreaterThan(0);
     expect.soft(root.textContent).toContain("Dinner");
     expect.soft(document.activeElement === retry).toBe(true);
     expect.soft(root.querySelector("[href^=tel]")?.checkVisibility()).toBe(true);
     retry.click();
   }
-  await expect.poll(() => root.textContent).toContain("February 2027");
+  await expect.poll(() => shownMonth(root)).toContain("February 2027");
   expect(document.activeElement?.textContent).toBe("February 2027");
   expect(getComputedStyle(document.activeElement!).outlineStyle).toBe("none");
   expect(root.textContent).toContain("Dinner");
@@ -670,7 +763,7 @@ it("offers the nearest terrace dates around 20 February", async () => {
   await expect.poll(() => root.textContent).toContain("Dinner");
   if (!root.querySelector(".booking-calendar")) press(root, "More…");
   press(root, "›");
-  await expect.poll(() => root.textContent).toContain("February 2027");
+  await expect.poll(() => shownMonth(root)).toContain("February 2027");
   press(root, "20");
   await expect.poll(() => root.textContent).toContain("Dinner");
   press(root, "Terrace");
@@ -692,10 +785,10 @@ it.each([390, 1280])("never restores old times on a failed party change at %i", 
   if (width === 390) press(root, "More…");
   expect.soft(root.querySelector("[role=alert]")!.getBoundingClientRect().width).toBeGreaterThan(0);
   expect
-    .soft(root.querySelector<HTMLButtonElement>(".booking-month strong + button")!.disabled)
+    .soft(root.querySelector<HTMLButtonElement>('.booking-month [data-step="next"]')!.disabled)
     .toBe(true);
   expect.soft(root.querySelector("[href^='tel:']")?.checkVisibility()).toBe(true);
-  const retry = root.querySelector("wt-button:not([href])")!.getBoundingClientRect();
+  const retry = root.querySelector(".book-retry wt-button:not([href])")!.getBoundingClientRect();
   const call = root.querySelector("[href^=tel]")!.getBoundingClientRect();
   if (width === 390) {
     expect(call.top - retry.bottom).toBeGreaterThanOrEqual(8);
@@ -732,9 +825,9 @@ it("lets a guest retry when the next month never answers", async () => {
       }),
   );
   press(root, "›");
-  await expect.poll(() => root.querySelector("wt-button")).toBeTruthy();
-  root.querySelector<HTMLElement>("wt-button")!.click();
-  await expect.poll(() => root.textContent).toContain("February 2027");
+  await expect.poll(() => root.querySelector(".book-retry wt-button")).toBeTruthy();
+  root.querySelector<HTMLElement>(".book-retry wt-button")!.click();
+  await expect.poll(() => shownMonth(root)).toContain("February 2027");
 });
 
 it("finds February when January starts with 31 full days", async () => {

@@ -6,7 +6,23 @@ import {
   formatWeekday,
 } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-choice-tile.js";
+import { periodStepper, periodStepperStyles } from "@waitron/ui/src/period-stepper.js";
 import { html } from "lit";
+
+let titles = { key: "", list: [] as string[] };
+
+// periodStepper redraws its hidden titles whenever the array changes.
+function monthTitles(today: string, furthest: string, locale: string): readonly string[] {
+  const key = [today.slice(0, 7), furthest.slice(0, 7), locale].join();
+  if (titles.key !== key) {
+    const list = [];
+    const last = furthest.slice(0, 7);
+    for (let m = today.slice(0, 7); m <= last; m = addDay(m + "-01", 31).slice(0, 7))
+      list.push(formatMonthTitle(m, locale));
+    titles = { key, list };
+  }
+  return titles.list;
+}
 
 export function bookingDays(options: {
   locale: string;
@@ -54,27 +70,24 @@ export function bookingDays(options: {
   const days = [];
   for (let day = first; day.startsWith(month); day = addDay(day, 1))
     days.push(dayButton(day, formatDayNumber(day, locale)));
-  return html`<div class="booking-month">
-      <button
-        type="button"
-        aria-label=${words.previous}
-        ?disabled=${month <= today.slice(0, 7)}
-        @click=${() => show(previous)}
-      >
-        ‹
-      </button>
-      <strong tabindex="-1">${formatMonthTitle(month, locale)}</strong>
-      <button
-        type="button"
-        aria-label=${words.next}
-        ?disabled=${options.locked || next > options.furthest.slice(0, 7)}
-        @click=${() => show(next)}
-      >
-        ›
-      </button>
-      <button type="button" ?disabled=${!available.includes(today)} @click=${() => choose(today)}>
-        ${words.today}
-      </button>
+  return html`<style>
+      ${periodStepperStyles.cssText}
+    </style>
+    <div class="booking-month">
+      ${periodStepper({
+        title: html`<strong tabindex="-1" aria-live="polite"
+          >${formatMonthTitle(month, locale)}</strong
+        >`,
+        candidates: monthTitles(today, options.furthest, locale),
+        previousLabel: words.previous,
+        nextLabel: words.next,
+        previousDisabled: month <= today.slice(0, 7),
+        nextDisabled: options.locked || next > options.furthest.slice(0, 7),
+        onStep: (by) => show(by < 0 ? previous : next),
+        todayLabel: words.today,
+        todayDisabled: !available.includes(today),
+        onToday: () => choose(today),
+      })}
     </div>
     <div class="booking-calendar">
       ${Array.from({ length: 7 }, (_, i) => html`<span>${formatWeekday(addDay(monday, i), locale, "narrow")}</span>`)}

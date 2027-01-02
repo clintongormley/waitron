@@ -171,7 +171,7 @@ body {
   margin-block-end: 0;
 }
 .cancel-actions wt-button[variant="secondary"],
-.booking wt-button[variant="secondary"] {
+.booking wt-button[variant="secondary"]:not([data-step]) {
   --wt-action-text: var(--wt-color-primary-text);
   --wt-action-border-color: var(--wt-color-primary-text);
 }
@@ -441,21 +441,9 @@ body {
   color: var(--wt-color-text-muted);
   font-size: var(--wt-font-size-sm);
 }
-.booking :is(.booking-month, .booking-calendar) button {
-  min-height: var(--wt-tap-min);
-}
-.booking button:disabled {
-  font-weight: 400;
-  cursor: default;
-  color: var(--wt-color-text-muted);
-  background: none;
-  border-color: transparent;
-}
-.booking .booking-month button:disabled {
-  border-color: var(--wt-color-border);
-}
 .booking-month {
   flex-wrap: wrap;
+  --wt-button-padding-inline: var(--wt-space-2);
 }
 .booking-month,
 .booking footer {
@@ -463,18 +451,16 @@ body {
   gap: var(--wt-space-2);
   align-items: center;
 }
-.booking .booking-month button {
-  padding-inline: var(--wt-space-3);
-  min-inline-size: var(--wt-tap-min);
-}
-.booking-month strong {
-  flex: 0 1 14ch;
-  text-align: center;
+.booking-month .fixed-title {
+  --wt-period-title-font-size: var(--wt-font-size-md);
+  flex: 1 1 10ch;
+  max-inline-size: max-content;
+  line-height: 1.2;
 }
 .booking-month strong:focus-visible {
   outline: none;
 }
-.booking-month :last-child {
+.booking-month > :last-child {
   margin-inline-start: auto;
 }
 .booking .sitting {

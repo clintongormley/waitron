@@ -292,7 +292,7 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
         }
         if (failed) {
           const retry =
-            main.querySelector<HTMLElementTagNameMap["wt-button"]>("wt-button:not([href])");
+            main.querySelector<HTMLElementTagNameMap["wt-button"]>(".book-retry wt-button");
           await retry?.updateComplete;
           if (version === revision) retry?.focus();
         }
