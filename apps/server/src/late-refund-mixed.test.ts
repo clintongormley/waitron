@@ -722,9 +722,10 @@ it("works out a reopened bill's money only for a Bills list whose zones show it"
 /** The card payment the receipt `id` lists when opened, and the paper Print again prints. */
 async function copyOf(id: string) {
   const { app, cookie, db } = at.venue;
-  const path = `/api/transactions/${id}`;
-  const shown = await send(app, cookie, "GET", `${path}/receipt`);
-  expect(await send(app, cookie, "POST", `${path}/reprint`, {})).toMatchObject({ status: 200 });
+  const shown = await send(app, cookie, "GET", `/api/transactions/${id}/receipt`);
+  expect(await send(app, cookie, "POST", `/api/sales/${id}/reprint`, {})).toMatchObject({
+    status: 200,
+  });
   const { payload } = db
     .select()
     .from(printJobs)
