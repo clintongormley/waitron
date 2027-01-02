@@ -43,7 +43,7 @@ Table ordering needs menu, dish choices, basket, submission and status, alongsid
 waiter/bill/payment actions. Collection needs collection choices, basket, checkout and pickup status.
 Tab credentials, guest permissions, payment providers/timing and fiscal recording remain undecided.
 [A508/A509](../../backlog/till.md#a508-a-tables-qr-code-order-call-a-waiter-ask-for-the-bill-or-pay),
-[payment decisions](../../backlog/payments.md#a-guest-paying-from-their-own-phone) and
+[payment decisions](../../backlog/payments.md#decisions-and-deliberate-limits) and
 [A951's current successor](../../backlog/replication-cloud.md#a951-the-boxs-lasting-tunnel-and-public-certificate-client)
 still govern that work. A951-S staff access does not supply a customer entrance.
 

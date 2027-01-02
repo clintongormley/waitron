@@ -181,23 +181,6 @@ drawer is switched on, its QR was read in the till, and the print queue held a d
 job for it. Still to check: a reader's label, on a second printer; and a table's QR label on 58 mm and
 80 mm paper, read with a phone, and on a printer without a cutter (A2452).
 
-## A guest paying from their own phone
-
-(owner idea 2026-09-18, parked — the surface it needs does
-not exist). The waiter hands a greeted table a QR code standing for its newly opened tab; the diner
-scans it, reads the menu, orders, watches what has been served and what is still coming, and settles
-at the end. Two owner decisions were taken while pricing it: **the diner's phone reaches us over the
-PUBLIC INTERNET** through the venue's cloud instance, not the restaurant's wifi — which is what lets
-a provider call back to say the money arrived; and **Waitron runs SEVERAL payment providers at
-once**, routing each payment method and channel to whichever is cheapest for that cell, so this is
-never a single-vendor choice. The owner's worked example: Mollie for Bizum, SumUp for card-present,
-the online card case still open. Costs of doing that, to weigh rather than wish away: one merchant
-account and one settlement reconciliation per provider, and one adapter each to write and keep
-working. Prices and receipts:
-[2026-09-18-online-payment-providers-bizum.md](../research/2026-09-18-online-payment-providers-bizum.md).
-This is now the payment part of [A508](till.md#a508-a-tables-qr-code-order-call-a-waiter-ask-for-the-bill-or-pay);
-the ordering surface is A508 and [A509](till.md#a509-online-ordering-for-collection-at-the-counter).
-
 ## Check how real Stripe answers a reader id from another Stripe account
 
 The add-reader route answers `reader.reference_unknown` when Stripe's library throws
@@ -248,6 +231,10 @@ Remaining Stripe qualification and maintenance.
   [A796 design §6](../superpowers/specs/2026-10-19-a796-handheld-payments-design.md#6-tap-to-pay)).
 
 ## Decisions and deliberate limits
+
+- **Several payment providers at once (owner, 2026-09-18).** Each payment method and channel goes to
+  whichever provider is cheapest for it. Each provider costs a merchant account, a settlement
+  reconciliation and an adapter. [Prices](../research/2026-09-18-online-payment-providers-bizum.md).
 
 ### A793 — tips: who a tip belongs to, how it is shared out, and what payroll gets
 
