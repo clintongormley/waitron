@@ -226,8 +226,6 @@ export function mountBoxJoinApi(
       const { hello, at, signature } = parseHello(body);
       const address = listedSource(c, hello.addresses);
       if (!verifyJoinHello(hello, at, signature, hello.newPublicKey)) throw invalid();
-      const limited = requests.admitHello(address);
-      if (limited !== null) throw full(limited);
       const mainAt = now();
       if (Math.abs(mainAt - at) >= MAX_CLOCK_GAP_MS)
         throw new AppError("mirror.clocks_apart", {
@@ -250,7 +248,6 @@ export function mountBoxJoinApi(
         main,
         at: new Date(at).toISOString(),
       });
-      if ("refused" in answer) throw full(answer);
       return c.json({
         requestId: answer.requestId,
         mainNodeId: main.nodeId,

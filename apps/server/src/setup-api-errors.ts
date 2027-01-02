@@ -106,7 +106,7 @@ export const runJoin = createErrorBoundary(
     "setup.already_provisioning": 409,
     "setup.adopt_incomplete": 409,
     "mirror.join_waiting": 409,
-    "mirror.join_in_use": 409,
+    "mirror.join_handle_invalid": 409,
   },
   "mirror.join_failed",
 );

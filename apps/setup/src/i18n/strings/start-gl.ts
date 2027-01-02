@@ -133,20 +133,12 @@ export const startGl: Record<keyof typeof startEn, string> = {
     "O servidor principal recibiu a solicitude desde un enderezo de rede distinto do deste servidor. Pode que outro dispositivo estea a retransmitir o tráfico. Conecta os dous servidores directamente á rede do local e téntao de novo.",
   "connect.refusal.join_code_taken":
     "Outro servidor xa usa este código de incorporación. Téntao de novo para obter outro.",
-  "connect.refusal.join_full_address":
-    "O servidor principal recibiu demasiadas solicitudes deste servidor no último minuto. Agarda un minuto e téntao de novo.",
-  "connect.refusal.join_full_network":
-    "O servidor principal recibiu demasiadas solicitudes de incorporación desta rede no último minuto. Agarda un minuto e téntao de novo.",
-  "connect.refusal.join_full_listed":
-    "Xa hai outros {max} servidores que solicitan incorporarse ao servidor principal, o máximo permitido. Responde ás solicitudes ou descártaas na páxina Servidores do servidor principal e téntao de novo.",
-  "connect.refusal.join_full_recent":
-    "O servidor principal recibiu {max} solicitudes de incorporación nos últimos {minutes} minutos, o máximo permitido. Tamén contan as solicitudes que xa remataron. Téntao de novo despois do {retryAt}.",
+  "connect.refusal.join_full":
+    "O servidor principal recibiu demasiadas solicitudes de incorporación. Aceptará outra despois das {retryAt}.",
   "connect.refusal.join_waiting":
     "Este servidor xa solicitou a incorporación ou aínda está a rematar a solicitude anterior. Preme «Comeza de novo» para rematala e iniciar outra.",
   "connect.refusal.join_approving":
     "O servidor principal xa comezou a engadir este servidor, polo que xa non podes cancelar a incorporación aquí. Agarda a que esta páxina amose o resultado. Se despois este servidor aparece na páxina Servidores do servidor principal, escolle alí «Retira do local».",
-  "connect.refusal.join_in_use":
-    "Este servidor xa se está a incorporar desde outra páxina ou dispositivo. Continúa alí ou preme «Comeza de novo» para comezar aquí.",
   "connect.refusal.join_handle_invalid":
     "Esta páxina xa non ten acceso á incorporación e non pode rematala. Se continuaches noutra páxina ou dispositivo, remata alí. En caso contrario, volve iniciar a incorporación.",
   "connect.refusal.unreachable":

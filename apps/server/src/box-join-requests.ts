@@ -6,9 +6,6 @@ const MINUTE = 60_000;
 const HELLO_REVEAL_MS = 30_000;
 export const JOIN_REQUEST_TTL_MS = 15 * MINUTE;
 export const ENDED_KEPT_MS = 2 * MINUTE;
-const HELLO_WINDOW_MS = MINUTE;
-const HELLOS_PER_ADDRESS = 5;
-const HELLOS_IN_TOTAL = 20;
 const LISTED_MAX = 3;
 const REVEALS_MAX = 6;
 const REVEAL_WINDOW_MS = 15 * MINUTE;
@@ -19,7 +16,7 @@ interface MainIdentity {
   publicKey: string;
 }
 
-export const JOIN_LIMITS = ["address", "network", "listed", "recent"] as const;
+export const JOIN_LIMITS = ["listed", "recent"] as const;
 export type JoinLimit = (typeof JOIN_LIMITS)[number];
 export const JOIN_END_REASONS = [
   "dismissed",
@@ -42,8 +39,6 @@ export type JoinFull = {
 };
 
 const LIMIT_TERMS: Record<JoinLimit, { max: number; minutes: number }> = {
-  address: { max: HELLOS_PER_ADDRESS, minutes: HELLO_WINDOW_MS / MINUTE },
-  network: { max: HELLOS_IN_TOTAL, minutes: HELLO_WINDOW_MS / MINUTE },
   listed: { max: LISTED_MAX, minutes: JOIN_REQUEST_TTL_MS / MINUTE },
   recent: { max: REVEALS_MAX, minutes: REVEAL_WINDOW_MS / MINUTE },
 };
@@ -105,11 +100,6 @@ interface JoinRequest extends Omit<HeldJoinRequest, "revealed"> {
   keptUntil?: number;
 }
 
-interface Window {
-  end: number;
-  count: number;
-}
-
 interface BoxJoinRequestsOptions {
   /** Every duration is measured on this clock, so a wall-clock step cannot stretch one. */
   steadyNow?: () => number;
@@ -134,8 +124,6 @@ export function createBoxJoinRequests(options: BoxJoinRequestsOptions = {}) {
   const changed = options.changed ?? (() => {});
 
   const requests = new Map<string, JoinRequest>();
-  const helloWindows = new Map<string, Window>();
-  let totalWindow: Window = { end: -Infinity, count: 0 };
   /** Reveals still counted against the limit, oldest first. */
   let reveals: { at: number; requestId: string }[] = [];
   /** Per address, when a request from it last ended by a cancel or a replacement. */
@@ -161,7 +149,6 @@ export function createBoxJoinRequests(options: BoxJoinRequestsOptions = {}) {
             : now >= r.keptUntil!;
       if (gone) requests.delete(id);
     }
-    for (const [address, w] of helloWindows) if (now >= w.end) helloWindows.delete(address);
     reveals = reveals.filter((entry) => now < entry.at + REVEAL_WINDOW_MS);
     for (const [address, at] of startedAgainAt) {
       if (now >= at + STARTED_AGAIN_MS) startedAgainAt.delete(address);
@@ -194,49 +181,17 @@ export function createBoxJoinRequests(options: BoxJoinRequestsOptions = {}) {
     return true;
   }
 
-  /**
-   * Counts a hello from `address` against the hello limits, or refuses it. The route calls this
-   * before its own refusals that read the venue, so a refused hello is slowed by the same limits.
-   */
-  function unrevealedFrom(address: string): JoinFull | null {
-    for (const r of requests.values()) {
-      if (r.address === address && r.phase === "unrevealed") {
-        return full("address", r.helloAt + HELLO_REVEAL_MS);
-      }
-    }
-    return null;
-  }
-
-  function admitHello(address: string): JoinFull | null {
-    const now = steadyNow();
-    sweep(now);
-    const held = unrevealedFrom(address);
-    if (held) return held;
-    const fresh = { end: now + HELLO_WINDOW_MS, count: 0 };
-    const byAddress = helloWindows.get(address) ?? fresh;
-    if (byAddress.count >= HELLOS_PER_ADDRESS) return full("address", byAddress.end);
-    if (now >= totalWindow.end) totalWindow = { ...fresh };
-    if (totalWindow.count >= HELLOS_IN_TOTAL) return full("network", totalWindow.end);
-    byAddress.count += 1;
-    helloWindows.set(address, byAddress);
-    totalWindow.count += 1;
-    return null;
-  }
-
-  /**
-   * Holds a hello {@link admitHello} has admitted. Checks the one unrevealed hello per address
-   * again: the caller awaits between the two, so another hello from the address may be held by now.
-   */
   function openHello(input: {
     address: string;
     hello: JoinHello;
     main: MainIdentity;
     at: string;
-  }): { requestId: string; commitment: Buffer; expiresAt: string } | JoinFull {
+  }): { requestId: string; commitment: Buffer; expiresAt: string } {
     const now = steadyNow();
     sweep(now);
-    const held = unrevealedFrom(input.address);
-    if (held) return held;
+    for (const r of requests.values()) {
+      if (r.address === input.address && r.phase === "unrevealed") requests.delete(r.id);
+    }
     const id = newId();
     const mainNonce = newMainNonce(id);
     const expiresAt = wallAt(now + JOIN_REQUEST_TTL_MS);
@@ -262,7 +217,6 @@ export function createBoxJoinRequests(options: BoxJoinRequestsOptions = {}) {
   }
 
   return {
-    admitHello,
     openHello,
 
     /** The caller has checked the reveal's signature. `signAnswer` is called once per request. */

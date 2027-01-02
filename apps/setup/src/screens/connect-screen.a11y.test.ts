@@ -61,7 +61,7 @@ describe.each(["light", "dark"] as const)("setup-connect-screen a11y (%s theme)"
   it("has no violations with Start again beside Join after a refusal naming it", async () => {
     const { el, host } = await mount({ state: "none" }, theme);
     (el.api.startJoin as ReturnType<typeof vi.fn>).mockRejectedValue({
-      code: "mirror.join_in_use",
+      code: "mirror.join_waiting",
     });
     el.shadowRoot!.querySelector("wt-input")!.dispatchEvent(
       new CustomEvent("wt-change", {

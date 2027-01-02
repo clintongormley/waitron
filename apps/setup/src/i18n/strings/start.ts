@@ -135,20 +135,12 @@ export const startEn = {
     "The main box received this box's request from a network address that isn't this box's, so another device may be passing on its traffic. Connect both boxes directly to the venue's network, then try again.",
   "connect.refusal.join_code_taken":
     "Another box is already using this join code. Try again to get a new one.",
-  "connect.refusal.join_full_address":
-    "The main box has had too many requests from this box in the last minute. Wait a minute, then try again.",
-  "connect.refusal.join_full_network":
-    "The main box has had too many requests to join from this network in the last minute. Wait a minute, then try again.",
-  "connect.refusal.join_full_listed":
-    "{max} other boxes are already asking to join the main box, which is the limit. Answer or dismiss them on the main box's Servers page, then try again.",
-  "connect.refusal.join_full_recent":
-    "The main box has had {max} requests to join in the last {minutes} minutes, which is the limit. That includes requests that have already ended. Try again after {retryAt}.",
+  "connect.refusal.join_full":
+    "The main box has had too many requests to join. It takes another after {retryAt}.",
   "connect.refusal.join_waiting":
     "This box is already asking to join, or is still ending its last request. Press Start again to end it and begin a new one.",
   "connect.refusal.join_approving":
     "The main box has already started adding this box, so this join can't be cancelled here now. Wait for this page to show the result. If this box then appears on the main box's Servers page, choose Remove from venue there.",
-  "connect.refusal.join_in_use":
-    "This box is already joining from another page or device. Continue there, or press Start again to begin here.",
   "connect.refusal.join_handle_invalid":
     "This page no longer has this join, so this page can't finish it. If you continued on another page or device, finish there. Otherwise, start the join again.",
   "connect.refusal.unreachable":
@@ -362,20 +354,12 @@ export const startEs: Record<keyof typeof startEn, string> = {
     "El servidor principal ha recibido la solicitud de este servidor desde una dirección de red que no es la suya, así que puede que otro dispositivo esté reenviando su tráfico. Conecta los dos servidores directamente a la red del local y vuelve a intentarlo.",
   "connect.refusal.join_code_taken":
     "Otro servidor ya está usando este código de unión. Vuelve a intentarlo para obtener otro.",
-  "connect.refusal.join_full_address":
-    "El servidor principal ha recibido demasiadas solicitudes de este servidor en el último minuto. Espera un minuto y vuelve a intentarlo.",
-  "connect.refusal.join_full_network":
-    "El servidor principal ha recibido demasiadas solicitudes de unión desde esta red en el último minuto. Espera un minuto y vuelve a intentarlo.",
-  "connect.refusal.join_full_listed":
-    "Ya hay otros {max} servidores pidiendo unirse al servidor principal, que es el límite. Respóndelos o descártalos en la página Servidores del servidor principal y vuelve a intentarlo.",
-  "connect.refusal.join_full_recent":
-    "El servidor principal ha recibido {max} solicitudes de unión en los últimos {minutes} minutos, que es el límite. Incluye las solicitudes que ya han terminado. Vuelve a intentarlo después del {retryAt}.",
+  "connect.refusal.join_full":
+    "El servidor principal ha recibido demasiadas solicitudes de unión. Aceptará otra después de las {retryAt}.",
   "connect.refusal.join_waiting":
     "Este servidor ya está pidiendo unirse o todavía está terminando su última solicitud. Pulsa «Empezar de nuevo» para terminarla y empezar otra.",
   "connect.refusal.join_approving":
     "El servidor principal ya ha empezado a añadir este servidor, así que ahora no se puede cancelar esta unión desde aquí. Espera a que esta página muestre el resultado. Si después este servidor aparece en la página Servidores del servidor principal, elige allí «Retirar del local».",
-  "connect.refusal.join_in_use":
-    "Este servidor ya se está uniendo desde otra página o dispositivo. Continúa allí o pulsa «Empezar de nuevo» para hacerlo aquí.",
   "connect.refusal.join_handle_invalid":
     "Esta página ya no tiene esta unión, así que no puede terminarla. Si continuaste en otra página o dispositivo, termínala allí. Si no, empieza la unión de nuevo.",
   "connect.refusal.unreachable":
@@ -590,20 +574,12 @@ export const startCa: Record<keyof typeof startEn, string> = {
     "El servidor principal ha rebut la sol·licitud des d’una adreça de xarxa que no és la d’aquest servidor. Pot ser que un altre dispositiu en reenviï el trànsit. Connecta tots dos servidors directament a la xarxa del local i torna-ho a provar.",
   "connect.refusal.join_code_taken":
     "Un altre servidor ja fa servir aquest codi d’incorporació. Torna-ho a provar per obtenir-ne un de nou.",
-  "connect.refusal.join_full_address":
-    "El servidor principal ha rebut massa sol·licituds d’aquest servidor durant l’últim minut. Espera un minut i torna-ho a provar.",
-  "connect.refusal.join_full_network":
-    "El servidor principal ha rebut massa sol·licituds d’incorporació d’aquesta xarxa durant l’últim minut. Espera un minut i torna-ho a provar.",
-  "connect.refusal.join_full_listed":
-    "Ja hi ha {max} servidors més que demanen incorporar-se al servidor principal i s’ha arribat al límit. Respon a les sol·licituds o descarta-les a la pàgina Servidors del servidor principal i torna-ho a provar.",
-  "connect.refusal.join_full_recent":
-    "El servidor principal ha rebut {max} sol·licituds d’incorporació en els últims {minutes} minuts i ha arribat al límit. També compten les sol·licituds que ja han acabat. Torna-ho a provar a partir del {retryAt}.",
+  "connect.refusal.join_full":
+    "El servidor principal ha rebut massa sol·licituds d’incorporació. N’acceptarà una altra a partir de les {retryAt}.",
   "connect.refusal.join_waiting":
     "Aquest servidor ja ha sol·licitat la incorporació o encara està tancant l’última sol·licitud. Prem «Torna a començar» per acabar-la i iniciar-ne una de nova.",
   "connect.refusal.join_approving":
     "El servidor principal ja ha començat a afegir aquest servidor i ara no es pot cancel·lar la incorporació des d’aquí. Espera que aquesta pàgina mostri el resultat. Si aquest servidor apareix a la pàgina Servidors del servidor principal, tria «Treu del local» allà.",
-  "connect.refusal.join_in_use":
-    "Aquest servidor ja s’està incorporant des d’una altra pàgina o dispositiu. Continua allà o prem «Torna a començar» per començar aquí.",
   "connect.refusal.join_handle_invalid":
     "Aquesta pàgina ja no té la sol·licitud i no pot acabar la incorporació. Si has continuat en una altra pàgina o dispositiu, acaba-la allà. Si no, torna a iniciar la incorporació.",
   "connect.refusal.unreachable":
@@ -771,16 +747,10 @@ export const startValencia = {
     "El servidor principal ha rebut la sol·licitud des d’una adreça de xarxa que no és la d’este servidor. Pot ser que un altre dispositiu en reenvie el trànsit. Connecta tots dos servidors directament a la xarxa del local i torna-ho a provar.",
   "connect.refusal.join_code_taken":
     "Un altre servidor ja fa servir este codi d’incorporació. Torna-ho a provar per a obtindre-ne un de nou.",
-  "connect.refusal.join_full_address":
-    "El servidor principal ha rebut massa sol·licituds d’este servidor durant l’últim minut. Espera un minut i torna-ho a provar.",
-  "connect.refusal.join_full_network":
-    "El servidor principal ha rebut massa sol·licituds d’incorporació d’esta xarxa durant l’últim minut. Espera un minut i torna-ho a provar.",
   "connect.refusal.join_waiting":
     "Este servidor ja ha sol·licitat la incorporació o encara està tancant l’última sol·licitud. Prem «Torna a començar» per a acabar-la i iniciar-ne una de nova.",
   "connect.refusal.join_approving":
     "El servidor principal ja ha començat a afegir este servidor i ara no es pot cancel·lar la incorporació des d’ací. Espera que esta pàgina mostre el resultat. Si este servidor apareix a la pàgina Servidors del servidor principal, tria «Trau del local» allí.",
-  "connect.refusal.join_in_use":
-    "Este servidor ja s’està incorporant des d’una altra pàgina o dispositiu. Continua allí o prem «Torna a començar» per a començar ací.",
   "connect.refusal.join_handle_invalid":
     "Esta pàgina ja no té la sol·licitud i no pot acabar la incorporació. Si has continuat en una altra pàgina o dispositiu, acaba-la allí. Si no, torna a iniciar la incorporació.",
   "connect.refusal.unreachable":

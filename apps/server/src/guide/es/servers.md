@@ -50,6 +50,8 @@ Introduce la dirección del servidor principal por su nombre, `https://waitron.l
 **Unirse**; su dirección IP, como `https://192.168.1.10`, se rechaza. El servidor nuevo muestra un
 código de seis cifras y un enlace a la página Servidores del servidor principal.
 
+Si falla la solicitud, puedes repetirla de inmediato salvo que la página indique a qué hora volver a intentarlo. En otra página, elige **Empezar de nuevo** para cancelar la primera solicitud y obtener otro código para el mismo servidor principal.
+
 En el servidor principal, abre **Sistema → Servidores** (el enlace abre esa página) y elige
 **Comprobar** junto a la solicitud. Si los dos servidores muestran el mismo código, elige **Unirse**
 en el servidor nuevo y **Añadir como reserva** en el servidor principal, en cualquier orden. Si los

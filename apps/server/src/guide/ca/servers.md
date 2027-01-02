@@ -47,6 +47,8 @@ Escriu l’adreça del principal amb el nom, `https://waitron.local`, i tria **U
 No s’accepta una adreça IP com `https://192.168.1.10`. El servidor nou mostra un codi de sis
 xifres i un enllaç a la pàgina Servidors del principal.
 
+Si falla la sol·licitud, pots repetir-la de seguida tret que la pàgina indiqui a quina hora pots tornar-ho a provar. En una altra pàgina, tria **Torna a començar** per cancel·lar la primera sol·licitud i obtenir un altre codi per al mateix servidor principal.
+
 Obre **Sistema → Servidors** al principal amb l’enllaç i tria **Comprova** al costat de la
 sol·licitud. Si els codis coincideixen, tria **Uneix-te** al nou i **Afegeix com a servidor de reserva**
 al principal, en qualsevol ordre. Si són diferents, tria **No**.

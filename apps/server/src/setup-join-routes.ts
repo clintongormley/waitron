@@ -11,16 +11,13 @@ import { runJoin, directError } from "./setup-api-errors.js";
 import { asString } from "./setup-request-fields.js";
 import "./errors.js";
 
-/** How long after its last state read the page holding a join's handle still counts as open. */
-const JOIN_TAB_LIVE_MS = 15_000;
-
 export function setupJoinConnectionAllowed(c: Context): boolean {
   return isSecure(c) || isLoopbackHost(requestAddress(c) ?? "");
 }
 
 export function mountSetupJoinRoutes(app: Hono, deps: SetupDeps, log: Logger) {
   // The handle keeps the code on the page that started the join. Only its hash is kept.
-  let joinHolder: { handleHash: Buffer; readAt: number } | null = null;
+  let joinHolder: { handleHash: Buffer; primaryUrl: string } | null = null;
   const handleHash = (handle: string) => createHash("sha256").update(handle).digest();
   const holderOf = (c: Context) => {
     const handle = c.req.header("x-waitron-join-handle");
@@ -36,27 +33,16 @@ export function mountSetupJoinRoutes(app: Hono, deps: SetupDeps, log: Logger) {
     }
     if (!sentFromThisOrigin(c)) throw new AppError("setup.owner_required", {});
   };
-  /** A start, Yes or cancel without the handle waits until the holding page has stopped reading. */
-  const refuseJoinInUse = (c: Context) => {
-    if (
-      holderOf(c) === null &&
-      joinHolder !== null &&
-      performance.now() - joinHolder.readAt < JOIN_TAB_LIVE_MS
-    )
-      throw new AppError("mirror.join_in_use", {});
-  };
-
   app.get("/setup-api/join", (c) =>
     runJoin(c, log, async () => {
       refuseJoinElsewhere(c);
       const state = deps.joinAttempt?.current() ?? null;
       const holder = holderOf(c);
-      if (holder !== null) {
-        holder.readAt = performance.now();
-        return c.json(state ?? { state: "none" });
-      }
-      if (!isUnset(c.req.header("x-waitron-join-handle"))) return c.json({ state: "replaced" });
-      return c.json({ state: state === null ? "none" : "elsewhere" });
+      if (holder !== null) return c.json(state ?? { state: "none" });
+      const primaryUrl = joinHolder?.primaryUrl;
+      if (!isUnset(c.req.header("x-waitron-join-handle")))
+        return c.json({ state: "replaced", primaryUrl });
+      return c.json(state === null ? { state: "none" } : { state: "elsewhere", primaryUrl });
     }),
   );
 
@@ -71,17 +57,13 @@ export function mountSetupJoinRoutes(app: Hono, deps: SetupDeps, log: Logger) {
       if (operation != null) throw new AppError("setup.already_provisioning", {});
       const body = await readJsonBody<{ primaryUrl?: unknown }>(c);
       const primaryUrl = asString(body.primaryUrl, "primaryUrl");
-      refuseJoinInUse(c);
       const previous = joinHolder;
       const handle = randomBytes(32).toString("base64url");
-      // Live for as long as the start runs; its answer counts as the tab's first read.
-      const holder = { handleHash: handleHash(handle), readAt: Number.POSITIVE_INFINITY };
-      joinHolder = holder;
+      joinHolder = { handleHash: handleHash(handle), primaryUrl };
       const shown = await joinAttempt.start(primaryUrl).catch((error: unknown) => {
         joinHolder = previous;
         throw error;
       });
-      holder.readAt = performance.now();
       return c.json({ ...shown, handle });
     });
   });
@@ -91,7 +73,6 @@ export function mountSetupJoinRoutes(app: Hono, deps: SetupDeps, log: Logger) {
     if (joinAttempt === undefined) return directError(c, log, "setup.not_ready", 503);
     return runJoin(c, log, async () => {
       refuseJoinElsewhere(c);
-      refuseJoinInUse(c);
       const ending = joinHolder;
       await joinAttempt.cancel();
       if (joinHolder === ending) joinHolder = null;
@@ -104,7 +85,7 @@ export function mountSetupJoinRoutes(app: Hono, deps: SetupDeps, log: Logger) {
     if (joinAttempt === undefined) return directError(c, log, "setup.not_ready", 503);
     return runJoin(c, log, async () => {
       refuseJoinElsewhere(c);
-      refuseJoinInUse(c);
+      if (holderOf(c) === null) throw new AppError("mirror.join_handle_invalid", {});
       await joinAttempt.confirm();
       return c.body(null, 204);
     });

@@ -15,7 +15,13 @@ import { lockJoinBundle } from "./box-join-seal.js";
 import type { boxExchange } from "./mirror-bundle-fetch.js";
 import type { MirrorBundle } from "./mirror-bundle.js";
 import { establishNodeIdentity, readNodeIdentityKey } from "./node-identity.js";
-import { appExchange, type ExchangeSent } from "./testing/box-join.js";
+import {
+  appExchange,
+  boxPost,
+  helloBody,
+  joiningBox,
+  type ExchangeSent,
+} from "./testing/box-join.js";
 import { drawDistinctBoxNames } from "./testing/distinct-box-name.js";
 import { PAIR_BUNDLE_FIELDS } from "./testing/pair-bundle.js";
 
@@ -182,7 +188,13 @@ describe("the new box's join attempt", () => {
     return promise;
   }
 
-  it("says hello with its addresses, reveals, shows the code, says Yes and polls until approved", async () => {
+  it("says hello, reveals, shows the code, says Yes and polls until approved after many unfinished requests", async () => {
+    for (let n = 1; n <= 24; n++) {
+      const box = joiningBox(`10.0.1.${n}`, { unlikeNodeIds: [mainNodeId] });
+      const response = await boxPost(app, "hello", helloBody(box, {}, NOW), box.address);
+      expect(response.status).toBe(200);
+    }
+    expect(requests.listed()).toEqual([]);
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     const attempt = createBoxJoinAttempt(deps());
     const shown = await attempt.start(MAIN_URL);
@@ -529,13 +541,13 @@ describe("the new box's join attempt", () => {
     [
       "a limit and when it frees",
       429,
-      refusal("mirror.join_full", { limit: "address", retryAt: T2, max: 5, minutes: 1 }),
-      { code: "mirror.join_full", params: { limit: "address", retryAt: T2, max: 5, minutes: 1 } },
+      refusal("mirror.join_full", { limit: "recent", retryAt: T2, max: 5, minutes: 1 }),
+      { code: "mirror.join_full", params: { limit: "recent", retryAt: T2, max: 5, minutes: 1 } },
     ],
     [
       "no limit without its numbers",
       429,
-      refusal("mirror.join_full", { limit: "address", retryAt: T2, max: "5", minutes: 1 }),
+      refusal("mirror.join_full", { limit: "recent", retryAt: T2, max: "5", minutes: 1 }),
       failed,
     ],
     [

@@ -140,57 +140,33 @@ describe("the setup page's join routes", () => {
       timeLeftMs: TIME_LEFT_MS,
       confirmed: false,
     });
-    expect(await read()).toEqual({ state: "elsewhere" });
-    expect(await read("")).toEqual({ state: "elsewhere" });
+    expect(await read()).toEqual({ state: "elsewhere", primaryUrl: PRIMARY_URL });
+    expect(await read("")).toEqual({ state: "elsewhere", primaryUrl: PRIMARY_URL });
   });
 
   it("tells a page whose join another page cancelled and started again that it was replaced", async () => {
     const first = await started();
-    vi.advanceTimersByTime(15_000);
+    expect(await read()).toEqual({ state: "elsewhere", primaryUrl: PRIMARY_URL });
+    expect(await read(first)).toMatchObject({ state: "waiting", code: "100001" });
     expect((await cancel()).status).toBe(204);
     expect(await read(first)).toEqual({ state: "replaced" });
     const second = await started();
-    expect(await read(first)).toEqual({ state: "replaced" });
+    expect(await read(first)).toEqual({ state: "replaced", primaryUrl: PRIMARY_URL });
     expect(await read(second)).toMatchObject({ state: "waiting", code: "100002" });
   });
 
-  it.each(["cancel", "start"] as const)(
-    "refuses a %s without the handle while the holding tab read the state in the last 15 seconds",
-    async (action) => {
-      const handle = await started();
-      fake.set({ state: "ended", reason: "dismissed" });
-      vi.advanceTimersByTime(10_000);
-      await read(handle);
-      vi.advanceTimersByTime(14_999);
-      const refused = action === "cancel" ? await cancel() : await start();
-      expect(await refusal(refused)).toEqual({ status: 409, code: "mirror.join_in_use" });
-      expect(fake.attempt.cancel).not.toHaveBeenCalled();
-      expect(fake.attempt.start).toHaveBeenCalledOnce();
-      vi.advanceTimersByTime(1);
-      const allowed = action === "cancel" ? await cancel() : await start();
-      expect(allowed.status).toBe(action === "cancel" ? 204 : 200);
-      expect(await read(handle)).toEqual({ state: "replaced" });
-    },
-  );
-
-  it("refuses a cancel or start without the handle for as long as a start runs", async () => {
+  it("allows another page to cancel during a start and retires the first handle", async () => {
     const release = fake.hold();
     const starting = start();
     await vi.advanceTimersByTimeAsync(0);
     expect(fake.attempt.start).toHaveBeenCalledOnce();
-    vi.advanceTimersByTime(60_000);
-    const refused = [cancel(), start()];
+    const ending = cancel();
     await vi.advanceTimersByTimeAsync(0);
-    expect(fake.attempt.cancel).not.toHaveBeenCalled();
-    expect(fake.attempt.start).toHaveBeenCalledOnce();
     release();
-    expect(await Promise.all((await Promise.all(refused)).map(refusal))).toEqual([
-      { status: 409, code: "mirror.join_in_use" },
-      { status: 409, code: "mirror.join_in_use" },
-    ]);
     const { handle } = (await (await starting).json()) as { handle: string };
-    expect((await cancel(handle)).status).toBe(204);
-    expect(fake.attempt.cancel).toHaveBeenCalledOnce();
+    expect((await ending).status).toBe(204);
+    expect(await read(handle)).toEqual({ state: "replaced" });
+    expect(await read()).toEqual({ state: "none" });
   });
 
   it("leaves the previous handle current when a start fails", async () => {
@@ -235,7 +211,7 @@ describe("the setup page's join routes", () => {
     finish();
     expect((await cancelling).status).toBe(204);
     expect(await read(second)).toMatchObject({ state: "waiting", code: "100002" });
-    expect(await refusal(await cancel())).toEqual({ status: 409, code: "mirror.join_in_use" });
+    expect((await confirm(second)).status).toBe(204);
   });
 
   it("cancels with the current handle while its tab is live", async () => {
@@ -254,15 +230,20 @@ describe("the setup page's join routes", () => {
     expect(await read(handle)).toMatchObject({ state: "waiting", confirmed: true });
   });
 
-  it("refuses a Yes without the handle while the holding tab read the state in the last 15 seconds", async () => {
+  it.each([0, 15_000])("requires the current handle to confirm after %i ms", async (elapsed) => {
     const handle = await started();
-    vi.advanceTimersByTime(10_000);
     await read(handle);
-    vi.advanceTimersByTime(14_999);
-    expect(await refusal(await confirm())).toEqual({ status: 409, code: "mirror.join_in_use" });
+    vi.advanceTimersByTime(elapsed);
+    for (const other of [undefined, "wrong"]) {
+      const response = await confirm(other);
+      expect(response.status).toBe(409);
+      expect(await refusal(response)).toEqual({
+        status: 409,
+        code: "mirror.join_handle_invalid",
+      });
+    }
     expect(fake.attempt.confirm).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(1);
-    expect((await confirm()).status).toBe(204);
+    expect((await confirm(handle)).status).toBe(204);
     expect(fake.attempt.confirm).toHaveBeenCalledOnce();
   });
 

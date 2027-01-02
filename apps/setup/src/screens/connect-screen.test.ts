@@ -204,33 +204,9 @@ const GENERIC = "Request unsuccessful, please try again.";
 describe("setup-connect-screen: refusals whose details are missing or unreadable", () => {
   it.each<[{ code?: unknown; params?: Record<string, unknown> }, string]>([
     [{ code: "mirror.join_full", params: { limit: "recent" } }, GENERIC],
-    [
-      {
-        code: "mirror.join_full",
-        params: { limit: "recent", retryAt: "2026-11-23T10:00:00Z", max: 7 },
-      },
-      GENERIC,
-    ],
-    [
-      { code: "mirror.join_full", params: { limit: "recent", retryAt: "", max: 7, minutes: 20 } },
-      GENERIC,
-    ],
-    [{ code: "mirror.join_full", params: { limit: "listed", max: "4" } }, GENERIC],
-    [
-      { code: "mirror.join_full", params: { limit: "listed", max: 4 } },
-      "4 other boxes are already asking to join the main box, which is the limit. Answer or dismiss them on the main box's Servers page, then try again.",
-    ],
-    [
-      { code: "mirror.join_full", params: { limit: "address" } },
-      "The main box has had too many requests from this box in the last minute. Wait a minute, then try again.",
-    ],
-    [
-      {
-        code: "mirror.join_full",
-        params: { limit: "recent", retryAt: "soon", max: 7, minutes: 20 },
-      },
-      "The main box has had 7 requests to join in the last 20 minutes, which is the limit. That includes requests that have already ended. Try again after soon.",
-    ],
+    [{ code: "mirror.join_full", params: { limit: "recent", retryAt: "" } }, GENERIC],
+    [{ code: "mirror.join_full", params: { limit: "listed", max: 4 } }, GENERIC],
+    [{ code: "mirror.join_full", params: { limit: "recent", retryAt: "soon" } }, GENERIC],
     [
       { code: "mirror.clocks_apart", params: { primaryAt: "noon", standbyAt: "half past" } },
       "This box couldn't join, because its clock and the main box's are 10 minutes or more apart (the main box reads noon, this box half past). Correct the clock that is wrong, then try again.",
@@ -350,6 +326,27 @@ describe("setup-connect-screen: waiting", () => {
     expect(shell.leave.coordinator.isDirty([el])).toBe(false);
   });
 
+  it.each([
+    ["replaced", { state: "replaced" }],
+    ["approved", APPROVED],
+  ] as const)(
+    "keeps following the code while another page cancels until the join is %s",
+    async (outcome, answer) => {
+      vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+      const api = stubApi(WAITING);
+      const { el } = await mount(api, { handle: "h1" });
+      api.joinState.mockResolvedValueOnce({ state: "none" }).mockResolvedValue(answer);
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(q(el, "[data-test=code]")).not.toBeNull();
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(text(el, "[data-test=state]")).toContain(
+        outcome === "approved"
+          ? "The main box added this box"
+          : "This page no longer has this join",
+      );
+    },
+  );
+
   it("reads the join every 2 seconds while it waits, but never while its own start is still waiting", async () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     const api = stubApi(WAITING);
@@ -406,77 +403,37 @@ describe("setup-connect-screen: Start again", () => {
     expect(api.startJoin).toHaveBeenCalledWith(MAIN, undefined);
   });
 
-  it("returns to the address when it does not know the main box", async () => {
-    const { el, api } = await mount(stubApi({ state: "elsewhere" }));
-    await press(el, "start-again");
-    await vi.waitFor(() => expect(q(el, "[data-test=primaryUrl]")).not.toBeNull());
-    expect(api.cancelJoin).toHaveBeenCalledWith(undefined);
-    expect(api.startJoin).not.toHaveBeenCalled();
-  });
-
-  it("shows join_in_use's words when the other page still holds the join, and stays put", async () => {
-    const api = stubApi({ state: "elsewhere" });
-    api.cancelJoin.mockRejectedValue({ code: "mirror.join_in_use" });
-    const { el } = await mount(api);
-    await press(el, "start-again");
-    await vi.waitFor(async () =>
-      expect(await bottomOf(el)).toBe(
-        "This box is already joining from another page or device. Continue there, or press Start again to begin here.",
-      ),
-    );
-    expect(text(el, "[data-test=state]")).toMatch(/^This box started joining from another page/);
-  });
+  it.each(["elsewhere", "replaced"] as const)(
+    "restarts at the same address from %s",
+    async (state) => {
+      const { el, api } = await mount(stubApi({ state, primaryUrl: MAIN }));
+      expect(api.cancelJoin).not.toHaveBeenCalled();
+      expect(api.startJoin).not.toHaveBeenCalled();
+      await press(el, "start-again");
+      await vi.waitFor(() => expect(text(el, "[data-test=code]")).toBe("482\u00a0913"));
+      expect(api.cancelJoin).toHaveBeenCalledWith(undefined);
+      expect(api.startJoin).toHaveBeenCalledWith(MAIN, undefined);
+    },
+  );
 });
 
 describe("setup-connect-screen: the main box's join limits", () => {
-  it("fills in the limits the main box sends, in Spanish too", async () => {
-    expect(es["connect.refusal.join_full_listed"]).toContain("{max}");
-    expect(es["connect.refusal.join_full_recent"]).toContain("{minutes}");
+  it.each(["listed", "recent"])("shows the retry time in Spanish for %s", async (limit) => {
     setLocale("es-ES");
-    vi.setSystemTime(new Date(2026, 10, 21, 10));
     const api = stubApi();
-    api.startJoin
-      .mockRejectedValueOnce({
-        code: "mirror.join_full",
-        params: { limit: "listed", retryAt: "2026-11-21T10:15:00.000Z", max: 4, minutes: 20 },
-      })
-      .mockRejectedValueOnce({
-        code: "mirror.join_full",
-        params: { limit: "recent", retryAt: RETRY_AT, max: 7, minutes: 20 },
-      });
+    api.startJoin.mockRejectedValue({
+      code: "mirror.join_full",
+      params: { limit, retryAt: RETRY_AT, max: 4, minutes: 20 },
+    });
     const { el } = await mount(api);
     await type(el, MAIN);
     await press(el, "join");
-    await vi.waitFor(async () =>
-      expect(await bottomOf(el)).toBe(es["connect.refusal.join_full_listed"].replace("{max}", "4")),
-    );
-    await press(el, "join");
-    const recent = es["connect.refusal.join_full_recent"]
-      .replace("{max}", "7")
-      .replace("{minutes}", "20")
-      .replace("{retryAt}", "21 nov 2026 10:15");
-    await vi.waitFor(async () => expect(await bottomOf(el)).toBe(recent));
+    await vi.waitFor(async () => expect(await bottomOf(el)).toContain("10:15"));
+    expect(await bottomOf(el)).toBe(es["connect.refusal.join_full"].replace("{retryAt}", "10:15"));
   });
 });
 
 describe("setup-connect-screen: Spanish join refusals", () => {
-  it.each([
-    [
-      "mirror.join_full",
-      { limit: "recent", retryAt: "soon", max: 7, minutes: 20 },
-      "Incluye las solicitudes que ya han terminado.",
-    ],
-    ["mirror.join_in_use", undefined, es["connect.refusal.join_in_use"]],
-  ] as const)("shows the Spanish refusal for %s", async (code, params, words) => {
-    setLocale("es-ES");
-    const api = stubApi();
-    api.startJoin.mockRejectedValue({ code, params });
-    const { el } = await mount(api);
-    await type(el, MAIN);
-    await press(el, "join");
-    await vi.waitFor(async () => expect(await bottomOf(el)).toContain(words));
-  });
-
   it("explains a refused Finish joining when the join belongs to another page", async () => {
     setLocale("es-ES");
     const { el } = await mount(stubApi(APPROVED), { handle: "h1" });
@@ -501,27 +458,6 @@ describe("setup-connect-screen: No", () => {
     expect(api.startJoin).not.toHaveBeenCalled();
     expect(buttons(el)).toEqual(["back", "join"]);
   });
-
-  it.each([
-    ["mirror.join_in_use", WAITING],
-    ["mirror.join_in_use", CONFIRMED],
-  ] as const)(
-    "reads the join again, showing no words naming Start again over No, when No is refused with %s",
-    async (code, state) => {
-      const api = stubApi(state);
-      api.cancelJoin.mockRejectedValue({ code });
-      const { el } = await mount(api, { handle: "h1" });
-      api.joinState.mockResolvedValue({ state: "replaced" });
-      await press(el, "no");
-      await vi.waitFor(() =>
-        expect(text(el, "[data-test=state]")).toBe(
-          "This page no longer has this join. It may have been ended or replaced from another page or device, or this box may have restarted. Press Start again to get a new join code.",
-        ),
-      );
-      expect(await bottomOf(el)).toBe("");
-      expect(buttons(el)).toEqual(["back", "start-again"]);
-    },
-  );
 
   it("ends the request after this box's Join too", async () => {
     const api = stubApi(CONFIRMED);
@@ -614,7 +550,7 @@ describe("setup-connect-screen: Join on the code", () => {
     await vi.waitFor(async () => expect(await bottomOf(el)).toBe(""));
   });
 
-  it.each(["mirror.join_in_use"])(
+  it.each(["mirror.join_handle_invalid"])(
     "reads the join again, showing no words naming Start again over No and Join, when Join is refused with %s",
     async (code) => {
       const api = stubApi(WAITING);
@@ -886,21 +822,11 @@ describe("setup-connect-screen: the words of every refusal of Join", () => {
       JOIN_ONLY,
     ],
     [
-      { code: "mirror.join_full", params: { limit: "address", retryAt: RETRY_AT } },
-      "The main box has had too many requests from this box in the last minute. Wait a minute, then try again.",
-      JOIN_ONLY,
-    ],
-    [
-      { code: "mirror.join_full", params: { limit: "network", retryAt: RETRY_AT } },
-      "The main box has had too many requests to join from this network in the last minute. Wait a minute, then try again.",
-      JOIN_ONLY,
-    ],
-    [
       {
         code: "mirror.join_full",
         params: { limit: "listed", retryAt: RETRY_AT, max: 4, minutes: 20 },
       },
-      "4 other boxes are already asking to join the main box, which is the limit. Answer or dismiss them on the main box's Servers page, then try again.",
+      "The main box has had too many requests to join. It takes another after 10:15.",
       JOIN_ONLY,
     ],
     [
@@ -908,17 +834,12 @@ describe("setup-connect-screen: the words of every refusal of Join", () => {
         code: "mirror.join_full",
         params: { limit: "recent", retryAt: RETRY_AT, max: 7, minutes: 20 },
       },
-      `The main box has had 7 requests to join in the last 20 minutes, which is the limit. That includes requests that have already ended. Try again after 21 Nov 2026 10:15.`,
+      "The main box has had too many requests to join. It takes another after 10:15.",
       JOIN_ONLY,
     ],
     [
       { code: "mirror.join_waiting" },
       "This box is already asking to join, or is still ending its last request. Press Start again to end it and begin a new one.",
-      START_AGAIN_TOO,
-    ],
-    [
-      { code: "mirror.join_in_use" },
-      "This box is already joining from another page or device. Continue there, or press Start again to begin here.",
       START_AGAIN_TOO,
     ],
     [
@@ -977,7 +898,7 @@ describe("setup-connect-screen: the words of every refusal of Join", () => {
 
   it("Start again after a refusal cancels the held join and asks the same main box again", async () => {
     const api = stubApi();
-    api.startJoin.mockRejectedValueOnce({ code: "mirror.join_in_use" });
+    api.startJoin.mockRejectedValueOnce({ code: "mirror.join_waiting" });
     const { el } = await mount(api);
     const seen = handles(el);
     await type(el, MAIN);
@@ -1135,7 +1056,7 @@ describe("setup-connect-screen: an answer that arrives after the screen moved on
 
   it.each([
     ["ends", (cancel: Deferred<void>) => cancel.resolve()],
-    ["is refused", (cancel: Deferred<void>) => cancel.reject({ code: "mirror.join_in_use" })],
+    ["is refused", (cancel: Deferred<void>) => cancel.reject({ code: "mirror.join_approving" })],
   ] as const)(
     "drops a Start again whose cancel %s after the screen was taken away and shown again",
     async (_, settle) => {

@@ -510,14 +510,12 @@ describe("the main box's person routes for a joining box", () => {
       Buffer.alloc(32),
     ]).toString("base64");
     const main = { nodeId: designated.nodeId, publicKey: primaryKeyPair.publicKey };
-    expect(requests.admitHello(box.address)).toBeNull();
     const opened = requests.openHello({
       address: box.address,
       hello: box.hello,
       main,
       at: new Date().toISOString(),
     });
-    if ("refused" in opened) throw new Error("hello refused");
     const revealed = requests.reveal({
       requestId: opened.requestId,
       newNonce: box.newNonce,
@@ -619,14 +617,12 @@ describe("the main box's person routes for a joining box", () => {
     afterIssue = () => {
       afterIssue = () => {};
       const again = joiningBox(listed.box.address, { unlikeNodeIds: [designated.nodeId] });
-      expect(requests.admitHello(again.address)).toBeNull();
       const opened = requests.openHello({
         address: again.address,
         hello: again.hello,
         main: { nodeId: designated.nodeId, publicKey: primaryKeyPair.publicKey },
         at: new Date().toISOString(),
       });
-      if ("refused" in opened) throw new Error("hello refused");
       requests.reveal({
         requestId: opened.requestId,
         newNonce: again.newNonce,

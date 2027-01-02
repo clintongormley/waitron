@@ -27,6 +27,8 @@ Conecta o servidor novo á rede do local e acéndeo. Non precisa conexión a int
 
 Introduce o enderezo do servidor principal polo seu nome, `https://waitron.local`, e escolle **Incorpórate**. Non se acepta o seu enderezo IP, como `https://192.168.1.10`. O servidor novo amosa un código de seis cifras e un enlace a Servidores no servidor principal.
 
+Se falla a solicitude, podes repetila decontado agás se a páxina indica a que hora podes volver tentalo. Noutra páxina, escolle **Comeza de novo** para cancelar a primeira solicitude e obter outro código para o mesmo servidor principal.
+
 No servidor principal, abre **Sistema → Servidores** (o enlace abre esa páxina) e escolle **Comproba** xunto á solicitude. Se os dous servidores amosan o mesmo código, escolle **Incorpórate** no novo e **Engade como reserva** no principal, en calquera orde. Se os códigos non coinciden, escolle **Non**.
 
 Se o servidor novo indica que a lista de servidores do principal está chea, abre **Sistema → Servidores** no principal e inicia sesión. Se xa hai un servidor retirado, escolle **Quita da lista** na súa fila. Se non, escolle **Retira do local** nun servidor que xa non uses e despois **Quita da lista**. Escolle **Comeza de novo** no servidor novo para obter outro código.

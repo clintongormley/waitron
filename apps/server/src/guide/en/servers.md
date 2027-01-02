@@ -48,6 +48,8 @@ Enter the main box's address by its name, `https://waitron.local`, and choose **
 address, such as `https://192.168.1.10`, is refused. The new box shows a six-digit code and a link
 to the main box's Servers page.
 
+If Join fails, you can retry straight away unless the page shows a time to try again. On another page, choose **Start again** to cancel the first request and get a new code for the same main box.
+
 On the main box, open **System → Servers** (the link opens it) and choose **Check** beside the
 request. If both boxes show the same code, choose **Join** on the new box and **Add as spare** on the
 main box, in either order. If the codes differ, choose **No**.
