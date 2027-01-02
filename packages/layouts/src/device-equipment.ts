@@ -140,6 +140,7 @@ async function readStatesWith(
     .select({
       id: devices.id,
       profileId: devices.deviceProfileId,
+      formFactor: deviceProfiles.formFactor,
       printerLists: deviceProfiles.printerLists,
       receiptPrinterId: devices.receiptPrinterId,
       paymentSlipPrinterId: devices.paymentSlipPrinterId,
@@ -150,6 +151,12 @@ async function readStatesWith(
     .innerJoin(deviceProfiles, eq(deviceProfiles.id, devices.deviceProfileId))
     .where(inArray(devices.id, [...deviceIds]));
   if (deviceRows.length === 0) return { states: new Map(), printers: new Map(), listed: [] };
+  // Device choices can name a printer even when the kitchen profile has no list.
+  for (const device of deviceRows) {
+    if (device.formFactor === "kds") {
+      for (const role of ROLES) device[COLUMN[role]] = null;
+    }
+  }
   const byProfile = new Map(deviceRows.map((device) => [device.profileId, device.printerLists]));
   const offers = [...byProfile].flatMap(([profileId, lists]) =>
     ROLES.flatMap((role) => {
