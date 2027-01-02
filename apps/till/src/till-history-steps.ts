@@ -39,7 +39,6 @@ export type PayChild =
   | "amount"
   | "amount-review"
   | "use-tip"
-  | "guest-tip"
   | "guest-custom"
   | "cash"
   | "other-card"
@@ -66,7 +65,6 @@ export function isPayChild(phase: string | null | undefined): phase is PayChildS
     phase === "amount" ||
     phase === "amount-review" ||
     phase === "use-tip" ||
-    phase === "guest-tip" ||
     phase === "guest-custom" ||
     phase === "cash" ||
     phase === "other-card" ||
@@ -89,8 +87,7 @@ const PAY_CHILD_FROM: Partial<Record<PayChildStep, readonly PayPhase[]>> = {
   items: ["pay"],
   amount: ["pay"],
   "use-tip": ["pay"],
-  "guest-tip": ["pay"],
-  "guest-custom": ["guest-tip", "share", "items-review"],
+  "guest-custom": ["pay", "share", "items-review"],
   "items-review": ["items"],
   "amount-review": ["amount"],
 };

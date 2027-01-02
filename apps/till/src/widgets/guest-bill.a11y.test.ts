@@ -172,7 +172,7 @@ describe.each(["light", "dark"] as const)("till-guest-bill's tip a11y (%s theme)
       theme,
     );
     await expectNoA11yViolations(host);
-    el.tipStep = true;
+    inner(el, "[data-guest-leave-tip]").click();
     await el.updateComplete;
     await expectNoA11yViolations(host);
     const pressed = [...el.shadowRoot!.querySelectorAll("[data-guest-tip]")].map((tile) =>
@@ -198,7 +198,7 @@ it("gives every control on the tip's step at least 44 px tall", async () => {
       expect(inner(el, selector).getBoundingClientRect().height, selector).toBeGreaterThanOrEqual(
         44,
       );
-    el.tipStep = true;
+    inner(el, "[data-guest-leave-tip]").click();
     await el.updateComplete;
     const chip = el.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>(
       'wt-row-actions[data-sheet="guest-language"]',
@@ -227,7 +227,7 @@ describe.each(["light", "dark"] as const)(
         { view: guestBillView({ ...source, total: "73.20" }), tipOffered: true },
         theme,
       );
-      el.tipStep = true;
+      inner(el, "[data-guest-leave-tip]").click();
       el.customStep = true;
       await el.updateComplete;
       expect(el.shadowRoot!.querySelector("till-numeric-pad")).not.toBeNull();
@@ -250,7 +250,7 @@ it("gives every control on the custom amount's step at least 44 px tall", async 
       view: guestBillView({ ...source, total: "73.20" }),
       tipOffered: true,
     });
-    el.tipStep = true;
+    inner(el, "[data-guest-leave-tip]").click();
     await el.updateComplete;
     expect(inner(el, "[data-guest-custom]").getBoundingClientRect().height).toBeGreaterThanOrEqual(
       44,

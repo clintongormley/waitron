@@ -199,7 +199,7 @@ describe("till-bill-pay-dialog: the guest's bill", () => {
     });
   });
 
-  it("names itself by the guest's step: Leave a tip on step 2, the custom amount's heading on step 3, each step before it again on Back", async () => {
+  it("keeps the bill name for tip choices and names the keypad while it is open", async () => {
     const el = await mount(true, { guestBill, tipsEnabled: true });
     await settle(el);
     const press = async (selector: string) => {
@@ -213,11 +213,11 @@ describe("till-bill-pay-dialog: the guest's bill", () => {
     const name = () => root(el).querySelector("wt-dialog")!.ariaLabel;
 
     await press("[data-guest-leave-tip]");
-    expect(name()).toBe("Your bill");
+    expect(name()).toBe("Here is your bill");
     await press("[data-guest-custom]");
     expect(name()).toBe("How much would you like to pay?");
     await press("[data-guest-custom-back]");
-    expect(name()).toBe("Your bill");
+    expect(name()).toBe("Here is your bill");
     await press("[data-guest-tip-back]");
     expect(name()).toBe("Here is your bill");
     await press("[data-guest-leave-tip]");
@@ -228,7 +228,7 @@ describe("till-bill-pay-dialog: the guest's bill", () => {
     expect(name()).toBe("Here is your bill");
   });
 
-  it("keeps the tip's step in Pay's history: entered on Leave a tip?, left by Back, retired by Done, a withdrawn tip or a withdrawn bill", async () => {
+  it("only the keypad enters history and it closes if tips or the bill go away", async () => {
     const calls: string[] = [];
     const log = (call: string, phase: string) => {
       if (phase.startsWith("guest-")) calls.push(`${call} ${phase}`);
@@ -254,34 +254,28 @@ describe("till-bill-pay-dialog: the guest's bill", () => {
     const name = () => root(el).querySelector("wt-dialog")!.ariaLabel;
 
     await press("[data-guest-leave-tip]");
-    await press("[data-guest-tip-back]");
-    expect(calls).toEqual(["enter guest-tip", "back guest-tip"]);
-    expect(name()).toBe("Your bill");
-    el.leavePayChild("guest-tip");
-    await settle(el);
-    expect(name()).toBe("Here is your bill");
-
-    calls.length = 0;
-    await press("[data-guest-leave-tip]");
+    expect(calls).toEqual([]);
+    await press("[data-guest-custom]");
     el.tipsEnabled = false;
     await settle(el);
-    expect(calls).toEqual(["enter guest-tip", "retire guest-tip"]);
+    expect(calls).toEqual(["enter guest-custom", "retire guest-custom"]);
     expect(name()).toBe("Here is your bill");
 
     calls.length = 0;
     el.tipsEnabled = true;
     await settle(el);
     await press("[data-guest-leave-tip]");
+    await press("[data-guest-custom]");
     el.guestBill = null;
     await settle(el);
-    expect(calls).toEqual(["enter guest-tip", "retire guest-tip"]);
+    expect(calls).toEqual(["enter guest-custom", "retire guest-custom"]);
     el.guestBill = guestBill;
 
     calls.length = 0;
     await settle(el);
     await press("[data-guest-leave-tip]");
     await press('[data-guest-tip="10"]');
-    expect(calls).toEqual(["enter guest-tip", "retire guest-tip"]);
+    expect(calls).toEqual([]);
   });
 
   it("keeps the custom amount's step in Pay's history: entered on Other amount, left by Back with the typed total kept", async () => {
@@ -321,11 +315,11 @@ describe("till-bill-pay-dialog: the guest's bill", () => {
     await key("8");
     await key("0");
     await press("[data-guest-custom-back]");
-    expect(calls).toEqual(["enter guest-tip", "enter guest-custom", "back guest-custom"]);
+    expect(calls).toEqual(["enter guest-custom", "back guest-custom"]);
     expect(name()).toBe("How much would you like to pay?");
     el.leavePayChild("guest-custom");
     await settle(el);
-    expect(name()).toBe("Your bill");
+    expect(name()).toBe("Here is your bill");
     expect(guest().querySelectorAll("[data-guest-tip]")).toHaveLength(3);
     await press("[data-guest-custom]");
     expect(typed()).toBe("80.00");
@@ -355,10 +349,10 @@ describe("till-bill-pay-dialog: the guest's bill", () => {
     expect(guest().querySelector("[data-guest-leave-tip]")).not.toBeNull();
   });
 
-  it("keeps the tip step while only Other amount is available, and retires it at a zero bill", async () => {
+  it("keeps Other amount available until the bill reaches zero without changing history", async () => {
     const calls: string[] = [];
     const log = (call: string, phase: string) => {
-      if (phase === "guest-tip") calls.push(`${call} ${phase}`);
+      if (phase.startsWith("guest-")) calls.push(`${call} ${phase}`);
     };
     const payHistory = {
       enterSplit: (otherwise?: () => void) => (otherwise?.(), false),
@@ -381,13 +375,13 @@ describe("till-bill-pay-dialog: the guest's bill", () => {
 
     el.guestBill = { ...guestBill, total: "0.03" };
     await settle(el);
-    expect(calls).toEqual(["enter guest-tip"]);
+    expect(calls).toEqual([]);
     expect(guest().querySelector("[data-guest-tip]")).toBeNull();
     expect(guest().querySelector("[data-guest-custom]")).not.toBeNull();
 
     el.guestBill = { ...guestBill, total: "0.00" };
     await settle(el);
-    expect(calls).toEqual(["enter guest-tip", "retire guest-tip"]);
+    expect(calls).toEqual([]);
     expect(name()).toBe("Here is your bill");
     expect(guest().querySelector("[data-guest-leave-tip]")).toBeNull();
     el.guestBill = guestBill;
@@ -428,7 +422,7 @@ describe("till-bill-pay-dialog: the guest's bill", () => {
 
       el.guestBill = { ...guestBill, rows: [], billDiscounts: [], total: null, failed: true };
       await settle(el);
-      expect(calls).toEqual(["retire guest-tip"]);
+      expect(calls).toEqual(steps.length === 2 ? ["retire guest-custom"] : []);
       expect(guest().querySelector("till-numeric-pad")).toBeNull();
       expect(name()).toBe("Here is your bill");
       expect(guest().querySelector("[data-guest-tip]")).toBeNull();

@@ -508,11 +508,10 @@ describe("the next guest's share in the same window", () => {
   it("takes no choice from the whole bill's screen", async () => {
     const { el } = await mount();
     el.share = null;
-    el.tipStep = true;
     await el.updateComplete;
+    await press(el, "[data-guest-leave-tip]");
     expect(text(el, "h2")).toBe("Your bill");
     await press(el, '[data-guest-tip="15"]');
-    el.tipStep = false;
     el.share = first;
     await el.updateComplete;
     expect(tiles(el)).toEqual(PLAIN);

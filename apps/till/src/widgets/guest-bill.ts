@@ -203,12 +203,11 @@ export class TillGuestBill extends LitElement {
   /** Whether this payment can take the guest's tip. */
   @property({ type: Boolean }) tipOffered = false;
   @property({ attribute: false }) tipRates: readonly string[] = DEFAULT_TIP_RATES;
-  /** Whether the tip's step is open, held by the host. */
-  @property({ type: Boolean }) tipStep = false;
+  @state() private expanded = false;
   /** Whether the custom amount's step is open, held by the host. */
   @property({ type: Boolean }) customStep = false;
   /** One guest's share to ask about in place of the whole bill, or null. It always offers a tip, and
-   * its tips are worked out on the share, so `tipOffered`, `tipStep` and a failed read do not matter. */
+   * its tips are worked out on the share, so `tipOffered` and a failed read do not matter. */
   @property({ attribute: false }) share: GuestShare | null = null;
   /** `custom` only on a share. */
   @state() private tip: GuestTipChoice["tip"] = null;
@@ -243,7 +242,7 @@ export class TillGuestBill extends LitElement {
   }
 
   get #onTipStep(): boolean {
-    return this.tipStep && this.#tipShown;
+    return this.expanded && this.#tipShown;
   }
 
   get #step(): GuestStep {
@@ -264,6 +263,7 @@ export class TillGuestBill extends LitElement {
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
+    if (!this.#tipShown || this.share !== null) this.expanded = false;
     if (changed.has("share")) {
       const last = changed.get("share");
       if (last?.guest !== this.share?.guest || last?.guests !== this.share?.guests)
@@ -296,12 +296,12 @@ export class TillGuestBill extends LitElement {
     this.#shownStep = shown;
   }
 
-  override updated(changed: PropertyValues<this>): void {
+  override updated(changed: PropertyValues): void {
     const partLeftOut = this.#leftOut(this.#focusedPart);
     this.#focusedPart = null;
     if (!this.#headingFocus && !partLeftOut) return;
     this.#headingFocus = false;
-    if (changed.has("tipStep") && this.#step === "tip" && this.#tippedOn !== null) {
+    if (changed.has("expanded") && this.#step === "tip" && this.#tippedOn !== null) {
       const first = this.renderRoot.querySelector<LitElement>(
         "[data-guest-tip], [data-guest-custom]",
       )!;
@@ -322,10 +322,6 @@ export class TillGuestBill extends LitElement {
     return ![...this.renderRoot.querySelectorAll(`[${name}]`)].some(
       (each) => each.getAttribute(name) === value,
     );
-  }
-
-  #openTip(tip: boolean): void {
-    this.dispatchEvent(new CustomEvent("guest-bill-tip-step", { detail: { tip } }));
   }
 
   #custom(custom: boolean): void {
@@ -372,7 +368,7 @@ export class TillGuestBill extends LitElement {
   ) {
     if (step === "custom")
       return guestCustomFoot(labels, customDone, () => this.#custom(false), sideways);
-    if (step === "tip") return guestTipBack(labels, "tip", () => this.#openTip(false));
+    if (step === "tip") return guestTipBack(labels, "tip", () => (this.expanded = false));
     if (step === "share") {
       const none = html`<wt-button variant="secondary" data-guest-done @click=${this.#done}
         >${labels.noTip}</wt-button
@@ -389,7 +385,7 @@ export class TillGuestBill extends LitElement {
     const main = html`<wt-button
       variant="primary"
       data-guest-leave-tip
-      @click=${() => this.#openTip(true)}
+      @click=${() => (this.expanded = true)}
       >${labels.leaveTip}</wt-button
     >`;
     const other = html`<wt-button variant="secondary" data-guest-done @click=${this.#done}

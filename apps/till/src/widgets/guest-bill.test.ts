@@ -89,8 +89,7 @@ const view = (over: Partial<GuestBillSource> = {}): GuestBillView =>
     ...over,
   });
 
-/** Mounts the guest's bill with a host that holds the guest's pick and the tip's step, as Pay
- * does. */
+/** Mounts the guest's bill with a host that holds the guest's language pick, as Pay does. */
 async function mount(guestBill: GuestBillView = view(), tipOffered = false) {
   const { el } = await mountWidget<TillGuestBill>("till-guest-bill", {
     view: guestBill,
@@ -98,9 +97,6 @@ async function mount(guestBill: GuestBillView = view(), tipOffered = false) {
   });
   el.addEventListener("guest-bill-language", (event) => {
     el.picked = (event as CustomEvent<{ code: string }>).detail.code;
-  });
-  el.addEventListener("guest-bill-tip-step", (event) => {
-    el.tipStep = (event as CustomEvent<{ tip: boolean }>).detail.tip;
   });
   return el;
 }
@@ -849,9 +845,10 @@ describe("till-guest-bill's tip", () => {
     expect(text(el, "h2")).toBe(english.heading);
     expect(root(el).querySelector("[data-guest-tip-done]")).toBeNull();
     expect(foot(el)).toEqual([{ text: "Done", variant: "primary", disabled: false }]);
-    // Pay closes the step it holds when the tip is withdrawn; this host has not.
     el.tipOffered = true;
     await el.updateComplete;
+    expect(tiles(el)).toEqual([]);
+    await press(el, "[data-guest-leave-tip]");
     expect(tiles(el).map(({ pressed }) => pressed)).toEqual([null, null, null]);
     expect(tips).toEqual([]);
   });
@@ -999,22 +996,6 @@ describe("till-guest-bill's tip", () => {
     await el.updateComplete;
 
     expect(root(el).activeElement).toBe(before);
-  });
-
-  it("asks its host to open the tip's step and to leave it, and shows the step it is given", async () => {
-    const el = await mount(view(), true);
-    const steps: unknown[] = [];
-    el.addEventListener("guest-bill-tip-step", (event) =>
-      steps.push((event as CustomEvent<unknown>).detail),
-    );
-    await press(el, "[data-guest-leave-tip]");
-    await press(el, "[data-guest-tip-back]");
-    expect(steps).toEqual([{ tip: true }, { tip: false }]);
-
-    el.tipStep = true;
-    await el.updateComplete;
-    expect(text(el, "h2")).toBe("Your bill");
-    expect(steps).toHaveLength(2);
   });
 });
 
