@@ -140,6 +140,12 @@ there; the list at the top of its Patterns says which file holds which. Who deci
   {profile} profile will stop showing it.", each only when it applies. Spec:
   `2026-11-29-prep-stations-design.md` §3. Approved 29 Nov; the two lists of products, 1 Jan 2027. Set aside: the "Done on the screen" setting
   (removed 11 Dec, `2026-12-11-a2008-kitchen-boards-design.md` §1 answer 12).
+  With no default station, Routes says "No default prep station is active." A product with nowhere
+  to go reads "No station" («Sin estación») on Routes, on a closed station's row ("Closed for today
+  → No station") and in the Delete and Move windows' list of products that change station ("Bar → No
+  station"). The Delete window does not mention the station's own closing for today. An alert about
+  a dish with nowhere to go gives a missing default station as the cause; one about a dish sent to a
+  closed station, or waiting for it, says "closed", never "disabled".
 - **Floor plans:** `mockups/2026-11-29-floor-plans/` `f1`–`f6`. Spec:
   `2026-11-29-floor-plans-design.md` §3. Approved 29 Nov (desk
   `a1670-floor-plans-owner-words.md`, which leaves one narrowed rule unconfirmed). The
