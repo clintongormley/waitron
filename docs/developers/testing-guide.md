@@ -2460,14 +2460,23 @@ entry. In particular, the startup case replaces the Popover startup function. Th
 therefore does not establish that the include list prevents a reload, or that removing it
 is sound for all setup files. Keep the includes. Dashboard, till and UI were not compared.
 
-## There is no `tsx` or `esbuild` at the workspace root
+## There is no `tsx`, `esbuild` or `playwright` at the workspace root
 
-The root `package.json` declares neither, and `node_modules/.bin` at the root holds neither
+The root `package.json` declares neither `tsx` nor `esbuild`, and `node_modules/.bin` at the root holds neither
 (checked 2026-11-24); `apps/server` declares both. So `pnpm exec tsx` from the root says
 `Command "tsx" not found`, and `node scripts/bundle-node.mjs` run from the root fails with
 `spawnSync esbuild ENOENT`. Run them through the package that has them:
 `pnpm --filter @waitron/server exec node ../../scripts/bundle-node.mjs …`, or `pnpm exec tsx`
 from `apps/server`. Lanes lost time to this on many days in November 2026.
+
+`tsx --eval` turns imports into CommonJS, so loading `apps/server/src/theme-defaults.ts` that way
+fails with `define_import_meta_default.resolve is not a function`. This loads it (both run on
+2 January 2027): `pnpm --filter @waitron/server exec node --import tsx --input-type=module --eval
+"import './src/theme-defaults.ts'"`.
+
+The root has no `playwright` either. Node looks for an imported package from the script's own
+folder, not the folder you run it in, so keep a script that loads `playwright` inside `packages/ui`,
+or run it there with `node --input-type=module --eval`.
 
 ## A test that passes in Vitest can still fail the push hook's typecheck
 
@@ -2567,6 +2576,15 @@ separate agents on one branch. State the width you measured, not the width you a
 `window.innerWidth` inside the test and put it in the report. A saved PNG's pixel width is not
 evidence either: one session logged PNGs 333 and 1024 px wide after `page.viewport(390, …)` and
 `page.viewport(1280, …)`, the frame scaled to the outer page (2026-09-26).
+
+If a capture comes out shrunk, give the outer page more room in a throwaway config:
+`playwright({ contextOptions: { deviceScaleFactor: 1, viewport: { width: 1700, height: 1200 } } })`
+(reported on 21 December 2026), then check every PNG with `sips -g pixelWidth`. On 2 January 2027 a
+1280×720 capture from `packages/ui` with its ordinary config came out full size.
+
+`page.screenshot` takes the whole body even with `fullPage: false`: a 3,000-pixel-tall page in a
+1280×720 viewport saved 3,000 rows in the same probe. For one screenful, put the screen in a
+scrolling box as tall as the viewport, and check the picture's height too.
 
 ## A screenshot is saved only to a path Vite's `server.fs` configuration allows
 
@@ -5074,8 +5092,8 @@ polls, all 7 cases passed under both holds. The 8 November version of this secti
 
 ## pnpm test drops a name filter without a bare double dash
 
-Give `pnpm test` a name filter only after a bare `--`, or use `pnpm run test` or
-`exec vitest run`. Measured on 16 November 2026 with pnpm 9.15.0 in `packages/shared`, whose
+Give `pnpm test` a name filter only after a bare `--`. With `pnpm run test` or `exec vitest run`,
+leave the `--` out. Measured on 16 November 2026 with pnpm 9.15.0 in `packages/shared`, whose
 `test` script is `vitest run`, against `src/scales.test.ts` (43 cases, 6 of them with "counts" in
 their names):
 
@@ -5088,11 +5106,52 @@ their names):
 | `pnpm --filter @waitron/shared run test src/scales.test.ts -t counts`        | `vitest run "src/scales.test.ts" "-t" "counts"` | 6 passed, 37 skipped |
 | `pnpm --filter @waitron/shared exec vitest run src/scales.test.ts -t counts` | Vitest directly                                 | 6 passed, 37 skipped |
 
+With `exec vitest run` or `pnpm run test`, the bare `--` has the opposite effect. Measured on 2 January 2027 (Vitest 5.1.2) in
+`packages/shared` against `src/suggested-tip-rates.test.ts` (12 cases) with one case's name:
+`pnpm exec vitest run <file> -t "<name>"` ran 1 and skipped 11, and
+`pnpm exec vitest run <file> -- -t "<name>"` ran all 12. `pnpm run test` gave the same two results.
+
 The dropping runs exit 0 and print a passing count, so a filtered run that "passed" may have run
 the whole file. `pnpm help test` prints `Usage: pnpm test [-- <args>...]`. This guide's own
 commands use `exec vitest run`; some landed plans name the dropping form (for example
 [2026-11-12-a1209-help-tooltip-placement.md:33](https://github.com/clintongormley/waitron/blob/465e5915389b464a5d6f34937b02f777a0305ec0/docs/superpowers/plans/2026-11-12-a1209-help-tooltip-placement.md)). This was measured on that
 one package's script.
+
+## Commands that run, or overwrite, something other than you asked
+
+Each of these cost a session time in November or December 2026. The first three were run again on
+2 January 2027 with Vitest 5.1.2, Stryker 10.2.0 and Node 26.13.1.
+
+- **`vitest list --json <file>` overwrites `<file>`.** It takes the next argument as its output
+  path. Write `--json=<path>`.
+- **Vitest sets `MODE` to `test` in a test's environment.** A run started with `MODE=normal` read
+  `process.env.MODE` as `test`. Give a scenario switch another name, and assert its value.
+- **`stryker run --incremental false` exits at once** with `Invalid config file "false"`: the flag
+  takes no value and only switches incremental mode on, which every package's `stryker.config.json`
+  already does. To retest everything, pass `--force`. To switch incremental mode off, use a config
+  file that sets `incremental: false`, as `packages/shared/stryker.ci.config.mjs` does.
+- **An empty list of changed test files runs every test**, because Vitest with no filter runs the
+  package. Print the list and check it is not empty before passing it on.
+- **`scripts/run-with-deadline.mjs --diagnostics` prints every process's command line when time runs
+  out** (`ps -axo …`), including other sessions' on the shared Mac. The flag also names the unfinished
+  test files. Use it only when you need them or that list; then send the output to a local file and
+  quote only the test's own lines.
+- **Vite can reload part-way through a first browser run**, after it has optimised a module it had
+  not seen (`lit/directive.js` was one), and leave no tests run or a failed dynamic import. Run the
+  same command again with the cache warm, and read the file and test counts.
+
+## Machine and container traps that look like a broken test run
+
+Each of these cost a session time in December 2026.
+
+- **A browser run that hangs just after launch on macOS**, with `FSEStart` in a process sample, is
+  waiting for the Mac's file watcher. Start it with `CHOKIDAR_USEPOLLING=1`.
+- **A checkout kept under the Mac's temporary folder loses files**: macOS clears old ones, and then
+  `pnpm exec vitest` says `Cannot find module …/vitest.mjs` although `pnpm install` said `Done`.
+  `pnpm install --frozen-lockfile --force` puts them back.
+- **The `node:26-slim` image has no `ps`, and a container whose main process is `sleep` keeps exited
+  orphans**, which `kill -0` still finds. For a test of processes, install `procps` and start the
+  container with `docker run --init`.
 
 ## A matrix that varies two inputs separately never tests them together
 

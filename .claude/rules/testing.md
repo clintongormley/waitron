@@ -195,6 +195,9 @@ are relative to this file.
   otherwise import at the top.** Its Stryker config uses `ignoreStatic`; nothing guards this.
 - **In Vitest 5 `toHaveTextContent("x")` is the whole text, so `.not.toHaveTextContent("x")` passes
   when `x` is only part of it; use `toMatchTextContent` for part of the text.** Nothing guards it.
+- **Give `vitest list` its output path as `--json=<path>`: with `--json <file>` Vitest overwrites
+  that file.** Nothing guards it. More commands that run or overwrite something other than you asked:
+  [testing-guide.md](../../docs/developers/testing-guide.md#commands-that-run-or-overwrite-something-other-than-you-asked).
 - **`toMatchObject` checks only the keys you list**; a key you never list is never checked at all.
 - **A default you did not state is not a value you tested.** State it at every call site that
   shares it; a library can derive its default from the running runtime. Guard: the pinned-algorithm cases in `packages/identity/src/passkey.test.ts`.

@@ -47,6 +47,8 @@ describe("a host module run through a linked folder", () => {
         execFileSync(join(BOX, "../../apps/server/node_modules/.bin", tool), args),
     });
     const child = spawnSync(process.execPath, [outfile], {
+      // Empty: Stripe's SDK, in this bundle, writes a hint to stderr under Claude Code.
+      env: {},
       encoding: "utf8",
       timeout: SPAWN_TIMEOUT_MS,
     });

@@ -159,8 +159,9 @@ Receipts moved on 2026-11-24 are in [ci-and-gates](docs/developers/ci-and-gates.
 - **A name-filtered test run does not load the package's guard suites** nor any e2e suite pinning a
   shared wire body with `toEqual`.
 - **`pnpm test <file> -t "name"`, with or without `--filter <pkg>`, drops the `-t` and runs the
-  whole file, passing** (pnpm 9.15.0); a bare `--` before the `-t`, `pnpm run test` and
-  `exec vitest run` keep it. Nothing guards it. [Receipt](docs/developers/testing-guide.md#pnpm-test-drops-a-name-filter-without-a-bare-double-dash).
+  whole file, passing** (pnpm 9.15.0); put a bare `--` before the `-t`.
+  **`pnpm run test` and `exec vitest run` are the other way round: they keep a plain `-t`, and a
+  bare `--` drops it.** Read the skipped count. Nothing guards it. [Receipt](docs/developers/testing-guide.md#pnpm-test-drops-a-name-filter-without-a-bare-double-dash).
 - **Adding a workspace package requires naming it in the root guards' shard lists.**
   A missing entry can crash a guard rather than assert.
 - **A hardcoded cross-package list goes stale when a manifest or scope changes, and scoped CI hides
