@@ -3727,7 +3727,7 @@ Add `buttonRowStyles` from `@waitron/ui` to your Lit styles. For plain HTML, inc
 In Lit, put `${fitButtonRow()}` on the `button-row` wrapper. You can import both
 `buttonRowStyles` and `fitButtonRow` from `@waitron/ui-core/button-row-style` or `@waitron/ui`.
 Make each visible button a direct child. Use `wt-button`, `button` or the class `button`
-for a link drawn as a button. Leave plain navigation links unmarked.
+for a link that starts an action or looks like a button. Leave plain navigation links unmarked.
 A button with a help badge can sit inside a span alongside its badge.
 
 If you position a popover by its height, call `fitButtonRowNow(row)` from the same

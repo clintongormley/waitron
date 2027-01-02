@@ -37,7 +37,8 @@ it("groups answers at the right from 600px and splits a pair below that row widt
 it("remeasures tools after a label or loading state changes, leaving a plain link at its own width", async () => {
   const row = mount(
     html`<div class="button-row tools" style="width: 220px; --wt-space-2: 8px" ${fitButtonRow()}>
-      <button>Restart</button><a class="button" href="/check">Check before shutting down the box</a>
+      <button style="min-width:60px">Restart</button
+      ><a class="button" style="font:16px monospace" href="/check">Check the backup</a>
       <a href="/servers">Hand over to the spare box</a>
     </div>`,
   );
@@ -46,13 +47,12 @@ it("remeasures tools after a label or loading state changes, leaving a plain lin
   await vi.waitFor(() => expect(button.offsetWidth).toBe(220));
   expect(link.offsetWidth).toBe(220);
   expect(row.lastElementChild!.getBoundingClientRect().width).toBeLessThan(220);
-  link.textContent = "Check";
+  link.firstChild!.textContent = "Check";
   await vi.waitFor(() =>
     expect(link.getBoundingClientRect().left - button.getBoundingClientRect().right).toBe(8),
   );
-  const style = document.createElement("style");
+  const style = row.parentNode!.appendChild(document.createElement("style"));
   style.textContent = "button[loading] { padding-inline: 90px }";
-  row.before(style);
   button.setAttribute("loading", "");
   await vi.waitFor(() => expect(button.offsetWidth).toBe(220));
   button.removeAttribute("loading");
