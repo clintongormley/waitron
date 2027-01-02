@@ -85,7 +85,7 @@ export async function takeOffBookingAdvance(
   await refuseWhileAdvanceCorrectionOpen(tx, workingOrderId);
   await assertPaymentAllergyAnswered(tx, workingOrderId, order.partyId);
   await requireEconomicWrite(tx, cfg, deps.admission);
-  await receiveAdvance(tx, cfg, req, operator.personId, left, reading.instant.toISOString());
+  await receiveAdvance(tx, cfg, req, operator.personId, left, reading.instant);
   for (const seat of deps.bookingPayments)
     await seat.usedOnBill(tx, advanceSaleId, (ids) =>
       advancesLeftHere(tx, ids).then((left) => left.size > 0),
@@ -117,7 +117,7 @@ export async function applySeatedAdvances(
       { workingOrderId, advanceSaleId, submissionId: randomUUID() },
       personId,
       left,
-      reading.instant.toISOString(),
+      reading.instant,
     );
 }
 
@@ -127,7 +127,7 @@ async function receiveAdvance(
   { workingOrderId, advanceSaleId, submissionId }: TakeOffBookingAdvanceRequest,
   personId: string,
   left: Decimal,
-  receivedAt: string,
+  receivedAt: Date,
 ): Promise<void> {
   const [payment] = await tx
     .insert(billPayments)
@@ -145,8 +145,9 @@ async function receiveAdvance(
       requestedBy: personId,
       source: cfg.origin.source,
       deviceId: cfg.origin.deviceId,
-      receivedAt,
+      receivedAt: receivedAt.toISOString(),
     })
     .returning({ id: billPayments.id });
-  await linkBookingAdvance(tx, { workingOrderId, billPaymentId: payment!.id }, advanceSaleId);
+  const link = { workingOrderId, billPaymentId: payment!.id };
+  await linkBookingAdvance(tx, link, advanceSaleId, receivedAt);
 }

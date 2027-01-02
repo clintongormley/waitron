@@ -625,6 +625,25 @@ export async function refuseCoveredWhileInvoiceRefused(
   await refuseDiscountsNotHolding(tx, workingOrderId, figures.discounts);
 }
 
+/** When each booking's payment received among `rows` came to its bill, by its id. */
+export async function bookingsOnBillAt(
+  tx: Transaction,
+  rows: readonly PaymentRow[],
+): Promise<Map<string, string>> {
+  const booked = rows.filter((row) => row.bookingId !== null && row.state === "received");
+  if (booked.length === 0) return new Map();
+  const links = await tx
+    .select({ id: billAdvances.billPaymentId, at: billAdvances.createdAt })
+    .from(billAdvances)
+    .where(
+      inArray(
+        billAdvances.billPaymentId,
+        booked.map((row) => row.id),
+      ),
+    );
+  return new Map(links.map(({ id, at }) => [id, at]));
+}
+
 export async function heldBillPayments(tx: Transaction, workingOrderId: string) {
   const { rows, advanced } = await readPaymentRows(tx, [workingOrderId]);
   // Rows come in creation order (createdAt, then rowid), so of two received in the same
@@ -637,9 +656,7 @@ export async function heldBillPayments(tx: Transaction, workingOrderId: string) 
       undefined,
     );
   const since = completing?.receivedAt ?? "";
-  const bookingLast = rows.some(
-    (row) => row.bookingId !== null && row.state === "received" && row.receivedAt! >= since,
-  );
+  const bookingLast = [...(await bookingsOnBillAt(tx, rows)).values()].some((at) => at >= since);
   return {
     completing,
     waitsForClose: () => bookingLast || returnedOrKept(tx, workingOrderId, since),

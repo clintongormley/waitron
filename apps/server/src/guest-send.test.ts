@@ -2828,7 +2828,12 @@ async function addBookingCredit(
     .returning()
     .get();
   await inTx((tx) =>
-    linkBookingAdvance(tx, { workingOrderId: billId, billPaymentId: payment.id }, advanceSaleId),
+    linkBookingAdvance(
+      tx,
+      { workingOrderId: billId, billPaymentId: payment.id },
+      advanceSaleId,
+      at,
+    ),
   );
   await db
     .update(bookings)

@@ -397,13 +397,14 @@ function waysOf(
   if (combined) {
     // The write fills payments in order. Only offer the part before a blocked card.
     const blocked = cash.findIndex(
-      (row) => row.method !== "cash" && (noDrawer !== null || row.pendingRefundId !== null),
+      (row) =>
+        (row.booking || row.method !== "cash") &&
+        (noDrawer !== null || row.pendingRefundId !== null),
     );
     if (blocked > 0) cash = cash.slice(0, blocked);
     if (noDrawer !== null && blocked !== 0) cashRefusal = null;
   }
-  // Only a booking's payment is stored as `other`.
-  const booked = refundable.filter((row) => row.method === "other");
+  const booked = refundable.filter((row) => row.booking);
   const groups = [
     ...(cash.length === 0 ? [] : [{ way: "cash", group: cash }]),
     ...(combined || booked.length === 0 ? [] : [{ way: OUTSIDE_WAITRON, group: booked }]),
@@ -433,7 +434,7 @@ function waysOf(
       : (pendingReason ??
         (cannotRefund.has(first.tenderId)
           ? { code: "tender.refund_unavailable", params: { tenderId: first.tenderId } }
-          : (heldReason ?? (first.method === "other" && !outside ? noDrawer : null))));
+          : (heldReason ?? (first.booking && !outside ? noDrawer : null))));
     const cashReason = pendingReason ?? cashRefusal ?? heldReason;
     // An extra files no correction, and a payment with no tender goes back only through one.
     const own = group.filter(
@@ -677,8 +678,7 @@ export async function readFacts(
   await refuseCreditCorrection(tx, saleId);
   const correctable = await readCorrectableNow(tx, deps.backend, cfg, reading, saleId, () => false);
   // A booking tip goes back through the bill's Refund, never through its advance invoice.
-  for (const tender of correctable.tenders)
-    if (tender.method === "other") tender.tipRemaining = ZERO;
+  for (const tender of correctable.tenders) if (tender.booking) tender.tipRemaining = ZERO;
   const openCorrectionId = await openCorrectionOf(tx, saleId);
   let unchecked: Promise<boolean> | undefined;
   const recordsUnchecked = () => (unchecked ??= recordsNeedChecking(tx, deps.backend, cfg.nodeId));
@@ -702,7 +702,7 @@ export async function readFacts(
     cashRefusal === null &&
     device !== null &&
     !profileAllows(device, "open-cash-drawer") &&
-    correctable.tenders.some((row) => row.method !== "cash") &&
+    correctable.tenders.some((row) => row.booking || row.method !== "cash") &&
     (await resolveDrawerAssignment(printerLookup(tx, cfg.origin))) === undefined
   )
     cashRefusal = { code: "drawer.no_printer", params: { deviceId: cfg.origin.deviceId } };

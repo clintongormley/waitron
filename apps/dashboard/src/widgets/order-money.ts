@@ -250,7 +250,7 @@ export function cardFields(
   offers: readonly ui.RefundOffer[],
   payments: readonly Pick<
     OrderMoney["payments"][number],
-    "id" | "method" | "entry" | "cardLast4" | "payer" | "uncountedCash"
+    "id" | "method" | "booking" | "entry" | "cardLast4" | "payer" | "uncountedCash"
   >[],
   overpaid: string,
   draft: CardDraft | null,

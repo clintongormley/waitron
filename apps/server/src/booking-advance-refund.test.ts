@@ -195,6 +195,7 @@ describe("A €10 booking payment on a €6 meal", () => {
           tx,
           { workingOrderId: b.billId, billPaymentId: paymentId },
           b.advanceSaleId,
+          new Date(receivedAt),
         ),
       );
       const { app, cookie, db } = venue();

@@ -36,7 +36,9 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { computeDailyClose } from "@waitron/reporting";
 import { AppError, businessDayAt, saleId as brandSaleId } from "@waitron/shared";
 import { getBillBalance } from "./bill-balance.js";
-import { readPaymentsByBill } from "./bill-payment-rows.js";
+import { linkBookingAdvance } from "./bill-advances.js";
+import { heldBillPayments, readPaymentRows, readPaymentsByBill } from "./bill-payment-rows.js";
+import { latestAcceptance } from "./sale-day.js";
 import { ALL_MODULES, VENUE_SERVICE, enabledFloorAnnotators } from "./modules.js";
 import { closedBillMoney } from "./closed-bill-money.js";
 import { readReceiptPayments } from "./receipt-payments.js";
@@ -825,6 +827,56 @@ describe("Take off a booking's payment", () => {
         .where(device);
     }
     expect(written()).toEqual(before);
+  });
+
+  it("keeps when the payment came to the bill by the box's trusted clock", async () => {
+    const { billId, advanceSaleId } = await bookedParty("Set dinner");
+    const later = new Date(Date.now() + 120_000);
+    const now = venue.clock.now();
+    vi.spyOn(venue.clock, "now").mockReturnValue({ ...now, instant: later });
+
+    expect((await takeOff(billId, advanceSaleId)).status).toBe(200);
+
+    expect(
+      venue.db.get(
+        sql`select created_at as at from bill_advances where advance_sale_id = ${advanceSaleId}`,
+      ),
+    ).toEqual({ at: later.toISOString() });
+  });
+
+  it.each([
+    { when: "after", cameAt: "2026-12-22T20:00:00.000Z", waits: true },
+    { when: "before", cameAt: "2026-12-22T18:00:00.000Z", waits: false },
+  ])("counts a booking's payment from when it came $when the guests' cash", async (row) => {
+    const { billId, advanceSaleId } = await bookedParty("Set dinner");
+    const received = (at: string) => ({
+      workingOrderId: billId,
+      submissionId: randomUUID(),
+      fingerprint: "seeded",
+      kind: "contribution" as const,
+      state: "received" as const,
+      requestedBy: venue.adminId,
+      source: "operator_script" as const,
+      createdAt: at,
+      receivedAt: at,
+    });
+    const cashAt = "2026-12-22T19:00:00.000Z";
+    await inTx(venue, async (tx) => {
+      const booked = { bookingId: advanceSaleId, method: "outside_waitron" as const };
+      const [payment] = await tx
+        .insert(billPayments)
+        .values({ ...received("2026-12-21T10:00:00.000Z"), ...booked, applied: 100_000 })
+        .returning({ id: billPayments.id });
+      await tx
+        .insert(billPayments)
+        .values({ ...received(cashAt), method: "cash", applied: 1000, tendered: 1000 });
+      const link = { workingOrderId: billId, billPaymentId: payment!.id };
+      await linkBookingAdvance(tx, link, advanceSaleId, new Date(row.cameAt));
+
+      const { rows } = await readPaymentRows(tx, [billId]);
+      expect(await latestAcceptance(tx, rows)).toBe(row.waits ? row.cameAt : cashAt);
+      expect(await (await heldBillPayments(tx, billId)).waitsForClose()).toBe(row.waits);
+    });
   });
 
   it("a payment slip of it is refused bill.payment_not_found and queues nothing", async () => {

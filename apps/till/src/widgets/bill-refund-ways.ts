@@ -19,8 +19,8 @@ type Paid = Pick<
   "id" | "method" | "booking" | "cardLast4" | "payer" | "uncountedCash"
 >;
 
-/** The ways on a device whose cash back for money that was not paid in cash the box refuses
- * (`drawer.no_printer`): Cash gives back only what was paid in cash. */
+/** The ways on a device whose cash back for money no guest paid in cash the box refuses
+ * (`drawer.no_printer`): Cash gives back only what a guest paid in cash. */
 export function waysWithoutDrawer(
   offers: readonly RefundDestination[],
   payments: readonly Paid[],

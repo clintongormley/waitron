@@ -234,6 +234,7 @@ export async function readRefundableTenders(
             workingOrderId: billPayments.workingOrderId,
             tip: billPayments.tip,
             fingerprint: billPayments.fingerprint,
+            bookingId: billPayments.bookingId,
           })
           .from(billPayments)
           .where(inArray(billPayments.id, billIds));
@@ -263,6 +264,10 @@ export async function readRefundableTenders(
   const blocked = tipUsed ? new Set<string>() : emergencyRefundTenders(tx, [saleId]);
   const result: RefundableTender[] = [];
   for (const row of rows) {
+    const original = originalBills.find((bill) => bill.id === row.billPaymentId);
+    const booking =
+      row.method === "other" || (original !== undefined && original.bookingId !== null);
+    if (!booking && row.method !== "cash" && row.method !== "card") continue;
     // A booking's tender names no bill payment: its kept tip is found through the bill that took it off.
     const [booked] =
       row.billPaymentId === null
@@ -273,16 +278,12 @@ export async function readRefundableTenders(
             .where(eq(billAdvances.advanceSaleId, saleId))
         : [];
     const keptTip = centsToDecimal(booked?.kept ?? 0);
-    const refundable =
-      row.method === "cash" ||
-      row.method === "card" ||
-      (row.method === "other" && (await bookingPaymentRefundable(tx, saleId, closedBooking)));
-    if (!refundable && (!closedBooking || !booked?.kept)) continue;
+    const refundable = !booking || (await bookingPaymentRefundable(tx, saleId, closedBooking));
+    if (!refundable && (!closedBooking || (original === undefined && !booked?.kept))) continue;
     const returns = ledger.filter(
       (refund) => refund.tenderId === row.id && refund.state !== "failed",
     );
     const pending = returns.find((refund) => refund.state === "pending");
-    const original = originalBills.find((bill) => bill.id === row.billPaymentId);
     // A reopened bill can move meal money into tips. A Keep from outside
     // the tender cannot reduce the meal or add a tip to that tender.
     const amount = addDecimal(row.amount, centsToDecimal(used.get(row.billPaymentId ?? "") ?? 0));
@@ -366,6 +367,7 @@ export async function readRefundableTenders(
       tipRemaining: tip,
       pendingRefundId: pending?.id ?? null,
       manual,
+      ...(booking && { booking: true }),
       ...(cardOnly && { cardOnly: true }),
       ...(captures[0] && returnedElsewhere(tx, sql`paid.id = ${row.id}`) && { returned: true }),
     });

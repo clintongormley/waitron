@@ -36,6 +36,8 @@ export interface RefundableTender {
   tipRemaining: string;
   pendingRefundId: string | null;
   manual: boolean;
+  /** Paid for a booking: it can go back any way, with the right a card's cash back needs. */
+  booking?: true;
   /** The provider was seen to have returned the whole payment (`returnedElsewhere`). */
   returned?: true;
   cardOnly?: true;

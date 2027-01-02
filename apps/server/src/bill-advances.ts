@@ -26,7 +26,7 @@ import {
   workingOrders,
   type Transaction,
 } from "@waitron/db";
-import { formatInvoiceNumber, recordSale, settleSale } from "@waitron/core";
+import { formatInvoiceNumber, recordSale, settleSale, type RecordSaleInput } from "@waitron/core";
 import { prepareIssueClock, readIssueZone } from "@waitron/fiscal";
 import { rateLines, readVenueVatRates, type PricedLines } from "@waitron/menu";
 import { findPaymentByBillPayment, associatePaymentWithSale } from "@waitron/payments";
@@ -57,10 +57,11 @@ import { readSaleOperationDescription } from "./sale-operation-description.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 import { reserveStagedInvoiceDelivery } from "./invoice-choice-delivery.js";
 import { paymentInvoiceChoice } from "./bill-payment-invoice.js";
-import { selectOrderInvoice } from "./invoice-selection.js";
+import { selectOrderInvoice, type OrderInvoiceChoice } from "./invoice-selection.js";
 import { saleReceiptLookup } from "./staged-invoice-printer.js";
 import { saleLanguageFor } from "./venue-locale.js";
 import type { ActingConfig } from "./acting-person.js";
+import type { SaleOriginConfig } from "./trading-context.js";
 import type { TillSaleDeps } from "./working-order-context.js";
 
 type PaymentRow = typeof billPayments.$inferSelect;
@@ -108,6 +109,70 @@ export async function paymentOnAccountLines(
   );
 }
 
+/** Files the receipt of `payment` alone, one line of its applied money, settled by its own tender. */
+export async function recordPaymentReceipt(
+  tx: Transaction,
+  deps: Pick<TillSaleDeps, "backend">,
+  cfg: SaleOriginConfig | CustomerPaymentConfig,
+  payment: PaymentRow,
+  on: {
+    lineText: (locale: string) => string;
+    language: Awaited<ReturnType<typeof saleLanguageFor>>;
+    /** The local day whose VAT rate applies. */
+    paidOn: string;
+    receipt: RecordSaleInput["receipt"];
+    described: boolean;
+    clock: RecordSaleInput["clock"];
+    choice: OrderInvoiceChoice | undefined;
+  },
+) {
+  const applied = centsToDecimal(payment.applied);
+  const tip = centsToDecimal(payment.tip);
+  const priced = await paymentOnAccountLines(
+    tx,
+    on.lineText,
+    on.language.invoiceLocales,
+    applied,
+    on.paidOn,
+  );
+  const selected = await selectOrderInvoice(
+    tx,
+    deps.backend,
+    cfg,
+    payment.workingOrderId,
+    applied,
+    on.choice,
+  );
+  const { saleId } = await recordSale(tx, deps.backend, {
+    receipt: on.receipt,
+    origin: cfg.origin,
+    nodeId: cfg.nodeId,
+    ...selected.sale,
+    operationDescription: on.described ? on.lineText("es-ES") : "",
+    ...on.language,
+    total: priced.total,
+    lines: priced.lines,
+    vatBreakdown: priced.vatBreakdown,
+    clock: on.clock,
+    operatorId: "customerPayment" in cfg ? undefined : paymentStaffId(payment),
+    settlement: { kind: "deferred" },
+  });
+  await settleSale(tx, {
+    saleId,
+    tenders: [
+      {
+        method: payment.method,
+        amount: money(addDecimal(applied, tip)),
+        tipAmount: money(tip),
+        cashTendered: payment.tendered === null ? null : centsToDecimal(payment.tendered),
+        settledAt: new Date(payment.receivedAt!),
+        billPaymentId: payment.id,
+      },
+    ],
+  });
+  return { saleId, selected };
+}
+
 /**
  * The advance invoice of a received bill payment whose payer wants their own receipt: one line of
  * its applied money at the area's dine-in rate on the payment's local day, of the invoice kind and
@@ -122,8 +187,6 @@ export async function issueAdvance(
   payment: PaymentRow,
 ): Promise<{ saleId: string }> {
   const workingOrderId = payment.workingOrderId;
-  const applied = centsToDecimal(payment.applied);
-  const tip = centsToDecimal(payment.tip);
   const receivedAt = new Date(payment.receivedAt!);
   const card = await findPaymentByBillPayment(tx, payment.id);
   const movedAt = new Date((card && cardSaleMoment(card)) ?? receivedAt);
@@ -145,52 +208,19 @@ export async function issueAdvance(
     workingOrderId,
   });
   const lineText = (locale: string) => receiptLabelsFor(locale).paymentOnAccount;
-  const priced = await paymentOnAccountLines(
-    tx,
-    lineText,
-    language.invoiceLocales,
-    applied,
-    paidOn,
-  );
-
-  const selected = await selectOrderInvoice(
-    tx,
-    deps.backend,
-    cfg,
-    workingOrderId,
-    applied,
-    "customerPayment" in cfg ? undefined : paymentInvoiceChoice(payment, order!.receiptLocale),
-  );
-  const { saleId } = await recordSale(tx, deps.backend, {
-    receipt: await saleReceiptFacts(tx, workingOrderId, null, null),
-    origin: cfg.origin,
-    nodeId: cfg.nodeId,
-    ...selected.sale,
-    operationDescription:
-      (await readSaleOperationDescription(tx, cfg, { kind: "order", orderId: workingOrderId })) ===
-      ""
-        ? ""
-        : lineText("es-ES"),
-    ...language,
-    total: priced.total,
-    lines: priced.lines,
-    vatBreakdown: priced.vatBreakdown,
-    clock: pinnedAt(clock, reading),
-    operatorId: "customerPayment" in cfg ? undefined : paymentStaffId(payment),
-    settlement: { kind: "deferred" },
+  const configured = await readSaleOperationDescription(tx, cfg, {
+    kind: "order",
+    orderId: workingOrderId,
   });
-  await settleSale(tx, {
-    saleId,
-    tenders: [
-      {
-        method: payment.method,
-        amount: money(addDecimal(applied, tip)),
-        tipAmount: money(tip),
-        cashTendered: payment.tendered === null ? null : centsToDecimal(payment.tendered),
-        settledAt: receivedAt,
-        billPaymentId: payment.id,
-      },
-    ],
+  const { saleId, selected } = await recordPaymentReceipt(tx, deps, cfg, payment, {
+    lineText,
+    language,
+    paidOn,
+    receipt: await saleReceiptFacts(tx, workingOrderId, null, null),
+    described: configured !== "",
+    clock: pinnedAt(clock, reading),
+    choice:
+      "customerPayment" in cfg ? undefined : paymentInvoiceChoice(payment, order!.receiptLocale),
   });
   const { orderLabel } = await readReceiptOrder(tx, workingOrderId, { atIssuance: true });
   await tx
@@ -236,13 +266,15 @@ export async function issueAdvance(
 export const paidNoAdvance = sql`not exists (select 1 from ${billAdvances} where ${billAdvances.billPaymentId} = ${billPayments}.id)`;
 
 /** Links a booking's payment, `advanceSaleId`, or an advance the old box issued, to the bill payment
- * that takes it off its bill. No receipt heading is known here. */
+ * that takes it off its bill, as of `at` by the box's trusted clock. No receipt heading is known here. */
 export async function linkBookingAdvance(
   tx: Transaction,
   payment: { workingOrderId: string; billPaymentId: string },
   advanceSaleId: string,
+  at: Date,
 ): Promise<void> {
-  await tx.insert(billAdvances).values({ ...payment, advanceSaleId, orderLabel: null });
+  const createdAt = at.toISOString();
+  await tx.insert(billAdvances).values({ ...payment, advanceSaleId, orderLabel: null, createdAt });
 }
 
 /** An advance's own ticket or invoice, as printed: its number, local issue day, total and VAT breakdown. */
