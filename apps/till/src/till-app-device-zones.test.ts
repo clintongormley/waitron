@@ -452,6 +452,7 @@ describe("live device zones", () => {
     await el.updateComplete;
     await vi.waitFor(() => expect(ids()).toEqual(refused ? ["bar", "shop"] : ["bar"]));
     expect(setDeviceZones).toHaveBeenCalledOnce();
+    expect(counter(el)!.store.lines).toHaveLength(1);
   });
 
   it("drops the departed operator's pending scope before allowing the new operator's zone", async () => {
