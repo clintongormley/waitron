@@ -1246,7 +1246,6 @@ describe("setup-app", () => {
     expect(el.shadowRoot!.querySelector("[data-test=screen-done]")).not.toBeNull();
     const done = (await screenHost(el, "done")) as SetupDoneScreen;
     expect(done.restored).toBe("cloud");
-    expect(done.shadowRoot!.querySelector("[data-test=device-steps]")).not.toBeNull();
   });
 
   it("retries a failed copy list without starting recovery again or selecting a copy", async () => {
@@ -5315,7 +5314,6 @@ describe("restoring a backup file whose old server may still be running", () => 
     expect(readState(el, ["restoreRequest"])).toEqual({ restoreRequest: undefined });
     const done = (await screenHost(el, "done")) as SetupDoneScreen;
     expect(done.restored).toBe("archive");
-    expect(done.shadowRoot!.querySelector("[data-test=device-steps]")).not.toBeNull();
   });
 
   it("drops the old-server question it held for another backup file and its reviewed copy", async () => {

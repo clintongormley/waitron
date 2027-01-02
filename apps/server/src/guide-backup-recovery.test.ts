@@ -15,6 +15,7 @@ const sections = [
   "series",
   "resume",
   "after-recovery",
+  "reconnect-devices",
   "invoice-conflict",
 ];
 

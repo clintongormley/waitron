@@ -168,7 +168,9 @@ Mantén o servidor anterior apagado e desconectado da rede. Se volve arrancar an
 
 As vendas posteriores á copia non están no servidor. Se non chegaron á AEAT, tampouco poden aparecer en **Envío á AEAT**. Conserva os tíckets en papel e o diñeiro do caixón.
 
-Abre **Vendas e impostos → Envío á AEAT** e consulta [Posibles lagoas no historial](fiscal-filing.md#missing-history). En **Cambios de identidade sen traspaso** figura a restauración coa última factura que contén a copia, se a hai. O servidor anterior puido emitir facturas posteriores que non están na copia. No punto de venda, se unha conta estaba aberta na copia, aparece a pregunta [**Pagou esta mesa?**](table-service.md#copied-bill) antes de que o persoal poida cobrala. Esas contas aparecen en [**Contas anteriores a un traspaso ou a unha restauración**](servers.md#reconciliation), en **Intervalos do traspaso**.
+Abre **Vendas e impostos → Envío á AEAT** e consulta [Posibles lagoas no historial](fiscal-filing.md#missing-history). En **Cambios de identidade sen traspaso** figura a restauración coa última factura que contén a copia, se a hai. O servidor anterior puido emitir facturas posteriores que non están na copia.
+
+Unha conta pagada despois de facer a copia pode volver estar aberta no punto de venda. Mira os tíckets en papel e pregúntalle á clientela antes de cobrala. Se unha conta estaba aberta na copia, aparece a pregunta [**Pagou esta mesa?**](table-service.md#copied-bill) antes de que o persoal poida cobrala. Esas contas aparecen en [**Contas anteriores a un traspaso ou a unha restauración**](servers.md#reconciliation), en **Intervalos do traspaso**.
 
 Cando o servidor teña conexión, comprobará os rexistros da AEAT. As facturas que a AEAT ten e que este servidor non emitiu aparecen en **Facturas que ten a AEAT e que non emitiu este servidor**. Escolle **Exporta estes casos para a asesoría fiscal** e entrégalle o ficheiro. Non volvas rexistrar esas vendas, porque a AEAT xa as ten.
 
@@ -178,6 +180,14 @@ Se o local usa Waitron Cloud, volve conectar o servidor recuperado en **Sistema 
 - Se a solicitude caducou ou non ves ese botón, escolle **Conecta con Cloud** ou **Inicia sesión en Waitron Cloud**, a opción que apareza.
 - Se o servidor amosa un código, escolle **Abre Cloud** e pídelle á persoa propietaria en Cloud que aprobe alí a solicitude. De volta no servidor, escolle **Comproba a conexión** e despois **Conecta este local**.
 - Se o acceso remoto está desactivado, activa **Acceso remoto**.
+
+## Volve conectar os dispositivos despois dunha recuperación {#reconnect-devices}
+
+Os puntos de venda e as pantallas de estación que se emparellaron antes de facer a copia e se abriron en `https://waitron.local` volven conectarse automaticamente.
+
+Se abriches un dispositivo nun enderezo IP, por exemplo escaneando un código QR, e o enderezo do servidor cambiou, abre `/setup/trust` no enderezo novo, por exemplo `http://192.168.1.20/setup/trust`. Escanea o seu código QR co dispositivo e [volve emparellalo](devices.md#add-a-device).
+
+O axente de impresión do servidor volve conectarse automaticamente. Se lle deches a un axente doutro ordenador un enderezo IP que cambiou, abre `http://localhost:9110` nese ordenador e escolle **Conecta a outra rede**. Pasados cinco minutos, escribe o enderezo novo en **Enderezo do servidor**, escolle **Garda** e [volve emparellar o axente](printers.md#print-agents).
 
 ## Un conflito de facturación nun servidor en marcha {#invoice-conflict}
 

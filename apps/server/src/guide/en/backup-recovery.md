@@ -291,10 +291,12 @@ list them either. Keep the paper receipts and the cash in the drawer.
 Open **Sales and tax → Fiscal filing** and look at
 [Possibly missing history](fiscal-filing.md#missing-history). Under **Identity changes without a
 handover**, the restore is listed with the last invoice the backup holds, if it holds any. The old
-box may have issued later invoices that the backup does not have. On the till, a bill that was
-open in the backup asks [**Has this table paid?**](table-service.md#copied-bill) before staff take
-payment for it. These bills are listed in [**Bills from before a switch or
-restore**](servers.md#reconciliation) on **Handover intervals**.
+box may have issued later invoices that the backup does not have.
+
+A bill paid after the backup was made may be open again on the till. Check the paper receipts and
+ask the guests before you charge it. A bill that was open in the backup asks [**Has this table
+paid?**](table-service.md#copied-bill) before staff take payment for it. These bills are listed in
+[**Bills from before a switch or restore**](servers.md#reconciliation) on **Handover intervals**.
 
 Once the box is online, it checks AEAT's records. Invoices AEAT holds that this
 box did not issue then appear under **Invoices AEAT holds that this box did not issue**. Choose
@@ -311,6 +313,20 @@ If the venue uses Waitron Cloud, connect the recovered box again in **System →
 - If the box shows a code, choose **Open Cloud** and ask the Cloud owner to approve the request
   there. Back on the box, choose **Check connection** and then **Connect this venue**.
 - If remote access is off, turn on **Remote access**.
+
+## Reconnect your devices after a recovery {#reconnect-devices}
+
+Tills and station screens paired before the backup was made, and opened at
+`https://waitron.local`, reconnect by themselves.
+
+If you opened a device at an IP address, for example by scanning a QR code, and the box's address
+has changed, open `/setup/trust` at the new address, such as `http://192.168.1.20/setup/trust`. Scan
+its QR code with the device and [pair the device](devices.md#add-a-device) again.
+
+The print agent on the box reconnects by itself. If you gave an agent on another computer an IP
+address that has changed, open `http://localhost:9110` on that computer and choose **Join a new
+network**. After five minutes, enter the new address in **Box address**, choose **Save** and
+[pair the agent](printers.md#print-agents) again.
 
 ## An invoice conflict on a running box {#invoice-conflict}
 
