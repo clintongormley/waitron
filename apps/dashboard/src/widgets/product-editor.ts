@@ -646,8 +646,6 @@ export class ProductEditor extends LitElement {
     keys.push(...this.draft.modifiers.map((ref) => `modifier-${modifierKey(ref)}`));
     return new Set(keys);
   }
-  /** Refusals not yet dismissed, over the form's own checks for everything but a variant row. A
-   * refusal wins where both name one field. */
   private standingErrors(local: Record<string, string>): Record<string, string> {
     const refused = Object.fromEntries(
       Object.entries(this.feedback.remaining(this.fieldErrors)).filter(
