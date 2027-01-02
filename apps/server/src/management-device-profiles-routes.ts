@@ -86,11 +86,15 @@ function parsePrinterLists(body: ProfileBody): Partial<ProfilePrinterLists> {
   }
   return lists;
 }
-/** The settings every profile POST and PUT must carry, checked for shape. */
-function parseProfileSettings(body: ProfileBody) {
+async function readProfileBody(c: Context) {
+  const body = await readJsonBody<ProfileBody>(c);
   if (typeof body !== "object" || body === null || Array.isArray(body)) {
     throw new AppError("management.request_invalid", { field: "body" });
   }
+  return body;
+}
+
+function parseProfileSettings(body: ProfileBody) {
   if (typeof body.name !== "string") {
     throw new AppError("management.request_invalid", { field: "name" });
   }
@@ -226,7 +230,7 @@ export function mountManagementDeviceProfileRoutes(
       const sessionId = requireManagementSession(c);
       const sourceId =
         sourcePathId === undefined ? undefined : requireDeviceProfileId(sourcePathId);
-      const body = await readJsonBody<ProfileBody>(c);
+      const body = await readProfileBody(c);
       const { name, capabilities, formFactor, inactivityTimeoutSeconds } =
         parseProfileSettings(body);
       const lists = parsePrinterLists(body);
@@ -275,16 +279,11 @@ export function mountManagementDeviceProfileRoutes(
   app.post("/management-api/device-profiles", (c) => createProfile(c));
   app.post("/management-api/device-profiles/:id/copy", (c) => createProfile(c, c.req.param("id")));
 
-  // An omitted `inactivityTimeoutSeconds` stores null. These stay as
-  // they were when omitted: the starting screen, a printer list, the kitchen screens, the job-role
-  // ticks and each of the department, the zones and the starting zone.
   app.put("/management-api/device-profiles/:id", (c) =>
     runBodyPrinters(c, log, async () => {
       const sessionId = requireManagementSession(c);
       const id = requireDeviceProfileId(c.req.param("id"));
-      const body = await readJsonBody<ProfileBody>(c);
-      const { name, capabilities, formFactor, inactivityTimeoutSeconds } =
-        parseProfileSettings(body);
+      const body = await readProfileBody(c);
       const lists = parsePrinterLists(body);
       const kitchenScreens = parseProfileKitchenScreens(body.kitchenScreens);
       const scope = parseProfileScope(body);
@@ -296,6 +295,10 @@ export function mountManagementDeviceProfileRoutes(
         });
         const before = await getDeviceProfile(tx, id);
         if (before === undefined) throw new AppError("device_profile.not_found", {});
+        const { name, capabilities, formFactor, inactivityTimeoutSeconds } = parseProfileSettings({
+          ...before,
+          ...body,
+        });
         if (before.formFactor !== formFactor)
           throw new AppError("management.request_invalid", { field: "formFactor" });
         const printerLists =

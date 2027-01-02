@@ -351,7 +351,7 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
     ]);
   });
 
-  it("POST + PUT persist inactivityTimeoutSeconds; PUT wipes it when the key is omitted (full-replace)", async () => {
+  it("keeps the timeout on a partial edit and clears it only on explicit null", async () => {
     const app = mountApp();
     const created = await app.request("/management-api/device-profiles", {
       method: "POST",
@@ -391,16 +391,21 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
     expect(updated.status).toBe(200);
     expect(((await updated.json()) as ProfileRow).inactivityTimeoutSeconds).toBe(120);
 
-    // PUT with the key OMITTED stores null: the PUT is a full replacement.
+    const edited = await app.request(`/management-api/device-profiles/${id}`, {
+      method: "PUT",
+      headers: { ...JSON_HEADERS, cookie: managerCookie },
+      body: JSON.stringify({ capabilities: ["take-orders"] }),
+    });
+    expect(edited.status).toBe(200);
+    expect(await edited.json()).toMatchObject({
+      capabilities: ["take-orders"],
+      inactivityTimeoutSeconds: 120,
+    });
+
     const wiped = await app.request(`/management-api/device-profiles/${id}`, {
       method: "PUT",
       headers: { ...JSON_HEADERS, cookie: managerCookie },
-      body: JSON.stringify({
-        name: uniqueName("Handheld3"),
-        formFactor: "pos",
-
-        capabilities: [],
-      }),
+      body: JSON.stringify({ inactivityTimeoutSeconds: null }),
     });
     expect(wiped.status).toBe(200);
     expect(((await wiped.json()) as ProfileRow).inactivityTimeoutSeconds).toBeNull();
@@ -718,7 +723,7 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
     },
   );
 
-  it("PUT with a malformed body → 400 management.request_invalid naming the field", async () => {
+  it("refuses a malformed PUT body, a null name and null capabilities", async () => {
     const app = mountApp();
     // A real profile to target, so the body screen — not a not-found — is what fires.
     const created = await app.request("/management-api/device-profiles", {
@@ -745,28 +750,24 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
       (await arrayBody.json()) as { error: { code: string; params: { field: string } } },
     ).toMatchObject({ error: { code: "management.request_invalid", params: { field: "body" } } });
 
-    // Missing name.
-    const noName = await app.request(`/management-api/device-profiles/${id}`, {
+    const badName = await app.request(`/management-api/device-profiles/${id}`, {
       method: "PUT",
       headers: { ...JSON_HEADERS, cookie: managerCookie },
-      body: JSON.stringify({ capabilities: [] }),
+      body: JSON.stringify({ name: null }),
     });
-    expect(noName.status).toBe(400);
-    expect(
-      (await noName.json()) as { error: { code: string; params: { field: string } } },
-    ).toMatchObject({ error: { code: "management.request_invalid", params: { field: "name" } } });
+    expect(badName.status).toBe(400);
+    expect(await badName.json()).toMatchObject({
+      error: { code: "management.request_invalid", params: { field: "name" } },
+    });
 
-    // Missing capabilities.
-    const noCaps = await app.request(`/management-api/device-profiles/${id}`, {
+    const badCaps = await app.request(`/management-api/device-profiles/${id}`, {
       method: "PUT",
       headers: { ...JSON_HEADERS, cookie: managerCookie },
-      body: JSON.stringify({ name: uniqueName("E2") }),
+      body: JSON.stringify({ capabilities: null }),
     });
-    expect(noCaps.status).toBe(400);
-    expect(
-      (await noCaps.json()) as { error: { code: string; params: { field: string } } },
-    ).toMatchObject({
-      error: { code: "management.request_invalid", params: { field: "capabilities" } },
+    expect(badCaps.status).toBe(400);
+    expect(await badCaps.json()).toMatchObject({
+      error: { code: "device_profile.invalid", params: { reason: "bad_capabilities" } },
     });
   });
   it("refuses every device-profile route for a STAFF-role session with 403 (the authorizeManager gate)", async () => {
@@ -1288,6 +1289,41 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
       expect(res.status).toBe(200);
       return res.json();
     }
+
+    it("renames a profile after its receipt printer was deleted without restoring it", async () => {
+      const app = mountApp();
+      const printer = await seedPrinter(uniqueName("Gone"));
+      const headers = { ...JSON_HEADERS, cookie: managerCookie };
+      const created = await app.request("/management-api/device-profiles", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          name: uniqueName("Counter"),
+          formFactor: "pos",
+          ...ordering,
+          capabilities: ["take-orders"],
+          receiptPrinterIds: [printer],
+          receiptPrinterDefaultId: printer,
+        }),
+      });
+      expect(created.status).toBe(201);
+      const { id } = (await created.json()) as ProfileRow;
+      await removePrinter(printer);
+      const name = uniqueName("Front counter");
+      const renamed = await app.request(`/management-api/device-profiles/${id}`, {
+        method: "PUT",
+        headers,
+        body: JSON.stringify({ name }),
+      });
+      expect(renamed.status).toBe(200);
+      expect(await stored(app, id)).toMatchObject({
+        name,
+        formFactor: "pos",
+        capabilities: ["take-orders"],
+        receiptPrinterIds: [],
+        receiptPrinterDefaultId: null,
+      });
+    });
 
     const cases = ROLES.flatMap((role) => [
       [role[0], role, false] as const,
