@@ -641,7 +641,7 @@ describe("till-app: paying a table from a handheld", () => {
     const guest = inDialog(el, "till-guest-bill");
     expect(guest).not.toBeNull();
     expect(inDialog(el, "wt-banner[data-no-box]")).toBeNull();
-    guest!.shadowRoot!.querySelector<HTMLElement>("[data-guest-skip]")!.click();
+    guest!.shadowRoot!.querySelector<HTMLElement>("[data-guest-done]")!.click();
     await expect.poll(() => inDialog(el, "wt-banner[data-no-box]")).not.toBeNull();
     await closeBillPay(el);
     expect(el.shadowRoot!.querySelector("wt-banner[data-no-box]")).not.toBeNull();

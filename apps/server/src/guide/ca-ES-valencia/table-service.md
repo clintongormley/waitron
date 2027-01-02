@@ -2381,8 +2381,8 @@ Per a cobrar un compte, obri **Cobra** en el **Taulell** o en el compte de la ta
 normal de taula, primer envia o lleva els plats sense enviar. **Per pagar** mostra l’import a la part
 de dalt de la pantalla **Cobra**.
 **Cobra** en tot el compte pendent d’una taula, imprés o no, primer mostra el compte al client. Gira
-la pantalla cap al client. **Omet** o **Fet** del client (**Sense propina** quan s’oferix propina)
-passa a **Cobra**.
+la pantalla cap al client. Per passar a **Cobra**, el client toca **Fet** o **Sense propina**
+si se li oferix deixar propina.
 Amb les propines activades i un mitjà de pagament amb targeta disponible, **Deixar propina?** obri
 **El seu compte**, amb el total i les [propines suggerides](modules.md#payment-settings) del local.
 El client toca un percentatge per a tornar a **Cobra**, que mostra el compte i la propina. Amb **Un

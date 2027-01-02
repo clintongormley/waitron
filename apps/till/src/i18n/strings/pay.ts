@@ -282,7 +282,6 @@ export const catalanPay = {
   "equipment.taken_person": "{device} ({person}) ha agafat {item}",
   "equipment.title": "Equipament d’aquest dispositiu",
   "give_back.portion_count": "{count} de {total}",
-  "guest_bill.skip": "Omet ›",
   "payment.email_receipt": "Envia per correu",
   "payment.print_invoice": "Imprimeix la factura",
   "payment.email_invoice": "Envia la factura",

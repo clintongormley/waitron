@@ -9,7 +9,7 @@ import {
 import { SUPPORTED_LOCALES, formatMoney, formatPercent } from "@waitron/shared";
 import { stagedLocaleLabels } from "@waitron/ui/src/i18n/language-chooser.js";
 import type { TabLine } from "../api/kitchen-api.js";
-import { currentLocale, setLocale, t } from "../i18n/t.js";
+import { currentLocale, setLocale } from "../i18n/t.js";
 import { guestBillView, type GuestBillSource, type GuestBillView } from "../state/guest-bill.js";
 import {
   cleanupWidgets,
@@ -210,13 +210,13 @@ describe("till-guest-bill", () => {
     expect(text(el, "[data-guest-total]")).toBe("Total");
   });
 
-  it("says the bill could not be read, with no total, and keeps Skip", async () => {
+  it("says the bill could not be read, with no total, and has no Skip", async () => {
     const el = await mount(view({ lines: [], discounts: [], total: null, failed: true }));
     expect(text(el, "[data-guest-failed] [role=alert]")).toBe("The bill could not be loaded.");
     const total = root(el).querySelector<HTMLElement>("[data-guest-total]")!;
     expect(total.hidden).toBe(true);
     expect(total.getClientRects()).toHaveLength(0);
-    expect(root(el).querySelector("[data-guest-skip]")).not.toBeNull();
+    expect(root(el).querySelector("[data-guest-skip]")).toBeNull();
     const shown = await mount();
     expect(root(shown).querySelector("[data-guest-failed]")).toBeNull();
   });
@@ -334,7 +334,7 @@ describe("till-guest-bill", () => {
     expect(text(el, "[data-guest-discount]")).toContain("% 10");
   });
 
-  it("redraws the guest's words and money in the language picked, keeping Skip in the staff's", async () => {
+  it("redraws the guest's words and money in the language picked", async () => {
     setLocale("es");
     vi.setSystemTime(new Date(2026, 10, 27, 8));
     onTestFinished(() => void vi.useRealTimers());
@@ -359,7 +359,7 @@ describe("till-guest-bill", () => {
     );
     expect(text(el, "[data-guest-done]")).toBe(labels.handBack);
     expect(root(el).querySelector("[data-guest-part]")!.getAttribute("lang")).toBe("ca-ES");
-    expect(text(el, "[data-guest-skip]")).toBe(t("guest_bill.skip", "es"));
+    expect(root(el).querySelector("[data-guest-skip]")).toBeNull();
   });
 
   it("heads the open language menu in the guest's language, not the staff's", async () => {
@@ -595,20 +595,18 @@ describe("till-guest-bill", () => {
     expect(box(price!).right).toBeLessThanOrEqual(390);
   });
 
-  it.each(["[data-guest-skip]", "[data-guest-done]"])(
-    "%s hands the bill back once",
-    async (selector) => {
-      const el = await mount();
-      const done = vi.fn();
-      document.addEventListener("guest-bill-done", done);
-      try {
-        root(el).querySelector<HTMLElement>(selector)!.click();
-      } finally {
-        document.removeEventListener("guest-bill-done", done);
-      }
-      expect(done).toHaveBeenCalledTimes(1);
-    },
-  );
+  it("Done hands the bill back once", async () => {
+    const selector = "[data-guest-done]";
+    const el = await mount();
+    const done = vi.fn();
+    document.addEventListener("guest-bill-done", done);
+    try {
+      root(el).querySelector<HTMLElement>(selector)!.click();
+    } finally {
+      document.removeEventListener("guest-bill-done", done);
+    }
+    expect(done).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("till-guest-bill's tip", () => {
@@ -682,13 +680,13 @@ describe("till-guest-bill's tip", () => {
     expect(handBacks).toEqual([]);
   });
 
-  it("goes Back to the bill with Skip and No tip shown again", async () => {
+  it("goes Back to the bill with No tip shown again", async () => {
     const el = await mount(view(), true);
     const { tips, handBacks } = heard(el);
     await press(el, "[data-guest-leave-tip]");
     await press(el, "[data-guest-tip-back]");
     expect(text(el, "h2")).toBe(english.heading);
-    expect(root(el).querySelector("[data-guest-skip]")).not.toBeNull();
+    expect(root(el).querySelector("[data-guest-skip]")).toBeNull();
     expect(root(el).querySelector("[data-guest-tip]")).toBeNull();
     expect(handBacks).toEqual([]);
     await press(el, "[data-guest-done]");
@@ -1081,7 +1079,7 @@ describe("till-guest-bill on a sideways phone", () => {
     expect(body(el).scrollTop).toBe(0);
     expect(inView(el, root(el).querySelector("[data-guest-total]")!)).toEqual([true, true]);
     expect(root(el).querySelector("#guest-bill-heading")!.closest("header")).toBeNull();
-    expect(root(el).querySelector("[data-guest-skip]")!.closest("header")).not.toBeNull();
+    expect(root(el).querySelector("[data-guest-skip]")).toBeNull();
     expect(footBar(el).getAttribute("layout")).toBe("row");
     expect(footOrder(el)).toEqual(["data-guest-done", "data-guest-leave-tip"]);
     const [noTip, leaveTip] = footButtons(el);

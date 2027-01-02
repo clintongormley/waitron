@@ -442,7 +442,7 @@ describe("till-bill-pay-dialog: the guest's bill", () => {
     const resent = capture(el, "bill-pay-guest-done");
     const inner = capture(el, "guest-bill-done");
     await shown(el)!.updateComplete;
-    shown(el)!.shadowRoot!.querySelector<HTMLElement>("[data-guest-skip]")!.click();
+    shown(el)!.shadowRoot!.querySelector<HTMLElement>("[data-guest-done]")!.click();
 
     expect(resent).toHaveLength(1);
     expect(inner).toHaveLength(0);

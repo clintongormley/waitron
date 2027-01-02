@@ -34,7 +34,7 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-placeholder.js";
-import { fill, t } from "../i18n/t.js";
+import { fill } from "../i18n/t.js";
 import { guestLanguage, type GuestBillDiscount, type GuestBillView } from "../state/guest-bill.js";
 import {
   chosenGuestTip,
@@ -96,12 +96,6 @@ export class TillGuestBill extends LitElement {
       }
       .chip::part(trigger) {
         background: transparent;
-      }
-      .skip {
-        margin-inline-start: auto;
-        --wt-action-text: var(--wt-color-text-muted);
-        --wt-action-font-size: var(--wt-font-size-md);
-        --wt-button-padding-inline: var(--wt-space-1);
       }
       wt-foot-button-bar wt-button:is([data-guest-custom-back], [data-guest-tip-back]):not([slot]) {
         --wt-action-font-size: var(--wt-font-size-md);
@@ -341,7 +335,7 @@ export class TillGuestBill extends LitElement {
   }
 
   /** Hands back with the tip a share opened with, at its current amount, or with none. */
-  #skip(): void {
+  #restoreTip(): void {
     const opened =
       this.share === null ? null : choiceDone(this.share.amount, openingChoice(this.share));
     if (opened === null) this.#done();
@@ -371,7 +365,7 @@ export class TillGuestBill extends LitElement {
         >${labels.noTip}</wt-button
       >`;
       if (!this.share!.changes) return none;
-      const back = () => this.#skip();
+      const back = () => this.#restoreTip();
       const unknown = this.share!.amount === null;
       return mainLast(sideways, none, guestTipBack(labels, "tip", back, sideways, unknown));
     }
@@ -579,18 +573,6 @@ export class TillGuestBill extends LitElement {
       <header slot="header">
         <div class="top">
           ${view.languages.length > 1 ? this.#languageChip(language, labels.language) : nothing}
-          ${
-            step === "tip" || step === "custom" || share?.changes
-              ? nothing
-              : html`<wt-button
-                  class="skip"
-                  variant="ghost"
-                  data-guest-skip
-                  ?disabled=${share !== null && share.amount === null && share.opens !== null}
-                  @click=${this.#skip}
-                  >${t("guest_bill.skip")}</wt-button
-                >`
-          }
         </div>
         ${sideways ? nothing : heading}
       </header>

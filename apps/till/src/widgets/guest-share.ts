@@ -16,7 +16,7 @@ import { dotPartStyles, dotParts } from "@waitron/ui/src/dot-parts.js";
 export type GuestShare = {
   /** Null while the share is not known. */
   amount: string | null;
-  /** The tip the screen opens with already chosen, and the one Skip or Back hands back. */
+  /** The tip the screen opens with already chosen, and the one Back hands back. */
   opens: GuestTipPart | null;
   /** Whether the guest has a tip already, which this screen is to change. */
   changes?: boolean;

@@ -293,7 +293,6 @@ export const galicianPay = {
   "equipment.taken": "{device} colleu {item}",
   "equipment.taken_person": "{device} ({person}) colleu {item}",
   "give_back.portion_count": "{count} de {total}",
-  "guest_bill.skip": "Salta ›",
   "payment.email_receipt": "Envía por correo",
   "payment.print_invoice": "Imprime a factura",
   "payment.email_invoice": "Envía a factura",

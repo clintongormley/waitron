@@ -2250,7 +2250,7 @@ If a guest pays for specific items, the kitchen gets just those dishes.
 To collect a bill, open **Pay** at the Counter or on the table's bill. In ordinary table service,
 send or remove any unsent items first. **To pay** shows the amount at the top of the Pay screen.
 **Pay** on a table's whole unpaid bill, printed or not, first shows the guest their bill. Turn the
-screen to the guest. **Skip** or the guest's **Done** (**No tip** where a tip is offered) goes on to Pay.
+screen to the guest. The guest taps **Done** to go on to Pay, or **No tip** if offered a tip.
 With tips on and a card method available, **Leave a tip?** opens **Your bill**, with the total and the
 venue's [suggested tips](modules.md#payment-settings). The guest taps a rate to return to Pay,
 which shows the bill and the tip. With **Other amount**, the guest enters the total, including the tip,

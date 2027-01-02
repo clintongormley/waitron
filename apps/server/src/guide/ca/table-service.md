@@ -2257,7 +2257,7 @@ Si un client paga només per uns plats concrets, la cuina només rep aquells pla
 Per cobrar un compte, obre **Cobra** al Taulell o al compte de la taula. En el servei de taula ordinari,
 envia o treu primer els articles pendents d’enviar. **Per pagar** mostra l’import a dalt de la pantalla Cobra.
 **Cobra**, en un compte de taula sencer i impagat, imprès o no, mostra primer el compte al client. Gira la
-pantalla cap al client. **Omet** o **Fet** del client (**Sense propina** si s’ofereix una propina) continua fins a Cobra.
+pantalla cap al client. Per passar a Cobra, el client toca **Fet** o **Sense propina** si se li ofereix deixar propina.
 Si les propines estan activades i es pot pagar amb targeta, **Deixar propina?** obre **El seu compte**, amb el total i les
 [propines suggerides](modules.md#payment-settings) del local. El client toca un percentatge per tornar a Cobra,
 que mostra el compte i la propina. Amb **Un altre import**, el client introdueix el total, propina inclosa,

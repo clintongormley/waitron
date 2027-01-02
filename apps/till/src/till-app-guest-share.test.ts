@@ -105,7 +105,7 @@ describe("each guest's tip on their own share of a bill split equally", () => {
   it("sends a guest's share and tip only after the demo reader approves", async () => {
     const box = boxOf();
     const el = await openPay(box, { tillOver: { cardProvider: "simulator" } });
-    await tap(el, "[data-guest-skip]");
+    await tap(el, "[data-guest-done]");
     await split(el, 3);
     await guestAsked(el, 1, 3);
     await tap(el, '[data-guest-tip="10"]');
@@ -129,7 +129,7 @@ describe("each guest's tip on their own share of a bill split equally", () => {
   it("asks each guest before their Pay: guest 1's 10% is charged once, guest 2 starts with none", async () => {
     const box = boxOf();
     const el = await openPay(box);
-    await tap(el, "[data-guest-skip]");
+    await tap(el, "[data-guest-done]");
     await split(el, 3);
 
     await guestAsked(el, 1, 3);
@@ -164,7 +164,7 @@ describe("each guest's tip on their own share of a bill split equally", () => {
 
   it("takes a typed tip on a share when every suggested rate rounds to zero", async () => {
     const el = await openPay(boxOf(), { tillOver: { tipRates: ["0.01"] } });
-    await tap(el, "[data-guest-skip]");
+    await tap(el, "[data-guest-done]");
     await split(el, 3);
     await guestAsked(el, 1, 3);
     expect(inGuest(el, "[data-guest-tip]")).toBeNull();
@@ -366,7 +366,7 @@ describe("each guest's tip on their own share of a bill split equally", () => {
     expect(chosen(el)).toBeNull();
   });
 
-  it("asks once somebody has paid by phone since the table typed its tip on a bill not split by phone, where Skip leaves none", async () => {
+  it("asks once somebody has paid by phone since the table typed its tip on a bill not split by phone, where No tip leaves none", async () => {
     const box = boxOf();
     const el = await tenEurosForFour(box);
     box.payments.push(
@@ -375,7 +375,7 @@ describe("each guest's tip on their own share of a bill split equally", () => {
     await dialog(el)!.rereadBalance!();
     await guestAsked(el, 1, 4);
     expect(chosen(el)).toBeNull();
-    await tap(el, "[data-guest-skip]");
+    await tap(el, "[data-guest-done]");
     await charge(el);
     await next(el);
     await guestAsked(el, 2, 4);
@@ -441,7 +441,7 @@ describe("each guest's tip on their own share of a bill split equally", () => {
       await split(el, 3);
       await guestAsked(el, 1, 3);
       expect(chosen(el)).toBeNull();
-      await tap(el, "[data-guest-skip]");
+      await tap(el, "[data-guest-done]");
       await charge(el);
       await expect.poll(() => paidScreen(el)).not.toBeNull();
       expect(box.tips()).toEqual([null]);
@@ -458,7 +458,7 @@ describe("each guest's tip on their own share of a bill split equally", () => {
   it("takes the share only in cash after a tip on the share", async () => {
     const box = boxOf();
     const el = await openPay(box);
-    await tap(el, "[data-guest-skip]");
+    await tap(el, "[data-guest-done]");
     await split(el, 3);
     await guestAsked(el, 1, 3);
     await tap(el, '[data-guest-tip="10"]');
@@ -476,7 +476,7 @@ describe("each guest's tip on their own share of a bill split equally", () => {
   it("keeps the tip and asks no second time when the card is refused straight away", async () => {
     const box = boxOf(["declined"]);
     const el = await openPay(box);
-    await tap(el, "[data-guest-skip]");
+    await tap(el, "[data-guest-done]");
     await split(el, 3);
     await guestAsked(el, 1, 3);
     await tap(el, '[data-guest-tip="10"]');
@@ -550,7 +550,7 @@ describe("each guest's tip on their own share of a bill split equally", () => {
   it("forgets a share's tip the guest chose when the guests are counted again", async () => {
     const box = boxOf();
     const el = await openPay(box);
-    await tap(el, "[data-guest-skip]");
+    await tap(el, "[data-guest-done]");
     await split(el, 3);
     await guestAsked(el, 1, 3);
     await tap(el, '[data-guest-tip="10"]');
@@ -558,7 +558,7 @@ describe("each guest's tip on their own share of a bill split equally", () => {
     await split(el, 2);
     await guestAsked(el, 1, 2);
     expect(chosen(el)).toBeNull();
-    await tap(el, "[data-guest-skip]");
+    await tap(el, "[data-guest-done]");
     await charge(el);
     await expect.poll(() => paidScreen(el)).not.toBeNull();
     expect(box.sent()[0]).toMatchObject({ shareOf: 2 });
@@ -634,7 +634,7 @@ describe("each guest's tip on their own share of a bill split equally", () => {
     async (phone) => {
       const box = boxOf();
       const el = await openPay(box, { phone });
-      await tap(el, "[data-guest-skip]");
+      await tap(el, "[data-guest-done]");
       await split(el, 3);
       await guestAsked(el, 1, 3);
       const sharePath = location.pathname;
@@ -706,7 +706,7 @@ describe("each guest's tip on their own share of a bill split equally", () => {
     guest(el)!.dispatchEvent(new CustomEvent("guest-bill-language", { detail: { code: "en-GB" } }));
     await flush(el);
     expect(text(inGuest(el, "h2"))).toBe(guestBillLabelsFor("en-GB").shareHeading);
-    await tap(el, "[data-guest-skip]");
+    await tap(el, "[data-guest-done]");
     await charge(el);
     await next(el);
     await guestAsked(el, 2, 2);
@@ -719,7 +719,7 @@ describe("each guest's tip on their own share of a bill split equally", () => {
   it("shows a refusal that arrived under the guest's screen once it hands back", async () => {
     const box = boxOf();
     const el = await openPay(box);
-    await tap(el, "[data-guest-skip]");
+    await tap(el, "[data-guest-done]");
     await split(el, 3);
     await guestAsked(el, 1, 3);
     dialog(el)!.refusal = { code: "unread" };
@@ -735,7 +735,7 @@ describe("each guest's tip on their own share of a bill split equally", () => {
   it("opens a phone's device sheet only once the guest hands back", async () => {
     const box = boxOf();
     const el = await openPay(box, { phone: true });
-    await tap(el, "[data-guest-skip]");
+    await tap(el, "[data-guest-done]");
     await split(el, 3);
     await guestAsked(el, 1, 3);
     dialog(el)!.equipment = equipmentWith(null);
@@ -743,7 +743,7 @@ describe("each guest's tip on their own share of a bill split equally", () => {
     await flush(el);
     expect(share(el)).not.toBeNull();
     expect(deviceSheetOpen(el)).toBe(false);
-    await tap(el, "[data-guest-skip]");
+    await tap(el, "[data-guest-done]");
     await expect.poll(() => deviceSheetOpen(el)).toBe(true);
   });
 
@@ -757,7 +757,7 @@ describe("each guest's tip on their own share of a bill split equally", () => {
     ) {
       const box = boxOf();
       const el = await openPay(box, { phone, tillOver });
-      await (whole ? whole(el) : tap(el, "[data-guest-skip]"));
+      await (whole ? whole(el) : tap(el, "[data-guest-done]"));
       await split(el, 3);
       if (!whole) {
         await guestAsked(el, 1, 3);
@@ -1272,7 +1272,7 @@ describe("each guest's tip on their own share of a bill split equally", () => {
       await split(el, 3);
       await guestAsked(el, 1, 3);
       expect(chosen(el)).toBeNull();
-      await tap(el, "[data-guest-skip]");
+      await tap(el, "[data-guest-done]");
       await charge(el);
       await expect.poll(() => box.tips()).toEqual([null]);
     });
@@ -1316,7 +1316,7 @@ describe("each guest's tip on their own share of a bill split equally", () => {
       await split(el, 3);
       await guestAsked(el, 1, 3);
       expect(chosen(el)).toBeNull();
-      await tap(el, "[data-guest-skip]");
+      await tap(el, "[data-guest-done]");
       await charge(el);
       await expect.poll(() => box.sent()).toHaveLength(1);
       expect(box.tips()).toEqual([null]);
@@ -1563,7 +1563,7 @@ describe("each guest's tip on the dishes they pay for", () => {
   it("asks the guest on the dishes' price, and charges the dishes with the tip they chose", async () => {
     const box = itemsBoxOf();
     const el = await openPay(box);
-    await tap(el, "[data-guest-skip]");
+    await tap(el, "[data-guest-done]");
     await payForDishes(el, [3, 4]);
 
     await itemsAsked(el, "17.70");
@@ -1583,16 +1583,13 @@ describe("each guest's tip on the dishes they pay for", () => {
     expect(box.api.takeBillPayment).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ["No tip", "[data-guest-done]"],
-    ["Skip", "[data-guest-skip]"],
-  ])("charges the dishes with no tip after %s", async (_name, handBack) => {
+  it("charges the dishes with no tip after No tip", async () => {
     const box = itemsBoxOf();
     const el = await openPay(box);
-    await tap(el, "[data-guest-skip]");
+    await tap(el, "[data-guest-done]");
     await payForDishes(el, [3, 4]);
     await itemsAsked(el, "17.70");
-    await tap(el, handBack);
+    await tap(el, "[data-guest-done]");
     await expect.poll(() => amount(el)).toBe(money("17.70"));
     await charge(el);
     await expect.poll(() => box.sent()).toHaveLength(1);
@@ -1610,7 +1607,7 @@ describe("each guest's tip on the dishes they pay for, as the waiter moves about
     async (_name, agreed, opens, tip) => {
       const box = itemsBoxOf();
       const el = await openPay(box);
-      if (agreed === null) await tap(el, "[data-guest-skip]");
+      if (agreed === null) await tap(el, "[data-guest-done]");
       else await wholeBillTip(el, agreed);
       await payForDishes(el, [3, 4]);
       await itemsAsked(el, "17.70");
@@ -1624,7 +1621,8 @@ describe("each guest's tip on the dishes they pay for, as the waiter moves about
       await reviewItemsOnly(el);
       await itemsAsked(el, "9.20");
       expect(chosen(el)).toBe(opens);
-      await tap(el, "[data-guest-skip]");
+      if (opens === null) await tap(el, "[data-guest-done]");
+      else await acceptAgreedTip(el);
       await expect
         .poll(() => amount(el))
         .toBe(money(tip === null ? "9.20" : moneyPlus("9.20", tip)));
@@ -1637,7 +1635,7 @@ describe("each guest's tip on the dishes they pay for, as the waiter moves about
   it("takes the dishes alone in cash after a tip on them", async () => {
     const box = itemsBoxOf();
     const el = await openPay(box);
-    await tap(el, "[data-guest-skip]");
+    await tap(el, "[data-guest-done]");
     await payForDishes(el, [3, 4]);
     await itemsAsked(el, "17.70");
     await tap(el, '[data-guest-tip="10"]');
@@ -1663,7 +1661,7 @@ describe("each guest's tip on the dishes they pay for, as the waiter moves about
   ] as const)("asks the guest nothing %s", async (_name, tillOver, method) => {
     const box = itemsBoxOf();
     const el = await openPay(box, { tillOver });
-    if (guest(el) !== null) await tap(el, "[data-guest-skip]");
+    if (guest(el) !== null) await tap(el, "[data-guest-done]");
     await payForDishes(el, [3, 4]);
     await expect.poll(() => amount(el)).toBe(money("17.70"));
     expect(guest(el)).toBeNull();
@@ -1678,7 +1676,7 @@ describe("each guest's tip on the dishes they pay for, as the waiter moves about
   it("steps Back from the custom amount to the guest's first view, then to the picks", async () => {
     const box = itemsBoxOf();
     const el = await openPay(box);
-    await tap(el, "[data-guest-skip]");
+    await tap(el, "[data-guest-done]");
     await payForDishes(el, [3, 4]);
     await itemsAsked(el, "17.70");
     const reviewPath = location.pathname;
@@ -1943,14 +1941,14 @@ describe("the tip agreed on the whole bill, as dishes are paid for and the box a
     });
   }
 
-  it("offers the guests left no tip when they split the rest equally after Skip on Pay the rest", async () => {
+  it("offers the guests left no tip when they split the rest equally after hand-back on Pay the rest", async () => {
     const box = itemsBoxOf();
     const el = await openPay(box);
     await agreeTotal(el);
     await payCakeAndWine(el);
     await payTheRest(el);
     expect(dialog(el)!.tableTip.on("wo-4")).toMatchObject({ kind: "total", tip: "6.70" });
-    await tap(el, "[data-guest-skip]");
+    await tap(el, "[data-guest-done]");
     await vi.waitFor(() => expect(quietPay(el)).not.toBeNull());
     expect(dialog(el)!.tableTip.on("wo-4")).toBeNull();
     await split(el, 2);
@@ -2231,7 +2229,7 @@ describe("the tip agreed on the whole bill, as dishes are paid for and the box a
   it("asks the guest again when the box prices their dishes otherwise at Charge", async () => {
     const box = itemsBoxOf();
     const el = await openPay(box);
-    await tap(el, "[data-guest-skip]");
+    await tap(el, "[data-guest-done]");
     await payForDishes(el, [3, 4]);
     await itemsAsked(el, "17.70");
     await tap(el, '[data-guest-tip="10"]');
@@ -2253,7 +2251,7 @@ describe("the tip agreed on the whole bill, as dishes are paid for and the box a
   it("asks nobody after An amount's Next when nothing was agreed and no dishes were paid for", async () => {
     const box = boxOf();
     const el = await openPay(box);
-    await tap(el, "[data-guest-skip]");
+    await tap(el, "[data-guest-done]");
     await choosePayWay(el, "contribution");
     await type(el, "amount", "20");
     await reviewAmount(el);
@@ -2317,7 +2315,7 @@ describe("the tip agreed on the whole bill, as dishes are paid for and the box a
         tillOver: { receiptLanguages: ["es-ES", "en-GB"], invoiceLocale: "es-ES" },
       });
       expect(text(inGuest(el, "h2"))).toBe(guestBillLabelsFor("es-ES").heading);
-      await tap(el, "[data-guest-skip]");
+      await tap(el, "[data-guest-done]");
       await payForDishes(el, [3, 4]);
       await itemsAsked(el, "17.70");
       guest(el)!.dispatchEvent(

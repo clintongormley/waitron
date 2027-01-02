@@ -115,7 +115,7 @@ describe("a guest's share", () => {
     expect(text(el, "wt-amount-block")).toBe("€24.44");
     expect(text(el, "[data-guest-share-tip]")).toBe("Leave a tip?");
     expect(tiles(el)).toEqual(PLAIN);
-    expect(text(el, "[data-guest-skip]")).toBe("Skip ›");
+    expect(root(el).querySelector("[data-guest-skip]")).toBeNull();
     expect(root(el).querySelector("[data-guest-total], [data-guest-row]")).toBeNull();
     expect(root(el).querySelector("wt-full-screen-panel")!.bodyLabel).toBe("Your share");
   });
@@ -372,38 +372,37 @@ describe("leaving a guest's share without choosing", () => {
     ["a percentage", { percent: 10 }, { amount: "2.44", percent: 10 }],
     ["a typed tip", { tip: "2.24" }, { amount: "2.24", percent: null }],
     ["a typed tip of €0.00", { tip: "0.00" }, "no tip"],
-  ] as const)("Skip hands back with %s it opened with", async (_, opens, sent) => {
-    const { el, heard } = await mount({ opens });
-    await press(el, "[data-guest-skip]");
+  ] as const)("Back after Change hands back with %s it opened with", async (_, opens, sent) => {
+    const { el, heard } = await mount({ opens, changes: true });
+    await press(el, "[data-guest-tip-back]");
     expect(heard).toEqual([sent]);
   });
 
-  it("Skip hands back the agreed part at the latest share, even after a custom draft", async () => {
+  it("The selected rate hands back the agreed part at the latest share, even after a custom draft", async () => {
     const { el, heard } = await mount({ opens: { percent: 10 } });
     await press(el, "[data-guest-custom]");
     await type(el, "40");
     await press(el, "[data-guest-custom-back]");
     await setShare(el, { amount: "30.00" });
-    await press(el, "[data-guest-skip]");
+    await press(el, '[data-guest-tip="10"]');
     expect(heard).toEqual([{ amount: "3.00", percent: 10 }]);
   });
 
-  it("Skip drops a custom draft when the share opened with no tip", async () => {
+  it("No tip drops a custom draft when the share opened with no tip", async () => {
     const { el, heard } = await mount();
     await press(el, "[data-guest-custom]");
     await type(el, "30");
     await press(el, "[data-guest-custom-back]");
-    await press(el, "[data-guest-skip]");
+    await press(el, "[data-guest-done]");
     expect(heard).toEqual(["no tip"]);
   });
 
-  it("Skip waits for the share only while there is a part to work out on it", async () => {
-    const { el, heard } = await mount({ amount: null, opens: { percent: 10 } });
-    expect(inner(el, "[data-guest-skip]").disabled).toBe(true);
-    await setShare(el, { opens: null });
-    expect(inner(el, "[data-guest-skip]").disabled).toBe(false);
-    await press(el, "[data-guest-skip]");
-    expect(heard).toEqual(["no tip"]);
+  it("keeps the original tip on Back once the share is known", async () => {
+    const { el, heard } = await mount({ amount: null, opens: { percent: 10 }, changes: true });
+    expect(inner(el, "[data-guest-tip-back]").disabled).toBe(true);
+    await setShare(el, { amount: "24.44" });
+    await press(el, "[data-guest-tip-back]");
+    expect(heard).toEqual([{ amount: "2.44", percent: 10 }]);
   });
 
   it.each([{ percent: 10 }, { tip: "2.24" }] as const)(
@@ -1044,14 +1043,14 @@ describe("a guest's share inside Pay", () => {
   it("hands Pay the tip with its percentage, and neither when there is none", async () => {
     const { host } = await mountWidget("div", {});
     const done: unknown[] = [];
-    const show = (opens: GuestShare["opens"]) =>
+    const show = (opens: GuestShare["opens"], state = GUEST_START) =>
       render(
         guestBillPanel(
           view,
-          GUEST_START,
+          state,
           true,
           {
-            change: () => undefined,
+            change: (next) => show(opens, next),
             back: () => undefined,
             done: (tip, percent) => done.push([tip, percent]),
           },
@@ -1061,7 +1060,7 @@ describe("a guest's share inside Pay", () => {
       );
     for (const [opens, button] of [
       [{ percent: 10 }, '[data-guest-tip="10"]'],
-      [{ tip: "2.24" }, "[data-guest-skip]"],
+      [{ tip: "2.24" }, "[data-guest-custom]"],
       [{ tip: "2.24" }, "[data-guest-done]"],
     ] as const) {
       show(opens);
@@ -1069,6 +1068,7 @@ describe("a guest's share inside Pay", () => {
       await el.updateComplete;
       expect(text(el, "h2")).toBe("Your share");
       await press(el, button);
+      if (button === "[data-guest-custom]") await press(el, "[data-guest-tip-done]");
     }
     expect(done).toEqual([
       ["2.44", 10],

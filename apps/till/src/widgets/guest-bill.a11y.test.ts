@@ -126,17 +126,17 @@ describe.each(["light", "dark"] as const)("till-guest-bill a11y (%s theme)", (th
   });
 });
 
-it("gives the pill and Skip tap boxes at least 44 px tall", async () => {
+it("gives the pill and Done tap boxes at least 44 px tall", async () => {
   const { el } = await mountWidget<TillGuestBill>("till-guest-bill", { view });
   const chip = el.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>(
     'wt-row-actions[data-sheet="guest-language"]',
   )!;
   await chip.updateComplete;
   const pill = chip.shadowRoot!.querySelector<HTMLElement>('button[part="trigger"]')!;
-  const skip = el
-    .shadowRoot!.querySelector<HTMLElement>("[data-guest-skip]")!
+  const done = el
+    .shadowRoot!.querySelector<HTMLElement>("[data-guest-done]")!
     .shadowRoot!.querySelector("button")!;
-  for (const button of [pill, skip])
+  for (const button of [pill, done])
     expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
 });
 
@@ -193,7 +193,7 @@ it("gives every control on the tip's step at least 44 px tall", async () => {
       view: guestBillView({ ...source, total: "73.20" }),
       tipOffered: true,
     });
-    const step1 = ["[data-guest-leave-tip]", "[data-guest-done]", "[data-guest-skip]"];
+    const step1 = ["[data-guest-leave-tip]", "[data-guest-done]"];
     for (const selector of step1)
       expect(inner(el, selector).getBoundingClientRect().height, selector).toBeGreaterThanOrEqual(
         44,
@@ -360,7 +360,7 @@ it.each([
     const controls = [
       chip.shadowRoot!.querySelector<HTMLElement>('button[part="trigger"]')!,
       ...tiles.map((tile) => tile.shadowRoot!.querySelector("button")!),
-      ...["skip", "done"].map((name) => inner(el, `[data-guest-${name}]`)),
+      inner(el, "[data-guest-done]"),
     ];
     for (const control of controls)
       expect(control.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
