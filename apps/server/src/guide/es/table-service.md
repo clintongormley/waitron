@@ -671,7 +671,7 @@ Elige el **Motivo** de la lista. Un motivo que necesita una nota te pide que la 
 
 Puedes devolver solo la propina, entera o en parte. Si un cliente deja por error 30,00 € de propina en
 lugar de 3,00 €, elige **Propina** y devuelve 27,00 €. La cuenta sigue pagada y no se envía nada a la
-Agencia Tributaria por la propina. Para devolver el pago entero, haz dos devoluciones: una de **Cuenta** y otra de **Propina**.
+Agencia Tributaria por la propina. Si el pago incluye propina, haz dos devoluciones para devolverlo entero: una de **Cuenta** y otra de **Propina**.
 
 Si está disponible, **Efectivo** ya está seleccionado. Para devolver el dinero a la tarjeta, elígela.
 Elige **Fuera de Waitron** si envías tú el dinero, por ejemplo por transferencia bancaria. El botón

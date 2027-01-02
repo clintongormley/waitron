@@ -113,7 +113,7 @@ describe("refunding a payment that holds the bill's money and a tip", () => {
     const el = await mount();
     expect(segmentedButtons(root(el), PART).map(text)).toEqual(["Bill €20.00", "Tip €30.00"]);
     expect(choice(el)).toMatchObject({
-      label: "What is the refund for?",
+      label: "What do you want to refund?",
       hideLabel: true,
       fill: true,
       equalWidth: true,

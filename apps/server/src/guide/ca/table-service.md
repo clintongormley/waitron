@@ -640,7 +640,7 @@ i la registra com a motiu.
 
 Pots retornar només la propina, sencera o en part. Si un client deixa per error 30,00 € de propina en lloc
 de 3,00 €, tria **Propina** i retorna 27,00 €. El compte continua pagat i no s’envia res a l’Agència Tributària
-per la propina. Per retornar el pagament sencer, fes dues devolucions: una de **Compte** i una altra de **Propina**.
+per la propina. Si el pagament inclou propina, fes dues devolucions per retornar-lo sencer: una de **Compte** i una altra de **Propina**.
 
 Si està disponible, **Efectiu** ja està seleccionat. Per retornar els diners a la targeta, tria-la.
 Tria **Fora de Waitron** si envies tu els diners, per exemple per transferència bancària. El botó diu

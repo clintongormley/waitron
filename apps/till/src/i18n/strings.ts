@@ -240,7 +240,7 @@ export const en = {
   "give_back.title": "Refund",
   "give_back.loading": "Reading the receipt…",
   "give_back.read_failed": "The receipt could not be read. Nothing has changed.",
-  "give_back.what_for": "What is the refund for?",
+  "give_back.what_for": "What do you want to refund?",
   "give_back.dishes": "Dishes",
   "give_back.goodwill": "An amount",
   "give_back.extra": "Overpaid",

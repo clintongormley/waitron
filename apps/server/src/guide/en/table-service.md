@@ -643,7 +643,7 @@ Choose the **Reason** from the list. A reason that needs a note, such as
 
 You can refund a tip on its own, in full or in part. If a guest leaves a €30.00 tip by mistake instead
 of €3.00, choose **Tip** and refund €27.00. The bill stays paid, and nothing is sent to the tax agency
-for the tip. To give back the whole payment, make two refunds: one for **Bill** and one for **Tip**.
+for the tip. If the payment has a tip, make two refunds to give back the whole payment: one for **Bill** and one for **Tip**.
 
 When available, **Cash** is already selected. Choose the card to refund the card instead.
 Choose **Outside Waitron** if you send the money yourself, for example by bank transfer. The button
@@ -841,7 +841,7 @@ beside the payment. Otherwise, choose **Refund** on the receipt.
 
 To refund just a card tip, choose **Refund** with **Tip** beside it on the receipt. The bill stays closed.
 
-**What is the refund for?** offers three choices.
+**What do you want to refund?** offers three choices.
 
 - **Dishes**. Tick a served dish to discount it. Where **−** and **+** appear, use them to
   choose how many portions to base the discount on. **Refund** starts at their value, and you can

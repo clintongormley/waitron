@@ -711,7 +711,7 @@ nota, como no caso de **Outro**, pedirache que a escribas. A nota queda rexistra
 
 Podes devolver só a propina, enteira ou en parte. Se un cliente deixa por erro 30,00 € de propina en lugar
 de 3,00 €, escolle **Propina** e devolve 27,00 €. A conta segue pagada e non se envía nada á Axencia
-Tributaria pola propina. Para devolver o pagamento enteiro, fai dúas devolucións: unha de **Conta** e outra de **Propina**.
+Tributaria pola propina. Se o pagamento inclúe propina, fai dúas devolucións para devolvelo enteiro: unha de **Conta** e outra de **Propina**.
 
 Se está dispoñible, **Efectivo** xa está seleccionado. Para devolver os cartos á tarxeta, escóllea.
 Escolle **Fóra de Waitron** se envías ti os cartos, por exemplo por transferencia bancaria. O botón di
