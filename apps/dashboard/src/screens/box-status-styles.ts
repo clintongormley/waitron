@@ -61,7 +61,7 @@ export const boxStatusStyles = css`
   .box-restart[data-stopping] {
     grid-column: 1 / -1;
     display: grid;
-    grid-template-columns: var(--wt-space-3) calc(var(--wt-space-4) * 13) minmax(0, 1fr) auto;
+    grid-template-columns: var(--wt-space-3) calc(var(--wt-space-4) * 13) minmax(12rem, 1fr) auto;
     grid-template-areas: "dot name words actions";
     gap: var(--wt-space-3);
     align-items: start;
