@@ -337,6 +337,7 @@ describe("sending a backup file", () => {
     ["restore.upload_no_space", "restore.upload.no_space"],
     ["restore.upload_in_progress", "restore.upload.in_progress"],
     ["restore.connection_interrupted", "shell.restore.connection_interrupted"],
+    ["setup.connection_insecure", "shell.connection_insecure"],
     ["setup.owner_required", "shell.setup_not_accepted"],
     ["setup.attempt_conflict", "shell.setup_conflict"],
     ["setup.attempt_uncertain", "shell.restore.first_setup_held"],

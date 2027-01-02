@@ -14,7 +14,11 @@ import { t } from "../i18n/t.js";
 import { refusedKeyName } from "../i18n/master-key-words.js";
 import { fileRefusal, sameBackupFile } from "../api/client.js";
 import type { StorageSelection } from "../events.js";
-import { checkThenRetry } from "../restore-refusal.js";
+import {
+  checkThenRetry,
+  isRecoveryTransportError,
+  recoveryTransportWords,
+} from "../restore-refusal.js";
 import "./restore-check.js";
 
 interface StorageDownload {
@@ -96,6 +100,7 @@ export class SetupRecoveryCopy extends LitElement {
     | "capacity"
     | "recent"
     | "space"
+    | keyof typeof recoveryTransportWords
     | "interrupted"
     | "unreadable"
     | "manifest"
@@ -505,7 +510,9 @@ export class SetupRecoveryCopy extends LitElement {
           (error?.code === "restore.stream_source_live" ||
             error?.code === "restore.stream_source_unchecked");
         // File and bucket restores take the copy's own environment; only Cloud refuses one.
-        if (cloudPointId && error?.code === "restore.stream_source_live") this.error = "recent";
+        if (isRecoveryTransportError(error?.code)) this.error = error.code;
+        else if (cloudPointId && error?.code === "restore.stream_source_live")
+          this.error = "recent";
         else if (cloudPointId && error?.code === "restore.stream_disk_full") this.error = "space";
         else
           this.error = oldBoxQuestion
@@ -553,6 +560,7 @@ export class SetupRecoveryCopy extends LitElement {
 
   #refusalText(): string {
     const errors = {
+      ...recoveryTransportWords,
       manifest: "shell.restore.manifest_invalid",
       unsupported: "shell.restore.manifest_unsupported",
       key: "restore.check.master_key",

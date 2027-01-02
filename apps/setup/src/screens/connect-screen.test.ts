@@ -943,7 +943,7 @@ describe("setup-connect-screen: the words of every refusal of Join", () => {
     ],
     [
       { code: "setup.owner_required" },
-      "This box refused this request, because it didn't come from the box's own page over a secure connection. Open this box's own address, starting with https://, then try again.",
+      "This box refused this request, because it didn't come from the box's own page. Open this box's own address, starting with https://, then try again.",
       JOIN_ONLY,
     ],
     [

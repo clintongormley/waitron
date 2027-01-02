@@ -182,7 +182,13 @@ it.each(["plain", "forwarded", "origin", "site"])(
       );
       expect(response.status).toBe(403);
       expect(await response.json()).toEqual({
-        error: { code: "setup.owner_required", params: {} },
+        error: {
+          code:
+            fault === "plain" || fault === "forwarded"
+              ? "setup.connection_insecure"
+              : "setup.owner_required",
+          params: {},
+        },
       });
     }
     expect(execute).not.toHaveBeenCalled();

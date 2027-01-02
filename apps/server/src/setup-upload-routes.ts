@@ -14,6 +14,7 @@ const NAME_MAX = 255;
 const runUpload = createErrorBoundary(
   {
     ...FIRST_SETUP_STATUS,
+    "setup.connection_insecure": 403,
     "setup.not_ready": 503,
     "setup.request_invalid": 400,
     "restore.upload_in_progress": 409,

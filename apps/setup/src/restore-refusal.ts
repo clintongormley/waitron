@@ -6,6 +6,17 @@ import { masterKeyFieldWords, refusedKeyName } from "./i18n/master-key-words.js"
 /** Text on screen is kept as a way to word it, so a language switch re-words it in place. */
 export type Message = () => string;
 
+export const recoveryTransportWords = {
+  "setup.connection_insecure": "shell.connection_insecure",
+  "setup.owner_required": "shell.setup_not_accepted",
+} as const;
+
+export function isRecoveryTransportError(
+  code: unknown,
+): code is keyof typeof recoveryTransportWords {
+  return typeof code === "string" && Object.hasOwn(recoveryTransportWords, code);
+}
+
 export const say =
   (key: StringKey): Message =>
   () =>
@@ -114,6 +125,7 @@ export function restoreRefusalWords(
   supplied = false,
 ): Message {
   const { code, params } = (error ?? {}) as { code?: unknown; params?: Record<string, unknown> };
+  if (isRecoveryTransportError(code)) return say(recoveryTransportWords[code]);
   const finishKey =
     manifestRefusalKey(code, params) ?? finishRefusalKey(error, "shell.clock_step_unsaved");
   return (

@@ -364,7 +364,9 @@ it.each([
   const f = await fixture();
   const { client, answer } = f.open(PATH, method, headers);
   client.end(method === "POST" ? archive() : undefined);
-  expect((await answer).status).toBe(status);
+  const response = await answer;
+  expect(response.status).toBe(status);
+  if (status === 403) expect(response.body).toEqual(code("setup.owner_required"));
   expect(await f.held()).toEqual([]);
 });
 
@@ -375,7 +377,7 @@ it("refuses plain HTTP, and answers not ready on a box with no store", async () 
   for (const init of [{ method: "POST", headers: FILE, body: archive() }, {}]) {
     const plain = await app.request(PATH, init);
     expect(plain.status).toBe(403);
-    expect(await plain.json()).toEqual(code("setup.owner_required"));
+    expect(await plain.json()).toEqual(code("setup.connection_insecure"));
   }
   const without = await fixture({}, { uploadedBackup: undefined });
   expect(await without.current()).toMatchObject({ status: 503, body: code("setup.not_ready") });

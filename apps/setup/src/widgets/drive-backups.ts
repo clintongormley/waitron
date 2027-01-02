@@ -17,6 +17,7 @@ import {
 import type { StorageBackup } from "../api/restore-storage.js";
 import { backupChoiceStyles, errorStyles } from "../form-styles.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
+import { recoveryTransportWords } from "../restore-refusal.js";
 import type { StringKey } from "../i18n/strings.js";
 import { currentLocale, localTime, t } from "../i18n/t.js";
 import { BackupUpload, type BackupUploads, backupUploadStyles } from "./backup-upload.js";
@@ -36,7 +37,7 @@ const REFUSAL_WORDS: Record<string, StringKey> = {
   "box_host.failed": "restore.drive.failed",
   "setup.not_ready": "restore.drive.unavailable",
   "setup.drive_list_failed": "restore.drive.load_failed",
-  "setup.owner_required": "shell.setup_not_accepted",
+  ...recoveryTransportWords,
 };
 
 function location(file: DriveFileChoice): string {

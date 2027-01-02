@@ -261,8 +261,12 @@ describe("setup-drive-backups", () => {
     ["setup.drive_list_failed", "The list of backup files couldn't be loaded. Press Look again."],
     ["server.internal", "The list of backup files couldn't be loaded. Press Look again."],
     [
+      "setup.connection_insecure",
+      "This page isn't using a secure connection, so this box refused this request. Open this page at an address that starts with https://, then try again.",
+    ],
+    [
       "setup.owner_required",
-      "This box refused this request, because it didn't come from the box's own page over a secure connection. Open this box's own address, starting with https://, then try again.",
+      "This box refused this request, because it didn't come from the box's own page. Open this box's own address, starting with https://, then try again.",
     ],
   ])("each host refusal shows its words and Look again: %s", async (code, words) => {
     const list = lists({ code }, [NEWEST]);

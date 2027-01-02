@@ -28,6 +28,7 @@ const runDriveList = createErrorBoundary(
   {
     "setup.not_ready": 503,
     "setup.owner_required": 403,
+    "setup.connection_insecure": 403,
     "setup.request_invalid": 400,
     "box_host.unavailable": 409,
     "box_host.busy": 409,

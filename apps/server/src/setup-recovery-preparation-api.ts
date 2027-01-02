@@ -86,7 +86,8 @@ export function hasOwnerTransport(c: Context): boolean {
   return isSecure(c) && sentFromThisOrigin(c);
 }
 export function assertOwnerTransport(c: Context): void {
-  if (!hasOwnerTransport(c)) throw new AppError("setup.owner_required", {});
+  if (!isSecure(c)) throw new AppError("setup.connection_insecure", {});
+  if (!sentFromThisOrigin(c)) throw new AppError("setup.owner_required", {});
 }
 function stagedId(value: unknown): string {
   if (typeof value !== "string" || !isUuid(value)) invalid("stagedId");

@@ -787,6 +787,24 @@ it.each([undefined, "2026-09-23T11:59:55.000Z"])(
   },
 );
 
+it.each([
+  [
+    "setup.connection_insecure",
+    "This page isn't using a secure connection, so this box refused this request. Open this page at an address that starts with https://, then try again.",
+  ],
+  [
+    "setup.owner_required",
+    "This box refused this request, because it didn't come from the box's own page. Open this box's own address, starting with https://, then try again.",
+  ],
+])("explains %s before preparing a restore", async (code, message) => {
+  const checkSource = vi.fn().mockRejectedValue({ code });
+  const { el, prepare } = await mount({ checkSource });
+  await tickAll(el);
+  await press(el, "restore");
+  await vi.waitFor(async () => expect(await bottomOf(el)).toBe(message));
+  expect(prepare).not.toHaveBeenCalled();
+});
+
 it("Spare leaves the first choice without checking or preparing a restore", async () => {
   const { el, prepare, checkSource } = await mount({ mainFor: undefined });
   expect(checkSource).not.toHaveBeenCalled();
