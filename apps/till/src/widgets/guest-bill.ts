@@ -243,7 +243,7 @@ export class TillGuestBill extends LitElement {
   /** One guest's share to ask about in place of the whole bill, or null. It always offers a tip, and
    * its tips are worked out on the share, so `tipOffered` and a failed read do not matter. */
   @property({ attribute: false }) share: GuestShare | null = null;
-  /** `custom` only on a share. */
+
   @state() private tip: GuestTipChoice["tip"] = null;
   /** The total the guest typed on the custom amount's step, kept while they step back. */
   @state() private typed = "";
@@ -292,13 +292,20 @@ export class TillGuestBill extends LitElement {
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
-    if (!this.#tipShown || this.share !== null) this.expanded = false;
+    if (this.share === null && !this.#tipShown) this.expanded = false;
     if (changed.has("share")) {
       const last = changed.get("share");
-      if (last?.guest !== this.share?.guest || last?.guests !== this.share?.guests)
+      if (
+        last?.items !== this.share?.items ||
+        last?.guest !== this.share?.guest ||
+        last?.guests !== this.share?.guests
+      ) {
+        this.expanded = false;
         this.#hold({ tip: null, typed: "" }, false);
+      }
     }
     if (this.share !== null) {
+      if (this.share.opens || this.share.changes) this.expanded = true;
       if (!this.#touched) this.#hold(openingChoice(this.share), false);
     } else if (changed.get("tipOffered") === true && !this.tipOffered)
       this.#hold({ tip: null, typed: "" }, false);
@@ -307,7 +314,7 @@ export class TillGuestBill extends LitElement {
       this.tip = null;
     const step = this.#step;
     // The next guest's share is a new screen, whichever step the last guest left.
-    const shown = this.share === null ? `${step} ${this.expanded}` : `${step} ${this.share.guest}`;
+    const shown = `${step} ${this.expanded} ${this.share?.guest}`;
     const focused = this.shadowRoot!.activeElement;
     // Focus follows the step to its heading, unless it sits on the language choice, which stays.
     // A share takes the place of a screen whose focused button is gone.
@@ -333,7 +340,7 @@ export class TillGuestBill extends LitElement {
     if (
       changed.has("expanded") &&
       this.expanded &&
-      this.#step === "bill" &&
+      this.#step !== "custom" &&
       this.#tippedOn !== null
     ) {
       const first = this.renderRoot.querySelector<LitElement>(
@@ -405,13 +412,13 @@ export class TillGuestBill extends LitElement {
     const none = html`<wt-button variant="secondary" data-guest-done @click=${this.#done}
       >${labels.noTip}</wt-button
     >`;
-    if (this.expanded || step === "share") {
+    if (this.expanded) {
       if (!this.share?.changes) return none;
       const back = () => this.#restoreTip();
       const unknown = this.share.amount === null;
       return mainLast(sideways, none, guestTipBack(labels, "tip", back, sideways, unknown));
     }
-    if (!this.#tipShown)
+    if (step === "bill" && !this.#tipShown)
       return html`<wt-button variant="primary" data-guest-done @click=${this.#done}
         >${labels.handBack}</wt-button
       >`;
@@ -617,7 +624,7 @@ export class TillGuestBill extends LitElement {
         this.#tippedOn,
         language,
         heading,
-        this.#tips(labels, language),
+        this.expanded ? this.#tips(labels, language) : nothing,
       );
     if (!this.expanded) return html`${heading}${this.#bill(language)}`;
     const beside = this.#wide.matches;
@@ -640,7 +647,7 @@ export class TillGuestBill extends LitElement {
     const language = guestLanguage(view, this.picked);
     const words = guestBillLabelsFor(language);
     const labels = share === null ? words : shareLabels(words);
-    const shareLayout = step === "share" || (step === "bill" && this.expanded);
+    const shareLayout = step !== "custom" && this.expanded;
     const sideways = this.#landscape.matches || (shareLayout && this.#wide.matches);
     // Sideways, the heading scrolls away with the bill so the Total and the tiles keep the height.
     const heading = this.#heading(step, language, labels);

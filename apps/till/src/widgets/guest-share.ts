@@ -81,10 +81,10 @@ export const guestShareStyles = css`
   h2.share-heading {
     font-size: calc(var(--wt-font-size-xl) + var(--wt-space-1) / 2);
   }
-  .share wt-amount-block {
+  :is(.share, .ask) wt-amount-block {
     padding-block-start: calc(var(--wt-space-5) + var(--wt-space-1) / 2);
   }
-  .share wt-placeholder {
+  :is(.share, .ask) wt-placeholder {
     inline-size: calc(var(--wt-space-6) * 4);
     block-size: 1lh;
     margin-inline: auto;
@@ -281,9 +281,9 @@ export function guestShareBody(
   amount: string | null,
   language: string,
   heading: TemplateResult | typeof nothing,
-  tips: TemplateResult,
+  tips: TemplateResult | typeof nothing,
 ): TemplateResult {
-  return html`<div class="share" lang=${language}>
+  return html`<div class=${tips === nothing ? "ask" : "share"} lang=${language}>
     <div>
       ${heading}
       <wt-amount-block
@@ -292,7 +292,7 @@ export function guestShareBody(
         }</wt-amount-block
       >
     </div>
-    <div class="share-tips">${guestTipTiles(labels, tips)}</div>
+    ${tips === nothing ? nothing : html`<div class="share-tips">${guestTipTiles(labels, tips)}</div>`}
   </div>`;
 }
 

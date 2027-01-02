@@ -296,6 +296,11 @@ describe.each(["light", "dark"] as const)("a guest's share a11y (%s theme)", (th
         theme,
       );
       await expectNoA11yViolations(host);
+      if (opens === null) {
+        inner(el, "[data-guest-leave-tip]").click();
+        await el.updateComplete;
+        await expectNoA11yViolations(host);
+      }
       expect(
         ["[data-guest-tip='5']", "[data-guest-tip='10']", "[data-guest-tip='15']"]
           .concat("[data-guest-custom]")
@@ -337,6 +342,11 @@ describe.each(["light", "dark"] as const)(
         { view: splitBill, share: { amount: "17.70", items: true, opens } },
         theme,
       );
+      if (opens === null) {
+        await expectNoA11yViolations(host);
+        inner(el, "[data-guest-leave-tip]").click();
+        await el.updateComplete;
+      }
       expect(el.shadowRoot!.querySelector("[data-guest-share-step]")).not.toBeNull();
       await expectNoA11yViolations(host);
     });
@@ -355,6 +365,10 @@ it.each([
       'wt-row-actions[data-sheet="guest-language"]',
     )!;
     await chip.updateComplete;
+    const ask = inner(el, "[data-guest-leave-tip]");
+    expect(ask.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    ask.click();
+    await el.updateComplete;
     const tiles = [...el.shadowRoot!.querySelectorAll("wt-choice-tile")];
     expect(tiles).toHaveLength(4);
     const controls = [
