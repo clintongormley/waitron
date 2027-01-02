@@ -2233,6 +2233,8 @@ Obri **Més**, després **Este dispositiu** i **Equipament**. En cada llista dis
 que vols que faça servir este dispositiu, o **Hereta** per a seguir l’elecció del seu perfil. Selecciona
 **Guarda** per a aplicar el que has triat en les llistes.
 
+En **Equipament** i **Perfil** voràs les últimes llistes que ha rebut la caixa mentre comprova si hi ha canvis. Si desapareix la teua selecció, torna a triar.
+
 Si el lector de targetes o la impressora portàtil del perfil diu **Disponible per a triar**, selecciona **Hereta** en el dispositiu que vulgues usar i tria **Guarda**. Si el té un altre dispositiu, **Equipament** indica quin. Pots triar un lector en ús quan acabe el pagament.
 
 Quan s’oferix **Escaneja** per a una impressora de tiquets, una impressora de comprovants de pagament
@@ -2271,6 +2273,8 @@ elecció té prioritat sobre la zona inicial del perfil. Si comences en **Carta*
 s’obri la seua carta encara que hages triat una sala en **S’obri primer**.
 Si comences en **Taules** i no hi ha cap de les dues, s’obri en
 **Taules** si hi ha zones de taules, o en el primer **Taulell** si només hi ha zones de taulell.
+
+Encara que la caixa no mostre cap zona, obri **Més** i **Este dispositiu** per a accedir a **Equipament** o **Tria les zones**.
 
 En **Més** → **Este dispositiu** → **Comença a**, **Carta** és l’opció predeterminada.
 Si hi ha diversos taulells, tria **Taulell per a comandes amb nom** i el que fas
@@ -2340,9 +2344,6 @@ En la llista, toca el nom del taulell a la part de baix per a triar un altre tau
 taules o **Totes les zones**.
 Després d’obrir una taula, consulta
 [Torna a les teues taules amb plats sense enviar](table-service.md#unsent-tables).
-
-En una caixa, si obris **Configuració** mentre prens una comanda, toca fora de la finestra per a
-tornar a la comanda.
 
 L’elecció és d’este dispositiu i del perfil amb què ha iniciat la sessió, de manera que un altre
 dispositiu amb el mateix perfil conserva la seua, i en canviar de perfil es recupera l’elecció

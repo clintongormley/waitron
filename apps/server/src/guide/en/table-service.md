@@ -2121,6 +2121,8 @@ Open **More**, then **This device** and **Hardware**. In each available list, ch
 you want this device to use, or **Inherit** to follow its profile's choice. Select **Save** to
 apply what you chose in the lists.
 
+**Hardware** and **Profile** show the last lists the till received while it checks for changes. If your choice disappears, choose again.
+
 If the profile’s card reader or portable printer says **Free to choose**, select **Inherit** on the device you want to use, then **Save**. If another device holds it, **Hardware** shows which one. You can choose a busy reader once the payment ends.
 
 Where **Scan** is offered for a receipt printer, payment slip printer or card reader, use its
@@ -2155,6 +2157,8 @@ over the profile's starting zone. If you start on **Menu** and have one counter,
 even if you chose a room under **Opens first**.
 If you start on **Tables** and neither is set, you open on **Tables** if there are table zones,
 or on the first **Counter** if there are only counter zones.
+
+Even if the till shows no zones, open **More** and **This device** to reach **Hardware** or **Choose zones**.
 
 **Menu** is selected by default under **More** → **This device** → **Starts on**.
 With several counters, choose **Counter for named orders** and pick the one
@@ -2215,9 +2219,6 @@ and tap **Save** after editing it. The order stays open.
 On the list, tap the counter’s name at the bottom to choose another counter, a table zone or
 **All zones**.
 After you open a table, see [Get back to your tables with unsent dishes](table-service.md#unsent-tables).
-
-On a till, if you open **Settings** while taking an order, tap outside the window to return
-to your order.
 
 The choice belongs to this device and the profile it is signed in on, so another device on the same
 profile keeps its own, and switching profile brings back that profile's choice. If a manager

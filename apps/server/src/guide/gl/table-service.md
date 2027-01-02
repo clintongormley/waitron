@@ -2259,6 +2259,8 @@ Abre **Máis**, logo **Este dispositivo** e **Equipamento**. En cada lista dispo
 o equipamento que queres usar neste dispositivo ou **Herdar** para seguir a elección do perfil.
 Escolle **Garda** para aplicar o que escolliches nas listas.
 
+En **Equipamento** e **Perfil** verás as últimas listas que recibiu o punto de venda mentres comproba se hai cambios. Se desaparece a túa selección, volve escoller.
+
 Se o lector de tarxetas ou a impresora portátil do perfil figura como **Dispoñible**, selecciona **Herdar** no dispositivo que queiras usar e logo **Garda**. Se o ten outro dispositivo, en **Equipamento** verás cal é. Podes escoller un lector en uso cando remate o pagamento.
 
 Se aparece **Escanea** para unha impresora de tíckets, unha de xustificantes de pagamento ou
@@ -2293,6 +2295,8 @@ sobre a zona inicial do perfil. Se comezas en **Carta** e só hai un mostrador,
 ábrese a súa carta aínda que escolleses unha sala en **Ábrese primeiro**.
 Se comezas en **Mesas** e non se escolleu ningunha das dúas, ábrese **Mesas** se hai
 zonas de mesas ou o primeiro **Mostrador** se só hai mostradores.
+
+Aínda que o punto de venda non amose zonas, abre **Máis** e **Este dispositivo** para acceder a **Equipamento** ou **Escolle as zonas**.
 
 En **Máis** → **Este dispositivo** → **Comezar en**, **Carta** é a opción predeterminada.
 Se hai varios mostradores, escolle **Mostrador para pedidos con nome**
@@ -2356,9 +2360,6 @@ escolle **Ponlle un nome a este pedido** e toca **Garda** despois de editalo. O 
 aberto. Na parte inferior da lista, toca o nome do mostrador para escoller outro mostrador,
 unha zona de mesas ou **Todas as zonas**. Despois de abrir unha mesa, consulta
 [Volver ás mesas con pratos sen enviar](table-service.md#unsent-tables).
-
-Se abres **Axustes** mentres tomas un pedido no punto de venda, toca fóra da xanela para
-volver ao pedido.
 
 A elección das zonas gárdase para este dispositivo e o perfil co que iniciaches sesión.
 Outro dispositivo co mesmo perfil conserva a súa propia elección. Cando cambias de perfil,
