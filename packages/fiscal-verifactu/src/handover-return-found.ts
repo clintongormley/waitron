@@ -121,6 +121,41 @@ export function normalized(table: string, row: ReturnRow, pendingRefund = false)
   return row;
 }
 
+/** Whether two boxes' rows are one payment: no column both have filled in differs, leaving aside what
+ * {@link normalized} ignores, the card's details and the times the answer was heard. */
+export function samePayment(own: ReturnRow, row: ReturnRow) {
+  const [here, there] = [normalized("payments", own), normalized("payments", row)];
+  const differ = (key: string) =>
+    here[key] !== null && there[key] !== null && here[key] !== there[key];
+  const heard = /^(card_|settled_at$|provider_checkout_started_at$)/;
+  return !Object.keys(there).some((key) => !heard.test(key) && differ(key));
+}
+
+/** Finishes a payment still under way here with the old box's answer. Until then `external_ref` can be
+ * a number that is not the charge's, and the amount is what was asked for. `sale_id` stays as it is
+ * here: the server links the card to a receipt only while it is null. This box may not know who settled
+ * it. An update refused because another payment here holds the charge's number changes nothing. */
+export async function finishPayment(tx: Transaction, own: ReturnRow, row: ReturnRow) {
+  if (own.state !== "attempting" && own.state !== "initiated") return;
+  const amount = row.requested_amount ?? row.amount!;
+  const asked = { ...row, state: own.state, amount, requested_amount: null, external_ref: null };
+  if (!samePayment(own, asked)) return;
+  const ours = /^(sale_id|reader_id|bill_payment_id|resolved_by|hold_decided_by)$/;
+  const columns = Object.entries(row)
+    .filter(([key, value]) => value !== null && !ours.test(key))
+    .map(([key, value]) => sql`${sql.identifier(key)} = ${value}`);
+  const set = sql.join(columns, sql`, `);
+  await tx.execute(sql`update or ignore payments set ${set} where id = ${row.id}`);
+}
+
+/** Of `tenders`, those whose bill payment this box does not count on another receipt. */
+export const notOnAnotherReceipt = (tx: Transaction, tenders: ReturnRow[]) =>
+  tenders.filter(
+    (row) =>
+      tx.all(sql`select 1 from tenders where bill_payment_id = ${row.bill_payment_id!}
+        and sale_id <> ${row.sale_id}`).length === 0,
+  );
+
 /** Ends as filed each correction open here whose refund the old box completed too, once another box's
  * correction of the same invoice is back, of the same amount or leaving no refund of that invoice
  * uncorrected; nothing else ties the two. This box can hold that refund as a late one of the request it

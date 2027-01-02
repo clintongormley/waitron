@@ -256,6 +256,7 @@ function kept(tx: Transaction, table: string, id: ReturnRow[string]) {
 function matchesReturn(tx: Transaction, table: string, row: ReturnRow) {
   const own = held(tx, table, row.id);
   if (!own) return table === "refunds" && found.heldAnotherWay(tx, row);
+  if (table === "payments") return found.samePayment(own, row);
   const pending = table === "refunds" && row.state === "pending";
   return (
     canonicalize(found.normalized(table, own, pending)) ===
@@ -668,7 +669,9 @@ async function storeBatch(
               reopened_from: null,
             });
           }
-          if (!held(paymentTx, "payments", capture.id))
+          const own = held(paymentTx, "payments", capture.id);
+          if (own) await found.finishPayment(paymentTx, own, capture);
+          else
             await insertRow(paymentTx, "payments", {
               ...capture,
               reader_id: kept(paymentTx, "card_readers", capture.reader_id),
@@ -709,6 +712,8 @@ async function storeBatch(
         !triggerRaised(error, POST_SETTLEMENT_REFUSAL)
       )
         throw error;
+      const sent = returned.tenders.filter((row) => row.sale_id === sale.id);
+      const tenders = found.notOnAnotherReceipt(tx, sent);
       if (triggerRaised(error, REOPENED_BILL_PAYMENT_REFUSAL)) {
         saleRowsDiffer = true;
         owner.paymentWaiting?.(returnedBill(tx, sale));
@@ -716,8 +721,10 @@ async function storeBatch(
         await rejectGroup();
       } else if (
         comparison?.original &&
-        (comparison.own.tenders.length || comparison.own.settlements.length) &&
-        (await reportConflict(tx, sale, comparison.incoming, now, matchesReturn))
+        (comparison.own.tenders.length ||
+          comparison.own.settlements.length ||
+          tenders.length < sent.length) &&
+        (await reportConflict(tx, sale, { ...comparison.incoming, tenders }, now, matchesReturn))
       )
         setAside.add(String(sale.id));
       else saleRowsDiffer = true;
