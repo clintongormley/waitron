@@ -329,6 +329,7 @@ it("shows that the box can be switched off only when the shutdown check is ready
   api.liveData.refresh();
   await vi.waitFor(() => expect(text(q(el, '[data-test="box-shutdown-status"]'))).toBe(ready));
   expect(q(el, '[data-test="box-shutdown-cancel"]')).toBeNull();
+  expect(q(el, ".box-restart[data-stopping] .actions > .button-row")).toBeNull();
 });
 
 it.each([
