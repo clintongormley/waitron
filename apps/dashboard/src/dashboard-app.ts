@@ -1,6 +1,6 @@
 import { departmentPanel } from "./dashboard-app-department-panel.js";
 import "./dashboard-app-booking-share.js";
-import { ApprovalCount } from "./approval-count.js";
+import { MenuCount } from "./approval-count.js";
 import * as safeMode from "./dashboard-app-safe-mode.js";
 import {
   CORE_SCREENS,
@@ -386,48 +386,6 @@ export class DashboardApp extends LitElement {
     sidebarHeadingStyles,
     dashboardAppStyles,
     css`
-      .account-settings::part(dialog) {
-        height: fit-content;
-      }
-      .main {
-        container-type: size;
-        --wt-table-body-gutter: var(--wt-space-4);
-        --wt-table-max: calc(100cqb - 2 * var(--wt-table-body-gutter));
-        --wt-form-actions-surface: var(--wt-color-bg);
-        /* Anchor visually hidden field hints inside this scroll box so they cannot grow the page. */
-        position: relative;
-        flex: 1 1 auto;
-        min-width: 0;
-        min-height: 0;
-        max-height: 100%;
-        overflow-y: auto;
-        display: flex;
-        flex-direction: column;
-      }
-
-      @media (orientation: landscape) and (max-height: 25rem) {
-        .main {
-          --wt-table-max: none;
-        }
-      }
-
-      .brand-banner {
-        display: flex;
-        align-items: center;
-        gap: var(--wt-space-2);
-        padding: var(--wt-space-3);
-        border-bottom: 1px solid var(--wt-color-border);
-        background: var(--wt-color-surface);
-      }
-
-      .brand-identity {
-        display: flex;
-        flex: 1 1 auto;
-        align-items: center;
-        min-width: 0;
-        gap: var(--wt-space-3);
-      }
-
       /* Lockup and name line up by baseline in a row of their own: in .brand-identity, the taller
          navigation toggle would set the line and push both to its top. */
       .brand-line {
@@ -832,7 +790,12 @@ export class DashboardApp extends LitElement {
     },
   );
   @state() private diskStop: DiskStopResponse | null = null;
-  readonly #approvals = new ApprovalCount(this, () => this.api);
+  readonly #bookingCount = new MenuCount(
+    this,
+    () => this.api,
+    () => this.#activeScreens.get("bookings")?.handle.navCount,
+  );
+  readonly #approvals = new MenuCount(this, () => this.api);
   readonly #diskStopQueries = new DashboardQueries(
     this,
     () => this.api,
@@ -1336,6 +1299,7 @@ export class DashboardApp extends LitElement {
     if (admission.state !== this.tradingAdmission.state) this.tradingAdmission = admission;
     if (admission.state !== "ready") {
       this.#approvals.watch(false);
+      this.#bookingCount.watch(false);
       this.liveUpdates?.stop();
       this.#languageQueries.release("getContentLanguages");
       this.#pausedQueries.release("getMe");
@@ -1368,6 +1332,10 @@ export class DashboardApp extends LitElement {
     this.#loadContentLanguages();
     this.#watchAlerts();
     this.#approvals.watch(this.#canOpenScreen("approvals"), changedIdentity);
+    this.#bookingCount.watch(
+      !!this.#moduleContexts.get("bookings")?.guestBooking && this.#canOpenScreen("bookings"),
+      changedIdentity,
+    );
     this.#watchDiskStop();
     this.#monthNotice.watch(this.#sessionPermissions.includes("invoice.inspect"));
     this.#backupNotice.watch(this.#sessionPermissions.includes("node.manage"));
@@ -1681,6 +1649,7 @@ export class DashboardApp extends LitElement {
     this.screen = "login";
     this.myPersonId = "";
     this.#approvals.watch(false);
+    this.#bookingCount.watch(false);
     this.#sessionPermissions = [];
     this.#enabledModules = [];
     this.#activeScreens.clear();
@@ -2533,11 +2502,12 @@ export class DashboardApp extends LitElement {
                 class="nav-toggle"
                 variant="ghost"
                 data-test="nav-toggle"
-                aria-label=${t("nav.toggle")}
+                aria-label=${this.#bookingCount.label(this.narrow, t("nav.toggle") + ", " + tKit("nav.bookings"), t("nav.toggle"))}
                 aria-expanded=${String(this.narrow ? this.drawerOpen : !this.sidebarFolded)}
                 @click=${() => this.#onNavToggle()}
                 ><wt-icon name="hamburger"></wt-icon
-              ></wt-button>`
+                >${this.#bookingCount.badge(this.narrow)}</wt-button
+              >`
             : nothing
         }
         <div class=${classMap({ "brand-line": true, "on-lockup": this.#lockupShown() })}>
@@ -3318,7 +3288,7 @@ export class DashboardApp extends LitElement {
       type="button"
       class="icon-button strip-button"
       data-test="strip-${test}"
-      aria-label=${this.#approvals.label(showCount, label, label)}
+      aria-label=${test === "bookings" ? this.#bookingCount.label(true, label, label) : this.#approvals.label(showCount, label, label)}
       aria-current=${current ?? nothing}
       aria-expanded=${controls ? String(controls.open) : nothing}
       aria-controls=${controls?.open ? controls.id : nothing}
@@ -3331,7 +3301,7 @@ export class DashboardApp extends LitElement {
       @blur=${trackIconTooltip}
     >
       <wt-icon name=${icon}></wt-icon>
-      ${this.#approvals.badge(showCount)}
+      ${this.#approvals.badge(showCount)}${this.#bookingCount.badge(test === "bookings")}
       <span class="icon-tooltip" aria-hidden="true">${label}</span>
     </button>`;
   }
@@ -3353,7 +3323,7 @@ export class DashboardApp extends LitElement {
             type="button"
             class="nav-item"
             aria-current=${this.#isCurrentNavPage(page) ? "page" : nothing}
-            aria-label=${this.#approvals.label(page.screen === "approvals", page.label)}
+            aria-label=${page.screen === "bookings" ? this.#bookingCount.label(true, page.label) : this.#approvals.label(page.screen === "approvals", page.label)}
             data-test="strip-panel-${navPageKey(page)}"
             @click=${() => {
               const icon = this.#isCurrentNavPage(page) ? this.#stripPanelParts()?.icon : undefined;
@@ -3362,7 +3332,7 @@ export class DashboardApp extends LitElement {
               icon?.focus();
             }}
           >
-            ${page.label}${this.#approvals.badge(page.screen === "approvals")}
+            ${page.label}${this.#approvals.badge(page.screen === "approvals")}${this.#bookingCount.badge(page.screen === "bookings")}
           </button>`,
       )}
     </div>`;
@@ -3511,12 +3481,12 @@ export class DashboardApp extends LitElement {
                     type="button"
                     class="nav-item"
                     aria-current=${this.#isCurrentNavPage(page) ? "page" : nothing}
-                    aria-label=${this.#approvals.label(page.screen === "approvals", page.label)}
+                    aria-label=${page.screen === "bookings" ? this.#bookingCount.label(true, page.label) : this.#approvals.label(page.screen === "approvals", page.label)}
                     data-test="nav-${navPageKey(page)}"
                     @click=${() => this.#openFromNav(page)}
                   >
                     ${page.icon ? html`<wt-icon class="pinned-icon" size="lg" name=${page.icon}></wt-icon>` : nothing}
-                    ${page.label}${this.#approvals.badge(page.screen === "approvals")}
+                    ${page.label}${this.#approvals.badge(page.screen === "approvals")}${this.#bookingCount.badge(page.screen === "bookings")}
                   </button>`,
               )}
             </div>

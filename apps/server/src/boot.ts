@@ -4120,7 +4120,14 @@ async function bootServer(
     }),
   );
   if (enabledAtStart.some((module) => module.name === "bookings"))
-    registerBookingRoom(jobRunner, db, routeCtx.core.bookingRoom, cloudPrimary);
+    registerBookingRoom(
+      jobRunner,
+      db,
+      routeCtx.core.bookingRoom,
+      cloudPrimary,
+      log,
+      startClockHolds,
+    );
   registerCollectionRelease(jobRunner, db, tradingContext, cloudPrimary, now, log);
   jobRunner.add(customerSearchJob({ list: customerSearch, isPrimary: cloudPrimary }));
   jobRunner.add(

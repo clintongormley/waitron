@@ -31,6 +31,7 @@ describe.each(["light", "dark"] as const)("Bookings (%s)", (theme) => {
     const start = "2026-12-14T13:30:00Z";
     const end = "2026-12-14T15:00:00Z";
     el.api = {
+      listRequests: async () => [],
       listPauses: async () => [],
       listTables: async () => [],
       listBookings: async () => [booking],
@@ -82,6 +83,7 @@ describe.each(["light", "dark"] as const)("Bookings (%s)", (theme) => {
     const host = await mountThemed("<div></div>", theme);
     const el = document.createElement("dashboard-bookings-screen");
     el.api = {
+      listRequests: async () => [],
       listPauses: async () => [
         { departmentId: "d-1", department: "Restaurant", paused: true },
         { departmentId: "d-2", department: "Terrace", paused: false },
@@ -104,6 +106,7 @@ describe.each(["light", "dark"] as const)("Bookings (%s)", (theme) => {
     const host = await mountThemed("<div></div>", theme);
     const el = document.createElement("dashboard-bookings-screen");
     el.api = {
+      listRequests: async () => [],
       listPauses: async () => [],
       listTables: async () => [],
       listBookings: async () => [{ ...booking, ...LATE_ALLERGIC }],
@@ -119,6 +122,7 @@ describe.each(["light", "dark"] as const)("Bookings (%s)", (theme) => {
     const host = await mountThemed("<div></div>", theme);
     const el = document.createElement("dashboard-bookings-screen");
     el.api = {
+      listRequests: async () => [],
       listPauses: async () => [],
       listTables: async () => [],
       listBookings: async () => [{ ...booking, emailFailed: true }],
@@ -153,6 +157,7 @@ describe.each(["light", "dark"] as const)("Bookings (%s)", (theme) => {
       usedOn: null,
     };
     el.api = {
+      listRequests: async () => [],
       listPauses: async () => [],
       listTables: async () => [],
       listBookings: async () => [{ ...booking, payments: [payment] }],

@@ -32,6 +32,7 @@ export {
   ONLINE_BOOKING_SETTINGS,
   readRetainedOnlineBookingSettings,
 } from "./online/settings.js";
+export { missRequests } from "./requests.js";
 export { settleBookingDays } from "./settle-room.js";
 
 export { bookingGuests } from "./online/guests.js";

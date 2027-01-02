@@ -1,5 +1,6 @@
 import "./errors.js";
 import { bookingsDiary, readListedBooking } from "./booking-list.js";
+import { acceptRequest, declineRequest, waitingRequests } from "./requests.js";
 import { settleRoom } from "./settle-room.js";
 import { previewBooking, previewEnd } from "./booking-preview.js";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
@@ -68,6 +69,7 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "booking.not_found": 404,
   "booking.invalid": 400,
   "booking.invalid_transition": 409,
+  "booking.already_answered": 409,
   "booking.payments_changed": 409,
   "advance.not_waiting": 409,
   "drawer.assignment_changed": 409,
@@ -396,6 +398,35 @@ export const BOOKINGS_ROUTES: ModuleRoutes = {
         return c.json(tables ? day : day.bookings);
       }),
     );
+
+    app.get("/management-api/bookings/requests", (c) =>
+      run(c, log, async () => {
+        const sessionId = requireManagementSession(c);
+        return c.json(await gated(sessionId, (tx) => waitingRequests(tx)));
+      }),
+    );
+
+    for (const action of ["accept", "decline"] as const) {
+      app.post(`/management-api/bookings/:id/${action}`, (c) =>
+        run(c, log, async () => {
+          const sessionId = requireManagementSession(c);
+          const id = requireUuidParam(c.req.param("id"), "BookingId");
+          const body = await readJsonBody<Record<string, unknown>>(c);
+          const departmentId = requireBodyUuid(body.departmentId, "departmentId").toLowerCase();
+          await gated(sessionId, (tx, { authorizedBy }) => {
+            if (action === "accept")
+              return acceptRequest(tx, departmentId, id, new Date(), authorizedBy);
+            const message =
+              body.message === undefined ? "" : requireString(body.message, "message").trim();
+            if (message.length > 200)
+              throw new AppError("management.request_invalid", { field: "message" });
+            return declineRequest(tx, departmentId, id, new Date(), authorizedBy, message);
+          });
+          if (action === "decline") await arrangeAfterClosure(db, core.bookingRoom, id, log);
+          return c.body(null, 204);
+        }),
+      );
+    }
 
     app.get("/management-api/bookings/:id", (c) =>
       run(c, log, async () => {

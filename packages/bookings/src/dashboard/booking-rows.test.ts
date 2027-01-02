@@ -45,6 +45,7 @@ const words = (node: Element) => node.textContent!.replace(/\s+/g, " ").trim();
 async function list(bookings: Booking[], width = 1280, venueTables: DashboardTable[] = []) {
   const { el, host } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", {
     api: {
+      listRequests: async () => [],
       listPauses: async () => [],
       listTables: async () => venueTables,
       listBookings: async () => bookings,
@@ -76,6 +77,7 @@ async function timeline(bookings: Booking[]) {
   const zones = [{ id: "z", name: "Garden", tables }];
   const { el, host } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", {
     api: {
+      listRequests: async () => [],
       listPauses: async () => [],
       listTables: async () => [],
       listBookings: async () => bookings,
@@ -303,4 +305,181 @@ it("keeps the same sitting of two departments apart, and a sitting outside every
     "Restaurant · 22:30 1 booking, 4 guests",
     "Restaurant · Other times 1 booking, 4 guests",
   ]);
+});
+
+it("opens the request's day without duplicating it, then accepts it into the diary", async () => {
+  const businessDay = "2028-08-20";
+  const request = booking({
+    businessDay,
+    bookingDate: "2028-08-21",
+    bookingTime: "00:30",
+    status: "requested",
+    contactPhone: "+44123456789",
+    notes: "High chair",
+    allergens: ["fish"],
+  });
+  let waiting = true;
+  const { el, host } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", {
+    api: {
+      listTables: async () => [],
+      listPauses: async () => [],
+      listRequests: async () =>
+        waiting
+          ? [
+              {
+                id: request.id,
+                departmentId: "d-1",
+                businessDay,
+                asks: "notice",
+                createdAt: at(-3),
+              },
+            ]
+          : [],
+      listBookings: async (day: string) =>
+        day === businessDay
+          ? [
+              waiting ? request : { ...request, status: "booked" },
+              booking({ id: "other", contactName: "Sam" }),
+            ]
+          : [],
+      answerRequest: async (row: Booking, action: string) => {
+        if (row.id === request.id && action === "accept") waiting = false;
+      },
+    } as unknown as BookingApi,
+  });
+  host.style.inlineSize = "1280px";
+  const root = el.shadowRoot!;
+  const card = () => root.querySelector('[data-test="request-bk-1"]');
+  await expect.poll(card).toBeTruthy();
+  expect(words(card()!)).toContain("Table 4 is booked twice");
+  expect(getComputedStyle(root.querySelector(".waiting")!).marginBottom).toBe("32px");
+  const text = words(card()!);
+  for (const detail of [
+    "Morgan",
+    "Mon 21 Aug",
+    "00:30",
+    "4 guests",
+    "Short notice",
+    "Table 4",
+    "High chair",
+    "Fish",
+  ])
+    expect(text).toContain(detail);
+  expect(card()!.querySelector('a[href^="tel:"]')?.getAttribute("href")).toBe("tel:+44123456789");
+  const link = card()!.querySelector<HTMLElement>('[data-test="request-day"]')!;
+  expect(words(link)).toMatch(/Dinner on .*: 1 booking, 4 guests/);
+  expect(words(link)).toContain("Dinner on Sun 20 Aug");
+  expect(link.getAttribute("href")).toBe("/bookings/date/2028-08-20");
+  link.click();
+  const names = () =>
+    [...root.querySelectorAll("wt-data-table")].flatMap((table) =>
+      [...table.shadowRoot!.querySelectorAll('[data-test="row-name"]')].map(words),
+    );
+  await expect.poll(names).toEqual(["Sam"]);
+  const accept = card()!.querySelector<HTMLElement>('[data-test="request-accept"]')!;
+  accept.click();
+  await el.updateComplete;
+  expect(accept.hasAttribute("loading")).toBe(true);
+  await expect.poll(names).toContain("Morgan");
+  expect(card()).toBeNull();
+});
+
+async function openDecline(emailFailed?: true, keepAnother = false) {
+  const request = booking({
+    status: "requested",
+    businessDay: "2026-08-20",
+    contactPhone: "+4412345",
+    email: "guest@example.org",
+    emailFailed,
+  });
+  const other = keepAnother ? [{ ...request, id: "other", asks: "notice", createdAt: at(-3) }] : [];
+  const answers: unknown[] = [];
+  const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", {
+    api: {
+      listTables: async () => [],
+      listPauses: async () => [],
+      listRequests: async () =>
+        answers.length ? other : [{ ...request, asks: "notice", createdAt: at(-3) }, ...other],
+      listBookings: async () => (answers.length ? other : [request, ...other]),
+      answerRequest: async (row: Booking, action: string, message?: string) => {
+        answers.push([row.id, action, message]);
+        if (emailFailed)
+          throw Object.assign(new Error(), {
+            code: "booking.already_answered",
+            params: { by: { displayName: "Marta" }, answer: "accepted" },
+          });
+      },
+    } as unknown as BookingApi,
+  });
+  const root = el.shadowRoot!;
+  const decline = () => root.querySelector<HTMLElement>('[data-test="request-decline"]');
+  await expect.poll(decline).toBeTruthy();
+  decline()!.click();
+  await el.updateComplete;
+  const modal = root.querySelector("wt-modal")!;
+  const confirm = () => modal.querySelector<HTMLElement>('[data-test="confirm-decline"]')!.click();
+  return { root, modal, answers, confirm };
+}
+
+it("says no bookings without a guest total when only requests are waiting", async () => {
+  const { root } = await openDecline(undefined, true);
+  expect(words(root.querySelector('[data-test="request-day"]')!)).toMatch(/: no bookings$/);
+});
+
+it("sends the guest message only after confirming the decline", async () => {
+  const { modal, answers, confirm, root } = await openDecline();
+  expect(modal.heading).toContain("Morgan");
+  expect(modal.descriptionSubtitle).toBe(true);
+  const field = modal.querySelector("wt-textarea")!;
+  expect(modal.innerText).toContain("guest@example.org");
+  expect(field.maxlength).toBe(200);
+  expect(answers).toEqual([]);
+  field.value = "Try 19:00";
+  await field.updateComplete;
+  expect(modal.innerText).toContain("guest@example.org");
+  confirm();
+  await expect.poll(() => root.querySelector('[data-test="request-decline"]')).toBeNull();
+  expect(answers).toEqual([["bk-1", "decline", "Try 19:00"]]);
+});
+
+it("offers a call after failed email and names the person who accepted first", async () => {
+  const { modal, answers, confirm, root } = await openDecline(true);
+  expect(words(modal)).toContain("Email to guest@example.org didn't arrive. Call the guest.");
+  expect(modal.querySelector("wt-textarea")).toBeNull();
+  expect(modal.querySelector("a")?.getAttribute("href")).toBe("tel:+4412345");
+  await expect
+    .poll(() => modal.querySelector("a")!.getBoundingClientRect().height)
+    .toBeGreaterThanOrEqual(44);
+  confirm();
+  await expect
+    .poll(() => root.querySelector("wt-banner")?.message)
+    .toBe("Marta has already accepted Morgan’s request.");
+  expect(answers).toEqual([["bk-1", "decline", undefined]]);
+  expect(root.querySelector('[data-test="request-decline"]')).toBeNull();
+});
+
+it("keeps the pressed answer visible as sending while the box replies", async () => {
+  const { modal, confirm, root } = await openDecline();
+  const button = modal.querySelector('[data-test="confirm-decline"]')!;
+  confirm();
+  await Promise.resolve();
+  expect(button.hasAttribute("loading")).toBe(true);
+  expect(button.hasAttribute("disabled")).toBe(false);
+  const accept = root.querySelector("[data-test=request-accept]")!;
+  expect(accept.hasAttribute("loading")).toBe(false);
+  expect(accept.hasAttribute("disabled")).toBe(true);
+});
+
+it("keeps the colleague’s answer between the heading and remaining requests", async () => {
+  const { root, confirm } = await openDecline(true, true);
+  const cardTop = () => root.querySelector(".waiting li")!.getBoundingClientRect().top;
+  const before = cardTop();
+  confirm();
+  await expect
+    .poll(
+      () => root.querySelector(".waiting h2 ~ .list-refusal")?.querySelector("wt-banner")?.message,
+    )
+    .toContain("Morgan");
+  expect(root.querySelectorAll(".waiting [data-test=request-accept]")).toHaveLength(1);
+  expect(cardTop()).toBe(before);
 });

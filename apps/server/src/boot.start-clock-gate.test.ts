@@ -1,3 +1,5 @@
+import { bookingSlot, seedBooking } from "@waitron/bookings/testing/booking-slot.js";
+import { bookingRoom } from "./booking-room.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { seedModuleSettings } from "../test/module-settings.js";
 import { randomUUID } from "node:crypto";
@@ -309,7 +311,35 @@ function sellOnce(boxHost: BoxHostClient, after?: () => Promise<void>) {
   });
 }
 
+vi.mock("./job-runner.js", async (original) => ({
+  ...(await original<typeof import("./job-runner.js")>()),
+  START_QUIET_MS: 0,
+}));
+
 describe("the start clock gate as boot wires it", () => {
+  it("keeps a booking request waiting while the start cannot confirm its clock", async () => {
+    const id = await seedBooking(suite.db, {
+      ...(await bookingSlot(suite.db, "2026-01-02", "19:00", bookingRoom)),
+      contactName: "Lee",
+      partySize: 2,
+      source: "online",
+      status: "requested",
+    });
+    await serving(unsynchronisedHost().host, async (server) => {
+      await vi.waitFor(
+        () =>
+          expect(server.health.readJobs?.()["booking.missed_requests"]?.lastOkAt).toEqual(
+            expect.any(String),
+          ),
+        { timeout: 5000 },
+      );
+      expect(built.start!.unconfirmed()).toBe(true);
+      expect(venue.db.all(sql`select status from bookings where id = ${id}`)).toEqual([
+        { status: "requested" },
+      ]);
+    });
+  });
+
   it("freezes due hours after the box confirms its clock and the watch checks a jump", async () => {
     const today = new Date();
     const month = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - 2, 1))

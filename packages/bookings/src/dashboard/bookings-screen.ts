@@ -1,3 +1,7 @@
+import { DeclineDialog } from "@waitron/ui/src/decline-dialog.js";
+import { answerError, declineDialog } from "./decline-dialog.js";
+import { pairingRequestStyles } from "@waitron/ui/src/request-card.js";
+import { requestCards, requestList, type RequestCards } from "./request-list.js";
 import { ref } from "lit/directives/ref.js";
 import { live } from "lit/directives/live.js";
 import { serviceRooms } from "./booking-timeline.js";
@@ -59,7 +63,7 @@ import {
 import type { WtInvoiceRecipientFields } from "@waitron/ui/src/components/wt-invoice-recipient-fields.js";
 import { isCalendarDate } from "@waitron/shared";
 import { t, bookingStatusName, guestsText } from "./strings.js";
-import { codeMessage, currentLocale } from "@waitron/dashboard-kit";
+import { codeOf, codeMessage, currentLocale } from "@waitron/dashboard-kit";
 import { bookingHref, bookingsPath } from "./bookings-address.js";
 import { TickingClock } from "@waitron/ui/src/ticking-clock.js";
 import { paymentLineStyles, waitingForDrawer } from "@waitron/ui/src/booking-payment-line.js";
@@ -83,6 +87,7 @@ export class BookingsScreen extends LitElement {
     firstReadNoticeStyles,
     ListRefusalActions.styles,
     paymentLineStyles,
+    pairingRequestStyles,
     bookingsScreenStyles,
     css`
       .read-kept > [data-first-read-failed] {
@@ -132,6 +137,7 @@ export class BookingsScreen extends LitElement {
   readonly #url = new UrlStateController(this, () => this.#restoreAddress(), bookingsPath);
   readonly #history = new DialogEntryHistory(this.#url, "booking");
   readonly #listRefusal = new ListRefusalActions(this, ".list", () => {
+    this.replyError = null;
     this.linkRefusal = null;
     this.#pause.clearRefusal();
     this.#actions.clearRefusal();
@@ -150,6 +156,7 @@ export class BookingsScreen extends LitElement {
     edit: (b) => void this.#onEdit(b.id),
     formClosed: (id) => this.#formClosed(id),
     clearRefusal: () => {
+      this.replyError = null;
       this.linkRefusal = null;
       this.#pause.clearRefusal();
     },
@@ -180,8 +187,52 @@ export class BookingsScreen extends LitElement {
   }
 
   async #init(): Promise<void> {
+    void this.#watchRequests();
     await this.#load();
     await this.#watchTables();
+  }
+
+  @state() private waiting: RequestCards = [];
+  @state() private answering: { id: string; action: "accept" | "decline" } | null = null;
+  #watchRequests() {
+    return watchRead(
+      this.#queries,
+      "requests",
+      () => this.api,
+      requestCards,
+      (cards) => {
+        this.waiting = cards;
+      },
+    );
+  }
+  readonly #decline = new DeclineDialog(
+    this,
+    () => t("action.cancel"),
+    () => t("booking.decline_confirm"),
+    200,
+  );
+  @state() private replyError: string | null = null;
+  async #answer(
+    b: RequestCards[number]["request"],
+    action: "accept" | "decline",
+    message?: string,
+  ) {
+    this.#listRefusal.clear();
+    this.answering = { id: b.id, action };
+    try {
+      await this.api.answerRequest(b, action, message);
+      this.#decline.resolved();
+      await Promise.all([this.#watchRequests(), this.#reload()]);
+      this.#focusHeading({ preventScroll: true });
+    } catch (error) {
+      if (codeOf(error) === "booking.already_answered") {
+        this.#decline.resolved();
+        await Promise.all([this.#watchRequests(), this.#reload()]);
+      } else if (this.#decline.refuse(answerError(error, b.contactName))) return;
+      this.replyError = answerError(error, b.contactName);
+    } finally {
+      this.answering = null;
+    }
   }
 
   #watchTables(): Promise<void> {
@@ -248,13 +299,17 @@ export class BookingsScreen extends LitElement {
 
   #onDateChange(event: CustomEvent<{ value: string }>): void {
     event.stopPropagation();
+    this.#selectDay(event.detail.value);
+  }
+
+  #selectDay(value: string) {
     this.#listRefusal.clear();
     this.#beforeAlert = null;
     if (this.#editAddress?.pending || this.#url.read("date") !== null) {
       this.#editAddress = null;
       void this.#url.write({ date: null, booking: null }, true);
     }
-    this.date = event.detail.value;
+    this.date = value;
     void this.#load();
   }
 
@@ -480,12 +535,13 @@ export class BookingsScreen extends LitElement {
     const day = this.#queries.failure("bookings");
     const tables = this.#queries.failure("tables");
     const pauses = this.#pause.failure;
-    const failure = day ?? tables ?? pauses;
+    const requests = this.#queries.failure("requests");
+    const failure = day ?? requests ?? tables ?? pauses;
     if (!failure) return nothing;
     const { message, unreachable } = readFailure(
       failure.error,
       t(
-        day
+        day || requests
           ? "booking.load_failed"
           : tables
             ? "booking.tables_load_failed"
@@ -499,6 +555,7 @@ export class BookingsScreen extends LitElement {
       () =>
         Promise.all([
           day && this.#reload(),
+          requests && this.#watchRequests(),
           tables && this.#watchTables(),
           pauses && this.#pause.load(),
         ]),
@@ -526,7 +583,10 @@ export class BookingsScreen extends LitElement {
           ? t("booking.edit_unavailable")
           : null;
     const answered = this.bookingsDate === this.date;
-    const ordered = answered ? this.#ordered() : [];
+    const waitingIds = new Set(this.waiting.map((c) => c.request.id));
+    const ordered = answered
+      ? this.#ordered().filter((b) => b.status !== "requested" || !waitingIds.has(b.id))
+      : [];
     const rooms =
       this.byTable && this.#layout.narrow === false && this.roomDay
         ? serviceRooms(this.roomDay)
@@ -566,8 +626,19 @@ export class BookingsScreen extends LitElement {
           >${t("booking.add")}</wt-button
         >
       </div>
-      ${this.#pause.strips()}
-
+      ${this.#pause.strips()} ${this.#decline.render()}
+      ${requestList(
+        this.waiting,
+        (date) => this.#selectDay(date),
+        (b) => void this.#answer(b, "accept"),
+        (b) => {
+          this.#listRefusal.clear();
+          declineDialog(this.#decline, b, (message) => this.#answer(b, "decline", message));
+        },
+        this.answering,
+        !!this.#layout.narrow,
+        this.#listRefusal.render(this.replyError, t("action.close")),
+      )}
       <div class="toolbar">
         <wt-input
           class="picker"

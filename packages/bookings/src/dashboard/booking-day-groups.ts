@@ -27,12 +27,17 @@ export function bookingDayGroups(ordered: Booking[], multiple: boolean) {
   return [...groups.entries()]
     .sort(([, a], [, b]) => Number(a.other) - Number(b.other))
     .map(([key, { title, sitting, rows }]) => {
-      const counted = rows.filter((b) => !NOT_COUNTED.includes(b.status));
-      const count =
-        counted.length === 1
-          ? t("booking.count_one")
-          : tf("booking.count_many", { count: String(counted.length) });
-      const guests = guestsText({ partySize: counted.reduce((sum, b) => sum + b.partySize, 0) });
-      return { key, title, sitting, rows, counts: `${count}, ${guests}` };
+      return { key, title, sitting, rows, counts: bookingCounts(rows) };
     });
+}
+
+export function bookingCounts(rows: Booking[], empty?: string) {
+  const counted = rows.filter((b) => !NOT_COUNTED.includes(b.status));
+  if (!counted.length && empty) return empty;
+  const count =
+    counted.length === 1
+      ? t("booking.count_one")
+      : tf("booking.count_many", { count: String(counted.length) });
+  const guests = guestsText({ partySize: counted.reduce((sum, b) => sum + b.partySize, 0) });
+  return `${count}, ${guests}`;
 }

@@ -83,13 +83,62 @@ export const dashboardAppStyles = css`
   :is(.nav-item, .nav-group) wt-count-badge {
     --wt-count-line-height: calc(var(--wt-font-size-lg) - 2px);
   }
-  .strip-button wt-count-badge {
+  .account-settings::part(dialog) {
+    height: fit-content;
+  }
+  .main {
+    container-type: size;
+    --wt-table-body-gutter: var(--wt-space-4);
+    --wt-table-max: calc(100cqb - 2 * var(--wt-table-body-gutter));
+    --wt-form-actions-surface: var(--wt-color-bg);
+    /* Anchor visually hidden field hints inside this scroll box so they cannot grow the page. */
+    position: relative;
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    max-height: 100%;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+  }
+
+  @media (orientation: landscape) and (max-height: 25rem) {
+    .main {
+      --wt-table-max: none;
+    }
+  }
+
+  .brand-banner {
+    display: flex;
+    align-items: center;
+    gap: var(--wt-space-2);
+    padding: var(--wt-space-3);
+    border-bottom: 1px solid var(--wt-color-border);
+    background: var(--wt-color-surface);
+  }
+
+  .brand-identity {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    min-width: 0;
+    gap: var(--wt-space-3);
+  }
+
+  .nav-toggle {
+    position: relative;
+  }
+  :is(.nav-toggle, .strip-button) wt-count-badge {
     --wt-count-min-width: var(--wt-space-4);
     --wt-count-line-height: var(--wt-space-3);
     position: absolute;
     inset-block-start: 0;
     inset-inline-end: 0;
     pointer-events: none;
+  }
+
+  .nav-toggle wt-count-badge {
+    inset-block-start: calc(-1 * var(--wt-space-1));
   }
 
   .strip-button > wt-icon {
@@ -173,6 +222,12 @@ export const dashboardAppStyles = css`
     margin-block-start: 0;
   }
 
+  .nav-pinned .nav-item wt-count-badge {
+    margin-inline-start: auto;
+  }
+  .nav-pinned .nav-item:has(> wt-count-badge) {
+    gap: 0;
+  }
   .nav-pinned .nav-item {
     display: flex;
     align-items: center;

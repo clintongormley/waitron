@@ -233,6 +233,14 @@ export interface OnlineBookingPause {
   paused: boolean;
 }
 
+export interface WaitingRequest {
+  id: string;
+  departmentId: string;
+  businessDay: string;
+  asks: "notice" | "partySize" | "always";
+  createdAt: string;
+}
+
 export class BookingApi {
   readonly #request: DashboardRequest;
 
@@ -265,7 +273,23 @@ export class BookingApi {
     );
   }
 
-  /** Only the departments that take online bookings, in the venue's order. */
+  listRequests(): Promise<WaitingRequest[]> {
+    return this.#request("/management-api/bookings/requests", "GET", undefined, {
+      passive: this.passive,
+    });
+  }
+
+  answerRequest(
+    { id, departmentId }: WaitingRequest,
+    action: "accept" | "decline",
+    message?: string,
+  ): Promise<void> {
+    return this.#request(`/management-api/bookings/${id}/${action}`, "POST", {
+      departmentId,
+      message,
+    });
+  }
+
   listPauses(): Promise<OnlineBookingPause[]> {
     return this.#request<OnlineBookingPause[]>(
       "/management-api/bookings/pauses",

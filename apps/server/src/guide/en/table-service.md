@@ -461,6 +461,11 @@ Waitron asks for the department’s phone number if it’s missing from **Receip
 Choose when dates open and how close to arrival guests can book or change a booking.
 Switching off online booking leaves existing bookings in place.
 
+When a guest needs your confirmation, open **Bookings**. **Waiting for an answer** shows requests
+for all dates, soonest first. Select the link under a request to check that day's bookings.
+**Accept** keeps the tables. **Decline…** lets you add a message before you release them.
+If the email didn’t arrive, tap the phone number to call the guest.
+
 ## Choose a document and printer {#invoice-printer}
 
 Open a sale in **Bills** to check its receipt in the 80 mm paper layout. The receipt uses

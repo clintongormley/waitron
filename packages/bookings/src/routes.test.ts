@@ -1,3 +1,4 @@
+import { bookingSlot, seedBooking } from "./testing/booking-slot.js";
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { removeBuiltInPermissionForTest, seedPersons } from "@waitron/identity/test/person-rows.js";
@@ -2071,4 +2072,75 @@ it("requires a department for an unassigned booking when two have tables", async
   expect(await listOn(app, managerCookie, "2026-08-20")).toMatchObject([
     { id, departmentId: dining.id, tables: [] },
   ]);
+});
+
+describe("guest requests", () => {
+  it.each(["accept", "decline"] as const)(
+    "gates the list and %s and records the session's answer",
+    async (action) => {
+      const { ctx, core, managerCookie, managerId, staffCookie } = await setupVenue();
+      const app = mountApp(ctx);
+      const slot = await bookingSlot(suite.db, "2099-01-02", "20:00");
+      const id = await withTransaction(suite.db, (tx) =>
+        seedBooking(tx, {
+          ...slot,
+          source: "online",
+          status: "requested",
+          partySize: 2,
+          contactName: "Alex",
+          asks: "always",
+          email: "alex@example.test",
+        }),
+      );
+      const list = (cookie: string) =>
+        send(app, "GET", "/management-api/bookings/requests", cookie);
+      const message = "a".repeat(200);
+      const answer = (cookie: string, text = message) =>
+        send(app, "POST", `/management-api/bookings/${id}/${action}`, cookie, {
+          departmentId: slot.departmentId,
+          answeredBy: randomUUID(),
+          ...(action === "decline" && { message: text }),
+        });
+      expect((await list(staffCookie)).status).toBe(403);
+      expect((await answer(staffCookie)).status).toBe(403);
+      expect(await (await list(managerCookie)).json()).toMatchObject([{ id, asks: "always" }]);
+      if (action === "decline") {
+        const refused = await answer(managerCookie, message + "a");
+        expect(refused.status).toBe(400);
+        expect(await refused.json()).toMatchObject({
+          error: { code: "management.request_invalid", params: { field: "message" } },
+        });
+      }
+      let seen: string | undefined;
+      core.bookingRoom.read = async () => {
+        seen = (await suite.db.select().from(bookings).where(eq(bookings.id, id)).get())?.status;
+        throw new Error("floor unavailable");
+      };
+      expect((await answer(managerCookie)).status).toBe(204);
+      expect(seen).toBe(action === "decline" ? "declined" : undefined);
+      expect(await (await list(managerCookie)).json()).toEqual([]);
+      expect(await suite.db.select().from(bookings).where(eq(bookings.id, id)).get()).toMatchObject(
+        { answeredBy: managerId },
+      );
+      const mail = await suite.db.select().from(outgoingMail).where(eq(outgoingMail.subjectId, id));
+      expect(mail).toContainEqual(
+        expect.objectContaining(
+          action === "accept"
+            ? { kind: "booking_confirmed" }
+            : { kind: "booking_declined", params: { message } },
+        ),
+      );
+      const second = await answer(managerCookie);
+      expect(second.status).toBe(409);
+      expect(await second.json()).toMatchObject({
+        error: {
+          code: "booking.already_answered",
+          params: {
+            by: { displayName: expect.stringMatching(/^The Manager /) },
+            answer: action === "accept" ? "accepted" : "declined",
+          },
+        },
+      });
+    },
+  );
 });

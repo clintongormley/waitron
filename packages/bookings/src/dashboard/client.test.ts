@@ -1,6 +1,7 @@
+import { requestCards } from "./request-list.js";
 import "@waitron/dashboard-kit/src/testing/ignore-send-signal.js";
 import { describe, expect, it, vi } from "vitest";
-import { createRequest } from "@waitron/dashboard-kit";
+import { createRequest, currentLocale, setLocale } from "@waitron/dashboard-kit";
 import { type Booking, BookingApi } from "./client.js";
 
 function jsonResponse(body: unknown, ok = true, status = 200): Response {
@@ -39,6 +40,73 @@ describe("BookingApi — bookings", () => {
       credentials: "include",
       signal: expect.any(AbortSignal),
     });
+  });
+
+  it("reads waiting requests across dates and sends each answer to its own department", async () => {
+    const first = { id: "one", departmentId: "hall", businessDay: "2027-01-09" };
+    const second = { id: "two", departmentId: "bar", businessDay: "2027-01-12" };
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse([first, second]))
+      .mockResolvedValue(emptyResponse());
+    const client = api(fetchImpl);
+    const requests = await client.listRequests();
+    expect(requests).toEqual([first, second]);
+    await client.answerRequest(requests[0]!, "accept");
+    await client.answerRequest(requests[1]!, "decline", "We close early");
+    expect(fetchImpl.mock.calls.map(([url, init]) => [init.method, url, init.body])).toEqual([
+      ["GET", "/management-api/bookings/requests", undefined],
+      ["POST", "/management-api/bookings/one/accept", '{"departmentId":"hall"}'],
+      [
+        "POST",
+        "/management-api/bookings/two/decline",
+        '{"departmentId":"bar","message":"We close early"}',
+      ],
+    ]);
+  });
+
+  it("counts a request’s sitting, period or whole business day without counting waiting parties", async ({
+    onTestFinished,
+  }) => {
+    const previous = currentLocale();
+    onTestFinished(() => setLocale(previous));
+    setLocale("en-GB");
+    const diary = {
+      department: "Hall",
+      timeZone: "Europe/Madrid",
+      period: "Dinner",
+      periodStart: "19:00",
+      sitting: "20:30",
+    };
+    const day = { ...booking, departmentId: "hall", businessDay: "2026-08-19", diary };
+    const requests = [
+      day,
+      { ...day, diary: { ...diary, sitting: null } },
+      { ...day, diary: { ...diary, sitting: null, period: null, periodStart: undefined } },
+    ].map((row, i) => ({ ...row, id: String(i), status: "requested" }));
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse([...requests, { ...day, status: "requested" }]))
+      .mockResolvedValueOnce(
+        jsonResponse([
+          ...requests.map((row) => ({ ...row, tables: [{ id: "4", name: "Terrace" }] })),
+          day,
+          { ...day, id: "later", diary: { ...diary, sitting: "22:30" } },
+          { ...day, id: "other", diary: { ...diary, periodStart: "18:00" } },
+          { ...day, id: "cancelled", status: "cancelled" },
+        ]),
+      );
+    const cards = await requestCards(api(fetchImpl));
+    expect(cards[0]!.request.tables).toEqual([{ id: "4", name: "Terrace" }]);
+    expect(cards.map(({ request, counts }) => [request.id, counts])).toEqual([
+      ["0", "1 booking, 4 guests"],
+      ["1", "2 bookings, 8 guests"],
+      ["2", "3 bookings, 12 guests"],
+    ]);
+    expect(fetchImpl.mock.calls.map(([url]) => url)).toEqual([
+      "/management-api/bookings/requests",
+      "/management-api/bookings?date=2026-08-19",
+    ]);
   });
 
   it("reads which departments' online bookings are paused, and pauses one", async () => {

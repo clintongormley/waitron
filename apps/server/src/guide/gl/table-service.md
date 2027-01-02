@@ -503,6 +503,12 @@ no panel de control e escolle un departamento con mesas. Ao activar **Reservas e
 Waitron pídeche o teléfono do departamento se falta en **Tíckets**. Escolle cando se abren as datas e ata cando se pode reservar ou cambiar unha reserva
 antes da chegada. Se desactivas as reservas en liña, mantéñense as que xa se fixeron.
 
+Cando un cliente precise a túa confirmación, abre **Reservas**. En **Pendentes de resposta**
+verás as solicitudes de todas as datas, comezando pola chegada máis próxima. Preme na ligazón
+dunha solicitude para consultar as reservas dese día. **Acepta** mantén as mesas.
+**Rexeita…** permíteche engadir unha mensaxe antes de liberalas. Se o correo non chegou,
+preme o número de teléfono para chamar o cliente.
+
 ## Escoller un documento e unha impresora {#invoice-printer}
 
 Abre unha venda en **Contas** para ver o tícket tal e como sae en papel de

@@ -162,6 +162,57 @@ export const bookingsScreenStyles = css`
     color: var(--wt-color-warning);
     font-weight: var(--wt-font-weight-bold);
   }
+  .waiting .pairing-request-details {
+    line-height: 1.4;
+    flex-basis: var(--wt-date-field-max-width);
+  }
+  .delivery {
+    color: var(--wt-color-text-muted);
+    font-size: var(--wt-font-size-sm);
+    overflow-wrap: anywhere;
+  }
+  .waiting.phone .pairing-request-actions {
+    flex-basis: 100%;
+  }
+  .waiting.phone wt-button {
+    flex: 1;
+  }
+
+  .waiting {
+    row-gap: 0;
+    margin-bottom: var(--wt-space-6);
+  }
+  .waiting h2 {
+    margin-bottom: var(--wt-space-3);
+    font-size: var(--wt-font-size-sm);
+    text-transform: uppercase;
+    color: var(--wt-color-text-muted);
+  }
+  .arrival {
+    font-size: var(--wt-font-size-md);
+    color: var(--wt-color-text);
+  }
+  .waiting:not(.phone) .request-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--wt-space-4);
+  }
+  .call-guest,
+  .waiting a {
+    display: flex;
+    align-items: center;
+    background: none;
+    border: none;
+    padding: 0;
+    text-align: start;
+    font: inherit;
+    font-size: var(--wt-font-size-md);
+    color: var(--wt-color-primary-text);
+    text-decoration: underline;
+    cursor: pointer;
+    min-height: var(--wt-tap-min);
+  }
+  .waiting [part="booking-allergies"],
   wt-data-table::part(booking-allergies) {
     display: block;
     color: var(--wt-color-danger);

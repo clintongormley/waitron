@@ -2884,6 +2884,14 @@ export const ALERT_WORDS: Readonly<
         "eu-ES": "inprimatu ez diren tiketak berriro inprimatzen saiatzea",
         "gl-ES": "os novos intentos de imprimir os tíckets que non se imprimiron",
       },
+      "booking.missed_requests": {
+        en: "marking unanswered booking requests as missed",
+        es: "el cierre de las solicitudes de reserva sin respuesta",
+        "ca-ES": "tancament de les sol·licituds de reserva sense resposta",
+        "ca-ES-valencia": "tancament de les sol·licituds de reserva sense resposta",
+        "eu-ES": "erantzunik gabeko erreserba-eskaerak ixtea",
+        "gl-ES": "o peche das solicitudes de reserva sen resposta",
+      },
       "booking.room": {
         en: "assigning tables to bookings",
         es: "la asignación de mesas a las reservas",

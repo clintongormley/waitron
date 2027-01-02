@@ -1294,3 +1294,46 @@ it("starts counting after another tab repairs the venue time zone", async () => 
   document.dispatchEvent(new Event("visibilitychange"));
   await expect.poll(() => sidebar(el)?.querySelector("wt-count-badge")?.count).toBe(8);
 });
+
+it("reads waiting bookings aloud on the phone menu and Bookings, updating until access ends", async () => {
+  await atSize(390, 844, async () => {
+    const me = {
+      locale: "en-GB",
+      guestBooking: true,
+      permissions: ["booking.manage", "venue.view"],
+    };
+    const liveData = new LiveData();
+    const api = Object.assign(stubApi(me), { liveData });
+    const request = vi.fn().mockResolvedValue([{}, {}]);
+    const { el } = await mountWidget<DashboardApp>("dashboard-app", { api, request });
+    const count = () => toggle(el)?.querySelector("wt-count-badge")?.count;
+    await expect.poll(count).toBe(2);
+    expect(getComputedStyle(toggle(el).querySelector("wt-count-badge")!).top).toBe("-4px");
+    const profile = vi.spyOn(api, "getMe");
+    document.dispatchEvent(new Event("visibilitychange"));
+    await expect.poll(() => profile.mock.calls.length).toBe(1);
+    await el.updateComplete;
+    expect(request).toHaveBeenCalledTimes(1);
+    window.dispatchEvent(new Event("offline"));
+    await expect.poll(count).toBeUndefined();
+    window.dispatchEvent(new Event("online"));
+    await expect.poll(count).toBe(2);
+    expect(toggle(el).getAttribute("aria-label")).toContain("Bookings");
+    expect(toggle(el).getAttribute("aria-label")).toContain("2");
+    toggle(el).click();
+    await el.updateComplete;
+    const row = () => sidebar(el).querySelector("[data-test=nav-bookings]");
+    expect(row()?.querySelector("wt-count-badge")?.count).toBe(2);
+    expect(row()?.getAttribute("aria-label")).toContain("2");
+    request.mockResolvedValue([]);
+    liveData.invalidate([{ type: "bookings" }]);
+    await expect.poll(count).toBeUndefined();
+    request.mockResolvedValue([{}]);
+    liveData.invalidate([{ type: "bookings" }]);
+    await expect.poll(count).toBe(1);
+    me.permissions = ["venue.view"];
+    document.dispatchEvent(new Event("visibilitychange"));
+    await expect.poll(count).toBeUndefined();
+    expect(liveData.interests).not.toContainEqual({ type: "bookings" });
+  });
+});
