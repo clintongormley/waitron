@@ -164,6 +164,7 @@ files:
 - packages/menu/src/product-editor-input.ts
 - packages/menu/src/*.test.ts
 - apps/server/src/*test.ts
+- docs/backlog.md
 - docs/developers/products.md
 - docs/superpowers/specs/2027-01-01-a2788-simpler-product-saving-design.md
 
