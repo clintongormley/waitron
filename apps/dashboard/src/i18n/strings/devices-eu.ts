@@ -102,6 +102,8 @@ export const basqueDevices = {
   "action.reordered": "{item} lekuz aldatu da: {index}. postuan dago orain ({total} guztira)",
   "device_profiles.actions": "Zer egin dezakeen",
   "device_profiles.add_title": "Gehitu profil bat",
+  "device_profiles.reader_deleted":
+    "Ez da gorde: profil honetarako aukeratutako txartel-irakurgailu bat ezabatu da. Berrikusi txartel-irakurgailuak.",
   "device_profiles.admitted_nobody": "Ezin du inork saioa hasi profil hau duten gailuetan.",
   "device_profiles.all_zones": "Eremu guztiak",
   "device_profiles.cancel": "Utzi",

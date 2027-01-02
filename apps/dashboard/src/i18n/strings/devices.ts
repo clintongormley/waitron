@@ -109,6 +109,8 @@ export const catalanDevices = {
   "device_profiles.title": "Perfils de dispositiu",
   "device_profiles.create": "Afegeix un perfil",
   "device_profiles.add_title": "Afegeix un perfil",
+  "device_profiles.reader_deleted":
+    "No s’ha desat: s’ha eliminat un lector de targetes triat per a aquest perfil. Revisa els lectors de targetes.",
   "device_profiles.purpose_lead":
     "Per a què es faran servir els dispositius amb aquest perfil? Activarem les funcions habituals. Podràs canviar-les al pas següent.",
   "device_profiles.purpose.counter": "Caixa de taulell",
@@ -345,6 +347,8 @@ export const valencianDevices = {
     "Este perfil no pot usar este lector de targetes o el lector està desactivat.",
   "device_profiles.create": "Afig un perfil",
   "device_profiles.add_title": "Afig un perfil",
+  "device_profiles.reader_deleted":
+    "No s’ha guardat: s’ha eliminat un lector de targetes triat per a este perfil. Revisa els lectors de targetes.",
   "device_profiles.purpose_lead":
     "Per a què es faran servir els dispositius amb este perfil? Activarem les funcions habituals. Podràs canviar-les en el pas següent.",
   "device_profiles.purpose.counter": "Caixa de taulell",

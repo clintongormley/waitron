@@ -1753,6 +1753,7 @@ async function bootServer(
       app,
       {
         db,
+        admission: tradingAdmission,
         cfg: { nodeId: tradingContext.nodeId },
         secureCookies,
         rpId: config.managementRpId,
@@ -2503,6 +2504,7 @@ async function bootServer(
     app,
     {
       db,
+      admission: tradingAdmission,
       cfg: { nodeId: tradingContext.nodeId },
       venueCfg: tradingContext,
       validateOperationDescription: enabledFiscal.venueFields?.validateOperationDescription,

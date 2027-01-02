@@ -387,16 +387,7 @@ it("W69 an accepted profile save closes before a refused refresh", async () => {
   change(screen, "profile-name", "New counter");
   q(screen, "profile-save")!.click();
   await expect.poll(() => q(screen, "editor-form")).toBeNull();
-  expect(writes).toEqual([
-    [
-      "p1",
-      "New counter",
-      ["show-station", "show-expo"],
-      "pos",
-      300,
-      { receiptPrinterIds: ["r1", "r2"], paymentSlipPrinterIds: [] },
-    ],
-  ]);
+  expect(writes).toEqual([["p1", { name: "New counter" }]]);
   expect(unload()).toBe(false);
 });
 it("W69 a refused profile save preserves its dirty values", async () => {
@@ -648,16 +639,7 @@ it("W69 a create accepted with newer input uses Update on its next save", async 
       { departmentId: "d1", allowedZoneIds: null, startingZoneId: "z1" },
     ],
   ]);
-  expect(updates).toEqual([
-    [
-      "p2",
-      "Newer phone",
-      counterProfileFlags,
-      "pos",
-      null,
-      { receiptPrinterIds: [], paymentSlipPrinterIds: [] },
-    ],
-  ]);
+  expect(updates).toEqual([["p2", { name: "Newer phone" }]]);
   expect(unload()).toBe(false);
 });
 
@@ -854,9 +836,9 @@ it("W100 Discard puts back the profile's card readers and closes the editor", as
 it("W100 a saved reader list closes the editor with nothing left to warn about", async () => {
   const sent: unknown[] = [];
   const { screen } = await mountWithEquipment({
-    setProfileReaders: async (id, list) => {
+    updateDeviceProfile: async (id, list) => {
       sent.push([id, list]);
-      return list;
+      return profile;
     },
   });
   change(screen, "profile-reader-rb", true);
@@ -865,9 +847,9 @@ it("W100 a saved reader list closes the editor with nothing left to warn about",
   expect(sent).toEqual([["p1", { readerIds: ["ra", "rb"], defaultReaderId: null }]]);
   expect(unload()).toBe(false);
 });
-it("W100 a refused reader list keeps only the readers unsaved", async () => {
+it("W100 a refused reader list keeps the name and readers unsaved", async () => {
   const { screen } = await mountWithEquipment({
-    setProfileReaders: async () => {
+    updateDeviceProfile: async () => {
       throw { code: "connection.failed" };
     },
   });
@@ -878,21 +860,20 @@ it("W100 a refused reader list keeps only the readers unsaved", async () => {
   expect(q(screen, "editor-form")).not.toBeNull();
   expect(unload()).toBe(true);
   change(screen, "profile-reader-rb", false);
+  expect(unload()).toBe(true);
+  change(screen, "profile-name", "Counter");
   expect(unload()).toBe(false);
 });
 it("W100 the reader list sent is the one captured when Save was pressed", async () => {
   let finish!: () => void;
   const sent: unknown[] = [];
   const { screen } = await mountWithEquipment({
-    updateDeviceProfile: async () => {
+    updateDeviceProfile: async (id, list) => {
+      sent.push([id, list]);
       await new Promise<void>((resolve) => {
         finish = resolve;
       });
       return profile;
-    },
-    setProfileReaders: async (id, list) => {
-      sent.push([id, list]);
-      return list;
     },
   });
   change(screen, "profile-reader-rb", true);
@@ -910,7 +891,6 @@ it("W100 the reader list sent is the one captured when Save was pressed", async 
 it("W100 a department chosen while a refused reader save is in flight is sent by the next Save", async () => {
   let finish: (() => void) | undefined;
   const writes: unknown[][] = [];
-  let readerSaves = 0;
   const { screen } = await mountWithEquipment({
     updateDeviceProfile: async (...args) => {
       writes.push(args);
@@ -918,12 +898,8 @@ it("W100 a department chosen while a refused reader save is in flight is sent by
         await new Promise<void>((resolve) => {
           finish = resolve;
         });
+      if (writes.length === 1) throw { code: "connection.failed" };
       return profile;
-    },
-    setProfileReaders: async (_id, list) => {
-      readerSaves += 1;
-      if (readerSaves === 1) throw { code: "connection.failed" };
-      return list;
     },
   });
   change(screen, "profile-reader-rb", true);
@@ -935,36 +911,35 @@ it("W100 a department chosen while a refused reader save is in flight is sent by
   await expect.poll(() => (q(screen, "profile-save") as HTMLButtonElement).disabled).toBe(false);
   q(screen, "profile-save")!.click();
   await expect.poll(() => writes.length).toBe(2);
-  expect(writes[1]![6]).toMatchObject({
+  expect(writes[1]![1]).toMatchObject({
     departmentId: "d2",
     allowedZoneIds: null,
     startingZoneId: "z3",
   });
 });
-it("W100 a department saved before a refused reader save is not sent again", async () => {
+it("W100 a refused department and reader change is sent again together", async () => {
   const writes: unknown[][] = [];
-  let readerSaves = 0;
   const { screen } = await mountWithEquipment({
     updateDeviceProfile: async (...args) => {
       writes.push(args);
-      return { ...profile, ...(args[6] as Partial<DeviceProfile> | undefined) };
-    },
-    setProfileReaders: async (_id, list) => {
-      readerSaves += 1;
-      if (readerSaves === 1) throw { code: "connection.failed" };
-      return list;
+      if (writes.length === 1) throw { code: "connection.failed" };
+      return { ...profile, ...args[1] };
     },
   });
   change(screen, "profile-department", "d2");
   change(screen, "profile-reader-rb", true);
   q(screen, "profile-save")!.click();
   await expect.poll(() => shownText(screen)).toContain(codeMessage("connection.failed"));
-  expect(writes[0]![6]).toMatchObject({ departmentId: "d2" });
+  expect(writes[0]![1]).toMatchObject({
+    departmentId: "d2",
+    readerIds: ["ra", "rb"],
+    defaultReaderId: null,
+  });
   await expect.poll(() => (q(screen, "profile-save") as HTMLButtonElement).disabled).toBe(false);
   q(screen, "profile-save")!.click();
   await expect.poll(() => q(screen, "editor-form")).toBeNull();
   expect(writes).toHaveLength(2);
-  expect(writes[1]![6]).toBeUndefined();
+  expect(writes[1]![1]).toEqual(writes[0]![1]);
 });
 
 it("the profile parent link keeps the item heading and protects unsaved edits", async () => {

@@ -2,24 +2,13 @@ import "./errors.js";
 import "@waitron/layouts";
 import "@waitron/venue-service";
 import { type Transaction, deviceProfiles } from "@waitron/db";
-import {
-  payments,
-  IN_PROGRESS_PAYMENT_STATES,
-  readProfileReaderList,
-  setProfileReaderList,
-} from "@waitron/payments";
-import {
-  type Logger,
-  requireManagementSession,
-  requireUuidParam,
-  readJsonBody,
-  requireBodyUuid,
-} from "@waitron/server-kit";
+import { payments, IN_PROGRESS_PAYMENT_STATES, readProfileReaderList } from "@waitron/payments";
+import { type Logger, requireManagementSession, requireUuidParam } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
 import { and, eq, isNotNull, inArray } from "drizzle-orm";
 import type { Hono } from "hono";
 import { readReaderHolders } from "./device-equipment.js";
-import { run, runBodyReaders } from "./payments-api-errors.js";
+import { run } from "./payments-api-errors.js";
 
 async function requireDeviceProfile(tx: Transaction, profileId: string): Promise<void> {
   const [profile] = await tx
@@ -74,47 +63,6 @@ export function mountPaymentsReaderAssignmentRoutes(
       const profileId = requireUuidParam(c.req.param("id"), "DeviceProfileId");
       const list = await gated(sessionId, async (tx) => {
         await requireDeviceProfile(tx, profileId);
-        return readProfileReaderList(tx, profileId);
-      });
-      return c.json(list);
-    }),
-  );
-
-  // Replaces the profile's reader list and default; its devices' choices it no longer lists go
-  // back to Use default.
-  app.put("/management-api/payments/device-profiles/:id/readers", (c) =>
-    runBodyReaders(c, log, async () => {
-      const sessionId = requireManagementSession(c);
-      const profileId = requireUuidParam(c.req.param("id"), "DeviceProfileId");
-      const body = await readJsonBody<{ readerIds?: unknown; defaultReaderId?: unknown }>(c);
-      const readerIds = body.readerIds;
-      if (!Array.isArray(readerIds)) {
-        throw new AppError("management.request_invalid", { field: "readerIds" });
-      }
-      const ids = readerIds.map((id) => requireBodyUuid(id, "readerIds"));
-      if (!("defaultReaderId" in body)) {
-        throw new AppError("management.request_invalid", { field: "defaultReaderId" });
-      }
-      const defaultReaderId =
-        body.defaultReaderId === null
-          ? null
-          : requireBodyUuid(body.defaultReaderId, "defaultReaderId");
-      const list = await gated(sessionId, async (tx) => {
-        await requireDeviceProfile(tx, profileId);
-        const saved = await setProfileReaderList(tx, profileId, {
-          readerIds: ids,
-          defaultReaderId,
-        });
-        if (!saved.ok) {
-          if (saved.refusal === "duplicate")
-            throw new AppError("management.request_invalid", { field: "readerIds" });
-          if (saved.refusal === "unknown_reader")
-            throw new AppError("reader.not_found", { id: saved.readerId });
-          throw new AppError("device_profile.invalid", {
-            reason: "default_not_listed",
-            field: "defaultReaderId",
-          });
-        }
         return readProfileReaderList(tx, profileId);
       });
       return c.json(list);

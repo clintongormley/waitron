@@ -39,8 +39,8 @@ function fixture(formFactor: DeviceProfile["formFactor"] = "pos") {
   const api = {
     listDeviceProfiles: vi.fn(async () => [profile]),
     getDeviceProfile: vi.fn(async () => profile),
-    updateDeviceProfile: vi.fn(async (_id: string, _name: string, capabilities: string[]) => {
-      profile = { ...profile, capabilities };
+    updateDeviceProfile: vi.fn(async (_id: string, changes: Partial<DeviceProfile>) => {
+      profile = { ...profile, ...changes };
       return profile;
     }),
 
@@ -59,7 +59,6 @@ function fixture(formFactor: DeviceProfile["formFactor"] = "pos") {
     listStaff: vi.fn(async () => []),
     listReaders: vi.fn(async () => []),
     getProfileReaders: vi.fn(async () => ({ readerIds: [], defaultReaderId: null })),
-    setProfileReaders: vi.fn(async () => ({ readerIds: [], defaultReaderId: null })),
   };
   return { api: api as unknown as DashboardApi, profile: () => profile };
 }

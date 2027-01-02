@@ -23,11 +23,7 @@ import {
 import { IN_PROGRESS_PAYMENT_STATES, payments } from "@waitron/payments";
 import { getDeviceProfile, isSharedDisplay } from "@waitron/layouts";
 import type { DeviceKind, FormFactor } from "@waitron/layouts";
-import type {
-  KitchenScreenKind,
-  ProfileKitchenScreen,
-  ProfileKitchenScreens,
-} from "@waitron/module";
+import type { KitchenScreenKind, ProfileKitchenScreenUpdates } from "@waitron/module";
 import { requireSignedInDevice } from "./till-session.js";
 import { settleDevice } from "./device-equipment.js";
 import { KITCHEN_SCREEN_KINDS } from "@waitron/venue-service";
@@ -306,7 +302,7 @@ export async function requireDeviceProfile(
 const KITCHEN_SCREENS_FIELD = "kitchenScreens";
 
 function screenIds(list: unknown): string[] | null {
-  if (list === undefined || list === null) return null;
+  if (list === null) return null;
   if (!Array.isArray(list))
     throw new AppError("management.request_invalid", { field: KITCHEN_SCREENS_FIELD });
   return list.map((id: unknown) => requireBodyUuid(id, KITCHEN_SCREENS_FIELD));
@@ -318,11 +314,13 @@ function asRecord(value: unknown): Record<string, unknown> {
 
 /** A profile request's `kitchenScreens`: absent stays absent; anything else must map each offered
  * kind to its lists. */
-export function parseProfileKitchenScreens(value: unknown): ProfileKitchenScreens | undefined {
+export function parseProfileKitchenScreens(
+  value: unknown,
+): ProfileKitchenScreenUpdates | undefined {
   if (value === undefined) return undefined;
   if (typeof value !== "object" || value === null || Array.isArray(value))
     throw new AppError("management.request_invalid", { field: KITCHEN_SCREENS_FIELD });
-  const screens: Partial<Record<KitchenScreenKind, ProfileKitchenScreen>> = {};
+  const screens: ProfileKitchenScreenUpdates = {};
   for (const [kind, scope] of Object.entries(value)) {
     if (
       !KITCHEN_SCREEN_KINDS.includes(kind as KitchenScreenKind) ||
@@ -335,8 +333,8 @@ export function parseProfileKitchenScreens(value: unknown): ProfileKitchenScreen
     if (display !== undefined && (kind === "station" || typeof display !== "boolean"))
       throw new AppError("management.request_invalid", { field: KITCHEN_SCREENS_FIELD });
     screens[kind as KitchenScreenKind] = {
-      stationIds: screenIds(lists.stationIds),
-      zoneIds: screenIds(lists.zoneIds),
+      ...(lists.stationIds === undefined ? {} : { stationIds: screenIds(lists.stationIds) }),
+      ...(lists.zoneIds === undefined ? {} : { zoneIds: screenIds(lists.zoneIds) }),
       ...(display === undefined ? {} : { showNonPassStations: display }),
     };
   }

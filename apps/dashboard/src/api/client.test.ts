@@ -1952,6 +1952,16 @@ describe("DashboardApi — devices, pairing mode and join requests", () => {
     });
   });
 
+  it("sends only the new name in a profile rename", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse({ id: "p1" }));
+    const api = new DashboardApi("", fetchImpl);
+    await api.updateDeviceProfile("p1", { name: "Terrace" });
+    expect(fetchImpl).toHaveBeenCalledWith(
+      "/management-api/device-profiles/p1",
+      expect.objectContaining({ method: "PUT", body: JSON.stringify({ name: "Terrace" }) }),
+    );
+  });
+
   it("updateDeviceProfile PUTs the profile body including its form factor + inactivity timeout (200)", async () => {
     const stored = {
       id: "p1",
@@ -1964,7 +1974,11 @@ describe("DashboardApi — devices, pairing mode and join requests", () => {
     const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(stored));
     const api = new DashboardApi("", fetchImpl);
     expect(
-      await api.updateDeviceProfile("p1", "Kitchen", ["prepare-orders"], "kds", null, {
+      await api.updateDeviceProfile("p1", {
+        name: "Kitchen",
+        capabilities: ["prepare-orders"],
+        formFactor: "kds",
+        inactivityTimeoutSeconds: null,
         receiptPrinterIds: [],
         paymentSlipPrinterIds: ["pr1"],
       }),
@@ -2004,7 +2018,12 @@ describe("DashboardApi — devices, pairing mode and join requests", () => {
         startingScreen: "show-schedule",
       },
     );
-    await api.updateDeviceProfile("p1", "Terrace", [], "pos", null, printers, {
+    await api.updateDeviceProfile("p1", {
+      name: "Terrace",
+      capabilities: [],
+      formFactor: "pos",
+      inactivityTimeoutSeconds: null,
+      ...printers,
       startingScreen: null,
     });
     const bodies = (fetchImpl.mock.calls as unknown as [string, RequestInit][]).map(([, init]) =>
@@ -2017,8 +2036,6 @@ describe("DashboardApi — devices, pairing mode and join requests", () => {
         capabilities: ["take-orders"],
         formFactor: "pos",
         inactivityTimeoutSeconds: null,
-        receiptPrinterIds: [],
-        paymentSlipPrinterIds: [],
         departmentId: "d1",
         allowedZoneIds: ["z2"],
         startingZoneId: "z2",

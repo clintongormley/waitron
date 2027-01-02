@@ -79,7 +79,10 @@ export interface DeviceProfile extends ProfileServiceScope {
 }
 /** What a profile save may also carry; each part left out stays as stored on an edit. */
 export type ProfileSaveExtras = Partial<
-  { kitchenScreens: ProfileKitchenScreens } & ProfileServiceScope &
+  {
+    kitchenScreens: Partial<Record<KitchenScreenKind, Partial<ProfileKitchenScreen>>>;
+  } & ProfileReaderList &
+    ProfileServiceScope &
     ProfileEquipmentDefaults &
     Pick<DeviceProfile, "startingScreen" | "admittedStaffRoleIds">
 >;
@@ -332,8 +335,12 @@ export class DevicesApi extends KitchenApi {
       capabilities,
       formFactor,
       inactivityTimeoutSeconds,
-      receiptPrinterIds: printerLists.receiptPrinterIds,
-      paymentSlipPrinterIds: printerLists.paymentSlipPrinterIds,
+      ...(printerLists.receiptPrinterIds.length > 0 && {
+        receiptPrinterIds: printerLists.receiptPrinterIds,
+      }),
+      ...(printerLists.paymentSlipPrinterIds.length > 0 && {
+        paymentSlipPrinterIds: printerLists.paymentSlipPrinterIds,
+      }),
       ...extras,
     });
   }
@@ -359,23 +366,13 @@ export class DevicesApi extends KitchenApi {
   }
   updateDeviceProfile(
     id: string,
-    name: string,
-    capabilities: string[],
-    formFactor: FormFactor,
-    inactivityTimeoutSeconds: number | null,
-    printerLists: ProfilePrinterLists,
-    /** A part left out stays as stored. */
-    extras?: ProfileSaveExtras,
+    changes: ProfileSaveExtras &
+      Partial<
+        ProfilePrinterLists &
+          Pick<DeviceProfile, "name" | "capabilities" | "formFactor" | "inactivityTimeoutSeconds">
+      >,
   ): Promise<DeviceProfile> {
-    return this.#request<DeviceProfile>(`/management-api/device-profiles/${id}`, "PUT", {
-      name,
-      capabilities,
-      formFactor,
-      inactivityTimeoutSeconds,
-      receiptPrinterIds: printerLists.receiptPrinterIds,
-      paymentSlipPrinterIds: printerLists.paymentSlipPrinterIds,
-      ...extras,
-    });
+    return this.#request<DeviceProfile>(`/management-api/device-profiles/${id}`, "PUT", changes);
   }
   deleteDeviceProfile(id: string): Promise<void> {
     return this.#request<void>(`/management-api/device-profiles/${id}`, "DELETE");

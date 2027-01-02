@@ -372,6 +372,8 @@ usable printer you tick for a job becomes its default. When several printers are
 **Make default** to choose which one tills use when they follow this profile. Select a column
 heading to sort the table. Choose card readers below it.
 
+You save the profile and its card readers together.
+
 To print station tickets, choose the printer in **Prep stations**.
 
 If moving or deleting a zone would leave a device profile with nowhere to take orders, choose

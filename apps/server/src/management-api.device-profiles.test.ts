@@ -1,6 +1,9 @@
+import { testTradingAdmission } from "./testing/trading-admission.js";
+import type { TradingAdmission } from "./trading-admission.js";
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
-import { staffRoles } from "@waitron/db";
-import { seedPersons } from "@waitron/identity/test/person-rows.js";
+import { cardReaders } from "@waitron/payments";
+import { roles, staffRoles } from "@waitron/db";
+import { removeBuiltInPermissionForTest, seedPersons } from "@waitron/identity/test/person-rows.js";
 import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
 import { eq, sql } from "drizzle-orm";
@@ -114,13 +117,14 @@ function setupVenueOnce(): Promise<void> {
   return (taxpayer ??= setupVenue());
 }
 
-function mountApp(): Hono {
+function mountApp(admission?: TradingAdmission): Hono {
   const app = new Hono();
   mountManagementApi(
     app,
     {
       db: suite.db,
-      cfg: { nodeId: "00000000-0000-0000-0000-000000000000" },
+      cfg: { nodeId: venueCfg.nodeId },
+      admission,
       venueCfg,
       secureCookies: false,
       rpId: "localhost",
@@ -351,7 +355,7 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
     ]);
   });
 
-  it("POST + PUT persist inactivityTimeoutSeconds; PUT wipes it when the key is omitted (full-replace)", async () => {
+  it("keeps the timeout on a partial edit and clears it only on explicit null", async () => {
     const app = mountApp();
     const created = await app.request("/management-api/device-profiles", {
       method: "POST",
@@ -391,16 +395,21 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
     expect(updated.status).toBe(200);
     expect(((await updated.json()) as ProfileRow).inactivityTimeoutSeconds).toBe(120);
 
-    // PUT with the key OMITTED stores null: the PUT is a full replacement.
+    const edited = await app.request(`/management-api/device-profiles/${id}`, {
+      method: "PUT",
+      headers: { ...JSON_HEADERS, cookie: managerCookie },
+      body: JSON.stringify({ capabilities: ["take-orders"] }),
+    });
+    expect(edited.status).toBe(200);
+    expect(await edited.json()).toMatchObject({
+      capabilities: ["take-orders"],
+      inactivityTimeoutSeconds: 120,
+    });
+
     const wiped = await app.request(`/management-api/device-profiles/${id}`, {
       method: "PUT",
       headers: { ...JSON_HEADERS, cookie: managerCookie },
-      body: JSON.stringify({
-        name: uniqueName("Handheld3"),
-        formFactor: "pos",
-
-        capabilities: [],
-      }),
+      body: JSON.stringify({ inactivityTimeoutSeconds: null }),
     });
     expect(wiped.status).toBe(200);
     expect(((await wiped.json()) as ProfileRow).inactivityTimeoutSeconds).toBeNull();
@@ -718,7 +727,7 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
     },
   );
 
-  it("PUT with a malformed body → 400 management.request_invalid naming the field", async () => {
+  it("refuses a malformed PUT body, a null name and null capabilities", async () => {
     const app = mountApp();
     // A real profile to target, so the body screen — not a not-found — is what fires.
     const created = await app.request("/management-api/device-profiles", {
@@ -745,28 +754,24 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
       (await arrayBody.json()) as { error: { code: string; params: { field: string } } },
     ).toMatchObject({ error: { code: "management.request_invalid", params: { field: "body" } } });
 
-    // Missing name.
-    const noName = await app.request(`/management-api/device-profiles/${id}`, {
+    const badName = await app.request(`/management-api/device-profiles/${id}`, {
       method: "PUT",
       headers: { ...JSON_HEADERS, cookie: managerCookie },
-      body: JSON.stringify({ capabilities: [] }),
+      body: JSON.stringify({ name: null }),
     });
-    expect(noName.status).toBe(400);
-    expect(
-      (await noName.json()) as { error: { code: string; params: { field: string } } },
-    ).toMatchObject({ error: { code: "management.request_invalid", params: { field: "name" } } });
+    expect(badName.status).toBe(400);
+    expect(await badName.json()).toMatchObject({
+      error: { code: "management.request_invalid", params: { field: "name" } },
+    });
 
-    // Missing capabilities.
-    const noCaps = await app.request(`/management-api/device-profiles/${id}`, {
+    const badCaps = await app.request(`/management-api/device-profiles/${id}`, {
       method: "PUT",
       headers: { ...JSON_HEADERS, cookie: managerCookie },
-      body: JSON.stringify({ name: uniqueName("E2") }),
+      body: JSON.stringify({ capabilities: null }),
     });
-    expect(noCaps.status).toBe(400);
-    expect(
-      (await noCaps.json()) as { error: { code: string; params: { field: string } } },
-    ).toMatchObject({
-      error: { code: "management.request_invalid", params: { field: "capabilities" } },
+    expect(badCaps.status).toBe(400);
+    expect(await badCaps.json()).toMatchObject({
+      error: { code: "device_profile.invalid", params: { reason: "bad_capabilities" } },
     });
   });
   it("refuses every device-profile route for a STAFF-role session with 403 (the authorizeManager gate)", async () => {
@@ -1289,6 +1294,41 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
       return res.json();
     }
 
+    it("renames a profile after its receipt printer was deleted without restoring it", async () => {
+      const app = mountApp();
+      const printer = await seedPrinter(uniqueName("Gone"));
+      const headers = { ...JSON_HEADERS, cookie: managerCookie };
+      const created = await app.request("/management-api/device-profiles", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          name: uniqueName("Counter"),
+          formFactor: "pos",
+          ...ordering,
+          capabilities: ["take-orders"],
+          receiptPrinterIds: [printer],
+          receiptPrinterDefaultId: printer,
+        }),
+      });
+      expect(created.status).toBe(201);
+      const { id } = (await created.json()) as ProfileRow;
+      await removePrinter(printer);
+      const name = uniqueName("Front counter");
+      const renamed = await app.request(`/management-api/device-profiles/${id}`, {
+        method: "PUT",
+        headers,
+        body: JSON.stringify({ name }),
+      });
+      expect(renamed.status).toBe(200);
+      expect(await stored(app, id)).toMatchObject({
+        name,
+        formFactor: "pos",
+        capabilities: ["take-orders"],
+        receiptPrinterIds: [],
+        receiptPrinterDefaultId: null,
+      });
+    });
+
     const cases = ROLES.flatMap((role) => [
       [role[0], role, false] as const,
       [role[1], role, true] as const,
@@ -1563,6 +1603,39 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
 
       capabilities: ["prepare-orders"],
       ...extra,
+    });
+
+    it("keeps the saved stations and zones when an edit sends only the pass display choice", async () => {
+      const app = mountApp();
+      const { grill } = await kitchenChoices();
+      const name = uniqueName("Pass");
+      const headers = { ...JSON_HEADERS, cookie: managerCookie };
+      const created = await app.request("/management-api/device-profiles", {
+        method: "POST",
+        headers,
+        body: JSON.stringify(
+          kitchen(name, {
+            kitchenScreens: { pass: { stationIds: [grill], zoneIds: [ordering.startingZoneId] } },
+          }),
+        ),
+      });
+      expect(created.status).toBe(201);
+      const { id } = (await created.json()) as ProfileRow;
+      const edited = await app.request(`/management-api/device-profiles/${id}`, {
+        method: "PUT",
+        headers,
+        body: JSON.stringify(
+          kitchen(name, { kitchenScreens: { pass: { showNonPassStations: false } } }),
+        ),
+      });
+      expect(edited.status).toBe(200);
+      expect(await screensOf(app, id)).toEqual({
+        pass: {
+          stationIds: [grill],
+          zoneIds: [ordering.startingZoneId],
+          showNonPassStations: false,
+        },
+      });
     });
 
     it("saving a smaller profile scope immediately changes its devices without a narrowing notice", async () => {
@@ -2211,8 +2284,9 @@ describe("Management API — who and where a device profile serves (W97)", () =>
     method: "POST" | "PUT",
     body: Record<string, unknown>,
     id?: string,
+    admission: TradingAdmission | null = testTradingAdmission(),
   ): Promise<{ status: number; body: unknown }> {
-    const res = await mountApp().request(
+    const res = await mountApp(admission ?? undefined).request(
       id === undefined
         ? "/management-api/device-profiles"
         : `/management-api/device-profiles/${id}`,
@@ -2285,6 +2359,172 @@ describe("Management API — who and where a device profile serves (W97)", () =>
 
     capabilities: ["take-orders", "take-cash", "show-schedule"],
     ...extra,
+  });
+
+  describe("profile readers", () => {
+    const clear = { readerIds: [], defaultReaderId: null };
+
+    it("stores readers on create, rolls back a rename with a bad default and clears both together", async () => {
+      const [bar, patio] = await suite.db
+        .insert(cardReaders)
+        .values(
+          ["Bar", "Patio"].map((name) => ({
+            name: uniqueName(name),
+            provider: "stripe",
+            providerRef: randomUUID(),
+          })),
+        )
+        .returning({ id: cardReaders.id });
+      const name = uniqueName("Bar profile");
+      const ids = [patio!.id, bar!.id];
+      const created = await send(
+        "POST",
+        handheld(name, { ...ordering, readerIds: ids, defaultReaderId: bar!.id }),
+      );
+      expect(created.status).toBe(201);
+      const { id } = created.body as Detail;
+      const stored = async () =>
+        (
+          await suite.db
+            .select({ name: deviceProfiles.name, readers: deviceProfiles.cardReaders })
+            .from(deviceProfiles)
+            .where(eq(deviceProfiles.id, id))
+        )[0];
+      const original = { name, readers: { ids, defaultId: bar!.id } };
+      expect(await stored()).toEqual(original);
+      const rename = uniqueName("Garden");
+      expect(
+        await send("PUT", { name: rename, readerIds: [patio!.id], defaultReaderId: bar!.id }, id),
+      ).toEqual({
+        status: 400,
+        body: {
+          error: {
+            code: "device_profile.invalid",
+            params: { reason: "default_not_listed", field: "defaultReaderId" },
+          },
+        },
+      });
+      expect(await stored()).toEqual(original);
+      expect((await send("PUT", { name: rename }, id)).status).toBe(200);
+      expect(await stored()).toEqual({ ...original, name: rename });
+      expect((await send("PUT", clear, id)).status).toBe(200);
+      expect(await stored()).toEqual({ name: rename, readers: { ids: [], defaultId: null } });
+    });
+
+    const missing = randomUUID();
+    it("refuses a deleted reader on edit and keeps the saved list and name", async () => {
+      const [kept, deleted] = await suite.db
+        .insert(cardReaders)
+        .values(
+          [null, new Date().toISOString()].map((deletedAt) => ({
+            name: uniqueName("Reader"),
+            provider: "stripe",
+            providerRef: randomUUID(),
+            deletedAt,
+          })),
+        )
+        .returning({ id: cardReaders.id });
+      const name = uniqueName("Counter");
+      const created = await send(
+        "POST",
+        handheld(name, {
+          ...ordering,
+          readerIds: [kept!.id],
+          defaultReaderId: kept!.id,
+        }),
+      );
+      expect(created.status).toBe(201);
+      const { id } = created.body as Detail;
+      for (const bad of [deleted!.id, missing]) {
+        expect(
+          await send(
+            "PUT",
+            {
+              name: uniqueName("Patio"),
+              readerIds: [kept!.id, bad],
+              defaultReaderId: kept!.id,
+            },
+            id,
+          ),
+        ).toEqual({
+          status: 400,
+          body: { error: { code: "reader.not_found", params: { id: bad } } },
+        });
+      }
+      expect(
+        await suite.db
+          .select({ name: deviceProfiles.name, readers: deviceProfiles.cardReaders })
+          .from(deviceProfiles)
+          .where(eq(deviceProfiles.id, id)),
+      ).toEqual([{ name, readers: { ids: [kept!.id], defaultId: kept!.id } }]);
+      expect(await send("PUT", { ...clear, readerIds: [missing] }, randomUUID())).toMatchObject({
+        status: 404,
+        body: { error: { code: "device_profile.not_found" } },
+      });
+    });
+
+    it.each([
+      [{ readerIds: [] }, "management.request_invalid", { field: "defaultReaderId" }],
+      [{ defaultReaderId: null }, "management.request_invalid", { field: "readerIds" }],
+      [
+        { ...clear, readerIds: [missing, missing] },
+        "management.request_invalid",
+        { field: "readerIds" },
+      ],
+      [{ ...clear, readerIds: [missing] }, "reader.not_found", { id: missing }],
+      [
+        { ...clear, defaultReaderId: missing },
+        "device_profile.invalid",
+        { field: "defaultReaderId", reason: "default_not_listed" },
+      ],
+    ] as const)("refuses %j without creating the profile", async (fields, code, params) => {
+      const name = uniqueName("Invalid reader");
+      expect(await send("POST", handheld(name, { ...ordering, ...fields }))).toMatchObject({
+        status: 400,
+        body: { error: { code, params } },
+      });
+      expect(
+        await suite.db.select().from(deviceProfiles).where(eq(deviceProfiles.name, name)),
+      ).toEqual([]);
+    });
+
+    it.each(["blocked trading", "missing permission"])(
+      "checks %s even on a clear, but allows a rename",
+      async (reason) => {
+        const name = uniqueName("Till");
+        const created = await send("POST", handheld(name, ordering));
+        expect(created.status).toBe(201);
+        const { id } = created.body as Detail;
+        const [role] = await suite.db.select().from(roles).where(eq(roles.builtInKey, "manager"));
+        const blocked = reason === "blocked trading";
+        const admission = blocked ? null : testTradingAdmission();
+        try {
+          if (!blocked)
+            await withTransaction(suite.db, (tx) =>
+              removeBuiltInPermissionForTest(tx, "manager", "hardware.manage"),
+            );
+          const rename = uniqueName("Side");
+          const refusal = blocked
+            ? { status: 409, body: { error: { code: "venue.time_zone_not_ready" } } }
+            : { status: 403, body: { error: { code: "authorization.not_permitted" } } };
+          expect(
+            await send("POST", handheld(rename, { ...ordering, ...clear }), undefined, admission),
+          ).toMatchObject(refusal);
+          expect(await send("PUT", { name: rename, ...clear }, id, admission)).toMatchObject(
+            refusal,
+          );
+          expect((await read(id)).name).toBe(name);
+          expect((await send("PUT", { name: rename }, id, admission)).status).toBe(200);
+          expect((await read(id)).name).toBe(rename);
+        } finally {
+          if (!blocked)
+            await suite.db
+              .update(roles)
+              .set({ permissions: role!.permissions })
+              .where(eq(roles.id, role!.id));
+        }
+      },
+    );
   });
 
   it("stores and reads back where an ordering profile serves, who signs in, its actions, screens and starting screen", async () => {

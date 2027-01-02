@@ -390,6 +390,8 @@ Si hay varias impresoras marcadas para una tarea, pulsa **Hacer predeterminada**
 usan las cajas que siguen este perfil. Selecciona el encabezado de una columna para ordenar la
 tabla. Elige los lectores de tarjetas debajo de la tabla.
 
+El perfil y sus lectores de tarjetas se guardan juntos.
+
 Para imprimir comandas, elige la impresora en **Estaciones de preparación**.
 
 Si al mover o eliminar una zona un perfil de dispositivo se queda sin zonas para tomar pedidos,

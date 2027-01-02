@@ -58,6 +58,7 @@ import {
   readPaymentsSettings,
   SimulatorPaymentProvider,
   cardReaders,
+  setProfileReaderList,
   payments,
   reconciliationRuns,
   recordRefund,
@@ -624,15 +625,14 @@ describe("device and profile readers", () => {
       .from(devices)
       .where(eq(devices.id, device));
     const opts = { cookie: venue.managerCookie };
-    const profilePath = `/management-api/payments/device-profiles/${row!.profileId}/readers`;
     expect(
-      (
-        await send(app, "PUT", profilePath, {
-          ...opts,
-          body: { readerIds: [counter, terrace], defaultReaderId: counter },
-        })
-      ).status,
-    ).toBe(200);
+      await withTransaction(suite.db, (tx) =>
+        setProfileReaderList(tx, row!.profileId, {
+          readerIds: [counter!, terrace!],
+          defaultReaderId: counter!,
+        }),
+      ),
+    ).toEqual({ ok: true });
     const path = `/management-api/devices/${device}`;
     expect(
       (await send(app, "PATCH", path, { ...opts, body: { cardReaderId: terrace } })).status,
@@ -721,7 +721,7 @@ describe("device and profile readers", () => {
     }
   });
 
-  it("profile readers: stores the list and default, and refuses a default not in the list", async () => {
+  it("reads profile readers but does not let a separate write replace them", async () => {
     const venue = await seedVenueWithStaff();
     const app = mountApp(venue);
     const [counter, terrace] = await seedReaders("Bar", "Terrace");
@@ -731,74 +731,24 @@ describe("device and profile readers", () => {
     });
     const path = `/management-api/payments/device-profiles/${profile!.id}/readers`;
     const opts = { cookie: venue.managerCookie };
-
-    const stored = await send(app, "PUT", path, {
-      ...opts,
-      body: { readerIds: [terrace, counter], defaultReaderId: counter },
-    });
-    expect(stored.status).toBe(200);
-    expect(await (await send(app, "GET", path, opts)).json()).toEqual({
-      readerIds: [terrace, counter],
-      defaultReaderId: counter,
-    });
-
+    const list = { readerIds: [terrace!, counter!], defaultReaderId: counter! };
+    expect(
+      await withTransaction(suite.db, (tx) => setProfileReaderList(tx, profile!.id, list)),
+    ).toEqual({ ok: true });
     const refused = await send(app, "PUT", path, {
       ...opts,
-      body: { readerIds: [terrace], defaultReaderId: counter },
+      body: { readerIds: [], defaultReaderId: null },
     });
-    expect(refused.status).toBe(400);
-    expect(await refused.json()).toEqual({
-      error: {
-        code: "device_profile.invalid",
-        params: { reason: "default_not_listed", field: "defaultReaderId" },
-      },
-    });
-    expect(await (await send(app, "GET", path, opts)).json()).toEqual({
-      readerIds: [terrace, counter],
-      defaultReaderId: counter,
-    });
-  });
-
-  it("profile readers: refuses an unknown profile and an unknown reader", async () => {
-    const venue = await seedVenueWithStaff();
-    const app = mountApp(venue);
-    const [profile] = await seedDeviceProfiles(suite.db, {
-      name: nextName("Reader profile"),
-      formFactor: "pos",
-    });
-    const opts = { cookie: venue.managerCookie };
-    const unknownReader = randomUUID();
-
+    expect(refused.status).toBe(404);
+    expect(await (await send(app, "GET", path, opts)).json()).toEqual(list);
     const noProfile = await send(
       app,
       "GET",
       `/management-api/payments/device-profiles/${randomUUID()}/readers`,
       opts,
     );
-    const noReader = await send(
-      app,
-      "PUT",
-      `/management-api/payments/device-profiles/${profile!.id}/readers`,
-      { ...opts, body: { readerIds: [unknownReader], defaultReaderId: null } },
-    );
-
     expect(noProfile.status).toBe(404);
     expect(await noProfile.json()).toMatchObject({ error: { code: "device_profile.not_found" } });
-    const unknownProfile = randomUUID();
-    const putNoProfile = await send(
-      app,
-      "PUT",
-      `/management-api/payments/device-profiles/${unknownProfile}/readers`,
-      { ...opts, body: { readerIds: [unknownReader], defaultReaderId: null } },
-    );
-    expect(putNoProfile.status).toBe(404);
-    expect(await putNoProfile.json()).toMatchObject({
-      error: { code: "device_profile.not_found" },
-    });
-    expect(noReader.status).toBe(400);
-    expect(await noReader.json()).toEqual({
-      error: { code: "reader.not_found", params: { id: unknownReader } },
-    });
   });
 });
 
@@ -3145,7 +3095,7 @@ describe("reader delete", () => {
       expect(spies.statusAsked).toEqual([]);
     });
 
-    it("cannot be chosen for a device or put back on a profile's list, which stay as the delete left them", async () => {
+    it("cannot be chosen for a device and stays off its profile's list", async () => {
       const venue = await seedVenueWithStaff();
       const spies = spySeat();
       const app = mountApp(venue, [spies.seat]);
@@ -3160,11 +3110,11 @@ describe("reader delete", () => {
         .from(devices)
         .where(eq(devices.id, device))) as [{ profileId: string }];
       const profilePath = `${base}/device-profiles/${profileId}/readers`;
-      const listed = await send(app, "PUT", profilePath, {
-        ...opts,
-        body: { readerIds: [kept, doomed], defaultReaderId: kept },
-      });
-      expect(listed.status).toBe(200);
+      expect(
+        await withTransaction(suite.db, (tx) =>
+          setProfileReaderList(tx, profileId, { readerIds: [kept, doomed], defaultReaderId: kept }),
+        ),
+      ).toEqual({ ok: true });
       expect((await deleteOf(app, venue, doomed)).status).toBe(200);
       const afterDelete = { readerIds: [kept], defaultReaderId: kept };
       expect(await (await send(app, "GET", profilePath, opts)).json()).toEqual(afterDelete);
@@ -3173,17 +3123,8 @@ describe("reader delete", () => {
         ...opts,
         body: { cardReaderId: doomed },
       });
-      const relisted = await send(app, "PUT", profilePath, {
-        ...opts,
-        body: { readerIds: [kept, doomed], defaultReaderId: kept },
-      });
-
       const notFound = { error: { code: "reader.not_found", params: { id: doomed } } };
       expect({ status: chosen.status, body: await chosen.json() }).toEqual({
-        status: 400,
-        body: notFound,
-      });
-      expect({ status: relisted.status, body: await relisted.json() }).toEqual({
         status: 400,
         body: notFound,
       });

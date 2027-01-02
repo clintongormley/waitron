@@ -4002,6 +4002,8 @@ export const en = {
   "device_profiles.title": "Device profiles",
   "device_profiles.create": "Add profile",
   "device_profiles.add_title": "Add a profile",
+  "device_profiles.reader_deleted":
+    "Not saved: a card reader chosen for this profile was deleted. Check the card readers.",
   "device_profiles.purpose_lead":
     "What will devices with this profile be used for? We'll switch on what that kind of device usually does; you can change any of it next.",
   "device_profiles.purpose.counter": "Counter till",
@@ -9730,6 +9732,8 @@ export const es: Record<StringKey, string> = {
   "device_profiles.title": "Perfiles de dispositivo",
   "device_profiles.create": "Añadir perfil",
   "device_profiles.add_title": "Añadir un perfil",
+  "device_profiles.reader_deleted":
+    "No se ha guardado: se ha eliminado un lector de tarjetas elegido para este perfil. Revisa los lectores de tarjetas.",
   "device_profiles.purpose_lead":
     "¿Para qué se usarán los dispositivos con este perfil? Activaremos las funciones habituales. Podrás cambiarlas en el siguiente paso.",
   "device_profiles.purpose.counter": "Caja de mostrador",

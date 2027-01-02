@@ -1154,7 +1154,7 @@ describe("DashboardApi routes", () => {
     ]);
   });
 
-  it("reads who holds each reader, and reads and replaces a profile's reader list", async () => {
+  it("reads who holds each reader and a profile's reader list", async () => {
     const holders = [
       {
         readerId: "r-1",
@@ -1166,18 +1166,15 @@ describe("DashboardApi routes", () => {
     const fetchImpl = vi
       .fn()
       .mockResolvedValueOnce(jsonResponse(holders))
-      .mockResolvedValueOnce(jsonResponse(list))
       .mockResolvedValueOnce(jsonResponse(list));
     const api = new DashboardApi("", fetchImpl);
 
     await expect(api.listReaderHolders()).resolves.toEqual(holders);
     await expect(api.getProfileReaders("p-1")).resolves.toEqual(list);
-    await expect(api.setProfileReaders("p-1", list)).resolves.toEqual(list);
 
     expect(callsOf(fetchImpl)).toEqual([
       ["/management-api/payments/reader-holders", "GET", undefined],
       ["/management-api/payments/device-profiles/p-1/readers", "GET", undefined],
-      ["/management-api/payments/device-profiles/p-1/readers", "PUT", list],
     ]);
   });
 
@@ -2561,10 +2558,21 @@ it("A182 profile requests omit canvas selection and preserve the surviving argum
   const fetchImpl = vi.fn().mockResolvedValue(jsonResponse({ id: "p1" }));
   const api = new DashboardApi("", fetchImpl);
   const lists = { receiptPrinterIds: ["receipt"], paymentSlipPrinterIds: ["slip"] };
-  const extras = { startingScreen: "show-station" as const };
+  const extras = {
+    startingScreen: "show-station" as const,
+    readerIds: ["bar", "patio"],
+    defaultReaderId: "patio",
+  };
   await api.createDeviceProfile("Counter", ["show-station"], "pos", 120, lists, extras);
   await api.copyDeviceProfile("p1", "Copy", ["show-station"], "pos", 240, lists, extras);
-  await api.updateDeviceProfile("p1", "Renamed", ["show-station"], "pos", 360, lists, extras);
+  await api.updateDeviceProfile("p1", {
+    name: "Renamed",
+    capabilities: ["show-station"],
+    formFactor: "pos",
+    inactivityTimeoutSeconds: 360,
+    ...lists,
+    ...extras,
+  });
   expect(callsOf(fetchImpl)).toEqual([
     [
       "/management-api/device-profiles",

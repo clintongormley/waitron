@@ -1,3 +1,4 @@
+import type { TradingAdmission } from "./trading-admission.js";
 import type { CustomerMenuCloudStatus } from "./cloud-customer-menu.js";
 import type { KeyRing } from "@waitron/credentials";
 import type { Database, Transaction } from "@waitron/db";
@@ -15,6 +16,7 @@ import type { TradingContext } from "./trading-context.js";
 export interface ManagementApiDeps {
   db: Database;
   cfg: { nodeId: string };
+  admission?: TradingAdmission;
   /**
    * The venue config the department receipt settings GET route reads — the same value
    * `mountTillApi` receives. Optional so harnesses that never reach that route can omit it; a

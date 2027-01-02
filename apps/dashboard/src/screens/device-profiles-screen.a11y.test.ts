@@ -857,7 +857,7 @@ describe.each(["light", "dark"] as const)("device-profiles-screen a11y (%s theme
       el.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-save]")!.click();
       await flush(el);
       await flush(el);
-      expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]?.[6]?.kitchenScreens).toEqual({});
+      expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]?.[1]?.kitchenScreens).toEqual({});
       expect(el.scrollWidth).toBeLessThanOrEqual(width);
       await expectNoA11yViolations(host);
       await page.viewport(1280, 900);

@@ -1,3 +1,5 @@
+import { setProfileReaderList } from "@waitron/payments";
+import { requireEconomicWrite, TradingAdmission } from "./trading-admission.js";
 import { type Transaction, withTransaction } from "@waitron/db";
 import {
   type ProfileAdmission,
@@ -86,11 +88,15 @@ function parsePrinterLists(body: ProfileBody): Partial<ProfilePrinterLists> {
   }
   return lists;
 }
-/** The settings every profile POST and PUT must carry, checked for shape. */
-function parseProfileSettings(body: ProfileBody) {
+async function readProfileBody(c: Context) {
+  const body = await readJsonBody<ProfileBody>(c);
   if (typeof body !== "object" || body === null || Array.isArray(body)) {
     throw new AppError("management.request_invalid", { field: "body" });
   }
+  return body;
+}
+
+function parseProfileSettings(body: ProfileBody) {
   if (typeof body.name !== "string") {
     throw new AppError("management.request_invalid", { field: "name" });
   }
@@ -105,6 +111,8 @@ function parseProfileSettings(body: ProfileBody) {
   };
 }
 type ProfileBody = {
+  readerIds?: unknown;
+  defaultReaderId?: unknown;
   name?: unknown;
   formFactor?: unknown;
   capabilities?: unknown;
@@ -173,6 +181,31 @@ export function mountManagementDeviceProfileRoutes(
   deps: ManagementApiDeps,
   log: Logger,
 ): void {
+  async function saveReaders(
+    tx: Transaction,
+    sessionId: string,
+    profileId: string,
+    body: ProfileBody,
+  ) {
+    if (body.readerIds === undefined && body.defaultReaderId === undefined) return;
+    if (!Array.isArray(body.readerIds))
+      throw new AppError("management.request_invalid", { field: "readerIds" });
+    const readerIds = body.readerIds.map((id) => requireBodyUuid(id, "readerIds"));
+    const defaultReaderId = requireNullableBodyUuid(body.defaultReaderId, "defaultReaderId");
+    await authorizeManager(tx, { managementSessionId: sessionId, permission: "hardware.manage" });
+    await requireEconomicWrite(tx, deps.cfg, deps.admission ?? new TradingAdmission());
+    const saved = await setProfileReaderList(tx, profileId, { readerIds, defaultReaderId });
+    if (saved.ok) return;
+    if (saved.refusal === "duplicate")
+      throw new AppError("management.request_invalid", { field: "readerIds" });
+    if (saved.refusal === "unknown_reader")
+      throw new AppError("reader.not_found", { id: saved.readerId });
+    throw new AppError("device_profile.invalid", {
+      reason: "default_not_listed",
+      field: "defaultReaderId",
+    });
+  }
+
   // ── Device profiles ──
   // Each read route carries its own gate; the write functions authorize
   // themselves.
@@ -226,7 +259,7 @@ export function mountManagementDeviceProfileRoutes(
       const sessionId = requireManagementSession(c);
       const sourceId =
         sourcePathId === undefined ? undefined : requireDeviceProfileId(sourcePathId);
-      const body = await readJsonBody<ProfileBody>(c);
+      const body = await readProfileBody(c);
       const { name, capabilities, formFactor, inactivityTimeoutSeconds } =
         parseProfileSettings(body);
       const lists = parsePrinterLists(body);
@@ -268,6 +301,7 @@ export function mountManagementDeviceProfileRoutes(
             await readProfileAdmissions(tx, [source.id])
           )[0]!.admittedStaffRoleIds;
         await setProfileAdmission(tx, created.id, admission);
+        await saveReaders(tx, sessionId, created.id, body);
         return (await withProfileAccess(tx, [created]))[0];
       });
       return c.json(result, 201);
@@ -275,16 +309,11 @@ export function mountManagementDeviceProfileRoutes(
   app.post("/management-api/device-profiles", (c) => createProfile(c));
   app.post("/management-api/device-profiles/:id/copy", (c) => createProfile(c, c.req.param("id")));
 
-  // An omitted `inactivityTimeoutSeconds` stores null. These stay as
-  // they were when omitted: the starting screen, a printer list, the kitchen screens, the job-role
-  // ticks and each of the department, the zones and the starting zone.
   app.put("/management-api/device-profiles/:id", (c) =>
     runBodyPrinters(c, log, async () => {
       const sessionId = requireManagementSession(c);
       const id = requireDeviceProfileId(c.req.param("id"));
-      const body = await readJsonBody<ProfileBody>(c);
-      const { name, capabilities, formFactor, inactivityTimeoutSeconds } =
-        parseProfileSettings(body);
+      const body = await readProfileBody(c);
       const lists = parsePrinterLists(body);
       const kitchenScreens = parseProfileKitchenScreens(body.kitchenScreens);
       const scope = parseProfileScope(body);
@@ -296,6 +325,10 @@ export function mountManagementDeviceProfileRoutes(
         });
         const before = await getDeviceProfile(tx, id);
         if (before === undefined) throw new AppError("device_profile.not_found", {});
+        const { name, capabilities, formFactor, inactivityTimeoutSeconds } = parseProfileSettings({
+          ...before,
+          ...body,
+        });
         if (before.formFactor !== formFactor)
           throw new AppError("management.request_invalid", { field: "formFactor" });
         const printerLists =
@@ -316,6 +349,7 @@ export function mountManagementDeviceProfileRoutes(
         if (kitchenScreens !== undefined)
           await VENUE_SERVICE.setProfileKitchenScreens(tx, id, kitchenScreens);
         await setProfileAdmission(tx, id, admission);
+        await saveReaders(tx, sessionId, id, body);
         return (await withProfileAccess(tx, [updated]))[0]!;
       });
       return c.json(result);
