@@ -569,11 +569,6 @@ export async function clearUnlistedPrinterChoices(
   await clearUnlisted(tx, device, await listedAt(tx, device.profileId));
 }
 
-/**
- * After the profile's lists change: clears each of its devices' choices no longer listed for that
- * role (a switched-off listed printer stays chosen) and lets go of what
- * they no longer use.
- */
 export async function settleProfilePrinterDevices(
   tx: Transaction,
   profileId: string,

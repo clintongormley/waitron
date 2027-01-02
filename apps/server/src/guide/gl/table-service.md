@@ -2258,7 +2258,7 @@ Abre **Máis**, logo **Este dispositivo** e **Equipamento**. En cada lista dispo
 o equipamento que queres usar neste dispositivo ou **Herdar** para seguir a elección do perfil.
 Escolle **Garda** para aplicar o que escolliches nas listas.
 
-Se o lector de tarxetas ou a impresora portátil do perfil figura como **Dispoñible**, selecciona **Herdar** no dispositivo que queiras usar e logo **Garda**. Se o usa outro dispositivo, en **Equipamento** verás cal é.
+Se o lector de tarxetas ou a impresora portátil do perfil figura como **Dispoñible**, selecciona **Herdar** no dispositivo que queiras usar e logo **Garda**. Se o ten outro dispositivo, en **Equipamento** verás cal é.
 
 Se aparece **Escanea** para unha impresora de tíckets, unha de xustificantes de pagamento ou
 un lector de tarxetas, podes usar o adhesivo de Waitron en lugar da lista. Comproba o adhesivo

@@ -2125,7 +2125,7 @@ Obre **Més**, després **Aquest dispositiu** i **Equipament**. A cada llista di
 vols fer servir en aquest dispositiu, o **Hereta** per seguir l’opció del perfil. Tria **Desa** per
 aplicar les opcions que has triat a les llistes.
 
-Si el lector de targetes o la impressora portàtil del perfil diu **Disponible per triar**, selecciona **Hereta** al dispositiu que vulguis fer servir i tria **Desa**. Si ho fa servir un altre dispositiu, **Equipament** indica quin.
+Si el lector de targetes o la impressora portàtil del perfil diu **Disponible per triar**, selecciona **Hereta** al dispositiu que vulguis fer servir i tria **Desa**. Si el té un altre dispositiu, **Equipament** indica quin.
 
 Si apareix **Escaneja** per a una impressora de tiquets, una impressora de justificants de pagament o un lector de targetes, fes servir el seu
 adhesiu de Waitron. Comprova l’adhesiu abans d’escanejar-lo, perquè el dispositiu comença a

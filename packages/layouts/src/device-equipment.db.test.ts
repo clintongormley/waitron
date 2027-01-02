@@ -607,7 +607,7 @@ describe("which printer each of a device's roles resolves to", () => {
     expect(await resolve(a, "receipt")).toBe(p1);
   });
 
-  it("a profile list edit takes nothing for a device on Use default", async () => {
+  it("a profile edit leaves a free printer unassigned when two devices follow it", async () => {
     await inTx((tx) =>
       setProfilePrinterLists(
         tx,
