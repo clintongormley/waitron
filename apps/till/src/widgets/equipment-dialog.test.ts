@@ -139,6 +139,17 @@ describe("till-equipment-dialog", () => {
     await expect.element(heading).toMatchTextContent(title);
   });
 
+  it.each(["es-ES", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"])(
+    "explains an empty hardware list in %s",
+    async (locale) => {
+      setLocale(locale);
+      const el = await mountDialog({ capabilities: ["take-orders"] });
+      const message = el.shadowRoot!.querySelector(".empty-read-message")?.textContent;
+      expect(message).toBe(t("equipment.empty"));
+      expect(message).not.toBe(t("equipment.empty", "en-GB"));
+    },
+  );
+
   it("shows the equipment roles in the order staff use them", async () => {
     const el = await mountDialog({
       equipment: equipment({ cash_drawer: onDefault("cash_drawer", null, [D1]) }),
