@@ -899,3 +899,4 @@ The rest of this section was moved on 30 Dec 2026 (A2688) from DESIGN.md's Till 
 ## Screens with no approved drawing
 
 - Owner, 7 Dec 2026, "Yes, until a look change (Recommended)" (A1906).
+- **My schedule, on the Dashboard and the till:** owner, 2 Jan 2027 11:47, "yes land it" (#8371); which rows show and when they go: the watcher, 2 Jan 2027, not an owner decision; A2797.
