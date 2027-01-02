@@ -75,6 +75,8 @@ the board reads a display makes in response, including when a device check-in pu
 a change to `devices`. Each pair kept 20 till connections open and added six Station displays
 for the second group. Each row covers 604 publications.
 
+2 January 2027, A2796: a check-in now publishes `devices.seen`, which displays do not hear.
+
 | Pair | Connections | Median | 95th percentile | Maximum |
 | --- | --- | ---: | ---: | ---: |
 | 1 | 20 tills | 21.02 ms | 60.42 ms | 180.21 ms |

@@ -523,7 +523,7 @@ _Formerly A4; part of A9._ Detail: [backlog/till.md](backlog/till.md).
   [design](superpowers/specs/2027-01-01-a2780-simpler-drawer-and-floats-design.md). Settling for somebody else waits for a drawing the owner approves.
 
 - **A2796. Simpler devices, profiles and hardware choices, and eight faults (owner, 2027-01-01).** Waiter can be changed on a new venue, with
-  **Every department**. A default belt printer reaches the phone. A save sends only what changed, and saves all of it or nothing. Nine parts, in the
+  **Every department**. A default belt printer reaches the phone. A save sends only what changed, and saves all of it or nothing. Parts 2 to 9 are left, in the
   [design](superpowers/specs/2027-01-01-a2796-simpler-devices-and-profiles-design.md). Every department and the mark for a switched-off printer wait for a drawing the owner approves.
 
 - **Cash handed back for a voided cash sale is recorded nowhere** — OPEN (found 2026-09-24 by #605).

@@ -109,8 +109,7 @@ today's state and saved fields. The table and room groups are `dining_tables.tod
 menu tick's room-layout status retain their 15-second polls for today-only changes. When you add
 a today's-state column, update its source's quiet list and the readers that show it together.
 A device's check-in time and battery are the `devices.seen` group, heard only by the Dashboard's
-`listDevices`. Put a column that changes by itself, with nobody saving anything, in its source's
-quiet list, or every reader of the table reads again each time it changes.
+`listDevices`.
 
 Keep form drafts separate from query snapshots. Update list rows and report values in the observer;
 do not call a loader that resets a modal or performs a mutation. The Backups screen's watcher

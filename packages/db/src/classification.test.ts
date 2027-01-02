@@ -71,7 +71,7 @@ describe("CORE_CHANGE_SOURCES", () => {
       ],
     });
   });
-  it("declares exactly the columns a device's check-in writes as quiet", () => {
+  it("declares a device's last-seen and battery columns as quiet", () => {
     expect(CORE_CHANGE_SOURCES.find((source) => source.table === "devices")?.quiet).toEqual({
       type: "devices.seen",
       columns: ["last_seen_at", "battery_level", "battery_charging", "battery_reported_at"],
