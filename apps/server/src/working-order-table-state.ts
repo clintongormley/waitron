@@ -17,7 +17,6 @@ import type { Logger } from "@waitron/server-kit";
 import {
   type TimingBand,
   type TableSignal,
-  centsToDecimal,
   rawCentsToDecimal,
   partyDisplayName,
   toScale,
@@ -26,8 +25,6 @@ import {
   MONEY_SCALE,
 } from "@waitron/shared";
 import { sql, eq, isNull } from "drizzle-orm";
-import { money } from "./bill-allocation.js";
-import { closedMoneyCountedOnce } from "./closed-money-counted-once.js";
 import { foodOnItsWay } from "./delivery-release.js";
 import type { Placement } from "./floor-reset-plan.js";
 import { placementOf } from "./floor-today-store.js";
@@ -35,7 +32,7 @@ import { VENUE_SERVICE } from "./modules.js";
 import { type UnsentDraft, readUnsentDrafts } from "./order-drafts.js";
 import { type ReleaseReminder, readReleaseReminders } from "./order-group-reads.js";
 import { type FamilyBill, readBillsOfParties } from "./parties.js";
-import { withReopenedMoney } from "./party-bill-reopen.js";
+import { closedBillMoneyOf, withReopenedMoney } from "./party-bill-reopen.js";
 import { readTableWarnings } from "./table-warnings.js";
 import {
   worstFloorWait,
@@ -479,18 +476,10 @@ async function readSeatedParties(
   const labels = await partyTableLabels(tx, partyIds);
   const bills = await readBillsOfParties(tx, partyIds, log, off);
   const all = [...bills.values()].flat();
-  const open = all.filter((bill) => bill.status === "open");
-  const settled = all.filter((bill) => bill.status === "settled" && !bill.leftUnpaid);
-  const owed = new Map(
-    (await withReopenedMoney(tx, open, new Set(open.map((bill) => bill.workingOrderId)))).map(
-      (bill) => [bill.workingOrderId, bill.outstanding],
-    ),
-  );
-  const closed = await closedMoneyCountedOnce(
-    tx,
-    settled.map((bill) => bill.workingOrderId),
-  );
-  for (const [id, bill] of closed) owed.set(id, money(centsToDecimal(Math.max(bill.owed, 0))));
+  const open = all.filter((bill) => bill.status === "open").map((bill) => bill.workingOrderId);
+  const priced = await withReopenedMoney(tx, all, new Set(open));
+  const owed = new Map(priced.map((bill) => [bill.workingOrderId, bill.outstanding]));
+  for (const [id, { outstanding }] of await closedBillMoneyOf(tx, all)) owed.set(id, outstanding);
   const unsentDrafts = await readUnsentDrafts(tx, partyIds, bills);
   const reminders = await readReleaseReminders(tx, partyIds, { includeNaturalDue: true });
   const notes = await VENUE_SERVICE.readKitchenNotes(
