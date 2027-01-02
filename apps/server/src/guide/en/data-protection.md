@@ -328,13 +328,13 @@ working hours the law requires.
 **Who did what at the till.** Waitron records who rang up sales, who changed orders, who authorised
 voids, who asked for or authorised refunds, and who opened the cash drawer.
 
-- Purpose: know who made each sale, order change, void, refund and cash-drawer opening.
+- Purpose: know who made each sale, order change, price change, void, refund and cash-drawer opening.
 - Whose data: staff.
 - What data: who rang up a sale, who changed an order, who authorised a void, who asked for, authorised or recorded the
   outcome of a refund, who opened the cash drawer, and when; and who confirmed or
   set the box's clock from a till, and who recorded that a product's takeaway VAT rate was wrong,
   each kept in a table whose rows cannot be changed or deleted.
-  For price changes in the last 30 days, the activity log shows who changed the price, when they changed it and the old and new amounts.
+  Separately, the activity log records who changed a price, when they changed it and the old and new amounts. Waitron deletes these entries once they are more than 30 days old.
 - Who receives it: _anyone you share it with_. **Download for accountant (XLSX)** in **Sales &
   takings** includes who asked for and authorised each completed refund of a receipt's payment that filed no
   corrective receipt or invoice. **Download corrections (XLSX)** on **VAT return (modelo 303)** names

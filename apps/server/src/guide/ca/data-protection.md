@@ -331,7 +331,7 @@ el registre diari de jornada que exigeix la llei.
 **Qui ha fet què a la caixa.** Waitron registra qui cobra vendes, canvia comandes, autoritza
 anul·lacions, demana o autoritza reemborsaments i obre el calaix.
 
-- Finalitat — identificar els responsables de cada venda, canvi de comanda, anul·lació,
+- Finalitat — identificar els responsables de cada venda, canvi de comanda, canvi de preu, anul·lació,
   reemborsament i obertura de calaix.
 - Persones — personal.
 - Dades — qui ha cobrat una venda, canviat una comanda, autoritzat una anul·lació, demanat o
@@ -339,7 +339,7 @@ anul·lacions, demana o autoritza reemborsaments i obre el calaix.
   quan. També qui ha confirmat o ajustat el rellotge del servidor des d’una caixa i qui ha registrat
   que el tipus d’IVA d’un producte per emportar era incorrecte. Cada acció es desa en una taula que
   no permet modificar ni esborrar files.
-  A banda, el registre d’activitat mostra qui ha canviat un preu els últims 30 dies, quan l’ha canviat i els imports anterior i nou.
+  A banda, el registre d’activitat desa qui ha canviat un preu, quan l’ha canviat i els imports anterior i nou. Waitron esborra aquestes entrades quan tenen més de 30 dies.
 - Destinataris — _amb qui comparteixes les dades_. A **Vendes i cobraments**, **Descarrega per a la
   gestoria (XLSX)** inclou qui ha demanat i autoritzat cada reemborsament completat del pagament
   d’un tiquet sense emetre cap tiquet ni factura rectificatius. A **Declaració de l’IVA (model 303)**, **Descarrega les correccions (XLSX)** identifica qui ha registrat cada tipus incorrecte.
