@@ -1,4 +1,4 @@
-export { buttonRowStyles } from "./button-row-styles.js";
+export { buttonRowStyles, fitButtonRow } from "./button-row-styles.js";
 export * from "./bill-money/cash-from.js";
 export { outsideNote } from "./bill-money/outside-note.js";
 export { terminalNotice, type TerminalReply } from "./bill-money/terminal-notice.js";

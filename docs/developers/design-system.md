@@ -3723,10 +3723,18 @@ Follow [Button row and pinned footer](../../DESIGN.md#button-row-and-pinned-foot
 Add `buttonRowStyles` from `@waitron/ui` to your Lit styles. For plain HTML, include
 `BUTTON_ROW_STYLE` from `@waitron/ui-core/button-row-style` in the page styles.
 
-Give the wrapper the class `button-row`. Put the visible actions inside it as direct
-children. A single button stays at the start. With two or more, the last takes the far edge,
-even when it wraps. Put Back, Cancel or Stop first, then any Delete, then the main action.
-Keep messages outside the row so the last child is a button.
+In Lit, put `${fitButtonRow()}` from `@waitron/ui` on the `button-row` wrapper.
+Make each visible button a direct child. Use `wt-button`, `button` or the class `button`
+for a link drawn as a button. Leave plain navigation links unmarked.
+
+- For tools you can use again, add the class `tools` to the wrapper. Put Back first
+  and Delete last. The tools stay together at the left.
+- For answers, put the main one last. Give the way out, such as Cancel, the attribute
+  `data-exit`. It stays at the left, with a secondary danger button beside it.
+  The other answers group at the right. Below 600 px a pair takes the two edges.
+
+The row measures its own width. Below 600 px, if two or more buttons cannot fit
+on one line, they stack at full width in the order you wrote them.
 
 To put actions beside a heading, give their parent the class `with-button-row`. Put the
 heading first and the `button-row` second. The buttons stay together at the right until
