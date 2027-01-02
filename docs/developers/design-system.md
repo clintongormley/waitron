@@ -797,6 +797,22 @@ dates `scheduleWindow()` gives.
   the offered shift and any return shift are still to start. `accept` is called with the swap's id,
   `busy` disables Accept, and `paused` is your sentence for `swap.shift_unavailable`.
 
+For the two requests a person makes there, a shift offered to a colleague and time off, create one
+`ScheduleForms` from `@waitron/workforce/schedule-forms` (on the Dashboard,
+`@waitron/dashboard-modules/hours-ui`) and add `scheduleFormStyles` to the screen's styles. Draw
+`cover()` and `absence()` where each form goes. It holds both drafts and their unsaved changes,
+checks and sends them, and shows each error on its field or above the button. Give it:
+
+- `locale`, called on every draw, `api`, and `search`, the two sentences of the pickers' search.
+- `shifts` and `colleagues`, without the person. Return `undefined` until they are read: a choice no
+  longer in a list you return is cleared, and so is a shift that has started.
+- `busy` and `act`, your way of running a write. Do not call `refused` once the screen has left the
+  page.
+- `refusal`, which turns an error into the request field it names, if any, and its sentence.
+
+Heading sizes and the space between sections stay in your screen. `leave` is the page's
+unsaved-changes question, for a Back button of your own. The forms do not read or refresh any list.
+
 Calendar and attendance day headings use `formatBusinessDate`. On phone Calendar the whole date
 is the day button. Use `formatWeekday(day, locale, style)`, `formatDayNumber(day, locale)` and
 `formatMonthName(month, locale, style)` for the individual grid labels. `formatSpokenDate(day, locale)`

@@ -1,4 +1,3 @@
-import { galicianScheduleWords } from "@waitron/workforce/hours-strings";
 import type { StringKey } from "../strings.js";
 
 export const catalanScheduleAndTransfers = {
@@ -12,18 +11,7 @@ export const catalanScheduleAndTransfers = {
   "schedule.absences_failed": "No s’han pogut carregar les teves absències",
   "schedule.shifts_title": "Els meus pròxims torns",
   "schedule.swaps_title": "Els meus canvis de torn",
-  "schedule.cover_title": "Ofereix un torn a un company o companya",
-  "schedule.cover_shift": "Quin torn",
-  "schedule.cover_colleague": "Ofereix a",
-  "schedule.cover_submit": "Demana un canvi",
   "schedule.absences_title": "Les meves absències",
-  "schedule.absence_title": "Sol·licita una absència",
-  "schedule.absence_kind": "Tipus",
-  "schedule.invalid_date": "La data no és vàlida.",
-  "schedule.absence_from": "Des de",
-  "schedule.absence_to": "Fins a",
-  "schedule.absence_note": "Nota (opcional)",
-  "schedule.absence_submit": "Sol·licita una absència",
 
   "department_transfer.title": "Traspassos entre departaments",
   "department_transfer.not_accepted_changed":
@@ -80,8 +68,6 @@ export const valencianScheduleAndTransfers = {
   "department_transfer.cannot_receive": "{department} no pot acceptar esta comanda.",
   "schedule.absences_failed": "No s’han pogut carregar les teues absències",
   "schedule.swaps_title": "Els meus canvis de torn",
-  "schedule.cover_title": "Oferix un torn a un company o companya",
-  "schedule.cover_colleague": "Oferix a",
   "schedule.absences_title": "Les meues absències",
   "department_transfer.local_copy_message":
     "{order} va passar a {department} abans d’enviar estos canvis.",
@@ -99,18 +85,7 @@ export const galicianScheduleAndTransfers = {
   "schedule.absences_failed": "Non se puideron cargar as túas ausencias",
   "schedule.shifts_title": "As miñas próximas quendas",
   "schedule.swaps_title": "Os meus cambios de quenda",
-  "schedule.cover_title": galicianScheduleWords.coverTitle,
-  "schedule.cover_shift": "Que quenda",
-  "schedule.cover_colleague": galicianScheduleWords.coverColleague,
-  "schedule.cover_submit": galicianScheduleWords.coverSubmit,
   "schedule.absences_title": "As miñas ausencias",
-  "schedule.absence_title": "Solicita unha ausencia",
-  "schedule.absence_kind": "Tipo",
-  "schedule.invalid_date": "Introduce unha data válida.",
-  "schedule.absence_from": "Desde",
-  "schedule.absence_to": "Ata",
-  "schedule.absence_note": "Nota (opcional)",
-  "schedule.absence_submit": "Solicita unha ausencia",
 
   "department_transfer.title": "Traspasos entre departamentos",
   "department_transfer.not_accepted_changed": "Non aceptado: outra persoa cambiou este pedido.",

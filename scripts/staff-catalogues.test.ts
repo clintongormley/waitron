@@ -4541,13 +4541,24 @@ it("uses the same Galician Hours wording in Dashboard and Workforce for shared l
   }
 });
 
-it.each(["cover_title", "cover_colleague", "cover_submit"] as const)(
-  "shares the Galician and Basque My schedule wording for %s",
-  (key) => {
-    expect(dashboardText(`myschedule.${key}`, "eu-ES")).toBe(tillText(`schedule.${key}`, "eu-ES"));
-    expect(dashboardText(`myschedule.${key}`, "gl-ES")).toBe(tillText(`schedule.${key}`, "gl-ES"));
-  },
-);
+it.each([
+  ["ca-ES", "Ofereix un torn a algú de l’equip", "Ofereix a", "Demana un canvi"],
+  ["ca-ES-valencia", "Oferix un torn a algú de l’equip", "Oferix a", "Demana un canvi"],
+  ["gl-ES", "Ofrece unha quenda a alguén do equipo", "Ofrece a", "Pide un cambio"],
+  ["eu-ES", "Eskaini txanda bat lankide bati", "Nori eskaini", "Eskatu ordezkoa"],
+])("keeps the shared My schedule request forms' wording in %s", (locale, title, to, submit) => {
+  expect(hoursText(locale, "schedule.cover_title")).toBe(title);
+  expect(hoursText(locale, "schedule.cover_colleague")).toBe(to);
+  expect(hoursText(locale, "schedule.cover_submit")).toBe(submit);
+});
+
+it.each([
+  ["ca-ES", "Introdueix una data vàlida."],
+  ["ca-ES-valencia", "Introduïx una data vàlida."],
+  ["eu-ES", "Idatzi baliozko data bat."],
+])("keeps the invalid date's wording in %s", (locale, date) => {
+  expect(hoursText(locale, "attendance.date_required")).toBe(date);
+});
 
 it("omits the retired drawer permission and its refusals in every language", () => {
   for (const words of Object.values(dashboardCatalogues)) {
