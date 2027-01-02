@@ -2262,7 +2262,7 @@ send or remove any unsent items first. **To pay** shows the amount at the top of
 screen to the guest. The guest taps **Done** to go on to Pay, or **No tip** if offered a tip.
 With tips on and a card method available, **Leave a tip?** shows the venue's
 [suggested tips](modules.md#payment-settings) above **No tip**.
-With **Straight away**, the percentages appear without the question. The guest taps a rate to return to Pay,
+With **Straight away**, the percentages are there from the start. The guest taps a rate to return to Pay,
 which shows the bill and the tip. With **Other amount**, the guest enters the total, including the tip,
 and taps **Done**. **Back** from **Other amount** keeps
 the typed total.
@@ -2533,8 +2533,8 @@ If a guest wants to pay for their own dishes, they press **Pay** on their phone.
 something still to pay. **Choose dishes** starts with nothing ticked. Check the amount on
 **Continue** together.
 
-If guests see **Leave a tip?** above **Pay** on their phone, they can press it to see the suggested
-tips or press **Pay** straight away to pay without a tip.
+With **Ask first**, guests press **Leave a tip?** above **Pay** on their phone to see the suggested tips.
+With **Straight away**, the tips are already there. Guests who choose nothing pay no tip.
 
 To share what’s left equally, a guest presses **Split equally** on their phone and chooses how many
 people and what tip to leave. Anyone at the table who then presses **Split equally** sees their

@@ -363,6 +363,7 @@ export class TillGuestBill extends LitElement {
     this.#headingFocus = false;
     if (
       changed.has("expanded") &&
+      !this.showTipsImmediately &&
       !this.share?.opens &&
       !this.share?.changes &&
       this.expanded &&

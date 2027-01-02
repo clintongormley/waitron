@@ -2359,7 +2359,7 @@ cuenta. Gira la pantalla hacia el cliente. Para pasar a Cobrar, el cliente toca 
 o **Sin propina** si se le ofrece dejar propina.
 Si están activadas las propinas y puedes cobrar con tarjeta, **¿Dejar propina?** muestra las
 [propinas sugeridas](modules.md#payment-settings) del local encima de **Sin propina**.
-Con **Directamente**, los porcentajes aparecen sin la pregunta. El cliente toca un
+Con **Directamente**, los porcentajes se ven desde el principio. El cliente toca un
 porcentaje para volver a Cobrar, donde ves la cuenta y la propina. Con **Otro importe**, escribe el
 total con la propina incluida y pulsa **Listo**. **Volver** desde
 **Otro importe** conserva el total escrito. La propina se cobra con el pago con tarjeta que
@@ -2643,8 +2643,8 @@ Si un cliente quiere pagar sus platos, dile que pulse **Pagar** en su móvil. **
 marca los platos pedidos desde ese móvil y solo aparece si queda alguno por pagar.
 Con **Elegir platos** empieza sin ninguno marcado. Comprueba con el cliente el importe de **Continuar**.
 
-Si el cliente ve **¿Quieres dejar propina?** encima de **Pagar** en el móvil, puede pulsar la pregunta
-para ver las propinas sugeridas o pulsar **Pagar** directamente para pagar sin propina.
+Con **Preguntar antes**, el cliente pulsa **¿Quieres dejar propina?** encima de **Pagar** en el móvil
+para ver las propinas sugeridas. Con **Directamente**, ya están a la vista. Si no elige ninguna, paga sin propina.
 
 Para repartir a partes iguales lo que queda, un cliente pulsa **Dividir a partes iguales** en su
 móvil y elige cuántas personas son y qué propina dejar. Quien pulse después

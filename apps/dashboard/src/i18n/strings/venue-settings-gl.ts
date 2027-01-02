@@ -143,8 +143,8 @@ export const galicianVenueSettings = {
   "venue_settings.no_clock_in": "Aínda non fichou ninguén.",
   "venue_settings.tips_label": "Ofrece propinas antes de pagar",
   "venue_settings.tip_rates_label": "Propinas suxeridas",
-  "venue_settings.show_tips": "Mostrar as propinas suxeridas",
-  "venue_settings.tips_ask": "Preguntar antes",
+  "venue_settings.show_tips": "Amosa as propinas suxeridas",
+  "venue_settings.tips_ask": "Pregunta antes",
   "venue_settings.tips_now": "Directamente",
   "venue_settings.tip_rate": "Propina suxerida {number}",
   "venue_settings.tip_rate_invalid":

@@ -2410,7 +2410,7 @@ Nunha mesa coa conta enteira sen pagar, estea impresa ou non, **Cobra** amósall
 conta ao cliente. Vira a pantalla cara a el. Para pasar a Cobra, o cliente toca **Feito** (**Sen propina** se se ofrecen propinas). Se están activadas as propinas
 e hai un medio de pagamento con tarxeta dispoñible, **Deixar propina?** amosa as
 [propinas que suxire o local](modules.md#payment-settings) enriba de **Sen propina**.
-Con **Directamente**, as porcentaxes aparecen sen a pregunta. O cliente toca unha
+Con **Directamente**, as porcentaxes vense desde o principio. O cliente toca unha
 porcentaxe para volver a Cobra, onde se ven a conta e a propina. Con **Outro importe**, introduce
 o total coa propina incluída e toca **Feito**. **Volver** desde **Outro importe** conserva o total
 introducido.
@@ -2721,8 +2721,8 @@ marca os pratos pedidos desde ese móbil e só aparece se queda algún por pagar
 Con **Escoller pratos** comeza sen ningún prato marcado. Comproba co cliente
 o importe de **Continuar**.
 
-Se o cliente ve **Queres deixar propina?** enriba de **Pagar** no móbil, pode premer a pregunta
-para ver as propinas suxeridas ou premer **Pagar** directamente para pagar sen propina.
+Con **Pregunta antes**, o cliente preme **Queres deixar propina?** enriba de **Pagar** no móbil
+para ver as propinas suxeridas. Con **Directamente**, xa están á vista. Se non escolle ningunha, paga sen propina.
 
 Para repartir a partes iguais o que queda, un cliente preme **Divide en partes iguais** no seu móbil
 e escolle cantas persoas son e que propina deixar. Quen prema despois **Divide en partes iguais** na

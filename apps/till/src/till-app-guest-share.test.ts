@@ -175,6 +175,7 @@ describe("each guest's tip on their own share of a bill split equally", () => {
     await tap(el, "[data-guest-done]");
     await split(el, 3);
     await guestAsked(el, 1, 3);
+    expect(share(el)!.shadowRoot!.activeElement).toBe(inGuest(el, "#guest-bill-heading"));
     check();
     await tap(el, "[data-guest-done]");
     await expect.poll(() => amount(el)).toBe(money("24.44"));
