@@ -228,8 +228,7 @@ export class BillPayEntry {
       this.opts.tipByCard(),
       actions,
       share,
-      this.pay.tipRates,
-      this.pay.showTipsImmediately,
+      this.pay,
       this.pay.panelInset > 0,
     );
   }
