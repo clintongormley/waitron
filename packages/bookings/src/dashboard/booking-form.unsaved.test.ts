@@ -67,7 +67,9 @@ async function mount(
         if (path === "/management-api/bookings") return { id: "created-one" } as T;
         return undefined as T;
       }
-      if (path.endsWith("/pauses") || path.endsWith("/requests")) return [] as T;
+      if (path.endsWith("/requests"))
+        return (options.bookings ?? []).filter((b) => b.status === "requested") as T;
+      if (path.endsWith("/pauses")) return [] as T;
       if (path.includes("bookings")) {
         if (++reads > 1 && options.refreshFails) throw { code: "connection.failed" };
         return (options.bookings ?? [
@@ -612,4 +614,36 @@ it("refuses a close asked for in the moment the booking starts saving", async ()
   await form.updateComplete;
   expect(form.open).toBe(true);
   expect(native(form).open).toBe(true);
+});
+
+it("asks before discarding a guest message on Escape", async () => {
+  const { screen, writes } = await mount({
+    bookings: [
+      booked,
+      {
+        ...booked,
+        id: "waiting",
+        status: "requested",
+        businessDay: booked.bookingDate,
+        diary: { department: "Room", timeZone: "UTC", period: null },
+        email: "lee@example.org",
+        createdAt: new Date().toISOString(),
+        asks: "notice",
+      } as Booking,
+    ],
+  });
+  screen.shadowRoot!.querySelector<HTMLElement>("[data-test=request-decline]")!.click();
+  await screen.updateComplete;
+  const modal = screen.shadowRoot!.querySelector("wt-modal")!;
+  await modal.updateComplete;
+  const field = modal.querySelector("wt-textarea")!;
+  field.value = "Try tomorrow";
+  field.dispatchEvent(new CustomEvent("wt-change", { detail: { value: field.value } }));
+  await userEvent.keyboard("{Escape}");
+  await choose("keep");
+  expect(field.value).toBe("Try tomorrow");
+  await userEvent.keyboard("{Escape}");
+  await choose("discard");
+  expect(writes).toEqual([]);
+  expect(unload()).toBe(false);
 });

@@ -3311,3 +3311,16 @@ describe("Bookings by table", () => {
     expect(timeline()!.textContent).toContain("Bench");
   });
 });
+
+it("refreshes the waiting cards for a booking but not a printer change", async () => {
+  const liveData = new LiveData();
+  const listRequests = vi.fn().mockResolvedValue([]);
+  const api = Object.assign(stubApi({ listRequests }), { liveData });
+  const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
+  await flush(el);
+  liveData.invalidate([{ type: "print_jobs" }]);
+  await liveData.settled(["bookings:requests"]);
+  expect(listRequests).toHaveBeenCalledTimes(1);
+  liveData.invalidate([{ type: "bookings" }]);
+  await expect.poll(() => listRequests.mock.calls.length).toBe(2);
+});

@@ -46,7 +46,7 @@ export const BOOKINGS_DASHBOARD: DashboardContribution & DashboardFurtherScreen 
         ? {
             key: "bookings:waiting-count",
             dependencies: QUERY_DEPENDENCIES.waitingCount.map((type) => ({ type })),
-            read: async () => (await api.background.listRequests()).length,
+            read: async () => ({ count: (await api.background.listRequests()).length }),
           }
         : undefined,
       render: () =>

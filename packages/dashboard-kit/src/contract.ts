@@ -132,7 +132,7 @@ export interface DashboardCalendarPainter {
 
 /** A mounted screen instance: the app calls render() to paint it. */
 export interface DashboardScreenHandle {
-  navCount?: ResourceQuery<number>;
+  navCount?: ResourceQuery<{ count: number }>;
   render(readOnly?: boolean): TemplateResult;
   /** Scopes this navigation may release; undefined protects every scope. */
   navigationScopes?(destination: URL): readonly object[] | undefined;

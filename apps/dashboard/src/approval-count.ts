@@ -1,12 +1,14 @@
 import { html, nothing, type ReactiveControllerHost } from "lit";
 import type { DashboardApi } from "./api/client.js";
-import { DashboardQueries } from "./api/query-controller.js";
+import { QueryController, type ResourceQuery } from "@waitron/dashboard-kit";
+import { dashboardQuery } from "./api/live-queries.js";
 import { diag } from "./diagnostics.js";
 import { codeOf } from "./i18n/codes.js";
 import { fill } from "./i18n/t.js";
 
-export class ApprovalCount {
-  readonly #queries: DashboardQueries;
+export class MenuCount {
+  readonly #queries: QueryController;
+  readonly #approvalQuery: () => ResourceQuery<{ count: number }>;
   #count = 0;
   #permitted = false;
   readonly #offline = () => this.#observe(false);
@@ -15,12 +17,20 @@ export class ApprovalCount {
   constructor(
     private readonly host: ReactiveControllerHost,
     api: () => DashboardApi,
+    private readonly bookings?: () => ResourceQuery<{ count: number }> | undefined,
   ) {
+    this.#approvalQuery = () => dashboardQuery(api().background ?? api(), "getApprovalCount", []);
     host.addController(this);
-    this.#queries = new DashboardQueries(host, api, (error) => {
-      this.#show(0);
-      diag.record("warn", "approvals.count_failed", { code: codeOf(error) });
-    });
+    this.#queries = new QueryController(
+      host,
+      () => api().liveData,
+      (error) => {
+        this.#show(0);
+        diag.record("warn", this.bookings ? "bookings.count_failed" : "approvals.count_failed", {
+          code: codeOf(error),
+        });
+      },
+    );
   }
 
   hostConnected(): void {
@@ -40,29 +50,27 @@ export class ApprovalCount {
   }
 
   watch(permitted: boolean, changedIdentity = false): void {
-    if (
-      permitted &&
-      this.#permitted &&
-      !changedIdentity &&
-      !this.#queries.failing("getApprovalCount")
-    )
-      return;
+    if (permitted && this.#permitted && !changedIdentity && !this.#queries.failing("count")) return;
     this.#permitted = permitted;
     this.#observe(permitted && navigator.onLine);
   }
 
   #observe(enabled: boolean): void {
-    this.#queries.release("getApprovalCount");
+    this.#queries.release("count");
     this.#show(0);
     if (!enabled) return;
+    const query = this.bookings ? this.bookings() : this.#approvalQuery();
+    if (!query) return;
     void this.#queries
-      .watch("getApprovalCount", [], ({ count }) => this.#show(count), { passive: true })
+      .watch("count", query, ({ count }) => this.#show(count))
       .catch(() => undefined);
   }
 
   label(show: boolean, label: string, fallback: string | typeof nothing = nothing) {
     return show && this.#count > 0
-      ? fill("nav.approval_count", { label, n: String(this.#count) })
+      ? this.bookings
+        ? label + " " + this.#count
+        : fill("nav.approval_count", { label, n: String(this.#count) })
       : fallback;
   }
 

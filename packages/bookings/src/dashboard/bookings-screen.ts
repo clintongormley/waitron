@@ -1,3 +1,4 @@
+import { DeclineDialog } from "@waitron/ui/src/decline-dialog.js";
 import { answerError, declineDialog } from "./decline-dialog.js";
 import { pairingRequestStyles } from "@waitron/ui/src/request-card.js";
 import { requestCards, requestList, type RequestCards } from "./request-list.js";
@@ -204,7 +205,12 @@ export class BookingsScreen extends LitElement {
       },
     );
   }
-  @state() private declining: RequestCards[number]["request"] | null = null;
+  readonly #decline = new DeclineDialog(
+    this,
+    () => t("action.cancel"),
+    () => t("booking.decline_confirm"),
+    200,
+  );
   @state() private replyError: string | null = null;
   async #answer(
     b: RequestCards[number]["request"],
@@ -215,14 +221,14 @@ export class BookingsScreen extends LitElement {
     this.answering = b.id;
     try {
       await this.api.answerRequest(b, action, message);
-      this.declining = null;
+      this.#decline.resolved();
       await Promise.all([this.#watchRequests(), this.#reload()]);
       this.#focusHeading({ preventScroll: true });
     } catch (error) {
       if (codeOf(error) === "booking.already_answered") {
-        this.declining = null;
+        this.#decline.resolved();
         await Promise.all([this.#watchRequests(), this.#reload()]);
-      }
+      } else if (this.#decline.refuse(answerError(error))) return;
       this.replyError = answerError(error);
     } finally {
       this.answering = null;
@@ -621,27 +627,14 @@ export class BookingsScreen extends LitElement {
         >
       </div>
       ${this.#pause.strips()}
-      ${
-        this.declining
-          ? declineDialog(
-              this.declining,
-              this.answering !== null,
-              this.replyError,
-              () => {
-                this.declining = null;
-                this.replyError = null;
-              },
-              (message) => void this.#answer(this.declining!, "decline", message),
-            )
-          : this.#listRefusal.render(this.replyError, t("action.close"))
-      }
+      ${this.#decline.render()}${this.#listRefusal.render(this.replyError, t("action.close"))}
       ${requestList(
         this.waiting,
         (date) => this.#selectDay(date),
         (b) => void this.#answer(b, "accept"),
         (b) => {
           this.#listRefusal.clear();
-          this.declining = b;
+          declineDialog(this.#decline, b, (message) => this.#answer(b, "decline", message));
         },
         this.answering,
         !!this.#layout.narrow,

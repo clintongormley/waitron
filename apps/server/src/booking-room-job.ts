@@ -26,6 +26,7 @@ export function registerBookingRoom(
   room: BookingRoom,
   isPrimary: () => boolean,
   log: Logger,
+  clockUnconfirmed?: () => boolean,
 ) {
   let pending = new Set<string>();
   let future = false;
@@ -77,6 +78,7 @@ export function registerBookingRoom(
     maxSleepMs: 60_000,
     backoff: { firstMs: 5000, maxMs: 60_000 },
     async pass({ now, signal }) {
+      if (clockUnconfirmed?.()) return { nextDueAt: null };
       const missed = await withTransaction(db, (tx) => missRequests(tx, now));
       for (const id of missed) {
         if (signal.aborted || !isPrimary()) break;

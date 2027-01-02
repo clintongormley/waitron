@@ -1431,6 +1431,7 @@ What each element sends, and what its code does not show at a glance:
   `day-only`, check the time with `isDayOnlyTime` first. `now` (`() => Date`) is for a screen whose
   clock is replaced. Pass `recent-label` (`recentLabel` from the Dashboard wrapper) for a translated
   phrase in the first minute of a past time. From one minute, the usual elapsed time takes over.
+- Create `DeclineDialog` from `@waitron/ui/src/decline-dialog.js` with the host, two functions for the Cancel and Decline labels and a character limit (500 by default). Render `dialog.render()` and call `ask(id, heading, description, label, send, details)` to open it. An empty label hides the field. Use the optional details for delivery information and `refuse(message)` to keep a failed submission open.
 - For waiting requests, use `requestCard` from `@waitron/ui/src/request-card.js` in a
   `pairing-requests` list with `pairingRequestStyles`. Supply `name`, `nameTestId`, optional
   `rowTestId` and the `details` and `actions` templates. Bookings puts the service count and

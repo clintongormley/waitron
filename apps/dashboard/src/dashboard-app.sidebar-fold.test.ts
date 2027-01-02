@@ -1308,6 +1308,15 @@ it("reads waiting bookings aloud on the phone menu and Bookings, updating until 
     const { el } = await mountWidget<DashboardApp>("dashboard-app", { api, request });
     const count = () => toggle(el)?.querySelector("wt-count-badge")?.count;
     await expect.poll(count).toBe(2);
+    const profile = vi.spyOn(api, "getMe");
+    document.dispatchEvent(new Event("visibilitychange"));
+    await expect.poll(() => profile.mock.calls.length).toBe(1);
+    await el.updateComplete;
+    expect(request).toHaveBeenCalledTimes(1);
+    window.dispatchEvent(new Event("offline"));
+    await expect.poll(count).toBeUndefined();
+    window.dispatchEvent(new Event("online"));
+    await expect.poll(count).toBe(2);
     expect(toggle(el).getAttribute("aria-label")).toContain("Bookings");
     expect(toggle(el).getAttribute("aria-label")).toContain("2");
     toggle(el).click();

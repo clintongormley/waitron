@@ -1,4 +1,4 @@
-const bookings = [
+const requests = [
   "bookings",
   "opening_hours",
   "menu_periods",
@@ -15,12 +15,16 @@ const bookings = [
   "booking_paint_days",
   "booking_paint_blocks",
   "dining_tables",
+  "outgoing_mail",
+] as const;
+
+const bookings = [
+  ...requests,
   "booking_advances",
   "bill_advances",
   "advance_outcomes",
   "sale_reissues",
   "refunds",
-  "outgoing_mail",
   "print_jobs",
   "settings.venue_printers",
   "printers",
@@ -28,6 +32,7 @@ const bookings = [
 
 export const QUERY_DEPENDENCIES = {
   bookings,
+  requests,
   waitingCount: ["bookings"],
   bookingsByTable: [
     ...bookings,
