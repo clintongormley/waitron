@@ -1,3 +1,11 @@
+export const EQUIPMENT_CAPABILITIES = {
+  receipt: "print-receipt",
+  payment_slip: "print-receipt",
+  cash_drawer: "open-cash-drawer",
+  invoice: "print-receipt",
+  card_terminal: "integrated-card-payment",
+} as const;
+
 /** How a device asked for an item: a scanned label, a pick from its list, or a manager's edit. */
 export type EquipmentVia = "scan" | "list" | "manage";
 

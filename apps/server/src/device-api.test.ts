@@ -3091,7 +3091,11 @@ describe("a device's current printers", () => {
   /** A till on a profile listing receipt [Counter, Bar] and slip [Portable, Bar], choosing the first of each. */
   async function listedTill(venue: Venue, app: Hono) {
     const [bar, counter, portable] = await seedNamedPrinters(["Bar", "Counter", "Portable"]);
-    const profileId = await seedProfile("pos");
+    const profileId = await seedProfile("pos", [
+      "print-receipt",
+      "open-cash-drawer",
+      "integrated-card-payment",
+    ]);
     await withTransaction(suite.db, (tx) =>
       setProfilePrinterLists(tx, profileId, {
         ...emptyPrinterLists(),

@@ -290,6 +290,7 @@ export {
   equipmentChanges,
   mayTakeOver,
   type EquipmentVia,
+  EQUIPMENT_CAPABILITIES,
   type EquipmentRoleState,
 } from "./equipment-takeover.js";
 export { tillProviderForReader, type TillReaderProvider } from "./till-card-provider.js";

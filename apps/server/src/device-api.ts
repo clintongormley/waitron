@@ -5,7 +5,7 @@ import { currentZoneDevice } from "./device-zones.js";
 import type { DeviceZoneSelectionInput } from "@waitron/module";
 import { Hono, type Context } from "hono";
 import { and, desc, eq, isNull } from "drizzle-orm";
-import { AppError } from "@waitron/shared";
+import { AppError, EQUIPMENT_CAPABILITIES } from "@waitron/shared";
 import {
   deviceNotDeleted,
   deviceProfiles,
@@ -33,6 +33,7 @@ import { readJsonBody } from "@waitron/server-kit";
 import { requireManagementSession } from "@waitron/server-kit";
 import {
   assertDeviceStillProven,
+  toDeviceBinding,
   assertProfileAction,
   DEVICE_CLOCK_HEADER,
   deviceProfileJoin,
@@ -431,7 +432,9 @@ export function mountDeviceApi(root: Hono, deps: DeviceApiDeps, log: Logger): vo
       const { device } = session;
       const choice = parseEquipmentChoice(await readJsonBody<Record<string, unknown>>(c));
       const equipment = await withTransaction(deps.db, async (tx) => {
-        await requireSignedInDevice(tx, session);
+        const current = await requireSignedInDevice(tx, session);
+        const role = choice.role ?? (choice.kind === "reader" ? "card_terminal" : "receipt");
+        assertProfileAction(toDeviceBinding(current.id, current), EQUIPMENT_CAPABILITIES[role]);
         await selectDeviceEquipment(tx, { deviceId: device.deviceId, ...choice });
         return {
           deviceId: device.deviceId,

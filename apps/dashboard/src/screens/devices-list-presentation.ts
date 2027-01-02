@@ -1,4 +1,4 @@
-import { formatPercent } from "@waitron/shared";
+import { EQUIPMENT_CAPABILITIES, formatPercent } from "@waitron/shared";
 import { conjunctionList } from "@waitron/shared/src/list.js";
 import { isDayOnlyTime, type DataTableColumn } from "@waitron/ui";
 import {
@@ -48,14 +48,6 @@ const EQUIPMENT_COLUMNS = [
   { key: "invoice", role: "invoice", label: "devices.invoice_printer_now" },
   { key: "reader", role: "card_terminal", label: "devices.default_reader" },
 ] as const satisfies readonly { key: string; role: EquipmentRole; label: StringKey }[];
-
-export const EQUIPMENT_CAPABILITIES = {
-  receipt: "print-receipt",
-  payment_slip: "print-receipt",
-  cash_drawer: "open-cash-drawer",
-  invoice: "print-receipt",
-  card_terminal: "integrated-card-payment",
-} as const satisfies Record<EquipmentRole, string>;
 
 export function noneFor(role: EquipmentRole): string {
   const printer = role === "receipt" || role === "payment_slip" || role === "invoice";
