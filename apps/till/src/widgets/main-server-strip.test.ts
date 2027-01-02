@@ -84,6 +84,8 @@ it("offers Try again, dispatching try-now, only while no box answers and it is a
   const tryNow = () =>
     el.shadowRoot!.querySelector<HTMLElement & LitElement>("wt-button[data-try-now]");
   expect(tryNow()).toBeNull();
+  await pageAt(390, 844);
+  setLocale("es");
   el.showTryNow = true;
   await el.updateComplete;
   expect(tryNow()!.textContent!.trim()).toBe(t("server.try_again"));
@@ -91,6 +93,8 @@ it("offers Try again, dispatching try-now, only while no box answers and it is a
   document.addEventListener("try-now", pressed);
   try {
     await tryNow()!.updateComplete;
+    const title = el.shadowRoot!.querySelector("#outage-heading")!.getBoundingClientRect();
+    expect(tryNow()!.getBoundingClientRect().top).toBeLessThan(title.bottom);
     tryNow()!.shadowRoot!.querySelector("button")!.click();
     expect(pressed).toHaveBeenCalledTimes(1);
     expect(pressed.mock.calls[0]![0].composed).toBe(true);
@@ -399,12 +403,17 @@ it.each([
   ["the main box answered the Cloud check", { showCloud: true, cloudRefused: true }],
   ["no box answers on the full-screen form", { noBoxAnswering: true, panel: true }],
 ] as const)("keeps the red strip with no icon while %s", async (_case, props) => {
+  await pageAt(1280, 844);
   const { el } = await mountWidget<TillMainServerStrip>("till-main-server-strip", props);
   const strip = el.shadowRoot!.querySelector<HTMLElement>("[data-main-server-strip]")!;
   expect(getComputedStyle(strip).backgroundColor).toBe(
     tokenColour(el.shadowRoot!, "--wt-color-danger"),
   );
   expect(strip.querySelector("[data-danger-icon]")).toBeNull();
+  if (el.showCloud) {
+    const cloud = strip.querySelector("[data-start-in-cloud]")!.getBoundingClientRect();
+    expect(strip.getBoundingClientRect().right - cloud.right).toBeCloseTo(12, 0);
+  }
 });
 
 it("keeps the lone cloud action below the outage words on the phone", async () => {

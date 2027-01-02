@@ -50,6 +50,7 @@ export class TillMainServerStrip extends LitElement {
         background: var(--wt-color-danger);
         color: var(--wt-color-on-danger);
       }
+      .strip > .with-button-row,
       .words {
         flex: 1 1 auto;
       }
@@ -105,6 +106,13 @@ export class TillMainServerStrip extends LitElement {
         font-size: var(--wt-font-size-md);
       }
       ${dangerPanelStyles(".strip[data-danger-panel]")}
+      .words:has(+ .button-row > [data-try-now]:only-child) {
+        flex-basis: min-content;
+        overflow-wrap: break-word;
+      }
+      .words:has(+ .button-row > [data-try-now]:only-child) .heading {
+        text-wrap: balance;
+      }
       .button-row > [data-try-now]:only-child {
         margin-inline-start: auto;
       }
