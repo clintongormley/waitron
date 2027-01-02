@@ -45,8 +45,6 @@ export type { ShiftWork } from "@waitron/workforce/contract-hours";
 export {
   attendanceDaySuffix,
   formatScheduledShift,
-  shiftWorkLines,
-  hasFutureSwapShifts,
   shortAttendanceLabel,
   storedAttendanceTime,
 } from "@waitron/workforce/hours-time";
