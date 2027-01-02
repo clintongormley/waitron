@@ -335,10 +335,13 @@ it("goes on by itself after Try again, but not while somebody types", async () =
   await titled(words.diskFull);
   serve(startOf({ reports: { acceptedFor: async () => true } }));
   await titled(words.heading);
-  serve(waitingForClock);
   for (const held of ["<input type=password>", "<wt-input>", RESETTING]) {
-    await page.locator("main").evaluate((el, html) => (el.innerHTML = html), held);
-    await page.locator("main > *").evaluate((el) => Object.assign(el, { value: "typed" }));
+    // Drawn and filled in one step: the page can leave while a field is empty.
+    await page.locator("main").evaluate((el, html) => {
+      el.innerHTML = html;
+      Object.assign(el.firstElementChild!, { value: "typed" });
+    }, held);
+    serve(waitingForClock);
     await page.waitForRequest("**/report-sent*");
     await page.waitForRequest("**/report-sent*");
     expect(await page.title(), held).toBe(words.heading);
