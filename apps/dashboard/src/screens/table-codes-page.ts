@@ -5,6 +5,7 @@ import { repeat } from "lit/directives/repeat.js";
 import { keyed } from "lit/directives/keyed.js";
 import {
   baseStyles,
+  buttonRowStyles,
   fieldFeedbackStyles,
   FormFeedback,
   EMPTY_REQUIRED,
@@ -99,6 +100,7 @@ const needsCloud = (address: TableCodesAddress) =>
 export class TableCodesPage extends LitElement {
   static override styles = [
     baseStyles,
+    buttonRowStyles,
     fieldFeedbackStyles,
     switchHintStyles,
     FirstListRead.styles,
@@ -143,8 +145,7 @@ export class TableCodesPage extends LitElement {
         font-size: var(--wt-font-size-sm);
         text-transform: uppercase;
       }
-      .to-print,
-      .buttons {
+      .to-print {
         display: flex;
         flex-wrap: wrap;
         align-items: center;

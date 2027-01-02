@@ -544,6 +544,10 @@ describe("setup-done-screen", () => {
     expect(q(el, "[data-test=clock-device]")?.textContent).toBe(DEVICE_LABEL);
     expect(q(el, "[data-test=clock-confirm]")?.textContent?.trim()).toBe("Confirm the time");
     expect(q(el, "[data-test=clock-this-device]")?.textContent?.trim()).toBe("This device");
+    const confirm = q(el, "[data-test=clock-confirm]")!;
+    expect(confirm.getBoundingClientRect().right).toBe(
+      confirm.parentElement!.getBoundingClientRect().right,
+    );
     expect(clock.sent.map((call) => call.route)).toEqual(["challenge", "compare"]);
     expect(clock.sent.every((call) => call.body.key === "node-key-secret")).toBe(true);
     expect(clock.sent[1]!.body.challengeId).toBe("challenge-1");

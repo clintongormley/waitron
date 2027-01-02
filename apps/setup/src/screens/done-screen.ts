@@ -565,21 +565,20 @@ export class SetupDoneScreen extends LitElement {
       <wt-form-actions .error=${refusal ? t(this.clockNote!) : ""}>
         <wt-button
           slot="start"
-          data-test="clock-confirm"
-          variant="primary"
-          ?disabled=${this.clockTimes === undefined}
-          ?loading=${this.clockPress === "confirm"}
-          @click=${() => void this.#press("confirm")}
-          >${t("done.clock.confirm")}</wt-button
-        >
-        <wt-button
-          slot="start"
           data-test="clock-this-device"
           variant="secondary"
           ?disabled=${this.clockTimes === undefined}
           ?loading=${this.clockPress === "set"}
           @click=${() => void this.#press("set")}
           >${t("done.clock.this_device")}</wt-button
+        >
+        <wt-button
+          data-test="clock-confirm"
+          variant="primary"
+          ?disabled=${this.clockTimes === undefined}
+          ?loading=${this.clockPress === "confirm"}
+          @click=${() => void this.#press("confirm")}
+          >${t("done.clock.confirm")}</wt-button
         >
       </wt-form-actions>
     </section>`;

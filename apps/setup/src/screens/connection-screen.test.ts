@@ -57,7 +57,8 @@ describe("setup-connection-screen", () => {
     expect(install.getAttribute("slot")).toBe("start");
     expect(install.getAttribute("variant")).toBe("secondary");
     expect(next.parentElement).toBe(actions);
-    expect(next.getAttribute("slot")).toBe("start");
+    expect(next.slot).toBe("");
+    expect(next.getBoundingClientRect().right).toBe(actions.getBoundingClientRect().right);
     expect(actions.lastElementChild).toBe(next);
     expect(next.getAttribute("variant")).toBe("primary");
     expect(q(el, "[data-test=otherwise]")).toBeNull();

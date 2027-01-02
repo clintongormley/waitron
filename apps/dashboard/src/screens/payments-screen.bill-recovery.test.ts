@@ -280,6 +280,11 @@ describe("bill payment recovery on the Payments screen", () => {
     const el = await mount(api);
     expect(q(el, "[data-test=check-bill-payment-bp-1]")).not.toBeNull();
     expect(q(el, "[data-test=attest-bill-payment-bp-1]")).not.toBeNull();
+    el.style.width = "390px";
+    const attest = q(el, "[data-test=attest-bill-payment-bp-1]")!;
+    expect(attest.getBoundingClientRect().right).toBe(
+      attest.closest("li")!.querySelector(".stuck-body")!.getBoundingClientRect().right,
+    );
     await vi.waitFor(() => expect(shapes(el)).not.toBeNull());
     expect(
       q(el, "[data-test=bill-recovery]")!.compareDocumentPosition(shapes(el)!) &
