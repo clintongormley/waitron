@@ -1464,9 +1464,18 @@ export class DevicesScreen extends LitElement {
       const printer = pool.find((p) => p.id === id);
       return printer === undefined ? [] : [printer];
     });
+    const saved =
+      this.editForm.profileId === this.editing?.deviceProfileId
+        ? this.editing?.equipment.find(
+            (entry) => entry.role === role.role && entry.selection === "default",
+          )
+        : undefined;
     const fallback = pool.find((p) => p.id === profile?.[role.defaultKey]);
-    const followed =
-      fallback === undefined || this.#printerBusy(fallback, drawer) ? undefined : fallback;
+    const followed = saved
+      ? pool.find((p) => p.id === saved.resolved?.id)
+      : fallback && !this.#printerBusy(fallback, drawer)
+        ? fallback
+        : undefined;
     const inheritance =
       profile !== undefined || this.editForm.profileId === ""
         ? [

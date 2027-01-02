@@ -876,6 +876,82 @@ describe("which printer each of a device's roles resolves to", () => {
     });
   });
 
+  describe("a free belt printer on Inherit", () => {
+    function save(id: string, receipt: string, slip: string = receipt) {
+      return inTx((tx) =>
+        setProfilePrinterLists(
+          tx,
+          id,
+          lists({
+            receiptPrinterIds: [receipt, f2],
+            receiptPrinterDefaultId: receipt,
+            paymentSlipPrinterIds: [slip],
+            paymentSlipPrinterDefaultId: slip,
+          }),
+        ),
+      );
+    }
+
+    async function otherPhone() {
+      const [other] = await seedDeviceProfiles(suite.db, {
+        name: "Patio",
+        formFactor: "pos",
+        capabilities: [],
+      });
+      return seedDevice(suite.db, { label: "Patio phone", profileId: other!.id });
+    }
+
+    it.each(["default", "portable"])(
+      "counts a phone once across roles and ignores inactive phones on a %s change",
+      async (change) => {
+        await suite.db.update(devices).set({ active: false }).where(eq(devices.id, b));
+        const printer = change === "portable" ? f1 : p1;
+        await save(profile, printer);
+        if (change === "portable") {
+          await choose(a, "receipt", { id: f1 });
+          await choose(a, "payment_slip", { id: f1 });
+          await inTx((tx) => setPrinterPortable(tx, f1, true));
+        }
+        expect(await columns(a)).toMatchObject({ receipt: null, slip: null });
+        expect(await holders()).toEqual([[printer, a]]);
+        expect(await resolve(a, "receipt")).toBe(printer);
+        expect(await resolve(a, "payment_slip")).toBe(printer);
+      },
+    );
+
+    it.each(["default", "portable"])(
+      "leaves the printer free across two profiles on a %s change",
+      async (change) => {
+        const other = await otherPhone();
+        const printer = change === "portable" ? f1 : p1;
+        await save(profile, printer);
+        await save(other.profileId, printer);
+        if (change === "portable") await inTx((tx) => setPrinterPortable(tx, f1, true));
+        expect(await holders()).toEqual([]);
+        expect(await resolve(other.deviceId, "receipt")).toBeNull();
+      },
+    );
+
+    it("prefers the previous holder following the changed role, keeping the other role", async () => {
+      const next = await seedPrinter("Next", { portable: true });
+      await save(profile, p1);
+      await choose(b, "receipt", "default");
+      await save(profile, next, p1);
+      expect(await resolve(b, "receipt")).toBe(next);
+      expect(await resolve(b, "payment_slip")).toBe(p1);
+      expect(await resolve(a, "receipt")).toBeNull();
+    });
+
+    it("never takes a new default from a phone on another profile", async () => {
+      const other = await otherPhone();
+      await save(other.profileId, p1);
+      await choose(other.deviceId, "receipt", "default");
+      await suite.db.update(devices).set({ active: false }).where(eq(devices.id, b));
+      await save(profile, p1);
+      expect(await holders()).toEqual([[p1, other.deviceId]]);
+    });
+  });
+
   it("marking a printer portable clears every device's receipt/slip choice of it", async () => {
     await inTx((tx) =>
       setProfilePrinterLists(

@@ -97,6 +97,8 @@ inventados. Está no idioma dos tíckets do local e indica que é unha proba e n
 Nunha impresora A4, usa **Edita** para cambiarlle o nome ou **Imprime unha páxina de proba**
 para comprobala. Se falla a solicitude, verás o motivo por riba dos botóns nos detalles da impresora.
 
+Cando marcas unha impresora como portátil, asígnase ao único dispositivo activo que a herda para tíckets ou xustificantes de pagamento. Se a herdan varios dispositivos, escóllea no que queiras usar.
+
 Para eliminala, escolle **Elimina** no menú da fila. Comproba de onde se retirará a impresora
 e se se deterá algún traballo de impresión pendente. Para volver usala, escolle
 **Engade unha impresora**, logo **Engade** ao seu carón e outra vez **Engade**.

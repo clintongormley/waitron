@@ -95,6 +95,8 @@ impresora y si se interrumpirá algún trabajo de impresión pendiente. Para vol
 usarla, elige **Añadir impresora**, después **Añadir** junto a ella y otra vez **Añadir**.
 Conserva su nombre y ajustes guardados. Vuelve a asignar sus dispositivos y perfiles de dispositivo.
 
+Al marcar una impresora como portátil, se asigna al único dispositivo activo que la hereda para recibos o justificantes de pago. Si varios dispositivos la heredan, elígela en el que quieras usar.
+
 En **Dispositivos**, haz clic en la fila del dispositivo para editarlo. Elige **Heredar** para
 seguir la configuración del perfil o elige un elemento para fijarlo en este dispositivo. En el
 móvil, cada fila indica las impresoras que usa el dispositivo. En la tabla ancha, una celda vacía

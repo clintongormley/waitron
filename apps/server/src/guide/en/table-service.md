@@ -2119,9 +2119,7 @@ Open **More**, then **This device** and **Hardware**. In each available list, ch
 you want this device to use, or **Inherit** to follow its profile's choice. Select **Save** to
 apply what you chose in the lists.
 
-If the profile's card reader says **Free to choose**, select **Inherit** on the device
-that will take payments with it, then select **Save**. If another device holds it, **Hardware** shows
-which one.
+If the profile’s card reader or portable printer says **Free to choose**, select **Inherit** on the device you want to use, then **Save**. If another device holds it, **Hardware** shows which one.
 
 Where **Scan** is offered for a receipt printer, payment slip printer or card reader, use its
 Waitron sticker instead of the list. Check the sticker before scanning because your device starts

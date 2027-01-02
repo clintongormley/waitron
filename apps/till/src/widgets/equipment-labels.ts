@@ -55,27 +55,17 @@ export function noneFor(role: EquipmentRole): string {
   return t(printer ? "equipment.none_printer" : "equipment.none");
 }
 
-/** The printer Inherit names; the resolved printer carries no paper, so it is found by id. */
-function followed(equipment: RoleEquipment): EquipmentItem | null | undefined {
-  if (equipment.selection !== "default") return equipment.default;
-  const id = equipment.resolved?.id;
-  return [equipment.default, ...equipment.choices].find((item) => item?.id === id);
-}
-
 export function inheritEquipmentOption(equipment: RoleEquipment): ComboboxOption {
   const item = equipment.default;
-  // An unclaimed reader still names the reader staff can claim through Inherit.
   const name =
-    equipment.selection === "default" && equipment.role !== "card_terminal"
+    equipment.selection === "default" && !item?.portable
       ? equipment.resolved?.name
       : item?.heldBy
         ? undefined
         : item?.name;
   const valueLabel = name ?? noneFor(equipment.role);
   const trailing =
-    name === undefined || equipment.role === "card_terminal"
-      ? ""
-      : printerTrailing(followed(equipment));
+    name === undefined || equipment.role === "card_terminal" ? "" : printerTrailing(item);
   return {
     value: "",
     inherited: true,

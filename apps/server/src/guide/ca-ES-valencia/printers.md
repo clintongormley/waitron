@@ -94,6 +94,8 @@ l’adreça i escriure el número de port. Activa **És portàtil?** per triar q
 imprimirà quan algú l’arreplegue. Tria **Calibra la impressora** per mesurar el paper
 o provar el calaix.
 
+Quan marques una impressora com a portàtil, s’assigna a l’únic dispositiu actiu que l’hereta per a tiquets o justificants de pagament. Si l’hereten diversos dispositius, tria-la en el que vulgues usar.
+
 Al menú de la fila, **Imprimix una pàgina de prova** imprimix un tiquet de mostra
 amb la capçalera del local i amb un nom d’empresa i un número fiscal ficticis.
 Ix en l’idioma dels tiquets del local i indica que és una prova i que no és una factura.

@@ -2203,9 +2203,7 @@ Abre **Más**, **Este dispositivo** y **Hardware**. En cada lista disponible,
 elige el hardware que quieres usar en este dispositivo, o **Heredar** para seguir la elección de su
 perfil. Pulsa **Guardar** para aplicar lo que has elegido en las listas.
 
-Si el lector del perfil indica **Disponible para elegir**, selecciona **Heredar**
-en el dispositivo con el que vas a cobrar y pulsa **Guardar**. Si otro dispositivo tiene el lector,
-en **Hardware** verás cuál es.
+Si el lector o la impresora portátil del perfil indica **Disponible para elegir**, selecciona **Heredar** en el dispositivo que quieras usar y pulsa **Guardar**. Si otro dispositivo lo tiene, en **Hardware** verás cuál es.
 
 Cuando aparezca **Escanear** para una impresora de tickets, una impresora de justificantes de pago
 o un lector de tarjetas, usa su pegatina de Waitron en lugar de la lista. Comprueba qué hardware

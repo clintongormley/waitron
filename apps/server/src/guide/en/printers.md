@@ -88,6 +88,8 @@ To remove it, choose **Delete** in its row menu. Check where the printer will be
 whether any pending print jobs will stop. To use it again, choose **Add a printer**, then **Add** beside it and **Add** again. It keeps its saved
 name and settings. Assign its devices and device profiles again.
 
+When you make a printer portable, it goes to the only active device that inherits it for receipts or payment slips. If several devices inherit it, choose it on the device you want to use.
+
 In **Devices**, click the device's row to edit it.
 Choose **Inherit** to follow the profile's equipment, or choose a named item to set it on this
 device. On a phone, the device row lists the printers it uses. In the wide table, a blank equipment

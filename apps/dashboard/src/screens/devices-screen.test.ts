@@ -3658,6 +3658,27 @@ describe("the Edit dialog", () => {
       });
     }
 
+    it("shows no inherited slip printer when the free default is not assigned to this device", async () => {
+      const slip: RoleEquipment = {
+        role: "payment_slip",
+        selection: "default",
+        chosenId: null,
+        resolved: null,
+      };
+      const el = await openEdit(
+        equipmentApi({
+          listDevices: vi.fn().mockResolvedValue([{ ...onDefault, equipment: [slip] }, kitchen]),
+          listPrinters: vi
+            .fn()
+            .mockResolvedValue([editPrinters[0], { ...portableTerraza, holder: null }]),
+        }),
+      );
+      expect(field(el, "edit-slip-printer").options).toEqual([
+        inheritOption(printerNone()),
+        { value: "pr2", label: "Terrace", trailing: "80 mm" },
+      ]);
+    });
+
     it("marks an inherited printer while showing the same explicit printer without a mark", async () => {
       await wideDeviceTable();
       const inherited: RoleEquipment = {
