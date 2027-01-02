@@ -190,29 +190,38 @@ there; the list at the top of its Patterns says which file holds which. Who deci
   decision). States with no picture, for all three entries: "States that are not drawn" in
   `design.md` beside the folder, except "Needs a type" and "Choose a department", which are not built,
   because no old data is converted (the spec's note, 30 Dec 2026).
-- **Bookings (the list, Tables and the window to add and edit are built; requests and pausing are not, A1013):** `mockups/2026-12-29-online-booking/pictures/` `10-diary-*` (by sitting),
+- **Bookings (the list, Tables, the booking's window and pausing are built; requests are not, A1013):** `mockups/2026-12-29-online-booking/pictures/` `10-diary-*` (by sitting),
   `17-diary-any-time-*` (by period), `11-diary-tables-1280` (Tables, wide screens only),
   `12-edit-booking-*`, `13-table-taken-*`, `14-decline-*`, `15-pause-*`, `16-paused-*`, with
   `92-es-diary-*`, `93-dark-diary-tables-1280` and `95-dark-diary-*`. Approved 30 Dec 2026 ("The rest is approved. Build the plan and queue with the watcher").
-  Stage 1 has no requests, no ⋮ beside the title, no Booked by and no guest's email, language or
-  allergies; stage 2 adds them. The windows for a booking's money keep their own entry, "No-show,
+  Requests waiting for an answer are not built. The windows for a booking's money keep their own entry, "No-show,
   Cancel, Refund… and Record a payment" ([dashboard-money.md](dashboard-money.md)). `00-today-*` shows the page as it was, for comparison.
-  - **The list (built):** one group for each period, with its bookings and guests beside the name
-    ("Dinner 3 bookings, 15 guests"); cancelled bookings are not counted, a no-show is, and a guest's
+  - **The list (built):** one group for each sitting where sittings are painted, headed by its time,
+    otherwise one for each period, with its bookings and guests beside the name ("20:30 6 bookings,
+    25 guests", "Dinner 3 bookings, 15 guests"). A booking between two sittings stands with the one
+    before it in its own service; one before its service's first sitting stands under the period.
+    Cancelled bookings are not counted, a no-show is, and a guest's
     waiting request is not. A period open twice in a day has two groups. Bookings outside every period come last, under "Other times"
-    («Otras horas»). With bookings in several departments, the department leads the name
+    («Otras horas»), also on a day with sittings; one that comes exactly at a sitting stands under
+    that sitting. With bookings in several departments, the department leads the name
     ("Bar · Lunch"). The columns start at the same place in every group.
   - **A row of the list (built):** on a phone the time stands before the name, in bold. An arrival
-    after midnight has its date before its time. The booking's note is grey, above its payments. For
+    after midnight has its date before its time. A sitting's group has no Time column; a party that
+    comes at another time has that time in bold before the name, with its date after midnight. A
+    booking kept until the end of the day, or until the next painted hours, shows no end time.
+    "Late" («Con retraso») stands in bold amber after the name of a Booked party once the
+    department's "Hold a late table for" has passed. Booked by («Tomada por») says Online or Staff
+    («En línea», «Personal»); on a phone it follows the tables. "Allergic to: Nuts, Milk"
+    («Alergia a: …») is bold red, above the note. The booking's note is grey, above its payments. For
     a Booked booking, "No table" («Sin mesa») stands in amber where the tables stand; for a Booked or
     Seated one, so does "Table 4 is booked twice" («Mesa 4 tiene dos reservas a la vez»). Both wrap
     whole. A Booked booking whose only table was removed also reads "No table", here and in Tables,
     never the removed table's name. Until it is answered, a guest's request shows both warnings as a
     Booked booking does, and counts as the other party in "booked twice". It has the status
     "Requested" («Solicitada») and no button or ⋮.
-  - **Email not delivered (built; no booking has an email address yet, so none shows it):** a booking
+  - **Email not delivered (built):** a booking
     whose last email could not be delivered says "Email not delivered" («Correo no entregado») in the
-    warning lozenge, on its own line under the name, after the note and before the payments, 4 px
+    warning lozenge, on its own line under the name, after the allergies and the note, and before the payments, 4 px
     from the lines above and below, whatever its status. It goes when a later email is sent, or when
     the address that refused it is changed. A reminder that was too late to send does not show it.
     Find a customer and the till do not show it.
@@ -221,6 +230,19 @@ there; the list at the top of its Patterns says which file holds which. Who deci
     Seat shows only on the booking's own business day, also on Find a customer. The ⋮ has Record a
     payment…, No-show, Edit…, each payment's Refund… and Email…, then Cancel booking last, in red
     under a line.
+  - **Pausing (built):** the ⋮ after the title holds "Pause online bookings for today" («Pausar las
+    reservas en línea de hoy»), with the pause sign, or "Resume online bookings" («Reanudar las
+    reservas en línea») while paused, with the play sign. It shows only while a department takes
+    online bookings. While paused, the amber warning strip under the title says "Online bookings are
+    paused for today. Other dates stay open." («Las reservas en línea de hoy están en pausa. Las
+    demás fechas siguen abiertas.») with Resume online bookings, whatever date is shown. When
+    several departments take online bookings, each has its own line and strip, beginning with its
+    name. Until the box answers, the strip's pressed button shows the spinner; for a press in the
+    menu, the spinner takes the place of the ⋮ dots and stands beside the pressed line. A refusal or
+    a lost answer is the floating red box over the list, and the pauses are read again. If the pause
+    cannot be read, the failed-load panel says "The pause on online bookings could not be loaded."
+    («No se pudo cargar la pausa de las reservas en línea.»), or "Can't reach the box." when that is
+    the cause, and the list stays usable.
   - **Tables (built):** shows one period at a time and opens on the one running, otherwise the next,
     otherwise the last. A period staff choose stays chosen for that day when they go to List and
     back; another date opens by the same rule as the first time. One period is shown as text, two to
@@ -247,11 +269,12 @@ there; the list at the top of its Patterns says which file holds which. Who deci
   - **A booking in the grid (built):** a block from its start to its end, cut at the period's edges,
     with square corners where it is cut: one block across neighbouring rows with no zone heading
     between them and no other booking at that time, otherwise one for each table. The name is on the
-    first line; under it stand the guests, Seated, and the tables when there are several; words that
+    first line, and Late follows it in amber; under it stand the guest's allergies in red, the guests, Seated, and the tables when there are several; words that
     do not fit end in "…". Pressing it opens the phone list's ⋮ menu. Completed, No-show and
-    Cancelled bookings are only in the list. Until part 12, a guest's request stands at the table it
-    holds, or under "No table", with "Requested" last on its second line, after the guests. Pressing
-    it does nothing. Wherever Tables says Booked or Seated, a waiting request counts too.
+    Cancelled bookings are only in the list. A guest's request stands at the table it holds, or
+    under "No table", with "Requested" («Solicitada») first on its second line, before any
+    allergies, "booked twice" and the guests; a half-hour block may cut its last letters. Pressing it
+    does nothing. Wherever Tables says Booked or Seated, a waiting request counts too.
   - **Department in the booking window (built):** when more than one department has tables, a required
     list, full width, directly above Table; no picture shows it. It starts empty on a new booking.
     Table offers only that department's tables, and changing the department sets Table back to
@@ -666,8 +689,9 @@ there; the list at the top of its Patterns says which file holds which. Who deci
 
 ### A booking's window (Dashboard)
 
-- **Layout:** Date and Time, Until and Party size, Name and Phone stand in pairs at every width. Notes, Department (Current drawings, "Department in the booking window") and Table take the full width.
+- **Layout:** Date and Time, Until and Party size, Name and Phone, and Email and Guest's language stand in pairs at every width, in that order, then the Allergies switch. Notes, Department (Current drawings, "Department in the booking window") and Table take the full width.
 - **Until** fills in as soon as Date and Time are valid, and follows them. An end a person set stays when the date, time or party changes, until it no longer comes after the start. Cleared, it fills in again on leaving the field. Half a time reads "Enter a valid time."
+- **The guest's fields:** Guest's language is required once there is an email, and is saved without one too. Switched on, Allergies has the red star and shows the 14 allergen buttons, and at least one is required. After a failed Save with none chosen, its name turns red with no sentence. Switching it off is how to say nothing. No cereals or nuts are asked.
 - **The line under Date and Time:** one small line says in grey which evening a booking after midnight belongs to, "Night of Wed 30 Dec" («Noche del mié 30 dic»), or in amber "This time has passed." («Esta hora ya ha pasado.»), never both. A booking already saved shows the amber line only once its date or time changes. Saving stays possible.
 - **An end that is lost:** when a new date or time would lose an end that somebody set, a grey line under that one says "Waitron will choose the end time (was 23:30)." («Waitron elegirá la hora de fin (antes, 23:30).»), and Until shows the end Waitron chooses. A set end that still fits stays, with no line.
 - **The Table list:** "Waitron chooses" («Waitron elige»), then, with several zones, "Waitron chooses in Terrace" for each zone in name order, then the tables with their seats: "Table 1 · 2 seats". Several tables can be chosen, all in one zone. Zones with counter service and their tables are not listed, and neither are zones closed at the booking's time and their tables, except a table already chosen. The zone a booking was saved with is always listed.
