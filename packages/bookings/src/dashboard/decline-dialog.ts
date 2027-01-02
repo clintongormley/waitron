@@ -29,6 +29,7 @@ export function declineDialog(
   return html`<wt-modal
     open
     size="compact"
+    description-subtitle
     heading=${tf("booking.decline_title", { name: b.contactName })}
     description=${day + " " + b.bookingTime.slice(0, 5) + " · " + guestsText(b)}
     .dismissible=${!busy}
@@ -43,7 +44,7 @@ export function declineDialog(
             ></wt-textarea>
             <p class="delivery">${delivery}</p>`
         : b.contactPhone
-          ? html`<a href=${"tel:" + b.contactPhone}>${b.contactPhone}</a>`
+          ? html`<a class="call-guest" href=${"tel:" + b.contactPhone}>${b.contactPhone}</a>`
           : nothing
     }
     <wt-form-actions slot="footer" .error=${error ?? ""}>
@@ -57,7 +58,7 @@ export function declineDialog(
       <wt-button
         variant="danger"
         data-test="confirm-decline"
-        ?disabled=${busy}
+        ?loading=${busy}
         @click=${(e: Event) => send((e.currentTarget as HTMLElement).closest("wt-modal")!.querySelector("wt-textarea")?.value.trim() || undefined)}
         >${t("booking.decline_confirm")}</wt-button
       >

@@ -8,6 +8,7 @@ import { registerModulePermissions } from "@waitron/identity/src/permissions.js"
 import { BOOKINGS_PERMISSIONS } from "../permissions.js";
 import { BookingApi, type AddressLookup } from "./client.js";
 import { BOOKINGS_STRINGS } from "./strings.js";
+import { QUERY_DEPENDENCIES } from "./live-queries.js";
 import { customerBookingsView } from "./customer-bookings-view.js";
 import "./bookings-screen.js";
 import "./online/online-booking-tab.js";
@@ -44,7 +45,7 @@ export const BOOKINGS_DASHBOARD: DashboardContribution & DashboardFurtherScreen 
       navCount: ctx.guestBooking
         ? {
             key: "bookings:waiting-count",
-            dependencies: [{ type: "bookings" }],
+            dependencies: QUERY_DEPENDENCIES.waitingCount.map((type) => ({ type })),
             read: async () => (await api.background.listRequests()).length,
           }
         : undefined,

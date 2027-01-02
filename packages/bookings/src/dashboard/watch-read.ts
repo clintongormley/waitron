@@ -16,7 +16,9 @@ export function watchRead<T>(
       slot,
       {
         key: `bookings:${slot}`,
-        dependencies: QUERY_DEPENDENCIES[slot].map((type) => ({ type })),
+        dependencies: QUERY_DEPENDENCIES[slot === "requests" ? "bookings" : slot].map((type) => ({
+          type,
+        })),
         // The end of the business day ends a pause without anything being written.
         refreshMs: 60_000,
         read: () => {

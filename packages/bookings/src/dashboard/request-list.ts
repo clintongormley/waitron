@@ -1,10 +1,10 @@
 import { html, nothing } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { currentLocale } from "@waitron/dashboard-kit";
-import { bookingTableNames, formatUpcomingDay } from "@waitron/shared";
+import { formatRelativeDay, formatUpcomingDay } from "@waitron/shared";
 import { requestCard } from "@waitron/ui/src/request-card.js";
 import "@waitron/ui/src/components/wt-relative-time.js";
-import { allergyText, bookingEmailLine } from "./booking-row.js";
+import { allergyText, bookingEmailLine, bookingPlaces } from "./booking-row.js";
 import { guestsText, t, tf } from "./strings.js";
 
 import { bookingCounts } from "./booking-day-groups.js";
@@ -30,7 +30,13 @@ export async function requestCards(api: BookingApi) {
               b.diary?.periodStart === periodStart &&
               (sitting === null || b.diary?.sitting === sitting),
           );
-    return [{ request: { ...row, ...booking }, counts: bookingCounts(peers) }];
+    return [
+      {
+        request: { ...row, ...booking },
+        counts: bookingCounts(peers),
+        places: bookingPlaces(booking, day, true),
+      },
+    ];
   });
 }
 
@@ -42,7 +48,7 @@ export function requestList(
   openDay: (date: string) => void,
   accept: (b: GuestRequest) => void,
   decline: (b: GuestRequest) => void,
-  busy: boolean,
+  busy: string | null,
   phone: boolean,
 ) {
   if (!cards.length) return nothing;
@@ -52,15 +58,17 @@ export function requestList(
       ${repeat(
         cards,
         (c) => c.request.id,
-        ({ request: b, counts }) => {
+        ({ request: b, counts, places }) => {
           const { timeZone, sitting, period } = b.diary!;
           const day = formatUpcomingDay(b.bookingDate, currentLocale(), { timeZone });
           const when = sitting
             ? day + " " + sitting
             : period
-              ? tf("booking.request_period", { period, day })
+              ? day === formatRelativeDay(0, currentLocale())
+                ? day + " · " + period
+                : tf("booking.request_period", { period, day })
               : day;
-          const tables = bookingTableNames(b.tables);
+
           return requestCard({
             rowTestId: "request-" + b.id,
             name: b.contactName,
@@ -77,14 +85,20 @@ export function requestList(
                 · ${t(`booking.request_${b.asks}`)}
               </div>
               <div>
-                ${tables ? tf("booking.request_held", { tables }) : t("booking.table_none")}
+                ${typeof places === "string" ? tf("booking.request_held", { tables: places }) : places}
               </div>
               <span part="booking-allergies">${allergyText(b)}</span>
               ${b.notes ? html`<div>“${b.notes}”</div>` : nothing} ${bookingEmailLine(b)}
-              <button type="button" data-test="request-day" @click=${() => openDay(b.businessDay)}>
-                ${when}: ${counts}
-              </button>
-              ${b.contactPhone ? html`<a href=${"tel:" + b.contactPhone}>${b.contactPhone}</a>` : nothing}`,
+              <div class="request-links">
+                <button
+                  type="button"
+                  data-test="request-day"
+                  @click=${() => openDay(b.businessDay)}
+                >
+                  ${when}: ${counts}
+                </button>
+                ${b.contactPhone ? html`<a href=${"tel:" + b.contactPhone}>${b.contactPhone}</a>` : nothing}
+              </div>`,
             actions: html`<wt-button
                 variant="secondary"
                 data-test="request-decline"
@@ -96,7 +110,8 @@ export function requestList(
                 variant="secondary"
                 data-test="request-accept"
                 aria-label=${t("booking.request_accept") + " " + b.contactName}
-                ?disabled=${busy}
+                ?disabled=${busy !== null && busy !== b.id}
+                ?loading=${busy === b.id}
                 @click=${() => accept(b)}
                 >${t("booking.request_accept")}</wt-button
               >`,

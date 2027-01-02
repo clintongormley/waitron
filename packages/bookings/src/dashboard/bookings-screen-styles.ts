@@ -190,6 +190,12 @@ export const bookingsScreenStyles = css`
     font-size: var(--wt-font-size-md);
     color: var(--wt-color-text);
   }
+  .waiting:not(.phone) .request-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--wt-space-4);
+  }
+  .call-guest,
   .waiting button,
   .waiting a {
     display: flex;

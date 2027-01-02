@@ -350,6 +350,7 @@ it("opens the request's day without duplicating it, then accepts it into the dia
   const root = el.shadowRoot!;
   const card = () => root.querySelector('[data-test="request-bk-1"]');
   await expect.poll(card).toBeTruthy();
+  expect(words(card()!)).toContain("Table 4 is booked twice");
   const text = words(card()!);
   for (const detail of [
     "Morgan",
@@ -414,6 +415,7 @@ async function openDecline(emailFailed?: true) {
 it("sends the guest message only after confirming the decline", async () => {
   const { modal, answers, confirm, root } = await openDecline();
   expect(modal.heading).toContain("Morgan");
+  expect(modal.descriptionSubtitle).toBe(true);
   const field = modal.querySelector("wt-textarea")!;
   expect(modal.innerText).toContain("guest@example.org");
   expect(field.maxlength).toBe(200);
@@ -430,10 +432,22 @@ it("offers a call after failed email and names the person who accepted first", a
   const { modal, answers, confirm, root } = await openDecline(true);
   expect(modal.querySelector("wt-textarea")).toBeNull();
   expect(modal.querySelector("a")?.getAttribute("href")).toBe("tel:+4412345");
+  await expect
+    .poll(() => modal.querySelector("a")!.getBoundingClientRect().height)
+    .toBeGreaterThanOrEqual(44);
   confirm();
   await expect
     .poll(() => root.querySelector("wt-banner")?.message)
     .toBe("Marta has already accepted it.");
   expect(answers).toEqual([["bk-1", "decline", undefined]]);
   expect(root.querySelector('[data-test="request-decline"]')).toBeNull();
+});
+
+it("keeps the pressed answer visible as sending while the box replies", async () => {
+  const { modal, confirm } = await openDecline();
+  const button = modal.querySelector('[data-test="confirm-decline"]')!;
+  confirm();
+  await Promise.resolve();
+  expect(button.hasAttribute("loading")).toBe(true);
+  expect(button.hasAttribute("disabled")).toBe(false);
 });
