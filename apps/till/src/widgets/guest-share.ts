@@ -98,6 +98,12 @@ export const guestShareStyles = css`
     font-size: var(--wt-font-size-md);
     color: var(--wt-color-text-muted);
   }
+  .share [data-guest-custom]::part(button) {
+    display: grid;
+    grid-auto-flow: column;
+    justify-content: center;
+    text-align: center;
+  }
   /* On two lines, its letters' tails would come too close to the border. */
   .share [data-guest-custom]::part(label) {
     padding-block: calc(var(--wt-space-1) * 5 / 4);

@@ -901,6 +901,37 @@ describe("a guest's share on a phone", () => {
         expectGuestAndBill(el, shareLineFor(language, 10, 12, "11999.88"));
       });
 
+  it.each([
+    [390, 844, 100],
+    [640, 360, 100],
+    [360, 640, 130],
+    [1024, 768, 100],
+  ])(
+    "centres Other amount and its optional tip together at %i×%i, text scale %i",
+    async (width, height, scale) => {
+      const el = await mountAt([width, height], { opens: { percent: 10 } }, {}, scale);
+      await fitted();
+      for (const typed of [false, true]) {
+        if (typed) await setShare(el, { opens: { tip: "2.24" } });
+        const button = inner(el, "[data-guest-custom]");
+        const tile = button.getBoundingClientRect();
+        const words = document.createRange();
+        words.selectNodeContents(button.querySelector('[part="label"]')!);
+        const label = words.getBoundingClientRect();
+        const hint = button.querySelector('[part="hint"]');
+        expect(Boolean(hint)).toBe(typed);
+        if (hint) {
+          words.selectNodeContents(hint);
+          const gap = words.getBoundingClientRect().left - label.right;
+          expect(gap).toBeGreaterThan(0);
+          expect.soft(gap).toBeCloseTo(parseFloat(getComputedStyle(button).columnGap), 0);
+        }
+        const right = words.getBoundingClientRect().right;
+        expect.soft(Math.abs(label.left - tile.left - (tile.right - right))).toBeLessThan(1);
+      }
+    },
+  );
+
   /** The space between the lowest ink of Other amount's label and the tile's bottom border, and how
    * many lines the label takes. A text rectangle ends at the font's descent, not at the ink's. */
   function underCustomLabel(el: TillGuestBill) {
@@ -984,7 +1015,7 @@ describe("a guest's share on a phone", () => {
         return label.getBoundingClientRect().left - button.getBoundingClientRect().left;
       };
       const ten = inset('[data-guest-tip="10"]');
-      expect(inset("[data-guest-custom]")).toBeCloseTo(ten, 1);
+      expect(inset('[data-guest-tip="5"]')).toBeCloseTo(ten, 1);
       await setShare(el, { opens: { percent: 10 } });
       await measured();
       expect(inner(el, '[data-guest-tip="10"]').getAttribute("aria-pressed")).toBe("true");
