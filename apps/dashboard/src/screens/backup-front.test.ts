@@ -639,6 +639,20 @@ it.each(["disk-low", "not-checked"] as const)(
   },
 );
 
+it("keeps Download beside Back up now on a healthy wide card", async () => {
+  const { el, host } = await mountState("all-good");
+  host.style.width = "800px";
+  const run = q(el, "[data-test=run-now]")!;
+  const widget = q(el, "dashboard-backup-download")!;
+  const download = widget.shadowRoot!.querySelector("[data-test=backup-download]")!;
+  await document.fonts.ready;
+  const gap = getComputedStyle(download.parentElement!).columnGap;
+  expect(download.getBoundingClientRect().left - run.getBoundingClientRect().right).toBeCloseTo(
+    Number.parseFloat(gap),
+    0,
+  );
+});
+
 it("keeps Download at the left when safe mode leaves it alone", async () => {
   const { el, host } = await mount({ status: scheduled([place("cloud")]) }, {}, { safeMode: true });
   host.style.width = "800px";
