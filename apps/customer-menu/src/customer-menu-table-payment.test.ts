@@ -677,6 +677,7 @@ it("reload resumes the same payment and Back stops only this table checkout", as
     await vi.advanceTimersByTimeAsync(10000);
     await button("Pay €6.00").click();
     await button("Everything €6.00").click();
+    await button("Leave a tip?").click();
     await page.getByRole("button", { name: /12.5%/ }).click();
     if (!refusal) {
       phonePayment = false;
@@ -736,6 +737,7 @@ it("reload resumes the same payment and Back stops only this table checkout", as
   await vi.advanceTimersByTimeAsync(10000);
   await button("Pay €6.00").click();
   await button("Everything €6.00").click();
+  await button("Leave a tip?").click();
   await expect.element(button("No"), { timeout: 1500 }).toHaveAttribute("aria-pressed", "true");
   await button("Other").click();
   await page.getByRole("textbox", { name: "Tip", exact: true }).fill("1.23");
@@ -1001,6 +1003,7 @@ it.each(cases)("returns from the card page once (%s)", long, async (state) => {
     }
     await expect.element(pay, { timeout: 1500 }).toBeVisible();
     await pay.click();
+    await button("Leave a tip?").click();
     await expect.element(button("No"), { timeout: 1200 }).toBeVisible();
     expect(button("Everything €6.00").query()).toBeNull();
     if (state === "print during picks") {
@@ -1025,6 +1028,7 @@ it.each(cases)("returns from the card page once (%s)", long, async (state) => {
       await vi.advanceTimersByTimeAsync(10000);
       await pay.click();
     }
+    await button("Leave a tip?").click();
     await expect.element(button("No")).toBeVisible();
     expect(
       page
@@ -1154,6 +1158,7 @@ it.each(cases)("returns from the card page once (%s)", long, async (state) => {
       await expect.element(button("Continue €3.00"), { timeout: 5000 }).toBeEnabled();
     }
     await button("Continue €3.00").click();
+    await button("Leave a tip?").click();
     await page.getByRole("button", { name: /10%/ }).click();
     await email.fill("a@example.org");
     await button("Choose dishes").click();
@@ -1338,6 +1343,7 @@ it.each(cases)("returns from the card page once (%s)", long, async (state) => {
     await amount.fill("6.00");
     expect(page.getByText(/Email is required|Invalid email address/).query()).toBeNull();
     await amount.fill("6.01");
+    await button("Leave a tip?").click();
     await button("Other").click();
     await expect.element(pay, { timeout: 1000 }).toBeDisabled();
     await button("No").click();
@@ -1382,6 +1388,7 @@ it.each(cases)("returns from the card page once (%s)", long, async (state) => {
     ]);
   } else {
     await button("Everything €6.00").click();
+    await button("Leave a tip?").click();
     if (state === "paid") {
       await page.getByRole("textbox", { name: "Email, for your receipt" }).fill("a@example.org");
       expect(
@@ -1393,7 +1400,7 @@ it.each(cases)("returns from the card page once (%s)", long, async (state) => {
       await expect.element(page.getByRole("heading", { name: "Your receipt" })).toBeVisible();
       expect(document.documentElement.scrollHeight).toBeLessThanOrEqual(innerHeight);
       await page
-        .getByRole("group", { name: "Add a tip?" })
+        .getByRole("group", { name: "Leave a tip?" })
         .getByRole("button", { name: "10%", exact: true })
         .click();
       owed = "7.00";

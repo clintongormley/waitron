@@ -110,6 +110,7 @@
      The till sets these from visualViewport. */
   --wt-keyboard-inset: 0px;
   --wt-keyboard-top: 0px;
+  --wt-order-bar-sticky-min-height: 16rem;
   /* The highest a wt-step-sheet's wide panel may put its top; the till sets it on the sheet. */
   --wt-step-sheet-panel-top: 0px;
   /* How much a till sheet's veil leaves bare: at its start, its column's own line; at its foot, a bar

@@ -69,7 +69,7 @@ pay.pass.invalid|This link is no longer valid.|Este enlace ya no es válido.|Aqu
 pay.submission.id_reused|This payment request has already been used.|Esta solicitud de pago ya se ha utilizado.|Aquesta sol·licitud de pagament ja s’ha utilitzat.|Esta solicitude de pagamento xa se utilizou.
 pay.copied_bill.unanswered|The bill could not be confirmed.|No se ha podido confirmar la cuenta.|No s’ha pogut confirmar el compte.|Non se puido confirmar a conta.
 pay|Pay|Pagar|Paga|Pagar
-addTip|Add a tip?|¿Quieres dejar propina?|Vols deixar propina?|Queres deixar propina?
+addTip|Leave a tip?|¿Quieres dejar propina?|Vols deixar propina?|Queres deixar propina?
 noTip|No|No|No|Non
 otherTip|Other|Otra|Una altra|Outra
 tip|Tip|Propina|Propina|Propina

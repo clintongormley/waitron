@@ -1,3 +1,4 @@
+import { guestTipStyles } from "@waitron/ui/src/bill-money/guest-tip.js";
 import { declarationIconStyles, keyStyles } from "./customer-menu-page-declarations.js";
 import { allergenGridStyles } from "@waitron/ui/src/allergen-choices.js";
 import { togglePillStyles } from "@waitron/ui/src/toggle-pill.js";
@@ -10,11 +11,14 @@ import { baseStyles, visuallyHiddenStyles } from "@waitron/ui/src/base-styles.js
 import { css } from "lit";
 import { billActionStyles } from "./guest-bill-share.js";
 import { tableSplitStyles } from "./table-split.js";
+import { tableTipStyles } from "./table-tip-styles.js";
 
 export const customerMenuPageStyles = [
   keyStyles,
   billActionStyles,
   tableSplitStyles,
+  tableTipStyles,
+  guestTipStyles,
   baseStyles,
   togglePillStyles,
   allergenGridStyles,
@@ -371,7 +375,11 @@ export const customerMenuPageStyles = [
       inset-block-end: 0;
       margin-inline: calc(-1 * var(--menu-padding));
       --wt-action-radius: var(--wt-radius-full);
-      --wt-foot-content-max-width: var(--wt-dialog-max-width);
+    }
+    @container (width >= 640px) {
+      .order-bar {
+        --wt-foot-content-max-width: var(--wt-dialog-max-width);
+      }
     }
     .dish-state {
       display: grid;
@@ -395,11 +403,6 @@ export const customerMenuPageStyles = [
     .guest-order .amount-pay-remainder {
       display: flex;
       justify-content: space-between;
-      gap: var(--wt-space-2);
-    }
-    .guest-order .tips {
-      display: flex;
-      flex-wrap: wrap;
       gap: var(--wt-space-2);
     }
     .guest-order > .back {

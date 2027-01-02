@@ -47,6 +47,9 @@ it("offers no split of less than two cents, and at most one person a cent", asyn
 
 it("works out what each pays, then opens the box's split at one person", async () => {
   const split = await enterSplit({ owed: "100.00" }, { guests: 3 });
+  expect(button("10%").query()).toBeNull();
+  await button("Tip for the whole table?").click();
+  expect(split.customer.shadowRoot!.querySelector(".order-bar .tips")).toBeTruthy();
   await button("10%").click();
   expect(split.sums()).toEqual(["Each share €33.34", "Tip each €3.33", "Each pays €36.67"]);
   split.box.answer = split.reply({ split: four, owed: "120.00" });
@@ -65,6 +68,7 @@ it("works out what each pays, then opens the box's split at one person", async (
 
 it("shares a typed tip for the whole table, and asks for one left empty", async () => {
   const split = await enterSplit({ owed: "100.00" }, { guests: 3 });
+  await button("Tip for the whole table?").click();
   await button("Other").click();
   expect(split.sums()).toEqual(["Each share €33.34", "Tip each –", "Each pays –"]);
   await button("Continue").click();
@@ -86,7 +90,7 @@ it("shows a guest's part of the table's tip without asking, and pays the box's s
   await split.step(1);
   expect(split.sums()).toEqual(["Your shares €60.01", "Tip €6.12"]);
   await expect.element(button("Pay €66.13")).toBeVisible();
-  expect(heading("Add a tip?").query()).toBeNull();
+  expect(heading("Leave a tip?").query()).toBeNull();
   expect(field("Pay").query()).toBeNull();
   await button("Change tip").click();
   await expect.poll(() => field("Tip included").element().matches(":focus")).toBe(true);
@@ -121,7 +125,13 @@ it.each([
   ["10%", "then two people", "66.00", { toBill: "60.00", tip: "6.00" }],
 ])("asks each guest when the table chose no tip: %s %s", async (pill, then, pay, sent) => {
   const split = await enterSplit({ owed: "90.00", split: none });
-  await expect.element(heading("Add a tip?")).toBeVisible();
+  expect(button("10%").query()).toBeNull();
+  if (pill) {
+    await button("Leave a tip?").click();
+    await expect.element(heading("Leave a tip?")).toBeVisible();
+    await expect.poll(() => button("No").element().matches(":focus")).toBe(true);
+    expect(split.customer.shadowRoot!.querySelector(".order-bar .tips")).toBeTruthy();
+  }
   expect(chosen()).toEqual([]);
   if (pill) await button(pill).click();
   expect(chosen()).toEqual(pill ? [pill] : []);
@@ -133,6 +143,7 @@ it.each([
 
 it("opens Pay and an empty Tip included for a guest who chooses Other", async () => {
   const split = await enterSplit({ owed: "90.00", split: none });
+  await button("Leave a tip?").click();
   await button("Other").click();
   await expect.poll(() => field("Tip included").element().matches(":focus")).toBe(true);
   await expect.element(field("Tip included")).toHaveValue("");
@@ -144,6 +155,7 @@ it("opens Pay and an empty Tip included for a guest who chooses Other", async ()
   await expect.element(field("Pay")).toHaveValue("60.00");
   await field("Tip included").fill("0");
   await button("Change split").click();
+  await button("Tip for the whole table?").click();
   await button("10%").click();
   split.box.answer = split.reply({ split: three });
   await button("Save").click();
@@ -153,10 +165,14 @@ it("opens Pay and an empty Tip included for a guest who chooses Other", async ()
 
 it("brings the empty box of Other above the Pay bar on a small phone", async () => {
   const find = await onSmallPhone({ owed: "90.00", split: none });
+  await button("Leave a tip?").click();
   await button("Other").click();
   await expect.poll(() => field("Tip included").element().matches(":focus")).toBe(true);
   const at = (part: string) => find(part).getBoundingClientRect();
-  await expect.poll(() => at("[data-tip]").bottom - at(".order-bar").top).toBeLessThanOrEqual(0);
+  expect(find(".order-bar").contains(find("[data-tip]"))).toBe(true);
+  await expect
+    .poll(() => at("[data-tip]").bottom - at(".order-bar wt-button[variant=primary]").top)
+    .toBeLessThanOrEqual(0);
 });
 
 it("keeps Pay above the keyboard while the last guest types their email", async () => {
@@ -172,16 +188,19 @@ it("keeps Pay above the keyboard while the last guest types their email", async 
 });
 
 it.each([
+  ["Leave a tip?", none, { split: three }, button("Change tip"), true],
   ["5%", none, { split: three }, button("Change tip"), true],
   ["Change split", none, { split: three }, button("Change tip"), false],
   ["5%", null, { split: three }, button("Change tip"), false],
-  ["Change tip", three, { split: none }, button("No"), true],
+  ["Change tip", three, { split: none }, button("Leave a tip?"), true],
   ["Other", null, { split: null, tips: null }, button("Continue"), true],
   ["5%", none, { tips: null }, field("Pay"), true],
   ["5%", none, {}, button("5%"), true],
 ])("moves only a focus the tip's redraw lost: %s (row %$)", async (on, before, next, to, has) => {
   const split = await enterSplit({ owed: "90.00", split: before });
   await expect.poll(() => heading("Split equally").element().matches(":focus")).toBe(true);
+  if (on === "Other" || on === "5%")
+    await button(before ? "Leave a tip?" : "Tip for the whole table?").click();
   await (on === "Other" ? button(on).click() : (button(on).element() as HTMLElement).focus());
   await split.poll(next);
   for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
@@ -193,6 +212,7 @@ it.each([
   ["10%", "Pay €33.00", "Pay €49.50"],
 ])("keeps the guest's own answer when the table chooses a tip (%s)", async (pill, pay, more) => {
   const split = await enterSplit({ owed: "90.00", split: none });
+  await button("Leave a tip?").click();
   await button(pill).click();
   await split.poll({ split: { ...three, tips: ["1.50", "1.50", "1.50"], tip: { percent: 5 } } });
   await expect.element(button(pay)).toBeVisible();
@@ -231,7 +251,7 @@ it.each(["0", "", "abc"])("takes '%s' for the tip as No only if 0 or empty", asy
   await split.poll({ split: three });
   await expect.element(line("The amount due has changed.")).toBeVisible();
   expect(split.sums()).toEqual(["Your share €30.00", "Tip €3.00"]);
-  expect(heading("Add a tip?").query()).toBeNull();
+  expect(heading("Leave a tip?").query()).toBeNull();
 });
 
 it.each([
@@ -302,6 +322,7 @@ it.each([
 ])("says so only if Pay changes when tips go off, over %s", async (_, before, typed, pay, said) => {
   const split = await enterSplit({ owed: "90.00", split: before });
   if (typed) {
+    if (!before.tip) await button("Leave a tip?").click();
     await button(before.tip ? "Change tip" : "Other").click();
     await field("Tip included").fill(typed);
   }
@@ -313,10 +334,11 @@ it.each([
 
 it("forgets a guest's own answer once the venue takes no tips", async () => {
   const split = await enterSplit({ owed: "90.00", split: none });
+  await button("Leave a tip?").click();
   await button("10%").click();
   await split.poll({ tips: null });
   await expect.element(button("Pay €30.00")).toBeVisible();
-  expect(heading("Add a tip?").query()).toBeNull();
+  expect(heading("Leave a tip?").query()).toBeNull();
   await split.poll({ tips: { percents: [10] } });
   await expect.element(button("10%")).toHaveAttribute("aria-pressed", "false");
   await split.poll({ tips: null });
@@ -365,6 +387,7 @@ it("shows only the share while the split has no tip, and divides a typed one by 
   const split = await enterSplit({ owed: "90.00", split: none });
   await button("Change split").click();
   expect(split.sums()).toEqual(["Each share €30.00"]);
+  await button("Tip for the whole table?").click();
   await button("Other").click();
   await field("Tip").fill("10");
   expect(split.sums()).toEqual(["Each share €30.00", "Tip each €2.50", "Each pays €32.50"]);
@@ -395,6 +418,7 @@ it("opens the split another guest started first, saying nothing, from a press or
   expect(split.sent).toHaveLength(1);
   await split.poll({ split: null });
   await button("Split equally").click();
+  await button("Tip for the whole table?").click();
   await button("5%").click();
   split.box.answer = split.refuse("split.exists", {}, { split: four });
   await button("Continue").click();
@@ -501,10 +525,12 @@ it("sends an unanswered start again under the same id, and never as a second one
   let answer: (response: Response) => void = () => {};
   split.box.answer = () => new Promise((done) => (answer = done));
   await button("Continue").click();
+  expect(button("10%").query()).toBeNull();
   await split.step(1);
   expect(split.people()).toBe(4);
   answer(new Response(null, { status: 503 }));
   await expect.element(line("Request unsuccessful, please try again.")).toBeVisible();
+  expect(button("10%").query()).toBeNull();
   // The box kept the split, though its answer was lost.
   await split.poll({ split: four });
   await expect.element(heading("How many people?")).toBeVisible();
@@ -556,4 +582,166 @@ it("shows the tip and the people left once paid, and Back to our order", async (
   expect(split.sums()).toEqual(["Still to pay at Table 7 €60.00", "People left to pay 2"]);
   await split.poll({ split: null });
   expect(split.sums()).toEqual(["Still to pay at Table 7 €60.00"]);
+});
+
+it("offers tips above Pay without changing the whole bill until a rate is chosen", async () => {
+  const { customer } = await openSplit();
+  await button("Everything €120.00").click();
+  const bar = customer.shadowRoot!.querySelector(".order-bar")!;
+  expect(button("10%").query()).toBeNull();
+  const ask = button("Leave a tip?");
+  expect(ask.element().getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    bar.getBoundingClientRect().top,
+  );
+  (ask.element() as HTMLElement).click();
+  await customer.updateComplete;
+  const rate = button("10%").element();
+  expect(getComputedStyle(rate).pointerEvents).toBe("none");
+  await expect.poll(() => getComputedStyle(rate).pointerEvents).toBe("auto");
+  await expect.poll(() => button("No").element().matches(":focus")).toBe(true);
+  expect(chosen()).toEqual(["No"]);
+  expect(bar.querySelector(".tips")).toBeTruthy();
+  await expect.element(button("Pay €120.00")).toBeEnabled();
+  await button("10%").click();
+  await expect.element(button("Pay €132.00")).toBeEnabled();
+});
+
+it.each([
+  [360, 640],
+  [390, 664],
+])("keeps all five tips level above Pay at %i × %i", async (width, height) => {
+  const size = [innerWidth, innerHeight] as const;
+  await page.viewport(width, height);
+  onTestFinished(() => page.viewport(...size));
+  const { customer } = await openSplit({ tips: { percents: [5, 10, 15] } });
+  customer.standalone = true;
+  await button("Everything €120.00").click();
+  await button("Leave a tip?").click();
+  const bounds = (name: string) => button(name).element().getBoundingClientRect();
+  const pay = bounds("Pay €120.00");
+  const no = bounds("No");
+  expect(pay.left).toBe(16);
+  expect(no.left).toBe(pay.left);
+  expect(bounds("Other").right).toBe(pay.right);
+  expect(bounds("Other").top).toBe(no.top);
+  const words = document.createRange();
+  words.selectNodeContents(button("Other").element().querySelector('[part="label"]')!);
+  const label = words.getBoundingClientRect();
+  const other = bounds("Other");
+  expect(Math.abs(label.left + label.right - other.left - other.right)).toBeLessThan(2);
+  await button("Other").click();
+  const tip = field("Tip");
+  await expect.poll(() => tip.element().matches(":focus")).toBe(true);
+  await tip.fill("2");
+  expect(tip.element().getBoundingClientRect().top - bounds("Other").bottom).toBeLessThanOrEqual(8);
+  const viewport = window.visualViewport!;
+  vi.spyOn(viewport, "height", "get").mockReturnValue(height - 336);
+  viewport.dispatchEvent(new Event("resize"));
+  await expect.poll(() => bounds("Pay €122.00").bottom).toBeLessThanOrEqual(height - 336);
+  expect(bounds("No").top).toBeGreaterThanOrEqual(0);
+  expect(tip.element().getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    bounds("Pay €122.00").top,
+  );
+});
+
+it("uses the pay-first order's own rates and remaining amount", async () => {
+  const { customer } = await openSplit({ tips: null }, { tips: { percents: [15] } });
+  await button("Our order").click();
+  customer.checkout!.payOrder("meal", { total: "24.00", owed: "20.00" }, () => {});
+  await expect.element(button("Pay €20.00")).toBeEnabled();
+  expect(button("15%").query()).toBeNull();
+  await button("Leave a tip?").click();
+  await button("15%").click();
+  await expect.element(button("Pay €23.00")).toBeEnabled();
+});
+
+it("puts the tip question before the amount warning so the warning stays beside Pay", async () => {
+  const split = await openSplit();
+  await button("Everything €120.00").click();
+  await split.poll({ owed: "115.00" });
+  const warning = line("The amount due has changed.").element().getBoundingClientRect();
+  expect(button("Leave a tip?").element().getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    warning.top,
+  );
+  expect(warning.bottom).toBeLessThanOrEqual(
+    button("Pay €115.00").element().getBoundingClientRect().top,
+  );
+});
+
+it("aligns the order and checkout actions with the phone page", async () => {
+  const size = [innerWidth, innerHeight] as const;
+  await page.viewport(390, 664);
+  onTestFinished(() => page.viewport(...size));
+  const { customer } = await openSplit();
+  customer.standalone = true;
+  await button("Our order").click();
+  expect(button("Pay €120.00").element().getBoundingClientRect().left).toBe(16);
+});
+
+it("keeps No selected and focused when removing the table's tip in Change split", async () => {
+  await enterSplit({ owed: "90.00", split: three });
+  await button("Change split").click();
+  await button("No").click();
+  expect(chosen()).toEqual(["No"]);
+  expect(button("No").element().matches(":focus")).toBe(true);
+});
+
+it.each([
+  [360, 640, 336, 200],
+  [844, 390, 210],
+  [640, 360, 200],
+])(
+  "keeps the receipt email clear of tips with a short visible area at %i × %i",
+  async (w, h, keyboard, scale = 100) => {
+    const original = document.documentElement.style.fontSize;
+    document.documentElement.style.fontSize = scale + "%";
+    onTestFinished(() => {
+      document.documentElement.style.fontSize = original;
+    });
+    const size = [innerWidth, innerHeight] as const;
+    await page.viewport(w, h);
+    onTestFinished(() => page.viewport(...size));
+    const { customer } = await openSplit({ tips: { percents: [5, 10, 15] } });
+    customer.standalone = true;
+    await button("Everything €120.00").click();
+    await button("Leave a tip?").click();
+    await email.fill("a@");
+    const viewport = window.visualViewport!;
+    vi.spyOn(viewport, "height", "get").mockReturnValue(h - keyboard);
+    viewport.dispatchEvent(new Event("resize"));
+    const bar = customer.shadowRoot!.querySelector(".order-bar")!;
+    await expect
+      .poll(() => {
+        const box = email.element().getBoundingClientRect();
+        if (
+          getComputedStyle(bar).getPropertyValue("--wt-keyboard-inset").trim() !==
+          keyboard + "px"
+        )
+          return false;
+        return (
+          box.top >= 0 && box.bottom <= Math.min(h - keyboard, bar.getBoundingClientRect().top)
+        );
+      })
+      .toBe(true);
+    window.scrollTo(0, document.documentElement.scrollHeight);
+    expect(button("Pay €120.00").element().getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      h - keyboard,
+    );
+    if (w === 844) {
+      vi.spyOn(viewport, "offsetTop", "get").mockReturnValue(keyboard);
+      viewport.dispatchEvent(new Event("scroll"));
+      window.scrollTo(0, 0);
+      const box = email.element().getBoundingClientRect();
+      expect(box.top).toBeGreaterThanOrEqual(keyboard);
+      expect(box.bottom).toBeLessThanOrEqual(bar.getBoundingClientRect().top);
+    }
+  },
+);
+
+it("asks again on Everything after leaving a split with choices open", async () => {
+  const split = await enterSplit({ owed: "90.00", split: none });
+  await button("Leave a tip?").click();
+  await split.poll({ split: null });
+  await button("Everything €90.00").click();
+  expect(button("Leave a tip?").query()).toBeTruthy();
 });

@@ -2683,6 +2683,9 @@ marca els plats demanats des d’eixe mòbil i només apareix si en queda algun 
 Amb **Tria plats** comença sense cap plat marcat. Comprova amb el client
 l’import de **Continua**.
 
+Si el client veu **Vols deixar propina?** damunt de **Paga** al mòbil, pot prémer la pregunta
+per a veure les propines suggerides o prémer **Paga** directament per a pagar sense propina.
+
 Per a repartir a parts iguals el que queda, un client prem **Divideix a parts iguals** en el seu
 mòbil i tria quantes persones són i quina propina deixar. Qui prema després
 **Divideix a parts iguals** en la taula veu la seua part i quantes persones falten per pagar. Si el

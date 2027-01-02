@@ -2642,6 +2642,9 @@ Si un cliente quiere pagar sus platos, dile que pulse **Pagar** en su móvil. **
 marca los platos pedidos desde ese móvil y solo aparece si queda alguno por pagar.
 Con **Elegir platos** empieza sin ninguno marcado. Comprueba con el cliente el importe de **Continuar**.
 
+Si el cliente ve **¿Quieres dejar propina?** encima de **Pagar** en el móvil, puede pulsar la pregunta
+para ver las propinas sugeridas o pulsar **Pagar** directamente para pagar sin propina.
+
 Para repartir a partes iguales lo que queda, un cliente pulsa **Dividir a partes iguales** en su
 móvil y elige cuántas personas son y qué propina dejar. Quien pulse después
 **Dividir a partes iguales** en la mesa ve su parte y cuántas personas faltan por pagar. Si el local

@@ -66,15 +66,14 @@ export function watchKeyboardInsets(win: KeyboardWindow, root: HTMLElement): () 
       frame = undefined;
       const field = focusedTextControl(root.ownerDocument);
       if (field === undefined) return;
-      // A window that shrinks to the new band can leave the field being typed in hidden below its
-      // scrolled body.
-      if (drawnInside(field, ":popover-open, dialog:modal"))
+      // These containers move with the keyboard. Aligning the field to the top can scroll
+      // an already visible control away from the rest of the form.
+      if (drawnInside(field, ":popover-open, dialog:modal, wt-foot-button-bar[data-keyboard-band]"))
         field.scrollIntoView({ block: "nearest" });
       // A page field goes to the top of the band as the keyboard opens, so what lies beneath it
       // shows too; later, that would undo the person's scrolling.
       else if (opening && current.top + current.bottom > 0)
         field.scrollIntoView({ block: "start" });
-      // A box held to the band moves with it, so its field is kept in view within its own scroller.
       else if (drawnInside(field, "[data-keyboard-band]"))
         field.scrollIntoView({ block: "nearest" });
     });

@@ -11,9 +11,11 @@ it.each(["light", "dark"] as const)(
     const split = await enterSplit();
     const { customer } = split;
     customer.appearance = prepareMenuAppearance(WAITRON_DEFAULTS, menuAppearances[theme]);
+    await button("Tip for the whole table?").click();
     await button("Other").click();
     await expectNoA11yViolations(customer.parentElement!);
     await split.poll({ split: none });
+    await button("Leave a tip?").click();
     await expect.element(button("10%")).toBeVisible();
     await expectNoA11yViolations(customer.parentElement!);
     await split.poll({ split: three });
