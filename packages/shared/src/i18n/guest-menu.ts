@@ -151,7 +151,7 @@ notOrdered|Nothing is ordered until you pay.|No hay ningún pedido hasta que pag
 cancelQuestion|Cancel this order?|¿Cancelar este pedido?|Vols cancel·lar aquesta comanda?|Cancelar este pedido?
 cancelFailed|The order could not be cancelled.|No se ha podido cancelar el pedido.|No s’ha pogut cancel·lar la comanda.|Non se puido cancelar o pedido.
 cannotCancel|This order can no longer be cancelled.|Ya no se puede cancelar este pedido.|Ja no es pot cancel·lar aquesta comanda.|Xa non se pode cancelar este pedido.
-restaurantReturned|We returned {price}|Te hemos devuelto {price}|T’hem retornat {price}|Devolvémosche {price}
+restaurantReturned|We returned {price}|Te hemos devuelto {price}|T’hem retornat {price}|Xa che devolvemos {price}
 cardReturn|{price} refunded to your card|Se han devuelto {price} a tu tarjeta|S’han retornat {price} a la teva targeta|Devolvéronse {price} á túa tarxeta
 callRestaurant|Call {phone}|Llamar al {phone}|Truca al {phone}|Chamar ao {phone}
 restaurantReturnRest|We will return the rest of your money.|Te devolveremos el resto del dinero.|Et tornarem la resta dels diners.|Devolverémosche o resto dos cartos.

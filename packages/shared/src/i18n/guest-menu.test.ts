@@ -49,6 +49,16 @@ it.each([
   expect(guestMenuWords(language, "en").text.noDishes).toBe(status);
 });
 
+it.each([
+  ["es", "Te hemos devuelto {price}", "Te devolveremos {price}."],
+  ["ca", "T’hem retornat {price}", "Et tornarem {price}."],
+  ["gl", "Xa che devolvemos {price}", "Devolverémosche {price}."],
+])("distinguishes a completed refund from a promised one in %s", (language, done, promised) => {
+  const { text } = guestMenuWords(language, "en");
+  expect(text.restaurantReturned).toBe(done);
+  expect(text.restaurantWillReturn).toBe(promised);
+});
+
 it("keeps the venue's allergy warning for guests requesting Basque", () => {
   const menu = guestMenuWords("eu-ES", "es");
   expect(menu.language).toBe("es");
