@@ -229,10 +229,11 @@ describe("boot's full-disk stop wiring", () => {
     }
   });
 
-  it("hands the stop to devices, schedules and Dashboard Orders and admits device reader changes", async () => {
+  it("hands the stop to devices, schedules and Dashboard Orders and admits device and profile reader changes", async () => {
     beforeServerStarts();
     const scratch = await mkdtemp(join(tmpdir(), "waitron-boot-disk-full-wiring-"));
     let server: StartedServer | undefined;
+    const management = vi.spyOn(await import("./management-api.js"), "mountManagementApi");
     try {
       const { env } = await startEnv(scratch);
       server = await startServer(env, env);
@@ -242,11 +243,13 @@ describe("boot's full-disk stop wiring", () => {
       const deviceDeps = seen.deviceDeps[0] as DeviceApiDeps;
       expect(deviceDeps.disk).toBe(state);
       expect(deviceDeps.admission?.snapshot().state).toBe("ready");
+      expect(management.mock.calls[0]?.[1].admission).toBe(deviceDeps.admission);
       expect(seen.scheduleDeps).toHaveLength(1);
       expect((seen.scheduleDeps[0] as { disk?: DiskFullState }).disk).toBe(state);
       expect(seen.orderDeps).toHaveLength(1);
       expect((seen.orderDeps[0] as OrdersApiDeps).money!.disk).toBe(state);
     } finally {
+      management.mockRestore();
       await server?.close();
       await rm(scratch, { recursive: true, force: true });
     }

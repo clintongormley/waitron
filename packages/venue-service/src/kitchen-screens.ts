@@ -138,12 +138,15 @@ async function replaceProfileKitchenScreens(
   for (const kind of kinds) {
     const scope = screens[kind]!;
     const fields = LIST_FIELDS[kind];
-    if (fields.zones === null && scope.zoneIds !== null) refuse("kitchenScreens", "not_for_screen");
+    if (fields.zones === null && scope.zoneIds != null) refuse("kitchenScreens", "not_for_screen");
     const stationIds =
       scope.stationIds === undefined
         ? (current[kind]?.stationIds ?? null)
         : await checkedStations(tx, scope.stationIds, fields);
-    const zoneIds = await checkedZones(tx, scope.zoneIds, stored[kind], fields);
+    const zoneIds =
+      scope.zoneIds === undefined
+        ? (current[kind]?.zoneIds ?? null)
+        : await checkedZones(tx, scope.zoneIds, stored[kind], fields);
     const showNonPassStations = hasDisplay(kind)
       ? (scope.showNonPassStations ?? kept[kind]?.showNonPassStations ?? true)
       : undefined;

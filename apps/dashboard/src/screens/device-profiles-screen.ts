@@ -1791,19 +1791,18 @@ export class DeviceProfilesScreen extends LitElement {
    * leaves them alone cannot be refused over a list it does not touch.
    */
   #kitchenScreensToSend(): ProfileSaveExtras | undefined {
-    if (
-      sameValue(
-        comparableScreens(this.draftKitchenScreens),
-        comparableScreens(this.#loadedKitchenScreens),
-      )
-    )
-      return undefined;
+    const draft = comparableScreens(this.draftKitchenScreens);
+    const loaded = comparableScreens(this.#loadedKitchenScreens);
+    if (sameValue(draft, loaded)) return undefined;
     const screens: NonNullable<ProfileSaveExtras["kitchenScreens"]> = structuredClone(
       this.draftKitchenScreens,
     );
-    for (const scope of Object.values(screens)) {
-      if (!this.stationsRead) delete scope.stationIds;
-      else if (scope.stationIds != null)
+    for (const kind of KITCHEN_SCREEN_KINDS) {
+      const scope = screens[kind];
+      if (!scope) continue;
+      if (sameValue(draft[kind]?.zoneIds, loaded[kind]?.zoneIds)) delete scope.zoneIds;
+      if (sameValue(draft[kind]?.stationIds, loaded[kind]?.stationIds)) delete scope.stationIds;
+      else if (this.stationsRead && scope.stationIds != null)
         scope.stationIds = scope.stationIds.filter((id) =>
           this.stations.some((station) => station.active && station.id === id),
         );

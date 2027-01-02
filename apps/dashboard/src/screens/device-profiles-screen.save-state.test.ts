@@ -717,7 +717,7 @@ describe("the device profile editor's Save", () => {
     await press(el);
     expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![1]).toEqual({
       kitchenScreens: {
-        pass_monitor: { stationIds: null, zoneIds: null, showNonPassStations: false },
+        pass_monitor: { showNonPassStations: false },
       },
     });
   });

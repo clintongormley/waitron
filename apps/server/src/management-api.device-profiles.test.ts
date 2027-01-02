@@ -1605,7 +1605,7 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
       ...extra,
     });
 
-    it("keeps the saved stations when an edit sends only the pass display choice", async () => {
+    it("keeps the saved stations and zones when an edit sends only the pass display choice", async () => {
       const app = mountApp();
       const { grill } = await kitchenChoices();
       const name = uniqueName("Pass");
@@ -1613,7 +1613,11 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
       const created = await app.request("/management-api/device-profiles", {
         method: "POST",
         headers,
-        body: JSON.stringify(kitchen(name, { kitchenScreens: { pass: { stationIds: [grill] } } })),
+        body: JSON.stringify(
+          kitchen(name, {
+            kitchenScreens: { pass: { stationIds: [grill], zoneIds: [ordering.startingZoneId] } },
+          }),
+        ),
       });
       expect(created.status).toBe(201);
       const { id } = (await created.json()) as ProfileRow;
@@ -1626,7 +1630,11 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
       });
       expect(edited.status).toBe(200);
       expect(await screensOf(app, id)).toEqual({
-        pass: { stationIds: [grill], zoneIds: null, showNonPassStations: false },
+        pass: {
+          stationIds: [grill],
+          zoneIds: [ordering.startingZoneId],
+          showNonPassStations: false,
+        },
       });
     });
 

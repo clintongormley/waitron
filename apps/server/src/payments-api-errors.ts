@@ -84,7 +84,3 @@ export const runBodyProvider = createErrorBoundary(
   { ...STATUS, "payment.provider_unknown": 400 },
   "payments.failed",
 );
-export const runBodyReaders = createErrorBoundary(
-  { ...STATUS, "reader.not_found": 400 },
-  "payments.failed",
-);

@@ -377,10 +377,7 @@ export type ProfileKitchenScreens = Readonly<
 >;
 
 export type ProfileKitchenScreenUpdates = Partial<
-  Record<
-    KitchenScreenKind,
-    Omit<ProfileKitchenScreen, "stationIds"> & { readonly stationIds?: readonly string[] | null }
-  >
+  Record<KitchenScreenKind, Partial<ProfileKitchenScreen>>
 >;
 
 export interface DeviceKitchenScreen extends KitchenScreenScope {

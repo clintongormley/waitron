@@ -2318,10 +2318,30 @@ describe("device-profiles-screen kitchen screens", () => {
     await save(el);
     expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![1]).toEqual({
       kitchenScreens: {
-        pass_monitor: { stationIds: null, zoneIds: ["z2", "z4"], showNonPassStations: true },
+        pass_monitor: { showNonPassStations: true },
       },
     });
   });
+
+  it.each([
+    { before: ["s1"], checked: true, expected: null },
+    { before: null, checked: false, expected: [] },
+  ])(
+    "sends an explicit Every station choice ($checked) even if the list failed",
+    async ({ before, checked, expected }) => {
+      const { api, el } = await edit(
+        kitchen,
+        { station: { stationIds: before, zoneIds: null } },
+        { listStations: vi.fn().mockRejectedValue({ code: "connection.failed" }) },
+      );
+      toggle(el, "profile-station-screen-every-station", checked);
+      await flush(el);
+      await save(el);
+      expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![1]).toEqual({
+        kitchenScreens: { station: { stationIds: expected } },
+      });
+    },
+  );
 
   it("omits unread stations when changing what the pass shows", async () => {
     const { api, el } = await edit(
@@ -2333,7 +2353,7 @@ describe("device-profiles-screen kitchen screens", () => {
     await flush(el);
     await save(el);
     expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![1]).toEqual({
-      kitchenScreens: { pass: { zoneIds: null, showNonPassStations: false } },
+      kitchenScreens: { pass: { showNonPassStations: false } },
     });
   });
 
@@ -2344,7 +2364,7 @@ describe("device-profiles-screen kitchen screens", () => {
     await save(el);
     expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![1]).toEqual({
       kitchenScreens: {
-        pass: { stationIds: null, zoneIds: null, showNonPassStations: false },
+        pass: { showNonPassStations: false },
       },
     });
   });
@@ -2412,14 +2432,14 @@ describe("device-profiles-screen kitchen screens", () => {
     });
   });
 
-  it("saves a kitchen display's changed lists whole, excluding deleted stations and keeping disabled zones", async () => {
+  it("sends only the changed station list, excluding deleted stations", async () => {
     const { api, el } = await edit(kitchen, stored);
     toggle(el, "profile-station-screen-station-s2", true);
     await flush(el);
     await save(el);
     expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![1]).toEqual({
       kitchenScreens: {
-        station: { stationIds: ["s1", "s2"], zoneIds: null },
+        station: { stationIds: ["s1", "s2"] },
       },
     });
   });
@@ -2459,7 +2479,7 @@ describe("device-profiles-screen kitchen screens", () => {
     await save(el);
     expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![1]).toEqual({
       kitchenScreens: {
-        station: { stationIds: ["s1", "s2"], zoneIds: null },
+        station: { stationIds: ["s1", "s2"] },
       },
     });
   });

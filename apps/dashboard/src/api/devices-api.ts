@@ -80,12 +80,7 @@ export interface DeviceProfile extends ProfileServiceScope {
 /** What a profile save may also carry; each part left out stays as stored on an edit. */
 export type ProfileSaveExtras = Partial<
   {
-    kitchenScreens: Partial<
-      Record<
-        KitchenScreenKind,
-        Omit<ProfileKitchenScreen, "stationIds"> & { stationIds?: string[] | null }
-      >
-    >;
+    kitchenScreens: Partial<Record<KitchenScreenKind, Partial<ProfileKitchenScreen>>>;
   } & ProfileReaderList &
     ProfileServiceScope &
     ProfileEquipmentDefaults &

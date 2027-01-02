@@ -2,23 +2,13 @@ import "./errors.js";
 import "@waitron/layouts";
 import "@waitron/venue-service";
 import { type Transaction, deviceProfiles } from "@waitron/db";
-import {
-  payments,
-  IN_PROGRESS_PAYMENT_STATES,
-  readProfileReaderList,
-} from "@waitron/payments";
-import {
-  type Logger,
-  requireManagementSession,
-  requireUuidParam,
-  readJsonBody,
-  requireBodyUuid,
-} from "@waitron/server-kit";
+import { payments, IN_PROGRESS_PAYMENT_STATES, readProfileReaderList } from "@waitron/payments";
+import { type Logger, requireManagementSession, requireUuidParam } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
 import { and, eq, isNotNull, inArray } from "drizzle-orm";
 import type { Hono } from "hono";
 import { readReaderHolders } from "./device-equipment.js";
-import { run, runBodyReaders } from "./payments-api-errors.js";
+import { run } from "./payments-api-errors.js";
 
 async function requireDeviceProfile(tx: Transaction, profileId: string): Promise<void> {
   const [profile] = await tx

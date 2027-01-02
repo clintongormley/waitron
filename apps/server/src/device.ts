@@ -334,7 +334,7 @@ export function parseProfileKitchenScreens(
       throw new AppError("management.request_invalid", { field: KITCHEN_SCREENS_FIELD });
     screens[kind as KitchenScreenKind] = {
       ...(lists.stationIds === undefined ? {} : { stationIds: screenIds(lists.stationIds) }),
-      zoneIds: screenIds(lists.zoneIds),
+      ...(lists.zoneIds === undefined ? {} : { zoneIds: screenIds(lists.zoneIds) }),
       ...(display === undefined ? {} : { showNonPassStations: display }),
     };
   }
