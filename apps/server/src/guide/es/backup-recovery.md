@@ -342,17 +342,19 @@ Si el local usa Waitron Cloud, vuelve a conectar el servidor recuperado en **Sis
 ## Volver a conectar los dispositivos después de una recuperación {#reconnect-devices}
 
 Las cajas y las pantallas de estación que se emparejaron antes de hacer la copia y se abrieron en
-`https://waitron.local` se vuelven a conectar solas.
+`https://waitron.local` se vuelven a conectar solas. Vuelve a emparejar los dispositivos que
+añadiste después de la copia.
 
-Si abriste un dispositivo en una dirección IP, por ejemplo escaneando un código QR, y la dirección del
-servidor ha cambiado, abre `/setup/trust` en la dirección nueva, por ejemplo
-`http://192.168.1.20/setup/trust`. Escanea su código QR con el dispositivo y
-[vuelve a emparejarlo](devices.md#add-a-device).
+Si abriste un dispositivo en una dirección IP y la dirección del servidor ha cambiado, abre en ese
+dispositivo `/app/` en la dirección nueva, por ejemplo `https://192.168.1.20/app/`, y [vuelve a
+emparejarlo](devices.md#add-a-device).
 
-El agente de impresión del servidor se vuelve a conectar solo. Si a un agente de otro ordenador le
-diste una dirección IP que ha cambiado, abre `http://localhost:9110` en ese ordenador y elige
-**Conectar a otra red**. Pasados cinco minutos, escribe la dirección nueva en **Dirección del
-servidor**, elige **Guardar** y [vuelve a emparejar el agente](printers.md#print-agents).
+El agente de impresión del servidor se vuelve a conectar solo. Si un agente de otro ordenador no
+se conecta, abre `http://localhost:9110` en ese ordenador. Si aparece **Conectar a otra red**,
+elige esa opción, espera cinco minutos y vuelve a cargar la página. Escribe la dirección del
+servidor en **Dirección del servidor**, empezando por `https://`, por ejemplo
+`https://192.168.1.20`, elige **Guardar** y [vuelve a emparejar el
+agente](printers.md#print-agents).
 
 ## Un conflicto de facturación en un servidor en marcha {#invoice-conflict}
 

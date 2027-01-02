@@ -336,10 +336,10 @@ l’historial](fiscal-filing.md#missing-history). A **Canvis d’identitat sense
 l’última factura que conté la còpia, si n’hi ha cap. El servidor anterior pot haver emès factures posteriors que no
 són a la còpia.
 
-Un compte pagat després de fer la còpia pot tornar a estar obert en la caixa. Mira els tiquets en paper i pregunta als
-clients abans de cobrar-lo. Abans de cobrar un compte que estava obert a la còpia, el personal ha de respondre [**La
-taula ja ha pagat?**](table-service.md#copied-bill). Consulta els [comptes anteriors al canvi o la
-restauració](servers.md#reconciliation), a **Intervals del traspàs**.
+Un compte pagat després de fer la còpia pot tornar a estar obert en la caixa. Abans de cobrar-lo, mira els tiquets en
+paper i pregunta als clients. Si un compte estava obert a la còpia, el personal ha de respondre [**La taula ja ha
+pagat?**](table-service.md#copied-bill) abans de cobrar-lo. Consulta els [**Comptes d’abans d’un traspàs o d’una
+restauració**](servers.md#reconciliation), a **Intervals del traspàs**.
 
 Quan tinga connexió, el servidor comprovarà els registres de l’AEAT. Les factures que té
 l’AEAT i que este servidor no ha emès apareixeran a **Factures que té l’AEAT i que este servidor no ha emès**. Tria
@@ -361,16 +361,17 @@ Si el local fa servir Waitron Cloud, torna a connectar el servidor recuperat a *
 ## Torna a connectar els dispositius després de la recuperació {#reconnect-devices}
 
 Les caixes i les pantalles de les estacions que es van aparellar abans de fer la còpia i es van obrir en
-`https://waitron.local` es reconnecten automàticament.
+`https://waitron.local` es reconnecten automàticament. Torna a aparellar els dispositius que vas afegir després de la
+còpia.
 
-Si vas obrir un dispositiu amb una adreça IP, per exemple amb un codi QR, i l’adreça del servidor ha canviat, obri
-`/setup/trust` en l’adreça nova, per exemple `http://192.168.1.20/setup/trust`. Escaneja’n el codi QR amb el
-dispositiu i [torna a aparellar-lo](devices.md#add-a-device).
+Si vas obrir un dispositiu amb una adreça IP i l’adreça del servidor ha canviat, obri en aquell dispositiu `/app/` en
+l’adreça nova, per exemple `https://192.168.1.20/app/`, i [torna a aparellar-lo](devices.md#add-a-device).
 
-L’agent d’impressió del servidor es reconnecta automàticament. Si vas configurar un agent d’un altre ordinador amb
-una adreça IP que ha canviat, obri `http://localhost:9110` en aquell ordinador i tria **Connecta a una altra
-xarxa**. Al cap de cinc minuts, escriu l’adreça nova en **Adreça del servidor**, tria **Guarda** i
-[torna a aparellar l’agent](printers.md#print-agents).
+L’agent d’impressió del servidor es reconnecta automàticament. Si un agent d’un altre ordinador no ho fa, obri
+`http://localhost:9110` en aquell ordinador. Si hi apareix **Connecta a una altra xarxa**, tria esta opció, espera
+cinc minuts i torna a carregar la pàgina. Escriu l’adreça del servidor en **Adreça del servidor**, començant per
+`https://`, per exemple `https://192.168.1.20`, tria **Guarda** i [torna a aparellar
+l’agent](printers.md#print-agents).
 
 ## Conflicte de facturació en un servidor en funcionament {#invoice-conflict}
 

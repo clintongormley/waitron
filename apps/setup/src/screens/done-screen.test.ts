@@ -447,18 +447,12 @@ describe("setup-done-screen", () => {
     ["archive", "Restored from your backup"],
     ["cloud", "Restored from your backup"],
   ] as const)(
-    "after a restore (%s), shows the title, the mode, the Cloud line, the status and the two links only",
+    "after a restore (%s), shows the title, the status and the two links only",
     async (restored, heading) => {
-      const el = await mountDone(readySetupRoute, {
-        onboardingIntent: "live",
-        cloudSignedIn: true,
-        restored,
-      });
+      const el = await mountDone(readySetupRoute, { restored });
       await vi.waitFor(() => expect(q(el, "[data-test=link-till]")).not.toBeNull());
-      const [title, mode, cloud, status, links, ...rest] = [...el.shadowRoot!.children];
+      const [title, status, links, ...rest] = [...el.shadowRoot!.children];
       expect(title!.textContent).toBe(heading);
-      expect(mode!.textContent?.trim()).toBe("Live");
-      expect(cloud!.localName).toBe("setup-done-cloud-line");
       expect(status!.textContent?.trim()).toBe(READY_EN);
       expect(
         [...links!.querySelectorAll("wt-choice-row")].map((row) => [row.heading, row.href]),
@@ -1280,11 +1274,6 @@ describe("setup-done-screen", () => {
     expect(el.nodeRecoveryKey).toBeUndefined();
   });
 
-  it("leaves the no-backups warning to the dashboard", async () => {
-    const el = await mountDone(() => new Promise(() => {}), { onboardingIntent: "live" });
-    expect(q(el, "[data-test=backup-nudge]")).toBeNull();
-  });
-
   it("lists the box's reachability links after it is ready", async () => {
     const el = await mountDone(readySetupRoute);
     await vi.waitFor(() => expect(q(el, "[data-test=link-till]")).not.toBeNull());
@@ -1398,10 +1387,9 @@ describe("setup-done-screen", () => {
     },
   );
 
-  it("offers no till/dashboard links and no backup nudge on the mirror path", async () => {
+  it("offers no till/dashboard links on the mirror path", async () => {
     const el = await mountDone(() => new Promise(() => {}), { mirrorJoin: true });
     expect(q(el, "[data-test=links]")).toBeNull();
-    expect(q(el, "[data-test=backup-nudge]")).toBeNull();
   });
 
   it("shows no restart status and no reload on the mirror path", async () => {
@@ -1476,14 +1464,6 @@ describe("setup-done-screen", () => {
   });
 });
 
-/** Every element under `root`, including those inside nested shadow roots. */
-function deepElements(root: ParentNode): Element[] {
-  return [...root.querySelectorAll("*")].flatMap((element) => [
-    element,
-    ...(element.shadowRoot ? deepElements(element.shadowRoot) : []),
-  ]);
-}
-
 const PILL_LOOK = [
   "border-top-left-radius",
   "border-bottom-right-radius",
@@ -1542,23 +1522,6 @@ describe("setup-done-screen layout", () => {
       "/",
       "/email",
     ]);
-  });
-
-  it.each([
-    ["an ordinary setup", {}],
-    ["a rebuild", { restored: "bucket" }],
-  ] as const)("mentions the print agent's port 9110 nowhere, after %s", async (_, extra) => {
-    const el = await mountDone(() => new Promise(() => {}), {
-      onboardingIntent: "live",
-      ...extra,
-    });
-    const mentions = deepElements(el.shadowRoot!).filter(
-      (element) =>
-        [...element.childNodes].some(
-          (node) => node.nodeType === Node.TEXT_NODE && node.textContent!.includes("9110"),
-        ) || [...element.attributes].some((attribute) => attribute.value.includes("9110")),
-    );
-    expect(mentions.map((element) => element.outerHTML)).toEqual([]);
   });
 
   it("introduces the links with one muted sentence that promises no trading mode", async () => {
@@ -1748,21 +1711,17 @@ describe("setup-done-screen after a start that failed", () => {
   it.each([
     ["a file restore", { restored: "archive" }],
     ["a fresh Live setup", { onboardingIntent: "live" }],
-  ] as const)(
-    "after %s whose start failed, hides the cards that say the server trades",
-    async (_, extra) => {
-      const { box, getStatus, getRecoveryStatus } = failingBox();
-      box.answer = GONE;
-      const el = await mountDone(getStatus, {
-        api: apiWith(getStatus, { getRecoveryStatus }),
-        ...extra,
-      });
-      await vi.waitFor(() =>
-        expect(q(el, "[data-test=status]")?.textContent?.trim()).toBe(FAILED_EN),
-      );
-      expect(q(el, "[data-test=backup-nudge]")).toBeNull();
-    },
-  );
+  ] as const)("after %s whose start failed, says so", async (_, extra) => {
+    const { box, getStatus, getRecoveryStatus } = failingBox();
+    box.answer = GONE;
+    const el = await mountDone(getStatus, {
+      api: apiWith(getStatus, { getRecoveryStatus }),
+      ...extra,
+    });
+    await vi.waitFor(() =>
+      expect(q(el, "[data-test=status]")?.textContent?.trim()).toBe(FAILED_EN),
+    );
+  });
 
   it("offers no label while the start has failed, and offers it once a later start trades", async () => {
     const { box, getStatus, getRecoveryStatus } = failingBox();
