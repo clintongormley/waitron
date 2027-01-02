@@ -1,3 +1,4 @@
+import { EQUIPMENT_CAPABILITIES } from "@waitron/shared";
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
@@ -66,11 +67,11 @@ const NAMED = "named";
 
 type SheetRole = "card_terminal" | "receipt" | "payment_slip" | "cash_drawer";
 
-const ROWS: { role: SheetRole; name: string; needs: CapabilityFlag }[] = [
-  { role: "card_terminal", name: "cardReaderId", needs: "integrated-card-payment" },
-  { role: "receipt", name: "receiptPrinterId", needs: "print-receipt" },
-  { role: "payment_slip", name: "paymentSlipPrinterId", needs: "print-receipt" },
-  { role: "cash_drawer", name: "cashDrawerPrinterId", needs: "open-cash-drawer" },
+const ROWS: { role: SheetRole; name: string }[] = [
+  { role: "card_terminal", name: "cardReaderId" },
+  { role: "receipt", name: "receiptPrinterId" },
+  { role: "payment_slip", name: "paymentSlipPrinterId" },
+  { role: "cash_drawer", name: "cashDrawerPrinterId" },
 ];
 
 function changedRoles(
@@ -355,7 +356,7 @@ export class TillDeviceSheet extends LitElement {
     if (this.asking?.role === role.role) this.asking = null;
     if (value === "" || value === shown) return;
     const picked = role.choices.find((choice) => choice.id === value);
-    if (picked?.heldBy && !picked.busy) {
+    if (picked?.heldBy) {
       this.asking = { role: role.role, item: picked };
       return;
     }
@@ -390,10 +391,9 @@ export class TillDeviceSheet extends LitElement {
     const shown = this.#shown(role);
     const saving = this.saving?.role === row.role ? this.saving : null;
     const value = saving?.id ?? shown?.id ?? "";
-    const options: ComboboxOption[] = roleChoices(role).map((choice) => ({
-      ...equipmentOption(row.role, choice),
-      ...(choice.busy ? { disabled: true } : {}),
-    }));
+    const options: ComboboxOption[] = roleChoices(role).map((choice) =>
+      equipmentOption(row.role, choice),
+    );
     if (shown !== null && !role.choices.some((choice) => choice.id === shown.id))
       options.unshift(savedChoiceOption(role, shown));
     const warning =
@@ -485,7 +485,7 @@ export class TillDeviceSheet extends LitElement {
     return ROWS.flatMap((row) => {
       if (row.role === "receipt" && this.invoicePrinter !== null)
         return [this.#invoiceField(this.invoicePrinter)];
-      if (!this.capabilities.includes(row.needs)) return [];
+      if (!this.capabilities.includes(EQUIPMENT_CAPABILITIES[row.role])) return [];
       const role =
         listedRole(this.equipment, row.role, this.capabilities) ?? this.#unlisted(row.role);
       return role === undefined ? [] : [this.#field(row, role)];

@@ -139,6 +139,17 @@ describe("till-equipment-dialog", () => {
     await expect.element(heading).toMatchTextContent(title);
   });
 
+  it.each(["es-ES", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"])(
+    "explains an empty hardware list in %s",
+    async (locale) => {
+      setLocale(locale);
+      const el = await mountDialog({ capabilities: ["take-orders"] });
+      const message = el.shadowRoot!.querySelector(".empty-read-message")?.textContent;
+      expect(message).toBe(t("equipment.empty"));
+      expect(message).not.toBe(t("equipment.empty", "en-GB"));
+    },
+  );
+
   it("shows the equipment roles in the order staff use them", async () => {
     const el = await mountDialog({
       equipment: equipment({ cash_drawer: onDefault("cash_drawer", null, [D1]) }),
@@ -238,7 +249,11 @@ describe("till-equipment-dialog", () => {
     const without = await mountDialog({ capabilities: ["print-receipt"] });
     expect(row(without, "cash_drawer")).toBeNull();
     expect(row(without, "receipt")).not.toBeNull();
+    expect(row(without, "card_terminal")).toBeNull();
+    expect(row(without, "invoice")).not.toBeNull();
+    expect(row(without, "payment_slip")).not.toBeNull();
     const allowed = await mountDialog({ capabilities: ["open-cash-drawer"] });
+    expect(allowed.shadowRoot!.querySelectorAll("[data-equipment-row]")).toHaveLength(1);
     expect(row(allowed, "cash_drawer")).not.toBeNull();
   });
 
@@ -380,7 +395,7 @@ describe("till-equipment-dialog", () => {
     );
   });
 
-  it("a busy reader another device carries is labelled busy and Save sends the pick without asking", async () => {
+  it("a busy reader another device carries is labelled busy and cannot be picked", async () => {
     const heldAndBusy = { ...R2, heldBy: BAR, busy: true };
     const el = await mountDialog({
       equipment: equipment({ card_terminal: onDefault("card_terminal", R1, [R1, heldAndBusy]) }),
@@ -390,15 +405,9 @@ describe("till-equipment-dialog", () => {
     expect(optionLabels(combobox(el, "cardReaderId")!)[2]).toBe(
       t("equipment.option_busy").replace("{item}", "Reader two"),
     );
-    await chooseOption(combobox(el, "cardReaderId")!, "R2");
-    await el.updateComplete;
-
-    expect(confirmation(el)).toBeNull();
+    expect(combobox(el, "cardReaderId")!.options[2]).toMatchObject({ value: "R2", disabled: true });
+    await expect.element(save()).toBeDisabled();
     expect(seen).toEqual([]);
-    await save().click();
-    expect(seen).toEqual([
-      { role: "card_terminal", selection: { id: "R2" }, via: "list", takeOver: false },
-    ]);
   });
 
   it("picking a held item asks first, and Save sends the confirmed takeover", async () => {

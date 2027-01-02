@@ -2,7 +2,8 @@ import type { ComboboxOption, DraftScope, WtDialog } from "@waitron/ui";
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
-import { parseEquipmentCode } from "@waitron/shared";
+import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
+import { EquipmentNfc, type EquipmentCode } from "../state/equipment-nfc.js";
 import {
   baseStyles,
   canFilm,
@@ -35,25 +36,10 @@ import type {
 } from "../api/device-session-api.js";
 import type { CapabilityFlag } from "../layout.js";
 import { roleChoices } from "../state/printer-order.js";
-import { printerRolesSet } from "../state/pay-equipment.js";
+import { printerRolesSet, offersRole, stickerName } from "../state/pay-equipment.js";
 
 type ListPick = Extract<EquipmentChange, { role: EquipmentRole }>;
 type EquipmentAnswer = DeviceEquipment | { error: string } | undefined;
-
-interface NfcRecord {
-  recordType: string;
-  encoding: string;
-  data: DataView;
-}
-interface NfcReading extends Event {
-  message: { records: NfcRecord[] };
-}
-interface NfcReader extends EventTarget {
-  scan(options: { signal: AbortSignal }): Promise<void>;
-}
-function nfcReader(): (new () => NfcReader) | undefined {
-  return (window as Window & { NDEFReader?: new () => NfcReader }).NDEFReader;
-}
 
 type Field =
   | "receiptPrinterId"
@@ -71,15 +57,12 @@ const ROWS: { role: EquipmentRole; field: Field; scan: "printer" | "reader" | nu
   { role: "invoice", field: "invoicePrinterId", scan: null },
 ];
 
-/** A role worth a row: something to choose, chosen or a default, and for the cash drawer a profile
- * that may open one. `null` capabilities applies no flag. */
 export function listedRole(
   equipment: DeviceEquipment | null,
   role: EquipmentRole,
   capabilities: readonly CapabilityFlag[] | null,
 ): RoleEquipment | undefined {
-  if (role === "cash_drawer" && capabilities !== null && !capabilities.includes("open-cash-drawer"))
-    return undefined;
+  if (!offersRole(capabilities, role)) return undefined;
   const found = equipment?.roles.find((each) => each.role === role);
   return found !== undefined &&
     (found.choices.length > 0 || found.chosen !== null || found.default !== null)
@@ -135,6 +118,7 @@ export function equipmentTakeover(
 export class TillEquipmentDialog extends LitElement {
   static override styles = [
     baseStyles,
+    emptyReadMessageStyles,
     alternativeDividerStyles,
     css`
       .equipment-window::part(dialog) {
@@ -221,15 +205,36 @@ export class TillEquipmentDialog extends LitElement {
     equipment: DeviceEquipment | null;
     item?: string;
   } | null = null;
-  #nfcAbort?: AbortController;
-  #permissionAbort?: AbortController;
+  readonly #nfc = new EquipmentNfc(
+    (code) => {
+      if (this.open && !this.qrScanning && !this.saving && this.asking === null)
+        this.#readNfc(code);
+    },
+    () => {
+      this.#tapped = null;
+      this.nfcMessage = "equipment.nfc_read_error";
+    },
+    () => {
+      if (this.nfcPermission !== "denied") this.nfcMessage = "equipment.nfc_unavailable";
+    },
+    (state) => {
+      this.nfcPermission = state;
+    },
+    (listening) => {
+      this.nfcListening = listening;
+      if (listening) {
+        this.nfcPermission = "granted";
+        this.nfcMessage = null;
+      }
+    },
+  );
   #opening = 0;
 
   override connectedCallback(): void {
     super.connectedCallback();
     if (this.hasUpdated && this.open) {
       this.#trackPicks();
-      void this.#discoverNfc();
+      void this.#nfc.start();
     }
   }
 
@@ -239,113 +244,18 @@ export class TillEquipmentDialog extends LitElement {
     this.#stopNfcPermission();
   }
 
-  #stopNfc(): void {
-    this.#nfcAbort?.abort();
-    this.#nfcAbort = undefined;
-    this.nfcListening = false;
-  }
-
   #stopNfcPermission(): void {
     this.#opening++;
-    this.#stopNfc();
-    this.#permissionAbort?.abort();
-    this.#permissionAbort = undefined;
+    this.#nfc.stop();
     this.nfcPermission = null;
     this.nfcMessage = null;
     this.#tapped = null;
   }
 
-  async #discoverNfc(): Promise<void> {
-    this.#stopNfcPermission();
-    if (nfcReader() === undefined) return;
-    const opening = this.#opening;
-    let permission: PermissionStatus;
-    try {
-      permission = await navigator.permissions.query({ name: "nfc" as PermissionName });
-    } catch {
-      return;
-    }
-    if (opening !== this.#opening || !this.open || !this.isConnected) return;
-    const abort = new AbortController();
-    this.#permissionAbort = abort;
-    const update = () => {
-      this.nfcPermission = permission.state;
-      if (permission.state === "granted" && !this.qrScanning) void this.#startNfc();
-      else this.#stopNfc();
-    };
-    permission.addEventListener("change", update, { signal: abort.signal });
-    update();
-  }
-
-  async #startNfc(): Promise<void> {
-    const Reader = nfcReader();
-    if (
-      Reader === undefined ||
-      this.#nfcAbort !== undefined ||
-      !this.open ||
-      !this.isConnected ||
-      this.qrScanning
-    )
-      return;
-    const abort = new AbortController();
-    this.#nfcAbort = abort;
-    this.nfcMessage = null;
-    try {
-      const reader = new Reader();
-      reader.addEventListener(
-        "reading",
-        (event) => {
-          if (
-            this.#nfcAbort !== abort ||
-            abort.signal.aborted ||
-            !this.open ||
-            !this.isConnected ||
-            this.qrScanning ||
-            this.saving ||
-            this.asking !== null
-          )
-            return;
-          this.#readNfc(event as NfcReading);
-        },
-        { signal: abort.signal },
-      );
-      reader.addEventListener(
-        "readingerror",
-        () => {
-          this.#tapped = null;
-          this.nfcMessage = "equipment.nfc_read_error";
-        },
-        { signal: abort.signal },
-      );
-      await reader.scan({ signal: abort.signal });
-      if (this.#nfcAbort === abort && !abort.signal.aborted) {
-        this.nfcPermission = "granted";
-        this.nfcListening = true;
-      }
-    } catch (error) {
-      if (this.#nfcAbort !== abort || abort.signal.aborted) return;
-      this.#stopNfc();
-      if ((error as { name?: string }).name === "NotAllowedError") this.nfcPermission = "denied";
-      else this.nfcMessage = "equipment.nfc_unavailable";
-    }
-  }
-
-  #readNfc(event: NfcReading): void {
+  #readNfc(code: EquipmentCode | null): void {
     this.qrRefusal = "";
     this.#tapped = null;
-    const codes = event.message.records.flatMap((record) => {
-      if (record.recordType !== "text") return [];
-      try {
-        const code = parseEquipmentCode(
-          new TextDecoder(record.encoding || "utf-8", { fatal: true }).decode(record.data),
-        );
-        return code === null ? [] : [code];
-      } catch {
-        return [];
-      }
-    });
-    const code = codes.length === 1 ? codes[0] : undefined;
-    if (code === undefined) {
+    if (code === null) {
       this.nfcMessage = "equipment.nfc_not_ours";
       return;
     }
@@ -355,15 +265,8 @@ export class TillEquipmentDialog extends LitElement {
         row.scan === "printer" ? "equipment.scan_not_printer" : "equipment.scan_not_reader";
       return;
     }
-    const permitted = this.equipment?.roles.find(
-      (role) =>
-        (row === null
-          ? code.kind === "reader"
-            ? role.role === "card_terminal"
-            : role.role === "receipt" || role.role === "payment_slip"
-          : role.role === row.role) && role.choices.some((item) => item.id === code.id),
-    );
-    if (!permitted) {
+    const name = stickerName(code, this.equipment, this.capabilities, row?.role);
+    if (name === null) {
       this.nfcMessage = "equipment.scan_not_available";
       return;
     }
@@ -373,7 +276,7 @@ export class TillEquipmentDialog extends LitElement {
       row === null
         ? { kind: code.kind, selection: { id: code.id }, via: "scan" }
         : { role: row.role, selection: { id: code.id }, via: "scan", takeOver: false },
-      permitted.choices.find((item) => item.id === code.id)!.name,
+      name,
     );
   }
 
@@ -480,7 +383,7 @@ export class TillEquipmentDialog extends LitElement {
   readonly #beforeClose = async (): Promise<boolean> => {
     if (this.saving) return false;
     if (this.scanning === null) {
-      this.#stopNfc();
+      this.#nfc.stop();
       return true;
     }
     this.#backToList();
@@ -498,7 +401,8 @@ export class TillEquipmentDialog extends LitElement {
     if (this.saving) return;
     this.scanning = row;
     this.nfcMessage = null;
-    if (this.nfcPermission === "prompt" || this.nfcPermission === "granted") void this.#startNfc();
+    if (this.nfcPermission === "prompt" || this.nfcPermission === "granted")
+      void this.#nfc.requestScan();
   }
 
   #backToList(): void {
@@ -506,7 +410,7 @@ export class TillEquipmentDialog extends LitElement {
     this.qrScanning = false;
     this.qrRefusal = "";
     this.nfcMessage = null;
-    if (this.nfcPermission === "granted") void this.#startNfc();
+    void this.#nfc.start();
   }
 
   #renderNfc(): TemplateResult | typeof nothing {
@@ -538,7 +442,7 @@ export class TillEquipmentDialog extends LitElement {
       this.#stopNfcPermission();
     } else if (changed.has("open") && this.open) {
       this.#trackPicks();
-      void this.#discoverNfc();
+      void this.#nfc.start();
     }
     if (changed.has("equipment") && this.equipment !== null) {
       for (const [role, { selection }] of this.picks) {
@@ -636,8 +540,7 @@ export class TillEquipmentDialog extends LitElement {
     const picked =
       equipment.choices.find((choice) => choice.id === value) ??
       (equipment.chosen?.id === value ? equipment.chosen : undefined);
-    // The server can refuse a busy reader without asking its holder to give it up.
-    if (picked?.heldBy && !picked.busy) {
+    if (picked?.heldBy) {
       this.asking = { role: equipment.role, item: picked };
       return;
     }
@@ -738,7 +641,7 @@ export class TillEquipmentDialog extends LitElement {
                 const { id } = event.detail;
                 if (!this.#role(row.role)?.choices.some((item) => item.id === id)) {
                   this.qrScanning = false;
-                  if (this.nfcPermission === "granted") void this.#startNfc();
+                  void this.#nfc.start();
                   this.qrRefusal = t("equipment.scan_not_available");
                   return;
                 }
@@ -759,7 +662,7 @@ export class TillEquipmentDialog extends LitElement {
                         variant="primary"
                         @click=${() => {
                           this.qrScanning = true;
-                          this.#stopNfc();
+                          this.#nfc.stop();
                         }}
                         >${t("equipment.scan_qr")}</wt-button
                       >${this.nfcListening ? html`<p class="alternative-divider">${t("equipment.scan_or")}</p>` : nothing}`
@@ -805,8 +708,10 @@ export class TillEquipmentDialog extends LitElement {
       >
         ${
           this.scanning === null
-            ? html`<div class="fields">${ROWS.map((row) => this.#row(row))}</div>
-                ${this.#renderNfc()}`
+            ? this.equipment && !ROWS.some(({ role }) => this.#role(role))
+              ? emptyReadMessage(t("equipment.empty"))
+              : html`<div class="fields">${ROWS.map((row) => this.#row(row))}</div>
+                  ${this.#renderNfc()}`
             : this.#renderScanning(this.scanning)
         }
         <wt-form-actions slot="footer" .error=${this.#bottomMessage()}>

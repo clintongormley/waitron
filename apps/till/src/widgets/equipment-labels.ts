@@ -21,7 +21,7 @@ function optionLabel(item: EquipmentItem): string {
 /** A printer's paper and, switched off outranking held, its state. */
 function printerTrailing(item: EquipmentItem | null | undefined): string {
   let state: PrinterState | undefined;
-  if (item && !item.available) state = "switched_off";
+  if (item?.available === false) state = "switched_off";
   else if (item?.heldBy) state = "busy";
   return printerDetail(currentLocale(), { paper: item?.kind, state });
 }
@@ -33,9 +33,11 @@ function printerChoiceOption(item: EquipmentItem): ComboboxOption {
 
 /** A piece of equipment's row in its role's list. */
 export function equipmentOption(role: EquipmentRole, item: EquipmentItem): ComboboxOption {
-  return role === "card_terminal"
-    ? { value: item.id, label: optionLabel(item) }
-    : printerChoiceOption(item);
+  const option =
+    role === "card_terminal"
+      ? { value: item.id, label: optionLabel(item) }
+      : printerChoiceOption(item);
+  return item.busy ? { ...option, disabled: true } : option;
 }
 
 /** "None" for a role; some languages give printers and other equipment different words. */

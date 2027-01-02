@@ -1883,7 +1883,10 @@ export class TillApp extends TillStartup {
     if (locked() && deviceId) this.#equipmentFlow.startPinScreenPoll(deviceId);
   }
 
+  readonly #equipmentFlags = () => (this.formFactor === undefined ? null : this.capabilities);
+
   readonly #equipmentFlow = new TillDeviceEquipment({
+    equipmentFlags: this.#equipmentFlags,
     ...this.#deviceHost,
     openKitchen: () => void this.#openKitchenFromLock(),
     operatorSession: () => this.#operatorSession,
@@ -3524,6 +3527,7 @@ export class TillApp extends TillStartup {
     error: (message) => this.#equipmentFlow.setPayEquipmentError("invoice", message),
     saving: (update) => (this.payEquipmentSaving = update(this.payEquipmentSaving)),
     equipment: () => this.deviceEquipment,
+    equipmentFlags: this.#equipmentFlags,
     pickDevice: (id) =>
       this.#equipmentFlow.onPayEquipmentPick({ role: "invoice", id, takeOver: false }),
     pickUpSticker: (code) => this.#equipmentFlow.pickUpSticker(code),
@@ -6419,7 +6423,7 @@ export class TillApp extends TillStartup {
           this.equipmentOpen
             ? html`<till-equipment-dialog
                 .open=${true}
-                .capabilities=${this.capabilities}
+                .capabilities=${this.#equipmentFlags()}
                 .equipment=${this.deviceEquipment}
                 .error=${this.equipmentError}
                 .writePending=${this.equipmentBusy}

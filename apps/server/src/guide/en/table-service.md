@@ -2121,12 +2121,13 @@ Open **More**, then **This device** and **Hardware**. In each available list, ch
 you want this device to use, or **Inherit** to follow its profile's choice. Select **Save** to
 apply what you chose in the lists.
 
-If the profile’s card reader or portable printer says **Free to choose**, select **Inherit** on the device you want to use, then **Save**. If another device holds it, **Hardware** shows which one.
+If the profile’s card reader or portable printer says **Free to choose**, select **Inherit** on the device you want to use, then **Save**. If another device holds it, **Hardware** shows which one. You can choose a busy reader once the payment ends.
 
 Where **Scan** is offered for a receipt printer, payment slip printer or card reader, use its
 Waitron sticker instead of the list. Check the sticker before scanning because your device starts
 using the hardware without asking. When the till says it is using a card reader, check its name.
 Select **Scan QR code** to open the camera, or tap the NFC sticker when the window offers it.
+Sign in before tapping a sticker. If you tapped it while signed out, tap it again.
 Select **Cancel** while scanning to return to the list.
 If you use the list to choose hardware another device carries, confirm **Take it**.
 
@@ -2425,7 +2426,7 @@ returns to the order at once and takes nothing.
 lists. Scan the Waitron labels of the reader and printers you are using, one after another, or choose them
 from the lists, then press **Done**. While a full invoice is to be printed, **Invoice printer**
 stands where **Receipt printer** was: choosing a printer there, or scanning its label, sends this
-invoice to it, and a printer chosen from the list also becomes this device's invoice printer.
+invoice to it, and if this device's profile allows receipt printing, a printer chosen from the list also becomes this device's invoice printer.
 On a handheld, on a bill already presented or on the confirmation, open **Reader and printer** and use **Change** or **QR**. Check the amount on
 **Charge** before pressing it.
 To use a separate machine, follow [Use another card machine](table-service.md#outside-card).

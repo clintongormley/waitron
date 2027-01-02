@@ -175,12 +175,15 @@ async function shownAsk(app: Hono, venue: Venue, id: string): Promise<string> {
 }
 
 let profileCounter = 0;
-async function seedProfile(formFactor: "pos" | "kds"): Promise<string> {
+async function seedProfile(
+  formFactor: "pos" | "kds",
+  capabilities: string[] = [],
+): Promise<string> {
   profileCounter += 1;
   const [row] = await seedDeviceProfiles(suite.db, {
     name: `Profile ${profileCounter}`,
     formFactor,
-    capabilities: [],
+    capabilities,
   });
   return row!.id;
 }
@@ -756,7 +759,7 @@ describe("a deleted device comes back as the same device", () => {
   it("ends the shift sessions the device had open when it was disabled", async () => {
     const venue = await setupVenue(suite.db);
     const app = mountBoth(venue.cfg);
-    const profileId = await seedProfile("pos");
+    const profileId = await seedProfile("pos", ["print-receipt"]);
     const holdId = await openWindow(app, venue);
     const { deviceId, jar } = await addDevice(app, venue, holdId, "Bar till", profileId);
     const [person] = await seedPersons(suite.db, {
@@ -791,7 +794,7 @@ describe("a deleted device comes back as the same device", () => {
   it("Delete ends every shift session open on the device at once, and no other device's", async () => {
     const venue = await setupVenue(suite.db);
     const app = mountBoth(venue.cfg);
-    const profileId = await seedProfile("pos");
+    const profileId = await seedProfile("pos", ["print-receipt"]);
     const holdId = await openWindow(app, venue);
     const { deviceId, jar } = await addDevice(app, venue, holdId, "Bar till", profileId);
     const other = await addDevice(app, venue, holdId, "Terrace till", profileId);
@@ -871,7 +874,7 @@ describe("a deleted device comes back as the same device", () => {
   it("a sign-in that Delete and then Add both overtook is refused, and opens no session", async () => {
     const venue = await setupVenue(suite.db);
     const app = mountWithSignIn(venue);
-    const profileId = await seedProfile("pos");
+    const profileId = await seedProfile("pos", ["print-receipt"]);
     const holdId = await openWindow(app, venue);
     const { deviceId, jar } = await addDevice(app, venue, holdId, "Bar till", profileId);
     const [person] = await seedPersons(suite.db, {
@@ -1044,7 +1047,7 @@ describe("a deleted device comes back as the same device", () => {
     it("refuses a till kind change with or without a paired device and leaves its signed-in session alone", async () => {
       const venue = await setupVenue(suite.db);
       const app = mountWithSignIn(venue);
-      const profileId = await seedProfile("pos");
+      const profileId = await seedProfile("pos", ["print-receipt"]);
       const holdId = await openWindow(app, venue);
       const device = await addDevice(app, venue, holdId, "Bar till", profileId);
       const [cookie] = await signedInOn([device]);

@@ -14,6 +14,8 @@ import { EquipmentNfc, type EquipmentCode } from "../state/equipment-nfc.js";
 import { EquipmentPoll } from "../state/equipment-poll.js";
 import {
   autoPickReader,
+  offersRole,
+  type EquipmentFlags,
   noEquipmentPicks,
   payReaderOf,
   printerRolesSet,
@@ -37,6 +39,7 @@ import type { PayEquipmentPick, PayNotice } from "../widgets/pay-equipment.js";
 import type { GuestOrder } from "../api/floor-api.js";
 
 interface TillDeviceEquipmentCallbacks {
+  equipmentFlags(): EquipmentFlags;
   takesOrders(): boolean;
   setGuestOrders(orders?: GuestOrder[]): void;
   setWaitingTables(labels?: string[]): void;
@@ -253,16 +256,17 @@ export class TillDeviceEquipment {
   #pendingNfc?: EquipmentCode;
   readonly #equipmentNfc = new EquipmentNfc(
     (code) => {
+      if (!this.callbacks.operatorName() && !this.callbacks.loginPending()) return;
       if (code === null)
         this.callbacks.setNfcNotice({ message: t("equipment.nfc_not_ours"), tone: "refusal" });
       else {
         this.callbacks.onInteraction();
-        if (this.callbacks.operatorName() === "" || this.callbacks.loginPending())
-          this.#pendingNfc = code;
+        if (this.callbacks.loginPending()) this.#pendingNfc = code;
         else void this.callbacks.routeSticker(code);
       }
     },
     () => {
+      if (!this.callbacks.operatorName() && !this.callbacks.loginPending()) return;
       this.callbacks.setNfcNotice({ message: t("equipment.nfc_read_error"), tone: "refusal" });
     },
     () => {
@@ -294,7 +298,11 @@ export class TillDeviceEquipment {
   }
 
   async pickUpSticker(code: EquipmentCode): Promise<void> {
-    const name = stickerName(code, this.callbacks.deviceEquipment());
+    const name = stickerName(
+      code,
+      this.callbacks.deviceEquipment(),
+      this.callbacks.equipmentFlags(),
+    );
     if (name === null) {
       this.callbacks.setNfcNotice({
         message: t("equipment.scan_not_available"),
@@ -470,7 +478,8 @@ export class TillDeviceEquipment {
   }
 
   #autoPickCandidate(): string | null {
-    return this.callbacks.fixedPayReader() === null
+    return offersRole(this.callbacks.equipmentFlags(), "card_terminal") &&
+      this.callbacks.fixedPayReader() === null
       ? autoPickReader(this.callbacks.deviceEquipment(), this.#hadReader)
       : null;
   }

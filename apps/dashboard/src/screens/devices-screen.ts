@@ -1,5 +1,5 @@
 import { profileAllows } from "@waitron/layouts/src/device-profile.js";
-import { subscribeLocalDay } from "@waitron/shared";
+import { EQUIPMENT_CAPABILITIES, subscribeLocalDay } from "@waitron/shared";
 import { DashboardQueries } from "../api/query-controller.js";
 import type { DashboardQueryName } from "../api/live-queries.js";
 import { dashboardPath, devicesAddress } from "../navigation.js";
@@ -72,7 +72,6 @@ import { HardwareDeleteDialog } from "../widgets/hardware-delete-dialog.js";
 import { deviceDeleteCopy } from "../widgets/device-delete-copy.js";
 import {
   batteryStaleAfter,
-  EQUIPMENT_CAPABILITIES,
   deviceBattery,
   deviceListName,
   deviceEquipmentList,

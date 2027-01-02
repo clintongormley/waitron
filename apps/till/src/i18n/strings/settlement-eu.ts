@@ -241,6 +241,7 @@ export const basqueSettlement = {
   "visit.phone_invalid": "Idatzi baliozko telefono-zenbaki bat.",
   "visit.save": "Gorde",
   "visit.next": "Hurrengoa",
+  "equipment.empty": "Profil honetan ez dago aukeratzeko hardwarerik.",
   "equipment.title": "Gailu honen hardwarea",
   "equipment.payment_slip": "Ordainagirien inprimagailua",
   "equipment.cash_drawer": "Diru-tiradera",

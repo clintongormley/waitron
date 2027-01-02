@@ -164,6 +164,29 @@ describe("the device's equipment, chosen from More", () => {
     return el;
   }
 
+  it("shows a single explanation when an order-only profile cannot use hardware", async () => {
+    const el = await openEquipment({
+      getTill: vi.fn().mockResolvedValue({ ...till, capabilities: ["take-orders"] }),
+    });
+    const root = equipmentDialog(el)!.shadowRoot!;
+    expect(root.querySelectorAll("[data-equipment-row]")).toHaveLength(0);
+    expect(root.querySelector(".empty-read-message")?.textContent).toBe(t("equipment.empty"));
+  });
+
+  it("keeps the printers available after sign-in when the first profile read failed", async () => {
+    const { el } = await mountApp({
+      getTill: vi.fn().mockRejectedValue(new TypeError("offline")),
+      getDeviceEquipment: vi.fn().mockResolvedValue(initial),
+    });
+    await toCounter(el, false);
+    emit(el.shadowRoot!.querySelector(".app")!, "open-equipment");
+    await flush(el);
+    expect(equipmentDialog(el)!.capabilities).toBeNull();
+    expect(
+      equipmentDialog(el)!.shadowRoot!.querySelector('[data-equipment-row="receipt"]'),
+    ).not.toBeNull();
+  });
+
   it("an NFC printer tap reaches the app's selection queue without naming a row", async () => {
     const { installNfc, FakeNdefReader, NFC_EQUIPMENT, PRINTER_ID } =
       await import("../test/equipment-nfc.js");

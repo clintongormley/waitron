@@ -146,7 +146,7 @@ function readerList(readerIds: string[], defaultReaderId: string | null = null) 
 }
 
 beforeEach(async () => {
-  venue = await provisionBillVenue(suite.db);
+  venue = await provisionBillVenue(suite.db, { printReceipts: true });
   a = venue.deviceId;
   b = venue.device2Id;
   const [row] = await suite.db
@@ -621,6 +621,41 @@ describe("whether the device opens a drawer", () => {
 
     expect(await opensDrawerOf(venue.cookie)).toBe(false);
   });
+});
+
+it("requires card payments to take a listed reader but keeps it when that action goes", async () => {
+  const [phone] = await seedDeviceProfiles(suite.db, {
+    name: "Phone",
+    formFactor: "pos",
+    capabilities: ["take-orders"],
+  });
+  const phoneId = phone!.id;
+  await inTx((tx) => setProfileReaderList(tx, phoneId, { readerIds: [r1], defaultReaderId: null }));
+  await suite.db.update(devices).set({ deviceProfileId: phoneId }).where(eq(devices.id, b));
+  const take = () => choose(venue.cookie2, "card_terminal", { id: r1 }, "list", true);
+  for (const request of [
+    take,
+    () => choose(venue.cookie2, "card_terminal", { id: r1 }, "scan"),
+    () =>
+      send(deviceApp, venue.cookie2, "PUT", "/api/device/equipment", {
+        kind: "reader",
+        selection: { id: r1 },
+        via: "scan",
+      }),
+  ]) {
+    expect(await request()).toMatchObject({
+      status: 403,
+      json: { code: "device.forbidden_action", params: { action: "integrated-card-payment" } },
+    });
+    expect(await readerHolders(r1)).toEqual([a]);
+  }
+  const allow = (capabilities: string[]) =>
+    suite.db.update(deviceProfiles).set({ capabilities }).where(eq(deviceProfiles.id, phoneId));
+  await allow(["take-orders", "integrated-card-payment"]);
+  expect((await take()).status).toBe(200);
+  await allow(["take-orders"]);
+  expect(roleOf(await equipmentOf(venue.cookie2), "card_terminal").chosenId).toBe(r1);
+  expect(await readerHolders(r1)).toEqual([b]);
 });
 
 describe("two devices racing for one item", () => {

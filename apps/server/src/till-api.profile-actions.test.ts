@@ -575,6 +575,12 @@ type RouteGroup = {
 // Action cases name their behavioral receipt; the inventory walk checks the declared device proof.
 const EXTERNAL_ACTION_ROUTES: readonly RouteGroup[] = [
   {
+    proof: "matching request (tested)",
+    actions: ["print-receipt", "open-cash-drawer", "integrated-card-payment"],
+    basis: "This file: choosing equipment or returning to the profile default",
+    routes: ["PUT /api/device/equipment"],
+  },
+  {
     proof: "matching request (source)",
     actions: ["take-cash", "integrated-card-payment", "hand-keyed-card-payment"],
     basis: 'This file: "refuses guest Pay without a payment action or permission"',
@@ -1079,12 +1085,8 @@ const ACTIONLESS_ROUTES: readonly RouteGroup[] = [
     proof: "matching request (tested)",
     actions: [],
     basis:
-      "Request proof: till-api.request-device.test.ts. Choosing display zones, approved profiles or equipment does not use that equipment to print, pay or open the drawer.",
-    routes: [
-      "PUT /api/device/zones",
-      "PUT /api/device/equipment",
-      "POST /api/device/active-profile",
-    ],
+      "Request proof: till-api.request-device.test.ts. Choosing display zones or approved profiles does not use that equipment to print, pay or open the drawer.",
+    routes: ["PUT /api/device/zones", "POST /api/device/active-profile"],
   },
   {
     proof: "matching request (tested)",
@@ -1295,6 +1297,27 @@ it("lets a till without a reader check a refund up to the bill lookup", async ()
   const answer = await send(cookie, "POST", `/api/working-orders/${id}/refunds/${id}/check`, {});
   expect(answer.body.error).toMatchObject({ code: "working_order.not_found" });
 });
+
+it.each([
+  ["receipt", "print-receipt"],
+  ["payment_slip", "print-receipt"],
+  ["invoice", "print-receipt"],
+  ["cash_drawer", "open-cash-drawer"],
+  ["card_terminal", "integrated-card-payment"],
+] as const)(
+  "choosing equipment or returning to the profile default for %s needs %s",
+  async (role, action) => {
+    const { cookie } = await signIn(allBut(action));
+    for (const selection of [{ id }, "default"]) {
+      const answer = await send(cookie, "PUT", "/api/device/equipment", {
+        role,
+        selection,
+        via: "list",
+      });
+      expect({ status: answer.status, error: answer.body.error }).toEqual(forbidden(action));
+    }
+  },
+);
 
 describe("each till route checks the profile action it needs", () => {
   for (const [method, path, lacking, expected, body] of ROUTES) {

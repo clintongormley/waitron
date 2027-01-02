@@ -411,7 +411,7 @@ export class TillPayEquipment extends LitElement {
     if (this.asking?.role === role) this.asking = null;
     if (value === "" || value === shown) return;
     const picked = choices.find((choice) => choice.id === value);
-    if (picked?.heldBy && !picked.busy) {
+    if (picked?.heldBy) {
       this.asking = { role, item: picked };
       return;
     }
@@ -428,10 +428,7 @@ export class TillPayEquipment extends LitElement {
     const saving = this.saving?.role === role ? this.saving : null;
     const current = ready?.id ?? "";
     const value = saving?.id ?? current;
-    const options: ComboboxOption[] = choices.map((choice) => ({
-      ...equipmentOption(role, choice),
-      ...(choice.busy ? { disabled: true } : {}),
-    }));
+    const options: ComboboxOption[] = choices.map((choice) => equipmentOption(role, choice));
     if (ready !== null && !choices.some((choice) => choice.id === ready.id))
       options.unshift(
         savedChoiceOption(

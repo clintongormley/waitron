@@ -432,8 +432,9 @@ export async function assertStillSignedIn(tx: Transaction, ids: SignIn): Promise
 // Equipment and profile changes report a removed device even when removal also ended the session.
 export async function requireSignedInDevice(tx: Transaction, ids: SignIn) {
   const [device] = await tx
-    .select({ id: devices.id, label: devices.label, deviceProfileId: devices.deviceProfileId })
+    .select({ id: devices.id, ...deviceBindingColumns })
     .from(devices)
+    .innerJoin(deviceProfiles, deviceProfileJoin)
     .where(activeDevice(ids.deviceId));
   if (device === undefined) throw new AppError("device.unauthorized", {});
   await assertOpenSession(tx, ids);

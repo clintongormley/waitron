@@ -376,6 +376,16 @@ describe("till-app: a phone's first payment picks up the one free reader (defaul
     expect(setDeviceEquipment).toHaveBeenCalledOnce();
   });
 
+  it("does not pick the sole free reader on a cash-only profile", async () => {
+    const setDeviceEquipment = vi.fn().mockResolvedValue(holding(SECOND_READER));
+    const { el, order } = await firstUsePhone({ setDeviceEquipment }, undefined, {
+      capabilities: ["take-cash", "print-receipt"],
+    });
+    await pressPaySheet(el, order);
+    await flush(el);
+    expect(setDeviceEquipment).not.toHaveBeenCalled();
+  });
+
   it("a practice phone picks up no real reader", async () => {
     const setDeviceEquipment = vi.fn().mockResolvedValue(holding(SECOND_READER));
     setApi(

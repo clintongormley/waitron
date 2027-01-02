@@ -1,4 +1,9 @@
-import { tillProviderForReader, type TillReaderProvider } from "@waitron/shared";
+import type { CapabilityFlag } from "../layout.js";
+import {
+  EQUIPMENT_CAPABILITIES,
+  tillProviderForReader,
+  type TillReaderProvider,
+} from "@waitron/shared";
 import { carriedText, t } from "../i18n/t.js";
 import type {
   DeviceEquipment,
@@ -25,12 +30,24 @@ export const noEquipmentPicks = (): Record<EquipmentRole, number> => ({
   card_terminal: 0,
 });
 
+export type EquipmentFlags = readonly CapabilityFlag[] | null;
+
+export function offersRole(flags: EquipmentFlags, role: EquipmentRole): boolean {
+  return flags === null || flags.includes(EQUIPMENT_CAPABILITIES[role]);
+}
+
 /** The name of the sticker's item where a role of `equipment` that it may set lists it among its
  * choices, else null; a printer's sticker may set the receipt and payment slip printer at once. */
-export function stickerName(code: EquipmentCode, equipment: DeviceEquipment | null): string | null {
+export function stickerName(
+  code: EquipmentCode,
+  equipment: DeviceEquipment | null,
+  flags: EquipmentFlags,
+  row?: EquipmentRole,
+): string | null {
   const roles: EquipmentRole[] =
     code.kind === "reader" ? ["card_terminal"] : ["receipt", "payment_slip"];
   for (const each of equipment?.roles ?? []) {
+    if ((row && row !== each.role) || !offersRole(flags, each.role)) continue;
     const item = roles.includes(each.role) && each.choices.find((choice) => choice.id === code.id);
     if (item) return item.name;
   }

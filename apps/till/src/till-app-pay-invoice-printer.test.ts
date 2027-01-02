@@ -110,10 +110,11 @@ const equipmentSent = (api: TillApi) =>
 
 /** Pay's device sheet open over a printed full invoice, with a portable printer whose NFC
  * sticker can be tapped listed both as a receipt printer and on the Invoice printer row. */
-async function openPayWithPortable() {
+async function openPayWithPortable(overrides: Record<string, unknown> = {}) {
   installNfc();
   const PORTABLE = equipmentItem(PRINTER_ID, "Portable printer", { kind: "receipt" });
   const opened = await openPay({
+    ...overrides,
     getDeviceEquipment: vi.fn().mockResolvedValue({
       ...EQUIPMENT,
       roles: [roleOf("receipt", BAR, [BAR, PORTABLE]), EQUIPMENT.roles[1]!],
@@ -190,6 +191,26 @@ describe("till-app: Pay's Invoice printer row", () => {
     const { el } = await openPay({ getPartyBills: vi.fn().mockResolvedValue([bill]) });
     expect(row(el, "receiptPrinterId")).not.toBeNull();
     expect(row(el, "invoicePrinterId")).toBeNull();
+  });
+
+  it("moves the bill to A4 without saving a printer on a profile without receipt printing", async () => {
+    const { el, api } = await openPay({
+      getTill: vi.fn().mockResolvedValue({
+        ...orderTakingTill,
+        fullInvoices: true,
+        capabilities: ["take-orders", "take-cash"],
+      }),
+    });
+    await vi.waitFor(() => expect(row(el, "invoicePrinterId")?.options.length).toBe(4));
+    vi.mocked(api.getPartyBills).mockResolvedValue([
+      savedOn({ medium: "a4", pagePrinterId: "pp-back", deviceId: "till-dev" }),
+    ]);
+    await chooseOption(row(el, "invoicePrinterId")!, "pp-back");
+    await flush(el, 6);
+    expect(
+      vi.mocked(api.setOrderInvoiceChoice).mock.calls.map(([, body]) => body.delivery),
+    ).toEqual([{ medium: "a4", pagePrinterId: "pp-back" }]);
+    expect(equipmentSent(api)).toEqual([]);
   });
 
   it("moves this invoice, then this device's invoice printer, and the printer list names the new printer", async () => {
@@ -275,6 +296,22 @@ describe("till-app: Pay's Invoice printer row", () => {
       vi.mocked(api.setOrderInvoiceChoice).mock.calls.map(([, body]) => body.delivery),
     ).toEqual([{ medium: "receipt", printerId: "p2" }]);
     expect(equipmentSent(api)).toEqual([{ kind: "printer", selection: { id: "p2" }, via: "scan" }]);
+  });
+
+  it("accepts a sticker for this invoice alone when the profile cannot set a receipt printer", async () => {
+    const { el, api } = await openPayWithPortable({
+      getTill: vi.fn().mockResolvedValue({
+        ...orderTakingTill,
+        fullInvoices: true,
+        capabilities: ["take-orders", "take-cash"],
+      }),
+    });
+    await tapPortable(el);
+    expect(deliveriesSent(api)).toEqual([{ medium: "receipt", printerId: PRINTER_ID }]);
+    expect(equipmentSent(api)).toEqual([]);
+    expect(text(deviceSheet(el)!.shadowRoot!.querySelector(".content"))).not.toContain(
+      t("equipment.scan_not_available"),
+    );
   });
 
   it("moves this invoice to a printer whose NFC sticker is tapped, then picks the sticker up", async () => {
