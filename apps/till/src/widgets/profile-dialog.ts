@@ -51,7 +51,12 @@ export class TillProfileDialog extends LitElement {
   readonly #feedback = new FormFeedback(this);
 
   protected override willUpdate(changed: PropertyValues<this>): void {
-    if ((changed.has("open") || changed.has("activeProfileId")) && this.open) {
+    if (
+      this.open &&
+      (changed.has("open") ||
+        changed.has("activeProfileId") ||
+        (changed.has("profiles") && !this.profiles.some(({ id }) => id === this.chosen)))
+    ) {
       this.chosen = this.activeProfileId;
       this.#feedback.reset();
     }

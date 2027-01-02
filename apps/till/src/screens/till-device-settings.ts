@@ -664,15 +664,12 @@ export class DeviceSettings {
       : nothing;
   }
 
-  /** Reads the device again first, so the dialog offers the approvals as they stand now. */
   async openProfile(): Promise<void> {
-    const session = this.#operatorSession;
-    await this.callbacks.readIdentity();
-    if (session !== this.#operatorSession) return;
     this.#profileNotice = null;
     this.#profileBusy = false;
     this.#profileOpen = true;
     this.host.requestUpdate();
+    await this.callbacks.readIdentity();
   }
 
   async #onProfileSwitch(event: CustomEvent<{ profileId: string }>): Promise<void> {

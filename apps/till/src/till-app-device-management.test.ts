@@ -1,3 +1,4 @@
+import { deferred } from "../test/clock-app.js";
 import { allZones } from "../test/floor-navigation.js";
 import { zone } from "../test/party-app-fixture.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
@@ -273,6 +274,21 @@ describe("the device's equipment, chosen from More", () => {
     expect(dialog).not.toBeNull();
     expect(dialog.error).toEqual({ code: "device.binding_invalid", field: "receiptPrinterId" });
     expect(dialog.equipment).toEqual(initial);
+  });
+
+  it("shows saved hardware while refreshing and stays closed after Cancel", async () => {
+    const reply = deferred<typeof initial>();
+    const getDeviceEquipment = vi
+      .fn()
+      .mockResolvedValueOnce(initial)
+      .mockReturnValue(reply.promise);
+    const el = await openEquipment({ getDeviceEquipment });
+    expect(equipmentDialog(el)?.equipment).toEqual(initial);
+    emit(equipmentDialog(el)!, "close");
+    await flush(el);
+    reply.resolve(equipmentOf({ receipt: "P2", payment_slip: "S1" }));
+    await flush(el);
+    expect(equipmentDialog(el)).toBeNull();
   });
 
   it("opens on the equipment read at sign-in when reading it again fails", async () => {
@@ -2183,6 +2199,23 @@ describe("switching the device's profile from More", () => {
     expect(dialog.activeProfileId).toBe(COUNTER.id);
     expect(dialog.notice).toBeNull();
     expect(getDeviceIdentity).toHaveBeenCalledTimes(3);
+  });
+
+  it("shows saved profiles while refreshing and updates the same window", async () => {
+    const reply = deferred<typeof identity>();
+    const getDeviceIdentity = vi
+      .fn()
+      .mockResolvedValueOnce(identity)
+      .mockResolvedValueOnce(identity)
+      .mockReturnValue(reply.promise);
+    const { el } = await openProfile({ getDeviceIdentity });
+    const dialog = profileDialog(el);
+    expect(dialog?.profiles).toEqual([COUNTER, BAR]);
+    const renamed = { ...BAR, name: "Terrace" };
+    reply.resolve({ ...identity, approvedProfiles: [COUNTER, renamed] });
+    await flush(el);
+    expect(profileDialog(el)).toBe(dialog);
+    expect(dialog!.profiles).toEqual([COUNTER, renamed]);
   });
 
   it("opens on the profiles last read when reading the device again fails", async () => {
