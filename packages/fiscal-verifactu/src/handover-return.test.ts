@@ -1913,6 +1913,132 @@ it("batches pending refund recovery anchors and preserves receiver progress on r
   ]);
 });
 
+/** A charge of 1.00 both boxes hold, with a refund of it waiting on the box that returns, which
+ * finished the charge after the copy. `online` is a guest's own checkout page. */
+async function finishedAfterTheCopy(online = false) {
+  const source = await original("Source", 1, copyBase);
+  const at = "2026-07-20T17:21:00.000Z";
+  const settled = { nodeId: source.nodeId, status: "settled" as const, settledAt: at };
+  const order = await seedWorkingOrder(suite.db, settled);
+  await seedRefundActors(suite.db);
+  const card = { saleId: source.saleId, method: "card" as const };
+  await suite.db.insert(tenders).values({ ...card, id: "tender", amount: 100, settledAt: at });
+  await suite.db.execute(sql`insert into payments (id, working_order_id, source, device_id, node_id,
+      sale_id, provider, payment_ref, external_ref, amount, requested_amount, state, settled_at,
+      card_auth_code, created_at, updated_at, checkout_id)
+    values ('capture', ${order.id}, ${online ? "customer" : "device"},
+      ${online ? null : source.deviceId}, ${source.nodeId},
+      ${source.saleId}, 'recorded', 'attempt', 'charge', 100, 90, 'captured', ${at},
+      '012345', ${at}, ${at}, ${online ? "checkout" : null})`);
+  await suite.db.insert(refunds).values({
+    ...card,
+    id: "refund",
+    tenderId: "tender",
+    submissionId: "submission",
+    fingerprint: "fingerprint",
+    appliedAmount: 40,
+    reason: "Goodwill",
+    authorizedBy: "manager",
+    requestedBy: "operator",
+    source: "device",
+    deviceId: source.deviceId,
+    nodeId: source.nodeId,
+    provider: "recorded",
+    providerPaymentRef: "attempt",
+    state: "pending",
+    createdAt: at,
+  });
+  const returned = await withTransaction(suite.db, (tx) =>
+    readReturnedOriginals(tx, source.nodeId),
+  );
+  const other = await seedWorkingOrder(receiver.db, { id: "other", ...settled });
+  await seedWorkingOrder(receiver.db, { id: order.id, ...settled });
+  const held = { ...returned.captures[0]!, sale_id: null, settled_at: null, card_auth_code: null };
+  /** What this box holds of the charge, and what it answers to the other box's records. */
+  const receive = async (own: ReturnRow, ...others: ReturnRow[]) => {
+    const row: ReturnRow = { ...held, ...own };
+    for (const payment of [row, ...others.map((another) => ({ ...held, ...another }))])
+      await receiver.db.execute(sql`insert into payments
+        (${sql.raw(Object.keys(payment).join(", "))}) values (${sql.join(
+          Object.values(payment).map((value) => sql`${value}`),
+          sql`, `,
+        )})`);
+    const { complete } = await withTransaction(receiver.db, (tx) =>
+      receiveReturnedOriginals(tx, source.nodeId, returned, new Date("2026-07-20T17:22:00.000Z")),
+    );
+    const [after] = receiver.db.all<ReturnRow>(sql`select * from payments where id = 'capture'`);
+    return { complete, before: row, after: after! };
+  };
+  return { receive, capture: returned.captures[0]!, other: other.id, recordId: source.recordId };
+}
+
+const underWay = { state: "attempting", amount: 90, requested_amount: null };
+
+it.each<[string, ReturnRow, ReturnRow?]>([
+  ["never stamped", { external_ref: null }],
+  ["waiting under the reader's own number", { external_ref: "poll-key" }],
+  [
+    "waiting for its page to be paid, which the guest stopped",
+    { external_ref: null, state: "initiated" },
+    { cancel_requested_at: "2026-07-20T17:20:30.000Z" },
+  ],
+])("finishes a charge still under way here as the other box did, %s", async (_, own, stop = {}) => {
+  const { receive, capture } = await finishedAfterTheCopy(own.state === "initiated");
+  const { complete, after } = await receive({ ...underWay, ...own, ...stop });
+  expect(complete).toBe(true);
+  expect(after).toEqual({ ...capture, sale_id: null, ...stop });
+});
+
+it("finishes a charge the other box's manager settled, whom this box does not know", async () => {
+  const { receive, capture, recordId } = await finishedAfterTheCopy();
+  Object.assign(capture, {
+    resolution_outcome: "captured",
+    resolution_cancelled_at_provider: 0,
+    resolved_by: "hired-after-the-copy",
+    resolved_at: "2026-07-20T17:21:30.000Z",
+  });
+  const { complete, after } = await receive({ ...underWay, external_ref: null });
+  expect(complete).toBe(true);
+  expect(after).toEqual({ ...capture, sale_id: null, resolved_by: null });
+  expect(receiver.db.all(sql`select id from verifactu_records`)).toEqual([{ id: recordId }]);
+});
+
+it("stores the other box's records where another payment here holds its charge's number", async () => {
+  const { receive, recordId } = await finishedAfterTheCopy();
+  const { complete, before, after } = await receive(
+    { ...underWay, external_ref: null },
+    { id: "another", payment_ref: "another-attempt" },
+  );
+  expect(complete).toBe(false);
+  expect(after).toEqual(before);
+  expect(receiver.db.all(sql`select id from verifactu_records`)).toEqual([{ id: recordId }]);
+  expect(receiver.db.all(sql`select id, state from refunds`)).toEqual([
+    { id: "refund", state: "pending" },
+  ]);
+});
+
+it("keeps what this box heard itself of a charge the other box finished too", async () => {
+  const { receive } = await finishedAfterTheCopy();
+  const heard = { settled_at: "2026-07-20T17:21:45.000Z", card_auth_code: "12345" };
+  const { complete, before, after } = await receive(heard);
+  expect(complete).toBe(true);
+  expect(after).toEqual(before);
+});
+
+it.each([
+  ["another amount, under way", { ...underWay, amount: 80 }],
+  ["another bill, under way", { ...underWay, working_order_id: "other" }],
+  ["another amount", { amount: 110 }],
+  ["another number at the company", { external_ref: "another-charge" }],
+  ["another bill", { working_order_id: "other" }],
+  ["a charge that failed here", { state: "failed" }],
+])("keeps the return unfinished, and the charge here as it was: %s", async (_, own) => {
+  const { receive } = await finishedAfterTheCopy();
+  const { complete, before, after } = await receive(own);
+  expect(complete).toBe(false);
+  expect(after).toEqual(before);
+});
+
 const cleared = (...columns: string[]) =>
   Object.fromEntries(columns.map((column) => [column, null]));
 

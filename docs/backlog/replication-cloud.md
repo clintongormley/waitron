@@ -500,6 +500,19 @@ If the main box never held the bill, it is stored as settled, with no dishes. St
   After staff closed the bill, a retry stored the €37 payment and a second charge was refused.
   In Lane L’s repeat test on 27 December the second box died before the first returned its
   records. The third received all 26 invoices but the return stayed unfinished.
+- When both boxes put one card payment on a receipt of their own, because it was under way at the
+  last copy, the return completes and an alert names the old box's receipt and the refund still under
+  way (12.00). The refund is not stored here, so this box never asks the card company about it: staff
+  check it there. Both receipts stay filed, 37.00 each, and another alert says two boxes issued them
+  for the same sale (server test, 2 January 2027).
+- If this box recorded that payment as failed, as when SumUp did not find it, and the old box recorded
+  it as paid, the return does not complete. In the review's trial the old box's receipts and the
+  waiting refund were stored, and alerts named the stopped return and the refund. The refund stayed
+  waiting, because this box asks about it under its own number for the payment (2 January 2027).
+- If a manager whose account was made on the old box after the copy settled a stuck card payment there, a
+  refund of it was under way, and this box never held the payment, the return's whole batch is refused on
+  every try and its receipts are not stored: this box does not know that manager. It was so before
+  A2791 too (fiscal package trial, 2 January 2027).
 - Both invoices and 101 cash payments arrived in the fiscal package test. Both boxes need to
   understand packed payments for that case. The 256 KiB limit and the 100-row limit on the packed batch still apply.
 - A refund waiting on a payment not yet on a receipt, as on a part-paid bill, does not come back.
@@ -621,7 +634,8 @@ instead of storage order.
 
 Completed and pending tender refunds travel with their payments. Pending card refunds carry
 their original capture and its bill, in any state, without order lines; the new main uses its
-existing recovery worker to check the provider outcome without sending another refund. The old
+existing recovery worker to check the provider outcome without sending another refund. If the new
+main still holds that payment as under way, it first takes the old box's answer for it. The old
 box's own working-time entries return after its invoice records (A1558 PR 11). The new
 main box's **Wipe and remove** orders the old box to reset: once the return is confirmed, or,
 accepting the loss, while it is awaited or after Will not return. The

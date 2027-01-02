@@ -20,9 +20,12 @@ import { formatInvoiceNumber, listOpenIncidents, markIncidentHandled } from "@wa
 import { VerifactuBackend } from "@waitron/fiscal-verifactu";
 import { startManagementSession } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { captureAttempting, insertAttempting } from "@waitron/payments";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
+import { centsToDecimal, workingOrderId } from "@waitron/shared";
 import { readBillEditState } from "./bill-editing.js";
-import { closeReturnedRefundCorrected } from "./bill-refund-alerts.js";
+import { settlePendingBillPayments } from "./bill-payments-loop.js";
+import { closeReturnedRefundCorrected, raiseCorrectedTwice } from "./bill-refund-alerts.js";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { establishNodeIdentity } from "./node-identity.js";
 import { mountOrdersApi } from "./orders-api.js";
@@ -36,6 +39,7 @@ import {
   refundAsManager,
   seatedWith,
   send,
+  strandedPending,
   tabWith,
   type BillVenue,
 } from "./testing/bill-venue.js";
@@ -260,6 +264,14 @@ const uncorrected = async (box: BillVenue) =>
 const stopped = (box: BillVenue, stops: ReturnStops) =>
   inTx(box, (tx) => returnStopAlertSource(stops).read({ tx, now: new Date() }));
 
+/** The number printed on the first receipt `box` issued. */
+function firstReceiptOf(box: BillVenue) {
+  const [first] = box.db.all<{ code: string; number: number }>(sql`select i.code,
+    s.invoice_number as number from sales s join invoice_series i on i.id = s.series_id
+    order by s.rowid`);
+  return formatInvoiceNumber(first!.code, first!.number);
+}
+
 /** The invoice number of the order the alert opens on the Dashboard. */
 async function openedFrom(box: BillVenue, { params }: { params: Record<string, unknown> }) {
   const orders = new Hono();
@@ -276,12 +288,16 @@ async function openedFrom(box: BillVenue, { params }: { params: Record<string, u
 }
 
 /** Gives 12.00 back on a closed bill from Find a bill, and the box does not hear the answer. */
-async function goodwillUnheard(on: BillVenue, billId: string) {
+async function goodwillUnheard(
+  on: BillVenue,
+  billId: string,
+  made: "completed" | false = "completed",
+) {
   const saleId = await sale.saleOf(on, billId);
   const reasonId = await inTx(on, (tx) => cancel.reasonIdOf(tx, cancel.GIVE_AWAY_REASON));
   const request = sale.ask("goodwill", "12.00", { way: sale.tenderOf(on, saleId, "card") });
   const body = await sale.giveBackBody(on, on.cookie, saleId, request, reasonId);
-  on.card.scriptNextRefund({ made: "completed", answer: "throw" });
+  on.card.scriptNextRefund({ made, answer: "throw" });
   const url = `/api/transactions/${saleId}/give-back`;
   ok(await send(on.app, on.cookie, "POST", url, { ...body, override: manager(on) }));
 }
@@ -305,10 +321,8 @@ it.each(["a reopened bill", "a closed bill"])(
     expect(await uncorrected(spare)).toEqual([]);
     clock.now = undefined;
     expect(await pass()).toBe("confirmed");
-    const [invoice] = old.db.all<{ code: string; number: number }>(sql`select i.code,
-      s.invoice_number as number from sales s join invoice_series i on i.id = s.series_id`);
     const params = {
-      invoice: formatInvoiceNumber(invoice!.code, invoice!.number),
+      invoice: firstReceiptOf(old),
       amount: "12.00",
       receipt: true,
     };
@@ -1329,3 +1343,133 @@ it.each([true, false])("reports €37 twice across a switch, dishes removed %s",
   await check(spare);
   expect((await afterReturn(old, spare)).tooMuch).toEqual(["37.00"]);
 });
+
+const CHARGE = { provider: "fake", paymentRef: "reader-attempt" };
+/** The card company's answer, heard by `on`: the card was charged. */
+async function heardPaid(on: BillVenue) {
+  const answer = { ...CHARGE, externalRef: "company-charge", settledAt: new Date() };
+  await inTx(on, (tx) => captureAttempting(tx, answer));
+}
+const settle = (on: BillVenue) => settlePendingBillPayments({ ...on, admission });
+/** The old box starts a 37.00 card payment before or after the copy, files its receipt, and stops with
+ * 12.00 of it going back. `made` is whether the company has that refund. */
+async function diesRefunding(started: "before the copy" | "after the copy", made = true) {
+  const old = await oldBox();
+  const billId = await tabWith(old, "Steak", "House salad");
+  const start = async () => {
+    const billPaymentId = await strandedPending(old, billId, 3700);
+    const bill = { workingOrderId: workingOrderId(billId), billPaymentId };
+    const { origin, nodeId } = old.cfg;
+    const attempt = { ...CHARGE, ...bill, origin, nodeId, amount: centsToDecimal(3700) };
+    await inTx(old, (tx) => insertAttempting(tx, attempt));
+  };
+  if (started === "before the copy") await start();
+  const spare = await takeOver(old);
+  if (started === "after the copy") await start();
+  await heardPaid(old);
+  expect(await settle(old)).toMatchObject({ received: 1, errors: [] });
+  await goodwillUnheard(old, billId, made && "completed");
+  expect(refundsOn(old)).toEqual([{ state: "pending", amount: 1200 }]);
+  // A later receipt of the old box must arrive too.
+  await sale.payPart(old, await tabWith(old, "Steak"), { cash: "25.00" });
+  return { old, spare, billId };
+}
+const chargesOn = (box: BillVenue) =>
+  box.db.all(sql`select state, external_ref as ref from payments where provider = 'fake'
+    and payment_ref = ${CHARGE.paymentRef}`);
+const salesOn = (box: BillVenue) =>
+  box.db.all<{ total: number }>(sql`select total from sales order by rowid`).map((r) => r.total);
+
+it.each(["before the copy", "after the copy"] as const)(
+  "learns once from the company of a refund on a card started %s, and sends nothing",
+  async (started) => {
+    const { old, spare } = await diesRefunding(started);
+    const sent = old.card.refundCalls.length;
+    const pass = await returning(old, spare);
+    for (let n = 0; n < 2; n++) expect(await pass()).toBe("confirmed");
+    expect(filedBy(spare, old.cfg.nodeId)).toEqual(filedBy(old, old.cfg.nodeId));
+    expect(refundsOn(spare)).toEqual([{ state: "pending", amount: 1200 }]);
+    expect(await uncorrected(spare)).toMatchObject([{ params: { amount: "12.00" } }]);
+    await check(spare);
+    // The company is asked about its own charge, not about this box's name for the attempt.
+    expect(old.card.lookupCalls.at(-1)).toMatchObject({ processorRef: "company-charge" });
+    expect(refundsOn(spare)).toEqual([{ state: "completed", amount: 1200 }]);
+    await settle(spare);
+    expect(await pass()).toBe("confirmed");
+    expect(refundsOn(spare)).toEqual([{ state: "completed", amount: 1200 }]);
+    expect(old.card.refundCalls).toHaveLength(sent);
+    expect(salesOn(spare)).toEqual([3700, 2500]);
+  },
+);
+
+it.each(["before the copy", "after the copy"] as const)(
+  "leaves waiting, unsent, a refund the company never got on a card started %s",
+  async (started) => {
+    const { old, spare } = await diesRefunding(started, false);
+    const sent = old.card.refundCalls.length;
+    expect(await (await returning(old, spare))()).toBe("confirmed");
+    await check(spare);
+    expect(refundsOn(spare)).toEqual([{ state: "pending", amount: 1200 }]);
+    expect(old.card.refundCalls).toHaveLength(sent);
+  },
+);
+
+it("takes the refund where this box heard of the charge itself and has filed nothing", async () => {
+  const { old, spare } = await diesRefunding("before the copy");
+  await heardPaid(spare);
+  const pass = await returning(old, spare);
+  for (let n = 0; n < 2; n++) expect(await pass()).toBe("confirmed");
+  expect(await uncorrected(spare)).toMatchObject([{ params: { amount: "12.00" } }]);
+  await check(spare);
+  expect(refundsOn(spare)).toEqual([{ state: "completed", amount: 1200 }]);
+});
+
+it("names the receipt and the refund where this box filed the same card itself", async () => {
+  const { old, spare } = await diesRefunding("before the copy");
+  const sent = old.card.refundCalls.length;
+  await heardPaid(spare);
+  expect(await settle(spare)).toMatchObject({ received: 1 });
+  const pass = await returning(old, spare);
+  for (let n = 0; n < 2; n++) {
+    expect(await pass()).toBe("confirmed");
+    expect(await moneyAlerts(spare)).toMatchObject([
+      {
+        params: {
+          document: "receipt",
+          invoice: firstReceiptOf(old),
+          old: "refund",
+          taken: "0.00",
+          pending: "12.00",
+        },
+      },
+    ]);
+  }
+  expect(filedBy(spare, old.cfg.nodeId)).toEqual(filedBy(old, old.cfg.nodeId));
+  await check(spare);
+  expect(old.card.refundCalls).toHaveLength(sent);
+  expect(chargesOn(spare)).toEqual([{ state: "captured", ref: "company-charge" }]);
+  expect(salesOn(spare)).toEqual([3700, 3700, 2500]);
+  await raiseCorrectedTwice(spare.db, new Date());
+  expect((await inTx(spare, listOpenIncidents)).map((r) => r.code)).toContain(
+    "bill.corrected_twice",
+  );
+});
+
+it.each(["asks nobody", "then settles its own bill"])(
+  "finishes a return broken off on its way, where this box %s",
+  async (meanwhile) => {
+    const { old, spare } = await diesRefunding("before the copy");
+    let cut = true;
+    const pass = await returning(old, spare, undefined, undefined, async () => {
+      if (cut) throw new Error("connection lost");
+    });
+    expect(await pass().catch(() => "broken off")).not.toBe("confirmed");
+    expect(refundsOn(spare)).toEqual([{ state: "pending", amount: 1200 }]);
+    if (meanwhile !== "asks nobody") await settle(spare);
+    cut = false;
+    expect(await pass()).toBe("confirmed");
+    await check(spare);
+    expect(refundsOn(spare)).toEqual([{ state: "completed", amount: 1200 }]);
+    expect(filedBy(spare, old.cfg.nodeId)).toEqual(filedBy(old, old.cfg.nodeId));
+  },
+);
