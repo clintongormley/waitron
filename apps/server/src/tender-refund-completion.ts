@@ -97,6 +97,15 @@ export async function completeRefundReservation(
   return refund;
 }
 
+/** {@link chosenDrawer} for cash the Dashboard takes, which goes in no drawer only where no till
+ * uses one. */
+export async function namedDrawer(tx: Transaction, id: string | undefined): Promise<PrinterLookup> {
+  if (id === undefined && (await readRefundDrawers(tx)).length === 0)
+    return chosenDrawer(tx, "none");
+  if (id === undefined || id === "none") throw new AppError("drawer.assignment_changed", {});
+  return chosenDrawer(tx, id);
+}
+
 async function chosenDrawer(tx: Transaction, id: string): Promise<PrinterLookup> {
   if (id === "none") return async () => undefined;
   if (!(await readRefundDrawers(tx)).some((drawer) => drawer.id === id))

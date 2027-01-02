@@ -375,7 +375,7 @@ Mechanisms and full guard limits: [data](docs/developers/conventions-data.md#roo
 [data, 2026-11-21](docs/developers/conventions-data.md#root-receipts-moved-on-2026-11-21).
 
 - **Printing never opens the drawer. Cash and hand-keyed card enqueue separate audited `drawer`
-  jobs; documents contain no drawer commands and connected-card payments open nothing.** Taking cash
+  jobs; documents contain no drawer commands and connected-card payments open nothing.** On a device, taking cash
   separately requires `take-cash` through `assertTakesCash`. Never manually resend drawer jobs.
   Which drawer opens and who may open it:
   [conventions-ui.md](docs/developers/conventions-ui.md#root-receipts-moved-on-2026-11-06). Guards,

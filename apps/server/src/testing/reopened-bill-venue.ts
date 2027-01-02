@@ -27,7 +27,7 @@ import { printOrderForTest } from "./issue-order.js";
 import { addTabRound } from "./order-writer-fixture.js";
 import { inTx, seatWithNoAllergies } from "./party-venue.js";
 import { publishWorkingMenu } from "./publish-menu.js";
-import { reopenBillAsTill } from "./reopen-bill.js";
+import { reopenBillForStaff } from "../bill-reopen-actions.js";
 import { setupSetMenuSpecVenue, specDeps, type SpecVenue } from "./set-menu-spec-fixture.js";
 import { offerProducts } from "./zone-offers.js";
 
@@ -149,7 +149,7 @@ export function reopenBills(current: () => ReopenVenue) {
 
   function reopen(billId: string): Promise<unknown> {
     return run(async (tx) =>
-      reopenBillAsTill(
+      reopenBillForStaff(
         tx,
         specDeps(current().spec),
         venue().cfg,

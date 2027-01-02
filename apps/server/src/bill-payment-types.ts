@@ -72,6 +72,8 @@ export interface BillPaymentRequest extends BillPaymentAsk, OutsideCardDetails {
   simulationOutcome?: "captured" | "declined" | "attempting";
   applied: string;
   tip: string;
+  /** Cash on the Dashboard only: the drawer it goes in, absent where no till uses one. */
+  drawer?: string;
   receiptLanguage?: string;
   /** What the receipt prints if this payment completes the bill; absent stores the default then. */
   guestCount?: number | null;

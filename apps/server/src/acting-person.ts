@@ -1,5 +1,10 @@
 import { workingOrders, type Transaction } from "@waitron/db";
-import { holds, resolveManagementSession, type PersonAuthority } from "@waitron/identity";
+import {
+  holds,
+  resolveManagementSession,
+  type Permission,
+  type PersonAuthority,
+} from "@waitron/identity";
 import { AppError } from "@waitron/shared";
 import { eq } from "drizzle-orm";
 import { isReopenedIn } from "./reopened-party-guard.js";
@@ -24,6 +29,17 @@ export async function checkBillActor(tx: Transaction, cfg: ActingConfig, actor: 
   return authority;
 }
 
+/** {@link checkBillActor} for a payment. A till's route has already checked the right to take
+ * payments; the Dashboard's is checked here. */
+export async function checkPayingActor(
+  tx: Transaction,
+  cfg: ActingConfig,
+  actor: ActingPerson,
+): Promise<void> {
+  const dashboard = await checkBillActor(tx, cfg, actor);
+  if (dashboard !== undefined) requireDashboardPermission(dashboard, "payment.take");
+}
+
 export function requireSettledBill(tx: Transaction, workingOrderId: string) {
   return requireDashboardRefundBill(tx, workingOrderId, false);
 }
@@ -43,10 +59,7 @@ export async function requireDashboardRefundBill(
     throw new AppError("working_order.not_settled", { workingOrderId });
 }
 
-export function requireDashboardPermission(
-  authority: PersonAuthority,
-  permission: "payment.take" | "sale.refund",
-) {
+export function requireDashboardPermission(authority: PersonAuthority, permission: Permission) {
   if (!holds(authority, permission))
     throw new AppError("authorization.not_permitted", { permission });
 }

@@ -114,6 +114,7 @@ import {
   receiptQr,
 } from "./till-sale.js";
 import { requireEconomicWrite } from "./trading-admission.js";
+import type { ActingConfig } from "./acting-person.js";
 import type { DeviceRequestConfig, TradingContext } from "./trading-context.js";
 import type { TillSaleDeps } from "./working-order-context.js";
 import { bumpRevision } from "./working-order-edit-state.js";
@@ -137,7 +138,7 @@ export async function latestHeldAcceptance(
 export async function issueAdvanceIfOwed(
   tx: Transaction,
   deps: TillSaleDeps,
-  cfg: DeviceRequestConfig,
+  cfg: ActingConfig,
   payment: PaymentRow,
   printers: PrinterLookup,
   figures: BillFigures | undefined,
@@ -204,7 +205,7 @@ interface IssueOutcome {
 export async function issueWhenFullyPaid(
   tx: Transaction,
   deps: TillSaleDeps,
-  cfg: DeviceRequestConfig | CustomerPaymentConfig,
+  cfg: ActingConfig | CustomerPaymentConfig,
   workingOrderId: string,
   operatorId: string | undefined,
   options: IssueOptions,
@@ -334,7 +335,7 @@ export { settleEmptyBill } from "./settle-empty-bill.js";
 async function issueOrSettleWhenFullyPaid(
   tx: Transaction,
   deps: TillSaleDeps,
-  cfg: DeviceRequestConfig | CustomerPaymentConfig,
+  cfg: ActingConfig | CustomerPaymentConfig,
   workingOrderId: string,
   operatorId: string | undefined,
   options: IssueOptions,
@@ -660,7 +661,7 @@ export async function issueHeldBill(
   if (await billHasUnsent(tx, workingOrderId)) return null;
   const { completing, waitsForClose } = await heldBillPayments(tx, workingOrderId);
   if (options.endingCorrection && (await waitsForClose())) return null;
-  const staff = completing?.source === "customer" ? undefined : completing;
+  const staff = completing?.source === "device" ? completing : undefined;
   const issuer: DeviceRequestConfig | CustomerPaymentConfig = staff
     ? { ...cfg, origin: storedDeviceOrigin(staff) }
     : cfg.origin.source === "device"
@@ -678,7 +679,7 @@ export async function issueHeldBill(
 }
 export async function recordBillDrawerPayment(
   tx: Transaction,
-  cfg: DeviceRequestConfig,
+  cfg: ActingConfig,
   payment: PaymentRow,
   printers: PrinterLookup,
 ): Promise<void> {

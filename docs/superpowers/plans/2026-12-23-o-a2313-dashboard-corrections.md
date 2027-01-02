@@ -4,6 +4,8 @@ Owner, 23 December 2026: "i don't like the fact that we have to go to the till i
 
 Order of work: 1a (lane I), then lane O: 1b, 2, 1c, 1d, 3, 4, 5, 6. PR 1c resets test venues, so ask the watcher for its place in the order before starting it (watcher, 18:42). Lane L reads 5 and 6, which file invoices, before the owner lands them.
 
+_2027-01-01: A2782 replaces “Still on the till. Reopen bill” under Decisions: the box lets the Dashboard reopen a closed bill, pay it with cash or its own tip, and close it again. The screen comes in its own pull request. PR 3 and PR 4 are dropped (the watcher, 1 January 2027); PR 5 and PR 6 are not built, and are in the [backlog](../../backlog.md)._
+
 ## Reuse search
 
 `rg 'keepOverpaidAsTip|refundPayment|giveBack|recordReissue|authorizeManager|signInInPlace|storedDeviceOrigin'` and `rg 'paymentHistory|refundChoices|wayLines|dishLines|deliveryChoice'` over `apps` and `packages`, at `b531ea0f17`.

@@ -4,7 +4,7 @@ import type { Decimal } from "@waitron/shared";
 import type { BillPaymentRequest } from "./bill-payment-types.js";
 import { selectOrderInvoice, type OrderInvoiceChoice } from "./invoice-selection.js";
 import { itemsInvoiceColumns } from "./pay-for-items-invoice.js";
-import type { DeviceRequestConfig } from "./trading-context.js";
+import type { ActingConfig } from "./acting-person.js";
 import {
   type InvoiceChoiceColumns,
   ownReceiptInvoiceColumns,
@@ -18,7 +18,7 @@ import {
 export async function paymentInvoiceColumns(
   tx: Transaction,
   backend: Pick<FiscalBackend, "recipientNameMaxLength">,
-  cfg: DeviceRequestConfig,
+  cfg: ActingConfig,
   billId: string,
   req: Pick<BillPaymentRequest, "invoice" | "invoiceEmailAvailable">,
   personId: string,

@@ -15,7 +15,12 @@ import {
   usedSaleInvoiceDelivery,
 } from "./staged-invoice-printer.js";
 import { readSettledTicket } from "./till-sale.js";
-import type { DeviceRequestConfig, OriginConfig } from "./trading-context.js";
+import {
+  isDeviceConfig,
+  type OriginConfig,
+  type DeviceRequestConfig,
+  type SaleOriginConfig,
+} from "./trading-context.js";
 import { printOnDepartmentReceiptPrinter } from "./venue-print.js";
 
 /**
@@ -50,13 +55,14 @@ export async function recordReceiptUndelivered(
  */
 export async function recordUndeliveredUnlessPrintable(
   tx: Transaction,
-  cfg: DeviceRequestConfig,
+  cfg: SaleOriginConfig,
   sale: { id: string; full: boolean },
   personId: string | null,
   printers: PrinterLookup = printerLookup(tx, cfg.origin),
 ): Promise<void> {
   const printable = await optionalDocument(tx, "recordReceiptUndelivered", sale.id, async () => {
-    if (!(await deviceMayPrintReceipts(tx, cfg.origin.deviceId))) return false;
+    if (!isDeviceConfig(cfg) || !(await deviceMayPrintReceipts(tx, cfg.origin.deviceId)))
+      return false;
     // A saved choice of printer applies only to a full invoice.
     const lookup = sale.full ? await saleReceiptLookup(tx, cfg, sale.id, printers) : printers;
     return (await lookup("receipt", true)) !== undefined;

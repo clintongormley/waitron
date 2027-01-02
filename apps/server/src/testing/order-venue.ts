@@ -151,7 +151,10 @@ export function ordersFor(venue: BillVenue) {
 }
 
 /** A sent counter bill with a real unpaid invoice. */
-export async function placedIssuedBill(venue: OrderVenue, ...names: string[]): Promise<string> {
+export async function placedIssuedBill(
+  venue: BillVenue & Pick<OrderVenue, "counterZone">,
+  ...names: string[]
+): Promise<string> {
   const id = randomUUID();
   const deps = { db: venue.db, backend: venue.backend, clock: venue.clock };
   await parkOrder(deps, venue.cfg, {

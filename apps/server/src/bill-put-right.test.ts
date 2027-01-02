@@ -7,7 +7,8 @@ import { sales } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { setTakeawayVatRate } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { centsToDecimal, decimal, type Decimal } from "@waitron/shared";
+import { centsToDecimal, decimal, jobOrigin, type Decimal } from "@waitron/shared";
+import { closeReopenedOnDashboard } from "./bill-reopen-actions.js";
 import { raiseCorrectedTwice } from "./bill-refund-alerts.js";
 import { cancelsWhatItCorrects } from "./corrective-to-zero.js";
 import { newDayCloseJob } from "./testing/day-close-job.js";
@@ -749,6 +750,31 @@ it("never says 26.00 is over when both boxes took the salad off and a set menu w
   const { box, billId } = await switched({ deposit: "10.00", there, here: setMenuForSalad });
   expect(filedHere(box)).toEqual([-2000, 1400]);
   expect(await money(box, billId)).toBe("settled 4.00, -20.00 owed, 20.00 over");
+});
+
+it("refuses to close on the Dashboard a bill that comes out even while its deposit's correction waits", async () => {
+  const { box, billId } = await switched({
+    beforePaid: (old, id) => on(old).advances.advance(id, "10.00"),
+    there: madeFull,
+    here: goodwill("5.00"),
+  });
+  await reopen(box, billId);
+  await on(box).onAdvance.discount(billId, "Salad bowl", "4.00");
+  await depositBack("4.00")(box, billId);
+  const { venue } = box;
+  const jobs = () => venue.db.get(sql`select count(*) as n from print_jobs`);
+  const before = jobs();
+  const revision = await billRevisionOf(venue, billId);
+  const deps = { ...venue, admission: testTradingAdmission() };
+  const cfg = { ...venue.cfg, origin: jobOrigin("dashboard") };
+
+  await expect(
+    inTx(venue, (tx) => closeReopenedOnDashboard(tx, deps, cfg, billId, revision, venue.adminId)),
+  ).rejects.toMatchObject({ code: "bill.changed_since_last_close" });
+
+  expect(isOpen(box, billId)).toBe(true);
+  expect(filedHere(box)).toEqual([-500]);
+  expect(jobs()).toEqual(before);
 });
 
 it("changes nothing on a box that never switched: both refusals stay", async () => {

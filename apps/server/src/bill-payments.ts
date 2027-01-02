@@ -40,8 +40,13 @@ import {
   enqueueBillCardSlipDrawer,
   enqueueBillPaymentDrawer,
   printerLookup,
+  type PrinterLookup,
 } from "./receipt-print.js";
-import type { DeviceRequestConfig, TradingContext } from "./trading-context.js";
+import {
+  isDeviceConfig,
+  type DeviceRequestConfig,
+  type TradingContext,
+} from "./trading-context.js";
 import {
   captureWholePayment,
   refuseUnavailableInvoiceRequest,
@@ -61,6 +66,9 @@ import type { TillSaleDeps } from "./working-order-context.js";
 import { refuseWhileAdvanceCorrectionOpen } from "./bill-advances.js";
 import { refuseDiscountsNotHolding } from "./bill-discounts-crystallise.js";
 import { assertStillSignedIn } from "./till-session.js";
+import { checkPayingActor, type ActingConfig } from "./acting-person.js";
+import { refuseChangedSinceLastClose } from "./bill-reopen-actions.js";
+import { openNamedDrawer } from "./booking-drawer.js";
 import { refuseChangedInvoice } from "./merge-invoice.js";
 import { requireNothingToPay, requireSeenRevision } from "./close-bill-access.js";
 import { readClosingCorrection } from "./refund-receipt-way.js";
@@ -356,7 +364,7 @@ export async function closeZeroBill(
 async function closedBill(
   tx: Transaction,
   deps: BillPaymentDeps,
-  cfg: DeviceRequestConfig,
+  cfg: ActingConfig,
   workingOrderId: string,
   now: Date | null,
 ): Promise<SettledBill> {
@@ -369,7 +377,7 @@ async function closedBill(
 async function closeZeroBillIn(
   tx: Transaction,
   deps: BillPaymentDeps,
-  cfg: DeviceRequestConfig,
+  cfg: ActingConfig,
   workingOrderId: string,
   req: BillPaymentRequest,
   operator: { personId: string },
@@ -429,7 +437,7 @@ async function closeZeroBillIn(
 async function saveCounterBasket(
   tx: Transaction,
   deps: BillPaymentDeps,
-  cfg: DeviceRequestConfig,
+  cfg: ActingConfig,
   workingOrderId: string,
   req: BillPaymentRequest,
   operatorId: string,
@@ -604,7 +612,7 @@ async function checkLateCardCompleting(
 
 /**
  * The start every payment of a bill shares, in the caller's transaction: the operator must still
- * be signed in on the requesting device ({@link assertStillSignedIn}); a retry finds its first row;
+ * be signed in where they asked ({@link checkPayingActor}); a retry finds its first row;
  * otherwise the bill must be payable (`requirePayableBill`) with no payment of the whole order in
  * flight, the allocation must be the one the operator saw (design §3.6), and the payment is
  * inserted in `state`. A new payment answers the bill's total too, which the insert leaves as it
@@ -617,7 +625,7 @@ async function checkLateCardCompleting(
 export async function beginBillPayment(
   tx: Transaction,
   deps: BillPaymentDeps,
-  cfg: DeviceRequestConfig,
+  cfg: ActingConfig,
   workingOrderId: string,
   req: BillPaymentRequest,
   operator: { personId: string; sessionId: string },
@@ -633,11 +641,7 @@ export async function beginBillPayment(
   | { settled: SettledBill }
 > {
   // Before the replay lookup: a retry the route would now refuse is refused too.
-  await assertStillSignedIn(tx, {
-    deviceId: cfg.origin.deviceId,
-    sessionId: operator.sessionId,
-    personId: operator.personId,
-  });
+  await checkPayingActor(tx, cfg, operator);
   const print = printOverride ?? billPaymentFingerprint(req, basket);
   const earlier = await findSubmission(tx, workingOrderId, req.submissionId);
   if (earlier.payment !== undefined) {
@@ -649,6 +653,7 @@ export async function beginBillPayment(
   if (earlier.refund !== undefined) {
     throw new AppError("submission.id_reused", { submissionId: req.submissionId });
   }
+  if (!isDeviceConfig(cfg)) await refuseChangedSinceLastClose(tx, deps, cfg, workingOrderId);
   if (req.entry === "reader") await refuseClosedCharge(tx, workingOrderId, req.submissionId);
   if (req.invoiceEmailUnreadable !== undefined) throw req.invoiceEmailUnreadable.error;
   let counterStatus: typeof workingOrders.$inferSelect.status | undefined;
@@ -785,7 +790,11 @@ export async function beginBillPayment(
 
   await requireEconomicWrite(tx, cfg, deps.admission);
   if (state === "pending") await prepareIssueClock(tx, cfg, pinnedAt(deps.clock, reading));
-  const float = req.method === "cash" ? await openWaiterFloat(tx, operator.personId) : undefined;
+  // Cash the Dashboard takes goes in the drawer the person names, whatever float they hold.
+  const float =
+    req.method === "cash" && isDeviceConfig(cfg)
+      ? await openWaiterFloat(tx, operator.personId)
+      : undefined;
   const payment = await storeBillPayment(tx, req, allocation, {
     workingOrderId,
     fingerprint: print,
@@ -827,7 +836,7 @@ export async function captureBillPaymentAttendance(
  */
 export async function takeBillPayment(
   deps: BillPaymentDeps,
-  cfg: DeviceRequestConfig,
+  cfg: ActingConfig,
   workingOrderId: string,
   req: BillPaymentRequest,
   operator: { personId: string; sessionId: string },
@@ -835,14 +844,14 @@ export async function takeBillPayment(
 ): Promise<BillPaymentResult | SettledBill>;
 export async function takeBillPayment(
   deps: BillPaymentDeps,
-  cfg: DeviceRequestConfig,
+  cfg: ActingConfig,
   workingOrderId: string,
   req: BillPaymentRequest,
   operator: { personId: string; sessionId: string },
 ): Promise<BillPaymentResult>;
 export async function takeBillPayment(
   deps: BillPaymentDeps,
-  cfg: DeviceRequestConfig,
+  cfg: ActingConfig,
   workingOrderId: string,
   req: BillPaymentRequest,
   operator: { personId: string; sessionId: string },
@@ -884,7 +893,7 @@ export interface TakeBillPaymentOptions {
 export async function takeBillPaymentIn(
   tx: Transaction,
   deps: BillPaymentDeps,
-  cfg: DeviceRequestConfig,
+  cfg: ActingConfig,
   workingOrderId: string,
   req: BillPaymentRequest,
   operator: { personId: string; sessionId: string },
@@ -904,7 +913,7 @@ export async function takeBillPaymentIn(
 async function takeBillPaymentWithin(
   tx: Transaction,
   deps: BillPaymentDeps,
-  cfg: DeviceRequestConfig,
+  cfg: ActingConfig,
   workingOrderId: string,
   req: BillPaymentRequest,
   operator: { personId: string; sessionId: string },
@@ -934,27 +943,30 @@ async function takeBillPaymentWithin(
   if ("replay" in begun) return resultOf(tx, deps, cfg, begun.replay, null, null);
   const { payment, reading } = begun;
   const receivedAt = new Date(payment.receivedAt!);
-  const printers = printerLookup(tx, cfg.origin);
-  const outside =
-    req.otherCardMachineId === undefined
-      ? outsideCardDetails(req)
-      : await resolveOtherCardMachine(tx, req.otherCardMachineId, deps.paymentsEnabled);
-  if (req.method === "card") {
-    await recordManualCardPayment(tx, {
-      origin: cfg.origin,
-      workingOrderId,
-      nodeId: cfg.nodeId,
-      amount: centsToDecimal(receivedBeforeTip(payment) + payment.tip),
-      settledAt: receivedAt,
-      externalRef: req.externalRef,
-      ...outside,
-      billPaymentId: payment.id,
-      requestedBy: operator.personId,
-    });
-    await enqueueBillCardSlipDrawer(tx, cfg, payment.id, operator.personId, printers);
-  } else if (payment.waiterFloatId === null) {
-    await enqueueBillPaymentDrawer(tx, cfg, payment.id, operator.personId, printers);
-  }
+  let printers: PrinterLookup;
+  if (isDeviceConfig(cfg)) {
+    printers = printerLookup(tx, cfg.origin);
+    const outside =
+      req.otherCardMachineId === undefined
+        ? outsideCardDetails(req)
+        : await resolveOtherCardMachine(tx, req.otherCardMachineId, deps.paymentsEnabled);
+    if (req.method === "card") {
+      await recordManualCardPayment(tx, {
+        origin: cfg.origin,
+        workingOrderId,
+        nodeId: cfg.nodeId,
+        amount: centsToDecimal(receivedBeforeTip(payment) + payment.tip),
+        settledAt: receivedAt,
+        externalRef: req.externalRef,
+        ...outside,
+        billPaymentId: payment.id,
+        requestedBy: operator.personId,
+      });
+      await enqueueBillCardSlipDrawer(tx, cfg, payment.id, operator.personId, printers);
+    } else if (payment.waiterFloatId === null) {
+      await enqueueBillPaymentDrawer(tx, cfg, payment.id, operator.personId, printers);
+    }
+  } else printers = await openNamedDrawer(tx, payment, req.drawer);
   await recordBillDrawerPayment(tx, cfg, payment, printers);
   const paidAt = { ...deps, clock: pinnedAt(deps.clock, reading) };
   const { invoice, figures } = await issueWhenFullyPaid(

@@ -745,7 +745,7 @@ and not by following its receipt printer, so choosing another receipt printer le
 was (W100).
 
 - **Opening the drawer by itself.** A cash sale, a hand-keyed card's slip, a collect, a bill payment
-  and a bill refund using the assigned drawer each open a drawer only through `drawerPrinter`
+  at a till and a bill refund using the assigned drawer each open a drawer only through `drawerPrinter`
   (`apps/server/src/receipt-print.ts`), which takes the `cash_drawer` role's printer from a
   `printerLookup` (an immediate sale, and a bill payment that settles its bill, share it with their
   receipt; other paths build their own) and returns it
@@ -754,8 +754,9 @@ was (W100).
   `packages/layouts/src/device-profile.ts`). A handheld whose profile has it opens the drawer like a
   till; a till whose profile lacks it opens none, and so does a kitchen display, whatever its
   stored list names.
-- **Cash held in a waiter's float.** Taking cash with an open float credits the signed-in waiter
-  and skips the drawer entry and opening, including on a till. The till that refunds the payment
+- **Cash held in a waiter's float.** Taking cash on a device with an open float credits the
+  signed-in waiter and skips the drawer entry and opening, including on a till; cash taken on the
+  Dashboard goes in the drawer named there. The till that refunds the payment
   records the cash out of its assigned drawer or the one you choose in **Cash from** and leaves
   the waiter's float balance as it was.
 - **The Open drawer button** (`POST /api/drawer/open`, `apps/server/src/till-drawer-and-reopen-routes.ts`) needs a
@@ -794,7 +795,14 @@ without `drawerPrinter`, or takes cash without `assertTakesCash`, is seen by not
 
 On the Dashboard, recording a booking payment received today in a named drawer queues an
 opening without a device. Earlier payments and Outside Waitron queue none
-(`apps/server/src/booking-drawer.ts`). For a cash refund,
+(`apps/server/src/booking-drawer.ts`). Cash the Dashboard takes for a reopened bill goes in the
+drawer the person names and queues one opening for each payment, recorded against the bill's receipt
+with no device (`openNamedDrawer` in the same file); where a till uses a drawer, a request that names
+none of those drawers is refused, and where none does, nothing is queued.
+`GET /management-api/orders/:id/money` then gives that payment the drawer's name and what became of the
+opening, and cash taken at a till the name only (`paymentDrawers`,
+`apps/server/src/refund-drawers.ts`). See the cash cases in
+`apps/server/src/order-money-api.reopen.test.ts`. For a cash refund,
 `readRefundDrawers` in `apps/server/src/drawer-close-reminders.ts` lists drawers assigned to
 tills whose profiles allow opening them. Recording the refund against one of those drawers
 queues one opening even when several payments cover the refund. **Outside Waitron** leaves the
@@ -3088,10 +3096,10 @@ start report includes the error code, version, time and count. Anyone who can re
 - **Printing never opens the drawer. Cash and hand-keyed card enqueue separate audited `drawer`
   jobs; documents contain no drawer commands and connected-card payments open nothing.** Device drawer
   choice precedes profile default, never follows receipt printer; require active printer with drawer
-  and profile `open-cash-drawer`. Taking cash separately requires `take-cash` through `assertTakesCash`.
+  and profile `open-cash-drawer`. On a device, taking cash separately requires `take-cash` through `assertTakesCash`.
   Manual open needs a signed-in session on an active device and uses that same
-  drawer. Dashboard calibration and cash refunds from a selected drawer can open it without
-  a device. Never manually resend drawer jobs.
+  drawer. Dashboard calibration, cash refunds from a selected drawer, and booking cash or a reopened
+  bill's cash taken into a selected drawer can open it without a device. Never manually resend drawer jobs.
   Guards, weaker than the rule: named drawer/cash/refund/calibration/resend suites only; new routes unguarded. [Detail](conventions-ui.md).
 
 ## Root receipts moved on 2026-11-09

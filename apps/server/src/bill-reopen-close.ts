@@ -298,7 +298,7 @@ export async function closeReopenedBill(
 export async function closeSettledReopenedBill(
   tx: Transaction,
   deps: TillSaleDeps,
-  cfg: DeviceRequestConfig,
+  cfg: SaleOriginConfig,
   billId: string,
   personId: string | null,
   sources: SourceClosing,
@@ -494,13 +494,31 @@ export interface CorrectionDue {
   emailedTo?: string;
 }
 
+/** Whether closing the reopened bill `billId` would file nothing. The caller undoes what
+ * working it out writes. */
+export async function closesAsLastClosed(
+  tx: Transaction,
+  deps: Pick<TillSaleDeps, "backend" | "clock">,
+  cfg: SaleOriginConfig,
+  billId: string,
+): Promise<boolean> {
+  await correctWaitingLate(tx, deps, cfg, billId);
+  return (
+    !(await readWaitingCustomers(tx, [billId])).has(billId) &&
+    // The close files an advance's waiting correction before it compares the bill.
+    (await waitingAdvanceCorrections(tx, billId)).length === 0 &&
+    (await holdsADish(tx, billId)) &&
+    !(await changeToFile(tx, deps, cfg, billId, { asked: false })).changed
+  );
+}
+
 /**
  * The correction due on `billId`, its address only with `showAddress`, or `nothingToCorrect` when
  * the reopened bill is as it was last closed and nobody waits on it. Another customer who waits, or
  * any on an invoice the authority refused ({@link heldOf}), is offered only the address chosen at the
  * change, never the old customer's. Neither for a bill not reopened, nor for one whose
  * change cannot be worked out. A discount that no longer holds is not refused.
- * Working it out writes the bill's discounts, so all of it is undone.
+ * All that working it out writes is undone.
  */
 export async function readCorrectionDue(
   deps: TillSaleDeps,
@@ -513,16 +531,8 @@ export async function readCorrectionDue(
   try {
     return await withTransactionUndone(deps.db, async (tx) => {
       if (!(await isReopenedIn(tx, null, billId))) return {};
-      await correctWaitingLate(tx, deps, cfg, billId);
+      if (await closesAsLastClosed(tx, deps, cfg, billId)) return { nothingToCorrect: true };
       let waiting = (await readWaitingCustomers(tx, [billId])).get(billId);
-      // The close files an advance's waiting correction before it compares the bill.
-      if (
-        waiting === undefined &&
-        (await waitingAdvanceCorrections(tx, billId)).length === 0 &&
-        (await holdsADish(tx, billId)) &&
-        !(await changeToFile(tx, deps, cfg, billId, { asked: false })).changed
-      )
-        return { nothingToCorrect: true };
       if (waiting !== undefined) {
         const { advances } = await readHeld(tx, [billId]);
         // A bill left at nothing takes no customer. Its payments on account do not count: one may

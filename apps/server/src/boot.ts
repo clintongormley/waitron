@@ -2784,6 +2784,7 @@ async function bootServer(
         refundProviderFor,
         clockUnconfirmed: startClockHolds,
         invoiceEmailAvailable: paidMail.invoiceEmailAvailableIn,
+        disk: diskFull,
       },
       db,
       backend: nodeBackend,

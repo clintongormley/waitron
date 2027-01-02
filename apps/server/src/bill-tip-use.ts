@@ -11,8 +11,9 @@ import { pinnedAt } from "./issue-moment.js";
 import { refuseChangedInvoice } from "./merge-invoice.js";
 import { printerLookup } from "./receipt-print.js";
 import { reportManualClose } from "./reopened-bill-settle.js";
+import { refuseChangedSinceLastClose } from "./bill-reopen-actions.js";
 import { storeSentReceiptLanguage } from "./till-sale.js";
-import type { DeviceRequestConfig } from "./trading-context.js";
+import { isDeviceConfig } from "./trading-context.js";
 import { eq } from "drizzle-orm";
 import { isTipUsed, recordActivity, refunds, tipUsedPrint, type Transaction } from "@waitron/db";
 import {
@@ -22,7 +23,7 @@ import {
   decimalToCents,
   type Decimal,
 } from "@waitron/shared";
-import { checkBillActor, type ActingPerson } from "./acting-person.js";
+import { checkPayingActor, type ActingConfig, type ActingPerson } from "./acting-person.js";
 import { ZERO, invalid } from "./bill-allocation.js";
 import { readBillBalance, tipUseRefusal, usableTip, usableTips } from "./bill-balance.js";
 import { readPaymentRows, storeBillPayment } from "./bill-payment-rows.js";
@@ -49,7 +50,7 @@ type TipPayment = { amount: Decimal; outstanding: Decimal } & Pick<
 
 export async function takeTipPayment(
   deps: BillPaymentDeps,
-  cfg: DeviceRequestConfig,
+  cfg: ActingConfig,
   id: string,
   req: TipPayment,
   operator: ActingPerson,
@@ -100,7 +101,7 @@ export async function takeTipPayment(
 async function applyTip(
   tx: Transaction,
   deps: BillPaymentDeps,
-  cfg: DeviceRequestConfig,
+  cfg: ActingConfig,
   workingOrderId: string,
   req: TipPayment,
   operator: ActingPerson,
@@ -108,7 +109,7 @@ async function applyTip(
 ) {
   const { submissionId } = req;
   await requireEconomicWrite(tx, cfg, deps.admission);
-  await checkBillActor(tx, cfg, operator);
+  await checkPayingActor(tx, cfg, operator);
   const amount = decimalToCents(req.amount);
   if (amount <= 0) throw invalid("amount");
 
@@ -119,6 +120,7 @@ async function applyTip(
   if (payment !== undefined || earlier.refund !== undefined)
     throw new AppError("submission.id_reused", { submissionId });
 
+  if (!isDeviceConfig(cfg)) await refuseChangedSinceLastClose(tx, deps, cfg, workingOrderId);
   const reading = deps.clock.now();
   const now = reading.instant;
   const bill = await readBillBalance(tx, workingOrderId, { now });

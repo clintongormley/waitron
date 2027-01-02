@@ -594,7 +594,7 @@ const filings = async () => ({
 });
 
 describe("the tip of a bill closed and owing", () => {
-  it("is not offered or taken until Reopen bill, and the Dashboard cannot ask for it", async () => {
+  it("is not offered or taken until Reopen bill, by the till or the Dashboard", async () => {
     const { id } = await closedOwing();
     expect(await offered(id)).toEqual({ outstanding: "2.00", tipToUse: undefined });
     expect(await ask(id, "2.00", "2.00")).toMatchObject({ status: 409 });
@@ -607,8 +607,12 @@ describe("the tip of a bill closed and owing", () => {
     const { cookie } = await sessionHolding(db, ["payment.take"]);
     const order = `/management-api/orders/${id}`;
     expect((await send(app, cookie, "GET", `${order}/money`)).status).toBe(200);
-    const asked = { submissionId: randomUUID(), amount: "2.00", outstanding: "2.00" };
-    expect((await send(app, cookie, "POST", `${order}/use-tip`, asked)).status).toBe(404);
+    const expectedEdit = await inTx(box.venue, (tx) => readBillEditState(tx, id));
+    const asked = { submissionId: randomUUID(), amount: "2.00", outstanding: "2.00", expectedEdit };
+    expect(await send(app, cookie, "POST", `${order}/use-tip`, asked)).toMatchObject({
+      status: 409,
+      json: { code: "bill.not_reopened", params: { workingOrderId: id } },
+    });
     expect(stored(id)).toEqual(NOTHING);
   });
 

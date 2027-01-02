@@ -8,7 +8,8 @@ import { AppError, jobOrigin } from "@waitron/shared";
 import type { TillSaleResult } from "./till-sale.js";
 import type { BillFigures, PaymentRow } from "./bill-payment-rows.js";
 import { reserveInvoiceDelivery } from "./invoice-delivery.js";
-import type { DeviceRequestConfig, TradingContext } from "./trading-context.js";
+import type { ActingConfig } from "./acting-person.js";
+import type { TradingContext } from "./trading-context.js";
 
 export interface CustomerPaymentConfig extends TradingContext {
   origin: { source: "customer"; deviceId: null };
@@ -73,8 +74,8 @@ export async function deliverCustomerReceipt(
 
 export function requireTillSettlement(
   billId: string,
-  cfg: DeviceRequestConfig | CustomerPaymentConfig,
-): asserts cfg is DeviceRequestConfig {
+  cfg: ActingConfig | CustomerPaymentConfig,
+): asserts cfg is ActingConfig {
   if ("customerPayment" in cfg) {
     if (!cfg.customerPayment)
       throw new AppError("working_order.not_open", { workingOrderId: billId });

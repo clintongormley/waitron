@@ -19,7 +19,7 @@ Every statement about code comes from **reading** main at `9a2f5f046d` to `d3e71
 | --- | --- | --- | --- | --- |
 | "I booked for Friday, can we be six?" | Dashboard, or the till by the phone | bo li | Bo Li, 612 345 678, Booking · 4 guests, Fri 8 Jan 21:00 | the row, + twice, **Save** |
 | "We can't come on Friday" | the same | the same | the same row | ⋮, **Cancel booking**; on the till the row, **Cancel booking** |
-| "I collected an order yesterday and a dish was missing" | the till | marta, or 1187 | Online · No. 1187, Marta Ruiz, yesterday, €38.50 | the row, **Refund**, Dishes. On the Dashboard too, once A2313 has built it |
+| "I collected an order yesterday and a dish was missing" | the till | marta, or 1187 | Online · No. 1187, Marta Ruiz, yesterday, €38.50 | the row, **Refund**, Dishes. On the Dashboard too, once A2313 has built it _(2027-01-01: dropped, see Not in this)_ |
 | "I need my invoice again" | either | the company, its tax number or the invoice number | Talleres Vega SL, Terrace 3, 12 Dec, €84.00 | the row, **Send a copy by email** (**Send by email** if it was never sent or printed) or **Print…** |
 | "What did we have last time?" | the till | their name or phone | their visits, latest first | the row: the dishes are listed |
 
@@ -187,7 +187,7 @@ None of them changes an invoice, the chain or filing.
 
 ## Not in this
 
-- **Refunding a dish from the Dashboard.** It is lane F's A2313 (owner, 23 Dec 11:42: "the dashboard should be able to do this as well"). Its button lands in the same Order details window.
+- **Refunding a dish from the Dashboard.** It is lane F's A2313 (owner, 23 Dec 11:42: "the dashboard should be able to do this as well"). Its button lands in the same Order details window. _2027-01-01: dropped with A2313's PR 4; see its plan._
 - **Emailing a simplified receipt from the Dashboard.** The Dashboard emails full invoices only; the till emails both.
 - **A customer record,** with notes, birthdays or how often they came. There is none, and this design does not make one: results are the visits themselves.
 

@@ -103,10 +103,11 @@ folders/delete folders/move images me/attendance/commands me/schedule/absences m
 me/schedule/swaps/:swapId/accept menus menus/:id/customer-style menus/:id/delete
 menus/:id/duplicate menus/:id/patch menus/:id/publications
 menus/:id/publications/:versionId/cancel menus/:id/publish menus/:id/set-menu/copy-dishes
-menus/:id/set-menu/dishes modifiers/extras modifiers/options orders/:id/invoice-deliveries
-orders/:id/invoice-deliveries/:deliveryId/retry orders/:id/invoice-pdf
-orders/:id/overpaid/keep-as-tip orders/:id/payments/:paymentId/refunds
-orders/:id/refunds/:refundId/resolve orders/:id/reprint orders/:id/terminal-refund
+menus/:id/set-menu/dishes modifiers/extras modifiers/options orders/:id/close-reopened
+orders/:id/invoice-deliveries orders/:id/invoice-deliveries/:deliveryId/retry orders/:id/invoice-pdf
+orders/:id/overpaid/keep-as-tip orders/:id/payments orders/:id/payments/:paymentId/refunds
+orders/:id/refunds/:refundId/resolve orders/:id/reopen orders/:id/reprint
+orders/:id/terminal-refund orders/:id/use-tip
 page-printers page-printers/:id/test-page passkey/auth/options passkey/auth/verify passkey/register/options
 passkey/register/verify password-reset payments/bill-payments/:id/attest
 payments/bill-payments/:id/resolve payments/bill-refunds/:id/attest

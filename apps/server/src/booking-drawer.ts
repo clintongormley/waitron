@@ -8,7 +8,11 @@ import {
 } from "@waitron/db";
 import { enqueuePrintJob } from "@waitron/printing";
 import { businessDayAt, decimalToCents, type Decimal } from "@waitron/shared";
-import { DRAWER_KICK } from "./receipt-print.js";
+import type { PaymentRow } from "./bill-payment-rows.js";
+import { DRAWER_KICK, resolveDrawerAssignment, type PrinterLookup } from "./receipt-print.js";
+import { ownSaleOf } from "./bill-reopen-close.js";
+import { paymentStaffId } from "./request-config.js";
+import { namedDrawer } from "./tender-refund-completion.js";
 
 async function alreadyCounted(tx: Transaction, printerId: string, receivedOn: string) {
   const [last] = await tx
@@ -54,10 +58,38 @@ export async function recordBookingCash(
     advanceSaleId: saleId,
   });
   if (!today) return;
-  await tx.insert(drawerOpens).values({ printerId, personId, saleId, reason: "cash_sale" });
-  await enqueuePrintJob(tx, printerId, DRAWER_KICK, null, {
+  await openDrawer(tx, { printerId, personId, saleId, jobId: saleId });
+}
+
+/** Opens the drawer `named` for the Dashboard's cash `payment` of a reopened bill, recorded against
+ * the bill's receipt, and answers its lookup. The job takes the payment's id, because a bill may take
+ * several. */
+export async function openNamedDrawer(
+  tx: Transaction,
+  payment: PaymentRow,
+  named: string | undefined,
+): Promise<PrinterLookup> {
+  const printers = await namedDrawer(tx, named);
+  const drawer = await resolveDrawerAssignment(printers);
+  if (drawer === undefined) return printers;
+  await openDrawer(tx, {
+    printerId: drawer.id,
+    personId: paymentStaffId(payment),
+    saleId: await ownSaleOf(tx, payment.workingOrderId),
+    jobId: payment.id,
+  });
+  return printers;
+}
+
+async function openDrawer(
+  tx: Transaction,
+  open: { printerId: string; personId: string; saleId: string; jobId: string },
+): Promise<void> {
+  const { jobId, ...opened } = open;
+  await tx.insert(drawerOpens).values({ ...opened, reason: "cash_sale" });
+  await enqueuePrintJob(tx, open.printerId, DRAWER_KICK, null, {
     kind: "drawer",
-    id: saleId,
+    id: jobId,
     whileSwitchedOff: true,
   });
 }

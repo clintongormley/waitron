@@ -69,9 +69,6 @@ export async function readBillReopening(
   const [found] = await tx
     .select({
       revision: workingOrders.revision,
-      status: workingOrders.status,
-      collectedAt: workingOrders.collectedAt,
-      scheduled: collectionSchedule.orderId,
       partyId: workingOrders.partyId,
       partyState: parties.state,
       tableNames: parties.tableNames,
@@ -82,7 +79,6 @@ export async function readBillReopening(
       paidAt: billReopenings.settledAtBefore,
     })
     .from(workingOrders)
-    .leftJoin(collectionSchedule, eq(collectionSchedule.orderId, workingOrders.id))
     .leftJoin(parties, eq(parties.id, workingOrders.partyId))
     .leftJoin(
       billReopenings,
@@ -94,11 +90,7 @@ export async function readBillReopening(
   const { revision, partyId, reopenedAt, paidAt } = found;
   const receipt = await newestReceipt(tx, billId);
   if (reopenedAt === null) {
-    const clearOfHandover =
-      partyId !== null ||
-      (found.status === "settled" && (found.collectedAt !== null || found.scheduled === null)) ||
-      (await isLeftUnpaid(tx, billId));
-    const mayReopen = clearOfHandover && (await reopenable(tx, billId));
+    const mayReopen = await mayReopenBill(tx, billId);
     return {
       reopened: false,
       revision,
@@ -178,6 +170,26 @@ async function newestReceipt(
   const { newest } = (await newestDocumentsOf(tx, [own.id])).get(own.id)!;
   const saleId = await documentToOpen(tx, billId, newest);
   return { receipt: { saleId, workingOrderId: saleId === own.id ? billId : null } };
+}
+
+/** Whether to offer Reopen bill on the closed bill `billId`: on a Counter order once it is paid, and
+ * handed over if its collection was scheduled, or left unpaid. False for a bill already reopened. */
+export async function mayReopenBill(tx: Transaction, billId: string): Promise<boolean> {
+  const [bill] = await tx
+    .select({
+      partyId: workingOrders.partyId,
+      status: workingOrders.status,
+      collectedAt: workingOrders.collectedAt,
+      scheduled: collectionSchedule.orderId,
+    })
+    .from(workingOrders)
+    .leftJoin(collectionSchedule, eq(collectionSchedule.orderId, workingOrders.id))
+    .where(eq(workingOrders.id, billId));
+  const clearOfHandover =
+    bill!.partyId !== null ||
+    (bill!.status === "settled" && (bill!.collectedAt !== null || bill!.scheduled === null)) ||
+    (await isLeftUnpaid(tx, billId));
+  return clearOfHandover && (await reopenable(tx, billId));
 }
 
 async function reopenable(tx: Transaction, billId: string): Promise<boolean> {

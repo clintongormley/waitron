@@ -43,7 +43,7 @@ import {
   statusOf,
   type PartyVenue,
 } from "./testing/party-venue.js";
-import { reopenBillAsTill } from "./testing/reopen-bill.js";
+import { reopenBillForStaff } from "./bill-reopen-actions.js";
 import {
   addSpecDish,
   addSpecDishesToFullMenu,
@@ -175,7 +175,7 @@ async function reopened(bill: Bill): Promise<void> {
     .from(workingOrders)
     .where(eq(workingOrders.id, bill.tabId));
   await inTx(venue, (tx) =>
-    reopenBillAsTill(tx, specDeps(spec), venue.cfg, bill.tabId, revision!, {
+    reopenBillForStaff(tx, specDeps(spec), venue.cfg, bill.tabId, revision!, {
       personId: venue.operator.personId,
       sessionId: randomUUID(),
     }),

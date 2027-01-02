@@ -1008,11 +1008,11 @@ declare module "@waitron/shared" {
     /** Corrections took the bill's receipt or full invoice, and its payments on account, to zero, and
      * it holds no tip or was cancelled. */
     "bill.closed_at_zero": { workingOrderId: string };
-    /** An `unchanged` close: the bill differs from the bill as last closed. */
+    /** An `unchanged` close, or a payment on the Dashboard: closing the bill would file something. */
     "bill.changed_since_last_close": { workingOrderId: string };
     /** A reopened bill would charge a dish less than was given back on it, as goodwill or for the dish. */
     "bill.dish_holds_goodwill": { workingOrderId: string };
-    /** A close names a bill with no open reopening. */
+    /** A close, or a payment on the Dashboard, names a bill with no open reopening. */
     "bill.not_reopened": { workingOrderId: string };
     /** Reopen bill found no ticket on the bill. */
     "bill.not_issued": { workingOrderId: string };
