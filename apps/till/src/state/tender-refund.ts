@@ -41,17 +41,17 @@ export const scopePrefix = (scope: TenderRefundScope) =>
 const keyFor = (scope: TenderRefundScope, saleId: string) =>
   `${scopePrefix(scope)}${JSON.stringify(saleId)}`;
 
-/** Whether money can go back to this payment's method: `other` is a booking's payment, which goes
- * back in cash or outside Waitron. */
+/** Whether money can go back to this payment's method. */
 export const refundableMethod = ({ method }: Pick<RefundableTender, "method">): boolean =>
   method === "cash" || method === "card" || method === "other";
 
 /** Whether a device with `capabilities` may give money back to this payment's method. */
 export function refundMethodAllowed(
-  row: Pick<RefundableTender, "method" | "manual">,
+  row: Pick<RefundableTender, "method" | "manual" | "booking">,
   capabilities: readonly string[],
 ): boolean {
   return (
+    row.booking === true ||
     row.method === "other" ||
     row.method === "outside_waitron" ||
     (refundableMethod(row) &&

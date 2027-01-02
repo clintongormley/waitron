@@ -519,12 +519,20 @@ it.each([
 
 describe("in the payments of an unpaid bill", () => {
   const takenOffBy = { saleId: "table-sale", invoiceNumber: "A/45" };
-  async function openPayments(refundable: string, reopened: Partial<BillBalance> = {}, taken = {}) {
+  async function openPayments(
+    refundable: string,
+    reopened: Partial<BillBalance> = {},
+    taken = {},
+    { takesCash = true, tender = {} } = {},
+  ) {
     const invoice = "takenOffBy" in taken ? { invoiceNumber: "A/45" } : {};
     const bill = billOf({ hasPayments: true, ...invoice });
     if (reopened.outstanding) bill.outstanding = reopened.outstanding;
     const api = stubApi({
-      getTill: vi.fn().mockResolvedValue(orderTakingTill),
+      getTill: vi.fn().mockResolvedValue({
+        ...orderTakingTill,
+        capabilities: orderTakingTill.capabilities.filter((c) => takesCash || c !== "take-cash"),
+      }),
       getPartyBills: vi.fn().mockResolvedValue([bill]),
       getBillBalance: vi.fn().mockResolvedValue(
         balanceOf({
@@ -537,12 +545,14 @@ describe("in the payments of an unpaid bill", () => {
       getRefundableTenders: vi.fn().mockResolvedValue([
         {
           tenderId: "11111111-1111-4111-8111-111111111111",
-          method: "other",
+          method: "cash",
+          booking: true,
           last4: null,
           appliedRemaining: refundable,
           tipRemaining: "0.00",
           pendingRefundId: null,
           manual: false,
+          ...tender,
         },
       ]),
       readGiveBack: vi.fn(() => new Promise(() => {})),
@@ -615,6 +625,22 @@ describe("in the payments of an unpaid bill", () => {
     await expect.poll(() => window()?.saleId).toBe("acme-sale");
     expect(api.readGiveBack).toHaveBeenCalledWith("acme-sale", {});
     expect(sheet(el)).toBeNull();
+  });
+
+  it.each([
+    ["offers Refund of a booking paid in cash", true],
+    ["offers no Refund of a guest's cash", false],
+  ])("on a till that takes no cash, its receipt %s", async (_, booking) => {
+    const till = { takesCash: false, tender: booking ? {} : { booking: undefined } };
+    const { el, api, refund } = await openPayments("10.00", {}, {}, till);
+    refund!.click();
+    await expect.poll(() => api.getRefundableTenders).toHaveBeenCalled();
+    await flush(el, 8);
+    const receipt = el.shadowRoot!.querySelector("till-ticket-view")!.shadowRoot!;
+    const window = el.shadowRoot!.querySelector("till-give-back-dialog");
+    expect(receipt.querySelector("[data-give-back]") !== null).toBe(booking);
+    expect(window !== null).toBe(booking);
+    if (booking) expect(window!.capabilities).not.toContain("take-cash");
   });
 
   it("once a receipt took it off and the bill was reopened, opens Refund a payment and gives back this one, not the guests' cash", async () => {
