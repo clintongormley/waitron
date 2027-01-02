@@ -284,7 +284,14 @@ export {
 export { int4InRange } from "./int4-range.js";
 export { MEDIA_FILENAME } from "./media-filename.js";
 export { formatEquipmentCode, parseEquipmentCode, type EquipmentKind } from "./equipment-code.js";
-export { mayTakeOver, type EquipmentVia } from "./equipment-takeover.js";
+export {
+  equipmentRole,
+  checkEquipmentPick,
+  equipmentChanges,
+  mayTakeOver,
+  type EquipmentVia,
+  type EquipmentRoleState,
+} from "./equipment-takeover.js";
 export { tillProviderForReader, type TillReaderProvider } from "./till-card-provider.js";
 export { causeLayers, firstCodeInCauseChain, MAX_CAUSE_DEPTH } from "./cause-chain.js";
 export { DISK_FULL_RESULT_CODE, diskFullIn, sqliteFailureOf } from "./engine-failure.js";

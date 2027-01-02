@@ -11,8 +11,8 @@ import {
 import type { StoredPrinterLists, Transaction } from "@waitron/db";
 import { and, eq, inArray, isNull, ne, notInArray } from "drizzle-orm";
 import { refuseDeletedPrinters } from "@waitron/printing";
-import { AppError, mayTakeOver } from "@waitron/shared";
-import type { EquipmentVia } from "@waitron/shared";
+import { AppError, equipmentRole, equipmentChanges, checkEquipmentPick } from "@waitron/shared";
+import type { EquipmentRoleState, EquipmentVia } from "@waitron/shared";
 import type { ProfilePrinterRole } from "./device-printers.js";
 
 const COLUMN = {
@@ -54,14 +54,7 @@ function choiceColumns(role: ProfilePrinterRole, printerId: string | null): Part
 }
 
 /** One role's stored choice, its profile default and who holds each, with what it resolves to. */
-export type PrinterRoleState = {
-  role: ProfilePrinterRole;
-  chosenId: string | null;
-  chosenHolderDeviceId: string | null;
-  defaultId: string | null;
-  defaultHolderDeviceId: string | null;
-  resolvedId: string | null;
-};
+export type PrinterRoleState = EquipmentRoleState & { role: ProfilePrinterRole };
 
 export type SelectDevicePrinterInput = {
   deviceId: string;
@@ -240,20 +233,15 @@ function roleState(state: DeviceState, role: ProfilePrinterRole): PrinterRoleSta
       resolvedId: null,
     };
   const held = isHeld(role);
-  const holder = (id: string | null) =>
-    id === null || !held ? null : (state.holderOf.get(id) ?? null);
-  // A portable printer serves only the device holding it, whether chosen or the default.
-  const resolves = (id: string | null) =>
-    id === null || !held || !state.portable.has(id) || holder(id) === state.device.id ? id : null;
-  const chosenId = chosenPrinterOf(state.device, role);
-  const defaultId = state.defaults.get(role) ?? null;
   return {
     role,
-    chosenId,
-    chosenHolderDeviceId: holder(chosenId),
-    defaultId,
-    defaultHolderDeviceId: holder(defaultId),
-    resolvedId: chosenId !== null ? resolves(chosenId) : resolves(defaultId),
+    ...equipmentRole(
+      state.device.id,
+      chosenPrinterOf(state.device, role),
+      state.defaults.get(role) ?? null,
+      (id) => (held ? (state.holderOf.get(id) ?? null) : null),
+      (id) => held && state.portable.has(id),
+    ),
   };
 }
 
@@ -337,7 +325,7 @@ export async function checkDevicePrinterChoice(
   tx: Transaction,
   input: DevicePrinterChoiceInput,
 ): Promise<DevicePrinterChoiceCheck> {
-  const { deviceId, profileId, role, selection } = input;
+  const { profileId, role, selection } = input;
   if (selection !== "default") await refuseDeletedPrinters(tx, [selection.id]);
   const [profile] = await tx
     .select({ formFactor: deviceProfiles.formFactor, lists: deviceProfiles.printerLists })
@@ -353,36 +341,34 @@ export async function checkDevicePrinterChoice(
       previousHolderDeviceId: null,
     };
   }
-  if (profile.lists[role]?.ids.includes(selection.id) !== true)
-    return { ok: false, refusal: "not_permitted" };
-  const [listed] = await tx
-    .select({
-      printerId: printers.id,
-      portable: printers.portable,
-      holderDeviceId: printers.heldByDeviceId,
-    })
-    .from(printers)
-    .where(
-      and(
-        eq(printers.id, selection.id),
-        eq(printers.active, true),
-        role === "invoice" ? undefined : isReceiptPrinter(),
-      ),
-    );
-  if (listed === undefined) return { ok: false, refusal: "not_permitted" };
-  const columns = choiceColumns(role, listed.printerId);
-  if (listed.portable !== true || !isHeld(role)) {
-    return { ok: true, columns, heldPrinterId: null, previousHolderDeviceId: null };
-  }
-  const { holderDeviceId } = listed;
-  let previousHolderDeviceId: string | null = null;
-  if (holderDeviceId !== null && holderDeviceId !== deviceId) {
-    if (!mayTakeOver(input.via, input.takeOver)) {
-      return { ok: false, refusal: "held", holderDeviceId };
-    }
-    previousHolderDeviceId = holderDeviceId;
-  }
-  return { ok: true, columns, heldPrinterId: selection.id, previousHolderDeviceId };
+  const listed = profile.lists[role]?.ids.includes(selection.id) === true;
+  const [printer] = listed
+    ? await tx
+        .select({
+          portable: printers.portable,
+          holderDeviceId: printers.heldByDeviceId,
+        })
+        .from(printers)
+        .where(
+          and(
+            eq(printers.id, selection.id),
+            eq(printers.active, true),
+            role === "invoice" ? undefined : isReceiptPrinter(),
+          ),
+        )
+    : [];
+  const held = printer?.portable === true && isHeld(role);
+  const check = checkEquipmentPick(
+    input,
+    listed,
+    printer && { holderDeviceId: held ? printer.holderDeviceId : null },
+  );
+  if (!check.ok) return check;
+  return {
+    ...check,
+    columns: choiceColumns(role, selection.id),
+    heldPrinterId: held ? selection.id : null,
+  };
 }
 
 /**
@@ -451,38 +437,22 @@ export async function settleDevicePrinters(
   }
   const used: string[] = [];
   for (const role of HELD_ROLES) {
-    const chosenId = state.device[COLUMN[role]];
-    if (chosenId !== null) {
-      const holder = state.holderOf.get(chosenId);
-      if (!options.acquire || !state.portable.has(chosenId) || holder === deviceId) {
-        used.push(chosenId);
-        continue;
-      }
-      if (holder === undefined) {
-        await tx
-          .update(printers)
-          .set({ heldByDeviceId: deviceId, heldAt: nowIso() })
-          .where(and(isReceiptPrinter(), eq(printers.id, chosenId)));
-        state.holderOf.set(chosenId, deviceId);
-        used.push(chosenId);
-        continue;
-      }
-      await tx
-        .update(devices)
-        .set({ [COLUMN[role]]: null })
-        .where(eq(devices.id, deviceId));
+    const { clear, keep, take } = equipmentChanges(
+      deviceId,
+      roleState(state, role),
+      options.acquire,
+      (id) => state.portable.has(id),
+    );
+    if (clear) {
+      await tx.update(devices).set(choiceColumns(role, null)).where(eq(devices.id, deviceId));
     }
-    const defaultId = state.defaults.get(role);
-    if (defaultId === undefined) continue;
-    used.push(defaultId);
-    if (options.acquire && state.portable.has(defaultId) && !state.holderOf.has(defaultId)) {
+    if (keep !== null) used.push(keep);
+    if (take !== null) {
       await tx
         .update(printers)
         .set({ heldByDeviceId: deviceId, heldAt: nowIso() })
-        .where(
-          and(isReceiptPrinter(), eq(printers.id, defaultId), isNull(printers.heldByDeviceId)),
-        );
-      state.holderOf.set(defaultId, deviceId);
+        .where(and(isReceiptPrinter(), eq(printers.id, take), isNull(printers.heldByDeviceId)));
+      state.holderOf.set(take, deviceId);
     }
   }
   await tx

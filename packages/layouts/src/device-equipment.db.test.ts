@@ -597,6 +597,33 @@ describe("which printer each of a device's roles resolves to", () => {
     expect(await resolve(a, "receipt")).toBeNull();
   });
 
+  it("keeps both portable printers until a scan takes one, without giving the loser a replacement", async () => {
+    const slip = await seedPrinter("Slip", { portable: true });
+    const spare = await seedPrinter("Spare", { portable: true });
+    await inTx((tx) =>
+      setProfilePrinterLists(
+        tx,
+        profile,
+        lists({
+          receiptPrinterIds: [p1, spare],
+          receiptPrinterDefaultId: spare,
+          paymentSlipPrinterIds: [slip],
+        }),
+      ),
+    );
+    await choose(b, "receipt", { id: p1 });
+    await choose(b, "payment_slip", { id: slip });
+    expect(await resolve(b, "receipt")).toBe(p1);
+    expect(await resolve(b, "payment_slip")).toBe(slip);
+    expect(await choose(a, "receipt", { id: p1 }, "scan")).toEqual({
+      ok: true,
+      previousHolderDeviceId: b,
+    });
+    expect(await resolve(b, "receipt")).toBeNull();
+    expect(await resolve(b, "payment_slip")).toBe(slip);
+    expect(await holders()).toHaveLength(2);
+  });
+
   it("a list selection of a portable printer another device holds is refused, and a scan takes it over", async () => {
     await inTx((tx) =>
       setProfilePrinterLists(

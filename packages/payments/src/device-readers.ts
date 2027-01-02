@@ -1,20 +1,14 @@
 import { and, desc, eq, inArray, isNull, ne, notInArray, or, sql } from "drizzle-orm";
 import { deviceProfiles, devices } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
-import { mayTakeOver } from "@waitron/shared";
-import type { EquipmentVia } from "@waitron/shared";
+import { equipmentRole, equipmentChanges, checkEquipmentPick } from "@waitron/shared";
+import type { EquipmentRoleState, EquipmentVia } from "@waitron/shared";
 import { IN_PROGRESS_PAYMENT_STATES } from "./provider.js";
 import { cardReaders } from "./schema/card-readers.js";
 import { payments } from "./schema/payments.js";
 
 export type ProfileReaderList = { readerIds: string[]; defaultReaderId: string | null };
-export type ReaderRoleState = {
-  chosenId: string | null;
-  chosenHolderDeviceId: string | null;
-  defaultId: string | null;
-  defaultHolderDeviceId: string | null;
-  resolvedId: string | null;
-};
+export type ReaderRoleState = EquipmentRoleState;
 export type SelectDeviceReaderInput = {
   deviceId: string;
   selection: "default" | { id: string };
@@ -226,28 +220,20 @@ async function readReaderStates(
   const readers = new Map(rows.map((r) => [r.id, r]));
   const choiceOf = new Map(choices.map((c) => [c.deviceId, c.readerId]));
   const defaultOf = new Map(profiles.map((p) => [p.profileId, p.list.defaultId ?? null]));
-  const holder = (id: string | null) =>
-    id === null ? null : (readers.get(id)?.holderDeviceId ?? null);
   const roles = new Map(
-    deviceRows.map((d) => {
-      const chosenId = choiceOf.get(d.id) ?? null;
-      const defaultId = defaultOf.get(d.profileId) ?? null;
-      const chosenHolderDeviceId = holder(chosenId);
-      const defaultHolderDeviceId = holder(defaultId);
-      // A portable reader pays only for the device holding it, chosen or the profile default.
-      const resolvedId =
-        chosenId !== null
-          ? chosenHolderDeviceId === d.id
-            ? chosenId
-            : null
-          : defaultHolderDeviceId === d.id
-            ? defaultId
-            : null;
-      return [
-        d.id,
-        { chosenId, defaultId, chosenHolderDeviceId, defaultHolderDeviceId, resolvedId },
-      ] as const;
-    }),
+    deviceRows.map(
+      (d) =>
+        [
+          d.id,
+          equipmentRole(
+            d.id,
+            choiceOf.get(d.id) ?? null,
+            defaultOf.get(d.profileId) ?? null,
+            (id) => readers.get(id)?.holderDeviceId ?? null,
+            () => true,
+          ),
+        ] as const,
+    ),
   );
   return { roles, readers, listed: withLists ? listed : [] };
 }
@@ -285,7 +271,7 @@ export async function selectDeviceReader(
     );
     const [reader] = listed
       ? await tx
-          .select({ id: cardReaders.id })
+          .select({ id: cardReaders.id, holderDeviceId: cardReaders.heldByDeviceId })
           .from(cardReaders)
           .where(
             and(
@@ -295,28 +281,24 @@ export async function selectDeviceReader(
             ),
           )
       : [];
-    if (reader === undefined) return { ok: false, refusal: "not_permitted" };
     // Refuse busy before asking staff to confirm a takeover that would then be refused.
-    if (await readerPaymentInProgress(tx, reader.id, deviceId))
+    if (reader && (await readerPaymentInProgress(tx, reader.id, deviceId)))
       return { ok: false, refusal: "busy" };
-    const holder = await readerHeldBy(tx, reader.id);
-    if (holder !== null && holder !== deviceId) {
-      if (!mayTakeOver(input.via, input.takeOver))
-        return { ok: false, refusal: "held", holderDeviceId: holder };
-      previousHolderDeviceId = holder;
-    }
+    const check = checkEquipmentPick(input, listed, reader);
+    if (!check.ok) return check;
+    previousHolderDeviceId = check.previousHolderDeviceId;
     await tx
       .update(cardReaders)
       .set({ heldByDeviceId: deviceId })
-      .where(eq(cardReaders.id, reader.id));
+      .where(eq(cardReaders.id, selection.id));
     if (previousHolderDeviceId !== null) {
       await tx
         .update(devices)
         .set({ cardReaderId: null })
-        .where(and(eq(devices.id, previousHolderDeviceId), eq(devices.cardReaderId, reader.id)));
+        .where(and(eq(devices.id, previousHolderDeviceId), eq(devices.cardReaderId, selection.id)));
       await settleDeviceReader(tx, previousHolderDeviceId, { acquire: false });
     }
-    await tx.update(devices).set({ cardReaderId: reader.id }).where(eq(devices.id, deviceId));
+    await tx.update(devices).set({ cardReaderId: selection.id }).where(eq(devices.id, deviceId));
   }
   await settleDeviceReader(tx, deviceId, { acquire: true });
   return { ok: true, previousHolderDeviceId };
@@ -329,32 +311,33 @@ export async function settleDeviceReader(
 ): Promise<void> {
   const state = await readReaderRole(tx, deviceId);
   if (state === null) return;
-  if (options.acquire && state.chosenId !== null && state.chosenHolderDeviceId !== deviceId) {
-    const free =
-      state.chosenHolderDeviceId === null &&
-      !(await readerPaymentInProgress(tx, state.chosenId, deviceId));
-    if (free) {
-      await tx
-        .update(cardReaders)
-        .set({ heldByDeviceId: deviceId })
-        .where(and(eq(cardReaders.id, state.chosenId), isNull(cardReaders.heldByDeviceId)));
-    } else {
-      await tx.update(devices).set({ cardReaderId: null }).where(eq(devices.id, deviceId));
-      state.chosenId = null;
+  const busy = new Set<string>();
+  if (options.acquire) {
+    for (const [id, holder] of [
+      [state.chosenId, state.chosenHolderDeviceId],
+      [state.defaultId, state.defaultHolderDeviceId],
+    ] as const) {
+      if (id !== null && holder === null && (await readerPaymentInProgress(tx, id, deviceId)))
+        busy.add(id);
     }
   }
-  const used = state.chosenId ?? state.defaultId;
-  if (
-    options.acquire &&
-    state.chosenId === null &&
-    state.defaultId !== null &&
-    state.defaultHolderDeviceId === null &&
-    !(await readerPaymentInProgress(tx, state.defaultId, deviceId))
-  ) {
+  const {
+    clear,
+    keep: used,
+    take,
+  } = equipmentChanges(
+    deviceId,
+    state,
+    options.acquire,
+    () => true,
+    (id) => !busy.has(id),
+  );
+  if (clear) await tx.update(devices).set({ cardReaderId: null }).where(eq(devices.id, deviceId));
+  if (take !== null) {
     await tx
       .update(cardReaders)
       .set({ heldByDeviceId: deviceId })
-      .where(and(eq(cardReaders.id, state.defaultId), isNull(cardReaders.heldByDeviceId)));
+      .where(and(eq(cardReaders.id, take), isNull(cardReaders.heldByDeviceId)));
   }
   await tx
     .update(cardReaders)
