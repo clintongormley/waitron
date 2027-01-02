@@ -23,7 +23,14 @@ import { pressClose } from "./testing/exactly-paid-fixture.js";
 import { dayCloseReopenedSteps } from "./testing/day-close-reopened-steps.js";
 import * as sale from "./testing/full-invoice-give-back.js";
 import { moveTo } from "./testing/moved-deferred-invoice.js";
-import { dishesOf, printBill, serve, split } from "./testing/split-after-print-fixture.js";
+import { closingEditsForTest } from "./testing/party-close-fixture.js";
+import {
+  dishesOf,
+  openAnotherBill,
+  printBill,
+  serve,
+  split,
+} from "./testing/split-after-print-fixture.js";
 import {
   answerNotPaid,
   provisionOldBox,
@@ -250,13 +257,6 @@ const takeaway30 = async (old: AdvanceVenue) => {
   must(await cash(old, id, "30.00"));
   return id;
 };
-const reopenBill = async (b: AdvanceVenue, id: string) =>
-  code(
-    await split(b.venue, id, b.venue.cookie, b.venue.app, {
-      to: { counter: { zoneId: null } },
-      expectedEdits: [],
-    }),
-  );
 const steak37 = async (old: AdvanceVenue) => {
   const { tabId } = await seatedWith(old.venue, "Steak", "House salad");
   await takeContribution(old.venue, tabId, "37.00", { method: "card" });
@@ -327,22 +327,23 @@ const cases: Record<string, Case> = {
     late: true,
     silent: true,
   },
-  "left unpaid by a person, Reopen bill on both (0.00 is right)": {
+  "left unpaid by a person, split in Pay on both (0.00 is right)": {
     async setUp(old) {
       const p = await on(old).printedUnpaid();
+      await openAnotherBill(old.venue, p.partyId);
       must(
         await post(old, `/api/parties/${p.partyId}/unpaid-departure`, {
           billId: p.tabId,
           expectedPartyRevision: await partyRevisionOf(old.venue, p.tabId),
-          expectedEdits: [await inTx(old.venue, (tx) => readBillEditState(tx, p.tabId))],
+          expectedEdits: await inTx(old.venue, (tx) => closingEditsForTest(tx, p.partyId)),
           reason: "Guest left without paying",
           override: PIN(old),
         }),
       );
       return p.tabId;
     },
-    there: reopenBill,
-    here: reopenBill,
+    there: splitInPay,
+    here: splitInPay,
     held: "-30.00",
   },
   "card declined in Pay for items, dish off and 20.00 paid on both (20.00 is right)": {

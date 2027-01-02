@@ -43,6 +43,7 @@ import {
   collect,
   credit,
   departed,
+  departedTableOpen,
   type OrderVenue,
 } from "./testing/order-venue.js";
 import { combineParties } from "./testing/table-action-fixture.js";
@@ -1562,14 +1563,10 @@ describe("Find a bill's owed and counter bills", () => {
     expect(await ids({ owed: "true" })).toEqual(new Set());
   });
 
-  it("stops owing a bill left unpaid once Reopen bill credits its receipt", async () => {
-    const left = await departed(venue, TORTE);
+  it("stops owing a bill left unpaid once splitting it credits its receipt", async () => {
+    const left = await departedTableOpen(venue, TORTE);
     expect(await ids({ owed: "true" })).toEqual(new Set([left.tabId]));
-    const reopened = await splitFixture.split(venue, left.tabId, venue.cookie, venue.app, {
-      to: { tableId: left.tableId },
-      otherPartyId: null,
-      expectedEdits: [],
-    });
+    const reopened = await splitFixture.split(venue, left.tabId, venue.cookie);
     expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
     expect(await ids({ owed: "true" })).toEqual(new Set());
   });

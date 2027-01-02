@@ -1906,9 +1906,8 @@ the same bill and files nothing; for an earlier day's bill it needs **Issue corr
 invoices**, or the PIN of someone who has it. What follows still holds for **Split
 equally** and **An amount** in Pay, and for **Pay for items**' three copy cases._
 
-_2027-01-01 (A2529): a bill left unpaid is reopened the same way, from its table or from **Bills**. The till no
-longer names a table or the counter for a reopened bill; the box's route still accepts one (`reopenOnto`,
-`apps/server/src/split-after-print.ts`), which nothing in the till sends._
+_2027-01-01 (A2529): a bill left unpaid is reopened the same way, from its table or from **Bills**.
+2027-01-02 (A2760): `/split-after-print` refuses a request that names a table or the counter._
 
 The owner's answer of 18 November allows either a correction or a cancellation (question 2 of the
 [19 November sheet](../compliance/2026-11-19-adviser-meeting.md)). **Reopen bill** on a table's

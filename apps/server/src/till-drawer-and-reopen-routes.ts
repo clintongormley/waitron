@@ -1,27 +1,12 @@
 import { withTransaction } from "@waitron/db";
 import { readJsonBody } from "@waitron/server-kit";
-import { withIssuanceTransaction } from "@waitron/core";
 import { AppError } from "@waitron/shared";
 import type { Hono } from "hono";
-import {
-  assertDeviceCapability,
-  assertMayReopenPrinted,
-  assertProfileAction,
-  mayStopDishes,
-} from "./device-session.js";
+import { assertDeviceCapability, assertMayReopenPrinted, mayStopDishes } from "./device-session.js";
 import { resolveDrawerPrinter, enqueueManualDrawerOpen } from "./receipt-print.js";
 import { requestCfg } from "./request-config.js";
-import { parseBillEditExpecteds } from "./bill-editing.js";
-import { sendingCfg } from "./made-here.js";
-import { reopenOnto, splitAfterPrint, type ReopenDestination } from "./split-after-print.js";
-import { refuseBillDestination } from "./till-bill-move-routes.js";
-import {
-  requireRevision,
-  requireUuidId,
-  requireMoveTarget,
-  otherPartyRead,
-  parseClosedZoneConfirmation,
-} from "./till-request-fields.js";
+import { splitAfterPrint } from "./split-after-print.js";
+import { requireRevision, requireUuidId } from "./till-request-fields.js";
 import { run } from "./till-api-errors.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 import {
@@ -76,7 +61,9 @@ export function mountTillDrawerAndReopenRoutes(app: Hono, deps: TillApiDeps, log
       const body = await readJsonBody<unknown>(c);
       if (typeof body !== "object" || body === null || Array.isArray(body))
         throw new AppError("management.request_invalid", { field: "body" });
-      const { stopUnserved, expectedRevision } = body as Record<string, unknown>;
+      const { stopUnserved, expectedRevision, to } = body as Record<string, unknown>;
+      // The new bill stays in its party: a place asked for is refused, never ignored.
+      if (to !== undefined) throw new AppError("management.request_invalid", { field: "to" });
       if (stopUnserved !== undefined && typeof stopUnserved !== "boolean")
         throw new AppError("management.request_invalid", { field: "stopUnserved" });
       if (stopUnserved === true) assertMayReopenPrinted(session.device, { stopsDishes: true });
@@ -84,7 +71,6 @@ export function mountTillDrawerAndReopenRoutes(app: Hono, deps: TillApiDeps, log
         expectedRevision === undefined
           ? undefined
           : requireRevision(expectedRevision, "expectedRevision");
-      const destination = reopenDestination(body as Record<string, unknown>, personId);
       const saleDeps = {
         db: deps.db,
         backend: deps.backend,
@@ -95,48 +81,7 @@ export function mountTillDrawerAndReopenRoutes(app: Hono, deps: TillApiDeps, log
         invoiceEmailAvailable: deps.invoiceEmailAvailable,
       };
       const stop = { stopUnserved: stopUnserved === true, mayStop: mayStopDishes(session.device) };
-      if (destination === undefined)
-        return c.json(
-          await splitAfterPrint(saleDeps, cfg, id, { personId, sessionId }, stop, asked),
-        );
-      const sendCfg = sendingCfg(cfg, c, session.device);
-      return c.json(
-        await withIssuanceTransaction(
-          deps.db,
-          async (tx) => {
-            assertProfileAction(session.device, "take-orders");
-            await refuseBillDestination(tx, session, destination.to);
-            return reopenOnto(
-              tx,
-              saleDeps,
-              sendCfg,
-              id,
-              { personId, sessionId },
-              stop,
-              destination,
-            );
-          },
-          log,
-        ),
-      );
+      return c.json(await splitAfterPrint(saleDeps, cfg, id, { personId, sessionId }, stop, asked));
     }),
   );
-}
-
-/** The table or counter a Reopen bill request names, read as Move bill reads its own; undefined
- * when it names none. */
-function reopenDestination(
-  body: Record<string, unknown>,
-  personId: string,
-): ReopenDestination | undefined {
-  if (body.to === undefined) return undefined;
-  const to = requireMoveTarget(body.to);
-  return {
-    to,
-    read: "tableId" in to ? otherPartyRead(body) : {},
-    expectedEdits: parseBillEditExpecteds(body.expectedEdits),
-    ...(body.closedZoneId === undefined
-      ? {}
-      : { zoneConfirmation: parseClosedZoneConfirmation(body.closedZoneId, personId) }),
-  };
 }

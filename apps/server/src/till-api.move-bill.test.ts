@@ -1286,6 +1286,23 @@ describe("the move route", () => {
     expect(partyOfBill(billId)).toBe(firstParty.partyId);
   });
 
+  it("refuses a move to a table taken off today with 409 table.taken_off, changing nothing", async () => {
+    const { firstParty, billId } = await splitAtTwoParties([TORTE, "Octopus"], [2]);
+    const off = await freeTable();
+    venue.db.run(sql`update dining_tables set taken_off = 1 where id = ${off}`);
+    const revision = revisionOf(firstParty.partyId);
+
+    const answer = await moveTo(billId, off, { otherPartyId: null });
+
+    expect(answer).toMatchObject({
+      status: 409,
+      json: { code: "table.taken_off", params: { tableId: off } },
+    });
+    expect(revisionOf(firstParty.partyId)).toBe(revision);
+    expect(partyOfBill(billId)).toBe(firstParty.partyId);
+    expect(holderOf(off)).toBeNull();
+  });
+
   it("takes a move sent with the target read free (otherPartyId null) to a table still free, opening a new party there", async () => {
     const { firstParty, billId } = await splitAtTwoParties([TORTE, "Octopus"], [2]);
     const to = await freeTable();

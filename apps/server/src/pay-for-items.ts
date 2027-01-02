@@ -514,7 +514,7 @@ async function reopenedInPlace(
   bill: BillRead,
 ): Promise<ItemsSource & { sentOrder: boolean; mealEndedBy?: string }> {
   const { partyId, invoice } = await lockPlacedOrder(tx, deps, cfg, sent.fromBillId, bill);
-  const refusal = await billReopenRefusal(tx, sent.fromBillId, partyId, invoice?.id, "unnamed");
+  const refusal = await billReopenRefusal(tx, sent.fromBillId, partyId, invoice?.id);
   if (refusal !== undefined) throw refusal;
   const revision = await readOrderRevision(tx, sent.fromBillId);
   await reopenBill(tx, deps, cfg, sent.fromBillId, revision, operator, operator.approver);

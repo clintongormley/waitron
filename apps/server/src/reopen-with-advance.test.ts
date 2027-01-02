@@ -1070,14 +1070,12 @@ describe("Giving back an advance on a bill printed, or reopened, after it was ta
     expect(left.status, JSON.stringify(left.json)).toBe(200);
   }
 
-  it("a printed bill its party left unpaid: Refund a payment on the advance is refused `reopenBill`, so staff reopen the bill onto its table, give the advance back there and the receipt files the whole 72.00", async () => {
+  it("a printed bill its party left unpaid: Refund a payment on the advance is refused `reopenBill`, so staff split the bill at its table, give the advance back there and the receipt files the whole 72.00", async () => {
     const x = await seated("Grill for two");
     const advanceId = await advance(x, "20.00");
     const xReceipt = await print(x);
     const { partyId } = await partyOf(x);
-    const [table] = venue().db.all<{ tableId: string }>(
-      sql`select table_id as tableId from party_tables where party_id = ${partyId}`,
-    );
+    await fixture.openAnotherBill(venue(), partyId);
     await leftUnpaid(x);
 
     const refused = await plainRefund(advanceId, "20.00");
@@ -1086,11 +1084,7 @@ describe("Giving back an advance on a bill printed, or reopened, after it was ta
     expect(refused.json).toEqual(await reopenFirst(advanceId, xReceipt));
     expect(await refundsOf(advanceId)).toEqual([]);
 
-    const reopened = await fixture.split(venue(), x, venue().cookie, venue().app, {
-      to: { tableId: table!.tableId },
-      otherPartyId: null,
-      expectedEdits: [],
-    });
+    const reopened = await fixture.split(venue(), x, venue().cookie);
     expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
     const y = reopened.json.billId as string;
     const corrective = await givenBack(advanceId, "20.00");
