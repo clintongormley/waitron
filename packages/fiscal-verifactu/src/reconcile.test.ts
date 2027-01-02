@@ -48,7 +48,7 @@ const reconcileDeps = (
   clock: ReconcileDeps["clock"],
 ): ReconcileDeps => ({ db: suite.db, resolveClient, clock });
 
-/** Drives AEAT to hold every seeded record as `Correcto` (keyed by `RefExterna` = registro id) and
+/** Drives AEAT to hold every seeded record as `Correcto` (keyed by the registro id in `RefExterna`) and
  * marks our own `verifactu_submissions` `aceptado` — the drainer's happy path, the starting point every
  * divergence below is then produced from with the fake's Task-1 consulta hooks. */
 async function storeAllAtAeat(resolveClient: DrainDeps["resolveClient"]): Promise<void> {

@@ -22,7 +22,7 @@ let seeded: Awaited<ReturnType<typeof seedPendingEnvios>>;
 let authority: ReturnType<typeof createFakeAeat>;
 
 beforeEach(async () => {
-  seeded = await seedPendingEnvios(suite.db, { count: 2 });
+  seeded = await seedPendingEnvios(suite.db, { count: 2, onBills: true });
   authority = createFakeAeat({ serverNow: NOW });
   await drain(
     {
@@ -120,6 +120,27 @@ describe("a record AEAT returned that could not be read", () => {
     const result = await run(unread("S1/1"));
     expect(result).toMatchObject({ notChecked: ["S1/1"], noTrace: [] });
     expect(result.drift.map(({ recordId }) => recordId)).toEqual([seeded.registroIds[1]]);
+  });
+
+  it("sets our record aside when AEAT returns its reference on another invoice", async () => {
+    const result = await run(answering((record) => record.replace(">S1/1<", ">OTHER/1<")));
+    expect(result).toMatchObject({
+      notChecked: ["OTHER/1"],
+      deferred: [seeded.registroIds[0]],
+      noTrace: [],
+    });
+  });
+
+  it("still checks the month when AEAT gives one record's reference twice", async () => {
+    authority.annul(seeded.facturaKeys[1]!);
+    const result = await run(
+      answering((record) =>
+        record.includes(">S1/1<") ? record.replace(tag("RefExterna"), "$&$&") : record,
+      ),
+    );
+    expect(result.drift.map(({ recordId }) => recordId)).toEqual([seeded.registroIds[1]]);
+    expect(result.noTrace).toEqual([]);
+    expect([result.notChecked, result.deferred]).toEqual([undefined, undefined]);
   });
 
   it("leaves nothing in the month called missing when it names no invoice", async () => {

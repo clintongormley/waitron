@@ -1,6 +1,13 @@
 import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { firstOfRepeats, setMenuPartsLeft } from "@waitron/core";
-import { billReopenings, correctivesOf, saleLines, sales, type Transaction } from "@waitron/db";
+import {
+  billReopenings,
+  correctivesOf,
+  originalsOf,
+  saleLines,
+  sales,
+  type Transaction,
+} from "@waitron/db";
 import {
   addDecimal,
   centsToDecimal,
@@ -16,7 +23,6 @@ import { givenBackSql } from "./closed-bill-money.js";
 import type { KeptBillLines } from "./kept-bill-lines.js";
 import { soldGross } from "./receipt-lines.js";
 import { readRestatedInvoice, type RateMoney, type RestatedInvoice } from "./restated-invoice.js";
-import { originalsOf } from "./sale-originals.js";
 import type { TillSaleLine, TillSaleResult } from "./till-sale.js";
 
 type InvoiceRow = Pick<typeof saleLines.$inferSelect, "id" | "setMenuRole" | "setMenuPart">;
@@ -153,7 +159,7 @@ async function keptLines(tx: Transaction, invoice: Sale, filed: Filed): Promise<
  * from; for a replacement, before the sale it replaces, which it repeats as issued. */
 const countedCorrections = (invoice: Sale, versions: readonly string[]) =>
   and(
-    sql`${sales.id} in (${originalsOf(invoice.id)}
+    sql`${sales.id} in (${originalsOf(sql`${invoice.id}`)}
       select c.id from originals o join sales c on ${correctivesOf(sql`c`, sql`o.id`)})`,
     or(
       inArray(sales.id, [...versions]),

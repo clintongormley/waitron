@@ -1601,6 +1601,27 @@ describe("drain — reply lines are paired with the records sent by position", (
     },
   );
 
+  it("leaves a record unknown when its line gives its reference twice, and settles the next one", async () => {
+    const aeat = fakeAeat();
+    const seeded = await seedPendingEnvios(suite.db, { count: 2 });
+    const [twice, matched] = seeded.registroIds;
+    const client = createClient({
+      endpoint: "https://aeat.test/",
+      fetch: async (input, init) => {
+        const response = await aeat.fetch(input, init);
+        const reference = new RegExp(`<([^<>/]*:)?RefExterna>${twice}</[^<>]*>`);
+        return new Response((await response.text()).replace(reference, "$&$&"), response);
+      },
+    });
+
+    const result = await drain(deps(client), FIRST);
+
+    expect(await envioOf(twice!)).toMatchObject({ estado: "pendiente", incidencia: true });
+    expect(await envioOf(matched!)).toMatchObject({ estado: "aceptado", incidencia: false });
+    expect(result.recordsAccepted).toBe(1);
+    expect(await incidentCodes()).toEqual(["fiscal.estado_desconocido"]);
+  });
+
   it.each([
     ["an identical copy", "Correcto"],
     ["a copy saying Incorrecto", "Incorrecto"],

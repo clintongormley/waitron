@@ -124,8 +124,8 @@ export function toRegistroRow(
   record: RegistroAlta | RegistroAnulacion,
   ctx: RegistroRowContext,
 ): RegistroRowInsert {
-  // RefExterna is assigned from the stored row id at submission; the other fields have no
-  // storage column. Refuse their presence rather than append a record we cannot replay intact.
+  // RefExterna is built at submission (`referenceOf`); the other fields have no storage
+  // column. Refuse their presence rather than append a record we cannot replay intact.
   const unsupported = isAlta(record)
     ? ([
         "RefExterna",

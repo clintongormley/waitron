@@ -1496,6 +1496,26 @@ establish production behaviour.
 
 ---
 
+## 21. The field for a company's own notes carries the bill (added 2027-01-02, A2791)
+
+AEAT's service description (`Veri-Factu_Descripcion_SWeb.pdf`, v1.0.3, 28 July 2025) says of
+`RefExterna` in a record sent, «Alfanumérico (60)»:
+
+> Dato adicional de contenido libre con el objetivo de que se pueda asociar opcionalmente información
+> interna del sistema informático de facturación al registro de facturación
+
+and of the same field in the reply:
+
+> Dato adicional de contenido libre especificado en la remisión de alta/anulación
+
+Waitron sends its own record's id there and, where the box sending it knows the bill of the sale, or
+of the one it was made from, `/` and the random part of the bill's id: 58 characters. A guest's own
+receipt takes the bill its payment is on when the record is sent; one that another box sent back
+normally names none. The field is not part of the fingerprint. Whether AEAT returns a reference that
+long, or one holding `/`, unchanged has not been tried on its TEST service.
+
+---
+
 ## Sources
 
 | Source | Type |

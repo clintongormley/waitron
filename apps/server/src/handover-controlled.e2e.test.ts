@@ -79,6 +79,7 @@ import {
 } from "@waitron/membership";
 import { applyMigrations, manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { sealAeatSecret } from "@waitron/fiscal-verifactu";
+import { recordIn } from "@waitron/fiscal-verifactu/src/bill-reference.js";
 import { compareHourClocks } from "@waitron/fiscal-verifactu/src/hour-clock.js";
 import { createHourPreparation } from "@waitron/fiscal-verifactu/src/hour-preparation.js";
 import { toAeatDate } from "@waitron/fiscal-verifactu/src/registro-row.js";
@@ -230,7 +231,7 @@ vi.mock("@waitron/module", async (importOriginal) => {
             );
             outside.submits.push({
               venueFile,
-              recordIds: registrations.map((registration) => registration.RefExterna!),
+              recordIds: registrations.map((registration) => recordIn(registration.RefExterna)!),
               softwareIds: registrations.map(
                 (registration) => registration.SistemaInformatico.IdSistemaInformatico,
               ),
@@ -248,7 +249,7 @@ vi.mock("@waitron/module", async (importOriginal) => {
             for (const line of answer.RespuestaLinea)
               outside.answers.push({
                 venueFile,
-                recordId: line.RefExterna,
+                recordId: recordIn(line.RefExterna),
                 errorCode: line.CodigoErrorRegistro,
                 duplicateState: line.RegistroDuplicado?.EstadoRegistroDuplicado,
               });
@@ -2122,7 +2123,7 @@ async function refileInherited(boxes: Boxes, stepdown: StepdownSeen): Promise<Re
   const numbers = { before: invoiceNumbersBefore, after: invoiceNumbers() };
 
   const aeat = outside.fake as FakeAeat;
-  const held = aeat.stored().find((stored) => stored.refExterna === recordId);
+  const held = aeat.stored().find((stored) => recordIn(stored.refExterna) === recordId);
   if (held !== undefined) aeat.annul(held.key);
   const annulled = await resendAfterRestart(boxes, recordId);
 

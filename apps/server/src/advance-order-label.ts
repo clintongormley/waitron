@@ -1,7 +1,13 @@
 import { sql } from "drizzle-orm";
-import { billAdvances, billPayments, sales, workingOrders, type Transaction } from "@waitron/db";
+import {
+  billAdvances,
+  billPayments,
+  originalsOf,
+  sales,
+  workingOrders,
+  type Transaction,
+} from "@waitron/db";
 import type { Dining } from "@waitron/shared";
-import { originalsOf } from "./sale-originals.js";
 
 /** The advance receipt omits the bill heading. Its credit, full invoice and their
  * corrections keep the label frozen when the advance was issued. */
@@ -18,7 +24,7 @@ export async function readAdvanceOrderLabel(
     order_number: number;
     dining: Dining;
   }>(sql`
-    ${originalsOf(sale.id)}
+    ${originalsOf(sql`${sale.id}`)}
     select ba.advance_sale_id, ba.order_label, wo.order_number, wo.dining from originals o
       join ${billAdvances} ba on ba.advance_sale_id = o.id
       join ${billPayments} bp on bp.id = ba.bill_payment_id

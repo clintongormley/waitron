@@ -10,14 +10,7 @@ import {
   recordSale,
   type RecordCorrectionInput,
 } from "@waitron/core";
-import {
-  billReopenings,
-  invoiceSeries,
-  saleLines,
-  sales,
-  taxpayer,
-  withTransaction,
-} from "@waitron/db";
+import { billReopenings, saleLines, sales, taxpayer, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { hashPin, registerModulePermissions, startManagementSession } from "@waitron/identity";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
@@ -26,7 +19,14 @@ import { appendCancellation, appendCorrection } from "../test/drain-fixtures.js"
 import { setFreshManagementSignIn } from "../test/fresh-management-sign-in.js";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
 import { seedFixtureSif } from "../test/sif-fixture.js";
-import { acceptedByAeat, saleInput, steadyClock } from "../test/write-path-fixtures.js";
+import {
+  acceptedByAeat,
+  coffeesOff,
+  saleInput,
+  seedOtherSeries,
+  steadyClock,
+  twoCoffees,
+} from "../test/write-path-fixtures.js";
 import { VerifactuBackend } from "./backend.js";
 import { needsAttention } from "./submission-alerts.js";
 import { openFilingCase, recordCaseEvent } from "./filing-cases.js";
@@ -57,7 +57,7 @@ let backend: VerifactuBackend;
 let node: SeededNode;
 let personId: string;
 let token: string;
-let series: Record<"F" | "R" | "RF", ReturnType<typeof seriesId>>;
+let series: Awaited<ReturnType<typeof seedOtherSeries>>;
 const sendReplacement = vi.fn();
 
 beforeEach(async () => {
@@ -81,15 +81,7 @@ beforeEach(async () => {
     await setFreshManagementSignIn(tx, session.token);
     return session.token;
   });
-  const rows = await suite.db
-    .insert(invoiceSeries)
-    .values([
-      { nodeId: node.nodeId, code: "F", purpose: "full" },
-      { nodeId: node.nodeId, code: "R", purpose: "corrective" },
-      { nodeId: node.nodeId, code: "RF", purpose: "full_corrective" },
-    ])
-    .returning({ id: invoiceSeries.id, code: invoiceSeries.code });
-  series = Object.fromEntries(rows.map(({ id, code }) => [code, seriesId(id)])) as typeof series;
+  series = await seedOtherSeries(suite.db, node.nodeId);
   await suite.db.update(taxpayer).set({ taxpayerDomicile: "8 Tax Street, 28001 Madrid" });
 });
 
@@ -105,23 +97,7 @@ async function invoice({ full = false, billId = undefined as string | undefined 
         origin: deviceOrigin(node.deviceId),
         ...(full && { counterparty: ANA, recipientAddress: ADDRESS }),
         ...(billId !== undefined && { workingOrderId: workingOrderId(billId) }),
-        total: "12.10",
-        lines: [
-          {
-            lineNo: 1,
-            name: "Coffee",
-            descriptions: { "es-ES": "Coffee" },
-            quantity: "2",
-            unitPrice: "5.00",
-            vatRate: "21.00",
-            lineTotal: "10.00",
-            lineGross: "12.10",
-          },
-        ],
-        settlement: {
-          kind: "immediate",
-          tenders: [{ method: "cash", amount: "12.10", tipAmount: "0.00", settledAt: TODAY }],
-        },
+        ...twoCoffees(TODAY),
         clock: clockAt(TODAY),
       }),
     ),
@@ -137,29 +113,14 @@ async function takeOff(
   at: Date,
   options: Partial<RecordCorrectionInput> = {},
 ) {
-  const [coffee] = await suite.db.select().from(saleLines).where(eq(saleLines.saleId, invoiceId));
-  const total = count === 1 ? "-6.05" : "-12.10";
+  const taken = await coffeesOff(suite.db, invoiceId, count);
   const { saleId } = await withTransaction(suite.db, (tx) =>
     recordCorrection(tx, backend, {
       origin: deviceOrigin(node.deviceId),
       operationDescription: "Food and drink",
       nodeId: node.nodeId,
       seriesId: options.fullInvoice ? series.RF : series.R,
-      correctsSaleId: invoiceId,
-      total,
-      lines: [
-        {
-          lineNo: 1,
-          name: "Coffee",
-          descriptions: { "es-ES": "Coffee" },
-          quantity: `-${count}`,
-          unitPrice: "5.00",
-          vatRate: "21.00",
-          lineTotal: count === 1 ? "-5.00" : "-10.00",
-          lineGross: total,
-          correctsLineId: coffee!.id,
-        },
-      ],
+      ...taken,
       authz: { managementSessionId: token },
       clock: clockAt(at),
       ...options,

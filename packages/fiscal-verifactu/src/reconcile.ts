@@ -13,6 +13,7 @@ import type {
   RegistroConsultado,
   VerifactuClient,
 } from "@waitron/verifactu";
+import { recordIn } from "./bill-reference.js";
 import { openAcceptedWithErrorsCase } from "./filing-cases.js";
 import { keepAnswerBeforeClearing } from "./history.js";
 import { imputationMonth, toAeatDate } from "./registro-row.js";
@@ -47,9 +48,10 @@ export interface ReconcileScope {
 }
 
 /**
- * `id` is `verifactu_records.id`, which the drainer sends as `RefExterna`, so it keys AEAT's
- * view. `fecha_expedicion_factura` holds AEAT's `DD-MM-YYYY` form, NOT the stored `YYYY-MM-DD`
- * (`rowsForPeriod` converts it), so an incident's identity triple reads as the authority holds it.
+ * `id` is `verifactu_records.id`, which `recordIn` reads from the `RefExterna` AEAT returns, so it
+ * keys AEAT's view. `fecha_expedicion_factura` holds AEAT's `DD-MM-YYYY` form, NOT the stored
+ * `YYYY-MM-DD` (`rowsForPeriod` converts it), so an incident's identity triple reads as the
+ * authority holds it.
  *
  * A `type` alias, not an `interface`: `tx.execute<T>` constrains `T` to `Record<string, unknown>`,
  * which a mergeable `interface` does not satisfy.
@@ -416,7 +418,7 @@ async function fetchAuthority(
     });
     signal?.throwIfAborted();
     for (const r of resp.registros) {
-      const ref = (r.DatosRegistroFacturacion as { RefExterna?: string }).RefExterna;
+      const ref = recordIn(r.DatosRegistroFacturacion.RefExterna);
       const named = ref === undefined ? undefined : expected.get(ref);
       const operation = r.DatosRegistroFacturacion.FechaOperacion;
       const date = typeof operation === "string" ? operation : r.IDFactura.FechaExpedicionFactura;
@@ -449,7 +451,8 @@ async function fetchAuthority(
       }
     }
     for (const r of resp.registrosNoLeidos) {
-      const number = r.NumSerieFactura ?? expected.get(r.RefExterna ?? "")?.num_serie_factura;
+      const number =
+        r.NumSerieFactura ?? expected.get(recordIn(r.RefExterna) ?? "")?.num_serie_factura;
       if (number === undefined) unplaced += 1;
       else notChecked.push(number);
       unreadReasons.push(r.motivo);
