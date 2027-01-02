@@ -2074,6 +2074,8 @@ d’un conjunt per col·locar-hi les taules. En un mòbil, toca primer el nombre
 Prem **Col·loca** al costat de cada taula que vulguis al plànol i després **Desa**.
 A la caixa, tria [Actualitza el plànol](table-service.md#zone-reset) quan vegis l’opció.
 
+Si vols que els dispositius s’obrin a la sala nova, tria-la com a **Zona inicial** al perfil **Cambrer** i selecciona **Taules** a **Més → Aquest dispositiu → Comença a** a cada dispositiu que faci servir aquest perfil.
+
 Una taula que deixis fora del plànol queda de reserva. Per treure una taula de la llista i del plànol,
 confirma **Suprimeix** i després prem **Desa**.
 Després de desar, prem **Tanca** per sortir de l’editor. **Cancel·la** descarta els canvis sense desar.

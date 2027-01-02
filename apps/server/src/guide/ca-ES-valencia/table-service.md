@@ -2175,6 +2175,8 @@ mòbil, toca el nombre de zones del conjunt per a mostrar primer les zones.
 Prem **Col·loca** al costat de cada taula que vulgues en el plànol i després **Guarda**.
 En la caixa, tria [Actualitza el plànol](table-service.md#zone-reset) quan veges l’opció.
 
+Si vols que els dispositius s’òbriguen en la sala nova, tria-la com a **Zona inicial** en el perfil **Cambrer** i selecciona **Taules** en **Més → Este dispositiu → Comença a** en cada dispositiu que use este perfil.
+
 Una taula que deixes fora
 del plànol queda de reserva. Per a llevar una taula de la llista i del plànol alhora, confirma
 **Elimina** i després prem **Guarda**.

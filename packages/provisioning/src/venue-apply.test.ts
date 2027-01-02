@@ -701,7 +701,7 @@ describe("applyVenue", () => {
     ]);
   });
 
-  it("scopes Counter to the venue's counter zone, with Waiter and Kitchen unscoped", async () => {
+  it("starts Counter and Waiter at the counter with every zone in their department, leaving Kitchen unscoped", async () => {
     const venue = request("B10101010");
     await applyVenue(planVenue({ ...venue, name: "Harbour Bar" }, ALL_MODULES), {
       db: suite.db,
@@ -739,9 +739,9 @@ describe("applyVenue", () => {
       {
         name: "Camarero",
         starter: "waiter",
-        department: null,
-        starting_zone: null,
-        every_zone: null,
+        department: "Harbour Bar",
+        starting_zone: STARTER_ZONE_NAMES.Counter.es,
+        every_zone: 1,
       },
     ]);
   });

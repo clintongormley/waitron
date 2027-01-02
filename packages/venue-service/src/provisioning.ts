@@ -27,7 +27,7 @@ export const COUNTER_ZONE_NAME = "Counter";
 export const VENUE_SERVICE_PROVISIONING: ModuleProvisioning = {
   seed: {
     summary:
-      "Create the default department with its country courses, counter zone and four seasons, and give Counter its department and starting zone",
+      "Create the default department with its country courses, counter zone and four seasons, and start Counter and Waiter in that zone",
     async run(tx, _node, _operation, options) {
       const staffLanguage = options?.staffLanguage ?? (await readStarterStaffLanguage(tx));
       const venue = await readVenue(tx);
@@ -142,13 +142,11 @@ export const VENUE_SERVICE_PROVISIONING: ModuleProvisioning = {
         const counterDepartmentId = policy[0]!.departmentId;
         await placeOpenPeriod(tx, counterDepartmentId, menuId, staffLanguage);
       }
-      // Waiter stays unlimited so staff can reach every zone.
       const unscoped = (
         await tx
           .select({
             id: deviceProfiles.id,
             capabilities: deviceProfiles.capabilities,
-            starter: deviceProfiles.starter,
           })
           .from(deviceProfiles)
           .where(
@@ -158,10 +156,7 @@ export const VENUE_SERVICE_PROVISIONING: ModuleProvisioning = {
               isNull(deviceProfiles.orderDepartmentId),
             ),
           )
-      ).filter(
-        ({ capabilities, starter }) =>
-          starter !== "waiter" && (capabilities as string[]).includes("take-orders"),
-      );
+      ).filter(({ capabilities }) => (capabilities as string[]).includes("take-orders"));
       for (const { id } of unscoped) {
         await setProfileServiceScope(tx, id, {
           departmentId: policy[0]!.departmentId,

@@ -201,6 +201,8 @@ agreeing to Claude's proposal):
   "Zerbitzaria" (eu), in `packages/provisioning/src/starter-content.ts`. It is seeded **without a
   department limit**, so under §3.4 it opens on the floor with every zone showing.
 
+**2027-01-02.** [A2796 part 2](2027-01-01-a2796-simpler-devices-and-profiles-design.md#2-one-department-per-till-profile) supersedes Waiter’s initial department and starting zone above.
+
 **The demo venue (owner, 2026-12-01: "in the demo data, we can have a waiter POS profile for the
 restaurant and bar, and a till profile for the deli").** The demo reshapes the two starters rather
 than adding profiles, since profile names must be unique:

@@ -2204,6 +2204,8 @@ toca primeiro o número de zonas do conxunto para velas.
 Preme **Coloca** a carón de cada mesa que queiras no plano e despois **Garda**.
 Na caixa, escolle [Actualiza o plano](table-service.md#zone-reset) cando apareza a opción.
 
+Se queres que os dispositivos se abran na sala nova, escóllea como **Zona inicial** no perfil **Camareiro** e selecciona **Mesas** en **Máis → Este dispositivo → Comezar en** en cada dispositivo que use este perfil.
+
 As mesas que deixas fóra do plano quedan
 de reserva. Para quitar unha mesa da lista e do plano, confirma **Elimina** e preme **Garda**.
 Despois de gardar, preme **Pecha** para saír do editor. **Cancela** descarta os cambios sen gardar.

@@ -2149,6 +2149,8 @@ de zonas del conjunto para verlas primero.
 Pulsa **Colocar** junto a cada mesa que quieras en el plano y después **Guardar**.
 En la caja, elige [Actualizar plano](table-service.md#zone-reset) cuando aparezca la opción.
 
+Si quieres que los dispositivos se abran en la sala nueva, elígela como **Zona inicial** en el perfil **Camarero** y selecciona **Mesas** en **Más → Este dispositivo → Empezar en** en cada dispositivo que use este perfil.
+
 Las mesas que dejes fuera del plano quedan de reserva.
 Para quitar una mesa de la lista y del plano, confirma **Eliminar** y pulsa **Guardar**.
 Después de guardar, pulsa **Cerrar** para salir del editor. **Cancelar** descarta los cambios sin guardar.

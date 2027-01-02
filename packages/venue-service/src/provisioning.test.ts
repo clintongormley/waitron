@@ -490,14 +490,13 @@ describe("VENUE_SERVICE_PROVISIONING", () => {
       await runSeed();
 
       const { department_id, zone_id } = await defaults();
-      for (const id of [profiles.till, profiles.phone]) {
+      for (const id of [profiles.till, profiles.phone, profiles.waiter]) {
         expect(await access(id)).toEqual({
           departmentId: department_id,
           allowedZoneIds: [zone_id],
           startingZoneId: zone_id,
         });
       }
-      expect((await access(profiles.waiter)).departmentId).toBeNull();
       expect((await access(profiles.kitchen)).departmentId).toBeNull();
       expect((await access(profiles.pass)).departmentId).toBeNull();
     });

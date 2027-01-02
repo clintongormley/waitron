@@ -181,7 +181,9 @@ function scopeSummary(
       ({ id }) => id === profile.departmentId,
     );
     if (!department) return [t("device_profiles.department_unavailable")];
-    return [zonesSummary(context, profile.allowedZoneIds, department.id)];
+    return [
+      `${department.name}: ${zonesSummary(context, profile.allowedZoneIds, department.id, true)}`,
+    ];
   }
   if (context.kitchenScreensUnavailable) return [t("device_profiles.scope_unavailable")];
   if (context.kitchenScreens === null) return [null];
