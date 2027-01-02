@@ -68,9 +68,6 @@ const reissueCredit = alias(sales, "owed_reissue_credit");
 const waitingPrint = alias(printJobs, "owed_waiting_print");
 const waitingPrinter = alias(printers, "owed_waiting_printer");
 
-/** With the sale's id, the request key of the delivery recording that its receipt went out no way. */
-export const UNDELIVERED_KEY = "undelivered:";
-
 /**
  * Neither voided nor made a full invoice, whose customer gets the full invoice instead: a receipt
  * made one, or that receipt's replacement filed before it was, which the full invoice's credit
@@ -478,7 +475,9 @@ function recordedUndelivered(q: Transaction, saleId: SQLiteColumn): SQL {
       .where(
         and(
           eq(undeliveredRecord.saleId, saleId),
-          eq(undeliveredRecord.requestKey, sql`${UNDELIVERED_KEY} || ${saleId}`),
+          eq(undeliveredRecord.medium, "receipt"),
+          eq(undeliveredRecord.status, "failed"),
+          isNull(undeliveredRecord.printJobId),
         ),
       ),
   );

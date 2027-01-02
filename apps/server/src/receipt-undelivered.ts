@@ -7,7 +7,7 @@ import { recordUnsentInvoiceDelivery } from "./invoice-delivery.js";
 import { readReceiptEmailDeliveries } from "./invoice-delivery-status.js";
 import { deliversAsFullInvoice } from "./invoice-selection.js";
 import { optionalDocument } from "./optional-document.js";
-import { neitherVoidedNorReissued, UNDELIVERED_KEY } from "./owed-receipts.js";
+import { neitherVoidedNorReissued } from "./owed-receipts.js";
 import { deviceMayPrintReceipts, printerLookup, type PrinterLookup } from "./receipt-print.js";
 import {
   queueOriginal,
@@ -126,6 +126,9 @@ async function deliveryStatuses(tx: Transaction, saleId: string) {
 
 const restoredAdvanceKey = (id: string) => "restored-advance:" + id;
 
+/** With the sale's id, the request key {@link recordReceiptUndelivered} writes under. */
+export const UNDELIVERED_KEY = "undelivered:";
+
 /**
  * Lists the receipt of its own that payment `paymentId`, a restored card confirmed received, has,
  * unless a delivery of it is already recorded. Answers that receipt's sale while it is listed.
@@ -159,7 +162,7 @@ async function advanceHasDelivery(tx: Transaction, id: string, matching: SQL): P
   return delivery !== undefined;
 }
 
-const recordedUndelivered = (id: string) =>
+const listedAdvance = (id: string) =>
   inArray(invoiceDeliveries.requestKey, [restoredAdvanceKey(id), `${UNDELIVERED_KEY}${id}`]);
 
 /** Whether sale `id` is the receipt or invoice of a bill payment, or of a booking payment a bill has
@@ -186,7 +189,7 @@ export async function owesUndeliveredAdvance(tx: Transaction, id: string): Promi
 /** {@link owesUndeliveredAdvance}, only for one recorded as not delivered: a failed or unknown email
  * or print alone does not count. */
 export async function owesRecordedAdvance(tx: Transaction, id: string): Promise<boolean> {
-  return (await advanceHasDelivery(tx, id, recordedUndelivered(id))) && originalOwed(tx, id);
+  return (await advanceHasDelivery(tx, id, listedAdvance(id))) && originalOwed(tx, id);
 }
 
 async function originalOwed(tx: Transaction, id: string): Promise<boolean> {

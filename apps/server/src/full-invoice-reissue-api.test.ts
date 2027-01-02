@@ -1662,6 +1662,23 @@ describe("POST /api/transactions/:saleId/full-invoice", () => {
           expect(markings(credit)).toEqual([]);
         });
 
+        it("prints the listed credit, pressed by itself, once as its original and then as a copy", async () => {
+          const { credit } = await unsentHere();
+          const copies = () =>
+            venue.db.all(
+              sql`select sale_id as saleId from receipt_reprints where sale_id = ${credit}`,
+            );
+          ok(await reprint(credit));
+          expect(markings(credit)).toEqual(["original"]);
+          expect(copies()).toEqual([]);
+
+          ok(await reprint(credit));
+          printed(credit);
+          ok(await reprint(credit));
+          expect(markings(credit)).toEqual(["original", "copy", "copy"]);
+          expect(copies()).toHaveLength(2);
+        });
+
         it("resends on the receipt printer a print that gave up there", async () => {
           const { till, ...documents } = await unsentHere();
           ok(await print(documents.invoice, till));
@@ -1690,12 +1707,7 @@ describe("POST /api/transactions/:saleId/full-invoice", () => {
           expect(await read(moved)).toMatchObject({
             actions: { print: { printers: [{ id: till }], designation: "original" } },
           });
-          expect(await reprint(moved)).toMatchObject({
-            status: 409,
-            json: { code: "invoice_delivery.receipt_invalid" },
-          });
-          expect(jobsFor(moved)).toEqual([]);
-          ok(await print(moved, till));
+          ok(await reprint(moved));
           printed(moved);
 
           expect(jobsFor(moved, link!.corrective)).toEqual([{ saleId: moved, printerId: till }]);

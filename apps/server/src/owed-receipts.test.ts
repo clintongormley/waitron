@@ -31,7 +31,11 @@ import {
   updatePrinter,
 } from "@waitron/printing";
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
-import { expireInvoiceDeliveryClaims, reserveInvoiceDelivery } from "./invoice-delivery.js";
+import {
+  expireInvoiceDeliveryClaims,
+  recordUnsentInvoiceDelivery,
+  reserveInvoiceDelivery,
+} from "./invoice-delivery.js";
 import { seedVoid } from "@waitron/reporting/test/fixtures.js";
 import { insertCorrective } from "./testing/replacement-fixture.js";
 import type { Transaction } from "@waitron/db";
@@ -42,8 +46,10 @@ import {
   missedReceipts,
   owedReceiptJob,
   owedSales,
+  owesFirstPaper,
   owesOriginal,
   printOwedTickets,
+  reprintsAsOriginal,
   startFreshRounds,
 } from "./owed-receipts.js";
 import type { FiscalBackend } from "@waitron/fiscal";
@@ -335,6 +341,88 @@ describe("owesOriginal", () => {
     });
     expect(await owes(saleId)).toBe(false);
   });
+});
+
+describe("reprintsAsOriginal", () => {
+  /** The names a receipt, its correction or its credit is listed as not delivered under. */
+  const LISTED = ["undelivered:", "restored-advance:", "reissue-credit:", "replacement:"];
+  type Since = (saleId: string, printerId: string) => Promise<unknown>;
+  const printed =
+    (receiptCopy: boolean, set: Parameters<typeof receiptJob>[2] = {}): Since =>
+    (saleId, printerId) =>
+      receiptJob(saleId, printerId, set, receiptCopy);
+  const emailed =
+    (status: "queued" | "unknown" | "sent"): Since =>
+    (saleId) =>
+      delivery(saleId, { medium: "email", status }, 2);
+
+  /** What the next paper is for a receipt's correction not listed, and for one listed under each of
+   * `names`, once `since` has happened to it. */
+  async function nextPaper(names: readonly string[], since: Since) {
+    const { saleId, printerId } = await issued();
+    const answers: Record<string, string> = {};
+    for (const name of ["not listed", ...names]) {
+      const id = await withTransaction(suite.db, async (tx) => {
+        const id = await insertCorrective(tx, saleId, { total: "-0.10" });
+        if (name !== "not listed")
+          await recordUnsentInvoiceDelivery(tx, id, {
+            requestKey: name + id,
+            personId: STAFF,
+            medium: "receipt",
+            failureCode: null,
+          });
+        return id;
+      });
+      await since(id, printerId);
+      const original = await withTransaction(suite.db, (tx) => reprintsAsOriginal(tx, id));
+      answers[name] = original ? "original" : "copy";
+    }
+    return answers;
+  }
+
+  it.each<[string, Since]>([
+    ["its original waits at the printer", printed(false)],
+    ["its original has printed", printed(false, { status: "done" })],
+    ["a copy waits at the printer", printed(true)],
+    ["a copy has printed", printed(true, { status: "done" })],
+    ["an email of it is queued", emailed("queued")],
+    ["an email of it may have arrived", emailed("unknown")],
+    ["an email of it was sent", emailed("sent")],
+  ])("gives a copy, listed as not delivered or not, while or once %s", async (_, since) => {
+    expect(await nextPaper(["reissue-credit:"], since)).toEqual({
+      "not listed": "copy",
+      "reissue-credit:": "copy",
+    });
+  });
+
+  it("gives the original as the first paper of one listed as not delivered, by any name", async () => {
+    expect(await nextPaper(LISTED, async () => {})).toEqual({
+      "not listed": "copy",
+      ...Object.fromEntries(LISTED.map((name) => [name, "original"])),
+    });
+  });
+});
+
+it.each<[string, (saleId: string, printerId: string) => Promise<unknown>]>([
+  ["email went out no way", (id) => delivery(id, { medium: "email", status: "failed" })],
+  ["A4 page went out no way", (id) => delivery(id, { medium: "a4", status: "failed" })],
+  [
+    "printed copy gave up",
+    async (id, printerId) => {
+      const printJobId = await receiptJob(id, printerId, GIVEN_UP, true);
+      const copy = { designation: "duplicate", printJobId, printerId } as const;
+      await delivery(id, { medium: "receipt", status: "failed", ...copy });
+    },
+  ],
+])("does not take a full invoice whose %s for one listed for receipt paper", async (_, set) => {
+  const { saleId, printerId } = await issued({
+    counterpartyTaxId: "B00000000",
+    counterpartyLegalName: "Acme",
+  });
+  await set(saleId, printerId);
+  expect(await withTransaction(suite.db, (tx) => owesFirstPaper(tx, saleId))).toBe(false);
+  await delivery(saleId, { medium: "receipt", status: "failed" }, 2);
+  expect(await withTransaction(suite.db, (tx) => owesFirstPaper(tx, saleId))).toBe(true);
 });
 
 it.each([

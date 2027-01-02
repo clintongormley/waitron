@@ -50,6 +50,7 @@ import { enrolDeviceForTest } from "./testing/enrol.js";
 import { DEV_DEVICE_HEADER, DEVICE_COOKIE } from "./device-session.js";
 import { mountOrdersApi } from "./orders-api.js";
 import { deletePrinter } from "./printer-delete.js";
+import { recordReceiptUndelivered } from "./receipt-undelivered.js";
 import {
   billlessSale,
   collect,
@@ -195,6 +196,40 @@ describe("dashboard receipt reprint", () => {
     );
     expect(detail.json).toMatchObject({
       reprints: [{ personName: "Administrator", printerName: "Receipt printer" }],
+    });
+  });
+
+  it("records who asked for the copy, not for the original, of a receipt listed as not delivered", async () => {
+    const billId = await placedIssuedBill(venue, "Small beer");
+    expect((await collect(venue, billId, "3.00")).status).toBe(200);
+    const saleId = await inTx(venue, async (tx) => {
+      const [sale] = await tx.select().from(sales).where(eq(sales.workingOrderId, billId));
+      expect(await recordReceiptUndelivered(tx, sale!.id, venue.operatorId)).toBe(true);
+      return sale!.id;
+    });
+    const press = async () => {
+      const answer = await post(venue.adminDashboard, billId, venue.printerId);
+      expect(answer.status).toBe(202);
+      const { jobId } = answer.json as { jobId: string };
+      const [job] = await inTx(venue, (tx) =>
+        tx.select().from(printJobs).where(eq(printJobs.id, jobId)),
+      );
+      const rows = await inTx(venue, (tx) =>
+        tx.select().from(receiptReprints).where(eq(receiptReprints.saleId, saleId)),
+      );
+      return {
+        jobId,
+        copy: job!.receiptCopy,
+        marked: decodeTicket(job!.payload).includes("DUPLICADO"),
+        rows: rows.map(({ printJobId, personId }) => ({ printJobId, personId })),
+      };
+    };
+    expect(await press()).toMatchObject({ copy: false, marked: false, rows: [] });
+    const second = await press();
+    expect(second).toMatchObject({
+      copy: true,
+      marked: true,
+      rows: [{ printJobId: second.jobId, personId: venue.adminId }],
     });
   });
 
