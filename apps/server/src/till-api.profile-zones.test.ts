@@ -297,7 +297,7 @@ import { setStationsWaitForPass } from "./testing/pass-waiting.js";
  * before, outside any transaction. `/split-after-print` checks a table its body names inside its
  * write.
  *
- * Not zone-gated: `GET /api/service-day/authorizers`, `GET /api/stations/:stationId/today`,
+ * Not zone-gated: `GET /api/adjustment-approvers?permission=venue.configure`, `GET /api/stations/:stationId/today`,
  * `PUT /api/stations/:stationId/today` name no zone; the session, staff, till, locale and product
  * reads; the kitchen's `/api/device/station-screen`, `/api/device/station-watch-board`, notice, ticket-item and
  * `/api/device/working-orders/:id/lines/move-station` routes, scoped by the device's station screen

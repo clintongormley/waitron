@@ -45,9 +45,6 @@ export const catalanUsersAndAccessRoles = {
   "permission.order.custom_item": "Afegeix articles personalitzats",
   "permission.order.custom_item.help":
     "Cobra un article que no és a la carta. Introdueix-ne el nom i el preu a la caixa. Si no tens permís, pots demanar a algú que el tingui que hi introdueixi el seu PIN.",
-  "permission.cash.drawer": "Obre els calaixos de la caixa",
-  "permission.cash.drawer.help":
-    "Obre manualment un calaix des de la caixa o des d’Impressores. Es registra qui n’ha demanat i qui n’ha autoritzat l’obertura. Des d’Impressores també et cal el permís «Gestiona els dispositius i les impressores».",
   "permission.adjustment.apply": "Aplica descomptes",
   "permission.adjustment.apply.help":
     "Aplica descomptes a articles o comptes dins dels límits del motiu seleccionat i del compte. Si els superes, demana el PIN a algú amb el permís «Aprova descomptes».",

@@ -733,7 +733,7 @@ describe("cancelling an invoiced order on a supervisor's PIN", () => {
     expect(await voidsOf(original.id)).toEqual([{ reason: REASON, voidedBy: supervisorId }]);
   });
 
-  it("counts wrong PINs in the till's override bucket: after four even the right one is 429, the drawer too, until the wait is over", async () => {
+  it("blocks cancellation after four wrong PINs until the wait is over", async () => {
     const id = await placed([{ name: "Small beer", quantity: "1" }]);
     const original = await invoiceOf(id);
     const { app, clockAt } = throttledApp();
@@ -753,12 +753,6 @@ describe("cancelling an invoiced order on a supervisor's PIN", () => {
     const throttled = cancelWith(right, venue.cookie, app)(id);
     await expectRefusedUnwritten(id, throttled, { status: 429, code: "pin.throttled" });
     expect((await throttled).json.params).toEqual({ retryAfterSeconds: 2 });
-    const drawer = await send(app, venue.cookie, "POST", "/api/drawer/open", { override: right });
-    expect({ status: drawer.status, code: drawer.json.code }).toEqual({
-      status: 429,
-      code: "pin.throttled",
-    });
-
     clockAt.now += 2_001;
     expect((await cancelWith(right, venue.cookie, app)(id)).status).toBe(200);
     expect(await voidsOf(original.id)).toEqual([{ reason: REASON, voidedBy: supervisorId }]);

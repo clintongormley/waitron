@@ -290,7 +290,7 @@ BEGIN
     OR new.person_id IS NOT old.person_id
     OR new.opened_at IS NOT old.opened_at
     OR (old.first_count IS NOT NULL AND new.first_count IS NOT old.first_count)
-    OR (old.recount IS NOT NULL AND new.recount IS NOT old.recount);
+    OR (old.recount IS NOT NULL AND new.recount IS NULL);
 END;
 --> statement-breakpoint
 CREATE TRIGGER waiter_floats_no_delete

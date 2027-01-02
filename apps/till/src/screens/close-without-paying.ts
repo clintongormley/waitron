@@ -605,8 +605,6 @@ export class CloseWithoutPaying {
         });
   }
 
-  /** The screen and, over it, its approval sheet, whose events stop here so the drawer's override
-   * handlers on the wrapper never see them. */
   render(): TemplateResult | typeof nothing {
     const closing = this.#closing;
     if (closing === null) return nothing;

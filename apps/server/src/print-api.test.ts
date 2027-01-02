@@ -27,6 +27,7 @@ import {
   printAgents,
   printJobs,
   printers,
+  roles,
   departments,
   taxpayer,
   EQUIPMENT_NOT_NEEDED,
@@ -3001,9 +3002,13 @@ describe("printer cash-drawer calibration", () => {
     expect(await read()).toMatchObject({ hasCashDrawer: true });
   });
 
-  it("audits a manager's test against an unassigned printer and queues only a non-resendable drawer pulse", async () => {
+  it("with hardware.manage alone audits the unassigned printer test and queues only a non-resendable drawer pulse", async () => {
     const app = mountApp();
     const id = await createNetworkPrinter(app, "10.0.0.82", 9100, "Unassigned drawer");
+    await suite.db
+      .update(roles)
+      .set({ permissions: ["hardware.manage"] })
+      .where(eq(roles.builtInKey, "manager"));
     const response = await send(app, "POST", `/management-api/printers/${id}/test-drawer`, {
       cookie: managerCookie,
     });

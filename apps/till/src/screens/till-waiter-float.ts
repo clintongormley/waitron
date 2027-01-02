@@ -189,7 +189,6 @@ export class TillWaiterFloat extends LitElement {
   @state() private saved?: SavedWaiterFloatCount;
   @state() private busy = false;
   @state() private error = "";
-  @state() private switchOperator = false;
   @state() private finishNote = "";
   #withdrawal?: WaiterFloatWithdrawal;
   #startId?: string;
@@ -253,7 +252,6 @@ export class TillWaiterFloat extends LitElement {
     if ((stage === "withdraw" || stage === "count" || stage === "recount") && entered === null)
       return this.#feedback.refuse(this.renderRoot);
     this.error = "";
-    this.switchOperator = false;
     this.busy = true;
     try {
       if (intent.mode === "withdraw") {
@@ -296,10 +294,8 @@ export class TillWaiterFloat extends LitElement {
     } catch (error) {
       const refusal = error as { code?: string; printer?: unknown } | undefined;
       const { code } = refusal ?? {};
-      this.switchOperator = code === "authorization.not_permitted";
-      this.error = this.switchOperator
-        ? t("drawer_entry.permission")
-        : code === "drawer.assignment_changed" || code === "drawer.no_printer"
+      this.error =
+        code === "drawer.assignment_changed" || code === "drawer.no_printer"
           ? t("waiter_float.reopen")
           : code === undefined
             ? t("drawer_close.failed")
@@ -498,7 +494,6 @@ export class TillWaiterFloat extends LitElement {
         </div>
         <wt-foot-button-bar slot="footer">
           ${formMessage(this.error, "message")}
-          ${this.switchOperator ? html`<wt-button variant="secondary" @click=${() => this.dispatchEvent(new CustomEvent("logout", { bubbles: true, composed: true }))}>${t("action.logout")}</wt-button>` : nothing}
           <wt-button
             data-float-save
             variant="primary"

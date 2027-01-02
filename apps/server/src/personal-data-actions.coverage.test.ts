@@ -42,7 +42,6 @@ const READ = [
   "refunds.attested_by",
   "refunds.reviewed_by",
   "drawer_opens.person_id",
-  "drawer_opens.authorized_by",
   "receipt_reprints.person_id",
   "drawer_entries.person_id",
   "waiter_floats.person_id",
@@ -93,6 +92,7 @@ const NOT_YET: Record<string, string> = Object.fromEntries(
     "invoice_pdf_downloads.person_id",
     "sales.authorized_by",
     "sales.operator_id",
+    "waiter_floats.counted_by",
   ].map((column) => [column, NOT_YET_REASON]),
 );
 
@@ -155,15 +155,7 @@ const COLUMNS: Record<string, { readonly in: string[]; readonly out: string[] }>
     ],
   },
   drawer_opens: {
-    in: [
-      "reason",
-      "opened_at",
-      "sale_id",
-      "bill_payment_id",
-      "via_override",
-      "person_id",
-      "authorized_by",
-    ],
+    in: ["reason", "opened_at", "sale_id", "bill_payment_id", "person_id"],
     out: ["id", "device_id", "printer_id", "tender_refund_id"],
   },
   drawer_entries: {
@@ -235,7 +227,7 @@ const COLUMNS: Record<string, { readonly in: string[]; readonly out: string[] }>
       "recount",
       "expected_at_settlement",
     ],
-    out: ["settlement_drawer_id"],
+    out: ["settlement_drawer_id", "counted_by"],
   },
   receipt_reprints: {
     in: ["id", "sale_id", "person_id", "requested_at"],

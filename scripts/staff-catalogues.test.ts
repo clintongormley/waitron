@@ -4538,13 +4538,16 @@ it.each([
   expect(dashboardText(`myschedule.${key}`, "gl-ES")).toBe(tillText(`schedule.${key}`, "gl-ES"));
 });
 
-it.each(["drawer_entry.permission", "drawer_close.permission"] as const)(
-  "names the Dashboard drawer permission in the Galician %s refusal",
-  (key) => {
-    const permission = dashboardText("permission.cash.drawer", "gl-ES");
-    expect(tillText(key, "gl-ES")).toContain(`«${permission}»`);
-  },
-);
+it("omits the retired drawer permission and its refusals in every language", () => {
+  for (const words of Object.values(dashboardCatalogues)) {
+    expect(words).not.toHaveProperty(["permission.cash.drawer"]);
+    expect(words).not.toHaveProperty(["permission.cash.drawer.help"]);
+  }
+  for (const words of Object.values(tillCatalogues)) {
+    expect(words).not.toHaveProperty(["drawer_entry.permission"]);
+    expect(words).not.toHaveProperty(["drawer_close.permission"]);
+  }
+});
 
 it.each([
   ["staff.field_display_name", "person.display_name"],

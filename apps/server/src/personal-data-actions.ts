@@ -175,17 +175,13 @@ export function actionsPersonalData(
             const openings = await db.withWriteLock(() =>
               db
                 .select({
-                  id: drawerOpens.id,
                   reason: drawerOpens.reason,
                   at: drawerOpens.openedAt,
                   saleId: drawerOpens.saleId,
                   billPaymentId: drawerOpens.billPaymentId,
-                  viaOverride: drawerOpens.viaOverride,
-                  personId: drawerOpens.personId,
-                  authorizedBy: drawerOpens.authorizedBy,
                 })
                 .from(drawerOpens)
-                .where(or(eq(drawerOpens.personId, person), eq(drawerOpens.authorizedBy, person)))
+                .where(eq(drawerOpens.personId, person))
                 .orderBy(asc(drawerOpens.openedAt), asc(drawerOpens.id)),
             );
             const entries = await db.withWriteLock(() =>
@@ -332,23 +328,17 @@ export function actionsPersonalData(
             ]
               .sort(byTimeThenId)
               .map((row) => row.entry);
-            const drawerOpenings = openings.map((row) => {
-              const yourPart: ("opened" | "authorized")[] = [];
-              if (row.personId === person) yourPart.push("opened");
-              if (row.authorizedBy === person) yourPart.push("authorized");
-              return {
-                reason: row.reason,
-                sale:
-                  row.saleId !== null
-                    ? sale(row.saleId).number
-                    : row.billPaymentId !== null
-                      ? bill(row.billPaymentId).sale
-                      : null,
-                at: row.at.toISOString(),
-                viaOverride: row.viaOverride,
-                yourPart,
-              };
-            });
+            const drawerOpenings = openings.map((row) => ({
+              reason: row.reason,
+              sale:
+                row.saleId !== null
+                  ? sale(row.saleId).number
+                  : row.billPaymentId !== null
+                    ? bill(row.billPaymentId).sale
+                    : null,
+              at: row.at.toISOString(),
+              yourPart: ["opened"],
+            }));
             const drawerMoves = entries.map(({ kind, at, amount }) => ({
               kind,
               at,

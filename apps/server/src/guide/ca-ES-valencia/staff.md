@@ -221,7 +221,7 @@ les preguntes sobre la teua assistència en fitxers `.json`, i el teu registre d
 un full de càlcul d’Excel (`.xlsx`). També hi pot haver un `actions.json`:
 les vendes completes ja registrades l’anul·lació de les quals vas autoritzar, les devolucions que vas
 demanar, autoritzar o de les quals vas registrar el resultat, i les obertures del calaix de caixa que
-vas fer o autoritzar. També inclou l’efectiu que vas afegir, retirar o comptar, els tancaments de
+vas fer. També inclou l’efectiu que vas afegir, retirar o comptar, els tancaments de
 calaix que vas acabar, els pagaments de comptes que vas demanar o confirmar i les reimpressions de
 tiquets que vas demanar. El fitxer `adjustments.json` recull les
 cancel·lacions de plats i els descomptes que vas fer o que vas aprovar per a una altra persona. Si

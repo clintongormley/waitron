@@ -1533,7 +1533,7 @@ for (const locale of ["en", "es"] as const) {
       };
       const roleDefaults = {
         admin: [],
-        staff: ["payment.take", "cash.drawer", "adjustment.apply"],
+        staff: ["payment.take", "adjustment.apply"],
         supervisor: [
           "payment.take",
           "sale.void",
@@ -1542,7 +1542,6 @@ for (const locale of ["en", "es"] as const) {
           "order.custom_item",
           "venue.view",
           "report.view",
-          "cash.drawer",
           "workforce.correct",
           "adjustment.apply",
           "adjustment.approve",
@@ -1564,7 +1563,6 @@ for (const locale of ["en", "es"] as const) {
           "report.export",
           "report.view",
           "hardware.manage",
-          "cash.drawer",
           "fiscal.view",
           "invoice.inspect",
           "workforce.correct",
@@ -2158,10 +2156,12 @@ for (const locale of ["en", "es"] as const) {
         match: "NONE",
       });
       const drawer = expected[phase].tables.drawer_opens!;
+      drawer.columns = drawer.columns.filter(
+        ({ name }) => name !== "authorized_by" && name !== "via_override",
+      );
       drawer.foreignKeys = [
-        personKey("authorized_by", 0),
-        personKey("person_id", 1),
-        ...drawer.foreignKeys.map((key) => ({ ...key, id: key.id + 2 })),
+        personKey("person_id", 0),
+        ...drawer.foreignKeys.map((key) => ({ ...key, id: key.id + 1 })),
       ];
       for (const name of ["invoice_pdf_downloads", "receipt_reprints"]) {
         const table = expected[phase].tables[name]!;

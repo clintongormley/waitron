@@ -181,7 +181,7 @@ export function mountTillApi(root: Hono, deps: TillApiDeps, log: Logger): void {
 
   mountTillSaleReceiptRoutes(app, deps, log, readEmailTransport);
 
-  mountTillDrawerAndReopenRoutes(app, deps, log, pinThrottle);
+  mountTillDrawerAndReopenRoutes(app, deps, log);
 
   mountTillTableRoutes(app, deps, log, pinThrottle, catchUpFloor);
 

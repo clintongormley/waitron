@@ -1,5 +1,4 @@
-import { type Database, withTransaction } from "@waitron/db";
-import { type PinThrottle, listActivePersonsWithPermission, authorize } from "@waitron/identity";
+import { withTransaction } from "@waitron/db";
 import { readJsonBody } from "@waitron/server-kit";
 import { withIssuanceTransaction } from "@waitron/core";
 import { AppError } from "@waitron/shared";
@@ -10,7 +9,6 @@ import {
   assertProfileAction,
   mayStopDishes,
 } from "./device-session.js";
-import { overrideToCheck, withPinCheckAhead, withCheck } from "./pin-check-ahead.js";
 import { resolveDrawerPrinter, enqueueManualDrawerOpen } from "./receipt-print.js";
 import { requestCfg } from "./request-config.js";
 import { parseBillEditExpecteds } from "./bill-editing.js";
@@ -18,8 +16,6 @@ import { sendingCfg } from "./made-here.js";
 import { reopenOnto, splitAfterPrint, type ReopenDestination } from "./split-after-print.js";
 import { refuseBillDestination } from "./till-bill-move-routes.js";
 import {
-  parseDrawerOverride,
-  overridePinAttempts,
   requireRevision,
   requireUuidId,
   requireMoveTarget,
@@ -28,85 +24,42 @@ import {
 } from "./till-request-fields.js";
 import { run } from "./till-api-errors.js";
 import type { TillApiDeps } from "./till-api-deps.js";
-import { requireSession, assertRequestDevice, canonicaliseUuid } from "./till-session.js";
+import {
+  requireSession,
+  assertRequestDevice,
+  assertStillSignedIn,
+  canonicaliseUuid,
+} from "./till-session.js";
 import { gateZones } from "./zone-access.js";
 import type { Logger } from "./logger.js";
 import "./errors.js";
 
-async function drawerOverrideToCheck(
-  db: Database,
-  sessionId: string,
-  body: { override?: { personId?: unknown; pin?: unknown } },
-): Promise<{ personId: string; pin: string } | undefined> {
-  let override;
-  try {
-    override = parseDrawerOverride(body.override);
-  } catch {
-    return undefined;
-  }
-  return overrideToCheck(db, { sessionId, permission: "cash.drawer" }, override);
-}
-
-export function mountTillDrawerAndReopenRoutes(
-  app: Hono,
-  deps: TillApiDeps,
-  log: Logger,
-  pinThrottle: PinThrottle,
-): void {
-  // Session-gated, not permission-gated: any operator may list who could authorize an override.
-  app.get("/api/drawer/authorizers", (c) =>
-    run(c, log, async () => {
-      await requireSession(deps, c);
-      const authorizers = await deps.db.withWriteLock(async () => {
-        const tx = deps.db;
-        return listActivePersonsWithPermission(tx, "cash.drawer");
-      });
-      return c.json(authorizers);
-    }),
-  );
-
+export function mountTillDrawerAndReopenRoutes(app: Hono, deps: TillApiDeps, log: Logger): void {
   app.post("/api/drawer/open", (c) =>
     run(c, log, async () => {
       const session = await requireSession(deps, c);
-      const { personId, sessionId } = session;
       const cfg = requestCfg(deps.cfg, session);
       const device = session.device;
       await assertDeviceCapability(deps, c, "open-cash-drawer", "drawer_open", device);
       await assertRequestDevice(deps, c, session);
-      const body = await readJsonBody<{
-        override?: { personId?: unknown; pin?: unknown };
-        expectedPrinterId?: unknown;
-      }>(c);
-      const attempts = overridePinAttempts(pinThrottle, session.deviceId);
-      const toCheck = await drawerOverrideToCheck(deps.db, sessionId, body);
-      await withPinCheckAhead(deps.db, toCheck, attempts, (checked) =>
-        withTransaction(deps.db, async (tx) => {
-          const { authorizedBy, viaOverride } = await authorize(
-            tx,
-            {
-              sessionId,
-              permission: "cash.drawer",
-              override: withCheck(parseDrawerOverride(body.override), checked),
-            },
-            attempts,
-          );
-
-          const printer = await resolveDrawerPrinter(tx, cfg.origin);
-          if (printer === undefined) {
-            throw new AppError("drawer.no_printer", { deviceId: session.deviceId });
-          }
-          if (
-            body.expectedPrinterId !== undefined &&
-            canonicaliseUuid(body.expectedPrinterId) !== printer.id
-          ) {
-            throw new AppError("drawer.assignment_changed", {});
-          }
-          if (!printer.hasCashDrawer) {
-            throw new AppError("drawer.not_attached", { printerId: printer.id });
-          }
-          await enqueueManualDrawerOpen(tx, cfg, printer.id, personId, authorizedBy, viaOverride);
-        }),
-      );
+      const body = await readJsonBody<{ expectedPrinterId?: unknown }>(c);
+      await withTransaction(deps.db, async (tx) => {
+        await assertStillSignedIn(tx, session);
+        const printer = await resolveDrawerPrinter(tx, cfg.origin);
+        if (printer === undefined) {
+          throw new AppError("drawer.no_printer", { deviceId: session.deviceId });
+        }
+        if (
+          body.expectedPrinterId !== undefined &&
+          canonicaliseUuid(body.expectedPrinterId) !== printer.id
+        ) {
+          throw new AppError("drawer.assignment_changed", {});
+        }
+        if (!printer.hasCashDrawer) {
+          throw new AppError("drawer.not_attached", { printerId: printer.id });
+        }
+        await enqueueManualDrawerOpen(tx, cfg, printer.id, session.personId);
+      });
       return c.body(null, 200);
     }),
   );

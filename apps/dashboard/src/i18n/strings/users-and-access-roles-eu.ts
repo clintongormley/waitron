@@ -54,8 +54,6 @@ export const basqueUsersAndAccessRoles = {
     "Eman tiket edo faktura zuzentzailea jaulkitzeko baimena. Salmenta-puntuko terminaleko tiket batean, baliteke baimen hau behar izatea platerengatik edo adeitasunez itzulitako zenbatekoa bertan behera utzitako platerengatik zor dena baino handiagoa bada. Bezero baten izenean jaulkitako faktura oso batean, edozein platerengatik edo adeitasunez egindako itzulketarako behar da. Ordainketa itzultzeko beste baimen bat behar da.",
   "permission.order.custom_item.help":
     "Gehitu salmentari kartan ez dagoen zerbait, izena eta prezioa salmenta-puntuko terminalean idatzita. Baimenik ez duenak baimena duenari PINa sartzeko eska diezaioke.",
-  "permission.cash.drawer.help":
-    "Ireki diru-tiradera eskuz salmenta-puntuko terminaletik edo «Inprimagailuak» ataletik. Horrela irekitzean, nork eskatu duen eta nork baimendu duen erregistratzen da. «Inprimagailuak» erabiltzeko, «Kudeatu gailuak eta inprimagailuak» baimena ere behar duzu.",
   "permission.adjustment.apply.help":
     "Aplikatu deskontuak platerei edo kontuei, arrazoiaren eta kontuaren mugen barruan. Muga bat gaindituz gero, eskatu PINa «Onartu deskontuak» baimena duen norbaiti.",
   "permission.adjustment.approve.help":
@@ -108,7 +106,6 @@ export const basqueUsersAndAccessRoles = {
   "permission.sale.refund": "Egin itzulketak eskudirutan",
   "permission.sale.rectify": "Jaulki tiket eta faktura zuzentzaileak",
   "permission.order.custom_item": "Gehitu kartatik kanpoko produktuak",
-  "permission.cash.drawer": "Ireki diru-tiraderak",
   "permission.adjustment.apply": "Aplikatu deskontuak",
   "permission.adjustment.approve": "Onartu deskontuak",
   "permission.report.view": "Ikusi txostenak",

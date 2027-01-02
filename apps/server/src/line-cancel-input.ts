@@ -3,7 +3,7 @@ import { requireBodyUuid } from "@waitron/server-kit";
 import type { CancellationContext } from "./line-cancel-context.js";
 import type { CancelItemAsk } from "./line-cancel.js";
 import { invalid } from "./bill-allocation.js";
-import { parseDrawerOverride } from "./till-request-fields.js";
+import { parsePinOverride } from "./till-request-fields.js";
 
 function oneOf<T extends string>(value: unknown, choices: readonly T[], field: string): T {
   if (typeof value !== "string" || !choices.includes(value as T)) throw invalid(field);
@@ -74,7 +74,7 @@ export function parseApprover(body: Body): CancelItemAsk["approver"] {
     (body.approver === null || typeof body.approver !== "object" || Array.isArray(body.approver))
   )
     throw invalid("approver");
-  const approver = parseDrawerOverride(
+  const approver = parsePinOverride(
     body.approver as { personId?: unknown; pin?: unknown } | undefined,
   );
   return approver === undefined

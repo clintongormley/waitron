@@ -106,7 +106,7 @@ const EXPECTED_FOREIGN_KEYS = [
   ["document_page_reprints", ["person_id"], "persons"],
   ["document_page_reprints", ["print_job_id"], "print_jobs"],
   ["drawer_opens", ["person_id"], "persons"],
-  ["drawer_opens", ["authorized_by"], "persons"],
+  ["waiter_floats", ["counted_by"], "persons"],
   ["drawer_opens", ["bill_payment_id"], "bill_payments"],
   ["drawer_opens", ["sale_id"], "sales"],
   ["drawer_opens", ["device_id"], "devices"],

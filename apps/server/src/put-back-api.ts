@@ -26,7 +26,7 @@ import type { TillApiDeps } from "./till-api-deps.js";
 import type { Run } from "./till-api-errors.js";
 import {
   overridePinAttempts,
-  parseDrawerOverride,
+  parsePinOverride,
   requireRevision,
   requireTabParam,
 } from "./till-request-fields.js";
@@ -66,7 +66,7 @@ export function mountPutBackApi(
       const expectedEdit =
         body.expectedEdit == null ? null : parseBillEditExpected(body.expectedEdit);
       const submissionId = submissionIdOf(body);
-      const parsedApprover = parseDrawerOverride(
+      const parsedApprover = parsePinOverride(
         body.approver as { personId?: unknown; pin?: unknown } | undefined,
       );
       const attempts = overridePinAttempts(pinThrottle, session.deviceId);

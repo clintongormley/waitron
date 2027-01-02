@@ -43,7 +43,6 @@ import {
 } from "./widgets/test-helpers.js";
 import { TillApp } from "./till-app.js";
 import { TillApi as CollectApi } from "./api/client.js";
-import { TABLE_REQUEST_LIMIT_MS } from "./state/draft-sync.js";
 import { ServerRouter, withServerTarget } from "./api/server-router.js";
 import { setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
@@ -64,7 +63,6 @@ import {
   till,
   toCounter,
 } from "../test/till-app-fixture.js";
-import { chooseApprover, shownRefusal } from "./widgets/approval-step.test-helpers.js";
 import {
   alertShown,
   sendCounterAndReopen,
@@ -2256,92 +2254,8 @@ describe("till-app", () => {
     expect(pay.shadowRoot!.querySelector("[data-counter-pay]")).not.toBeNull();
   });
 
-  it("too many wrong override PINs keep the dialog open, saying so when the refusal carries no seconds", async () => {
-    const openDrawer = vi
-      .fn()
-      .mockRejectedValueOnce({ code: "authorization.not_permitted" })
-      .mockRejectedValueOnce({ code: "pin.throttled" });
-    const { el } = await mountApp({ openDrawer });
-    await toTicket(el);
-    emit(ticket(el)!, "open-drawer");
-    await flush(el);
-
-    emit(overrideDialog(el)!, "override-confirm", { personId: "sup-1", pin: "4321" });
-    await flush(el);
-
-    const dialog = overrideDialog(el);
-    expect(dialog).not.toBeNull();
-    expect(dialog!.error?.code).toBe("pin.throttled");
-    expect(alertShown(el)).toBeNull();
-  });
-
-  it("counts the approver's wait down in the drawer's PIN prompt after too many wrong PINs", async () => {
-    const openDrawer = vi
-      .fn()
-      .mockRejectedValueOnce({ code: "authorization.not_permitted" })
-      .mockRejectedValueOnce({ code: "pin.throttled", retryAfterSeconds: 5, status: 429 });
-    const { el } = await mountApp({ openDrawer });
-    await toTicket(el);
-    emit(ticket(el)!, "open-drawer");
-    await flush(el);
-    await chooseApprover(overrideDialog(el)!, overrideDialog(el)!.authorizers[0]!.personId);
-
-    emit(overrideDialog(el)!, "override-confirm", { personId: "sup-1", pin: "4321" });
-    await flush(el);
-
-    expect(shownRefusal(overrideDialog(el)!)).toBe(
-      `${t("override.pin_throttled")} ${t("login.throttled").replace("{n}", "5")}`,
-    );
-  });
-
-  it("does not lock out the next approver with the first one's late refusal in the drawer's PIN prompt", async () => {
-    let answerFirst!: (refusal: unknown) => void;
-    const openDrawer = vi
-      .fn()
-      .mockRejectedValueOnce({ code: "authorization.not_permitted" })
-      .mockReturnValueOnce(new Promise((_resolve, reject) => (answerFirst = reject)));
-    const { el } = await mountApp({
-      openDrawer,
-      listDrawerAuthorizers: vi.fn().mockResolvedValue([
-        { personId: "sup-1", displayName: "Responsable" },
-        { personId: "sup-2", displayName: "Encargada" },
-      ]),
-    });
-    await toTicket(el);
-    emit(ticket(el)!, "open-drawer");
-    await flush(el);
-    const prompt = overrideDialog(el)!;
-    const inPrompt = (selector: string) =>
-      prompt.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(selector)!;
-    const typePin = async (digits: string) => {
-      const pad = prompt.shadowRoot!.querySelector("till-numeric-pad")!;
-      await pad.updateComplete;
-      for (const digit of digits) {
-        pad.shadowRoot!.querySelector<HTMLElement>(`[data-key="${digit}"]`)!.click();
-        await flush(el);
-      }
-    };
-
-    await chooseApprover(prompt, "sup-1");
-    await flush(el);
-    await typePin("1111");
-    inPrompt(".authorize").click();
-    await flush(el);
-    expect(openDrawer).toHaveBeenLastCalledWith({ personId: "sup-1", pin: "1111" });
-    await chooseApprover(prompt, "sup-2");
-    await flush(el);
-    await typePin("2222");
-
-    answerFirst({ code: "pin.throttled", retryAfterSeconds: 30, status: 429 });
-    await flush(el);
-
-    expect(overrideDialog(el)).toBe(prompt);
-    expect(shownRefusal(prompt)).toBe("");
-    expect(inPrompt(".pad-wrap").hasAttribute("inert")).toBe(false);
-    expect(inPrompt(".authorize").disabled).toBe(false);
-  });
-
   it.each([
+    ["authorization.not_permitted", spanishDrawerNotOpened],
     ["drawer.no_printer", spanishDrawerNotOpened],
     ["drawer.not_attached", spanishPrinterHasNoDrawer],
     [
@@ -2367,18 +2281,18 @@ describe("till-app", () => {
       await expect.poll(() => banner?.checkVisibility()).toBe(true);
       expect(appRefusal(el)).toBeNull();
       expect(banner!.textContent).toContain(message);
+      expect(overrideDialog(el)).toBeNull();
       expect(ticket(el)).not.toBeNull();
     },
   );
 
-  it("a direct open (200 first try) never opens the override dialog and fetches no authorizers", async () => {
+  it("a direct open (200 first try) never opens the override dialog", async () => {
     const { el } = await mountApp(); // openDrawer resolves by default
     await toTicket(el);
     emit(ticket(el)!, "open-drawer");
     await flush(el);
     expect(currentApi.openDrawer).toHaveBeenCalledWith();
     expect(overrideDialog(el)).toBeNull();
-    expect(currentApi.listDrawerAuthorizers).not.toHaveBeenCalled();
     expect(alertShown(el)).toBeNull();
   });
 
@@ -2410,51 +2324,12 @@ describe("till-app", () => {
     expect(said).not.toContain(t("drawer.error"));
     expect(wire).not.toHaveBeenCalled();
     expect(overrideDialog(el)).toBeNull();
-    expect(currentApi.listDrawerAuthorizers).not.toHaveBeenCalled();
 
     answering = true;
     await router.probeNow();
     await flush(el);
     expect(openDrawer).toHaveBeenCalledTimes(1);
     expect(wire).not.toHaveBeenCalled();
-  });
-
-  it("a permission refusal fetches the eligible supervisors and opens the override dialog", async () => {
-    const { el } = await mountApp({
-      openDrawer: vi.fn().mockRejectedValue({ code: "authorization.not_permitted" }),
-    });
-    await toTicket(el);
-    emit(ticket(el)!, "open-drawer");
-    await flush(el);
-
-    // The 403 sent the operator into the override flow: authorizers fetched, dialog open with them.
-    expect(currentApi.listDrawerAuthorizers).toHaveBeenCalledTimes(1);
-    const dialog = overrideDialog(el);
-    expect(dialog).not.toBeNull();
-    expect(dialog!.authorizers).toEqual([{ personId: "sup-1", displayName: "Responsable" }]);
-    // No error banner yet — the 403 is an expected branch, not a failure to surface.
-    expect(alertShown(el)).toBeNull();
-  });
-
-  it("override-confirm retries openDrawer with { personId, pin } and closes the dialog on success", async () => {
-    // First (direct) open is refused 403; the override retry succeeds.
-    const openDrawer = vi
-      .fn()
-      .mockRejectedValueOnce({ code: "authorization.not_permitted" })
-      .mockResolvedValueOnce(undefined);
-    const { el } = await mountApp({ openDrawer });
-    await toTicket(el);
-    emit(ticket(el)!, "open-drawer");
-    await flush(el);
-    expect(overrideDialog(el)).not.toBeNull();
-
-    // The dialog emits the picked supervisor + PIN; the app retries with it as the override.
-    emit(overrideDialog(el)!, "override-confirm", { personId: "sup-1", pin: "4321" });
-    await flush(el);
-
-    expect(openDrawer).toHaveBeenNthCalledWith(2, { personId: "sup-1", pin: "4321" });
-    expect(overrideDialog(el)).toBeNull();
-    expect(alertShown(el)).toBeNull();
   });
 
   it("an approval PIN meant for something else never opens the drawer, which asked for none", async () => {
@@ -2471,7 +2346,6 @@ describe("till-app", () => {
     afterEach(() => vi.useRealTimers());
 
     const idleSeconds = 20;
-    const approver = { personId: "sup-1", displayName: "Responsable" };
     const refused = { code: "authorization.not_permitted" };
 
     async function signIn(el: TillApp, personId: string, displayName: string) {
@@ -2525,49 +2399,6 @@ describe("till-app", () => {
       await signIn(el, "p2", "Luis");
     }
 
-    it("closes the visible drawer approval prompt before the next operator starts", async () => {
-      const el = await drawerTill();
-      await requestDrawer(el);
-      expect(overrideDialog(el)?.shadowRoot?.querySelector("wt-dialog")?.open).toBe(true);
-
-      await changeOperator(el);
-
-      expect(overrideDialog(el)).toBeNull();
-    });
-
-    it.each(["returns", "fails"])(
-      "ignores a previous operator's approver list that %s late",
-      async (answer) => {
-        const previous = deferred<(typeof approver)[]>();
-        const listDrawerAuthorizers = vi
-          .fn()
-          .mockReturnValueOnce(previous.promise)
-          .mockResolvedValueOnce([approver]);
-        const openDrawer = vi.fn().mockRejectedValue(refused);
-        const el = await drawerTill({ listDrawerAuthorizers, openDrawer });
-        await requestDrawer(el);
-        expect(listDrawerAuthorizers).toHaveBeenCalledOnce();
-        await changeOperator(el);
-
-        if (answer === "returns") {
-          previous.resolve([{ personId: "sup-old", displayName: "Previous approver" }]);
-        } else {
-          previous.reject(new TypeError("Failed to fetch"));
-        }
-        await vi.advanceTimersByTimeAsync(0);
-        expect(overrideDialog(el)).toBeNull();
-        expect(alertShown(el)).toBeNull();
-
-        await requestDrawer(el);
-        expect(overrideDialog(el)?.authorizers).toEqual([approver]);
-        openDrawer.mockResolvedValueOnce(undefined);
-        emit(overrideDialog(el)!, "override-confirm", { personId: approver.personId, pin: "4321" });
-        await vi.advanceTimersByTimeAsync(0);
-        expect(openDrawer).toHaveBeenLastCalledWith({ personId: approver.personId, pin: "4321" });
-        expect(overrideDialog(el)).toBeNull();
-      },
-    );
-
     it.each(["authorization.not_permitted", "drawer.no_printer"])(
       "keeps the next operator's drawer request independent of a late %s",
       async (code) => {
@@ -2590,183 +2421,13 @@ describe("till-app", () => {
         expect(overrideDialog(el)).toBeNull();
         expect(alertShown(el)).toBeNull();
 
-        expect(currentApi.listDrawerAuthorizers).not.toHaveBeenCalled();
-
         current.reject(refused);
         await vi.advanceTimersByTimeAsync(0);
-        expect(overrideDialog(el)?.authorizers).toEqual([approver]);
+        expect(overrideDialog(el)).toBeNull();
+        expect(alertShown(el)).not.toBeNull();
         expect(drawerButton(el).disabled).toBe(false);
       },
     );
-
-    it.each(["succeeds", "fails"])(
-      "keeps the next drawer prompt when an earlier approval %s",
-      async (answer) => {
-        const previous = deferred<void>();
-        const openDrawer = vi.fn().mockRejectedValue(refused);
-        const el = await drawerTill({ openDrawer });
-        await requestDrawer(el);
-        openDrawer.mockReturnValueOnce(previous.promise);
-        emit(overrideDialog(el)!, "override-confirm", { personId: approver.personId, pin: "4321" });
-        await changeOperator(el);
-        await requestDrawer(el);
-        const prompt = overrideDialog(el);
-        expect(prompt).not.toBeNull();
-
-        if (answer === "succeeds") previous.resolve();
-        else previous.reject({ code: "pin.invalid" });
-        await vi.advanceTimersByTimeAsync(0);
-
-        expect(overrideDialog(el)).toBe(prompt);
-        expect(prompt?.error).toBeNull();
-      },
-    );
-  });
-
-  it("a wrong override PIN keeps the dialog open showing the pin.invalid retry error", async () => {
-    const openDrawer = vi
-      .fn()
-      .mockRejectedValueOnce({ code: "authorization.not_permitted" })
-      .mockRejectedValueOnce({ code: "pin.invalid" });
-    const { el } = await mountApp({ openDrawer });
-    await toTicket(el);
-    emit(ticket(el)!, "open-drawer");
-    await flush(el);
-
-    emit(overrideDialog(el)!, "override-confirm", { personId: "sup-1", pin: "0000" });
-    await flush(el);
-
-    // Still open for a retry, told to show the wrong-PIN error; no app-level banner.
-    const dialog = overrideDialog(el);
-    expect(dialog).not.toBeNull();
-    expect(dialog!.error?.code).toBe("pin.invalid");
-    expect(alertShown(el)).toBeNull();
-  });
-
-  it.each([
-    ["drawer.no_printer", spanishDrawerNotOpened],
-    ["drawer.not_attached", spanishPrinterHasNoDrawer],
-    [
-      "storage.disk_full",
-      "No se ha guardado: el servidor no tiene espacio en disco. Avisa al encargado.",
-    ],
-  ])(
-    "%s on the override closes the dialog and surfaces a helpful banner",
-    async (code, message) => {
-      const openDrawer = vi
-        .fn()
-        .mockRejectedValueOnce({ code: "authorization.not_permitted" })
-        .mockRejectedValueOnce({ code });
-      const { el } = await mountApp({ openDrawer });
-      await toTicket(el);
-      emit(ticket(el)!, "open-drawer");
-      await flush(el);
-
-      emit(overrideDialog(el)!, "override-confirm", { personId: "sup-1", pin: "4321" });
-      await flush(el);
-
-      expect(overrideDialog(el)).toBeNull();
-      const banner = alertShown(el);
-      expect(banner).not.toBeNull();
-      expect(banner!.textContent).toContain(message);
-    },
-  );
-
-  it("override-cancel closes the dialog with no banner and no further openDrawer call", async () => {
-    const openDrawer = vi.fn().mockRejectedValue({ code: "authorization.not_permitted" });
-    const { el } = await mountApp({ openDrawer });
-    await toTicket(el);
-    emit(ticket(el)!, "open-drawer");
-    await flush(el);
-    expect(overrideDialog(el)).not.toBeNull();
-
-    emit(overrideDialog(el)!, "override-cancel");
-    await flush(el);
-    expect(overrideDialog(el)).toBeNull();
-    expect(openDrawer).toHaveBeenCalledTimes(1); // only the initial direct attempt
-    expect(alertShown(el)).toBeNull();
-  });
-
-  it("drawer approval Escape keeps an unsubmitted PIN, then discards without another drawer request", async () => {
-    const openDrawer = vi.fn().mockRejectedValue({ code: "authorization.not_permitted" });
-    const { el } = await mountApp({ openDrawer });
-    await toTicket(el);
-    emit(ticket(el)!, "open-drawer");
-    await flush(el);
-    const proof = el.shadowRoot!.querySelector("till-supervisor-override-dialog")!;
-    await chooseApprover(proof, proof.authorizers[0]!.personId);
-    const pad = proof.shadowRoot!.querySelector("till-numeric-pad")!;
-    await pad.updateComplete;
-    pad.shadowRoot!.querySelector<HTMLElement>("[data-key='0']")!.click();
-    await proof.updateComplete;
-    await userEvent.keyboard("{Escape}");
-    await flush(el);
-    const question = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
-    await question.updateComplete;
-    expect(question.open).toBe(true);
-    expect(overrideDialog(el)).toBe(proof);
-    expect(openDrawer).toHaveBeenCalledTimes(1);
-    question.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
-    await expect.poll(() => question.open).toBe(false);
-    expect(pad.value).toBe("0");
-    expect(overrideDialog(el)).toBe(proof);
-    await userEvent.keyboard("{Escape}");
-    await flush(el);
-    question.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
-    await expect.poll(() => overrideDialog(el)).toBeNull();
-    expect(openDrawer).toHaveBeenCalledTimes(1);
-    expect(alertShown(el)).toBeNull();
-    expect(ticket(el)).not.toBeNull();
-  });
-
-  it("a failed authorizers fetch degrades to the drawer.error banner, opening no dialog", async () => {
-    const { el } = await mountApp({
-      openDrawer: vi.fn().mockRejectedValue({ code: "authorization.not_permitted" }),
-      listDrawerAuthorizers: vi.fn().mockRejectedValue({ code: "server.internal" }),
-    });
-    await toTicket(el);
-    emit(ticket(el)!, "open-drawer");
-    await flush(el);
-
-    expect(overrideDialog(el)).toBeNull();
-    const banner = alertShown(el);
-    expect(banner).not.toBeNull();
-    expect(banner!.textContent).toContain(t("drawer.error"));
-  });
-
-  it("gives up reading the drawer's supervisors at the time limit and shows the drawer.error banner", async () => {
-    const { el } = await mountApp({
-      openDrawer: vi.fn().mockRejectedValue({ code: "authorization.not_permitted" }),
-      listDrawerAuthorizers: vi.fn(
-        (options?: { signal?: AbortSignal }) =>
-          new Promise((_resolve, reject) =>
-            options?.signal?.addEventListener("abort", () =>
-              reject(new DOMException("aborted", "AbortError")),
-            ),
-          ),
-      ),
-    });
-    await toTicket(el);
-    const strip = el.shadowRoot!.querySelector<HTMLElement & { drawerBusy: boolean }>(
-      "till-notice-strip",
-    )!;
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    try {
-      emit(ticket(el)!, "open-drawer");
-      await vi.advanceTimersByTimeAsync(TABLE_REQUEST_LIMIT_MS - 1);
-      await el.updateComplete;
-      expect(currentApi.listDrawerAuthorizers).toHaveBeenCalledOnce();
-      expect(strip.drawerBusy).toBe(true);
-
-      await vi.advanceTimersByTimeAsync(1);
-      await el.updateComplete;
-
-      expect(strip.drawerBusy).toBe(false);
-      expect(overrideDialog(el)).toBeNull();
-      expect(alertShown(el)!.textContent).toContain(t("drawer.error"));
-    } finally {
-      vi.useRealTimers();
-    }
   });
 
   it("reprint: a rejection surfaces the receipt.error banner, never an unhandled rejection", async () => {

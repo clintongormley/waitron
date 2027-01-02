@@ -55,11 +55,7 @@ export const catalanHoursAndDrawer = {
   "drawer_entry.opens_drawer": " · s’obre el calaix",
   "drawer_entry.reopen": "El calaix ha canviat.",
   "drawer_entry.reused": "Aquest moviment ja s’ha enviat amb altres dades.",
-  "drawer_entry.permission":
-    "Per registrar moviments en aquest calaix cal el permís «Obre els calaixos de la caixa».",
   "drawer_close.heading": "Tanca el calaix",
-  "drawer_close.permission":
-    "Per tancar aquest calaix cal el permís «Obre els calaixos de la caixa».",
   "drawer_close.use_key": "Obre el calaix amb la clau.",
   "drawer_close.key_if_needed": "Si el calaix continua tancat, obre’l amb la clau.",
   "drawer_close.step_one": "pas 1 de 2",
@@ -150,10 +146,6 @@ export const valencianHoursAndDrawer = {
   "drawer_entry.add_amount": "Afig {amount}",
   "drawer_entry.opens_drawer": " · s’obri el calaix",
   "drawer_entry.reused": "Este moviment ja s’ha enviat amb altres dades.",
-  "drawer_entry.permission":
-    "Per a registrar moviments en este calaix cal el permís «Obre els calaixos de la caixa».",
-  "drawer_close.permission":
-    "Per a tancar este calaix cal el permís «Obre els calaixos de la caixa».",
   "drawer_close.use_key": "Obri el calaix amb la clau.",
   "drawer_close.key_if_needed": "Si el calaix continua tancat, obri’l amb la clau.",
   "drawer_close.save_count": "Guarda el recompte",
@@ -235,10 +227,7 @@ export const galicianHoursAndDrawer = {
   "drawer_entry.opens_drawer": " · ábrese o caixón",
   "drawer_entry.reopen": "O caixón cambiou.",
   "drawer_entry.reused": "Este movemento xa se enviou con outros datos.",
-  "drawer_entry.permission":
-    "Para rexistrar movementos neste caixón cómpre o permiso «Abre caixóns».",
   "drawer_close.heading": "Pecha o caixón",
-  "drawer_close.permission": "Para pechar este caixón cómpre o permiso «Abre caixóns».",
   "drawer_close.use_key": "Abre o caixón coa chave.",
   "drawer_close.key_if_needed": "Se o caixón segue pechado, ábreo coa chave.",
   "drawer_close.step_one": "paso 1 de 2",

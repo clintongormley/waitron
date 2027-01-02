@@ -10,6 +10,7 @@ import "./station-today.js";
 import { chooseApprover, shownRefusal } from "./approval-step.test-helpers.js";
 beforeEach(() => setLocale("en"));
 afterEach(cleanupWidgets);
+const managerList = "/api/adjustment-approvers?permission=venue.configure";
 const station = {
   id: "grill",
   name: "Grill",
@@ -163,8 +164,7 @@ it.each(["pin.invalid", "pin.throttled"])(
         },
       },
       (path, init) => {
-        if (path === "/api/service-day/authorizers")
-          return json([{ personId: "manager", displayName: "Ana" }]);
+        if (path === managerList) return json([{ personId: "manager", displayName: "Ana" }]);
         if (init.method === "PUT")
           return ++writes === 1
             ? refused("authorization.not_permitted")
@@ -220,7 +220,7 @@ it("counts the manager's wait down in the PIN prompt after too many wrong PINs",
       },
     },
     (path, init) => {
-      if (path === "/api/service-day/authorizers") return json(managers);
+      if (path === managerList) return json(managers);
       if (init.method === "PUT")
         return ++writes === 1
           ? refused("authorization.not_permitted")
@@ -257,7 +257,7 @@ it("a closed close-for-today dialog goes away, writes nothing and frees the acti
 it("closing also retries its chosen destination with manager approval", async () => {
   let writes = 0;
   const { el, calls } = await mount({}, (path, init) =>
-    path.endsWith("authorizers")
+    path === managerList
       ? json([{ personId: "manager", displayName: "Ana" }])
       : init.method === "PUT"
         ? ++writes === 1
@@ -344,7 +344,7 @@ it("duplicate action presses share one read and a removed widget cannot report a
 });
 it("cancelling manager approval returns to the destination draft without another write", async () => {
   const { el, calls } = await mount({}, (path, init) =>
-    path.endsWith("authorizers")
+    path === managerList
       ? json([{ personId: "manager", displayName: "Ana" }])
       : init.method === "PUT"
         ? refused("authorization.not_permitted")
@@ -370,7 +370,7 @@ it("cancelling manager approval returns to the destination draft without another
 });
 it("an authorizer read failure returns a localized refusal without hiding the close draft", async () => {
   const { el } = await mount({}, (path, init) =>
-    path.endsWith("authorizers")
+    path === managerList
       ? refused("time_zone.unreadable")
       : init.method === "PUT"
         ? refused("authorization.not_permitted")
@@ -390,7 +390,7 @@ it("gives up reading the managers at the time limit and shows the read's refusal
   let asked!: () => void;
   const managersAsked = new Promise<void>((resolve) => (asked = resolve));
   const { el } = await mount({}, (path, init) => {
-    if (!path.endsWith("authorizers"))
+    if (path !== managerList)
       return init.method === "PUT"
         ? refused("authorization.not_permitted")
         : json({ destinations, openDishCount: 0 });
@@ -622,7 +622,7 @@ it("device permission refusal refreshes its managers without a session request",
   const { el, calls } = await mount(
     { deviceMode: true, station: { ...station, open: false } },
     (path, init) =>
-      path === "/api/service-day/authorizers"
+      path === managerList
         ? json(newManager)
         : init.method === "PUT"
           ? refused("authorization.not_permitted")
@@ -860,7 +860,7 @@ it.each([false, true])(
   async (deviceMode) => {
     let writes = 0;
     const { el, calls } = await mount({ deviceMode }, (path, init) => {
-      if (path.endsWith("authorizers")) return json(managers);
+      if (path === managerList) return json(managers);
       if (init.method === "PUT")
         return ++writes === 1
           ? refused("authorization.not_permitted")

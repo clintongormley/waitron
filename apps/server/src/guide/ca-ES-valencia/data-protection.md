@@ -72,7 +72,7 @@ Copia i adapta el paràgraf següent.
 _correu electrònic de privacitat_. Fem servir les teues dades per gestionar el contracte, l’accés a
 Waitron i el registre diari de jornada, que per llei hem de conservar quatre anys. Waitron registra
 qui cobra una venda, modifica una comanda, autoritza una anul·lació, sol·licita o autoritza un
-reemborsament i obri el calaix o n’autoritza l’obertura. També registra el dispositiu amb què fitxes
+reemborsament i obri el calaix. També registra el dispositiu amb què fitxes
 l’entrada. Pots exercir els drets d’accés, rectificació, supressió, limitació, oposició i
 portabilitat escrivint a _correu electrònic de privacitat_ i pots presentar una reclamació davant
 l’AEPD. Trobaràs més informació a _adreça de la pàgina de privacitat_.
@@ -327,13 +327,13 @@ el registre diari de jornada que exigix la llei.
   en un full de càlcul d’Excel.
 
 **Qui ha fet què a la caixa.** Waitron registra qui cobra vendes, canvia comandes, autoritza
-anul·lacions, demana o autoritza reemborsaments i obri el calaix o n’autoritza l’obertura.
+anul·lacions, demana o autoritza reemborsaments i obri el calaix.
 
 - Finalitat — identificar els responsables de cada venda, canvi de comanda, anul·lació,
   reemborsament i obertura de calaix.
 - Persones — personal.
 - Dades — qui ha cobrat una venda, canviat una comanda, autoritzat una anul·lació, demanat o
-  autoritzat un reemborsament o registrat el resultat, obert el calaix o autoritzat l’obertura, i
+  autoritzat un reemborsament o registrat el resultat, obert el calaix, i
   quan. També qui ha confirmat o ajustat el rellotge del servidor des d’una caixa i qui ha registrat
   que el tipus d’IVA d’un producte per emportar era incorrecte. Cada acció es guarda en una taula que
   no permet modificar ni esborrar files.
@@ -549,7 +549,7 @@ Al tauler pots consultar la informació següent.
   intent.
 - Cap pantalla mostra qui ha obert el calaix. Les obertures recents figuren entre les tasques de
   **Cua d’impressió**, a **Impressores**, però cap columna les identifica ni indica cap persona. El
-  fitxer `actions.json` de la còpia de dades de qui ha obert el calaix o ho ha autoritzat recull
+  fitxer `actions.json` de la còpia de dades de qui ha obert el calaix recull
   esta acció.
 - **Diagnòstics** mostra les línies recents del registre del servidor. Quan Waitron marca com a dada
   personal un nom, correu o NIF que hi escriu, només en mostra uns quants caràcters. **Avisos**

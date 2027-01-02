@@ -928,7 +928,7 @@ describe("TillApi", () => {
     expect(r).toEqual(roster);
   });
 
-  it("openDrawer POSTs an empty body to /api/drawer/open when no override is given", async () => {
+  it("openDrawer POSTs an empty body to /api/drawer/open when no printer is specified", async () => {
     const fetchStub = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
     await new TillApi("", fetchStub).openDrawer();
 
@@ -943,15 +943,16 @@ describe("TillApi", () => {
     );
   });
 
-  it("openDrawer POSTs { override } carrying the supervisor's personId + PIN when one is given", async () => {
+  it("openDrawer sends only the expected printer when one is given", async () => {
     const fetchStub = vi.fn().mockResolvedValue(new Response(null, { status: 200 }));
-    await new TillApi("", fetchStub).openDrawer({ personId: "sup-1", pin: "4321" });
-
-    // The PIN travels ONLY in this authenticated request body — never in the URL or a query string.
-    const [url, init] = fetchStub.mock.calls[0] as [string, RequestInit];
-    expect(url).toBe("/api/drawer/open");
-    expect(url).not.toContain("4321");
-    expect(init.body).toBe(JSON.stringify({ override: { personId: "sup-1", pin: "4321" } }));
+    await new TillApi("", fetchStub).openDrawer("bar");
+    expect(fetchStub).toHaveBeenCalledWith(
+      "/api/drawer/open",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ expectedPrinterId: "bar" }),
+      }),
+    );
   });
 
   it.each([{ drawers: null }, { drawers: [] }, { drawers: [{ id: "bar", name: "Bar" }] }])(
@@ -967,27 +968,14 @@ describe("TillApi", () => {
     },
   );
 
-  it("listDrawerAuthorizers GETs the eligible supervisors from /api/drawer/authorizers", async () => {
-    const roster = [{ personId: "sup-1", displayName: "Responsable" }];
-    const fetchStub = vi.fn().mockResolvedValue(jsonResponse(roster));
-
-    const r = await new TillApi("", fetchStub).listDrawerAuthorizers();
-
-    expect(fetchStub).toHaveBeenCalledWith(
-      "/api/drawer/authorizers",
-      expect.objectContaining({ method: "GET", credentials: "include" }),
-    );
-    expect(r).toEqual(roster);
-  });
-
-  it("listRefundAuthorizers GETs who may approve a bill refund from /api/refund-authorizers", async () => {
+  it("listRefundAuthorizers GETs who may approve a bill refund from /api/adjustment-approvers?permission=sale.refund", async () => {
     const roster = [{ personId: "sup-1", displayName: "Responsable" }];
     const fetchStub = vi.fn().mockResolvedValue(jsonResponse(roster));
 
     const r = await new TillApi("", fetchStub).listRefundAuthorizers();
 
     expect(fetchStub).toHaveBeenCalledWith(
-      "/api/refund-authorizers",
+      "/api/adjustment-approvers?permission=sale.refund",
       expect.objectContaining({ method: "GET", credentials: "include" }),
     );
     expect(r).toEqual(roster);
@@ -2972,16 +2960,14 @@ describe("TillApi", () => {
 
     await api.listRefundAuthorizers({ signal });
     await api.listApprovers("sale.refund", { signal });
-    await api.listDrawerAuthorizers({ signal });
     await api.serviceDayAuthorizers({ signal });
     await api.deviceStationToday("st 1", { signal });
     await api.stationToday("st 1", { signal });
 
     expect(fetchStub.mock.calls.map(([url, init]) => [url, init?.signal])).toEqual([
-      ["/api/refund-authorizers", signal],
       ["/api/adjustment-approvers?permission=sale.refund", signal],
-      ["/api/drawer/authorizers", signal],
-      ["/api/service-day/authorizers", signal],
+      ["/api/adjustment-approvers?permission=sale.refund", signal],
+      ["/api/adjustment-approvers?permission=venue.configure", signal],
       ["/api/device/stations/st%201/today", signal],
       ["/api/stations/st%201/today", signal],
     ]);

@@ -1338,8 +1338,6 @@ it("pays the day-close excess in cash once, without affecting the card or issuin
     {
       reason: "bill_refund",
       personId: venue.operatorId,
-      authorizedBy: venue.adminId,
-      viaOverride: true,
     },
   ]);
   expect(fiscalRecordCount(venue, billId)).toBe(1);

@@ -34,7 +34,7 @@ import type { DeviceRequestConfig, OriginConfig } from "./trading-context.js";
 
 const store = useVenueDb({ migrations: [CORE_MIGRATIONS] });
 const PERSON = "cccccccc-0000-4000-8000-000000000001";
-const AUTH = { authorizedBy: "cccccccc-0000-4000-8000-000000000002", viaOverride: true };
+const AUTHORIZER = "cccccccc-0000-4000-8000-000000000002";
 const AT = "2026-10-16T09:00:00.000Z";
 let cfg: DeviceRequestConfig;
 let profileId: string;
@@ -46,7 +46,7 @@ beforeEach(async () => {
   const db = store.db;
   await seedVenue(db, { name: "Returns", invoiceLocales: ["en"] });
   await seedPerson(db, { id: PERSON, displayName: "Refund operator" });
-  await seedPerson(db, { id: AUTH.authorizedBy, displayName: "Refund authorizer" });
+  await seedPerson(db, { id: AUTHORIZER, displayName: "Refund authorizer" });
   const nodeId = await seedNode(db);
   const device = await seedDevice(db, { capabilities: ["take-cash", "open-cash-drawer"] });
   profileId = device.profileId;
@@ -120,7 +120,7 @@ async function refund(patch: Partial<typeof refunds.$inferInsert> = {}) {
       tipAmount: 0,
       reason: "Goodwill",
       requestedBy: PERSON,
-      authorizedBy: AUTH.authorizedBy,
+      authorizedBy: AUTHORIZER,
       source: "device",
       deviceId: cfg.origin.deviceId,
       nodeId: cfg.nodeId,
@@ -134,7 +134,7 @@ async function refund(patch: Partial<typeof refunds.$inferInsert> = {}) {
   return row!;
 }
 const enqueue = (id: string, config: OriginConfig = cfg) =>
-  withTransaction(store.db, (tx) => enqueueRefundDrawer(tx, config, id, PERSON, AUTH));
+  withTransaction(store.db, (tx) => enqueueRefundDrawer(tx, config, id, PERSON));
 const audits = () => store.db.select().from(drawerOpens);
 const jobs = () => store.db.select().from(printJobs);
 async function empty() {
@@ -190,8 +190,7 @@ describe("settled-tender refund audited drawer", () => {
       const complete = () =>
         withTransaction(store.db, (tx) =>
           completeRefundReservation(tx, {}, systemClock().now(), pending, {
-            openDrawer: (done, lookup) =>
-              enqueueRefundDrawer(tx, cfg, done.id, PERSON, AUTH, lookup),
+            openDrawer: (done, lookup) => enqueueRefundDrawer(tx, cfg, done.id, PERSON, lookup),
           }),
         );
       await store.db
@@ -230,8 +229,6 @@ describe("settled-tender refund audited drawer", () => {
         deviceId: cfg.origin.deviceId,
         printerId: drawerId,
         personId: PERSON,
-        authorizedBy: AUTH.authorizedBy,
-        viaOverride: true,
         reason: "tender_refund",
         saleId,
         tenderRefundId: row.id,
@@ -256,19 +253,11 @@ describe("settled-tender refund audited drawer", () => {
     expect((await audits())[0]!.printerId).toBe(receiptId);
     expect((await jobs())[0]!.printerId).toBe(receiptId);
   });
-  it("records an operator's own authorization", async () => {
+  it("keeps approval on the refund when the opener approved it", async () => {
     const row = await refund({ authorizedBy: PERSON });
-    await withTransaction(store.db, (tx) =>
-      enqueueRefundDrawer(tx, cfg, row.id, PERSON, {
-        authorizedBy: PERSON,
-        viaOverride: false,
-      }),
-    );
-    expect((await audits())[0]).toMatchObject({
-      personId: PERSON,
-      authorizedBy: PERSON,
-      viaOverride: false,
-    });
+    await enqueue(row.id);
+    expect((await audits())[0]).toMatchObject({ personId: PERSON, tenderRefundId: row.id });
+    expect(await store.db.select().from(refunds)).toMatchObject([{ authorizedBy: PERSON }]);
   });
   it.each(["permission", "inactive", "no-drawer", "no-choice"] as const)(
     "queues nothing with %s",
@@ -357,7 +346,7 @@ describe("settled-tender refund audited drawer", () => {
           .update(refunds)
           .set({ state: "completed", completedAt: AT })
           .where(eq(refunds.id, row.id));
-        await enqueueRefundDrawer(tx, cfg, row.id, PERSON, AUTH);
+        await enqueueRefundDrawer(tx, cfg, row.id, PERSON);
         throw new Error("after drawer enqueue");
       }),
     ).rejects.toThrow("after drawer enqueue");

@@ -222,7 +222,7 @@ la copia también puede contener tus datos de contrato, tus turnos, tus ausencia
 personal y las preguntas sobre tus fichajes en archivos `.json`, y tu registro de jornada en PDF y
 en una hoja de cálculo de Excel (`.xlsx`). Puede haber también un `actions.json`: las ventas completas ya
 registradas cuya anulación autorizaste, las devoluciones que pediste, autorizaste o cuyo resultado
-registraste, y las aperturas del cajón de efectivo que hiciste o autorizaste. También incluye
+registraste, y las aperturas del cajón de efectivo que hiciste. También incluye
 el efectivo que añadiste, retiraste o contaste, los cierres de cajón que terminaste, los pagos de
 cuentas que pediste o confirmaste y las reimpresiones de recibos que pediste. El archivo
 `adjustments.json` recoge las cancelaciones y los descuentos en una cuenta que hiciste o que

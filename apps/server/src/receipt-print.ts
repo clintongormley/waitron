@@ -571,8 +571,6 @@ export async function enqueueManualDrawerOpen(
   cfg: OriginConfig,
   printerId: string,
   operatorId: string,
-  authorizedBy: string | null,
-  viaOverride: boolean,
   id?: string,
 ): Promise<void> {
   await tx.insert(drawerOpens).values({
@@ -581,8 +579,6 @@ export async function enqueueManualDrawerOpen(
     printerId,
     personId: operatorId,
     reason: "manual",
-    authorizedBy,
-    viaOverride,
   });
   await enqueuePrintJob(tx, printerId, DRAWER_KICK, null, { kind: "drawer" });
 }
@@ -950,7 +946,6 @@ export async function enqueueRefundDrawer(
   cfg: OriginConfig,
   refundId: string,
   operatorId: string,
-  authorization: { authorizedBy: string; viaOverride: boolean },
   printers: PrinterLookup = printerLookup(tx, cfg.origin),
   requiresAssignment = false,
 ): Promise<void> {
@@ -990,7 +985,6 @@ export async function enqueueRefundDrawer(
     ...(refund.billPaymentId === null
       ? { saleId: refund.saleId, tenderRefundId: refundId, reason: "tender_refund" as const }
       : { billPaymentId: refund.billPaymentId, reason: "bill_refund" as const }),
-    ...authorization,
   });
   await enqueuePrintJob(tx, printer.id, DRAWER_KICK, null, {
     kind: "drawer",

@@ -845,10 +845,6 @@ export async function giveBack(
                   cfg,
                   done.id,
                   who.personId,
-                  {
-                    authorizedBy: done.authorizedBy!,
-                    viaOverride: done.authorizedBy !== who.personId,
-                  },
                   printers,
                   ask.drawer === undefined &&
                     refundOf.paidBy === "card" &&

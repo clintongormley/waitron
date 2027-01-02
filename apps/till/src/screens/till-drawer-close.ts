@@ -262,7 +262,6 @@ export class TillDrawerClose extends LitElement {
   readonly #feedback = new AmountFeedback(this);
   @state() private input = "";
   @state() private error = "";
-  @state() private switchOperator = false;
 
   @state() private firstRead: FirstReadView | undefined;
   #firstAttempt?: ReturnType<typeof startFirstRead<DrawerCloseRead>>;
@@ -342,9 +341,7 @@ export class TillDrawerClose extends LitElement {
       }
     } catch (error) {
       if (!current()) return;
-      if (this.#permissionRefused(error)) {
-        this.firstRead = undefined;
-      } else if (attempt !== undefined) {
+      if (attempt !== undefined) {
         this.firstRead = isBoxUnreachable(error)
           ? "box-unreachable"
           : { failed: "first_read.failed" };
@@ -358,14 +355,6 @@ export class TillDrawerClose extends LitElement {
         this.busy = false;
       }
     }
-  }
-
-  #permissionRefused(error: unknown): boolean {
-    if ((error as { code?: string } | null)?.code !== "authorization.not_permitted") return false;
-    this.snapshot = null;
-    this.switchOperator = true;
-    this.error = t("drawer_close.permission");
-    return true;
   }
 
   #showCount(snapshot: SavedDrawerCount, fromKeyboard = false): void {
@@ -427,7 +416,6 @@ export class TillDrawerClose extends LitElement {
         });
       }
     } catch (error) {
-      if (this.#permissionRefused(error)) return;
       const refusal = (error ?? {}) as { code?: string; reason?: unknown };
       const { code } = refusal;
       if (
@@ -662,7 +650,7 @@ export class TillDrawerClose extends LitElement {
     const stale =
       saved !== null && !counting && compareDecimal(decimal(saved.available), decimal("0.00")) < 0;
     const editing = snapshot !== null && finished === null && !stale;
-    const feet = editing || finished !== null || this.switchOperator;
+    const feet = editing || finished !== null;
     const refused = stale || error ? "" : this.error;
     const feedback =
       refused === ""
@@ -732,16 +720,6 @@ export class TillDrawerClose extends LitElement {
               feet
                 ? html`<wt-foot-button-bar>
                     ${feedback}
-                    ${
-                      this.switchOperator
-                        ? html`<wt-button
-                            data-drawer-action="sign-in"
-                            variant="primary"
-                            @click=${() => this.dispatchEvent(new CustomEvent("logout", { bubbles: true, composed: true }))}
-                            >${t("action.logout")}</wt-button
-                          >`
-                        : nothing
-                    }
                     ${
                       editing
                         ? html`<wt-button

@@ -4795,7 +4795,7 @@ describe("the device a bill payment and its refund name", () => {
   });
 });
 
-describe("who can approve a refund (GET /api/refund-authorizers)", () => {
+describe("who can approve a refund (GET /api/adjustment-approvers?permission=sale.refund)", () => {
   async function addPerson(role: "staff" | "supervisor" | "manager", status = "active") {
     const [person] = await inTx((tx) =>
       seedPersons(tx, {
@@ -4816,7 +4816,7 @@ describe("who can approve a refund (GET /api/refund-authorizers)", () => {
     const supervisorId = await addPerson("supervisor");
     const staffId = await addPerson("staff");
 
-    const listed = await request("GET", "/api/refund-authorizers");
+    const listed = await request("GET", "/api/adjustment-approvers?permission=sale.refund");
 
     expect(listed.status).toBe(200);
     expect(idsOf(listed)).toEqual(expect.arrayContaining([venue.adminId, supervisorId]));
@@ -4826,25 +4826,30 @@ describe("who can approve a refund (GET /api/refund-authorizers)", () => {
       expect(Object.keys(person)).toEqual(["personId", "displayName"]);
   });
 
-  it("leaves a suspended holder out, as the drawer's list does", async () => {
+  it("leaves a suspended holder out", async () => {
     const suspendedId = await addPerson("manager", "suspended");
-
-    const refunds = await request("GET", "/api/refund-authorizers");
-    const drawer = await request("GET", "/api/drawer/authorizers");
-
+    const refunds = await request("GET", "/api/adjustment-approvers?permission=sale.refund");
     expect(idsOf(refunds)).not.toContain(suspendedId);
-    expect(idsOf(drawer)).not.toContain(suspendedId);
   });
 
-  it("answers a caller with no session, and one with no device, as the drawer's list does", async () => {
-    for (const cookie of ["", venue.sessionCookie]) {
-      const refunds = await request("GET", "/api/refund-authorizers", undefined, cookie);
-      const drawer = await request("GET", "/api/drawer/authorizers", undefined, cookie);
-      expect(refunds.status).toBe(drawer.status);
-      if (drawer.status !== 200) expect(refunds.json).toEqual(drawer.json);
-    }
-    const anonymous = await request("GET", "/api/refund-authorizers", undefined, "");
+  it("requires a session and lists the same approvers with a session cookie alone", async () => {
+    const anonymous = await request(
+      "GET",
+      "/api/adjustment-approvers?permission=sale.refund",
+      undefined,
+      "",
+    );
     expect(anonymous).toMatchObject({ status: 401, json: { code: "session.required" } });
+    const sessionOnly = await request(
+      "GET",
+      "/api/adjustment-approvers?permission=sale.refund",
+      undefined,
+      venue.sessionCookie,
+    );
+    expect(sessionOnly.status).toBe(200);
+    expect(sessionOnly.json).toEqual(
+      (await request("GET", "/api/adjustment-approvers?permission=sale.refund")).json,
+    );
   });
 });
 
@@ -4888,8 +4893,6 @@ describe("a bill refund (design §6)", () => {
       {
         deviceId: venue.deviceId,
         personId: venue.staffId,
-        authorizedBy: venue.adminId,
-        viaOverride: true,
         saleId: null,
       },
     ]);
@@ -5491,7 +5494,7 @@ describe("the limit on wrong refund PINs", () => {
     expect(await refundRows(paymentId)).toEqual([]);
   });
 
-  it("a refund's wrong manager PINs count toward the same manager's drawer and adjustment approvals on that device", async () => {
+  it("a refund's wrong manager PINs count toward the same manager's adjustment approvals on that device but do not prevent opening the drawer", async () => {
     const { refundOn, post } = throttledApp();
     const billId = await bill120();
     const paymentId = paymentIdOf(await contributeOnEarlierDay(billId, "50.00"));
@@ -5520,8 +5523,6 @@ describe("the limit on wrong refund PINs", () => {
         .where(eq(workingOrders.id, toAdjust)),
     );
 
-    // A runner on the same till, whose only role does not open the drawer, so the drawer asks
-    // for the manager's PIN.
     const runnerSession = await signInWithoutPermissions();
     const runnerCookie = `${SESSION_COOKIE}=${runnerSession.token}; ${deviceCookie()}`;
 
@@ -5530,7 +5531,8 @@ describe("the limit on wrong refund PINs", () => {
       expect(wrong.status).toBe(401);
       expect(wrong.json).toMatchObject({ code: "pin.invalid" });
     }
-    const drawer = await post("/api/drawer/open", byAdmin("1234"), runnerCookie);
+    const before = drawerJobCount();
+    const drawer = await post("/api/drawer/open", {}, runnerCookie);
     const adjustment = await post(`/api/working-orders/${toAdjust}/adjustments`, {
       submissionId: randomUUID(),
       expectedRevision: order!.revision,
@@ -5542,8 +5544,8 @@ describe("the limit on wrong refund PINs", () => {
       approver: { personId: venue.adminId, pin: "1234" },
     });
 
-    expect(drawer.status).toBe(429);
-    expect(drawer.json).toMatchObject({ code: "pin.throttled" });
+    expect(drawer.status).toBe(200);
+    expect(drawerJobCount()).toBe(before + 1);
     expect(adjustment.status).toBe(429);
     expect(adjustment.json).toMatchObject({ code: "pin.throttled" });
   });

@@ -79,7 +79,6 @@ useVenueDb({
   timeoutMs: 60_000,
   setup: async (db) => {
     venue = await provisionAdjustmentVenue(db);
-    await inTx(venue, (tx) => removeBuiltInPermissionForTest(tx, "staff", "cash.drawer"));
     approvalReasonId = (
       await inTx(venue, (tx) =>
         createAdjustmentReason(tx, {
@@ -740,56 +739,6 @@ describe("approval through the route (plan D6)", () => {
       expect(applied.status).toBe(200);
       await closed(billId, applied);
       expect(await recordedOn(billId)).toMatchObject([{ approvedBy: venue.managerId }]);
-    });
-
-    it("counts wrong PINs sent to the cash drawer from the same device toward the same approver", async () => {
-      const { app } = throttledApp();
-      const { billId } = await billWith(venue, [{ name: "Burger" }]);
-      // The staff session on a second till device of the venue, whose profile may open a drawer.
-      const [drawerProfile] = await inTx(venue, (tx) =>
-        seedDeviceProfiles(tx, {
-          name: "Drawer till",
-          formFactor: "pos",
-          capabilities: [...BASIC_ACTIONS, "open-cash-drawer"],
-        }),
-      );
-      const drawerDevice = await enrolDeviceForTest(venue.db, venue.cfg, {
-        name: "Drawer till device",
-        profileId: drawerProfile!.id,
-      });
-      const onDrawerDevice = await inTx(venue, (tx) =>
-        loginWithPin(tx, {
-          deviceId: drawerDevice.deviceId,
-          personId: venue.staffId,
-          pin: PINS.staff,
-        }),
-      );
-      const staffSession = `${SESSION_COOKIE}=${onDrawerDevice.token}; ${DEVICE_COOKIE}=${drawerDevice.deviceId}.${drawerDevice.token}`;
-
-      for (let i = 0; i < 4; i += 1) {
-        const drawer = await send(app, staffSession, "POST", "/api/drawer/open", {
-          override: { personId: venue.managerId, pin: "0000" },
-        });
-        expect(drawer.status).toBe(401);
-      }
-      const throttled = await send(
-        app,
-        staffSession,
-        "POST",
-        `/api/working-orders/${billId}/adjustments`,
-        {
-          submissionId: randomUUID(),
-          expectedRevision: await revisionOf(billId),
-          expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, billId)),
-          note: null,
-          ...(await comp(billId)),
-          ...approvedBy(PINS.manager),
-        },
-      );
-
-      expect(throttled.status).toBe(429);
-      expect(throttled.json).toMatchObject({ code: "pin.throttled" });
-      expect(await recordedOn(billId)).toEqual([]);
     });
 
     it("counts wrong PINs per device: a session on another device of the same till starts its own count", async () => {

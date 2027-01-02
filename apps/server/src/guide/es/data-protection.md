@@ -75,7 +75,7 @@ Copia y adapta el párrafo siguiente:
 local_, _correo de privacidad del local_. Tratamos tus datos para gestionar tu contrato, tu acceso a
 Waitron y el registro diario de jornada, que la ley nos obliga a conservar cuatro años. Waitron
 anota qué persona del personal cobró una venta, cambió un pedido, autorizó una anulación, pidió o
-autorizó una devolución, y abrió el cajón de efectivo o autorizó su apertura. También registra el
+autorizó una devolución, y abrió el cajón de efectivo. También registra el
 dispositivo usado para fichar la entrada. Puedes ejercer tus derechos de
 acceso, rectificación, supresión, limitación, oposición y portabilidad escribiendo a _correo de
 privacidad del local_, y reclamar ante la AEPD. Más información: _dirección de la página de
@@ -348,13 +348,12 @@ registro diario de jornada que exige la ley.
   módulo de personal español.
 
 **Quién hizo qué en la caja.** Waitron anota quién cobró las ventas, quién cambió los pedidos, quién
-autorizó las anulaciones, quién pidió o autorizó las devoluciones, y quién abrió el cajón de efectivo
-o lo autorizó.
+autorizó las anulaciones, quién pidió o autorizó las devoluciones, y quién abrió el cajón de efectivo.
 
 - Finalidad: saber quién hizo cada venta, cambio de pedido, anulación, devolución y apertura del cajón de efectivo.
 - Interesados: el personal.
 - Datos: quién cobró una venta, quién cambió un pedido, quién autorizó una anulación, quién pidió, autorizó o registró el
-  resultado de una devolución, quién abrió el cajón de efectivo o lo autorizó, y cuándo; y quién
+  resultado de una devolución, quién abrió el cajón de efectivo, y cuándo; y quién
   confirmó o puso la hora del servidor desde una caja, y quién registró que el tipo de IVA para llevar
   de un producto estaba mal, cada uno guardado en una tabla cuyas filas no pueden modificarse ni
   borrarse.
@@ -575,7 +574,7 @@ Esto es lo que el panel puede mostrarte.
   la dirección de cada intento de envío.
 - Ninguna pantalla muestra quién abrió el cajón de efectivo. Las aperturas recientes están entre los
   trabajos de la **Cola de impresión**, en **Impresoras**, pero ninguna columna dice cuáles son, y
-  ninguna nombra a una persona. Quién abrió el cajón, o lo autorizó, está en el archivo
+  ninguna nombra a una persona. Quién abrió el cajón está en el archivo
   `actions.json` de la copia de los datos de esa persona.
 - **Diagnóstico** muestra las últimas líneas del registro del servidor. Cuando Waitron escribe el
   nombre, el correo o el NIF de una persona como un dato que marca como personal, la línea muestra

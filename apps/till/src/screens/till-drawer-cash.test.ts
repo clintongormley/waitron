@@ -438,55 +438,31 @@ it.each([
   },
 );
 
-it("offers Log out after a permission refusal, and drops it once a retry fails otherwise", async () => {
-  const saveDrawerEntry = vi
-    .fn<TillApi["saveDrawerEntry"]>()
-    .mockRejectedValueOnce({ code: "authorization.not_permitted" })
-    .mockRejectedValueOnce(new Error("network"));
-  const el = await mountFilled(saveDrawerEntry);
-  await userEvent.click(action(el, "save"));
-  await expect.poll(() => feedback(el)).toContain(en["drawer_entry.permission"]);
-  const loggedOut = vi.fn();
-  document.addEventListener("logout", loggedOut);
-  try {
-    await userEvent.click(logout(el)!);
-    expect(loggedOut).toHaveBeenCalledOnce();
-  } finally {
-    document.removeEventListener("logout", loggedOut);
-  }
-  await userEvent.click(action(el, "save"));
-  await expect.poll(() => feedback(el)).toContain(en["drawer_close.failed"]);
-  expect(logout(el)).toBeUndefined();
-});
-
 it.each<[string, (el: HTMLElement, round: number) => Promise<void>]>([
   ["reason", (el, round) => userEvent.fill(input(el, "reason"), `Float ${round}`)],
   ["amount", (el) => enterAmount(el, "0")],
   ["direction", (el, round) => choose(el, round)],
-])(
-  "clears a refusal when the %s changes, keeps Log out, and shows the next refusal",
-  async (_field, change) => {
-    const el = await mountFilled(
-      vi
-        .fn<TillApi["saveDrawerEntry"]>()
-        .mockRejectedValueOnce(new Error("network"))
-        .mockRejectedValueOnce({ code: "authorization.not_permitted" })
-        .mockRejectedValueOnce(new Error("network")),
-    );
-    const refusedWith = async (message: string) => {
-      await userEvent.click(action(el, "save"));
-      await expect.poll(() => feedback(el)).toBe(message);
-    };
-    await refusedWith(en["drawer_close.failed"]);
-    await change(el, 0);
-    await expect.poll(() => feedback(el)).toBe("");
-    await refusedWith(en["drawer_entry.permission"]);
-    await change(el, 1);
-    await expect.poll(() => feedback(el)).toBe("");
-    expect(logout(el)).toBeDefined();
-    await refusedWith(en["drawer_close.failed"]);
-  },
-);
+])("clears a refusal when the %s changes and shows the next refusal", async (_field, change) => {
+  const el = await mountFilled(
+    vi
+      .fn<TillApi["saveDrawerEntry"]>()
+      .mockRejectedValueOnce(new Error("network"))
+      .mockRejectedValueOnce({ code: "authorization.not_permitted" })
+      .mockRejectedValueOnce(new Error("network")),
+  );
+  const refusedWith = async (message: string) => {
+    await userEvent.click(action(el, "save"));
+    await expect.poll(() => feedback(el)).toBe(message);
+  };
+  await refusedWith(en["drawer_close.failed"]);
+  await change(el, 0);
+  await expect.poll(() => feedback(el)).toBe("");
+  await refusedWith(codeMessage("authorization.not_permitted", currentLocale()));
+  await change(el, 1);
+  await expect.poll(() => feedback(el)).toBe("");
+  expect(logout(el)).toBeUndefined();
+  await refusedWith(en["drawer_close.failed"]);
+});
 
 it.each(["es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"])(
   "says only that the request failed when the cause is unknown, in %s",
@@ -526,23 +502,23 @@ it("at 667 × 375, a refused entry leaves the amount in view and the last key a 
 });
 
 it.each([
-  [390, 844, "Save alone"],
-  [390, 844, "Log out and Save"],
-  [667, 375, "Save alone"],
-  [667, 375, "Log out and Save"],
-  [1024, 768, "Save alone"],
-  [1024, 768, "Log out and Save"],
+  [390, 844, "offline"],
+  [390, 844, "permission refusal"],
+  [667, 375, "offline"],
+  [667, 375, "permission refusal"],
+  [1024, 768, "offline"],
+  [1024, 768, "permission refusal"],
 ])(
   "at %i × %i with %s, draws a refusal inside the foot, under its dividing line and 12 px above the first button",
   async (width, height, shown) => {
-    const saveAlone = shown === "Save alone";
+    const offline = shown === "offline";
     try {
       await pageAt(width, height);
       const el = await mountFilled(
         vi
           .fn<TillApi["saveDrawerEntry"]>()
           .mockRejectedValue(
-            saveAlone ? new Error("offline") : { code: "authorization.not_permitted" },
+            offline ? new Error("offline") : { code: "authorization.not_permitted" },
           ),
       );
       await userEvent.click(action(el, "save"));
@@ -553,7 +529,7 @@ it.each([
       const buttons = [...bar.querySelectorAll("wt-button")].map((button) =>
         button.getBoundingClientRect(),
       );
-      expect(buttons).toHaveLength(saveAlone ? 1 : 2);
+      expect(buttons).toHaveLength(1);
       expect(line.top).toBeGreaterThan(foot.top);
       expect(Math.min(...buttons.map((button) => button.top)) - line.bottom).toBeCloseTo(12);
       for (const button of buttons) {

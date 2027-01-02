@@ -637,7 +637,12 @@ describe("who may record it", () => {
   });
 
   it("lists the active holders of the permission, and no one else, by id and name only", async () => {
-    const listed = await send(venue.app, venue.cookie, "GET", "/api/unpaid-departure-authorizers");
+    const listed = await send(
+      venue.app,
+      venue.cookie,
+      "GET",
+      "/api/adjustment-approvers?permission=sale.void",
+    );
 
     expect(listed.status).toBe(200);
     const people = listed.json as unknown as Record<string, unknown>[];

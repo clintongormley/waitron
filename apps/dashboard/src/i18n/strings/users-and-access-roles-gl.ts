@@ -18,8 +18,6 @@ export const galicianUsersAndAccessRoles = {
     "Autoriza emitir un tícket ou unha factura rectificativa. Unha devolución por pratos ou cortesía pode precisalo se supera o importe debido polos pratos cancelados ou se hai unha factura completa a nome do cliente. Devolver o pagamento require outro permiso.",
   "permission.order.custom_item.help":
     "Cobra no punto de venda algo que non está na carta, co nome e prezo que introduzas. Quen careza do permiso pode pedir a aprobación co PIN de quen o teña.",
-  "permission.cash.drawer.help":
-    "Abre un caixón manualmente desde o punto de venda ou «Impresoras». Queda rexistrado quen o pediu e quen o autorizou. Para usar «Impresoras» tamén precisas «Xestiona dispositivos e impresoras».",
   "permission.adjustment.apply.help":
     "Aplica descontos a artigos ou contas dentro dos límites do motivo e da conta. Para superalos, pide o PIN de quen teña «Aproba descontos».",
   "permission.adjustment.approve.help":
@@ -98,7 +96,6 @@ export const galicianUsersAndAccessRoles = {
   "permission.sale.refund": "Fai devolucións en efectivo",
   "permission.sale.rectify": "Emite tíckets e facturas rectificativas",
   "permission.order.custom_item": "Engade artigos fóra da carta",
-  "permission.cash.drawer": "Abre caixóns",
   "permission.adjustment.apply": "Aplica descontos",
   "permission.adjustment.approve": "Aproba descontos",
   "permission.report.view": "Consulta informes",

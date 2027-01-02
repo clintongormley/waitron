@@ -748,7 +748,7 @@ describe("till-app: an adjustment someone must approve", () => {
     ]);
     expect(approval(el)).toBeNull();
     expect(sheet(el)).toBeNull();
-    // Still the waiter's session: not locked, not signed out, and the drawer override untouched.
+    // Still the waiter's session: not locked, not signed out.
     expect(lock(el)).toBeNull();
     expect(tableOrder(el)).not.toBeNull();
     expect(api.logout).not.toHaveBeenCalled();
@@ -1802,7 +1802,6 @@ describe("till-app: service cancellation consent", () => {
       listApprovers: vi.fn().mockResolvedValue([{ personId: "m-1", displayName: "Marta" }]),
     });
     const { el } = await mountApp(methods);
-    // The shell's own approval listener opens the drawer.
     const reachedShell = vi.fn();
     el.addEventListener("override-confirm", reachedShell);
     await openTable4(el);
@@ -4914,7 +4913,7 @@ describe("a sent dish's Discount… opens the Discount sheet", () => {
     }
   });
 
-  it("takes the approver's PIN and Enter from a keyboard, in the dish's Discount sheet, never reaching the shell's drawer approval", async () => {
+  it("takes the approver's PIN and Enter from a keyboard, in the dish's Discount sheet, without passing the PIN to the shell", async () => {
     const el = await openSentDiscount({
       previewAdjustment: vi.fn().mockResolvedValue(
         preview({
@@ -4923,7 +4922,6 @@ describe("a sent dish's Discount… opens the Discount sheet", () => {
         }),
       ),
     });
-    // The shell's own approval listener opens the drawer.
     const reachedShell = vi.fn();
     el.addEventListener("override-confirm", reachedShell);
     await tap(el, '[data-reason="r-house"]');

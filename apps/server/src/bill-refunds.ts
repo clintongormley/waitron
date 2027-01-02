@@ -628,7 +628,6 @@ export async function refundPayment(
             {
               requestedBy: operator.personId,
               authorizedBy: approver!.authorizedBy,
-              viaOverride: approver!.viaOverride,
               reading,
             },
             backedOutExcess,
@@ -759,10 +758,6 @@ export async function refundPayment(
                   cfg,
                   done.id,
                   operator.personId,
-                  {
-                    authorizedBy: approver!.authorizedBy,
-                    viaOverride: approver!.viaOverride,
-                  },
                   printers,
                   cashInstead && req.drawer === undefined,
                 ),
@@ -927,7 +922,6 @@ async function refundThroughTender(
   by: {
     requestedBy: string;
     authorizedBy: string;
-    viaOverride: boolean;
     reading: ReturnType<BillRefundDeps["clock"]["now"]>;
   },
   backedOutExcess: boolean,
@@ -981,7 +975,6 @@ async function refundThroughTender(
             cfg,
             reserved.id,
             by.requestedBy,
-            { authorizedBy: by.authorizedBy, viaOverride: by.viaOverride },
             printers,
             needsDrawer && req.drawer === undefined,
           ),

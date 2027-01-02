@@ -596,10 +596,9 @@ cuts the work into pull requests. Every point below is the owner's unless marked
   needed. Each drawer closes on its own, at any point in the day or week, and covers everything since
   that drawer's last close. A finished close is never changed. A close is expected daily, and a warning
   goes out if it does not happen; nothing more happens. The person types the count first, then sees the
-  difference, and may recount once; both counts are saved for the manager. Closing needs `cash.drawer`,
-  which all staff hold. A close is purely about cash; an email can carry a summary. The frozen copy of
+  difference, and may recount once; both counts are saved for the manager. A close is purely about cash; an email can carry a summary. The frozen copy of
   sales and VAT, and its tamper-evident chain, go.
-  **Changed by the owner, 2027-01-01 (A2780, not built yet):** Count again as often as needed until Finish, and no `cash.drawer` permission. The
+  **Changed by the owner, 2027-01-01 (A2780):** The `cash.drawer` permission is gone. Counting again as often as needed until Finish is still to come. The
   [design](../superpowers/specs/2027-01-01-a2780-simpler-drawer-and-floats-design.md) has both.
 - **Typing on the till (owner, 2026-11-21).** Moved here from the deleted design. Numbers stay on the till's own pad, which a
   physical keyboard also drives; text uses the device's keyboard; one layout fix for the whole till

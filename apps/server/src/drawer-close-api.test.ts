@@ -113,8 +113,6 @@ it("records signed movements and queues one audited kick across retries and a sw
       personId: venue.operatorId,
       deviceId: venue.deviceId,
       reason: "manual",
-      authorizedBy: venue.operatorId,
-      viaOverride: false,
     },
   ]);
 });
@@ -138,17 +136,10 @@ it.each([
   expect(await store.db.select().from(drawerOpens)).toEqual([]);
 });
 
-it("refuses cash entry for a different drawer and for staff without the drawer grant", async () => {
+it("refuses cash entry for a different drawer", async () => {
   expect(await postEntry({ printerId: randomUUID() })).toEqual({
     status: 409,
     json: { code: "drawer.assignment_changed", params: {} },
-  });
-  await inTx(venue, (tx) =>
-    tx.delete(personRoles).where(eq(personRoles.personId, venue.operatorId)),
-  );
-  expect(await postEntry()).toEqual({
-    status: 403,
-    json: { code: "authorization.not_permitted", params: { permission: "cash.drawer" } },
   });
   expect(await store.db.select().from(drawerEntries)).toEqual([]);
   expect(await store.db.select().from(printJobs)).toEqual([]);
@@ -527,18 +518,16 @@ it("offers a close for a pending count even when expected cash is zero", async (
   });
 });
 
-it("requires the person's drawer permission even when their till can open the drawer", async () => {
+it("lets signed-in staff record cash and count on a drawer-enabled till without a role", async () => {
   await inTx(venue, (tx) =>
     tx.delete(personRoles).where(eq(personRoles.personId, venue.operatorId)),
   );
-  expect(await send(venue.app, venue.cookie, "GET", path)).toEqual({
-    status: 403,
-    json: { code: "authorization.not_permitted", params: { permission: "cash.drawer" } },
+  expect(await send(venue.app, venue.cookie, "GET", path)).toMatchObject({
+    status: 200,
+    json: { printerId },
   });
-  expect(await postCount({})).toEqual({
-    status: 403,
-    json: { code: "authorization.not_permitted", params: { permission: "cash.drawer" } },
-  });
+  expect(await postCount({})).toMatchObject({ status: 200, json: { printerId } });
+  expect(await postEntry()).toMatchObject({ status: 200, json: { printerId } });
 });
 
 it("requires a drawer assignment even on a till whose profile can open drawers", async () => {

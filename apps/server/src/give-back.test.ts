@@ -3255,11 +3255,9 @@ describe("POST …/give-back: who may give money back (one refund rule)", () => 
     expect(await refundRowsOf(saleId)).toMatchObject([
       { appliedAmount: 1850, state: "completed", authorizedBy: holder.personId },
     ]);
-    expect(
-      venue.db.all(
-        sql`select person_id, authorized_by, via_override from drawer_opens where sale_id = ${saleId}`,
-      ),
-    ).toEqual([{ person_id: holder.personId, authorized_by: holder.personId, via_override: 0 }]);
+    expect(venue.db.all(sql`select person_id from drawer_opens where sale_id = ${saleId}`)).toEqual(
+      [{ person_id: holder.personId }],
+    );
   });
 
   it("records a refund holder's own approval of an earlier day's cash and takes only the first of two cash payments", async () => {
@@ -3610,11 +3608,10 @@ describe("Give money back in cash for a card", () => {
     expect(await give(saleId, { ...body, override: supervisor() }, venue.cookie)).toMatchObject({
       status: 200,
     });
-    expect(
-      venue.db.all(
-        sql`select person_id, authorized_by, via_override from drawer_opens where sale_id = ${saleId}`,
-      ),
-    ).toEqual([{ person_id: venue.operatorId, authorized_by: venue.adminId, via_override: 1 }]);
+    expect(venue.db.all(sql`select person_id from drawer_opens where sale_id = ${saleId}`)).toEqual(
+      [{ person_id: venue.operatorId }],
+    );
+    expect(await refundRowsOf(saleId)).toMatchObject([{ authorizedBy: venue.adminId }]);
     const before = effects();
     expect(await routePreview(saleId, request)).toMatchObject({
       status: 409,

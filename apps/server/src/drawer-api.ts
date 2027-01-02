@@ -17,7 +17,6 @@ import {
   withdrawWaiterFloat,
   type Transaction,
 } from "@waitron/db";
-import { authorize, type Authorization } from "@waitron/identity";
 import { profileAllows } from "@waitron/layouts";
 import { enqueuePrintJob } from "@waitron/printing";
 import { resolveVenueClock } from "@waitron/reporting";
@@ -124,7 +123,6 @@ export function mountDrawerApi(app: Hono, deps: TillApiDeps, log: Logger, run: R
       actor: Actor,
       body: Record<string, unknown>,
       lookup: PrinterLookup,
-      authority: Authorization,
     ) => Promise<T>,
   ) {
     return run(c, log, async () => {
@@ -132,10 +130,6 @@ export function mountDrawerApi(app: Hono, deps: TillApiDeps, log: Logger, run: R
       const body = c.req.method === "GET" ? {} : await readJsonBody<Record<string, unknown>>(c);
       const result = await withTransaction(deps.db, async (tx) => {
         await assertStillSignedIn(tx, session);
-        const authority = await authorize(tx, {
-          sessionId: session.sessionId,
-          permission: "cash.drawer",
-        });
         const lookup = printerLookup(tx, deviceOrigin(session.deviceId));
         const printer = await resolveDrawerAssignment(lookup);
         if (printer === undefined)
@@ -151,7 +145,6 @@ export function mountDrawerApi(app: Hono, deps: TillApiDeps, log: Logger, run: R
           },
           body,
           lookup,
-          authority,
         );
         return { ...answer, printerId: printer.id };
       });
@@ -160,7 +153,7 @@ export function mountDrawerApi(app: Hono, deps: TillApiDeps, log: Logger, run: R
   }
 
   app.post("/api/drawer/entries", (c) =>
-    onDrawer(c, (tx, actor, body, lookup, { authorizedBy, viaOverride }) =>
+    onDrawer(c, (tx, actor, body, lookup) =>
       recordCashEntry(tx, actor, body, async () => {
         await deps.backend.refuseUntilRecordable(tx, deps.clock.now());
         if ((await lookup("cash_drawer"))?.id === actor.printerId)
@@ -169,8 +162,6 @@ export function mountDrawerApi(app: Hono, deps: TillApiDeps, log: Logger, run: R
             requestCfg(deps.cfg, actor),
             actor.printerId,
             actor.personId,
-            authorizedBy,
-            viaOverride,
           );
       }),
     ),
@@ -209,7 +200,7 @@ export function mountDrawerApi(app: Hono, deps: TillApiDeps, log: Logger, run: R
   );
 
   function onFloat(c: Context, action: "take" | "start" | "count" | "recount" | "finish") {
-    return onDrawer(c, async (tx, actor, body, lookup, { authorizedBy, viaOverride }) => {
+    return onDrawer(c, async (tx, actor, body, lookup) => {
       const printerId = canonicaliseUuid(body.printerId) ?? invalidEntry("printerId");
       if (printerId !== actor.printerId) throw new AppError("drawer.assignment_changed", {});
       const floatId =
@@ -231,8 +222,6 @@ export function mountDrawerApi(app: Hono, deps: TillApiDeps, log: Logger, run: R
             requestCfg(deps.cfg, actor),
             printerId,
             actor.personId,
-            authorizedBy,
-            viaOverride,
             startId,
           );
       };

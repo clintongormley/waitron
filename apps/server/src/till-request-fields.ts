@@ -50,7 +50,7 @@ export function requireUuidId(
  * An absent override leaves the operator's own role to decide. A malformed one is `pin.invalid`,
  * the one answer the credential gate gives any override that cannot sign in.
  */
-export function parseDrawerOverride(
+export function parsePinOverride(
   raw: { personId?: unknown; pin?: unknown } | undefined | null,
 ): { personId: string; pin: string } | undefined {
   if (raw === undefined || raw === null) return undefined;
@@ -116,7 +116,7 @@ export function parseOverrideField(
   ) {
     throw invalid(field);
   }
-  return parseDrawerOverride(value as { personId?: unknown; pin?: unknown } | null | undefined);
+  return parsePinOverride(value as { personId?: unknown; pin?: unknown } | null | undefined);
 }
 /**
  * Where the till's override PINs count their wrong tries: one bucket per device, apart from sign-in's

@@ -39,8 +39,7 @@ the box stops answering. The staff-notice list is on POS devices.
 ## What each notice means {#notices}
 
 **Drawer didn’t open** means the request expired before it could be sent. Check the printer’s
-power and connection, then use **Open drawer** if you still need it open. If asked, choose someone
-who can authorise opening it and enter their PIN.
+power and connection, then use **Open drawer** if you still need it open.
 
 **Disk full. Waitron cannot operate.** covers your POS device, including the PIN screen.
 Follow **Tell a manager** so they can free space on the [Box status page](box-status.md#free-space).

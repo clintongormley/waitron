@@ -139,8 +139,6 @@ export const en = {
     "Authorise issuing a corrective receipt or invoice. Refund on a till's receipt may need it when a refund for dishes or goodwill goes beyond what is owed for cancelled dishes, and on a full invoice naming a customer, for any dish or goodwill. Refunding the payment is a separate permission.",
   "permission.order.custom_item.help":
     "Ring up something that is not on the menu, with a name and price typed at the till. Someone without it can ask a person who has it to enter their PIN.",
-  "permission.cash.drawer.help":
-    "Open a cash drawer manually from the till or Printers. Opening the drawer this way records who requested and authorised it. Using Printers also needs Manage devices and printers.",
   "permission.adjustment.apply.help":
     "Apply discounts to items or bills within the reason and bill limits. Beyond a limit, ask someone with Approve discounts for their PIN.",
   "permission.adjustment.approve.help":
@@ -220,7 +218,6 @@ export const en = {
   "permission.sale.refund": "Give cash refunds",
   "permission.sale.rectify": "Issue corrective receipts and invoices",
   "permission.order.custom_item": "Add custom items",
-  "permission.cash.drawer": "Open cash drawers",
   "permission.adjustment.apply": "Apply discounts",
   "permission.adjustment.approve": "Approve discounts",
   "permission.report.view": "View reports",
@@ -5844,8 +5841,6 @@ export const es: Record<StringKey, string> = {
     "Autoriza emitir un ticket rectificativo o una factura rectificativa. Devolución en el recibo de una caja puede necesitarlo cuando se devuelve dinero de platos o por cortesía por encima de lo que se debe por platos cancelados, y en una factura completa a nombre de un cliente, para cualquier plato o cortesía. Devolver el pago requiere un permiso aparte.",
   "permission.order.custom_item.help":
     "Añade a la venta algo que no está en la carta, con un nombre y un precio escritos en la caja. Quien no tenga este permiso puede pedir a alguien que lo tenga que introduzca su PIN.",
-  "permission.cash.drawer.help":
-    "Abre un cajón de efectivo manualmente desde la caja o Impresoras. Esta apertura registra quién la pidió y quién la autorizó. Para usar Impresoras también necesitas Gestionar dispositivos e impresoras.",
   "permission.adjustment.apply.help":
     "Aplica descuentos a platos o cuentas dentro de los límites del motivo y de la cuenta. Si los superas, pide el PIN a alguien con Aprobar descuentos.",
   "permission.adjustment.approve.help":
@@ -5924,7 +5919,6 @@ export const es: Record<StringKey, string> = {
   "permission.sale.refund": "Dar devoluciones en efectivo",
   "permission.sale.rectify": "Emitir tickets y facturas rectificativos",
   "permission.order.custom_item": "Añadir artículos libres",
-  "permission.cash.drawer": "Abrir cajones",
   "permission.adjustment.apply": "Aplicar descuentos",
   "permission.adjustment.approve": "Aprobar descuentos",
   "permission.report.view": "Ver informes",

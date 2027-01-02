@@ -2440,10 +2440,7 @@ export const en = {
   "drawer_entry.opens_drawer": " · opens the drawer",
   "drawer_entry.reopen": "The drawer changed.",
   "drawer_entry.reused": "This entry was already submitted with different details.",
-  "drawer_entry.permission":
-    "Recording cash in this drawer requires the Open cash drawers permission.",
   "drawer_close.heading": "Close the drawer",
-  "drawer_close.permission": "Closing this drawer requires the Open cash drawers permission.",
   "drawer_close.use_key": "Open the drawer with the key.",
   "drawer_close.key_if_needed": "If the drawer stays shut, use the key.",
   "drawer_close.step_one": "step 1 of 2",
@@ -5601,10 +5598,7 @@ export const es: Record<StringKey, string> = {
   "drawer_entry.opens_drawer": " · abre el cajón",
   "drawer_entry.reopen": "El cajón ha cambiado.",
   "drawer_entry.reused": "Este movimiento ya se envió con otros datos.",
-  "drawer_entry.permission":
-    "Registrar movimientos en este cajón requiere el permiso Abrir cajones.",
   "drawer_close.heading": "Cerrar cajón",
-  "drawer_close.permission": "Cerrar este cajón requiere el permiso Abrir cajones.",
   "drawer_close.use_key": "Abre el cajón con la llave.",
   "drawer_close.key_if_needed": "Si el cajón sigue cerrado, usa la llave.",
   "drawer_close.step_one": "paso 1 de 2",

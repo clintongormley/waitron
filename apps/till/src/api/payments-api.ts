@@ -39,6 +39,7 @@ type ApproverRight =
   | "sale.rectify"
   | "sale.void"
   | "node.manage"
+  | "venue.configure"
   | "order.custom_item";
 /** The party a bill belongs to, at its revision after a void or line edit on the bill; null for a
  * bill with no party. */
@@ -661,15 +662,11 @@ export class PaymentsApi extends KitchenApi {
   printPaymentSlip(orderId: string, paymentId: string): Promise<{ slip: "queued" | "reader" }> {
     return this.#request(`/api/working-orders/${orderId}/payment-slip`, "POST", { paymentId });
   }
-  /** Who may approve a bill refund → `GET /api/refund-authorizers`: the active holders of
-   * `sale.refund`, by id and name. */
   listRefundAuthorizers(options: ReadOptions = {}): Promise<StaffMember[]> {
-    return this.#request<StaffMember[]>(
-      "/api/refund-authorizers",
-      "GET",
-      undefined,
-      options.signal,
-    );
+    return this.listApprovers("sale.refund", options);
+  }
+  serviceDayAuthorizers(options: ReadOptions = {}): Promise<StaffMember[]> {
+    return this.listApprovers("venue.configure", options);
   }
   /** The reasons a cancel, a give-away or a discount can be made under →
    * `GET /api/adjustment-reasons`. */

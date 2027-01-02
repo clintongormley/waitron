@@ -44,8 +44,7 @@ del punt de venda.
 
 **El calaix no s’ha obert** vol dir que la sol·licitud ha caducat abans que es pogués enviar.
 Comprova l’alimentació i la connexió de la impressora i, si encara cal obrir el calaix, fes servir
-**Obre el calaix**. Si t’ho demana, tria algú que pugui autoritzar-ne l’obertura i introdueix el
-seu PIN.
+**Obre el calaix**.
 
 **Disc ple. Waitron no pot funcionar.** tapa el dispositiu del punt de venda, també la pantalla
 del PIN. Segueix **Avisa un responsable** perquè pugui alliberar espai a la [pàgina Estat del
