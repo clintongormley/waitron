@@ -5985,7 +5985,7 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
       "This backup has no active administrator with a password, so nobody could sign in after restoring it. Choose another backup.",
     ],
   ])(
-    "says why a Cloud restore refused with %s cannot work by trying again",
+    "explains what needs to change after Cloud refuses a restore with %s",
     async (code, status, sentence) => {
       const el = await approvedCloudApp({
         restoreFromCloud: vi.fn().mockRejectedValue({ code, params: {}, status }),

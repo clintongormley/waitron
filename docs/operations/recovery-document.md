@@ -47,7 +47,7 @@ takes the key, the dialog shows it with its name. Choose **Download** or **Print
 **Continue**. **Copy** puts just the key on your clipboard.
 
 If nobody saved the recovery pack, sign in to the live Dashboard as an administrator.
-On **Overview**, under **Still to do**, choose **Download a new recovery pack**.
+On **Overview**, under **Still to do**, choose **Generate recovery pack**.
 The download starts when the box confirms the new key. In **Backups**, you still
 need to choose **Download** or **Print** to see **Continue**.
 

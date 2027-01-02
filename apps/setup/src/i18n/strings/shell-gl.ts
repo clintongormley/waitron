@@ -128,7 +128,7 @@ export const shellGl: Record<keyof typeof shellEn, string> = {
   "shell.restore.manifest_unsupported":
     "Esta versión de Waitron non pode restaurar copias de seguridade neste formato. Escolle outra copia.",
   "shell.restore.other_version":
-    "Esta versión de Waitron non pode restaurar este ficheiro de copia de seguridade. Instala neste servidor a última versión de Waitron ou escolle outra copia.",
+    "Esta versión de Waitron non pode restaurar este ficheiro de copia de seguridade. Instala neste servidor a última versión de Waitron e téntao de novo ou escolle outra copia.",
   "shell.bucket.no_answer":
     "Este servidor non confirmou que restaurase esta copia de seguridade. Téntao de novo. Se aínda hai unha restauración anterior gardada neste servidor, executarase a próxima vez que arranque o servidor.",
   "shell.bucket.refused_code":
@@ -136,7 +136,7 @@ export const shellGl: Record<keyof typeof shellEn, string> = {
   "shell.bucket.unopenable":
     "Non se puido abrir esta copia en directo porque está danada ou porque esta non é a súa chave mestra. Comproba a chave mestra e téntao de novo.",
   "shell.bucket.other_version":
-    "Esta versión de Waitron non pode restaurar a copia desta localización das copias de seguridade. Instala neste servidor a última versión de Waitron ou escolle outra copia.",
+    "Esta versión de Waitron non pode restaurar a copia desta localización das copias de seguridade. Instala neste servidor a última versión de Waitron e téntao de novo ou escolle outra copia.",
   "shell.remote.copy_changed":
     "Esta copia de seguridade cambiou despois da revisión, polo que non se restaurou nada. Volve revisar os datos da copia antes de restaurala.",
   "shell.bucket.key_or_access":
@@ -166,7 +166,7 @@ export const shellGl: Record<keyof typeof shellEn, string> = {
   "shell.bucket.request_invalid":
     "Este servidor non aceptou estes datos. Compróbaos e téntao de novo.",
   "shell.cloud.other_version":
-    "Esta versión de Waitron non pode restaurar esta copia de seguridade de Waitron Cloud. Instala neste servidor a última versión de Waitron ou escolle outra copia.",
+    "Esta versión de Waitron non pode restaurar esta copia de seguridade de Waitron Cloud. Instala neste servidor a última versión de Waitron e téntao de novo ou escolle outra copia.",
   "shell.cloud.unopenable":
     "Non se puido abrir esta copia de seguridade porque está danada ou porque a chave que Waitron Cloud garda para ela é incorrecta. Escolle outra copia.",
   "shell.cloud.environment_mismatch":

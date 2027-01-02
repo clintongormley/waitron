@@ -597,7 +597,7 @@ export const startCa: Record<keyof typeof startEn, string> = {
   "connect.refusal.join_full_listed":
     "Ja hi ha {max} servidors més que demanen incorporar-se al servidor principal i s’ha arribat al límit. Respon a les sol·licituds o descarta-les a la pàgina Servidors del servidor principal i torna-ho a provar.",
   "connect.refusal.join_full_recent":
-    "El servidor principal ha rebut {max} sol·licituds d’incorporació en els últims {minutes} minuts i ha arribat al límit. També compten les sol·licituds que ja han acabat. Torna-ho a provar a partir de {retryAt}.",
+    "El servidor principal ha rebut {max} sol·licituds d’incorporació en els últims {minutes} minuts i ha arribat al límit. També compten les sol·licituds que ja han acabat. Torna-ho a provar a partir del {retryAt}.",
   "connect.refusal.join_waiting":
     "Aquest servidor ja ha sol·licitat la incorporació o encara està tancant l’última sol·licitud. Prem «Torna a començar» per acabar-la i iniciar-ne una de nova.",
   "connect.refusal.join_approving":

@@ -2016,7 +2016,7 @@ it.each([
       await vi.waitFor(() => expect(Reflect.get(el, "busy")).toBe(false));
     }
     await vi.waitFor(() =>
-      expect(actions(el)).toContain(t("handover.emergency.copy_unchecked_only")),
+      expect(actions(el)).toBe("This copy didn't pass its checks, so this box can't use it."),
     );
     expect(heading(el)).toBe(t("handover.emergency.ready_heading"));
     expect(q(el, "[data-test=use-backup-file]")).toBeNull();

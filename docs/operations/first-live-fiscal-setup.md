@@ -60,11 +60,11 @@ for printing, or **Copy** to copy the key. After you use one of these controls, 
 
 If the box finishes setup but the reply with the pack never reaches this page, keep the page
 open while the box restarts. When **Recovery pack** asks for your password, enter the password
-for the administrator account you just created. Choose **Make recovery pack** to create a new
+for the administrator account you just created. Choose **Generate recovery pack** to create a new
 master key and save its pack.
 
 If nobody saved the recovery pack, sign in to the live Dashboard as an administrator.
-On **Overview**, under **Still to do**, choose **Download a new recovery pack**.
+On **Overview**, under **Still to do**, choose **Generate recovery pack**.
 The download starts when the box confirms the new key. In **Backups**, you still
 need to choose **Download** or **Print** to see **Continue**.
 

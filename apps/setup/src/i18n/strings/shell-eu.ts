@@ -99,7 +99,7 @@ export const shellEu: Record<keyof typeof shellEn, string> = {
   "shell.adopt.setting_missing":
     "Zerbitzari honek ez du bat egin, zerbitzari nagusiaren ordezko izateko behar duen {variable} ezarpena falta zaiolako. Gehitu ezarpena, berrabiarazi zerbitzari hau eta egin bat berriro.",
   "shell.adopt.setting_unusable":
-    "Zerbitzari honek ez du bat egin, ezin izan delako berrabiarazi {variable} ezarpenaren uneko balioarekin. Zuzendu ezarpena, berrabiarazi zerbitzari hau eta egin bat berriro.",
+    "Zerbitzari honek ez du bat egin, ezin izango litzatekeelako berrabiarazi {variable} ezarpenaren uneko balioarekin. Zuzendu ezarpena, berrabiarazi zerbitzari hau eta egin bat berriro.",
   "shell.adopt.unreleased_build":
     "Zerbitzari honek ez du bat egin, argitaratu gabeko Waitron bertsio bat duelako eta zerbitzari nagusiak benetako salmentak erregistratzen dituelako. Instalatu hemen argitaratutako Waitron bertsio bat eta egin bat berriro.",
   "shell.adopt.environment_mismatch":
@@ -129,7 +129,7 @@ export const shellEu: Record<keyof typeof shellEn, string> = {
   "shell.restore.manifest_unsupported":
     "Waitron bertsio honek ezin du formatu honetako segurtasun-kopiarik leheneratu. Aukeratu beste segurtasun-kopia bat.",
   "shell.restore.other_version":
-    "Waitron bertsio honek ezin du fitxategi honetako segurtasun-kopia leheneratu. Instalatu Waitronen azken bertsioa zerbitzari honetan edo aukeratu beste segurtasun-kopia bat.",
+    "Waitron bertsio honek ezin du fitxategi honetako segurtasun-kopia leheneratu. Instalatu Waitronen azken bertsioa zerbitzari honetan eta saiatu berriro, edo aukeratu beste segurtasun-kopia bat.",
   "shell.bucket.no_answer":
     "Zerbitzari honek ez du berretsi segurtasun-kopia hau leheneratu duenik. Saiatu berriro. Aurreko leheneratze bat oraindik gordeta badago, zerbitzaria abiarazten den hurrengoan egingo da.",
   "shell.bucket.refused_code":
@@ -137,7 +137,7 @@ export const shellEu: Record<keyof typeof shellEn, string> = {
   "shell.bucket.unopenable":
     "Ezin izan da zuzeneko segurtasun-kopia hau ireki. Hondatuta dago edo hau ez da haren gako nagusia. Egiaztatu gako nagusia eta saiatu berriro.",
   "shell.bucket.other_version":
-    "Waitron bertsio honek ezin du kokapen honetako segurtasun-kopia leheneratu. Instalatu Waitronen azken bertsioa zerbitzari honetan edo aukeratu beste segurtasun-kopia bat.",
+    "Waitron bertsio honek ezin du kokapen honetako segurtasun-kopia leheneratu. Instalatu Waitronen azken bertsioa zerbitzari honetan eta saiatu berriro, edo aukeratu beste segurtasun-kopia bat.",
   "shell.remote.copy_changed":
     "Segurtasun-kopia hau berrikusi ondoren aldatu da eta ez da ezer leheneratu. Egiaztatu berriro segurtasun-kopia honen xehetasunak leheneratu aurretik.",
   "shell.bucket.key_or_access":
@@ -167,7 +167,7 @@ export const shellEu: Record<keyof typeof shellEn, string> = {
   "shell.bucket.request_invalid":
     "Zerbitzari honek ez ditu datu hauek onartu. Egiaztatu datuak eta saiatu berriro.",
   "shell.cloud.other_version":
-    "Waitron bertsio honek ezin du Waitron Cloudeko segurtasun-kopia hau leheneratu. Instalatu Waitronen azken bertsioa zerbitzari honetan edo aukeratu beste segurtasun-kopia bat.",
+    "Waitron bertsio honek ezin du Waitron Cloudeko segurtasun-kopia hau leheneratu. Instalatu Waitronen azken bertsioa zerbitzari honetan eta saiatu berriro, edo aukeratu beste segurtasun-kopia bat.",
   "shell.cloud.unopenable":
     "Ezin izan da segurtasun-kopia hau ireki. Hondatuta dago edo Waitron Cloudek gordeta duen gakoa okerra da. Aukeratu beste segurtasun-kopia bat.",
   "shell.cloud.environment_mismatch":

@@ -582,7 +582,7 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
   "shell.adopt.setting_missing":
     "Aquest servidor no s’ha incorporat perquè falta el paràmetre {variable}, necessari per fer de servidor de reserva d’aquest servidor principal. Afegeix el paràmetre, reinicia aquest servidor i torna a iniciar la incorporació.",
   "shell.adopt.setting_unusable":
-    "Aquest servidor no s’ha incorporat perquè no s’ha pogut reiniciar amb el valor actual de {variable}. Corregeix aquest valor, reinicia el servidor i torna a iniciar la incorporació.",
+    "Aquest servidor no s’ha incorporat perquè no es podria reiniciar amb el valor actual de {variable}. Corregeix aquest valor, reinicia el servidor i torna a iniciar la incorporació.",
   "shell.adopt.unreleased_build":
     "Aquest servidor no s’ha incorporat perquè utilitza una versió no publicada de Waitron i el servidor principal registra vendes reals. Instal·la una versió publicada de Waitron en aquest servidor i torna a iniciar la incorporació.",
   "shell.adopt.environment_mismatch":
@@ -614,7 +614,7 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
   "shell.restore.manifest_unsupported":
     "Aquesta versió de Waitron no pot restaurar còpies de seguretat en aquest format. Tria una altra còpia.",
   "shell.restore.other_version":
-    "Aquesta versió de Waitron no pot restaurar aquest fitxer de còpia de seguretat. Instal·la l’última versió de Waitron en aquest servidor o tria una altra còpia.",
+    "Aquesta versió de Waitron no pot restaurar aquest fitxer de còpia de seguretat. Instal·la l’última versió de Waitron en aquest servidor i torna-ho a provar, o tria una altra còpia.",
 
   "shell.bucket.no_answer":
     "Aquest servidor no ha confirmat que hagi restaurat aquesta còpia de seguretat. Torna-ho a provar. Si encara hi ha una restauració anterior desada al servidor, s’executarà la pròxima vegada que s’iniciï.",
@@ -623,7 +623,7 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
   "shell.bucket.unopenable":
     "No s’ha pogut obrir la còpia en directe perquè està malmesa o la clau mestra no és la correcta. Comprova la clau mestra i torna-ho a provar.",
   "shell.bucket.other_version":
-    "Aquesta versió de Waitron no pot restaurar la còpia de seguretat d’aquesta ubicació. Instal·la l’última versió de Waitron en aquest servidor o tria una altra còpia.",
+    "Aquesta versió de Waitron no pot restaurar la còpia de seguretat d’aquesta ubicació. Instal·la l’última versió de Waitron en aquest servidor i torna-ho a provar, o tria una altra còpia.",
   "shell.remote.copy_changed":
     "Aquesta còpia de seguretat ha canviat després de la revisió i no s’ha restaurat res. Torna a comprovar les dades de la còpia abans de restaurar-la.",
   "shell.bucket.key_or_access":
@@ -654,7 +654,7 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
     "Aquest servidor no ha acceptat aquestes dades. Comprova-les i torna-ho a provar.",
 
   "shell.cloud.other_version":
-    "Aquesta versió de Waitron no pot restaurar aquesta còpia de seguretat de Waitron Cloud. Instal·la l’última versió de Waitron en aquest servidor o tria una altra còpia.",
+    "Aquesta versió de Waitron no pot restaurar aquesta còpia de seguretat de Waitron Cloud. Instal·la l’última versió de Waitron en aquest servidor i torna-ho a provar, o tria una altra còpia.",
   "shell.cloud.unopenable":
     "No s’ha pogut obrir aquesta còpia de seguretat perquè està malmesa o la clau que en conserva Waitron Cloud és incorrecta. Tria una altra còpia.",
   "shell.cloud.environment_mismatch":
@@ -816,7 +816,7 @@ export const shellValencia = {
   "shell.adopt.setting_missing":
     "Este servidor no s’ha incorporat perquè falta el paràmetre {variable}, necessari per a fer de servidor de reserva d’este servidor principal. Afig el paràmetre, reinicia este servidor i torna a iniciar la incorporació.",
   "shell.adopt.setting_unusable":
-    "Este servidor no s’ha incorporat perquè no s’ha pogut reiniciar amb el valor actual de {variable}. Corregix este valor, reinicia el servidor i torna a iniciar la incorporació.",
+    "Este servidor no s’ha incorporat perquè no es podria reiniciar amb el valor actual de {variable}. Corregix este valor, reinicia el servidor i torna a iniciar la incorporació.",
   "shell.adopt.unreleased_build":
     "Este servidor no s’ha incorporat perquè utilitza una versió no publicada de Waitron i el servidor principal registra vendes reals. Instal·la una versió publicada de Waitron en este servidor i torna a iniciar la incorporació.",
   "shell.adopt.environment_mismatch":
@@ -844,7 +844,7 @@ export const shellValencia = {
   "shell.restore.manifest_unsupported":
     "Esta versió de Waitron no pot restaurar còpies de seguretat en este format. Tria una altra còpia.",
   "shell.restore.other_version":
-    "Esta versió de Waitron no pot restaurar este fitxer de còpia de seguretat. Instal·la l’última versió de Waitron en este servidor o tria una altra còpia.",
+    "Esta versió de Waitron no pot restaurar este fitxer de còpia de seguretat. Instal·la l’última versió de Waitron en este servidor i torna-ho a provar, o tria una altra còpia.",
   "shell.bucket.no_answer":
     "Este servidor no ha confirmat que haja restaurat esta còpia de seguretat. Torna-ho a provar. Si encara hi ha una restauració anterior guardada al servidor, s’executarà la pròxima vegada que s’inicie.",
   "shell.bucket.refused_code":
@@ -852,7 +852,7 @@ export const shellValencia = {
   "shell.bucket.unopenable":
     "No s’ha pogut obrir la còpia en directe perquè està danyada o la clau mestra no és la correcta. Comprova la clau mestra i torna-ho a provar.",
   "shell.bucket.other_version":
-    "Esta versió de Waitron no pot restaurar la còpia de seguretat d’esta ubicació. Instal·la l’última versió de Waitron en este servidor o tria una altra còpia.",
+    "Esta versió de Waitron no pot restaurar la còpia de seguretat d’esta ubicació. Instal·la l’última versió de Waitron en este servidor i torna-ho a provar, o tria una altra còpia.",
   "shell.remote.copy_changed":
     "Esta còpia de seguretat ha canviat després de la revisió i no s’ha restaurat res. Torna a comprovar les dades de la còpia abans de restaurar-la.",
   "shell.bucket.key_or_access":
@@ -878,7 +878,7 @@ export const shellValencia = {
   "shell.bucket.request_invalid":
     "Este servidor no ha acceptat estes dades. Comprova-les i torna-ho a provar.",
   "shell.cloud.other_version":
-    "Esta versió de Waitron no pot restaurar esta còpia de seguretat de Waitron Cloud. Instal·la l’última versió de Waitron en este servidor o tria una altra còpia.",
+    "Esta versió de Waitron no pot restaurar esta còpia de seguretat de Waitron Cloud. Instal·la l’última versió de Waitron en este servidor i torna-ho a provar, o tria una altra còpia.",
   "shell.cloud.unopenable":
     "No s’ha pogut obrir esta còpia de seguretat perquè està danyada o la clau que en conserva Waitron Cloud és incorrecta. Tria una altra còpia.",
   "shell.cloud.environment_mismatch":

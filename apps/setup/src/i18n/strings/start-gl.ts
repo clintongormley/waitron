@@ -140,7 +140,7 @@ export const startGl: Record<keyof typeof startEn, string> = {
   "connect.refusal.join_full_listed":
     "Xa hai outros {max} servidores que solicitan incorporarse ao servidor principal, o máximo permitido. Responde ás solicitudes ou descártaas na páxina Servidores do servidor principal e téntao de novo.",
   "connect.refusal.join_full_recent":
-    "O servidor principal recibiu {max} solicitudes de incorporación nos últimos {minutes} minutos, o máximo permitido. Tamén contan as solicitudes que xa remataron. Téntao de novo despois das {retryAt}.",
+    "O servidor principal recibiu {max} solicitudes de incorporación nos últimos {minutes} minutos, o máximo permitido. Tamén contan as solicitudes que xa remataron. Téntao de novo despois do {retryAt}.",
   "connect.refusal.join_waiting":
     "Este servidor xa solicitou a incorporación ou aínda está a rematar a solicitude anterior. Preme «Comeza de novo» para rematala e iniciar outra.",
   "connect.refusal.join_approving":

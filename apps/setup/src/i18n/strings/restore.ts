@@ -385,7 +385,7 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "restore.preview_node": "Servidor",
   "restore.facts.may_be_missing": "Hi poden faltar vendes i canvis recents.",
   "restore.facts.missing":
-    "Aquesta còpia de seguretat no inclou les vendes ni els canvis posteriors a {time}.",
+    "Aquesta còpia de seguretat no inclou les vendes ni els canvis posteriors al {time}.",
   "restore.facts.keep":
     "Potser l’AEAT tampoc no té aquestes vendes. Conserva els tiquets en paper i els diners del calaix.",
   "restore.facts.date_unknown": "Desconeguda",
@@ -594,7 +594,7 @@ export const restoreValencia = {
   "restore.allocation_invalid":
     "Este servidor no ha pogut generar la nova numeració de les factures i no s’ha restaurat res. Torna-ho a provar.",
   "restore.facts.missing":
-    "Esta còpia de seguretat no inclou les vendes ni els canvis posteriors a {time}.",
+    "Esta còpia de seguretat no inclou les vendes ni els canvis posteriors al {time}.",
   "restore.review.live_newer":
     "La còpia en directe s’ha actualitzat després de generar este fitxer de còpia de seguretat.",
   "restore.cannot.reason":
