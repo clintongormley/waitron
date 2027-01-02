@@ -17,6 +17,7 @@ import { endDeviceSessions, endSession, loginWithPin } from "@waitron/identity";
 import {
   CAPABILITY_FLAGS,
   emptyPrinterLists,
+  releaseDevicePrinters,
   resolveDevicePrinterId,
   selectDevicePrinter,
   setProfilePrinterLists,
@@ -433,7 +434,11 @@ describe("a device's equipment as it joins, switches profile and is revoked", ()
       receiptPrinterDefaultId: handheld,
     });
     await readerList(profile, [listed], listed);
-    await inTx((tx) => releaseDeviceReader(tx, a));
+    await inTx(async (tx) => {
+      await releaseDeviceReader(tx, a);
+      await releaseDevicePrinters(tx, a);
+    });
+    expect(await printerHoldersOf([handheld])).toEqual({});
     // Choices the profile does not list, as a device chosen before its lists named them keeps.
     await suite.db.update(devices).set({ paymentSlipPrinterId: bar }).where(eq(devices.id, a));
     await suite.db.update(devices).set({ cardReaderId: unlisted }).where(eq(devices.id, a));

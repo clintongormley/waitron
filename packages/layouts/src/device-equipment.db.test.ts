@@ -942,6 +942,32 @@ describe("which printer each of a device's roles resolves to", () => {
       expect(await resolve(a, "receipt")).toBeNull();
     });
 
+    it("leaves a named pick with its holder even when only one other phone follows the default", async () => {
+      await inTx((tx) => setProfilePrinterLists(tx, profile, lists({ receiptPrinterIds: [p1] })));
+      await choose(b, "receipt", { id: p1 });
+      await save(profile, p1, f1);
+      expect(await holders()).toEqual([[p1, b]]);
+      expect(await resolve(a, "receipt")).toBeNull();
+    });
+
+    it("counts a slip-only follower and leaves an unchanged free default alone", async () => {
+      await save(profile, f1, p1);
+      await suite.db.update(devices).set({ active: false }).where(eq(devices.id, b));
+      await save(profile, f1, p1);
+      expect(await holders()).toEqual([]);
+      const next = await seedPrinter("New slip printer", { portable: true });
+      await save(profile, f1, next);
+      expect(await resolve(a, "payment_slip")).toBe(next);
+    });
+
+    it("gives a changed default to the only follower when the other phone has its own choice", async () => {
+      await save(profile, f1);
+      await choose(b, "receipt", { id: f2 });
+      await save(profile, p1, f1);
+      expect(await resolve(a, "receipt")).toBe(p1);
+      expect(await resolve(b, "receipt")).toBe(f2);
+    });
+
     it("never takes a new default from a phone on another profile", async () => {
       const other = await otherPhone();
       await save(other.profileId, p1);
