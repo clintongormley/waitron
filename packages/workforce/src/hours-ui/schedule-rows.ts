@@ -3,6 +3,7 @@ import "@waitron/ui/src/components/wt-button.js";
 import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import { addDay, calendarDateKey, keepTimesTogether } from "@waitron/shared";
 import { css, html, nothing } from "lit";
+import { repeat } from "lit/directives/repeat.js";
 import type { ShiftWork } from "../contract-hours.js";
 import type { PersonAbsenceRow, PersonSwapRow } from "../schedule-reads.js";
 import type { ShiftTiming } from "../shift-swaps.js";
@@ -152,7 +153,9 @@ export function swapRows(
   const shown = shownSwaps(swaps);
   if (shown.length === 0) return empty(hoursText(locale, "schedule.swaps_empty"));
   return html`<ul>
-    ${shown.map(
+    ${repeat(
+      shown,
+      (swap) => swap.id,
       (swap) =>
         html`<li class="swap" data-swap=${swap.id} data-test=${`swap-${swap.id}`}>
           <div>

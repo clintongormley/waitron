@@ -3,7 +3,7 @@ import { cleanup, host } from "@waitron/ui/src/test-helpers.js";
 import { expectNoA11yViolations, mountThemed } from "@waitron/ui/src/a11y-helpers.js";
 import { LitElement, html } from "lit";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { cdp } from "vitest/browser";
+import { cdp, userEvent } from "vitest/browser";
 import {
   absenceChecks,
   absenceRows,
@@ -216,6 +216,20 @@ describe("the swaps", () => {
     expect(buttons.map((button) => button.closest("li")!.dataset.swap)).toEqual(["swap"]);
     expect(buttons[0]!.textContent!.trim()).toBe("Accept");
     buttons[0]!.click();
+    expect(taken).toHaveBeenCalledExactlyOnceWith("swap");
+  });
+
+  it("keep the focused Accept on its own offer when a newer one arrives above it", async () => {
+    const taken = vi.fn();
+    const rowsFor = (...swaps: Swap[]) => swapRows(swaps, "en-GB", { ...accept, accept: taken });
+    const rows = await draw(rowsFor(swap));
+    rows.items()[0]!.querySelector("wt-button")!.focus();
+    const fixture = rows.root.host as ScheduleRowsFixture;
+    fixture.rows = rowsFor({ ...swap, id: "newer" }, swap);
+    await fixture.updateComplete;
+    expect(rows.items().map((row) => row.dataset.swap)).toEqual(["newer", "swap"]);
+    expect(rows.root.activeElement?.closest("li")?.dataset.swap).toBe("swap");
+    await userEvent.keyboard("{Enter}");
     expect(taken).toHaveBeenCalledExactlyOnceWith("swap");
   });
 
