@@ -67,6 +67,7 @@ async function mount(
         if (path === "/management-api/bookings") return { id: "created-one" } as T;
         return undefined as T;
       }
+      if (path.endsWith("/pauses")) return [] as T;
       if (path.includes("bookings")) {
         if (++reads > 1 && options.refreshFails) throw { code: "connection.failed" };
         return (options.bookings ?? [
@@ -194,6 +195,22 @@ it.each([
   expect(input(form, name).value).toBe(value);
 });
 
+it("asks before closing on a changed email and allergies, and gives back the saved ones", async () => {
+  const { screen } = await mount();
+  const form = await open(screen);
+  const guest = form.shadowRoot!.querySelector("booking-guest-fields")!;
+  const saved = guest.value;
+  const detail: typeof saved = { ...saved, email: "ana@example.com", allergens: ["milk"] };
+  guest.dispatchEvent(new CustomEvent("guest-fields-change", { detail }));
+  await form.updateComplete;
+  expect(guest.value).toEqual(detail);
+  expect(unload()).toBe(true);
+  const closing = dialog(form).requestClose("escape");
+  await choose("discard");
+  expect(await closing).toBe(true);
+  expect(guest.value).toEqual(saved);
+});
+
 it("compares table selection and restores no table after discard", async () => {
   const { screen } = await mount();
   const form = await open(screen);
@@ -276,6 +293,9 @@ it.each([false, true])("commits accepted %s writes before a refused list refresh
             contactName: "Ortega",
             contactPhone: null,
             notes: null,
+            email: null,
+            language: null,
+            allergens: null,
           },
     },
   ]);

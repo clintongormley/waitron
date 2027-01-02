@@ -7,11 +7,12 @@ import {
 import { html, nothing } from "lit";
 import { BookingActions } from "./booking-actions.js";
 import "./booking-facts.js";
+import { tablesInNumberOrder } from "./booking-form.js";
 import { paymentLines } from "./booking-payment-row.js";
 import { bookingHref } from "./bookings-address.js";
 import type { AddressLookup, Booking, BookingApi, DashboardTable } from "./client.js";
 import { bookingStatusName, guestsText, t } from "./strings.js";
-import { watchTables } from "./watch-tables.js";
+import { watchRead } from "./watch-read.js";
 
 /** Bookings on a page that is not Bookings: the same ⋮ and windows, and a past booking's facts. */
 export function customerBookingsView(
@@ -47,11 +48,18 @@ export function customerBookingsView(
     () => undefined,
   );
   const showTables = (value: DashboardTable[]) => {
-    tables = value;
+    tables = tablesInNumberOrder(value);
     actions.tablesRead();
     element.requestUpdate();
   };
-  const loadTables = () => watchTables(queries, () => api, showTables);
+  const loadTables = () =>
+    watchRead(
+      queries,
+      "tables",
+      () => api,
+      (from) => from.listTables(),
+      showTables,
+    );
   const tableFailure = () => (actions.noTableIn !== null ? queries.failure("tables") : undefined);
   let watching = false;
   element.addController({
@@ -74,7 +82,9 @@ export function customerBookingsView(
       status === "booked" ? bookingHref(businessDay ?? bookingDate, id) : undefined,
     async open(id) {
       const mine = ++opening;
-      const booking = host.bookings().find((row) => row.id === id) ?? (await api.readBooking(id));
+      const row = host.bookings().find((each) => each.id === id);
+      // The page's rows can lack the guest's email, language and allergies, which the window edits.
+      const booking = row && row.status !== "booked" ? row : await api.readBooking(id);
       if (mine !== opening) return;
       if (booking.status === "booked") actions.openForm(booking);
       else showFacts(booking);

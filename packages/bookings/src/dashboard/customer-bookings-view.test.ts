@@ -281,13 +281,34 @@ describe("a booking on another page", () => {
 });
 
 describe("opening a booking by its id", () => {
-  it("opens the booking window of one still booked, from the row it stands on", async () => {
-    const { el, view, request, form } = await results([BO]);
+  it("shows a found booking's saved email, language and allergies", async () => {
+    const guest = { email: "bo@example.com", language: "es", allergens: ["milk", "nuts"] };
+    const { el, view, form } = await results([BO], {
+      "GET /management-api/bookings/bk-bo": { ...BO, ...guest },
+    });
     await view.open("bk-bo");
     await el.updateComplete;
-    expect(form()).toMatchObject({ open: true, booking: BO });
+    expect(form().shadowRoot!.querySelector("booking-guest-fields")!.value).toEqual(guest);
+  });
+
+  it("opens nothing when a found booking cannot be read in full", async () => {
+    const { el, view, form } = await results([BO]);
+    await expect(view.open("bk-bo")).rejects.toMatchObject({ code: "booking.not_found" });
+    await el.updateComplete;
+    expect(form().open).toBe(false);
+  });
+
+  it("opens the booking window of one still booked, as the box holds it now", async () => {
+    const now = { ...BO, contactName: "Bo Chen" };
+    const { el, view, request, form } = await results([BO], {
+      "GET /management-api/bookings/bk-bo": now,
+    });
+    await view.open("bk-bo");
+    await el.updateComplete;
+    expect(form()).toMatchObject({ open: true, booking: now });
     expect(request.mock.calls.map(([path]) => path)).toEqual([
       "/management-api/tables",
+      "/management-api/bookings/bk-bo",
       "/management-api/bookings/preview",
     ]);
     form().dispatchEvent(new CustomEvent("wt-close"));
@@ -379,6 +400,7 @@ describe("opening a booking by its id", () => {
   it("closes what it opened, and opens nothing for an answer that comes after", async () => {
     let answer!: (booking: DashboardCustomerBooking) => void;
     const { el, view, form, factsOpen } = await results([BO], {
+      "GET /management-api/bookings/bk-bo": BO,
       "GET /management-api/bookings/bk-past": () => new Promise((resolve) => (answer = resolve)),
     });
     const late = view.open("bk-past");

@@ -49,6 +49,7 @@ const BOOKINGS: Booking[] = [
 
 function stubApi(overrides: Partial<BookingApi> = {}): BookingApi {
   return {
+    listPauses: async () => [],
     listTables: vi.fn().mockResolvedValue(TABLES),
     listBookings: vi.fn().mockResolvedValue(BOOKINGS),
     createBooking: vi.fn().mockResolvedValue({ id: "bk-new" }),
@@ -499,8 +500,8 @@ describe("bookings-screen", () => {
     expect(table).not.toBeNull();
     const rows = table!.shadowRoot!;
     expect(
-      [...rows.querySelectorAll("thead th")].slice(0, 5).map((th) => th.textContent!.trim()),
-    ).toEqual(["Time", "Name", "Guests", "Table", "Status"]);
+      [...rows.querySelectorAll("thead th")].slice(0, 6).map((th) => th.textContent!.trim()),
+    ).toEqual(["Time", "Name", "Guests", "Table", "Booked by", "Status"]);
     await userEvent.click(rows.querySelector('a[aria-label="Edit: Taylor"]')!);
     await expect.poll(() => form(el)?.open).toBe(true);
   });
@@ -534,7 +535,7 @@ describe("bookings-screen", () => {
     const detail = bookingRows(el).querySelector('[part="phone-row-detail"]')!.textContent!;
     expect.soft(detail).toContain("Pushchair");
     expect.soft(detail).not.toContain("20:00");
-    expect(detail).not.toContain("·");
+    expect(detail.match(/·/g)).toHaveLength(1);
   });
 
   it.each(["en-GB", "es-ES"])(
@@ -1962,6 +1963,10 @@ it.each([
   "settings.venue",
   "day_cutover_changes",
   "taxpayer",
+  "settings.online_booking",
+  "booking_profiles",
+  "booking_paint_days",
+  "booking_paint_blocks",
 ])("regroups the open diary when %s changes", async (type) => {
   setLocale("en-GB");
   const liveData = new LiveData();
@@ -3117,11 +3122,27 @@ describe("Bookings by table", () => {
     expect(waiting!.closest(".row")!.textContent).toContain("No table");
     expect(placed!.closest(".row")!.textContent).toContain("Window");
     expect(placed!.innerText).toContain("Morgan");
-    expect(placed!.innerText).toContain("4 guests · Requested");
+    expect(placed!.innerText).toContain("Requested · 4 guests");
+    expect(placed!.innerText).not.toContain("4 guests ·");
     expect(placed!.querySelector("[aria-label]")!.ariaLabel).toContain("Requested");
     expect(timeline()!.querySelector(".block :is(button, wt-row-actions)")).toBeNull();
     timeline()!.querySelector("wt-segmented-control")!.shadowRoot!.querySelector("button")!.click();
     await expect.poll(() => timeline()?.textContent).toContain("Dinner · 1 booking has no table");
+  });
+
+  it("puts Requested before the clash on a request, and a seated booking's status last", async () => {
+    const tables = [{ id: "a", name: "Window" }];
+    const { timeline } = await show("/bookings/view/tables", {
+      ...day,
+      bookings: [
+        { ...guest, tables, status: "requested" },
+        { ...guest, id: "seated", tables, status: "seated" },
+      ],
+    });
+    await expect.poll(() => timeline()?.querySelectorAll(".block")).toHaveLength(2);
+    const text = [...timeline()!.querySelectorAll<HTMLElement>(".block")].map((b) => b.innerText);
+    expect(text.join("\n")).toContain("Requested · Window is booked twice · 4 guests");
+    expect(text.join("\n")).toContain("Window is booked twice · 4 guests · Seated");
   });
 
   it("draws a request on two joined tables over the half-hour lines", async () => {

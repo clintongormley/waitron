@@ -2,11 +2,18 @@ import { ref } from "lit/directives/ref.js";
 import { live } from "lit/directives/live.js";
 import { serviceRooms } from "./booking-timeline.js";
 import "@waitron/ui/src/components/wt-segmented-control.js";
-import { bookingEmailLine, bookingPlaces, bookingTimeText } from "./booking-row.js";
+import {
+  allergyText,
+  bookedBy,
+  bookingEmailLine,
+  bookingName,
+  bookingPlaces,
+  bookingTimeText,
+} from "./booking-row.js";
 import { bookingDayGroups } from "./booking-day-groups.js";
 import { keepsTables } from "./booking-tables-field.js";
 import { QUERY_DEPENDENCIES } from "./live-queries.js";
-import { watchTables } from "./watch-tables.js";
+import { watchRead } from "./watch-read.js";
 import {
   subscribeLocale,
   QueryController,
@@ -59,6 +66,7 @@ import { paymentLineStyles, waitingForDrawer } from "@waitron/ui/src/booking-pay
 import { bookingsScreenStyles } from "./bookings-screen-styles.js";
 import { today } from "./date-utils.js";
 import { BookingActions, canComplete, onBookingDay } from "./booking-actions.js";
+import { BookingPause } from "./booking-pause.js";
 import { paymentLines } from "./booking-payment-row.js";
 import { tablesInNumberOrder } from "./booking-form.js";
 import type { Booking, BookingApi, TablesDay, DashboardTable } from "./client.js";
@@ -125,6 +133,7 @@ export class BookingsScreen extends LitElement {
   readonly #history = new DialogEntryHistory(this.#url, "booking");
   readonly #listRefusal = new ListRefusalActions(this, ".list", () => {
     this.linkRefusal = null;
+    this.#pause.clearRefusal();
     this.#actions.clearRefusal();
   });
   readonly #layout = new PhoneRowLayout(this, (focused) =>
@@ -142,8 +151,14 @@ export class BookingsScreen extends LitElement {
     formClosed: (id) => this.#formClosed(id),
     clearRefusal: () => {
       this.linkRefusal = null;
+      this.#pause.clearRefusal();
     },
     focusLost: () => this.#focusHeading({ preventScroll: true }),
+  });
+  readonly #pause: BookingPause = new BookingPause(this, {
+    api: () => this.api,
+    starting: () => this.#listRefusal.clear(),
+    focusLost: () => this.#focusHeading(),
   });
 
   override connectedCallback(): void {
@@ -170,11 +185,13 @@ export class BookingsScreen extends LitElement {
   }
 
   #watchTables(): Promise<void> {
-    return watchTables(
+    return watchRead(
       this.#queries,
+      "tables",
       () => this.api,
+      (api) => api.listTables(),
       (tables) => {
-        this.tables = tables;
+        this.tables = tablesInNumberOrder(tables);
         this.#actions.tablesRead();
       },
     );
@@ -363,22 +380,26 @@ export class BookingsScreen extends LitElement {
     `;
   }
 
-  #dayList(bookings: Booking[], title: string): TemplateResult {
+  #dayList(bookings: Booking[], title: string, sitting: boolean): TemplateResult {
     const showMissing = this.tables.length > 0 || !!this.#queries.failure("tables");
     const note = (b: Booking) =>
       b.notes ? html`<span part="booking-note">${b.notes}</span>` : nothing;
+    const allergies = (b: Booking) => {
+      const text = allergyText(b);
+      return text ? html`<span part="booking-allergies">${text}</span>` : nothing;
+    };
+    const time: DataTableColumn<Booking> = {
+      key: "time",
+      label: t("booking.time"),
+      cell: (b) => html`<span data-test="row-time">${bookingTimeText(b, true)}</span>`,
+    };
     const columns: DataTableColumn<Booking>[] = [
-      {
-        key: "time",
-        label: t("booking.time"),
-        cell: (b) => html`<span data-test="row-time">${bookingTimeText(b, true)}</span>`,
-      },
+      ...(sitting ? [] : [time]),
       {
         key: "name",
         label: t("booking.contact_name"),
         cell: (b) =>
-          html`<strong data-test="row-name">${b.contactName}</strong
-            >${note(b)}${bookingEmailLine(b)}${paymentLines(b, this.invoicePreviewHref).map((line) => html`<div part="payment">${line}</div>`)}`,
+          html`${bookingName(b)}${allergies(b)}${note(b)}${bookingEmailLine(b)}${paymentLines(b, this.invoicePreviewHref).map((line) => html`<div part="payment">${line}</div>`)}`,
       },
       {
         key: "guests",
@@ -405,6 +426,11 @@ export class BookingsScreen extends LitElement {
         },
       },
       {
+        key: "source",
+        label: t("booking.booked_by"),
+        cell: (b) => html`<span data-test="row-source">${bookedBy(b)}</span>`,
+      },
+      {
         key: "status",
         label: t("booking.status"),
         cell: (b) => html`<span data-test="row-status">${bookingStatusName(b.status)}</span>`,
@@ -424,10 +450,14 @@ export class BookingsScreen extends LitElement {
     ];
     const phoneRow: PhoneRowSummary<Booking> = (b) => {
       const places = bookingPlaces(b, this.bookings, showMissing, true);
+      const facts = phoneRowJoined(
+        [guestsText(b), places],
+        typeof places === "string" ? " · " : " ",
+      );
       return {
-        title: `${bookingTimeText(b)} ${b.contactName}`,
+        title: html`${sitting ? "" : `${bookingTimeText(b)} `}${bookingName(b)}`,
         end: bookingStatusName(b.status),
-        detail: html`${phoneRowJoined([guestsText(b), places], typeof places === "string" ? " · " : " ")}${note(b)}${bookingEmailLine(b)}${paymentLines(b, this.invoicePreviewHref)}`,
+        detail: html`${phoneRowJoined([facts, bookedBy(b)], " · ")}${allergies(b)}${note(b)}${bookingEmailLine(b)}${paymentLines(b, this.invoicePreviewHref)}`,
       };
     };
     return html`<wt-data-table
@@ -449,17 +479,29 @@ export class BookingsScreen extends LitElement {
   #readPanel() {
     const day = this.#queries.failure("bookings");
     const tables = this.#queries.failure("tables");
-    const failure = day ?? tables;
+    const pauses = this.#pause.failure;
+    const failure = day ?? tables ?? pauses;
     if (!failure) return nothing;
     const { message, unreachable } = readFailure(
       failure.error,
-      t(day ? "booking.load_failed" : "booking.tables_load_failed"),
+      t(
+        day
+          ? "booking.load_failed"
+          : tables
+            ? "booking.tables_load_failed"
+            : "booking.pauses_load_failed",
+      ),
       "",
     );
     return firstReadNotice(
       unreachable ? "unreachable" : { failed: message },
       readStateCopy(currentLocale()),
-      () => Promise.all([day && this.#reload(), tables && this.#watchTables()]),
+      () =>
+        Promise.all([
+          day && this.#reload(),
+          tables && this.#watchTables(),
+          pauses && this.#pause.load(),
+        ]),
       true,
     );
   }
@@ -471,7 +513,7 @@ export class BookingsScreen extends LitElement {
       (group) =>
         html`<section>
           <h2>${group.title} <span>${group.counts}</span></h2>
-          ${this.#dayList(group.rows, group.title)}
+          ${this.#dayList(group.rows, group.title, group.sitting)}
         </section>`,
     );
   }
@@ -510,11 +552,13 @@ export class BookingsScreen extends LitElement {
       this.#layout.narrow || timeline
         ? ordered.find((b) => b.id === this.#actions.seatingId && !outside.includes(b))
         : undefined;
-    const refusal = linkRefusal ?? this.#actions.refusal(phoneSeating !== undefined);
+    const refusal =
+      linkRefusal ?? this.#pause.refusal ?? this.#actions.refusal(phoneSeating !== undefined);
     return html`
       ${phoneRowLayoutProbe}
       <div class="header">
         <h1 class="title" tabindex="-1">${t("booking.title")}</h1>
+        ${this.#pause.menu()}
         <wt-button
           variant="primary"
           data-test="add-booking"
@@ -522,6 +566,7 @@ export class BookingsScreen extends LitElement {
           >${t("booking.add")}</wt-button
         >
       </div>
+      ${this.#pause.strips()}
 
       <div class="toolbar">
         <wt-input

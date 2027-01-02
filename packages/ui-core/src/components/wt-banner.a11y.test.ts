@@ -40,6 +40,18 @@ describe.each(["light", "dark"] as const)("wt-banner a11y (%s theme)", (theme) =
   });
 });
 
+describe.each(["light", "dark"] as const)("wt-banner a11y, warning strip (%s theme)", (theme) => {
+  test("action loading", async () => {
+    await shown(
+      await mountThemed(
+        '<wt-banner tone="warning" message="Paused." action-label="Resume" action-variant="secondary" action-loading></wt-banner>',
+        theme,
+      ),
+    );
+    await expectNoA11yViolations(host);
+  });
+});
+
 describe.each(["light", "dark"] as const)("wt-banner a11y, error tone (%s theme)", (theme) => {
   test("message only", async () => {
     await shown(

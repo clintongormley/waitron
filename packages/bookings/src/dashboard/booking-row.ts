@@ -1,5 +1,6 @@
 import { currentLocale } from "@waitron/dashboard-kit";
 import {
+  allergenName,
   bookingTableNames,
   formatBusinessDate,
   formatClockTime,
@@ -15,7 +16,7 @@ import type { Booking } from "./client.js";
 export function bookingTimeText(b: Booking, wide = false) {
   const start = b.bookingTime.slice(0, 5);
   const time =
-    b.untilAt && b.diary
+    b.untilAt && b.diary && !b.openEnded
       ? formatTimeRange(start, formatClockTime(b.untilAt, b.diary.timeZone))
       : start;
   const date =
@@ -27,6 +28,32 @@ export function bookingTimeText(b: Booking, wide = false) {
           ><strong>${start}</strong>${time.slice(start.length)}</span
         >`
     : date + time;
+}
+
+export function isLate(b: Booking): boolean {
+  return b.status === "booked" && !!b.lateAt && Date.parse(b.lateAt) <= Date.now();
+}
+
+export function bookingName(b: Booking) {
+  const sitting = b.diary?.sitting;
+  const start =
+    sitting && !b.bookingTime.startsWith(sitting)
+      ? html`<strong>${bookingTimeText({ ...b, openEnded: true })}</strong> `
+      : nothing;
+  return html`${start}<strong data-test="row-name">${b.contactName}</strong
+    >${isLate(b) ? html` <span part="booking-late">${t("booking.late")}</span>` : nothing}`;
+}
+
+export function allergyText({ allergens }: Booking): string {
+  return allergens?.length
+    ? tf("booking.allergic_to", {
+        allergens: allergens.map((code) => allergenName(code, currentLocale())).join(", "),
+      })
+    : "";
+}
+
+export function bookedBy({ source }: Booking): string {
+  return t(source === "online" ? "booking.by_online" : "booking.staff");
 }
 
 function stay(b: Booking) {
@@ -44,7 +71,9 @@ export function bookingEmailLine(b: Booking) {
 }
 
 export function bookingPlaces(b: Booking, day: Booking[], hasTables: boolean, phone = false) {
-  if (hasTables && isComing(b) && !hasAssignedTable(b)) return warning(t("booking.table_none"));
+  const dot = phone ? "· " : "";
+  if (hasTables && isComing(b) && !hasAssignedTable(b))
+    return html`${dot}${warning(t("booking.table_none"))}`;
   const names = bookingTableNames(b.tables);
   if (!names) return nothing;
   if (!keepsTables(b)) return names;
@@ -61,7 +90,7 @@ export function bookingPlaces(b: Booking, day: Booking[], hasTables: boolean, ph
   );
   if (!clashes.length) return names;
   const plain = bookingTableNames(b.tables.filter((table) => !clashes.includes(table)));
-  return html`${plain ? html`${phone ? "· " : ""}${plain} ` : nothing}<span part="booking-clashes"
+  return html`${plain ? html`${dot}${plain} ` : nothing}<span part="booking-clashes"
       >${clashes.map((table) => warning(tf("booking.double", { table: table.name })))}</span
     >`;
 }

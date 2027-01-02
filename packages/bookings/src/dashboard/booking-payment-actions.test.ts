@@ -60,6 +60,7 @@ const CORRECTIVE_NUMBER: Record<string, string> = {
 function stubApi(bookings: Booking[], overrides: Partial<BookingApi> = {}): BookingApi {
   return {
     readPaymentDelivery: async () => ({ drawers: [] }),
+    listPauses: async () => [],
     listTables: vi.fn().mockResolvedValue([]),
     listBookings: vi.fn().mockResolvedValue(bookings),
     markNoShow: vi.fn().mockResolvedValue(NOTHING_CREDITED),

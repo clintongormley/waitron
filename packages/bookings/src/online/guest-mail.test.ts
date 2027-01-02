@@ -19,7 +19,12 @@ import { cancelBooking, updateBooking, type UpdateBookingPatch } from "../bookin
 import { bookingSlot, seedBooking, type BookingSeed } from "../testing/booking-slot.js";
 import { bookings } from "../schema/bookings.js";
 import { BOOKINGS_CUSTOMERS } from "../customer-bookings.js";
-import { fakeCore, UNPAID_CLOSER, updateTestBooking } from "../testing/fake-core.js";
+import {
+  createTestBooking,
+  fakeCore,
+  UNPAID_CLOSER,
+  updateTestBooking,
+} from "../testing/fake-core.js";
 import { BOOKINGS_TEST_MIGRATIONS } from "../testing/migrations.js";
 import { endedBookingMail, queueBookingEmail } from "./guest-mail.js";
 
@@ -227,6 +232,40 @@ describe("a saved booking's emails", () => {
       "booking_changed",
       "booking_reminder",
     ]);
+  });
+
+  it.each<[string, string | undefined, string[]]>([
+    ["an email", "ada@example.test", ["booking_confirmed", "booking_reminder"]],
+    ["no email", undefined, []],
+  ])("staff saving a new booking with %s queue the right emails", async (_what, email, kinds) => {
+    await scoped(async (tx) =>
+      createTestBooking(tx, {
+        ...(await bookingSlot(tx, "2027-01-09", "20:00:00")),
+        partySize: 2,
+        contactName: "Ada",
+        email,
+        language: email && "es",
+        createdBy,
+      }),
+    );
+    expect((await mails()).map(({ kind }) => kind)).toEqual(kinds);
+  });
+
+  const OLD = "ada@example.test";
+  const NEW = "ada.l@example.test";
+  it.each<[string, string | null, UpdateBookingPatch, string[]]>([
+    ["added", null, { email: NEW }, ["booking_confirmed"]],
+    ["corrected", OLD, { email: NEW }, ["booking_confirmed"]],
+    ["corrected with the guests", OLD, { email: NEW, partySize: 3 }, ["booking_confirmed"]],
+    ["sent again unchanged", OLD, { email: OLD }, []],
+    ["sent unchanged with the guests", OLD, { email: OLD, partySize: 3 }, ["booking_changed"]],
+    ["removed", OLD, { email: null }, []],
+    ["removed with the guests", OLD, { email: null, partySize: 3 }, []],
+  ])("an email %s queues the right email", async (_what, email, patch, kinds) => {
+    await change(await book({ email, language: "en" }), patch);
+    expect((await mails()).map(({ kind }) => kind)).toEqual(
+      kinds.length ? [...kinds, "booking_reminder"] : [],
+    );
   });
 
   it("tells the guest when the zone changes", async () => {

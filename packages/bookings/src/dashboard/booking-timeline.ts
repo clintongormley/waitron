@@ -5,7 +5,7 @@ import { customElement, property } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import { styleMap } from "lit/directives/style-map.js";
 import type { BookingActions } from "./booking-actions.js";
-import { bookingTimeText } from "./booking-row.js";
+import { allergyText, bookingTimeText, isLate } from "./booking-row.js";
 import { keepsTables, shownTables } from "./booking-tables-field.js";
 import type { TablesDay } from "./client.js";
 import { bookingStatusName, guestsText, t, tf } from "./strings.js";
@@ -159,6 +159,22 @@ export class BookingTimeline extends LitElement {
         text-overflow: ellipsis;
         overflow: hidden;
       }
+      .who {
+        display: flex;
+        gap: var(--wt-space-2);
+      }
+      .who strong {
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .late {
+        flex: none;
+        font-weight: var(--wt-font-weight-bold);
+        color: var(--wt-color-warning);
+      }
+      .allergies {
+        color: var(--wt-color-danger);
+      }
       .face[cut-start] {
         border-top-left-radius: 0;
         border-bottom-left-radius: 0;
@@ -285,8 +301,12 @@ export class BookingTimeline extends LitElement {
                           : t("booking.table_none");
                         const status = bookingStatusName(b.status);
                         const warning = clash ? tf("booking.double", { table: table!.name }) : "";
+                        const late = isLate(b) ? t("booking.late") : "";
+                        const allergies = allergyText(b);
                         const label = [
                           b.contactName,
+                          late,
+                          allergies,
                           guestsText(b),
                           places,
                           bookingTimeText(b),
@@ -302,9 +322,12 @@ export class BookingTimeline extends LitElement {
                         const cutStart = Date.parse(b.arrivesAt!) < Date.parse(startsAt);
                         const cutEnd = Date.parse(b.untilAt!) > Date.parse(endsAt);
                         const look = clash || !table ? "face warning" : "face";
-                        const words = html`<strong>${b.contactName}</strong>
+                        const words = html`<span class="who"
+                            ><strong>${b.contactName}</strong
+                            >${late ? html` <span class="late">${late}</span>` : nothing}</span
+                          >
                           <span
-                            >${warning ? warning + " · " : ""}${guestsText(b)}${b.status === "booked" ? "" : " · " + status}${b.tables.length > 1 ? " · " + places : ""}</span
+                            >${b.status === "requested" ? status + " · " : ""}${allergies ? html`<strong class="allergies">${allergies}</strong> · ` : nothing}${warning ? warning + " · " : ""}${guestsText(b)}${b.status === "booked" || b.status === "requested" ? "" : " · " + status}${b.tables.length > 1 ? " · " + places : ""}</span
                           >`;
                         const opener = html`<button
                           slot="opener"

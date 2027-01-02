@@ -135,6 +135,8 @@ export async function mountFind(
   const request = vi.fn(async (path: string): Promise<unknown> => {
     if (path === "/management-api/tables")
       return [{ id: "t5", label: "Terrace 5", zoneId: "z", planTableId: null, createdAt: "" }];
+    if (path === "/management-api/bookings/b1")
+      return { ...TO_COME, email: "bo@example.com", language: "es", allergens: ["nuts"] };
     throw Object.assign(new Error(path), { code: "booking.not_found" });
   });
   const ctx = {

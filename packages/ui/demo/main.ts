@@ -171,6 +171,7 @@ const panel = (theme: "light" | "dark") => `
       <wt-icon slot="icon" name="warning" aria-hidden="true"></wt-icon>
       <span slot="message"><strong>2 printers need attention.</strong> Shown first.</span>
     </wt-banner>
+    <wt-banner tone="warning" message="Online bookings are paused for today. Other dates stay open." action-label="Resume online bookings" action-variant="secondary" action-loading></wt-banner>
     <wt-banner variant="panel" danger-icon="no-wifi" message="Can't reach the box." action-label="Try again" action-variant="secondary"></wt-banner>
     <wt-button class="open-stop-screen">Show disk warning</wt-button>
     <wt-stop-screen heading="Disk full" description="Waitron cannot operate.">

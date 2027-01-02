@@ -1,3 +1,4 @@
+import { GuestAllergenGrid } from "@waitron/ui/src/guest-allergen-grid.js";
 import { guestAllergyQuestion } from "@waitron/ui/src/guest-allergy-question.js";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { LitElement, html, nothing, type PropertyValues } from "lit";
@@ -39,7 +40,6 @@ import { dangerIcon } from "@waitron/ui/src/danger-panel.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { dishAllergyClash } from "../state/party-allergy.js";
 import { trackDialog } from "./track-dialog.js";
-import { GuestAllergenGrid } from "./guest-allergen-grid.js";
 import {
   OrderColumnPlace,
   orderSheetPlacement,
@@ -95,7 +95,7 @@ const clone = (draft: Draft): Draft => JSON.parse(JSON.stringify(draft)) as Draf
 
 @customElement("till-party-allergy-dialog")
 export class TillPartyAllergyDialog extends LitElement {
-  readonly #allergens = new GuestAllergenGrid(this);
+  readonly #allergens = new GuestAllergenGrid(this, currentLocale);
   // Growing the buttons after flex has broken the line leaves the wrap decision unchanged.
   readonly #alertSize = new ResizeObserver(([entry]) => {
     const bar = entry!.target;

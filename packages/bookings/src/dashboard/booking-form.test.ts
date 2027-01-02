@@ -673,6 +673,9 @@ describe("booking-form", () => {
         contactName: "Morgan",
         contactPhone: null,
         notes: null,
+        email: null,
+        language: null,
+        allergens: null,
       },
     ]);
   });
