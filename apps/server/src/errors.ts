@@ -1008,8 +1008,7 @@ declare module "@waitron/shared" {
     /** The bill was left unpaid. Moving a Counter order refuses it; `/split-after-print` only once its
      * party has closed and the request names no table or counter to reopen it at. */
     "bill.left_unpaid": { workingOrderId: string };
-    /** The bill is open, was abandoned or holds no receipt, so there is nothing to reopen; on the
-     * Dashboard, also a Counter order still waiting to be handed over. */
+    /** The bill is open, was abandoned or holds no receipt, so there is nothing to reopen. */
     "bill.not_closed": { workingOrderId: string };
     /** The bill was closed, has been reopened and has not closed again. */
     "bill.reopened": { workingOrderId: string };

@@ -28,7 +28,6 @@ import { isCancelled } from "./cancelled-bill.js";
 import { refuseWhileCorrectionOpen } from "./invoice-correction-legs.js";
 import { refuseUnansweredCopiedBill } from "./copied-bill-mark.js";
 import { bumpPartyRevision } from "./parties.js";
-import { isLeftUnpaid } from "./bill-reopen-state.js";
 import { refuseSplitMoney } from "./split-after-print-money.js";
 import type { TillSaleDeps } from "./working-order-context.js";
 import { receivedOnEarlierDay } from "./trading-day.js";
@@ -89,11 +88,7 @@ export async function reopenBill(
   const bill = await checkReopening(tx, billId, expectedRevision);
   const earlier = await receivedOnEarlierDay(tx, bill.sale.issuedAt, now.instant);
   const permission = earlier ? "sale.rectify" : operator.sameDay;
-  if (operator.dashboard) {
-    if (permission) requireDashboardPermission(operator.dashboard, permission);
-    if (!(await clearOfHandover(tx, billId)))
-      throw new AppError("bill.not_closed", { workingOrderId: billId });
-  }
+  if (operator.dashboard && permission) requireDashboardPermission(operator.dashboard, permission);
   const authorizedBy =
     permission === undefined || operator.dashboard
       ? null
@@ -104,26 +99,6 @@ export async function reopenBill(
         );
 
   return openCheckedBill(tx, billId, bill, operator.personId, now.instant, authorizedBy);
-}
-
-/** Whether the bill `billId` is no Counter order still waiting: one handed over, left unpaid, or
- * with nothing to hand over. */
-export async function clearOfHandover(tx: Transaction, billId: string): Promise<boolean> {
-  const [bill] = await tx
-    .select({
-      partyId: workingOrders.partyId,
-      status: workingOrders.status,
-      collectedAt: workingOrders.collectedAt,
-      scheduled: collectionSchedule.orderId,
-    })
-    .from(workingOrders)
-    .leftJoin(collectionSchedule, eq(collectionSchedule.orderId, workingOrders.id))
-    .where(eq(workingOrders.id, billId));
-  return (
-    bill!.partyId !== null ||
-    (bill!.status === "settled" && (bill!.collectedAt !== null || bill!.scheduled === null)) ||
-    (await isLeftUnpaid(tx, billId))
-  );
 }
 
 export function previewReopenedBill<T>(

@@ -31,10 +31,11 @@ import {
   provisionDayCloseVenue,
 } from "./testing/day-close-reopened-steps.js";
 import { pressClose } from "./testing/exactly-paid-fixture.js";
+import { tenderOf } from "./testing/full-invoice-give-back.js";
 import { clockDayAfter } from "./testing/later-sale-date-fixture.js";
 import { sessionHolding } from "./testing/session-holding.js";
 import { placedIssuedBill } from "./testing/order-venue.js";
-import { billRevisionOf, reopenInPlace } from "./testing/split-after-print-fixture.js";
+import { billRevisionOf } from "./testing/split-after-print-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { receiptPrinter } from "./testing/venue-printing.js";
 import { offerProducts } from "./testing/zone-offers.js";
@@ -383,7 +384,7 @@ describe("Reopen bill on the Dashboard", () => {
     expect((await reopen(id, { app: dashboard({ disk }) })).status).toBe(204);
   });
 
-  it("refuses a Counter order still waiting to be handed over, which stays in the Counter's list", async () => {
+  it("reopens a Counter order not handed over, which Close bill puts back on the Counter's list", async () => {
     const { venue } = box;
     const counter = {
       zone: "counter",
@@ -393,28 +394,28 @@ describe("Reopen bill on the Dashboard", () => {
     const { zoneId: counterZone } = await inTx(venue, (tx) => offerProducts(tx, counter));
     const id = await placedIssuedBill({ ...venue, counterZone }, "Torte");
     const waiting = async () =>
-      (await listCounterWaiting({ db: venue.db })).filter((order) => order.id === id);
-    const before = [written(id), await waiting()];
-    expect(before[1]).toHaveLength(1);
-    const revision = await billRevisionOf(venue, id);
+      (await listCounterWaiting({ db: venue.db }))
+        .filter((order) => order.id === id)
+        .map(({ status, canHandOver, total }) => ({ status, canHandOver, total }));
+    const reopenAndClose = async () => {
+      const before = [papers(), await waiting()];
+      expect(before[1]).toHaveLength(1);
+      expect((await reopen(id)).status).toBe(204);
+      expect(await waiting()).toEqual([]);
+      expect(await reopen(id)).toMatchObject({ status: 409, json: { code: "bill.reopened" } });
+      expect((await close(id)).status).toBe(204);
+      expect([papers(), await waiting()]).toEqual(before);
+    };
 
-    expect(await reopen(id)).toMatchObject({
-      status: 409,
-      json: { code: "bill.not_closed", params: { workingOrderId: id } },
-    });
-    expect(await press(id, "reopen", { expectedRevision: revision + 1 })).toMatchObject({
-      status: 409,
-      json: { code: "working_order.out_of_date" },
-    });
-    expect([written(id), await waiting()]).toEqual(before);
-    expect(reopeningsOf(id)).toEqual([]);
+    expect(await moneyOf(id)).toMatchObject({ mayReopen: false });
+    await reopenAndClose();
 
-    onAdvance.ok(await reopenInPlace(venue, id));
-    expect(await reopen(id)).toMatchObject({ status: 409, json: { code: "bill.reopened" } });
-    onAdvance.ok(await onAdvance.close(id, "unchanged"));
     await settled.pay(id, "cash", "18.00");
+    expect(await moneyOf(id)).toMatchObject({ mayReopen: true });
+    await reopenAndClose();
+    expect(await waiting()).toEqual([{ status: "settled", canHandOver: true, total: "18.00" }]);
     await inTx(venue, (tx) => handOverOrder(tx, venue.cfg, id));
-    expect((await reopen(id)).status).toBe(204);
+    expect(await waiting()).toEqual([]);
   });
 
   it("keeps the receipt's 10% off when the bill is finished at a till with a dish added", async () => {
@@ -451,6 +452,25 @@ describe("Close bill on the Dashboard", () => {
       closedBy: cashier.personId,
       filed: null,
     });
+  });
+
+  it("closes a bill corrected to 0.00 that holds a tip, which it keeps, filing nothing", async () => {
+    const id = await advances.seated("Snack");
+    const withTip = { method: "card", entry: "reader", tendered: undefined, tip: "3.00" };
+    onAdvance.ok(await advances.cash(id, "4.00", { ...withTip, addedTip: "3.00" }));
+    const sale = await receipts.ownSale(id);
+    await advances.giveBack(sale, "4.00", tenderOf(box.venue, sale, "card"));
+    const closed = { total: "0.00", outstanding: "0.00", overpaid: "0.00", tips: "3.00" };
+    expect(await moneyOf(id)).toMatchObject({ ...closed, mayReopen: true });
+    const before = papers();
+
+    expect((await reopen(id)).status).toBe(204);
+    const answer = await close(id);
+
+    expect(answer.status, JSON.stringify(answer.json)).toBe(204);
+    expect(await statusOf(box.venue, id)).toBe("settled");
+    expect(papers()).toEqual(before);
+    expect(await moneyOf(id)).toMatchObject({ ...closed, mayReopen: true });
   });
 
   it("closes a bill that owes, which goes on owing and may be reopened", async () => {
