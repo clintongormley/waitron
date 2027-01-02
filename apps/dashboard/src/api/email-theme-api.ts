@@ -49,6 +49,7 @@ export interface EmailFailures {
       | "booking_reminder"
       | "daily_report"
       | "attendance_question"
+      | "shift_swap"
       | "monthly_hours_reminder"
       | "box_alert";
     failedAt: string;

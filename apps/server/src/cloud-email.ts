@@ -6,7 +6,11 @@ import type { InvoiceEmailPrivacy } from "./invoice-email.js";
 import type { FiscalCertificateReminder } from "@waitron/fiscal";
 import type { BuiltInRoleKey } from "@waitron/identity";
 import { bookingMailKinds, type BookingMailKind } from "@waitron/db";
-import type { BookingEmail, SECURITY_CHANGE_EMAIL_WORDS } from "@waitron/ui-core/email";
+import type {
+  ShiftSwapFacts,
+  BookingEmail,
+  SECURITY_CHANGE_EMAIL_WORDS,
+} from "@waitron/ui-core/email";
 import type { OnRefusal } from "./cloud-translation.js";
 import type { CloudInstallationCredentials, SavedCloudState } from "./cloud-client-types.js";
 import { machinePayload, readCloudInstallationView } from "./cloud-installation.js";
@@ -231,6 +235,7 @@ const paidMailClasses = [
   "collection_ready",
   "daily_report",
   "attendance_question",
+  "shift_swap",
   "monthly_hours_reminder",
   "box_alert",
   ...bookingMailKinds,
@@ -430,6 +435,7 @@ export type CloudStaffNotice = CloudEmailDetails &
     | { class: BookingMailKind; facts: BookingEmail["facts"] }
     | { class: "email_changed"; facts: EditorFacts }
     | { class: "daily_report"; facts: DailyReportFacts }
+    | { class: "shift_swap"; facts: ShiftSwapFacts }
     | {
         class: "attendance_question";
         facts: { businessDay: string; missing: "in" | "out" | "both" };

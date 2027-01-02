@@ -1262,6 +1262,9 @@ describe("the running server's notice and email checks", () => {
           expect(holder.mail!.owners).toContainEqual(
             expect.objectContaining({ kind: "attendance_question", deliveryRule: "notice" }),
           );
+          expect(holder.mail!.owners).toContainEqual(
+            expect.objectContaining({ kind: "shift_swap", deliveryRule: "notice" }),
+          );
           expect(
             await withTransaction(suite.db, (tx) => holder.mail!.resolveDelivery(tx, "notice")),
           ).toEqual({ mode: "unconfigured" });

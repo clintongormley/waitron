@@ -38,6 +38,7 @@ export const galicianEmail = {
   "email.failures.booking_reminder": "Recordatorio de reserva",
   "email.failures.daily_report": "Informe diario de vendas",
   "email.failures.attendance_question": "Falta a fichaxe de entrada ou de saída",
+  "email.failures.shift_swap": "Cobertura ou cambio de quenda",
   "email.failures.monthly_hours_reminder": "Recordatorio mensual de horas",
   "email.failures.box_alert": "Aviso do servidor",
   "email.failures.hard_bounce": "O servidor de correo do destinatario rexeitou o enderezo",

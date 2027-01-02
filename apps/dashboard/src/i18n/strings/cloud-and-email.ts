@@ -213,6 +213,7 @@ export const catalanCloudAndEmail = {
   "email.failures.booking_reminder": "Recordatori de reserva",
   "email.failures.daily_report": "Informe diari de vendes",
   "email.failures.attendance_question": "Falta el fitxatge d’entrada o de sortida",
+  "email.failures.shift_swap": "Cobertura o canvi de torn",
   "email.failures.monthly_hours_reminder": "Recordatori mensual d’hores",
   "email.failures.box_alert": "Avís del servidor",
   "email.failures.hard_bounce": "El servidor de correu del destinatari ha rebutjat l’adreça",
@@ -400,6 +401,7 @@ export const valencianCloudAndEmail = {
   "email.pause.resumed": "Waitron Cloud ha représ l’enviament.",
   "email.retry.paused": "Waitron Cloud ha suspés este tipus de correu. No s’ha enviat el correu.",
   "email.failures.attendance_question": "Falta el fitxatge d’entrada o d’eixida",
+  "email.failures.shift_swap": "Cobertura o canvi de torn",
   "email.failures.provider_suppressed":
     "El proveïdor de correu ha bloquejat els enviaments a esta adreça",
   "email.retry.blocked":

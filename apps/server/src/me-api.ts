@@ -1,3 +1,4 @@
+import { requestSwapAndNotify, offerSwapAndNotify } from "./shift-swap-email.js";
 import { listScheduleSwaps } from "./schedule-api.js";
 import { isPermittedLeafIpv4 } from "./self-signed-cert.js";
 import type { KeyRing } from "@waitron/credentials";
@@ -11,8 +12,6 @@ import {
   createAbsence,
   listAbsencesForPerson,
   listOwnShifts,
-  requestSwap,
-  offerSwap,
   withdrawSwap,
   absenceKind,
 } from "@waitron/workforce";
@@ -498,7 +497,7 @@ export function mountMeApi(app: Hono, deps: MeApiDeps, log: Logger): void {
       const toShiftId = requireNullableBodyUuid(body.toShiftId, "toShiftId");
       const swapId = await asStaff(async (tx) => {
         const { personId } = await resolveManagementSession(tx, sessionId);
-        return requestSwap(tx, {
+        return requestSwapAndNotify(tx, {
           requestedByPersonId: personId,
           fromShiftId,
           toPersonId,
@@ -517,7 +516,7 @@ export function mountMeApi(app: Hono, deps: MeApiDeps, log: Logger): void {
       const toShiftId = requireNullableBodyUuid(body.toShiftId, "toShiftId");
       const swapId = await asStaff(async (tx) => {
         const { personId } = await resolveManagementSession(tx, sessionId);
-        return offerSwap(tx, { requestId, personId, toShiftId });
+        return offerSwapAndNotify(tx, { requestId, personId, toShiftId });
       });
       return c.json({ swapId }, 201);
     }),

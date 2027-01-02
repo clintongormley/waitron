@@ -120,6 +120,7 @@ describe("the public surface", () => {
         "requestSwap",
         "acceptSwap",
         "offerSwap",
+        "selectSwapShifts",
         "withdrawSwap",
         "decideSwap",
         "listPendingSwaps",

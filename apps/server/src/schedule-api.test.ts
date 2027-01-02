@@ -47,12 +47,14 @@ const suite = useVenueDb({
     deviceCookie = await deviceCookieForTest(db, deviceId);
     const [meRow] = await seedPersons(db, {
       displayName: "Me",
+      email: "me@example.org",
       pinHash: hashPin("1111"),
       role: "staff",
     });
     me = meRow!.id;
     const [colRow] = await seedPersons(db, {
       displayName: "Colleague",
+      email: "colleague@example.org",
       pinHash: hashPin("2222"),
       role: "staff",
     });
@@ -329,6 +331,14 @@ describe("mountScheduleApi — swaps", () => {
     });
     expect(offer.status).toBe(201);
     const { swapId: reply } = (await offer.json()) as { swapId: string };
+    expect(
+      await suite.db.all(
+        sql`select subject_id, person_id, not_after from outgoing_mail where kind='shift_swap' and subject_id in (${swapId}, ${reply}) order by seq`,
+      ),
+    ).toEqual([
+      { subject_id: swapId, person_id: colleague, not_after: "2026-01-08T10:00:00.000Z" },
+      { subject_id: reply, person_id: me, not_after: "2026-01-08T10:00:00.000Z" },
+    ]);
     const mine = await send(app, "GET", url, { cookie: other });
     expect(await mine.json()).toContainEqual(
       expect.objectContaining({

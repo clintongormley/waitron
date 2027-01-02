@@ -86,6 +86,7 @@ export type { CreateAbsenceInput, SetAbsenceStatusInput, PendingAbsenceRow } fro
 export {
   requestSwap,
   offerSwap,
+  selectSwapShifts,
   withdrawSwap,
   acceptSwap,
   decideSwap,

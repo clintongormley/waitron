@@ -29,6 +29,7 @@ export const outgoingMailKinds = [
   "invoice",
   "collection_ready",
   "attendance_question",
+  "shift_swap",
   "certificate_reminder",
   "box_alert",
   "account_action",

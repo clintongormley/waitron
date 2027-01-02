@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 import { WAITRON_DEFAULTS } from "./theme/waitron.js";
 import {
   accountEmail,
+  shiftSwapEmail,
   certificateReminderEmail,
   dailyReportEmail,
   invoiceEmail,
@@ -341,4 +342,23 @@ it("shows the venue's logo in account, report and invoice emails that have one",
   for (const { html } of render({ width: 96, height: 48 }))
     expect(html).toContain('src="cid:logo@waitron" alt="" width="96" height="48"');
   for (const { html } of render()) expect(html).not.toContain("<img");
+});
+
+it("identifies the reader's shift in the subject and shows both shifts in venue time", () => {
+  const shift = {
+    startsAt: "2027-01-03T18:00:00Z",
+    endsAt: "2027-01-04T00:30:00Z",
+    area: "Terrace · Waiter",
+  };
+  const returnShift = {
+    startsAt: "2027-01-04T09:00:00Z",
+    endsAt: "2027-01-04T15:00:00Z",
+    area: null,
+  };
+  expect(
+    shiftSwapEmail("en", "Europe/Madrid", { kind: "swap", name: "Sam", shift, returnShift }),
+  ).toEqual({
+    subject: "A shift swap offer · Sun 3 Jan",
+    text: "Sam offers to work your shift on Sun 3 Jan 19:00–\u206001:30 (+1) · Terrace · Waiter, if you work theirs on Mon 4 Jan 10:00–\u206016:00.\n\nRespond in My schedule → My shift swaps.",
+  });
 });

@@ -1,3 +1,4 @@
+import { requestSwapAndNotify, offerSwapAndNotify } from "./shift-swap-email.js";
 import type { WaitronModule } from "@waitron/module";
 import { Hono } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
@@ -8,8 +9,6 @@ import {
   listAbsencesForPerson,
   listOwnShifts,
   listSwapsForPerson,
-  requestSwap,
-  offerSwap,
   withdrawSwap,
   absenceKind,
 } from "@waitron/workforce";
@@ -144,7 +143,7 @@ export function mountScheduleApi(root: Hono, deps: ScheduleApiDeps, log: Logger)
       const toPersonId = requireNullableBodyUuid(body.toPersonId, "toPersonId");
       const toShiftId = requireNullableBodyUuid(body.toShiftId, "toShiftId");
       const swapId = await asStaff(session, (tx) =>
-        requestSwap(tx, {
+        requestSwapAndNotify(tx, {
           requestedByPersonId: personId,
           fromShiftId,
           toPersonId,
@@ -164,7 +163,7 @@ export function mountScheduleApi(root: Hono, deps: ScheduleApiDeps, log: Logger)
       const body = await readJsonBody<Record<string, unknown>>(c);
       const toShiftId = requireNullableBodyUuid(body.toShiftId, "toShiftId");
       const swapId = await asStaff(session, (tx) =>
-        offerSwap(tx, { requestId, personId, toShiftId }),
+        offerSwapAndNotify(tx, { requestId, personId, toShiftId }),
       );
       return c.json({ swapId }, 201);
     }),
