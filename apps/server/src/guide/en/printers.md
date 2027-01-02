@@ -79,6 +79,9 @@ where the agent runs. Check that that device is switched on and connected to the
 For a receipt printer, choose **Edit** to change its name, paper width, print resolution,
 cash drawer or portability. For a network printer, you can also change the address and type the port number.
 Turn on **Is it portable?** to choose what it prints when someone picks it up.
+
+When you make a printer portable, it goes to the only active device that inherits it for receipts or payment slips. If several devices inherit it, choose it on the device you want to use.
+
 Choose **Calibrate printer** if you need to measure the paper or test the drawer. In a receipt
 printer's row menu, **Print test page** prints a sample receipt with the venue's header but a
 made-up business name and tax number, in the venue's receipt language, marked as a test and not
@@ -87,8 +90,6 @@ If the request fails, its reason appears above the buttons in the printer’s de
 To remove it, choose **Delete** in its row menu. Check where the printer will be removed and
 whether any pending print jobs will stop. To use it again, choose **Add a printer**, then **Add** beside it and **Add** again. It keeps its saved
 name and settings. Assign its devices and device profiles again.
-
-When you make a printer portable, it goes to the only active device that inherits it for receipts or payment slips. If several devices inherit it, choose it on the device you want to use.
 
 In **Devices**, click the device's row to edit it.
 Choose **Inherit** to follow the profile's equipment, or choose a named item to set it on this

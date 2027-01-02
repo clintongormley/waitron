@@ -84,7 +84,11 @@ dónde se ejecuta. Comprueba que ese dispositivo esté encendido y conectado a l
 
 En una impresora de recibos, elige **Editar** para cambiar el nombre,
 el ancho del papel, la resolución de impresión, el cajón o la portabilidad. Si es de red,
-también puedes cambiar la dirección y escribir el número de puerto. Activa **¿Es portátil?** para elegir qué imprime cuando alguien la recoge. Elige **Calibrar impresora** para medir el papel o probar el cajón.
+también puedes cambiar la dirección y escribir el número de puerto. Activa **¿Es portátil?** para elegir qué imprime cuando alguien la recoge.
+
+Al marcar una impresora como portátil, se asigna al único dispositivo activo que la hereda para recibos o justificantes de pago. Si varios dispositivos la heredan, elígela en el que quieras usar.
+
+Elige **Calibrar impresora** para medir el papel o probar el cajón.
 En el menú de la fila de una impresora de recibos, **Imprimir página de prueba** imprime un recibo
 de muestra con la cabecera del local pero con un nombre de empresa y un NIF inventados, en el
 idioma del ticket del local, marcado como prueba y no como factura.
@@ -94,8 +98,6 @@ Para quitarla, elige **Eliminar** en su menú. Comprueba dónde se quitará la
 impresora y si se interrumpirá algún trabajo de impresión pendiente. Para volver a
 usarla, elige **Añadir impresora**, después **Añadir** junto a ella y otra vez **Añadir**.
 Conserva su nombre y ajustes guardados. Vuelve a asignar sus dispositivos y perfiles de dispositivo.
-
-Al marcar una impresora como portátil, se asigna al único dispositivo activo que la hereda para recibos o justificantes de pago. Si varios dispositivos la heredan, elígela en el que quieras usar.
 
 En **Dispositivos**, haz clic en la fila del dispositivo para editarlo. Elige **Heredar** para
 seguir la configuración del perfil o elige un elemento para fijarlo en este dispositivo. En el

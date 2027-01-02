@@ -2815,7 +2815,11 @@ describe("A790 recorded document then printer", () => {
     async (role) => {
       const belt = { ...bar, portable: true };
       const { el } = await mountChoice({
-        [role + "Equipment"]: { ...roleOf(role, null, [belt]), default: belt },
+        [role + "Equipment"]: {
+          ...roleOf(role, null, [belt]),
+          default: belt,
+          resolved: role === "invoice" ? belt : null,
+        },
       });
       await press(el, "document-print-toggle");
       await press(el, "document-" + role);
