@@ -22,6 +22,7 @@ import {
   type DocumentOffers,
   type SaleId,
 } from "@waitron/shared";
+import type { PrinterEquipment } from "@waitron/layouts";
 import type { DeviceBinding } from "./device-session.js";
 import { readDeviceProfileId, readOfferedPrinters } from "./document-printer-offers.js";
 import { recordUnsentInvoiceDelivery, reserveInvoiceDelivery } from "./invoice-delivery.js";
@@ -38,6 +39,8 @@ import { optionalDocument, reportOptionalDocumentFailure } from "./optional-docu
 import {
   deviceMayPrintReceipts,
   enqueueOriginalReceipt,
+  ownInvoicePrinter,
+  printerLookup,
   resolveInvoicePrinter,
   resolveReceiptPrinter,
   type InvoicePrinter,
@@ -233,7 +236,7 @@ async function defaultCorrectiveWay(
   cfg: SaleOriginConfig,
   way: OriginalWay | null,
   emailable: () => Promise<boolean>,
-  venueInvoice?: InvoicePrinter,
+  { venueInvoice, equipment }: { venueInvoice?: InvoicePrinter; equipment?: PrinterEquipment } = {},
 ): Promise<DefaultWay | null> {
   if (
     way?.medium === "email" &&
@@ -249,11 +252,13 @@ async function defaultCorrectiveWay(
     if (offered !== undefined) return printerWay(offered);
   }
   if (way?.medium === "a4") {
-    const printer = await resolveInvoicePrinter(tx, cfg.origin);
+    const printer = equipment
+      ? ownInvoicePrinter(equipment, cfg.origin.deviceId)
+      : await resolveInvoicePrinter(tx, cfg.origin);
     if (printer?.kind === "a4") return printerWay(printer);
   }
   if (!(await mayPrintNow())) return null;
-  const receipt = await resolveReceiptPrinter(tx, cfg.origin);
+  const receipt = await printerLookup(tx, cfg.origin, { equipment })("receipt");
   if (receipt === undefined) return null;
   return { medium: "receipt", printerId: receipt.id };
 }
@@ -314,7 +319,11 @@ export async function readEmailNow(
 async function readCorrectivePrinters(
   tx: Transaction,
   device: Pick<DeviceBinding, "deviceId" | "deviceProfileId">,
-): Promise<{ mayPrint: boolean; printers: DocumentOffers["printers"] }> {
+): Promise<{
+  mayPrint: boolean;
+  printers: DocumentOffers["printers"];
+  equipment?: PrinterEquipment;
+}> {
   const mayPrint = await deviceMayPrintReceipts(tx, device.deviceId);
   if (!mayPrint) return { mayPrint, printers: [] };
   const offered = await readOfferedPrinters(
@@ -322,7 +331,7 @@ async function readCorrectivePrinters(
     { deviceId: device.deviceId, profileId: device.deviceProfileId },
     "invoice",
   );
-  return { mayPrint, printers: offered.printers };
+  return { mayPrint, printers: offered.printers, equipment: offered.equipment };
 }
 
 /** What `device` may choose among for a corrective whose email `emailNow` reads. */
@@ -330,14 +339,13 @@ async function readCorrectiveOffers(
   tx: Transaction,
   device: Pick<DeviceBinding, "deviceId" | "deviceProfileId">,
   emailNow: () => Promise<EmailNow>,
-): Promise<{ mayPrint: boolean } & Omit<CorrectiveChoice, "default" | "customerName">> {
-  const { mayPrint, printers } = await readCorrectivePrinters(tx, device);
-  if (!mayPrint)
-    return { mayPrint, printers, emailAvailable: false, emailNeedsReceiptContact: false };
+) {
+  const offers = await readCorrectivePrinters(tx, device);
+  if (!offers.mayPrint)
+    return { ...offers, emailAvailable: false, emailNeedsReceiptContact: false };
   const { transport, emailAvailable } = await emailNow();
   return {
-    mayPrint,
-    printers,
+    ...offers,
     emailAvailable,
     emailNeedsReceiptContact: transport && !emailAvailable,
   };
@@ -350,15 +358,18 @@ async function readDefaultWay(
   cfg: SaleOriginConfig,
   originalSaleId: string,
   emailable: () => Promise<boolean>,
-  targetId?: SaleId,
-  venueInvoice?: InvoicePrinter,
+  {
+    targetId,
+    venueInvoice,
+    equipment,
+  }: { targetId?: SaleId; venueInvoice?: InvoicePrinter; equipment?: PrinterEquipment } = {},
 ): Promise<{ way: DefaultWay | null; previous: OriginalWay | null; customerName: string | null }> {
   const target = await readWayOf(
     tx,
     targetId ?? (await correctionTargetFor(tx, brandSaleId(originalSaleId))),
   );
   return {
-    way: await defaultCorrectiveWay(tx, cfg, target.way, emailable, venueInvoice),
+    way: await defaultCorrectiveWay(tx, cfg, target.way, emailable, { venueInvoice, equipment }),
     previous: target.way,
     customerName: target.customerName,
   };
@@ -381,8 +392,7 @@ export async function readShownCorrectiveDelivery(
     cfg,
     originalSaleId,
     async () => (await readEmailNow(tx, deps, originalSaleId)).emailAvailable,
-    targetId,
-    venueInvoice,
+    { targetId, venueInvoice },
   );
   if (way === null) return null;
   return way.medium === "email"
@@ -413,20 +423,14 @@ export async function readCorrectiveChoices(
   choice: CorrectiveChoice;
   withoutEmail: Pick<CorrectiveChoice, "default" | "printers">;
 }> {
-  const { choice, way, previous, mayPrint, printers } = await readChoice(
-    tx,
-    deps,
-    cfg,
-    device,
-    originalSaleId,
-  );
+  const { choice, way, previous, offers } = await readChoice(tx, deps, cfg, device, originalSaleId);
   // `defaultCorrectiveWay` asks `emailable` only to choose email, so any other way stands without it.
   const withoutEmail =
     way?.medium === "email"
       ? await shownWay(
           tx,
-          { mayPrint, printers },
-          await defaultCorrectiveWay(tx, cfg, previous, () => Promise.resolve(false)),
+          offers,
+          await defaultCorrectiveWay(tx, cfg, previous, () => Promise.resolve(false), offers),
         )
       : { default: choice.default, printers: choice.printers };
   return { choice, withoutEmail };
@@ -447,6 +451,7 @@ async function readChoice(
     cfg,
     originalSaleId,
     async () => (await emailNow()).emailAvailable,
+    offers,
   );
   const choice: CorrectiveChoice = {
     customerName,
@@ -454,7 +459,7 @@ async function readChoice(
     emailAvailable: offers.emailAvailable,
     emailNeedsReceiptContact: offers.emailNeedsReceiptContact,
   };
-  return { choice, way, previous, mayPrint: offers.mayPrint, printers: offers.printers };
+  return { choice, way, previous, offers };
 }
 
 /** The default `way` as the give-back form shows it, and the offered `printers` with its first. */

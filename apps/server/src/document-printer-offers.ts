@@ -208,6 +208,7 @@ export async function readOfferedPrinters(
   document: DocumentChoice,
 ): Promise<{
   printers: DocumentOffers["printers"];
+  equipment?: PrinterEquipment;
   role: { chosenId: string | null; defaultId: string | null } | null;
 }> {
   if (device === null) {
@@ -222,6 +223,7 @@ export async function readOfferedPrinters(
   const equipment = await readPrinterEquipment(tx, [device.deviceId], { lists: true });
   const role = equipment.roles.get(device.deviceId)!.find((state) => state.role === roleName)!;
   return {
+    equipment,
     printers: offeredOn(equipment, device.deviceId, device.profileId, roleName),
     role,
   };
