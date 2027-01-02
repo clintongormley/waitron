@@ -28,18 +28,18 @@ export function isDashboardPath(path: string): boolean {
     !path.startsWith("/") ||
     path.startsWith("//") ||
     path.includes("\\") ||
-    [...path].some((character) => character.charCodeAt(0) <= 0x20)
+    [...path].some((character) => character.charCodeAt(0) < 0x20) ||
+    /[?#].* /.test(path)
   )
     return false;
   const pathname = new URL(path, "https://waitron.invalid").pathname;
   if (/%5c|%00/i.test(pathname)) return false;
   const parts = pathname.split("/");
   const first = parts[1]!;
-  const searchable = first === "orders" || first === "activity-log";
-  for (const [i, part] of parts.entries()) {
-    if (searchable && i % 2 === 1 && parts[i - 1] === "q") continue;
-    if (/%2f/i.test(part)) return false;
-  }
+  const raw = path.split(/[?#]/, 1)[0]!.split("/");
+  const outsideSearch = (i: number, fields: string[]) => i % 2 !== 1 || fields[i - 1] !== "q";
+  if (raw.some((part, i) => part.includes(" ") && outsideSearch(i, raw))) return false;
+  if (parts.some((part, i) => /%2f/i.test(part) && outsideSearch(i, parts))) return false;
   return !first.includes(".") && !RESERVED_PREFIXES.has(first);
 }
 

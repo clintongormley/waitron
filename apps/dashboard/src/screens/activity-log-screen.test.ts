@@ -54,6 +54,7 @@ it("retries an unavailable log and reads the next page from the server", async (
   history.replaceState(null, "", "/activity-log");
   let first = true;
   const next = deferred<void>();
+  const requested = deferred<void>();
   const api = new DashboardApi("", async (input) => {
     if (first) {
       first = false;
@@ -61,7 +62,10 @@ it("retries an unavailable log and reads the next page from the server", async (
     }
     const url = new URL(String(input), location.href);
     const page = Number(url.searchParams.get("page"));
-    if (page === 1) await next.promise;
+    if (page === 1) {
+      requested.resolve();
+      await next.promise;
+    }
     return Response.json({
       page,
       total: 51,
@@ -82,12 +86,16 @@ it("retries an unavailable log and reads the next page from the server", async (
   );
   const table = () => el.shadowRoot?.querySelector("wt-data-table")?.shadowRoot;
   await vi.waitFor(() => expect(table()?.querySelector("[data-first-read-retry]")).toBeTruthy());
+  expect.soft(table()?.textContent).toContain("The activity log could not be loaded.");
   table()!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
   await vi.waitFor(() => expect(table()?.textContent).toContain("Latest entry"));
-  table()!.querySelector<HTMLElement>("[data-next-page]")!.click();
+  const button = table()!.querySelector<HTMLElement>("[data-next-page]")!;
+  button.click();
   try {
-    await vi.waitFor(() => expect(table()?.querySelector("tr[data-row-key]")).toBeNull());
-    expect(table()?.querySelector("[data-next-page]")).toBeNull();
+    await requested.promise;
+    await new Promise(requestAnimationFrame);
+    expect(table()?.textContent).toContain("Latest entry");
+    expect(table()?.querySelector("[data-next-page]")).toBe(button);
   } finally {
     next.resolve();
   }

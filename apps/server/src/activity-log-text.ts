@@ -29,7 +29,7 @@ export function activityText(
     case "bill.tip_used":
     case "order.custom_item_added": {
       const number = names?.orders.get(entry.subjectId);
-      const order = number === undefined ? "" : words.order + " " + number;
+      const order = number === undefined ? "" : words.order + "\u00a0" + number;
       const row = (action: string, approver?: string | null, note?: string) => {
         const name = approver && names?.approvers.get(approver);
         const detail = [note, name && words.approved(name)].filter(Boolean).join(" · ");
@@ -144,7 +144,7 @@ export function activityText(
       const { answer, guestCount, customer } = entry.data;
       const number = names?.orders.get(entry.subjectId);
       const place =
-        number === undefined ? names?.tables.get(entry.subjectId) : words.order + " " + number;
+        number === undefined ? names?.tables.get(entry.subjectId) : words.order + "\u00a0" + number;
       const label = answer === "none" ? words.none : words.allergies(guestCount);
       return {
         group: "service",
@@ -156,13 +156,13 @@ export function activityText(
       return {
         group: "service",
         sentence: words.afterClose(
-          names?.zones.get(entry.subjectId) ?? words.zone,
+          words.zone(names?.zones.get(entry.subjectId)),
           entry.data.closesAt,
         ),
       };
     case "station.closed_for_day":
     case "station.reopened": {
-      const station = names?.stations.get(entry.subjectId) ?? words.station;
+      const station = words.station(names?.stations.get(entry.subjectId));
       const closed = entry.kind === "station.closed_for_day";
       const { sendsTo, authorizedBy } = entry.data;
       const destination = closed && sendsTo && names?.stations.get(sendsTo);

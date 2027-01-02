@@ -180,6 +180,7 @@ export const galicianSignInAndShell = {
   "activity.downloads": "Descargas",
   "activity.service": "Servizo",
   "activity.box": "Servidor e actualizacións",
+  "activity.load_failed": "Non se puido cargar o rexistro de actividade.",
   "activity.loading": "Cargando actividade…",
   "nav.my_schedule": "O meu horario",
   "nav.no_matches": "Non se atoparon páxinas.",

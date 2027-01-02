@@ -180,6 +180,7 @@ export const basqueSignInAndShell = {
   "activity.downloads": "Deskargak",
   "activity.service": "Zerbitzua",
   "activity.box": "Zerbitzaria eta eguneratzeak",
+  "activity.load_failed": "Ezin izan da jarduera-erregistroa kargatu.",
   "activity.loading": "Jarduera kargatzen…",
   "nav.my_schedule": "Nire ordutegia",
   "nav.no_matches": "Ez da orririk aurkitu.",

@@ -260,12 +260,10 @@ export class ActivityLogScreen extends LitElement {
   override render() {
     const panel = this.#panel();
     const failure = this.#queries.failure("listActivity");
-    const error = failure && panelReadFailure(dashboardReadError(failure.error));
+    const error =
+      failure && panelReadFailure(dashboardReadError(failure.error, t("activity.load_failed")));
     const time = (row: ActivityRow) => formatRecentMinute(row.at, currentLocale());
-    const current =
-      this.#shownQuery === this.#pages.query && this.result?.page === this.#pages.page
-        ? this.result
-        : undefined;
+    const current = failure && this.#shownQuery !== this.#pages.query ? undefined : this.result;
     const columns: DataTableColumn<ActivityRow>[] = [
       {
         key: "when",

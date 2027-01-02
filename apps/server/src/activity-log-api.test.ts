@@ -344,6 +344,14 @@ it("searches current service names and credits only a separate approver", async 
     ],
   });
   expect(result.rows[1]).not.toHaveProperty("detail");
+  for (const locale of ["es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"]) {
+    const { rows } = await (await get("group=service&locale=" + locale)).json();
+    expect(rows.map((row: { sentence: string }) => row.sentence)).toEqual([
+      expect.stringMatching(/^.+ Terrace /),
+      expect.stringMatching(/^.+ Grill /),
+      expect.stringMatching(/^.+ Grill /),
+    ]);
+  }
   await suite.db
     .update(persons)
     .set({ displayName: "Anonymous" })
@@ -388,7 +396,7 @@ it("separates guest phone answers from staff and shows only counts and table or 
   expect(guest.people).toContainEqual({ id: "guest", name: "Guest" });
   expect((await (await get("who=box")).json()).total).toBe(0);
   expect((await (await get("group=service&who=" + personId)).json()).rows).toMatchObject([
-    { who: "Ana Ruiz", sentence: "Recorded no allergies: order 214" },
+    { who: "Ana Ruiz", sentence: "Recorded no allergies: order\u00a0214" },
   ]);
   expect((await (await get("search=Private")).json()).total).toBe(0);
 });
@@ -631,21 +639,24 @@ it("names the giver in the detail without attributing the invoice to them or the
   const result = await list("search=order+214");
   expect(result.rows[0].target).toEqual({ kind: "working_order", id: subjectId });
   expect(result.rows).toMatchObject([
-    { sentence: "Kept €3.00 overpaid as tip: order 214" },
-    { sentence: "Used €2.00 of the tip to pay the bill: order 214" },
-    { sentence: "Gave a €5.00 discount: order 214" },
-    { sentence: "Gave €3.00 for free: order 214" },
-    { sentence: "Added an item not on the menu, €12.00: order 214", detail: "Approved by Jo" },
-    { sentence: "Lowered a discount to €2.00: order 214" },
-    { sentence: "Removed a 10% discount: order 214", detail: "Approved by Jo" },
-    { sentence: "Gave a 10% discount: order 214", detail: "Reason: Long wait · Approved by Jo" },
+    { sentence: "Kept €3.00 overpaid as tip: order\u00a0214" },
+    { sentence: "Used €2.00 of the tip to pay the bill: order\u00a0214" },
+    { sentence: "Gave a €5.00 discount: order\u00a0214" },
+    { sentence: "Given free, €3.00: order\u00a0214" },
+    { sentence: "Added an item not on the menu, €12.00: order\u00a0214", detail: "Approved by Jo" },
+    { sentence: "Lowered a discount to €2.00: order\u00a0214" },
+    { sentence: "Removed a 10% discount: order\u00a0214", detail: "Approved by Jo" },
+    {
+      sentence: "Gave a 10% discount: order\u00a0214",
+      detail: "Reason: Long wait · Approved by Jo",
+    },
     {
       who: "",
-      sentence: "Discount invoiced although it no longer matched: order 214",
+      sentence: "Discount invoiced although it no longer matched: order\u00a0214",
       detail: "Given by Ana Ruiz · Approved by Jo",
     },
   ]);
   expect(result.people).toEqual([{ id: personId, name: "Ana Ruiz" }]);
   expect((await list("who=" + personId)).total).toBe(8);
-  expect((await list("search=given+by+ana")).total).toBe(1);
+  expect((await list("search=given+by+ana")).rows).toEqual([result.rows[3], result.rows[8]]);
 });

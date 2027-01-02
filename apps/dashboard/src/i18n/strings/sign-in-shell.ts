@@ -180,6 +180,7 @@ export const catalanSignInAndShell = {
   "activity.downloads": "Descàrregues",
   "activity.service": "Servei",
   "activity.box": "Servidor i actualitzacions",
+  "activity.load_failed": "No s’ha pogut carregar el registre d’activitat.",
   "activity.loading": "Carregant l’activitat…",
   "nav.my_schedule": "El meu horari",
   "nav.no_matches": "No hi ha cap pàgina que coincideixi.",
