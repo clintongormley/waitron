@@ -96,7 +96,6 @@ export class MenuStructureProductEditor {
         void address.openProduct(id, initialField);
       },
       closed: (alreadyClosed) => {
-        this.#target = null;
         this.#returning = true;
         effects.address().closeProduct();
         if (alreadyClosed) this.#afterClose();
@@ -165,10 +164,10 @@ export class MenuStructureProductEditor {
       return;
     }
     if (next === null) {
+      this.#target = null;
       this.#linked = null;
       this.effects.failedEdit(null);
       if (this.#dialog.open || this.#dialog.reading) {
-        this.#target = null;
         this.#returning = true;
         this.#dialog.close();
         this.host.requestUpdate();
@@ -193,7 +192,8 @@ export class MenuStructureProductEditor {
       return;
     }
     this.#linked = next;
-    this.open({ productId: next.id, path, field: next.field }, true);
+    const row = this.#target?.productId === next.id ? this.#target.path : path;
+    this.open({ productId: next.id, path: row, field: next.field }, true);
   }
 
   get saving(): boolean {

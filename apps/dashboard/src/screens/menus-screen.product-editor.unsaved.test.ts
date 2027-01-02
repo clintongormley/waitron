@@ -513,7 +513,19 @@ it("opens a variant at its own address, goes Back to the photo editor, and retur
   const variant = menuProductVariant;
   const parent: Product = { ...menuProduct, variants: [variant] };
   const value = { ...menuProductEditorValue, variants: parent.variants };
+  const structure = await menuProductApi().getMenuStructure!("menu-one");
+  structure.nodes.unshift({
+    memberId: "m-specials",
+    ref: { kind: "section", sectionId: "specials" },
+    internalName: "Specials",
+    names: {},
+    image: null,
+    color: null,
+    ownerMenuId: "menu-one",
+    children: [{ ...structure.nodes[0]!, memberId: "m-other" }],
+  });
   const menu = await openMenu({
+    getMenuStructure: async () => structure,
     updateProductEditor: async () => ({
       ...menuProductEditorValue,
       declarationMenus: [scheduledMenu("early", false)],
