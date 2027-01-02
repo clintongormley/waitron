@@ -349,12 +349,18 @@ Si abriste un dispositivo en una dirección IP y la dirección del servidor ha c
 dispositivo `/app/` en la dirección nueva, por ejemplo `https://192.168.1.20/app/`, y [vuelve a
 emparejarlo](devices.md#add-a-device).
 
+Si el servidor está conectado por cable, su dirección está en **Red**, en [Estado del
+servidor](box-status.md#network).
+
 El agente de impresión del servidor se vuelve a conectar solo. Si un agente de otro ordenador no
 se conecta, abre `http://localhost:9110` en ese ordenador. Si aparece **Conectar a otra red**,
 elige esa opción, espera cinco minutos y vuelve a cargar la página. Escribe la dirección del
 servidor en **Dirección del servidor**, empezando por `https://`, por ejemplo
 `https://192.168.1.20`, elige **Guardar** y [vuelve a emparejar el
 agente](printers.md#print-agents).
+
+Si es otro servidor, conecta a él las impresoras USB del anterior y [vuelve a emparejar sus
+impresoras Bluetooth](printers.md#after-import).
 
 ## Un conflicto de facturación en un servidor en marcha {#invoice-conflict}
 

@@ -324,11 +324,17 @@ If you opened a device at an IP address and the box's address has changed, open 
 address on that device, such as `https://192.168.1.20/app/`, and [pair the
 device](devices.md#add-a-device) again.
 
+If the box is connected by cable, its address is under **Network** on [Box
+status](box-status.md#network).
+
 The print agent on the box reconnects by itself. If an agent on another computer does not, open
 `http://localhost:9110` on that computer. If you see **Join a new network**, choose it, wait five
 minutes and reload the page. Enter the box's address in **Box address**, starting with `https://`,
 such as `https://192.168.1.20`, choose **Save** and [pair the agent](printers.md#print-agents)
 again.
+
+If this is a different box, plug the old box's USB printers into it and [pair its Bluetooth printers
+again](printers.md#after-import).
 
 ## An invoice conflict on a running box {#invoice-conflict}
 

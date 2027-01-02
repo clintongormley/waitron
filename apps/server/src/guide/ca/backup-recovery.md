@@ -368,11 +368,16 @@ la còpia.
 Si vas obrir un dispositiu amb una adreça IP i l’adreça del servidor ha canviat, obre en aquell dispositiu `/app/` a
 l’adreça nova, per exemple `https://192.168.1.20/app/`, i [torna’l a aparellar](devices.md#add-a-device).
 
+Si el servidor està connectat per cable, la seva adreça és a **Xarxa**, a [Estat del servidor](box-status.md#network).
+
 L’agent d’impressió del servidor es reconnecta automàticament. Si un agent d’un altre ordinador no ho fa, obre
 `http://localhost:9110` en aquell ordinador. Si hi apareix **Connecta a una altra xarxa**, tria aquesta opció,
 espera cinc minuts i torna a carregar la pàgina. Escriu l’adreça del servidor a **Adreça del servidor**, començant
 per `https://`, per exemple `https://192.168.1.20`, tria **Desa** i [torna a aparellar
 l’agent](printers.md#print-agents).
+
+Si és un altre servidor, connecta-hi les impressores USB de l’anterior i [torna a aparellar-ne les impressores
+Bluetooth](printers.md#after-import).
 
 ## Conflicte de facturació en un servidor en funcionament {#invoice-conflict}
 

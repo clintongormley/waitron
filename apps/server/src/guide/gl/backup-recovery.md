@@ -187,7 +187,11 @@ Os puntos de venda e as pantallas de estación que se emparellaron antes de face
 
 Se abriches un dispositivo nun enderezo IP e o enderezo do servidor cambiou, abre nese dispositivo `/app/` no enderezo novo, por exemplo `https://192.168.1.20/app/`, e [volve emparellalo](devices.md#add-a-device).
 
+Se o servidor está conectado por cable, o seu enderezo está en **Rede**, en [Estado do servidor](box-status.md#network).
+
 O axente de impresión do servidor volve conectarse automaticamente. Se un axente doutro ordenador non o fai, abre `http://localhost:9110` nese ordenador. Se aparece **Conecta a outra rede**, escolle esa opción, agarda cinco minutos e volve cargar a páxina. Escribe o enderezo do servidor en **Enderezo do servidor**, comezando por `https://`, por exemplo `https://192.168.1.20`, escolle **Garda** e [volve emparellar o axente](printers.md#print-agents).
+
+Se é outro servidor, conecta a el as impresoras USB do anterior e [volve emparellar as súas impresoras Bluetooth](printers.md#after-import).
 
 ## Un conflito de facturación nun servidor en marcha {#invoice-conflict}
 
