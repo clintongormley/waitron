@@ -123,6 +123,7 @@ describe("server-first workflow routing", () => {
     [{ capacity: '{"slots":12,"serverRunning":0,"serverWaiting":false}' }, "hosted"],
     [{ capacity: '{"slots":12,"serverRunning":-1,"serverWaiting":0}' }, "hosted"],
     [{ capacity: '{"slots":0,"serverRunning":0,"serverWaiting":0}' }, "hosted"],
+    [{ capacity: '{"slots":0,"serverRunning":0,"serverWaiting":0,"hostedWaiting":21}' }, "hosted"],
     [{ capacity: '{"slots":12,"serverRunning":3,"serverWaiting":1}' }, "hosted"],
     [{ capacity: '{"slots":12,"serverRunning":12,"serverWaiting":0}' }, "hosted"],
     [{ capacity: '{"slots":12,"serverRunning":11,"serverWaiting":0}' }, "server"],

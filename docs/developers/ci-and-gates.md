@@ -235,7 +235,8 @@ PR planning (`changes`) uses a server guest only on the first attempt of a same-
 PR, with server mode and the existing selected-head and hosted-attempt gates. The published
 snapshot must show a non-negative running count and positive capacity. The planner uses the
 server if a slot is free and no server jobs are waiting, or if more than 20 jobs are waiting
-on GitHub (`hostedWaiting`). The capacity variable must contain valid JSON,
+on GitHub (`hostedWaiting`). The automatic retry skips the planner while a fresh reading
+shows all usable server slots occupied. The capacity variable must contain valid JSON,
 as must the existing hosted-attempt variable. This placement uses the snapshot available before
 the planner starts. Later planner attempts, forks, pushes, schedules and manual runs use GitHub.
 Concurrent placements reserve no slots.
