@@ -295,6 +295,7 @@ export class FloorTableDialogs {
       actions: host.canChangeToday,
       canAnswerWarnings: host.canAnswerWarnings,
       answeringWarnings: host.answeringWarnings,
+      offline: host.offlineAt !== undefined,
       tables: host.tables,
       offersJoinWith: layoutEdits.offersJoinWith(table),
       api: host.api,

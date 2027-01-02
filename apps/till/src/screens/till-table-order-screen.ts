@@ -393,6 +393,7 @@ export class TillTableOrderScreen extends LitElement {
   @property({ attribute: false }) tables: TableState[] = [];
   @property({ attribute: false }) canAnswerWarnings = false;
   @property({ attribute: false }) answeringWarnings: ReadonlySet<string> = new Set();
+  @property({ attribute: false }) offlineAt?: number;
   @property({ attribute: false }) activeTableId?: string;
   @property({ attribute: false }) returnRoom?: Pick<FloorZone, "id" | "name">;
   @property({ attribute: false }) zones: FloorZone[] = [];

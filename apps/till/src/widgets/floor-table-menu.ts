@@ -38,6 +38,7 @@ export interface FloorDetailsOptions {
   actions: boolean;
   canAnswerWarnings: boolean;
   answeringWarnings: ReadonlySet<string>;
+  offline: boolean;
   tables: readonly TableState[];
   offersJoinWith: boolean;
   api: TillApi | undefined;
@@ -65,6 +66,7 @@ export function floorDetailsSheet(options: FloorDetailsOptions): TemplateResult 
     .actions=${options.actions}
     .canAnswerWarnings=${options.canAnswerWarnings}
     .answeringWarnings=${options.answeringWarnings}
+    .offline=${options.offline}
     .tables=${options.tables}
     .offersJoinWith=${options.offersJoinWith}
     .api=${options.api}
@@ -142,12 +144,13 @@ export function floorTableHeader(
   clearing: TableState | undefined,
   canAnswerWarnings = false,
   answeringWarnings: ReadonlySet<string> = new Set(),
+  offline = false,
 ): TemplateResult {
   return html`<div class="table-menu-header">
       ${tableMenuSubheading(heading, summary(table, group, clearing), false)}
       ${jobs === nothing ? nothing : html`<div class="table-menu-jobs">${jobs}</div>`}
     </div>
-    ${group.some((member) => member.party !== null || member.signals.some((s) => s.kind === "calling")) ? tableWarningBand(group, now, canAnswerWarnings, answeringWarnings) : nothing}`;
+    ${group.some((member) => member.party !== null || member.signals.some((s) => s.kind === "calling")) ? tableWarningBand(group, now, canAnswerWarnings, answeringWarnings, offline) : nothing}`;
 }
 
 export function floorTableMenuPrimary(primary: FloorMenuPrimary | undefined, close: () => void) {

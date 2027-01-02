@@ -398,3 +398,56 @@ it("shows the order's warning answers disabled while its Snooze is pending", asy
   snoozed.resolve(undefined);
   await expect.poll(() => band()?.querySelector("[data-table-warning-band]")).toBeNull();
 });
+
+it.each([
+  ["till", false],
+  ["handheld", true],
+] as const)(
+  "disables the order's warning answers on a %s while the box is offline, and sends one once it answers",
+  async (_device, smallScreen) => {
+    resetAllergyFixture();
+    await pageAt(390, 844);
+    const warning = { ...noOrderWarning(), kind: "quiet_table" as const };
+    const checkQuietTable = vi.fn().mockResolvedValue(undefined);
+    let offline = false;
+    const { el } = await mountApp(
+      {
+        getTill: vi.fn().mockResolvedValue({ ...till("pos"), capabilities: ["take-orders"] }),
+        checkQuietTable,
+        getTablesState: vi.fn(async () => {
+          if (offline) throw new TypeError("Failed to fetch");
+          return [{ ...table4, signals: [warning] }];
+        }),
+      },
+      undefined,
+      undefined,
+      smallScreen,
+    );
+    const order = await openTable(el);
+    expect(order.embedded).toBe(smallScreen);
+    await showView(order, "order");
+    const heard = vi.fn();
+    el.addEventListener("table-warning-answer", heard, { capture: true });
+    const answers = () => [
+      ...(order.shadowRoot
+        ?.querySelector("till-table-warning-band")
+        ?.shadowRoot?.querySelectorAll<HTMLElementTagNameMap["wt-button"]>("wt-button") ?? []),
+    ];
+    const disabled = () => answers().map((button) => button.disabled);
+    await expect.poll(disabled).toEqual([false, false]);
+
+    offline = true;
+    window.dispatchEvent(new Event("focus"));
+    await expect.poll(disabled).toEqual([true, true]);
+    await userEvent.click(answers()[1]!, { force: true });
+    expect(heard).not.toHaveBeenCalled();
+    expect(checkQuietTable).not.toHaveBeenCalled();
+
+    offline = false;
+    window.dispatchEvent(new Event("focus"));
+    await expect.poll(disabled).toEqual([false, false]);
+    await userEvent.click(answers()[1]!);
+    expect(heard).toHaveBeenCalledOnce();
+    expect(checkQuietTable).toHaveBeenCalledExactlyOnceWith("t4", "v1", warning.dueAt);
+  },
+);

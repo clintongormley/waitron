@@ -341,6 +341,7 @@ export class TillScreenBodies {
       .allergyAsking=${this.options.tableAllergy().open}
       .canAnswerWarnings=${this.options.bill.capabilities.includes("take-orders")}
       .answeringWarnings=${this.options.warningAnswers().pending}
+      .offlineAt=${this.options.floorRead().offlineAt}
       .tablePayFirst=${this.options.zones().find((zone) => zone.id === this.options.openingHost.tableZoneId())?.tablePayFirst === true}
       .draftActionsAllowed=${this.options.deviceSettings().deviceZoneAllows(this.options.openingHost.tableZoneId() ?? "", true)}
       .continueOrder=${this.options.bill.capabilities.includes("take-orders") ? this.#continueTable : undefined}
@@ -486,6 +487,7 @@ export class TillScreenBodies {
           .allergyAsking=${this.options.tableAllergy().open}
           .canAnswerWarnings=${this.options.bill.capabilities.includes("take-orders")}
           .answeringWarnings=${this.options.warningAnswers().pending}
+          .offlineAt=${this.options.floorRead().offlineAt}
           .tablePayFirst=${this.options.zones().find((zone) => zone.id === this.options.openingHost.tableZoneId())?.tablePayFirst === true}
           .draftActionsAllowed=${this.options.deviceSettings().deviceZoneAllows(this.options.openingHost.tableZoneId() ?? "", true)}
           .continueOrder=${this.options.bill.capabilities.includes("take-orders") ? this.#continueTable : undefined}
