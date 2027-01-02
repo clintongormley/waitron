@@ -23,7 +23,7 @@ export const galicianBackupRecovery = {
   "recovery_pack_dialog.not_known":
     "É posible que o servidor estea a usar esta nova chave mestra. O navegador non puido confirmalo.",
   "recovery_pack_dialog.lost":
-    "É posible que o servidor crease o paquete de recuperación, pero non chegou a este navegador.",
+    "Este navegador non recibiu o paquete de recuperación. Preme Téntao de novo para pedir outra copia.",
   "recovery_pack_dialog.try_again": "Téntao de novo",
   "recovery_pack_dialog.stop": "Detén",
   "backup_check.heading": "Comproba unha copia de seguridade",
@@ -89,7 +89,8 @@ export const galicianBackupRecovery = {
   "master_key_shown.print": "Imprime",
   "master_key_shown.copy": "Copia",
   "master_key_shown.copied": "Copiada.",
-  "master_key_shown.copy_failed": "Non se puido copiar.",
+  "master_key_shown.copy_failed":
+    "Non se copiou esta chave mestra. Selecciona a chave mestra nesta páxina e cópiaa ti.",
   "master_key_shown.print_failed": "O navegador bloqueou a impresión.",
   "master_key_shown.continue": "Continúa",
   "backup_evidence.heading": "O que rexistrou o servidor",

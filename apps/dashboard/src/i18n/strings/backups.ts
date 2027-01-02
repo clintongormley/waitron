@@ -338,8 +338,8 @@ export const catalanBackups = {
   "recovery_pack.title": "Paquet de recuperació",
   "recovery_pack.older_key":
     "Les còpies del servidor encara fan servir la clau de les còpies anterior a l’últim canvi, perquè el servidor no ha pogut carregar els ajustos nous.",
-  "recovery_pack.row.made": "Fet",
-  "recovery_pack.row.maker": "Fet per",
+  "recovery_pack.row.made": "Creat",
+  "recovery_pack.row.maker": "Creat per",
   "recovery_pack.row.number": "Número del paquet",
   "recovery_pack.row.backup_key": "Clau de les còpies",
   "recovery_pack.backup_key_changed":

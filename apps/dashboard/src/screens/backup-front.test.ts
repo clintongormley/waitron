@@ -214,7 +214,7 @@ it.each<[State, string[], string[], string[], (string | null)[]]>([
   ["key-refused", [], ["Change destination*", ...USUAL], [], ["/backup/view/scheduled"]],
   ["location-refused", ["Change location*"], USUAL, [], ["/backup/view/continuous"]],
   ["pack-old", [], USUAL, ["Print*"], [MAKE]],
-  ["no-master-key", [], ["Back up now"], ["Make a new master key*"], [MAKE]],
+  ["no-master-key", [], ["Back up now"], ["Create a new master key*"], [MAKE]],
   ["new key not loaded", [], ["Keys and backup check", "Back up now"], [], ["/backup/view/keys"]],
   ["disk-low", [], ["Go to Box status", ...USUAL], [], ["/box-status/view/box/row/disk"]],
   ["alert-no-row", [], USUAL, [], []],
@@ -340,25 +340,27 @@ it("a change in one block leaves the other's first line alone", async () => {
   expect(q(el, MARKS.backups)).toBe(lines.backups);
 });
 
-it("puts Make a new master key in the recovery pack's block, under both badges", async () => {
+it("puts Create a new master key in the recovery pack's block, under both badges", async () => {
   const { el } = await mount({ pack: pack({ latest: null, masterKey: null }) });
   await vi.waitFor(() => expect(says(el, "pack")[2]).toBe("Not generated yet No master key"));
   const badges = [...block(el, "pack")!.querySelectorAll("wt-lozenge")];
   expect(badges.map((badge) => badge.getAttribute("tone"))).toEqual(["warning", "warning"]);
-  expect(buttonsOf(block(el, "pack"))).toEqual(["Make a new master key*"]);
+  expect(buttonsOf(block(el, "pack"))).toEqual(["Create a new master key*"]);
   const opened = vi.fn();
   el.addEventListener("backup-open", (event) => opened((event as CustomEvent).detail));
-  await page.getByRole("link", { name: "Make a new master key", exact: true }).click();
+  await page.getByRole("link", { name: "Create a new master key", exact: true }).click();
   expect(opened).toHaveBeenCalledWith({ page: "pack", ask: true });
 });
 
 it("opens the keys page for a new master key where the box has one: the pack's page would only print", async () => {
   const { el } = await mount({ alerts: [alert("backup.recovery_pack_not_received")] });
-  await vi.waitFor(() => expect(buttonsOf(block(el, "backups"))[0]).toBe("Make a new master key*"));
+  await vi.waitFor(() =>
+    expect(buttonsOf(block(el, "backups"))[0]).toBe("Create a new master key*"),
+  );
   const opened = vi.fn();
   el.addEventListener("backup-open", (event) => opened((event as CustomEvent).detail));
   expect(words(row(el, "pack"))).toContain(t("backup.fault.pack_not_received.reason"));
-  const mend = page.getByRole("link", { name: "Make a new master key", exact: true });
+  const mend = page.getByRole("link", { name: "Create a new master key", exact: true });
   await expect.element(mend).toHaveAttribute("href", "/backup/view/keys");
   await mend.click();
   expect(opened).toHaveBeenCalledWith({ page: "keys", ask: false });
@@ -490,7 +492,7 @@ it("offers no Download to a person who may not take one", async () => {
 it("leaves Download out with no master key, and still says when a running backup started", async () => {
   const { el } = await mount({ ...STATES["no-master-key"], ...STATES.running });
   await vi.waitFor(() => expect(first(el)).toBe("Backups up to date"));
-  expect(buttons(el)).toEqual(["Backing up…", "Make a new master key*"]);
+  expect(buttons(el)).toEqual(["Backing up…", "Create a new master key*"]);
   expect(words(q(el, "[data-test=backup-started]"))).toBe("Started: today 12:29");
 });
 

@@ -52,7 +52,8 @@ export const catalanBackupRecovery = {
   "master_key_shown.print": "Imprimeix",
   "master_key_shown.copy": "Copia",
   "master_key_shown.copied": "S’ha copiat.",
-  "master_key_shown.copy_failed": "No s’ha pogut copiar.",
+  "master_key_shown.copy_failed":
+    "No s’ha copiat aquesta clau mestra. Selecciona la clau mestra en aquesta pàgina i copia-la manualment.",
   "master_key_shown.print_failed": "El navegador ha blocat la impressió.",
   "master_key_shown.continue": "Continua",
   "backup_check.heading": "Comprova una còpia de seguretat",
@@ -90,7 +91,7 @@ export const catalanBackupRecovery = {
   "recovery_pack_dialog.not_known":
     "Pot ser que el servidor faci servir aquesta clau mestra nova. Aquest navegador no ho ha pogut confirmar.",
   "recovery_pack_dialog.lost":
-    "Pot ser que el servidor hagi creat el paquet de recuperació, però no ha arribat a aquest navegador.",
+    "Aquest navegador no ha rebut el paquet de recuperació. Prem Torna-ho a provar per demanar una altra còpia.",
   "recovery_pack_dialog.try_again": "Torna-ho a provar",
   "recovery_pack_dialog.stop": "Atura",
   "backup_evidence.heading": "Què ha registrat el servidor",
@@ -197,7 +198,8 @@ export const valencianBackupRecovery = {
   "master_key_shown.backup_key_unchanged":
     "El servidor ha adoptat la clau mestra nova, però les còpies encara fan servir la clau de les còpies antiga.",
   "master_key_shown.print": "Imprimix",
-  "master_key_shown.copy_failed": "No s’ha pogut copiar.",
+  "master_key_shown.copy_failed":
+    "No s’ha copiat esta clau mestra. Selecciona la clau mestra en esta pàgina i copia-la manualment.",
   "backup_check.intro": "No es restaura res.",
   "backup_check.success": "La còpia del {date} s’obri amb la clau mestra.",
   "backup_check.older_key": "La còpia més recent necessita la clau mestra amb data {keyName}.",
@@ -220,7 +222,7 @@ export const valencianBackupRecovery = {
   "recovery_pack_dialog.not_known":
     "Pot ser que el servidor faça servir esta clau mestra nova. Este navegador no ho ha pogut confirmar.",
   "recovery_pack_dialog.lost":
-    "Pot ser que el servidor haja creat el paquet de recuperació, però no ha arribat a este navegador.",
+    "Este navegador no ha rebut el paquet de recuperació. Prem Torna-ho a provar per a demanar una altra còpia.",
   "recovery_pack_dialog.stop": "Para",
   "backup_evidence.no_failures":
     "Des de l’última arrancada del servidor, no s’ha registrat cap error en fer servir els ajustos guardats de les còpies.",

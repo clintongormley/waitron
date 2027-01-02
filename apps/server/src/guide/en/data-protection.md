@@ -601,9 +601,9 @@ app**, and sets it up again. Revoke the old access keys at your storage provider
 Waitron cannot do for you. Then open the **Live backup** page in **Backups**, choose **Change location** and enter the new keys. Scheduled
 backups to off-box storage keep their own keys, which **Change location** does not change: if they used the
 old keys, also open the **Scheduled backup** page, enter the new keys in **Access key ID**
-and **Secret access key**, and choose **Save changes**. Then, in **Backups**, open **More**, then **Keys and backup check**, and choose **Make a new master key**, which also changes the backup key, so new backups use a key that person does not have. A new backup key does not change the passwords and keys for your other providers,
+and **Secret access key**, and choose **Save changes**. Then, in **Backups**, open **More**, then **Keys and backup check**, and choose **Create a new master key**, which also changes the backup key, so new backups use a key that person does not have. A new backup key does not change the passwords and keys for your other providers,
 so change those at each provider too. Keep the matching recovery pack for any older copy you may need to restore.
-To replace the master key, choose **Make a new master key**; restoring an older backup still needs the old one.
+To replace the master key, choose **Create a new master key**; restoring an older backup still needs the old one.
 
 **A leaked configuration export.** The file holds every person on your staff list, former staff
 included, with their name, email, telephone, role and status, and their employment records, their figures from before Waitron and

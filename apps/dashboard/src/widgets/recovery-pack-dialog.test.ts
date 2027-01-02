@@ -167,7 +167,7 @@ it("closes the typed-key form after an unreadable backup and opens the new-key f
     "/backup/view/pack",
   );
   expect(api.makeRecoveryPack).not.toHaveBeenCalled();
-  await page.getByRole("button", { name: "Make a new master key", exact: true }).click();
+  await page.getByRole("button", { name: "Create a new master key", exact: true }).click();
   button(el, "make-pack")!.click();
   await expect
     .poll(() => api.makeRecoveryPack.mock.calls[0]?.[0])
@@ -322,9 +322,9 @@ describe("the form", () => {
   it.each([
     [
       "en-GB",
-      "Make a new master key?",
+      "Create a new master key?",
       "Do this only if the master key is lost, or someone who should not have it may have seen it. Backups made before now still need the old key. Keep the old pack, and every earlier pack, for as long as you keep any backup that might need one of those keys. The new key is shown once, in a new recovery pack.",
-      "Make a new master key",
+      "Create a new master key",
       "Stop",
     ],
     [
@@ -335,7 +335,7 @@ describe("the form", () => {
       "Parar",
     ],
   ] as const)(
-    "Make a new master key asks first, in %s, to keep the old packs with no end date",
+    "Create a new master key asks first, in %s, to keep the old packs with no end date",
     async (locale, heading, text, make, stop) => {
       setLocale(locale);
       const { el, dialog, api } = await open({ at: status(), kind: "master-key" });
@@ -351,7 +351,7 @@ describe("the form", () => {
     },
   );
 
-  it("Make a new master key sends newMasterKey and shows the key it answers", async () => {
+  it("Create a new master key sends newMasterKey and shows the key it answers", async () => {
     const api = stubApi();
     api.makeRecoveryPack.mockResolvedValue({
       pdf: pdf(),
@@ -516,6 +516,9 @@ describe("the new master key", () => {
     inBox(el, "copy")!.click();
     await expect.poll(() => inBox(el, "copy-failed")).not.toBeNull();
     expect(words(inBox(el, "copy-failed"))).toBe(t("master_key_shown.copy_failed"));
+    expect(words(inBox(el, "copy-failed"))).toBe(
+      "This master key wasn't copied. Select the master key on this page, then copy it yourself.",
+    );
     expect(inBox(el, "copied")).toBeNull();
     expect(button(el, "key-continue")).toBeNull();
   });
@@ -817,7 +820,7 @@ describe("confirming the new master key", () => {
     await expect.poll(() => api.reportSetupPackUse.mock.calls).toEqual([[KEY]]);
   });
 
-  it("Make a new master key from not kept goes back to the form", async () => {
+  it("Create a new master key from not kept goes back to the form", async () => {
     const { el } = await unconfirmed(HELD, "not-kept");
     button(el, "remake-pack")!.click();
     await el.updateComplete;
@@ -1132,7 +1135,7 @@ describe("a lost answer", () => {
     return { el, api, dialog };
   }
 
-  it("after Make a new master key, reads the status again and says the box kept the current master key", async () => {
+  it("after Create a new master key, reads the status again and says the box kept the current master key", async () => {
     const { el, api } = await lose({ masterKey: true });
     expect(api.getRecoveryPackStatus).toHaveBeenCalledOnce();
     const lost = words(el.shadowRoot!.querySelector("[data-test=lost]"));
@@ -1175,7 +1178,7 @@ describe("a lost answer", () => {
     expect(words(el.shadowRoot!.querySelector("[data-test=lost]"))).toBe(text);
   });
 
-  it("offers Make a new master key again, through the shared sign-in gate", async () => {
+  it("offers Create a new master key again, through the shared sign-in gate", async () => {
     const { el, api } = await lose({ masterKey: true });
     button(el, "remake-pack")!.click();
     await el.updateComplete;
@@ -1199,12 +1202,12 @@ describe("a lost answer", () => {
     expect(dialog.open).toBe(false);
   });
 
-  it("after a plain make, says the pack may have been made and offers Try again and Stop", async () => {
+  it("after a lost reply, says the browser did not receive the pack and offers Try again and Stop", async () => {
     const { el, api } = await lose({ masterKey: false });
     expect(api.getRecoveryPackStatus).toHaveBeenCalledOnce();
     const lost = words(el.shadowRoot!.querySelector("[data-test=lost]"));
     expect(lost).toBe(
-      "The box may have made the recovery pack, but it did not reach this browser.",
+      "This browser did not receive the recovery pack. Press Try again to request another copy.",
     );
     expect(lost).not.toContain(t("recovery_pack_dialog.lost_new_key"));
     expect(words(button(el, "retry-pack"))).toBe(t("recovery_pack_dialog.try_again"));

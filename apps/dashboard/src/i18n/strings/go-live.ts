@@ -80,7 +80,7 @@ export const englishGoLive = {
   "go_live.restarting_done": "Box restarted",
   "go_live.restart_long": "Restarting is taking longer than expected.",
   "go_live.restart_long_keep":
-    "Keep the box on and this page open. When the box is back, the page continues or says that the restart failed.",
+    "Keep the box on and this page open. When the box is back, the page continues automatically or says that the restart failed.",
   "go_live.keep_open": "Keep this page open.",
   "go_live.is_live": "{name} is live",
   "go_live.next_pack": "Next: recovery pack",

@@ -2205,15 +2205,15 @@ export const en = {
   "recovery_pack_dialog.not_known":
     "The box may be using this new master key. This browser could not confirm it.",
   "recovery_pack_dialog.lost":
-    "The box may have made the recovery pack, but it did not reach this browser.",
+    "This browser did not receive the recovery pack. Press Try again to request another copy.",
   "recovery_pack_dialog.try_again": "Try again",
   "recovery_pack_dialog.stop": "Stop",
   "cloud.emergency_print_pack": "Print the recovery pack",
   "recovery_pack.title": "Recovery pack",
   "recovery_pack.older_key":
     "The box's backups still use the backup key from before the last change, because the box could not load the new settings.",
-  "recovery_pack.row.made": "Made",
-  "recovery_pack.row.maker": "Made by",
+  "recovery_pack.row.made": "Created",
+  "recovery_pack.row.maker": "Created by",
   "recovery_pack.row.number": "Pack number",
   "recovery_pack.row.backup_key": "Backup key",
   "recovery_pack.backup_key_changed":
@@ -2250,8 +2250,8 @@ export const en = {
   "recovery_pack.row.master_key": "Master key",
   "recovery_pack.master_key_in": "{name}, in pack {number}",
   "recovery_pack.master_key_none": "None yet",
-  "recovery_pack.make_master_key": "Make a new master key",
-  "master_key_dialog.heading": "Make a new master key?",
+  "recovery_pack.make_master_key": "Create a new master key",
+  "master_key_dialog.heading": "Create a new master key?",
   "todo.dismissed": "Reminder dismissed: {name}",
   "todo.title": "Still to do",
   "todo.tills_title": "Tills",
@@ -2277,7 +2277,7 @@ export const en = {
   "master_key_dialog.taken": "Someone has already downloaded, printed or copied a recovery pack.",
   "master_key_dialog.text":
     "Do this only if the master key is lost, or someone who should not have it may have seen it. Backups made before now still need the old key. Keep the old pack, and every earlier pack, for as long as you keep any backup that might need one of those keys. The new key is shown once, in a new recovery pack.",
-  "master_key_dialog.make": "Make a new master key",
+  "master_key_dialog.make": "Create a new master key",
   "master_key_dialog.stop": "Stop",
   "master_key_shown.heading": "Recovery pack",
   "master_key_shown.lead": SETUP_PACK_LEAD["en"],
@@ -2292,7 +2292,8 @@ export const en = {
   "master_key_shown.print": "Print",
   "master_key_shown.copy": "Copy",
   "master_key_shown.copied": "Copied.",
-  "master_key_shown.copy_failed": "Copy did not work.",
+  "master_key_shown.copy_failed":
+    "This master key wasn't copied. Select the master key on this page, then copy it yourself.",
   "master_key_shown.print_failed": "Your browser blocked printing.",
   "master_key_shown.continue": "Continue",
   "profile.totp": "Authentication code",
@@ -7886,15 +7887,15 @@ export const es: Record<StringKey, string> = {
   "recovery_pack_dialog.not_known":
     "Puede que el servidor esté usando esta clave maestra nueva. Este navegador no ha podido confirmarlo.",
   "recovery_pack_dialog.lost":
-    "Puede que el servidor haya hecho el paquete de recuperación, pero no llegó a este navegador.",
+    "Este navegador no ha recibido el paquete de recuperación. Pulsa Volver a intentarlo para pedir otra copia.",
   "recovery_pack_dialog.try_again": "Volver a intentarlo",
   "recovery_pack_dialog.stop": "Parar",
   "cloud.emergency_print_pack": "Imprimir el paquete de recuperación",
   "recovery_pack.title": "Paquete de recuperación",
   "recovery_pack.older_key":
     "Las copias del servidor siguen usando la clave de las copias anterior al último cambio, porque el servidor no pudo cargar los ajustes nuevos.",
-  "recovery_pack.row.made": "Hecho",
-  "recovery_pack.row.maker": "Hecho por",
+  "recovery_pack.row.made": "Creado",
+  "recovery_pack.row.maker": "Creado por",
   "recovery_pack.row.number": "Número del paquete",
   "recovery_pack.row.backup_key": "Clave de las copias",
   "recovery_pack.backup_key_changed": "Número {number}, cambiada el {date} · huella {fingerprint}",
@@ -7976,7 +7977,8 @@ export const es: Record<StringKey, string> = {
   "master_key_shown.print": "Imprimir",
   "master_key_shown.copy": "Copiar",
   "master_key_shown.copied": "Copiada.",
-  "master_key_shown.copy_failed": "No se ha podido copiar.",
+  "master_key_shown.copy_failed":
+    "Esta clave maestra no se ha copiado. Selecciona la clave maestra en esta página y cópiala tú.",
   "master_key_shown.print_failed": "El navegador ha bloqueado la impresión.",
   "master_key_shown.continue": "Continuar",
   "profile.totp": "Código de autenticación",
