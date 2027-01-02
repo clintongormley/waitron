@@ -4,7 +4,7 @@ import "./errors.js";
 import { deviceProfiles, isReceiptPrinter, printers } from "@waitron/db";
 import type { PrinterListRole, StoredPrinterLists, Transaction } from "@waitron/db";
 import { AppError } from "@waitron/shared";
-import { and, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { settleProfilePrinterDevices } from "./device-equipment.js";
 
 export type PrinterRole = "receipt" | "payment_slip";
@@ -94,31 +94,22 @@ export async function readProfilePrinterLists(
   const [profile] = await tx
     .select({ lists: deviceProfiles.printerLists })
     .from(deviceProfiles)
-    .where(and(eq(deviceProfiles.id, profileId), ne(deviceProfiles.formFactor, "kds")));
+    .where(eq(deviceProfiles.id, profileId));
   return printerListsFrom(profile?.lists ?? {});
 }
 
-/**
- * A kitchen profile stores no lists or defaults. For other profiles, replaces every list and
- * default, then clears each of the profile's devices' choices the new lists
- * no longer offer it, acquiring nothing. Refuses, writing nothing, a deleted printer on any list or
- * default, even one already stored there; a default missing from its list; and a printer newly
- * added to the drawer list that has no cash drawer, while one already listed keeps its place
- * whatever its drawer flag says now. Refuses an id that names no printer the list may hold — any
- * printer for the invoice list, which also takes a page printer, and a receipt printer for every
- * other — with `printer.not_found`. Each role lists a printer at most once.
- */
+/** Kitchen profiles keep no printers, but the ids in a request must still be valid. */
 export async function setProfilePrinterLists(
   tx: Transaction,
   profileId: string,
   lists: ProfilePrinterLists,
-): Promise<void> {
+): Promise<ProfilePrinterLists> {
   const [profile] = await tx
     .select({ formFactor: deviceProfiles.formFactor, lists: deviceProfiles.printerLists })
     .from(deviceProfiles)
     .where(eq(deviceProfiles.id, profileId));
-  if (profile?.formFactor === "kds") lists = emptyPrinterLists();
   await refuseUnknownPrinters(tx, lists);
+  if (profile?.formFactor === "kds") lists = emptyPrinterLists();
   for (const role of PROFILE_PRINTER_ROLES) {
     const keys = LIST_KEYS[role];
     const defaultId = lists[keys.defaultId];
@@ -159,37 +150,37 @@ export async function setProfilePrinterLists(
     .set({ printerLists: storedPrinterListsFrom(lists) })
     .where(eq(deviceProfiles.id, profileId));
   await settleProfilePrinterDevices(tx, profileId);
+  return lists;
 }
 
-/**
- * Refuses with `printer.not_found` the first id on a list or default that names a deleted printer,
- * then the first listed id that names no printer its list may hold. Switched-off state is
- * judged where a device resolves the role.
- */
 async function refuseUnknownPrinters(tx: Transaction, lists: ProfilePrinterLists): Promise<void> {
-  const named = [
-    ...new Set(
-      PROFILE_PRINTER_ROLES.flatMap((role) => [
-        ...lists[LIST_KEYS[role].ids],
-        lists[LIST_KEYS[role].defaultId],
-      ]).filter((id): id is string => id !== null),
-    ),
-  ];
+  const idsFor = (role: ProfilePrinterRole) => {
+    const keys = LIST_KEYS[role];
+    const fallback = lists[keys.defaultId];
+    return fallback === null ? lists[keys.ids] : [...lists[keys.ids], fallback];
+  };
+  const named = [...new Set(PROFILE_PRINTER_ROLES.flatMap(idsFor))];
   if (named.length === 0) return;
   // The invoice role can use either kind.
   const rows = await tx
-    .select({ id: printers.id, kind: printers.kind, deletedAt: printers.deletedAt })
+    .select({
+      id: printers.id,
+      kind: printers.kind,
+      active: printers.active,
+      deletedAt: printers.deletedAt,
+    })
     .from(printers)
     .where(inArray(printers.id, named));
-  const found = new Map(
-    rows.filter((row) => row.kind === "receipt").map((row) => [row.id, row.deletedAt]),
-  );
-  const deleted = named.find((id) => (found.get(id) ?? null) !== null);
+  const found = new Map(rows.map((row) => [row.id, row]));
+  // Office Delete switches the printer off. Receipt printers can be switched off and kept.
+  const deleted = named.find((id) => {
+    const row = found.get(id);
+    return row && (row.kind === "a4" ? !row.active : row.deletedAt !== null);
+  });
   if (deleted !== undefined) throw new AppError("printer.not_found", { id: deleted });
-  const pageIds = new Set(rows.filter((row) => row.kind === "a4").map((row) => row.id));
   for (const role of PROFILE_PRINTER_ROLES) {
-    const unknown = lists[LIST_KEYS[role].ids].find(
-      (id) => !found.has(id) && !(role === "invoice" && pageIds.has(id)),
+    const unknown = idsFor(role).find((id) =>
+      role === "invoice" ? !found.has(id) : found.get(id)?.kind !== "receipt",
     );
     if (unknown !== undefined) throw new AppError("printer.not_found", { id: unknown });
   }

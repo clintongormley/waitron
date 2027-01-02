@@ -24,6 +24,7 @@ import { mountManagementApi } from "./management-api.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { TOTP_KEY_RING } from "./testing/authenticator.js";
 import { createStation } from "./kitchen.js";
+import { deletePagePrinter } from "./page-printers.js";
 import { deletePrinter } from "./printer-delete.js";
 
 import { nodeId as brandNodeId } from "@waitron/shared";
@@ -1263,6 +1264,63 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
       [role[0], role, false] as const,
       [role[1], role, true] as const,
     ]);
+
+    it("refuses a deleted office printer on create, copy and edit", async () => {
+      const app = mountApp();
+      const office = await insertA4Printer(suite.db, { host: `office-${randomUUID()}.local` });
+      await withTransaction(suite.db, (tx) => deletePagePrinter(tx, office));
+      const base = { formFactor: "kds", capabilities: ["prepare-orders"] };
+      const url = "/management-api/device-profiles";
+      const post = (suffix: string, method: string, body: object) =>
+        app.request(url + suffix, {
+          method,
+          headers: { ...JSON_HEADERS, cookie: managerCookie },
+          body: JSON.stringify({ ...base, ...body }),
+        });
+      const source = await post("", "POST", { name: uniqueName("Source") });
+      expect(source.status).toBe(201);
+      const { id } = (await source.json()) as ProfileRow;
+      const before = await stored(app, id);
+      for (const [suffix, method] of [
+        ["", "POST"],
+        [`/${id}/copy`, "POST"],
+        [`/${id}`, "PUT"],
+      ] as const) {
+        const name = uniqueName("Stale office");
+        const response = await post(suffix, method, { name, invoicePrinterDefaultId: office });
+        expect(response.status).toBe(400);
+        expect(await response.json()).toEqual({
+          error: { code: "printer.not_found", params: { id: office } },
+        });
+        expect(
+          await suite.db.select().from(deviceProfiles).where(eq(deviceProfiles.name, name)),
+        ).toEqual([]);
+      }
+      expect(await stored(app, id)).toEqual(before);
+    });
+
+    it("reports a taken profile name before a deleted printer", async () => {
+      const app = mountApp();
+      const p = await seedDrawerPrinter(uniqueName("Gone"));
+      await removePrinter(p);
+      const name = uniqueName("Taken");
+      const create = (receiptPrinterIds: string[]) =>
+        app.request("/management-api/device-profiles", {
+          method: "POST",
+          headers: { ...JSON_HEADERS, cookie: managerCookie },
+          body: JSON.stringify({
+            name,
+            formFactor: "pos",
+            capabilities: [],
+            ...ordering,
+            receiptPrinterIds,
+          }),
+        });
+      expect((await create([])).status).toBe(201);
+      const refused = await create([p]);
+      expect(refused.status).toBe(409);
+      expect(await refused.json()).toMatchObject({ error: { code: "device_profile.name_taken" } });
+    });
 
     it.each(cases)(
       "refuses creating a profile naming it on %s with 400 printer.not_found, storing nothing",

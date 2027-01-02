@@ -648,6 +648,40 @@ describe("a deleted printer on a profile's lists", () => {
       .where(eq(printers.id, printerId));
   }
 
+  it("refuses a deleted office printer even if named only as the invoice default", async () => {
+    const { profileId } = await seedDevice(suite.db);
+    const office = await seedPagePrinter("Office");
+    const stored = lists({ invoicePrinterIds: [live] });
+    await inTx((tx) => setProfilePrinterLists(tx, profileId, stored));
+    await setActive(office, false);
+    for (const change of [{ invoicePrinterIds: [office] }, { invoicePrinterDefaultId: office }]) {
+      await expect(
+        inTx((tx) => setProfilePrinterLists(tx, profileId, lists(change))),
+      ).rejects.toMatchObject({ code: "printer.not_found", params: { id: office } });
+      expect(await inTx((tx) => readProfilePrinterLists(tx, profileId))).toEqual(stored);
+    }
+  });
+
+  it("checks printer ids and kinds before discarding kitchen lists", async () => {
+    const [profile] = await seedDeviceProfiles(suite.db, {
+      name: "Kitchen",
+      formFactor: "kds",
+      capabilities: [],
+    });
+    const office = await seedPagePrinter("Office");
+    await tombstone(gone);
+    const missing = "00000000-0000-4000-8000-000000000001";
+    for (const [id, change] of [
+      [office, { receiptPrinterDefaultId: office }],
+      [gone, { invoicePrinterIds: [gone] }],
+      [missing, { paymentSlipPrinterIds: [missing] }],
+    ] satisfies [string, Partial<ProfilePrinterLists>][]) {
+      await expect(
+        inTx((tx) => setProfilePrinterLists(tx, profile!.id, lists(change))),
+      ).rejects.toMatchObject({ code: "printer.not_found", params: { id } });
+    }
+  });
+
   const ROLES = [
     ["receipt", { receiptPrinterIds: ["GONE"] }],
     ["payment slip", { paymentSlipPrinterIds: ["GONE"] }],

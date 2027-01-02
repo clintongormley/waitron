@@ -88,7 +88,7 @@ function knownScreen(stored: string | null): NavigationScreen | null {
 }
 
 function toRow(row: StoredProfile, lists: ProfilePrinterLists): DeviceProfileRow {
-  return { ...toSettings(row), ...(row.formFactor === "kds" ? emptyPrinterLists() : lists) };
+  return { ...toSettings(row), ...lists };
 }
 
 const live = isNull(deviceProfiles.retiredAt);
@@ -198,8 +198,11 @@ export async function createDeviceProfile(
     await tx
       .insert(deviceProfileAdmissionRoles)
       .values(roles.map((role) => ({ deviceProfileId: created.id, staffRoleId: role.id })));
-  const lists = input.printerLists ?? emptyPrinterLists();
-  await setProfilePrinterLists(tx, created.id, lists);
+  const lists = await setProfilePrinterLists(
+    tx,
+    created.id,
+    input.printerLists ?? emptyPrinterLists(),
+  );
   return toRow(created, lists);
 }
 
@@ -254,10 +257,11 @@ export async function updateDeviceProfile(
   if (updated.length === 0) {
     throw new AppError("device_profile.not_found", {});
   }
-  if (input.formFactor === "kds" || input.printerLists !== undefined) {
-    await setProfilePrinterLists(tx, input.id, input.printerLists ?? emptyPrinterLists());
-  }
-  return toRow(updated[0]!, await readProfilePrinterLists(tx, input.id));
+  const lists =
+    input.formFactor === "kds" || input.printerLists !== undefined
+      ? await setProfilePrinterLists(tx, input.id, input.printerLists ?? emptyPrinterLists())
+      : await readProfilePrinterLists(tx, input.id);
+  return toRow(updated[0]!, lists);
 }
 
 /**
