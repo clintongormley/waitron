@@ -1,4 +1,4 @@
-import { buttonRowStyles } from "@waitron/ui/src/button-row-styles.js";
+import { buttonRowStyles, fitButtonRow } from "@waitron/ui/src/button-row-styles.js";
 import { detailListStyles, detailRow } from "@waitron/ui/src/detail-list.js";
 import "@waitron/ui/src/components/wt-lozenge.js";
 import { repeat } from "lit/directives/repeat.js";
@@ -68,10 +68,6 @@ export const approvalStyles = css`
     font-size: var(--wt-font-size-md);
   }
   ${buttonRowStyles}
-  .actions > * {
-    flex: 1;
-    min-inline-size: 0;
-  }
   @container approvals (min-width: 500px) {
     .actions > * {
       flex: 0 0 auto;
@@ -722,9 +718,13 @@ export class HoursApprovalQueue extends LitElement {
       </dl>
       ${disputed ? nothing : quoted(item.reason)}
       ${!disputed && !item.readyToApply && this.incompatibleTimes ? html`<p>${this.incompatibleTimes}</p>` : nothing}
-      <div class=${disputed ? "actions" : "actions button-row"}>
+      <div
+        class=${disputed ? "actions" : "actions button-row"}
+        ${disputed ? nothing : fitButtonRow()}
+      >
         ${keep ? html`<wt-button .loading=${this.decision?.action === "keep" && this.decision.id === "hours-" + item.id} aria-label=${buttonName(keptHours ? this.#t("hours.keep_clocked", { hours: keptHours }) : this.#t("hours.count_none"))} variant="secondary" .disabled=${blocked} @click=${(event: Event) => this.#emit(event, "hours-approval-settle", { item, action: "keep" })}>${keep.times.length ? approvalChoiceLabel(this.#t("hours.keep_clocked"), keptHours) : this.#t("hours.count_none")}</wt-button>` : nothing}
         ${disputed ? approve : nothing}
+        ${settle("decline") ? html`<wt-button aria-label=${buttonName(this.#t("hours.decline"))} .loading=${this.decision?.action === "decline" && this.decision.id === "hours-" + item.id} variant="secondary" .disabled=${blocked} @click=${(event: Event) => this.#emit(event, "hours-approval-settle", { item, action: "decline" })}>${decline}</wt-button>` : nothing}
         ${
           canEdit(this.personId, item)
             ? html`<wt-button
@@ -746,7 +746,6 @@ export class HoursApprovalQueue extends LitElement {
               >`
             : nothing
         }
-        ${settle("decline") ? html`<wt-button aria-label=${buttonName(this.#t("hours.decline"))} .loading=${this.decision?.action === "decline" && this.decision.id === "hours-" + item.id} variant="secondary" .disabled=${blocked} @click=${(event: Event) => this.#emit(event, "hours-approval-settle", { item, action: "decline" })}>${decline}</wt-button>` : nothing}
         ${disputed ? nothing : approve}
       </div>
     </article>`;

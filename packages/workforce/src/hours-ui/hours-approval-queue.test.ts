@@ -538,12 +538,12 @@ it.each<{ label: string; item: CorrectionItem; canSelfApprove?: boolean; buttons
   {
     label: "another worker's request",
     item: requested,
-    buttons: ["Edit", "Decline", "Approve"],
+    buttons: ["Decline", "Edit", "Approve"],
   },
   {
     label: "a request not ready to apply",
     item: { ...requested, readyToApply: false },
-    buttons: ["Edit", "Decline"],
+    buttons: ["Decline", "Edit"],
   },
   {
     label: "a dispute with the worker's time",
