@@ -264,7 +264,8 @@ export async function selectDeviceReader(
     if (reader?.deletedAt != null || (!reader && input.via === "manage"))
       return { ok: false, refusal: "deleted" };
     const listed = device?.list.ids?.includes(selection.id) ?? false;
-    const available = reader?.disabledAt === null && reader.unpairedAt === null ? reader : undefined;
+    const available =
+      reader?.disabledAt === null && reader.unpairedAt === null ? reader : undefined;
     // Refuse busy before asking staff to confirm a takeover that would then be refused.
     if (listed && available && (await readerPaymentInProgress(tx, selection.id, deviceId)))
       return { ok: false, refusal: "busy" };
