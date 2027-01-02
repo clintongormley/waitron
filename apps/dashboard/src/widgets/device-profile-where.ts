@@ -27,7 +27,7 @@ function departmentOptions(
   departmentId: string,
 ) {
   return [
-    { value: EVERY_DEPARTMENT, label: t("device_profiles.every_department") },
+    { value: EVERY_DEPARTMENT, fixed: true, label: t("device_profiles.every_department") },
     ...departments
       .filter((department) => department.active || department.id === departmentId)
       .map((department) => ({

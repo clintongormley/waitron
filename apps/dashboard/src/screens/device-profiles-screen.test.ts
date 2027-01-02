@@ -3004,6 +3004,12 @@ describe("device-profiles-screen where a profile serves and who signs in (W97)",
     expect(q(el, "profile-starting-zone")).toBeNull();
     expect(bottom(el)).toBe("1 campo no es válido.");
     expect(saveButton(el).hasAttribute("disabled")).toBe(true);
+    const field = q(el, "profile-department")!;
+    await userEvent.click(field.shadowRoot!.querySelector("button[role=combobox]")!);
+    expect(field.shadowRoot!.querySelector('[role="option"]')!.textContent!.trim()).toBe(
+      t("device_profiles.every_department"),
+    );
+    await userEvent.keyboard("{Escape}");
     await chooseOption(q(el, "profile-department")!, "d2");
     await flush(el);
     expect(q(el, "profile-department")!.error).toBe("");
