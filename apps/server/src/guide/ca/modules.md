@@ -24,6 +24,9 @@ fins a tres percentatges a **Propines suggerides**. Els inicials són 5 %, 10 
 Deixa caselles buides per oferir menys opcions, però introdueix almenys un percentatge.
 Els clients també poden triar **Un altre import**. Si desactives les propines, es conserven els percentatges desats.
 
+A **Mostra les propines suggerides**, tria quan es veuen els percentatges a la caixa i al mòbil.
+L’opció inicial és **Pregunta abans**. Tria **Directament** per mostrar-los sense preguntar.
+
 Després del primer fitxatge, tria **Qui rep les propines** encara que no n’ofereixis.
 Si tens diversos departaments, obre’ls un per un. Tria **Cada cambrer, les seves** o **Es reparteixen**.
 Per repartir-les, tria **Per hores** o **A parts iguals**. En tots dos casos, selecciona **Qui hi

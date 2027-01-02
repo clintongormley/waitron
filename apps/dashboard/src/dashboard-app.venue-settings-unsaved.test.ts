@@ -1470,6 +1470,7 @@ it("uses one Venue connection retry for the four failed settings reads", async (
       .mockRejectedValueOnce(timeout)
       .mockResolvedValue({
         tipsEnabled: true,
+        showTipsImmediately: false,
         tipRates: ["5", "10", "15"],
         revision: 1,
       }),

@@ -178,6 +178,7 @@ export class TillBillPayDialog extends LitElement {
   @property({ type: Boolean }) counter = false;
   @property({ attribute: false }) credited: string | null = null;
   @property({ type: Boolean }) tipsEnabled = true;
+  @property({ type: Boolean }) showTipsImmediately = false;
   @property({ attribute: false }) tipRates: readonly string[] = DEFAULT_TIP_RATES;
   @property() cardReader: CardProvider = "none";
   @property({ type: Boolean }) takesCash = true;

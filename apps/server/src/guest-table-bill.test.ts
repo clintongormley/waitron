@@ -81,7 +81,7 @@ it("shows only the guest balance, separating money taken from money awaiting a c
   const { tabId: billId } = await seatedWith(venue, "Octopus");
   await takeCashContribution(venue, billId, "3.50");
   await seedPendingCardPayment(db, billId);
-  await setTipsForTest(db, true);
+  await setTipsForTest(db, true, true);
   const bill = { billId, number: 1, name: null };
   expect(await readBill(billId, venue.zoneId)).toEqual({
     ...bill,
@@ -134,7 +134,7 @@ it("shows only the guest balance, separating money taken from money awaiting a c
     waiting: "0.01",
     readerPending: true,
     owed: "16.49",
-    tips: { percents: [5, 10, 15] },
+    tips: { percents: [5, 10, 15], showTipsImmediately: true },
     printed: false,
     split: null,
     payments: [],

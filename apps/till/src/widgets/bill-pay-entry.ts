@@ -229,6 +229,7 @@ export class BillPayEntry {
       actions,
       share,
       this.pay.tipRates,
+      this.pay.showTipsImmediately,
       this.pay.panelInset > 0,
     );
   }

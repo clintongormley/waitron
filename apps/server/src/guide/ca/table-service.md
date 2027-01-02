@@ -2268,7 +2268,8 @@ envia o treu primer els articles pendents d’enviar. **Per pagar** mostra l’i
 **Cobra**, en un compte de taula sencer i impagat, imprès o no, mostra primer el compte al client. Gira la
 pantalla cap al client. Per passar a Cobra, el client toca **Fet** o **Sense propina** si se li ofereix deixar propina.
 Si les propines estan activades i es pot pagar amb targeta, **Deixar propina?** mostra les
-[propines suggerides](modules.md#payment-settings) del local damunt de **Sense propina**. El client toca un percentatge per tornar a Cobra,
+[propines suggerides](modules.md#payment-settings) del local damunt de **Sense propina**.
+Amb **Directament**, els percentatges apareixen sense la pregunta. El client toca un percentatge per tornar a Cobra,
 que mostra el compte i la propina. Amb **Un altre import**, el client introdueix el total, propina inclosa,
 i toca **Fet**. **Tornar** des d’**Un altre import** conserva
 el total introduït.

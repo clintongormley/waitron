@@ -24,6 +24,7 @@ it.each(cases)("Payments box: $locale / $theme", async ({ theme, locale }) => {
         if (state === "read-error") throw { code: "server.unavailable" };
         return {
           tipsEnabled: false,
+          showTipsImmediately: false,
           tipRates: ["5", "10", "15"],
           revision: 1,
         };
@@ -71,7 +72,12 @@ it.each(["light", "dark"] as const)("department tip choices in %s", async (theme
     {
       canConfigure: true,
       api: {
-        getPaymentSettings: async () => ({ tipsEnabled: false, tipRates: [], revision: 1 }),
+        getPaymentSettings: async () => ({
+          tipsEnabled: false,
+          showTipsImmediately: false,
+          tipRates: [],
+          revision: 1,
+        }),
         tipSharing: async () => ({
           today: "2026-12-26",
           people: [{ id: "p", displayName: "Ana" }],

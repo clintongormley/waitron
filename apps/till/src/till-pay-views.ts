@@ -420,6 +420,7 @@ export class TillPayViews {
         .confirmationLocked=${this.options.paymentChecks().billPayLocked(open)}
         .sentMachineName=${this.options.paymentChecks().lockedMachineName(open)}
         .tipsEnabled=${this.options.tipsEnabled()}
+        .showTipsImmediately=${this.options.showTipsImmediately()}
         .tipRates=${this.options.tipRates()}
         .deferredOffered=${this.options.deferredClose().offerFor(open)}
         .ownReceiptOffered=${open.printed !== true}

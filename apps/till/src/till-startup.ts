@@ -224,6 +224,7 @@ export abstract class TillStartup extends LitElement {
   /** Defaults to `"none"`, so an unresolved boot never shows the integrated-card controls. */
   @state() protected cardProvider: TillInfo["cardProvider"] = "none";
   @state() protected tipsEnabled = false;
+  @state() protected showTipsImmediately = false;
   @state() protected tipRates: readonly string[] = DEFAULT_TIP_RATES;
   @state() protected takeawayVatRates: string[] = [];
   @state() protected sumUpConnected = false;
@@ -784,6 +785,7 @@ export abstract class TillStartup extends LitElement {
     this.sumUpConnected = till.sumUpConnected === true;
     this.otherCardMachines = till.otherCardMachines ?? [];
     this.tipsEnabled = till.tipsEnabled;
+    this.showTipsImmediately = till.showTipsImmediately;
     this.tipRates = till.tipRates;
     this.takeawayVatRates = till.takeawayVatRates ?? [];
     this.simplifiedInvoiceLimit = till.simplifiedInvoiceLimit ?? null;

@@ -2393,6 +2393,7 @@ la pantalla cap al client. Per passar a **Cobra**, el client toca **Fet** o **Se
 si se li oferix deixar propina.
 Amb les propines activades i un mitjà de pagament amb targeta disponible, **Deixar propina?** mostra
 les [propines suggerides](modules.md#payment-settings) del local damunt de **Sense propina**.
+Amb **Directament**, els percentatges apareixen sense la pregunta.
 El client toca un percentatge per a tornar a **Cobra**, que mostra el compte i la propina. Amb **Un
 altre import**, el client introduïx el total, propina inclosa, i toca **Fet**. **Tornar** des d’**Un
 altre import** conserva el total escrit.

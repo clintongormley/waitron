@@ -147,6 +147,9 @@ export const basqueVenueSettings = {
   "venue_settings.no_clock_in": "Oraindik inork ez du sarrera erregistratu.",
   "venue_settings.tips_label": "Eskaini eskupekoa emateko aukera ordaindu aurretik",
   "venue_settings.tip_rates_label": "Iradokitako eskupekoak",
+  "venue_settings.show_tips": "Erakutsi iradokitako eskupekoak",
+  "venue_settings.tips_ask": "Galdetu lehenik",
+  "venue_settings.tips_now": "Berehala",
   "venue_settings.tip_rate": "Iradokitako {number}. eskupekoa",
   "venue_settings.tip_rate_invalid":
     "Iradokitako eskupekoak gehienez bi hamartar dituen zenbakia izan behar du.",

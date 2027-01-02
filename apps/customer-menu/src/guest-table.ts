@@ -62,7 +62,7 @@ export interface GuestTable {
   askGuests?: boolean;
   guests: number | null;
   payFirst?: boolean;
-  tips?: { percents: number[] } | null;
+  tips?: { percents: number[]; showTipsImmediately: boolean } | null;
   phonePayment?: boolean;
   movedAlone: boolean;
   call?: "none" | "calling" | "coming" | "not_offered";
@@ -74,7 +74,7 @@ export interface GuestTable {
     /** The key of a link that opens this bill on another phone. */
     link?: string;
     payments?: import("./table-checkout.js").PhonePayment[];
-    tips?: { percents: number[] } | null;
+    tips?: { percents: number[]; showTipsImmediately: boolean } | null;
     printed?: boolean;
     payPrinted?: boolean;
     tillOnly?: boolean;

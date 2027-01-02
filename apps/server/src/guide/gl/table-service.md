@@ -2409,7 +2409,8 @@ Se o dispositivo non ten impresora de tíckets, escolle **Envía por correo** ca
 Nunha mesa coa conta enteira sen pagar, estea impresa ou non, **Cobra** amósalle primeiro a
 conta ao cliente. Vira a pantalla cara a el. Para pasar a Cobra, o cliente toca **Feito** (**Sen propina** se se ofrecen propinas). Se están activadas as propinas
 e hai un medio de pagamento con tarxeta dispoñible, **Deixar propina?** amosa as
-[propinas que suxire o local](modules.md#payment-settings) enriba de **Sen propina**. O cliente toca unha
+[propinas que suxire o local](modules.md#payment-settings) enriba de **Sen propina**.
+Con **Directamente**, as porcentaxes aparecen sen a pregunta. O cliente toca unha
 porcentaxe para volver a Cobra, onde se ven a conta e a propina. Con **Outro importe**, introduce
 o total coa propina incluída e toca **Feito**. **Volver** desde **Outro importe** conserva o total
 introducido.

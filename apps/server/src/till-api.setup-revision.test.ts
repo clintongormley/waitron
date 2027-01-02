@@ -245,22 +245,25 @@ describe("the till's setup revision", () => {
     expect(await menuStateRevision(till)).toBe(after.body.setupRevision);
   });
 
-  it("refreshes an open till when only its suggested rates change", async () => {
-    const till = await setupTill();
-    const before = await sendAsTill(till, "GET", "/api/till");
-    await withTransaction(suite.db, async (tx) => {
-      const { doc, revision } = await readSettings(tx, PAYMENTS_SETTINGS);
-      await saveSettings(tx, PAYMENTS_SETTINGS, {
-        doc: { ...doc, tipRates: ["7.5"] },
-        expectedRevision: revision,
-        personId: null,
+  it.each([{ tipRates: ["7.5"] }, { showTipsImmediately: true }])(
+    "refreshes an open till when only %j changes",
+    async (change) => {
+      const till = await setupTill();
+      const before = await sendAsTill(till, "GET", "/api/till");
+      await withTransaction(suite.db, async (tx) => {
+        const { doc, revision } = await readSettings(tx, PAYMENTS_SETTINGS);
+        await saveSettings(tx, PAYMENTS_SETTINGS, {
+          doc: { ...doc, ...change },
+          expectedRevision: revision,
+          personId: null,
+        });
       });
-    });
-    const after = await sendAsTill(till, "GET", "/api/till");
-    expect(after.body.tipRates).toEqual(["7.5"]);
-    expect(after.body.setupRevision).not.toBe(before.body.setupRevision);
-    expect(await menuStateRevision(till)).toBe(after.body.setupRevision);
-  });
+      const after = await sendAsTill(till, "GET", "/api/till");
+      expect(after.body).toMatchObject(change);
+      expect(after.body.setupRevision).not.toBe(before.body.setupRevision);
+      expect(await menuStateRevision(till)).toBe(after.body.setupRevision);
+    },
+  );
 
   it("refreshes the configured card machine names on an open till", async () => {
     const till = await setupTill();

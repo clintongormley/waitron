@@ -232,6 +232,7 @@ it("carries the tips switch, rates and other card machines and keeps the destina
       doc: {
         providers: { stripe: false },
         tipsEnabled: true,
+        showTipsImmediately: true,
         tipRates: ["4", "12.5"],
         otherCardMachines,
       },
@@ -243,7 +244,12 @@ it("carries the tips switch, rates and other card machines and keeps the destina
   expect(exported).toEqual({
     payments: {
       version: 1,
-      doc: { tipsEnabled: true, tipRates: ["4", "12.5"], otherCardMachines },
+      doc: {
+        tipsEnabled: true,
+        showTipsImmediately: true,
+        tipRates: ["4", "12.5"],
+        otherCardMachines,
+      },
     },
   });
   await withTransaction(suite.db, async (tx) => {
@@ -251,6 +257,7 @@ it("carries the tips switch, rates and other card machines and keeps the destina
       doc: {
         providers: { sumup: false },
         tipsEnabled: false,
+        showTipsImmediately: false,
         tipRates: ["7"],
         otherCardMachines: [{ id: "m9", name: "Old", paysInto: "other" }],
       },
@@ -262,6 +269,7 @@ it("carries the tips switch, rates and other card machines and keeps the destina
   expect((await readSettings(suite.db, payments)).doc).toEqual({
     providers: { sumup: false },
     tipsEnabled: true,
+    showTipsImmediately: true,
     tipRates: ["4", "12.5"],
     otherCardMachines,
   });
@@ -291,6 +299,7 @@ it("refuses an imported payment document whose machine list is null and keeps th
   const stored = {
     providers: {},
     tipsEnabled: false,
+    showTipsImmediately: false,
     tipRates: ["5", "10", "15"],
     otherCardMachines: [{ id: "m1", name: "Bar terminal", paysInto: "other" }],
   };

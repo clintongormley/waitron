@@ -273,18 +273,27 @@ describe("the card-provider notice in the running server", () => {
       };
       const settings = await fetch(url("/management-api/payments/settings"), { headers });
       expect(settings.status).toBe(200);
-      const { tipsEnabled, tipRates, revision } = (await settings.json()) as {
-        tipsEnabled: boolean;
+      const { tipRates, revision } = (await settings.json()) as {
         tipRates: string[];
         revision: number;
       };
-      const before = await position();
-      const saved = await fetch(url("/management-api/payments/settings"), {
-        method: "PUT",
-        headers: { ...headers, origin: TRUSTED, "content-type": "application/json" },
-        body: JSON.stringify({ tipsEnabled: !tipsEnabled, tipRates, revision }),
+      const save = (body: object) =>
+        fetch(url("/management-api/payments/settings"), {
+          method: "PUT",
+          headers: { ...headers, origin: TRUSTED, "content-type": "application/json" },
+          body: JSON.stringify(body),
+        });
+      const chosen = await save({
+        tipsEnabled: true,
+        tipRates,
+        showTipsImmediately: true,
+        revision,
       });
+      expect(chosen.status).toBe(200);
+      const before = await position();
+      const saved = await save({ tipsEnabled: true, tipRates: ["7"], revision: revision + 1 });
       expect(saved.status).toBe(200);
+      expect(await saved.json()).toMatchObject({ showTipsImmediately: true });
       expect(await firstEvent(before)).toContain(
         'event: ready\ndata: {"missed":[{"type":"settings.payments"}]}\n',
       );

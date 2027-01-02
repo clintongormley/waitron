@@ -58,7 +58,7 @@ export async function openSplit(bill: Partial<Bill> = {}, changes: Partial<Guest
   const customer = await openSharedBill({
     phonePayment: true,
     ...changes,
-    bill: { ...base, ...rest, tips: { percents: [5, 10] }, ...bill },
+    bill: { ...base, ...rest, tips: { percents: [5, 10], showTipsImmediately: false }, ...bill },
   });
   /** The box's read of the table, as the phone gets every ten seconds. */
   const poll = async (table: GuestTable) => {

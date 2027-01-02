@@ -41,6 +41,7 @@ export function guestBillPanel(
   actions: GuestBillActions,
   share: GuestShare | null = null,
   tipRates: readonly string[] = DEFAULT_TIP_RATES,
+  showTipsImmediately = false,
   docked = false,
 ): TemplateResult {
   return html`<till-guest-bill
@@ -48,6 +49,7 @@ export function guestBillPanel(
     .picked=${state.picked}
     .tipOffered=${tipOffered}
     .docked=${docked}
+    .showTipsImmediately=${showTipsImmediately}
     .tipRates=${tipRates}
     .customStep=${state.step === "guest-custom"}
     .share=${share}
