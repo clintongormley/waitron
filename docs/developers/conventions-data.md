@@ -2860,7 +2860,7 @@ and holidays remain. Delete removes owned routing, periods, opening overrides an
 The preview omits the deleted item’s own service periods and staff menu settings, hours, zone
 closed times and service settings (owner, 2026-11-14, A1528).
 
-Ordering profiles keep one department. A nonretired ordering profile bound to the department
+A nonretired ordering profile bound to the department
 refuses its deletion, even without an active device. Removing its only usable zone also refuses.
 When you remove a starting zone, the first remaining permitted zone by name replaces it.
 Default department and counter-zone replacements use surviving configuration; deletion creates no

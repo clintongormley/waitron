@@ -864,15 +864,15 @@ the server checks each at the route, never trusting the till's copy:
   A till's station close/open writes require a session and matching device proof, plus either that
   permission or a manager's PIN override. The PIN checks share the till's wrong-PIN limit.
   Cases in `apps/server/src/till-api.station-today.test.ts`.
-- **Where a profile serves.** Choose **Every department** to leave the department, zone list
-  and starting zone unset. For one department, choose a set of that
+- **Where a profile serves.** **Every department** allows every zone and leaves the department,
+  zone list and starting zone unset. For one department, choose a set of that
   department's zones or all of them (`allowedZoneIds: null`, read as the department's zones still
   switched on), and a starting zone. A new order with no zone named starts in the starting zone,
   or, when that zone is switched off or has left the department, in the first of the profile's
   usable zones by name. With none it is refused `device_profile.no_service_zone`
   (`readProfileZones`, `packages/venue-service/src/profile-access.ts`). A zone outside the profile
   is refused `service_zone.not_allowed`, and lists show only the profile's zones and their orders.
-  A profile with no department row keeps the venue's counter-default zone.
+  An **Every department** profile keeps the venue's counter-default zone.
   Public hierarchy Delete refuses removal of its last usable zone and replaces a removed starting
   zone with a permitted survivor. The reader fallback above still handles moved or invalid stored
   scope; it does not offer Enable for a deleted zone.

@@ -1887,6 +1887,8 @@ enviar-ne un no envia cap plat de l’altra taula.
 
 ## Traspassa un compte del Taulell a un altre departament {#department-transfers}
 
+Amb **Tots els departaments**, pots veure les taules de tots els departaments, però no pots enviar ni rebre traspassos entre departaments.
+
 Obri la comanda guardada en **Taulell** i tria **⋮ → Mou a un altre departament**.
 Toca **Sol·licita a Restaurant** per a enviar la sol·licitud de seguida. El teu departament
 continua a càrrec de la comanda fins que Restaurant l’accepte.

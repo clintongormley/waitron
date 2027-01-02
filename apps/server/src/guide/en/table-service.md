@@ -1807,6 +1807,8 @@ other table's dishes.
 
 ## Transfer a Counter bill to another department {#department-transfers}
 
+With **Every department**, you can see tables in every department, but you can’t send or receive transfers between departments.
+
 Open the saved order on **Counter** and choose **⋮ → Move to another department**.
 Tap **Ask Restaurant** to send the request straight away. Your department keeps the order
 until Restaurant accepts.

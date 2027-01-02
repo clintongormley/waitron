@@ -1919,6 +1919,8 @@ pratos en grupo. Ao enviar os dunha mesa non se envía ningún da outra.
 
 ## Traspasar unha conta de Mostrador a outro departamento {#department-transfers}
 
+Con **Todos os departamentos**, podes ver as mesas de todos os departamentos, pero non podes enviar nin recibir traspasos entre departamentos.
+
 Abre o pedido gardado no **Mostrador** e escolle **⋮ → Move a outro departamento**.
 Toca **Solicita a Restaurante** para enviar a solicitude ao momento. O teu departamento
 segue a cargo do pedido ata que Restaurante acepte.
