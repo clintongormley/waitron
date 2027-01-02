@@ -45,6 +45,7 @@ const baseOnlyReaders = [
   "till:transfers", // Transfers show destination table names.
   "till:allergy", // Allergy context includes party tables.
   "bookings:bookings", // Booking rows name their tables.
+  "bookings:requests", // Waiting requests name the tables held for guests.
 ];
 it("retains every base table and zone dependency", () => {
   const actual = Object.entries({ dashboard, "venue-service": service, bookings, till }).flatMap(

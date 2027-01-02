@@ -5,13 +5,13 @@ import type { DeclineDialog } from "@waitron/ui/src/decline-dialog.js";
 import type { Booking } from "./client.js";
 import { guestsText, t, tf } from "./strings.js";
 
-export function answerError(error: unknown) {
+export function answerError(error: unknown, guest: string) {
   const code = codeOf(error);
   if (code === "booking.already_answered") {
     const { by, answer } = (
       error as { params: { by: { displayName: string }; answer: "accepted" | "declined" } }
     ).params;
-    return tf(`booking.request_${answer}`, { name: by.displayName });
+    return tf(`booking.request_${answer}`, { name: by.displayName, guest });
   }
   return codeMessage(code);
 }

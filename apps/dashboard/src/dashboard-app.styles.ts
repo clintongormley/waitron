@@ -137,6 +137,10 @@ export const dashboardAppStyles = css`
     pointer-events: none;
   }
 
+  .nav-toggle wt-count-badge {
+    inset-block-start: calc(-1 * var(--wt-space-1));
+  }
+
   .strip-button > wt-icon {
     inline-size: calc(var(--wt-space-4) + var(--wt-space-1));
     block-size: calc(var(--wt-space-4) + var(--wt-space-1));

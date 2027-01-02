@@ -179,7 +179,7 @@ export const bookingsScreenStyles = css`
   }
 
   .waiting {
-    margin-bottom: var(--wt-space-4);
+    margin-bottom: var(--wt-space-6);
   }
   .waiting h2 {
     font-size: var(--wt-font-size-sm);

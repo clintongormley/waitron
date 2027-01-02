@@ -52,10 +52,12 @@ export function requestList(
   decline: (b: GuestRequest) => void,
   busy: string | null,
   phone: boolean,
+  refusal: unknown,
 ) {
-  if (!cards.length) return nothing;
+  if (!cards.length) return refusal;
   return html`<section class=${phone ? "waiting phone" : "waiting"}>
     <h2>${t("booking.request_waiting")}</h2>
+    ${refusal}
     <ul class="pairing-requests">
       ${repeat(
         cards,
@@ -67,7 +69,7 @@ export function requestList(
             ? day + " " + sitting
             : period
               ? day === formatRelativeDay(0, currentLocale())
-                ? day + " · " + period
+                ? tf("booking.request_today", { period, day })
                 : tf("booking.request_period", { period, day })
               : day;
 
@@ -88,10 +90,11 @@ export function requestList(
                 · ${t(`booking.request_${b.asks}`)}
               </div>
               <div>
-                ${typeof places === "string" ? tf("booking.request_held", { tables: places }) : places}
+                ${typeof places === "string" ? tf(b.tables.length === 1 ? "booking.request_held_one" : "booking.request_held", { tables: places }) : places}
               </div>
               <span part="booking-allergies">${allergyText(b)}</span>
-              ${b.notes ? html`<div>“${b.notes}”</div>` : nothing} ${bookingEmailLine(b)}
+              ${b.notes ? html`<div>${tf("booking.request_note", { note: b.notes })}</div>` : nothing}
+              ${bookingEmailLine(b)}
               <div class="request-links">
                 <a
                   href=${bookingDayHref(b.businessDay)}

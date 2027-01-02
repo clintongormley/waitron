@@ -499,8 +499,8 @@ antes da chegada. Se desactivas as reservas en liña, mantéñense as que xa se 
 
 Cando un cliente precise a túa confirmación, abre **Reservas**. En **Pendentes de resposta**
 verás as solicitudes de todas as datas, comezando pola chegada máis próxima. Preme na ligazón
-dunha solicitude para consultar as reservas dese día. **Aceptar** mantén as mesas.
-**Rexeitar…** permíteche engadir unha mensaxe antes de liberalas. Se ves un teléfono no canto
+dunha solicitude para consultar as reservas dese día. **Acepta** mantén as mesas.
+**Rexeita…** permíteche engadir unha mensaxe antes de liberalas. Se ves un teléfono no canto
 do campo para a mensaxe, chama o cliente.
 
 ## Escoller un documento e unha impresora {#invoice-printer}

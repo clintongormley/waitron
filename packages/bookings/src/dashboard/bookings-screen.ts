@@ -228,8 +228,8 @@ export class BookingsScreen extends LitElement {
       if (codeOf(error) === "booking.already_answered") {
         this.#decline.resolved();
         await Promise.all([this.#watchRequests(), this.#reload()]);
-      } else if (this.#decline.refuse(answerError(error))) return;
-      this.replyError = answerError(error);
+      } else if (this.#decline.refuse(answerError(error, b.contactName))) return;
+      this.replyError = answerError(error, b.contactName);
     } finally {
       this.answering = null;
     }
@@ -626,8 +626,7 @@ export class BookingsScreen extends LitElement {
           >${t("booking.add")}</wt-button
         >
       </div>
-      ${this.#pause.strips()}
-      ${this.#decline.render()}${this.#listRefusal.render(this.replyError, t("action.close"))}
+      ${this.#pause.strips()} ${this.#decline.render()}
       ${requestList(
         this.waiting,
         (date) => this.#selectDay(date),
@@ -638,6 +637,7 @@ export class BookingsScreen extends LitElement {
         },
         this.answering,
         !!this.#layout.narrow,
+        this.#listRefusal.render(this.replyError, t("action.close")),
       )}
       <div class="toolbar">
         <wt-input

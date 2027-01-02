@@ -352,6 +352,7 @@ it("opens the request's day without duplicating it, then accepts it into the dia
   const card = () => root.querySelector('[data-test="request-bk-1"]');
   await expect.poll(card).toBeTruthy();
   expect(words(card()!)).toContain("Table 4 is booked twice");
+  expect(getComputedStyle(root.querySelector(".waiting")!).marginBottom).toBe("32px");
   const text = words(card()!);
   for (const detail of [
     "Morgan",
@@ -380,7 +381,7 @@ it("opens the request's day without duplicating it, then accepts it into the dia
   expect(card()).toBeNull();
 });
 
-async function openDecline(emailFailed?: true) {
+async function openDecline(emailFailed?: true, keepAnother = false) {
   const request = booking({
     status: "requested",
     businessDay: "2026-08-20",
@@ -388,14 +389,15 @@ async function openDecline(emailFailed?: true) {
     email: "guest@example.org",
     emailFailed,
   });
+  const other = keepAnother ? [{ ...request, id: "other", asks: "notice", createdAt: at(-3) }] : [];
   const answers: unknown[] = [];
   const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", {
     api: {
       listTables: async () => [],
       listPauses: async () => [],
       listRequests: async () =>
-        answers.length ? [] : [{ ...request, asks: "notice", createdAt: at(-3) }],
-      listBookings: async () => (answers.length ? [] : [request]),
+        answers.length ? other : [{ ...request, asks: "notice", createdAt: at(-3) }, ...other],
+      listBookings: async () => (answers.length ? other : [request, ...other]),
       answerRequest: async (row: Booking, action: string, message?: string) => {
         answers.push([row.id, action, message]);
         if (emailFailed)
@@ -442,7 +444,7 @@ it("offers a call after failed email and names the person who accepted first", a
   confirm();
   await expect
     .poll(() => root.querySelector("wt-banner")?.message)
-    .toBe("Marta has already accepted it.");
+    .toBe("Marta has already accepted Morgan’s request.");
   expect(answers).toEqual([["bk-1", "decline", undefined]]);
   expect(root.querySelector('[data-test="request-decline"]')).toBeNull();
 });
@@ -454,4 +456,15 @@ it("keeps the pressed answer visible as sending while the box replies", async ()
   await Promise.resolve();
   expect(button.hasAttribute("loading")).toBe(true);
   expect(button.hasAttribute("disabled")).toBe(false);
+});
+
+it("keeps the colleague’s answer between the heading and remaining requests", async () => {
+  const { root, confirm } = await openDecline(true, true);
+  confirm();
+  await expect
+    .poll(
+      () => root.querySelector(".waiting h2 ~ .list-refusal")?.querySelector("wt-banner")?.message,
+    )
+    .toContain("Morgan");
+  expect(root.querySelectorAll(".waiting [data-test=request-accept]")).toHaveLength(1);
 });

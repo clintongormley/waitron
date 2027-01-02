@@ -1308,6 +1308,7 @@ it("reads waiting bookings aloud on the phone menu and Bookings, updating until 
     const { el } = await mountWidget<DashboardApp>("dashboard-app", { api, request });
     const count = () => toggle(el)?.querySelector("wt-count-badge")?.count;
     await expect.poll(count).toBe(2);
+    expect(getComputedStyle(toggle(el).querySelector("wt-count-badge")!).top).toBe("-4px");
     const profile = vi.spyOn(api, "getMe");
     document.dispatchEvent(new Event("visibilitychange"));
     await expect.poll(() => profile.mock.calls.length).toBe(1);
