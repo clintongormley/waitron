@@ -11160,6 +11160,18 @@ test("filter and column controls follow the page language unless overridden", as
   el.chooseFilter("status", ["active"]);
   await el.updateComplete;
   expect(label("th[data-filtered]")).toBe("Status: Filtrada");
+  await userEvent.click(trigger(el));
+  const move = panel(el).querySelector<HTMLButtonElement>('[data-reorder="status"]')!;
+  expect(move.getAttribute("aria-label")).toBe("Mover Status");
+  expect(chooserBox(el, "extra").getAttribute("aria-label")).toBe("Mostrar Extra");
+  expect(
+    [...panel(el).querySelectorAll('[slot="footer"]')].map((button) => button.textContent!.trim()),
+  ).toEqual(["Restaurar valores predeterminados", "Listo"]);
+  move.focus();
+  await userEvent.keyboard("{ArrowDown}");
+  await el.updateComplete;
+  expect(panel(el).querySelector('[role="status"]')!.textContent!.trim()).toBe("Status, 3 de 3");
+  await userEvent.keyboard("{Escape}");
   el.filtersLabel = "Narrow results";
   await el.updateComplete;
   pageRoot.lang = "gl-ES";

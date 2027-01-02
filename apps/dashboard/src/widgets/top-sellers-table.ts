@@ -5,7 +5,7 @@ import "@waitron/ui/src/components/wt-data-table.js";
 import "@waitron/ui/src/components/wt-card.js";
 import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import { quantity } from "../quantity.js";
-import { currentLocale, t } from "../i18n/t.js";
+import { currentLocale } from "../i18n/t.js";
 import type { TopSellerRow } from "../api/reporting-api.js";
 
 export interface TopSellersLabels {

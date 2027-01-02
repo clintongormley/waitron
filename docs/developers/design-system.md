@@ -1970,7 +1970,8 @@ The Filters panel puts Clear all and Close filters on separate rows when the but
 side by side.
 
 Dashboard main lists offer remembered column choices. `scripts/dashboard-table-customisation.test.ts`
-checks literal table tags for a preference key and the shared word list for filter and column labels. It is weaker than a rendered check:
+checks that each main table tag names a preference key and that each language has every shared
+filter and column label. It is weaker than a rendered check:
 it cannot see dynamically built tags or determine whether the runtime columns offer a choice. Its
 file-and-label exceptions cover dialogs, pickers, the owner's Servers choice,
 the fixed Old box and New box comparison in Payment differences,
