@@ -119,7 +119,6 @@ interface PrinterDetails {
   lastPrintAgent?: Pick<PrintAgentRow, "name" | "onThisBox">;
   lastPrintAt: string | null;
   lastFailure: Printer["lastDeliveryFailure"];
-  afterConnection: TemplateResult | typeof nothing;
   seeJobs: (event: Event) => void;
 }
 
@@ -345,7 +344,6 @@ function renderReceiptDetails(
         heading: t("printers.connection"),
         dataTest: "printer-section-connection",
         rows: connection,
-        after: details.afterConnection,
       })}
       ${detailsSection({
         id: "printer-details-paper",

@@ -12,13 +12,12 @@ import type { PrintJobReprintDialog } from "./print-job-reprint-dialog.js";
 const printer = (
   id: string,
   name: string,
-  active: boolean,
   paperWidth: Printer["paperWidth"] = "80mm",
   resolution: Printer["resolution"] = "180dpi",
 ): Printer => ({
   id,
   name,
-  active,
+  active: true,
   transport: "network_tcp",
   host: "10.0.0.9",
   port: 9100,
@@ -38,10 +37,9 @@ const printer = (
 });
 
 const printers: Printer[] = [
-  printer("p1", "Kitchen", true),
-  printer("p2", "Terrace", true, "58mm", "203dpi"),
-  printer("p3", "Bar", true),
-  printer("p4", "Old counter", false),
+  printer("p1", "Kitchen"),
+  printer("p2", "Terrace", "58mm", "203dpi"),
+  printer("p3", "Bar"),
 ];
 
 const job = (overrides: Partial<PrintJobRow> = {}): PrintJobRow => ({
@@ -104,7 +102,7 @@ it.each([
   async (locale, busy) => {
     setLocale(locale);
     const held: Printer = {
-      ...printer("p3", "Bar", true),
+      ...printer("p3", "Bar"),
       portable: true,
       holder: { deviceId: "d1", deviceName: "Terrace tablet", personName: null },
     };
@@ -115,7 +113,7 @@ it.each([
         printers[0]!,
         printers[1]!,
         held,
-        { id: "pg1", name: "Office", active: true, paperWidth: "letter" as const },
+        { id: "pg1", name: "Office", paperWidth: "letter" as const },
       ],
     });
     expect(
@@ -136,8 +134,11 @@ it.each([
   },
 );
 
-it("puts an unavailable destination refusal beneath the A4 printer choice", async () => {
-  const { el } = await mount(job({ kind: "a4", pageDocument: "invoice" }), {
+it.each([
+  ["A4 document", { kind: "a4", pageDocument: "invoice" }],
+  ["receipt", {}],
+] as const)("says beneath the printer choice that it is unavailable for a %s", async (_, over) => {
+  const { el } = await mount(job(over), {
     resendPrintJob: vi.fn().mockRejectedValue({ code: "print_job.printer_unsuitable" }),
   });
   reprint(el).click();
@@ -162,7 +163,7 @@ it("offers only its own printer for any other printout, and says so", async () =
   expect(explanation(el)!.checkVisibility()).toBe(true);
 });
 
-it("chooses nothing when the original is disabled, and keeps Reprint quiet until a printer is chosen", async () => {
+it("chooses nothing when the original is deleted, and keeps Reprint quiet until a printer is chosen", async () => {
   const { el } = await mount(job({ printerId: "p4", printerName: "Old counter" }));
   expect(offered(el)).toEqual(["Bar", "Terrace"]);
   expect(combobox(el)!.value).toBe("");
@@ -175,11 +176,11 @@ it("chooses nothing when the original is disabled, and keeps Reprint quiet until
 });
 
 it.each([
-  ["own", [], "printers.reprint_original_off"],
-  ["wide_enough", [], "printers.reprint_none"],
+  ["own", []],
+  ["wide_enough", []],
 ] as const)(
-  "says the original is disabled when its %s printout has nowhere else to go",
-  async (reprintRule, reprintPrinterIds, key) => {
+  "says no other printer can take a deleted printer's %s printout",
+  async (reprintRule, reprintPrinterIds) => {
     const { el } = await mount(
       job({
         printerId: "p4",
@@ -193,7 +194,7 @@ it.each([
     expect(empty).not.toBeNull();
     expect(getComputedStyle(empty!).textAlign).toBe("center");
     expect(el.shadowRoot!.querySelector("[data-test=reprint-nowhere]")!.textContent!.trim()).toBe(
-      fill(key, { printer: "Old counter" }),
+      "No other printer can take this printout.",
     );
     expect(reprint(el).disabled).toBe(true);
   },
@@ -203,7 +204,7 @@ it.each([
   ["any", ["p2", "p3"]],
   ["wide_enough", ["p2", "p3"]],
 ] as const)(
-  "does not call a job's own active printer disabled when its stuck %s printout has nowhere else to go",
+  "says no other printer can take a stuck %s printout when its own is the only one left",
   async (reprintRule, reprintPrinterIds) => {
     const { el } = await mount(
       job({
@@ -214,7 +215,7 @@ it.each([
         reprintPrinterIds: [...reprintPrinterIds],
       }),
     );
-    el.printers = printers.map((p) => (p.id === "p1" ? p : { ...p, active: false }));
+    el.printers = printers.filter((p) => p.id === "p1");
     await el.updateComplete;
     expect(combobox(el)).toBeNull();
     expect(el.shadowRoot!.querySelector("[data-test=reprint-nowhere]")!.textContent!.trim()).toBe(
@@ -294,11 +295,11 @@ it("shows an unsuitable printer's refusal under the printer until another is cho
   expect(await dialogMessageOf(dialog)).toBe("");
 });
 
-it("stops offering a printer switched off while it is open, and goes back to the job's own printer if it was chosen", async () => {
+it("stops offering a printer deleted while it is open, and goes back to the job's own printer if it was chosen", async () => {
   const { el } = await mount(job(), {
     resendPrintJob: vi.fn().mockRejectedValue({ code: "print_job.printer_unsuitable" }),
   });
-  el.printers = printers.map((p) => (p.id === "p3" ? { ...p, active: false } : p));
+  el.printers = printers.filter((p) => p.id !== "p3");
   await el.updateComplete;
   expect(offered(el)).toEqual(["Kitchen", "Terrace"]);
   expect(combobox(el)!.value).toBe("p1");
@@ -308,7 +309,7 @@ it("stops offering a printer switched off while it is open, and goes back to the
   await vi.waitFor(() =>
     expect(combobox(el)!.error).toBe(codeMessage("print_job.printer_unsuitable")),
   );
-  el.printers = el.printers.map((p) => (p.id === "p2" ? { ...p, active: false } : p));
+  el.printers = el.printers.filter((p) => p.id !== "p2");
   await el.updateComplete;
   expect(offered(el)).toEqual(["Kitchen"]);
   expect(combobox(el)!.value).toBe("p1");
@@ -328,7 +329,7 @@ it("empties a dropped choice and disables Reprint when the job's own printer is 
   await vi.waitFor(() =>
     expect(combobox(el)!.error).toBe(codeMessage("print_job.printer_unsuitable")),
   );
-  el.printers = printers.map((p) => (p.id === "p2" ? { ...p, active: false } : p));
+  el.printers = printers.filter((p) => p.id !== "p2");
   await el.updateComplete;
   expect(offered(el)).toEqual(["Bar"]);
   expect(combobox(el)!.value).toBe("");

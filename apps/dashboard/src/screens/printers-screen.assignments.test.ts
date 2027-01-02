@@ -134,7 +134,7 @@ describe("Deleting a printer", () => {
     await flush(el);
   }
 
-  it("offers Delete for both a switched-on and a system-switched-off printer", async () => {
+  it("offers Delete for every printer", async () => {
     const { el } = await mounted();
     for (const id of ["p1", "p2"]) {
       const menu = q(el, `[data-test="delete-printer-${id}"]`)!.closest("dashboard-row-actions")!;
@@ -1241,7 +1241,7 @@ describe("Putting a printer on every station", () => {
     }
   });
 
-  it("on printer.not_found closes and adds no message beside a printer still listed", async () => {
+  it("on printer.not_found closes and says why even while the printer is still listed", async () => {
     const { api, el } = await mounted({
       putPrinterOnEveryStation: vi.fn().mockRejectedValue({ code: "printer.not_found" }),
     });
@@ -1252,21 +1252,20 @@ describe("Putting a printer on every station", () => {
     await vi.waitFor(() => expect(dialogOf(el).open).toBe(false));
     await flush(el);
     expect(vi.mocked(api.listPrinters).mock.calls.length).toBeGreaterThan(reads);
-    expect(q(el, "p.error")).toBeNull();
+    expect(listRefusal(el)?.message).toBe(codeMessage("printer.not_found"));
     expect(await dialogMessageOf(dialogOf(el))).toBe("");
     expect(noticeOf(el)).toBeNull();
-    expect(q(el, sel("every-station-p1"))).not.toBeNull();
+    expect(q(el, sel("every-station-p2"))).not.toBeNull();
 
-    answerList([{ ...printers[0]!, active: false }, bar]);
-    await vi.waitFor(() =>
-      expect(q(el, sel("every-station-p1"))!.hasAttribute("disabled")).toBe(true),
-    );
+    answerList([printers[0]!, bar]);
+    await vi.waitFor(() => expect(q(el, sel("every-station-p2"))).toBeNull());
     await flush(el);
-    expect(q(el, "p.error")).toBeNull();
+    expect(listRefusal(el)?.message).toBe(codeMessage("printer.not_found"));
+    expect(q(el, sel("every-station-p1"))).not.toBeNull();
     expect(noticeOf(el)).toBeNull();
   });
 
-  it("on printer.not_found says so once the list no longer has the printer", async () => {
+  it("on printer.not_found still says so once the list no longer has the printer", async () => {
     const { api, el } = await mounted({
       putPrinterOnEveryStation: vi.fn().mockRejectedValue({ code: "printer.not_found" }),
     });
@@ -1275,43 +1274,50 @@ describe("Putting a printer on every station", () => {
     await confirm(el);
     await vi.waitFor(() => expect(dialogOf(el).open).toBe(false));
     await flush(el);
-    expect(q(el, "p.error")).toBeNull();
+    expect(listRefusal(el)?.message).toBe(codeMessage("printer.not_found"));
     expect(q(el, sel("every-station-p1"))).not.toBeNull();
-
-    answerList([bar]);
-    await vi.waitFor(() =>
-      expect(
-        el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
-          "#printers-table wt-banner",
-        )?.message,
-      ).toBe(codeMessage("printer.not_found")),
-    );
-    expect(q(el, sel("every-station-p1"))).toBeNull();
-    expect(noticeOf(el)).toBeNull();
-  });
-
-  it("drops that message when another printer's dialog opened during the reload", async () => {
-    const { api, el } = await mounted({
-      putPrinterOnEveryStation: vi.fn().mockRejectedValue({ code: "printer.not_found" }),
-    });
-    await openFor(el);
-    const answerList = pendingList(api);
-    await confirm(el);
-    await vi.waitFor(() => expect(dialogOf(el).open).toBe(false));
-    await flush(el);
-    await openFor(el, "p5");
-    expect(dialogOf(el).open).toBe(true);
 
     answerList([bar]);
     await vi.waitFor(() => expect(q(el, sel("every-station-p1"))).toBeNull());
     await flush(el);
-    expect(dialogOf(el).open).toBe(true);
-    const closed = dialogClosed(dialogOf(el));
-    q(el, sel("every-station-cancel"))!.click();
-    await closed;
-    await flush(el);
-    expect(q(el, "p.error")).toBeNull();
+    expect(listRefusal(el)?.message).toBe(codeMessage("printer.not_found"));
+    expect(noticeOf(el)).toBeNull();
   });
+
+  it.each([
+    ["cancelled before the reload answers", true],
+    ["still open when the reload answers", false],
+  ] as const)(
+    "drops that message when another printer's dialog opened during the reload, %s",
+    async (_, cancelledFirst) => {
+      const { api, el } = await mounted({
+        putPrinterOnEveryStation: vi.fn().mockRejectedValue({ code: "printer.not_found" }),
+      });
+      const cancel = async () => {
+        const closed = dialogClosed(dialogOf(el));
+        q(el, sel("every-station-cancel"))!.click();
+        await closed;
+        await flush(el);
+      };
+      await openFor(el);
+      const answerList = pendingList(api);
+      await confirm(el);
+      await vi.waitFor(() =>
+        expect(listRefusal(el)?.message).toBe(codeMessage("printer.not_found")),
+      );
+      await openFor(el, "p5");
+      expect(dialogOf(el).open).toBe(true);
+      expect(listRefusal(el)).toBeNull();
+      if (cancelledFirst) await cancel();
+
+      answerList([bar]);
+      await vi.waitFor(() => expect(q(el, sel("every-station-p1"))).toBeNull());
+      await flush(el);
+      expect(dialogOf(el).open).toBe(!cancelledFirst);
+      if (!cancelledFirst) await cancel();
+      expect(listRefusal(el)).toBeNull();
+    },
+  );
 
   it("opens without a refusal left on the page by the last attempt", async () => {
     const { api, el } = await mounted({
@@ -1323,18 +1329,16 @@ describe("Putting a printer on every station", () => {
     await openFor(el);
     vi.mocked(api.listPrinters).mockResolvedValue([bar]);
     await confirm(el);
-    await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("#printers-table wt-banner")).not.toBeNull(),
-    );
+    await vi.waitFor(() => expect(listRefusal(el)).not.toBeNull());
     await flush(el);
 
     await openFor(el, "p5");
-    expect(q(el, "p.error")).toBeNull();
+    expect(listRefusal(el)).toBeNull();
     await confirm(el);
     expect(noticeOf(el)!.textContent!.trim()).toBe(
       fill("printers.every_station_done", { name: "Bar" }),
     );
-    expect(q(el, "p.error")).toBeNull();
+    expect(listRefusal(el)).toBeNull();
   });
 
   it("keeps the dialog open on a refusal, shows its message once, and lets the person retry", async () => {
@@ -1348,7 +1352,7 @@ describe("Putting a printer on every station", () => {
     await confirm(el);
     expect(dialogOf(el).open).toBe(true);
     expect(await dialogMessageOf(dialogOf(el))).toBe(codeMessage("connection.failed"));
-    expect(q(el, "p.error[role=alert]")).toBeNull();
+    expect(listRefusal(el)).toBeNull();
     expect(noticeOf(el)).toBeNull();
     expect(confirmOf(el).disabled).toBe(false);
     expect(confirmOf(el).loading).toBe(false);
@@ -1393,12 +1397,11 @@ describe("Putting a printer on every station", () => {
     expect(dialogOf(el).open).toBe(false);
   });
 
-  it("is disabled for an inactive printer, and pressing it opens nothing", async () => {
-    const { api, el } = await mounted();
-    expect(q(el, sel("every-station-p2"))!.hasAttribute("disabled")).toBe(true);
-    await openFor(el, "p2");
-    expect(dialogOf(el).open).toBe(false);
-    expect(api.putPrinterOnEveryStation).not.toHaveBeenCalled();
+  it.each(printers.map(({ id }) => id))("opens for every listed printer: %s", async (id) => {
+    const { el } = await mounted();
+    expect(q(el, sel(`every-station-${id}`))!.hasAttribute("disabled")).toBe(false);
+    await openFor(el, id);
+    expect(dialogOf(el).open).toBe(true);
   });
 
   it("is not offered on an A4 printer's row", async () => {
@@ -1434,36 +1437,21 @@ describe("Putting a printer on every station", () => {
     expect(q(el, sel("every-station-p1"))).toBeNull();
   });
 
-  it("closes when the printer goes inactive in the live list", async () => {
-    const { api, el, liveData } = await mounted();
-    await openFor(el);
-    await listChanges(api, liveData, el, [{ ...printers[0]!, active: false }, bar]);
-    expect(q(el, sel("every-station-p1"))!.hasAttribute("disabled")).toBe(true);
-
-    vi.mocked(api.listPrinters).mockResolvedValue([printers[0]!, bar]);
-    liveData.invalidate([{ type: "printers", id: "p1" }]);
-    await vi.waitFor(() =>
-      expect(q(el, sel("every-station-p1"))!.hasAttribute("disabled")).toBe(false),
-    );
-    await flush(el);
-    expect(dialogOf(el).open).toBe(false);
-  });
-
   it("stays closed when the printer comes back before the browser reports the close", async () => {
     const { api, el, liveData } = await mounted();
     await openFor(el);
-    let answerInactive!: (rows: Printer[]) => void;
-    let answerActive!: (rows: Printer[]) => void;
+    let answerWithout!: (rows: Printer[]) => void;
+    let answerWith!: (rows: Printer[]) => void;
     const reads = vi.mocked(api.listPrinters).mock.calls.length;
     vi.mocked(api.listPrinters)
       .mockReturnValueOnce(
         new Promise<Printer[]>((resolve) => {
-          answerInactive = resolve;
+          answerWithout = resolve;
         }),
       )
       .mockReturnValueOnce(
         new Promise<Printer[]>((resolve) => {
-          answerActive = resolve;
+          answerWith = resolve;
         }),
       );
     liveData.invalidate([{ type: "printers", id: "p1" }]);
@@ -1472,17 +1460,17 @@ describe("Putting a printer on every station", () => {
     let closeReports = 0;
     dialogOf(el).addEventListener("wt-close", () => closeReports++);
 
-    answerInactive([{ ...printers[0]!, active: false }, bar]);
+    answerWithout([bar]);
     for (let turn = 0; turn < 100 && dialogOf(el).open; turn++) await Promise.resolve();
     await dialogOf(el).updateComplete;
     expect(dialogOf(el).open).toBe(false);
     // The browser's close report is a task away, and everything up to here ran without yielding one.
     expect(closeReports).toBe(0);
 
-    answerActive([printers[0]!, bar]);
+    answerWith([printers[0]!, bar]);
     await flush(el);
     expect(q(el, sel("every-station-p1"))!.hasAttribute("disabled")).toBe(false);
-    expect(q(el, "p.error")).toBeNull();
+    expect(listRefusal(el)?.message).toBe(codeMessage("printer.not_found"));
     expect(dialogOf(el).open).toBe(false);
   });
 

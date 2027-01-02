@@ -665,13 +665,10 @@ export class BookingPaymentDialog extends LitElement {
         .offerSend=${true}
         .hideSendHeading=${true}
         .floatPrinterList=${true}
-        .printers=${document.printers.map(({ id, name, paper, switchedOff }) => ({
+        .printers=${document.printers.map(({ id, name, paper }) => ({
           value: id,
           label: name,
-          trailing: printerDetail(currentLocale(), {
-            paper,
-            ...(switchedOff ? { state: "switched_off" as const } : {}),
-          }),
+          trailing: printerDetail(currentLocale(), { paper }),
         }))}
         .startPrinter=${this.#startPrinter(document)}
         .emailOffered=${this.#emailOffered(ways, document)}

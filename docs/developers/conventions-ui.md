@@ -63,11 +63,10 @@ says when scheduled backups restart. The email still gives the two sizes without
 `packages/ui-core/src/email/i18n/box-emails.ts`, `BACKUP_REFUSED_EMAIL_WORDS`)._
 
 A fourth exception, the owner's of 2026-11-10 (A405 PR 4, #2678): when a print-queue Reprint has
-nowhere to go because its printer is disabled, the dialog says only that
-(`printers.reprint_original_off` and `printers.reprint_none` in
-`apps/dashboard/src/i18n/strings.ts`). The owner's words: “i don't think we need to tell them how
-to reenable an inactive printer. presumably it has been disabled for a reason. just say the
-printer is disabled”.
+nowhere to go, the dialog names no next step. It says only “No other printer can take this
+printout.” (`printers.reprint_none_elsewhere` in `apps/dashboard/src/i18n/strings.ts`). The
+Dashboard no longer calls a receipt printer disabled (owner, 2027-01-01, A2764: “only working or
+deleted”).
 
 A fifth exception, the owner's of 2026-12-12 (A1945, #5670): where **Check again** cannot settle a
 card payment, the till says “Check again, or ask a manager to finalise the payment in the

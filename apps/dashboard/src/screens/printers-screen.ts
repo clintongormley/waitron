@@ -281,7 +281,6 @@ interface EditablePrinter {
     portable: boolean;
     pickupRoles: Printer["pickupRoles"];
   };
-  active: boolean;
 }
 
 type CalibrationSettings = ReceiptPrinterSettings;
@@ -552,10 +551,6 @@ export class PrintersScreen extends LitElement {
     })) === "proceeded";
 
   #namePrinter(device: DiscoveredPrinter): void {
-    if (this.#disabledPrinter(device)) {
-      void this.#registerDiscovered(device);
-      return;
-    }
     this.#holdAddPrinterPosition();
     this.#disposePrinterNameDraft();
     this.namingPrinter = device;
@@ -859,22 +854,6 @@ export class PrintersScreen extends LitElement {
   @state() private pairSubmitting = false;
   #pairEpoch = 0;
   #pairScope?: DraftScope<string>;
-  /** The switched-off Bluetooth printer Pair again looks for, and the scan's entry for it once
-   * found. */
-  @state() private pairAgain: { printer: Printer; found: DiscoveredPrinter | null } | null = null;
-  @state() private pairedAgainName: string | null = null;
-  @state() private pairAgainSwitching = false;
-  #pairAgainOpening = 0;
-  /** Holds no value: the parent of the Pair dialog's PIN, so closing Pair again asks about it. */
-  #pairAgainScope?: DraftScope<null>;
-  #pairAgainLeave?: LeaveCoordinator;
-  readonly #beforePairAgainClose = async (reason: LeaveReason): Promise<boolean> =>
-    !this.#pairAgainLeave ||
-    (await this.#pairAgainLeave.request({
-      scopes: [this.#pairAgainScope!.id],
-      reason,
-      proceed() {},
-    })) === "proceeded";
   #pairLeave?: LeaveCoordinator;
   readonly #beforePairClose = async (reason: LeaveReason): Promise<boolean> =>
     this.pairSubmitting ||
@@ -885,7 +864,7 @@ export class PrintersScreen extends LitElement {
       proceed() {},
     })) === "proceeded";
   @state() private commands: Record<string, TrackedCommand> = {};
-  /** Command key to answerBy for each pairing that succeeded while Add a printer or Pair again is open. */
+  /** Command key to answerBy for each pairing that succeeded while Add a printer is open. */
   @state() private pairedDevices: Record<string, number> = {};
   @state() private bluetoothDeleteWarnings: Record<
     string,
@@ -1048,7 +1027,7 @@ export class PrintersScreen extends LitElement {
           this.#pairedReports.set(d.printerId, d);
     }
     // The dialog's own close report comes a task later, or never if it was not yet drawn, and a
-    // printer active again by then would bring the dialog back.
+    // printer listed again by then would bring the dialog back.
     if (
       changed.has("printers") &&
       this.everyStationId !== null &&
@@ -1068,7 +1047,6 @@ export class PrintersScreen extends LitElement {
     this.#disposeAgentDraft();
     this.#disposePrinterNameDraft();
     this.#disposeAddressDraft();
-    this.#disposePairAgainDraft();
     this.editingAgent = this.#agentTarget = null;
     this.#agentsReady = false;
     this.#endScan();
@@ -1460,15 +1438,11 @@ export class PrintersScreen extends LitElement {
 
   // ── Printers ───────────────────────────────────────────────────────────────────────────────────
 
-  #scanWanted(): boolean {
-    return this.addingPrinter || this.pairAgain !== null;
-  }
-
   async #loadDiscovered(epoch = this.#scanEpoch, passive = false): Promise<void> {
     const api = passive ? (this.api.background ?? this.api) : this.api;
     const started = ++this.#readCount;
     const devices = await api.listDiscoveredPrinters();
-    if (epoch !== this.#scanEpoch || !this.#scanWanted() || !this.isConnected) return;
+    if (epoch !== this.#scanEpoch || !this.addingPrinter || !this.isConnected) return;
     // A live answer that arrived after this read started is kept: it may be the newer one.
     if (this.#liveReadFloor > started) return;
     this.#setDiscovered(devices);
@@ -1486,7 +1460,6 @@ export class PrintersScreen extends LitElement {
       alreadyRegistered: device.alreadyRegistered || this.#registeredDevices.has(deviceKey(device)),
     }));
     this.#absorbCommands(devices);
-    this.#findPairAgain();
     if (this.probeStatus === "pending") {
       const outcome = this.#probeOutcome();
       if (outcome !== undefined) {
@@ -1570,11 +1543,11 @@ export class PrintersScreen extends LitElement {
       if (!address) await this.api.startPrinterDiscovery();
       if (epoch !== this.#scanEpoch) return;
       this.#probeTarget = target;
-      if (!this.isConnected || !this.#scanWanted()) return this.#endScan();
+      if (!this.isConnected || !this.addingPrinter) return this.#endScan();
       if (!address) this.#renewClock.start();
       await this.#loadDiscovered(epoch);
       if (epoch !== this.#scanEpoch) return;
-      if (!this.isConnected || !this.#scanWanted()) return this.#endScan();
+      if (!this.isConnected || !this.addingPrinter) return this.#endScan();
       this.#scanUntil =
         Date.now() + (target ? target.expiresAt - target.requestedAt : SCAN_LISTEN_MS);
       this.#scanClock.start();
@@ -1629,21 +1602,13 @@ export class PrintersScreen extends LitElement {
     if (this.probeStatus === "pending") this.probeStatus = "missing";
   }
 
-  #disabledPrinter(device: DiscoveredPrinter): Printer | undefined {
-    return device.ippOnly
-      ? undefined
-      : this.printers.find((printer) => printer.id === device.printerId && !printer.active);
-  }
-
   /**
    * An office printer's row, matched against the venue's page printers by its IPP queue and the
-   * agent reporting it — never by the receipt printers' marks. Undefined for any other device, and
-   * for a disabled receipt registration, which stays re-addable as one.
+   * agent reporting it — never by the receipt printers' marks. Undefined for any other device.
    */
   #officeRow(device: DiscoveredPrinter): OfficeRow | undefined {
     if (device.office === undefined && device.pagePrinter !== true && device.ippOnly !== true)
       return undefined;
-    if (this.#disabledPrinter(device) !== undefined) return undefined;
     const report = device.office;
     if (report === undefined || !device.host)
       return { kind: "refused", reason: "printers.page_printer_no_answer" };
@@ -1731,18 +1696,15 @@ export class PrintersScreen extends LitElement {
   }
 
   #canAdd(device: DiscoveredPrinter): boolean {
-    return (
-      !this.#registeredDevices.has(deviceKey(device)) &&
-      (!device.alreadyRegistered || this.#disabledPrinter(device) !== undefined)
-    );
+    return !this.#registeredDevices.has(deviceKey(device)) && !device.alreadyRegistered;
   }
 
-  /** A Bluetooth device registered to a switched-on printer that no agent reports paired, such as
+  /** A Bluetooth device registered to a printer that no agent reports paired, such as
    * one unpaired on the box outside Waitron: it is offered Pair, which adds nothing. */
   #canPairOnly(device: DiscoveredPrinter): boolean {
     const printer =
       device.transport === "bluetooth"
-        ? this.printers.find(({ id, active }) => id === device.printerId && active)
+        ? this.printers.find(({ id }) => id === device.printerId)
         : undefined;
     return printer !== undefined && !this.#pairedReports.has(printer.id);
   }
@@ -1753,7 +1715,6 @@ export class PrintersScreen extends LitElement {
     const name = (
       device.retainedName ??
       this.discoveredNames[key] ??
-      this.#disabledPrinter(device)?.name ??
       discoveredPrinterLabel(device)
     ).trim();
     this.#printerNameFeedback.press();
@@ -1781,7 +1742,6 @@ export class PrintersScreen extends LitElement {
     this.errorKey = null;
     this.purposeRefused = {};
     try {
-      const disabled = this.#disabledPrinter(device);
       const { id: createdId, outcome } = await this.api.createPrinter(
         device.transport === "network_tcp"
           ? {
@@ -1838,10 +1798,7 @@ export class PrintersScreen extends LitElement {
         await this.#closeModal("new-printer-modal");
       }
       const calibrate =
-        outcome === "enabled" ||
-        outcome === "restored" ||
-        disabled ||
-        device.retainedName !== undefined
+        outcome === "enabled" || outcome === "restored" || device.retainedName !== undefined
           ? undefined
           : () => {
               this.#openPrinter({
@@ -1956,13 +1913,9 @@ export class PrintersScreen extends LitElement {
   /** Carries a successful pairing straight on into the form to add the device, unless another dialog
    * is in the way (its row then offers Add) or the device can no longer be added — which includes a
    * pair-only device (`#canPairOnly`), so its pairing never opens the form. Returns whether the
-   * pairing was taken: the form opened, or Pair again brought its printer back. */
+   * form opened. */
   #addPaired(key: string, tracked: TrackedCommand): boolean {
     const device = this.#listedDevice(key) ?? tracked.device!;
-    if (this.pairAgain !== null && device.printerId === this.pairAgain.printer.id) {
-      void this.#pairedAgain(this.pairAgain.printer, device);
-      return true;
-    }
     if (this.namingPrinter !== null || this.pairingDevice !== null || !this.#canAdd(device))
       return false;
     this.errorKey = null;
@@ -2071,18 +2024,13 @@ export class PrintersScreen extends LitElement {
     }
     const epoch = this.#pairEpoch;
     const addOpening = this.#addPrinterOpening;
-    const againOpening = this.#pairAgainOpening;
     const scope = this.#pairScope;
     const pin = this.pairPin;
     this.pairSubmitting = true;
     try {
       const { command } = await this.api.pairBluetooth(device.agentId, device.localKey!, pin);
       // Tracked for the dialog that asked, even after its Pair dialog closed; never for a later one.
-      if (
-        this.#scanWanted() &&
-        addOpening === this.#addPrinterOpening &&
-        againOpening === this.#pairAgainOpening
-      )
+      if (this.addingPrinter && addOpening === this.#addPrinterOpening)
         this.#trackCommand(device.agentId, command, { device });
       if (epoch === this.#pairEpoch && this.isConnected) {
         scope!.commit(pin);
@@ -2106,162 +2054,6 @@ export class PrintersScreen extends LitElement {
     } finally {
       if (epoch === this.#pairEpoch) this.pairSubmitting = false;
     }
-  }
-
-  #pairAgainAction(p: Printer, inMenu = false): TemplateResult | typeof nothing {
-    if (p.transport !== "bluetooth" || p.active || this.#pairedReport(p) !== undefined)
-      return nothing;
-    return html`<wt-button
-      icon=${inMenu ? "menu-pair" : nothing}
-      data-test=${`pair-again-${p.id}`}
-      @click=${() => this.#openPairAgain(p)}
-      >${t(inMenu ? "printers.pair_again_dialog" : "printers.pair_again")}</wt-button
-    >`;
-  }
-
-  #openPairAgain(printer: Printer): void {
-    this.#pairAgainOpening++;
-    this.#resetPair();
-    this.errorKey = null;
-    this.pairedAgainName = null;
-    this.pairAgainSwitching = false;
-    this.pairAgain = { printer, found: null };
-    ({ coordinator: this.#pairAgainLeave, scope: this.#pairAgainScope } = draftScopeFor<null>(
-      this,
-      { id: {}, current: () => null, snapshot: (value) => value, equal: () => true, restore() {} },
-    ));
-    void this.#scan();
-  }
-
-  #lookAgain(): void {
-    if (this.pairAgainSwitching) return;
-    this.pairAgain = { ...this.pairAgain!, found: null };
-    this.#endScan();
-    void this.#scan();
-  }
-
-  /** Once a scan lists the printer Pair again looks for, opens the Pair dialog, or brings the
-   * printer back if an agent already reports it paired. */
-  #findPairAgain(): void {
-    const pairAgain = this.pairAgain;
-    if (pairAgain === null || pairAgain.found !== null) return;
-    const found = this.discovered.find(
-      (d) => d.transport === "bluetooth" && d.printerId === pairAgain.printer.id,
-    );
-    if (found === undefined) return;
-    this.pairAgain = { ...pairAgain, found };
-    if (found.paired === true) void this.#pairedAgain(pairAgain.printer, found);
-    else this.#openPair(found, this.#pairAgainScope?.id);
-  }
-
-  /** Never the name form or calibration: adding the same Bluetooth key brings the disabled record
-   * back under its id, with its name and settings. */
-  async #pairedAgain(printer: Printer, device: DiscoveredPrinter): Promise<void> {
-    const opening = this.#pairAgainOpening;
-    this.pairAgainSwitching = true;
-    try {
-      if (this.printers.find(({ id }) => id === printer.id)?.active === false)
-        await this.api.createPrinter({
-          name: printer.name,
-          transport: "bluetooth",
-          localKey: device.localKey,
-        });
-    } catch (error) {
-      if (opening === this.#pairAgainOpening) this.errorKey = codeOf(error);
-      return;
-    } finally {
-      if (opening === this.#pairAgainOpening) this.pairAgainSwitching = false;
-    }
-    if (opening !== this.#pairAgainOpening || !this.isConnected) return;
-    this.pairedAgainName = printer.name;
-    this.renderRoot.querySelector<WtModal>("[data-test=pair-again-modal]")?.closeAfter("saved");
-    void this.#load();
-  }
-
-  #finishPairAgain(opening: number): void {
-    if (opening !== this.#pairAgainOpening) return;
-    this.#disposePairAgainDraft();
-    if (!this.pairSubmitting) this.#resetPair();
-    this.#endScan();
-    this.#renewClock.stop();
-    this.#dropDialogCommands();
-  }
-
-  /** Also invalidates the opening, so a late answer for it does nothing. */
-  #disposePairAgainDraft(): void {
-    this.#pairAgainOpening++;
-    this.pairAgain = null;
-    this.#pairAgainScope?.dispose();
-    this.#pairAgainScope = undefined;
-    this.#pairAgainLeave = undefined;
-  }
-
-  #renderPairAgain(): TemplateResult | typeof nothing {
-    const pairAgain = this.pairAgain;
-    if (pairAgain === null) return nothing;
-    const opening = this.#pairAgainOpening;
-    const { printer, found } = pairAgain;
-    const key = found === null ? undefined : this.#commandKeyOf(found);
-    const command = key === undefined ? undefined : this.commands[key];
-    let status: TemplateResult | typeof nothing = nothing;
-    if (this.pairAgainSwitching)
-      status = html`<p data-test="pair-again-status">
-        <wt-spinner decorative size="sm"></wt-spinner>
-        ${fill("printers.pair_again_switching_on", { printer: printer.name })}
-      </p>`;
-    else if (key !== undefined) status = this.#renderCommand(key, command, "pair-again-command");
-    else if (this.scanning)
-      status = html`<p data-test="pair-again-status">
-        <wt-spinner decorative size="sm"></wt-spinner>
-        ${fill("printers.pair_again_looking", { printer: printer.name })}
-      </p>`;
-    else if (this.errorKey === null && !this.#discoveredFailing)
-      status = html`<p data-test="pair-again-status">
-        ${fill("printers.pair_again_missing", { printer: printer.name })}
-      </p>`;
-    return html`<wt-modal
-      size="compact"
-      data-test="pair-again-modal"
-      heading=${t("printers.pair_again")}
-      .open=${true}
-      .beforeClose=${this.#pairAgainLeave ? this.#beforePairAgainClose : undefined}
-      @wt-close=${(event: Event) => {
-        event.stopPropagation();
-        this.#finishPairAgain(opening);
-      }}
-    >
-      ${this.#renderRefreshError()}${status}
-      <wt-form-actions slot="footer" .error=${bottomMessage(this.#bluetoothRefusal(this.errorKey))}>
-        <wt-button
-          slot="cancel"
-          data-test="cancel-pair-again"
-          @click=${() => void this.#closeModal("pair-again-modal")}
-          >${t("action.cancel")}</wt-button
-        >
-        ${
-          found === null && this.scanning
-            ? nothing
-            : html`<wt-button
-                variant="primary"
-                data-test="pair-again-look"
-                ?disabled=${command?.state === "pending"}
-                ?loading=${this.pairAgainSwitching}
-                @click=${() => this.#lookAgain()}
-                >${t("printers.pair_again_look")}</wt-button
-              >`
-        }
-      </wt-form-actions>
-    </wt-modal>`;
-  }
-
-  #renderPairedAgain(): TemplateResult | typeof nothing {
-    return printerListNotice("pairedAgain", this.pairedAgainName, () => {
-      this.pairedAgainName = null;
-    });
-  }
-
-  #pairedReport(p: Printer): DiscoveredPrinter | undefined {
-    return p.transport === "bluetooth" ? this.#pairedReports.get(p.id) : undefined;
   }
 
   #bluetoothRefusal(code: string | null): string | null {
@@ -2345,7 +2137,7 @@ export class PrintersScreen extends LitElement {
   }
 
   async #printTestPage(p: Printer): Promise<void> {
-    if (!p.active || this.testPagesPrinting.has(p.id)) return;
+    if (this.testPagesPrinting.has(p.id)) return;
     this.errorKey = null;
     this.#listRefusals.clear();
     this.testPageSent = null;
@@ -2744,7 +2536,6 @@ export class PrintersScreen extends LitElement {
       id: p.id,
       name: p.name,
       transport: p.transport,
-      active: p.active,
       host: p.host ?? "",
       port: p.port === null ? "" : String(p.port),
       localKey: p.localKey ?? "",
@@ -2786,11 +2577,10 @@ export class PrintersScreen extends LitElement {
   }
 
   get #everyStationPrinter(): Printer | undefined {
-    return this.printers.find((p) => p.id === this.everyStationId && p.active);
+    return this.printers.find((p) => p.id === this.everyStationId);
   }
 
   #openEveryStation(p: Printer, opener: HTMLElement): void {
-    if (!p.active) return;
     this.#closeEveryStation();
     this.#everyStationOpener = opener;
     this.errorKey = null;
@@ -2819,10 +2609,8 @@ export class PrintersScreen extends LitElement {
       const code = codeOf(error);
       if (code === "printer.not_found") {
         this.#closeEveryStation();
+        this.listRefusalKey = code;
         await this.#load();
-        // A switched-off printer is refused this way too, and its row already explains itself.
-        if (this.everyStationId === null && !this.printers.some(({ id }) => id === printer.id))
-          this.listRefusalKey = code;
         return;
       }
       this.everyStationSending = false;
@@ -2875,7 +2663,6 @@ export class PrintersScreen extends LitElement {
       <wt-button
         icon="menu-print"
         data-test=${`print-test-page-${p.id}`}
-        ?disabled=${!p.active}
         ?loading=${this.testPagesPrinting.has(p.id)}
         @click=${() => void this.#printTestPage(p)}
         >${t("printers.print_test_page")}</wt-button
@@ -2894,7 +2681,6 @@ export class PrintersScreen extends LitElement {
           ? html`<wt-button
               icon="menu-default"
               data-test=${`every-station-${p.id}`}
-              ?disabled=${!p.active}
               @click=${(event: Event) => {
                 const button = event.currentTarget as HTMLElement;
                 this.#openEveryStation(p, this.#rowMenuButton(button) ?? button);
@@ -2903,7 +2689,6 @@ export class PrintersScreen extends LitElement {
             >`
           : nothing
       }
-      ${this.#pairAgainAction(p, true)}
       ${rowActionTail(true, [
         html`<wt-button
           icon="menu-delete"
@@ -3276,9 +3061,6 @@ export class PrintersScreen extends LitElement {
                         ),
                         lastPrintAt: facts?.lastPrintAt ?? null,
                         lastFailure: facts?.lastDeliveryFailure ?? null,
-                        afterConnection: p
-                          ? html`${this.#pairAgainAction(p)}${this.#renderPairedAgain()}`
-                          : nothing,
                         seeJobs: (event) =>
                           void this.#openPrinterQueue(
                             event,
@@ -4213,10 +3995,7 @@ export class PrintersScreen extends LitElement {
         return;
       }
     }
-    if (
-      (id === "pair-printer-modal" && this.#pairLeave) ||
-      (id === "pair-again-modal" && this.#pairAgainLeave)
-    ) {
+    if (id === "pair-printer-modal" && this.#pairLeave) {
       await modal.requestClose("cancel");
       return;
     }
@@ -4613,7 +4392,7 @@ export class PrintersScreen extends LitElement {
           ?loading=${this.pairSubmitting}
           ?disabled=${s.unchanged || pinInvalid}
           @click=${() => void this.#pair(d)}
-          >${this.#canPairOnly(d) || this.pairAgain !== null ? t("printers.bluetooth_pair_only") : t("printers.bluetooth_pair")}</wt-button
+          >${this.#canPairOnly(d) ? t("printers.bluetooth_pair_only") : t("printers.bluetooth_pair")}</wt-button
         >
       </wt-form-actions>
     </wt-modal>`;
@@ -4744,7 +4523,7 @@ export class PrintersScreen extends LitElement {
           this.pagePrintersAddedHere.has(row.key) || this.#listed(row) || pairOnly.has(row.device),
       )
       .map(({ device }) => device);
-    // A device registered to a switched-on printer is a printer, whatever the scan decoded.
+    // A device registered to a printer is a printer, whatever the scan decoded.
     const shown = (d: DiscoveredPrinter) =>
       d.transport !== "bluetooth" ||
       d.printerLike === true ||
@@ -4798,7 +4577,6 @@ export class PrintersScreen extends LitElement {
                         ${printerConnection(d, {
                           office: office.has(d),
                           distinguish: office.has(d) && sharesOfficeHost(found, d),
-                          portable: this.#disabledPrinter(d)?.portable,
                         })}
                         ${d.localKey && sharesBluetoothName(displayed, d) ? html` · ${wrappedBluetoothAddress(d.localKey)}` : nothing}
                       </div>
@@ -5156,7 +4934,6 @@ export class PrintersScreen extends LitElement {
     return (
       this.addingAgent ||
       this.addingPrinter ||
-      this.pairAgain !== null ||
       this.editingAgent !== null ||
       this.editingPrinter !== null ||
       this.namingPrinter !== null
@@ -5226,9 +5003,9 @@ export class PrintersScreen extends LitElement {
       ${
         dialogOpen
           ? nothing
-          : html`${printerListNotice("testPageSent", this.testPageSent, () => (this.testPageSent = null))}${printerListNotice("everyStation", this.everyStationDone, () => (this.everyStationDone = null))}${this.#preview.job ? nothing : reprinted}${this.#renderPairedAgain()}`
+          : html`${printerListNotice("testPageSent", this.testPageSent, () => (this.testPageSent = null))}${printerListNotice("everyStation", this.everyStationDone, () => (this.everyStationDone = null))}${this.#preview.job ? nothing : reprinted}`
       }
-      ${this.#renderPrinterDetails(rows)}${this.#renderAgentModal()}${this.#renderDeleteAgent()}${this.#renderEditAgent()}${this.#renderNewPrinter()}${this.#renderPrinterName()}${this.#renderPagePrinterAdd()}${this.#renderPairAgain()}${this.#renderPairDialog()}${this.#renderEditPrinter()}${this.#renderAcceptDialog()}${this.#renderEquipmentLabel()}${this.#deleteDialog.render("delete-printer-dialog", printerDeleteCopy(this.#deleteDialog.targetName ?? this.#deletePrinter.name, this.#deletePrinter.bluetooth))}${this.#renderEveryStationDialog()}
+      ${this.#renderPrinterDetails(rows)}${this.#renderAgentModal()}${this.#renderDeleteAgent()}${this.#renderEditAgent()}${this.#renderNewPrinter()}${this.#renderPrinterName()}${this.#renderPagePrinterAdd()}${this.#renderPairDialog()}${this.#renderEditPrinter()}${this.#renderAcceptDialog()}${this.#renderEquipmentLabel()}${this.#deleteDialog.render("delete-printer-dialog", printerDeleteCopy(this.#deleteDialog.targetName ?? this.#deletePrinter.name, this.#deletePrinter.bluetooth))}${this.#renderEveryStationDialog()}
       ${this.#preview.render(
         this.jobs,
         this.api,

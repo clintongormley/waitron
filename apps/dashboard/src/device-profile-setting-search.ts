@@ -42,14 +42,7 @@ export function deviceProfileSettingSearchDestinations(
                 other.offered(
                   profile,
                   kitchen.find((k) => k.profileId === profile.id)?.screens ?? {},
-                  printers.some(
-                    (p) =>
-                      p.active ||
-                      profile.receiptPrinterIds.includes(p.id) ||
-                      profile.paymentSlipPrinterIds.includes(p.id) ||
-                      profile.cashDrawerPrinterIds.includes(p.id) ||
-                      profile.invoicePrinterIds.includes(p.id),
-                  ) || pages.some((p) => p.active || profile.invoicePrinterIds.includes(p.id)),
+                  printers.length > 0 || pages.length > 0,
                   hasReaders,
                 ),
             )

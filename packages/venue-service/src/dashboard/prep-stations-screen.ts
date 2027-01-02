@@ -788,7 +788,6 @@ export class PrepStationsScreen extends LitElement {
     if (active.length === 0) return [];
     const lists = active.map((station) => this.#printersOf(station.id));
     return view.printers
-      .filter((printer) => printer.active !== false)
       .map((printer) => printer.id)
       .filter((id) => lists.every((list) => list.includes(id)));
   }

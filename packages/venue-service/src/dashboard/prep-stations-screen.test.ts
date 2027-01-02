@@ -2974,7 +2974,6 @@ const ticketView: PrepStationsView = {
     { id: "old", name: "Old printer", active: true, paperWidth: "80mm" },
     { id: "next", name: "Next printer", active: true, paperWidth: "80mm" },
     { id: "watcher", name: "Pass printer", active: true, paperWidth: "80mm" },
-    { id: "disabled", name: "Disabled printer", active: false, paperWidth: "80mm" },
   ],
   stationPrinters: [{ stationId: "bar", printerId: "old" }],
   devices: [
@@ -3223,27 +3222,27 @@ it("the station editor closes after the write succeeds even if its following ref
   expect(el.shadowRoot!.textContent).not.toContain("The change could not be saved.");
 });
 
-it("the station editor lets a retained disabled printer be removed, then refuses to offer it again", async () => {
+it("the station editor lets a chosen printer be removed, and still offers it", async () => {
   const retained = {
     ...ticketView,
-    stationPrinters: [{ stationId: "bar", printerId: "disabled" }],
+    stationPrinters: [{ stationId: "bar", printerId: "watcher" }],
   };
   const { el, a } = await mountStations({ load: vi.fn().mockResolvedValue(retained) });
   const combo = await openPrinters(el);
-  expect(combo.options.find((o) => o.value === "disabled")).toEqual({
-    value: "disabled",
-    label: "Disabled printer",
-    trailing: "80 mm · switched off",
+  expect(combo.options.find((o) => o.value === "watcher")).toEqual({
+    value: "watcher",
+    label: "Pass printer",
+    trailing: "80 mm",
   });
   combo.shadowRoot!.querySelector<HTMLButtonElement>(".trigger")!.click();
   await combo.updateComplete;
   const choice = [...combo.shadowRoot!.querySelectorAll<HTMLElement>('[role="option"]')].find(
-    (option) => option.textContent?.includes("Disabled printer"),
+    (option) => option.textContent?.includes("Pass printer"),
   )!;
   choice.click();
   await settleEditor(el);
   expect(combo.values).toEqual([]);
-  expect(combo.options.find((o) => o.value === "disabled")).toBeUndefined();
+  expect(combo.options.find((o) => o.value === "watcher")).toBeDefined();
   editorSave(el).click();
   await vi.waitFor(() =>
     expect(a.updateStation).toHaveBeenCalledExactlyOnceWith("bar", { printerIds: [] }),
@@ -4809,7 +4808,6 @@ describe("The station editor", () => {
     const printers = q(el, "wt-combobox[name=printerIds]") as WtCombobox;
     expect(printers.label).toBe("Ticket printers");
     expect(printers.options.find((option) => option.value === "watcher")!.disabled).toBeUndefined();
-    expect(printers.options.find((option) => option.value === "disabled")).toBeUndefined();
     await editSaveField(el, q(el, 'wt-input[name="stationName"]')!, "Grill");
     await editSaveField(el, printers, ["next"]);
     q(el, '[data-test="save-station-edit"]')!.click();
@@ -4828,17 +4826,15 @@ describe("The station editor", () => {
     expect(location.pathname).toBe("/prep-stations/view/stations");
     expect(push).not.toHaveBeenCalled();
   });
-  it("Add station starts with the active printers every active station lists", async () => {
+  it("Add station starts with the printers every active station lists", async () => {
     const a = api({
       load: vi.fn().mockResolvedValue({
         ...ticketView,
         stations: [...ticketView.stations, { ...upstairs, id: "retired", active: false }],
         stationPrinters: [
           { stationId: "bar", printerId: "old" },
-          { stationId: "bar", printerId: "disabled" },
           { stationId: "bar", printerId: "watcher" },
           { stationId: "upstairs", printerId: "watcher" },
-          { stationId: "upstairs", printerId: "disabled" },
           { stationId: "upstairs", printerId: "next" },
         ],
       }),
@@ -4865,14 +4861,13 @@ describe("The station editor", () => {
       printerIds: ["watcher"],
     });
   });
-  it("Add station starts with the one active station's active printers", async () => {
+  it("Add station starts with the one active station's printers", async () => {
     const loaded = {
       ...ticketView,
       stations: [ticketView.stations[0]!, { ...upstairs, active: false }],
       stationPrinters: [
         { stationId: "bar", printerId: "watcher" },
         { stationId: "bar", printerId: "old" },
-        { stationId: "bar", printerId: "disabled" },
         { stationId: "upstairs", printerId: "next" },
       ],
     };

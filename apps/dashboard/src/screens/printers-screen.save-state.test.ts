@@ -755,23 +755,11 @@ describe("the calibration wizard's Save, when an add opened it", () => {
     printerId: null,
     lastSeenAt: "2023-11-14T22:13:20.000Z",
   };
-  // A switched-off registration whose stored settings differ from a fresh add's defaults.
-  const switchedOff: Printer = {
-    ...calibrated,
-    id: "p3",
-    name: "Bar USB",
-    transport: "usb",
-    host: null,
-    port: null,
-    localKey: "SN-2",
-    portable: false,
-    active: false,
-  };
 
   async function addFromDiscovery(device: DiscoveredPrinter) {
     history.replaceState(null, "", "/printers/view/printers");
     const api = stubApi({
-      listPrinters: vi.fn().mockResolvedValue([printer, switchedOff]),
+      listPrinters: vi.fn().mockResolvedValue([printer]),
       listDiscoveredPrinters: vi.fn().mockResolvedValue([device]),
     });
     const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", { api });
@@ -904,19 +892,9 @@ describe("the name dialog's Add, which opening it already asks for", () => {
     printerId: null,
     lastSeenAt: "2023-11-14T22:13:20.000Z",
   };
-  const switchedOff: Printer = {
-    ...printer,
-    id: "p3",
-    name: "Bar USB",
-    transport: "usb",
-    host: null,
-    port: null,
-    localKey: "SN-2",
-    active: false,
-  };
 
   async function openName(device: DiscoveredPrinter) {
-    const api = stubApi({ listPrinters: vi.fn().mockResolvedValue([printer, switchedOff]) });
+    const api = stubApi({ listPrinters: vi.fn().mockResolvedValue([printer]) });
     const el = await openAddPrinter([device], api);
     await vi.waitFor(() =>
       expect(q(el, `[data-test="register-a1:${device.localKey}"]`)).not.toBeNull(),

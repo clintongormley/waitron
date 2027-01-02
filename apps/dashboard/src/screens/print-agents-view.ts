@@ -88,7 +88,7 @@ export function printAgentRows(
     }));
   const byId = new Map(rows.map((agent) => [agent.id, agent]));
   for (const printer of printers) {
-    if (!printer.active || printer.transport === "cloud_poll") continue;
+    if (printer.transport === "cloud_poll") continue;
     if (printer.transport === "network_tcp") {
       if (printer.lastPrintAgentId !== null) {
         byId.get(printer.lastPrintAgentId)?.printerNames.push(printer.name);

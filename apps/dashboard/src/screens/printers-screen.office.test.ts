@@ -287,7 +287,7 @@ describe("office printers in discovery", () => {
           alreadyRegistered: true,
         },
       ],
-      { listPrinters: vi.fn().mockResolvedValue([{ ...printers[0]!, id: "p1", active: false }]) },
+      { listPrinters: vi.fn().mockResolvedValue([printers[0]!]) },
     );
     await flush(el);
     const table = q(el, "[data-test=discovered-table]")!;
@@ -442,6 +442,12 @@ describe("office printers in discovery", () => {
       supportedFormats: [],
     };
 
+    const deletedReceipt = {
+      pagePrinter: undefined,
+      office: undefined,
+      retainedName: "Old kitchen",
+    } satisfies Partial<DiscoveredPrinter>;
+
     it("adds it through the agent the row stands for", async () => {
       const { el, api } = await mountWith([office(bar), office()]);
       expect(rows(el)).toEqual([["a1", "10.0.0.56"]]);
@@ -479,14 +485,11 @@ describe("office printers in discovery", () => {
       },
     );
 
-    it("keeps an A4 queue apart from a switched-off receipt printer waiting at the same address", async () => {
-      const { el } = await mountWith(
-        [
-          sharedOffice("/ipp/print", "HP LaserJet"),
-          office({ ...bar, host: "192.168.1.20", printerId: "p1", alreadyRegistered: true }),
-        ],
-        { listPrinters: vi.fn().mockResolvedValue([{ ...printers[0]!, id: "p1", active: false }]) },
-      );
+    it("keeps an A4 queue apart from a deleted receipt printer waiting at the same address", async () => {
+      const { el } = await mountWith([
+        sharedOffice("/ipp/print", "HP LaserJet"),
+        office({ ...bar, host: "192.168.1.20", ...deletedReceipt }),
+      ]);
       expect(rows(el)).toHaveLength(2);
     });
 
@@ -774,16 +777,12 @@ describe("office printers in discovery", () => {
       },
     );
 
-    it("keeps a switched-off receipt printer's row apart from an A4 queue at its raw address, and answers a check of it with the one to add", async () => {
+    it("keeps a deleted receipt printer's row apart from an A4 queue at its raw address, and answers a check of it with the one to add", async () => {
       const requestedAt = Date.now();
       const seen = { lastSeenAt: new Date(requestedAt).toISOString() };
       const { el } = await mountWith(
-        [
-          office({ ...seen, office: unprintable }),
-          office({ ...bar, ...seen, printerId: "p1", alreadyRegistered: true }),
-        ],
+        [office({ ...seen, office: unprintable }), office({ ...bar, ...seen, ...deletedReceipt })],
         {
-          listPrinters: vi.fn().mockResolvedValue([{ ...printers[0]!, id: "p1", active: false }]),
           probePrinterAddress: vi.fn().mockResolvedValue({
             host: "10.0.0.56",
             port: 9100,

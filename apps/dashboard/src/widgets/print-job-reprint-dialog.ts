@@ -14,7 +14,7 @@ import { printerChoiceDetail } from "../i18n/domain.js";
 import { fill, t } from "../i18n/t.js";
 
 /** A receipt printer, or an office printer, which no device ever holds. */
-type ReprintPrinter = Pick<Printer, "id" | "name" | "active"> & {
+type ReprintPrinter = Pick<Printer, "id" | "name"> & {
   paperWidth: PrinterPaper;
   portable?: boolean;
   holder?: Printer["holder"];
@@ -74,19 +74,17 @@ export class PrintJobReprintDialog extends LitElement {
     }
   }
 
-  /** The job's own printer, offered while it is active and the job is not stuck on it. */
+  /** The job's own printer, offered while the job is not stuck on it. */
   #original(): ReprintPrinter | undefined {
     const job = this.job;
     if (job === null || job.stuck || this.elsewhereOnly) return undefined;
-    return this.printers.find((printer) => printer.id === job.printerId && printer.active);
+    return this.printers.find((printer) => printer.id === job.printerId);
   }
 
   #offers(): ReprintPrinter[] {
     const ids = new Set(this.moveOffer?.targetPrinterIds ?? this.job?.reprintPrinterIds ?? []);
     const others = this.printers
-      .filter(
-        (printer) => printer.active && ids.has(printer.id) && printer.id !== this.job?.printerId,
-      )
+      .filter((printer) => ids.has(printer.id) && printer.id !== this.job?.printerId)
       .sort((a, b) => a.name.localeCompare(b.name));
     const original = this.#original();
     return original ? [original, ...others] : others;
@@ -138,18 +136,7 @@ export class PrintJobReprintDialog extends LitElement {
   #renderChoice(job: PrintJobRow | null, offers: ReprintPrinter[]) {
     if (offers.length === 0)
       return html`<div data-test="reprint-nowhere">
-        ${emptyReadMessage(
-          // A job stuck on an active printer no agent sees is not offered it either.
-          job === null ||
-            this.printers.some((printer) => printer.id === job.printerId && printer.active)
-            ? t("printers.reprint_none_elsewhere")
-            : fill(
-                job.reprintRule === "own"
-                  ? "printers.reprint_original_off"
-                  : "printers.reprint_none",
-                { printer: job.printerName },
-              ),
-        )}
+        ${emptyReadMessage(t("printers.reprint_none_elsewhere"))}
       </div>`;
     const rule =
       job?.reprintRule === "wide_enough"
@@ -176,13 +163,7 @@ export class PrintJobReprintDialog extends LitElement {
           }),
         }))}
         .value=${this.printerId}
-        .error=${
-          this.printerErrorKey === null
-            ? ""
-            : job?.kind === "a4"
-              ? t("printers.reprint_destination_unavailable")
-              : codeMessage(this.printerErrorKey)
-        }
+        .error=${this.printerErrorKey === null ? "" : codeMessage(this.printerErrorKey)}
         @wt-change=${(event: CustomEvent<{ value: string }>) => {
           event.stopPropagation();
           this.printerId = event.detail.value;

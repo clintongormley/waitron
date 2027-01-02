@@ -2,12 +2,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import type { WtFormActions } from "@waitron/ui/src/components/wt-form-actions.js";
-import type {
-  PagePrinterRow,
-  Printer,
-  VenuePrinters,
-  VenuePrintersView,
-} from "../api/printing-api.js";
+import type { Printer, VenuePrinters, VenuePrintersView } from "../api/printing-api.js";
+import { codeMessage } from "../i18n/codes.js";
 import { en, es } from "../i18n/strings.js";
 import { setLocale } from "../i18n/t.js";
 import { cleanupWidgets } from "../widgets/test-helpers.js";
@@ -31,13 +27,6 @@ afterEach(async () => {
 });
 
 const bar: Printer = { ...receiptPrinter, id: "p2", name: "Bar receipts", paperWidth: "58mm" };
-const off: Printer = { ...receiptPrinter, id: "p3", name: "Old till", active: false };
-const officeOff: PagePrinterRow = {
-  ...officePrinter,
-  id: "pp2",
-  name: "Back office",
-  active: false,
-};
 const PATH = "/management-api/venue-printers";
 
 type Combo = HTMLElement & {
@@ -68,8 +57,8 @@ async function mount(
     ...(options.path ? { path: options.path } : {}),
     ...(options.locale ? { locale: options.locale } : {}),
     ...(options.permissions ? { permissions: options.permissions } : {}),
-    printers: [receiptPrinter, bar, off],
-    pagePrinters: [officePrinter, officeOff],
+    printers: [receiptPrinter, bar],
+    pagePrinters: [officePrinter],
     respond: (path, init) => {
       if (path !== PATH) return undefined;
       if (init.method === "PUT")
@@ -106,7 +95,7 @@ async function choose(screen: HTMLElement, which: "receipt" | "invoice", value: 
   await new Promise((resolve) => setTimeout(resolve, 0));
 }
 
-it("offers None, then the switched-on printers that fit each choice", async () => {
+it("offers None, then the printers that fit each choice", async () => {
   const screen = await mount();
   await loaded(screen);
   expect(box(screen)!.textContent).toContain("Venue printers");
@@ -135,25 +124,23 @@ it("offers None, then the switched-on printers that fit each choice", async () =
   expect(saveButton(screen).disabled).toBe(true);
 });
 
-it("shows the saved choices, keeping one switched off since", async () => {
-  const screen = await mount({ saved: { receiptPrinterId: "p3", invoicePrinterId: "pp1" } });
-  await expect.poll(() => picker(screen, "receipt")?.value).toBe("p3");
+it("shows the saved choices", async () => {
+  const screen = await mount({ saved: { receiptPrinterId: "p2", invoicePrinterId: "pp1" } });
+  await expect.poll(() => picker(screen, "receipt")?.value).toBe("p2");
   expect(picker(screen, "invoice")!.value).toBe("pp1");
-  const kept = picker(screen, "receipt")!.options.find(({ value }) => value === "p3");
-  expect(kept?.trailing).toContain("switched off");
 });
 
-it("keeps a picked printer listed, marked switched off, when the live list switches it off", async () => {
+it("keeps a picked printer chosen when the live list changes its paper", async () => {
   const screen = await mount();
   await loaded(screen);
   await choose(screen, "receipt", "p2");
   const host = deep(screen.shadowRoot!, "dashboard-venue-printers") as HTMLElement & {
     printers: readonly Printer[];
   };
-  host.printers = [receiptPrinter, { ...bar, active: false }, off];
+  host.printers = [receiptPrinter, { ...bar, paperWidth: "80mm" }];
   await expect
     .poll(() => picker(screen, "receipt")!.options.find(({ value }) => value === "p2")?.trailing)
-    .toContain("switched off");
+    .toBe("80 mm");
   const kept = picker(screen, "receipt")!.options.find(({ value }) => value === "p2");
   expect(kept?.label).toBe("Bar receipts");
   expect(picker(screen, "receipt")!.value).toBe("p2");
@@ -233,10 +220,16 @@ it.each([
 });
 
 it.each([
-  ["receipt", "receiptPrinterId", "p2", "en-GB", "This printer is switched off."],
-  ["invoice", "invoicePrinterId", "pp1", "es-ES", es["printers.venue_switched_off"]],
+  ["receipt", "receiptPrinterId", "p2", "en-GB", "That printer is unavailable."],
+  [
+    "invoice",
+    "invoicePrinterId",
+    "pp1",
+    "es-ES",
+    codeMessage("print_job.printer_unsuitable", "es-ES"),
+  ],
 ] as const)(
-  "says under the %s picker that its printer is switched off when the save is refused for it",
+  "says under the %s picker that its printer is unavailable when the save is refused for it",
   async (which, field, value, locale, words) => {
     const screen = await mount({
       locale,
@@ -250,6 +243,7 @@ it.each([
     const other = which === "receipt" ? "invoice" : "receipt";
     expect(picker(screen, other)!.error).toBe("");
     expect(await formMessageOf(actions(screen))).toBeFalsy();
+    expect(picker(screen, which)!.value).toBe(value);
     await choose(screen, which, "");
     await expect.poll(() => picker(screen, which)!.error).toBe("");
   },
@@ -361,7 +355,6 @@ it("names the box and its choices in Spanish", async () => {
     "printers.venue_receipt",
     "printers.venue_invoice",
     "equipment.none_printer",
-    "printers.venue_switched_off",
   ] as const;
   for (const key of keys) expect(es[key]).not.toBe(en[key]);
   expect(box(screen)!.textContent).toContain(es["printers.venue_heading"]);

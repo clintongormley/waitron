@@ -426,12 +426,11 @@ function pagePaper(media: PagePrinterRow["media"]): "a4" | "letter" {
 
 /** Office printers as entries of a list that also holds receipt printers, by their page size. */
 export function pagePrinterChoices(
-  printers: readonly Pick<PagePrinterRow, "id" | "name" | "active" | "media">[],
-): { id: string; name: string; active: boolean; paperWidth: "a4" | "letter" }[] {
-  return printers.map(({ id, name, active, media }) => ({
+  printers: readonly Pick<PagePrinterRow, "id" | "name" | "media">[],
+): { id: string; name: string; paperWidth: "a4" | "letter" }[] {
+  return printers.map(({ id, name, media }) => ({
     id,
     name,
-    active,
     paperWidth: pagePaper(media),
   }));
 }
@@ -441,11 +440,13 @@ export function pagePrinterName(name: string, media: PagePrinterRow["media"]): s
   return `${name} · ${printerDetail(currentLocale(), { paper: pagePaper(media) })}`;
 }
 
-/** A printer as a printer list shows it: its paper, and whether it is switched off. */
-export type ChoicePrinter = { paperWidth: PrinterPaper; active: boolean };
+/** A printer as a printer list shows it. */
+export type ChoicePrinter = { paperWidth: PrinterPaper };
 
-/** The muted text after a printer's name in a printer list; switched off outranks busy. */
+/** The muted text after a printer's name in a printer list. */
 export function printerChoiceDetail(printer: ChoicePrinter, { busy = false } = {}): string {
-  const state = !printer.active ? "switched_off" : busy ? "busy" : undefined;
-  return printerDetail(currentLocale(), { paper: printer.paperWidth, state });
+  return printerDetail(currentLocale(), {
+    paper: printer.paperWidth,
+    state: busy ? "busy" : undefined,
+  });
 }

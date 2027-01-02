@@ -288,32 +288,25 @@ it("names unreviewed allergen filters without changing generic Pending status", 
 });
 
 it("lists office printers by plain name with their page size, A4 or Letter", () => {
-  const office = { id: "pg1", name: "Office", active: true, media: "iso_a4_210x297mm" } as const;
+  const office = { id: "pg1", name: "Office", media: "iso_a4_210x297mm" } as const;
   const letter = {
     id: "pg2",
     name: "Back office",
-    active: false,
     media: "na_letter_8.5x11in",
   } as const;
   expect(pagePrinterChoices([office, letter])).toEqual([
-    { id: "pg1", name: "Office", active: true, paperWidth: "a4" },
-    { id: "pg2", name: "Back office", active: false, paperWidth: "letter" },
+    { id: "pg1", name: "Office", paperWidth: "a4" },
+    { id: "pg2", name: "Back office", paperWidth: "letter" },
   ]);
 });
 
-it("words a device's printer choice: its paper, then switched off or busy", () => {
+it("words a device's printer choice: its paper, then busy", () => {
   setLocale("en");
-  expect(printerChoiceDetail({ paperWidth: "80mm", active: true })).toBe("80 mm");
-  expect(printerChoiceDetail({ paperWidth: "58mm", active: false })).toBe("58 mm · switched off");
-  expect(printerChoiceDetail({ paperWidth: "80mm", active: true }, { busy: true })).toBe(
-    "80 mm · busy",
-  );
-  expect(printerChoiceDetail({ paperWidth: "80mm", active: false }, { busy: true })).toBe(
-    "80 mm · switched off",
-  );
-  expect(printerChoiceDetail({ paperWidth: "letter", active: true })).toBe("Letter");
+  expect(printerChoiceDetail({ paperWidth: "80mm" })).toBe("80 mm");
+  expect(printerChoiceDetail({ paperWidth: "80mm" }, { busy: true })).toBe("80 mm · busy");
+  expect(printerChoiceDetail({ paperWidth: "letter" })).toBe("Letter");
   setLocale("es-ES");
-  expect(printerChoiceDetail({ paperWidth: "a4", active: false })).toBe("A4 · desactivada");
+  expect(printerChoiceDetail({ paperWidth: "80mm" }, { busy: true })).toBe("80 mm · ocupada");
 });
 
 it.each(["ca-ES", "ca-ES-valencia"])("names purchase regimes and VAT kinds in %s", (locale) => {

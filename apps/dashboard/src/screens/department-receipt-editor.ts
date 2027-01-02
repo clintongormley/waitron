@@ -982,7 +982,7 @@ function refusal(
               : field === "operationDescription"
                 ? t(description)
                 : field === "receiptPrinterId"
-                  ? t("printers.venue_switched_off")
+                  ? codeMessage("print_job.printer_unsuitable")
                   : codeMessage(codeOf(error));
   return { key, sentence };
 }

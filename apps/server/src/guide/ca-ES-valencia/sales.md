@@ -104,7 +104,7 @@ tria un calaix i selecciona la capçalera d’una fila per a vore qui va comptar
 cap diferència, quant es va retirar per al banc i quant va quedar en el calaix. Els recomptes pendents
 apareixen siguen quines siguen les dates que tries. Cada tancament acabat apareix el dia que es va completar.
 
-Per a imprimir una altra còpia, tria una impressora de tiquets activa en el camp **Impressora**, damunt
+Per a imprimir una altra còpia, tria una impressora de tiquets en el camp **Impressora**, damunt
 dels informes. Tria **Torna a imprimir el tancament** en la fila del tancament acabat. Si la impressora
 del calaix no està disponible, utilitza una altra impressora de tiquets. L’import de targeta
 mostra els cobraments abans de les devolucions.

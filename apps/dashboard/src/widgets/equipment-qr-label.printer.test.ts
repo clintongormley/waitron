@@ -17,7 +17,6 @@ const q = <T extends Element = Element>(el: EquipmentQrLabel, test: string) =>
 const active = [
   { id: OTHER, name: "Counter", active: true, paperWidth: "80mm" },
   { id: ID, name: "Portable", active: true, paperWidth: "58mm" },
-  { id: "disabled", name: "Off", active: false, paperWidth: "80mm" },
 ];
 beforeEach(() => setLocale("en"));
 afterEach(async () => {
@@ -67,7 +66,7 @@ async function mountListed(kind: "printer" | "reader" = "printer") {
   return mounted;
 }
 
-it("Print opens a list of the active printers, a printer's own label first, then this computer's", async () => {
+it("Print opens a list of the printers, a printer's own label first, then this computer's", async () => {
   const { el, api } = await mountListed();
   expect(rows(el)).toEqual(["Portable 58 mm", "Counter 80 mm", "This computer’s printer"]);
   expect(popup(el).matches(":popover-open")).toBe(false);
@@ -131,7 +130,7 @@ it("works from the keyboard, and keeps focus on Print while it prints and after"
   expect(el.shadowRoot!.activeElement).toBe(trigger(el));
 });
 it("prints straight from this computer when Waitron has no printer to print on", async () => {
-  const { el, api } = await mount("printer", [active[2]!]);
+  const { el, api } = await mount("printer", []);
   await vi.waitFor(() => expect(q<WtButton>(el, "print-equipment-label").variant).toBe("primary"));
   const print = vi.fn();
   el.print = print;

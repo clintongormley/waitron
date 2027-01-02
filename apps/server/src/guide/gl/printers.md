@@ -114,8 +114,7 @@ Na táboa ampla de **Dispositivos**, consulta **Impresora de facturas** para ver
 do dispositivo. **· A4** ou **· Carta** tras o nome indica o tamaño da páxina dunha impresora de oficina.
 
 Se unha impresora Bluetooth segue en Waitron pero perdeu o emparellamento, pona en modo
-de emparellamento. Abre **Engade unha impresora** e escolle **Emparella** ao seu carón
-ou usa **Volve emparellar** se aparece nos detalles.
+de emparellamento. Abre **Engade unha impresora** e escolle **Emparella** ao seu carón.
 
 Se **Elimina** avisa de que o caixón ten saldo ou un reconto pendente, segue as instrucións
 de **Pecha primeiro o caixón**. No punto de venda indicado, escolle **Pecha o caixón**
@@ -200,7 +199,7 @@ por riba da cola ofrece impresoras que admiten todo o grupo. A mensaxe indica ca
 precisan a súa propia impresora. Tras o envío, a cola indica cantos se moveron e cantos se omitiron.
 
 Se a cola indica que se imprimiu unha factura A4, **Volve imprimir** envía unha copia marcada
-a calquera impresora de tíckets ou A4 activa. Se fallou a impresión ou a cola indica
+a calquera impresora de tíckets ou A4. Se fallou a impresión ou a cola indica
 **Pode que se imprimise**, comproba a impresora e usa **Pedidos** para volver enviar a factura.
 
 Mentres o axente de impresión envía unha factura completa a unha impresora de tíckets, non podes
@@ -221,7 +220,7 @@ Se o panel rexistrou a devolución neste caixón, o reconto xa a inclúe aínda 
 
 Se fixeches outro movemento de efectivo á man, [rexístrao no punto de venda](table-service.md#drawer-cash-entry).
 
-Escolle **Volve imprimir** para enviar un tícket a outra impresora de tíckets activa.
+Escolle **Volve imprimir** para enviar un tícket a outra impresora de tíckets.
 Se xa se imprimiu o orixinal, obterás unha copia marcada. Para obter unha copia A4
 dunha factura enviada a unha impresora de tíckets, usa **Pedidos**.
 
@@ -235,9 +234,7 @@ ofrecer menos impresoras. Os demais documentos só se reimprimen na súa propia 
 
 Podes volver imprimir un xustificante de devolución durante sete días.
 
-Podes mover un documento que agarda nunha impresora desactivada, ou nunha impresora USB
-ou Bluetooth que ningún axente detecta.
-Ao movelo, a cola cancela a impresión na primeira impresora. Escolle **Traballos máis antigos**
+Ao mover un documento, a cola cancela a súa impresión na primeira impresora. Escolle **Traballos máis antigos**
 para buscar un traballo anterior aos últimos 100.
 
 Se a cola indica que caducaron os datos gardados dun documento, abre **Pedidos** para

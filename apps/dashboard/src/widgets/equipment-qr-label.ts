@@ -149,7 +149,7 @@ export class EquipmentQrLabel extends LitElement {
     this.loading = true;
     this.readError = null;
     try {
-      const printers = (await this.api.listPrinters()).filter((p) => p.active);
+      const printers = [...(await this.api.listPrinters())];
       if (this.#generation !== generation) return;
       if (this.kind === "printer")
         printers.sort((a, b) => Number(b.id === this.itemId) - Number(a.id === this.itemId));

@@ -79,7 +79,7 @@ const staff: PersonSummary[] = [
   },
 ];
 
-function printer(id: string, name: string, active = true): Printer {
+function printer(id: string, name: string): Printer {
   return {
     id,
     name,
@@ -99,16 +99,16 @@ function printer(id: string, name: string, active = true): Printer {
     lastDeliveryFailure: null,
     lastDeliveryFailureAt: null,
     lastPrintAgentId: null,
-    active,
+    active: true,
   };
 }
 
-/** Two on the receipt list, one off it, and a switched-off one the slip list still holds. */
+/** Two on the receipt list, one off it, and one on the slip list. */
 const venuePrinters = [
   printer("pr1", "Bar"),
   printer("pr2", "Kitchen"),
   printer("pr3", "Terrace"),
-  printer("pr-old", "Old", false),
+  printer("pr-old", "Old"),
 ];
 
 function stubApi(

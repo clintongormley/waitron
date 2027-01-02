@@ -93,7 +93,7 @@ Se ves **Totais** en **Horas**, a folla **Nóminas** inclúe os meses completos 
 No panel, abre **Vendas e cobramentos**. O filtro de datas comeza en **Esta xornada**.
 Para consultar días anteriores, escolle **Desde / Ata** e introduce as dúas datas. No **Historial de peches de caixón**, escolle un caixón e selecciona a cabeceira dunha fila para ver quen contou o efectivo, se houbo diferenzas, canto foi ao banco e canto quedou no caixón. Os recontos pendentes aparecen con calquera selección de datas. Cada peche rematado aparece o día en que rematou.
 
-Para imprimir outra copia, escolle unha impresora de tíckets activa no campo **Impresora**, enriba dos informes.
+Para imprimir outra copia, escolle unha impresora de tíckets no campo **Impresora**, enriba dos informes.
 Escolle **Volve imprimir o peche** na fila do peche rematado. Se a impresora do caixón non está dispoñible,
 usa outra impresora de tíckets. A cifra de tarxeta amosa os pagamentos antes de descontar as devolucións.
 

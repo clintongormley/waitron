@@ -183,8 +183,9 @@ export const printerListStyles = css`
 `;
 
 type Hold = NonNullable<PagePrinterJobSummary["printerHold"]>;
-type StatusFacts = Pick<Printer, "active"> &
-  Partial<Pick<Printer, "transport" | "localKey" | "lastDeliveryFailure" | "lastPrintAt">> &
+type StatusFacts = Partial<
+  Pick<Printer, "transport" | "localKey" | "lastDeliveryFailure" | "lastPrintAt">
+> &
   Partial<Pick<PagePrinterJobSummary, "printerHold">> & { seenNow?: boolean };
 
 const HOLD_STATUS = {
@@ -201,7 +202,6 @@ const HOLD_STATUS = {
 const LIST_STATUS = {
   unreachable: "printers.list_unreachable",
   failed: "printers.list_failed",
-  off: "printers.list_off",
   unused: "printers.list_unused",
   working: "printers.list_working",
 } as const satisfies Record<string, StringKey>;
@@ -227,7 +227,6 @@ function printsThroughAgent(facts: StatusFacts): boolean {
 }
 
 export function printerListStatus(facts: StatusFacts): PrinterListStatus {
-  if (!facts.active) return "off";
   if (missingLocalReport(facts)) return "unreachable";
   const failure = facts.lastDeliveryFailure;
   if (failure && failure !== "print_job.delivery_failed") return "unreachable";
@@ -270,7 +269,6 @@ function printerStatusParts(row: PrinterTableRow) {
   const { status, pending, failureAt } = row;
   const printer = row.kind === "receipt" ? row.printer : undefined;
   const carrier = printer?.holder?.personName ?? printer?.holder?.deviceName;
-  const canAddAgain = printer !== undefined && status === "off";
   const waiting = pending ? fill("printers.list_waiting", { count: String(pending) }) : "";
   const attempt =
     failureAt === null
@@ -286,7 +284,6 @@ function printerStatusParts(row: PrinterTableRow) {
       : attempt || (status === "unreachable" ? printerUnreachableReason(row) : "");
     detail = reason && waiting ? html`${reason}${"\u00a0· "}${waiting}` : reason || waiting;
   }
-  if (canAddAgain) detail = t("printers.add_again_hint");
   if (status === "working" || status === "unused")
     detail =
       status === "working" && carrier
@@ -313,7 +310,6 @@ function printerStatusParts(row: PrinterTableRow) {
     detail: detail
       ? html`<span
           part=${`printer-meta printer-status-detail${status === "unreachable" && attempt ? " printer-connection-attempt" : ""}`}
-          data-test=${canAddAgain ? `printer-add-again-${printer.id}` : nothing}
         >
           ${detail}
         </span>`
@@ -541,7 +537,7 @@ export function printerListRows(
         pending: summary?.pendingJobs ?? null,
         failureAt: summary?.lastDeliveryFailureAt ?? null,
         ...listStatus(
-          { active: row.active, ...summary },
+          { ...summary },
           agents?.filter(({ id }) => id === row.agentId),
         ),
       };
@@ -550,7 +546,7 @@ export function printerListRows(
 }
 
 export function printerStatusColumn(): DataTableColumn<PrinterTableRow> {
-  const statuses: PrinterListStatus[] = [...printerAttentionStatuses, "off", "unused", "working"];
+  const statuses: PrinterListStatus[] = [...printerAttentionStatuses, "unused", "working"];
   return {
     key: "printerStatus",
     label: t("printers.status"),
@@ -599,9 +595,8 @@ export function renderPrinterAttention(rows: PrinterTableRow[], showOnly?: () =>
 }
 
 const listNoticeCopy = {
-  testPageSent: { test: "print-test-page-notice", key: "printers.test_page_sent", param: "name" },
-  everyStation: { test: "every-station-notice", key: "printers.every_station_done", param: "name" },
-  pairedAgain: { test: "pair-again-done", key: "printers.pair_again_done", param: "printer" },
+  testPageSent: { test: "print-test-page-notice", key: "printers.test_page_sent" },
+  everyStation: { test: "every-station-notice", key: "printers.every_station_done" },
 } as const;
 
 export const PRINTER_NOTICE_MS = 4000;
@@ -612,12 +607,12 @@ export function printerListNotice(
   dismiss: () => void,
 ): TemplateResult | typeof nothing {
   if (name === null) return nothing;
-  const { test, key, param } = listNoticeCopy[kind];
+  const { test, key } = listNoticeCopy[kind];
   return html`<wt-notice
     class="sent"
     data-test=${test}
     .duration=${PRINTER_NOTICE_MS}
     @wt-notice-gone=${dismiss}
-    >${fill(key, { [param]: name })}</wt-notice
+    >${fill(key, { name })}</wt-notice
   >`;
 }

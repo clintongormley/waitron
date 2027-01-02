@@ -4,9 +4,9 @@ import { DashboardApi } from "./api/client.js";
 import { printerSettingSearchDestinations } from "./printer-setting-search.js";
 import { officePrinter, receiptPrinter } from "./testing/printer-settings-fixture.js";
 
-it("resolves only offered controls through passive lists, including switched-off receipt printers", async () => {
+it("resolves only offered controls through passive lists", async () => {
   const printers = [
-    { ...receiptPrinter, id: "p/+", name: "Network", active: false },
+    { ...receiptPrinter, id: "p/+", name: "Network" },
     { ...receiptPrinter, id: "usb", name: "USB", transport: "usb" },
     { ...receiptPrinter, id: "bt", name: "Bluetooth", transport: "bluetooth", portable: true },
     { ...receiptPrinter, id: "cloud", name: "Cloud", transport: "cloud_poll" },

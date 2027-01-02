@@ -1586,7 +1586,7 @@ describe("the Edit dialog", () => {
   const editPrinters: Printer[] = [
     printers[0]!,
     { ...printers[0]!, id: "pr2", name: "Terrace" },
-    { ...printers[0]!, id: "pr3", name: "Back bar", active: false },
+    { ...printers[0]!, id: "pr3", name: "Back bar" },
   ];
   const editProfiles: DeviceProfile[] = [
     {
@@ -1614,7 +1614,6 @@ describe("the Edit dialog", () => {
     kitchenScreens: [],
     label: "Cash till 1",
     deviceProfileId: "pa",
-    // Switched off since the device chose it; it may keep it.
     receiptPrinterId: "pr3",
     paymentSlipPrinterId: "pr2",
     madeHereStationIds: ["s2"],
@@ -1927,10 +1926,9 @@ describe("the Edit dialog", () => {
       t("devices.receipt_printer_now"),
       "pr3",
     ]);
-    // The device keeps the switched-off printer it holds; it cannot newly choose one.
     expect(receipt.options).toEqual([
       inheritOption(printerNone()),
-      { value: "pr3", label: "Back bar", trailing: "80 mm · desactivada" },
+      { value: "pr3", label: "Back bar", trailing: "80 mm" },
       { value: "pr1", label: "Kitchen", trailing: "80 mm" },
       { value: "pr2", label: "Terrace", trailing: "80 mm" },
     ]);
@@ -2008,7 +2006,7 @@ describe("the Edit dialog", () => {
       q(el, "[data-test=edit-receipt-printer]")!
         .shadowRoot!.querySelector("button.trigger .value-line .option-trailing")!
         .textContent!.trim(),
-    ).toBe("80 mm · desactivada");
+    ).toBe("80 mm");
   });
 
   it("says the printers could not be read, not Use default (None) alone, after the printer read failed", async () => {
@@ -2131,8 +2129,7 @@ describe("the Edit dialog", () => {
 
     const receipt = field(el, "edit-receipt-printer");
     expect(receipt.value).toBe("");
-    // On a new profile a switched-off printer cannot be chosen.
-    expect(receipt.options.map((o) => o.value)).toEqual(["", "pr2"]);
+    expect(receipt.options.map((o) => o.value)).toEqual(["", "pr3", "pr2"]);
     const slip = field(el, "edit-slip-printer");
     expect(slip.value).toBe("");
     expect(slip.options.map((o) => o.value)).toEqual([""]);
@@ -2140,7 +2137,7 @@ describe("the Edit dialog", () => {
 
   describe("a printer the device holds that its profile no longer lists", () => {
     const moved: Printer = { ...printers[0]!, id: "pr4", name: "Room" };
-    // pa lists pr4 nowhere, and pr3 (switched off) only as a receipt printer, which it does not hold.
+    // pa lists pr4 nowhere, and pr3 only as a receipt printer; the device holds it for payment slips.
     const holding: DeviceRow = { ...till, receiptPrinterId: "pr4", paymentSlipPrinterId: "pr3" };
     const holdingApi = () =>
       editApi({
@@ -2158,6 +2155,7 @@ describe("the Edit dialog", () => {
           expect(receipt.value).toBe("pr4");
           expect(receipt.options).toEqual([
             inheritOption(printerNone()),
+            { value: "pr3", label: "Back bar", trailing: "80 mm" },
             { value: "pr1", label: "Kitchen", trailing: "80 mm" },
             { value: "pr2", label: "Terrace", trailing: "80 mm" },
           ]);
@@ -2200,6 +2198,7 @@ describe("the Edit dialog", () => {
       expect(field(el, "edit-receipt-printer").value).toBe("pr1");
       expect(field(el, "edit-receipt-printer").options.map((o) => o.value)).toEqual([
         "",
+        "pr3",
         "pr1",
         "pr2",
       ]);
@@ -2211,7 +2210,7 @@ describe("the Edit dialog", () => {
       await flush(el);
       const receipt = field(el, "edit-receipt-printer");
       expect(receipt.value).toBe("");
-      expect(receipt.options.map((o) => o.value)).toEqual(["", "pr2"]);
+      expect(receipt.options.map((o) => o.value)).toEqual(["", "pr3", "pr2"]);
       const slip = field(el, "edit-slip-printer");
       expect(slip.value).toBe("");
       expect(slip.options.map((o) => o.value)).toEqual([""]);
@@ -2225,7 +2224,7 @@ describe("the Edit dialog", () => {
       const el = await openEdit(api);
       const receipt = field(el, "edit-receipt-printer");
       expect(receipt.value).toBe("pr4");
-      expect(receipt.options.map((o) => o.value)).toEqual(["", "pr1", "pr2"]);
+      expect(receipt.options.map((o) => o.value)).toEqual(["", "pr3", "pr1", "pr2"]);
       await expectSaveQuiet(el);
       await rename(el, "Cash till 2");
       await save(el);
@@ -3577,10 +3576,10 @@ describe("the Edit dialog", () => {
       t("devices.edit_title").replace("{name}", "Cash till 2"),
     );
 
-    // The printer it now holds is switched off: as the saved profile's held printer it stays offered.
+    // The printer it now holds has another paper, which shows the choices drew the new list.
     vi.mocked(api.listPrinters).mockResolvedValue([
       editPrinters[0]!,
-      { ...editPrinters[1]!, active: false },
+      { ...editPrinters[1]!, paperWidth: "58mm" },
       editPrinters[2]!,
     ]);
     liveData.refresh();
@@ -3588,7 +3587,7 @@ describe("the Edit dialog", () => {
       expect(field(el, "edit-receipt-printer").options).toContainEqual({
         value: "pr2",
         label: "Terrace",
-        trailing: "80 mm · desactivada",
+        trailing: "58 mm",
       }),
     );
     await save(el);
@@ -4102,7 +4101,7 @@ describe("the Edit dialog", () => {
       });
     });
 
-    it("Use default names the followed printer and shows its paper, and switched off when it is", async () => {
+    it("Use default names the followed printer and shows its paper", async () => {
       const before = currentLocale();
       try {
         setLocale("en");
@@ -4118,15 +4117,13 @@ describe("the Edit dialog", () => {
         );
         const receipt = field(el, "edit-receipt-printer");
         expect(receipt.value).toBe("");
-        expect(receipt.options[0]).toEqual(inheritOption("Back bar", "80 mm · switched off"));
+        expect(receipt.options[0]).toEqual(inheritOption("Back bar", "80 mm"));
         const root = q(el, "[data-test=edit-receipt-printer]")!.shadowRoot!;
         const row = root.querySelector<HTMLElement>('[role="option"]')!;
-        expect(row.querySelector(".option-trailing")!.textContent!.trim()).toBe(
-          "80 mm · switched off",
-        );
+        expect(row.querySelector(".option-trailing")!.textContent!.trim()).toBe("80 mm");
         expect(
           root.querySelector("button.trigger .value-line .option-trailing")!.textContent!.trim(),
-        ).toBe("80 mm · switched off");
+        ).toBe("80 mm");
       } finally {
         setLocale(before);
       }

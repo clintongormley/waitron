@@ -100,7 +100,7 @@ In the wide **Devices** table, check **Invoice printer** to see the choice set o
 **· Letter** after the printer's name gives an office printer's page size.
 
 If a Bluetooth printer still appears in Waitron but lost its pairing, put it in pairing mode.
-Open **Add a printer** and choose **Pair** beside it, or use **Pair again** if its details offer it.
+Open **Add a printer** and choose **Pair** beside it.
 
 If **Delete** warns that the drawer has a balance or a pending count, follow the instructions under
 **Close first**. On the named till, choose **Close the drawer** and leave zero cash. If no till is listed,
@@ -175,7 +175,7 @@ printers can handle it. If several jobs are stuck on one printer, **Print all N 
 queue offers printers that can take the whole group. The message counts any jobs that need
 their own printer. After sending, the queue shows how many moved and how many were skipped.
 
-If the queue shows an A4 invoice printed, **Reprint** sends a marked copy to any active receipt
+If the queue shows an A4 invoice printed, **Reprint** sends a marked copy to any receipt
 or A4 printer. If printing failed or the queue says **May have printed**, check the printer and use
 **Orders** to send the invoice again.
 
@@ -195,7 +195,7 @@ If the dashboard recorded the refund against this drawer, the count already incl
 
 If you moved other cash by hand, [record it on the till](table-service.md#drawer-cash-entry).
 
-Choose **Reprint** to send a receipt to another active receipt printer. If the original already
+Choose **Reprint** to send a receipt to another receipt printer. If the original already
 printed, you get a marked copy. For an A4 copy of an invoice sent to a receipt printer,
 use **Orders**.
 
@@ -209,9 +209,7 @@ only on their own printer.
 
 You can reprint a refund receipt for seven days.
 
-You can move a printout waiting on a disabled printer, or on a USB or Bluetooth printer that no
-print agent sees.
-The queue cancels the printout on the first printer when you move it. Choose **Older print jobs**
+When you move a printout, the queue cancels it on the first printer. Choose **Older print jobs**
 to find a job past the latest 100.
 
 If Print queue says a printout’s saved data has expired, open **Orders** to print a receipt or

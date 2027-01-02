@@ -15,7 +15,7 @@ import {
 import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import type { WtRowActions } from "@waitron/ui";
-import { SCAN_LISTEN_MS, SCAN_POLL_MS } from "./printers-screen.js";
+import "./printers-screen.js";
 import type { PrintersScreen } from "./printers-screen.js";
 import type { DashboardApi } from "../api/client.js";
 import type {
@@ -104,7 +104,7 @@ const printers: Printer[] = [
     lastDeliveryFailure: null,
     lastDeliveryFailureAt: null,
     lastPrintAgentId: null,
-    active: false,
+    active: true,
   },
   {
     id: "p3",
@@ -125,7 +125,7 @@ const printers: Printer[] = [
     lastDeliveryFailure: null,
     lastDeliveryFailureAt: null,
     lastPrintAgentId: null,
-    active: false,
+    active: true,
   },
 ];
 
@@ -176,7 +176,7 @@ const printerProfiles: PrinterProfileOffer[] = [
   },
 ];
 
-// An unregistered USB device, a disabled registration offered for adding again, and an office printer.
+// An unregistered USB device, one already added, and an office printer.
 const discovered = [
   {
     agentId: "a1",
@@ -330,7 +330,7 @@ afterEach(() => {
 });
 
 // A printer-like device waiting to be paired, a device that does not look like a printer, and a
-// switched-off Bluetooth printer its agent reports paired.
+// Bluetooth printer its agent reports paired.
 const bluetooth: DiscoveredPrinter[] = [
   {
     agentId: "a1",
@@ -375,7 +375,7 @@ const bluetoothPrinter: Printer = {
   name: "Old bar printer",
   transport: "bluetooth",
   localKey: "22:22:22:22:22:22",
-  active: false,
+  active: true,
 };
 function bluetoothApi(overrides: Partial<DashboardApi> = {}): DashboardApi {
   return stubApi(false, {
@@ -646,8 +646,7 @@ describe.each(["light", "dark"] as const)("printers-screen a11y (%s theme)", (th
     expect(q(el, "[data-test=printer-last-seen-p3]")).not.toBeNull();
     await openDiscovery(el);
     expect(q(el, "[data-test='register-a1:SN-1']")).toBeTruthy();
-    expect(q(el, "[data-test='discovered-row-a1:SN-2']")).not.toBeNull();
-    expect(q(el, "[data-test='register-a1:SN-2']")!.textContent).toContain(t("action.add"));
+    expect(q(el, "[data-test='discovered-row-a1:SN-2']")).toBeNull();
     expect(q(el, "[data-test='page-printer-a1:10.0.0.56:9100']")).not.toBeNull();
     expect(q(el, "[data-test=new-transport]")).toBeNull();
     await expectNoA11yViolations(host);
@@ -1236,7 +1235,7 @@ describe.each(["light", "dark"] as const)("printers-screen a11y (%s theme)", (th
     }
   });
 
-  it("renders the Pair offered for a switched-on printer whose pairing was forgotten, and its dialog, accessibly", async () => {
+  it("renders the Pair offered for an added printer whose pairing was forgotten, and its dialog, accessibly", async () => {
     const forgotten: DiscoveredPrinter = {
       ...bluetooth[0]!,
       localKey: "22:22:22:22:22:22",
@@ -1249,9 +1248,7 @@ describe.each(["light", "dark"] as const)("printers-screen a11y (%s theme)", (th
       "dashboard-printers-screen",
       {
         api: bluetoothApi({
-          listPrinters: vi
-            .fn()
-            .mockResolvedValue([...printers, { ...bluetoothPrinter, active: true }]),
+          listPrinters: vi.fn().mockResolvedValue([...printers, bluetoothPrinter]),
           listDiscoveredPrinters: vi.fn().mockResolvedValue([forgotten]),
         }),
       },
@@ -1266,32 +1263,6 @@ describe.each(["light", "dark"] as const)("printers-screen a11y (%s theme)", (th
     await flush(el);
     expect(q(el, "[data-test=pair-printer-modal]")).not.toBeNull();
     await expectNoA11yViolations(host);
-  });
-
-  it("renders the Pair again window while it looks and once the printer was not found, accessibly", async () => {
-    const { el, host } = await mountWidget<PrintersScreen>(
-      "dashboard-printers-screen",
-      { api: bluetoothApi({ listDiscoveredPrinters: vi.fn().mockResolvedValue([]) }) },
-      theme,
-    );
-    await flush(el);
-    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
-    try {
-      q(el, "wt-tabs")!
-        .shadowRoot!.querySelector<HTMLButtonElement>('[data-key="printers"]')!
-        .click();
-      await flush(el);
-      q(el, "[data-test=pair-again-p4]")!.click();
-      await flush(el);
-      expect(q(el, "[data-test=pair-again-status] wt-spinner")).not.toBeNull();
-      await expectNoA11yViolations(host);
-      await vi.advanceTimersByTimeAsync(SCAN_LISTEN_MS + SCAN_POLL_MS);
-      await flush(el);
-      expect(q(el, "[data-test=pair-again-look]")).not.toBeNull();
-      await expectNoA11yViolations(host);
-    } finally {
-      vi.useRealTimers();
-    }
   });
 
   it("renders the Reprint dialog, with its hint and then a refusal, accessibly", async () => {

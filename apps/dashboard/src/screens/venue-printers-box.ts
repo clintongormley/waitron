@@ -71,8 +71,7 @@ export class VenuePrintersBox extends LitElement {
   @state() private draft?: Draft;
   @state() private refreshFailure?: { error: unknown };
   @state() private error?: string;
-  /** The picker a refused save named: the box offers only printers whose kind fits, so the
-   * server's `management.request_invalid` about one means its printer was switched off. */
+  /** The picker whose chosen printer the server refused. */
   @state() private refused?: Field;
   @state() private saving = false;
   #revision = 0;
@@ -208,12 +207,10 @@ export class VenuePrintersBox extends LitElement {
     }
   }
 
-  /** None, then the switched-on printers, keeping the saved and the picked one when switched off. */
-  #options(pool: readonly Choice[], kept: readonly (string | null)[]): ComboboxOption[] {
+  /** None, then the printers by name. */
+  #options(pool: readonly Choice[]): ComboboxOption[] {
     const compare = createLabelComparator(currentLocale());
-    const shown = pool
-      .filter(({ id, active }) => active || kept.includes(id))
-      .sort((a, b) => compare(a.name, b.name));
+    const shown = [...pool].sort((a, b) => compare(a.name, b.name));
     return [
       { value: "", label: t("equipment.none_printer") },
       ...shown.map((p) => ({ value: p.id, label: p.name, trailing: printerChoiceDetail(p) })),
@@ -232,9 +229,9 @@ export class VenuePrintersBox extends LitElement {
       search="auto"
       searchPlaceholder=${t("categories.combobox_search")}
       noResultsLabel=${t("categories.combobox_no_results")}
-      .options=${this.#options(pool, [this.saved?.[field] ?? null, this.draft?.[field] ?? null])}
+      .options=${this.#options(pool)}
       .value=${this.draft?.[field] ?? ""}
-      .error=${this.refused === field ? t("printers.venue_switched_off") : ""}
+      .error=${this.refused === field ? codeMessage("print_job.printer_unsuitable") : ""}
       ?disabled=${this.saving}
       @wt-change=${(event: CustomEvent<{ value: string }>) =>
         this.#edit({ [field]: event.detail.value === "" ? null : event.detail.value })}

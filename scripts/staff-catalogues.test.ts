@@ -299,12 +299,41 @@ it.each([
   );
 });
 
-it("names the disabled equipment and the pending requests in Basque", () => {
+it("names the refused equipment and the pending requests in Basque", () => {
   expect
     .soft(dashboardCodeMessage("device.binding_invalid", "eu-ES"))
-    .toContain("inprimagailua edo irakurgailua desaktibatuta");
+    .toBe("Profil honek ezin du inprimagailu edo txartel-irakurgailu hori erabili.");
   expect.soft(dashboardCodeMessage("device.pairing_hold_lapsed", "eu-ES")).toContain("zain zeuden");
 });
+
+it.each([
+  [
+    "ca-ES",
+    "No hi ha cap impressora de tiquets al local.",
+    "L’accés com a administrador tanca la sessió actual.",
+  ],
+  [
+    "ca-ES-valencia",
+    "No hi ha cap impressora de tiquets al local.",
+    "L’accés com a administrador tanca la sessió actual.",
+  ],
+  [
+    "gl-ES",
+    "Non hai ningunha impresora de tíckets neste local.",
+    "Ao iniciar sesión como administrador, péchase primeiro a sesión actual.",
+  ],
+  [
+    "eu-ES",
+    "Ez dago tiket-inprimagailurik lokal honetan.",
+    "Administratzaile gisa saioa hastean uneko saioa itxiko da.",
+  ],
+] as const)(
+  "says in %s that the venue has no receipt printer and that signing in ends the session",
+  (locale, none, signIn) => {
+    expect.soft(dashboardText("sales.no_printers_manage", locale)).toBe(none);
+    expect.soft(dashboardText("sales.no_printers_sign_in", locale)).toBe(`${none} ${signIn}`);
+  },
+);
 
 it.each([
   "equipment.print_queued",
