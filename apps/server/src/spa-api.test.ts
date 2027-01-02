@@ -188,6 +188,15 @@ describe("mountSpa", () => {
       expect(await res.text()).toContain('<html lang="en-GB">');
   });
 
+  it.each(["orders", "activity-log"])("reopens %s after searching for a fraction", async (page) => {
+    const app = new Hono();
+    mountBuiltApps(app, { dashboardAppDir: root! }, noopLog);
+    const response = await app.request("/" + page + "/q/1%2F2", {
+      headers: { Accept: "text/html" },
+    });
+    expect(response.status).toBe(200);
+  });
+
   it("marks Dashboard pages only for the box's own browser", async () => {
     const app = new Hono();
     mountBuiltApps(app, { dashboardAppDir: root!, tillAppDir: root! }, noopLog);

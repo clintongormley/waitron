@@ -199,6 +199,11 @@ it("uses the venue cutover for today and both ends of a range, within retention"
     expect(res.status, query).toBe(200);
     return (await res.json()).rows.map((row: { id: string }) => row.id);
   }
+  const quietDay = await get("from=2026-12-30&to=2026-12-30&who=" + personId);
+  expect(await quietDay.json()).toMatchObject({
+    total: 0,
+    people: [{ id: personId, name: "Ana Ruiz" }],
+  });
   expect(await downloads("period=today")).toEqual([ids[4], ids[3]]);
   expect(await downloads("from=2027-01-01&to=2027-01-01")).toEqual([ids[2], ids[1]]);
   expect(await downloads("from=2026-12-01&to=2027-01-02")).toEqual(ids.slice(1).reverse());

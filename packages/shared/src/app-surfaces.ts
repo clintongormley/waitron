@@ -32,8 +32,14 @@ export function isDashboardPath(path: string): boolean {
   )
     return false;
   const pathname = new URL(path, "https://waitron.invalid").pathname;
-  if (/%2f|%5c|%00/i.test(pathname)) return false;
-  const first = pathname.split("/")[1]!;
+  if (/%5c|%00/i.test(pathname)) return false;
+  const parts = pathname.split("/");
+  const first = parts[1]!;
+  const searchable = first === "orders" || first === "activity-log";
+  for (const [i, part] of parts.entries()) {
+    if (searchable && i % 2 === 1 && parts[i - 1] === "q") continue;
+    if (/%2f/i.test(part)) return false;
+  }
   return !first.includes(".") && !RESERVED_PREFIXES.has(first);
 }
 
