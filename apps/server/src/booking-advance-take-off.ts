@@ -43,7 +43,8 @@ export async function takeOffBookingAdvance(
     sessionId: operator.sessionId,
     personId: operator.personId,
   });
-  if ((await billOfAdvance(tx, advanceSaleId))?.workingOrderId === workingOrderId) {
+  const taken = await billOfAdvance(tx, advanceSaleId);
+  if (taken?.workingOrderId === workingOrderId && taken.bookingId !== null) {
     const now = deps.clock.now().instant;
     return readTillBalance(tx, workingOrderId, {
       waiting: { seats: deps.bookingPayments, now },

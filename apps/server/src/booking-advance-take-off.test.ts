@@ -98,6 +98,7 @@ afterEach(() => {
 });
 
 const {
+  advance,
   backOutFiled,
   correctivesAgainst,
   caption,
@@ -728,6 +729,20 @@ describe("Take off a booking's payment", () => {
       json: { outstanding: "400.00", split: { left: 2, shares: ["200.00", "200.00"] } },
     });
     expect(again).toEqual(first);
+    expect(written()).toEqual(before);
+  });
+
+  it("a guest's own receipt already on the bill is refused advance.not_waiting", async () => {
+    const { billId } = await bookedParty("Set dinner");
+    const advanceSaleId = await advance(billId, "22.00");
+    const before = written();
+
+    const refused = await takeOff(billId, advanceSaleId);
+
+    expect(refused).toEqual({
+      status: 409,
+      json: { code: "advance.not_waiting", params: { advanceSaleId } },
+    });
     expect(written()).toEqual(before);
   });
 
