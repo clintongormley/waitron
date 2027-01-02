@@ -311,6 +311,19 @@ describe("watchKeyboardInsets and the focused field", () => {
     expect(scrolled()).toEqual([]);
   });
 
+  it("keeps a field in the foot bar in view without aligning it to the top on opening", async () => {
+    const viewport = new FakeViewport();
+    const bar = document.createElement("wt-foot-button-bar");
+    bar.toggleAttribute("data-keyboard-band", true);
+    const input = document.createElement("input");
+    bar.append(input);
+    const scrolled = start(viewport, bar);
+    input.focus();
+    viewport.move(256, 0, "resize");
+    await frame();
+    expect(scrolled()).toEqual([[input, AS_NEEDED]]);
+  });
+
   it("takes a field held to the keyboard's band to the top as the keyboard opens, then only as far as needed", async () => {
     const viewport = new FakeViewport();
     const band = document.createElement("section");

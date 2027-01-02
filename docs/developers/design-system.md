@@ -3641,6 +3641,9 @@ patterns rather than reserving space unconditionally.
 Call [`watchKeyboardInsets(window, root)`](../../packages/ui/src/keyboard-inset.ts) on the element
 that contains your sheets. It sets `--wt-keyboard-top` and `--wt-keyboard-inset` as the visible
 area moves or shrinks at normal zoom. Call the returned function when you remove the page.
+When a `wt-foot-button-bar` follows the visible area above the keyboard, mark it with `data-keyboard-band`.
+As the keyboard opens or changes height, the helper scrolls a focused text field inside that
+bar only as far as needed to bring it into view.
 
 How a settings or detail screen looks (group labels, card rows, spacing, left-anchoring, card
 actions) is in [DESIGN.md](../../DESIGN.md) → Typography, Layout and Components. What code needs:
