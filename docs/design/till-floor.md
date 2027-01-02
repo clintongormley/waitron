@@ -212,13 +212,13 @@ there; the list at the top of its Patterns says which file holds which. Who deci
 ### Answering "Check the table" (till)
 
 - **Use:** two secondary buttons, **Snooze 5 min** and then **Checked**, side by side on a line of their own under the warning's words, their left edge level with the words, 44 px tall. The same two, in the same order, wherever staff can answer: the table's row in the floor's jobs list (`apps/till/src/screens/floor-job-list.ts`), and the warning strip (`tableWarningBand`, `apps/till/src/widgets/table-status.ts`) in the menu that opens when a table is held on Tables and at the top of the order.
-- **What they do:** Snooze 5 min hides the warning for five minutes. Checked clears it and restarts the department's full quiet-table countdown. While either is being sent, both are greyed. "Take the order" has Snooze 5 min alone.
+- **What they do:** Snooze 5 min hides the warning for five minutes. Checked clears it and restarts the department's full quiet-table countdown. While either is being sent, or while the till cannot reach the box, both are greyed. "Take the order" has Snooze 5 min alone.
 - **Owner decision:** 12 Dec 2026, approved as shown ([receipts](../developers/design-decisions.md#answering-check-the-table-till)).
 
 ### Answering a guest's call (till)
 
 - **Use:** **On my way** («Ya voy») for Calling and **OK** for Allergy alert, in that order: secondary buttons, 44 px tall, each under its own words, their left edges level. They are in the table's row in the jobs list, the menu that opens when a table is held, and the top of the order, also when another job leads. A free table that calls has **On my way** in its row and its menu. In the menu and the order each job is its own amber strip, with no icon. Calling gives its age, "just now" and then the minutes, in amber in the jobs list even under Forgotten. Order waiting has **Review** in the jobs list and first in the table's details, 8 px above the main button with no line between them; the details also have **Move the booking** while a booking is due. For joined tables each action works on the table that has the job: when several have one, the longest-waiting call first, and for clearing, a booking or a delivery the table that was opened first. The line under the heading then names the table that needs clearing ("7 needs clearing", «7 está por recoger») (the watcher, 28 Dec 2026 02:17 and 02:58; A2540 part 2a, #7607). A till that cannot take orders shows the words without the buttons.
-- **What they do:** On my way ends the call and tells the guest. OK clears the allergy alert only.
+- **What they do:** On my way ends the call and tells the guest. OK clears the allergy alert only. Each is greyed while it is being sent and while the till cannot reach the box.
 - **Owner decision:** `mockups/2026-12-22-online-ordering/` `s5` 1 and 2, approved 22 Dec 2026; one row for each table with every answer in it, in place of the drawing's row for each job, and the strips on the order, 24 Dec 2026 09:45, "One row, land it (Recommended)" (#7019).
 
 ### Button row and pinned footer
