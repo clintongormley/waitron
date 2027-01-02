@@ -48,7 +48,7 @@ import {
   formatMoney,
   localToday,
 } from "@waitron/shared";
-import { t, type BookingsKey } from "./strings.js";
+import { guestsText, t, type BookingsKey } from "./strings.js";
 import type {
   Booking,
   BookingApi,
@@ -123,14 +123,6 @@ export function wireAmount(text: string): string | undefined {
   const whole = match[1]!.replace(/^0+(?=\d)/, "");
   const cents = (match[2] ?? "").padEnd(2, "0");
   return /[1-9]/.test(whole + cents) ? `${whole}.${cents}` : undefined;
-}
-
-export function guestsText(count: number, locale = currentLocale()): string {
-  const key =
-    new Intl.PluralRules(locale).select(count) === "one"
-      ? "payment.guests_one"
-      : "payment.guests_other";
-  return t(key).replace("{count}", () => new Intl.NumberFormat(locale).format(count));
 }
 
 @customElement("dashboard-booking-payment-dialog")
@@ -640,8 +632,7 @@ export class BookingPaymentDialog extends LitElement {
   #description(): string {
     const b = this.booking;
     if (!b) return "";
-    const locale = currentLocale();
-    return [b.contactName, formatAbsoluteDate(b.bookingDate, locale), guestsText(b.partySize)].join(
+    return [b.contactName, formatAbsoluteDate(b.bookingDate, currentLocale()), guestsText(b)].join(
       " · ",
     );
   }

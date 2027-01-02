@@ -365,6 +365,18 @@ describe("Record a payment: its own fields and keys", () => {
     );
   });
 
+  it("names a party of one in Basque", async () => {
+    setLocale("eu-ES");
+    const { el } = await mountWidget<BookingPaymentDialog>("dashboard-booking-payment-dialog", {
+      booking: { ...ACME, partySize: 1 },
+      open: true,
+    });
+    await settle(el);
+    expect(
+      q<HTMLElementTagNameMap["wt-modal"]>(el, "wt-modal")!.description.split(" · ").at(-1),
+    ).toBe(BOOKINGS_STRINGS["eu-ES"]["booking.one_guest"]);
+  });
+
   it("marks Amount on a press after only the date changed", async () => {
     const { el, sent } = await open();
     await setReceivedOn(el, "2026-12-01");
