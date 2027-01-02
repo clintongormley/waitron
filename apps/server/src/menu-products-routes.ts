@@ -172,14 +172,13 @@ export function mountMenuProductEditorRoutes(
       const sessionId = requireManagementSession(c);
       const body = await readJsonBody<Record<string, unknown>>(c);
       const routing = screenRouting(body);
-      const saved = await gated(c, sessionId, async (tx, personId) => {
+      const saved = await gated(c, sessionId, async (tx) => {
         const at = deps.clock.now().instant;
         const product = await saveProductEditor(
           tx,
           null,
           body,
           deps.venueLocale ?? FALLBACK_LOCALE,
-          personId,
           () => takeawayVatDay(tx, deps, at),
           at,
         );
@@ -223,7 +222,7 @@ export function mountMenuProductEditorRoutes(
       const body = await readJsonBody<Record<string, unknown>>(c);
       const routing = screenRouting(body);
       return c.json(
-        await gated(c, sessionId, async (tx, personId) => {
+        await gated(c, sessionId, async (tx) => {
           const family = [
             productId,
             ...(await listProductVariants(tx, productId)).map((v) => v.id),
@@ -235,11 +234,10 @@ export function mountMenuProductEditorRoutes(
             productId,
             body,
             deps.venueLocale ?? FALLBACK_LOCALE,
-            personId,
             () => takeawayVatDay(tx, deps, at),
             at,
           );
-          const routed = product.active ? await applyRouting(tx, product, routing, at) : product;
+          const routed = await applyRouting(tx, product, routing, at);
           const declarationMenus = await editorDeclarationMenus(tx, family, before);
           return { ...routed, declarationMenus };
         }),

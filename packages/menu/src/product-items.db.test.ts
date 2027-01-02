@@ -131,6 +131,15 @@ describe("moveProductItems", () => {
     const missing = crypto.randomUUID();
     for (const bad of [missing, variant]) {
       await expect(
+        app((tx) =>
+          projectProductItems(tx, {
+            kind: "move",
+            selection: { productIds: [cola, bad], categoryIds: [] },
+            to: f,
+          }),
+        ),
+      ).rejects.toMatchObject({ code: "product.not_found", params: { productId: bad } });
+      await expect(
         app((tx) => moveProductItems(tx, { productIds: [cola, bad], categoryIds: [] }, f)),
       ).rejects.toMatchObject({ code: "product.not_found", params: { productId: bad } });
     }
@@ -164,6 +173,14 @@ describe("moveProductItems", () => {
 });
 
 describe("deleteProductItems", () => {
+  it("deletes a variant twice without deleting its parent", async () => {
+    const selection = { productIds: [variant], categoryIds: [] };
+    await app((tx) => deleteProductItems(tx, selection, "delete"));
+    expect(await product(variant)).toMatchObject({ active: false, parentId: lager });
+    await app((tx) => deleteProductItems(tx, selection, "delete"));
+    expect((await product(lager)).active).toBe(true);
+  });
+
   it("validates every folder before changing products, even before rollback", async () => {
     const missing = crypto.randomUUID();
     let beforeRollback: { active: boolean; categoryId: string | null } | undefined;
@@ -264,15 +281,13 @@ describe("deleteProductItems", () => {
     expect((await product(cola)).active).toBe(true);
   });
 
-  it("refuses unknown or variant identities and rolls back the whole selection", async () => {
+  it("refuses unknown identities and rolls back the whole selection", async () => {
     const missing = crypto.randomUUID();
-    for (const bad of [missing, variant]) {
-      await expect(
-        app((tx) =>
-          deleteProductItems(tx, { productIds: [cola, bad], categoryIds: [d] }, "delete"),
-        ),
-      ).rejects.toMatchObject({ code: "product.not_found", params: { productId: bad } });
-    }
+    await expect(
+      app((tx) =>
+        deleteProductItems(tx, { productIds: [cola, missing], categoryIds: [d] }, "delete"),
+      ),
+    ).rejects.toMatchObject({ code: "product.not_found", params: { productId: missing } });
     await expect(
       app((tx) => deleteProductItems(tx, { productIds: [cola], categoryIds: [missing] }, "delete")),
     ).rejects.toMatchObject({ code: "category.not_found", params: { categoryId: missing } });

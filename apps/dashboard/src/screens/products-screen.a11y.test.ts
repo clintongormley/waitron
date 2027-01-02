@@ -274,9 +274,8 @@ describe.each(["light", "dark"] as const)("archive confirmation a11y (%s)", (the
           await page.viewport(width, 844);
           expect(innerWidth).toBe(width);
           const api = stubApi({
-            getProductEditor: vi.fn().mockResolvedValue(products[0]),
             countProductMenus: vi.fn().mockResolvedValue(0),
-            updateProductEditor: vi.fn().mockRejectedValue({
+            deleteProductItems: vi.fn().mockRejectedValue({
               code: "product.on_live_menu",
               params: {
                 products: [{ id: "p1", name: "Ham croquettes" }],

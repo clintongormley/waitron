@@ -149,7 +149,7 @@ describe("a hidden product answers a management write as an id that names no pro
     );
     expect(editor.hidden).toEqual(editor.unknown);
     expect(editor.hidden).toMatchObject({ status: 404 });
-    expect(editor.ordinary).toBe(200);
+    expect(editor.ordinary).toBe(400);
     const deleted = await compare(
       f,
       (id) =>

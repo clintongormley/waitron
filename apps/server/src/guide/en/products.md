@@ -326,7 +326,7 @@ Each variant's row shows its photo, its own name, the price it sells at, its ava
 row menu. A variant with no photo of its own shows its product's or, when neither has one, the same
 square as its product's row. Choose the photo or square to open the variant's own page at its photo.
 If a variant's VAT when taken away differs from its product's, the list notes it
-under the variant's price. Choose **Delete** in a product or variant's row menu to remove it permanently from
+under the variant's price. Choose **Delete** in a product or variant's row menu and confirm to remove it permanently from
 Products. Its past sales stay on record.
 
 A variant follows its product onto every menu the product is on, including a variant you add later.

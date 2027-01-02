@@ -266,6 +266,7 @@ function stubApi(overrides: Partial<DashboardApi> = {}): DashboardApi {
     getProductEditor: vi.fn().mockResolvedValue(value),
     countProductMenus: vi.fn().mockResolvedValue(0),
     createProductEditor: vi.fn().mockResolvedValue({ ...value, id: "new" }),
+    deleteProductItems: vi.fn().mockResolvedValue(undefined),
     updateProductEditor: vi.fn().mockResolvedValue({ ...value, declarationMenus: [] }),
     getMenuStructure: vi.fn().mockImplementation((id: string) => Promise.resolve(structures[id])),
     getMenuStructures: vi
@@ -1230,12 +1231,12 @@ describe("menu-screen", () => {
     ).toBe(true);
     deleteConfirm(el).click();
     await flush(el);
-    expect(api.getProductEditor).toHaveBeenCalledWith("p1");
-    expect(api.updateProductEditor).toHaveBeenCalledWith("p1", {
-      ...value,
-      active: false,
-      available: true,
-    });
+    expect(api.getProductEditor).not.toHaveBeenCalled();
+    expect(api.deleteProductItems).toHaveBeenCalledWith(
+      { productIds: ["p1"], categoryIds: [] },
+      "delete",
+      [],
+    );
   });
 
   it("returns focus to Products after the deleted product row disappears", async () => {
@@ -1256,7 +1257,7 @@ describe("menu-screen", () => {
     vi.mocked(api.listProducts).mockResolvedValue([{ ...products[0]!, active: false }]);
 
     await userEvent.click(deleteConfirm(el));
-    await vi.waitFor(() => expect(api.updateProductEditor).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(api.deleteProductItems).toHaveBeenCalledOnce());
     await vi.waitFor(() => expect(row()).toBeNull());
     const add = el.shadowRoot!.querySelector('.heading [data-test="add-product"]')!;
     await vi.waitFor(() => expect(add.matches(":focus-within")).toBe(true));
@@ -1339,7 +1340,7 @@ describe("menu-screen", () => {
 
   it("keeps the Archive confirmation open and reports a refused save inside it", async () => {
     const api = stubApi({
-      updateProductEditor: vi.fn().mockRejectedValue({ code: "server.internal" }),
+      deleteProductItems: vi.fn().mockRejectedValue({ code: "server.internal" }),
     });
     const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api });
     await flush(el);
@@ -1370,16 +1371,18 @@ describe("menu-screen", () => {
           ],
         },
       ]),
-      updateProductEditor: vi.fn().mockRejectedValue({
-        code: "product.on_live_menu",
-        params: {
-          products: [{ id: "v1", name: "Half" }],
-          menus: [
-            { id: "d", name: "Dinner" },
-            { id: "l", name: "Lunch Menu" },
-          ],
-        },
-      }),
+      [path === "archive" ? "deleteProductItems" : "updateProductEditor"]: vi
+        .fn()
+        .mockRejectedValue({
+          code: "product.on_live_menu",
+          params: {
+            products: [{ id: "v1", name: "Half" }],
+            menus: [
+              { id: "d", name: "Dinner" },
+              { id: "l", name: "Lunch Menu" },
+            ],
+          },
+        }),
     });
     const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api });
     await flush(el);
@@ -1399,7 +1402,7 @@ describe("menu-screen", () => {
       expect(deleteDialog(el)!.textContent).not.toContain("Sauces");
       expect(confirmation.disabled).toBe(true);
       expect(deleteRoot(el).querySelector("[data-irreversible]")).toBeNull();
-      expect(api.updateProductEditor).toHaveBeenCalledOnce();
+      expect(api.deleteProductItems).toHaveBeenCalledOnce();
     } else {
       emit(list(el), "edit-product", { productId: "p1" });
       await flush(el);
@@ -1486,7 +1489,11 @@ describe("menu-screen", () => {
       expect(bodyOf(el)).toContain("It comes off the one menu it is on.");
       deleteConfirm(el).click();
       await flush(el);
-      expect(api.updateProductEditor).toHaveBeenCalledWith("p1", { ...value, active: false });
+      expect(api.deleteProductItems).toHaveBeenCalledWith(
+        { productIds: ["p1"], categoryIds: [] },
+        "delete",
+        [],
+      );
     });
 
     it("opens with only the live menu refusal before confirmation", async () => {
@@ -1507,7 +1514,7 @@ describe("menu-screen", () => {
       deleteRoot(el).querySelector<HTMLElement>("[data-test=delete-cancel]")!.click();
       await flush(el);
       expect(deleteDialog(el)!.open).toBe(false);
-      expect(api.updateProductEditor).not.toHaveBeenCalled();
+      expect(api.deleteProductItems).not.toHaveBeenCalled();
     });
 
     it("says every menu when the count cannot be read, and Archive still works", async () => {
@@ -1519,10 +1526,11 @@ describe("menu-screen", () => {
       expect(deleteRoot(el).textContent).not.toContain(codeMessage("server.internal"));
       deleteConfirm(el).click();
       await flush(el);
-      expect(api.updateProductEditor).toHaveBeenCalledWith("p1", {
-        ...value,
-        active: false,
-      });
+      expect(api.deleteProductItems).toHaveBeenCalledWith(
+        { productIds: ["p1"], categoryIds: [] },
+        "delete",
+        [],
+      );
       expect(deleteDialog(el)?.open).toBe(false);
     });
 
@@ -4963,7 +4971,7 @@ describe("menu-screen", () => {
       expect(warning()).toEqual([]);
     });
 
-    it("confirms a variant's Archive and switches the variant off through its own write", async () => {
+    it("confirms a variant's Archive and switches the variant off through selection Delete", async () => {
       history.replaceState(null, "", "/products");
       const api = variantApi();
       // Sold out as well, so a write that resets availability while removing is caught.
@@ -5005,13 +5013,13 @@ describe("menu-screen", () => {
       expect(confirm.textContent!.trim()).toBe(t("action.delete"));
       confirm.click();
       await flush(el);
-      expect(api.getProductEditor).toHaveBeenCalledWith("v1");
-      expect(api.updateProductEditor).toHaveBeenCalledOnce();
-      expect(api.updateProductEditor).toHaveBeenCalledWith("v1", {
-        ...variantValue,
-        active: false,
-        available: false,
-      });
+      expect(api.getProductEditor).not.toHaveBeenCalled();
+      expect(api.deleteProductItems).toHaveBeenCalledOnce();
+      expect(api.deleteProductItems).toHaveBeenCalledWith(
+        { productIds: ["v1"], categoryIds: [] },
+        "delete",
+        [],
+      );
       expect(deleteDialog(el)?.open).toBe(false);
     });
 
@@ -5042,11 +5050,12 @@ describe("menu-screen", () => {
       await flush(el);
       deleteConfirm(el).click();
       await flush(el);
-      expect(api.updateProductEditor).toHaveBeenCalledOnce();
-      expect(api.updateProductEditor).toHaveBeenCalledWith("v1", {
-        ...variantValue,
-        active: false,
-      });
+      expect(api.deleteProductItems).toHaveBeenCalledOnce();
+      expect(api.deleteProductItems).toHaveBeenCalledWith(
+        { productIds: ["v1"], categoryIds: [] },
+        "delete",
+        [],
+      );
       expect(
         (await productTable(el)).shadowRoot!.querySelector("[data-first-read-failed] [role=alert]")
           ?.textContent,

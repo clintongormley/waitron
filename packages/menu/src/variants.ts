@@ -14,8 +14,8 @@ import {
   mergeOptionalTranslations,
   validateOptionalTranslations,
 } from "./optional-translations.js";
-import { dropMenuPrices, dropProductMenuPrices } from "./menu-removal.js";
-import { assertOffPublishedMenus, removeFromExtraLists } from "./delete.js";
+import { dropProductMenuPrices } from "./menu-removal.js";
+import { deleteProducts } from "./delete.js";
 import { isProductPrice } from "./price-limits.js";
 import { priceOrNull } from "./offer-price.js";
 import { INHERITED_KEYS, productWithId } from "./variant-fallback.js";
@@ -235,7 +235,7 @@ async function writeProductVariants(
   const madeInactive = normalized.flatMap((input) =>
     input.id !== undefined && !input.active && currentActive.get(input.id) ? [input.id] : [],
   );
-  if (madeInactive.length > 0) await assertOffPublishedMenus(tx, madeInactive);
+  if (madeInactive.length > 0) await deleteProducts(tx, madeInactive);
   const firstActive = normalized.findIndex((input) => input.active);
   if (firstActive !== -1)
     await assertNotOfferedAsExtra(tx, productId, `variants.${firstActive}.active`);
@@ -285,10 +285,6 @@ async function writeProductVariants(
       .update(products)
       .set({ variantOrder: position++ })
       .where(and(eq(products.parentId, productId), eq(products.id, variant.id)));
-  }
-  if (madeInactive.length > 0) {
-    await dropMenuPrices(tx, madeInactive);
-    await removeFromExtraLists(tx, madeInactive);
   }
   // An ordinary menu never prices a product sold through its variants (`menu_item.has_variants`).
   if (firstActive !== -1) await dropProductMenuPrices(tx, [productId]);

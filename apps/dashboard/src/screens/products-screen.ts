@@ -536,9 +536,11 @@ export class ProductsScreen extends LitElement {
     this.deleteErrorKey = null;
     this.deleteErrorParams = null;
     try {
-      const { declarationMenus, ...value } = await this.api.getProductEditor(product.id);
-      void declarationMenus;
-      await this.api.updateProductEditor(product.id, { ...value, active: false });
+      await this.api.deleteProductItems(
+        { productIds: [product.id], categoryIds: [] },
+        "delete",
+        [],
+      );
     } catch (error) {
       this.deleteErrorKey = codeOf(error);
       this.deleteErrorParams = (error as { params?: unknown }).params;

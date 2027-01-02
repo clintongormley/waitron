@@ -237,7 +237,6 @@ describe("a product's and a variant's takeaway VAT rate", () => {
         id,
         body,
         "en",
-        null,
         rateDay === undefined ? undefined : () => Promise.resolve(rateDay),
         new Date(),
       ),
@@ -462,7 +461,6 @@ describe("a product's and a variant's takeaway VAT rate", () => {
           saved.id,
           { ...opened, name: "Coffee renamed" },
           "en",
-          null,
           neverDated,
           new Date(),
         ),
@@ -520,7 +518,6 @@ describe("a product's and a variant's takeaway VAT rate", () => {
           null,
           { ...input, takeawayVatRate: "10.00", takeawayVatRateWas: "4.00" },
           "en",
-          null,
           neverDated,
         ),
       );
@@ -541,7 +538,6 @@ describe("a product's and a variant's takeaway VAT rate", () => {
               takeawayVatRate: "4.00",
             },
             "en",
-            null,
             () => Promise.reject(refused),
             new Date(),
           ),
@@ -559,15 +555,7 @@ describe("a product's and a variant's takeaway VAT rate", () => {
       const refused = new Error("clock.unconfirmed");
       await expect(
         withTransaction(fx.db, (tx) =>
-          saveProductEditor(
-            tx,
-            saved.id,
-            stale,
-            "en",
-            null,
-            () => Promise.reject(refused),
-            new Date(),
-          ),
+          saveProductEditor(tx, saved.id, stale, "en", () => Promise.reject(refused), new Date()),
         ),
       ).rejects.toBe(refused);
       expect(await storedName(saved.id)).toBe("Coffee");
@@ -686,7 +674,6 @@ describe("a product's and a variant's takeaway VAT rate", () => {
           variantId,
           { ...opened, takeawayVatRate },
           "en",
-          null,
           () => Promise.resolve(day),
           new Date(),
         );
@@ -1264,7 +1251,7 @@ describe("a variant's own page", () => {
   const day = "2026-03-17";
   const save = (id: string, body: object) =>
     withTransaction(fx.db, (tx) =>
-      saveProductEditor(tx, id, body, "en", null, () => Promise.resolve(day), new Date()),
+      saveProductEditor(tx, id, body, "en", () => Promise.resolve(day), new Date()),
     );
   const storedRow = async (id: string) =>
     (
@@ -1476,7 +1463,10 @@ describe("a variant's own page", () => {
 
   it("removes the variant from the parent editor and leaves its attached lists alone", async () => {
     const before = await read(parentId);
-    await save(variantId, { ...(await read(variantId)), active: false });
+    await expect(
+      save(variantId, { ...(await read(variantId)), active: false }),
+    ).rejects.toMatchObject({ code: "product.invalid", params: { field: "active" } });
+    await save(parentId, { ...before, variants: [{ ...before.variants[0]!, active: false }] });
     const after = await read(parentId);
     expect(after).toEqual({ ...before, variants: [] });
   });

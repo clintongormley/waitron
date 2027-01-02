@@ -24,13 +24,7 @@ export interface ActivityKindData {
       | "access_removed"
       | "break_glass";
   };
-  readonly "photo.deleted": {
-    readonly filename: string;
-    readonly names: Readonly<Record<string, string>>;
-  };
   readonly "menu_edition.rescheduled": { readonly from: string; readonly to: string };
-  readonly "menu.deleted": { readonly name: string };
-  readonly "product.deleted": { readonly name: string; readonly variantIds: readonly string[] };
   readonly "product.takeaway_vat_corrected": {
     readonly from: string;
     readonly rate: string;
@@ -223,10 +217,7 @@ export interface ActivityKindRule {
 export const ACTIVITY_KINDS = {
   "dashboard.signed_in": { subject: "person" },
   "dashboard.signed_out": { subject: "person" },
-  "photo.deleted": { subject: "media_image" },
   "menu_edition.rescheduled": { subject: "menu_version" },
-  "menu.deleted": { subject: "menu" },
-  "product.deleted": { subject: "product" },
   "product.takeaway_vat_corrected": { subject: "product" },
   "backup.master_key_checked": { subject: "node" },
   "upgrade.allow_requested": { subject: "node" },

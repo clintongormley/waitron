@@ -130,7 +130,7 @@ it("releases a deleted menu’s own section and folder photos for separate delet
     .select({ id: mediaImages.id })
     .from(mediaImages)
     .where(eq(mediaImages.filename, PRESENT));
-  const remove = () => withTransaction(suite.db, (tx) => deleteImage(tx, image!.id, "manager-ana"));
+  const remove = () => withTransaction(suite.db, (tx) => deleteImage(tx, image!.id));
   expect(await remove()).toMatchObject({ deleted: false });
   await withTransaction(suite.db, (tx) => deleteMenu(tx, ids.menuId, "manager-ana"));
   expect(await remove()).toEqual({ deleted: true, uses: [] });

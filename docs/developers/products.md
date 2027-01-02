@@ -73,9 +73,10 @@ null. It refuses a variant that stores its own category or colour. The refusal i
 You store one allergen declaration. Saving sorts cereal and nut kinds and removes repeats;
 `null` means you have not reviewed it, while `{}` means you reviewed it and declared none.
 The diet profile is calculated when read from the declared override over unknown vegan and
-vegetarian values; it is not stored separately (`overlayDietProfile`). Deleting a product or folder,
-or deleting from the product editor, records the product name, the variants deleted
-with it and the person who acted in `activity_log`.
+vegetarian values; it is not stored separately (`overlayDietProfile`). Deleting products, menus and photos
+writes no deletion entry in `activity_log`. The staff personal-data download and the old box’s data workbook
+still include earlier activity while the box keeps it (`apps/server/src/personal-data-staff-actions.ts`
+and `apps/server/src/old-box-data-since.ts`).
 
 The three resolvers, one per audience:
 
@@ -1137,7 +1138,9 @@ deleted variant sent inactive or omitted keeps its row (`writeProductVariants`,
 `packages/menu/src/variants.ts`). A customer-facing name whose every entry is blank parses to
 `null`, so "I typed spaces" and "I left it empty" store identically.
 
-Delete sets `active: false` and keeps the row. Product management lists and configuration
+Use `POST /management-api/folders/delete` for one row or a selection. The editor requires
+`active: true` on the product itself, including on a variant’s own page. Delete sets
+`active: false` in storage and keeps the row. Product management lists and configuration
 exports leave those rows out. The product and variant writers refuse reactivation with
 `product.deleted`. Translation fixes and internal category-key moves can still reach retained rows.
 
