@@ -343,7 +343,7 @@ it("offers to create a Cloud account when the venue is not connected", async () 
   expect(reports.shadowRoot!.querySelector("label")!.getBoundingClientRect().left).toBe(
     example.left,
   );
-  expect(connect.getBoundingClientRect().top - example.bottom).toBe(16);
+  expect(link.getBoundingClientRect().top - example.bottom).toBe(16);
   expect(root.querySelector("dashboard-status-dot")!.getAttribute("tone")).toBe("muted");
   expect(getComputedStyle(root.querySelector(".first")!).marginTop).toBe("0px");
   expect(reports.getBoundingClientRect().bottom).toBeLessThan(connect.getBoundingClientRect().top);
@@ -352,6 +352,7 @@ it("offers to create a Cloud account when the venue is not connected", async () 
   await document.fonts.ready;
   const primary = connect.getBoundingClientRect();
   const signup = link.getBoundingClientRect();
+  expect(signup.top - root.querySelector("#what-is-sent")!.getBoundingClientRect().bottom).toBe(16);
   expect(primary.top).toBeGreaterThan(signup.bottom);
   expect(signup.width).toBe(primary.width);
   expect(signup.height).toBe(primary.height);
