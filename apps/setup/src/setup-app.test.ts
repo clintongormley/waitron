@@ -4127,8 +4127,8 @@ describe("restore and configuration outcomes", () => {
   );
 
   const PARTS_DIFFER_EN =
-    "This export comes from a newer version of Waitron. Update the software on this box then load the export again.";
-  const PARTS_DIFFER_ES = setupEs["shell.configuration.newer"];
+    "This box and the box that created the export have different parts of Waitron installed. Choose a compatible export.";
+  const PARTS_DIFFER_ES = setupEs["shell.configuration.parts_differ"];
 
   it.each([
     ["en-GB", { exportOnly: ["fiscal-verifactu"], serverOnly: ["fiscal-none"] }, PARTS_DIFFER_EN],
@@ -4140,7 +4140,7 @@ describe("restore and configuration outcomes", () => {
     ["en-GB", undefined, PARTS_DIFFER_EN],
     ["es-ES", { exportOnly: ["payments"], serverOnly: ["bookings"] }, PARTS_DIFFER_ES],
   ] as const)(
-    "gives the newer-version sentence for any parts that differ, whatever the lists name (%s, %j)",
+    "explains incompatible parts, whatever the lists name (%s, %j)",
     async (locale, params, sentence) => {
       try {
         expect(
@@ -6798,6 +6798,24 @@ describe("Prepare and Live email setup journey", () => {
 });
 
 describe("first setup owner refusals", () => {
+  it("explains an insecure recovery connection and ends at Reload", async () => {
+    const restoreFromBucket = vi
+      .fn()
+      .mockRejectedValue({ code: "setup.connection_insecure", params: {}, status: 403 });
+    const el = await mountSetupApp(stubApi({ restoreFromBucket }));
+    bucketRequest(el);
+    await flush(el);
+    await flush(el);
+    expect(restoreFromBucket).toHaveBeenCalledOnce();
+    await expectEndsAtReload(
+      el,
+      "provisioning",
+      "[data-error]",
+      "This page isn't using a secure connection, so this box refused this request. Open this page at an address that starts with https://, then try again.",
+      "en-GB",
+    );
+  });
+
   it.each(
     (
       [

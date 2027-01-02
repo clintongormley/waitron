@@ -774,6 +774,9 @@ Slice 3.
 
 ## Bundle: Remaining setup and failover gaps
 
+- **Recovery actions left open by A2790.** Check access before offering Start for a Cloud emergency
+  start. Offer file upload if USB fails during a switch, restart when it frees disk space, a change
+  of account for recovery pack access and Reload on the unavailable connection page.
 - **Reset a removed spare without a terminal.** Check that the administrator still has access before allowing the reset (left open by A2656, #7919).
 - **Setup replay, incomplete adoption and membership trust.** Check which replies a box can
   trust when its list is out of date, especially after a restore or when each box removed the other.

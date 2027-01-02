@@ -21,6 +21,10 @@ export const shellEn = {
     "This request wasn't carried out. This setup may have changed after this page last read it. Reload this page to see how far this setup has got.",
   "shell.first_setup.attempt_uncertain":
     "This box has an unfinished first setup. Reload this page to see how to continue.",
+  "shell.connection_insecure":
+    "This page isn't using a secure connection, so this box refused this request. Open this page at an address that starts with https://, then try again.",
+  "shell.configuration.parts_differ":
+    "This box and the box that created the export have different parts of Waitron installed. Choose a compatible export.",
   "shell.setup_not_accepted":
     "This box refused this request, because it didn't come from the box's own page over a secure connection. Open this box's own address, starting with https://, then try again.",
   "shell.setup_conflict":
@@ -255,6 +259,10 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
     "Esta petición no se ha llevado a cabo. Puede que esta configuración haya cambiado después de que esta página la leyera por última vez. Recarga esta página para ver en qué punto está.",
   "shell.first_setup.attempt_uncertain":
     "Este servidor tiene una primera configuración sin terminar. Recarga esta página para ver cómo continuar.",
+  "shell.connection_insecure":
+    "Esta página no usa una conexión segura, así que este servidor ha rechazado esta petición. Abre esta página en una dirección que empiece por https:// y vuelve a intentarlo.",
+  "shell.configuration.parts_differ":
+    "Este servidor y el que creó la exportación tienen instalados distintos componentes de Waitron. Elige una exportación compatible.",
   "shell.setup_not_accepted":
     "Este servidor ha rechazado esta petición, porque no venía de la página del propio servidor con una conexión segura. Abre la dirección de este servidor que empieza por https:// y vuelve a intentarlo.",
   "shell.setup_conflict":
@@ -493,6 +501,10 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
     "No s’ha fet el que has demanat. Pot ser que la configuració hagi canviat des de l’última consulta d’aquesta pàgina. Torna a carregar la pàgina per veure com està ara.",
   "shell.first_setup.attempt_uncertain":
     "El servidor té una configuració inicial inacabada. Torna a carregar la pàgina per veure com continuar.",
+  "shell.connection_insecure":
+    "Aquesta pàgina no fa servir una connexió segura i per això el servidor ha rebutjat la petició. Obre la pàgina en una adreça que comenci per https:// i torna-ho a provar.",
+  "shell.configuration.parts_differ":
+    "Aquest servidor i el que va crear l’exportació tenen instal·lats components diferents de Waitron. Tria una exportació compatible.",
   "shell.setup_not_accepted":
     "El servidor ha rebutjat la petició perquè no venia de la seva pròpia pàgina per una connexió segura. Obre l’adreça del servidor que comença per https:// i torna-ho a provar.",
   "shell.setup_conflict":
@@ -740,6 +752,10 @@ export const shellValencia = {
     "El servidor té una configuració inicial inacabada i no s’ha restaurat la còpia de seguretat. Torna a carregar la pàgina per a veure les opcions de la configuració inacabada.",
   "shell.setup_conflict":
     "No s’ha fet el que has demanat. Pot ser que la configuració haja canviat des de l’última consulta d’esta pàgina. Torna a carregar la pàgina per a veure com està ara.",
+  "shell.connection_insecure":
+    "Esta pàgina no usa una connexió segura i per això el servidor ha rebutjat la petició. Obri la pàgina en una adreça que comence per https:// i torna-ho a provar.",
+  "shell.configuration.parts_differ":
+    "Este servidor i el que va crear l’exportació tenen instal·lats components diferents de Waitron. Tria una exportació compatible.",
   "shell.setup_not_accepted":
     "El servidor ha rebutjat la petició perquè no venia de la seua pròpia pàgina per una connexió segura. Obri l’adreça del servidor que comença per https:// i torna-ho a provar.",
   "shell.configuration.outdated":

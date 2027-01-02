@@ -11,6 +11,7 @@ import { visuallyHiddenStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-file-input.js";
 import { type UploadedBackup, assertBackupFile } from "../api/backup-upload.js";
+import { recoveryTransportWords } from "../restore-refusal.js";
 import type { StringKey } from "../i18n/strings.js";
 import { currentLocale, format, t } from "../i18n/t.js";
 
@@ -26,7 +27,7 @@ const REFUSAL_WORDS: Record<string, StringKey> = {
   "restore.upload_no_space": "restore.upload.no_space",
   "restore.upload_in_progress": "restore.upload.in_progress",
   "restore.connection_interrupted": "shell.restore.connection_interrupted",
-  "setup.owner_required": "shell.setup_not_accepted",
+  ...recoveryTransportWords,
   "setup.attempt_conflict": "shell.setup_conflict",
   "setup.attempt_uncertain": "shell.restore.first_setup_held",
   "setup.start_again_incomplete": "shell.restore.first_setup_held",

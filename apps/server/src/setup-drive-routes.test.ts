@@ -61,13 +61,14 @@ it("the drive list needs the owner's transport and asks the host as the server",
   const { app, host, file } = await fixture();
   const plain = await app.request(PATH, LIST);
   expect(plain.status).toBe(403);
-  expect(await plain.json()).toEqual({ error: { code: "setup.owner_required", params: {} } });
+  expect(await plain.json()).toEqual({ error: { code: "setup.connection_insecure", params: {} } });
   const foreign = await app.request(
     PATH,
     { ...LIST, headers: { ...LIST.headers, origin: "https://attacker.test" } },
     tls(),
   );
   expect(foreign.status).toBe(403);
+  expect(await foreign.json()).toEqual({ error: { code: "setup.owner_required", params: {} } });
   expect(host.storageList).not.toHaveBeenCalled();
 
   const listed = await app.request(PATH, LIST, tls());

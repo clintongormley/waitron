@@ -43,6 +43,8 @@ import type { RestoreCheckConfirmedDetail } from "./restore-check.js";
 import { RestoreReturn } from "./restore-return.js";
 import {
   changedWrite,
+  isRecoveryTransportError,
+  recoveryTransportWords,
   oldBoxLiveAnswer,
   stillRunning,
   type OldBoxLive,
@@ -181,7 +183,9 @@ export class SetupRestoreBucketScreen extends LitElement {
       else {
         const cause = error as ApiError;
         this.previewField = bucketFields.find((field) => field === cause?.params?.field);
-        if (!this.previewField)
+        if (isRecoveryTransportError(cause?.code))
+          this.searchError = recoveryTransportWords[cause.code];
+        else if (!this.previewField)
           this.searchError =
             cause?.code === "backup.stream_request_failed"
               ? "shell.bucket.request_failed"

@@ -261,12 +261,13 @@ function firstSetupHeldWords(
   if (code === "setup.attempt_uncertain") return say(held);
   return undefined;
 }
-/** The restore and reset screens' words for a refusal their own buttons would only meet again. */
 const restoreOrResetRefusalWords = (
   code: unknown,
   held: "shell.restore.first_setup_held" | "shell.reset.first_setup_held",
 ): Message | undefined =>
-  firstSetupHeldWords(code, held) ??
+  (code === "setup.connection_insecure"
+    ? say("shell.connection_insecure")
+    : firstSetupHeldWords(code, held)) ??
   (code === "setup.attempt_conflict" ? say("shell.setup_conflict") : undefined);
 /** This tab's join handle: only the tab holding it is shown the code and may finish the join. */
 export const JOIN_HANDLE_KEY = "waitron-setup-join-handle";
@@ -463,6 +464,8 @@ const CONFIGURATION_REFUSAL_MESSAGES: Record<string, StringKey> = {
   "image.invalid_metadata": "shell.configuration.image_invalid",
   "restore.archive_resource_limit": "shell.configuration.import_limit",
   "service_zone.not_found": "shell.configuration.department_deleted",
+  "setup.configuration_newer": "shell.configuration.newer",
+  "setup.configuration_parts_differ": "shell.configuration.parts_differ",
   "setup.already_provisioning": "shell.already_provisioning",
   "setup.not_ready": "shell.not_ready",
   "storage.disk_full": "shell.configuration.disk_full",
@@ -487,9 +490,6 @@ function describeConfigurationRefusal(error: unknown): Message {
       default:
         return say("shell.configuration.request_invalid");
     }
-  }
-  if (code === "setup.configuration_newer" || code === "setup.configuration_parts_differ") {
-    return say("shell.configuration.newer");
   }
   if (code === "venue.detail_invalid" && typeof params?.field === "string") {
     const privacy = Object.hasOwn(PRIVACY_CONTACT_MESSAGES, params.field)

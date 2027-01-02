@@ -978,7 +978,7 @@ Not in any track until the standalone primary is done.
   2026-10-29).** Part of A1018 and Cloud's P6. The hosted start still waits for Cloud's launcher, part 4's declaration and activation, and year-sized timing qualification.
   [Detail](backlog/replication-cloud.md#a1188-someone-at-the-venue-can-start-the-venue-in-the-cloud-when-the-box-has-died-owner-2026-10-29)
 
-- **Remaining setup and failover gaps** (bundle of 4, size M). Two boxes that have each removed the other can both sell.
+- **Remaining setup and failover gaps** (bundle of 5, size M). Two boxes that have each removed the other can both sell.
   [Detail](backlog/replication-cloud.md#bundle-remaining-setup-and-failover-gaps)
 
 **The on-prem mirror.** Two local boxes with failover are built and checked on real boxes; this

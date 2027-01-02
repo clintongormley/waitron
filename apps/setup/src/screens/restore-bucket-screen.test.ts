@@ -161,6 +161,27 @@ describe("the backup location's page before", () => {
     await vi.waitFor(() => expect(q(el, "setup-drive-backups")).not.toBeNull());
   }
 
+  it.each([
+    [
+      "setup.connection_insecure",
+      "This page isn't using a secure connection, so this box refused this request. Open this page at an address that starts with https://, then try again.",
+    ],
+    [
+      "setup.owner_required",
+      "This box refused this request, because it didn't come from the box's own page over a secure connection. Open this box's own address, starting with https://, then try again.",
+    ],
+  ])("explains %s while finding and downloading backups", async (code, message) => {
+    const { el, api } = await mount();
+    vi.spyOn(api, "findStorageBackups").mockRejectedValueOnce({ code });
+    enterLocation(el);
+    press(el);
+    await vi.waitFor(async () => expect(await bottomOf(el)).toBe(message));
+    const file = await readyFile();
+    file.download.mockRejectedValueOnce({ code });
+    press(file.el);
+    await vi.waitFor(async () => expect(await bottomOf(file.el)).toBe(message));
+  });
+
   it("Back keeps the selected download until leaving the list", async () => {
     const { el, download, discardStagedRecovery } = await readyFile();
     await reviewAndBack(el);
