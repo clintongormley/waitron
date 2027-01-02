@@ -314,6 +314,19 @@ describe("till-equipment-dialog", () => {
     expect(picker.options[0]?.valueLabel).toBe("Portable printer");
   });
 
+  it("an unavailable portable default receipt printer is called neither switched off nor free to choose", async () => {
+    const off = { ...PP, kind: "receipt" as const, available: false };
+    const el = await mountDialog({
+      equipment: equipment({ receipt: onDefault("receipt", off, [off], null) }),
+    });
+
+    expect(row(el, "receipt")).not.toBeNull();
+    expect(contextText(el, "receipt")).toBeUndefined();
+    const picker = combobox(el, "receiptPrinterId")!;
+    expect(picker.options[0]?.valueLabel).toBe("Portable printer");
+    expect(optionDetails(picker)[0]).toBe("receipt paper");
+  });
+
   it("a held item is labelled with its holder, and a held default says who carries it", async () => {
     const held = { ...PP, heldBy: BAR };
     const el = await mountDialog({
