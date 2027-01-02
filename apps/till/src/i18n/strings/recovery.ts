@@ -108,7 +108,7 @@ export const catalanRecovery = {
   "staff_notice.box.without.bookings": "reserves",
   "staff_notice.box.without.orders": "comandes en línia",
   "staff_notice.box.without.cloud": "Waitron Cloud",
-  "staff_notice.venue.sells_elsewhere": "Aquest restaurant ja ven en un altre servidor",
+  "staff_notice.venue.sells_elsewhere": "Aquest local ja ven en un altre servidor",
   "staff_notice.clock.unconfirmed":
     "Els cobraments estan en pausa. El servidor espera que els dispositius es connectin i confirmin que tenen la mateixa hora ({agreed} de 2 fins ara)",
   "staff_notice.clock.unconfirmed_jumped":
@@ -223,7 +223,7 @@ export const valencianRecovery = {
   "staff_notice.storage.disk_full": "No es pot guardar res perquè no queda espai en el servidor",
   "staff_notice.storage.space_low": "Queda poc espai en el servidor",
   "staff_notice.clock.device_wrong": "L’hora d’este dispositiu és incorrecta",
-  "staff_notice.venue.sells_elsewhere": "Este restaurant ja ven en un altre servidor",
+  "staff_notice.venue.sells_elsewhere": "Este local ja ven en un altre servidor",
   "staff_notice.clock.unconfirmed":
     "Els cobraments estan en pausa. El servidor espera que els dispositius es connecten i confirmen que tenen la mateixa hora ({agreed} de 2 fins ara)",
   "staff_notice.clock.unconfirmed_jumped":
@@ -360,7 +360,7 @@ export const galicianRecovery = {
   "staff_notice.box.without.bookings": "reservas",
   "staff_notice.box.without.orders": "pedidos en liña",
   "staff_notice.box.without.cloud": "Waitron Cloud",
-  "staff_notice.venue.sells_elsewhere": "Este restaurante xa vende noutro servidor",
+  "staff_notice.venue.sells_elsewhere": "Este local xa vende noutro servidor",
   "staff_notice.clock.unconfirmed":
     "Os cobramentos están en pausa. O servidor agarda a que os dispositivos se conecten e confirmen que teñen a mesma hora ({agreed} de 2 polo de agora)",
   "staff_notice.clock.unconfirmed_jumped":
@@ -539,7 +539,7 @@ export const basqueRecovery = {
   "staff_notice.box.without.orders": "lineako eskaerarik",
   "staff_notice.box.without.cloud": "Waitron Cloud zerbitzurik",
   "staff_notice.venue.sells_elsewhere":
-    "Jatetxe honek beste Waitron zerbitzari batean saltzen du orain",
+    "Lokal honek beste Waitron zerbitzari batean saltzen du orain",
   "staff_notice.clock.unconfirmed":
     "Kobrantzak etenda daude. Waitron zerbitzaria gailuak konektatu eta bere orduarekin bat datozela baieztatzeko zain dago (oraingoz 2tik {agreed})",
   "staff_notice.clock.unconfirmed_jumped":

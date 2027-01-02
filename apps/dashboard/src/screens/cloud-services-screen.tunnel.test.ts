@@ -82,7 +82,7 @@ for (const [locale, on, off, theme] of [
       expect(warning).not.toContain(t("cloud.remote_help"));
       const dashboardWarning =
         locale === "en"
-          ? "The Dashboard closes outside the restaurant too."
+          ? "The Dashboard closes outside the venue too."
           : t("cloud.dashboard_closes");
       expect(warning).toContain(dashboardWarning);
       expect(dialog.querySelector("#remote-off-confirm")?.textContent?.trim()).toBe(

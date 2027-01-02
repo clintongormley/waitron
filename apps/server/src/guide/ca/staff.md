@@ -101,7 +101,7 @@ a **Usuaris**. Crear, copiar, editar o eliminar un rol d’accés també necessi
 confirmació. Els noms, els telèfons i el restabliment del PIN no la necessiten. També confirmes abans de canviar les còpies de seguretat o la clau de les còpies, descarregar una còpia de seguretat o fitxers de recuperació, o exportar
 la configuració o les dades d’un altre membre del personal. La mateixa finestra
 cobreix connectar o desconnectar proveïdors de pagament, canviar el servidor de correu o la
-connexió amb Cloud, activar l’accés remot o el tauler fora del restaurant, preparar un servidor de substitució, instal·lar un
+connexió amb Cloud, activar l’accés remot o el tauler fora del local, preparar un servidor de substitució, instal·lar un
 certificat fiscal, canviar el NIF a Preparació, la raó social, el domicili social o el compte bancari i eliminar un servidor. Fes servir la contrasenya o la clau d’accés, més un
 codi de l’autenticador o de recuperació si el teu compte en fa servir. La
 confirmació cobreix aquestes accions en aquest navegador durant 15 minuts, o fins que acabi la sessió.

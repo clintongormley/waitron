@@ -92,7 +92,7 @@ o pagamento. Rexéitase un tícket que supere o límite da factura simplificada.
 Mentres o servidor agarda a confirmación da hora, non se rexistra nada.
 
 Na reserva ves o número de factura, o importe, o método de pagamento e a data de cada **Pagamento a conta**. Cando deixa de
-estar pendente, tamén ves se o restaurante quedou cos cartos, se os devolveu desde un caixón ou fóra de Waitron ou se se
+estar pendente, tamén ves se o negocio quedou cos cartos, se os devolveu desde un caixón ou fóra de Waitron ou se se
 engadiron a unha conta, coa parte devolta desde alí, por exemplo **8,00 € devoltos en efectivo** ou
 **8,00 € devoltos fóra de Waitron**. Se tes acceso
 a **Facturas**, abre o número para ver o documento sobre a lista da data de emisión. Podes abrilo

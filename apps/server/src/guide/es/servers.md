@@ -134,7 +134,7 @@ Si tu servidor independiente no arranca y la página de recuperación ofrece **R
 
 En modo Preparación, descarga primero una [exportación de la configuración](backups.md#configuration-export) si quieres reutilizarla. El restablecimiento borra los datos del local, las copias de seguridad locales y la conexión con Waitron Cloud. Guarda la exportación en un lugar al que puedas acceder después del restablecimiento.
 
-Para abrir el restaurante de verdad con la configuración con la que has practicado, sigue [Pasar a ventas reales](going-live.md).
+Para abrir el local de verdad con la configuración con la que has practicado, sigue [Pasar a ventas reales](going-live.md).
 
 Escribe la palabra que aparece, elige **Restablecer este servidor** y vuelve a iniciar sesión si se te pide. El servidor conserva su certificado. Espera a que se abra la configuración inicial y elige cómo quieres configurar el servidor.
 
@@ -466,7 +466,7 @@ Si ves **Otro servidor principal sigue activo**, compara la hora de la última v
 
 ## Comprobando el servidor principal {#waiting-for-bucket}
 
-Tras un corte de luz o un fallo, el servidor principal puede mostrar **Comprobando el servidor principal** hasta un minuto. Consulta la ubicación de la copia de seguridad y, si es un restaurante real conectado, también Waitron Cloud, para saber si otro servidor lo ha sustituido. Si alguno de los dos lo demuestra, el servidor sigue detenido y lo indica. Si alguno no da una respuesta válida, el servidor arranca pasado ese minuto y avisa por correo a los responsables. Si ya has trasladado el servicio, usa el servidor nuevo y deja apagado el anterior.
+Tras un corte de luz o un fallo, el servidor principal puede mostrar **Comprobando el servidor principal** hasta un minuto. Consulta la ubicación de la copia de seguridad y, si es un local real conectado, también Waitron Cloud, para saber si otro servidor lo ha sustituido. Si alguno de los dos lo demuestra, el servidor sigue detenido y lo indica. Si alguno no da una respuesta válida, el servidor arranca pasado ese minuto y avisa por correo a los responsables. Si ya has trasladado el servicio, usa el servidor nuevo y deja apagado el anterior.
 
 ## Tomar el relevo como servidor principal {#carry-on}
 
@@ -528,9 +528,9 @@ y usa la misma cuenta de Cloud para terminar de registrar el local.
 
 ## Activar o desactivar el acceso remoto del personal {#remote-access}
 
-Para abrir el panel desde fuera, inicia sesión como administrador en el servidor principal. En **Sistema → Servicios Cloud**, activa **Acceso remoto** y después **Panel fuera del restaurante**. Comprueba si el servidor puede enviar códigos de acceso por correo y elige **Activar**. Abre la dirección que aparece bajo el interruptor para iniciar sesión.
+Para abrir el panel desde fuera, inicia sesión como administrador en el servidor principal. En **Sistema → Servicios Cloud**, activa **Acceso remoto** y después **Panel fuera del local**. Comprueba si el servidor puede enviar códigos de acceso por correo y elige **Activar**. Abre la dirección que aparece bajo el interruptor para iniciar sesión.
 
-Si desactivas **Panel fuera del restaurante**, se cierran las sesiones externas y la carta en línea sigue disponible. Si desactivas **Acceso remoto**, se desactivan ambos. Cuando vuelvas a activar el acceso remoto, activa el panel por separado.
+Si desactivas **Panel fuera del local**, se cierran las sesiones externas y la carta en línea sigue disponible. Si desactivas **Acceso remoto**, se desactivan ambos. Cuando vuelvas a activar el acceso remoto, activa el panel por separado.
 
 En un servidor en modo Preparación, abre **Sistema → Servicios
 Cloud** y elige **Iniciar sesión en Waitron Cloud**. Usa tu cuenta de Cloud. La misma pestaña
@@ -559,7 +559,7 @@ activa **En línea** y guarda. Si se pierde la respuesta al paso, elige **Compro
 
 Después de restaurar una copia, [conecta el servidor con Cloud](backup-recovery.md#after-recovery), aunque la copia se hiciera con el local conectado.
 
-Si alguien detiene el acceso a Cloud en el servidor o elimina el local en Waitron Cloud, **Servicios Cloud** indica que el acceso ha terminado. Si indica **Este restaurante ya vende en otro servidor**, [apaga el servidor de preparación](going-live.md#switch-off). Si otro servidor ha sustituido a este, la página lo indica, y **Volver a conectar** pregunta antes, porque el otro servidor perderá su acceso a Cloud cuando este servidor quede conectado. Cuando aparece **Volver a conectar** en el servidor principal, esa opción pide a Waitron Cloud el mismo local. Elige **Abrir Cloud** y pide al propietario de Cloud que apruebe allí la solicitud. De vuelta en el servidor, elige **Comprobar conexión** y después **Conectar este local**. Si la página indica entonces que el local pertenece a un negocio distinto del elegido, el propietario de Cloud puede volver a abrir la misma solicitud y elegir el negocio correcto. En cambio, **Volver a conectar** añade el local a Waitron Cloud como un local nuevo, y los códigos QR ya impresos no abrirán su carta. Si el código ha caducado, elige antes **Empezar de nuevo**. Si el acceso remoto está desactivado, activa **Acceso remoto**. En un servidor en modo Demostración o Preparación, **Volver a conectar** añade el local a Waitron Cloud como un local nuevo. Si después aparece **Iniciar sesión en Waitron Cloud**, elige esa opción para terminar.
+Si alguien detiene el acceso a Cloud en el servidor o elimina el local en Waitron Cloud, **Servicios Cloud** indica que el acceso ha terminado. Si indica **Este local ya vende en otro servidor**, [apaga el servidor de preparación](going-live.md#switch-off). Si otro servidor ha sustituido a este, la página lo indica, y **Volver a conectar** pregunta antes, porque el otro servidor perderá su acceso a Cloud cuando este servidor quede conectado. Cuando aparece **Volver a conectar** en el servidor principal, esa opción pide a Waitron Cloud el mismo local. Elige **Abrir Cloud** y pide al propietario de Cloud que apruebe allí la solicitud. De vuelta en el servidor, elige **Comprobar conexión** y después **Conectar este local**. Si la página indica entonces que el local pertenece a un negocio distinto del elegido, el propietario de Cloud puede volver a abrir la misma solicitud y elegir el negocio correcto. En cambio, **Volver a conectar** añade el local a Waitron Cloud como un local nuevo, y los códigos QR ya impresos no abrirán su carta. Si el código ha caducado, elige antes **Empezar de nuevo**. Si el acceso remoto está desactivado, activa **Acceso remoto**. En un servidor en modo Demostración o Preparación, **Volver a conectar** añade el local a Waitron Cloud como un local nuevo. Si después aparece **Iniciar sesión en Waitron Cloud**, elige esa opción para terminar.
 
 Si **Servicios Cloud** indica **La demo de Cloud ha caducado**, puedes seguir usando la demo en el servidor.
 

@@ -394,7 +394,7 @@ it.each(["0.00", "2.00", "3.00", "7.00"])(
       expect(result.element().textContent!.includes("a@example.org")).toBe(!empty);
       if (held === "0.00") expect(result.element().textContent).not.toContain("will return");
       else
-        expect(result.element().textContent).toContain("The restaurant will return €" + held + ".");
+        expect(result.element().textContent).toContain("The business will return €" + held + ".");
     }
     if (empty) {
       const host = document.querySelector("customer-menu-page")!;
@@ -2010,7 +2010,7 @@ it("drops the sold-out refund promise when new food uses the booking and phone p
     },
   });
   document.dispatchEvent(new Event("visibilitychange"));
-  const promise = page.getByText("The restaurant will return €20.00.");
+  const promise = page.getByText("The business will return €20.00.");
   await expect.element(promise).toBeVisible();
   total = "24.00";
   document.dispatchEvent(new Event("visibilitychange"));

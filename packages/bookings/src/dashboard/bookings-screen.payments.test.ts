@@ -326,7 +326,7 @@ describe("a booking's payments", () => {
       [
         [
           "Advance payment: Receipt S/2 · €1,000.00 · outside Waitron · 7 Dec 2026",
-          "Kept by the restaurant",
+          "Kept by the business",
         ],
         [
           "Advance payment: Receipt S/7 · €150.00 · outside Waitron · 7 Dec 2026",
@@ -405,7 +405,7 @@ describe("a booking's payments", () => {
     );
     expect(lines).toEqual([
       "Advance payment: Receipt S/2 · €1,000.00 · outside Waitron · 7 Dec 2026",
-      "Kept by the restaurant",
+      "Kept by the business",
       "Advance payment: Receipt S/118 · €1,000.00 · outside Waitron · 7 Dec 2026",
     ]);
   });

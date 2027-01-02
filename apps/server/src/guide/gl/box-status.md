@@ -155,8 +155,8 @@ Se hai un servidor de reserva, este instala primeiro a versión nova. O principa
 instálaa pola noite, cando o de reserva xa a ten. Se un dos dous servidores amosa a
 páxina de recuperación, a versión reparada non se instala soa. Se o servidor de reserva falla nos poucos
 minutos en que o principal cambia de versión, pode que pola mañá o principal aínda agarde por el e non
-venda. Aos dez minutos, o servidor principal envía un correo aos responsables e administradores, se o restaurante ten o seu propio servidor de correo.
-Se é un restaurante real conectado a Waitron Cloud, Cloud tamén envía un correo á persoa propietaria da
+venda. Aos dez minutos, o servidor principal envía un correo aos responsables e administradores, se o local ten o seu propio servidor de correo.
+Se é un local real conectado a Waitron Cloud, Cloud tamén envía un correo á persoa propietaria da
 conta de Cloud cando pasaron polo menos dúas horas desde o último contacto co servidor.
 O servidor principal volve vender por si só cando o de reserva responde que non tomou o relevo. Se o de reserva está apagado, a
 páxina do principal permite que un administrador escolla

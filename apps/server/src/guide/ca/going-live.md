@@ -1,6 +1,6 @@
 # Passa a vendes reals
 
-Quan acabis de practicar, el teu servidor de preparació es converteix en el restaurant de debò des del Tauler. Es queden els productes, les taules, les caixes i el personal, i s’esborra tot el que vas vendre per practicar. Fes-ho amb el local tancat, perquè les caixes s’aturen mentre el servidor es reinicia.
+Quan acabis de practicar, el teu servidor de preparació es converteix en el local de debò des del Tauler. Es queden els productes, les taules, les caixes i el personal, i s’esborra tot el que vas vendre per practicar. Fes-ho amb el local tancat, perquè les caixes s’aturen mentre el servidor es reinicia.
 
 Si el servidor està connectat a Waitron Cloud, continua connectat. Els codis QR impresos de les teves cartes deixen de funcionar mentre el servidor es reinicia i es torna a connectar, i després obren un altre cop les mateixes cartes.
 
@@ -10,13 +10,13 @@ Només ho pot fer un administrador que tingui una adreça electrònica al seu co
 
 La pàgina mostra el nom o raó social i el NIF que portaran les teves factures i el certificat amb què s’envien les vendes a l’AEAT. Si el nom o el NIF no són correctes, tria **Canvia** i escriu els correctes. Si el servidor té un certificat, un NIF nou necessita **Valida el certificat** abans de desar. Si el certificat instal·lat és d’una empresa amb un altre NIF, tria **Substitueix el certificat**, obre el teu i escriu-hi el teu NIF. Per fer servir un altre certificat, tria **Substitueix el certificat**, o **Instal·la el certificat** si el servidor no en té cap. Tots obren [la mateixa finestra que Ajustos del local](aeat-certificate.md#dashboard-check). Si el servidor no pot fer servir el certificat, la pàgina diu per què, i **Passa a En servei** apareix quan n’instal·les un que funciona.
 
-**Restaurants que comparteixen NIF.** A la pàgina, activa **Un altre local fa servir aquest mateix NIF** i escriu fins a 6 lletres o xifres a **Les teves factures comencen per**, per exemple, B2. Si ja les vas escriure a Preparació, hi apareixen posades. Fes-ne servir unes de diferents per a cada restaurant; només un pot deixar l’opció desactivada. Si no, dos servidors poden fer servir els mateixos números de factura, i l’AEAT rebutja les factures d’un dels restaurants. Si Waitron Cloud troba un altre local amb el mateix NIF al teu compte, la pàgina activa l’opció. T’avisa si aquell local ja fa servir les teves lletres o si tots dos deixeu l’opció desactivada. La comprovació no inclou altres comptes i depèn que Waitron Cloud respongui. També pot passar per alt lletres repetides si un altre local encara és a Preparació i no ha premut **Passa a En servei**, o si un servidor en servei encara no ha comunicat les seves lletres. Revisa el que has escrit abans de triar **Passa a En servei**, perquè amb el servidor en servei ja no es pot canviar.
+**Locals que comparteixen NIF.** A la pàgina, activa **Un altre local fa servir aquest mateix NIF** i escriu fins a 6 lletres o xifres a **Les teves factures comencen per**, per exemple, B2. Si ja les vas escriure a Preparació, hi apareixen posades. Fes-ne servir unes de diferents per a cada local; només un pot deixar l’opció desactivada. Si no, dos servidors poden fer servir els mateixos números de factura, i l’AEAT rebutja les factures d’un dels locals. Si Waitron Cloud troba un altre local amb el mateix NIF al teu compte, la pàgina activa l’opció. T’avisa si aquell local ja fa servir les teves lletres o si tots dos deixeu l’opció desactivada. La comprovació no inclou altres comptes i depèn que Waitron Cloud respongui. També pot passar per alt lletres repetides si un altre local encara és a Preparació i no ha premut **Passa a En servei**, o si un servidor en servei encara no ha comunicat les seves lletres. Revisa el que has escrit abans de triar **Passa a En servei**, perquè amb el servidor en servei ja no es pot canviar.
 
-**Restaurants amb les mateixes lletres, o sense.** Passa’ls a En servei d’un en un. No triïs **Passa a En servei** en un servidor mentre un altre dels seus estigui passant a En servei, s’estigui configurant o restaurant, estigui prenent el relleu del principal o estigui [recuperant una identitat de facturació en conflicte](box-status.md#invoice-conflict). Obre la pàgina **Passa a En servei** només quan aquell servidor hagi acabat. Si aleshores ja la tenies oberta, torna-la a carregar.
+**Locals amb les mateixes lletres, o sense.** Passa’ls a En servei d’un en un. No triïs **Passa a En servei** en un servidor mentre un altre dels seus estigui passant a En servei, s’estigui configurant o restaurant, estigui prenent el relleu del principal o estigui [recuperant una identitat de facturació en conflicte](box-status.md#invoice-conflict). Obre la pàgina **Passa a En servei** només quan aquell servidor hagi acabat. Si aleshores ja la tenies oberta, torna-la a carregar.
 
 ## Què s’esborra i què es queda {#what-stays}
 
-S’esborren per sempre totes les vendes, les comandes obertes, les reserves, les hores treballades i les compres de Preparació, incloses les reserves futures. Si creus que les voldràs tornar a veure, [descarrega abans una còpia de seguretat](backups.md#download) i desa-la amb el seu [paquet de recuperació](backups.md#recovery-pack). Amb aquesta còpia es restaura un servidor de preparació, no el teu restaurant de debò.
+S’esborren per sempre totes les vendes, les comandes obertes, les reserves, les hores treballades i les compres de Preparació, incloses les reserves futures. Si creus que les voldràs tornar a veure, [descarrega abans una còpia de seguretat](backups.md#download) i desa-la amb el seu [paquet de recuperació](backups.md#recovery-pack). Amb aquesta còpia es restaura un servidor de preparació, no el teu local de debò.
 
 Es queden:
 
@@ -33,14 +33,14 @@ Es queden:
 Marca **Entenc que no es pot desfer**, tria **Passa a En servei** i confirma que ets tu si t’ho demana. Llavors la pàgina mostra tres passos:
 
 - **S’està comprovant el teu certificat amb l’Agència Tributària**.
-- **S’està configurant el restaurant En servei**. El servidor prepara els seus números de factura des que obres la pàgina **Passa a En servei**. Si tries **Passa a En servei** abans que passin uns dos minuts i mig, aquest pas espera el temps que falti. El que venguin les caixes mentrestant encara és de pràctica i també s’esborra.
+- **S’està configurant el local En servei**. El servidor prepara els seus números de factura des que obres la pàgina **Passa a En servei**. Si tries **Passa a En servei** abans que passin uns dos minuts i mig, aquest pas espera el temps que falti. El que venguin les caixes mentrestant encara és de pràctica i també s’esborra.
 - **S’està reiniciant el servidor**. Les caixes tornen a funcionar quan torna el servidor.
 
 Deixa el servidor encès i la pàgina oberta. Si la tanques, el servidor continua igualment: tria **Passant a En servei** a la barra superior del Tauler per veure on és.
 
 Si el servidor no pot comprovar l’hora per internet, la pàgina mostra la seva hora al costat de la del teu dispositiu. Si totes dues són correctes, tria **Confirma l’hora**. En aquest cas, els dos minuts i mig comencen a comptar quan tries **Passa a En servei**.
 
-Quan la pàgina diu que el teu restaurant ja està En servei, totes les vendes són reals i s’envien a l’AEAT.
+Quan la pàgina diu que el teu local ja està En servei, totes les vendes són reals i s’envien a l’AEAT.
 
 ## Desa el paquet de recuperació {#save-pack}
 
@@ -54,11 +54,11 @@ No es perd res de Preparació, i la pàgina diu per què ha fallat si el servido
 
 Si l’Agència Tributària ha rebutjat el teu certificat i creus que ara l’acceptaria, tria **Valida el certificat**, al costat del certificat a la pàgina **Passa a En servei**, per tornar-li-ho a preguntar.
 
-Si el servidor es reinicia però el restaurant En servei no s’obre, el servidor mostra una pàgina pròpia. Si ofereix **Torna a Preparació**, tria-ho i introdueix el correu i la contrasenya d’un administrador o la clau mestra. Si diu que el canvi entre Preparació i En servei no ha acabat, tria **Torna-ho a provar**. Un cop obert el restaurant En servei, no hi ha marxa enrere.
+Si el servidor es reinicia però el local En servei no s’obre, el servidor mostra una pàgina pròpia. Si ofereix **Torna a Preparació**, tria-ho i introdueix el correu i la contrasenya d’un administrador o la clau mestra. Si diu que el canvi entre Preparació i En servei no ha acabat, tria **Torna-ho a provar**. Un cop obert el local En servei, no hi ha marxa enrere.
 
 ## Passa a En servei en un altre servidor {#another-box}
 
-Fes-ho així si el restaurant de debò ha de funcionar en una altra màquina. Exportes la configuració amb què has practicat, la importes en un servidor buit i comences a vendre-hi. Fes-ho quan tinguis el local tancat.
+Fes-ho així si el local de debò ha de funcionar en una altra màquina. Exportes la configuració amb què has practicat, la importes en un servidor buit i comences a vendre-hi. Fes-ho quan tinguis el local tancat.
 
 Tingues a mà:
 
@@ -82,9 +82,9 @@ L’exportació no inclou les vendes, els dispositius vinculats i la impressora 
 
 ## Configura el servidor nou {#set-up}
 
-**Restaurants que comparteixen NIF.** A **El teu local**, activa **Un altre local fa servir aquest mateix NIF** i escriu fins a 6 lletres o xifres a **Les teves factures comencen per**, per exemple, B2. Fes-ne servir unes de diferents per a cada restaurant; només un pot deixar l’opció desactivada. Si no, dos servidors poden fer servir els mateixos números de factura, i l’AEAT rebutja les factures d’un dels restaurants. La configuració no ho pot comprovar: revisa el que has escrit abans de triar **Activa aquest servidor**, perquè amb el servidor en servei ja no es pot canviar.
+**Locals que comparteixen NIF.** A **El teu local**, activa **Un altre local fa servir aquest mateix NIF** i escriu fins a 6 lletres o xifres a **Les teves factures comencen per**, per exemple, B2. Fes-ne servir unes de diferents per a cada local; només un pot deixar l’opció desactivada. Si no, dos servidors poden fer servir els mateixos números de factura, i l’AEAT rebutja les factures d’un dels locals. La configuració no ho pot comprovar: revisa el que has escrit abans de triar **Activa aquest servidor**, perquè amb el servidor en servei ja no es pot canviar.
 
-**Restaurants amb les mateixes lletres, o sense.** Configura’ls d’un en un. No configuris un servidor mentre un altre dels seus s’estigui configurant o restaurant, estigui passant a En servei, estigui prenent el relleu del principal o estigui [recuperant una identitat de facturació en conflicte](box-status.md#invoice-conflict). Obre la pàgina de configuració només quan aquell servidor hagi acabat. Si aleshores ja la tenies oberta, torna-la a carregar i omple-la una altra vegada, o espera tres minuts des que acabi l’altre servidor abans de triar **Activa aquest servidor**.
+**Locals amb les mateixes lletres, o sense.** Configura’ls d’un en un. No configuris un servidor mentre un altre dels seus s’estigui configurant o restaurant, estigui passant a En servei, estigui prenent el relleu del principal o estigui [recuperant una identitat de facturació en conflicte](box-status.md#invoice-conflict). Obre la pàgina de configuració només quan aquell servidor hagi acabat. Si aleshores ja la tenies oberta, torna-la a carregar i omple-la una altra vegada, o espera tres minuts des que acabi l’altre servidor abans de triar **Activa aquest servidor**.
 
 Connecta el servidor nou a la xarxa del local i engega’l. Mentre el de preparació estigui engegat, `waitron.local` pot obrir aquell, així que fes servir l’adreça amb números que mostra la pantalla del nou, com ara `http://192.168.1.21/setup/trust`. Un servidor que has restablert es continua obrint a `waitron.local`.
 
@@ -114,7 +114,7 @@ Al servidor nou, obre **Sistema → Serveis al núvol**, tria **Connecta’t a C
 
 De nou al servidor, tria **Comprova la connexió**. Comprova el negoci i tria **Connecta aquest local**. Al cap d’uns minuts, escaneja un codi QR imprès amb un mòbil per veure que s’obre la carta. Pot ser que el servidor continuï dient una estona que l’adreça pública encara no està llesta.
 
-Al cap d’un minut, més o menys, si el servidor de preparació està engegat i té internet, la seva pàgina **Serveis al núvol** diu **Aquest restaurant ja ven en un altre servidor.** Les seves caixes mostren [el mateix avís](till-notices.md#notices).
+Al cap d’un minut, més o menys, si el servidor de preparació està engegat i té internet, la seva pàgina **Serveis al núvol** diu **Aquest local ja ven en un altre servidor.** Les seves caixes mostren [el mateix avís](till-notices.md#notices).
 
 ## Apaga el servidor de preparació {#switch-off}
 
@@ -134,4 +134,4 @@ Repassa aquesta llista al tauler del servidor nou.
 - **Targetes:** [configura el teu proveïdor de targetes](modules.md#set-up) i afegeix els lectors.
 - **Compte bancari:** si vas triar **NIF nou** i tanques comptes amb un pagament ajornat, [introdueix el compte bancari del negoci](table-service.md#business-details).
 - **Hora:** si la caixa diu que els cobraments esperen l’hora del servidor, [confirma-la](box-status.md#clock-waiting).
-- **Còpies de seguretat:** obre **Còpies de seguretat** i comprova que [estan activades](backups.md#archives). Una còpia del servidor de preparació restaura un servidor de preparació, no el teu restaurant real.
+- **Còpies de seguretat:** obre **Còpies de seguretat** i comprova que [estan activades](backups.md#archives). Una còpia del servidor de preparació restaura un servidor de preparació, no el teu local real.

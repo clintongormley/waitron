@@ -487,16 +487,16 @@ export const ALERT_MESSAGES: Readonly<
     variants: {
       toSpare: {
         mode: "replace",
-        en: "No up-to-date copy of your data is being kept: there are no scheduled backups, and the spare box is not receiving the restaurant's data.",
-        es: "No se está guardando ninguna copia al día de tus datos: no hay copias de seguridad programadas, y el servidor de reserva no está recibiendo los datos del restaurante.",
+        en: "No up-to-date copy of your data is being kept: there are no scheduled backups, and the spare box is not receiving the venue's data.",
+        es: "No se está guardando ninguna copia al día de tus datos: no hay copias de seguridad programadas, y el servidor de reserva no está recibiendo los datos del local.",
         "eu-ES":
-          "Ez da zure datuen kopia eguneraturik gordetzen. Ez dago segurtasun-kopia programaturik eta ordezko Waitron zerbitzariak ez ditu jatetxeko datuak jasotzen.",
+          "Ez da zure datuen kopia eguneraturik gordetzen. Ez dago segurtasun-kopia programaturik eta ordezko Waitron zerbitzariak ez ditu lokaleko datuak jasotzen.",
         "gl-ES":
           "Non se está a gardar ningunha copia actualizada dos teus datos. Non hai copias de seguridade programadas e o servidor de reserva non recibe os datos do local.",
         "ca-ES":
-          "No es desa cap còpia al dia de les teves dades: no hi ha còpies de seguretat programades i el servidor de reserva no rep les dades del restaurant.",
+          "No es desa cap còpia al dia de les teves dades: no hi ha còpies de seguretat programades i el servidor de reserva no rep les dades del local.",
         "ca-ES-valencia":
-          "No es guarda cap còpia al dia de les teues dades: no hi ha còpies de seguretat programades i el servidor de reserva no rep les dades del restaurant.",
+          "No es guarda cap còpia al dia de les teues dades: no hi ha còpies de seguretat programades i el servidor de reserva no rep les dades del local.",
       },
     },
   },

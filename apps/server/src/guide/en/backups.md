@@ -34,7 +34,7 @@ When you import the configuration, the preview lists stations left without a pri
 
 If you use Prepare with an active Cloud connection, you can export only when each published menu matches its draft. Open **Review and publish** to check the changes. You can publish them or edit the draft to match the live menu.
 
-To open the real restaurant with the setup you practised with, follow [Going live](going-live.md).
+To open the real venue with the setup you practised with, follow [Going live](going-live.md).
 
 ## Scheduled backups {#archives}
 
@@ -56,7 +56,7 @@ If Cloud becomes unavailable and is not off in safe mode, open the **Scheduled b
 
 ## Download a backup {#download}
 
-An administrator can download a full copy of the restaurant as one file of up to 4 GB, even if scheduled backups are off. Use the main box’s Dashboard, including from outside if both [Remote access and Dashboard outside the restaurant](servers.md#remote-access) are on.
+An administrator can download a full copy of the venue as one file of up to 4 GB, even if scheduled backups are off. Use the main box’s Dashboard, including from outside if both [Remote access and Dashboard outside the venue](servers.md#remote-access) are on.
 
 In **Backups**, choose **Download** and sign in again if asked. The file downloads by itself when ready. You can use other Dashboard pages meanwhile, but keep the Dashboard open. If the download does not start, a notice offers it.
 

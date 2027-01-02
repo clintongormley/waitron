@@ -75,14 +75,14 @@ async function follow(from: GoLiveView = at("checking")) {
   };
 }
 
-const LAST = ["waiting Setting up the live restaurant", "waiting Restarting the box"];
+const LAST = ["waiting Setting up the live venue", "waiting Restarting the box"];
 const CHECKING = ["working Checking your certificate with the tax agency", ...LAST];
 const SAVING = [
   "done Certificate checked",
-  "working Setting up the live restaurant",
+  "working Setting up the live venue",
   "waiting Restarting the box",
 ];
-const RESTARTED = [SAVING[0]!, "done Live restaurant set up", "working Restarting the box"];
+const RESTARTED = [SAVING[0]!, "done Live venue set up", "working Restarting the box"];
 
 it("draws each step from the box's answers, and reads each step's end once, never the list", async () => {
   const m = await follow();
@@ -94,7 +94,7 @@ it("draws each step from the box's answers, and reads each step's end once, neve
   expect(m.said()).toBe("Done: Certificate checked");
   await m.next(saved);
   expect(m.steps()).toEqual(RESTARTED);
-  expect(m.said()).toBe("Done: Live restaurant set up");
+  expect(m.said()).toBe("Done: Live venue set up");
   expect(m.el.shadowRoot!.querySelector("[role=status] ol, [aria-live] ol")).toBeNull();
   expect(m.ended).not.toHaveBeenCalled();
 });
@@ -103,8 +103,8 @@ it.each([
   [at("checking"), CHECKING, ""],
   // It may still be waiting for its invoice code, for minutes.
   [at("saving"), SAVING, "Done: Certificate checked"],
-  [stopping, RESTARTED, "Done: Live restaurant set up"],
-  [saved, RESTARTED, "Done: Certificate checked. Done: Live restaurant set up"],
+  [stopping, RESTARTED, "Done: Live venue set up"],
+  [saved, RESTARTED, "Done: Certificate checked. Done: Live venue set up"],
 ])("asks again after a lost answer: %o", async (from, drawn, said) => {
   const m = await follow(from);
   for (let lostAnswers = 0; lostAnswers < 5; lostAnswers++) await m.next({ lost });

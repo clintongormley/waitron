@@ -151,7 +151,7 @@ that bundle's heading in the area's file: take a bundle as one pull request.
 - **A setup page or a Go live page left open can take the invoice code another box of the company just
   took** (fiscal, left open by A2371 and A2370), when both boxes' invoice numbers start the same way: in
   the minute after that box is set up, restored, promoted, switched, gone live or given a new producer's
-  installation, over two with clocks wrong. The tax agency then refuses one restaurant's invoices. First
+  installation, over two with clocks wrong. The tax agency then refuses one venue's invoices. First
   setup and Go live ask a venue that shares its tax ID for its own letters (A2627). Go live checks for
   duplicates when Waitron Cloud answers for the same account. First setup, different accounts
   and a missing answer still leave the check to the person.
@@ -882,7 +882,7 @@ The owner accepts the [quiet-box backup read limits](backlog/box.md#quiet-box-ba
 ### Replication, failover and the cloud
 
 - **A2581. Keep the Cloud connection when you go live.** Built on the box. Before Waitron Cloud
-  switches it on for restaurants, settle billing when another business already has a Live venue. Run
+  switches it on for venues, settle billing when another business already has a Live venue. Run
   the box against the test Cloud and check the printed menu address, email, snapshot upload and
   restore across the switch. Include a switch to another business in a different Cloud group
   (D846) and check that the other venues stay with the original business.

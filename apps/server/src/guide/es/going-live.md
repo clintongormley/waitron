@@ -1,6 +1,6 @@
 # Pasar a ventas reales
 
-Cuando termines de practicar, tu servidor de preparación se convierte en el restaurante de verdad desde el Panel. Se quedan tus productos, mesas, cajas y personal, y se borra todo lo que vendiste para practicar. Hazlo con el local cerrado, porque las cajas se paran mientras el servidor se reinicia.
+Cuando termines de practicar, tu servidor de preparación se convierte en el local de verdad desde el Panel. Se quedan tus productos, mesas, cajas y personal, y se borra todo lo que vendiste para practicar. Hazlo con el local cerrado, porque las cajas se paran mientras el servidor se reinicia.
 
 Si el servidor está conectado a Waitron Cloud, sigue conectado. Los códigos QR impresos de tus cartas dejan de funcionar mientras el servidor se reinicia y vuelve a conectarse, y después abren otra vez las mismas cartas.
 
@@ -10,13 +10,13 @@ Solo puede hacerlo un administrador cuya cuenta tenga correo electrónico. En mo
 
 La página muestra la razón social y el NIF que llevarán tus facturas y el certificado con el que se envían tus ventas a la AEAT. Si la razón social o el NIF no son correctos, elige **Cambiar** y escribe los correctos. Si el servidor tiene un certificado, un NIF nuevo necesita **Validar certificado** antes de guardar. Si el certificado instalado es de una empresa con otro NIF, elige **Sustituir certificado**, abre el tuyo y escribe ahí tu NIF. Para usar otro certificado, elige **Sustituir certificado**, o **Instalar certificado** si el servidor no tiene ninguno. Todos abren [la misma ventana que Ajustes del local](aeat-certificate.md#dashboard-check). Si el servidor no puede usar su certificado, la página dice por qué, y **Pasar a En vivo** aparece cuando instalas uno que funciona.
 
-**Restaurantes que comparten NIF.** En la página, activa **Otro local usa este mismo NIF** y escribe hasta 6 letras o cifras en **Tus facturas empiezan por**, por ejemplo, B2. Si ya las escribiste en Preparación, aparecen puestas. Usa unas distintas para cada restaurante; solo uno de ellos puede dejar la opción desactivada. Si no, dos servidores pueden usar los mismos números de factura, y la AEAT rechaza las facturas de uno de los restaurantes. Si Waitron Cloud encuentra otro local con el mismo NIF en tu cuenta, la página activa la opción. Te avisa si ese local ya usa tus letras o si los dos dejáis la opción desactivada. La comprobación no incluye otras cuentas y depende de que Waitron Cloud responda. También puede pasar por alto letras repetidas si otro local sigue en Preparación y aún no ha pulsado **Pasar a En vivo**, o si un servidor en vivo aún no ha comunicado sus letras. Revisa lo que has escrito antes de elegir **Pasar a En vivo**, porque con el servidor en vivo ya no se puede cambiar.
+**Locales que comparten NIF.** En la página, activa **Otro local usa este mismo NIF** y escribe hasta 6 letras o cifras en **Tus facturas empiezan por**, por ejemplo, B2. Si ya las escribiste en Preparación, aparecen puestas. Usa unas distintas para cada local; solo uno de ellos puede dejar la opción desactivada. Si no, dos servidores pueden usar los mismos números de factura, y la AEAT rechaza las facturas de uno de los locales. Si Waitron Cloud encuentra otro local con el mismo NIF en tu cuenta, la página activa la opción. Te avisa si ese local ya usa tus letras o si los dos dejáis la opción desactivada. La comprobación no incluye otras cuentas y depende de que Waitron Cloud responda. También puede pasar por alto letras repetidas si otro local sigue en Preparación y aún no ha pulsado **Pasar a En vivo**, o si un servidor en vivo aún no ha comunicado sus letras. Revisa lo que has escrito antes de elegir **Pasar a En vivo**, porque con el servidor en vivo ya no se puede cambiar.
 
-**Restaurantes con las mismas letras, o sin ellas.** Pásalos a En vivo de uno en uno. No elijas **Pasar a En vivo** en un servidor mientras otro de los suyos esté pasando a En vivo, se esté configurando o restaurando, esté sustituyendo al principal o esté [recuperando una identidad de facturación en conflicto](box-status.md#invoice-conflict). Abre la página **Pasar a En vivo** solo cuando ese servidor haya terminado. Si para entonces ya la tenías abierta, vuelve a cargarla.
+**Locales con las mismas letras, o sin ellas.** Pásalos a En vivo de uno en uno. No elijas **Pasar a En vivo** en un servidor mientras otro de los suyos esté pasando a En vivo, se esté configurando o restaurando, esté sustituyendo al principal o esté [recuperando una identidad de facturación en conflicto](box-status.md#invoice-conflict). Abre la página **Pasar a En vivo** solo cuando ese servidor haya terminado. Si para entonces ya la tenías abierta, vuelve a cargarla.
 
 ## Qué se borra y qué se queda {#what-stays}
 
-Se borran para siempre todas las ventas, los pedidos abiertos, las reservas, las horas trabajadas y las compras de Preparación, incluidas las reservas futuras. Si crees que querrás volver a verlas, [descarga antes una copia de seguridad](backups.md#download) y guárdala con su [paquete de recuperación](backups.md#recovery-pack). Con ella se restaura un servidor de preparación, no tu restaurante de verdad.
+Se borran para siempre todas las ventas, los pedidos abiertos, las reservas, las horas trabajadas y las compras de Preparación, incluidas las reservas futuras. Si crees que querrás volver a verlas, [descarga antes una copia de seguridad](backups.md#download) y guárdala con su [paquete de recuperación](backups.md#recovery-pack). Con ella se restaura un servidor de preparación, no tu local de verdad.
 
 Se quedan:
 
@@ -33,14 +33,14 @@ Se quedan:
 Marca **Entiendo que no se puede deshacer**, elige **Pasar a En vivo** y confirma que eres tú si te lo pide. La página muestra entonces tres pasos:
 
 - **Comprobando tu certificado con Hacienda**.
-- **Configurando el restaurante En vivo**. El servidor prepara sus números de factura desde que abres la página **Pasar a En vivo**. Si eliges **Pasar a En vivo** antes de que pasen unos dos minutos y medio, este paso espera el tiempo que falte. Lo que vendan las cajas mientras tanto sigue siendo de práctica y también se borra.
+- **Configurando el local En vivo**. El servidor prepara sus números de factura desde que abres la página **Pasar a En vivo**. Si eliges **Pasar a En vivo** antes de que pasen unos dos minutos y medio, este paso espera el tiempo que falte. Lo que vendan las cajas mientras tanto sigue siendo de práctica y también se borra.
 - **Reiniciando el servidor**. Las cajas vuelven a funcionar cuando vuelve el servidor.
 
 Deja el servidor encendido y la página abierta. Si la cierras, el servidor sigue igualmente: elige **Pasando a En vivo** en la barra superior del Panel para ver por dónde va.
 
 Si el servidor no puede comprobar su hora por internet, la página muestra su hora junto a la de tu dispositivo. Si las dos son correctas, elige **Confirmar la hora**. En ese caso, los dos minutos y medio empiezan a contar cuando eliges **Pasar a En vivo**.
 
-Cuando la página dice que tu restaurante ya está En vivo, todas las ventas son reales y se envían a la AEAT.
+Cuando la página dice que tu local ya está En vivo, todas las ventas son reales y se envían a la AEAT.
 
 ## Guardar el paquete de recuperación {#save-pack}
 
@@ -54,11 +54,11 @@ No se pierde nada de Preparación, y la página dice por qué ha fallado si el s
 
 Si Hacienda ha rechazado tu certificado y crees que ahora lo aceptaría, elige **Validar certificado**, junto al certificado en la página **Pasar a En vivo**, para volver a preguntarle.
 
-Si el servidor se reinicia pero el restaurante En vivo no se abre, el servidor muestra una página propia. Si ofrece **Volver a Preparación**, elígelo e introduce el correo y la contraseña de un administrador o la clave maestra. Si dice que el cambio entre Preparación y En vivo no terminó, elige **Reintentar**. Una vez abierto el restaurante En vivo, no hay vuelta atrás.
+Si el servidor se reinicia pero el local En vivo no se abre, el servidor muestra una página propia. Si ofrece **Volver a Preparación**, elígelo e introduce el correo y la contraseña de un administrador o la clave maestra. Si dice que el cambio entre Preparación y En vivo no terminó, elige **Reintentar**. Una vez abierto el local En vivo, no hay vuelta atrás.
 
 ## Pasar a En vivo en otro servidor {#another-box}
 
-Hazlo así si el restaurante de verdad va a funcionar en otra máquina. Exportas la configuración con la que has practicado, la importas en un servidor vacío y empiezas a vender allí. Hazlo cuando tengas el local cerrado.
+Hazlo así si el local de verdad va a funcionar en otra máquina. Exportas la configuración con la que has practicado, la importas en un servidor vacío y empiezas a vender allí. Hazlo cuando tengas el local cerrado.
 
 Ten a mano:
 
@@ -82,9 +82,9 @@ La exportación no incluye las ventas, los dispositivos vinculados y la impresor
 
 ## Configurar el servidor nuevo {#set-up}
 
-**Restaurantes que comparten NIF.** En **Tu local**, activa **Otro local usa este mismo NIF** y escribe hasta 6 letras o cifras en **Tus facturas empiezan por**, por ejemplo, B2. Usa unas distintas para cada restaurante; solo uno de ellos puede dejar la opción desactivada. Si no, dos servidores pueden usar los mismos números de factura, y la AEAT rechaza las facturas de uno de los restaurantes. La configuración no puede comprobarlo: revisa lo que has escrito antes de elegir **Configurar este servidor**, porque con el servidor en vivo ya no se puede cambiar.
+**Locales que comparten NIF.** En **Tu local**, activa **Otro local usa este mismo NIF** y escribe hasta 6 letras o cifras en **Tus facturas empiezan por**, por ejemplo, B2. Usa unas distintas para cada local; solo uno de ellos puede dejar la opción desactivada. Si no, dos servidores pueden usar los mismos números de factura, y la AEAT rechaza las facturas de uno de los locales. La configuración no puede comprobarlo: revisa lo que has escrito antes de elegir **Configurar este servidor**, porque con el servidor en vivo ya no se puede cambiar.
 
-**Restaurantes con las mismas letras, o sin ellas.** Configúralos de uno en uno. No configures un servidor mientras otro de los suyos se esté configurando o restaurando, esté pasando a En vivo, esté sustituyendo al principal o esté [recuperando una identidad de facturación en conflicto](box-status.md#invoice-conflict). Abre la página de configuración solo cuando ese servidor haya terminado. Si para entonces ya la tenías abierta, vuelve a cargarla y rellénala otra vez, o espera tres minutos desde que termine el otro servidor antes de elegir **Configurar este servidor**.
+**Locales con las mismas letras, o sin ellas.** Configúralos de uno en uno. No configures un servidor mientras otro de los suyos se esté configurando o restaurando, esté pasando a En vivo, esté sustituyendo al principal o esté [recuperando una identidad de facturación en conflicto](box-status.md#invoice-conflict). Abre la página de configuración solo cuando ese servidor haya terminado. Si para entonces ya la tenías abierta, vuelve a cargarla y rellénala otra vez, o espera tres minutos desde que termine el otro servidor antes de elegir **Configurar este servidor**.
 
 Conecta el servidor nuevo a la red del local y enciéndelo. Mientras el de preparación esté encendido, `waitron.local` puede abrir ese, así que usa la dirección con números que muestra la pantalla del nuevo, como `http://192.168.1.21/setup/trust`. Un servidor que has restablecido se sigue abriendo en `waitron.local`.
 
@@ -114,7 +114,7 @@ En el servidor nuevo, abre **Sistema → Servicios Cloud**, elige **Conectar con
 
 De nuevo en el servidor, elige **Comprobar conexión**. Comprueba el negocio y elige **Conectar este local**. Pasados unos minutos, escanea un código QR impreso con un móvil para ver que se abre la carta. Puede que el servidor siga diciendo un rato que la dirección pública aún no está lista.
 
-Al cabo de un minuto, más o menos, si el servidor de preparación está encendido y tiene internet, su página **Servicios Cloud** dice **Este restaurante ya vende en otro servidor.** Sus cajas muestran [el mismo aviso](till-notices.md#notices).
+Al cabo de un minuto, más o menos, si el servidor de preparación está encendido y tiene internet, su página **Servicios Cloud** dice **Este local ya vende en otro servidor.** Sus cajas muestran [el mismo aviso](till-notices.md#notices).
 
 ## Apagar el servidor de preparación {#switch-off}
 
@@ -134,4 +134,4 @@ Repasa esta lista en el panel del servidor nuevo.
 - **Tarjetas:** [configura tu proveedor de tarjetas](modules.md#set-up) y añade tus lectores.
 - **Cuenta bancaria:** si elegiste **NIF nuevo** y cierras cuentas como pago aplazado, [introduce la cuenta bancaria del negocio](table-service.md#business-details).
 - **Hora:** si la caja dice que los cobros esperan a la hora del servidor, [confírmala](box-status.md#clock-waiting).
-- **Copias de seguridad:** abre **Copias de seguridad** y comprueba que [están activadas](backups.md#archives). Una copia del servidor de preparación restaura un servidor de preparación, no tu restaurante real.
+- **Copias de seguridad:** abre **Copias de seguridad** y comprueba que [están activadas](backups.md#archives). Una copia del servidor de preparación restaura un servidor de preparación, no tu local real.

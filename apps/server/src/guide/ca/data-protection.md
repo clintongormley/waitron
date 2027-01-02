@@ -231,7 +231,7 @@ La llei demana al responsable que documenti per escrit com tracta les dades pers
 mostri a l’AEPD quan l’hi demani. Pot ser un document electrònic. Les organitzacions amb menys de
 250 treballadors en queden exemptes, tret que el tractament pugui comportar un risc per als drets de
 les persones, no sigui ocasional o inclogui categories especials de dades, com les de salut. N’hi ha
-prou que es doni un dels tres supòsits perquè no s’apliqui l’exempció. Un restaurant tracta
+prou que es doni un dels tres supòsits perquè no s’apliqui l’exempció. Un negoci tracta
 diàriament dades del personal i dels clients que demanen factura, cosa difícil de considerar
 ocasional. A més, les notes sobre al·lèrgies poden ser dades de salut. Confirma amb l’assessor si
 necessites el registre i si les notes són dades de salut.

@@ -46,7 +46,7 @@ compte propi, perquè la primera contrasenya li arriba per correu electrònic.
   Amb este rol i cap altre, l’inspector només veu **Factures** i la seua **Configuració del compte**.
 - En **Usuaris**, afig l’inspector amb la seua adreça electrònica i este rol. Waitron li envia
   una invitació per correu. Consulta [Accés al compte](staff.md#account-access).
-- Pot iniciar la sessió al local o, si estan activats [Accés remot i Tauler fora del restaurant](servers.md#remote-access), des de fora.
+- Pot iniciar la sessió al local o, si estan activats [Accés remot i Tauler fora del local](servers.md#remote-access), des de fora.
 - Pot triar **Descarrega** damunt de la llista per a preparar una còpia de cada factura del mes
   i un full de càlcul amb totes les factures del mes. El fitxer es descarregarà
   automàticament quan estiga a punt.

@@ -230,7 +230,7 @@ The law asks a controller to keep a written record of how it uses personal data,
 the AEPD when the AEPD asks for it. An electronic document counts as written. Organisations
 employing fewer than 250 people are spared, but not when their processing is likely to put people's
 rights at risk, is not occasional, or includes special categories of data, such as health data. A
-restaurant uses its staff's and its invoice customers' data every day, which is hard to call
+business uses its staff's and its invoice customers' data every day, which is hard to call
 occasional, and the law lists the three cases as alternatives, so any one of them is enough for the
 exemption not to apply. Allergy notes can be health data as well. Ask your adviser to confirm that
 you need a record, and whether your allergy notes are health data.

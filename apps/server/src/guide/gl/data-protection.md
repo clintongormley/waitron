@@ -100,7 +100,7 @@ Waitron mostra a páxina nos correos para configurar unha conta do persoal, rest
 
 ## O teu rexistro de actividades de tratamento {#record}
 
-A lei pide ao responsable do tratamento que leve un rexistro escrito de como usa os datos persoais e que llo mostre á AEPD cando llo pida. Vale un documento electrónico. As organizacións con menos de 250 persoas empregadas quedan exentas, agás cando sexa probable que o tratamento supoña un risco para os dereitos das persoas, cando non sexa ocasional ou cando inclúa categorías especiais de datos, como os de saúde. Un restaurante usa a diario os datos do persoal e dos clientes que piden factura. É difícil considerar ese uso ocasional e a lei presenta os tres casos como alternativas. Abonda con que se dea un para que non se aplique a exención. As notas de alerxias tamén poden ser datos de saúde. Pídelle á túa asesoría que confirme se precisas o rexistro e se esas notas son datos de saúde.
+A lei pide ao responsable do tratamento que leve un rexistro escrito de como usa os datos persoais e que llo mostre á AEPD cando llo pida. Vale un documento electrónico. As organizacións con menos de 250 persoas empregadas quedan exentas, agás cando sexa probable que o tratamento supoña un risco para os dereitos das persoas, cando non sexa ocasional ou cando inclúa categorías especiais de datos, como os de saúde. Un negocio usa a diario os datos do persoal e dos clientes que piden factura. É difícil considerar ese uso ocasional e a lei presenta os tres casos como alternativas. Abonda con que se dea un para que non se aplique a exención. As notas de alerxias tamén poden ser datos de saúde. Pídelle á túa asesoría que confirme se precisas o rexistro e se esas notas son datos de saúde.
 
 A lei pide que o rexistro recolla:
 

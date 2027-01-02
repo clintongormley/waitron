@@ -3136,7 +3136,7 @@ export const en = {
   "staff_notice.box.without.bookings": "bookings",
   "staff_notice.box.without.orders": "online orders",
   "staff_notice.box.without.cloud": "Waitron Cloud",
-  "staff_notice.venue.sells_elsewhere": "This restaurant now sells on another box",
+  "staff_notice.venue.sells_elsewhere": "This venue now sells on another box",
   "staff_notice.clock.unconfirmed":
     "Payments wait: the box is waiting for devices to connect and agree with its time ({agreed} of 2 so far)",
   "staff_notice.clock.unconfirmed_jumped":
@@ -6287,7 +6287,7 @@ export const es: Record<StringKey, string> = {
   "staff_notice.box.without.bookings": "reservas",
   "staff_notice.box.without.orders": "pedidos en línea",
   "staff_notice.box.without.cloud": "Waitron Cloud",
-  "staff_notice.venue.sells_elsewhere": "Este restaurante ya vende en otro servidor",
+  "staff_notice.venue.sells_elsewhere": "Este local ya vende en otro servidor",
   "staff_notice.clock.unconfirmed":
     "Los cobros esperan: el servidor espera a que se conecten dispositivos y coincidan con su hora ({agreed} de 2 por ahora)",
   "staff_notice.clock.unconfirmed_jumped":

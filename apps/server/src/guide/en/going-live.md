@@ -1,6 +1,6 @@
 # Going live
 
-When you have finished practising, your Preparation box becomes the real restaurant from the Dashboard. Your products, tables, tills and staff stay, and everything you sold for practice goes. Do it while you are closed, because the tills stop while the box restarts.
+When you have finished practising, your Preparation box becomes the real venue from the Dashboard. Your products, tables, tills and staff stay, and everything you sold for practice goes. Do it while you are closed, because the tills stop while the box restarts.
 
 If the box is connected to Waitron Cloud, it stays connected. Your menus’ printed QR codes stop working while the box restarts and reconnects, then open the same menus again.
 
@@ -10,13 +10,13 @@ Only an administrator whose account has an email address can go live. Waitron ca
 
 The page shows the legal name and tax ID that your invoices will carry, and the certificate that sends your sales to the tax agency. If the name or the tax ID is wrong, choose **Change** and type the correct one. If the box has a certificate, a new tax ID needs **Validate certificate** before you save. If the installed certificate belongs to a company with another tax ID, choose **Replace certificate**, open your own and type your tax ID there. To use another certificate, choose **Replace certificate**, or **Install certificate** if the box has none. They all open [the window you know from Venue settings](aeat-certificate.md#dashboard-check). If the box cannot use its certificate, the page says why, and **Go live** appears once you have installed one that works.
 
-**Restaurants that share a tax ID.** On the page, switch on **Another venue uses this same tax ID** and enter up to 6 letters or digits in **Invoice numbers start with**, such as B2. If you already entered them in Preparation, they are filled in. Use different ones for each restaurant; only one of them can leave the switch off. Otherwise two boxes can use the same invoice numbers, and the tax agency refuses one restaurant’s invoices. If Waitron Cloud finds another venue in your account with the same tax ID, the page switches this on for you. It warns you if that venue already uses your letters or if you both leave the switch off. The check misses venues in other accounts and depends on a reply from Waitron Cloud. It can also miss matching letters if another venue is still in Preparation and hasn’t pressed **Go live**, or if a live box hasn’t reported its letters yet. Check what you typed before you choose **Go live**, because you cannot change it once the box is live.
+**Venues that share a tax ID.** On the page, switch on **Another venue uses this same tax ID** and enter up to 6 letters or digits in **Invoice numbers start with**, such as B2. If you already entered them in Preparation, they are filled in. Use different ones for each venue; only one of them can leave the switch off. Otherwise two boxes can use the same invoice numbers, and the tax agency refuses one venue’s invoices. If Waitron Cloud finds another venue in your account with the same tax ID, the page switches this on for you. It warns you if that venue already uses your letters or if you both leave the switch off. The check misses venues in other accounts and depends on a reply from Waitron Cloud. It can also miss matching letters if another venue is still in Preparation and hasn’t pressed **Go live**, or if a live box hasn’t reported its letters yet. Check what you typed before you choose **Go live**, because you cannot change it once the box is live.
 
-**Restaurants with the same letters, or with none.** Take them live one at a time. Do not choose **Go live** on one box while another of their boxes is going live, is being set up or restored, is taking over from its main box or is [recovering from an invoice identity conflict](box-status.md#invoice-conflict). Open the **Go live** page only when that box has finished. If the page was already open by then, reload it.
+**Venues with the same letters, or with none.** Take them live one at a time. Do not choose **Go live** on one box while another of their boxes is going live, is being set up or restored, is taking over from its main box or is [recovering from an invoice identity conflict](box-status.md#invoice-conflict). Open the **Go live** page only when that box has finished. If the page was already open by then, reload it.
 
 ## What is deleted and what stays {#what-stays}
 
-All sales, open orders, bookings, hours worked and purchases from Preparation are deleted for good, including future bookings. If you may want to look at them again, [download a backup](backups.md#download) first and keep it with its [recovery pack](backups.md#recovery-pack). It restores a Preparation box, not your real restaurant.
+All sales, open orders, bookings, hours worked and purchases from Preparation are deleted for good, including future bookings. If you may want to look at them again, [download a backup](backups.md#download) first and keep it with its [recovery pack](backups.md#recovery-pack). It restores a Preparation box, not your real venue.
 
 These stay:
 
@@ -33,14 +33,14 @@ These stay:
 Tick **I understand this cannot be undone**, choose **Go live** and confirm it is you if asked. From then on, the page shows three steps:
 
 - **Checking your certificate with the tax agency**.
-- **Setting up the live restaurant**. The box prepares its invoice numbers from the moment you open the **Go live** page. If you choose **Go live** sooner than about two and a half minutes after that, this step waits for the rest. Anything the tills sell meanwhile is still practice, and is deleted too.
+- **Setting up the live venue**. The box prepares its invoice numbers from the moment you open the **Go live** page. If you choose **Go live** sooner than about two and a half minutes after that, this step waits for the rest. Anything the tills sell meanwhile is still practice, and is deleted too.
 - **Restarting the box**. The tills work again when the box is back.
 
 Keep the box on and the page open. If you do close it, the box carries on: choose **Going live** in the bar at the top of the Dashboard to see how far it is.
 
 If the box cannot check its time over the internet, the page shows its time beside your device’s. If both are right, choose **Confirm the time**. In that case, the two and a half minutes start when you choose **Go live**.
 
-When the page says that your restaurant is live, every sale is real and is sent to the tax agency.
+When the page says that your venue is live, every sale is real and is sent to the tax agency.
 
 ## Save the recovery pack {#save-pack}
 
@@ -54,11 +54,11 @@ Nothing from Preparation is lost, and the page says why if the box knows. Choose
 
 If the tax agency refused your certificate and you think it would accept it now, choose **Validate certificate**, beside it on the **Go live** page, to ask again.
 
-If the box restarts but the live restaurant does not open, the box shows a page of its own. If it offers **Go back to Preparation**, choose it and enter an administrator’s email and password or the master key. If it says that the change between Preparation and Live did not finish, choose **Try again**. Once the live restaurant has opened, there is no way back.
+If the box restarts but the live venue does not open, the box shows a page of its own. If it offers **Go back to Preparation**, choose it and enter an administrator’s email and password or the master key. If it says that the change between Preparation and Live did not finish, choose **Try again**. Once the live venue has opened, there is no way back.
 
 ## Go live on another box {#another-box}
 
-Use this way if the real restaurant will run on a different machine. You export the setup you practised with, import it on an empty box and start selling there. Do it at a time when you are closed.
+Use this way if the real venue will run on a different machine. You export the setup you practised with, import it on an empty box and start selling there. Do it at a time when you are closed.
 
 Have these ready:
 
@@ -82,9 +82,9 @@ The export leaves out sales, paired devices and the printer each one uses, card 
 
 ## Set up the new box {#set-up}
 
-**Restaurants that share a tax ID.** On **Your venue**, switch on **Another venue uses this same tax ID** and enter up to 6 letters or digits in **Invoice numbers start with**, such as B2. Use different ones for each restaurant; only one of them can leave the switch off. Otherwise two boxes can use the same invoice numbers, and the tax agency refuses one restaurant’s invoices. Setup cannot check this for you: check what you typed before you choose **Provision this box**, because you cannot change it once the box is live.
+**Venues that share a tax ID.** On **Your venue**, switch on **Another venue uses this same tax ID** and enter up to 6 letters or digits in **Invoice numbers start with**, such as B2. Use different ones for each venue; only one of them can leave the switch off. Otherwise two boxes can use the same invoice numbers, and the tax agency refuses one venue’s invoices. Setup cannot check this for you: check what you typed before you choose **Provision this box**, because you cannot change it once the box is live.
 
-**Restaurants with the same letters, or with none.** Set them up one at a time. Do not set up a box while another of their boxes is being set up or restored, is going live, is taking over from its main box or is [recovering from an invoice identity conflict](box-status.md#invoice-conflict). Open the setup page only when that box has finished. If the page was already open by then, reload it and fill it in again, or wait three minutes after the other box finishes before you choose **Provision this box**.
+**Venues with the same letters, or with none.** Set them up one at a time. Do not set up a box while another of their boxes is being set up or restored, is going live, is taking over from its main box or is [recovering from an invoice identity conflict](box-status.md#invoice-conflict). Open the setup page only when that box has finished. If the page was already open by then, reload it and fill it in again, or wait three minutes after the other box finishes before you choose **Provision this box**.
 
 Connect the new box to the venue’s network and switch it on. While the Preparation box is on, `waitron.local` may open that one, so use the address with numbers that the new box’s screen shows, such as `http://192.168.1.21/setup/trust`. A box you have reset still opens at `waitron.local`.
 
@@ -114,7 +114,7 @@ On the new box, open **System → Cloud services**, choose **Connect to Cloud**,
 
 Back on the box, choose **Check connection**. Check the business, then choose **Connect this venue**. After a few minutes, scan a printed QR code with a phone to see that the menu opens. The box may go on saying for a short while that the public address is not ready.
 
-About a minute later, if the Preparation box is on and has internet, its **Cloud services** page says **This restaurant now sells on another box.** Its tills show [the same notice](till-notices.md#notices).
+About a minute later, if the Preparation box is on and has internet, its **Cloud services** page says **This venue now sells on another box.** Its tills show [the same notice](till-notices.md#notices).
 
 ## Switch off the Preparation box {#switch-off}
 
@@ -134,4 +134,4 @@ Work through this list in the new box’s dashboard.
 - **Cards:** [set up your card provider](modules.md#set-up) and add your card readers.
 - **Bank account:** if you chose **New tax ID** and close bills as a deferred payment, [enter the business’s bank account](table-service.md#business-details).
 - **Time:** if the till says payments are waiting for the box’s time, [confirm it](box-status.md#clock-waiting).
-- **Backups:** open **Backups** and check that [backups are on](backups.md#archives). A backup from the Preparation box restores a Preparation box, not your real restaurant.
+- **Backups:** open **Backups** and check that [backups are on](backups.md#archives). A backup from the Preparation box restores a Preparation box, not your real venue.

@@ -243,7 +243,7 @@ personales, y que lo ponga a disposición de la AEPD cuando esta lo solicite. Un
 electrónico cuenta como escrito. Las organizaciones que emplean a menos de 250 personas están
 exentas, pero no cuando su tratamiento puede entrañar un riesgo para los derechos de las personas,
 no es ocasional o incluye categorías especiales de datos, como los datos relativos a la salud. Un
-restaurante usa a diario los datos de su personal y de sus clientes con factura, lo que difícilmente
+negocio usa a diario los datos de su personal y de sus clientes con factura, lo que difícilmente
 es ocasional, y la ley enumera los tres casos como alternativas, así que basta uno de ellos para que
 la exención no se aplique. Las notas de alergias también pueden ser datos relativos a la salud. Pide
 a tu asesor que confirme que necesitas un registro, y si tus notas de alergias son datos relativos a

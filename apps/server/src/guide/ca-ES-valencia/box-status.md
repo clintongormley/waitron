@@ -144,7 +144,7 @@ la pàgina t’avisa que hi pot faltar algun problema.
 ## Horari nocturn de les actualitzacions {#automatic-upgrades}
 
 A **Sistema → Estat del servidor → Actualitzacions**, **Actualitzacions automàtiques** indica si estan activades i en quin horari. Tria **Canvia**. Introduïx l’hora
-d’inici i la de finalització en l’hora local del restaurant. Deixa almenys 60 minuts entre
+d’inici i la de finalització en l’hora del local. Deixa almenys 60 minuts entre
 les dos hores. Pots acabar després de mitjanit.
 
 **Permet la instal·lació automàtica** està activat per defecte. Mentres ho estiga, el servidor
@@ -159,8 +159,8 @@ Si hi ha un servidor de reserva, este instal·la primer la versió nova. El prin
 la instal·la a la nit, quan el de reserva ja la té. Si un dels dos servidors mostra la
 pàgina de recuperació, la versió reparada no s’instal·la sola. Si el servidor de reserva falla en els pocs
 minuts en què el principal canvia de versió, pot ser que al matí el principal encara l’espere i no
-venga. Al cap de deu minuts, el servidor principal envia un correu als responsables i administradors, si el restaurant té el seu propi servidor de correu.
-Si és un restaurant real connectat a Waitron Cloud, Cloud també envia un correu al propietari del
+venga. Al cap de deu minuts, el servidor principal envia un correu als responsables i administradors, si el local té el seu propi servidor de correu.
+Si és un local real connectat a Waitron Cloud, Cloud també envia un correu al propietari del
 compte de Cloud quan han passat almenys dues hores des de l’últim contacte amb el servidor.
 El servidor principal torna a vendre a soles quan el de reserva respon que no ha pres el relleu. Si el de reserva està apagat, la
 pàgina del principal permet a un administrador triar

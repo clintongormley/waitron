@@ -258,7 +258,7 @@ it("keeps the window and what was typed after Back during a Save, and reads only
   expect(m.read).toHaveBeenCalledTimes(1);
   expect(button(m)).not.toBeNull();
   taxWindow(m)!.dispatchEvent(new CustomEvent("wt-close", { bubbles: true, composed: true }));
-  await vi.waitFor(() => expect(said(m)).toContain("This restaurant has another box."));
+  await vi.waitFor(() => expect(said(m)).toContain("This venue has another box."));
   expect(row(m)).toBeNull();
   expect(m.read).toHaveBeenCalledTimes(2);
 });
@@ -297,7 +297,7 @@ it.each<[string, Read, object[], string, string | undefined]>([
     async () => ({ refusal: refused("another_box") }),
     [],
     "Go live",
-    "This restaurant has another box.",
+    "This venue has another box.",
   ],
   [
     "a right that is gone",
@@ -383,5 +383,5 @@ it("keeps the press's own refusal while the window is open", async () => {
   button(m).click();
   await vi.waitFor(() => expect(m.find(".form-message")).not.toBeNull());
   await open(m, change);
-  expect(m.find(".form-message").textContent).toContain("This restaurant has another box.");
+  expect(m.find(".form-message").textContent).toContain("This venue has another box.");
 });

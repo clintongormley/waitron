@@ -3,7 +3,7 @@ export const ACCOUNT_EMAIL_WORDS = {
     loginSubject: "Your Waitron login code",
     loginEntry: (dashboard: string) => `Enter it only at ${dashboard}.`,
     loginWarning:
-      "If you were not logging in, somebody else used your password. Without this code, they cannot log in from outside the restaurant. Change your password in Account settings.",
+      "If you were not logging in, somebody else used your password. Without this code, they cannot log in from outside the venue. Change your password in Account settings.",
     invitationSubject: "Set up your Waitron account",
     resetSubject: "Reset your Waitron password",
     pinRecoverySubject: "Reset your Waitron PIN",
@@ -26,7 +26,7 @@ export const ACCOUNT_EMAIL_WORDS = {
     loginSubject: "O teu código para iniciar sesión en Waitron",
     loginEntry: (dashboard: string) => `Introdúceo só en ${dashboard}.`,
     loginWarning:
-      "Se non estabas iniciando sesión, outra persoa usou o teu contrasinal. Sen este código, non pode entrar desde fóra do restaurante. Cambia o contrasinal en Configuración da conta.",
+      "Se non estabas iniciando sesión, outra persoa usou o teu contrasinal. Sen este código, non pode entrar desde fóra do local. Cambia o contrasinal en Configuración da conta.",
     invitationSubject: "Configura a túa conta de Waitron",
     resetSubject: "Restablece o teu contrasinal de Waitron",
     pinRecoverySubject: "Restablece o teu PIN de Waitron",
@@ -50,7 +50,7 @@ export const ACCOUNT_EMAIL_WORDS = {
     loginSubject: "Tu código para iniciar sesión en Waitron",
     loginEntry: (dashboard: string) => `Introdúcelo solo en ${dashboard}.`,
     loginWarning:
-      "Si no estabas iniciando sesión, otra persona ha usado tu contraseña. Sin este código, no puede entrar desde fuera del restaurante. Cambia tu contraseña en Configuración de la cuenta.",
+      "Si no estabas iniciando sesión, otra persona ha usado tu contraseña. Sin este código, no puede entrar desde fuera del local. Cambia tu contraseña en Configuración de la cuenta.",
     invitationSubject: "Configura tu cuenta de Waitron",
     resetSubject: "Restablece tu contraseña de Waitron",
     pinRecoverySubject: "Restablece tu PIN de Waitron",
@@ -74,7 +74,7 @@ export const ACCOUNT_EMAIL_WORDS = {
     loginSubject: "El teu codi per iniciar sessió a Waitron",
     loginEntry: (dashboard: string) => `Introdueix-lo només a ${dashboard}.`,
     loginWarning:
-      "Si no estaves iniciant sessió, algú altre ha fet servir la teva contrasenya. Sense aquest codi, no pot entrar des de fora del restaurant. Canvia la contrasenya a Configuració del compte.",
+      "Si no estaves iniciant sessió, algú altre ha fet servir la teva contrasenya. Sense aquest codi, no pot entrar des de fora del local. Canvia la contrasenya a Configuració del compte.",
     invitationSubject: "Configura el teu compte de Waitron",
     resetSubject: "Restableix la teva contrasenya de Waitron",
     pinRecoverySubject: "Restableix el teu PIN de Waitron",
@@ -98,7 +98,7 @@ export const ACCOUNT_EMAIL_WORDS = {
     loginSubject: "El teu codi per a iniciar sessió a Waitron",
     loginEntry: (dashboard: string) => `Introduïx-lo només a ${dashboard}.`,
     loginWarning:
-      "Si no estaves iniciant sessió, algú altre ha usat la teua contrasenya. Sense este codi, no pot entrar des de fora del restaurant. Canvia la contrasenya a Configuració del compte.",
+      "Si no estaves iniciant sessió, algú altre ha usat la teua contrasenya. Sense este codi, no pot entrar des de fora del local. Canvia la contrasenya a Configuració del compte.",
     resetSubject: "Restablix la teua contrasenya de Waitron",
     pinRecoverySubject: "Restablix el teu PIN de Waitron",
     pinRecoveryEntry: "Fes servir estos sis dígits a «Has oblidat el PIN?» a la caixa.",
