@@ -312,7 +312,6 @@ export async function readPrinterRoles(
 }
 
 export type DevicePrinterChoiceInput = SelectDevicePrinterInput & {
-  /** The profile the choice is checked against, which may not yet be the device's. */
   profileId: string;
 };
 

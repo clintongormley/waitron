@@ -56,7 +56,6 @@ export {
 } from "./device-printers.js";
 export {
   PRINTER_ROLE_COLUMNS,
-  checkDevicePrinterChoice,
   chosenPrinterOf,
   clearDeletedPagePrinter,
   clearDeletedPrinter,
@@ -72,8 +71,6 @@ export {
   settleProfilePrinterDevices,
 } from "./device-equipment.js";
 export type {
-  DevicePrinterChoiceCheck,
-  DevicePrinterChoiceInput,
   ListedPrinter,
   PrinterEquipment,
   PrinterInfo,

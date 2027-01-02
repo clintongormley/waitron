@@ -229,7 +229,7 @@ describe("boot's full-disk stop wiring", () => {
     }
   });
 
-  it("hands the stop to the kitchen screens', the schedule's and the Dashboard's Orders routes", async () => {
+  it("hands the stop to devices, schedules and Dashboard Orders and admits device reader changes", async () => {
     beforeServerStarts();
     const scratch = await mkdtemp(join(tmpdir(), "waitron-boot-disk-full-wiring-"));
     let server: StartedServer | undefined;
@@ -239,7 +239,9 @@ describe("boot's full-disk stop wiring", () => {
       expect(seen.created).toHaveLength(1);
       const { state } = seen.created[0]!;
       expect(seen.deviceDeps).toHaveLength(1);
-      expect((seen.deviceDeps[0] as { disk?: DiskFullState }).disk).toBe(state);
+      const deviceDeps = seen.deviceDeps[0] as DeviceApiDeps;
+      expect(deviceDeps.disk).toBe(state);
+      expect(deviceDeps.admission?.snapshot().state).toBe("ready");
       expect(seen.scheduleDeps).toHaveLength(1);
       expect((seen.scheduleDeps[0] as { disk?: DiskFullState }).disk).toBe(state);
       expect(seen.orderDeps).toHaveLength(1);

@@ -85,7 +85,6 @@ export type { HeldAlertSink } from "./held-alert.js";
 export {
   appendReaderToProfiles,
   clearUnlistedReaderChoice,
-  readerChoiceClearedOnProfile,
   readProfileReaderList,
   readReaderEquipment,
   readReaderRole,
