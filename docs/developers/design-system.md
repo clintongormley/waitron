@@ -451,7 +451,8 @@ The exceptions:
   each problem link as tall as its words" in `apps/dashboard/src/screens/menus-screen.test.ts`.
 - A link inside a sentence or a line of details, such as an invoice number in Order details, is as
   tall as its text and can be shorter than `--wt-tap-min`, under criterion 2.5.8's exception for a
-  target in a sentence. It uses `--wt-color-primary-text` and the focus outline from `baseStyles`.
+  target in a sentence. Use the focus outline from `baseStyles` and `--wt-color-primary-text`,
+  except in Rota warnings where links keep the warning’s colour.
   [WCAG 2.2 criterion 2.5.8](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html#success-criterion-sc)
 - `wt-button size="sm"` is only `--wt-space-6` tall (its `min-width` stays `--wt-tap-min`);
   `size="lg"` is at least 1.4 × `--wt-tap-min` tall, and `shape="round"` exactly `--wt-tap-min`

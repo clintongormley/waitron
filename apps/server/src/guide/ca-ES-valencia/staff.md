@@ -475,6 +475,8 @@ En aprovar una absència, també es retiren els canvis oberts dels torns que es 
 
 Selecciona les xifres de regles incomplertes i preferències sense respectar per a vore què has de revisar de cada persona. Si l’avís és sobre les hores o el descans, fixa’t d’on ve el límit. Hi voràs el contracte de la persona, el nom del seu perfil de regles o **Regla personalitzada**.
 
+En una setmana en esborrany, selecciona un avís subratllat per a obrir el torn o vore les hores de la setmana d’eixa persona. Si l’avís inclou diverses dates, selecciona la que vulgues revisar.
+
 Al mòbil, un punt roig indica que eixe dia s’incomplix una regla. Selecciona les xifres que apareixen damunt dels torns per a revisar tota la setmana.
 
 Si algú acaba diumenge a les 23:00 i comença dilluns a les 09:00, descansa 10 hores. Si el seu perfil n’exigix 12, revisa les dos setmanes abans de moure un torn.

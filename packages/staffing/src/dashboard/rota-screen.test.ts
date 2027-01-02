@@ -13,7 +13,7 @@ import { applyTokens, NavigationGuard } from "@waitron/ui";
 import { render } from "lit";
 import { cleanup, host, mount as mountHost } from "@waitron/ui/src/test-helpers.js";
 import { staffingMonth } from "../testing/staffing-month-fixture.js";
-import { rotaWeek, workRules } from "../testing/rota-fixture.js";
+import { barProfile, rotaWeek, workRules } from "../testing/rota-fixture.js";
 import { seasonStaffing } from "../testing/season-staffing-fixture.js";
 import { specialDayStaffing } from "../testing/special-day-staffing-fixture.js";
 import { dashboardPermissions } from "../../test/dashboard-permissions.js";
@@ -40,6 +40,7 @@ async function mount(
   yearData?: { hasContracts: boolean; required: number; contracted: number; partial?: boolean },
   initialTime = now,
   liveData?: LiveData,
+  warnings?: Partial<import("./client.js").RotaWarnings>,
 ) {
   setLocale(locale);
   history.replaceState(null, "", path);
@@ -126,7 +127,7 @@ async function mount(
       };
     }
     if (url.pathname.endsWith("/roster/breaches"))
-      return { breaches: [], rules: workRules(undefined, {}) };
+      return { breaches: [], rules: workRules(undefined, {}), ...warnings };
     throw new Error(`Unexpected Rota read ${pathname}`);
   });
   const handle = STAFFING_DASHBOARD.moreScreens!.find(({ screen }) => screen.id === "rota")!.create(
@@ -1722,3 +1723,93 @@ it("keeps each person's booked and carried holidays in past years on desktop and
   for (const value of values) expect(text).toContain(value);
   expect(screen.scrollWidth).toBeLessThanOrEqual(390);
 });
+
+it.each([false, true])(
+  "Sunday's rest warning opens Monday on a phone (published %s)",
+  async (published) => {
+    const size = [innerWidth, innerHeight] as const;
+    await page.viewport(390, 844);
+    onTestFinished(() => page.viewport(...size));
+    const monday = "2026-12-07";
+    const next = rotaWeek(monday);
+    const shift = next.shifts[0]!;
+    Object.assign(shift, {
+      shiftId: "next",
+      businessDay: monday,
+      startsAt: monday + "T08:00:00Z",
+      endsAt: monday + "T16:00:00Z",
+    });
+    if (published) next.version = { id: "pub", status: "published", changedSincePublished: false };
+    const start = shiftWeek + "station%3Akitchen/by/role";
+    const { screen } = await mount(
+      start,
+      managers,
+      (date) => (date === monday ? next : rotaWeek(date)),
+      "en",
+      undefined,
+      undefined,
+      now,
+      undefined,
+      {
+        around: [shift],
+        breaches: [
+          {
+            kind: "rest_too_short",
+            personId: "ana",
+            shiftId: "next",
+            previousShiftId: "filled",
+            businessDay: monday,
+            startsAt: shift.startsAt,
+            startsOffsetMinutes: 60,
+            restMinutes: 540,
+            requiredMinutes: 720,
+            source: barProfile,
+          },
+        ],
+      },
+    );
+    const root = () => week(screen)!.shadowRoot!;
+    await expect.poll(() => root().querySelector(".labour")).toBeTruthy();
+    root().querySelector<HTMLElement>(".labour")!.click();
+    await week(screen)!.updateComplete;
+    const link = root().querySelector<HTMLAnchorElement>(".person-warnings a");
+    expect(link).toBeTruthy();
+    expect(link!.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    expect(link!.pathname).toBe(start.replace("2026-11-30", monday) + "/shift/next");
+    for (const key of ["ctrlKey", "metaKey"]) {
+      const event = new MouseEvent("click", { [key]: true, cancelable: true });
+      link!.addEventListener(
+        "click",
+        (e) => {
+          expect(e.defaultPrevented).toBe(false);
+          e.preventDefault();
+        },
+        { once: true },
+      );
+      link!.dispatchEvent(event);
+      expect(root().querySelector("[data-test=warnings]")).toHaveProperty("open", true);
+    }
+    link!.focus();
+    await userEvent.keyboard("{Enter}");
+    if (published) {
+      await expect
+        .poll(() => screen.shadowRoot!.querySelector("wt-banner")?.message)
+        .toBe("This week is already published.");
+      expect(editor(screen)?.open).toBeFalsy();
+      await expect.poll(() => location.pathname).toBe(start);
+      expect(screen.shadowRoot!.querySelector("wt-banner")?.message).toBe(
+        "This week is already published.",
+      );
+    } else {
+      await expect.poll(() => editor(screen)?.shiftId).toBe("next");
+      expect(week(screen)).toHaveProperty("day", monday);
+      const dialog = editor(screen)!.shadowRoot!;
+      expect.soft(dialog.querySelector("wt-modal")!.heading).toBe("Edit shift, Mon 7 Dec");
+      await expect.poll(() => dialog.querySelector("small.danger")?.textContent).toContain("9 h");
+      expect(root().querySelectorAll("rota-shift-dialog")).toHaveLength(1);
+      history.back();
+      await expect.poll(() => location.pathname).toBe(start);
+    }
+    expect(root().querySelector("[data-test=warnings]")).toHaveProperty("open", false);
+  },
+);

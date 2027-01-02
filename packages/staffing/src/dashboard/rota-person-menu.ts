@@ -28,23 +28,41 @@ type Person = RotaWeek["people"][number];
 
 type Grid = RotaByPerson | RotaDay;
 
-export async function openPersonWeek(grid: Grid, person: Person, anchor: HTMLElement) {
+export async function openPersonWeek(
+  grid: Pick<Grid, "weeklyPerson" | "updateComplete" | "shadowRoot">,
+  person: Person,
+  anchor: HTMLElement,
+) {
   grid.weeklyPerson = person.personId;
   await grid.updateComplete;
-  grid.shadowRoot?.querySelector("rota-popup")?.show(anchor);
+  grid.shadowRoot
+    ?.querySelector<HTMLElementTagNameMap["rota-popup"]>("rota-popup:not([data-picker])")
+    ?.show(anchor);
 }
 
-export function personPopup(grid: Grid) {
+export function personPopup(
+  grid: Pick<
+    Grid,
+    | "week"
+    | "rules"
+    | "today"
+    | "timeOff"
+    | "breaches"
+    | "canManage"
+    | "canSeePay"
+    | "peopleCosts"
+    | "costFailed"
+    | "weeklyPerson"
+  >,
+  close = () => {
+    grid.weeklyPerson = undefined;
+  },
+) {
   if (!grid.canManage) return nothing;
   const person = grid.week.people.find((p) => p.personId === grid.weeklyPerson);
   const contract =
     person && grid.rules && weekContract(grid.rules, person.personId, grid.week.week);
-  return html`<rota-popup
-    .heading=${person?.name ?? ""}
-    @rota-popup-close=${() => {
-      grid.weeklyPerson = undefined;
-    }}
-  >
+  return html`<rota-popup .heading=${person?.name ?? ""} @rota-popup-close=${close}>
     ${
       person
         ? html`<strong>${person.name}</strong>

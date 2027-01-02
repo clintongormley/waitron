@@ -99,11 +99,20 @@ it("counts the whole week for people shown in the selected area, including clash
   expect(host.textContent).toContain("Restaurant");
   expect(host.textContent).not.toContain("Ibra");
   expect(host.querySelectorAll("li")).toHaveLength(1);
-  const everyone = warningList(week, []);
+  const everyone = warningList(week, [], undefined, {
+    around: [],
+    by: "role",
+    shift: () => {},
+    hours: () => {},
+  });
   expect(everyone.count).toBe(2);
   render(everyone.list, host);
   expect(host.textContent).toContain("Ibra");
   expect(host.querySelectorAll("li")).toHaveLength(2);
+  expect([...host.querySelectorAll("a")].map((a) => a.pathname.split("/").at(-1))).toEqual([
+    "filled",
+    "third",
+  ]);
 });
 
 it("dates split shifts in the list even when the person can no longer be assigned", () => {
@@ -185,11 +194,37 @@ it("dates a repeated rule and wish once each in the list and at publication", ()
     { ...limit, id: "wish", kind: "prefers_not", weekdays: [2, 3] },
   ];
   const breaches = validateRoster(week.shifts, { data, weeks: [week.week], clock: data.clock });
-  const warnings = warningList(week, breaches);
+
+  const later = {
+    ...week.shifts[0]!,
+    shiftId: "late",
+    startsAt: "2026-12-01T18:00:00Z",
+    endsAt: "2026-12-01T20:00:00Z",
+  };
+  week.shifts.push(later);
+  const sameDay = breaches.filter((b) => b.kind === "limit" && b.shiftId === "filled");
+  breaches.unshift(...sameDay.map((b) => ({ ...b, shiftId: later.shiftId })));
+  const opened: string[] = [];
+  const actions = {
+    around: [],
+    by: "role" as const,
+    shift: (id: string) => opened.push(id),
+    hours: () => {},
+  };
+  const warnings = warningList(week, breaches, undefined, actions);
   expect(warnings.count).toBe(2);
   for (const list of [warnings.list, publishIssues(week, breaches)]) {
     const host = document.createElement("div");
     render(list, host);
+    const links = host.querySelectorAll("a");
+    expect(links).toHaveLength(list === warnings.list ? 5 : 0);
+    if (list === warnings.list) {
+      expect(links[0]!.pathname).toContain("/shift/filled");
+      expect(links[3]!.pathname).toContain("/shift/filled");
+      expect(links[1]!.pathname).toContain("/shift/2026-12-02");
+      links[1]!.click();
+      expect(opened).toEqual(["2026-12-02"]);
+    }
     expect([...host.querySelectorAll(".person-warnings li")].map((li) => li.textContent)).toEqual([
       "Cannot work Tuesday to Thursday · Tue\u00a01, Wed\u00a02 and Thu\u00a03\u00a0Dec",
       "Prefers not to work on Tuesdays and Wednesdays · Tue\u00a01 and Wed\u00a02\u00a0Dec",
@@ -216,4 +251,63 @@ it("marks and names the first day over the weekly limit after unpaid breaks", ()
   render(list, host);
   expect(brokenDays).toEqual(new Set(["2026-12-02"]));
   expect(host.querySelector("li")!.textContent).toContain("Wed 2 Dec");
+});
+
+it("opens a displayed shift in its card’s week even when its business day is Sunday before", () => {
+  const week = rotaWeek();
+  week.shifts[0]!.businessDay = "2026-11-29";
+  week.absences.push(booked("ana", "2026-11-29"));
+  const host = document.createElement("div");
+  const opened: string[] = [];
+  const warnings = warningList(week, [], undefined, {
+    around: [],
+    by: "role",
+    shift: (_, monday) => opened.push(monday),
+    hours: () => {},
+  });
+  render(warnings.list, host);
+  const link = host.querySelector("a")!;
+  link.click();
+  expect(opened).toEqual([week.week]);
+  expect(link.pathname).toContain(`/week/${week.week}/`);
+});
+
+it("links daily hours to the first shift of the day and leaves monthly hours plain", () => {
+  const week = rotaWeek();
+  week.shifts.unshift({
+    ...week.shifts[0]!,
+    shiftId: "later",
+    startsAt: "2026-12-01T18:00:00Z",
+    endsAt: "2026-12-01T20:00:00Z",
+  });
+  const host = document.createElement("div");
+  render(
+    warningList(
+      week,
+      [
+        {
+          kind: "full_time_month",
+          personId: "ana",
+          weekStart: week.week,
+          month: "2026-12",
+          minutes: 9600,
+          fullTimeMinutes: 9600,
+        },
+        {
+          kind: "exceeds_daily_max",
+          personId: "ana",
+          businessDay: "2026-12-01",
+          plannedMinutes: 600,
+          maxMinutes: 540,
+          source: barProfile,
+        },
+      ],
+      undefined,
+      { around: [], by: "role", shift: () => {}, hours: () => {} },
+    ).list,
+    host,
+  );
+  expect(host.querySelectorAll("li")).toHaveLength(2);
+  expect.soft(host.querySelector("button")).toBeNull();
+  expect(host.querySelector("a")?.pathname).toContain("/shift/filled");
 });

@@ -3169,3 +3169,117 @@ describe("time off on the rota", () => {
     );
   });
 });
+
+it.each(["role", "person"])("opens Ana's hours from the %s warning list", async (by) => {
+  const { api, request } = withWarnings(undefined, workRules(), [
+    {
+      kind: "exceeds_weekly_max",
+      personId: "ana",
+      weekStart: "2026-11-30",
+      plannedMinutes: 480,
+      maxMinutes: 300,
+      source: { kind: "contract" },
+    },
+  ]);
+  const original = request.getMockImplementation()!;
+  const cost = { totalCents: 10000, lines: [], leftOut: [] };
+  request.mockImplementation(async (...args) =>
+    args[0].includes("/roster/cost")
+      ? ({ week: cost, people: { ana: cost }, days: {} } as never)
+      : original(...args),
+  );
+  const el = await mount(api);
+  Object.assign(el, { layout: by, canSeePay: by === "person" });
+  await el.updateComplete;
+  q<HTMLElement>(el, ".labour")!.click();
+  await el.updateComplete;
+  const hours = q<HTMLElement>(el, ".person-warnings button");
+  expect.soft(hours!.getAttribute("aria-haspopup")).toBe("dialog");
+  expect.soft(getComputedStyle(hours!).textDecorationStyle).toBe("dotted");
+  expect(hours).toBeTruthy();
+  expect(hours!.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+  const closed = new Promise<boolean>((resolve) => {
+    q(el, "[data-test=warnings]")!.addEventListener(
+      "wt-close",
+      () => {
+        resolve(!q(el, "rota-popup rota-cost"));
+      },
+      { once: true },
+    );
+  });
+  hours!.click();
+  expect(await closed).toBe(true);
+  await expect.poll(() => q(el, "rota-cost")?.closest("rota-popup")?.shown).toBe(true);
+  const detail = q(el, "rota-popup rota-cost")!;
+  expect(detail).toHaveProperty("person.personId", "ana");
+  expect(detail).toHaveProperty("cost", by === "person" ? cost : undefined);
+  detail.closest("rota-popup")!.hide();
+  if (by === "role") {
+    area(el).shadowRoot!.querySelector<HTMLElement>("[data-slot=empty]")!.click();
+    await expect.poll(() => q(el, "slot-picker")?.closest("rota-popup")?.shown).toBe(true);
+    q<LitElement>(el, "slot-picker")!
+      .shadowRoot!.querySelector<HTMLElement>("[data-person=marc]")!
+      .click();
+    await expect.poll(() => q(el, "slot-picker")).toBeNull();
+  }
+});
+
+it("leaves missing shifts, former staff hours and published weeks as text", async () => {
+  for (const mode of ["missing", "published", "read-only"]) {
+    const { api } = withWarnings(
+      async (w) => {
+        const read = rotaWeek(w);
+        if (mode === "published")
+          read.version = { id: "pub", status: "published", changedSincePublished: false };
+        else if (mode === "missing") {
+          read.people = read.people.filter((p) => p.personId !== "ana");
+          read.shifts = [];
+        }
+        return read;
+      },
+      workRules(),
+      [
+        rest,
+        {
+          kind: "exceeds_daily_max",
+          personId: "ana",
+          businessDay: "2026-12-01",
+          plannedMinutes: 600,
+          maxMinutes: 540,
+          source: barProfile,
+        },
+      ],
+    );
+    const el = await mount(api, "1280px", { area: "everyone" }, "rota-by-person");
+    el.canWrite = mode !== "read-only";
+    await el.updateComplete;
+    q<HTMLElement>(el, ".labour")!.click();
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelectorAll(".person-warnings li")).toHaveLength(2);
+    expect(q(el, ".person-warnings :is(a,button)")).toBeNull();
+    el.remove();
+  }
+});
+
+it("keeps a days-off rule plain beside the shift that breaks a rest rule", async () => {
+  const el = await mount(
+    withWarnings(undefined, workRules(), [
+      rest,
+      {
+        kind: "days_off",
+        personId: "ana",
+        weekStart: "2026-11-30",
+        pattern: "two_days",
+        source: barProfile,
+      },
+    ]).api,
+  );
+  q<HTMLElement>(el, ".labour")!.click();
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelectorAll(".person-warnings li")).toHaveLength(2);
+  expect(q(el, ".person-warnings a")).toBeTruthy();
+  expect(q(el, ".person-warnings button")).toBeNull();
+  const rows = el.shadowRoot!.querySelectorAll(".person-warnings li");
+  expect(rows[0]!.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+  expect(getComputedStyle(rows[1]!).marginTop).toBe("0px");
+});
