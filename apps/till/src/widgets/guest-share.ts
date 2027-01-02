@@ -247,23 +247,21 @@ export const guestShareStyles = css`
 export function guestShareHeading(
   labels: GuestBillLabels,
   view: Pick<GuestBillView, "venueName" | "table" | "total">,
-  share: GuestShare | null,
+  share: GuestShare,
   language: string,
 ): TemplateResult {
   // While the bill's total is unknown, its part of the line is left out.
-  const parts = (share === null ? labels.table : share.items ? labels.itemsLine : labels.shareLine)
+  const parts = (share.items ? labels.itemsLine : labels.shareLine)
     .split(" · ")
     .filter((part) => view.total !== null || !part.includes("{amount}"));
   const words = {
     table: view.table,
-    guest: String(share?.guest),
-    guests: String(share?.guests),
+    guest: String(share.guest),
+    guests: String(share.guests),
     amount: view.total === null ? "" : formatMoney(view.total, language),
   };
   return html`<p class="venue" data-guest-venue>${view.venueName}</p>
-    <h2 id="guest-bill-heading" class="share-heading" tabindex="-1">
-      ${share === null ? labels.tipHeading : labels.shareHeading}
-    </h2>
+    <h2 id="guest-bill-heading" class="share-heading" tabindex="-1">${labels.shareHeading}</h2>
     <p class="when" data-guest-when>
       <span
         >${dotParts(
@@ -294,9 +292,11 @@ export function guestShareBody(
         }</wt-amount-block
       >
     </div>
-    <div class="share-tips">
-      <p class="share-tip" data-guest-share-tip>${labels.leaveTip}</p>
-      ${tips}
-    </div>
+    <div class="share-tips">${guestTipTiles(labels, tips)}</div>
   </div>`;
+}
+
+export function guestTipTiles(labels: GuestBillLabels, tips: TemplateResult): TemplateResult {
+  return html`<p class="share-tip" data-guest-share-tip>${labels.leaveTip}</p>
+    ${tips}`;
 }

@@ -818,11 +818,11 @@ controls use [the same edge fades](../../packages/ui/src/edge-fade.ts).
 Use a full-screen `wt-dialog` for Pay, Cash and invoice details. Keep the order column’s
 left edge on wide tills and let the dialog reach the bottom of the window above the keyboard.
 
-The guest's **Your bill** tip step and **Your share** both use `guestShareBody` and
-`guestShareHeading` from `apps/till/src/widgets/guest-share.ts`. Pass the share only when the
-amount belongs to a guest's part. Both steps use `PanelKeysFit` to fit their tiles above the foot.
-Each rate shows its amount below the percentage. In the crowded upright layout, place them on
-one line so every choice stays above the foot. Percentages hand the tip back immediately.
+Use `guestShareBody` and `guestShareHeading` from `apps/till/src/widgets/guest-share.ts`
+for **Your share**. Both the share and the whole bill use `guestTipTiles` for the question
+and choices. On the whole bill, keep the dishes and Total visible when the guest reveals
+the rates. In landscape, put Total above the choices beside the scrolling dishes.
+Use `PanelKeysFit` to fit the tiles above the foot. Percentages hand the tip back immediately.
 The tile for the tip a share opens with stays marked as pressed.
 **Other amount** opens the keypad, where **Done** hands back the typed tip.
 

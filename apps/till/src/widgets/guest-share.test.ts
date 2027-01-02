@@ -510,7 +510,7 @@ describe("the next guest's share in the same window", () => {
     el.share = null;
     await el.updateComplete;
     await press(el, "[data-guest-leave-tip]");
-    expect(text(el, "h2")).toBe("Your bill");
+    expect(text(el, "h2")).toBe("Here is your bill");
     await press(el, '[data-guest-tip="15"]');
     el.share = first;
     await el.updateComplete;

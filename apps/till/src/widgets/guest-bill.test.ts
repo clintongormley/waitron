@@ -651,13 +651,13 @@ describe("till-guest-bill's tip", () => {
     expect(foot(el)).toEqual([{ text: "Done", variant: "primary", disabled: false }]);
   });
 
-  it("shows the bill in the share layout with the venue's rates and only No tip", async () => {
+  it("keeps the dishes and total on the bill with the venue's rates and only No tip", async () => {
     const el = await mount(view(), true);
     el.tipRates = ["7", "12.5"];
     await press(el, "[data-guest-leave-tip]");
-    expect(text(el, "h2")).toBe("Your bill");
-    expect(text(el, "[data-guest-when]")).toBe("4");
-    expect(text(el, "wt-amount-block")).toBe("€39.15");
+    expect(text(el, "h2")).toBe("Here is your bill");
+    expect(text(el, "[data-guest-when]")).toMatch(/^4 · /);
+    expect(cells(el, "[data-guest-total]")).toBe("Total €39.15");
     expect(tiles(el)).toEqual([
       { label: "7%", hint: "€2.74", pressed: null },
       { label: "12.5%", hint: "€4.89", pressed: null },
@@ -690,7 +690,7 @@ describe("till-guest-bill's tip", () => {
     const el = await mount(view({ total: null }), true);
     const { tips } = heard(el);
     await press(el, "[data-guest-leave-tip]");
-    expect(root(el).querySelector("wt-amount-block wt-placeholder")).not.toBeNull();
+    expect(root(el).querySelector("[data-guest-total] wt-placeholder")).not.toBeNull();
     expect(tiles(el).map(({ hint }) => hint)).toEqual(["", "", ""]);
     const choice = (selector: string) =>
       root(el).querySelector(selector)!.shadowRoot!.querySelector("button")!;
@@ -732,7 +732,7 @@ describe("till-guest-bill's tip", () => {
     },
   );
 
-  it("keeps the tip page and focuses its heading when the bill shrinks to €0.03 on a rate", async () => {
+  it("keeps the choices open and focuses its heading when the bill shrinks to €0.03 on a rate", async () => {
     const el = await mount(view(), true);
     const { tips } = heard(el);
     await press(el, "[data-guest-leave-tip]");
@@ -740,7 +740,7 @@ describe("till-guest-bill's tip", () => {
     el.view = view({ total: "0.03" });
     await el.updateComplete;
 
-    expect(text(el, "h2")).toBe("Your bill");
+    expect(text(el, "h2")).toBe("Here is your bill");
     expect(tiles(el)).toEqual([]);
     expect(root(el).querySelector("[data-guest-custom]")).not.toBeNull();
     await expect.poll(() => root(el).activeElement?.id).toBe("guest-bill-heading");
@@ -789,7 +789,7 @@ describe("till-guest-bill's tip", () => {
     await el.updateComplete;
 
     await expect.poll(() => root(el).activeElement?.id).toBe("guest-bill-heading");
-    expect(text(el, "h2")).toBe("Your bill");
+    expect(text(el, "h2")).toBe("Here is your bill");
     await userEvent.keyboard("{Enter}");
     await el.updateComplete;
     expect(tiles(el).map(({ pressed }) => pressed)).toEqual([null, null]);
@@ -802,8 +802,10 @@ describe("till-guest-bill's tip", () => {
     const labels = guestBillLabelsFor("ca-ES");
     expect(foot(el).map(({ text }) => text)).toEqual([labels.leaveTip, labels.noTip]);
     await press(el, "[data-guest-leave-tip]");
-    expect(text(el, "h2")).toBe(labels.tipHeading);
-    expect(text(el, "wt-amount-block")).toBe(formatMoney("39.15", "ca-ES").replace(/\s+/g, " "));
+    expect(text(el, "h2")).toBe(labels.heading);
+    expect(text(el, "[data-guest-total] > :last-child")).toBe(
+      formatMoney("39.15", "ca-ES").replace(/\s+/g, " "),
+    );
     expect(formatPercent(10, "ca-ES")).not.toBe(formatPercent(10, "en-GB"));
     expect(tiles(el).map(({ label, hint }) => `${label} ${hint}`)).toEqual(
       [
@@ -822,13 +824,13 @@ describe("till-guest-bill's tip", () => {
     ).toBe("ca-ES");
   });
 
-  it("names its scrolling area by the tip's heading on step 2", async () => {
+  it("names its scrolling area by the bill heading with tips open", async () => {
     const el = await mount(view(), true);
     await press(el, "[data-guest-leave-tip]");
     const panel = root(el).querySelector<HTMLElement & { bodyLabel: string }>(
       "wt-full-screen-panel",
     )!;
-    expect(panel.bodyLabel).toBe("Your bill");
+    expect(panel.bodyLabel).toBe("Here is your bill");
   });
 
   it("goes back to the bill and forgets the choice when a tip can no longer be offered", async () => {
@@ -917,7 +919,7 @@ describe("till-guest-bill's tip", () => {
     expect(focused()?.localName).toBe("h2");
     blur();
     await press(el, "[data-guest-custom-back]");
-    await expect.poll(() => focused()?.textContent?.trim()).toBe(english.tipHeading);
+    await expect.poll(() => focused()?.textContent?.trim()).toBe(english.heading);
     expect(focused()?.localName).toBe("h2");
   });
 
@@ -926,7 +928,7 @@ describe("till-guest-bill's tip", () => {
     const focused = () => root(el).activeElement;
     for (const [part, title] of [
       ["data-guest-custom", english.customHeading],
-      ["data-guest-custom-back", english.tipHeading],
+      ["data-guest-custom-back", english.heading],
     ] as const) {
       root(el)
         .querySelector(`[${part}]`)!
@@ -1046,39 +1048,90 @@ describe("till-guest-bill at different screen sizes", () => {
   }
 
   it.each([
-    [390, 844],
+    [390, 844, 100],
+    [360, 640, 100],
+    [360, 640, 150],
+    [844, 390, 100],
+    [1024, 768, 100],
+  ])(
+    "pins the centred total over a scrolling long bill at %i × %i, text %i%%",
+    async (width, height, scale) => {
+      const el = await mountAt(
+        width,
+        height,
+        view({
+          lines: Array.from({ length: 24 }, (_, i) => ({
+            ...burger,
+            customerName: `Dish ${i}`,
+            id: String(i),
+            lineNo: i + 1,
+          })),
+          discounts: [],
+          total: "348.00",
+        }),
+        scale,
+      );
+      const total = root(el).querySelector("[data-guest-total]")!;
+      const strip = total.getBoundingClientRect();
+      expect(strip.bottom).toBeCloseTo(footBar(el).getBoundingClientRect().top, 0);
+      const amount = total.lastElementChild!.getBoundingClientRect();
+      expect(amount.top - strip.top).toBeCloseTo(strip.bottom - amount.bottom, 0);
+      const dishes = [...root(el).querySelectorAll("[data-guest-row]")];
+      const fractions = dishes.map((dish) => {
+        const box = dish.querySelector("[data-guest-name]")!.getBoundingClientRect();
+        return (strip.top - box.top) / box.height;
+      });
+      expect(fractions.some((fraction) => fraction >= 0.24 && fraction <= 0.76)).toBe(true);
+      body(el).scrollTop = body(el).scrollHeight;
+      expect(dishes.at(-1)!.getBoundingClientRect().bottom).toBeCloseTo(strip.top, 0);
+      expect(total.getBoundingClientRect().top).toBe(strip.top);
+
+      await toTipStep(el);
+      const rows = root(el).querySelectorAll("[data-guest-row]");
+      expect(rows).toHaveLength(24);
+      const pinned = root(el).querySelector("[data-guest-total]")!;
+      const tips = root(el).querySelector("[data-guest-tip]")!.getBoundingClientRect();
+      const box = pinned.getBoundingClientRect();
+      expect(box.top).toBeGreaterThanOrEqual(body(el).getBoundingClientRect().top);
+      expect(box.bottom).toBeLessThanOrEqual(tips.top);
+      const first = rows[0]!.getBoundingClientRect();
+      if (width > height) expect(first.right).toBeLessThanOrEqual(box.left);
+      else expect(first.bottom).toBeLessThanOrEqual(box.top);
+      const scroll = root(el).querySelector<HTMLElement>(".dishes")!;
+      scroll.scrollTop = scroll.scrollHeight;
+      expect(pinned.getBoundingClientRect().top).toBe(box.top);
+      expect(rows[23]!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        width > height ? footBar(el).getBoundingClientRect().top : Math.ceil(box.top),
+      );
+    },
+  );
+
+  it.each([
     [360, 640],
-    [844, 390],
+    [640, 360],
+    [390, 844],
     [1024, 768],
-  ])("pins the centred total over a scrolling long bill at %i × %i", async (width, height) => {
-    const el = await mountAt(
-      width,
-      height,
-      view({
-        lines: Array.from({ length: 24 }, (_, i) => ({
-          ...burger,
-          customerName: `Dish ${i}`,
-          id: String(i),
-          lineNo: i + 1,
-        })),
-        discounts: [],
-        total: "348.00",
-      }),
+  ])("pairs four rates above Other at %i × %i", async (width, height) => {
+    const el = await mountAt(width, height);
+    el.tipRates = ["5", "10", "15", "20"];
+    await toTipStep(el);
+    await measured();
+    const rates = [...root(el).querySelectorAll("[data-guest-tip]")].map((tile) =>
+      tile.getBoundingClientRect(),
     );
-    const total = root(el).querySelector("[data-guest-total]")!;
-    const strip = total.getBoundingClientRect();
-    expect(strip.bottom).toBeCloseTo(footBar(el).getBoundingClientRect().top, 0);
-    const amount = total.lastElementChild!.getBoundingClientRect();
-    expect(amount.top - strip.top).toBeCloseTo(strip.bottom - amount.bottom, 0);
-    const dishes = [...root(el).querySelectorAll("[data-guest-row]")];
-    const fractions = dishes.map((dish) => {
-      const box = dish.querySelector("[data-guest-name]")!.getBoundingClientRect();
-      return (strip.top - box.top) / box.height;
-    });
-    expect(fractions.some((fraction) => fraction >= 0.24 && fraction <= 0.76)).toBe(true);
-    body(el).scrollTop = body(el).scrollHeight;
-    expect(dishes.at(-1)!.getBoundingClientRect().bottom).toBeCloseTo(strip.top, 0);
-    expect(total.getBoundingClientRect().top).toBe(strip.top);
+    expect(rates.map((rect) => rect.top)).toEqual([
+      rates[0]!.top,
+      rates[0]!.top,
+      rates[2]!.top,
+      rates[2]!.top,
+    ]);
+    expect(rates[2]!.top).toBeGreaterThanOrEqual(rates[0]!.bottom);
+    const other = root(el).querySelector("[data-guest-custom]")!.getBoundingClientRect();
+    expect(other.top).toBeGreaterThanOrEqual(rates[2]!.bottom);
+    expect(other.bottom).toBeLessThanOrEqual(footBar(el).getBoundingClientRect().top);
+    expect(
+      root(el).querySelector("[data-guest-total]")!.getBoundingClientRect().top,
+    ).toBeGreaterThanOrEqual(body(el).getBoundingClientRect().top);
   });
 
   it("shows the Total without scrolling, the heading scrolling with the bill and the foot's buttons side by side", async () => {
@@ -1307,7 +1360,7 @@ describe("till-guest-bill at different screen sizes", () => {
     expect(Math.abs(row.getBoundingClientRect().right - padding - fifteen!.right)).toBeLessThan(1);
   });
 
-  it("keeps the heading in the header, the foot's buttons stacked and the tiles in a column on an upright phone", async () => {
+  it("keeps the heading in the header, the foot's buttons stacked and the rates side by side on an upright phone", async () => {
     const el = await mountAt(390, 844);
     expect(root(el).querySelector("#guest-bill-heading")!.closest("header")).not.toBeNull();
     expect(footBar(el).hasAttribute("layout")).toBe(false);
@@ -1323,7 +1376,8 @@ describe("till-guest-bill at different screen sizes", () => {
     const [five, ten] = [...root(el).querySelectorAll("[data-guest-tip]")].map((tile) =>
       tile.getBoundingClientRect(),
     );
-    expect(ten!.top).toBeGreaterThanOrEqual(five!.bottom);
+    expect(ten!.top).toBe(five!.top);
+    expect(ten!.left).toBeGreaterThanOrEqual(five!.right);
   });
 
   for (const [width, height, size] of [
@@ -1346,7 +1400,7 @@ describe("till-guest-bill at different screen sizes", () => {
         .shadowRoot!.querySelector("button")!
         .click();
       await el.updateComplete;
-      expect(heading()).toEqual(["24px", "balance", "pretty"]);
+      expect(heading()).toEqual(["22px", "balance", "pretty"]);
       const label = (tile: Element) =>
         getComputedStyle(tile.shadowRoot!.querySelector('[part="label"]')!).fontSize;
       expect(
@@ -1759,7 +1813,7 @@ describe("till-guest-bill at different screen sizes", () => {
         const el = await mountAt(width, height, view({ language, total: "73.20" }));
         const footTop = () => footBar(el).getBoundingClientRect().top;
         await toTipStep(el);
-        expect(getComputedStyle(heading(el)).fontSize).toBe("24px");
+        expect(getComputedStyle(heading(el)).fontSize).toBe("22px");
         for (const tile of root(el).querySelectorAll("[data-guest-tip], [data-guest-custom]"))
           expect(tile.getBoundingClientRect().bottom).toBeLessThanOrEqual(footTop());
         el.addEventListener("guest-bill-custom-step", (event) => {
@@ -2114,7 +2168,7 @@ describe("till-guest-bill's custom amount", () => {
     await press(el, "[data-guest-custom]");
     await type(el, "50");
     await press(el, "[data-guest-custom-back]");
-    expect(text(el, "h2")).toBe(english.tipHeading);
+    expect(text(el, "h2")).toBe(english.heading);
     expect(root(el).querySelectorAll("[data-guest-tip]")).toHaveLength(3);
     await press(el, "[data-guest-custom]");
     expect(field(el).value).toBe("50.00");

@@ -1058,7 +1058,7 @@ describe("the guest's tip, charged once with the card", () => {
           await openDockedTip(height);
         for (const language of languages) {
           await pickLanguage(language);
-          expect(headingSize()).toBe("24px");
+          expect(headingSize()).toBe("22px");
           for (const tile of shadow.querySelectorAll("[data-guest-tip], [data-guest-custom]"))
             expect(tile.getBoundingClientRect().bottom, language).toBeLessThanOrEqual(footTop());
         }
@@ -1171,13 +1171,13 @@ describe("the guest's tip, charged once with the card", () => {
       expect(location.pathname).not.toBe(payPath);
 
       history.back();
-      await expect.poll(() => heading(el)).toBe(words.tipHeading);
+      await expect.poll(() => heading(el)).toBe(words.heading);
       expect(location.pathname).toBe(payPath);
       await tap(el, "[data-guest-custom]");
       expect(typed(el)).toBe("130,00");
 
       history.back();
-      await expect.poll(() => heading(el)).toBe(words.tipHeading);
+      await expect.poll(() => heading(el)).toBe(words.heading);
       history.back();
       await expect.poll(() => dialog(el)).toBeNull();
       expect(location.pathname).toBe(tablePath);
@@ -1191,12 +1191,12 @@ describe("the guest's tip, charged once with the card", () => {
       await typeTotal(el, "125");
 
       await userEvent.keyboard("{Escape}");
-      await expect.poll(() => heading(el)).toBe(words.tipHeading);
+      await expect.poll(() => heading(el)).toBe(words.heading);
       await expect.poll(() => location.pathname).toBe(payPath);
       await tap(el, "[data-guest-custom]");
       expect(typed(el)).toBe("125,00");
       await tap(el, "[data-guest-custom-back]");
-      await expect.poll(() => heading(el)).toBe(words.tipHeading);
+      await expect.poll(() => heading(el)).toBe(words.heading);
       await expect.poll(() => location.pathname).toBe(payPath);
 
       history.back();
