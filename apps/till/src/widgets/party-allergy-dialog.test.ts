@@ -1,3 +1,4 @@
+import { expectButtonEdges } from "./button-row.test-helpers.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   EMPTY_REQUIRED,
@@ -953,6 +954,8 @@ describe("A669 allergy dialog", () => {
     await edit.updateComplete;
     const button = edit.shadowRoot!.querySelector("button")!;
     await expect.poll(() => root.activeElement).toBe(root.querySelector(".content"));
+    expectButtonEdges(edit);
+    expectButtonEdges(root.querySelector("[data-none]")!);
     await userEvent.keyboard("{Tab}");
     expect(root.activeElement).toBe(root.querySelector('[data-delete="0"]'));
     await userEvent.keyboard("{Tab}");

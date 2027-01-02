@@ -1,3 +1,4 @@
+import { expectButtonEdges } from "../widgets/button-row.test-helpers.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { html } from "lit";
@@ -305,6 +306,7 @@ describe("the receipt screen's paper", () => {
         numbers: [],
         failure: "Full invoice F/1 could not be sent.",
         controls: html`<div class="end-line-controls button-row">
+          <wt-button variant="secondary" data-end-line-send-again>Send again</wt-button>
           <wt-button variant="secondary" data-end-line-print>Print F/1</wt-button>
         </div>`,
       },
@@ -314,6 +316,7 @@ describe("the receipt screen's paper", () => {
     const line = box(".full-invoice-failed > .form-message");
     expect(line.top - box("[data-full-invoice-facts]").bottom).toBe(16);
     expect(box("[data-end-line-print]").top - line.bottom).toBe(12);
+    expectButtonEdges(el.shadowRoot!.querySelector("[data-end-line-print]")!);
   });
 });
 

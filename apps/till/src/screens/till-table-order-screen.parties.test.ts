@@ -1,3 +1,4 @@
+import { expectButtonEdges } from "../widgets/button-row.test-helpers.js";
 import {
   billChoiceText,
   openPartyMenu,
@@ -508,6 +509,7 @@ describe("till-table-order-screen: Finish table", () => {
       ),
     ).toEqual([t("bill.print"), t("table.take_payment")]);
     expect(refusal.querySelector(".finish-refusal-actions span")).toBeNull();
+    expectButtonEdges(refusal.querySelector("wt-button")!);
     expect(refusal.querySelector('[data-action="close-without-paying"]')).toBeNull();
   });
 

@@ -1,3 +1,4 @@
+import { expectButtonEdges } from "../widgets/button-row.test-helpers.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
@@ -106,6 +107,7 @@ it("emits separate read, reprint and Back actions, and disables duplicate print/
   const { el } = await mount();
   const backButton = el.shadowRoot!.querySelector("[data-back-to-find-bill]")!;
   expect(backButton.parentElement!.firstElementChild).toBe(backButton);
+  expectButtonEdges(backButton);
   const print = vi.fn(),
     original = vi.fn(),
     back = vi.fn();

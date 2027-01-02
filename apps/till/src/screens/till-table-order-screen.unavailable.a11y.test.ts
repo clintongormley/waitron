@@ -1,3 +1,4 @@
+import { expectButtonEdges } from "../widgets/button-row.test-helpers.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   cleanupWidgets,
@@ -84,6 +85,7 @@ describe.each(["light", "dark"] as const)(
       await closeDish(el, picker);
       await openDraftLine(el, 1);
       mustShow(el, '[data-flag-keep="1"]');
+      expectButtonEdges(el.shadowRoot!.querySelector('[data-flag-keep="1"]')!);
       await expectNoA11yViolations(host);
     });
 
