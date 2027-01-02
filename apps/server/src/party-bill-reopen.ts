@@ -161,9 +161,29 @@ export async function withReopenedMoney<
   });
 }
 
-/** `bills` with what each settled one not left unpaid still owes on its sale, or was paid over it,
- * read by {@link closedMoneyCountedOnce} as Finish table reads it, so a refund given back after the bill
- * settled shows as owed. `wholeOverpaid` is only to show: all its balance says is overpaid. */
+/** {@link closedMoneyCountedOnce}, as Finish table reads it, of each of `bills` settled and not left
+ * unpaid, with what it still owes as `outstanding`. */
+export async function closedBillMoneyOf(
+  tx: Transaction,
+  bills: readonly { workingOrderId: string; status: string; leftUnpaid?: boolean }[],
+) {
+  const read = await closedMoneyCountedOnce(
+    tx,
+    bills
+      .filter((bill) => bill.status === "settled" && bill.leftUnpaid !== true)
+      .map((bill) => bill.workingOrderId),
+  );
+  return new Map(
+    [...read].map(([id, closed]) => [
+      id,
+      { ...closed, outstanding: money(centsToDecimal(Math.max(closed.owed, 0))) },
+    ]),
+  );
+}
+
+/** `bills` with what each one {@link closedBillMoneyOf} reads still owes on its sale, or was paid over
+ * it, so a refund given back after the bill settled shows as owed. `wholeOverpaid` is only to show:
+ * all its balance says is overpaid. */
 export async function withClosedBillMoney<
   B extends {
     workingOrderId: string;
@@ -173,21 +193,20 @@ export async function withClosedBillMoney<
     overpaid?: string;
   },
 >(tx: Transaction, bills: readonly B[]): Promise<(B & { wholeOverpaid?: string })[]> {
-  const read = await closedMoneyCountedOnce(
-    tx,
-    bills
-      .filter((bill) => bill.status === "settled" && bill.leftUnpaid !== true)
-      .map((bill) => bill.workingOrderId),
-  );
+  const read = await closedBillMoneyOf(tx, bills);
   const whole = tx.all<{ id: string; cents: number }>(sql`
     select wo.id, ${wholeOverpaidSql(sql`s.id`, sql`wo.id`)} as cents
     from working_orders wo left join sales s on s.working_order_id = wo.id where wo.status = 'settled'
       and wo.id in (select value from json_each(${JSON.stringify(bills.map((b) => b.workingOrderId))}))`);
   return bills.map((bill) => {
-    const { owed, most } = read.get(bill.workingOrderId) ?? { owed: 0, most: Infinity };
+    const { owed, most, outstanding } = read.get(bill.workingOrderId) ?? {
+      owed: 0,
+      most: Infinity,
+      outstanding: bill.outstanding,
+    };
     const over = Math.min(whole.find(({ id }) => id === bill.workingOrderId)?.cents ?? 0, most);
     const shown = over > Math.max(0, -owed) && { wholeOverpaid: money(centsToDecimal(over)) };
-    if (owed > 0) return { ...bill, ...shown, outstanding: money(centsToDecimal(owed)) };
+    if (owed > 0) return { ...bill, ...shown, outstanding };
     return { ...bill, ...shown, ...(owed < 0 && { overpaid: money(centsToDecimal(-owed)) }) };
   });
 }

@@ -32,7 +32,7 @@ import { VENUE_SERVICE } from "./modules.js";
 import { type UnsentDraft, readUnsentDrafts } from "./order-drafts.js";
 import { type ReleaseReminder, readReleaseReminders } from "./order-group-reads.js";
 import { type FamilyBill, readBillsOfParties } from "./parties.js";
-import { withReopenedMoney } from "./party-bill-reopen.js";
+import { closedBillMoneyOf, withReopenedMoney } from "./party-bill-reopen.js";
 import { readTableWarnings } from "./table-warnings.js";
 import {
   worstFloorWait,
@@ -57,9 +57,9 @@ export interface TableParty {
   /** `name`, or else the party's tables' shown names ({@link partyDisplayName}). */
   displayName: string;
   /**
-   * The bill the till opens the table on: the lowest-numbered bill still owing, else the
-   * highest-numbered shown bill, else null. Only a read for opening the screen; nothing writes to it
-   * or sends to it in its stead.
+   * The bill the till opens the table on: the lowest-numbered open or placed bill not left
+   * unpaid, else the highest-numbered shown bill, else null. Only a read for opening the screen;
+   * nothing writes to it or sends to it in its stead.
    */
   openingBillId: string | null;
   /** What the party's bills, and those of every party merged into it, still owe. */
@@ -475,12 +475,12 @@ async function readSeatedParties(
   const partyIds = [...new Set(members.map((member) => member.partyId))];
   const labels = await partyTableLabels(tx, partyIds);
   const bills = await readBillsOfParties(tx, partyIds, log, off);
-  const open = [...bills.values()].flat().filter((bill) => bill.status === "open");
-  const owed = new Map(
-    (await withReopenedMoney(tx, open, new Set(open.map((bill) => bill.workingOrderId)))).map(
-      (bill) => [bill.workingOrderId, bill.outstanding],
-    ),
-  );
+  const all = [...bills.values()].flat();
+  const open = all.filter((bill) => bill.status === "open");
+  const ids = new Set(open.map((bill) => bill.workingOrderId));
+  const priced = await withReopenedMoney(tx, open, ids);
+  const owed = new Map(priced.map((bill) => [bill.workingOrderId, bill.outstanding]));
+  for (const [id, { outstanding }] of await closedBillMoneyOf(tx, all)) owed.set(id, outstanding);
   const unsentDrafts = await readUnsentDrafts(tx, partyIds, bills);
   const reminders = await readReleaseReminders(tx, partyIds, { includeNaturalDue: true });
   const notes = await VENUE_SERVICE.readKitchenNotes(
