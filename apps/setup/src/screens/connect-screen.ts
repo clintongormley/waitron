@@ -23,7 +23,6 @@ import type { StringKey } from "../i18n/strings.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
 import { serversPageOf } from "../servers-page.js";
 
-/** The holding tab reads every 2 seconds, which keeps it counted as open on the server. */
 const READ_EVERY_MS = 2_000;
 
 interface Refusal {
