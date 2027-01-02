@@ -226,27 +226,39 @@ async function expectNotFound(id: string) {
 
 describe("a sale with no order, asked for by its own id", () => {
   it.each([
-    ["a booking payment", bookingPayment],
-    ["a payment on account", paymentOnAccount],
-  ] as const)("reprints the receipt of %s, filing nothing", async (_name, issue) => {
-    const saleId = await issue("ticket");
-    const { id: printerId } = await receiptPrinter(venue());
-    const filed = fiscalRecordCount(venue());
+    ["a booking payment", bookingPayment, [false, true]],
+    ["a payment on account", paymentOnAccount, [true]],
+  ] as const)(
+    "prints the receipt of %s, recording who asked for each copy and filing nothing",
+    async (_name, issue, papers) => {
+      const saleId = await issue("ticket");
+      const number = await numberOf(saleId);
+      const { id: printerId } = await receiptPrinter(venue());
+      const filed = fiscalRecordCount(venue());
+      const copies: { personId: string; printJobId: unknown }[] = [];
 
-    const answer = await reprint(saleId, printerId);
-
-    expect(answer, JSON.stringify(answer.json)).toMatchObject({ status: 202 });
-    expect(await printed(printerId)).toContain(await numberOf(saleId));
-    expect(
-      await inTx(venue(), (tx) =>
-        tx
-          .select({ personId: receiptReprints.personId, printJobId: receiptReprints.printJobId })
-          .from(receiptReprints)
-          .where(eq(receiptReprints.saleId, saleId)),
-      ),
-    ).toEqual([{ personId: venue().adminId, printJobId: answer.json.jobId }]);
-    expect(fiscalRecordCount(venue())).toBe(filed);
-  });
+      for (const isCopy of papers) {
+        const answer = await reprint(saleId, printerId);
+        expect(answer, JSON.stringify(answer.json)).toMatchObject({ status: 202 });
+        const paper = await printed(printerId);
+        expect(paper).toContain(number);
+        expect(paper.includes("DUPLICADO")).toBe(isCopy);
+        if (isCopy) copies.push({ personId: venue().adminId, printJobId: answer.json.jobId });
+        expect(
+          await inTx(venue(), (tx) =>
+            tx
+              .select({
+                personId: receiptReprints.personId,
+                printJobId: receiptReprints.printJobId,
+              })
+              .from(receiptReprints)
+              .where(eq(receiptReprints.saleId, saleId)),
+          ),
+        ).toEqual(copies);
+      }
+      expect(fiscalRecordCount(venue())).toBe(filed);
+    },
+  );
 
   it.each([
     ["a booking payment", bookingPayment, "original"],
