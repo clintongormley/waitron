@@ -409,7 +409,7 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
 ### Service periods, opening hours and departments
 
 - **A2820. Simpler opening hours, seasons and special days, and eleven faults (owner, 2027-01-02).** **Copy to…** can wipe the other date; Month doesn't show closed Mondays, and opens on yesterday's month after midnight; a season
-  can't be saved once the start of the day changed. One painting page replaces two. See the [design](superpowers/specs/2027-01-02-a2820-simpler-opening-hours-design.md).
+  can't be saved once the start of the day changed. One painting page replaces two, and the time zone repair page goes. See the [design](superpowers/specs/2027-01-02-a2820-simpler-opening-hours-design.md).
 
 - **A2523. Show the ordering tabs when guests can order.** Show Online table
   orders and Online collection on the department page only when guests can

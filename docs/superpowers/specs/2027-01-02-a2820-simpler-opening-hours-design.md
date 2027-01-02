@@ -1,7 +1,7 @@
 # A2820: simpler opening hours, seasons and special days, and eleven faults
 
 2027-01-02. The owner reviewed **Opening hours, periods, seasons and special days** on the logic map the same day: "Do it" to 18 of the 19 suggestions, and "Yes, one page" for the two painting pages.
-The 19th, the time zone repair, is waiting for their answer: **nothing about the time zone is in this spec yet**. Nothing here changes an invoice, a chain or what the tax office receives.
+The 19th, the time zone repair, they settled in chat: delete it, with nothing in its place (part 10). Nothing here changes an invoice, a chain or what the tax office receives.
 
 ## What was decided
 
@@ -14,6 +14,9 @@ The 19th, the time zone repair, is waiting for their answer: **nothing about the
 7. A refusal names the department or zone and marks the day, not the block.
 8. An address the Calendar doesn't know opens Year. If Year can't be read, it shows the message and **Try again**, without a list of months.
 9. Each thing is checked once when it is saved, what nobody can open is deleted, and each small helper has one copy.
+
+10. **The time zone repair page goes.** Owner: "Why would we need to repair the box's time zone? This is something set at setup and should never change, no?", then "y" to deleting it with nothing in its place. A box whose saved time zone
+    is missing or unreadable doesn't start, and the venue restores a backup. This replaces the owner's decision of 15 October 2026 (A696) that a manager confirms the zone.
 
 **Accepted, and said on the page before the owner answered:**
 - A painting page left open overnight while the start of the day changes can save a block that lands on the next morning (run: 06:30 to 07:30, start moved from 06:00 to 08:00).
@@ -107,15 +110,28 @@ Last for each file another part changes.
 - `server[0]` runs on every menu check and every order: full tests on the till's menus. `server[11]` for opening hours and period deletes only, `server[13]`, `server[15]`.
 - `lists[2]` (one read-then-confirm flow for three delete windows), `lists[9]`, `lists[10]`.
 
+## 10. The time zone repair goes
+
+Three pull requests, in this order. `server[2]`, `server[3]`, `lists[12]`.
+
+- **a. The page and the half-started box.** Delete the page, its two requests, the gate (`zone-repair-serving.ts`), the cut-down server in `boot.ts`, the repaired alert and the words. A missing or unreadable zone refuses the start with
+  `venue.time_zone_invalid`, on the page any failed start shows. Failing test first: such a box sells nothing, files nothing and shows that page, with a way to restore a backup; a box with a good zone starts. Keep `readIssueZone`, which
+  every invoice passes, and the check of every start of the day.
+- **b. Hours for a clock that can't be read.** Delete the answers for it in the menus, the calendar and the prep stations (`server[3]`).
+- **c. "Is the time zone ready?" on the payment paths.** After a, `TradingAdmission` is ready before any request that sells can arrive (`boot.ts:1866`), so its refusals can't happen. This was read, not run: show it first. Then `requireEconomicWrite`
+  becomes `readIssueZone`, and the class, its setting in each path and `venue.time_zone_not_ready` go. If anything can still sell before it is ready, stop and say so in the pull request.
+
+Mention the change in `conventions-data.md` and `conventions-ui.md`, where they name the repair, and delete the two A696 entries in `docs/backlog/fiscal.md` that describe it.
+
 ## Left alone, because the owner was not asked
 
-The time zone repair and the code for a clock that can't be read (`server[2]`, `server[3]`, `lists[12]`), until the owner answers. A new season doesn't copy booking hours or staffing (`server[17]`). The two ways to pick several days (`calendar[19]`).
+A new season doesn't copy booking hours or staffing (`server[17]`). The two ways to pick several days (`calendar[19]`).
 
 ## Who lands it
 
-Full review for parts 1, 3 and 4, which change what the box accepts, and for `server[0]` in part 9. The rest take the light path.
+Full review for parts 1, 3 and 4, which change what the box accepts, for `server[0]` in part 9, and for all of part 10, which the owner lands: it is about the start of the box, and every payment and invoice. The rest take the light path.
 **For the owner before landing:** pictures of Month with closed Mondays, **Copy to…** as a window on a wide screen, and a special day before and after part 6.
 
 ## Order
 
-1 first. Then 3 and 4 in one lane; 2, 5 and 6, in that order, in another; 7 in a third. 9 when a lane is free, 8 last. Put each merged commit in the watcher's done note: the logic map counts code as simplified from those commits.
+1 first. Then 3 and 4 in one lane; 2, 5 and 6, in that order, in another; 7 in a third. 9 when a lane is free, 8 last. 10 stands apart: any free lane, a, b, then c. Put each merged commit in the watcher's done note: the logic map counts code as simplified from those commits.
