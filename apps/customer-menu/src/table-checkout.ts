@@ -703,6 +703,7 @@ export class TableCheckout {
       const scope = forming ? "table" : "guest";
       if (this.revealed !== scope && !splitPage?.answered)
         return html`<wt-button
+          slot="message"
           variant="secondary"
           ?disabled=${!!this.split.press}
           @click=${() => {

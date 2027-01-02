@@ -626,6 +626,7 @@ it.each([
   const tip = field("Tip");
   await expect.poll(() => tip.element().matches(":focus")).toBe(true);
   await tip.fill("2");
+  expect(tip.element().getBoundingClientRect().top - bounds("Other").bottom).toBeLessThanOrEqual(8);
   const viewport = window.visualViewport!;
   vi.spyOn(viewport, "height", "get").mockReturnValue(height - 336);
   viewport.dispatchEvent(new Event("resize"));
@@ -645,4 +646,35 @@ it("uses the pay-first order's own rates and remaining amount", async () => {
   await button("Leave a tip?").click();
   await button("15%").click();
   await expect.element(button("Pay €23.00")).toBeEnabled();
+});
+
+it("puts the tip question before the amount warning so the warning stays beside Pay", async () => {
+  const split = await openSplit();
+  await button("Everything €120.00").click();
+  await split.poll({ owed: "115.00" });
+  const warning = line("The amount due has changed.").element().getBoundingClientRect();
+  expect(button("Leave a tip?").element().getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    warning.top,
+  );
+  expect(warning.bottom).toBeLessThanOrEqual(
+    button("Pay €115.00").element().getBoundingClientRect().top,
+  );
+});
+
+it("aligns the order and checkout actions with the phone page", async () => {
+  const size = [innerWidth, innerHeight] as const;
+  await page.viewport(390, 664);
+  onTestFinished(() => page.viewport(...size));
+  const { customer } = await openSplit();
+  customer.standalone = true;
+  await button("Our order").click();
+  expect(button("Pay €120.00").element().getBoundingClientRect().left).toBe(16);
+});
+
+it("keeps No selected and focused when removing the table's tip in Change split", async () => {
+  await enterSplit({ owed: "90.00", split: three });
+  await button("Change split").click();
+  await button("No").click();
+  expect(chosen()).toEqual(["No"]);
+  expect(button("No").element().matches(":focus")).toBe(true);
 });

@@ -373,7 +373,11 @@ export const customerMenuPageStyles = [
       inset-block-end: 0;
       margin-inline: calc(-1 * var(--menu-padding));
       --wt-action-radius: var(--wt-radius-full);
-      --wt-foot-content-max-width: var(--wt-dialog-max-width);
+    }
+    @container (width >= 640px) {
+      .order-bar {
+        --wt-foot-content-max-width: var(--wt-dialog-max-width);
+      }
     }
     .dish-state {
       display: grid;

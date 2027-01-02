@@ -359,7 +359,7 @@ export class TableSplit {
             : nothing
         }
       </div>`;
-    return { body, choices, answered: !!chosen };
+    return { body, choices, answered: this.#tip !== undefined || !!chosen };
   }
 
   /** Under the share: the guest's part of the table's tip, or the question, or the `fields`. */

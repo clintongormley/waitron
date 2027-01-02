@@ -21,9 +21,7 @@ export const tableTipStyles = css`
   .detail .tip-choices .subheading {
     margin: 0;
   }
-  @container (width < 640px) {
-    .detail .order-bar[data-keyboard-band] {
-      --wt-foot-content-max-width: 100%;
-    }
+  .detail .tip-choices wt-price-input {
+    margin-block-start: 0;
   }
 `;
