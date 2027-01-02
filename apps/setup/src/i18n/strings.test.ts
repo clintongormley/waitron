@@ -335,3 +335,16 @@ it.each([
     }
   },
 );
+
+it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"])(
+  "names the review action after the 11-minute wait in %s",
+  (locale) => {
+    const warning = t("cloud_restore.recent", locale);
+    expect(warning).toContain("11");
+    expect(warning).toContain(t("restore.preview_action", locale));
+  },
+);
+
+it("uses the Spanish backup location name for an incompatible backup", () => {
+  expect(t("shell.bucket.other_version", "es-ES")).toContain("ubicación de la copia de seguridad");
+});

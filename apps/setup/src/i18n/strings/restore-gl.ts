@@ -119,8 +119,10 @@ export const restoreGl: Record<keyof typeof restoreEn, string> = {
   "restore_bucket.check.old_box":
     "Este servidor non aceptou a túa resposta sobre o servidor anterior, polo que non se restaurou nada. Volve responder á pregunta.",
   "restore_bucket.back": "Volve",
+  "cloud_restore.check_failed":
+    "Waitron Cloud non puido rematar a comprobación desta copia de seguridade, polo que aínda non se pode restaurar. Volve escollela para repetir a comprobación ou escolle outra copia.",
   "cloud_restore.recent":
-    "O servidor anterior estivo activo hai pouco e pode que siga funcionando. Manteno apagado e agarda a que pasen 11 minutos desde a última subida antes de volver revisar esta copia de seguridade.",
+    "O servidor anterior estivo activo hai pouco e pode que siga funcionando. Asegúrate de que o servidor anterior estea apagado, agarda 11 minutos e volve premer «Revisa a copia».",
   "cloud_restore.heading": "Restaura desde Waitron Cloud",
   "cloud_restore.start": "Inicia a recuperación desde Cloud",
   "cloud_restore.expired":
@@ -137,7 +139,7 @@ export const restoreGl: Record<keyof typeof restoreEn, string> = {
   "cloud_restore.selection.stale":
     "A lista de copias de seguridade cambiou despois de cargarse nesta páxina. Volve escoller unha copia.",
   "cloud_restore.selection.fixed":
-    "Con esta solicitude de recuperación só podes restaurar a primeira copia de seguridade que escolliches.",
+    "Con esta solicitude de recuperación só podes restaurar a copia de seguridade que se escolleu primeiro.",
   "cloud_restore.selection.approve_again":
     "A sesión de Waitron Cloud coa que se aprobou esta solicitude xa non é válida, polo que non podes escoller esta copia. Preme «Abre Waitron Cloud», volve aprobar a solicitude e despois preme «Comproba a aprobación».",
   "cloud_restore.check.point":

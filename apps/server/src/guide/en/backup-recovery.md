@@ -153,7 +153,7 @@ Under **Before you restore**, tick each statement only when you know it is true.
 
 Choose **Restore backup**.
 
-If you see "The old box was active recently, so it may still be working" while reviewing a live backup in Waitron Cloud, keep the old box off, wait 11 minutes after the last upload and choose **Review backup** again.
+If you see "The old box was active recently, so it may still be working" while reviewing a live backup in Waitron Cloud, make sure the old box is switched off, wait 11 minutes and choose **Review backup** again.
 
 If you see "This box cannot restore this backup", **Choose another backup** takes you back
 to "Join or recover an existing restaurant". For Waitron Cloud, it takes you back to the list of

@@ -289,7 +289,7 @@ export const handoverEs: Record<keyof typeof handoverEn, string> = {
   "handover.emergency.copy_unchecked_only":
     "Esta copia no ha superado las comprobaciones, así que este servidor no puede usarla.",
   "handover.emergency.changed":
-    "El local o este cambio ha cambiado después de que esta página lo leyera, así que este paso no se ha llevado a cabo. Recarga esta página para ver en qué punto está.",
+    "El local o el cambio de servidor ya no es como lo leyó esta página, así que este paso no se ha llevado a cabo. Recarga esta página para ver en qué punto está.",
   "handover.emergency.trust":
     "Este servidor no ha podido confirmar que el servidor principal anterior esté apagado, así que todavía no puede tomar el relevo. Apágalo, comprueba que este servidor esté conectado a la red del local y vuelve a intentarlo.",
   "handover.emergency.disk_full": "El disco de este servidor está lleno.",

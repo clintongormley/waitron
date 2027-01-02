@@ -776,7 +776,7 @@ export const startValencia = {
   "connect.refusal.join_full_network":
     "El servidor principal ha rebut massa sol·licituds d’incorporació d’esta xarxa durant l’últim minut. Espera un minut i torna-ho a provar.",
   "connect.refusal.join_waiting":
-    "Este servidor ja ha sol·licitat la incorporació o encara està tancant l’última sol·licitud. Prem «Torna a començar» per acabar-la i iniciar-ne una de nova.",
+    "Este servidor ja ha sol·licitat la incorporació o encara està tancant l’última sol·licitud. Prem «Torna a començar» per a acabar-la i iniciar-ne una de nova.",
   "connect.refusal.join_approving":
     "El servidor principal ja ha començat a afegir este servidor i ara no es pot cancel·lar la incorporació des d’ací. Espera que esta pàgina mostre el resultat. Si este servidor apareix a la pàgina Servidors del servidor principal, tria «Trau del local» allí.",
   "connect.refusal.join_in_use":

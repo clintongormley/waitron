@@ -105,7 +105,7 @@ export const shellEn = {
   "shell.adopt.setting_missing":
     "This box hasn't joined, because its settings don't include {variable}, which it needs as a spare of this main box. Add that setting, restart this box, then join again.",
   "shell.adopt.setting_unusable":
-    "This box hasn't joined, because it couldn't restart with the current value of its {variable} setting. Correct that setting, restart this box, then join again.",
+    "This box hasn't joined, because it wouldn't be able to restart with the current value of its {variable} setting. Correct that setting, restart this box, then join again.",
   "shell.adopt.unreleased_build":
     "This box hasn't joined, because it runs an unreleased version of Waitron and the main box takes real sales. Install a released version of Waitron on this box, then join again.",
   "shell.adopt.environment_mismatch":
@@ -384,7 +384,7 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
   "shell.bucket.unopenable":
     "Esta copia en directo no se ha podido abrir: está dañada o esta no es su clave maestra. Comprueba la clave maestra y vuelve a intentarlo.",
   "shell.bucket.other_version":
-    "Esta versión de Waitron no puede restaurar esta copia de tu ubicación de copias de seguridad. Instala la última versión de Waitron en este servidor y vuelve a intentarlo, o elige otra copia.",
+    "Esta versión de Waitron no puede restaurar esta copia de tu ubicación de la copia de seguridad. Instala la última versión de Waitron en este servidor y vuelve a intentarlo, o elige otra copia.",
   "shell.remote.copy_changed":
     "Esta copia de seguridad ha cambiado después de que la revisaras, así que no se ha restaurado nada. Vuelve a comprobar los datos de esta copia antes de restaurarla.",
   "shell.bucket.key_or_access":

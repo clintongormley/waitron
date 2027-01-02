@@ -118,10 +118,12 @@ export const restoreEu: Record<keyof typeof restoreEn, string> = {
   "restore_bucket.check.bucket":
     "Zerbitzari honek ez ditu segurtasun-kopiaren kokapenari buruzko datu hauek onartu. Egiaztatu eremu guztiak eta saiatu berriro.",
   "restore_bucket.check.old_box":
-    "Zerbitzari honek ez du zerbitzari zaharrari buruzko erantzuna onartu eta ez da ezer leheneratu. Erantzun berriro galdera horri.",
+    "Zerbitzari honek ez du aurreko zerbitzariari buruzko erantzuna onartu eta ez da ezer leheneratu. Erantzun berriro galdera horri.",
   "restore_bucket.back": "Atzera",
+  "cloud_restore.check_failed":
+    "Waitron Cloudek ezin izan du segurtasun-kopia honen egiaztapena amaitu; beraz, oraindik ezin da leheneratu. Aukeratu berriro egiaztapena errepikatzeko, edo aukeratu beste segurtasun-kopia bat.",
   "cloud_restore.recent":
-    "Zerbitzari zaharrak duela gutxi izan du jarduera eta baliteke oraindik martxan egotea. Mantendu itzalita eta itxaron azken igoeratik 11 minutu igaro arte segurtasun-kopia berriro berrikusi aurretik.",
+    "Aurreko zerbitzariak duela gutxi izan du jarduera eta baliteke oraindik martxan egotea. Ziurtatu aurreko zerbitzaria itzalita dagoela, itxaron 11 minutu eta sakatu berriro «Berrikusi segurtasun-kopia».",
   "cloud_restore.heading": "Leheneratu Waitron Cloudetik",
   "cloud_restore.start": "Hasi berreskuratzea Cloudetik",
   "cloud_restore.expired":
@@ -144,7 +146,7 @@ export const restoreEu: Record<keyof typeof restoreEn, string> = {
   "cloud_restore.check.point":
     "Zerbitzari honek ez du ontzat eman onartutako segurtasun-kopia. Sakatu «Egiaztatu onarpena» eta aukeratu berriro segurtasun-kopia bat.",
   "cloud_restore.check.old_box":
-    "Zerbitzari honek ez du zerbitzari zaharrari buruzko erantzuna onartu eta ez da ezer leheneratu. Erantzun berriro galdera horri.",
+    "Zerbitzari honek ez du aurreko zerbitzariari buruzko erantzuna onartu eta ez da ezer leheneratu. Erantzun berriro galdera horri.",
   "cloud_restore.back": "Atzera",
   "live_source.heading": "Inportatu konfigurazio bat",
   "live_source.export": "Ezarpenen esportazioa",

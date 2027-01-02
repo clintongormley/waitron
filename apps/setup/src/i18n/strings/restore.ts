@@ -115,8 +115,10 @@ export const restoreEn = {
     "This box didn't accept your answer about the old box, so nothing was restored. Answer that question again.",
   "restore_bucket.back": "Back",
 
+  "cloud_restore.check_failed":
+    "Waitron Cloud couldn't finish checking this backup, so it can't be restored yet. Choose this backup again to repeat the check, or choose another backup.",
   "cloud_restore.recent":
-    "The old box was active recently, so it may still be working. Keep the old box switched off and wait 11 minutes after the last upload before reviewing this backup again.",
+    "The old box was active recently, so it may still be working. Ensure that the old box is switched off, wait 11 minutes, then press Review backup again.",
   "cloud_restore.heading": "Restore from Waitron Cloud",
   "cloud_restore.start": "Start Cloud recovery",
   "cloud_restore.expired":
@@ -304,8 +306,10 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
     "Este servidor no ha aceptado tu respuesta sobre el servidor anterior, así que no se ha restaurado nada. Responde de nuevo a esa pregunta.",
   "restore_bucket.back": "Volver",
 
+  "cloud_restore.check_failed":
+    "Waitron Cloud no ha podido terminar de comprobar esta copia, así que todavía no se puede restaurar. Vuelve a elegirla para repetir la comprobación, o elige otra copia.",
   "cloud_restore.recent":
-    "El servidor anterior ha estado activo hace poco, así que puede que siga funcionando. Mantén apagado el servidor anterior y espera 11 minutos desde la última subida antes de volver a revisar esta copia.",
+    "El servidor anterior ha estado activo hace poco, así que puede que siga funcionando. Asegúrate de que el servidor anterior esté apagado, espera 11 minutos y vuelve a pulsar «Revisar copia».",
   "cloud_restore.heading": "Restaurar desde Waitron Cloud",
   "cloud_restore.start": "Iniciar la recuperación desde Cloud",
   "cloud_restore.expired":
@@ -494,8 +498,10 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
     "Aquest servidor no ha acceptat la resposta sobre el servidor anterior i no s’ha restaurat res. Torna a respondre la pregunta.",
   "restore_bucket.back": "Enrere",
 
+  "cloud_restore.check_failed":
+    "Waitron Cloud no ha pogut acabar de comprovar aquesta còpia de seguretat, així que encara no es pot restaurar. Torna-la a triar per repetir la comprovació o tria’n una altra.",
   "cloud_restore.recent":
-    "El servidor anterior ha tingut activitat fa poc i pot ser que encara funcioni. Mantén-lo apagat i espera que hagin passat 11 minuts des de l’última pujada abans de tornar a revisar la còpia de seguretat.",
+    "El servidor anterior ha tingut activitat fa poc i pot ser que encara funcioni. Assegura’t que el servidor anterior estigui apagat, espera 11 minuts i torna a prémer «Revisa la còpia».",
   "cloud_restore.heading": "Restaura des de Waitron Cloud",
   "cloud_restore.start": "Inicia la recuperació de Cloud",
   "cloud_restore.expired":
@@ -512,7 +518,7 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "cloud_restore.selection.stale":
     "La llista de còpies de seguretat ha canviat després que aquesta pàgina l’hagi carregat. Torna a triar una còpia.",
   "cloud_restore.selection.fixed":
-    "Aquesta sol·licitud de recuperació només permet restaurar la primera còpia de seguretat que has triat.",
+    "Aquesta sol·licitud de recuperació només permet restaurar la còpia de seguretat que es va triar primer.",
   "cloud_restore.selection.approve_again":
     "La sessió de Waitron Cloud amb què s’ha aprovat aquesta sol·licitud ja no és vàlida i no es pot triar la còpia. Prem «Obre Waitron Cloud», torna a aprovar la sol·licitud i prem «Comprova l’aprovació».",
   "cloud_restore.check.point":
@@ -635,8 +641,10 @@ export const restoreValencia = {
     "Este servidor no ha acceptat les dades de la ubicació de la còpia de seguretat. Comprova tots els camps i torna-ho a provar.",
   "restore_bucket.check.old_box":
     "Este servidor no ha acceptat la resposta sobre el servidor anterior i no s’ha restaurat res. Torna a respondre la pregunta.",
+  "cloud_restore.check_failed":
+    "Waitron Cloud no ha pogut acabar de comprovar esta còpia de seguretat, així que encara no es pot restaurar. Torna-la a triar per a repetir la comprovació o tria’n una altra.",
   "cloud_restore.recent":
-    "El servidor anterior ha tingut activitat fa poc i pot ser que encara funcione. Mantén-lo apagat i espera que hagen passat 11 minuts des de l’última pujada abans de tornar a revisar la còpia de seguretat.",
+    "El servidor anterior ha tingut activitat fa poc i pot ser que encara funcione. Assegura’t que el servidor anterior estiga apagat, espera 11 minuts i torna a prémer «Revisa la còpia».",
   "cloud_restore.expired":
     "Esta sol·licitud de recuperació ha caducat i el codi ja no és vàlid. Prem «Inicia una sol·licitud nova».",
   "cloud_restore.no_checked_copies":
@@ -644,7 +652,7 @@ export const restoreValencia = {
   "cloud_restore.selection.stale":
     "La llista de còpies de seguretat ha canviat després que esta pàgina l’haja carregat. Torna a triar una còpia.",
   "cloud_restore.selection.fixed":
-    "Esta sol·licitud de recuperació només permet restaurar la primera còpia de seguretat que has triat.",
+    "Esta sol·licitud de recuperació només permet restaurar la còpia de seguretat que es va triar primer.",
   "cloud_restore.selection.approve_again":
     "La sessió de Waitron Cloud amb què s’ha aprovat esta sol·licitud ja no és vàlida i no es pot triar la còpia. Prem «Obri Waitron Cloud», torna a aprovar la sol·licitud i prem «Comprova l’aprovació».",
   "cloud_restore.check.point":

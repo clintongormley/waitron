@@ -2521,7 +2521,7 @@ describe("setup-app", () => {
       "server.config_invalid",
       { variable: "WAITRON_MANAGEMENT_ORIGIN", reason: "not_an_origin" },
       "en-GB",
-      "This box hasn't joined, because it couldn't restart with the current value of its WAITRON_MANAGEMENT_ORIGIN setting. Correct that setting, restart this box, then join again.",
+      "This box hasn't joined, because it wouldn't be able to restart with the current value of its WAITRON_MANAGEMENT_ORIGIN setting. Correct that setting, restart this box, then join again.",
     ],
     [
       "server.config_invalid",
@@ -5552,7 +5552,7 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
         expect(reopened.querySelector<HTMLInputElement>("input:checked")?.value).toBe(day.id);
         if (action === "leave")
           expect(reopened.textContent).toContain(
-            "This copy didn't pass its checks, so this box can't use it. Try again, or use a backup file instead.",
+            "Waitron Cloud couldn't finish checking this backup, so it can't be restored yet. Choose this backup again to repeat the check, or choose another backup.",
           );
       } else if (action === "fixed") {
         await vi.advanceTimersByTimeAsync(5000);
@@ -5579,7 +5579,7 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
       } else if (action === "lost") {
         await vi.advanceTimersByTimeAsync(5000);
         expect(root.textContent).toContain(
-          "This copy didn't pass its checks, so this box can't use it. Try again, or use a backup file instead.",
+          "Waitron Cloud couldn't finish checking this backup, so it can't be restored yet. Choose this backup again to repeat the check, or choose another backup.",
         );
       } else if (action === "change") {
         cloudRecoveryPoints.mockResolvedValueOnce(list("checking"));
@@ -5588,7 +5588,7 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
         expect(rows()[1]?.checked).toBe(true);
         await vi.advanceTimersByTimeAsync(5000);
         expect(root.textContent).toContain(
-          "This copy didn't pass its checks, so this box can't use it. Try again, or use a backup file instead.",
+          "Waitron Cloud couldn't finish checking this backup, so it can't be restored yet. Choose this backup again to repeat the check, or choose another backup.",
         );
         expect(rows()[1]?.checked).toBe(true);
       } else {

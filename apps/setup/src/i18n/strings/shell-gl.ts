@@ -170,7 +170,7 @@ export const shellGl: Record<keyof typeof shellEn, string> = {
   "shell.cloud.unopenable":
     "Non se puido abrir esta copia de seguridade porque está danada ou porque a chave que Waitron Cloud garda para ela é incorrecta. Escolle outra copia.",
   "shell.cloud.environment_mismatch":
-    "Esta copia de seguridade e este servidor non coinciden. Un é para vendas reais e a outra para probas ou á inversa. Escolle unha copia que coincida con este servidor.",
+    "Esta copia de seguridade e este servidor non coinciden: un deles é para vendas reais e o outro, para probas. Escolle unha copia que coincida con este servidor.",
   "shell.cloud.unavailable":
     "Este servidor non puido completar esta solicitude a Waitron Cloud. Comproba que o servidor estea conectado a internet e téntao de novo.",
   "shell.cloud.restore_unavailable":

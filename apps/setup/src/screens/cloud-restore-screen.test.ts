@@ -126,7 +126,7 @@ describe("Cloud restore screen", () => {
       ["checking", "Checking the copy"],
       [
         "failed",
-        "This copy didn't pass its checks, so this box can't use it. Try again, or use a backup file instead.",
+        "Waitron Cloud couldn't finish checking this backup, so it can't be restored yet. Choose this backup again to repeat the check, or choose another backup.",
       ],
       [
         "damaged",
@@ -399,7 +399,7 @@ describe("Cloud restore screen", () => {
     refuse(LIVE);
     await vi.waitFor(async () =>
       expect(await bottomOf(el)).toBe(
-        "The old box was active recently, so it may still be working. Keep the old box switched off and wait 11 minutes after the last upload before reviewing this backup again.",
+        "The old box was active recently, so it may still be working. Ensure that the old box is switched off, wait 11 minutes, then press Review backup again.",
       ),
     );
     expect(el.shadowRoot!.activeElement).toBe(review(el));
@@ -796,7 +796,7 @@ describe("Cloud restore screen", () => {
     ],
     [
       "restore.stream_source_live",
-      "The old box was active recently, so it may still be working. Keep the old box switched off and wait 11 minutes after the last upload before reviewing this backup again.",
+      "The old box was active recently, so it may still be working. Ensure that the old box is switched off, wait 11 minutes, then press Review backup again.",
     ],
   ])("says why Cloud could not review the copy for %s", async (code, message) => {
     const { el, previewCloudRestore } = await mountApproved();
