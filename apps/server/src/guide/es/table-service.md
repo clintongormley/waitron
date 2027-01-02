@@ -2250,6 +2250,8 @@ se abre su carta aunque hayas elegido una sala en **Abre primero**.
 Si empiezas en **Mesas** y no has elegido ninguna zona y el perfil
 tampoco, entras en **Mesas** si hay zonas de mesas o en el primer **Mostrador** si solo hay mostradores.
 
+Cuando añadas las primeras mesas, elige la sala como **Zona inicial** en el perfil **Camarero** si quieres que se abra allí.
+
 En **Más** → **Este dispositivo** → **Empezar en**, **Carta** es la opción predeterminada.
 Si hay varios mostradores, toca **Mostrador para pedidos con nombre**
 y elige el que usas. Si solo hay uno, se elige automáticamente. Al iniciar sesión y después de

@@ -354,6 +354,8 @@ menú **⋮** per a duplicar-la o eliminar-la. Amb **Gestiona els dispositius i 
 obrir **Dispositius** amb els dispositius actius que usen este perfil. Si un perfil encara està en ús, el
 diàleg d’eliminació oferix **Conserva’l** i **Obri estos dispositius**.
 
+La llista mostra el departament i les zones, per exemple «Restaurant: totes les zones». Per a donar servici a un altre departament, tria **Duplica**, posa nom a la còpia i canvia’n el departament i la zona inicial.
+
 Quan obres **Dispositius** des d’un perfil, selecciona × al seu filtre per a tornar a vore tots els dispositius.
 
 Tria **Afig un perfil** i després **Caixa de taulell**, **Telèfon o tauleta de cambrer**, **Pantalla

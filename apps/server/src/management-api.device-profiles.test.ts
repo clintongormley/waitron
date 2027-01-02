@@ -168,6 +168,35 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
     managerCookie = await login(mountApp(), MANAGER_EMAIL);
   });
 
+  it.each([
+    ["rename", "PUT", 200],
+    ["Duplicate", "POST", 201],
+  ] as const)("%s provisioned Waiter", async (action, method, expected) => {
+    const app = mountApp();
+    const base = "/management-api/device-profiles";
+    const headers = { ...JSON_HEADERS, cookie: managerCookie };
+    const [waiter] = await suite.db
+      .select({ id: deviceProfiles.id })
+      .from(deviceProfiles)
+      .where(eq(deviceProfiles.starter, "waiter"));
+    const url = `${base}/${waiter!.id}`;
+    const original = await app.request(url, { headers });
+    expect(original.status).toBe(200);
+    const { id, ...settings } = (await original.json()) as ProfileRow;
+    const name = uniqueName(action);
+    const saved = await app.request(method === "PUT" ? url : base, {
+      method,
+      headers,
+      body: JSON.stringify({ ...settings, name }),
+    });
+    expect(saved.status, await saved.clone().text()).toBe(expected);
+    const result = (await saved.json()) as ProfileRow;
+    if (method === "PUT") expect(result.id).toBe(id);
+    else expect(result.id).not.toBe(id);
+    const read = await app.request(`${base}/${result.id}`, { headers });
+    expect(await read.json()).toMatchObject({ ...settings, name, ...ordering });
+  });
+
   it("round-trips create → list → get → update → delete", async () => {
     const app = mountApp();
     const name = uniqueName("Front counter");

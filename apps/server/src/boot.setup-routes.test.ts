@@ -1,3 +1,4 @@
+import { createServiceZone } from "@waitron/venue-service";
 import { firstPageText } from "./testing/pack-first-page.js";
 import { readRecoveryPackPdf } from "@waitron/recovery-pack/src/read-pack-pdf.js";
 import { createHash, randomUUID } from "node:crypto";
@@ -1294,18 +1295,36 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
           expect(login.status, await login.clone().text()).toBe(200);
           return `${login.headers.get("set-cookie")!.split(";")[0]!}; ${deviceCookie}`;
         }
+        const waiterCookie = await signIn(waiterDevice);
         const waiterZones = await fetch(`${base}/api/device/zones`, {
           ...via,
-          headers: { cookie: await signIn(waiterDevice) },
+          headers: { cookie: waiterCookie },
         });
         expect(waiterZones.status, await waiterZones.clone().text()).toBe(200);
         const snapshot = await waiterZones.json();
         expect(snapshot).toMatchObject({
-          startingZoneFrom: null,
+          startingZoneFrom: "profile",
           zones: [{ serviceMode: "prepay" }],
         });
         expect(snapshot.selectedZoneIds).toEqual([snapshot.zones[0].id]);
         expect(snapshot.startingZoneId).toBe(snapshot.zones[0].id);
+        const room = await withTransaction(venue.store.venue, (tx) =>
+          createServiceZone(tx, {
+            name: "Dining room",
+            departmentId: snapshot.zones[0].departmentId,
+          }),
+        );
+        const after = await fetch(`${base}/api/device/zones`, {
+          ...via,
+          headers: { cookie: waiterCookie },
+        });
+        expect(after.status).toBe(200);
+        const expanded = await after.json();
+        expect(expanded.selectedZoneIds.toSorted()).toEqual(
+          [snapshot.startingZoneId, room.id].sort(),
+        );
+        expect(expanded.startingZoneId).toBe(snapshot.startingZoneId);
+        expect(expanded.startingZoneFrom).toBe("profile");
         const cookies = await signIn(paired);
         const billId = randomUUID();
         const sale = await fetch(`${base}/api/working-orders/${billId}/payments`, {

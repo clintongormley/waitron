@@ -345,6 +345,8 @@ Select a row to edit it, or Ctrl-click the row or **Edit** in its **⋮** menu t
 open **Devices** showing the active devices with that profile. If a profile is still in use, the
 delete dialog offers **Keep it** and **Open these devices**.
 
+The list shows the department and zones, for example “Restaurant: every zone”. To serve a second department, choose **Duplicate**, name the copy and edit its department and starting zone.
+
 When you open **Devices** from a profile, select × on its filter to see all devices again.
 
 Choose **Add profile**, then pick **Counter till**, **Waiter's phone or tablet**, **Kitchen station

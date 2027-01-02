@@ -359,7 +359,7 @@ describe.each(["light", "dark"] as const)("device-profiles-screen a11y (%s theme
     const focused = table.shadowRoot!.activeElement!;
     expect(focused).toBe(table.shadowRoot!.querySelector('[part="column-sort-name"]'));
     expect(focused.getBoundingClientRect().left).toBeGreaterThanOrEqual(0);
-    const scope = t("device_profiles.every_zone_venue");
+    const scope = "Restaurant: " + t("device_profiles.every_zone_venue").toLowerCase();
     expect(row.textContent).not.toContain(scope);
     const search = table.querySelector("wt-input")!.shadowRoot!.querySelector("input")!;
     await userEvent.fill(search, scope);

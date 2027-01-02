@@ -2169,6 +2169,8 @@ s’obre la seva carta encara que hagis triat una sala a **S’obre primer**.
 Si comences a **Taules** i no n’hi ha cap de configurada, s’obre **Taules** si hi ha zones de taula,
 o el primer **Taulell** si només hi ha zones de taulell.
 
+Quan afegeixis les primeres taules, tria la sala com a **Zona inicial** al perfil **Cambrer** si vols que s’hi obri.
+
 A **Més** → **Aquest dispositiu** → **Comença a**, **Carta** és l’opció predeterminada.
 Si hi ha més d’un taulell, toca **Taulell per a comandes amb nom** i tria el que
 fas servir. Si només n’hi ha un, la caixa el tria automàticament. Quan inicies la sessió i cada

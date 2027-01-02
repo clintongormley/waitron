@@ -360,6 +360,8 @@ selecciona el número de **En uso en** para abrir **Dispositivos** con los dispo
 activos que usan ese perfil. Si el perfil sigue en uso, el cuadro de eliminación ofrece
 **Conservar** y **Abrir estos dispositivos**.
 
+La lista muestra el departamento y las zonas, por ejemplo «Restaurante: todas las zonas». Para atender otro departamento, elige **Duplicar**, pon nombre a la copia y cambia su departamento y su zona inicial.
+
 Si abres **Dispositivos** desde un perfil, pulsa × en su filtro para volver a ver todos los dispositivos.
 
 Pulsa **Añadir perfil** y elige **Caja de mostrador**, **Teléfono o tableta de camarero**,

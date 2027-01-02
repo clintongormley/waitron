@@ -1,11 +1,11 @@
 # A2796: simpler devices, profiles and hardware choices, and eight faults
 
-2027-01-01. The owner reviewed **Devices, profiles and equipment** on the logic map the same day: **"Do it"** to all fifteen suggestions, and **"Every department"** for the Waiter profile.
+2027-01-01. The owner reviewed **Devices, profiles and equipment** on the logic map the same day: **"Do it"** to all fifteen suggestions, and initially chose **Every department** for Waiter. The 2 January decision below supersedes that choice.
 They left no notes, and did not answer the refusals one by one, so those stay unless a part below names them.
 
 ## What was decided
 
-1. A profile for a till, phone or tablet can serve **Every department**. Waiter starts with it. This keeps the owner's decision of 1 December (A1761: Waiter opens on the tables with every zone showing).
+1. One department per till, phone or tablet profile (owner, 2 January 2027, “I think it's one department at a time”). This supersedes A1761 §3.3 of 1 December for Waiter.
 2. A default belt printer goes to a phone by the card reader's rule (owner, 7 October): a free default goes to the active device that had the old default, or to the only active device using the default.
 3. A save sends only what was changed. What isn't sent stays as it is.
 4. A device, or a profile, is saved whole or not at all, its card reader included.
@@ -44,20 +44,12 @@ Give `devices` a quiet message of its own, as `dining_tables` has in `packages/d
 The Devices page listens to it. Before choosing who else does, check each read that decides whether a screen is dark (`station-outputs-down.ts`): a screen that comes back sends a change today.
 Test both ways: a check-in reaches the Devices page and no till read; a new name still reaches both. Count the reads per minute before and after, with ten devices.
 
-## 2. Every department
+## 2. One department per till profile
 
-Run: on a new venue, every save of Waiter is refused `device_profile.access_invalid`, a new name included, and so is Duplicate. Counter and Kitchen work. The demo venue hides it, because its Waiter has a
-department (`profiles[0]`).
+On 2 January 2027 the owner chose the simple fix. Setup gives Waiter the same department and starting zone as Counter. This lets you rename or duplicate Waiter without first choosing a department.
+Waiter covers every active zone in that department. Adding tables leaves the starting zone at Counter. Choose the room as **Starting zone** to start there. The demo sets Dining room separately.
 
-- The box: `departmentId: null` means every department for a till, phone or tablet, and `setProfileServiceScope` accepts it. A new profile that leaves the field out is still refused, and so is a starting zone or a list of
-  zones without a department.
-- The form: **Every department** is the first choice under Department. Zones and Starting zone are not drawn with it, and both are saved empty. It can be chosen for any till, phone or tablet profile, and changed
-  back.
-- The list says "Every department" under Where it serves. "Department unavailable" stays for a department that isn't there.
-- Duplicate copies it.
-- A new profile still starts with no choice made, and Save asks for one. Nobody gets every department by leaving the field alone.
-
-**The choice, the form without its two fields and the list wait for a drawing the owner approves.** The box's half doesn't.
+**Where it serves** in the list names the department and zones, for example “Restaurant: every zone” (05b). For another department, duplicate the profile, edit the copy and switch profiles on the device.
 
 ## 3. One set of rules for who has what
 
@@ -120,7 +112,7 @@ Leave the older Pay window's reader and printer row (`till[0]`): it belongs to *
 After part 4, because they share files.
 
 - Edit a profile opens from the row on the page, as Devices, Printers and Prep stations do (`profiles[3]`). Change "Devices and profiles" under "Couldn't load" in `docs/design/dashboard-devices.md` to match.
-- **A printer or reader that is switched off is marked in the Devices list**, wide and on a phone (`devices[5]`). Use the words Edit already uses (`printerChoiceDetail`). **This waits for a drawing**, the same one as part 2.
+- **A printer or reader that is switched off is marked in the Devices list**, wide and on a phone (`devices[5]`). Use the words Edit already uses (`printerChoiceDetail`). **This waits for a drawing.**
 - A link to one device opens it as soon as the devices are read (`devices[7]`).
 - The profile page keeps its form in one piece, as the others do (`profiles[4]`), and no longer remembers an order nobody can change (`profiles[6]`). Card readers stay in name order.
 - The smaller ones marked SAME: `profiles[7]`, `[10]` to `[13]`, and `devices[8]`, `[9]`, `[13]`, `[14]`, `[17]`.
@@ -144,12 +136,11 @@ Reading the card readers again after a refused save (`profiles[15]`); Save on a 
 
 ## Who lands it
 
-Nothing here decides or files tax. Parts 3, 4, 7 and 9 get full review: who can take money, permissions, two devices wanting one thing, and the database's columns. **For the owner before landing:** the drawing for parts 2 and 8,
-then pictures of both as built.
+Nothing here decides or files tax. Parts 3, 4, 7 and 9 get full review: who can take money, permissions, two devices wanting one thing, and the database's columns. **For the owner before landing:** the drawing for part 8 and pictures of it as built.
 
 ## Order
 
-1 at any time, in any lane, and first if one is free: it helps every till. 3, then 4, then 5 and 8, in one lane. 2's box half at any time before 5. 6 and 7 in another lane; 7's table of what
+1 at any time, in any lane, and first if one is free: it helps every till. 3, then 4, then 5 and 8, in one lane. 2 before 5. 6 and 7 in another lane; 7's table of what
 hardware needs comes after 3. 9 last.
 
 A2769's remaining parts also touch zones and prep stations, A2774 how the print agent sends, and A2780 the cash drawer's permission: check each before starting.

@@ -3585,9 +3585,6 @@ for (const locale of ["en", "es"] as const) {
               : "Comedor";
           row.order_department_id = `@departments:${stable([department])}`;
           row.order_starting_zone_id = `@floor_zones:${stable([startingZone])}`;
-        } else if (waiter) {
-          row.order_department_id = null;
-          row.order_starting_zone_id = null;
         }
         row.order_zone_ids = null;
         if (waiter || phase === "seeded")

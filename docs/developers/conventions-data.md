@@ -2398,7 +2398,8 @@ behind. The synthetic round-trip and refusal cases are in
 its own declaration, deletion call and round-trip case. Enrolled devices do not travel in
 configuration files. Their `devices.made_here_station_ids` list holds at most one station, and
 `deleteStation` clears that id in the same transaction. Configuration format 49 carries
-`device_profiles.order_zone_ids`. A null list allows every zone
+`device_profiles.order_zone_ids`. Setup gives Waiter and Counter the first department and its counter as their starting zone
+(A2796, 2 January 2027). A null list allows every zone
 of the profile's department and an empty list allows none. Removing a zone removes its id from
 those lists in the same transaction. A department deletion also checks profiles in other
 departments that still point to a zone being deleted. If the profile has another allowed zone,

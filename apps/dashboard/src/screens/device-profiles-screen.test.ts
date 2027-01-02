@@ -434,7 +434,9 @@ describe("device-profiles-screen list mode", () => {
     await expect.poll(pending).not.toBeNull();
     finishNames(scopeChoices);
     await flush(el);
-    expect(root.querySelector('[data-test="profile-scope-p1"]')!.textContent).toBe("Every zone");
+    expect(root.querySelector('[data-test="profile-scope-p1"]')!.textContent).toBe(
+      "Restaurant: every zone",
+    );
     expect(root.querySelector('[data-test="profile-scope-p3"]')!.textContent).toContain("Terrace");
     expect(root.querySelector('[data-test="profile-scope-p3"]')!.textContent).not.toContain(
       "Dining room",
@@ -525,14 +527,15 @@ describe("device-profiles-screen list mode", () => {
     finishNames(scopeChoices);
     await flush(el);
     expect(profileListRoot(el).querySelector('[data-test="profile-scope-p1"]')!.textContent).toBe(
-      t("device_profiles.every_zone_venue"),
+      "Restaurant: " + t("device_profiles.every_zone_venue").toLocaleLowerCase(currentLocale()),
     );
   });
 
   it.each([
+    [{ allowedZoneIds: ["z2"] }, "Restaurant: Terrace"],
     [{ departmentId: "absent" }, "Department unavailable"],
-    [{ allowedZoneIds: ["z4"] }, "Old bar (Deleted)"],
-    [{ allowedZoneIds: [] }, "No zones"],
+    [{ allowedZoneIds: ["z4"] }, "Restaurant: Old bar (Deleted)"],
+    [{ allowedZoneIds: [] }, "Restaurant: no zones"],
   ])("shows the saved serving scope as %s", async (scope, label) => {
     const before = currentLocale();
     onTestFinished(() => setLocale(before));
