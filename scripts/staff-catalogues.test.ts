@@ -4541,18 +4541,13 @@ it("uses the same Galician Hours wording in Dashboard and Workforce for shared l
   }
 });
 
-it.each([
-  "shifts_empty",
-  "shift_time_unavailable",
-  "cover_title",
-  "cover_colleague",
-  "cover_submit",
-  "absences_empty",
-  "absence_to_before_from",
-] as const)("shares the Galician and Basque My schedule wording for %s", (key) => {
-  expect(dashboardText(`myschedule.${key}`, "eu-ES")).toBe(tillText(`schedule.${key}`, "eu-ES"));
-  expect(dashboardText(`myschedule.${key}`, "gl-ES")).toBe(tillText(`schedule.${key}`, "gl-ES"));
-});
+it.each(["cover_title", "cover_colleague", "cover_submit"] as const)(
+  "shares the Galician and Basque My schedule wording for %s",
+  (key) => {
+    expect(dashboardText(`myschedule.${key}`, "eu-ES")).toBe(tillText(`schedule.${key}`, "eu-ES"));
+    expect(dashboardText(`myschedule.${key}`, "gl-ES")).toBe(tillText(`schedule.${key}`, "gl-ES"));
+  },
+);
 
 it("omits the retired drawer permission and its refusals in every language", () => {
   for (const words of Object.values(dashboardCatalogues)) {

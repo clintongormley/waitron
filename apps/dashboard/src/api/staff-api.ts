@@ -162,7 +162,7 @@ export interface PendingAbsence {
   preview: { remove: ShiftTiming[]; keep: ShiftTiming[] };
   id: string;
   personId: string;
-  kind: string;
+  kind: AbsenceKind;
   startsOn: string;
   endsOn: string;
   status: string;

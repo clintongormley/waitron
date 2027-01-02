@@ -1,13 +1,14 @@
 import { EMPTY_REQUIRED } from "@waitron/ui";
 import { useLocale } from "../testing/locale-setup.js";
 import { LiveData } from "@waitron/dashboard-kit";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { hoursText } from "@waitron/dashboard-modules/hours-ui";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, mountWidget, streamsOver } from "../widgets/test-helpers.js";
-import { MyScheduleScreen, scheduleWindow } from "./my-schedule-screen.js";
+import { MyScheduleScreen } from "./my-schedule-screen.js";
 import type { DashboardApi } from "../api/client.js";
 import type { MyAbsence, MyShift, MySwap, RosterEntry } from "../api/staff-api.js";
-import { setLocale, t } from "../i18n/t.js";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { absenceKindName } from "../i18n/domain.js";
 import { codeMessage } from "../i18n/codes.js";
 
@@ -114,15 +115,6 @@ beforeEach(() => {
 });
 afterEach(cleanupWidgets);
 
-describe("scheduleWindow", () => {
-  it("returns a half-open [today, today+days) window as YYYY-MM-DD", () => {
-    expect(scheduleWindow(new Date("2026-05-04T08:00:00Z"), 14)).toEqual({
-      from: "2026-05-04",
-      to: "2026-05-18",
-    });
-  });
-});
-
 describe("my-schedule-screen", () => {
   it("shows the Galician schedule and holiday status", async () => {
     setLocale("gl-ES");
@@ -154,6 +146,37 @@ describe("my-schedule-screen", () => {
     );
     expect(row.textContent?.replace(/\s+/g, " ")).toContain("lun 7 dic 22:00–02:00 (+1)");
     expect(row.querySelector("[data-test=accept-sw-offered]")).not.toBeNull();
+  });
+
+  it("asks for shifts from the local date just after midnight", async () => {
+    // 00:30 on 5 May in Madrid. This browser is fixed to UTC, so Date's local day is stood in for.
+    vi.setSystemTime("2026-05-04T22:30:00Z");
+    const localDay = vi.spyOn(Date.prototype, "getDate").mockImplementation(function (this: Date) {
+      return new Date(this.getTime() + 2 * 3_600_000).getUTCDate();
+    });
+    onTestFinished(() => {
+      localDay.mockRestore();
+      vi.useRealTimers();
+    });
+    const api = stubApi({
+      listMyShifts: vi.fn().mockResolvedValue([
+        { ...shifts[0], id: "ended" },
+        {
+          ...shifts[0],
+          id: "running",
+          startsAt: "2026-05-04T17:00:00Z",
+          endsAt: "2026-05-05T00:00:00Z",
+        },
+      ]),
+    });
+    const { el } = await mount(api);
+    await flush(el);
+    expect(api.listMyShifts).toHaveBeenCalledExactlyOnceWith("2026-05-04", "2026-05-19");
+    expect(
+      Array.from(el.shadowRoot!.querySelectorAll("[data-test^=shift-]"), (row) =>
+        row.getAttribute("data-test"),
+      ),
+    ).toEqual(["shift-running"]);
   });
 
   it("registers as a custom element", () => {
@@ -230,7 +253,7 @@ describe("my-schedule-screen", () => {
     const { el } = await mount(
       stubApi({
         listMySwaps: vi.fn().mockResolvedValue(
-          [offeredToMe, requestedByMe].map((row) => ({
+          [offeredToMe, { ...requestedByMe, fromShift: shifts[0]! }].map((row) => ({
             ...row,
             status: "rejected",
             declineReason: "Cover needed",
@@ -267,7 +290,7 @@ describe("my-schedule-screen", () => {
     expect(el.shadowRoot!.querySelector("[data-test=accept-sw-offered]")).not.toBeNull();
     expect(el.shadowRoot!.querySelector("[data-test=accept-sw-mine]")).toBeNull();
     expect(el.shadowRoot!.querySelector("[data-test=swap-sw-mine]")!.textContent).toContain(
-      t("myschedule.shift_time_unavailable"),
+      hoursText(currentLocale(), "schedule.shift_time_unavailable"),
     );
   });
 
@@ -503,7 +526,7 @@ describe("my-schedule-screen", () => {
     for (const list of ["shifts", "swaps", "absences"] as const) {
       expect(
         el.shadowRoot!.querySelector(`[data-test=${list}-empty] .empty-read-message`)?.textContent,
-      ).toBe(t(`myschedule.${list}_empty`));
+      ).toBe(hoursText(currentLocale(), `schedule.${list}_empty`));
     }
   });
 });

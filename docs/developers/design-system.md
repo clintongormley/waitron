@@ -780,8 +780,22 @@ returns separate `date` and `timeRange` labels so a row can wrap between the two
 `shiftWorkLines(shift, locale, zone)` returns one line per positive length with a note,
 such as “Cleanup time 00:00–01:00 · Bring the terrace in”. Pass the venue time zone
 when the shift’s start and end have different offsets.
-Both staff schedules use `hasFutureSwapShifts(swap)` before drawing Accept. The offered shift
-and any return shift must each have a start time later than the device’s current time.
+
+Draw a person's own shifts, swaps and time off with `shiftRows`, `swapRows` and `absenceRows`
+from `@waitron/workforce/schedule-rows` (on the Dashboard, `@waitron/dashboard-modules/hours-ui`).
+Each takes the rows and the locale, and returns a list or its empty sentence. Pass `empty` to put
+that sentence inside something of your own, as the Dashboard does with a card. Add
+`scheduleRowStyles` and `emptyReadMessageStyles` to the screen's styles, and read shifts for the
+dates `scheduleWindow()` gives.
+
+- `shiftRows` leaves out a shift that has ended. `shiftRows` and `swapRows` check the time only when
+  your screen draws them; they do not redraw themselves.
+- `swapRows` lists every undecided swap it is given, and a decided one while its shift or its return
+  shift is still to start. The box stops sending an undecided swap once either shift has started.
+  Offers to answer come first.
+- Accept shows only on an unanswered offer to this person, while neither week is being changed and
+  the offered shift and any return shift are still to start. `accept` is called with the swap's id,
+  `busy` disables Accept, and `paused` is your sentence for `swap.shift_unavailable`.
 
 Calendar and attendance day headings use `formatBusinessDate`. On phone Calendar the whole date
 is the day button. Use `formatWeekday(day, locale, style)`, `formatDayNumber(day, locale)` and

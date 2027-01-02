@@ -126,7 +126,7 @@ export const TILL_LIVE_TYPES: Readonly<Record<string, readonly string[]>> = {
     "sale_reissues",
     "settings.venue",
   ],
-  schedule: ["roster_versions", "shifts"],
+  schedule: ["roster_versions", "shifts", "shift_swaps", "absences"],
   // Not attendance_days or staff_activity: staff orders and payments can write both.
   clocking: [
     ...DEVICE_TYPES,

@@ -1,14 +1,15 @@
 import { liveConnectionFixture } from "../../test/live-connection.js";
 import { EMPTY_REQUIRED } from "@waitron/ui";
+import { hoursText } from "@waitron/workforce/hours-strings";
 import { stalledRead } from "../../test/stalled-read.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { WtButton, WtCombobox } from "@waitron/ui";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
-import { localIsoDate, scheduleWindow } from "./till-schedule-screen.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
+import "./till-schedule-screen.js";
 import type { TillScheduleScreen } from "./till-schedule-screen.js";
 import { TillApi } from "../api/client.js";
 import type { MyAbsence, MyShift, MySwap } from "../api/attendance-api.js";
@@ -174,6 +175,46 @@ describe("till-schedule-screen", () => {
     }
   });
 
+  it("shows a colleague's answer while My schedule stays open", async () => {
+    const live = liveConnectionFixture();
+    try {
+      live.ready();
+      const mine = { ...swaps[2]!, fromShift: shifts[0]! };
+      const listMySwaps = vi.fn().mockResolvedValue([mine]);
+      const listMyAbsences = vi.fn().mockResolvedValue(absences);
+      const { el } = await mountWidget<TillScheduleScreen>("till-schedule-screen", {
+        api: stubApi({ listMySwaps, listMyAbsences }),
+        staff,
+        operatorPersonId: "me",
+        live: live.connection,
+      });
+      await flush(el);
+      const row = (name: string) => root(el).querySelector(name)?.textContent?.replace(/\s+/g, " ");
+      expect(row("[data-swap=sw-mine]")).toContain("Requested by me · Requested");
+      listMySwaps.mockResolvedValue([{ ...mine, status: "accepted" }]);
+      live.change("shift_swaps");
+      await flush(el);
+      expect(row("[data-swap=sw-mine]")).toContain("Requested by me · Accepted");
+      expect(row("[data-absence=a1]")).toContain("Requested");
+      listMyAbsences.mockResolvedValue([{ ...absences[0]!, status: "approved" }]);
+      live.change("absences");
+      await flush(el);
+      expect(row("[data-absence=a1]")).toContain("Approved");
+    } finally {
+      live.connection.stop();
+    }
+  });
+
+  it("shows my own swap request while it waits for an answer, with no Accept", async () => {
+    const mine = { ...swaps[2]!, fromShift: shifts[0]! };
+    const { el } = await mount(stubApi({ listMySwaps: vi.fn().mockResolvedValue([mine]) }));
+    const row = root(el).querySelector("[data-swap=sw-mine]");
+    expect(row?.textContent?.replace(/\s+/g, " ")).toContain(
+      "Colleague · Requested by me · Requested Mon 4 May 09:00–17:00",
+    );
+    expect(row!.querySelector(".accept")).toBeNull();
+  });
+
   it("renders my upcoming shifts", async () => {
     const { el } = await mount(stubApi());
     const rows = root(el).querySelectorAll(".shift");
@@ -236,10 +277,12 @@ describe("till-schedule-screen", () => {
   it("only offers still awaiting my reply have an Accept control", async () => {
     const { el } = await mount(stubApi());
     const swapRows = root(el).querySelectorAll(".swap");
-    expect(swapRows).toHaveLength(1);
+    expect(swapRows).toHaveLength(3);
     expect(swapRows[0]!.getAttribute("data-swap")).toBe("sw-offered");
-    expect(root(el).querySelector('[data-swap="sw-accepted"]')).toBeNull();
-    expect(root(el).querySelector('[data-swap="sw-mine"]')).toBeNull();
+    expect(swapRows[1]!.getAttribute("data-swap")).toBe("sw-accepted");
+    expect(swapRows[2]!.getAttribute("data-swap")).toBe("sw-mine");
+    const accepts = Array.from(root(el).querySelectorAll(".accept"));
+    expect(accepts.map((button) => button.closest(".swap"))).toEqual([swapRows[0]]);
     expect(root(el).textContent).toContain("Colleague");
     const offer = swapRows[0]!.textContent?.replace(/\s+/g, " ");
     expect(offer).toContain("Mon 7 Dec 22:00–02:00 (+1)");
@@ -392,7 +435,7 @@ describe("till-schedule-screen", () => {
   it("renders my time off with its kind, dates and status", async () => {
     const { el } = await mount(stubApi());
     expect(root(el).querySelectorAll(".absence")).toHaveLength(1);
-    expect(root(el).textContent).toContain(t("schedule.kind.holiday"));
+    expect(root(el).textContent).toContain(hoursText(currentLocale(), "schedule.kind.holiday"));
     expect(root(el).querySelector('[data-absence="a1"]')?.textContent).toContain(
       "28\u00a0Dec\u00a02026\u00a0–\u00a03\u00a0Jan\u00a02027",
     );
@@ -483,7 +526,10 @@ describe("till-schedule-screen", () => {
     expect(kind!.options).toEqual(
       ["holiday", "sick_leave", "leave", "unpaid"].map((value) => ({
         value,
-        label: t(`schedule.kind.${value}` as Parameters<typeof t>[0]),
+        label: hoursText(
+          currentLocale(),
+          `schedule.kind.${value}` as Parameters<typeof hoursText>[1],
+        ),
       })),
     );
     expect(kind!.value).toBe("holiday");
@@ -767,9 +813,9 @@ describe("till-schedule-screen", () => {
     );
     expect(root(el).querySelectorAll('[role="alert"]')).toHaveLength(1);
     expect(text).not.toContain(t("schedule.loading"));
-    expect(text).not.toContain(t("schedule.shifts_empty"));
-    expect(text).not.toContain(t("schedule.swaps_empty"));
-    expect(text).not.toContain(t("schedule.absences_empty"));
+    expect(text).not.toContain(hoursText(currentLocale(), "schedule.shifts_empty"));
+    expect(text).not.toContain(hoursText(currentLocale(), "schedule.swaps_empty"));
+    expect(text).not.toContain(hoursText(currentLocale(), "schedule.absences_empty"));
   });
 
   it("keeps the loaded rows when a later reload fails", async () => {
@@ -791,7 +837,7 @@ describe("till-schedule-screen", () => {
     const shift = root(el).querySelector(".shift")!;
     expect(shift.getBoundingClientRect().top).toBeGreaterThan(panel.getBoundingClientRect().bottom);
     expect(root(el).querySelectorAll(".shift")).toHaveLength(1);
-    expect(root(el).querySelectorAll(".swap")).toHaveLength(1);
+    expect(root(el).querySelectorAll(".swap")).toHaveLength(3);
     expect(root(el).querySelectorAll(".absence")).toHaveLength(1);
   });
 
@@ -816,7 +862,7 @@ describe("till-schedule-screen", () => {
     expect(root(el).textContent).not.toContain(t("schedule.load_failed"));
     expect(root(el).querySelector("[data-first-read-retry]")).toBeNull();
     expect(root(el).querySelectorAll(".shift")).toHaveLength(1);
-    expect(root(el).querySelectorAll(".swap")).toHaveLength(1);
+    expect(root(el).querySelectorAll(".swap")).toHaveLength(3);
     expect(root(el).querySelectorAll(".absence")).toHaveLength(1);
     expect(shiftPicker().options.map((o) => o.value)).toEqual(["", "s1"]);
   });
@@ -875,12 +921,12 @@ describe("till-schedule-screen", () => {
       t("schedule.swaps_failed"),
     );
     expect(root(el).querySelectorAll('[role="alert"]')).toHaveLength(1);
-    expect(root(el).textContent).not.toContain(t("schedule.swaps_empty"));
+    expect(root(el).textContent).not.toContain(hoursText(currentLocale(), "schedule.swaps_empty"));
     root(el).querySelector<HTMLElement>("[data-first-read-retry]")!.click();
     await flush(el);
     expect(api.listMySwaps).toHaveBeenCalledTimes(2);
     expect(root(el).querySelector("[data-first-read-failed]")).toBeNull();
-    expect(root(el).querySelectorAll(".swap")).toHaveLength(1);
+    expect(root(el).querySelectorAll(".swap")).toHaveLength(3);
   });
 
   it("does not start a second load when Try again is pressed while one is running", async () => {
@@ -901,7 +947,7 @@ describe("till-schedule-screen", () => {
     expect(api.listMyShifts).toHaveBeenCalledTimes(2);
     answer(swaps);
     await flush(el);
-    expect(root(el).querySelectorAll(".swap")).toHaveLength(1);
+    expect(root(el).querySelectorAll(".swap")).toHaveLength(3);
     expect(listMySwaps).toHaveBeenCalledTimes(2);
   });
 
@@ -963,7 +1009,7 @@ describe("till-schedule-screen", () => {
     failFirst(new Error("network"));
     await flush(el);
     expect(root(el).querySelector("[data-first-read-failed]")).toBeNull();
-    expect(root(el).querySelectorAll(".swap")).toHaveLength(1);
+    expect(root(el).querySelectorAll(".swap")).toHaveLength(3);
   });
 
   it("does not load when Try again is pressed after the screen has been removed", async () => {
@@ -990,9 +1036,9 @@ describe("till-schedule-screen", () => {
     expect(
       [...root(el).querySelectorAll(".empty-read-message")].map((node) => node.textContent),
     ).toEqual([
-      t("schedule.shifts_empty"),
-      t("schedule.swaps_empty"),
-      t("schedule.absences_empty"),
+      hoursText(currentLocale(), "schedule.shifts_empty"),
+      hoursText(currentLocale(), "schedule.swaps_empty"),
+      hoursText(currentLocale(), "schedule.absences_empty"),
     ]);
   });
 
@@ -1038,14 +1084,14 @@ describe("till-schedule-screen", () => {
   it("shows the swaps and time off that answered while shifts are still loading", async () => {
     const api = stubApi({ listMyShifts: vi.fn().mockReturnValue(new Promise(() => {})) });
     const { el } = await mount(api);
-    expect(root(el).querySelectorAll(".swap")).toHaveLength(1);
+    expect(root(el).querySelectorAll(".swap")).toHaveLength(3);
     expect(root(el).querySelectorAll(".absence")).toHaveLength(1);
     const statuses = root(el).querySelectorAll('[role="status"][aria-label]');
     expect(statuses).toHaveLength(1);
     expect(root(el).querySelector('.shifts [role="status"]')?.getAttribute("aria-label")).toBe(
       t("schedule.loading"),
     );
-    expect(root(el).textContent).not.toContain(t("schedule.shifts_empty"));
+    expect(root(el).textContent).not.toContain(hoursText(currentLocale(), "schedule.shifts_empty"));
     const shiftPicker = root(el).querySelector<WtCombobox>('wt-combobox[name="cover-shift"]')!;
     expect(shiftPicker.options.map((o) => o.value)).toEqual([""]);
     expect(root(el).querySelector("wt-button.cover-submit")!.hasAttribute("disabled")).toBe(true);
@@ -1116,11 +1162,11 @@ describe("till-schedule-screen", () => {
     root(el).querySelector<HTMLElement>("wt-button.abs-submit")!.click();
     await vi.waitFor(() => expect(listMySwaps).toHaveBeenCalledTimes(2));
     await flush(el);
-    expect(root(el).textContent).toContain(t("schedule.swaps_empty"));
+    expect(root(el).textContent).toContain(hoursText(currentLocale(), "schedule.swaps_empty"));
     answerOld(swaps);
     await flush(el);
     expect(root(el).querySelectorAll(".swap")).toHaveLength(0);
-    expect(root(el).textContent).toContain(t("schedule.swaps_empty"));
+    expect(root(el).textContent).toContain(hoursText(currentLocale(), "schedule.swaps_empty"));
   });
 
   it("drops an older load's failure when it arrives after a newer load loaded the list", async () => {
@@ -1136,12 +1182,12 @@ describe("till-schedule-screen", () => {
     root(el).querySelector<HTMLElement>("wt-button.abs-submit")!.click();
     await vi.waitFor(() => expect(listMySwaps).toHaveBeenCalledTimes(2));
     await flush(el);
-    expect(root(el).querySelectorAll(".swap")).toHaveLength(1);
+    expect(root(el).querySelectorAll(".swap")).toHaveLength(3);
     failOld(new Error("network"));
     await flush(el);
     expect(root(el).querySelector("[data-first-read-failed]")).toBeNull();
     expect(root(el).querySelector("[data-first-read-retry]")).toBeNull();
-    expect(root(el).querySelectorAll(".swap")).toHaveLength(1);
+    expect(root(el).querySelectorAll(".swap")).toHaveLength(3);
   });
 
   it("drops a chosen shift that a reload no longer lists, and keeps one it still lists", async () => {
@@ -1237,40 +1283,6 @@ describe("till-schedule-screen", () => {
     expect(root(el).querySelector<WtCombobox>('wt-combobox[name="cover-colleague"]')!.error).toBe(
       EMPTY_REQUIRED,
     );
-  });
-});
-
-describe("localIsoDate / scheduleWindow (LOCAL wall-date window bounds)", () => {
-  it("formats a Date's LOCAL calendar date as zero-padded YYYY-MM-DD", () => {
-    // January is month 0 and the day is single-digit, so this also checks the `+ 1` and the padStart.
-    const d = new Date(2026, 0, 5, 12, 0, 0); // 2026-01-05 12:00 local
-    expect(localIsoDate(d)).toBe("2026-01-05");
-    expect(localIsoDate(d)).toBe(
-      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`,
-    );
-  });
-
-  it("uses the LOCAL date, not the UTC date, when the two differ (the regression guard)", () => {
-    // A real Date's local and UTC dates diverge only on a non-UTC test host, so a stub makes this
-    // deterministic.
-    const localMay4ButUtcMay5 = {
-      getFullYear: () => 2026,
-      getMonth: () => 4, // May, 0-indexed
-      getDate: () => 4,
-      toISOString: () => "2026-05-05T00:30:00.000Z", // the next day in UTC
-    } as unknown as Date;
-    expect(localIsoDate(localMay4ButUtcMay5)).toBe("2026-05-04");
-  });
-
-  it("builds a half-open [from, to) window of LOCAL dates spanning `days`", () => {
-    const now = new Date(2026, 4, 4, 12, 0, 0); // 2026-05-04 12:00 local
-    expect(scheduleWindow(now, 14)).toEqual({ from: "2026-05-04", to: "2026-05-18" });
-  });
-
-  it("advances the upper bound on a copy, leaving the caller's Date untouched", () => {
-    const now = new Date(2026, 4, 4, 12, 0, 0);
-    scheduleWindow(now, 14);
-    expect(localIsoDate(now)).toBe("2026-05-04"); // `now` not mutated by the `+ days`
   });
 });
 

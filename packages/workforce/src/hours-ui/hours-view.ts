@@ -28,6 +28,7 @@ import {
   formatDateRange,
   TIME_RANGE_SEPARATOR,
 } from "@waitron/shared";
+import type { AbsenceKind } from "../absence-kinds.js";
 import type { HoursSelection, ManagerHours, PersonHours } from "../attendance-contract.js";
 import {
   attendanceStatusKey,
@@ -376,7 +377,7 @@ export class HoursView extends LitElement {
     onlyDifferences?: boolean;
     monthly?: boolean;
     pendingSickLeave?: string;
-    absenceKindName: (kind: string) => string;
+    absenceKindName: (kind: AbsenceKind) => string;
     time?: (view: PersonHours, at: string, offset: number, date: string) => string;
     href: (personId: string, date: string) => string;
   };

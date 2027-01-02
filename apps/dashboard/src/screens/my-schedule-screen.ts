@@ -1,15 +1,18 @@
-import { bookingDates, hoursText } from "@waitron/dashboard-modules/hours-ui";
+import {
+  absenceChecks,
+  absenceRows,
+  coverChecks,
+  scheduleRowStyles,
+  scheduleWindow,
+  shiftLabel,
+  shiftRows,
+  swapRows,
+} from "@waitron/dashboard-modules/hours-ui";
 import { ListRefusalActions } from "@waitron/ui/src/list-refusal-actions.js";
 import {
   dashboardReadNotice,
   dashboardReadNoticeStyles,
 } from "../widgets/dashboard-read-notice.js";
-import { keepTimesTogether } from "@waitron/shared";
-import {
-  formatScheduledShift,
-  shiftWorkLines,
-  hasFutureSwapShifts,
-} from "@waitron/dashboard-modules";
 import { DashboardQueries } from "../api/query-controller.js";
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -19,7 +22,6 @@ import {
   pageTitleStyles,
   draftScopeFor,
   saveActionState,
-  EMPTY_REQUIRED,
   FormFeedback,
   type DraftScope,
 } from "@waitron/ui";
@@ -33,18 +35,11 @@ import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { codeMessage, codeOf, fieldOf } from "../i18n/codes.js";
-import {
-  absenceKindName,
-  absenceStatusName,
-  swapDirectionName,
-  swapStatusName,
-} from "../i18n/domain.js";
+import { absenceKindName } from "../i18n/domain.js";
 import type { DashboardApi } from "../api/client.js";
 import type { AbsenceKind, MyAbsence, MyShift, MySwap, RosterEntry } from "../api/staff-api.js";
 
 const ABSENCE_KINDS: readonly AbsenceKind[] = ["holiday", "sick_leave", "leave", "unpaid"];
-
-const WINDOW_DAYS = 14;
 
 type ScheduleRead = "roster" | "shifts" | "swaps" | "absences";
 type CoverDraft = Parameters<DashboardApi["requestSwap"]>[0];
@@ -54,12 +49,6 @@ type Errors = Record<string, string>;
 /** Each form's fields by the names its request sends, which is how a refusal names one. */
 const COVER_FIELDS: ReadonlySet<string> = new Set(["fromShiftId", "toPersonId"]);
 const ABSENCE_FIELDS: ReadonlySet<string> = new Set(["kind", "startsOn", "endsOn", "note"]);
-
-/** A half-open `[from, to)` window, computed in UTC, so a shift is placed by its UTC day. */
-export function scheduleWindow(now: Date, days: number): { from: string; to: string } {
-  const to = new Date(now.getTime() + days * 86_400_000);
-  return { from: now.toISOString().slice(0, 10), to: to.toISOString().slice(0, 10) };
-}
 
 /**
  * A staff member's own shifts, swaps and time off. The server takes the requester from the session
@@ -74,6 +63,7 @@ export class MyScheduleScreen extends LitElement {
     FirstListRead.styles,
     ListRefusalActions.styles,
     emptyReadMessageStyles,
+    scheduleRowStyles,
     css`
       :host {
         display: block;
@@ -96,46 +86,6 @@ export class MyScheduleScreen extends LitElement {
 
       section {
         margin-bottom: var(--wt-space-5);
-      }
-
-      ul {
-        list-style: none;
-        margin: 0;
-        padding: 0;
-        display: flex;
-        flex-direction: column;
-        gap: var(--wt-space-2);
-      }
-
-      li {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: var(--wt-space-3);
-        padding: var(--wt-space-2) var(--wt-space-3);
-        border: 1px solid var(--wt-color-border);
-        border-radius: var(--wt-radius-md);
-        color: var(--wt-color-text);
-      }
-
-      li:has(> .reason) {
-        display: grid;
-        grid-template-columns: 1fr auto;
-        row-gap: var(--wt-space-1);
-      }
-      .reason {
-        display: block;
-        grid-column: 1 / -1;
-        white-space: pre-line;
-      }
-      .meta {
-        overflow-wrap: anywhere;
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
-      }
-      .shift-part {
-        display: inline-block;
-        max-inline-size: 100%;
       }
 
       .form {
@@ -291,10 +241,6 @@ export class MyScheduleScreen extends LitElement {
     return this.#load();
   }
 
-  #window(): { from: string; to: string } {
-    return scheduleWindow(new Date(), WINDOW_DAYS);
-  }
-
   /** Actions reload the lists alone: a swap or absence cannot change the roster. */
   async #load(): Promise<void> {
     try {
@@ -323,7 +269,7 @@ export class MyScheduleScreen extends LitElement {
   }
 
   async #loadLists(): Promise<void> {
-    const { from, to } = this.#window();
+    const { from, to } = scheduleWindow();
     await Promise.all([
       this.#shifts.watch("listMyShifts", [from, to], (value) => {
         this.#loaded("shifts");
@@ -385,22 +331,6 @@ export class MyScheduleScreen extends LitElement {
     return { [fieldOf(error)]: codeMessage(codeOf(error)) };
   }
 
-  #coverChecks(): Errors {
-    const errors: Errors = {};
-    if (this.coverShiftId === "") errors.fromShiftId = EMPTY_REQUIRED;
-    if (this.coverColleagueId === "") errors.toPersonId = EMPTY_REQUIRED;
-    return errors;
-  }
-
-  #absenceChecks(): Errors {
-    const errors: Errors = {};
-    if (this.absFrom === "") errors.startsOn = EMPTY_REQUIRED;
-    if (this.absTo === "") errors.endsOn = EMPTY_REQUIRED;
-    else if (this.absFrom !== "" && this.absTo < this.absFrom)
-      errors.endsOn = t("myschedule.absence_to_before_from");
-    return errors;
-  }
-
   #formErrors(feedback: FormFeedback, refusals: Errors, checks: Errors): Errors {
     return { ...feedback.remaining(refusals), ...(feedback.attempted ? checks : {}) };
   }
@@ -415,7 +345,7 @@ export class MyScheduleScreen extends LitElement {
     if (saveActionState(this.#coverScope).unchanged) return;
     this.#coverFeedback.press();
     this.coverRefusals = {};
-    if (Object.keys(this.#coverChecks()).length > 0) {
+    if (Object.keys(coverChecks(this.#coverDraft())).length > 0) {
       this.#focusFirstInvalid(this.#coverFeedback, "cover");
       return;
     }
@@ -444,7 +374,7 @@ export class MyScheduleScreen extends LitElement {
     if (saveActionState(this.#absenceScope).unchanged) return;
     this.#absenceFeedback.press();
     this.absenceRefusals = {};
-    if (Object.keys(this.#absenceChecks()).length > 0) {
+    if (Object.keys(absenceChecks(this.#absenceDraft(), currentLocale())).length > 0) {
       this.#focusFirstInvalid(this.#absenceFeedback, "request-absence");
       return;
     }
@@ -467,19 +397,6 @@ export class MyScheduleScreen extends LitElement {
         this.#absenceFeedback.newRefusal();
       },
     );
-  }
-
-  #shiftLabel(shift: MyShift): string {
-    const { date, timeRange } = formatScheduledShift(shift, currentLocale());
-    const time = `${date} ${timeRange}`;
-    return shift.description ? `${time} · ${shift.description}` : time;
-  }
-
-  #swapShift(shift: MySwap["fromShift"]) {
-    if (!shift) return t("myschedule.shift_time_unavailable");
-    const { date, timeRange } = formatScheduledShift(shift, currentLocale());
-    return html`<span class="shift-part">${date}</span>
-      <span class="shift-part">${timeRange}</span>`;
   }
 
   override render(): TemplateResult {
@@ -521,21 +438,7 @@ export class MyScheduleScreen extends LitElement {
       ${
         shifts === undefined
           ? nothing
-          : shifts.length === 0
-            ? html`<wt-card data-test="shifts-empty"
-                >${emptyReadMessage(t("myschedule.shifts_empty"))}</wt-card
-              >`
-            : html`<ul>
-                ${shifts.map(
-                  (shift) =>
-                    html`<li data-test=${`shift-${shift.id}`}>
-                      <div>
-                        ${this.#shiftLabel(shift)}
-                        ${shiftWorkLines(shift, currentLocale(), shift.timeZone).map((line) => html`<div class="meta">${keepTimesTogether(line)}</div>`)}
-                      </div>
-                    </li>`,
-                )}
-              </ul>`
+          : shiftRows(shifts, currentLocale(), this.#emptyCard("shifts"))
       }
     </section>`;
   }
@@ -550,56 +453,23 @@ export class MyScheduleScreen extends LitElement {
           ? this.failed.size > 0
             ? nothing
             : this.#swapRead.render("swaps-loading")
-          : swaps.length === 0
-            ? html`<wt-card data-test="swaps-empty"
-                >${emptyReadMessage(t("myschedule.swaps_empty"))}</wt-card
-              >`
-            : html`<ul>
-                ${swaps.map((swap) => this.#swapRow(swap))}
-              </ul>`
+          : swapRows(
+              swaps,
+              currentLocale(),
+              {
+                busy: this.busy,
+                accept: (swapId) => this.#accept(swapId),
+                paused: codeMessage("swap.shift_unavailable"),
+              },
+              this.#emptyCard("swaps"),
+            )
       }
     </section>`;
   }
 
-  #swapRow(swap: MySwap): TemplateResult {
-    const acceptable =
-      swap.direction === "offered_to_me" &&
-      swap.status === "requested" &&
-      !swap.paused &&
-      hasFutureSwapShifts(swap);
-    return html`<li data-test=${`swap-${swap.id}`}>
-      <div>
-        ${swap.otherPersonName} ·
-        <span class="meta"
-          >${swapDirectionName(swap.direction)} · ${swapStatusName(swap.status)}</span
-        >
-        ${
-          swap.fromShift || !swap.paused
-            ? html`<div class="meta">${this.#swapShift(swap.fromShift)}</div>`
-            : nothing
-        }
-        ${
-          swap.toShiftId !== null && (swap.toShift || !swap.paused)
-            ? html`<div class="meta">
-                ${t("approvals.return_shift")}: ${this.#swapShift(swap.toShift)}
-              </div>`
-            : nothing
-        }
-        ${swap.paused ? html`<div class="meta">${codeMessage("swap.shift_unavailable")}</div>` : nothing}
-        ${this.#declineReason(swap.declineReason)}
-      </div>
-      ${
-        acceptable
-          ? html`<wt-button
-              variant="primary"
-              data-test=${`accept-${swap.id}`}
-              ?disabled=${this.busy}
-              @click=${() => this.#accept(swap.id)}
-              >${t("myschedule.accept")}</wt-button
-            >`
-          : nothing
-      }
-    </li>`;
+  #emptyCard(list: "shifts" | "swaps" | "absences") {
+    return (message: string) =>
+      html`<wt-card data-test=${`${list}-empty`}>${emptyReadMessage(message)}</wt-card>`;
   }
 
   #coverSection(): TemplateResult {
@@ -607,7 +477,7 @@ export class MyScheduleScreen extends LitElement {
     const shifts = (this.shifts ?? []).filter((shift) => Date.parse(shift.startsAt) > now);
     const colleagues = this.#colleagues();
     const submit = saveActionState(this.#coverScope);
-    const checks = this.#coverChecks();
+    const checks = coverChecks(this.#coverDraft());
     const feedback = this.#coverFeedback;
     const errors = this.#formErrors(feedback, this.coverRefusals, checks);
     const marked = new Set(Object.keys(errors).filter((key) => COVER_FIELDS.has(key)));
@@ -627,7 +497,10 @@ export class MyScheduleScreen extends LitElement {
           noResultsLabel=${t("categories.combobox_no_results")}
           .options=${[
             { value: "", label: "—" },
-            ...shifts.map((shift) => ({ value: shift.id, label: this.#shiftLabel(shift) })),
+            ...shifts.map((shift) => ({
+              value: shift.id,
+              label: shiftLabel(shift, currentLocale()),
+            })),
           ]}
           .value=${this.coverShiftId}
           @wt-change=${(e: CustomEvent<{ value: string }>) => {
@@ -674,14 +547,6 @@ export class MyScheduleScreen extends LitElement {
     </section>`;
   }
 
-  #declineReason(reason?: string) {
-    return reason
-      ? html`<span class="meta reason"
-          >${hoursText(currentLocale(), "hours.quoted_reason", { reason })}</span
-        >`
-      : nothing;
-  }
-
   #absencesSection(): TemplateResult {
     const absences = this.absences;
     return html`<section class="absences" aria-labelledby="absences-h">
@@ -691,45 +556,14 @@ export class MyScheduleScreen extends LitElement {
           ? this.failed.size > 0
             ? nothing
             : this.#absenceRead.render("absences-loading", this.swaps !== undefined)
-          : absences.length === 0
-            ? html`<wt-card data-test="absences-empty"
-                >${emptyReadMessage(t("myschedule.absences_empty"))}</wt-card
-              >`
-            : html`<ul>
-                ${absences.map(
-                  (absence) =>
-                    html`<li data-test=${`absence-${absence.id}`}>
-                      <span
-                        >${absenceKindName(absence.kind)} ·
-                        ${bookingDates(absence.startsOn, absence.endsOn, currentLocale())}</span
-                      >
-                      <span class="meta"
-                        >${absence.status === "cancelled" ? hoursText(currentLocale(), "hours.cancelled_leave") : absenceStatusName(absence.status)}</span
-                      >
-                      ${
-                        absence.previousEndsOn
-                          ? html`<span class="reason meta"
-                              >${hoursText(currentLocale(), "hours.leave_before", {
-                                dates: bookingDates(
-                                  absence.startsOn,
-                                  absence.previousEndsOn,
-                                  currentLocale(),
-                                ),
-                              })}</span
-                            >`
-                          : nothing
-                      }
-                      ${this.#declineReason(absence.declineReason)}
-                    </li>`,
-                )}
-              </ul>`
+          : absenceRows(absences, currentLocale(), this.#emptyCard("absences"))
       }
     </section>`;
   }
 
   #absenceForm(): TemplateResult {
     const submit = saveActionState(this.#absenceScope);
-    const checks = this.#absenceChecks();
+    const checks = absenceChecks(this.#absenceDraft(), currentLocale());
     const feedback = this.#absenceFeedback;
     const errors = this.#formErrors(feedback, this.absenceRefusals, checks);
     const marked = new Set(Object.keys(errors).filter((key) => ABSENCE_FIELDS.has(key)));

@@ -1,15 +1,18 @@
 import { TILL_LIVE_TYPES, type TillLiveConnection } from "../api/live-connection.js";
 import { queuedLiveRefresh } from "../state/live-gate.js";
-import { bookingDates, hoursText } from "@waitron/workforce/hours-strings";
-import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
+import { hoursText } from "@waitron/workforce/hours-strings";
+import {
+  absenceChecks,
+  absenceRows,
+  coverChecks,
+  scheduleRowStyles,
+  scheduleWindow,
+  shiftLabel,
+  shiftRows,
+  swapRows,
+} from "@waitron/workforce/schedule-rows";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import { localRefusals, localRefusalStyles, refusalBox } from "../widgets/refusal-box.js";
-import { keepTimesTogether } from "@waitron/shared";
-import {
-  formatScheduledShift,
-  shiftWorkLines,
-  hasFutureSwapShifts,
-} from "@waitron/workforce/hours-time";
 import { LitElement, css, html, nothing } from "lit";
 import type { PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -18,7 +21,6 @@ import {
   type DraftScope,
   type LeaveCoordinator,
   FormFeedback,
-  EMPTY_REQUIRED,
   draftScopeFor,
   saveActionState,
   submitOnEnter,
@@ -38,7 +40,6 @@ import { firstReadNotice, firstReadNoticeStyles } from "../widgets/first-read-no
 /** Mirrors the server's `absence_kind` enum; the server re-validates. */
 const ABSENCE_KINDS: readonly AbsenceKind[] = ["holiday", "sick_leave", "leave", "unpaid"];
 
-const WINDOW_DAYS = 14;
 type CoverDraft = Parameters<TillApi["requestSwap"]>[0];
 type AbsenceDraft = Parameters<TillApi["requestAbsence"]>[0];
 const sameCover = (a: CoverDraft, b: CoverDraft) =>
@@ -68,25 +69,6 @@ const SCHEDULE_READ_FAILURE = {
 } as const;
 
 /**
- * `date`'s LOCAL calendar day as `YYYY-MM-DD`. The till sits at the venue, and the server compares the
- * window against each shift's local wall date. Not `toISOString()`, which is UTC and near local
- * midnight names a different day.
- */
-export function localIsoDate(date: Date): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
-/** The half-open `[from, to)` window of LOCAL dates for the shifts read. */
-export function scheduleWindow(now: Date, days: number): { from: string; to: string } {
-  const to = new Date(now);
-  to.setDate(to.getDate() + days);
-  return { from: localIsoDate(now), to: localIsoDate(to) };
-}
-
-/**
  * The STAFF-FACING schedule screen. The server takes the requester of every action from the session,
  * never from the request body.
  */
@@ -97,6 +79,7 @@ export class TillScheduleScreen extends LitElement {
     baseStyles,
     firstReadNoticeStyles,
     FirstListRead.styles,
+    scheduleRowStyles,
     css`
       :host {
         display: block;
@@ -135,45 +118,6 @@ export class TillScheduleScreen extends LitElement {
         margin: 0 0 var(--wt-space-2);
         font-size: var(--wt-font-size-lg);
         font-weight: var(--wt-font-weight-bold);
-      }
-
-      ul {
-        margin: 0;
-        padding: 0;
-        list-style: none;
-        display: flex;
-        flex-direction: column;
-        gap: var(--wt-space-2);
-      }
-
-      li {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: var(--wt-space-3);
-        padding: var(--wt-space-2) var(--wt-space-3);
-        border: 1px solid var(--wt-color-border);
-        border-radius: var(--wt-radius-md);
-      }
-
-      li:has(> .reason) {
-        display: grid;
-        grid-template-columns: 1fr auto;
-        row-gap: var(--wt-space-1);
-      }
-      .reason {
-        display: block;
-        grid-column: 1 / -1;
-        white-space: pre-line;
-      }
-      .meta {
-        overflow-wrap: anywhere;
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
-      }
-      .shift-part {
-        display: inline-block;
-        max-inline-size: 100%;
       }
 
       .form {
@@ -330,10 +274,6 @@ export class TillScheduleScreen extends LitElement {
     return this.staff.filter((s) => s.personId !== this.operatorPersonId);
   }
 
-  #window(): { from: string; to: string } {
-    return scheduleWindow(new Date(), WINDOW_DAYS);
-  }
-
   #retry(): Promise<void> | undefined {
     if (!this.isConnected || this.reloading) return undefined;
     this.failed = new Map();
@@ -376,7 +316,7 @@ export class TillScheduleScreen extends LitElement {
           );
       }
     };
-    const { from, to } = this.#window();
+    const { from, to } = scheduleWindow();
     await Promise.all([
       read(
         "shifts",
@@ -433,23 +373,6 @@ export class TillScheduleScreen extends LitElement {
     );
   }
 
-  #coverErrors(): Errors {
-    const errors: Errors = {};
-    if (this.coverShiftId === "") errors.fromShiftId = EMPTY_REQUIRED;
-    if (this.coverColleagueId === "") errors.toPersonId = EMPTY_REQUIRED;
-    return errors;
-  }
-
-  #absenceErrors(): Errors {
-    const errors: Errors = {};
-    if (this.absFrom === "") errors.startsOn = EMPTY_REQUIRED;
-    if (this.absTo === "") errors.endsOn = EMPTY_REQUIRED;
-    else if (this.absFrom !== "" && this.absTo < this.absFrom) {
-      errors.endsOn = t("schedule.absence_to_before_from");
-    }
-    return errors;
-  }
-
   #formErrors(feedback: FormFeedback, refusals: Errors, checks: Errors): Errors {
     return { ...feedback.remaining(refusals), ...(feedback.attempted ? checks : {}) };
   }
@@ -469,7 +392,7 @@ export class TillScheduleScreen extends LitElement {
     if (saveActionState(this.#coverScope).unchanged) return;
     this.#coverFeedback.press();
     this.coverRefusals = {};
-    if (Object.keys(this.#coverErrors()).length > 0) {
+    if (Object.keys(coverChecks(this.#coverDraft())).length > 0) {
       this.#focusFirstInvalid(this.#coverFeedback, "cover");
       return;
     }
@@ -499,7 +422,7 @@ export class TillScheduleScreen extends LitElement {
     if (saveActionState(this.#absenceScope).unchanged) return;
     this.#absenceFeedback.press();
     this.absRefusals = {};
-    if (Object.keys(this.#absenceErrors()).length > 0) {
+    if (Object.keys(absenceChecks(this.#absenceDraft(), currentLocale())).length > 0) {
       this.#focusFirstInvalid(this.#absenceFeedback, "request-absence");
       return;
     }
@@ -541,19 +464,6 @@ export class TillScheduleScreen extends LitElement {
         proceed();
       },
     });
-  }
-
-  #shiftLabel(shift: MyShift): string {
-    const { date, timeRange } = formatScheduledShift(shift, currentLocale());
-    const time = `${date} ${timeRange}`;
-    return shift.description ? `${time} · ${shift.description}` : time;
-  }
-
-  #swapShift(shift: MySwap["fromShift"]) {
-    if (!shift) return t("schedule.shift_time_unavailable");
-    const { date, timeRange } = formatScheduledShift(shift, currentLocale());
-    return html`<span class="shift-part">${date}</span>
-      <span class="shift-part">${timeRange}</span>`;
   }
 
   override render() {
@@ -639,87 +549,22 @@ export class TillScheduleScreen extends LitElement {
     const shifts = this.shifts;
     return html`<section class="shifts">
       <h2>${t("schedule.shifts_title")}</h2>
-      ${
-        shifts === undefined
-          ? this.#listLoading("shifts")
-          : shifts.length === 0
-            ? emptyReadMessage(t("schedule.shifts_empty"))
-            : html`<ul>
-                ${shifts.map(
-                  (shift) =>
-                    html`<li class="shift" data-shift=${shift.id}>
-                      <div>
-                        ${this.#shiftLabel(shift)}
-                        ${shiftWorkLines(shift, currentLocale(), shift.timeZone).map((line) => html`<div class="meta">${keepTimesTogether(line)}</div>`)}
-                      </div>
-                    </li>`,
-                )}
-              </ul>`
-      }
+      ${shifts === undefined ? this.#listLoading("shifts") : shiftRows(shifts, currentLocale())}
     </section>`;
   }
 
   #swapsSection() {
-    const now = Date.now();
-    const visible = this.swaps?.filter(
-      (s) => s.direction === "offered_to_me" && s.status === "requested",
-    );
-    for (const swap of this.swaps ?? []) {
-      if (
-        swap.status === "rejected" &&
-        [swap.fromShift, swap.toShift].some((shift) => shift && Date.parse(shift.startsAt) > now)
-      )
-        visible!.push(swap);
-    }
+    const swaps = this.swaps;
     return html`<section class="swaps">
       <h2>${t("schedule.swaps_title")}</h2>
       ${
-        visible === undefined
+        swaps === undefined
           ? this.#listLoading("swaps")
-          : visible.length === 0
-            ? emptyReadMessage(t("schedule.swaps_empty"))
-            : html`<ul>
-                ${visible.map(
-                  (swap) =>
-                    html`<li class="swap" data-swap=${swap.id}>
-                      <div>
-                        ${swap.otherPersonName} ·
-                        <span class="meta">${t(`schedule.${swap.direction}`)}</span>
-                        ${swap.status === "rejected" ? html`<div class="meta">${hoursText(currentLocale(), "attendance.declined")}</div>` : nothing}
-                        ${
-                          swap.fromShift || !swap.paused
-                            ? html`<div class="meta">${this.#swapShift(swap.fromShift)}</div>`
-                            : nothing
-                        }
-                        ${
-                          swap.toShiftId !== null && (swap.toShift || !swap.paused)
-                            ? html`<div class="meta">
-                                ${t("schedule.return_shift")}: ${this.#swapShift(swap.toShift)}
-                              </div>`
-                            : nothing
-                        }
-                        ${
-                          swap.paused
-                            ? html`<div class="meta">${codeMessage("swap.shift_unavailable")}</div>`
-                            : nothing
-                        }
-                        ${this.#declineReason(swap.declineReason)}
-                      </div>
-                      ${
-                        swap.status === "requested" && !swap.paused && hasFutureSwapShifts(swap)
-                          ? html`<wt-button
-                              class="accept"
-                              variant="primary"
-                              ?disabled=${this.busy}
-                              @click=${() => this.#accept(swap.id)}
-                            >
-                              ${t("schedule.accept")}
-                            </wt-button>`
-                          : nothing
-                      }
-                    </li>`,
-                )}
-              </ul>`
+          : swapRows(swaps, currentLocale(), {
+              busy: this.busy,
+              accept: (swapId) => this.#accept(swapId),
+              paused: codeMessage("swap.shift_unavailable"),
+            })
       }
     </section>`;
   }
@@ -730,7 +575,7 @@ export class TillScheduleScreen extends LitElement {
     const colleagues = this.#colleagues();
     const save = saveActionState(this.#coverScope);
     const feedback = this.#coverFeedback;
-    const checks = feedback.attempted ? this.#coverErrors() : {};
+    const checks = feedback.attempted ? coverChecks(this.#coverDraft()) : {};
     const errors = this.#formErrors(feedback, this.coverRefusals, checks);
     const marked = Object.keys(checks).length > 0;
     return html`<section class="cover">
@@ -739,7 +584,13 @@ export class TillScheduleScreen extends LitElement {
         ${this.#dropdown(
           "cover-shift",
           t("schedule.cover_shift"),
-          [NONE, ...shifts.map((shift) => ({ value: shift.id, label: this.#shiftLabel(shift) }))],
+          [
+            NONE,
+            ...shifts.map((shift) => ({
+              value: shift.id,
+              label: shiftLabel(shift, currentLocale()),
+            })),
+          ],
           this.coverShiftId,
           (value) => {
             this.coverShiftId = value;
@@ -808,14 +659,6 @@ export class TillScheduleScreen extends LitElement {
     ></wt-combobox>`;
   }
 
-  #declineReason(reason?: string) {
-    return reason
-      ? html`<span class="meta reason"
-          >${hoursText(currentLocale(), "hours.quoted_reason", { reason })}</span
-        >`
-      : nothing;
-  }
-
   #absencesSection() {
     const absences = this.absences;
     return html`<section class="absences">
@@ -823,36 +666,7 @@ export class TillScheduleScreen extends LitElement {
       ${
         absences === undefined
           ? this.#listLoading("absences")
-          : absences.length === 0
-            ? emptyReadMessage(t("schedule.absences_empty"))
-            : html`<ul>
-                ${absences.map(
-                  (absence) =>
-                    html`<li class="absence" data-absence=${absence.id}>
-                      <span
-                        >${t(`schedule.kind.${absence.kind}`)} ·
-                        ${bookingDates(absence.startsOn, absence.endsOn, currentLocale())}</span
-                      >
-                      <span class="meta"
-                        >${absence.status === "cancelled" ? hoursText(currentLocale(), "hours.cancelled_leave") : t(`schedule.status.${absence.status}`)}</span
-                      >
-                      ${
-                        absence.previousEndsOn
-                          ? html`<span class="reason meta"
-                              >${hoursText(currentLocale(), "hours.leave_before", {
-                                dates: bookingDates(
-                                  absence.startsOn,
-                                  absence.previousEndsOn,
-                                  currentLocale(),
-                                ),
-                              })}</span
-                            >`
-                          : nothing
-                      }
-                      ${this.#declineReason(absence.declineReason)}
-                    </li>`,
-                )}
-              </ul>`
+          : absenceRows(absences, currentLocale())
       }
     </section>`;
   }
@@ -860,7 +674,7 @@ export class TillScheduleScreen extends LitElement {
   #absenceForm() {
     const save = saveActionState(this.#absenceScope);
     const feedback = this.#absenceFeedback;
-    const checks = feedback.attempted ? this.#absenceErrors() : {};
+    const checks = feedback.attempted ? absenceChecks(this.#absenceDraft(), currentLocale()) : {};
     const errors = this.#formErrors(feedback, this.absRefusals, checks);
     const marked = Object.keys(checks).length > 0;
     return html`<section class="request-absence">
@@ -869,7 +683,10 @@ export class TillScheduleScreen extends LitElement {
         ${this.#dropdown(
           "abs-kind",
           t("schedule.absence_kind"),
-          ABSENCE_KINDS.map((kind) => ({ value: kind, label: t(`schedule.kind.${kind}`) })),
+          ABSENCE_KINDS.map((kind) => ({
+            value: kind,
+            label: hoursText(currentLocale(), `schedule.kind.${kind}`),
+          })),
           this.absKind,
           (value) => {
             this.absKind = value as AbsenceKind;

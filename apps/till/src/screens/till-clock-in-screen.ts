@@ -6,7 +6,7 @@ import { formMessage, formMessageStyles } from "@waitron/ui/src/components/wt-fo
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
-import { formatTimeRange } from "@waitron/shared";
+import { addDay, calendarDateKey, formatTimeRange } from "@waitron/shared";
 import { shortAttendanceLabel } from "@waitron/workforce/hours-time";
 import { TickingClock, baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
@@ -21,7 +21,6 @@ import { clockMessage } from "../state/clock-sign-in.js";
 import type { ClockingSnapshot } from "../state/clocking.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { storedAttendanceTime, withHourArticle } from "../widgets/attendance-history.js";
-import { localIsoDate, scheduleWindow } from "./till-schedule-screen.js";
 
 export const signInClockLayout = css`
   .app:has(> :is(till-clock-in-screen, workforce-attendance-questions)) {
@@ -69,7 +68,7 @@ export function renderClockInScreen(
 }
 
 function todayShiftLabel(shifts: readonly MyShift[], now: number): string | undefined {
-  const today = localIsoDate(new Date(now));
+  const today = calendarDateKey(now);
   const shift = shiftFor(
     shifts,
     now,
@@ -97,10 +96,8 @@ export const todayShiftStyles = css`
 `;
 
 export async function readTodayShifts(api: Pick<TillApi, "listMyShifts">) {
-  const yesterday = new Date();
-  yesterday.setDate(yesterday.getDate() - 1);
-  const { from, to } = scheduleWindow(yesterday, 2);
-  const shifts = await api.listMyShifts(from, to);
+  const today = calendarDateKey(new Date());
+  const shifts = await api.listMyShifts(addDay(today, -1), addDay(today, 1));
   return [...shifts].sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
 }
 

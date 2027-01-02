@@ -41,6 +41,16 @@ export {
 } from "@waitron/workforce/attendance-correction-dialog";
 export { AttendanceQuestions } from "@waitron/workforce/attendance-questions";
 export {
+  absenceChecks,
+  absenceRows,
+  coverChecks,
+  scheduleRowStyles,
+  scheduleWindow,
+  shiftLabel,
+  shiftRows,
+  swapRows,
+} from "@waitron/workforce/schedule-rows";
+export {
   basqueScheduleWords,
   bookingDates,
   galicianScheduleWords,
