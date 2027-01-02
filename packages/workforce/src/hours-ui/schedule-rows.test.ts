@@ -339,6 +339,49 @@ describe.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"])(
   },
 );
 
+it.each([
+  [
+    "en",
+    "Offered to me",
+    "Requested by me",
+    ["Requested", "Accepted", "Approved", "Declined"],
+    "Declined",
+  ],
+  [
+    "es",
+    "Me lo ofrecen",
+    "Lo pido yo",
+    ["Solicitado", "Aceptado", "Aprobado", "Rechazado"],
+    "Rechazada",
+  ],
+  [
+    "eu-ES",
+    "Niri eskainita",
+    "Nik eskatuta",
+    ["Eskatuta", "Lankideak onartuta", "Onartuta", "Baztertuta"],
+    "Baztertuta",
+  ],
+])(
+  "words a swap's direction and status, and declined time off, in %s",
+  async (locale, offered, asked, said, declined) => {
+    const swaps = (["requested", "accepted", "approved", "rejected"] as const).map((status) => ({
+      ...swap,
+      status,
+    }));
+    const rows = await draw([
+      swapRows([...swaps, { ...mine, status: "rejected" }], locale, accept),
+      absenceRows([{ ...absence, status: "rejected" }], locale),
+    ]);
+    expect(
+      rows.items().map((row) => row.querySelector(".meta")!.textContent!.replace(/\s+/g, " ")),
+    ).toEqual([
+      ...said.map((status) => `${offered} · ${status}`),
+      `${asked} · ${said[3]}`,
+      declined,
+    ]);
+  },
+);
+
 describe("the forms' checks", () => {
   it("name the empty fields of an offer", () => {
     expect(Object.keys(coverChecks({ fromShiftId: "", toPersonId: "" }))).toEqual([
@@ -374,7 +417,7 @@ describe.each(["light", "dark"] as const)("accessibility in %s", (theme) => {
         accept,
       )}
       ${absenceRows([{ ...absence, status: "approved", previousEndsOn: "2026-06-10" }], "en-GB")}
-      ${shiftRows([], "en-GB")}`,
+      ${shiftRows([], "en-GB")} ${swapRows([], "en-GB", accept)} ${absenceRows([], "en-GB")}`,
       theme,
     );
     await expectNoA11yViolations(host);

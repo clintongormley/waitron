@@ -550,8 +550,8 @@ Both **My schedule** screens draw their shifts, swaps and time off with the rows
 [`schedule-rows.ts`](../../packages/workforce/src/hours-ui/schedule-rows.ts), which also holds
 their dates to read and the checks on their two request forms.
 Approvals and those rows use [`formatScheduledShift`](../../packages/workforce/src/hours-ui/time.ts)
-for the weekday and clock range of a shift with saved offsets. Each screen keeps the date and range
-together as separate groups so a phone can wrap between them.
+for the weekday and clock range of a shift with saved offsets. A swap keeps the date and the range
+as separate groups so a phone can wrap between them.
 On Rota cards and in the person’s own schedule, use `shiftWorkLines` from the same file for
 setup and cleanup. Keep the notes out of the shift picker.
 
