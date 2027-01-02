@@ -751,8 +751,6 @@ export class DeviceProfilesScreen extends LitElement {
   @state() private invalidInactivityText: string | null = null;
   @state() private draftPrinterLists: PrinterDraft = NO_PRINTER_LISTS;
   #printerDisplayOrder: Partial<Record<PrinterListKey, readonly string[]>> = {};
-  /** The drawer list and defaults as opened, so a save sends only the ones it changed. */
-  #loadedEquipment: ProfileEquipmentDefaults | null = null;
   /** "hidden" when the session may not manage card readers. */
   @state() private readerState: "loading" | "ready" | "hidden" | "failed" = "loading";
   @state() private readers: ReaderRow[] = [];
@@ -1286,7 +1284,6 @@ export class DeviceProfilesScreen extends LitElement {
     this.invalidInactivityText = null;
     this.draftPrinterLists = NO_PRINTER_LISTS;
     this.#printerDisplayOrder = {};
-    this.#loadedEquipment = null;
     this.readerFailure = null;
     this.readerState = "loading";
     this.readers = [];
@@ -1423,7 +1420,6 @@ export class DeviceProfilesScreen extends LitElement {
       this.draftInactivityMinutes =
         profile.inactivityTimeoutSeconds == null ? null : profile.inactivityTimeoutSeconds / 60;
       const equipment = equipmentOf(profile);
-      this.#loadedEquipment = equipment;
       this.draftPrinterLists = {
         receiptPrinterIds: profile.receiptPrinterIds,
         paymentSlipPrinterIds: profile.paymentSlipPrinterIds,
@@ -1698,16 +1694,18 @@ export class DeviceProfilesScreen extends LitElement {
     this.#readerScope?.changed();
   }
 
-  /** The drawer and invoice lists and defaults this save sends: on an edit only those that changed. */
-  #equipmentToSend(): Partial<ProfileEquipmentDefaults> {
+  #equipmentToSend(): Partial<PrinterDraft> {
     if (!this.#ordering()) return {};
     const draft = this.draftPrinterLists;
-    const loaded = this.#loadedEquipment ?? NO_EQUIPMENT;
-    const sent: Partial<ProfileEquipmentDefaults> = {};
-    for (const key of ["cashDrawerPrinterIds", "invoicePrinterIds"] as const)
-      if (!sameOrderedIds(draft[key], loaded[key])) sent[key] = [...draft[key]];
-    for (const { defaultKey } of PRINTER_LISTS)
+    const loaded = this.#loaded ?? NO_PRINTER_LISTS;
+    const sent: Partial<PrinterDraft> = {};
+    for (const { key, defaultKey } of PRINTER_LISTS) {
+      // Create already takes the receipt and payment slip lists as required arguments.
+      const sentOnCreate =
+        this.#loaded === null && (key === "receiptPrinterIds" || key === "paymentSlipPrinterIds");
+      if (!sentOnCreate && !sameOrderedIds(draft[key], loaded[key])) sent[key] = [...draft[key]];
       if (draft[defaultKey] !== loaded[defaultKey]) sent[defaultKey] = draft[defaultKey];
+    }
     return sent;
   }
 
@@ -1869,9 +1867,8 @@ export class DeviceProfilesScreen extends LitElement {
    * another. */
   #keepEditing(saved: DeviceProfile, submitted: ProfileDraft): void {
     this.editingId = saved.id;
-    this.#loaded = saved;
+    this.#loaded = { ...saved, ...submitted.printerLists, capabilities: submitted.capabilities };
     this.#loadedKitchenScreens = structuredClone(submitted.kitchenScreens);
-    this.#loadedEquipment = equipmentOf(submitted.printerLists);
     this.#address.nameKeptProfile(saved.id);
   }
 
@@ -1919,7 +1916,6 @@ export class DeviceProfilesScreen extends LitElement {
       return;
     }
     const name = this.draftName.trim();
-    const id = this.editingId;
     const formFactor = this.draftFormFactor;
     const capabilities = this.draftCapabilities.filter(
       (flag) => !isSharedDisplay(formFactor) || sharedDisplayMay(flag),
@@ -1944,17 +1940,18 @@ export class DeviceProfilesScreen extends LitElement {
     const turn = ++this.#saveTurn;
     this.saving = true;
     try {
+      const loaded = this.#loaded;
       const saved =
-        id !== null
-          ? await this.api.updateDeviceProfile(
-              id,
-              name,
-              capabilities,
-              formFactor,
-              inactivityTimeoutSeconds,
-              printerLists,
-              ...extrasArg,
-            )
+        loaded !== null
+          ? await this.api.updateDeviceProfile(loaded.id, {
+              ...(name !== loaded.name && { name }),
+              ...(!sameIds(capabilities, loaded.capabilities) && { capabilities }),
+              ...(formFactor !== loaded.formFactor && { formFactor }),
+              ...(inactivityTimeoutSeconds !== loaded.inactivityTimeoutSeconds && {
+                inactivityTimeoutSeconds,
+              }),
+              ...extras,
+            })
           : await this.api.createDeviceProfile(
               name,
               capabilities,

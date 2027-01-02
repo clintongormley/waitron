@@ -2564,7 +2564,14 @@ it("A182 profile requests omit canvas selection and preserve the surviving argum
   const extras = { startingScreen: "show-station" as const };
   await api.createDeviceProfile("Counter", ["show-station"], "pos", 120, lists, extras);
   await api.copyDeviceProfile("p1", "Copy", ["show-station"], "pos", 240, lists, extras);
-  await api.updateDeviceProfile("p1", "Renamed", ["show-station"], "pos", 360, lists, extras);
+  await api.updateDeviceProfile("p1", {
+    name: "Renamed",
+    capabilities: ["show-station"],
+    formFactor: "pos",
+    inactivityTimeoutSeconds: 360,
+    ...lists,
+    ...extras,
+  });
   expect(callsOf(fetchImpl)).toEqual([
     [
       "/management-api/device-profiles",

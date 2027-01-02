@@ -1241,15 +1241,10 @@ describe("device-profiles-screen editor form", () => {
     rename(el, "Kitchen counter");
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-save]")!.click();
     await flush(el);
-    expect(api.updateDeviceProfile).toHaveBeenCalledWith(
-      "p1",
-      "Kitchen counter",
-
-      [],
-      "kds",
-      null,
-      NO_PRINTERS,
-    );
+    expect(api.updateDeviceProfile).toHaveBeenCalledWith("p1", {
+      name: "Kitchen counter",
+      capabilities: [],
+    });
   });
 
   it("Edit → toggling a capability off then Save calls updateDeviceProfile without it", async () => {
@@ -1261,18 +1256,12 @@ describe("device-profiles-screen editor form", () => {
     await el.updateComplete;
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-save]")!.click();
     await flush(el);
-    expect(api.updateDeviceProfile).toHaveBeenCalledWith(
-      "p1",
-      "Front counter",
-
-      ["open-cash-drawer"],
-      "pos",
-      null,
-      NO_PRINTERS,
-    );
+    expect(api.updateDeviceProfile).toHaveBeenCalledWith("p1", {
+      capabilities: ["open-cash-drawer"],
+    });
   });
 
-  it("a non-KDS draft renders the inactivity-timeout input; 5 minutes saves 300 seconds (trailing arg)", async () => {
+  it("a non-KDS draft renders the inactivity-timeout input; 5 minutes saves 300 seconds", async () => {
     const phone: DeviceProfile = { ...profiles[0], formFactor: "pos" };
     const api = stubApi({ getDeviceProfile: vi.fn().mockResolvedValue(phone) });
     const el = await mount(api);
@@ -1284,16 +1273,7 @@ describe("device-profiles-screen editor form", () => {
     await el.updateComplete;
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-save]")!.click();
     await flush(el);
-    // Minutes are converted to seconds at the wire edge: 5 → 300, passed as the trailing arg.
-    expect(api.updateDeviceProfile).toHaveBeenCalledWith(
-      "p1",
-      "Front counter",
-
-      ["integrated-card-payment", "open-cash-drawer"],
-      "pos",
-      300,
-      NO_PRINTERS,
-    );
+    expect(api.updateDeviceProfile).toHaveBeenCalledWith("p1", { inactivityTimeoutSeconds: 300 });
   });
 
   it("a kitchen profile has no Auto-logout and saves a null wait, whatever it stored", async () => {
@@ -1313,14 +1293,11 @@ describe("device-profiles-screen editor form", () => {
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-save]")!.click();
     await flush(el);
 
-    expect(api.updateDeviceProfile).toHaveBeenCalledWith(
-      "p1",
-      "Grill screen",
-      [],
-      "kds",
-      null,
-      NO_PRINTERS,
-    );
+    expect(api.updateDeviceProfile).toHaveBeenCalledWith("p1", {
+      name: "Grill screen",
+      capabilities: [],
+      inactivityTimeoutSeconds: null,
+    });
   });
 
   async function editTillWithWaitAndWaiter() {
@@ -1348,9 +1325,10 @@ describe("device-profiles-screen editor form", () => {
     await flush(el);
 
     const call = vi.mocked(api.updateDeviceProfile).mock.calls[0]!;
-    expect(call[3]).toBe("pos");
-    expect(call[4]).toBe(600);
-    expect(call[6]).toEqual({ admittedStaffRoleIds: ["job-waiter", "job-chef"] });
+    expect(call[1]).toEqual({
+      inactivityTimeoutSeconds: 600,
+      admittedStaffRoleIds: ["job-waiter", "job-chef"],
+    });
   });
 
   it("Edit seeds the inactivity-timeout input in minutes from the stored seconds (300 → 5)", async () => {
@@ -1611,15 +1589,9 @@ describe("device-profiles-screen remaining edges", () => {
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-save]")!.click();
 
     await vi.waitFor(() =>
-      expect(api.updateDeviceProfile).toHaveBeenCalledWith(
-        "p1",
-        "Front counter",
-
-        ["integrated-card-payment", "open-cash-drawer"],
-        "pos",
-        null,
-        NO_PRINTERS,
-      ),
+      expect(api.updateDeviceProfile).toHaveBeenCalledWith("p1", {
+        inactivityTimeoutSeconds: null,
+      }),
     );
   });
 
@@ -1646,15 +1618,7 @@ describe("device-profiles-screen remaining edges", () => {
     );
 
     await vi.waitFor(() =>
-      expect(api.updateDeviceProfile).toHaveBeenCalledWith(
-        "p1",
-        "Front counter",
-
-        ["integrated-card-payment", "open-cash-drawer"],
-        "pos",
-        120,
-        NO_PRINTERS,
-      ),
+      expect(api.updateDeviceProfile).toHaveBeenCalledWith("p1", { inactivityTimeoutSeconds: 120 }),
     );
   });
 
@@ -1832,9 +1796,16 @@ describe("device-profiles-screen printer lists", () => {
     await flush(el);
   }
 
-  function savedLists(api: DashboardApi) {
-    return vi.mocked(api.updateDeviceProfile).mock.calls[0]![5];
+  function savedChanges(api: DashboardApi) {
+    return vi.mocked(api.updateDeviceProfile).mock.calls[0]![1];
   }
+
+  it("sends only the new name when renaming a profile with printer assignments", async () => {
+    const { api, el } = await editListed();
+    rename(el);
+    await save(el);
+    expect(api.updateDeviceProfile).toHaveBeenCalledWith("p1", { name: "Renamed" });
+  });
 
   it("shows receipt assignments on the venue's printer rows", async () => {
     const { el } = await editListed();
@@ -1853,10 +1824,7 @@ describe("device-profiles-screen printer lists", () => {
     await el.updateComplete;
     expect(switchedOn(el, "receipt-printers")).toEqual(["pr1", "pr2", "pr3"]);
     await save(el);
-    expect(savedLists(api)).toEqual({
-      receiptPrinterIds: ["pr2", "pr1", "pr3"],
-      paymentSlipPrinterIds: ["pr3"],
-    });
+    expect(savedChanges(api)).toEqual({ receiptPrinterIds: ["pr2", "pr1", "pr3"] });
   });
 
   it("keeps a listed printer the printer list has not delivered, without drawing it", async () => {
@@ -1872,10 +1840,7 @@ describe("device-profiles-screen printer lists", () => {
     await expectSaveQuiet(el);
     rename(el);
     await save(el);
-    expect(savedLists(api)).toEqual({
-      receiptPrinterIds: ["pr-new", "pr2"],
-      paymentSlipPrinterIds: ["pr3"],
-    });
+    expect(savedChanges(api)).toEqual({ name: "Renamed" });
   });
 
   it("keeps the saved preference order when a printer is unticked and reticked around an undelivered printer", async () => {
@@ -1892,10 +1857,7 @@ describe("device-profiles-screen printer lists", () => {
     await expectSaveQuiet(el);
     rename(el);
     await save(el);
-    expect(savedLists(api)).toEqual({
-      receiptPrinterIds: ["pr2", "pr-new", "pr1"],
-      paymentSlipPrinterIds: ["pr3"],
-    });
+    expect(savedChanges(api)).toEqual({ name: "Renamed" });
   });
 
   it("says there are no printers yet as the shared empty sentence when the venue has none", async () => {
@@ -2011,7 +1973,7 @@ describe("device-profiles-screen kitchen screens", () => {
     const { api, el } = await edit(storedTill, {});
     rename(el);
     await save(el);
-    expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![2]).toEqual([
+    expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![1].capabilities).toEqual([
       "take-orders",
       "run-the-pass",
       "close-deferred",
@@ -2095,8 +2057,8 @@ describe("device-profiles-screen kitchen screens", () => {
       await chooseOption(openings(el), flag);
       await flush(el);
       await save(el);
-      expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![2]).toEqual([flag, "show-schedule"]);
-      expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![6]).toEqual({
+      expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![1]).toEqual({
+        capabilities: [flag, "show-schedule"],
         kitchenScreens: { [kind]: { stationIds: null, zoneIds: null } },
         startingScreen: flag,
       });
@@ -2133,8 +2095,8 @@ describe("device-profiles-screen kitchen screens", () => {
       await flush(el);
       expect(openings(el).options.map((option) => option.value)).toEqual([""]);
       await save(el);
-      expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![2]).toEqual([]);
-      expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![6]).toEqual({
+      expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![1]).toEqual({
+        capabilities: [],
         kitchenScreens: {},
         startingScreen: null,
       });
@@ -2163,13 +2125,11 @@ describe("device-profiles-screen kitchen screens", () => {
         expect([text(el, "stored-pass-actions"), openings(el).hint]).toEqual([null, ""]);
       await save(el);
       const call = vi.mocked(api.updateDeviceProfile).mock.calls[0]!;
-      expect(call[2]).toEqual(
+      expect(call[1]).toEqual(
         activateNone
-          ? ["take-orders"]
-          : ["show-station", "show-expo", "take-orders", "run-the-pass"],
+          ? { capabilities: ["take-orders"], startingScreen: null }
+          : { name: "Renamed" },
       );
-      if (activateNone) expect(call[6]).toEqual({ startingScreen: null });
-      else expect(call).toHaveLength(6);
     },
   );
 
@@ -2197,8 +2157,8 @@ describe("device-profiles-screen kitchen screens", () => {
     expect(profileKitchenChoice(el, "station")?.getAttribute("aria-checked")).toBe("true");
     await save(el);
     const call = vi.mocked(api.updateDeviceProfile).mock.calls[0]!;
-    expect(call[2]).toEqual(["show-station", "prepare-orders"]);
-    expect(call).toHaveLength(6);
+    expect(call[1].capabilities).toEqual(["show-station", "prepare-orders"]);
+    expect(call[1]).not.toHaveProperty("kitchenScreens");
   });
 
   it.each([kitchen, till])(
@@ -2224,7 +2184,8 @@ describe("device-profiles-screen kitchen screens", () => {
       expect(sw(el, "profile-station-screen-every-station")).toBeNull();
       expect(sw(el, "profile-pass-screen-every-station")!.checked).toBe(true);
       await save(el);
-      expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![6]).toEqual({
+      expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![1]).toEqual({
+        ...(profile.formFactor === "pos" && { capabilities: ["show-expo"] }),
         kitchenScreens: { pass: { stationIds: null, zoneIds: null } },
       });
     },
@@ -2247,8 +2208,8 @@ describe("device-profiles-screen kitchen screens", () => {
     rename(el);
     await save(el);
     const call = vi.mocked(api.updateDeviceProfile).mock.calls[0]!;
-    expect(call).toHaveLength(6);
-    expect(call[2]).toEqual(["take-orders", "prepare-orders"]);
+    expect(call[1]).not.toHaveProperty("kitchenScreens");
+    expect(call[1].capabilities).toEqual(["take-orders", "prepare-orders"]);
   });
 
   it("shows the chosen screen's live stations without deleted choices", async () => {
@@ -2312,7 +2273,7 @@ describe("device-profiles-screen kitchen screens", () => {
       toggle(el, "cap-run-the-pass", !on);
       await flush(el);
       await save(el);
-      expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![2]).toEqual([
+      expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![1].capabilities).toEqual([
         "take-orders",
         "prepare-orders",
         "hand-over-orders",
@@ -2322,10 +2283,11 @@ describe("device-profiles-screen kitchen screens", () => {
   );
 
   it("re-enabling Pass actions after switching off Station ready restores the Ready permission", async () => {
+    const capabilities = ["run-the-pass", "take-orders", "prepare-orders", "hand-over-orders"];
     const { api, el } = await edit(
       {
         ...kitchen,
-        capabilities: ["run-the-pass", "take-orders", "prepare-orders", "hand-over-orders"],
+        capabilities,
       },
       monitorStored,
     );
@@ -2341,12 +2303,9 @@ describe("device-profiles-screen kitchen screens", () => {
     toggle(el, "cap-run-the-pass", true);
     await flush(el);
     await save(el);
-    expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![2]).toEqual([
-      "take-orders",
-      "prepare-orders",
-      "hand-over-orders",
-      "run-the-pass",
-    ]);
+    const changes = vi.mocked(api.updateDeviceProfile).mock.calls[0]![1];
+    expect(changes).not.toHaveProperty("capabilities");
+    expect(changes).toHaveProperty("kitchenScreens.pass");
   });
 
   it("shows a stored Hide as off, and sends the switch back on inside that kind's entry", async () => {
@@ -2358,7 +2317,7 @@ describe("device-profiles-screen kitchen screens", () => {
     await flush(el);
     expect(sw(el, "profile-pass-monitor-other-stations")!.checked).toBe(true);
     await save(el);
-    expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![6]).toEqual({
+    expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![1]).toEqual({
       kitchenScreens: {
         pass_monitor: { stationIds: null, zoneIds: ["z2", "z4"], showNonPassStations: true },
       },
@@ -2374,7 +2333,7 @@ describe("device-profiles-screen kitchen screens", () => {
     toggle(el, "profile-pass-screen-other-stations", false);
     await flush(el);
     await save(el);
-    expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![6]).toEqual({
+    expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![1]).toEqual({
       kitchenScreens: { pass: { zoneIds: null, showNonPassStations: false } },
     });
   });
@@ -2384,7 +2343,7 @@ describe("device-profiles-screen kitchen screens", () => {
     toggle(el, "profile-pass-screen-other-stations", false);
     await flush(el);
     await save(el);
-    expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![6]).toEqual({
+    expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![1]).toEqual({
       kitchenScreens: {
         pass: { stationIds: null, zoneIds: null, showNonPassStations: false },
       },
@@ -2448,7 +2407,8 @@ describe("device-profiles-screen kitchen screens", () => {
     toggle(el, "profile-pass-monitor-zone-z1", false);
     await flush(el);
     await save(el);
-    expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![6]).toEqual({
+    expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![1]).toEqual({
+      capabilities: ["show-expo"],
       kitchenScreens: { pass_monitor: { stationIds: null, zoneIds: ["z2"] } },
     });
   });
@@ -2458,7 +2418,7 @@ describe("device-profiles-screen kitchen screens", () => {
     toggle(el, "profile-station-screen-station-s2", true);
     await flush(el);
     await save(el);
-    expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![6]).toEqual({
+    expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![1]).toEqual({
       kitchenScreens: {
         station: { stationIds: ["s1", "s2"], zoneIds: null },
       },
@@ -2474,7 +2434,7 @@ describe("device-profiles-screen kitchen screens", () => {
     await flush(el);
     expect(sw(el, "profile-pass-monitor-zone-z2")).toBeNull();
     await save(el);
-    expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![6]).toEqual({
+    expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![1]).toEqual({
       kitchenScreens: {
         pass_monitor: { stationIds: null, zoneIds: null },
       },
@@ -2485,7 +2445,7 @@ describe("device-profiles-screen kitchen screens", () => {
     const { api, el } = await edit(kitchen, stored);
     rename(el);
     await save(el);
-    expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]).toHaveLength(6);
+    expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![1]).toEqual({ name: "Renamed" });
   });
 
   it("opened before the kitchen screens' first live read arrives, still saves from what the profile stores", async () => {
@@ -2498,7 +2458,7 @@ describe("device-profiles-screen kitchen screens", () => {
     toggle(el, "profile-station-screen-station-s2", true);
     await flush(el);
     await save(el);
-    expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![6]).toEqual({
+    expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![1]).toEqual({
       kitchenScreens: {
         station: { stationIds: ["s1", "s2"], zoneIds: null },
       },
@@ -2684,15 +2644,7 @@ describe("device-profiles-screen kitchen screens", () => {
     rename(el);
     await save(el);
     await flush(el);
-    expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]).toEqual([
-      "p2",
-      "Renamed",
-
-      [],
-      "kds",
-      null,
-      { receiptPrinterIds: [], paymentSlipPrinterIds: [] },
-    ]);
+    expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]).toEqual(["p2", { name: "Renamed" }]);
   });
 
   it("duplicates without sending kitchen screens, which the server copies from the stored ones", async () => {
@@ -2726,7 +2678,7 @@ describe("device-profiles-screen kitchen screens", () => {
       rename(el);
       await save(el);
       expect(api.updateDeviceProfile).toHaveBeenCalledOnce();
-      expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![6] ?? {}).not.toHaveProperty(
+      expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![1] ?? {}).not.toHaveProperty(
         "kitchenScreens",
       );
     },
@@ -2819,7 +2771,7 @@ describe("device-profiles-screen where a profile serves and who signs in (W97)",
     return { api, el };
   }
 
-  const extras = (api: DashboardApi) => vi.mocked(api.updateDeviceProfile).mock.calls[0]![6];
+  const extras = (api: DashboardApi) => vi.mocked(api.updateDeviceProfile).mock.calls[0]![1];
 
   it("keeps a stored zone switched off since when a save changes only the name", async () => {
     const { api, el } = await openEdit({
@@ -2830,7 +2782,7 @@ describe("device-profiles-screen where a profile serves and who signs in (W97)",
     change(el, "profile-name", "Renamed counter");
     await save(el);
     expect(api.updateDeviceProfile).toHaveBeenCalledOnce();
-    expect(extras(api)).toBeUndefined();
+    expect(extras(api)).toEqual({ name: "Renamed counter" });
   });
 
   it("holds a name and role change until a profile with no active zone has its scope repaired", async () => {
@@ -2856,6 +2808,7 @@ describe("device-profiles-screen where a profile serves and who signs in (W97)",
     await save(el);
     expect(api.updateDeviceProfile).toHaveBeenCalledOnce();
     expect(extras(api)).toEqual({
+      name: "Renamed counter",
       admittedStaffRoleIds: ["job-chef"],
       departmentId: "d1",
       allowedZoneIds: ["z1"],
@@ -3190,7 +3143,7 @@ describe("device-profiles-screen where a profile serves and who signs in (W97)",
     toggle(el, "cap-close-deferred", true);
     await flush(el);
     await save(el);
-    expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![2]).toEqual([
+    expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![1].capabilities).toEqual([
       "take-orders",
       "close-deferred",
     ]);
@@ -3208,7 +3161,7 @@ describe("device-profiles-screen where a profile serves and who signs in (W97)",
     await flush(el);
     expect(q(el, "profile-starting-screen")!.value).toBe("");
     await save(el);
-    expect(extras(api)).toEqual({ startingScreen: null });
+    expect(extras(api)).toEqual({ capabilities: [], startingScreen: null });
   });
 
   it.each([
@@ -3647,7 +3600,7 @@ describe("device-profiles-screen where a profile serves and who signs in (W97)",
       change(el, "profile-name", "Renamed counter");
       await save(el);
       expect(api.updateDeviceProfile).toHaveBeenCalledOnce();
-      expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![1]).toBe("Renamed counter");
+      expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![1].name).toBe("Renamed counter");
       const sent = extras(api) ?? {};
       expect(sent).not.toHaveProperty("departmentId");
       expect(sent).not.toHaveProperty("allowedZoneIds");
@@ -3905,10 +3858,10 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
   }
 
   function savedExtras(api: DashboardApi) {
-    return vi.mocked(api.updateDeviceProfile).mock.calls[0]![6];
+    return vi.mocked(api.updateDeviceProfile).mock.calls[0]![1];
   }
 
-  it("a kitchen profile offers no payment or receipt equipment and saves empty printer lists", async () => {
+  it("a kitchen profile offers no payment or receipt equipment and omits printer lists", async () => {
     const { api, el } = await editListed(
       {},
       {
@@ -3922,10 +3875,7 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
     rename(el);
     await save(el);
     expect(api.updateDeviceProfile).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![5]).toEqual({
-      receiptPrinterIds: [],
-      paymentSlipPrinterIds: [],
-    });
+    expect(savedExtras(api)).toEqual({ name: "Renamed" });
     for (const key of [
       "cashDrawerPrinterIds",
       "invoicePrinterIds",
@@ -3950,11 +3900,7 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
       profilePrinterControl(el, "receipt-printers-pr2"),
     );
     await save(el);
-    expect(savedExtras(api)).toMatchObject({ receiptPrinterDefaultId: "pr2" });
-    expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![5]).toEqual({
-      receiptPrinterIds: ["pr2", "pr1"],
-      paymentSlipPrinterIds: ["pr3"],
-    });
+    expect(savedExtras(api)).toEqual({ receiptPrinterDefaultId: "pr2" });
   });
 
   it("sends no default or drawer list a save leaves alone", async () => {
@@ -4196,9 +4142,7 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
       const sent =
         key === "readerIds"
           ? vi.mocked(api.setProfileReaders).mock.calls[0]?.[1].readerIds
-          : key === "receiptPrinterIds" || key === "paymentSlipPrinterIds"
-            ? vi.mocked(api.updateDeviceProfile).mock.calls[0]?.[5]?.[key]
-            : savedExtras(api)?.[key];
+          : savedExtras(api)?.[key];
       expect(sent).toEqual([first, last]);
     },
   );
@@ -4218,7 +4162,7 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
       .toContain("Aardvark");
     expect(profilePrinterControl<HTMLInputElement>(el, "receipt-printers-pr3")!.checked).toBe(true);
     await save(el);
-    expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![5].receiptPrinterIds).toEqual([
+    expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![1].receiptPrinterIds).toEqual([
       "pr2",
       "pr1",
       "pr3",
@@ -4229,7 +4173,7 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
     const profile = { ...listedProfile, receiptPrinterIds: [], receiptPrinterDefaultId: null };
     const { el, api } = await editListed(
       {
-        updateDeviceProfile: vi.fn(async (_id, _name, _actions, _factor, _timeout, lists) => ({
+        updateDeviceProfile: vi.fn(async (_id, lists) => ({
           ...profile,
           ...lists,
         })),
@@ -4245,7 +4189,7 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
     const before = shown();
 
     await save(el);
-    expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![5].receiptPrinterIds).toEqual([
+    expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![1].receiptPrinterIds).toEqual([
       "pr1",
       "pr3",
     ]);
@@ -4936,15 +4880,9 @@ for (const locale of ["en", "es"]) {
         expect(native.value).toBe(locale === "es" ? "2,5" : "2.5");
         el.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-save]")!.click();
         await flush(el);
-        expect(api.updateDeviceProfile).toHaveBeenCalledWith(
-          "p1",
-          "Front counter",
-
-          ["integrated-card-payment", "open-cash-drawer"],
-          "pos",
-          150,
-          NO_PRINTERS,
-        );
+        expect(api.updateDeviceProfile).toHaveBeenCalledWith("p1", {
+          inactivityTimeoutSeconds: 150,
+        });
       } finally {
         setLocale(previous);
       }
@@ -5361,7 +5299,9 @@ it("service deletion empty zone bound survives a native unrelated save, and the 
     );
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-save]")!.click();
     await vi.waitFor(() => expect(api.updateDeviceProfile).toHaveBeenCalledOnce());
-    expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![6]).toBeUndefined();
+    expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![1]).toEqual({
+      name: "Renamed kitchen",
+    });
     await vi.waitFor(() =>
       expect(profileListRoot(el).querySelector("[data-test=duplicate-p2]")).not.toBeNull(),
     );
@@ -5501,13 +5441,9 @@ describe("A182 canvas retirement", () => {
     await flush(el);
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-save]")!.click();
     await vi.waitFor(() => expect(api.updateDeviceProfile).toHaveBeenCalled());
-    expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]!.slice(0, 6)).toEqual([
+    expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]).toEqual([
       "p1",
-      "Fixed counter",
-      ["integrated-card-payment", "open-cash-drawer"],
-      "pos",
-      null,
-      NO_PRINTERS,
+      { name: "Fixed counter" },
     ]);
   });
 });

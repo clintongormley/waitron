@@ -347,16 +347,6 @@ const checked = (el: DeviceProfilesScreen, test: string) =>
 const value = (el: DeviceProfilesScreen, test: string) =>
   q<HTMLElement & { value: string }>(el, test)!.value;
 
-/** The till profile as the update sends it when only its name changed: nothing beside it. */
-const tillSent = (name: string) => [
-  "p1",
-  name,
-  ["integrated-card-payment", "show-station", "take-orders"],
-  "pos",
-  90,
-  { receiptPrinterIds: ["pr2", "pr1"], paymentSlipPrinterIds: ["pr-old", "pr1"] },
-];
-
 describe("the device profile editor's Save", () => {
   it("opens a till profile with every field filled and Save quiet, and a press sends nothing", async () => {
     const { el, api } = await openEdit();
@@ -428,7 +418,8 @@ describe("the device profile editor's Save", () => {
         expect(value(el, "profile-starting-zone")).toBe("z1");
         expect(await state(el)).toEqual(ready);
         await press(el);
-        expect(api.updateDeviceProfile).toHaveBeenCalledWith(...tillSent("Front counter 2"), {
+        expect(api.updateDeviceProfile).toHaveBeenCalledWith("p1", {
+          name: "Front counter 2",
           departmentId: "d1",
           allowedZoneIds: ["z1"],
           startingZoneId: "z1",
@@ -706,7 +697,7 @@ describe("the device profile editor's Save", () => {
     expect(await state(el)).toEqual(quiet);
     await change(el, "profile-pass-monitor-other-stations", false);
     await press(el);
-    expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![6]).toEqual({
+    expect(vi.mocked(api.updateDeviceProfile).mock.calls[0]![1]).toEqual({
       kitchenScreens: {
         pass_monitor: { stationIds: null, zoneIds: null, showNonPassStations: false },
       },
@@ -744,11 +735,13 @@ describe("the device profile editor's Save", () => {
     noComplaint(el);
   });
 
-  it("after one name edit, sends the edit with every other part as it was read, and closes", async () => {
+  it("after one name edit, sends only the edit, and closes", async () => {
     const { el, api } = await openEdit();
     await typeName(el, "Front counter 2");
     await press(el);
-    expect(vi.mocked(api.updateDeviceProfile).mock.calls).toEqual([tillSent("Front counter 2")]);
+    expect(vi.mocked(api.updateDeviceProfile).mock.calls).toEqual([
+      ["p1", { name: "Front counter 2" }],
+    ]);
     expect(api.setProfileReaders).not.toHaveBeenCalled();
     await vi.waitFor(() => expect(q(el, "editor-form")).toBeNull());
   });
@@ -758,7 +751,7 @@ describe("the device profile editor's Save", () => {
     await change(el, "profile-reader-r2", true);
     await press(el);
     await vi.waitFor(() => expect(q(el, "editor-form")).toBeNull());
-    expect(vi.mocked(api.updateDeviceProfile).mock.calls).toEqual([tillSent("Front counter")]);
+    expect(vi.mocked(api.updateDeviceProfile).mock.calls).toEqual([["p1", {}]]);
     expect(api.setProfileReaders).toHaveBeenCalledWith("p1", {
       readerIds: ["r-off", "r1", "r2"],
       defaultReaderId: "r1",

@@ -39,8 +39,8 @@ function fixture(formFactor: DeviceProfile["formFactor"] = "pos") {
   const api = {
     listDeviceProfiles: vi.fn(async () => [profile]),
     getDeviceProfile: vi.fn(async () => profile),
-    updateDeviceProfile: vi.fn(async (_id: string, _name: string, capabilities: string[]) => {
-      profile = { ...profile, capabilities };
+    updateDeviceProfile: vi.fn(async (_id: string, changes: Partial<DeviceProfile>) => {
+      profile = { ...profile, ...changes };
       return profile;
     }),
 

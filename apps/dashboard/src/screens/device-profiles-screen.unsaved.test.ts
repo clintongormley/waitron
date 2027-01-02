@@ -387,16 +387,7 @@ it("W69 an accepted profile save closes before a refused refresh", async () => {
   change(screen, "profile-name", "New counter");
   q(screen, "profile-save")!.click();
   await expect.poll(() => q(screen, "editor-form")).toBeNull();
-  expect(writes).toEqual([
-    [
-      "p1",
-      "New counter",
-      ["show-station", "show-expo"],
-      "pos",
-      300,
-      { receiptPrinterIds: ["r1", "r2"], paymentSlipPrinterIds: [] },
-    ],
-  ]);
+  expect(writes).toEqual([["p1", { name: "New counter" }]]);
   expect(unload()).toBe(false);
 });
 it("W69 a refused profile save preserves its dirty values", async () => {
@@ -648,16 +639,7 @@ it("W69 a create accepted with newer input uses Update on its next save", async 
       { departmentId: "d1", allowedZoneIds: null, startingZoneId: "z1" },
     ],
   ]);
-  expect(updates).toEqual([
-    [
-      "p2",
-      "Newer phone",
-      counterProfileFlags,
-      "pos",
-      null,
-      { receiptPrinterIds: [], paymentSlipPrinterIds: [] },
-    ],
-  ]);
+  expect(updates).toEqual([["p2", { name: "Newer phone" }]]);
   expect(unload()).toBe(false);
 });
 
@@ -935,7 +917,7 @@ it("W100 a department chosen while a refused reader save is in flight is sent by
   await expect.poll(() => (q(screen, "profile-save") as HTMLButtonElement).disabled).toBe(false);
   q(screen, "profile-save")!.click();
   await expect.poll(() => writes.length).toBe(2);
-  expect(writes[1]![6]).toMatchObject({
+  expect(writes[1]![1]).toMatchObject({
     departmentId: "d2",
     allowedZoneIds: null,
     startingZoneId: "z3",
@@ -947,7 +929,7 @@ it("W100 a department saved before a refused reader save is not sent again", asy
   const { screen } = await mountWithEquipment({
     updateDeviceProfile: async (...args) => {
       writes.push(args);
-      return { ...profile, ...(args[6] as Partial<DeviceProfile> | undefined) };
+      return { ...profile, ...args[1] };
     },
     setProfileReaders: async (_id, list) => {
       readerSaves += 1;
@@ -959,12 +941,12 @@ it("W100 a department saved before a refused reader save is not sent again", asy
   change(screen, "profile-reader-rb", true);
   q(screen, "profile-save")!.click();
   await expect.poll(() => shownText(screen)).toContain(codeMessage("connection.failed"));
-  expect(writes[0]![6]).toMatchObject({ departmentId: "d2" });
+  expect(writes[0]![1]).toMatchObject({ departmentId: "d2" });
   await expect.poll(() => (q(screen, "profile-save") as HTMLButtonElement).disabled).toBe(false);
   q(screen, "profile-save")!.click();
   await expect.poll(() => q(screen, "editor-form")).toBeNull();
   expect(writes).toHaveLength(2);
-  expect(writes[1]![6]).toBeUndefined();
+  expect(writes[1]![1]).not.toHaveProperty("departmentId");
 });
 
 it("the profile parent link keeps the item heading and protects unsaved edits", async () => {
