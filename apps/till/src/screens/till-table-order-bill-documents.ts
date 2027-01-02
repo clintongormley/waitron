@@ -234,21 +234,11 @@ export class TableOrderBillDocuments {
     if (firstUnpaid !== undefined && overpaidOf(firstUnpaid) !== null) return nothing;
     return html`<div class="finish-refusal" data-finish-refusal>
       ${formMessage(codeMessage("party.bill_outstanding"))}
-      <div class="finish-refusal-actions">
+      <div class="finish-refusal-actions button-row">
         ${
           firstUnpaid === undefined
             ? nothing
-            : html`<wt-button
-                  variant="primary"
-                  data-take-payment
-                  @click=${() =>
-                    this.options.dispatch("take-payment", {
-                      workingOrderId: firstUnpaid.workingOrderId,
-                    })}
-                >
-                  ${t("table.take_payment")}
-                </wt-button>
-                ${
+            : html`${
                   this.printOffered(firstUnpaid)
                     ? html`<wt-button
                         data-print-bill
@@ -271,7 +261,17 @@ export class TableOrderBillDocuments {
                           ${t("bill_pay.close")}
                         </wt-button>`
                       : nothing
-                }`
+                }
+                <wt-button
+                  variant="primary"
+                  data-take-payment
+                  @click=${() =>
+                    this.options.dispatch("take-payment", {
+                      workingOrderId: firstUnpaid.workingOrderId,
+                    })}
+                >
+                  ${t("table.take_payment")}
+                </wt-button>`
         }
       </div>
     </div>`;

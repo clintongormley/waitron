@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import { baseStyles, TickingClock } from "@waitron/ui";
+import { baseStyles, buttonRowStyles, TickingClock } from "@waitron/ui";
 import { dangerIcon, dangerPanelStyles } from "@waitron/ui/src/danger-panel.js";
 import { elapsedAgo, fill, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
@@ -16,6 +16,7 @@ export class TillMainServerStrip extends LitElement {
 
   static override styles = [
     baseStyles,
+    buttonRowStyles,
     css`
       :host {
         display: block;
@@ -49,6 +50,7 @@ export class TillMainServerStrip extends LitElement {
         background: var(--wt-color-danger);
         color: var(--wt-color-on-danger);
       }
+      .strip > .with-button-row,
       .words {
         flex: 1 1 auto;
       }
@@ -104,6 +106,19 @@ export class TillMainServerStrip extends LitElement {
         font-size: var(--wt-font-size-md);
       }
       ${dangerPanelStyles(".strip[data-danger-panel]")}
+      .words:has(+ .button-row > [data-try-now]:only-child) {
+        flex-basis: min-content;
+        overflow-wrap: break-word;
+      }
+      .words:has(+ .button-row > [data-try-now]:only-child) .heading {
+        text-wrap: balance;
+      }
+      .button-row > [data-try-now]:only-child {
+        margin-inline-start: auto;
+      }
+      .strip[data-danger-panel] > [data-danger-icon] {
+        align-self: flex-start;
+      }
       .strip[data-danger-panel] p {
         margin: 0;
       }
@@ -167,18 +182,7 @@ export class TillMainServerStrip extends LitElement {
               ${this.#lastContact()}
             </p>`
       }`;
-    const content = html`<div
-      class="strip"
-      role=${this.modal ? nothing : "alert"}
-      data-main-server-strip
-      ?data-danger-panel=${danger}
-    >
-      ${
-        danger
-          ? html`${dangerIcon("no-wifi")}
-              <div class="words" data-danger-words>${words}</div>`
-          : html`<div class="words">${words}</div>`
-      }
+    const actions = html`
       ${
         switchable
           ? html`<wt-button
@@ -218,6 +222,23 @@ export class TillMainServerStrip extends LitElement {
               >${t("cloud_emergency.start")}</wt-button
             >`
           : nothing
+      }
+    `;
+    const content = html`<div
+      class="strip"
+      role=${this.modal ? nothing : "alert"}
+      data-main-server-strip
+      ?data-danger-panel=${danger}
+    >
+      ${danger ? dangerIcon("no-wifi") : nothing}
+      ${
+        !this.panel && !this.modal && (this.showCloud || (this.noBoxAnswering && this.showTryNow))
+          ? html`<div class="with-button-row" ?data-danger-words=${danger}>
+              <div class="words">${words}</div>
+              <div class="button-row">${actions}</div>
+            </div>`
+          : html`<div class="words" ?data-danger-words=${danger}>${words}</div>
+              ${actions}`
       }
       ${answering ? nothing : html`<p class="carries-on" data-carries-on>${t("server.carries_on")}</p>`}
       <slot></slot>

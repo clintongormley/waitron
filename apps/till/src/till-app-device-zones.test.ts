@@ -2482,6 +2482,9 @@ it("keeps the Spanish device Settings buttons apart at phone width", async () =>
   try {
     await pageAt(1280, 800);
     const { el } = await mount({ ...selection([], null), zones: [] });
+    const row = el.shadowRoot!.querySelector(".zone-recovery-actions")!.getBoundingClientRect();
+    expect(row.width).toBe(576);
+    expect(row.left + row.right).toBeCloseTo(window.innerWidth, 0);
     await userEvent.click(
       el.shadowRoot!.querySelector<HTMLElement>("[data-open-device-settings]")!,
     );
@@ -2495,6 +2498,7 @@ it("keeps the Spanish device Settings buttons apart at phone width", async () =>
     expect(zones.textContent?.trim()).toBe(t("device_zones.title", "es-ES"));
     const first = hardware.shadowRoot!.querySelector("button")!.getBoundingClientRect();
     const second = zones.shadowRoot!.querySelector("button")!.getBoundingClientRect();
+    expect(second.right).toBeCloseTo(zones.parentElement!.getBoundingClientRect().right, 0);
     expect(Math.max(second.top - first.bottom, second.left - first.right)).toBeGreaterThanOrEqual(
       8,
     );

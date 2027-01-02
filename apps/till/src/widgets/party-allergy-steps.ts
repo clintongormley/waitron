@@ -1,5 +1,5 @@
 import { css, html, nothing } from "lit";
-import { allergenIcons } from "@waitron/ui";
+import { allergenIcons, buttonRowStyles } from "@waitron/ui";
 import type { AllergyDish, AllergyGuestInput } from "@waitron/module";
 import { allergyGuestName, allergenLabel, type ProductAllergens } from "@waitron/shared";
 import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
@@ -87,12 +87,11 @@ export const allergyStepStyles = css`
   .guest > [data-delete] {
     justify-self: start;
   }
-  .actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--wt-space-2);
+  ${buttonRowStyles}
+  [data-edit]::part(button) {
+    justify-content: flex-end;
   }
-  .muted + .actions {
+  .muted + .button-row {
     margin-block-start: var(--wt-space-2);
   }
   .muted {

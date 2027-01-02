@@ -3,7 +3,7 @@ import { sentRowStyles } from "../widgets/sent-row.js";
 import { tableWarningBandStyles } from "../widgets/table-status.js";
 import { emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { css, unsafeCSS } from "lit";
-import { visuallyHiddenStyles, floorChipStyles, baseStyles } from "@waitron/ui";
+import { buttonRowStyles, visuallyHiddenStyles, floorChipStyles, baseStyles } from "@waitron/ui";
 import { flagChoiceStyles } from "../widgets/flag-choice.js";
 import { dishDetailsWindowStyles } from "../widgets/dish-details-window-styles.js";
 import { tableOrderLoadingStyles } from "./table-order-loading.js";
@@ -329,11 +329,7 @@ export const tableOrderScreenStyles = css`
     margin: var(--wt-space-2) 0 0;
   }
 
-  .finish-refusal-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--wt-space-2);
-  }
+  ${buttonRowStyles}
 
   .action-options {
     display: flex;

@@ -145,7 +145,7 @@ export class TableCodesPage extends LitElement {
         font-size: var(--wt-font-size-sm);
         text-transform: uppercase;
       }
-      .to-print {
+      .cloud-link {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
@@ -301,7 +301,7 @@ export class TableCodesPage extends LitElement {
 
   #paper() {
     if (this.#needsCloud)
-      return html`<div class="to-print">
+      return html`<div class="cloud-link">
         <span>${t("table_codes.to_order")}</span>
         <wt-button
           variant="secondary"
@@ -313,8 +313,11 @@ export class TableCodesPage extends LitElement {
       </div>`;
     return this.view?.zones.some(this.#isOn)
       ? html`<wt-button variant="secondary" @click=${this.#openPrint}
-          >${t("table_codes.print")}</wt-button
-        >`
+            >${t("table_codes.print")}</wt-button
+          >
+          <wt-button variant="secondary" @click=${this.#openReplace}
+            >${t("table_codes.replace")}</wt-button
+          >`
       : nothing;
   }
 
@@ -336,16 +339,6 @@ export class TableCodesPage extends LitElement {
         }}
       ></dashboard-table-codes-paper-dialog>`,
     );
-  }
-
-  #replace() {
-    return this.view?.zones.some(this.#isOn) && !this.#needsCloud
-      ? html`<div class="foot">
-          <wt-button variant="secondary" @click=${this.#openReplace}
-            >${t("table_codes.replace")}</wt-button
-          >
-        </div>`
-      : nothing;
   }
 
   #editPhone(phone: Partial<DepartmentPhoneDraft["phone"]>) {
@@ -446,7 +439,7 @@ export class TableCodesPage extends LitElement {
 
   #phoneSettings() {
     if (!this.readError && (!this.view || !this.payment)) return this.#loading.render();
-    const paper = html`<div class="to-print">${this.#paper()}${this.#replace()}</div>`;
+    const paper = html`<div class="to-print button-row">${this.#paper()}</div>`;
     if (!this.phoneDraft || !this.view) return paper;
     const { phone, refusal } = this.phoneDraft;
     return html`<div class="phone-settings">

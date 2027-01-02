@@ -124,12 +124,12 @@ export function renderAllergenRemoval(
     <ul>
       ${removedDefaults.map((name) => html`<li>${name}</li>`)}
     </ul>
-    <div class="allergen-removal-actions">
-      <wt-button class="remove-extras" variant="primary" @click=${onContinue}
-        >${t("modifier.remove_extras_continue")}</wt-button
-      >
+    <div class="allergen-removal-actions button-row">
       <wt-button class="cancel-removal" variant="secondary" @click=${onCancel}
         >${fill(t("modifier.remove_extras_dont_add"), { dish })}</wt-button
+      >
+      <wt-button class="remove-extras" variant="primary" @click=${onContinue}
+        >${t("modifier.remove_extras_continue")}</wt-button
       >
     </div>
   </div>`;

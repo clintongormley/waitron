@@ -232,7 +232,7 @@ function formSection(
 <p>${emailInput("carry-on-email", view.email, invalid("email"), false)}</p>
 <p><label for="carry-on-password">${escapeHtml(words.password)} <span class="required">*</span></label></p>
 <p><input type="password" id="carry-on-password" name="password" autocomplete="current-password" aria-required="true"${view.askCode && !view.missing.length ? " autofocus" : invalid("password")}></p>
-${code}${choices}${bottom}<p class="recovery-actions">${actions}</p>
+${code}${choices}${bottom}<p class="button-row">${actions}</p>
 </form>
 <script>
 (() => {

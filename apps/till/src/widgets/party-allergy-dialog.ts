@@ -754,7 +754,8 @@ export class TillPartyAllergyDialog extends LitElement {
       (guest, index) => html`
         <section>
           <p class="muted">${this.#guestLine(guest)}</p>
-          <div class="actions">
+          <div class="button-row">
+            ${this.#deleteButton(index, disabled)}
             <wt-button
               data-edit=${index}
               variant="link"
@@ -765,7 +766,6 @@ export class TillPartyAllergyDialog extends LitElement {
               }}
               >${t("allergy.edit")}</wt-button
             >
-            ${this.#deleteButton(index, disabled)}
           </div>
         </section>
       `,
@@ -845,7 +845,7 @@ export class TillPartyAllergyDialog extends LitElement {
       this.attempted = false;
       this.page = "guests";
     };
-    const guestActions = html`<div class="actions">
+    const guestActions = html`<div class="button-row">
       <wt-button data-add variant="link" ?disabled=${disabled} @click=${add}
         >+ ${t("allergy.another")}</wt-button
       >

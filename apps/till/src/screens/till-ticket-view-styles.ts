@@ -1,5 +1,5 @@
 import { css, type CSSResult } from "lit";
-import { formMessageStyles } from "@waitron/ui";
+import { buttonRowStyles, formMessageStyles } from "@waitron/ui";
 
 /** Lays a table's rows out on its own grid columns, so that a row can take several lines. */
 const rowsOnGrid = (table: CSSResult) => css`
@@ -260,10 +260,8 @@ export const tillTicketViewStyles = css`
     scroll-margin-block-start: var(--wt-space-3);
   }
 
+  ${buttonRowStyles}
   .end-line-controls {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--wt-space-2);
     max-width: var(--wt-till-ticket-column-width);
     margin: 0 auto var(--wt-space-3);
   }

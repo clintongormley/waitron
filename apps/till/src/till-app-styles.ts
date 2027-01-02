@@ -1,6 +1,6 @@
 import { guestApprovalStyles } from "./widgets/guest-approval.js";
 import { css, unsafeCSS } from "lit";
-import { baseStyles, choicesBesideClose } from "@waitron/ui";
+import { baseStyles, buttonRowStyles, choicesBesideClose } from "@waitron/ui";
 import { dangerPanelStyles } from "@waitron/ui/src/danger-panel.js";
 import { PHONE_WIDTH } from "./widgets/chooser-styles.js";
 import {
@@ -25,12 +25,10 @@ export const tillAppStyles = css`
     padding-inline: max(0px, calc(var(--wt-space-4) - var(--wt-page-padding, 0px)));
   }
 
-  .zone-recovery-actions,
-  .device-settings-options {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: var(--wt-space-2);
+  ${buttonRowStyles}
+  [data-device-zones-empty] .zone-recovery-actions {
+    max-width: var(--wt-form-max-width);
+    margin-inline: auto;
   }
 
   .zone-recovery-actions wt-button::part(button) {

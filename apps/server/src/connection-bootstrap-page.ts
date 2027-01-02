@@ -1,3 +1,4 @@
+import { BUTTON_ROW_STYLE } from "@waitron/ui-core/button-row-style";
 import { BOX_PAGE_DISCLOSURE_STYLE } from "./box-page-disclosure-style.js";
 import { FORM_MESSAGE_STYLE } from "@waitron/ui-core/form-message-style";
 import {
@@ -35,7 +36,7 @@ section { margin-block: var(--wt-space-6); }
 ${BOX_PAGE_DISCLOSURE_STYLE}
 li { margin-block: var(--wt-space-2); }
 .note { color: var(--wt-color-text-muted); }
-#connection-choices { display: flex; flex-wrap: wrap; gap: var(--wt-space-3); }
+${BUTTON_ROW_STYLE}
 ${FORM_MESSAGE_STYLE}
 section:has(+ #connection-actions #connection-error) { margin-block-end: 0; padding-block-end: 0; }
 #connection-actions:has(#connection-error) { margin-block-start: 0; padding-block-start: 0; }
@@ -200,8 +201,8 @@ ${repairOffered ? `<button id="connection-repair" class="box-button" type="butto
 <section id="connection-actions">${ready && retry && !operator && !elsewhere ? `<button id="connection-reconnect" class="box-button" type="button" hidden>${words.reconnect}</button>` : ""}<p>${words.warning}</p><a id="connection-continue" class="box-button${status.caAvailable && !operator ? " secondary" : ""}" href="${escape(input.httpsUrl)}" target="_blank" rel="noopener noreferrer"${hidden((ready && !retry) || operator)}>${words.continue}</a><ul>${input.reachUrls.map((url) => `<li><a href="${escape(url)}">${escape(url)}</a></li>`).join("")}</ul></section>
 </div>
 <p id="connection-choice-help" class="note">${words.choiceHelp}</p>
-<div id="connection-choices"><button id="connection-check" class="box-button secondary" type="button" hidden>${words.check}</button>
-<button id="connection-stop" class="box-button secondary" type="button" hidden>${words.stop}</button></div>
+<div class="button-row"><button id="connection-stop" class="box-button secondary" type="button" hidden>${words.stop}</button>
+<button id="connection-check" class="box-button secondary" type="button" hidden>${words.check}</button></div>
 <p class="note"><a href="/legal/declaration" lang="es">${escape(DECLARATION_LINK_WORDS.title)}</a></p>`,
     STYLE,
     {

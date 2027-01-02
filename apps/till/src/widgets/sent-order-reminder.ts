@@ -39,7 +39,7 @@ export function sentOrderReminder(
       <path d="M12 7v5l3 2" />
     </svg>
     <span>${warning}</span>
-    <div class="reminder-actions" ?hidden=${!due && group.remindAt === null}>
+    <div class="reminder-actions button-row" ?hidden=${!due && group.remindAt === null}>
       ${
         group.remindAt === null
           ? nothing

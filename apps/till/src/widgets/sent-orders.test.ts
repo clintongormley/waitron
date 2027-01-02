@@ -1,3 +1,4 @@
+import { expectButtonEdges } from "./button-row.test-helpers.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
@@ -1547,6 +1548,7 @@ it("rejects stale group/reminder commands and suppresses disabled service action
   const el = await mount(data);
   const fire = find(el, "[data-reminder-fire]");
   const snooze = find(el, "[data-reminder-snooze]");
+  expectButtonEdges(fire);
   const fires = collect(el, "fire-group"),
     snoozes = collect(el, "snooze-group");
   el.busy = true;

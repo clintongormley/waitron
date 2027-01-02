@@ -159,6 +159,8 @@ it("offers Checked after Snooze 5 min only for the Check the table warning", asy
   const words = band.querySelector(":scope > span")!.getBoundingClientRect();
   expect(answers[0]!.getBoundingClientRect().top).toBeGreaterThanOrEqual(words.bottom);
   const checked = band.querySelector<HTMLElement>("[data-warning-checked]")!;
+  const row = checked.parentElement!.getBoundingClientRect();
+  expect(checked.getBoundingClientRect().right).toBeCloseTo(row.right, 0);
   expect(checked.getAttribute("aria-label")).toBe("Checked · Check the table");
   await userEvent.click(checked);
   expect(heard).toEqual([

@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { trackPointerFocus } from "@waitron/ui-core/pointer-focus";
 import { dangerIconMarkup } from "@waitron/ui-core/danger-icon-paths";
+import { BUTTON_ROW_STYLE } from "@waitron/ui-core/button-row-style";
 import { FORM_MESSAGE_STYLE } from "@waitron/ui-core/form-message-style";
 import { PAGE_THEME_SCRIPT as THEME_SCRIPT, PAGE_THEME_STYLE } from "./page-theme.js";
 import type { Context, Hono } from "hono";
@@ -326,8 +327,10 @@ overflow-wrap: anywhere;
 }
 .box-form [id$="-error"] { margin-top: var(--wt-space-1); }
 .box-form button { margin-top: var(--wt-space-4); }
-.box-form.recovery-actions, .box-form .recovery-actions { display: flex; flex-wrap: wrap; gap: var(--wt-space-3); margin-block-start: var(--wt-space-4); }
-.recovery-actions button { margin-top: 0; }
+${BUTTON_ROW_STYLE}
+.box-form.button-row { max-width: none; }
+.box-form.button-row, .box-form .button-row { margin-block-start: var(--wt-space-4); }
+.button-row button { margin-top: 0; }
 @media (forced-colors: active) {
 .box-form input:not([type="checkbox"], [type="hidden"], [type="radio"]) { border-bottom: var(--wt-field-line-width) solid CanvasText; }
 .box-form input[aria-invalid="true"]:not([type="checkbox"], [type="radio"]) { border-bottom-width: var(--wt-field-line-width-active); }
@@ -338,7 +341,7 @@ ${FORM_MESSAGE_STYLE}
 /* The line's own 12 px below replaces the space above a button or a row of them. */
 .form-message + p > button,
 .form-message + form > button,
-.form-message + .recovery-actions { margin-block-start: 0; }`;
+.form-message + .button-row { margin-block-start: 0; }`;
 
 /** A form's one line about a failed request, drawn above its buttons: the sign, then `words`. */
 export function formLine(words: string, id?: string): string {

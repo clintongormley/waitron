@@ -50,7 +50,7 @@ export function mountRemovedSparePage(
       detail = `<p>${escapeHtml(words.notice)}</p>\n<p>${action}</p>\n${startAgain}`;
     else if (step === "confirm")
       detail = `<p>${escapeHtml(words.confirm)}</p>\n<p>${escapeHtml(words.stopHelp)}</p>
-<form class="box-form recovery-actions" action="${retryUrl}" method="post">
+<form class="box-form button-row" action="${retryUrl}" method="post">
   <input type="hidden" name="lang" value="${locale}">
   <button class="secondary" type="submit" formaction="/" formmethod="get">${escapeHtml(words.stop)}</button>
   <button class="danger" type="submit" name="choice" value="reset">${escapeHtml(words.startAgain)}</button>

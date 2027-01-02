@@ -1,6 +1,6 @@
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import { baseStyles, formMessage, formMessageStyles } from "@waitron/ui";
+import { buttonRowStyles, baseStyles, formMessage, formMessageStyles } from "@waitron/ui";
 import { addDecimal, decimal, formatMoney, formatAbsoluteTime } from "@waitron/shared";
 import type { TenderRefundAcknowledgment } from "../api/tender-refund-types.js";
 import type { StringKey } from "../i18n/strings.js";
@@ -58,10 +58,9 @@ export class TillRefundAcknowledgment extends LitElement {
       p[role="status"] {
         margin-block-end: var(--wt-space-4);
       }
+      ${buttonRowStyles}
       .actions {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--wt-space-2);
+        max-width: var(--wt-form-max-width);
         margin-block-end: var(--wt-space-4);
       }
     `,
@@ -130,7 +129,13 @@ export class TillRefundAcknowledgment extends LitElement {
       }
       <slot></slot>
       ${formMessage(this.error)}
-      <div class="actions">
+      <div class="actions button-row">
+        <wt-button
+          data-back-to-find-bill
+          variant="secondary"
+          @click=${() => this.#emit("back-to-find-bill")}
+          >${t(found ? "floor.bills" : "action.back")}</wt-button
+        >
         ${
           completed && this.canPrint && !a.printQueued
             ? html`<wt-button
@@ -157,12 +162,6 @@ export class TillRefundAcknowledgment extends LitElement {
               >`
             : nothing
         }
-        <wt-button
-          data-back-to-find-bill
-          variant="secondary"
-          @click=${() => this.#emit("back-to-find-bill")}
-          >${t(found ? "floor.bills" : "action.back")}</wt-button
-        >
       </div>
     `;
   }

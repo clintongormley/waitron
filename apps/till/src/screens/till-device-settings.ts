@@ -28,7 +28,7 @@ function zoneRetryButton(retry: () => void): TemplateResult {
 }
 
 export function zoneReadNotice(message: string, retry: (() => void) | undefined, loading: boolean) {
-  return html`<div class="zone-recovery-actions ${PAGE_NOTICE}">
+  return html`<div class="zone-recovery-actions button-row ${PAGE_NOTICE}">
     ${firstReadNotice({ failed: message }, readStateCopy(currentLocale()), retry, true, loading)}
   </div>`;
 }
@@ -49,7 +49,7 @@ export function emptyZones(
           )
         : emptyReadMessage(codeMessage("device_profile.no_service_zone"))
     }
-    <div class="zone-recovery-actions">
+    <div class="zone-recovery-actions button-row">
       ${
         openSettings === undefined
           ? nothing
@@ -74,7 +74,7 @@ function deviceSettingsDialog(
     dismiss-on-backdrop
     @wt-close=${close}
   >
-    <div class="device-settings-options">
+    <div class="button-row">
       <wt-button
         data-settings-equipment
         variant="secondary"

@@ -81,7 +81,6 @@ setup-recovery-reset p { margin: 0 0 var(--wt-space-3); }
 setup-recovery-reset wt-input {
 margin-block-start: var(--wt-space-4);
 }
-setup-recovery-reset wt-button + wt-button { margin-inline-start: var(--wt-space-1); }
 `;
 
 /** The page's question, which `apps/setup/src/screens/recovery-reset.ts` draws. */

@@ -100,7 +100,6 @@ export class RecoveryReset extends LitElement {
         >${this.restart === "timeout" ? this.restartWords.restartSlow : ""}
       </p>`;
     return resetConfirmation({
-      boxPage: true,
       t: (key) => words[key],
       word: this.word,
       busy: this.busy,

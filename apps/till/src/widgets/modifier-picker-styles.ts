@@ -1,3 +1,4 @@
+import { buttonRowStyles } from "@waitron/ui";
 import { css } from "lit";
 
 export const modifierPickerStyles = css`
@@ -19,11 +20,7 @@ export const modifierPickerStyles = css`
   .allergen-removal p {
     margin: 0 0 var(--wt-space-2);
   }
-  .allergen-removal-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--wt-space-2);
-  }
+  ${buttonRowStyles}
   .allergen-removal-actions wt-button {
     --wt-tap-min: var(--wt-removal-action-height);
     --wt-action-font-size: var(--wt-font-size-lg);

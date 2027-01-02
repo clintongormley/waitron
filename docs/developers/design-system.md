@@ -473,7 +473,7 @@ Use `BOX_FORM_STYLE` from `apps/server/src/guide-pages.ts` for fields and native
 `box-form`. For a standalone button or an anchor styled as a button, include `BOX_BUTTON_STYLE`
 and add `box-button`. Leave the main action filled. Use `secondary` for an outlined action and
 `danger` for a destructive one. For example, outline Retry when Continue is the main action.
-Use `recovery-actions` on a form or its button row to keep the buttons 12 px apart. Put Stop
+Use `button-row` on the form or its action group to put the buttons at opposite edges. Put Stop
 first so Enter in a password field selects it.
 
 On a failed-start page, use `administratorPasswordField(locale, message, id)` inside
@@ -3966,7 +3966,7 @@ Which word goes with which action, and the status each leaves, are in
 muted text (`printerDetail`) uses a switched-off printer's one status word
 ([one of each, Round 11](../superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-11--delete-questions-date-filters-a-field-per-language-printer-choosers-a1812)).
 
-**Resetting a box.** Use [`resetConfirmation`](../../packages/ui/src/components/wt-reset-confirmation.ts) inside a host with `baseStyles`. Pass `t` for the reset labels, `word` for the current text, `busy` while waiting and `error` for a refusal above the actions. Update the word in `change`. Enter in the field calls `stop`. Check the exact word again in `reset`. The template keeps the footer directly inside `wt-dialog`. Dashboard adds its export link in `beforeInput`. Set `boxPage` on the recovery page to keep the label inside the field and group both buttons at the start of the row. Pass the ordinary Setup address to `waitForSetup` and supply a callback to show the slow restart message after one minute. The check continues until Setup is ready or the caller cancels it. On the failed-start page, pass `true` as the fourth argument to check for recovery after that minute. If recovery answers, the browser reloads the page once. The installed browser at `https://waitron.local` returns to the address display. Other browsers and peer pages keep the supplied address.
+**Resetting a box.** Use [`resetConfirmation`](../../packages/ui/src/components/wt-reset-confirmation.ts) inside a host with `baseStyles`. Pass `t` for the reset labels, `word` for the current text, `busy` while waiting and `error` for a refusal above the actions. Update the word in `change`. Enter in the field calls `stop`. Check the exact word again in `reset`. The template keeps the footer directly inside `wt-dialog`. Dashboard adds its export link in `beforeInput`. The recovery page and Dashboard both put Stop on the left and Reset on the right. Pass the ordinary Setup address to `waitForSetup` and supply a callback to show the slow restart message after one minute. The check continues until Setup is ready or the caller cancels it. On the failed-start page, pass `true` as the fourth argument to check for recovery after that minute. If recovery answers, the browser reloads the page once. The installed browser at `https://waitron.local` returns to the address display. Other browsers and peer pages keep the supplied address.
 
 **A confirmed Delete asks with `wt-delete-dialog`.** The screen supplies the record's
 `DeleteImpact` and its wording, and owns the requests: it sets `submitting` inside its
