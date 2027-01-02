@@ -156,6 +156,7 @@ The following decisions use the pattern's topic names. The December placements t
 - **Profile forms** — A1799 plan, cleared by the watcher 18 Dec 2026 05:19, 20 Dec 2026 00:02 and 00:18; built in #6485; not an owner decision.
 - **Names** — A2159, cleared by the watcher 20 Dec 2026 17:52; built in #6594; not an owner decision.
 - **Add device and Edit device** — A1799, #6448; cleared by the watcher, 18 Dec 2026 05:19 and 19 Dec 2026 19:02; not an owner decision.
+  - A free portable printer under Inherit, and what Edit shows for Inherit (A2796 part 3c, #8342): the rule for who gets it, owner, 7 Oct 2026 and 1 Jan 2027, "Do it" (`docs/superpowers/specs/2027-01-01-a2796-simpler-devices-and-profiles-design.md`, decision 2 and section 3). "Free to choose" on a paid bill's open printer list: the watcher, 2 Jan 2027, 02:38; not an owner decision.
 - **Card readers** — watcher, 18 Dec 2026 05:11 and 19 Dec 2026 18:28; built in #6438; not an owner decision. The watcher placed one panel above the search and kept the list ungreyed (#6438).
 - **Special day editor** — the 16 px, lane P's read 1, asked for by the watcher, 22 Dec 2026 11:53; the rest, lane I, as built, A2225, #6809; not an owner decision.
 - **Calendar** — lane I, as built, A2225, #6809; not an owner decision.
@@ -484,6 +485,7 @@ The rest of this section was moved on 30 Dec 2026 (A2688) from DESIGN.md's Till 
   - A waiting or unanswered card's row: A2092, #6333. Naming the bill: owner, 17 Dec 2026 22:37, "Land, then name the bill", on #6333; no frame; A2100, #6403. Charge's question inside Pay: the watcher, 14 Dec 2026 13:48 and 14:10, A2051, #6044.
   - One Pay for Counter and table bills: owner, 9 Dec, "there should be no distinction between a counter and a table bill", cohesive Pay review point 7. The watcher cleared the three entries to An amount and Paid, 14 Dec 03:32 and 04:13; A2031, #6000.
   - Pay's Hardware sheet: opening with no reader, owner, 19 Oct 2026, A796. Printers alone, and the reason on Charge: A2308, #6938, not the owner's.
+  - A free portable printer under Inherit, and what Edit shows for Inherit (A2796 part 3c, #8342): the rule for who gets it, owner, 7 Oct 2026 and 1 Jan 2027, "Do it" (`docs/superpowers/specs/2027-01-01-a2796-simpler-devices-and-profiles-design.md`, decision 2 and section 3). "Free to choose" on a paid bill's open printer list: the watcher, 2 Jan 2027, 02:38; not an owner decision.
 - **Paid** — Built in #5508. The two accepted scrolls: the watcher, 9 Dec. Set aside: the slip link in the foot in `till/` `k` 4 and `bc` 2, and the paid-foot drawings' `A-*` frames and `today/`.
   - A bill paid in two or more payments: owner, 30 Dec 2026, "Yes, land it (Recommended)", A2659, #7925.
   - Still on Bill after Pay for items: the watcher, 27 Dec 2026 08:24, 09:24, 09:36 and 09:58; the look and the replaced card's row, lane P's reads 1 and 2; not the owner's; A2500, #7492.

@@ -134,4 +134,8 @@ there; the list at the top of its Patterns says which file holds which. Who deci
   checkboxes with no box around it, shown for a till, phone or tablet profile when there is another
   of that kind. "Prep station", for the same kind, asks "Is this till at a prep station?", answered
   "No" or a station's name, with its hint under the field.
+  On the device's saved profile, a field saved as Inherit shows what the device has now, and None
+  when its profile's default printer or card reader is not assigned to it. After another profile is
+  picked, or when a named choice is changed to Inherit, it shows the default that Save would give
+  the device.
 - **Owner decision:** 4 Dec 2026, frame `m6`, with fields following what the profile supports (`2026-12-04-a1851-devices-and-pairing-design.md`, decision 10); 12 Dec 2026 ([receipts](../developers/design-decisions.md#list-rows)).
