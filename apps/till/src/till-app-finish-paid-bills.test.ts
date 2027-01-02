@@ -1142,7 +1142,7 @@ it.each(["bill.payments_received", "party.bill_outstanding"])(
         outstanding: "-" + amount,
         payments: [
           paymentOf({
-            method: "booking_advance",
+            method: "outside_waitron",
             booking: true,
             hasTicket: true,
             applied: amount,
@@ -1163,7 +1163,7 @@ it.each(["bill.payments_received", "party.bill_outstanding"])(
     (buttons[0] as HTMLElement).click();
     await flush(el, 8);
     const dialog = el.shadowRoot!.querySelector("till-bill-refund-dialog");
-    expect(dialog?.payment.method).toBe("booking_advance");
+    expect(dialog?.payment.method).toBe("outside_waitron");
     expect(dialog?.overpaid?.excess).toBe("7.00");
   },
 );

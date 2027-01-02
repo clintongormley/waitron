@@ -64,7 +64,6 @@ export const basqueOrders = {
   "orders.detail.cash": basqueOverview["reports.cash"],
   "orders.detail.card": basqueOverview["reports.card"],
   "orders.detail.deferred_payment": deferredPayment,
-  "orders.detail.booking_payment": "Erreserbaren ordainketa",
   "orders.detail.tip": "Eskupekoa: {amount}",
   "orders.detail.tip_returned": "Itzulitako eskupekoa: {amount}",
   "orders.detail.before_invoice": "Faktura egin aurretik ordainduta",

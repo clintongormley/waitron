@@ -451,7 +451,7 @@ export function mountTillTableRoutes(
                   );
                   await refuseHeld(tx, tableIds);
                   const party = await open(booking.partySize, bookingPartyName(booking.name));
-                  await applySeatedAdvances(tx, deps, cfg, party.tabId, personId, saleIds);
+                  await applySeatedAdvances(tx, deps, cfg, party.tabId, saleIds);
                   return { ...party, guestCount: booking.partySize };
                 },
               );

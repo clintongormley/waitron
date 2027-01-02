@@ -98,7 +98,7 @@ async function seatAt(label: string, saleId: string, zoneId = venue.zoneId) {
     bookingAdvanceServices(venue.cfg, {
       ...venue,
       admission: testTradingAdmission(),
-    }).applySeatedAdvances(tx, tabId, venue.adminId, [saleId]),
+    }).applySeatedAdvances(tx, tabId, [saleId]),
   );
   return tabId;
 }

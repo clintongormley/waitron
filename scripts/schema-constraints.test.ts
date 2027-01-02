@@ -385,7 +385,6 @@ const EXPECTED_FOREIGN_KEYS = [
   ["staffing_days", ["station_id"], "kitchen_stations"],
   ["advance_places", ["advance_sale_id"], "sales"],
   ["advance_places", ["printer_id"], "printers"],
-  ["drawer_entries", ["advance_sale_id"], "advance_places"],
   ["advance_outcomes", ["advance_sale_id"], "sales"],
   ["advance_outcomes", ["corrective_sale_id"], "sales"],
   ["advance_outcomes", ["recorded_by"], "persons"],
@@ -539,7 +538,6 @@ const EXPECTED_UNIQUE_INDEXES = [
   "staffing_days_department_season_key",
   "staffing_days_station_date_key",
   "staffing_days_station_season_key",
-  "drawer_entries_advance_sale_key",
   "advance_outcomes_corrective_sale_key",
   "advance_outcomes_vat_given_back_key",
 ];

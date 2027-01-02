@@ -1290,13 +1290,11 @@ CREATE TABLE `drawer_entries` (
 	`device_id` text,
 	`kind` text NOT NULL,
 	`amount` integer NOT NULL,
-	`advance_sale_id` text,
 	`bill_payment_id` text,
 	`refund_id` text,
 	`first_count_id` text,
 	`waiter_float_id` text,
 	`facts` text,
-	FOREIGN KEY (`advance_sale_id`) REFERENCES `advance_places`(`advance_sale_id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`waiter_float_id`) REFERENCES `waiter_floats`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`printer_id`) REFERENCES `printers`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`node_id`) REFERENCES `nodes`(`id`) ON UPDATE no action ON DELETE restrict,
@@ -1307,8 +1305,7 @@ CREATE TABLE `drawer_entries` (
 	FOREIGN KEY (`first_count_id`) REFERENCES `drawer_entries`(`id`) ON UPDATE no action ON DELETE restrict,
 	CONSTRAINT "drawer_entries_kind_ck" CHECK("drawer_entries"."kind" in ('cash_payment', 'card_payment', 'cash_refund', 'cash_in', 'cash_out', 'count', 'recount', 'finish')),
 	CONSTRAINT "drawer_entries_target_ck" CHECK(
-      ("drawer_entries"."advance_sale_id" is null or "drawer_entries"."kind" = 'cash_payment')
-      and (("drawer_entries"."bill_payment_id" is not null) + ("drawer_entries"."advance_sale_id" is not null)) = ("drawer_entries"."kind" in ('cash_payment', 'card_payment'))
+      ("drawer_entries"."bill_payment_id" is not null) = ("drawer_entries"."kind" in ('cash_payment', 'card_payment'))
       and ("drawer_entries"."refund_id" is not null) = ("drawer_entries"."kind" = 'cash_refund')
       and ("drawer_entries"."first_count_id" is not null) = ("drawer_entries"."kind" in ('recount', 'finish'))
       and ("drawer_entries"."waiter_float_id" is null or "drawer_entries"."kind" in ('cash_in', 'cash_out'))
@@ -1324,7 +1321,6 @@ CREATE INDEX `drawer_entries_finish_date_idx` ON `drawer_entries` (`recorded_at`
 CREATE INDEX `drawer_entries_first_count_idx` ON `drawer_entries` (`first_count_id`);--> statement-breakpoint
 CREATE INDEX `drawer_entries_waiter_float_idx` ON `drawer_entries` (`waiter_float_id`);--> statement-breakpoint
 CREATE UNIQUE INDEX `drawer_entries_printer_sequence_key` ON `drawer_entries` (`printer_id`,`sequence`);--> statement-breakpoint
-CREATE UNIQUE INDEX `drawer_entries_advance_sale_key` ON `drawer_entries` (`advance_sale_id`);--> statement-breakpoint
 CREATE UNIQUE INDEX `drawer_entries_bill_payment_key` ON `drawer_entries` (`bill_payment_id`);--> statement-breakpoint
 CREATE UNIQUE INDEX `drawer_entries_refund_key` ON `drawer_entries` (`refund_id`);--> statement-breakpoint
 CREATE TABLE `waiter_floats` (
@@ -1624,7 +1620,7 @@ CREATE TABLE `bill_payments` (
 	CONSTRAINT "bill_payments_source_device_ck" CHECK(("bill_payments"."source" = 'device') = ("bill_payments"."device_id" is not null)),
 	CONSTRAINT "bill_payments_requester_ck" CHECK(("bill_payments"."source" = 'customer') = ("bill_payments"."requested_by" is null)),
 	CONSTRAINT "bill_payments_receipt_email_ck" CHECK("bill_payments"."receipt_email" is null or ("bill_payments"."source" = 'customer' and "bill_payments"."state" in ('pending', 'received'))),
-	CONSTRAINT "bill_payments_method_ck" CHECK("bill_payments"."method" in ('cash', 'card', 'booking_advance', 'outside_waitron')),
+	CONSTRAINT "bill_payments_method_ck" CHECK("bill_payments"."method" in ('cash', 'card', 'outside_waitron')),
 	CONSTRAINT "bill_payments_waiter_float_ck" CHECK("bill_payments"."waiter_float_id" is null or "bill_payments"."method" = 'cash'),
 	CONSTRAINT "bill_payments_state_ck" CHECK("bill_payments"."state" in ('pending', 'received', 'failed', 'declined')),
 	CONSTRAINT "bill_payments_share_of_ck" CHECK(("bill_payments"."kind" = 'share') = ("bill_payments"."share_of" is not null) and ("bill_payments"."share_of" is null or "bill_payments"."share_of" >= 1)),

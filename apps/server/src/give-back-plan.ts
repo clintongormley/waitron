@@ -362,8 +362,7 @@ export async function tenderMethods(tx: Transaction, ids: readonly string[]) {
   const later = await laterPaymentFacts(tx, ids, originals);
   return new Map([
     ...originals.map(
-      ({ id, method, bookingId }) =>
-        [id, bookingId !== null || method === "other" ? "booking" : method] as const,
+      ({ id, method, bookingId }) => [id, bookingId !== null ? "booking" : method] as const,
     ),
     ...later.map(({ id, method }) => [id, method] as const),
   ]);

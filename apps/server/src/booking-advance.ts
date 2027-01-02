@@ -402,8 +402,8 @@ export function bookingAdvanceServices(
   const fromDashboard = (): SaleOriginConfig => ({ ...cfg, origin: jobOrigin("dashboard") });
   return {
     withIssuance: (db, fn) => withIssuanceTransaction(db, fn, deps.log),
-    applySeatedAdvances: (tx, tabId, personId, saleIds) =>
-      applySeatedAdvances(tx, deps, fromDashboard(), tabId, personId, saleIds),
+    applySeatedAdvances: (tx, tabId, saleIds) =>
+      applySeatedAdvances(tx, deps, fromDashboard(), tabId, saleIds),
     readBookingPaymentDelivery: async (tx, tableId) =>
       readBookingPaymentDelivery(tx, deps, (await receiptFacts(tx, tableId)).departmentId),
     issueBookingAdvance: (tx, req) => issueBookingAdvance(tx, deps, fromDashboard(), req),

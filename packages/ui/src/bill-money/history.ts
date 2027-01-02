@@ -21,7 +21,6 @@ const PAYMENT_METHODS = {
   cash: "tender.cash",
   card: "tender.card",
   outside_waitron: "tender.outside_waitron",
-  booking_advance: "bill_pay.method_booking",
 } as const;
 
 export interface PaymentWay {

@@ -830,7 +830,7 @@ describe("a booking's tables and bill", () => {
     const apply = vi.spyOn(core.bookingAdvances, "applySeatedAdvances");
     const seatedBy = "booking-reader";
     const { tabId } = await withTransaction(db, (tx) => seatBooking(tx, id, { seatedBy }, core));
-    expect(apply).toHaveBeenCalledExactlyOnceWith(expect.anything(), tabId, seatedBy, [sale]);
+    expect(apply).toHaveBeenCalledExactlyOnceWith(expect.anything(), tabId, [sale]);
   });
 
   it("cannot be cancelled once its payment is on a bill, and is completed with that bill only", async () => {

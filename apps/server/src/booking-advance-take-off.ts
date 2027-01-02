@@ -101,7 +101,6 @@ export async function applySeatedAdvances(
   deps: BookingAdvanceDeps,
   cfg: SaleOriginConfig,
   workingOrderId: string,
-  _personId: string,
   saleIds: readonly string[],
 ): Promise<void> {
   const waiting = await advancesLeftWaiting(tx, saleIds);

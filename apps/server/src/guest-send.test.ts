@@ -2814,7 +2814,7 @@ async function addBookingCredit(
     bookingAdvanceServices(paymentDeps.cfg, {
       ...paymentDeps,
       admission: testTradingAdmission(),
-    }).applySeatedAdvances(tx, billId, ALEX, [advanceSaleId]),
+    }).applySeatedAdvances(tx, billId, [advanceSaleId]),
   );
   await db
     .update(bookings)

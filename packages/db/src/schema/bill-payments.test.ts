@@ -196,28 +196,6 @@ describe("bill payments: the two tables, their checks and their triggers", () =>
     expect(checkFailed(error, "bill_payments_source_device_ck")).toBe(true);
   });
 
-  it("a bill payment of method booking_advance is stored received with no tendered amount, and refused with one", async () => {
-    const received = {
-      method: "booking_advance",
-      state: "received",
-      receivedAt: AT,
-      source: "dashboard",
-      deviceId: null,
-    } as const;
-    const id = await insertPayment(received);
-    const [row] = await suite.db
-      .select({
-        method: billPayments.method,
-        state: billPayments.state,
-        tendered: billPayments.tendered,
-      })
-      .from(billPayments)
-      .where(eq(billPayments.id, id));
-    expect(row).toEqual({ method: "booking_advance", state: "received", tendered: null });
-    const error = await captureError(() => insertPayment({ ...received, tendered: 1000 }));
-    expect(checkFailed(error, "bill_payments_tendered_ck")).toBe(true);
-  });
-
   it("a booking's payment taken outside Waitron is stored received with no tendered amount, and refused with one", async () => {
     const outside = {
       method: "outside_waitron",
@@ -1202,7 +1180,7 @@ describe("bill payments: the two tables, their checks and their triggers", () =>
       const advance = await receivedPayment({ workingOrderId });
       await tenderFor(advance);
       await refuse(advance);
-      await refuse(await receivedPayment({ workingOrderId, method: "booking_advance" }));
+      await refuse(await receivedPayment({ workingOrderId, method: "outside_waitron" }));
       const ordinary = await receivedPayment({ workingOrderId });
       await refuse(ordinary, "applied = 900, held = 100");
       await refuse(id, "applied = 499, tip = 501");
@@ -2239,7 +2217,8 @@ describe("bill payments: the two tables, their checks and their triggers", () =>
       /** That kept tip names no correction; `beside` is one more that names none. */
       unnamed?: true;
       beside?: number;
-      method?: "booking_advance";
+      /** A booking's payment, taken outside Waitron. */
+      booking?: true;
       tip?: number;
       state?: "discarded";
       otherReceipt?: true;
@@ -2250,7 +2229,8 @@ describe("bill payments: the two tables, their checks and their triggers", () =>
     };
     /** An advance of 20.00 on a closed bill, and a correction of its receipt or of another. */
     async function advanceOnClosedBill(made: AdvanceCase) {
-      const { tip = 0, method = "cash", state = "open" } = made;
+      const { tip = 0, state = "open" } = made;
+      const method = made.booking ? "outside_waitron" : "cash";
       const tendered = method === "cash" ? 2000 + tip : null;
       const { id: workingOrderId } = await seedWorkingOrder(suite.db, {
         ...DASHBOARD,
@@ -2262,6 +2242,7 @@ describe("bill payments: the two tables, their checks and their triggers", () =>
       const payment = await receivedPayment({
         workingOrderId,
         method,
+        bookingId: made.booking ? "a booking" : null,
         applied: 2000,
         tip,
         tendered,
@@ -2309,7 +2290,7 @@ describe("bill payments: the two tables, their checks and their triggers", () =>
 
     it.each<[string, string, boolean, AdvanceCase]>([
       ["beside its receipt's open correction", FOUR, true, {}],
-      ["the same of a booking's payment", FOUR, true, { method: "booking_advance" }],
+      ["the same of a booking's payment", FOUR, true, { booking: true }],
       ["a second time, with its own kept tip", EIGHT, true, { moved: { then: 400 } }],
       ["on an advance with a tip of 2.00", "applied = 1600, tip = 600", true, { tip: 200 }],
       ["a second time, with the same kept tip", EIGHT, false, { moved: {} }],

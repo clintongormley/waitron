@@ -251,7 +251,7 @@ export async function correctionFunds(
     later.filter((p) => p.method === "card").map((p) => p.id),
   );
   for (const paid of later) {
-    if (paid.method === "booking_advance" || paid.method === "outside_waitron") continue;
+    if (paid.method === "outside_waitron") continue;
     const card = cards.get(paid.id);
     if (paid.method === "card" && !card) continue;
     const pending = back.find((r) => r.billPaymentId === paid.id && r.state === "pending");

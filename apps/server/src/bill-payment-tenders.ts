@@ -1,13 +1,5 @@
-import { and, eq, inArray, isNull, or } from "drizzle-orm";
-import { billAdvances, billPayments, tenders, type Transaction } from "@waitron/db";
-
-/** Joins `billPayments`, left-joined to its `billAdvances`, to its stored tender. A booking's
- * payment is settled before any bill exists, so its tender names no bill payment: only
- * `bill_advances` joins the two. */
-export const tenderOfPayment = or(
-  eq(tenders.billPaymentId, billPayments.id),
-  and(isNull(tenders.billPaymentId), eq(tenders.saleId, billAdvances.advanceSaleId)),
-);
+import { eq, inArray } from "drizzle-orm";
+import { billPayments, tenders, type Transaction } from "@waitron/db";
 
 /** The stored tender of each of these bill payments that has one. */
 export async function tendersOfPayments(
@@ -18,7 +10,6 @@ export async function tendersOfPayments(
   return tx
     .select({ paymentId: billPayments.id, saleId: tenders.saleId, tenderId: tenders.id })
     .from(billPayments)
-    .leftJoin(billAdvances, eq(billAdvances.billPaymentId, billPayments.id))
-    .innerJoin(tenders, tenderOfPayment)
+    .innerJoin(tenders, eq(tenders.billPaymentId, billPayments.id))
     .where(inArray(billPayments.id, [...paymentIds]));
 }

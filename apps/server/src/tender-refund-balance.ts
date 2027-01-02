@@ -32,7 +32,6 @@ import {
 } from "@waitron/shared";
 import { resolveTransactionScope } from "./find-bill-transactions.js";
 import type { RefundableTender } from "./tender-refund-types.js";
-import { keptOfPaymentSql } from "./bill-advances.js";
 import { matchTenderRefundCapture } from "./tender-refund-capture.js";
 import "./errors.js";
 
@@ -265,21 +264,10 @@ export async function readRefundableTenders(
   const result: RefundableTender[] = [];
   for (const row of rows) {
     const original = originalBills.find((bill) => bill.id === row.billPaymentId);
-    const booking =
-      row.method === "other" || (original !== undefined && original.bookingId !== null);
+    const booking = original !== undefined && original.bookingId !== null;
     if (!booking && row.method !== "cash" && row.method !== "card") continue;
-    // A booking's tender names no bill payment: its kept tip is found through the bill that took it off.
-    const [booked] =
-      row.billPaymentId === null
-        ? await tx
-            .select({ kept: keptOfPaymentSql })
-            .from(billAdvances)
-            .innerJoin(billPayments, eq(billPayments.id, billAdvances.billPaymentId))
-            .where(eq(billAdvances.advanceSaleId, saleId))
-        : [];
-    const keptTip = centsToDecimal(booked?.kept ?? 0);
     const refundable = !booking || (await bookingPaymentRefundable(tx, saleId, closedBooking));
-    if (!refundable && (!closedBooking || (original === undefined && !booked?.kept))) continue;
+    if (!refundable && !closedBooking) continue;
     const returns = ledger.filter(
       (refund) => refund.tenderId === row.id && refund.state !== "failed",
     );
@@ -287,7 +275,7 @@ export async function readRefundableTenders(
     // A reopened bill can move meal money into tips. A Keep from outside
     // the tender cannot reduce the meal or add a tip to that tender.
     const amount = addDecimal(row.amount, centsToDecimal(used.get(row.billPaymentId ?? "") ?? 0));
-    let meal = subtractDecimal(subtractDecimal(amount, row.tipAmount), keptTip);
+    let meal = subtractDecimal(amount, row.tipAmount);
     if (original) {
       const returned = sumDecimals(
         priorBill

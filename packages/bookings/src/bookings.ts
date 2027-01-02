@@ -940,8 +940,7 @@ export async function seatBooking(
   if (elsewhere) await linkSeatedBooking(tx, id, req.tableId!, tabId);
   else await markSeated(tx, id, tabId);
   const saleIds = await bookingSaleIds(tx, id);
-  if (saleIds.length)
-    await core.bookingAdvances.applySeatedAdvances(tx, tabId, req.seatedBy, saleIds);
+  if (saleIds.length) await core.bookingAdvances.applySeatedAdvances(tx, tabId, saleIds);
   return { tabId };
 }
 

@@ -531,8 +531,7 @@ export function emergencyRefundTenders(tx: Transaction, saleIds: string[]) {
           and not exists (select 1 from handover_payment_differences d where d.sale_id = r.sale_id)
           and not exists (select 1 from invoice_correction_refunds l join invoice_corrections c on c.id = l.invoice_correction_id
             where l.tender_refund_id = r.id and c.state = 'open')
-          and not exists (select 1 from tenders t left join bill_advances v on v.advance_sale_id = t.sale_id
-            join bill_payments p on p.id = coalesce(t.bill_payment_id, v.bill_payment_id)
+          and not exists (select 1 from tenders t join bill_payments p on p.id = t.bill_payment_id
             where t.id = r.tender_id and ${receivedBeforeTip(sql`p`)} < (select sum(g.applied_amount) from refunds g
               where g.state = 'completed' and (g.tender_id = t.id or g.bill_payment_id = p.id))))
         and not exists (select 1 from sales s join collection_schedule c on c.order_id = s.working_order_id
@@ -674,10 +673,8 @@ export async function refundsOfPayments(
 /** Where `payment` is the id of one made with a tip, the payments whose tips its bill used. */
 export const tipSourcesSql = (payment: SQL) => sql`(select b.id from bill_payments made
   join bill_payments b on b.working_order_id = made.working_order_id
-  left join bill_advances ba on ba.bill_payment_id = b.id
   left join tenders bt on bt.bill_payment_id = b.id
   join refunds r on r.bill_payment_id = b.id or (r.sale_id = bt.sale_id and r.tender_id = bt.id)
-    or r.sale_id = ba.advance_sale_id
   where made.id = ${payment} and ${tipUsedSql(sql`made`)} and not ${tipUsedSql(sql`b`)}
     and ${tipUsedSql(sql`r`)})`;
 
@@ -744,11 +741,11 @@ export function excessRefunds(tx: Transaction) {
           where b.bill_payment_id = p.id and b.state = 'completed'), 0),
         sum(r.tip_amount) + coalesce((select sum(b.tip_amount) from refunds b
             where b.bill_payment_id = p.id and b.state = 'completed'), 0)
-        - max(t.tip_amount, coalesce(p.tip, advance.tip, t.tip_amount)
+        - max(t.tip_amount, coalesce(p.tip, t.tip_amount)
           + (select sum(unheard) from (select max(0, sum(o.kept_tip_amount)
               + coalesce((select sum(b.kept_tip_amount) from refunds b where b.bill_payment_id = p.id
                 and b.state = 'completed' and ${knownToRefunder(sql`b.created_at`)}), 0)
-              - coalesce((select sum(k.amount) from bill_kept_tips k where k.bill_payment_id = coalesce(p.id, advance.id)
+              - coalesce((select sum(k.amount) from bill_kept_tips k where k.bill_payment_id = p.id
                 and ${knownToRefunder(sql`k.kept_at`)}), 0)) as unheard
             from refunds o where o.sale_id = s.id and o.tender_id = t.id and o.state = 'completed'
             group by o.node_id)))) as excess
@@ -756,7 +753,6 @@ export function excessRefunds(tx: Transaction) {
     join sales s on s.id = t.sale_id join invoice_series i on i.id = s.series_id
     left join bill_payments p on p.id = t.bill_payment_id
     left join bill_advances a on a.advance_sale_id = s.id
-    left join bill_payments advance on advance.id = a.bill_payment_id
     where r.state = 'completed'
     group by t.id having excess > sum(case when (r.failed_at is not null or r.late_refund_of is not null)
       and exists (select 1 from incidents i where i.code = 'bill.refund_found'

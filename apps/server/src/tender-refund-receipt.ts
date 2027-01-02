@@ -37,14 +37,8 @@ export async function readTenderRefundAcknowledgment(
 ): Promise<{ acknowledgment: TenderRefundAcknowledgment; locale: string }> {
   const row = await readRefundWithSale(tx, refundId);
   if (isTipUsed(row)) throw new AppError("tender.refund_not_found", { refundId });
-  const methodFor = (
-    paidBy: TenderMethod | "booking_advance" | "outside_waitron",
-    bookingId: string | null,
-  ) =>
-    bookingId !== null ||
-    paidBy === "other" ||
-    paidBy === "booking_advance" ||
-    paidBy === "outside_waitron"
+  const methodFor = (paidBy: TenderMethod | "outside_waitron", bookingId: string | null) =>
+    bookingId !== null || paidBy === "other" || paidBy === "outside_waitron"
       ? null
       : row.method === "outside_waitron"
         ? paidBy

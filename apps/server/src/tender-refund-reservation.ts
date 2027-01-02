@@ -144,13 +144,9 @@ export function assertRefundReplay(
     throw new AppError("submission.id_reused", { submissionId });
 }
 
-/** The bill payment of the tender `tenderId`; a booking's is the one that took it off a bill. */
 async function billPaymentOf(tx: Transaction, tenderId: string) {
   const [tender] = await tx
-    .select({
-      paymentId: sql<string | null>`coalesce(${tenders.billPaymentId}, (select a.bill_payment_id
-        from bill_advances a where a.advance_sale_id = ${tenders.saleId}))`,
-    })
+    .select({ paymentId: tenders.billPaymentId })
     .from(tenders)
     .where(eq(tenders.id, tenderId));
   return tender?.paymentId;

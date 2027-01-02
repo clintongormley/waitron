@@ -165,7 +165,6 @@ const COLUMNS: Record<string, { readonly in: string[]; readonly out: string[] }>
       "node_id",
       "sequence",
       "device_id",
-      "advance_sale_id",
       "bill_payment_id",
       "refund_id",
       "first_count_id",
@@ -215,6 +214,7 @@ const COLUMNS: Record<string, { readonly in: string[]; readonly out: string[] }>
       "recipient_identifier_country_code",
       "invoice_delivery",
       "received_after_row",
+      "booking_id",
     ],
   },
   waiter_floats: {

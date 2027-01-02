@@ -44,7 +44,6 @@ export const galicianOrders = {
   "orders.detail.cash": "Efectivo",
   "orders.detail.card": "Tarxeta",
   "orders.detail.deferred_payment": deferredPayment,
-  "orders.detail.booking_payment": "Pagamento da reserva",
   "orders.detail.tip": "Propina de {amount}",
   "orders.detail.tip_returned": "Propina devolta: {amount}",
   "orders.detail.before_invoice": "Pagado antes da factura",

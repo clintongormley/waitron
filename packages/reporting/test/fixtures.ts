@@ -578,7 +578,7 @@ export async function seedBillRefund(
     .from(billPayments)
     .where(eq(billPayments.id, ref.billPaymentId));
   const method = opts.payout ?? payment!.method;
-  if (method === "booking_advance" || method === "outside_waitron")
+  if (method === "outside_waitron")
     throw new Error("fixture: name the payout of a booking payment's refund");
   const [refund] = await db
     .insert(refunds)

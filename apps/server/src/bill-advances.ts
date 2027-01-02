@@ -491,12 +491,6 @@ export async function readBillAdvances(
   return { credits, payments };
 }
 
-/** The tips staff kept from the payment of the query, in cents: a bill took them off with the rest. */
-export const keptOfPaymentSql =
-  sql<number>`(select coalesce(sum(k.amount), 0) from bill_kept_tips k where k.bill_payment_id = ${billPayments}.id)`.mapWith(
-    Number,
-  );
-
 /** Only a reopened bill counts a refund before its correction is filed. */
 export async function refuseBelowAdvances(
   tx: Transaction,
