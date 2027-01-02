@@ -500,11 +500,12 @@ it("retries a failed original print read beside a completed email", async () => 
     }),
   });
   expect(part(el, "delivery-status")?.textContent).toBe("Sent by email.");
+  expect(getReceiptPrintStatus).toHaveBeenCalledTimes(1);
   firstRead.reject(new Error("read failed"));
+  await vi.waitFor(() => expect(getReceiptPrintStatus).toHaveBeenCalledTimes(2));
   await vi.waitFor(() =>
     expect(part(el, "original-delivery")?.textContent).toContain("Full invoice delivered"),
   );
-  expect(getReceiptPrintStatus).toHaveBeenCalledTimes(2);
 });
 
 it("saves a printer selection, waits for its fresh offer, and prints once to that printer", async () => {
