@@ -11164,6 +11164,8 @@ test("filter and column controls follow the page language unless overridden", as
   const move = panel(el).querySelector<HTMLButtonElement>('[data-reorder="status"]')!;
   expect(move.getAttribute("aria-label")).toBe("Mover Status");
   expect(chooserBox(el, "extra").getAttribute("aria-label")).toBe("Mostrar Extra");
+  expect(chooserBox(el, "status").getAttribute("aria-label")).toBe("Ocultar Status");
+  expect(panel(el).getAttribute("heading")).toBe("Personalizar");
   expect(
     [...panel(el).querySelectorAll('[slot="footer"]')].map((button) => button.textContent!.trim()),
   ).toEqual(["Restaurar valores predeterminados", "Listo"]);
