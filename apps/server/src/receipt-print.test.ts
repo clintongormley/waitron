@@ -681,7 +681,7 @@ it.each(["joined", "owed", "late", "clock rollback", "alone", "different printer
   },
 );
 
-it("keeps a switched-off drawer assigned without opening it or rereading its printer", async () => {
+it("reads the drawer once, keeps it assigned while off and drops it when deleted", async () => {
   const { cfg } = await setupVenue();
   const printerId = await makePrinter();
   await configureReceipt(cfg, { printerId });
