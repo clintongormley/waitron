@@ -153,7 +153,7 @@ describe("Make it a full invoice's details", () => {
     );
     await flush(el);
     expect(el.shadowRoot!.querySelector("till-ticket-view")!.saleId).toBe("invoice-9");
-    expect(api.getReceiptPrintStatus).toHaveBeenCalledExactlyOnceWith("wo-4");
+    expect(vi.mocked(api.getReceiptPrintStatus).mock.calls).toEqual([["wo-4"], ["invoice-9"]]);
     expect(invoiceScreen(el)).toBeNull();
     emit(el.shadowRoot!.querySelector("till-ticket-view")!, "back-to-find-bill");
     await flush(el);
