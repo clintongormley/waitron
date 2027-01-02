@@ -2803,6 +2803,8 @@ Task 8 landed: the producer's name, tax number and postal address are three publ
 
 ## Retire the historical allocation formats from `fiscal-verifactu`
 
+_2027-01-02: the owner said "remove". It is part 5 of [A2824](../superpowers/specs/2027-01-02-a2824-checks-that-never-say-no-design.md#5-the-old-ways-of-naming-an-installation)._
+
 Signed paper, Cloud receipts and emergency names are still read by historical code: the activation
 check (`packages/fiscal-verifactu/src/allocation-envelope.ts`, its Cloud branch importing
 `cloud-evidence.ts`) and the historical setup

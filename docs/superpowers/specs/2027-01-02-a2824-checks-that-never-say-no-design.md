@@ -62,14 +62,25 @@ Last. **The owner lands each one**, small, with full review. Every invoice test 
 - `watch[7]` (an impossible case is still refused, not filed), `[8]`, `[9]` (keep line 342), `[10]`, `[11]`, `[15]`, `[16]`, `[17]`, `[18]`; `money[9]`, `[19]`.
 - First setup, Go live and restore: `setup[3]`, `[6]`, `[13]`, `[14]`, `[19]`, `[20]`, `[21]`, `[26]`.
 
+## 5. The old ways of naming an installation
+
+The owner, told that no real box can reach them: "remove". An installation's name comes only from the box's own minute (16 and 22 October 2026). The paper slips, the Cloud register (dropped by the owner on 29 October, A1189) and the emergency
+draw are still in the code, and only tests use them (`watch[5]`, `setup[2]`).
+
+- This is the entry "Retire the historical allocation formats from `fiscal-verifactu`" in `docs/backlog/fiscal.md`, with the tests it names. It is larger than the readers' 1,500 lines: the paper files alone are about 2,100.
+- **Order:** the setup side first (paper confirmation in `first-fiscal-delivery.ts`, `first-fiscal-evidence.ts` and what only they use), then the preparation of a name from paper or Cloud, then the formats themselves, then `paper-custodian`, its command and its page.
+- **First move what the live route shares:** `hour-configuration.ts` spreads `initial-setup.ts`, and activation and the backup check read the same envelope. A name already in use, a restore, a takeover, Go live and a conflict switch give the same name, series and
+  hash as before.
+- An installation opened under an old kind of name exists only on test venues. Say in the pull request which ones would need a reset, and mark it "Resets venues" if any do.
+- Each pull request is small, has full review, and is landed by the owner. It starts after part 4. Delete the backlog entry with the last one.
+
 ## Left alone, because the owner was not asked
 
 - Refusing a correction while the last two records look wrong (`watch[2]`): staff would notice.
-- The old ways of getting an installation name, on paper or from Cloud, about 1,500 lines that no real box can reach (`watch[5]`, `setup[2]`).
 - The seven repeated checks of test or live in the remedies (`watch[3]`), the missing taxpayer in the tax module (`watch[6]`), the "damaged" line on the Start again page (`setup[16]`), and `money[24]` to `[27]`.
 - **Not read:** giving money back outside a refund, the day close, guests' ordering and online payment, most alerts, Cloud email and billing, passkeys. The nightly scan (A2823) gets to them.
 
 ## Who does what
 
-Parts 1, 2 and 3 in three lanes, side by side, in small pull requests. Part 2 gets full review, because it is money; 1 and 3 get it where a pull request touches a file named in the fiscal list. Part 4 after them, in one lane.
+Parts 1, 2 and 3 in three lanes, side by side, in small pull requests. Part 2 gets full review, because it is money; 1 and 3 get it where a pull request touches a file named in the fiscal list. Part 4 after them, then part 5, in one lane.
 `fixed[14]` (is the time zone readable, for reports) belongs to part 10 of A2820 and is done there. Put each merged commit in the watcher's done note.
