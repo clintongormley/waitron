@@ -452,7 +452,7 @@ export class ShiftEditDialog extends LitElement {
       area: areaOptions(this.week.areas.filter((a) => a.active)),
       staffRoleId: this.week.staffRoles
         .filter((r) => !r.hidden || (this.shiftId && r.id === this.baseline.staffRoleId))
-        .sort(compareNamedLabels)
+        .sort((a, b) => compareNamedLabels(a, b, currentLocale()))
         .map((r) => ({ value: r.id, label: r.name, disabled: r.hidden === true })),
     };
     return keyed(

@@ -1,6 +1,7 @@
 import { validateRoster } from "@waitron/workforce/roster-validation";
 import { warningList } from "./rota-warning-list.js";
 import { chosenShow } from "./rota-model.js";
+import { setLocale } from "@waitron/dashboard-kit";
 import { render } from "lit";
 import { expect, it } from "vitest";
 import { booked, barProfile, rotaWeek, workRules } from "../testing/rota-fixture.js";
@@ -55,6 +56,31 @@ it("lists each name once in alphabetical order with rule warnings before a singl
     "10 h rest before Mon 7 Dec 09:00. Bar: at least 12 h.",
     expect.stringContaining("also working"),
   ]);
+});
+
+it("lists Nuria before \u00d1aki in Spanish", ({ onTestFinished }) => {
+  onTestFinished(() => setLocale("en"));
+  setLocale("es");
+  const week = rotaWeek();
+  week.people.find(({ personId }) => personId === "ana")!.name = "\u00d1aki";
+  week.people.find(({ personId }) => personId === "marc")!.name = "Nuria";
+  const long = {
+    kind: "exceeds_daily_max" as const,
+    businessDay: "2026-12-01",
+    plannedMinutes: 600,
+    maxMinutes: 540,
+    source: barProfile,
+  };
+  const host = document.createElement("div");
+  render(
+    publishIssues(week, [
+      { ...long, personId: "ana" },
+      { ...long, personId: "marc" },
+    ]),
+    host,
+  );
+  const names = [...host.querySelectorAll("strong")].map((name) => name.textContent);
+  expect(names).toEqual(["Nuria", "\u00d1aki"]);
 });
 
 it("counts the whole week for people shown in the selected area, including clashes elsewhere", () => {

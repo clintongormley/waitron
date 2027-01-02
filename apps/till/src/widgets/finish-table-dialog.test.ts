@@ -478,6 +478,45 @@ it("returns from the note to new dishes or a refused reason", async () => {
   await el.updateComplete;
   expect(root(el).querySelector("[data-reason-error]")?.textContent).toBe(el.refusal);
 });
+it("marks an empty reason in red without a sentence, and keeps the words of a refused one", async () => {
+  const el = await mount();
+  const row = () => root(el).querySelector("wt-menu-row")!;
+  const field = () => page.getByRole("combobox", { name: /^Reason/ });
+  expect(row().invalid).toBe(false);
+  await expect.element(field()).toHaveAttribute("aria-invalid", "false");
+  button(el).click();
+  await el.updateComplete;
+  expect(row().invalid).toBe(true);
+  expect(row().description).toBe(t("adjust.reason_required"));
+  await expect.element(field()).toHaveAttribute("aria-invalid", "true");
+  await expect.element(field()).toHaveAttribute("aria-required", "true");
+  await expect.element(field()).toHaveAccessibleName("Reason Choose a reason");
+  expect(root(el).querySelector("[data-reason-error]")).toBeNull();
+  expect(root(el).querySelector("[role=alert]")).toBeNull();
+  await expect.poll(() => root(el).activeElement).toBe(field().element());
+
+  await reason(el);
+  expect(row().invalid).toBe(false);
+  await expect.element(field()).toHaveAttribute("aria-invalid", "false");
+
+  el.refusal = "Reason unavailable";
+  el.refusalField = "reason";
+  await el.updateComplete;
+  expect(row().invalid).toBe(true);
+  await expect.element(field()).toHaveAttribute("aria-invalid", "true");
+  await expect.element(field()).toHaveAccessibleDescription("Reason unavailable");
+  expect(root(el).querySelector("[role=alert]")!.textContent).toBe("Reason unavailable");
+});
+it("puts a refused reason's sentence 4 px under its row", async () => {
+  const el = await mount();
+  await reason(el);
+  el.refusal = "Reason unavailable";
+  el.refusalField = "reason";
+  await el.updateComplete;
+  const sentence = root(el).querySelector("[data-reason-error]")!.getBoundingClientRect();
+  const row = root(el).querySelector("wt-menu-row")!;
+  expect(sentence.top - row.getBoundingClientRect().bottom).toBeCloseTo(4, 0);
+});
 it("uses only an explicitly identified offered default reason", async () => {
   const el = await mount({ defaultReasonId: "house" });
   expect(root(el).querySelector("wt-menu-row")!.value).toBe("House");

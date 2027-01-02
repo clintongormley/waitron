@@ -28,6 +28,22 @@ test("lays decorative leading content before an action's name and description in
   await expect.element(action).toBeVisible();
 });
 
+test("marks an invalid row's label and line in red and keeps its description", async () => {
+  const row = (await mount(
+    '<wt-menu-row required label="Reason" description="Choose a reason" chevron></wt-menu-row>',
+  )) as WtMenuRow;
+  host.style.setProperty("--wt-color-danger", "rgb(200, 1, 2)");
+  const label = row.shadowRoot!.querySelector(".label")!;
+  const line = row.shadowRoot!.querySelector(".row")!;
+  expect(getComputedStyle(label).color).not.toBe("rgb(200, 1, 2)");
+  expect(getComputedStyle(line).boxShadow).toBe("none");
+  row.invalid = true;
+  await row.updateComplete;
+  expect(getComputedStyle(label).color).toBe("rgb(200, 1, 2)");
+  expect(getComputedStyle(line).boxShadow).toBe("rgb(200, 1, 2) 0px -2px 0px 0px inset");
+  expect(label.querySelector("small")!.textContent).toBe("Choose a reason");
+});
+
 test("leaves 14 px between a leading icon and its label", async () => {
   const row = await mount(
     '<wt-menu-row label="Guests"><wt-icon slot="leading" name="menu-guests"></wt-icon></wt-menu-row>',

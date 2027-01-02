@@ -78,6 +78,19 @@ describe.each(["light", "dark"] as const)("wt-menu-row a11y (%s theme)", (theme)
     await expectNoA11yViolations(host, { enable: ["target-size"] });
   });
 
+  test("an invalid row inside the button that reports it", async () => {
+    const button = await mountThemed(
+      '<button type="button" style="background: transparent; color: inherit" role="combobox" aria-haspopup="dialog" aria-expanded="false" aria-required="true" aria-invalid="true" aria-labelledby="reason">' +
+        '<wt-menu-row id="reason" required label="Reason" description="Choose a reason" chevron></wt-menu-row></button>',
+      theme,
+    );
+    const row = button.querySelector<WtMenuRow>("wt-menu-row")!;
+    row.invalid = true;
+    await row.updateComplete;
+    expect(row.shadowRoot!.querySelector(".row")!.hasAttribute("data-invalid")).toBe(true);
+    await expectNoA11yViolations(host, { enable: ["target-size"] });
+  });
+
   test("a busy plain row", async () => {
     const row = (await mountThemed(
       '<wt-menu-row label="Change…" value="2" busy></wt-menu-row>',

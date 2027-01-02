@@ -237,6 +237,37 @@ describe("dashboard-sales-screen", () => {
     expect(links()).toEqual([]);
   });
 
+  it("lists tips for Runner 6 before Runner 12, and Bar 6 before Bar 12 across the top", async () => {
+    setLocale("en-GB");
+    const rows = [12, 6].map((number) => ({
+      departmentId: `d${number}`,
+      department: `Bar ${number}`,
+      personId: `p${number}`,
+      name: `Runner ${number}`,
+      minutes: 60,
+      cents: 100,
+    }));
+    const unshared = { ...rows[0]!, personId: null, name: null, minutes: null };
+    const tipShares = {
+      missingTimes: 0,
+      multipleDepartments: true,
+      unchosen: [],
+      rows: [unshared, ...rows],
+    };
+    const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", {
+      api: stubApi({ getDailyClose: vi.fn().mockResolvedValue({ ...close, tipShares }) }),
+      canExport: true,
+    });
+    await flush(el);
+    const table = reportRoot(el.shadowRoot!, "tips");
+    const names = Array.from(table.querySelectorAll('tbody [part="pinned-label"]'), (name) =>
+      name.textContent.trim(),
+    );
+    expect.soft(names.slice(0, 3)).toEqual(["Runner 6", "Runner 12", "Not shared out"]);
+    const headings = Array.from(table.querySelectorAll("thead th"), (th) => th.textContent.trim());
+    expect(headings.filter((heading) => heading.startsWith("Bar"))).toEqual(["Bar 6", "Bar 12"]);
+  });
+
   it("shows counted hours for a day and totals each person's tips across departments for a range", async () => {
     setLocale("en-GB");
     const deli = {
@@ -544,6 +575,23 @@ describe("dashboard-sales-screen", () => {
     expect(
       reportRoot(root, "tender").querySelector("tfoot td:nth-last-child(2)")!.textContent!.trim(),
     ).toBe("€176.00");
+  });
+
+  it("lists takings for Bar 6 before Bar 12", async () => {
+    setLocale("en-GB");
+    const departmentTakings = [12, 6].map((number) => ({
+      departmentId: `d${number}`,
+      departmentName: `Bar ${number}`,
+      active: true,
+      byMethod: [],
+      billsClosed: { count: 0, total: "0.00" },
+    }));
+    const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", {
+      api: stubApi({ getDailyClose: vi.fn().mockResolvedValue({ ...close, departmentTakings }) }),
+    });
+    await flush(el);
+    const rows = reportRoot(el.shadowRoot!, "department").querySelectorAll("tbody [data-row-key]");
+    expect(Array.from(rows, (row) => row.getAttribute("data-row-key"))).toEqual(["d6", "d12"]);
   });
 
   it("opens on Overview's business day when it differs from the UTC date", async () => {

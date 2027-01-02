@@ -8,7 +8,8 @@ import { booked, barProfile, rotaApi, rotaWeek, workRules } from "../testing/rot
 import { StaffingApi } from "./client.js";
 import { STAFFING_STRINGS } from "./strings.js";
 import type { RotaWeek } from "../staffing-types.js";
-import type { LitElement } from "lit";
+import { render, type LitElement } from "lit";
+import { copyNotice } from "./rota-week-actions.js";
 import "./rota-view.js";
 
 const frames: HTMLElement[] = [];
@@ -2557,6 +2558,27 @@ describe("Copy previous week", () => {
       );
     },
   );
+  it("names Nuria before \u00d1aki in Spanish among those not copied", () => {
+    setLocale("es");
+    const host = document.createElement("div");
+    render(
+      copyNotice(
+        ["\u00d1aki", "Nuria"].map((name) => ({
+          personId: name,
+          name,
+          reason: "disabled",
+          startsOn: "2026-12-01",
+          endsOn: "2026-12-01",
+        })),
+      ),
+      host,
+    );
+    const lines = [...host.querySelectorAll("[data-test=copy-notice] > div")];
+    expect(lines.map((line) => /Nuria|\u00d1aki/.exec(line.textContent)?.[0])).toEqual([
+      "Nuria",
+      "\u00d1aki",
+    ]);
+  });
   it("keeps the loading button focused and clears the notice after a live edit", async () => {
     let read = emptyWeek();
     const live = new LiveData();

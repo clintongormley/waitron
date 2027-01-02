@@ -33,7 +33,7 @@ export function copyNotice(items?: OmittedShift[]) {
     groups.set(key, group);
   }
   const lines = [...groups.values()]
-    .sort((a, b) => compareLabels(a[0]!.name, b[0]!.name))
+    .sort((a, b) => compareLabels(a[0]!.name, b[0]!.name, locale))
     .map((group) => {
       const { reason, name } = group[0]!;
       const dates = [

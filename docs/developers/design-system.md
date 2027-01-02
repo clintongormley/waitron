@@ -1409,6 +1409,10 @@ What each element sends, and what its code does not show at a glance:
 - `wt-menu-row`: a leading `wt-icon` sits 14 px before the label. Use the `leading` slot for decorative content before the label, for example
   `wt-initials` in a person row. Use `description` for a short muted second line under the label.
   Set `required` to show the required star after the label. The caller handles validation.
+  Set `invalid` on a row inside your own button to turn its label and bottom line red. The mark is
+  only visual. Give the button `role="combobox"`, `aria-expanded`, `aria-labelledby` pointing at the
+  row, `aria-required` and `aria-invalid`, as in Finish table. `invalid` does nothing on an `action`
+  or `href` row.
   The action button contains the leading item, label, description and trailing indicator.
   A wrapped `value` aligns each line to the end of the row’s value area.
   `busy` does not disable the button; also set `disabled` where a tap must do nothing.
@@ -4138,6 +4142,10 @@ to keep the strip informational. After Join, wrap each booking strip or failed r
 `dismissibleWarning(content, close)` from the same file. Give only the booking message
 `role="status"`. The ✕ returns keyboard focus to the host screen and calls `close`.
 See `apps/till/src/screens/till-floor-screen.today-joins.test.ts`.
+
+`warningAnswerButton(table, reply, name, pending, offline)`, from the same file, sends
+`table-warning-answer` itself. It is greyed while `offline` is true or its answer is in `pending`.
+Leave it out where the device may not answer.
 
 ### Guest count (till)
 

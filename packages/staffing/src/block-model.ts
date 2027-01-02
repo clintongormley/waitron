@@ -205,6 +205,7 @@ export function laneLayout(
   day: readonly StaffingBlock[],
   cutover: string,
   roles: readonly { id: string; name: string }[] = [],
+  language?: string,
 ): { lane: number; lanes: number }[] {
   const roleNames = new Map(roles.map(({ id, name }) => [id, name]));
   const byRole = new Map<string, number[]>();
@@ -216,7 +217,7 @@ export function laneLayout(
   const names = [...byRole.keys()].map((id) => ({ id, name: roleNames.get(id) ?? "" }));
   const positions = day.map(() => 0);
   let lanes = 0;
-  for (const { id } of names.sort(compareNamedLabels)) {
+  for (const { id } of names.sort((a, b) => compareNamedLabels(a, b, language))) {
     const group = byRole.get(id)!;
     const places = lanesWithinRole(
       group.map((index) => day[index]!),

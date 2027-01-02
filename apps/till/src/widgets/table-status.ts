@@ -153,6 +153,7 @@ type WarningTarget = {
   table: TableState;
   warning: WarningReply["warning"];
   pending: ReadonlySet<string>;
+  offline: boolean;
 };
 
 function showsTableWarningBand(fill: PinLook["fill"]): boolean {
@@ -164,6 +165,7 @@ export function tableWarningBand(
   now: number,
   canAnswer: boolean,
   pending: ReadonlySet<string> = new Set(),
+  offline = false,
   link?: BillLink,
 ) {
   const primary = pinLook(tables, now);
@@ -172,7 +174,7 @@ export function tableWarningBand(
   const target = tables
     .flatMap((table) => {
       const warning = table.party === null ? undefined : tableWarning(table.signals);
-      return warning === undefined ? [] : [{ table, warning, pending }];
+      return warning === undefined ? [] : [{ table, warning, pending, offline }];
     })
     .sort((a, b) => Date.parse(a.warning.dueAt) - Date.parse(b.warning.dueAt))[0];
   const guests = MAP_PRECEDENCE.filter(
@@ -186,7 +188,7 @@ export function tableWarningBand(
       const target = tables
         .flatMap((table) => {
           const warning = signalOf(table.signals, kind);
-          return warning ? [{ table, warning, pending }] : [];
+          return warning ? [{ table, warning, pending, offline }] : [];
         })
         .sort((a, b) => Date.parse(a.warning.dueAt) - Date.parse(b.warning.dueAt))[0];
       return target
@@ -237,33 +239,45 @@ export function warningStrip(
   </div>`;
 }
 
-function warningAnswers({ table, warning, pending }: WarningTarget, label: string) {
+function warningAnswers({ table, warning, pending, offline }: WarningTarget, label: string) {
   const ordinary = warning.kind === "quiet_table" || warning.kind === "no_order_yet";
   const replies: WarningReply[] = ordinary
     ? warningReplies(warning)
     : [{ answer: "acknowledge", warning }];
-  const answer = (text: string, reply: WarningReply) =>
-    html`<wt-button
-      variant="secondary"
-      ?disabled=${pending.has(warningAnswerKey(warningAnswerDetail(table, reply)))}
-      ?data-warning-snooze=${reply.answer === "snooze"}
-      ?data-warning-checked=${reply.answer === "checked"}
-      aria-label=${`${text} · ${ordinary ? warningLabel(warning) : label}`}
-      @click=${(event: Event) => {
-        event.stopPropagation();
-        event.currentTarget!.dispatchEvent(
-          new CustomEvent("table-warning-answer", {
-            detail: warningAnswerDetail(table, reply),
-            bubbles: true,
-            composed: true,
-          }),
-        );
-      }}
-      >${text}</wt-button
-    >`;
+  const name = ordinary ? warningLabel(warning) : label;
   return html`<div class="table-warning-answers">
-    ${replies.map((reply) => answer(warningReplyText(reply), reply))}
+    ${replies.map((reply) => warningAnswerButton(table, reply, name, pending, offline))}
   </div>`;
+}
+
+export function warningAnswerButton(
+  table: TableState,
+  reply: WarningReply,
+  name: string,
+  pending: ReadonlySet<string>,
+  offline = false,
+) {
+  const text = warningReplyText(reply);
+  const detail = warningAnswerDetail(table, reply);
+  const disabled = offline || pending.has(warningAnswerKey(detail));
+  return html`<wt-button
+    variant="secondary"
+    ?disabled=${disabled}
+    ?data-warning-snooze=${reply.answer === "snooze"}
+    ?data-warning-checked=${reply.answer === "checked"}
+    aria-label=${`${text} · ${name}`}
+    @click=${
+      disabled
+        ? nothing
+        : (event: Event) => {
+            event.stopPropagation();
+            event.currentTarget!.dispatchEvent(
+              new CustomEvent("table-warning-answer", { detail, bubbles: true, composed: true }),
+            );
+          }
+    }
+    >${text}</wt-button
+  >`;
 }
 
 @customElement("till-table-warning-band")
@@ -282,6 +296,7 @@ export class TillTableWarningBand extends LitElement {
   @property({ attribute: false }) party: TableParty | null = null;
   @property({ attribute: false }) canAnswerWarnings = false;
   @property({ attribute: false }) answeringWarnings: ReadonlySet<string> = new Set();
+  @property({ attribute: false }) offline = false;
 
   @property({ attribute: false }) courseWaitsShown = false;
   @property({ attribute: false }) otherBill?: BillLink;
@@ -326,6 +341,7 @@ export class TillTableWarningBand extends LitElement {
       now,
       this.canAnswerWarnings,
       this.answeringWarnings,
+      this.offline,
       this.otherBill,
     );
     this.toggleAttribute("data-warning-visible", band !== nothing);

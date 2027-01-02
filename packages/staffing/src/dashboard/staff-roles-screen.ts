@@ -196,7 +196,12 @@ export class StaffRolesScreen extends LitElement {
   async #load(): Promise<void> {
     try {
       await this.api.watchStaffRoles(this.#queries, (list) => {
-        this.list = { ...list, staffRoles: [...list.staffRoles].sort(compareNamedLabels) };
+        this.list = {
+          ...list,
+          staffRoles: [...list.staffRoles].sort((a, b) =>
+            compareNamedLabels(a, b, currentLocale()),
+          ),
+        };
         this.loadError = undefined;
         this.#restoreAddress();
       });

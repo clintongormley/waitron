@@ -127,6 +127,7 @@ export class TableOrderTopBar {
       .party=${host.party}
       .canAnswerWarnings=${host.canAnswerWarnings}
       .answeringWarnings=${host.answeringWarnings}
+      .offline=${host.boxOffline}
       .courseWaitsShown=${orders !== null && !host.currentOrdersUnread && bills.length > 0}
       .otherBill=${other && bill ? { wait: other, label: [billLabel(bill), course?.name].filter(Boolean).join(" · "), open: this.switchBill } : undefined}
     ></till-table-warning-band>`;

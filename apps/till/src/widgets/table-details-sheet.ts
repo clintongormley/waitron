@@ -144,6 +144,7 @@ export class TillTableDetailsSheet extends LitElement {
   /** The device's profile allows `take-orders`, so a warning can be answered. */
   @property({ attribute: false }) canAnswerWarnings = false;
   @property({ attribute: false }) answeringWarnings: ReadonlySet<string> = new Set();
+  @property({ attribute: false }) offline = false;
   @property({ attribute: false }) primary?: FloorMenuPrimary;
   @property({ attribute: false }) moveDelivery?: (table: TableState) => void;
 
@@ -325,6 +326,7 @@ export class TillTableDetailsSheet extends LitElement {
         group.length > 1 ? this.primary?.clearing : undefined,
         this.canAnswerWarnings,
         this.answeringWarnings,
+        this.offline,
       )}
       ${
         this.reviewOrder

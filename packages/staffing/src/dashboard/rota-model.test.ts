@@ -1,9 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { setLocale } from "@waitron/dashboard-kit";
+import { afterEach, describe, expect, it } from "vitest";
 import { clockChangeWeek, rotaWeek } from "../testing/rota-fixture.js";
 import {
   EVERYONE,
   attentionTargets,
   chosenShow,
+  compareRoleCards,
   dayCounts,
   hasSlots,
   isClosed,
@@ -433,6 +435,62 @@ describe("the people Everyone draws, in order", () => {
     read.people = read.people.filter((p) => p.personId === "marc" || p.personId === "laia");
     expect(peopleInOrder(read).map((p) => p.personId)).toEqual(["marc", "laia"]);
     expect(read.people.find((p) => p.personId === "marc")!.staffRoleIds[0]).toBe("sous");
+  });
+});
+
+describe("the week's names in the screen's language", () => {
+  afterEach(() => setLocale("en"));
+  const named = (names: string[]) => {
+    const read = rotaWeek();
+    read.people = names.map((name) => ({ ...read.people[0]!, personId: name, name }));
+    return read;
+  };
+  const names = (read: RotaWeek) => peopleInOrder(read).map((p) => p.name);
+  const withRoles = () => {
+    const read = rotaWeek();
+    read.staffRoles.find(({ id }) => id === "head")!.name = "\u00d1aki's team";
+    read.staffRoles.find(({ id }) => id === "sous")!.name = "Nuria's team";
+    return read;
+  };
+  const roleNames = (roles: { name: string }[]) => roles.map(({ name }) => name);
+
+  it("lists Nuria before \u00d1aki in Spanish and after in English", () => {
+    const read = named(["\u00d1aki", "Nuria"]);
+    setLocale("es");
+    expect(names(read)).toEqual(["Nuria", "\u00d1aki"]);
+    setLocale("en");
+    expect(names(read)).toEqual(["\u00d1aki", "Nuria"]);
+  });
+  it("lists Runner 6 before Runner 12", () => {
+    expect(names(named(["Runner 12", "Runner 6"]))).toEqual(["Runner 6", "Runner 12"]);
+  });
+  it("puts the cards of one time in the same order, after any with nobody on them", () => {
+    setLocale("es");
+    const cards = ["\u00d1aki", "Runner 12", "", "Runner 6", "Nuria"].map((name) => ({
+      start: 180,
+      end: 660,
+      name,
+    }));
+    expect(cards.sort(compareRoleCards).map(({ name }) => name)).toEqual([
+      "Nuria",
+      "\u00d1aki",
+      "Runner 6",
+      "Runner 12",
+      "",
+    ]);
+  });
+  it("groups people by role in Spanish order", () => {
+    setLocale("es");
+    const read = withRoles();
+    read.people = read.people.filter(({ name }) => name === "Ana" || name === "Joan");
+    expect(names(read)).toEqual(["Joan", "Ana"]);
+  });
+  it("puts the roles in the new order when the language changes over the same week", () => {
+    const read = withRoles();
+    const shown = () => roleNames(rotaModel(read, { kind: "everyone" }, "role").roles);
+    expect(shown()).toEqual(["\u00d1aki's team", "Nuria's team"]);
+    setLocale("es");
+    expect(shown()).toEqual(["Nuria's team", "\u00d1aki's team"]);
   });
 });
 

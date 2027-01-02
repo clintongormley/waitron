@@ -47,6 +47,18 @@ describe("laneLayout", () => {
     ]);
   });
 
+  it("puts the roles' lanes in the order of the language it is given", () => {
+    const roles = [
+      { id: "a", name: "\u00d1aki" },
+      { id: "b", name: "Nuria" },
+    ];
+    const day = [block("a", "09:00", "15:00"), block("b", "09:00", "15:00")];
+    const lanes = (language: string) =>
+      laneLayout(day, "06:00", roles, language).map(({ lane }) => lane);
+    expect(lanes("es")).toEqual([1, 0]);
+    expect(lanes("en")).toEqual([0, 1]);
+  });
+
   it("lets two blocks that only touch share a lane", () => {
     expect(
       laneLayout([block("sous", "15:00", "17:00"), block("sous", "09:00", "15:00")], "06:00"),

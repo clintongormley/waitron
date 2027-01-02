@@ -80,6 +80,18 @@ export class WtMenuRow extends LitElement {
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
       }
+      .row[data-invalid] {
+        box-shadow: inset 0 calc(-1 * var(--wt-field-line-width-active)) 0 var(--wt-color-danger);
+      }
+      .row[data-invalid] .label {
+        color: var(--wt-color-danger);
+      }
+      /* A contrast theme deletes box-shadows. */
+      @media (forced-colors: active) {
+        .row[data-invalid] {
+          border-block-end: var(--wt-field-line-width-active) solid CanvasText;
+        }
+      }
       .trailing {
         display: flex;
         align-items: center;
@@ -136,6 +148,8 @@ export class WtMenuRow extends LitElement {
   @property() href?: string;
   @property() label = "";
   @property({ type: Boolean }) required = false;
+  /** Draws the row in red. The button holding the row carries `aria-invalid`. */
+  @property({ type: Boolean }) invalid = false;
   @property() description = "";
   @property() value: string | number = "";
   @property({ type: Boolean }) chevron = false;
@@ -210,7 +224,9 @@ export class WtMenuRow extends LitElement {
         ${leading}${label}${trailing}
       </button>`;
     return this.label
-      ? html`<div class="row">${leading}${label}${trailing}<slot></slot></div>`
+      ? html`<div class="row" ?data-invalid=${this.invalid}>
+          ${leading}${label}${trailing}<slot></slot>
+        </div>`
       : html`<slot></slot>`;
   }
 

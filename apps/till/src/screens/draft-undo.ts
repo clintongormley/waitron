@@ -187,6 +187,9 @@ export class DraftUndo implements ReactiveController {
 
 interface UndoOffer {
   message: string | undefined;
+  /** What Undo puts back, read out after the button's word. */
+  name?: string;
+  offline?: boolean;
   focus?(inside: boolean): void;
   busy?: boolean;
   duration?: number;
@@ -214,7 +217,7 @@ export function undoBar(undo: UndoOffer, onUndo: () => void): TemplateResult | t
     @focusin=${() => undo.focus?.(true)}
     @focusout=${() => undo.focus?.(false)}
   >
-    ${open ? keyed(served?.command, html`<button slot="action" type="button" ?data-undo=${!served} ?data-undo-served=${!!served} ?disabled=${undo.busy} @click=${onUndo}>${t("expo.undo")}</button>`) : nothing}
+    ${open ? keyed(served?.command, html`<button slot="action" type="button" ?data-undo=${!served} ?data-undo-served=${!!served} aria-label=${undo.name === undefined ? nothing : `${t("expo.undo")} · ${undo.name}`} ?disabled=${undo.offline || undo.busy} @click=${onUndo}>${t("expo.undo")}</button>`) : nothing}
   </wt-toast>`;
 }
 

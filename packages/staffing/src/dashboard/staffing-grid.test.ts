@@ -271,6 +271,18 @@ for (const [width, height, scrolls] of [
     }
   });
 
+test("draws Nuria's role to the left of \u00d1aki's in Spanish", async () => {
+  setLocale("es");
+  const el = await grid({ mon: [headChef, sous] });
+  el.staffRoles = [
+    { ...staffRoles[0]!, name: "\u00d1aki" },
+    { ...staffRoles[1]!, name: "Nuria" },
+  ];
+  await el.updateComplete;
+  const left = (index: number) => block(el, "mon", index).getBoundingClientRect().left;
+  expect(left(1)).toBeLessThan(left(0));
+});
+
 test("a crowded day keeps three lanes at least as wide as the touch target", async () => {
   const old = [innerWidth, innerHeight];
   try {

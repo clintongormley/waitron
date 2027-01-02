@@ -7,6 +7,7 @@ import type { HoursTotals } from "@waitron/dashboard-modules";
 import {
   addDay,
   centsToDecimal,
+  compareLabels,
   formatMoney,
   formatAbsoluteDate,
   formatDayAndMonth,
@@ -225,7 +226,7 @@ export function totalsTable(
     viewKey="waitron.hours.totals"
     emptyMessage=${t("hours.empty_totals")}
     noMatchesMessage=${tableNoMatches()}
-    .rows=${[...people].sort((a, b) => a.name.localeCompare(b.name, currentLocale()))}
+    .rows=${[...people].sort((a, b) => compareLabels(a.name, b.name, currentLocale()))}
     .columns=${[
       ...totalsColumns(
         today,

@@ -423,6 +423,51 @@ describe("till-floor-screen: a table's order warning", () => {
     expect(sheet.answeringWarnings).toBe(el.answeringWarnings);
   });
 
+  it("disables the answers in the table's details while the box is offline, and sends one online", async () => {
+    const el = await mount([seated({ today: today(), signals: [quietWarning(inMinutes(0))] })], {
+      map: true,
+    });
+    el.shadowRoot!.querySelector("wt-floor-map")!.dispatchEvent(
+      new CustomEvent("wt-table-details", {
+        detail: { tableId: "t9" },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+    await el.updateComplete;
+    const sent: unknown[] = [];
+    el.addEventListener("table-warning-answer", (event) =>
+      sent.push((event as CustomEvent).detail),
+    );
+    const sheet = el.shadowRoot!.querySelector("till-table-details-sheet")!;
+    const answers = () => [
+      ...sheet.shadowRoot!.querySelectorAll<HTMLElementTagNameMap["wt-button"]>(
+        "[data-table-warning-band] wt-button",
+      ),
+    ];
+    const disabled = () => answers().map((button) => button.disabled);
+    await expect.poll(disabled).toEqual([false, false]);
+    el.offlineAt = now;
+    await el.updateComplete;
+    await expect.poll(disabled).toEqual([true, true]);
+    answers()[1]!.shadowRoot!.querySelector("button")!.click();
+    expect(sent).toEqual([]);
+
+    el.offlineAt = undefined;
+    await el.updateComplete;
+    await expect.poll(disabled).toEqual([false, false]);
+    await userEvent.click(answers()[1]!);
+    expect(sent).toEqual([
+      {
+        partyId: "p9",
+        kind: "quiet_table",
+        dueAt: inMinutes(0),
+        tableId: "t9",
+        answer: "checked",
+      },
+    ]);
+  });
+
   it("gives a table with no warning no row, and opens it from its card in the folded group", async () => {
     const el = await mount([seated()]);
     expect(rowOf(el)).toBeNull();
