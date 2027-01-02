@@ -6,7 +6,7 @@ If Sales loses its connection to the box, choose **Try again** once to reload th
 
 **Overpaid** opens on **Not settled** and lists every bill still waiting, whatever dates you choose. Filter by **Status** to see **Kept as tip** for meals on the selected days, including who kept the tip and how much remains after refunds. Choose **All** to see both lists with separate totals.
 
-Open a closed bill in that list to keep the extra amount as a tip or refund some or all of it in cash, to a card or outside Waitron. Refund one card at a time. If you used a separate card terminal, make the refund on that terminal before you confirm it here. You can also refund or keep the extra from a payment with its own receipt or invoice, such as a booking payment. Waitron prints or emails the corrected document. If neither is possible, you’ll find it under **Alerts**. To give the whole amount back to the booking's customer, choose **Reopen bill** on a till before you press **Refund**. If you reopen a bill, you can refund some or all of the extra here in **Orders**. If the bill was copied from the old box, **Refund** stays hidden until you answer on a till whether the guest paid. If the receipt or invoice has to be corrected, Waitron issues it when you close the bill in **Bills** on a till. You can keep any remaining extra as a tip on the till.
+Open a closed bill in that list to keep the extra amount as a tip or refund some or all of it in cash, to a card or outside Waitron. Refund one card at a time. If you used a separate card terminal, make the refund on that terminal before you confirm it here. You can also refund or keep the extra from a payment with its own receipt or invoice, such as a booking payment. Waitron prints or emails the corrected document. If neither is possible, you’ll find it under **Alerts**. To give the whole amount back to the booking's customer, choose **Reopen bill** before you press **Refund**. If you reopen a bill, you can refund some or all of the extra here in **Orders**. If the bill was copied from the old box, **Refund** stays hidden until you answer on a till whether the guest paid. If the receipt or invoice has to be corrected, Waitron issues it when you close the bill in **Bills** on a till. You can keep any remaining extra as a tip on the till.
 
 Under **Cash from**, check which drawer you’ll take the money from. The selected drawer opens when Waitron records the refund. This browser remembers the last drawer you used. If the money comes from elsewhere, choose **Outside Waitron** instead of **Cash**. Waitron then only records the refund, and no drawer opens. You can add a reference in **Note**.
 
@@ -15,6 +15,28 @@ If you kept the extra as a tip by mistake, open the bill in **Orders** and choos
 When you count the drawer, **Cash** already includes the deduction for **Cash refunds for card payments**. Subtracting it again would leave you short.
 
 To see who an order was for, open it in **Orders**: the details name who collects an online order and, if you have the **Manage bookings** permission, who booked the table.
+
+## Reopen a closed bill {#reopen-a-bill}
+
+A closed bill can still have money to pay, for example after a refund made in the card provider’s own app.
+To take that money without going to a till, open the bill in **Orders** and choose **Reopen bill** under the
+payments. Then choose **Pay**, check the amount and choose one of these:
+
+- **Cash**. If your tills use cash drawers, choose one under **Cash to**. It opens once Waitron has saved the
+  payment. The payment shows which drawer it was, and **Drawer didn’t open** if it stayed shut.
+- **Tip**, when the bill has a tip you can use. No money comes in, so no drawer opens.
+
+Card payments are taken on a till. The last payment closes the bill by itself, and nothing is printed or
+emailed. If you take only part, the bill stays open. **Close bill** then closes it without the rest, which
+stays on the bill as **Still to pay**.
+
+If a dish, a discount or the customer was changed on a till after the bill was reopened, its receipt or
+invoice may need correcting. Take the payment and close that bill on a till, where you can print or
+email the corrected one.
+
+You need **Take payments**. To reopen a bill from an earlier business day, you also need
+**Issue corrective receipts and invoices**. If you don’t have the permission, the button opens a sign-in and
+then carries on with what you pressed.
 
 ## Find a customer {#find-a-customer}
 

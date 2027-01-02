@@ -24,9 +24,9 @@ const EDIT = {
 };
 const BAR = { id: "bar", name: "Bar" };
 const DINING = { id: "dining", name: "Dining room" };
-const TIPPED = { ...OWES, edit: EDIT, tips: "2.00", drawers: [BAR, DINING] };
-const UNTIPPED = { ...TIPPED, tips: "0.00" };
-const PAID = { ...TIPPED, outstanding: "0.00" };
+const TIPPED = { ...OWES, edit: EDIT, tips: "2.00", tipToUse: "2.00", drawers: [BAR, DINING] };
+const UNTIPPED = { ...TIPPED, tips: "0.00", tipToUse: undefined };
+const PAID = { ...TIPPED, outstanding: "0.00", tipToUse: undefined };
 const ID = expect.stringMatching(/^[0-9a-f-]{36}$/) as unknown as string;
 const LEFT_OPEN = { open: true };
 
@@ -128,7 +128,13 @@ it("keeps Pay, without Close bill, for what a waiting card payment does not cove
   const [card] = paidOrder().balance.payments;
   const waiting = { ...card!, id: "w", state: "pending", receivedAt: null };
   const page = await shown(
-    { ...TIPPED, reserved: "1.00", outstanding: "1.00", payments: [card, waiting] },
+    {
+      ...TIPPED,
+      tipToUse: undefined,
+      reserved: "1.00",
+      outstanding: "1.00",
+      payments: [card, waiting],
+    },
     LEFT_OPEN,
   );
   expect(page.buttons()).toEqual(["Pay €1.00"]);
@@ -281,7 +287,7 @@ it("puts cash in the drawer chosen, and offers the last one used first next time
     ["cash", "bill-1", { submissionId: ID, amount: "0.50", drawer: "dining", expectedEdit: EDIT }],
   ]);
   expect(localStorage.getItem(DRAWER_KEY)).toBeNull();
-  page.box.money = { ...TIPPED, outstanding: "1.50" };
+  page.box.money = { ...TIPPED, outstanding: "1.50", tipToUse: "1.50" };
   page.answers[0]!.resolve();
   await expect.poll(page.buttons).toEqual(["Pay €1.50", "Close bill"]);
   await expect.poll(page.host).toBeNull();
@@ -305,7 +311,7 @@ it("takes a part and then the rest", async () => {
   ]);
   expect(page.main().textContent!.trim()).toBe("Pay €1.00");
   await page.send();
-  page.box.money = { ...TIPPED, outstanding: "1.00", edit };
+  page.box.money = { ...TIPPED, outstanding: "1.00", tipToUse: "1.00", edit };
   page.answers[0]!.resolve();
   await expect.poll(page.buttons).toEqual(["Pay €1.00", "Close bill"]);
   await expect.poll(() => page.root.activeElement?.textContent?.trim()).toBe("Pay €1.00");
@@ -325,7 +331,7 @@ it("takes a part and then the rest", async () => {
 });
 
 it("uses a tip smaller than what is owed, leaving the amount as typed", async () => {
-  const page = await paying({ ...TIPPED, tips: "1.00" });
+  const page = await paying({ ...TIPPED, tips: "1.00", tipToUse: "1.00" });
   expect(page.ways().map(([, hint]) => hint)).toEqual(["up to €2.00", "up to €1.00"]);
   await page.choose("tip");
   expect(page.inside("wt-price-input")!.value).toBe("2.00");
@@ -344,6 +350,24 @@ it("uses a tip smaller than what is owed, leaving the amount as typed", async ()
 it("offers a tip larger than what is owed only up to what is owed", async () => {
   const page = await paying({ ...TIPPED, tips: "5.00" });
   expect(page.ways()[1]).toEqual(["Tip", "up to €2.00", false]);
+});
+
+it.each([
+  ["a card payment waits", { reserved: "1.00", outstanding: "1.00" }, "Pay €1.00"],
+  ["the box would refuse it", {}, "Pay €2.00"],
+])("offers no Tip while %s, though the bill holds one", async (_, more, button) => {
+  const page = await paying({ ...TIPPED, ...more, tipToUse: undefined });
+  expect(page.ways()).toEqual([]);
+  expect(page.inside("p[data-way]")!.textContent!.trim()).toBe("Cash");
+  expect(page.main().textContent!.trim()).toBe(button);
+});
+
+it("offers no more of the tip than the box says may be used", async () => {
+  const page = await paying({ ...TIPPED, tips: "5.00", tipToUse: "0.75" });
+  expect(page.ways()[1]).toEqual(["Tip", "up to €0.75", false]);
+  await page.choose("tip");
+  expect(page.main().textContent!.trim()).toBe("Use €0.75 of the tip");
+  expect(page.left()).toBe("€1.25 left to pay.");
 });
 
 it("shows Cash as plain text with its only drawer when the bill holds no tip", async () => {
@@ -471,7 +495,7 @@ it("says a drawer no longer in use is unavailable, and asks for another", async 
 
 it("follows what the bill owes while nothing was typed", async () => {
   const page = await paying();
-  page.box.money = { ...TIPPED, outstanding: "1.50" };
+  page.box.money = { ...TIPPED, outstanding: "1.50", tipToUse: "1.50" };
   page.el.api.liveData.invalidate([{ type: "bill_payments" }]);
   await expect.poll(() => page.inside("wt-price-input")!.value).toBe("1.50");
   expect(page.inside("wt-dialog")!.heading).toBe("Pay €1.50 on Bill 2");
@@ -505,7 +529,12 @@ it.each(["connection.timed_out", "server.internal"])(
     const body = structuredClone(page.sent[0]);
     await page.type("2");
     await page.choose("tip");
-    page.box.money = { ...TIPPED, outstanding: "1.00", edit: { ...EDIT, editorVersion: 9 } };
+    page.box.money = {
+      ...TIPPED,
+      outstanding: "1.00",
+      tipToUse: "1.00",
+      edit: { ...EDIT, editorVersion: 9 },
+    };
     page.answers[0]!.reject({ code });
     await expect.poll(page.line).toBe("The box did not answer.");
     await expect.poll(page.host).toBeNull();

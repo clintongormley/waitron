@@ -1722,6 +1722,9 @@ antes de entregarlo. En los pedidos para recoger ya cobrados, **Reabrir cuenta**
 Mientras hay un pago con tarjeta o una devolución en curso, no puedes cambiar ni cerrar la cuenta.
 Para continuar más tarde, abre **Cuentas** → **Abiertas** y toca la cuenta marcada como **Reabierta**.
 
+Si en la cuenta no ha cambiado nada desde que se cerró, también puedes cobrarla en efectivo o con su propina,
+o cerrarla, [en el panel](sales.md#reopen-a-bill).
+
 En **Cuentas**, **Ticket corregido por imprimir** o **Factura corregida por imprimir** junto a la cuenta significa que
 solo falta cerrarla.
 
@@ -2636,7 +2639,7 @@ a cobrar una tarjeta que sabes que ya se ha cobrado.
 
 Si ya has impreso la cuenta, los clientes que pulsen **Pagar** en su móvil pagan todo lo que queda y
 pueden añadir una propina. Entrégales la cuenta impresa. Su móvil muestra **Pagado**, y Waitron no
-envía ningún correo ni imprime otra copia. Si has usado **Reabrir cuenta**, cobra en una caja.
+envía ningún correo ni imprime otra copia. Si has usado **Reabrir cuenta**, cobra en una caja o [en el panel](sales.md#reopen-a-bill).
 
 Si un cliente quiere pagar sus platos, dile que pulse **Pagar** en su móvil. **Lo que he pedido**
 marca los platos pedidos desde ese móvil y solo aparece si queda alguno por pagar.

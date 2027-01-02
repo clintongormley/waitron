@@ -1662,6 +1662,9 @@ order, **Reopen bill** is available after handover.
 While a card payment or refund is under way, you cannot change or close the bill. To carry on later,
 open **Bills** → **Open** and tap the bill marked **Reopened**.
 
+If nothing on the bill has changed since it was last closed, you can also take a payment in cash or from its
+tip, or close it, [on the dashboard](sales.md#reopen-a-bill).
+
 In **Bills**, **Corrected receipt to print** or **Corrected invoice to print** beside the bill means it only needs
 closing.
 
@@ -2525,7 +2528,7 @@ already been charged.
 
 If you’ve already printed the bill, guests who press **Pay** on their phone pay everything that’s
 left and can add a tip. Give them the printed bill. Their phone shows **Paid**, and Waitron sends no
-email and prints no second copy. If you’ve used **Reopen bill**, take the payment on a till.
+email and prints no second copy. If you’ve used **Reopen bill**, take the payment on a till or [on the dashboard](sales.md#reopen-a-bill).
 
 If a guest wants to pay for their own dishes, they press **Pay** on their phone.
 **What I ordered** ticks the dishes ordered on that phone and only appears if it ordered

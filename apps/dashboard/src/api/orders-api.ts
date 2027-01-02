@@ -39,6 +39,8 @@ export interface OrderMoney extends BillMoneyBalance {
   /** Only the bill's own read says this and `edit`; a refund's or a kept tip's answer does not. */
   mayReopen?: boolean;
   edit?: BillEditState;
+  /** The most of the tip that may pay what the bill owes; absent when none may. */
+  tipToUse?: string;
   overpaid: string;
   billNumber?: number | null;
   billName?: string | null;

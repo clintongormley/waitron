@@ -7,7 +7,7 @@ Si Ventas pierde la conexión con el servidor, pulsa **Reintentar** una vez para
 
 **Pagado de más** se abre en **Sin resolver** y muestra todas las cuentas pendientes, independientemente de las fechas que elijas. En **Estado**, elige **Dejado de propina** para ver quién dejó el importe de más como propina y cuánto queda tras las devoluciones en las cuentas de los días seleccionados. Elige **Todos** para ver ambos grupos con totales separados.
 
-Abre una cuenta cerrada de esa lista para dejar el importe pagado de más como propina o devolver una parte o todo en efectivo, a una tarjeta o fuera de Waitron. Haz la devolución a una tarjeta cada vez. Si usaste un datáfono independiente, haz la devolución en ese datáfono antes de confirmarla aquí. También puedes devolver o dejar de propina lo que se pagó de más con un pago que tiene su propio ticket o factura, como el de una reserva. Waitron imprime el documento corregido o lo envía por correo. Si no puede hacer ninguna de las dos cosas, lo encontrarás en **Avisos**. Para devolver todo el importe al cliente de la reserva, elige **Reabrir cuenta** en una caja antes de pulsar **Devolver**. Si reabres una cuenta, aquí, en **Pedidos**, puedes devolver una parte o todo lo pagado de más. Si la cuenta se copió del servidor anterior, **Devolver** no aparece hasta que indiques en una caja si el cliente pagó. Si hace falta corregir el ticket o la factura, Waitron emite el documento corregido al cerrar la cuenta en **Cuentas** en una caja. En la caja puedes dejar el importe sobrante como propina.
+Abre una cuenta cerrada de esa lista para dejar el importe pagado de más como propina o devolver una parte o todo en efectivo, a una tarjeta o fuera de Waitron. Haz la devolución a una tarjeta cada vez. Si usaste un datáfono independiente, haz la devolución en ese datáfono antes de confirmarla aquí. También puedes devolver o dejar de propina lo que se pagó de más con un pago que tiene su propio ticket o factura, como el de una reserva. Waitron imprime el documento corregido o lo envía por correo. Si no puede hacer ninguna de las dos cosas, lo encontrarás en **Avisos**. Para devolver todo el importe al cliente de la reserva, elige **Reabrir cuenta** antes de pulsar **Devolver**. Si reabres una cuenta, aquí, en **Pedidos**, puedes devolver una parte o todo lo pagado de más. Si la cuenta se copió del servidor anterior, **Devolver** no aparece hasta que indiques en una caja si el cliente pagó. Si hace falta corregir el ticket o la factura, Waitron emite el documento corregido al cerrar la cuenta en **Cuentas** en una caja. En la caja puedes dejar el importe sobrante como propina.
 
 En **Origen del efectivo**, comprueba de qué cajón vas a sacar el dinero. El cajón elegido se abre cuando Waitron registra la devolución. Este navegador recuerda el último cajón que usaste. Si el dinero viene de otro sitio, elige **Fuera de Waitron** en vez de **Efectivo**. Waitron solo registra entonces la devolución y no se abre ningún cajón. Puedes añadir una referencia en **Nota**.
 
@@ -16,6 +16,28 @@ Si dejaste el importe pagado de más como propina por error, abre la cuenta en *
 Al contar el cajón, ten en cuenta que **Efectivo** ya descuenta las **Devoluciones en efectivo de pagos con tarjeta**. Si las restas otra vez, contarás de menos.
 
 Para saber de quién era un pedido, ábrelo en **Pedidos**: el detalle indica quién recoge un pedido en línea y, si tienes el permiso **Gestionar reservas**, quién reservó la mesa.
+
+## Reabre una cuenta cerrada {#reopen-a-bill}
+
+A una cuenta cerrada le puede quedar dinero por cobrar, por ejemplo tras una devolución hecha en la aplicación
+del proveedor de tarjetas. Para cobrarlo sin ir a una caja, abre la cuenta en **Pedidos** y elige
+**Reabrir cuenta** debajo de los pagos. Después elige **Cobrar**, comprueba el importe y elige una de estas opciones:
+
+- **Efectivo**. Si tus cajas usan cajones de efectivo, elige uno en **Destino del efectivo**. Se abre cuando Waitron
+  ha guardado el pago. El pago indica qué cajón era y, si no llegó a abrirse, **El cajón no se abrió**.
+- **Propina**, cuando la cuenta tiene una propina que se puede usar. No entra dinero, así que no se abre ningún cajón.
+
+Los pagos con tarjeta se cobran en una caja. El último pago cierra la cuenta por sí solo, y no se imprime ni se
+envía nada por correo. Si cobras solo una parte, la cuenta sigue abierta. **Cerrar cuenta** la cierra entonces sin
+el resto, que se queda en la cuenta como **Queda por pagar**.
+
+Si en una caja se cambió un plato, un descuento o el cliente después de reabrir la cuenta, puede que haya que
+corregir su ticket o factura. Cobra y cierra esa cuenta en una caja, donde puedes imprimir el documento corregido o
+enviarlo por correo.
+
+Necesitas **Cobrar pagos**. Para reabrir una cuenta de una jornada anterior también necesitas
+**Emitir tickets y facturas rectificativos**. Si no tienes el permiso, el botón abre un inicio de sesión y después
+continúa con lo que habías pulsado.
 
 ## Busca un cliente {#find-a-customer}
 

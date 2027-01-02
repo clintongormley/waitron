@@ -1775,6 +1775,9 @@ entregalo. Nos pedidos para recoller xa cobrados, **Reabre a conta** aparece des
 Mentres hai un pagamento con tarxeta ou unha devolución en curso, non podes cambiar nin pechar a conta.
 Para continuar máis tarde, abre **Contas** → **Abertas** e toca a conta marcada como **Reaberta**.
 
+Se na conta non cambiou nada desde que se pechou, tamén a podes cobrar en efectivo ou coa súa propina,
+ou pechala, [no panel](sales.md#reopen-a-bill).
+
 En **Contas**, **Tícket corrixido por imprimir** ou **Factura corrixida por imprimir** ao lado da conta significa que
 só falta pechala.
 
@@ -2713,7 +2716,7 @@ Non volvas facer un cargo que sabes que xa se cobrou.
 Se xa imprimiches a conta, os clientes que premen **Pagar** no seu móbil pagan todo o que queda e
 poden engadir unha propina. Entrégalles a conta impresa. O seu móbil mostra **Pagado**, e Waitron
 non envía ningún correo nin imprime outra copia. Se usaches **Reabre a conta**, cobra nun punto de
-venda.
+venda ou [no panel](sales.md#reopen-a-bill).
 
 Se un cliente quere pagar os seus pratos, dille que prema **Pagar** no seu móbil. **O que pedín**
 marca os pratos pedidos desde ese móbil e só aparece se queda algún por pagar.

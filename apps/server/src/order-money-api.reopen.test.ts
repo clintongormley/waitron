@@ -23,6 +23,7 @@ import {
   refundAsManager,
   send,
   statusOf,
+  strandedPending,
   torteByReaderBody,
 } from "./testing/bill-venue.js";
 import { compWholeBill } from "./testing/cancel-line.js";
@@ -1254,6 +1255,39 @@ describe("what the Dashboard reads of a bill it may reopen", () => {
         draftId: draft.id,
         draftRevision: draft.revision,
       },
+    });
+  });
+
+  it("offers the tip up to what a reopened bill owes, and none before it is reopened", async () => {
+    const { id } = await reopenedOwing();
+    expect(await moneyOf(id)).toMatchObject({ tipToUse: "2.00", tipAvailable: "2.00" });
+
+    expect((await useTip(id, "0.50")).status).toBe(200);
+    expect(await moneyOf(id)).toMatchObject({
+      outstanding: "1.50",
+      tipToUse: "1.50",
+      tipAvailable: "1.50",
+    });
+
+    expect((await close(id)).status).toBe(204);
+    const closed = await moneyOf(id);
+    expect(closed).toMatchObject({ outstanding: "1.50", tips: "1.50" });
+    expect(closed).not.toHaveProperty("tipToUse");
+    expect(closed).not.toHaveProperty("tipAvailable");
+  });
+
+  it("offers no tip while a card payment waits, when the box would refuse it", async () => {
+    const { id } = await reopenedOwing();
+    await strandedPending(box.venue, id, 100);
+
+    const waiting = await moneyOf(id);
+
+    expect(waiting).toMatchObject({ outstanding: "1.00", tips: "2.00" });
+    expect(waiting).not.toHaveProperty("tipToUse");
+    const asked = await tipRequest(id, "1.00", { outstanding: "1.00" });
+    expect(await press(id, "use-tip", asked)).toMatchObject({
+      status: 409,
+      json: { code: "order.payment_in_flight" },
     });
   });
 

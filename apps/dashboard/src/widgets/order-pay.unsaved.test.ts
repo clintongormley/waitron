@@ -22,7 +22,7 @@ it.each([
   document.body.addEventListener("wt-leave-coordinator", answer);
   try {
     const edit = { billId: "bill-1", editorVersion: 3, draftId: null, draftRevision: null };
-    const page = await shown({ ...OWES, edit, tips: "2.00" }, { open: true });
+    const page = await shown({ ...OWES, edit, tips: "2.00", tipToUse: "2.00" }, { open: true });
     await page.press("Pay €2.00");
     const pay = page.root.querySelector("dashboard-order-pay")!;
     await pay.updateComplete;

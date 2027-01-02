@@ -1729,6 +1729,9 @@ d’entregar-la. En les comandes per recollir ja cobrades, **Reobri el compte** 
 Mentres hi ha un pagament amb targeta o una devolució en curs, no pots canviar ni tancar el compte.
 Per a continuar més tard, obri **Comptes** → **Oberts** i toca el compte marcat com a **Reobert**.
 
+Si en el compte no ha canviat res des que es va tancar, també el pots cobrar en efectiu o amb la seua propina,
+o tancar-lo, [en el tauler](sales.md#reopen-a-bill).
+
 En **Comptes**, **Tiquet corregit per imprimir** o **Factura corregida per imprimir** al costat del compte vol dir que
 només falta tancar-lo.
 
@@ -2676,7 +2679,8 @@ cobres una targeta que saps que ja s’ha cobrat.
 
 Si ja has imprés el compte, els clients que premen **Paga** en el seu mòbil paguen tot el que queda
 i poden afegir una propina. Dona’ls el compte imprés. El seu mòbil mostra **Pagat**, i Waitron no
-envia cap correu ni imprimix cap altra còpia. Si has usat **Reobri el compte**, cobra en una caixa.
+envia cap correu ni imprimix cap altra còpia. Si has usat **Reobri el compte**, cobra en una caixa o
+[en el tauler](sales.md#reopen-a-bill).
 
 Si un client vol pagar els seus plats, digues-li que prema **Paga** en el seu mòbil. **El que he demanat**
 marca els plats demanats des d’eixe mòbil i només apareix si en queda algun per pagar.

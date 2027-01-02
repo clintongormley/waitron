@@ -101,9 +101,8 @@ export class OrderPay extends LitElement {
   }
 
   #read() {
-    const { outstanding, tips, drawers = [] } = this.balance;
+    const { outstanding, tipToUse: tip, drawers = [] } = this.balance;
     const { typed, drawer } = this.draft;
-    const tip = stringToCents(tips) > 0 ? refundMaximum(tips, outstanding) : null;
     const way = tip ? this.draft.way : "cash";
     const requested = typedMoney(typed ?? outstanding);
     const cents = requested ? stringToCents(requested) : 0;
