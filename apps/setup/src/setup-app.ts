@@ -577,7 +577,7 @@ export class SetupApp extends LitElement {
         }
       }
 
-      section > wt-form-actions:empty:has(+ [data-test="reconnect-first"]) {
+      section > wt-form-actions:empty:has(+ .button-row) {
         margin-block-end: 0;
         padding-bottom: 0;
       }
@@ -3175,14 +3175,6 @@ export class SetupApp extends LitElement {
         : nothing;
     const inspecting = inspection && !restarting;
     const showChoices = inspecting && !this.firstStopConfirm;
-    const reconnect = html`<wt-button
-      data-test="reconnect-first"
-      variant="secondary"
-      ?disabled=${this.firstOwnerBusy}
-      @click=${() => void this.#reconnectFirstSetup()}
-      >${t.reconnect}</wt-button
-    >`;
-    const separateReconnect = (showChoices && wipeError !== nothing) || heldError;
     return html`<section data-test="screen-first-owner">
       <h1>${inspecting ? t.interrupted : t.heading}</h1>
       ${restarting ? html`<p role="status">${t.stopped}</p>` : nothing}
@@ -3199,14 +3191,19 @@ export class SetupApp extends LitElement {
           : nothing
       }
       ${refused === undefined ? nothing : html`<div data-test="start-again-refused" tabindex="-1">${formMessage(refusalWords)}</div>`}
+      ${showChoices ? wipeError : nothing} ${heldError ? ownerError : nothing}
       <div class="button-row">
         ${showChoices && refused === undefined ? html`${startAgain}${recoverBackup}` : nothing}
         ${!missing && state?.status === "abandoned" && !state.consumptionIntent ? html`<wt-button data-test="replace-attempt" @click=${() => this.#replaceFirstSetup()}>${t.replace}</wt-button>` : nothing}
         ${!missing && state && !terminal ? html`<wt-button data-test="abandon-attempt" variant="ghost" ?disabled=${this.firstOwnerBusy} @click=${() => void this.#abandonFirstSetup()}>${t.abandon}</wt-button>` : nothing}
-        ${separateReconnect ? nothing : reconnect}
+        <wt-button
+          data-test="reconnect-first"
+          variant="secondary"
+          ?disabled=${this.firstOwnerBusy}
+          @click=${() => void this.#reconnectFirstSetup()}
+          >${t.reconnect}</wt-button
+        >
       </div>
-      ${showChoices ? wipeError : nothing} ${heldError ? ownerError : nothing}
-      ${separateReconnect ? reconnect : nothing}
       <p>
         <a
           data-test="secure-connection"

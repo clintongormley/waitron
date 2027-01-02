@@ -3718,13 +3718,15 @@ actions) is in [DESIGN.md](../../DESIGN.md) → Typography, Layout and Component
 
 ### Standalone button rows
 
+Follow [Button row and pinned footer](../../DESIGN.md#button-row-and-pinned-footer). Stack equal answers in a window that asks one question.
+
 Add `buttonRowStyles` from `@waitron/ui` to your Lit styles. For plain HTML, include
 `BUTTON_ROW_STYLE` from `@waitron/ui-core/button-row-style` in the page styles.
 
 Give the wrapper the class `button-row`. Put the visible actions inside it as direct
 children. A single button stays at the start. With two or more, the last takes the far edge,
 even when it wraps. Put Back, Cancel or Stop first, then any Delete, then the main action.
-Keep messages outside the row so the last child is a button. A selection bar can put its date summary before the buttons.
+Keep messages outside the row so the last child is a button.
 
 To put actions beside a heading, give their parent the class `with-button-row`. Put the
 heading first and the `button-row` second. The buttons stay together at the right until

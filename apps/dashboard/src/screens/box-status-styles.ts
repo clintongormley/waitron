@@ -206,13 +206,12 @@ export const boxStatusStyles = css`
   .power:not(.button-row) {
     display: grid;
     gap: var(--wt-space-2);
-    justify-items: start;
   }
   .power .box-upgrades {
     margin: 0;
   }
-  .power .button-row {
-    justify-self: stretch;
+  .power > a {
+    justify-self: end;
   }
   .power h2 {
     ${visuallyHiddenStyles}

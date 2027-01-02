@@ -236,15 +236,6 @@ export class EmailSettingsPanel extends LitElement {
             )
           : view?.editable
             ? html`<div class="button-row">
-                <wt-button
-                  data-test="change"
-                  variant="secondary"
-                  @click=${() => {
-                    if (this.isConnected && this.view?.editable)
-                      this.editor = { settings: this.view.settings };
-                  }}
-                  >${t(view.settings ? "email.settings.change" : "email.settings.set_up")}</wt-button
-                >
                 ${
                   view.settings
                     ? html`<wt-button
@@ -268,6 +259,15 @@ export class EmailSettingsPanel extends LitElement {
                       >`
                     : nothing
                 }
+                <wt-button
+                  data-test="change"
+                  variant="secondary"
+                  @click=${() => {
+                    if (this.isConnected && this.view?.editable)
+                      this.editor = { settings: this.view.settings };
+                  }}
+                  >${t(view.settings ? "email.settings.change" : "email.settings.set_up")}</wt-button
+                >
               </div>`
             : nothing
       }

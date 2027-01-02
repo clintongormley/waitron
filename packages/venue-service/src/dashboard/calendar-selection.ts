@@ -25,7 +25,6 @@ export const calendarSelectionStyles = css`
     box-shadow: var(--wt-shadow-1);
   }
   .calendar-selection .summary {
-    flex: 1 1 auto;
     overflow-wrap: anywhere;
   }
 `;
@@ -263,7 +262,7 @@ export function calendarSelection(options: {
   const ranges = runs.map(([from, to]) => formatDateRange(from, to, currentLocale())).join(" · ");
   const summary = done ? ranges.replace(/\s*–\s*/g, "–") : ranges;
   return html`<div
-    class="calendar-selection button-row"
+    class="calendar-selection with-button-row"
     data-test="selection-bar"
     ?data-mode=${done !== undefined}
     role="region"
@@ -273,18 +272,20 @@ export function calendarSelection(options: {
       >${done ? html`<strong>${count}</strong>` : count} ·
       ${tooMany ? format("calendar.selection_limit", { limit: String(HOURS_RANGE_MAX_DAYS) }) : summary}</span
     >
-    <wt-button variant="secondary" data-test="clear-selection" @click=${clear}
-      >${t("calendar.clear_selection")}</wt-button
-    >
-    ${
-      done
-        ? html`<wt-button variant="secondary" data-test="done-selection" @click=${done}
-            >${t("calendar.selection_done")}</wt-button
-          >`
-        : nothing
-    }
-    <wt-button variant="primary" data-test="open-selection" ?disabled=${tooMany} @click=${open}
-      >${t("day.make_special")}</wt-button
-    >
+    <div class="button-row">
+      <wt-button variant="secondary" data-test="clear-selection" @click=${clear}
+        >${t("calendar.clear_selection")}</wt-button
+      >
+      ${
+        done
+          ? html`<wt-button variant="secondary" data-test="done-selection" @click=${done}
+              >${t("calendar.selection_done")}</wt-button
+            >`
+          : nothing
+      }
+      <wt-button variant="primary" data-test="open-selection" ?disabled=${tooMany} @click=${open}
+        >${t("day.make_special")}</wt-button
+      >
+    </div>
   </div>`;
 }

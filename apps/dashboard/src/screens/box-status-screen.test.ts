@@ -329,7 +329,7 @@ it("shows that the box can be switched off only when the shutdown check is ready
   api.liveData.refresh();
   await vi.waitFor(() => expect(text(q(el, '[data-test="box-shutdown-status"]'))).toBe(ready));
   expect(q(el, '[data-test="box-shutdown-cancel"]')).toBeNull();
-  expect(q(el, ".box-restart[data-stopping] .actions > .button-row")).toBeNull();
+  expect(q(el, ".box-restart[data-stopping] .actions .button-row")).toBeNull();
 });
 
 it.each([
@@ -523,7 +523,8 @@ it("shows the checked download and asks the administrator to confirm the named f
     return { phase: "ready" } as const;
   });
   const api = stubApi({ getBoxHealth, confirmBoxShutdownDownload });
-  const { el } = await mount(api);
+  const { el, host } = await mount(api);
+  host.style.width = "1248px";
   el.canCheckClock = true;
   await el.updateComplete;
 
@@ -531,6 +532,13 @@ it("shows the checked download and asks the administrator to confirm the named f
   expect(link?.getAttribute("href")).toBe(`/api/box/shutdown/download/${name}`);
   expect(q(el, '[data-test="box-shutdown-cancel"]')).not.toBeNull();
   const saved = () => q(el, '[data-test="box-shutdown-backup-saved"]')!;
+  await document.fonts.ready;
+  expect(link!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    saved().getBoundingClientRect().top,
+  );
+  expect(link!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    saved().getBoundingClientRect().bottom,
+  );
   expect(saved().hasAttribute("disabled")).toBe(true);
   getBoxHealth.mockResolvedValue(health({ shutdown: { ...download, delivered: true } }));
   api.liveData.refresh();
@@ -4331,13 +4339,13 @@ it("names Automatic upgrades during shutdown when there is no version to show", 
   expect(q(el, "[data-test=automatic-upgrades]")).toBeNull();
 });
 
-it("aligns both power buttons and wraps the paired link on an English phone", async () => {
+it.each([358, 1248])("aligns the paired link under checked shutdown at %i px", async (width) => {
   const { el, host } = await mount(
     stubApi({}, health({ shutdown: { phase: "idle", available: true, paired: true } })),
     () => true,
   );
   el.canCheckClock = el.canRestart = true;
-  host.style.width = "358px";
+  host.style.width = width + "px";
   await flush(el);
   const rect = (key: string) => q(el, "[data-test=box-" + key + "]")!.getBoundingClientRect();
   const restart = rect("restart"),
@@ -4346,7 +4354,7 @@ it("aligns both power buttons and wraps the paired link on an English phone", as
   expect(stop.top).toBe(restart.top);
   expect(stop.right).toBeCloseTo(host.getBoundingClientRect().right);
   expect(link.top - stop.bottom).toBeCloseTo(8);
-  expect(link.left).toBe(restart.left);
+  expect(link.right).toBe(stop.right);
 });
 
 it("places a refused shutdown check above its buttons", async () => {
