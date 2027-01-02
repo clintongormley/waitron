@@ -2890,3 +2890,33 @@ it("POS opens its saved counter and lists only selected counters", async () => {
   const zoneIds = (answer.body.zones as { id: string }[]).map((zone) => zone.id);
   expect(new Set(zoneIds)).toEqual(new Set([f.counter, f.deliCounter]));
 });
+
+it("offers each table its own department's menu on an unrestricted profile", async () => {
+  const cafe = await inTx(v, async (tx) => {
+    const department = await createDepartment(tx, { name: "Cafe" });
+    const zone = await createServiceZone(tx, { name: "Cafe tables", departmentId: department.id });
+    await configureZone(tx, { zoneId: zone.id, departmentId: department.id, orderStart: "table" });
+    const table = await createTable(tx, { label: "C1", zoneId: zone.id });
+    const menu = await createMenu(tx, { name: "Cafe drinks" });
+    await addProductToMenu(tx, { menuId: menu.id, productId: v.productId("Water") });
+    await publishWorkingMenu(tx, menu.id);
+    await offerMenuThroughZone(tx, zone.id, menu.id);
+    return { tableId: table.id, menuId: menu.id };
+  });
+
+  const tables = await send(plain, "GET", "/api/tables/state");
+  expect(tables.status).toBe(200);
+  const rows = tables.body as unknown as { id: string; zoneId: string }[];
+  for (const [tableId, own, other] of [
+    [f.restTable, v.tables.menuId, cafe.menuId],
+    [cafe.tableId, cafe.menuId, v.tables.menuId],
+  ] as const) {
+    const table = rows.find((row) => row.id === tableId);
+    expect(table).toBeDefined();
+    const response = await send(plain, "GET", `/api/service-zones/${table!.zoneId}/offers`);
+    expect(response.status).toBe(200);
+    const menus = (response.body.offers as { menuId: string }[]).map((offer) => offer.menuId);
+    expect(menus).toContain(own);
+    expect(menus).not.toContain(other);
+  }
+});

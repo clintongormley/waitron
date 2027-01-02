@@ -946,12 +946,8 @@ export interface VenueServiceContribution {
     tx: Transaction,
     profileIds: readonly string[],
   ): Promise<{ profileId: string; departmentId: string; departmentName: string }[]>;
-  /** Replaces a profile's department, zones and starting zone.
-   *  A field not named keeps its stored value, and naming none leaves a stored department's scope
-   *  untouched; a kitchen display starts from no scope. Refused `device_profile.access_invalid`,
-   *  naming the field, for no department on a profile that is not a kitchen display, any of the
-   *  three on one that is, a zone outside the department or a starting zone outside the allowed
-   *  ones. */
+  /** Omitted fields keep their values except on kitchen displays, which have no scope.
+   *  A null department means every department and requires both zone fields to be null. */
   setProfileServiceScope(
     tx: Transaction,
     profileId: string,

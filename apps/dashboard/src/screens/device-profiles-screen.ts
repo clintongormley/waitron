@@ -24,7 +24,7 @@ import {
   type LeaveCoordinator,
 } from "@waitron/ui";
 import { renderSwitchGroup } from "../widgets/device-profile-switch-group.js";
-import { renderDeviceProfileWhere } from "../widgets/device-profile-where.js";
+import { EVERY_DEPARTMENT, renderDeviceProfileWhere } from "../widgets/device-profile-where.js";
 import { renderDeviceProfileWho } from "../widgets/device-profile-who.js";
 import {
   profilePurposeStyles,
@@ -339,6 +339,12 @@ function sameScope(a: ProfileServiceScope, b: ProfileServiceScope): boolean {
   );
 }
 
+const EVERY_SCOPE: ProfileServiceScope = {
+  departmentId: null,
+  allowedZoneIds: null,
+  startingZoneId: null,
+};
+
 function activeZones(choices: ProfileScopeChoices, departmentId: string | null) {
   return choices.zones.filter((zone) => zone.departmentId === departmentId && zone.active);
 }
@@ -453,7 +459,7 @@ export const profileSettingFields: readonly ProfileSetting[] = [
     "startingZoneId",
     "device_profiles.starting_zone",
     FIELD_TAB.startingZone,
-    orderingProfile,
+    (p) => orderingProfile(p) && p.departmentId !== null,
   ),
   profileField("admittedStaffRoleIds", "device_profiles.roles", FIELD_TAB.roles, orderingProfile),
   ...KITCHEN_SCREEN_KINDS.flatMap((kind) =>
@@ -1045,9 +1051,10 @@ export class DeviceProfilesScreen extends LitElement {
     const loaded = this.#loaded;
     return (
       loaded === null ||
-      loaded.departmentId === null ||
       this.#scopeEdited ||
-      (this.#latestScopeChoices !== null && this.#allowedZones().length === 0)
+      (loaded.departmentId !== null &&
+        this.#latestScopeChoices !== null &&
+        this.#allowedZones().length === 0)
     );
   }
 
@@ -1058,7 +1065,7 @@ export class DeviceProfilesScreen extends LitElement {
     if (this.#ordering()) {
       if (this.invalidInactivityText !== null)
         errors.inactivity = t("device_profiles.err_inactivity");
-      if (this.#decidesScope()) {
+      if (this.#decidesScope() && this.draftDepartmentId !== EVERY_DEPARTMENT) {
         const departmentHasZones = this.#departmentZones(this.draftDepartmentId).length > 0;
         if (this.draftDepartmentId === "")
           errors.department =
@@ -1067,14 +1074,8 @@ export class DeviceProfilesScreen extends LitElement {
               : t("device_profiles.err_department_required");
         else if (!departmentHasZones) errors.zones = t("device_profiles.err_department_no_zones");
         else if (this.#allowedZones().length === 0) errors.zones = EMPTY_REQUIRED;
-        if (
-          this.draftStartingZoneId === "" &&
-          (this.draftDepartmentId === "" || departmentHasZones)
-        )
-          errors.startingZone =
-            this.#latestScopeChoices !== null
-              ? EMPTY_REQUIRED
-              : t("device_profiles.err_starting_zone_required");
+        if (departmentHasZones && this.draftStartingZoneId === "")
+          errors.startingZone = EMPTY_REQUIRED;
       }
     }
     return errors;
@@ -1431,7 +1432,7 @@ export class DeviceProfilesScreen extends LitElement {
       this.#loadedKitchenScreens =
         kitchenScreens.find((entry) => entry.profileId === id)?.screens ?? {};
       this.draftKitchenScreens = structuredClone(this.#loadedKitchenScreens);
-      this.draftDepartmentId = profile.departmentId ?? "";
+      this.draftDepartmentId = profile.departmentId ?? EVERY_DEPARTMENT;
       if (profile.departmentId !== null) {
         const zones = choices === null ? storedZones(profile) : liveZones(profile, choices);
         this.draftEveryZone = zones.allowedZoneIds === null;
@@ -1832,11 +1833,14 @@ export class DeviceProfilesScreen extends LitElement {
     if (isSharedDisplay(formFactor)) {
       if (loaded !== null && loaded.startingScreen !== null) extras.startingScreen = null;
     } else {
-      const scope: ProfileServiceScope = {
-        departmentId: this.draftDepartmentId,
-        allowedZoneIds: this.draftEveryZone ? null : [...this.draftZoneIds],
-        startingZoneId: this.draftStartingZoneId,
-      };
+      const scope: ProfileServiceScope =
+        this.draftDepartmentId === EVERY_DEPARTMENT
+          ? EVERY_SCOPE
+          : {
+              departmentId: this.draftDepartmentId,
+              allowedZoneIds: this.draftEveryZone ? null : [...this.draftZoneIds],
+              startingZoneId: this.draftStartingZoneId,
+            };
       if (this.#decidesScope() && (loaded === null || !sameScope(scope, loaded)))
         Object.assign(extras, scope);
       const roles = this.draftRoles;
@@ -1991,7 +1995,10 @@ export class DeviceProfilesScreen extends LitElement {
       const extras: ProfileSaveExtras = ordering
         ? { admittedStaffRoleIds: [...profile.admittedStaffRoleIds] }
         : {};
-      if (ordering) {
+      if (ordering && profile.startingScreen !== null)
+        extras.startingScreen = profile.startingScreen;
+      if (ordering && profile.departmentId === null) Object.assign(extras, EVERY_SCOPE);
+      else if (ordering) {
         // A read replaced or released while awaited ends without answering.
         let read: Promise<void> | undefined;
         while (this.listScopeChoices === null && read !== this.#listScopeRead) {
@@ -2001,12 +2008,11 @@ export class DeviceProfilesScreen extends LitElement {
         if (!this.isConnected) return;
         const choices = this.listScopeChoices;
         if (choices === null) {
-          if (profile.departmentId !== null)
-            Object.assign(extras, {
-              departmentId: profile.departmentId,
-              allowedZoneIds: profile.allowedZoneIds,
-              startingZoneId: profile.startingZoneId,
-            });
+          Object.assign(extras, {
+            departmentId: profile.departmentId,
+            allowedZoneIds: profile.allowedZoneIds,
+            startingZoneId: profile.startingZoneId,
+          });
         } else {
           const departmentOn = choices.departments.some(
             (department) => department.id === profile.departmentId && department.active,
@@ -2015,7 +2021,6 @@ export class DeviceProfilesScreen extends LitElement {
           if (departmentOn && zones.startingZoneId !== "")
             Object.assign(extras, { departmentId: profile.departmentId, ...zones });
         }
-        if (profile.startingScreen !== null) extras.startingScreen = profile.startingScreen;
       }
       if (profile.cashDrawerPrinterIds.length > 0)
         extras.cashDrawerPrinterIds = profile.cashDrawerPrinterIds;
@@ -2466,7 +2471,16 @@ export class DeviceProfilesScreen extends LitElement {
     const mode = this.#allowedZones().find(
       (zone) => zone.id === this.draftStartingZoneId,
     )?.serviceMode;
-    const home = mode === undefined ? "default" : mode === "table_tab" ? "tables" : "counter";
+    const home =
+      this.draftDepartmentId === EVERY_DEPARTMENT && this.#latestScopeChoices !== null
+        ? this.scopeChoices.zones.some((zone) => zone.active && zone.serviceMode === "table_tab")
+          ? "tables"
+          : "counter"
+        : mode === undefined
+          ? "default"
+          : mode === "table_tab"
+            ? "tables"
+            : "counter";
     const options = [{ value: "", label: t(`device_profiles.starting_screen_${home}`) }];
     if (kind !== undefined)
       options.push({

@@ -434,7 +434,9 @@ describe("device-profiles-screen list mode", () => {
     await expect.poll(pending).not.toBeNull();
     finishNames(scopeChoices);
     await flush(el);
-    expect(root.querySelector('[data-test="profile-scope-p1"]')!.textContent).toBe("Every zone");
+    expect(root.querySelector('[data-test="profile-scope-p1"]')!.textContent).toBe(
+      "Restaurant: every zone",
+    );
     expect(root.querySelector('[data-test="profile-scope-p3"]')!.textContent).toContain("Terrace");
     expect(root.querySelector('[data-test="profile-scope-p3"]')!.textContent).not.toContain(
       "Dining room",
@@ -525,14 +527,16 @@ describe("device-profiles-screen list mode", () => {
     finishNames(scopeChoices);
     await flush(el);
     expect(profileListRoot(el).querySelector('[data-test="profile-scope-p1"]')!.textContent).toBe(
-      t("device_profiles.every_zone_venue"),
+      "Restaurant: " + t("device_profiles.every_zone_venue").toLocaleLowerCase(currentLocale()),
     );
   });
 
   it.each([
+    [{ departmentId: null }, "Every department"],
+    [{ allowedZoneIds: ["z2"] }, "Restaurant: Terrace"],
     [{ departmentId: "absent" }, "Department unavailable"],
-    [{ allowedZoneIds: ["z4"] }, "Old bar (Deleted)"],
-    [{ allowedZoneIds: [] }, "No zones"],
+    [{ allowedZoneIds: ["z4"] }, "Restaurant: Old bar (Deleted)"],
+    [{ allowedZoneIds: [] }, "Restaurant: no zones"],
   ])("shows the saved serving scope as %s", async (scope, label) => {
     const before = currentLocale();
     onTestFinished(() => setLocale(before));
@@ -665,7 +669,7 @@ describe("device-profiles-screen list mode", () => {
     const field = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
       '[data-test="profile-department"]',
     )!;
-    expect(field.options.map(({ value }) => value)).toEqual(["d2"]);
+    expect(field.options.map(({ value }) => value)).toEqual(["all", "d2"]);
     expect(field.value).toBe("d2");
   });
 
@@ -2876,7 +2880,7 @@ describe("device-profiles-screen where a profile serves and who signs in (W97)",
     arriveLate(scopeChoices);
     await flush(el);
     expect(q(el, "profile-department")!.value).toBe("d2");
-    expect(options(el, "profile-department")).toEqual(["d2"]);
+    expect(options(el, "profile-department")).toEqual(["all", "d2"]);
     expect(options(el, "profile-starting-zone")).toEqual(["dz2"]);
   });
 
@@ -2934,6 +2938,54 @@ describe("device-profiles-screen where a profile serves and who signs in (W97)",
     expect(vi.mocked(api.createDeviceProfile).mock.calls[0]![5]).toEqual(ORDERING);
   });
 
+  it("offers Every department first and clears both zone choices when saving it", async () => {
+    const api = stubApi();
+    const el = await openCreate(api);
+    const field = q(el, "profile-department")!;
+    expect(options(el, "profile-department")).toEqual(["all", "d1"]);
+    await chooseOption(q(el, "profile-starting-zone")!, "z2");
+    await chooseOption(field, "all");
+    await flush(el);
+    expect(q(el, "profile-every-zone")).toBeNull();
+    expect(q(el, "profile-starting-zone")).toBeNull();
+    await chooseOption(field, "d1");
+    await flush(el);
+    expect(q(el, "profile-every-zone")!.checked).toBe(true);
+    expect(q(el, "profile-starting-zone")!.value).toBe("z1");
+    await chooseOption(field, "all");
+    await flush(el);
+    await save(el);
+    expect(vi.mocked(api.createDeviceProfile).mock.calls[0]![5]).toEqual({
+      departmentId: null,
+      allowedZoneIds: null,
+      startingZoneId: null,
+    });
+  });
+
+  it.each([true, false])(
+    "opens Every department on Tables only with an active table zone (%s)",
+    async (active) => {
+      const { el } = await openEdit(
+        { ...profiles[0]!, departmentId: null, allowedZoneIds: null, startingZoneId: null },
+        {
+          getProfileScopeChoices: async () => ({
+            ...scopeChoices,
+            zones: [{ ...scopeChoices.zones[0]!, active }, scopeChoices.zones[1]!],
+          }),
+        },
+      );
+      expect(q(el, "profile-department")!.value).toBe("all");
+      const field = el.shadowRoot!.querySelector<Combobox>("[data-test=profile-starting-screen]")!;
+      expect(field.options[0]!.label).toBe(
+        t(
+          active
+            ? "device_profiles.starting_screen_tables"
+            : "device_profiles.starting_screen_counter",
+        ),
+      );
+    },
+  );
+
   it("asks for a department when the venue has several, beside the field and at the bottom, and sends nothing until one is chosen", async () => {
     const api = stubApi({
       getProfileScopeChoices: vi.fn().mockResolvedValue({
@@ -2949,7 +3001,8 @@ describe("device-profiles-screen where a profile serves and who signs in (W97)",
     await save(el);
     expect(api.createDeviceProfile).not.toHaveBeenCalled();
     expect(q(el, "profile-department")!.error).toBe(EMPTY_REQUIRED);
-    expect(bottom(el)).toBe("2 campos no son válidos.");
+    expect(q(el, "profile-starting-zone")).toBeNull();
+    expect(bottom(el)).toBe("1 campo no es válido.");
     expect(saveButton(el).hasAttribute("disabled")).toBe(true);
     await chooseOption(q(el, "profile-department")!, "d2");
     await flush(el);
@@ -3563,6 +3616,15 @@ describe("device-profiles-screen where a profile serves and who signs in (W97)",
       return { api, answers };
     };
 
+    it("duplicates Every department without waiting for names", async () => {
+      const every = { departmentId: null, allowedZoneIds: null, startingZoneId: null };
+      const { api } = pendingList([{ ...stored, ...every }]);
+      const el = await mount(api);
+      await profileAction(el, "duplicate-p1");
+      await flush(el);
+      expect(vi.mocked(api.copyDeviceProfile).mock.calls[0]?.[6]).toMatchObject(every);
+    });
+
     it("duplicates a kitchen display without waiting for the departments and zones", async () => {
       const { api } = pendingList([profiles[1]!]);
       const el = await mount(api);
@@ -3637,9 +3699,6 @@ describe("device-profiles-screen where a profile serves and who signs in (W97)",
       expect(panel.right).toBeCloseTo(name.right, 0);
     });
 
-    const unscoped = () =>
-      `${t("device_profiles.err_department_required")} ${t("device_profiles.err_starting_zone_required")}`;
-
     it("offers no department or zone controls on Add, and says the missing department in the form's message", async () => {
       const api = stubApi({ getProfileScopeChoices: vi.fn().mockRejectedValue(outage) });
       const el = await openCreate(api);
@@ -3649,11 +3708,11 @@ describe("device-profiles-screen where a profile serves and who signs in (W97)",
       await save(el);
       expect(api.createDeviceProfile).not.toHaveBeenCalled();
       expect(q(el, "profile-department")).toBeNull();
-      expect(bottom(el)).toBe(unscoped());
+      expect(bottom(el)).toBe(t("device_profiles.err_department_required"));
       expect(el.shadowRoot!.activeElement).toBeNull();
     });
 
-    it("offers no department or zone controls on Edit of a profile with no department, and holds its save", async () => {
+    it("allows renaming Every department without waiting for names", async () => {
       const { api, el } = await openEdit(
         { ...stored, departmentId: null, allowedZoneIds: null, startingZoneId: null },
         { getProfileScopeChoices: vi.fn().mockRejectedValue(outage) },
@@ -3662,8 +3721,8 @@ describe("device-profiles-screen where a profile serves and who signs in (W97)",
       expect(q(el, "profile-every-zone")).toBeNull();
       rename(el);
       await save(el);
-      expect(api.updateDeviceProfile).not.toHaveBeenCalled();
-      expect(bottom(el)).toBe(unscoped());
+      expect(api.updateDeviceProfile).toHaveBeenCalledOnce();
+      expect(extras(api) ?? {}).not.toHaveProperty("departmentId");
     });
 
     it("shows the department and zones once Try again reads them, with nothing unsaved", async () => {
@@ -5030,7 +5089,7 @@ it("does not apply cancelled Create defaults to a saved profile when roles recov
     "checked",
     false,
   );
-  expect(root.querySelector("[data-test=profile-department]")).toHaveProperty("value", "");
+  expect(root.querySelector("[data-test=profile-department]")).toHaveProperty("value", "all");
   await expectSaveQuiet(el);
 });
 

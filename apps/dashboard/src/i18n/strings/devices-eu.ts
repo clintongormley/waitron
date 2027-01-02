@@ -132,7 +132,8 @@ export const basqueDevices = {
   "device_profiles.department": "Saila",
   "device_profiles.department_disabled_mark": "Ezabatuta",
   "device_profiles.department_help_label": "Sailari buruzko laguntza",
-  "device_profiles.department_hint": "Profil honekin hartutako eskaerak sail honetakoak dira",
+  "device_profiles.every_department": "Sail guztiak",
+  "device_profiles.department_hint": "Profil hau duen gailu batek non har ditzakeen eskaerak",
   "device_profiles.department_unavailable": "Saila ez dago erabilgarri",
   "device_profiles.device_count": "{count} gailu",
   "device_profiles.duplicate": "Bikoiztu",
@@ -155,7 +156,6 @@ export const basqueDevices = {
   "device_profiles.err_starting_screen": "Hasierako pantaila ez dago erabilgarri profil honetan.",
   "device_profiles.err_starting_zone":
     "Hasierako eremua ez dago profil honek zerbitzatzen dituen eremuen artean.",
-  "device_profiles.err_starting_zone_required": "Profil honek ez du hasierako eremurik aukeratuta.",
   "device_profiles.err_zones":
     "Zerbitzu-eremu bat falta da, desaktibatuta dago edo beste sail batekoa da.",
   "device_profiles.every_station": "Partida guztiak",

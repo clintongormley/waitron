@@ -3,6 +3,8 @@ import type { ProfileScopeChoices } from "../api/devices-api.js";
 import { t } from "../i18n/t.js";
 import { renderGroupError, renderSwitchGroup } from "./device-profile-switch-group.js";
 
+export const EVERY_DEPARTMENT = "all";
+
 interface WhereProps {
   departments: readonly ProfileScopeChoices["departments"][number][];
   departmentId: string;
@@ -24,14 +26,17 @@ function departmentOptions(
   departments: readonly ProfileScopeChoices["departments"][number][],
   departmentId: string,
 ) {
-  return departments
-    .filter((department) => department.active || department.id === departmentId)
-    .map((department) => ({
-      value: department.id,
-      label: department.active
-        ? department.name
-        : `${department.name} (${t("device_profiles.department_disabled_mark")})`,
-    }));
+  return [
+    { value: EVERY_DEPARTMENT, label: t("device_profiles.every_department") },
+    ...departments
+      .filter((department) => department.active || department.id === departmentId)
+      .map((department) => ({
+        value: department.id,
+        label: department.active
+          ? department.name
+          : `${department.name} (${t("device_profiles.department_disabled_mark")})`,
+      })),
+  ];
 }
 
 export function renderDeviceProfileWhere({
@@ -74,7 +79,7 @@ export function renderDeviceProfileWhere({
       >
     </wt-combobox>
     ${
-      departmentId === ""
+      departmentId === "" || departmentId === EVERY_DEPARTMENT
         ? nothing
         : html`<div class="field">
               <wt-switch
@@ -106,29 +111,29 @@ export function renderDeviceProfileWhere({
                     undefined,
                     t("content_languages.required"),
                   )
-            }`
+            }
+            <wt-combobox
+              class="field"
+              data-test="profile-starting-zone"
+              name="startingZoneId"
+              required
+              label=${t("device_profiles.starting_zone")}
+              search="auto"
+              searchPlaceholder=${t("categories.combobox_search")}
+              noResultsLabel=${t("categories.combobox_no_results")}
+              .options=${allowedZones.map((zone) => ({ value: zone.id, label: zone.name }))}
+              .value=${startingZoneId}
+              .error=${startingZoneError ?? ""}
+              .invalid=${Boolean(startingZoneError)}
+              @wt-change=${onStartingZone}
+            >
+              <wt-help-tooltip
+                slot="help"
+                mode="help-mode"
+                aria-label=${t("device_profiles.starting_zone_help_label")}
+                >${t("device_profiles.starting_zone_hint")}</wt-help-tooltip
+              >
+            </wt-combobox>`
     }
-    <wt-combobox
-      class="field"
-      data-test="profile-starting-zone"
-      name="startingZoneId"
-      required
-      label=${t("device_profiles.starting_zone")}
-      search="auto"
-      searchPlaceholder=${t("categories.combobox_search")}
-      noResultsLabel=${t("categories.combobox_no_results")}
-      .options=${allowedZones.map((zone) => ({ value: zone.id, label: zone.name }))}
-      .value=${startingZoneId}
-      .error=${startingZoneError ?? ""}
-      .invalid=${Boolean(startingZoneError)}
-      @wt-change=${onStartingZone}
-    >
-      <wt-help-tooltip
-        slot="help"
-        mode="help-mode"
-        aria-label=${t("device_profiles.starting_zone_help_label")}
-        >${t("device_profiles.starting_zone_hint")}</wt-help-tooltip
-      >
-    </wt-combobox>
   `;
 }

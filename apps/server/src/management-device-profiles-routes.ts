@@ -298,6 +298,11 @@ export function mountManagementDeviceProfileRoutes(
           startingScreen: body.startingScreen,
           printerLists: { ...emptyPrinterLists(), ...lists },
         });
+        if (formFactor !== "kds" && scope.departmentId === undefined)
+          throw new AppError("device_profile.access_invalid", {
+            field: "departmentId",
+            reason: "required",
+          });
         await VENUE_SERVICE.setProfileServiceScope(tx, created.id, scope);
         if (sourceId !== undefined)
           await VENUE_SERVICE.copyProfileKitchenScreens(tx, sourceId, created.id);

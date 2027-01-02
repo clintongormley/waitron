@@ -566,13 +566,16 @@ describe("a profile's stored scope", () => {
     ]);
   });
 
-  it("refuses a profile that is not a shared display without a department, and stores a shared display's none", async () => {
+  it("clears the department and both zone fields for Every department", async () => {
     const venue = await seedVenueWithZones();
-    const none = { departmentId: null, allowedZoneIds: null, startingZoneId: null };
-    await expect(outcome(setScope(venue, none))).resolves.toEqual({
-      code: "device_profile.access_invalid",
-      params: { field: "departmentId", reason: "required" },
+    await setScope(venue, {
+      departmentId: venue.restaurant,
+      allowedZoneIds: [venue.dining],
+      startingZoneId: venue.dining,
     });
+    const none = { departmentId: null, allowedZoneIds: null, startingZoneId: null };
+    await setScope(venue, none);
+    await expect(scopes([venue.profile])).resolves.toEqual([{ profileId: venue.profile, ...none }]);
     await makeSharedDisplay(venue);
     await expect(outcome(setScope(venue, none))).resolves.toEqual({ resolved: undefined });
   });
@@ -651,12 +654,12 @@ describe("a profile's stored scope", () => {
     });
   });
 
-  it("refuses a save naming none of the scope on a profile with no department stored", async () => {
+  it("keeps Every department when a save omits the scope", async () => {
     const venue = await seedVenueWithZones();
-    await expect(outcome(setScope(venue, {}))).resolves.toEqual({
-      code: "device_profile.access_invalid",
-      params: { field: "departmentId", reason: "required" },
-    });
+    await setScope(venue, {});
+    await expect(scopes([venue.profile])).resolves.toEqual([
+      { profileId: venue.profile, departmentId: null, allowedZoneIds: null, startingZoneId: null },
+    ]);
   });
 
   it("starts a shared display from no scope, clearing one stored before it became one", async () => {

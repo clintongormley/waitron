@@ -359,7 +359,7 @@ Quan aparegui **Torna-ho a provar**, fes-lo servir per tornar a carregar les opc
 En un telèfon, toca l’encapçalament de cada secció per obrir-la o tancar-la. Pots deixar diverses seccions obertes i
 prémer **Desa** una sola vegada per a tot el perfil.
 
-En un perfil de caixa, tria la [zona inicial](table-service.md#device-zones) a **On dona servei**.
+Si el perfil de caixa atén un sol departament, tria la [zona inicial](table-service.md#device-zones) a **On dona servei**.
 A **Què pot fer**, tria la pantalla de cuina i les estacions o zones que abasta. Fes servir
 **Pantalla inicial** per triar la primera pantalla. Per donar sortida a les comandes i marcar-les com a preparades des d’un passe, activa
 **Marca les comandes com a preparades i envia els ordres de plat pendents del passe** i **Marca els plats com a preparats**.

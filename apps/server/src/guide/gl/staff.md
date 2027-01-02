@@ -226,7 +226,7 @@ Cando apareza **Téntao de novo**, prémeo para recuperar as opcións que faltan
 
 Nun móbil, toca o título de cada sección para abrila ou pechala. Podes manter varias abertas e premer **Garda** unha soa vez para todo o perfil.
 
-Nun perfil de punto de venda, escolle a [zona inicial](table-service.md#device-zones) en **Onde atende**. En **Que pode facer**, escolle a pantalla de cociña e as estacións ou zonas que abrangue. En **Abre en**, escolle a primeira pantalla. Para traballar no Pase, activa **Marca os pedidos como listos e envía as quendas de pratos que agardan polo pase** e **Marca pratos como listos**.
+Se o perfil de punto de venda atende un só departamento, escolle a [zona inicial](table-service.md#device-zones) en **Onde atende**. En **Que pode facer**, escolle a pantalla de cociña e as estacións ou zonas que abrangue. En **Abre en**, escolle a primeira pantalla. Para traballar no Pase, activa **Marca os pedidos como listos e envía as quendas de pratos que agardan polo pase** e **Marca pratos como listos**.
 
 Nun perfil de cociña, abre **Pantalla de cociña**. Escolle o taboleiro e as estacións ou zonas que abrangue. Escolle as accións de **Estación** ou **Pase** en **Que pode facer**. Para unha pantalla só de consulta, escolle **Pantalla do pase**. Preme **Garda**.
 

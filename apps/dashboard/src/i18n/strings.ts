@@ -4158,7 +4158,8 @@ export const en = {
   "device_profiles.err_inactivity": "The minutes value has an invalid number format.",
   "device_profiles.where_heading": "Where it serves",
   "device_profiles.department": "Department",
-  "device_profiles.department_hint": "Orders taken on this profile belong to this department",
+  "device_profiles.every_department": "Every department",
+  "device_profiles.department_hint": "Where a device with this profile can take orders",
   "device_profiles.every_zone": "Every zone in this department",
   "device_profiles.zones": "Zones it serves",
   "device_profiles.starting_zone": "Starting zone",
@@ -4206,7 +4207,6 @@ export const en = {
   "device_profiles.err_department_no_zones": "This department has no zones.",
   "device_profiles.err_zones":
     "A service zone is missing, switched off or outside this department.",
-  "device_profiles.err_starting_zone_required": "This profile has no starting zone selected.",
   "device_profiles.err_starting_zone":
     "The starting zone must be one of the zones this profile serves.",
   "device_profiles.err_roles": "A selected staff role is no longer available.",
@@ -9942,7 +9942,8 @@ export const es: Record<StringKey, string> = {
   "device_profiles.err_inactivity": "El valor en minutos no tiene un formato numérico válido.",
   "device_profiles.where_heading": "Dónde atiende",
   "device_profiles.department": "Departamento",
-  "device_profiles.department_hint": "Los pedidos tomados con este perfil son de este departamento",
+  "device_profiles.every_department": "Todos los departamentos",
+  "device_profiles.department_hint": "Dónde puede tomar pedidos un dispositivo con este perfil",
   "device_profiles.every_zone": "Todas las zonas de este departamento",
   "device_profiles.zones": "Zonas que sirve",
   "device_profiles.starting_zone": "Zona inicial",
@@ -9995,8 +9996,6 @@ export const es: Record<StringKey, string> = {
   "device_profiles.err_department_no_zones": "Este departamento no tiene zonas.",
   "device_profiles.err_zones":
     "Falta una zona de servicio, está desactivada o pertenece a otro departamento.",
-  "device_profiles.err_starting_zone_required":
-    "Este perfil no tiene una zona inicial seleccionada.",
   "device_profiles.err_starting_zone":
     "La zona inicial debe estar entre las que atiende este perfil.",
   "device_profiles.err_roles": "Un rol de personal seleccionado ya no está disponible.",

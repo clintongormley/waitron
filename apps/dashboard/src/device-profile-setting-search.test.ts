@@ -51,6 +51,9 @@ it("resolves offered profile settings passively", async () => {
     { id: "p/+", label: "Counter", path: "/device-profiles/profile/p%2F%2B/view/general" },
   ]);
   expect((await resolve("admittedStaffRoleIds", "who")).map((r) => r.id)).toEqual(["p/+"]);
+  expect(await resolve("startingZoneId", "where")).toEqual([]);
+  profiles[0] = { ...profiles[0]!, departmentId: "d1", startingZoneId: "z1" };
+  expect((await resolve("startingZoneId", "where")).map((r) => r.id)).toEqual(["p/+"]);
   const move = entry("capability.take-orders", "kitchen");
   expect(move?.labelKey).toBe("device_profiles.kitchen_action.move");
   expect(await resolve("capability.take-orders", "kitchen")).toEqual([

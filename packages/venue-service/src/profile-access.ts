@@ -184,14 +184,7 @@ const NO_SCOPE: ProfileServiceScope = {
   startingZoneId: null,
 };
 
-/**
- * Replaces the profile's department, zones and starting zone, checked as
- * {@link setProfileServiceAccess} checks them, except that a profile other than a shared display
- * must name a department. A field `input` leaves out
- * keeps its stored value, as {@link readProfileServiceScopes} reads it, and an `input` naming none
- * of them leaves a stored department's scope untouched. A shared display starts from no scope, so
- * one stored before the profile became one is cleared.
- */
+/** Shared displays must clear any stored scope. Other profiles keep omitted fields. */
 export async function setProfileServiceScope(
   tx: Transaction,
   profileId: string,
@@ -203,17 +196,15 @@ export async function setProfileServiceScope(
   );
   let base = NO_SCOPE;
   if (formFactor !== SHARED_DISPLAY && omitted.length > 0) {
+    if (omitted.length === 3) return;
     const [stored] = await readProfileServiceScopes(tx, [profileId]);
     base = stored!;
-    if (omitted.length === 3 && base.departmentId !== null) return;
   }
   const scope: ProfileServiceScope = {
     departmentId: input.departmentId === undefined ? base.departmentId : input.departmentId,
     allowedZoneIds: input.allowedZoneIds === undefined ? base.allowedZoneIds : input.allowedZoneIds,
     startingZoneId: input.startingZoneId === undefined ? base.startingZoneId : input.startingZoneId,
   };
-  if (formFactor !== SHARED_DISPLAY && scope.departmentId === null)
-    refuse("departmentId", "required");
   await writeScope(tx, profileId, await checkedScope(tx, formFactor, scope));
 }
 

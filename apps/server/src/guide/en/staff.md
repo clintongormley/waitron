@@ -350,7 +350,7 @@ When **Try again** appears, use it to reload the missing choices without losing 
 On a phone, tap each section heading to open or close it. You can keep several sections open and
 press **Save** once for the whole profile.
 
-For a till profile, choose its [starting zone](table-service.md#device-zones) in **Where it serves**.
+If the till profile serves one department, choose its [starting zone](table-service.md#device-zones) in **Where it serves**.
 In **What it can do**, choose the kitchen screen and the stations or zones it covers. Use
 **Opens on** to pick the first screen. To run the Pass, switch on both
 **Marks orders ready, and fires courses that wait for the pass** and **Marks dishes ready**.

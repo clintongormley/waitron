@@ -2372,14 +2372,29 @@ describe("Management API — who and where a device profile serves (W97)", () =>
     expect((await read(id)).startingScreen).toBeNull();
   });
 
-  it("refuses a profile that takes orders without a department, omitted or null, naming the field", async () => {
-    for (const extra of [
-      {},
-      { departmentId: null },
-      { departmentId: null, startingZoneId: null },
-    ]) {
+  it("creates and copies Every department and keeps it when renaming Waiter", async () => {
+    const every = { departmentId: null, allowedZoneIds: null, startingZoneId: null };
+    const [starter] = await seedDeviceProfiles(suite.db, {
+      name: uniqueName("Waiter"),
+      formFactor: "pos",
+      capabilities: ["take-orders"],
+    });
+    const name = uniqueName("Renamed waiter");
+    expect((await send("PUT", handheld(name), starter!.id)).status).toBe(200);
+    expect(await read(starter!.id)).toMatchObject({ name, ...every });
+    for (const id of [undefined, starter!.id + "/copy"]) {
+      const result = await send("POST", handheld(uniqueName("Everywhere"), every), id);
+      expect(result.status).toBe(201);
+      expect(await read((result.body as Detail).id)).toMatchObject(every);
+    }
+  });
+
+  it("refuses an omitted department on create and copy, and a retained start without a department", async () => {
+    const created = await send("POST", handheld(uniqueName("Had one"), ordering));
+    const id = (created.body as Detail).id;
+    for (const target of [undefined, id + "/copy"]) {
       const name = uniqueName("No department");
-      expect(await send("POST", handheld(name, extra))).toEqual({
+      expect(await send("POST", handheld(name), target)).toEqual({
         status: 400,
         body: {
           error: {
@@ -2394,14 +2409,12 @@ describe("Management API — who and where a device profile serves (W97)", () =>
       const { deviceProfiles } = (await res.json()) as { deviceProfiles: Detail[] };
       expect(deviceProfiles.some((profile) => profile.name === name)).toBe(false);
     }
-    const created = await send("POST", handheld(uniqueName("Had one"), ordering));
-    const id = (created.body as Detail).id;
     expect(await send("PUT", handheld(uniqueName("Lost it"), { departmentId: null }), id)).toEqual({
       status: 400,
       body: {
         error: {
           code: "device_profile.access_invalid",
-          params: { field: "departmentId", reason: "required" },
+          params: { field: "startingZoneId", reason: "department_required" },
         },
       },
     });

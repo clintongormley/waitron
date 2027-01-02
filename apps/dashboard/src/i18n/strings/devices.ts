@@ -210,8 +210,8 @@ export const catalanDevices = {
   "device_profiles.err_inactivity": "El valor en minuts no té un format numèric vàlid.",
   "device_profiles.where_heading": "On dona servei",
   "device_profiles.department": "Departament",
-  "device_profiles.department_hint":
-    "Les comandes que es prenen amb aquest perfil pertanyen a aquest departament",
+  "device_profiles.every_department": "Tots els departaments",
+  "device_profiles.department_hint": "On pot prendre comandes un dispositiu amb aquest perfil",
   "device_profiles.every_zone": "Totes les zones d’aquest departament",
   "device_profiles.zones": "Zones on dona servei",
   "device_profiles.starting_zone": "Zona inicial",
@@ -264,8 +264,6 @@ export const catalanDevices = {
   "device_profiles.err_department_no_zones": "Aquest departament no té zones.",
   "device_profiles.err_zones":
     "Falta una zona de servei, està desactivada o pertany a un altre departament.",
-  "device_profiles.err_starting_zone_required":
-    "Aquest perfil no té cap zona inicial seleccionada.",
   "device_profiles.err_starting_zone":
     "La zona inicial ha de ser una de les zones on dona servei aquest perfil.",
   "device_profiles.err_roles": "Un dels rols de personal seleccionats ja no està disponible.",
@@ -373,8 +371,7 @@ export const valencianDevices = {
   "device_profiles.err_list_empty": "No hi ha cap opció seleccionada en esta llista.",
   "device_profiles.readers_empty_link": "Afig-ne un a Lectors de targetes.",
   "device_profiles.err_inactivity": "El valor en minuts no té un format numèric vàlid.",
-  "device_profiles.department_hint":
-    "Les comandes que es prenen amb este perfil pertanyen a este departament",
+  "device_profiles.department_hint": "On pot prendre comandes un dispositiu amb este perfil",
   "device_profiles.every_zone": "Totes les zones d’este departament",
   "device_profiles.where_serves": "On dona servici",
   "device_profiles.where_heading": "On dona servici",
@@ -399,7 +396,6 @@ export const valencianDevices = {
   "device_profiles.err_department_no_zones": "Este departament no té zones.",
   "device_profiles.err_zones":
     "Falta una zona de servici, està desactivada o pertany a un altre departament.",
-  "device_profiles.err_starting_zone_required": "Este perfil no té cap zona inicial seleccionada.",
   "device_profiles.err_starting_zone":
     "La zona inicial ha de ser una de les zones on dona servici este perfil.",
   "device_profiles.err_shared_display_action": "Esta pantalla de cuina té una acció no permesa.",

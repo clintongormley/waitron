@@ -208,8 +208,8 @@ export const galicianDevices = {
   "device_profiles.err_inactivity": "O valor en minutos non ten un formato numérico válido.",
   "device_profiles.where_heading": "Onde atende",
   "device_profiles.department": "Departamento",
-  "device_profiles.department_hint":
-    "Os pedidos que se toman con este perfil pertencen a este departamento",
+  "device_profiles.every_department": "Todos os departamentos",
+  "device_profiles.department_hint": "Onde pode tomar pedidos un dispositivo con este perfil",
   "device_profiles.every_zone": "Todas as zonas deste departamento",
   "device_profiles.zones": "Zonas que atende",
   "device_profiles.starting_zone": "Zona inicial",
@@ -261,8 +261,6 @@ export const galicianDevices = {
   "device_profiles.err_department_no_zones": "Este departamento non ten zonas.",
   "device_profiles.err_zones":
     "Falta unha zona de servizo, está desactivada ou pertence a outro departamento.",
-  "device_profiles.err_starting_zone_required":
-    "Este perfil non ten unha zona inicial seleccionada.",
   "device_profiles.err_starting_zone":
     "A zona inicial ten que ser unha das zonas que atende este perfil.",
   "device_profiles.err_roles": "Un dos roles do persoal seleccionados xa non está dispoñible.",
