@@ -4483,8 +4483,8 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
   }
 
   it.each([
-    ["en", "That card reader no longer exists"],
-    ["es", "Ese lector de tarjetas ya no existe"],
+    ["en", "That card reader no longer exists."],
+    ["es", "Ese lector de tarjetas ya no existe."],
   ] as const)(
     "a deleted reader in the reader list is refused on Save in %s, then read again: gone from the list and the default",
     async (locale, sentence) => {

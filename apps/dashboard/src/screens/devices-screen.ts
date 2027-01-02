@@ -2324,6 +2324,7 @@ export class DevicesScreen extends LitElement {
     const hint = t("devices.made_here_hint");
     return html`<wt-combobox
         data-test="edit-made-here"
+        wrap-label
         show-empty-option
         name="madeHereStationIds"
         .label=${t("devices.made_here")}

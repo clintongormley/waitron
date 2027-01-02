@@ -174,7 +174,7 @@ describe.each(languages)("a card reader's delete dialog copy ($locale)", (langua
       language.unknownRefusal,
     );
     expect(copy.refusal({ code: "reader.not_found", params: {}, targets: [] })).toBe(
-      language.unknownRefusal.split(":")[0],
+      language.unknownRefusal.split(":")[0] + ".",
     );
   });
 

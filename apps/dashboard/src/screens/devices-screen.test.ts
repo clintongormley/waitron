@@ -1633,6 +1633,7 @@ describe("the Edit dialog", () => {
   const till: DeviceRow = {
     ...devices[0]!,
     equipment: readerEquipment("r2"),
+    approvedProfileIds: ["pa"],
     id: "t1",
     kind: "pos",
     kitchenScreens: [],
@@ -2318,6 +2319,25 @@ describe("the Edit dialog", () => {
     expect(vi.mocked(api.updateDevice).mock.calls[0]![1].madeHereStationIds).toEqual([]);
   });
 
+  it("shows the full prep station label on a Galician phone", async () => {
+    const before = currentLocale();
+    const size = [innerWidth, innerHeight] as const;
+    try {
+      setLocale("gl-ES");
+      await page.viewport(390, 844);
+      const el = await openEdit(editApi());
+      const label = field(el, "edit-made-here").shadowRoot!.querySelector<HTMLElement>(
+        ".field-label-text",
+      )!;
+      expect(label.textContent).toContain(t("devices.made_here"));
+      expect(getComputedStyle(label).whiteSpace).toBe("normal");
+      expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
+    } finally {
+      setLocale(before);
+      await page.viewport(...size);
+    }
+  });
+
   it("shows a handheld's retained station and saves a new choice", async () => {
     const api = editApi({
       listDevices: vi.fn().mockResolvedValue([{ ...till, deviceProfileId: "pb" }]),
@@ -2450,8 +2470,8 @@ describe("the Edit dialog", () => {
   });
 
   it.each([
-    ["en", "That card reader no longer exists"],
-    ["es", "Ese lector de tarjetas ya no existe"],
+    ["en", "That card reader no longer exists."],
+    ["es", "Ese lector de tarjetas ya no existe."],
   ] as const)(
     "a deleted reader picked from a stale list is refused in %s, then read again: no longer offered, the device on Use default",
     async (locale, sentence) => {

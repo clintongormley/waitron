@@ -108,8 +108,8 @@ Conserva o nome e os axustes gardados. Volve asignarlle os dispositivos e os per
 
 En **Dispositivos**, preme na fila do dispositivo para editalo. Escolle **Herdar** para usar
 o equipamento do perfil ou escolle un elemento polo nome para asignalo a este dispositivo.
-Nun móbil, a fila do dispositivo indica que impresoras usa. Na táboa ampla, unha cela
-de equipamento baleira para unha función admitida indica que o dispositivo segue o perfil.
+Nun móbil, a fila do dispositivo indica que impresoras usa. Na táboa ampla, ↳ antes dun nome
+indica que o equipamento procede do perfil do dispositivo.
 
 Waitron avisa cando queda pouca batería nun dispositivo. Se a porcentaxe en **Dispositivos**
 aparece en gris ou falta, comproba a carga no propio dispositivo.
