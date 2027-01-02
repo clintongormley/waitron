@@ -721,6 +721,11 @@ describe("vf-fiscal-filing-screen", () => {
     expect(button(screen, "export")).toHaveProperty("disabled", false);
     expectInlineRetry(screen);
     const report = root.querySelector("[data-test=progress]")!;
+    screen.parentElement!.style.width = "1280px";
+    const readAt = root.querySelector("[data-test=read-at]")!.getBoundingClientRect();
+    const refresh = button(screen, "refresh").getBoundingClientRect();
+    expect(readAt.bottom).toBeGreaterThan(refresh.top);
+    expect(readAt.top).toBeLessThan(refresh.bottom);
     expect(report).toBeTruthy();
     for (let part: Element | null = report; part; part = part.parentElement)
       expect(getComputedStyle(part).opacity).toBe("1");
@@ -1154,7 +1159,7 @@ describe("vf-fiscal-filing-screen", () => {
     request.mockRejectedValueOnce(refusal("authorization.not_permitted"));
     const download = button(screen, "export");
     download.click();
-    const line = () => download.parentElement!.previousElementSibling;
+    const line = () => download.closest(".actions")!.previousElementSibling;
     await vi.waitFor(() => expect(line()?.classList.contains("form-message")).toBe(true));
     const refreshed = overview({ readAt: "2026-11-10T10:30:00.000Z" });
     request.mockResolvedValueOnce(refreshed);

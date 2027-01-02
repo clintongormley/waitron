@@ -41,7 +41,7 @@ export function missingPayment(
 
   return html`<div class="group" role="group" aria-labelledby="payment">
     <span id="payment">${t("table_codes.phone_payment_needs")}</span>
-    <div class="buttons">
+    <div class="button-row">
       ${
         payment.card
           ? nothing

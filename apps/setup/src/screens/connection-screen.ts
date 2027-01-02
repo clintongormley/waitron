@@ -105,7 +105,6 @@ export class SetupConnectionScreen extends LitElement {
                   @click=${() => this.dispatchEvent(new CustomEvent("connection-join"))}
                   >${t("connection.join")}</wt-button
                 ><wt-button
-                  slot="start"
                   variant="primary"
                   data-test="continue"
                   ?disabled=${this.checking}
