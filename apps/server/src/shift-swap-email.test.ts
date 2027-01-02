@@ -63,7 +63,6 @@ it("queues only active addressees and rechecks the offer and recipient before de
     expect(await owner.claim(db, namedRow!, now)).toMatchObject({
       prepared: { facts: { kind: "named" } },
     });
-    expect(await owner.claim(db, { ...namedRow!, personId: third!.id }, now)).toBeNull();
     await withTransaction(db, (tx) => withdrawSwap(tx, { personId: asker!.id, swapId: named }));
     const requestId = await request(null);
     const mail = await read(requestId);

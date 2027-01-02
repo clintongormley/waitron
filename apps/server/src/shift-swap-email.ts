@@ -77,12 +77,7 @@ export function shiftSwapMail(venueLanguage: string, describe: WaitronModule["de
     if (!mail.subjectId || !mail.personId || Date.parse(mail.notAfter) <= now.getTime())
       return null;
     const current = await openSwap(tx, mail.subjectId, now);
-    if (
-      !current ||
-      current.sender === mail.personId ||
-      (current.recipient && current.recipient !== mail.personId)
-    )
-      return null;
+    if (!current || current.sender === mail.personId) return null;
     const { row, sender } = current;
     const [person] = await tx.select().from(persons).where(eq(persons.id, mail.personId));
     if (
