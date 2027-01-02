@@ -374,3 +374,64 @@ it("opens the request's day without duplicating it, then accepts it into the dia
   await expect.poll(names).toContain("Morgan");
   expect(card()).toBeNull();
 });
+
+async function openDecline(emailFailed?: true) {
+  const request = booking({
+    status: "requested",
+    businessDay: "2026-08-20",
+    contactPhone: "+4412345",
+    email: "guest@example.org",
+    emailFailed,
+  });
+  const answers: unknown[] = [];
+  const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", {
+    api: {
+      listTables: async () => [],
+      listPauses: async () => [],
+      listRequests: async () =>
+        answers.length ? [] : [{ ...request, asks: "notice", createdAt: at(-3) }],
+      listBookings: async () => (answers.length ? [] : [request]),
+      answerRequest: async (row: Booking, action: string, message?: string) => {
+        answers.push([row.id, action, message]);
+        if (emailFailed)
+          throw Object.assign(new Error(), {
+            code: "booking.already_answered",
+            params: { by: { displayName: "Marta" }, answer: "accepted" },
+          });
+      },
+    } as unknown as BookingApi,
+  });
+  const root = el.shadowRoot!;
+  const decline = () => root.querySelector<HTMLElement>('[data-test="request-decline"]');
+  await expect.poll(decline).toBeTruthy();
+  decline()!.click();
+  await el.updateComplete;
+  const modal = root.querySelector("wt-modal")!;
+  const confirm = () => modal.querySelector<HTMLElement>('[data-test="confirm-decline"]')!.click();
+  return { root, modal, answers, confirm };
+}
+
+it("sends the guest message only after confirming the decline", async () => {
+  const { modal, answers, confirm, root } = await openDecline();
+  expect(modal.heading).toContain("Morgan");
+  const field = modal.querySelector("wt-textarea")!;
+  expect(field.hint).toContain("guest@example.org");
+  expect(field.maxlength).toBe(200);
+  expect(answers).toEqual([]);
+  field.value = "Try 19:00";
+  confirm();
+  await expect.poll(() => root.querySelector('[data-test="request-decline"]')).toBeNull();
+  expect(answers).toEqual([["bk-1", "decline", "Try 19:00"]]);
+});
+
+it("offers a call after failed email and names the person who accepted first", async () => {
+  const { modal, answers, confirm, root } = await openDecline(true);
+  expect(modal.querySelector("wt-textarea")).toBeNull();
+  expect(modal.querySelector("a")?.getAttribute("href")).toBe("tel:+4412345");
+  confirm();
+  await expect
+    .poll(() => root.querySelector("wt-banner")?.message)
+    .toBe("Marta has already accepted it.");
+  expect(answers).toEqual([["bk-1", "decline", undefined]]);
+  expect(root.querySelector('[data-test="request-decline"]')).toBeNull();
+});

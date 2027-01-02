@@ -41,6 +41,7 @@ export function requestList(
   cards: RequestCards,
   openDay: (date: string) => void,
   accept: (b: GuestRequest) => void,
+  decline: (b: GuestRequest) => void,
   busy: boolean,
 ) {
   if (!cards.length) return nothing;
@@ -84,13 +85,20 @@ export function requestList(
               </button>
               ${b.contactPhone ? html`<a href=${"tel:" + b.contactPhone}>${b.contactPhone}</a>` : nothing}`,
             actions: html`<wt-button
-              variant="secondary"
-              data-test="request-accept"
-              aria-label=${t("booking.request_accept") + " " + b.contactName}
-              ?disabled=${busy}
-              @click=${() => accept(b)}
-              >${t("booking.request_accept")}</wt-button
-            >`,
+                variant="secondary"
+                data-test="request-decline"
+                aria-label=${t("booking.request_decline") + " " + b.contactName}
+                ?disabled=${busy}
+                @click=${() => decline(b)}
+                >${t("booking.request_decline")}</wt-button
+              ><wt-button
+                variant="secondary"
+                data-test="request-accept"
+                aria-label=${t("booking.request_accept") + " " + b.contactName}
+                ?disabled=${busy}
+                @click=${() => accept(b)}
+                >${t("booking.request_accept")}</wt-button
+              >`,
           });
         },
       )}

@@ -1,3 +1,4 @@
+import { answerError, declineDialog } from "./decline-dialog.js";
 import { pairingRequestStyles } from "@waitron/ui/src/request-card.js";
 import { requestCards, requestList, type RequestCards } from "./request-list.js";
 import { ref } from "lit/directives/ref.js";
@@ -135,6 +136,7 @@ export class BookingsScreen extends LitElement {
   readonly #url = new UrlStateController(this, () => this.#restoreAddress(), bookingsPath);
   readonly #history = new DialogEntryHistory(this.#url, "booking");
   readonly #listRefusal = new ListRefusalActions(this, ".list", () => {
+    this.replyError = null;
     this.linkRefusal = null;
     this.#pause.clearRefusal();
     this.#actions.clearRefusal();
@@ -153,6 +155,7 @@ export class BookingsScreen extends LitElement {
     edit: (b) => void this.#onEdit(b.id),
     formClosed: (id) => this.#formClosed(id),
     clearRefusal: () => {
+      this.replyError = null;
       this.linkRefusal = null;
       this.#pause.clearRefusal();
     },
@@ -201,15 +204,26 @@ export class BookingsScreen extends LitElement {
       },
     );
   }
-  async #accept(b: RequestCards[number]["request"]) {
+  @state() private declining: RequestCards[number]["request"] | null = null;
+  @state() private replyError: string | null = null;
+  async #answer(
+    b: RequestCards[number]["request"],
+    action: "accept" | "decline",
+    message?: string,
+  ) {
     this.#listRefusal.clear();
     this.answering = true;
     try {
-      await this.api.answerRequest(b, "accept");
+      await this.api.answerRequest(b, action, message);
+      this.declining = null;
       await Promise.all([this.#watchRequests(), this.#reload()]);
       this.#focusHeading({ preventScroll: true });
     } catch (error) {
-      this.#actions.errorKey = codeOf(error);
+      if (codeOf(error) === "booking.already_answered") {
+        this.declining = null;
+        await Promise.all([this.#watchRequests(), this.#reload()]);
+      }
+      this.replyError = answerError(error);
     } finally {
       this.answering = false;
     }
@@ -607,10 +621,28 @@ export class BookingsScreen extends LitElement {
         >
       </div>
       ${this.#pause.strips()}
+      ${
+        this.declining
+          ? declineDialog(
+              this.declining,
+              this.answering,
+              this.replyError,
+              () => {
+                this.declining = null;
+                this.replyError = null;
+              },
+              (message) => void this.#answer(this.declining!, "decline", message),
+            )
+          : this.#listRefusal.render(this.replyError, t("action.close"))
+      }
       ${requestList(
         this.waiting,
         (date) => this.#selectDay(date),
-        (b) => void this.#accept(b),
+        (b) => void this.#answer(b, "accept"),
+        (b) => {
+          this.#listRefusal.clear();
+          this.declining = b;
+        },
         this.answering,
       )}
       <div class="toolbar">
