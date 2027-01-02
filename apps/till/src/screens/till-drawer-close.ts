@@ -647,7 +647,9 @@ export class TillDrawerClose extends LitElement {
     const feet = snapshot !== null;
     const movement =
       saved && !counting && saved.available !== (saved.recount ?? saved.first).counted
-        ? t("drawer_close.after_count").replace("{amount}", movedAmount(saved))
+        ? t(
+            negativeBalance ? "drawer_close.count_again_required" : "drawer_close.after_count",
+          ).replace("{amount}", movedAmount(saved))
         : "";
     const refused = negativeBalance ? movement : error ? "" : this.error;
     const feedback =

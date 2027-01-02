@@ -183,6 +183,8 @@ export const basqueShifts = {
   "drawer_close.save_count": "Gorde zenbaketa",
   "drawer_close.recount": "Zenbatu berriro",
   "drawer_close.after_count": "Zenbaketaren ondorengo eskudiru-mugimendua {amount}",
+  "drawer_close.count_again_required":
+    "Zenbaketaren ondoren eskudirua mugitu da ({amount}). Zenbatu berriro.",
   "drawer_close.cash_changed":
     "Ez da itxi: zenbaketaren ondoren eskudirua mugitu da ({amount}). Egiaztatu Bankurako zenbatekoa eta saiatu berriro ixten.",
   "drawer_close.left": "Utzi tiraderan hurrengo zerbitzurako",

@@ -329,7 +329,9 @@ it("offers Count again when more cash has gone out than was counted", async () =
     api: requests,
     printerId: "bar",
   });
-  await vi.waitFor(() => expect(footerError(el)).toBe("Cash moved after the count −\u2060€85.00"));
+  await vi.waitFor(() =>
+    expect(footerError(el)).toBe("Cash moved after the count (−\u2060€85.00), so count again."),
+  );
   expect(action(el, "recount")?.closest("wt-foot-button-bar")).toBeTruthy();
   expect(action(el, "recount")?.getAttribute("variant")).toBe("primary");
   expect(words(el)).not.toContain("Recount the drawer to finish");
@@ -1205,7 +1207,7 @@ it("on a phone on its side keeps the result in one column when cash moved after 
     expect(root.querySelector("till-numeric-pad")).toBeNull();
     const result = root.querySelector("wt-card")!.getBoundingClientRect();
     const reason = page
-      .getByText("Cash moved after the count −\u2060€43.00")
+      .getByText("Cash moved after the count (−\u2060€43.00), so count again.")
       .element()
       .getBoundingClientRect();
     expect(reason.top).toBeGreaterThanOrEqual(result.bottom);
