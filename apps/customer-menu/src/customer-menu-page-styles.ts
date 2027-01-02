@@ -1,3 +1,4 @@
+import { guestTipStyles } from "@waitron/ui/src/bill-money/guest-tip.js";
 import { declarationIconStyles, keyStyles } from "./customer-menu-page-declarations.js";
 import { allergenGridStyles } from "@waitron/ui/src/allergen-choices.js";
 import { togglePillStyles } from "@waitron/ui/src/toggle-pill.js";
@@ -17,6 +18,7 @@ export const customerMenuPageStyles = [
   billActionStyles,
   tableSplitStyles,
   tableTipStyles,
+  guestTipStyles,
   baseStyles,
   togglePillStyles,
   allergenGridStyles,
