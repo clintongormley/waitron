@@ -3,7 +3,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
-import { baseStyles, buttonRowStyles } from "@waitron/ui";
+import { baseStyles, buttonRowStyles, fitButtonRow } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
 import "@waitron/ui/src/components/wt-notice.js";
@@ -464,7 +464,7 @@ export class AeatCertificateCard extends LitElement {
         </div>
         ${
           state === "loaded"
-            ? html`<div class="button-row">
+            ? html`<div class="button-row tools" ${fitButtonRow()}>
                 ${this.#action(card!)}
                 ${
                   filing && card!.revision !== null

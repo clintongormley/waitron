@@ -14,6 +14,7 @@ import {
   EMPTY_REQUIRED,
   baseStyles,
   buttonRowStyles,
+  fitButtonRow,
   formMessage,
   formMessageStyles,
   ChangeObserver,
@@ -1374,7 +1375,7 @@ export class FiscalFilingScreen extends LitElement {
                 ${t("fiscal_filing.read_at", { time: minute(overview.readAt) })}
               </span>`
         }
-        <div class="button-row">
+        <div class="button-row tools" ${fitButtonRow()}>
           <wt-button
             variant="secondary"
             data-test="refresh"
