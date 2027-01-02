@@ -196,7 +196,6 @@ export const bookingsScreenStyles = css`
     gap: var(--wt-space-4);
   }
   .call-guest,
-  .waiting button,
   .waiting a {
     display: flex;
     align-items: center;

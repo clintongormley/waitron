@@ -311,7 +311,8 @@ it("opens the request's day without duplicating it, then accepts it into the dia
   const businessDay = "2028-08-20";
   const request = booking({
     businessDay,
-    bookingDate: businessDay,
+    bookingDate: "2028-08-21",
+    bookingTime: "00:30",
     status: "requested",
     contactPhone: "+44123456789",
     notes: "High chair",
@@ -354,7 +355,8 @@ it("opens the request's day without duplicating it, then accepts it into the dia
   const text = words(card()!);
   for (const detail of [
     "Morgan",
-    "20:30",
+    "Mon 21 Aug",
+    "00:30",
     "4 guests",
     "Short notice",
     "Table 4",
@@ -362,9 +364,11 @@ it("opens the request's day without duplicating it, then accepts it into the dia
     "Fish",
   ])
     expect(text).toContain(detail);
-  expect(card()!.querySelector("a")?.getAttribute("href")).toBe("tel:+44123456789");
+  expect(card()!.querySelector('a[href^="tel:"]')?.getAttribute("href")).toBe("tel:+44123456789");
   const link = card()!.querySelector<HTMLElement>('[data-test="request-day"]')!;
   expect(words(link)).toMatch(/Dinner on .*: 1 booking, 4 guests/);
+  expect(words(link)).toContain("Dinner on Sun 20 Aug");
+  expect(link.getAttribute("href")).toBe("/bookings/date/2028-08-20");
   link.click();
   const names = () =>
     [...root.querySelectorAll("wt-data-table")].flatMap((table) =>

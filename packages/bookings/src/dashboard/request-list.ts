@@ -1,3 +1,5 @@
+import { leftToBrowser } from "@waitron/ui";
+import { bookingDayHref } from "./bookings-address.js";
 import { html, nothing } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { currentLocale } from "@waitron/dashboard-kit";
@@ -60,7 +62,7 @@ export function requestList(
         (c) => c.request.id,
         ({ request: b, counts, places }) => {
           const { timeZone, sitting, period } = b.diary!;
-          const day = formatUpcomingDay(b.bookingDate, currentLocale(), { timeZone });
+          const day = formatUpcomingDay(b.businessDay, currentLocale(), { timeZone });
           const when = sitting
             ? day + " " + sitting
             : period
@@ -74,7 +76,8 @@ export function requestList(
             name: b.contactName,
             nameTestId: "request-name",
             details: html`<div class="arrival">
-                ${day} ${b.bookingTime.slice(0, 5)} · ${guestsText(b)}
+                ${formatUpcomingDay(b.bookingDate, currentLocale(), { timeZone })}
+                ${b.bookingTime.slice(0, 5)} · ${guestsText(b)}
               </div>
               <div>
                 ${t("booking.request_asked")}<wt-relative-time
@@ -90,13 +93,17 @@ export function requestList(
               <span part="booking-allergies">${allergyText(b)}</span>
               ${b.notes ? html`<div>“${b.notes}”</div>` : nothing} ${bookingEmailLine(b)}
               <div class="request-links">
-                <button
-                  type="button"
+                <a
+                  href=${bookingDayHref(b.businessDay)}
                   data-test="request-day"
-                  @click=${() => openDay(b.businessDay)}
+                  @click=${(event: MouseEvent) => {
+                    if (leftToBrowser(event)) return;
+                    event.preventDefault();
+                    openDay(b.businessDay);
+                  }}
                 >
                   ${when}: ${counts}
-                </button>
+                </a>
                 ${b.contactPhone ? html`<a href=${"tel:" + b.contactPhone}>${b.contactPhone}</a>` : nothing}
               </div>`,
             actions: html`<wt-button

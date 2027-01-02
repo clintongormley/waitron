@@ -6,6 +6,10 @@ export const bookingsPath: UrlPathConfig = {
   children: { bookings: { view: "view", date: "date", booking: "booking" } },
 };
 
+export function bookingDayHref(date: string) {
+  return `/bookings/date/${encodePathSegment(date)}`;
+}
+
 export function bookingHref(date: string, id: string): string {
-  return `/bookings/date/${encodePathSegment(date)}/booking/${encodePathSegment(id)}`;
+  return `${bookingDayHref(date)}/booking/${encodePathSegment(id)}`;
 }
