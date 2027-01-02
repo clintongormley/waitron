@@ -172,7 +172,7 @@ export const basqueSignInAndShell = {
   "activity.days": "Azken 30 egunak",
   "activity.search": "Izena edo eskaera",
   "activity.anything": "Edozer",
-  "activity.orders": "Eskaerak",
+  "activity.orders": "Eskaerak eta diru-tiradera",
   "activity.products": "Produktuak eta kartak",
   "activity.staff": "Langileak eta rolak",
   "activity.logins": "Saio-hasierak",

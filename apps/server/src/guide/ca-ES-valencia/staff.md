@@ -176,8 +176,10 @@ canvis. Crear un rol no l’assigna a ningú. Mantín com a mínim un Administra
 iniciar la sessió al tauler.
 
 Per a vore qui ha aplicat un descompte, obri **Registre d’activitat** en **Sistema**. Necessites el permís **Gestiona els permisos del personal**.
-Busca el número de comanda i tria **Comandes** en **Què ha passat**. El registre inclou els últims 30 dies.
+Busca el número de comanda i tria **Comandes i calaix de caixa** en **Què ha passat**. El registre inclou els últims 30 dies.
 Obri una fila amb fletxa per a vore la comanda.
+
+També pots vore qui ha obert el calaix de caixa sense cap pagament ni devolució, per exemple per una entrada o eixida d’efectiu o per al fons de canvi d’un cambrer, i qui l’ha provat. Tria **Productes i cartes** per a vore qui ha canviat un preu i comparar l’import anterior amb el nou.
 
 ## El teu compte {#own-account}
 

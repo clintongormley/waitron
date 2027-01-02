@@ -351,13 +351,14 @@ registro diario de jornada que exige la ley.
 **Quién hizo qué en la caja.** Waitron anota quién cobró las ventas, quién cambió los pedidos, quién
 autorizó las anulaciones, quién pidió o autorizó las devoluciones, y quién abrió el cajón de efectivo.
 
-- Finalidad: saber quién hizo cada venta, cambio de pedido, anulación, devolución y apertura del cajón de efectivo.
+- Finalidad: saber quién hizo cada venta, cambio de pedido, cambio de precio, anulación, devolución y apertura del cajón de efectivo.
 - Interesados: el personal.
 - Datos: quién cobró una venta, quién cambió un pedido, quién autorizó una anulación, quién pidió, autorizó o registró el
   resultado de una devolución, quién abrió el cajón de efectivo, y cuándo; y quién
   confirmó o puso la hora del servidor desde una caja, y quién registró que el tipo de IVA para llevar
   de un producto estaba mal, cada uno guardado en una tabla cuyas filas no pueden modificarse ni
   borrarse.
+  Por separado, el registro de actividad guarda quién cambió un precio, cuándo lo cambió y los importes anterior y nuevo. Waitron elimina estas entradas cuando tienen más de 30 días.
 - Destinatarios: _cualquiera con quien los compartas_. **Descargar para tu gestor (XLSX)** en
   **Ventas y recaudación** incluye quién pidió y quién autorizó cada devolución completada
   del pago de un ticket sin que se emitiera un ticket rectificativo ni una factura rectificativa.
@@ -576,10 +577,7 @@ Esto es lo que el panel puede mostrarte.
   también muestra cada vez que se imprimió o se envió por correo, con quién lo pidió cuando alguien
   lo hizo, y quién descargó su PDF. Si tienes permiso para enviar facturas por correo, puedes ver
   la dirección de cada intento de envío.
-- Ninguna pantalla muestra quién abrió el cajón de efectivo. Las aperturas recientes están entre los
-  trabajos de la **Cola de impresión**, en **Impresoras**, pero ninguna columna dice cuáles son, y
-  ninguna nombra a una persona. Quién abrió el cajón está en el archivo
-  `actions.json` de la copia de los datos de esa persona.
+- En **Registro de actividad**, en **Sistema**, puedes ver quién abrió el cajón de efectivo sin un pago ni una devolución en los últimos 30 días. El archivo `actions.json` de la copia de los datos de cada persona recoge todas sus aperturas registradas.
 - **Diagnóstico** muestra las últimas líneas del registro del servidor. Cuando Waitron escribe el
   nombre, el correo o el NIF de una persona como un dato que marca como personal, la línea muestra
   solo unos pocos de sus caracteres. **Avisos** muestra los avisos que ha generado el servidor.

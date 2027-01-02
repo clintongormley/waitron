@@ -1,4 +1,4 @@
-import { CORE_MIGRATIONS, withTransaction } from "@waitron/db";
+import { activityLog, CORE_MIGRATIONS, withTransaction } from "@waitron/db";
 import { seedTaxpayer, seedVenueSettings } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { startManagementSession } from "@waitron/identity";
@@ -198,6 +198,12 @@ it("updates a set menu's price", async () => {
   expect((await send("PATCH", `${menus}/${set.id}`, { setPrice: "19.50" })).status).toBe(204);
   const read = await json(await send("GET", draft), 200);
   expect(read).toMatchObject({ price: "19.50" });
+  expect(await suite.db.select().from(activityLog)).toContainEqual(
+    expect.objectContaining({
+      subjectId: set.id,
+      data: expect.objectContaining({ from: "14.00", to: "19.50" }),
+    }),
+  );
   expect(read).not.toHaveProperty("vatClass");
   expect(read).not.toHaveProperty("takeawayVatClass");
 });
@@ -266,6 +272,12 @@ it("sets a dish's supplement through the menu item price request", async () => {
   expect(await json(await f.send("GET", f.draft), 200)).toMatchObject({
     dishes: [{ menuItemId, surcharge: "2.50" }],
   });
+  expect(await suite.db.select().from(activityLog)).toContainEqual(
+    expect.objectContaining({
+      subjectId: f.soup.id,
+      data: expect.objectContaining({ from: null, to: "2.50", supplement: true }),
+    }),
+  );
 });
 
 it("returns saved variant choices and refuses an unrecognised variant", async () => {
@@ -305,6 +317,49 @@ it("returns saved variant choices and refuses an unrecognised variant", async ()
     ],
   });
   const variantId = crypto.randomUUID();
+  expect(await suite.db.select().from(activityLog)).toContainEqual(
+    expect.objectContaining({
+      subjectId: bowl!.id,
+      data: expect.objectContaining({ from: null, to: "1.50", supplement: true }),
+    }),
+  );
+  const item = dish.dishes[0]!.menuItemId;
+  expect(
+    (await f.send("PATCH", `${menus}/${f.set.id}/items/${item}`, { grossPrice: "2.50" })).status,
+  ).toBe(204);
+  const saveBowl = async (included: boolean, surcharge: string | null) =>
+    json(
+      await f.send("PUT", path, {
+        variants: [choices[0], { variantId: bowl!.id, included, surcharge }],
+      }),
+      200,
+    );
+  const changes = async () =>
+    (await suite.db.select().from(activityLog)).filter((row) => row.subjectId === bowl!.id);
+  await saveBowl(true, null);
+  expect.soft(await changes()).toContainEqual(
+    expect.objectContaining({
+      data: expect.objectContaining({ from: "1.50", to: "2.50" }),
+    }),
+  );
+  expect(
+    (await f.send("PATCH", `${menus}/${f.set.id}/items/${item}`, { grossPrice: "3.00" })).status,
+  ).toBe(204);
+  expect(await suite.db.select().from(activityLog)).toContainEqual(
+    expect.objectContaining({
+      subjectId: f.soup.id,
+      data: expect.objectContaining({ from: "2.50", to: "3.00", supplement: true }),
+    }),
+  );
+  expect(await changes()).toHaveLength(2);
+  await saveBowl(true, "1.75");
+  expect.soft(await changes()).toContainEqual(
+    expect.objectContaining({
+      data: expect.objectContaining({ from: "3.00", to: "1.75" }),
+    }),
+  );
+  await saveBowl(false, null);
+  expect(await changes()).toHaveLength(3);
   await refused(
     await f.send("PUT", path, { variants: [{ variantId, included: true, surcharge: null }] }),
     400,
@@ -463,4 +518,13 @@ it("reports a full menu as changed after saving one of its set-menu lines", asyn
     200,
   );
   expect((await statuses())[f.full.id]?.state).toBe("changed");
+});
+
+it("keeps the deleted menu refusal when comparing set menu prices", async () => {
+  const { send, set } = await fixture();
+  const url = `${menus}/${set.id}`;
+  expect((await send("POST", url + "/delete", { replacements: {} })).status).toBe(204);
+  await refused(await send("PATCH", url, { name: "Other" }), 409, "menu.deleted", {
+    menuId: set.id,
+  });
 });

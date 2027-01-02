@@ -37,7 +37,8 @@ export async function activityNames(tx: Transaction, entries: readonly ActivityE
     }
     if (entry.kind === "order.custom_item_added" && entry.data.authorizedBy)
       approvers.add(entry.data.authorizedBy);
-    if (entry.kind === "product.takeaway_vat_corrected") productIds.add(entry.subjectId);
+    if (entry.kind === "product.takeaway_vat_corrected" || entry.kind === "product.price_changed")
+      productIds.add(entry.subjectId);
     if (entry.kind === "menu_edition.rescheduled") versions.add(entry.subjectId);
     if (entry.kind === "party.allergy_answered") answers.add(entry.subjectId);
     if (entry.kind === "zone.closed_action_confirmed") zones.add(entry.subjectId);

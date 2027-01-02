@@ -2,6 +2,7 @@ import "@waitron/menu/src/errors.js";
 import {
   readSetMenu,
   saveSetMenuLines,
+  withSetMenuPrices,
   saveSetMenuVariantChoices,
   addSetMenuDishes,
   copySetMenuDishes,
@@ -78,10 +79,11 @@ export function mountSetMenuRoutes(app: Hono, gated: GatedWork, log: Logger): vo
         };
       });
       return c.json(
-        await gated(c, session, async (tx) => {
-          await saveSetMenuVariantChoices(tx, menuId, itemId, input);
-          return readSetMenu(tx, menuId);
-        }),
+        await gated(c, session, (tx, personId) =>
+          withSetMenuPrices(tx, personId, menuId, () =>
+            saveSetMenuVariantChoices(tx, menuId, itemId, input),
+          ),
+        ),
       );
     }),
   );

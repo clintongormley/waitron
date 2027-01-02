@@ -331,7 +331,7 @@ el registre diari de jornada que exigix la llei.
 **Qui ha fet què a la caixa.** Waitron registra qui cobra vendes, canvia comandes, autoritza
 anul·lacions, demana o autoritza reemborsaments i obri el calaix.
 
-- Finalitat — identificar els responsables de cada venda, canvi de comanda, anul·lació,
+- Finalitat — identificar els responsables de cada venda, canvi de comanda, canvi de preu, anul·lació,
   reemborsament i obertura de calaix.
 - Persones — personal.
 - Dades — qui ha cobrat una venda, canviat una comanda, autoritzat una anul·lació, demanat o
@@ -339,6 +339,7 @@ anul·lacions, demana o autoritza reemborsaments i obri el calaix.
   quan. També qui ha confirmat o ajustat el rellotge del servidor des d’una caixa i qui ha registrat
   que el tipus d’IVA d’un producte per emportar era incorrecte. Cada acció es guarda en una taula que
   no permet modificar ni esborrar files.
+  A banda, el registre d’activitat guarda qui ha canviat un preu, quan l’ha canviat i els imports anterior i nou. Waitron esborra estes entrades quan tenen més de 30 dies.
 - Destinataris — _amb qui compartixes les dades_. A **Vendes i cobraments**, **Descarrega per a la
   gestoria (XLSX)** inclou qui ha demanat i autoritzat cada reemborsament completat del pagament
   d’un tiquet sense emetre cap tiquet ni factura rectificatius. A **Declaració de l’IVA (model 303)**, **Descarrega les correccions (XLSX)** identifica qui ha registrat cada tipus incorrecte.
@@ -552,10 +553,7 @@ Al tauler pots consultar la informació següent.
   també hi consta cada impressió o enviament per correu, qui ho ha demanat si ho ha fet algú i qui
   n’ha descarregat el PDF. Amb permís per enviar factures per correu pots veure l’adreça de cada
   intent.
-- Cap pantalla mostra qui ha obert el calaix. Les obertures recents figuren entre les tasques de
-  **Cua d’impressió**, a **Impressores**, però cap columna les identifica ni indica cap persona. El
-  fitxer `actions.json` de la còpia de dades de qui ha obert el calaix recull
-  esta acció.
+- A **Registre d’activitat**, a **Sistema**, pots vore qui ha obert el calaix de caixa sense cap pagament ni devolució els últims 30 dies. El fitxer `actions.json` de la còpia de dades de cada persona recull totes les seues obertures registrades.
 - **Diagnòstics** mostra les línies recents del registre del servidor. Quan Waitron marca com a dada
   personal un nom, correu o NIF que hi escriu, només en mostra uns quants caràcters. **Avisos**
   enumera les alertes del servidor. Les línies parcialment ocultes continuen sent dades personals

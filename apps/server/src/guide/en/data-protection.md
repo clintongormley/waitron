@@ -328,12 +328,13 @@ working hours the law requires.
 **Who did what at the till.** Waitron records who rang up sales, who changed orders, who authorised
 voids, who asked for or authorised refunds, and who opened the cash drawer.
 
-- Purpose: know who made each sale, order change, void, refund and cash-drawer opening.
+- Purpose: know who made each sale, order change, price change, void, refund and cash-drawer opening.
 - Whose data: staff.
 - What data: who rang up a sale, who changed an order, who authorised a void, who asked for, authorised or recorded the
   outcome of a refund, who opened the cash drawer, and when; and who confirmed or
   set the box's clock from a till, and who recorded that a product's takeaway VAT rate was wrong,
   each kept in a table whose rows cannot be changed or deleted.
+  Separately, the activity log records who changed a price, when they changed it and the old and new amounts. Waitron deletes these entries once they are more than 30 days old.
 - Who receives it: _anyone you share it with_. **Download for accountant (XLSX)** in **Sales &
   takings** includes who asked for and authorised each completed refund of a receipt's payment that filed no
   corrective receipt or invoice. **Download corrections (XLSX)** on **VAT return (modelo 303)** names
@@ -535,9 +536,7 @@ what the dashboard can show you.
   till's **Bills**, with who printed each. For a full invoice it also lists each time the
   invoice was printed or emailed, with who asked for it when someone did, and who downloaded its
   PDF. If you have permission to email invoices, you can see the address for each email attempt.
-- No screen shows who opened the cash drawer. Recent openings are among the jobs in **Print queue**,
-  on **Printers**, but no column says which jobs they are, and none names a person. Who opened the
-  drawer is in the `actions.json` file of that person's copy of their data.
+- **Activity log** under **System** shows who opened the cash drawer without a payment or refund in the last 30 days. You can see all recorded openings for a person in `actions.json` in their copy of their data.
 - **Diagnostics** shows the box's recent log lines. Where Waitron writes a person's name, email or
   tax number as a detail it marks as personal, the line shows only a few of its characters.
   **Alerts** lists the alerts the box has raised. Masked log lines are still personal data: the

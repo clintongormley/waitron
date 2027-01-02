@@ -1,9 +1,16 @@
-import { and, inArray, isNull } from "drizzle-orm";
+import { and, eq, gte, lt, desc, inArray, isNull } from "drizzle-orm";
 import { holds, type PersonAuthority } from "@waitron/identity";
 import { isEnabled } from "@waitron/module";
 import { readModuleConfig } from "./module-config.js";
 import { listOrders, orderScope } from "./orders-list.js";
-import { staffRoles, readVenueClock, readActivityInRange, type Transaction } from "@waitron/db";
+import {
+  drawerOpens,
+  persons,
+  staffRoles,
+  readVenueClock,
+  readActivityInRange,
+  type Transaction,
+} from "@waitron/db";
 import {
   businessDayAt,
   businessDayBounds,
@@ -30,7 +37,34 @@ export async function listActivity(
   const now = Date.now();
   let start = now - 30 * 86400000;
   let end = now + 1;
-  const entries = await readActivityInRange(tx, new Date(start), new Date(end));
+  const logged = await readActivityInRange(tx, new Date(start), new Date(end));
+  const openings = await tx
+    .select({
+      id: drawerOpens.id,
+      at: drawerOpens.openedAt,
+      personId: drawerOpens.personId,
+      personName: persons.displayName,
+      reason: drawerOpens.reason,
+    })
+    .from(drawerOpens)
+    .innerJoin(persons, eq(persons.id, drawerOpens.personId))
+    .where(
+      and(
+        gte(drawerOpens.openedAt, new Date(start)),
+        lt(drawerOpens.openedAt, new Date(end)),
+        inArray(drawerOpens.reason, ["manual", "calibration"]),
+      ),
+    )
+    .orderBy(desc(drawerOpens.id));
+  const entries = [
+    ...logged,
+    ...openings.map((row) => ({
+      ...row,
+      kind: "drawer" as const,
+      subjectKind: "drawer" as const,
+      subjectId: row.id,
+    })),
+  ].sort((a, b) => b.at.getTime() - a.at.getTime());
   const clock = await readVenueClock(tx);
   if (query.dates) {
     const today = businessDayAt(clock, new Date(now));
@@ -38,13 +72,20 @@ export async function listActivity(
     start = Math.max(start, Date.parse(businessDayBounds(clock, from).startAt));
     end = Math.min(end, Date.parse(businessDayBounds(clock, to).endAt));
   }
-  const names = await activityNames(tx, entries);
+  const names = await activityNames(tx, logged);
   const words = activityWords[query.locale];
   const search = textSearch(query.search);
   const people = new Map<string, string>();
   const rows = [];
   for (const entry of entries) {
-    const text = activityText(entry, query.locale, clock.timeZone, names);
+    const text =
+      entry.kind === "drawer"
+        ? {
+            group: "orders",
+            sentence: words.drawer,
+            detail: entry.reason === "manual" ? words.manual : words.printerTest,
+          }
+        : activityText(entry, query.locale, clock.timeZone, names);
     if (!text) continue;
     const guest = entry.kind === "party.allergy_answered" && entry.data.customer;
     const unknown = entry.kind === "discount.written_as_it_stood";
@@ -95,10 +136,14 @@ export async function listActivity(
   }
 
   function target(entry: (typeof entries)[number]) {
+    if (entry.kind === "drawer") return undefined;
     const id = entry.subjectId;
     if (visibleOrders.has(id)) return { kind: "working_order", id };
     if (
-      entry.kind === "product.takeaway_vat_corrected" &&
+      (entry.kind === "product.takeaway_vat_corrected" ||
+        (entry.kind === "product.price_changed" &&
+          entry.data.menuId === undefined &&
+          entry.data.extraId === undefined)) &&
       holds(authority, "menu.manage") &&
       names.products.get(id)?.active
     )

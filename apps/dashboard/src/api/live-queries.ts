@@ -353,7 +353,7 @@ export const QUERY_DEPENDENCIES = {
     "day_cutover_changes",
   ],
   getReportPrinters: ["printers"],
-  listActivity: ["activity_log", "persons"],
+  listActivity: ["activity_log", "persons", "drawer_opens"],
   listJobRoles: ["staff_roles", "person_staff_roles", "persons"],
   listStaff: ["persons", "person_roles", "webauthn_credentials"],
   listStaffPage: ["persons", "person_roles", "roles", "staff_roles", "person_staff_roles"],

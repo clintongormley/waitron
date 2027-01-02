@@ -1,7 +1,8 @@
+import { sql } from "drizzle-orm";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { Hono } from "hono";
 import { expect, it } from "vitest";
-import { CORE_MIGRATIONS, withTransaction } from "@waitron/db";
+import { activityLog, CORE_MIGRATIONS, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedPhotoMetadata, seedVenue } from "@waitron/db/testing/seed.js";
 import { startManagementSession } from "@waitron/identity";
@@ -228,6 +229,12 @@ it("saves a complete draft through the HTTP request", async () => {
     ],
   });
   const prices = await withTransaction(suite.db, (tx) => menuPrices(tx, f.lunch.id));
+  expect(await suite.db.select().from(activityLog)).toContainEqual(
+    expect.objectContaining({
+      subjectId: variant.id,
+      data: expect.objectContaining({ from: "3.00", to: "2.50" }),
+    }),
+  );
   expect(prices).toMatchObject([{ variants: [{ variantId: variant.id, price: "2.50" }] }]);
 });
 
@@ -402,4 +409,38 @@ it("rolls back the arrangement and leaves the revision unchanged when a price is
   expect(after.headers.get("x-waitron-menu-revision")).toBe(
     before.headers.get("x-waitron-menu-revision"),
   );
+});
+
+it("records setting and clearing an override against the price charged", async () => {
+  const f = await fixture();
+  const rows = [{ id: f.member.id, ...f.member.ref }];
+  for (const prices of [[{ productId: f.soup.id, price: "5.00" }], []]) {
+    expect((await f.send("PUT", f.lunch.id, { rows, prices })).status).toBe(200);
+  }
+  const entries = (await suite.db.select().from(activityLog)).filter(
+    (row) => row.subjectId === f.soup.id,
+  );
+  expect(entries).toMatchObject([
+    { data: { menuId: f.lunch.id, from: "4.00", to: "5.00" } },
+    { data: { menuId: f.lunch.id, from: "5.00", to: "4.00" } },
+  ]);
+});
+
+it("rolls a price back when its activity cannot be recorded", async () => {
+  const f = await fixture();
+  await suite.db.run(
+    sql`CREATE TRIGGER refuse_price_log BEFORE INSERT ON activity_log WHEN NEW.kind = 'product.price_changed' BEGIN SELECT RAISE(ABORT, 'log unavailable'); END`,
+  );
+  try {
+    const response = await f.send("PUT", f.lunch.id, {
+      rows: [{ id: f.member.id, ...f.member.ref }],
+      prices: [{ productId: f.soup.id, price: "5.00" }],
+    });
+    expect(response.status).toBe(500);
+    expect(await withTransaction(suite.db, (tx) => menuPrices(tx, f.lunch.id))).toMatchObject([
+      { effectivePrice: "4.00" },
+    ]);
+  } finally {
+    await suite.db.run(sql`DROP TRIGGER refuse_price_log`);
+  }
 });

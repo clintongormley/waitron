@@ -16,7 +16,7 @@ interface ListSurface<TList, TDependants> {
   itemKey: string;
   list: (tx: Transaction) => Promise<TList[]>;
   create: (tx: Transaction, body: unknown) => Promise<TList>;
-  update: (tx: Transaction, id: string, body: unknown) => Promise<TList>;
+  update: (tx: Transaction, id: string, body: unknown, personId: string) => Promise<TList>;
   disable: (tx: Transaction, id: string) => Promise<TList>;
   remove: (tx: Transaction, id: string) => Promise<void>;
   dependants: (tx: Transaction, id: string) => Promise<TDependants>;
@@ -58,14 +58,14 @@ export function mountListSurface<TList, TDependants>(
       const body = await readJsonBody(c);
       // Switching off a saved list must preserve its contents even if an item no longer passes
       // the editor's validation.
-      const updated = await gated(c, sessionId, (tx) =>
+      const updated = await gated(c, sessionId, (tx, personId) =>
         typeof body === "object" &&
         body !== null &&
         "active" in body &&
         body.active === false &&
         Object.keys(body).length === 1
           ? surface.disable(tx, id)
-          : surface.update(tx, id, body),
+          : surface.update(tx, id, body, personId),
       );
       return c.json({ [surface.itemKey]: updated });
     }),

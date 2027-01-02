@@ -5,6 +5,15 @@ function galicianConnection(service: string): string {
 }
 
 const catalanStaffAndProducts = {
+  price: (name: string) => `Preu de ${name} canviat`,
+  supplement: (name: string) => `Suplement de ${name} canviat`,
+  extra: (name: string) => `Preu de l’extra ${name} canviat`,
+  unnamedProduct: "un producte",
+  included: "Inclòs",
+  liveMenu: "Carta publicada",
+  drawer: "Calaix de caixa obert",
+  manual: "Sense venda ni devolució",
+  printerTest: "Prova d’impressora",
   reason: "Motiu: ",
   giver: "Donat per ",
   mismatch: "Descompte facturat tot i que ja no encaixava amb el compte",
@@ -45,6 +54,15 @@ const catalanStaffAndProducts = {
 
 export const activityWords = {
   "en-GB": {
+    price: (name: string) => `Changed the price of ${name}`,
+    supplement: (name: string) => `Changed the surcharge for ${name}`,
+    extra: (name: string) => `Changed the price of the extra ${name}`,
+    unnamedProduct: "a product",
+    included: "Included",
+    liveMenu: "Live menu",
+    drawer: "Opened the cash drawer",
+    manual: "Without a sale or refund",
+    printerTest: "Printer test",
     reason: "Reason: ",
     giver: "Given by ",
     mismatch: "Discount invoiced although it no longer matched",
@@ -155,6 +173,15 @@ export const activityWords = {
     download: "Downloaded a backup",
   },
   "es-ES": {
+    price: (name: string) => `Precio de ${name} cambiado`,
+    supplement: (name: string) => `Suplemento de ${name} cambiado`,
+    extra: (name: string) => `Precio del extra ${name} cambiado`,
+    unnamedProduct: "un producto",
+    included: "Incluido",
+    liveMenu: "Carta publicada",
+    drawer: "Cajón de efectivo abierto",
+    manual: "Sin venta ni devolución",
+    printerTest: "Prueba de impresora",
     reason: "Motivo: ",
     giver: "Dado por ",
     mismatch: "Descuento facturado aunque ya no encajaba con la cuenta",
@@ -417,6 +444,15 @@ export const activityWords = {
     download: "Còpia de seguretat descarregada",
   },
   "gl-ES": {
+    price: (name: string) => `Prezo de ${name} cambiado`,
+    supplement: (name: string) => `Suplemento de ${name} cambiado`,
+    extra: (name: string) => `Prezo do extra ${name} cambiado`,
+    unnamedProduct: "un produto",
+    included: "Incluído",
+    liveMenu: "Carta publicada",
+    drawer: "Caixón de efectivo aberto",
+    manual: "Sen venda nin devolución",
+    printerTest: "Proba de impresora",
     reason: "Motivo: ",
     giver: "Dado por ",
     mismatch: "Desconto facturado aínda que xa non encaixaba coa conta",

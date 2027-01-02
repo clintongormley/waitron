@@ -2,6 +2,7 @@ import { createMenu, addProductToMenu } from "@waitron/menu";
 import { publishWorkingMenu } from "./testing/publish-menu.js";
 import {
   seedKitchenStation,
+  seedDevice,
   seedPerson,
   seedVenue,
   seedWorkingOrder,
@@ -10,6 +11,8 @@ import {
 import {
   CORE_MIGRATIONS,
   activityLog,
+  drawerOpens,
+  printers,
   staffRoles,
   products,
   parties,
@@ -659,4 +662,81 @@ it("names the giver in the detail without attributing the invoice to them or the
   expect(result.people).toEqual([{ id: personId, name: "Ana Ruiz" }]);
   expect((await list("who=" + personId)).total).toBe(8);
   expect((await list("search=given+by+ana")).rows).toEqual([result.rows[3], result.rows[8]]);
+});
+
+it("mixes manual and test openings with activity, excluding payments and expired openings", async () => {
+  const { get, personId } = await fixture();
+  const { deviceId } = await seedDevice(suite.db);
+  const printerId = crypto.randomUUID();
+  await suite.db
+    .insert(printers)
+    .values({ id: printerId, name: "Bar", transport: "cloud_poll", pollId: "bar" });
+  const ago = (seconds: number) => new Date(Date.now() - seconds * 1000);
+  await suite.db.insert(drawerOpens).values([
+    { personId, deviceId, reason: "manual", openedAt: ago(60) },
+    { personId, deviceId, reason: "cash_sale", openedAt: ago(45) },
+    { personId, printerId, reason: "calibration", openedAt: ago(20) },
+    { personId, deviceId, reason: "manual", openedAt: ago(31 * 86400) },
+  ]);
+  await withTransaction(suite.db, (tx) =>
+    recordActivity(tx, {
+      kind: "backup.downloaded",
+      personId,
+      subjectId: "box",
+      data: { bytes: 2 },
+      at: ago(30),
+    }),
+  );
+  const result = await (await get("who=" + personId)).json();
+  expect(result.rows).toMatchObject([
+    { sentence: "Logged in to the Dashboard" },
+    { sentence: "Opened the cash drawer", detail: "Printer test", who: "Ana Ruiz" },
+    { sentence: "Downloaded a backup" },
+    { sentence: "Opened the cash drawer", detail: "Without a sale or refund", who: "Ana Ruiz" },
+  ]);
+  expect((await (await get("group=orders&search=printer")).json()).total).toBe(1);
+});
+
+it("shows price changes with the product link only for menu managers", async () => {
+  const { get, personId, manager } = await fixture();
+  const [item] = await suite.db
+    .insert(products)
+    .values({ name: "Tea", unitPrice: 250 })
+    .returning();
+  const id = item!.id;
+  await withTransaction(suite.db, (tx) =>
+    recordActivity(tx, {
+      kind: "product.price_changed",
+      personId,
+      subjectId: id,
+      data: { from: "1.00", to: "2.50" },
+    }),
+  );
+  const read = async () => (await (await get("group=products&search=Tea")).json()).rows[0];
+  expect(await read()).toEqual(
+    expect.objectContaining({
+      sentence: "Changed the price of Tea",
+      detail: "€1.00 → €2.50",
+      who: "Ana Ruiz",
+    }),
+  );
+  expect(await read()).not.toHaveProperty("target");
+  await suite.db
+    .update(roles)
+    .set({ permissions: ["person.admin", "menu.manage"] })
+    .where(eq(roles.id, manager));
+  expect((await read()).target).toEqual({ kind: "product", id });
+  for (const context of [{ menuId: "menu" }, { extraId: "list" }]) {
+    await withTransaction(suite.db, (tx) =>
+      recordActivity(tx, {
+        kind: "product.price_changed",
+        personId,
+        subjectId: id,
+        data: { ...context, menuName: "Lunch", from: "2.00", to: "3.00" },
+      }),
+    );
+  }
+  const { rows } = await (await get("group=products&search=Lunch")).json();
+  expect(rows).toHaveLength(2);
+  for (const row of rows) expect(row).not.toHaveProperty("target");
 });

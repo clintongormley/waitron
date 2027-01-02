@@ -132,3 +132,13 @@ export async function readProductExtras(
 
   return resolveHeldLists(tx, offered);
 }
+
+export async function extraPrices(tx: Transaction, list: ExtraList) {
+  const facts = await borrowedProductFacts(tx, list.items);
+  return priceItems(list.items, facts).map((item) => ({
+    id: item.productId,
+    amount: item.price,
+    extraId: list.id,
+    menuName: list.name,
+  }));
+}

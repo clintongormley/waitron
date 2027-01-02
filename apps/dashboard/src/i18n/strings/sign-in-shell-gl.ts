@@ -172,7 +172,7 @@ export const galicianSignInAndShell = {
   "activity.days": "Últimos 30 días",
   "activity.search": "Nome ou pedido",
   "activity.anything": "Calquera cousa",
-  "activity.orders": "Pedidos",
+  "activity.orders": "Pedidos e caixón de efectivo",
   "activity.products": "Produtos e cartas",
   "activity.staff": "Persoal e roles",
   "activity.logins": "Inicios de sesión",

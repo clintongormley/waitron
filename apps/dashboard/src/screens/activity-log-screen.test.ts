@@ -42,7 +42,7 @@ it("shows the retention period and the server's rows, refreshing on entries and 
   await vi.waitFor(() => expect(text()).toContain("Gave a 10% discount: order 214"));
   expect(text()).toContain("Marta");
   expect(text()).toContain("Reason: Long wait");
-  for (const type of ["activity_log", "persons"]) {
+  for (const type of ["activity_log", "persons", "drawer_opens"]) {
     who += " Jones";
     api.liveData.invalidate([{ type, id: "entry" }]);
     await vi.waitFor(() => expect(text()).toContain(who));
@@ -137,7 +137,7 @@ it("combines a number with Who, What and dates, restoring the selection on Back"
   });
   const table = root.querySelector("wt-data-table")!;
   await vi.waitFor(() => expect(table.shadowRoot?.textContent).toContain("Guest"));
-  expect(table.shadowRoot?.textContent).toContain("Orders");
+  expect(table.shadowRoot?.textContent).toContain("Orders and cash drawer");
   await vi.waitFor(() =>
     expect(table.shadowRoot?.textContent).toContain("Nothing matches your search or filters."),
   );
