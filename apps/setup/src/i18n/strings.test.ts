@@ -9,6 +9,15 @@ import { venueEn } from "./strings/venue.js";
 import { currentLocale, setLocale, t } from "./t.js";
 import { masterKeyFieldWords, wordsLanguage } from "./master-key-words.js";
 
+it("says why an unreadable or unsavable setup cannot continue, in English and Spanish", () => {
+  expect(en["shell.first_setup.attempt_invalid"]).toBe(
+    "This box couldn't read or save its record of this setup, so this step has stopped. Reload this page. If this message comes back, open this page in a new tab.",
+  );
+  expect(es["shell.first_setup.attempt_invalid"]).toBe(
+    "Este servidor no ha podido leer o guardar su registro de esta configuración, así que este paso se ha detenido. Recarga esta página. Si vuelve a aparecer este mensaje, abre esta página en una pestaña nueva.",
+  );
+});
+
 it("names the master key in the Galician preview", () => {
   const previous = currentLocale();
   try {
@@ -260,3 +269,14 @@ it.each([
     expect(t("mode.demo.copy", locale)).toContain(nothing);
   },
 );
+
+it.each([
+  ["shell.venue_error.other", "acceptat estes dades"],
+  ["admin.cloud_expired", "Este servidor"],
+  ["venue.error.registered_same_refused", "Introduïx"],
+  ["venue.address_lookup.unavailable", "emplenar esta adreça"],
+  ["shell.first_setup.attempt_invalid", "guardar"],
+  ["shell.first_setup.attempt_invalid", "carregar esta pàgina"],
+] as const)("uses Valencian wording for %s including %s", (key, words) => {
+  expect(t(key, "ca-ES-valencia")).toContain(words);
+});

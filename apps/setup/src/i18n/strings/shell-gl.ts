@@ -12,37 +12,40 @@ export const shellGl: Record<keyof typeof shellEn, string> = {
   "shell.problem_report.description_invalid":
     "Usa ata 2000 caracteres e elimina os caracteres non admitidos.",
   "shell.problem_report.download": "Descarga o informe",
-  "shell.problem_report.download_failed": "Non se puido crear a descarga.",
+  "shell.problem_report.download_failed":
+    "Non se descargou este informe. Preme «Descarga o informe» para tentalo de novo.",
   "shell.first_setup.owner_required":
-    "O servidor xa non permite que esta páxina continúe esta configuración.",
-  "shell.first_setup.attempt_conflict": "Outro intento de configuración ten o control deste local.",
-  "shell.first_setup.attempt_uncertain": "Interrompeuse a configuración.",
+    "Esta páxina xa non controla a configuración e non pode continuala. Pode que se continuase ou se detivese desde outra páxina ou dispositivo.",
+  "shell.first_setup.attempt_conflict":
+    "Non se fixo o que pediches. Pode que a configuración cambiase desde a última consulta desta páxina. Volve cargar a páxina para ver como está agora.",
+  "shell.first_setup.attempt_uncertain":
+    "Este servidor ten unha primeira configuración sen rematar. Volve cargar a páxina para ver como continuar.",
   "shell.setup_not_accepted":
-    "Este servidor non aceptou esta petición desde esta páxina, polo que non cambiou nada. Recargar comeza a configuración de novo desde a primeira pantalla; o que escribiches nesta páxina non se garda.",
+    "Este servidor rexeitou a petición porque non chegou da súa propia páxina por unha conexión segura. Abre o enderezo deste servidor que comeza por https:// e téntao de novo.",
   "shell.setup_conflict":
-    "Outra configuración deste servidor impídeo, polo que o servidor non o fixo.",
+    "Non se fixo o que pediches. Pode que a configuración cambiase desde a última consulta desta páxina. Volve cargar a páxina para ver como está agora.",
   "shell.provisioning.first_setup_held":
-    "Este servidor ten unha configuración inicial sen terminar, polo que non configura nada máis mentres esa configuración siga aí.",
+    "Este servidor ten unha primeira configuración sen rematar e aínda non se pode iniciar outra. Volve cargar a páxina para ver as opcións da configuración sen rematar.",
   "shell.restore.first_setup_held":
-    "Este servidor ten unha configuración inicial sen terminar, polo que non restaura ningunha copia de seguridade mentres esa configuración siga aí.",
+    "Este servidor ten unha primeira configuración sen rematar e non se restaurou esta copia de seguridade. Volve cargar a páxina para ver as opcións da configuración sen rematar.",
   "shell.reset.first_setup_held":
-    "Este servidor ten unha configuración inicial sen terminar, polo que non restablece nada mentres esa configuración siga aí.",
+    "Este servidor ten unha primeira configuración sen rematar e non se restableceu. Volve cargar a páxina para ver as opcións da configuración sen rematar.",
   "shell.first_setup.attempt_invalid":
-    "Waitron non pode ler ou gardar parte do que conserva sobre esta configuración, polo que este paso non pode continuar.",
+    "Este servidor non puido ler ou gardar o rexistro desta configuración e detívose este paso. Volve cargar esta páxina. Se aparece de novo esta mensaxe, abre esta páxina nunha pestana nova.",
   "shell.first_setup.start_again_incomplete":
-    "Borrado interrompido. Recarga a páxina para continuar.",
+    "Este servidor non rematou de borrar a configuración anterior. Volve cargar a páxina para ver como continuar.",
   "shell.first_setup.disk_full":
-    "O disco do servidor está cheo, polo que Waitron non pode gardar nada. Ao arrancar, o servidor pode eliminar rexistros e informes de fallos antigos. Se despois o disco segue cheo, Waitron non pode liberar máis espazo por si só. Reinstalar Waitron borra os datos do servidor, incluídas as vendas. Despois, só se poden restaurar os datos gardados nunha copia de seguridade.",
+    "O disco deste servidor está cheo e Waitron non pode gardar nada. Reinicia o servidor para que poida borrar rexistros antigos e informes de fallos e téntao de novo. Se o disco segue cheo, Waitron non pode liberar máis espazo por si só. Reinstalalo borra os datos deste servidor, incluídas as vendas, e só se poden restaurar os datos dunha copia de seguridade.",
   "shell.first_setup.disk_full_restart_unknown":
     "O disco do servidor está cheo, polo que Waitron non pode gardar nada. Reinstalar Waitron borra os datos do servidor, incluídas as vendas. Despois, só se poden restaurar os datos gardados nunha copia de seguridade.",
   "shell.first_setup.series_minute_taken":
-    "Non se puido completar a configuración. É un fallo de Waitron.",
+    "Non se puido rematar a configuración porque o nome que escolleu Waitron para esta instalación xa está en uso. É un fallo de Waitron. Volve cargar a páxina para ver como continuar.",
   "shell.first_setup.configuration_unreadable":
-    "O servidor xa non pode ler a exportación de configuración importada anteriormente.",
+    "Este servidor xa non pode ler a exportación de configuración que importaches e a configuración non pode continuar. Volve cargar a páxina para ver como continuar.",
   "shell.first_setup.clock_step_unsaved":
-    "A hora do servidor estableceuse desde este dispositivo, pero o servidor non puido gardar unha nota dese cambio, polo que a configuración aínda non pode rematar.",
+    "Axustouse a hora do servidor desde este dispositivo, pero non se puido gardar o rexistro do cambio e a configuración non rematou. Téntao de novo.",
   "shell.clock_step_unsaved":
-    "A hora do servidor estableceuse desde este dispositivo, pero o servidor non puido gardar unha nota dese cambio, polo que este paso aínda non pode rematar.",
+    "Axustouse a hora do servidor desde este dispositivo, pero non se puido gardar o rexistro do cambio e este paso non rematou. Téntao de novo.",
   "shell.document_title": "Waitron — configura o teu servidor",
   "shell.reload": "Recarga",
   "shell.reload_open_till": "Recarga para abrir Punto de venda",
@@ -52,32 +55,42 @@ export const shellGl: Record<keyof typeof shellEn, string> = {
   "shell.theme.device": "Segundo o dispositivo",
   "shell.about.title": "Sobre Waitron",
   "shell.about.close": "Pecha",
-  "shell.connection.setup_unavailable": "A configuración non está dispoñible neste enderezo.",
+  "shell.connection.setup_unavailable":
+    "A configuración non está dispoñible neste enderezo. Pode que este servidor xa estea configurado ou que o enderezo sexa doutro sitio web. Comproba o enderezo e volve cargar a páxina.",
   "shell.connection.server_problem": "Non se puido completar a solicitude. Téntao de novo.",
   "shell.connection.provision_secure":
-    "A configuración precisa dunha conexión segura para amosarche a chave mestra.",
-  "shell.not_ready": "O servidor aínda non está listo.",
+    "Esta páxina non usa unha conexión segura, polo que o servidor non pode amosarche aquí a chave mestra. Configura a conexión segura e volve intentalo.",
+  "shell.not_ready":
+    "Este servidor aínda non está listo para este paso. Agarda un minuto e téntao de novo.",
   "shell.operation_conflict":
-    "Este servidor ten gardado un traballo de configuración que non coincide con esta solicitude, polo que non a realizou.",
-  "shell.already_provisioning": "A configuración xa está en curso neste servidor.",
+    "Este servidor non pode usar a configuración que ten gardada. Volve cargar esta páxina.",
+  "shell.already_provisioning":
+    "Este servidor está ocupado con outro paso da configuración e non atendeu a petición. Agarda a que remate e volve cargar a páxina.",
   "shell.already_provisioned": "Este servidor xa está configurado.",
   "shell.venue_error.territory_country_mismatch": "O país debe coincidir co territorio fiscal.",
   "shell.venue_error.invalid_locales": "Escolle o idioma predeterminado do recibo.",
   "shell.venue_error.regime_not_implemented": "Ese territorio fiscal aínda non está dispoñible.",
-  "shell.venue_error.other": "Rexeitáronse os datos do local. ({code})",
-  "shell.review.request_invalid": "O servidor rexeitou os datos.",
-  "shell.review.request_invalid_field": "O servidor rexeitou os datos (campo: {field}).",
-  "shell.review.email_invalid": "O correo electrónico do administrador non é válido.",
+  "shell.venue_error.other":
+    "Este servidor non aceptou estes datos do local ({code}). Revísaos e volve tentalo.",
+  "shell.review.request_invalid":
+    "Este servidor non aceptou estes datos. Revísaos e volve intentalo.",
+  "shell.review.request_invalid_field":
+    "Este servidor non aceptou un destes datos ({field}). Corríxeo con «Edita» e volve premer «Configura este servidor».",
+  "shell.review.email_invalid":
+    "Este servidor non aceptou o correo do operador. Corríxeo con «Edita» e volve premer «Configura este servidor».",
   "shell.fiscal_test.required":
-    "Non se puido activar o contorno de produción sen unha proba fiscal aceptada.",
-  "shell.provision.usb_demo_refused": "A demostración non está dispoñible neste servidor.",
+    "Este servidor aínda non pode rexistrar vendas reais porque non puido confirmar que a AEAT aceptase unha factura de proba para esta configuración. Volve cargar a páxina para ver como continuar.",
+  "shell.provision.usb_demo_refused":
+    "Demostración non está dispoñible nun servidor instalado desde a memoria USB de Waitron. Volve cargar a páxina e escolle outra opción.",
   "shell.provision.throwaway_refused":
-    "Este servidor está marcado para produción, polo que non ofrece Demostración nin Prepara o teu restaurante.",
+    "Este servidor está preparado para vendas reais, polo que Demostración e Prepara o teu restaurante non están dispoñibles. Volve cargar a páxina e escolle outra opción.",
   "shell.disk_master_key.unavailable":
-    "O servidor non puido preparar o disco para a chave mestra porque o seu servizo de disco non estaba dispoñible.",
-  "shell.disk_master_key.retry": "O servidor non puido preparar o disco para a chave mestra.",
+    "Este servidor non puido preparar o disco para a chave mestra porque o servizo de disco non estaba dispoñible. Téntao de novo dentro dun minuto.",
+  "shell.disk_master_key.retry":
+    "Este servidor non puido preparar o disco para a chave mestra. Téntao de novo dentro dun minuto.",
   "shell.provision.failed": "Non se puido completar a solicitude. Téntao de novo.",
-  "shell.provision.no_reply": "Non se recibiu resposta do servidor durante a configuración.",
+  "shell.provision.no_reply":
+    "O servidor non respondeu e esta páxina non pode saber se rematou este paso. Comproba que o servidor está acendido e conectado á rede e téntao de novo.",
   "shell.adopt.vault_not_empty":
     "Este servidor xa garda chaves de outros servizos e, ao unilo, deixarían de poder lerse para sempre. Non se cambiou nada.",
   "shell.adopt.vault_key_differs":
@@ -139,7 +152,8 @@ export const shellGl: Record<keyof typeof shellEn, string> = {
     "A localización das copias de seguridade non respondeu ou rexeitou o acceso.",
   "shell.bucket.disk_full":
     "O disco deste servidor encheuse mentres se descargaba a copia. Non se cambiou nada neste servidor.",
-  "shell.bucket.already_provisioning": "A configuración xa está en curso neste servidor.",
+  "shell.bucket.already_provisioning":
+    "Este servidor está ocupado con outro paso da configuración e non atendeu a petición. Agarda a que remate e téntao de novo.",
   "shell.bucket.request_invalid": "O servidor rexeitou os datos.",
   "shell.cloud.other_version":
     "A copia creouse cunha versión diferente de Waitron. A versión deste servidor non pode restaurala.",
@@ -150,43 +164,47 @@ export const shellGl: Record<keyof typeof shellEn, string> = {
   "shell.cloud.restore_unavailable":
     "A recuperación desde Cloud non está dispoñible. Se aínda queda gardada unha restauración anterior, executarase cando arranque o servidor.",
   "shell.cloud.request_invalid": "O servidor rexeitou os datos.",
-  "shell.configuration.outdated": "Esta exportación de configuración usa un formato anterior.",
+  "shell.configuration.outdated":
+    "Esta exportación de configuración usa un formato anterior que este servidor non pode importar. Actualiza Waitron no servidor orixinal e descarga unha nova exportación de configuración.",
   "shell.configuration.newer":
     "Esta exportación vén dunha versión máis recente de Waitron. Actualiza o software deste servidor e volve cargar a exportación.",
   "shell.configuration.passphrase_invalid": "Esta frase de contrasinal non abre a exportación.",
-  "shell.configuration.counter_tables": "Esta exportación asigna mesas a un mostrador.",
+  "shell.configuration.counter_tables":
+    "Non se importou esta exportación de configuración porque asigna mesas a un mostrador. Move esas mesas no servidor orixinal e descarga unha nova exportación de configuración.",
   "shell.configuration.failed": "Non se puido completar a solicitude. Téntao de novo.",
   "shell.configuration.request_invalid":
-    "O servidor rexeitou a solicitude para importar a configuración.",
+    "Este servidor non aceptou o contido da exportación de configuración e non a importou. Descarga unha nova exportación de configuración do servidor orixinal e téntao de novo.",
   "shell.configuration.department_deleted":
-    "Esta exportación fai referencia a un departamento eliminado.",
+    "Non se importou esta exportación de configuración porque fai referencia a un departamento ou unha zona de servizo eliminados. Corríxeo no servidor orixinal e descarga unha nova exportación de configuración.",
   "shell.configuration.contract_overlaps":
-    "Esta exportación contén dous contratos da mesma persoa con datas que se solapan.",
-  "shell.configuration.zone_deleted": "Esta exportación contén unha zona de servizo eliminada.",
+    "Non se importou esta exportación de configuración porque unha persoa ten dous contratos con datas que se solapan. Corrixe as datas no servidor orixinal e descarga unha nova exportación de configuración.",
+  "shell.configuration.zone_deleted":
+    "Non se importou esta exportación de configuración porque contén unha zona de servizo eliminada. Corríxeo no servidor orixinal e descarga unha nova exportación de configuración.",
   "shell.configuration.file_rejected":
-    "O servidor non puido aceptar este ficheiro de configuración.",
+    "Este servidor non aceptou esta exportación de configuración. Volve escoller o ficheiro ou descarga unha nova exportación de configuración do servidor orixinal.",
   "shell.configuration.language_invalid":
-    "Esta exportación contén un axuste de idioma que Waitron non acepta.",
+    "Non se importou esta exportación de configuración porque Waitron non acepta un dos axustes de idioma. Corríxeo no servidor orixinal e descarga unha nova exportación de configuración.",
   "shell.configuration.image_invalid":
-    "Esta exportación contén datos de imaxe que Waitron non acepta.",
+    "Non se importou esta exportación de configuración porque Waitron non acepta os datos dunha das imaxes. Substitúe esa imaxe no servidor orixinal e descarga unha nova exportación de configuración.",
   "shell.configuration.venue_invalid":
-    "Esta exportación contén datos do local que Waitron non acepta.",
-  "shell.configuration.duplicate_names": "Esta exportación contén nomes duplicados.",
+    "Non se importou esta exportación de configuración porque Waitron non acepta algúns datos do local. Corríxeos no servidor orixinal e descarga unha nova exportación de configuración.",
+  "shell.configuration.duplicate_names":
+    "Non se importou esta exportación de configuración porque contén nomes duplicados. Cámbiaos no servidor orixinal e descarga unha nova exportación de configuración.",
   "shell.configuration.disk_full": "O disco do servidor está cheo.",
   "shell.configuration.import_limit":
-    "Esta exportación supera os límites de importación do servidor.",
+    "Non se importou esta exportación de configuración porque é demasiado grande para este servidor.",
   "shell.configuration.unreadable":
-    "Este ficheiro non é unha exportación de configuración que Waitron poida ler.",
+    "Este ficheiro non é unha exportación de configuración que Waitron poida ler. Escolle o ficheiro que gardaches con «Descarga a configuración».",
   "shell.configuration.category_name_taken":
-    "A exportación ten dúas categorías chamadas «{name}» no mesmo lugar.",
+    "Non se importou esta exportación de configuración porque hai dúas categorías co nome «{name}» no mesmo lugar. Cambia o nome dunha no servidor orixinal e descarga unha nova exportación de configuración.",
   "shell.configuration.product_name_taken":
-    "A exportación ten dous produtos ou variantes activos chamados «{name}».",
+    "Non se importou esta exportación de configuración porque hai dous produtos ou variantes activos co nome «{name}». Cambia o nome dun no servidor orixinal e descarga unha nova exportación de configuración.",
   "shell.configuration.privacy_notice_url_invalid":
-    "A páxina web do aviso de privacidade desta exportación non é un enderezo que Waitron acepte.",
+    "Non se importou esta exportación de configuración porque Waitron non acepta o enderezo da páxina web do aviso de privacidade. Corrixe o enderezo no servidor orixinal e descarga unha nova exportación de configuración.",
   "shell.configuration.privacy_notice_url_too_long":
-    "A páxina web do aviso de privacidade desta exportación é máis longa do que Waitron acepta.",
+    "Non se importou esta exportación de configuración porque o enderezo da páxina web do aviso de privacidade é demasiado longo. Acúrtao no servidor orixinal e descarga unha nova exportación de configuración.",
   "shell.configuration.privacy_email_invalid":
-    "O correo electrónico de privacidade desta exportación non é un enderezo que Waitron acepte.",
+    "Non se importou esta exportación de configuración porque Waitron non acepta o enderezo de correo de privacidade. Corrixe o enderezo no servidor orixinal e descarga unha nova exportación de configuración.",
   "shell.configuration.privacy_email_too_long":
-    "O correo electrónico de privacidade desta exportación é máis longo do que Waitron acepta.",
+    "Non se importou esta exportación de configuración porque o enderezo de correo de privacidade é demasiado longo. Acúrtao no servidor orixinal e descarga unha nova exportación de configuración.",
 };

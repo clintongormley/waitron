@@ -2,6 +2,7 @@ import { EMPTY_REQUIRED } from "@waitron/ui";
 import { userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import { es } from "../i18n/strings.js";
 import { setLocale } from "../i18n/t.js";
 import "./email-screen.js";
 import type { SetupEmailScreen } from "./email-screen.js";
@@ -416,34 +417,50 @@ it.each(["edit", "recipient", "removed"])("ignores a stale refusal after %s", as
 });
 
 const diagnostics = [
-  ["email.test_host_not_found", "server", "No mail server has this name."],
+  [
+    "email.test_host_not_found",
+    "server",
+    "No mail server was found with this name. Check the spelling and this box's internet connection.",
+  ],
   [
     "email.test_connection_refused",
     "port",
-    "This mail server refused the connection on this port.",
+    "This mail server refused the connection on this port. Check the port.",
   ],
   [
     "email.test_starttls_refused",
     null,
-    "This mail server would not start encryption on this port.",
+    "This mail server doesn't accept STARTTLS on this port. Choose TLS or try another port.",
   ],
-  ["email.test_tls_refused", null, "This port does not start with TLS."],
+  [
+    "email.test_tls_refused",
+    null,
+    "This mail server doesn't accept TLS on this port. Choose STARTTLS or try another port.",
+  ],
   [
     "email.test_certificate_untrusted",
     "server",
-    "This mail server's certificate is not trusted, so Waitron will not send it your password.",
+    "This mail server's certificate isn't trusted, so Waitron didn't send your password to it. Check that the mail server name is correct.",
   ],
-  ["email.test_login_refused", null, "The mail server refused this user and password."],
+  [
+    "email.test_login_refused",
+    null,
+    "This mail server refused this username and password. Check both, then send the test message again.",
+  ],
   [
     "email.test_login_required",
     "port",
-    "This mail server does not offer a username-and-password login on this port.",
+    "This mail server doesn't accept a username and password on this port. Try another port.",
   ],
-  ["email.test_timeout", null, "The mail server did not answer in time."],
+  [
+    "email.test_timeout",
+    null,
+    "Timed out contacting this mail server. Check the mail server name and port, and that this box is connected to the internet.",
+  ],
   [
     "email.test_refused",
     null,
-    "Waitron could not confirm that the mail server accepted the test message.",
+    "This mail server didn't confirm that it accepted the test message. Check these settings and this box's internet connection, then send the test message again.",
   ],
   ["email.test_future_provider_detail", null, "Request unsuccessful, please try again."],
 ] as const;
@@ -570,14 +587,10 @@ it("renders a certificate refusal in Spanish beside the native server field", as
   await test(el);
   const server =
     el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[data-test=server]")!;
-  await vi.waitFor(() =>
-    expect(server.error).toBe(
-      "El certificado de este servidor de correo no es de confianza, por lo que Waitron no le enviará tu contraseña.",
-    ),
-  );
+  await vi.waitFor(() => expect(server.error).toBe(es["email.test_certificate_untrusted"]));
   await server.updateComplete;
   expect(server.shadowRoot!.textContent).toContain(
-    "El certificado de este servidor de correo no es de confianza",
+    "El certificado de este servidor de correo no es de confianza, así que Waitron no le ha enviado tu contraseña.",
   );
   expect(server.shadowRoot!.querySelector("input")!.getAttribute("aria-invalid")).toBe("true");
   expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("1 campo no es válido.");

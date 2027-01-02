@@ -2,19 +2,24 @@ import type { venueEn } from "./venue.js";
 
 export const venueEu: Record<keyof typeof venueEn, string> = {
   "email.required":
-    "Konfigurazioa amaitu aurretik, bidali proba-mezu bat eta ziurtatu posta-zerbitzariak onartu duela.",
+    "Ezin da konfigurazioa amaitu zure posta-zerbitzariak proba-mezu bat onartu arte. Sakatu «Bidali proba-mezua».",
   "email.heading": "Konfiguratu posta elektronikoa",
   "email.cloud_checking":
     "Cloud posta egiaztatzen… Orain jarraituz gero, zure posta-zerbitzaria erabiliko da.",
-  "email.cloud_expired": "Cloud zerbitzuko saioa jada ez dago erabilgarri hemen.",
-  "email.cloud_failed": "Waitron zerbitzariak ezin izan du Cloud posta egiaztatu.",
-  "email.cloud_imported": "Konfigurazioa inportatzean ezin da Cloud posta erabili.",
-  "email.cloud_not_configured": "Waitron zerbitzari honetan ezin da saioa hasi Cloud zerbitzuan.",
+  "email.cloud_expired":
+    "Orri honek jada ez du zure Waitron Cloud saioa. Hasi saioa berriro Waitron Cloud-ek zure mezuak bidal ditzakeen egiaztatzeko.",
+  "email.cloud_failed":
+    "Zerbitzari honek ezin izan du egiaztatu Waitron Cloud-ek zure mezuak bidal ditzakeen. Saiatu berriro edo konfiguratu zure posta-zerbitzaria behean.",
+  "email.cloud_imported":
+    "Konfigurazio esportatu bat inportatzen duzunean, Waitron Cloud-ek ezin ditu zure mezuak bidali. Konfiguratu zure posta-zerbitzaria behean.",
+  "email.cloud_not_configured":
+    "Zerbitzari honek ezin du saioa hasi Waitron Cloud-en. Horregatik, Waitron Cloud-ek ezin ditu zure mezuak bidali. Konfiguratu zure posta-zerbitzaria behean.",
   "email.cloud_signed_out":
     "Hasi saioa Waitron Cloud zerbitzuak zure mezuak bidal ditzakeen ikusteko, edo konfiguratu zure posta-zerbitzaria behean. Cloud zerbitzuan saioa hasteko urratsak lokalaren datuetara eramango zaitu berriro.",
-  "email.cloud_unavailable": "Cloud posta ez dago erabilgarri konfigurazio honetan.",
+  "email.cloud_unavailable":
+    "Waitron Cloud-ek ezin ditu zure mezuak bidali konfigurazio honekin. Konfiguratu zure posta-zerbitzaria behean.",
   "email.cloud_wrong_address":
-    "Ezin da hemen erabili {address} helbideko Waitron zerbitzariaren Cloud saioa.",
+    "Waitron Cloud-en saioa hasteko, zerbitzari hau {address} helbidean irekita izan behar duzu. Ireki orri hau helbide horretan edo konfiguratu zure posta-zerbitzaria behean.",
   "email.cloud_sign_in": "Hasi saioa Waitron Cloud zerbitzuan",
   "email.cloud_blank":
     "Utzi hutsik posta-zerbitzaria zure mezu elektronikoak Waitron Clouden bidez bidaltzeko.",
@@ -39,19 +44,24 @@ export const venueEu: Record<keyof typeof venueEn, string> = {
   "email.from.hint": "fakturak@example.com",
   "email.from.error": "Idatzi igorlearen baliozko helbide elektroniko bat.",
   "email.accepted": "Posta-zerbitzariak proba-mezua onartu du. Begiratu sarrerako ontzia.",
-  "email.test_host_not_found": "Ez dago izen hori duen posta-zerbitzaririk.",
-  "email.test_connection_refused": "Posta-zerbitzari honek konexioa ukatu du ataka honetan.",
-  "email.test_starttls_refused": "Posta-zerbitzari honek ez du zifratzea abiarazi ataka honetan.",
-  "email.test_tls_refused": "Ataka honek ez du konexioa TLS bidez hasten.",
+  "email.test_host_not_found":
+    "Ez da izen hori duen posta-zerbitzaririk aurkitu. Egiaztatu izena eta Waitron zerbitzari honen Interneteko konexioa.",
+  "email.test_connection_refused":
+    "Posta-zerbitzari honek konexioa ukatu du ataka honetan. Egiaztatu ataka.",
+  "email.test_starttls_refused":
+    "Posta-zerbitzari honek ez du STARTTLS onartzen ataka honetan. Aukeratu TLS edo probatu beste ataka bat.",
+  "email.test_tls_refused":
+    "Posta-zerbitzari honek ez du TLS onartzen ataka honetan. Aukeratu STARTTLS edo probatu beste ataka bat.",
   "email.test_certificate_untrusted":
-    "Posta-zerbitzari honen ziurtagiria ez da fidagarria. Waitronek ez dio zure pasahitza bidaliko.",
+    "Posta-zerbitzari honen ziurtagiria ez da fidagarria. Horregatik, Waitronek ez dio zure pasahitza bidali. Egiaztatu zerbitzariaren izena zuzena dela.",
   "email.test_login_refused":
-    "Posta-zerbitzariak ez ditu onartu erabiltzaile hau eta pasahitz hau.",
+    "Posta-zerbitzari honek erabiltzaile-izen eta pasahitz hauek ukatu ditu. Egiaztatu biak eta bidali berriro proba-mezua.",
   "email.test_login_required":
-    "Posta-zerbitzari honek ez du uzten ataka honetan saioa erabiltzaile-izenarekin eta pasahitzarekin hasten.",
-  "email.test_timeout": "Posta-zerbitzariak ez du garaiz erantzun.",
+    "Posta-zerbitzari honek ez du erabiltzaile-izenik eta pasahitzik onartzen ataka honetan. Probatu beste ataka bat.",
+  "email.test_timeout":
+    "Posta-zerbitzari honekin harremanetan jartzeko denbora agortu da. Egiaztatu posta-zerbitzariaren izena eta ataka, eta ziurtatu Waitron zerbitzari hau internetera konektatuta dagoela.",
   "email.test_refused":
-    "Waitronek ezin izan du berretsi posta-zerbitzariak proba-mezua onartu duenik.",
+    "Posta-zerbitzari honek ez du baieztatu proba-mezua onartu duenik. Egiaztatu ezarpen hauek eta Waitron zerbitzari honen Interneteko konexioa, eta bidali berriro proba-mezua.",
   "email.failed": "Eragiketak huts egin du, saiatu berriro.",
   "email.back": "Atzera",
   "email.next": "Jarraitu",
@@ -74,7 +84,8 @@ export const venueEu: Record<keyof typeof venueEn, string> = {
   "venue.label.registered_province": "Probintzia (aukerakoa)",
   "venue.hint.registered_province": "Probintzia edo eskualdea",
   "venue.error.registered_postal_code": "Idatzi baliozko posta-kode bat.",
-  "venue.error.registered_same_refused": "Lokalaren helbidea ez da zerga-helbide gisa onartu.",
+  "venue.error.registered_same_refused":
+    "Zerbitzari honek ez du lokalaren helbidea onartu negozioaren zerga-helbide gisa. Idatzi zerga-helbidea bereiz.",
   "venue.error.city_comma": "Idatzi hiria komarik gabe.",
   "venue.label.venue_name": "Lokalaren izena",
   "venue.label.invoice_locales": "Tiketen hizkuntza lehenetsia",
@@ -126,8 +137,9 @@ export const venueEu: Record<keyof typeof venueEn, string> = {
     "Lokal honetarako erabiltzen duzun izena. Proposatutako izena mantendu edo aldatu dezakezu.",
   "venue.hint.address_line1": "Kalea eta eraikinaren zenbakia",
   "venue.hint.address_line2": "Solairua, atea edo beste xehetasun bat",
-  "venue.address_lookup.unavailable": "Ezin izan da helbide hori bete.",
-  "venue.address_lookup.other_country": "Helbide hori ez dago herrialde honetan: {country}.",
+  "venue.address_lookup.unavailable": "Ezin izan da helbide hau automatikoki bete. Idatzi eskuz.",
+  "venue.address_lookup.other_country":
+    "Helbide hau ez dago herrialde honetan: {country}. Aukeratu beste helbide bat.",
   "venue.hint.postal_code": "Probintzia proposatzeko erabiltzen da",
   "venue.hint.city": "Herria edo hiria",
   "venue.help.province":
@@ -176,8 +188,10 @@ export const venueEu: Record<keyof typeof venueEn, string> = {
   "review.cert_attached": "erantsita",
   "review.cert_not_attached": "erantsi gabe",
   "review.back": "Atzera",
-  "review.aeat_unreachable": "Waitron zerbitzaria ezin izan da AEATrekin harremanetan jarri.",
-  "review.aeat_unreadable": "Ezin izan da AEATren erantzuna irakurri.",
+  "review.aeat_unreachable":
+    "Waitron zerbitzari honek ezin izan du baieztatu AEATk probako faktura onartu duen ala ez. Baliteke AEAT erabilgarri ez egotea edo zerbitzari honek Interneteko konexiorik ez izatea. Egiaztatu zerbitzari honen Interneteko konexioa eta sakatu berriro «Konfiguratu Waitron zerbitzari hau».",
+  "review.aeat_unreadable":
+    "AEATk erantzun du, baina orri honetan ageri den erantzunak ez du argitzen probako faktura onartu duen ala ez. Sakatu «Konfiguratu Waitron zerbitzari hau» berriro saiatzeko.",
   "review.aeat_reply": "AEATren erantzuna",
   "review.provision": "Konfiguratu Waitron zerbitzari hau",
   "cert.heading": "AEATren ziurtagiria",
@@ -188,31 +202,36 @@ export const venueEu: Record<keyof typeof venueEn, string> = {
   "cert.file_label": "Ziurtagiriaren fitxategia (.pfx edo .p12)",
   "cert.file_help_label": "Ziurtagiriaren fitxategiari buruzko laguntza",
   "cert.file_help":
-    "Aukeratu esportatutako sinadura-ziurtagiria, gako pribatua barne, Waitron zerbitzari honek zerga-erregistroak sina ditzan.",
+    "Aukeratu esportatutako sinadura-ziurtagiria, gako pribatua barne, Waitron zerbitzari honek fakturak AEATri bidal diezazkion.",
   "cert.loaded": "Ziurtagiria kargatu da.",
   "cert.loaded_named": "Ziurtagiria kargatu da — {name}.",
   "cert.passphrase_label": "Ziurtagiriaren pasahitza",
   "cert.passphrase_hint": "Esportatzean ezarritako pasahitza",
   "cert.show_passphrase": "Erakutsi ziurtagiriaren pasahitza",
   "cert.hide_passphrase": "Ezkutatu ziurtagiriaren pasahitza",
-  "cert.file_unreadable": "Ezin izan da ziurtagiriaren fitxategia irakurri.",
+  "cert.file_unreadable": "Ezin izan da ziurtagiriaren fitxategi hau irakurri. Aukeratu berriro.",
   "cert.refusal.passphrase_wrong": "Ziurtagiriaren pasahitza ez da zuzena.",
   "cert.refusal.unreadable": "Aukeratu baliozko .pfx edo .p12 ziurtagiri-fitxategi bat.",
-  "cert.refusal.too_large": "Fitxategi hau handiegia da ziurtagiria izateko.",
-  "cert.refusal.unavailable": "Waitron zerbitzariak ezin izan du ziurtagiri hau egiaztatu.",
-  "cert.refusal.busy": "Waitron zerbitzaria beste ziurtagiri bat egiaztatzen ari da.",
+  "cert.refusal.too_large":
+    "Fitxategi hau handiegia da ziurtagiria izateko. Aukeratu .pfx edo .p12 fitxategi bat.",
+  "cert.refusal.unavailable":
+    "Zerbitzari honek ezin izan du ziurtagiri hau egiaztatu. Saiatu berriro.",
+  "cert.refusal.busy":
+    "Zerbitzari hau beste ziurtagiri bat egiaztatzen ari da oraindik. Itxaron pixka bat eta saiatu berriro.",
   "cert.checking": "Ziurtagiria egiaztatzen…",
   "venue.hint.certificate_tax_id": "IFZ hau zure ziurtagiritik dator.",
   "cert.refusal.setup_stopped": "Konfigurazioa gelditu da. Ez da fakturarik jaulki.",
   "cert.refusal.old_encryption":
-    "Waitron zerbitzariak ezin izan du ziurtagiri-fitxategi hau ireki, zifratze zaharra erabiltzen baitu.",
-  "cert.refusal.no_private_key": "Ziurtagiri-fitxategi honek ez du gako pribatu erabilgarririk.",
-  "cert.refusal.expired": "Ziurtagiri hau iraungi da.",
-  "cert.refusal.invalid_tax_id": "Ziurtagiri honek baliozkoa ez den IFZ bat du.",
+    "Ziurtagiriaren fitxategi honek zifratze zaharra darabil eta zerbitzari honek ezin du ireki. Esportatu berriro ziurtagiria nabigatzaile edo ordenagailu berriago batetik eta aukeratu fitxategi berria.",
+  "cert.refusal.no_private_key":
+    "Ziurtagiriaren fitxategi honek ez du gako pribatu erabilgarririk. Horregatik, zerbitzari honek ezin du ziurtagiria erabili fakturak AEATri bidaltzeko. Esportatu berriro ziurtagiria gako pribatuarekin eta aukeratu fitxategi berria.",
+  "cert.refusal.expired": "Ziurtagiri hau iraungi da. Aukeratu indarrean dagoen bat.",
+  "cert.refusal.invalid_tax_id":
+    "Ziurtagiri honen IFZ ez da baliozkoa. Aukeratu beste ziurtagiri bat.",
   "cert.refusal.not_yet_valid":
-    "Waitron zerbitzariaren erlojuaren arabera, ziurtagiri honek oraindik ez du balio.",
+    "Zerbitzari honen erlojuaren arabera, ziurtagiri honek oraindik ez du balio. Egiaztatu zerbitzari honen data eta ordua edo aukeratu beste ziurtagiri bat.",
   "cert.refusal.other_taxpayer":
-    "Ziurtagiri hau {certificateTaxId} IFZri dagokio, baina lokalaren IFZ {taxId} da.",
+    "Ziurtagiri hau {certificateTaxId} IFZri dagokio, baina lokalaren IFZ {taxId} da. Aukeratu lokalaren ziurtagiria edo zuzendu lokalaren IFZ.",
   "cert.guide": "Ziurtagiriari buruzko laguntza",
   "cert.back": "Atzera",
   "cert.next": "Hurrengoa",

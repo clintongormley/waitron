@@ -59,7 +59,8 @@ export const finishEn = {
     "The box is restarting. This page is checking for it and will show Dashboard and Point of Sale here when it is back. Keep it open.",
   "provisioning.slow":
     "This is taking longer than usual. Keep this page open so it can keep checking.",
-  "provisioning.attention": "The box is back but cannot take sales yet. Keep this page open.",
+  "provisioning.attention":
+    "The box has restarted, but it can't take sales yet. Keep this page open: it checks again automatically.",
   "done.slow_restart":
     "This is taking longer than usual. Restoring a large backup can take several minutes. Keep this page open so it can keep checking.",
   "done.extended_restart":
@@ -197,7 +198,7 @@ export const finishEs: Record<keyof typeof finishEn, string> = {
   "provisioning.slow":
     "Está tardando más de lo habitual. Mantén esta página abierta para que siga comprobándolo.",
   "provisioning.attention":
-    "El servidor vuelve a estar disponible, pero todavía no puede cobrar. Mantén esta página abierta.",
+    "El servidor se ha reiniciado, pero todavía no puede cobrar. Mantén esta página abierta: vuelve a comprobarlo automáticamente.",
   "done.slow_restart":
     "Está tardando más de lo habitual. Restaurar una copia de seguridad grande puede llevar varios minutos. Mantén esta página abierta para que siga comprobándolo.",
   "done.extended_restart":
@@ -340,7 +341,7 @@ export const finishCa: Record<keyof typeof finishEn, string> = {
   "provisioning.slow":
     "Està trigant més del que és habitual. Mantén aquesta pàgina oberta perquè ho continuï comprovant.",
   "provisioning.attention":
-    "El servidor torna a estar disponible, però encara no pot cobrar. Mantén aquesta pàgina oberta.",
+    "El servidor s’ha reiniciat, però encara no pot cobrar. Mantén aquesta pàgina oberta. La comprovació es repeteix automàticament.",
   "done.slow_restart":
     "Està trigant més del que és habitual. Restaurar una còpia de seguretat gran pot trigar uns quants minuts. Mantén aquesta pàgina oberta perquè ho continuï comprovant.",
   "done.extended_restart":
@@ -465,7 +466,7 @@ export const finishValencia = {
   "provisioning.slow":
     "Està tardant més del que és habitual. Mantín esta pàgina oberta perquè ho continue comprovant.",
   "provisioning.attention":
-    "El servidor torna a estar disponible, però encara no pot cobrar. Mantín esta pàgina oberta.",
+    "El servidor s’ha reiniciat, però encara no pot cobrar. Mantín esta pàgina oberta. La comprovació es repetix automàticament.",
   "done.slow_restart":
     "Està tardant més del que és habitual. Restaurar una còpia de seguretat gran pot tardar uns quants minuts. Mantín esta pàgina oberta perquè ho continue comprovant.",
   "done.extended_restart":

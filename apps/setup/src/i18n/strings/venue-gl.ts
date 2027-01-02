@@ -1,19 +1,25 @@
 import type { venueEn } from "./venue.js";
 
 export const venueGl: Record<keyof typeof venueEn, string> = {
-  "email.required": "Envía unha mensaxe de proba aceptada antes de completar a configuración.",
+  "email.required":
+    "A configuración non pode rematar ata que o teu servidor de correo acepte unha mensaxe de proba. Preme «Envía unha mensaxe de proba».",
   "email.heading": "Configura o correo electrónico",
   "email.cloud_checking":
     "Comprobando o correo de Cloud… Se continúas agora, a configuración usará o teu servidor de correo.",
-  "email.cloud_expired": "A túa sesión de Cloud xa non está dispoñible aquí.",
-  "email.cloud_failed": "O servidor non puido comprobar o correo de Cloud.",
-  "email.cloud_imported": "O correo de Cloud non está dispoñible ao importar unha configuración.",
-  "email.cloud_not_configured": "Non se pode iniciar sesión en Cloud neste servidor.",
+  "email.cloud_expired":
+    "Esta páxina xa non ten a túa sesión de Waitron Cloud. Volve iniciar sesión para comprobar se Waitron Cloud pode enviar os teus correos.",
+  "email.cloud_failed":
+    "Este servidor non puido comprobar se Waitron Cloud pode enviar os teus correos. Volve intentalo ou configura o teu servidor de correo máis abaixo.",
+  "email.cloud_imported":
+    "Waitron Cloud non pode enviar os teus correos cando importas unha configuración exportada. Configura o teu servidor de correo máis abaixo.",
+  "email.cloud_not_configured":
+    "Este servidor non pode iniciar sesión en Waitron Cloud, polo que Waitron Cloud non pode enviar os teus correos. Configura o teu servidor de correo máis abaixo.",
   "email.cloud_signed_out":
     "Inicia sesión en Waitron Cloud para ver se pode enviar os teus correos ou configura o teu servidor de correo abaixo. O paso de inicio de sesión devólvete aos datos do local.",
-  "email.cloud_unavailable": "O correo de Cloud non está dispoñible durante esta configuración.",
+  "email.cloud_unavailable":
+    "Waitron Cloud non pode enviar os teus correos con esta configuración. Configura o teu servidor de correo máis abaixo.",
   "email.cloud_wrong_address":
-    "O inicio de sesión en Cloud do servidor en {address} non se pode usar neste enderezo.",
+    "Só podes iniciar sesión en Waitron Cloud se tes este servidor aberto en {address}. Abre esta páxina nese enderezo ou configura o teu servidor de correo máis abaixo.",
   "email.cloud_sign_in": "Inicia sesión en Waitron Cloud",
   "email.cloud_blank":
     "Deixa en branco o servidor de correo para enviar os teus correos a través de Waitron Cloud.",
@@ -38,18 +44,24 @@ export const venueGl: Record<keyof typeof venueEn, string> = {
   "email.from.hint": "facturas@example.com",
   "email.from.error": "Introduce un enderezo válido para o remitente.",
   "email.accepted": "O servidor de correo aceptou a proba. Revisa a túa bandexa.",
-  "email.test_host_not_found": "Non hai ningún servidor de correo con este nome.",
-  "email.test_connection_refused": "O servidor de correo rexeitou a conexión neste porto.",
-  "email.test_starttls_refused": "O servidor de correo non iniciou o cifrado neste porto.",
-  "email.test_tls_refused": "Este porto non inicia a conexión con TLS.",
+  "email.test_host_not_found":
+    "Non se atopou ningún servidor de correo con este nome. Comproba o nome e a conexión a internet deste servidor de Waitron.",
+  "email.test_connection_refused":
+    "Este servidor de correo rexeitou a conexión neste porto. Comproba o porto.",
+  "email.test_starttls_refused":
+    "Este servidor de correo non acepta STARTTLS neste porto. Escolle TLS ou proba outro porto.",
+  "email.test_tls_refused":
+    "Este servidor de correo non acepta TLS neste porto. Escolle STARTTLS ou proba outro porto.",
   "email.test_certificate_untrusted":
-    "O certificado deste servidor de correo non é de confianza, polo que Waitron non lle enviará o teu contrasinal.",
-  "email.test_login_refused": "O servidor de correo rexeitou este usuario e contrasinal.",
+    "O certificado deste servidor de correo non é de confianza, polo que Waitron non lle enviou o teu contrasinal. Comproba que o nome do servidor sexa correcto.",
+  "email.test_login_refused":
+    "Este servidor de correo rexeitou este nome de usuario e este contrasinal. Comproba os dous e volve enviar a mensaxe de proba.",
   "email.test_login_required":
-    "Este servidor de correo non ofrece inicio de sesión con usuario e contrasinal neste porto.",
-  "email.test_timeout": "O servidor de correo non respondeu a tempo.",
+    "Este servidor de correo non acepta un nome de usuario e un contrasinal neste porto. Proba outro porto.",
+  "email.test_timeout":
+    "Esgotouse o tempo de espera ao contactar con este servidor de correo. Comproba o nome do servidor, o porto e que este servidor de Waitron teña conexión a internet.",
   "email.test_refused":
-    "Waitron non puido confirmar que o servidor de correo aceptase a mensaxe de proba.",
+    "Este servidor de correo non confirmou que aceptase a mensaxe de proba. Comproba estes axustes e a conexión a internet deste servidor de Waitron, e volve enviar a mensaxe de proba.",
   "email.failed": "Non se puido completar a solicitude. Téntao de novo.",
   "email.back": "Atrás",
   "email.next": "Continúa",
@@ -73,7 +85,7 @@ export const venueGl: Record<keyof typeof venueEn, string> = {
   "venue.hint.registered_province": "Provincia ou rexión",
   "venue.error.registered_postal_code": "Introduce un código postal válido.",
   "venue.error.registered_same_refused":
-    "O enderezo do local non se aceptou como domicilio fiscal do negocio.",
+    "Este servidor non aceptou o enderezo do local como domicilio fiscal do negocio. Introduce o domicilio fiscal por separado.",
   "venue.error.city_comma": "Escribe a cidade sen comas.",
   "venue.label.venue_name": "Nome do local",
   "venue.label.invoice_locales": "Idioma predeterminado do recibo",
@@ -124,8 +136,10 @@ export const venueGl: Record<keyof typeof venueEn, string> = {
   "venue.help.name": "O nome que usas para este local. Podes manter o nome proposto ou cambialo.",
   "venue.hint.address_line1": "Rúa e número",
   "venue.hint.address_line2": "Piso, porta ou outro detalle",
-  "venue.address_lookup.unavailable": "Non se puido completar ese enderezo.",
-  "venue.address_lookup.other_country": "Ese enderezo non está en {country}.",
+  "venue.address_lookup.unavailable":
+    "Non se puido completar este enderezo automaticamente. Escríbeo á man.",
+  "venue.address_lookup.other_country":
+    "Este enderezo non está en {country}. Escolle outro enderezo.",
   "venue.hint.postal_code": "Serve para propoñer a provincia",
   "venue.hint.city": "Poboa ou cidade",
   "venue.help.province":
@@ -176,8 +190,10 @@ export const venueGl: Record<keyof typeof venueEn, string> = {
   "review.cert_attached": "anexo",
   "review.cert_not_attached": "non anexo",
   "review.back": "Volve",
-  "review.aeat_unreachable": "O servidor non puido conectar coa AEAT.",
-  "review.aeat_unreadable": "Non se puido ler a resposta da AEAT.",
+  "review.aeat_unreachable":
+    "Este servidor non puido confirmar se a AEAT aceptou a factura de proba. Pode que a AEAT non estea dispoñible ou que este servidor non teña conexión a internet. Comproba a conexión a internet deste servidor e volve premer «Configura este servidor».",
+  "review.aeat_unreadable":
+    "A AEAT respondeu, pero a resposta que aparece nesta páxina non confirma se aceptou a factura de proba. Preme «Configura este servidor» para volver intentalo.",
   "review.aeat_reply": "Resposta da AEAT",
   "review.provision": "Configura este servidor",
   "cert.heading": "Certificado da AEAT",
@@ -186,32 +202,35 @@ export const venueGl: Record<keyof typeof venueEn, string> = {
   "cert.file_label": "Ficheiro do certificado (.pfx ou .p12)",
   "cert.file_help_label": "Axuda sobre o ficheiro do certificado",
   "cert.file_help":
-    "Escolle o certificado de sinatura exportado, coa súa chave privada, para que este servidor poida asinar os rexistros fiscais.",
+    "Escolle o certificado de sinatura exportado, coa súa chave privada, para que este servidor poida enviar facturas á AEAT.",
   "cert.loaded": "Certificado cargado.",
   "cert.loaded_named": "Certificado cargado — {name}.",
   "cert.passphrase_label": "Contrasinal do certificado",
   "cert.passphrase_hint": "O contrasinal que escolliches ao exportar",
   "cert.show_passphrase": "Amosa o contrasinal do certificado",
   "cert.hide_passphrase": "Oculta o contrasinal do certificado",
-  "cert.file_unreadable": "Non se puido ler o ficheiro do certificado.",
+  "cert.file_unreadable": "Non se puido ler este ficheiro de certificado. Volve escollelo.",
   "cert.refusal.passphrase_wrong": "O contrasinal do certificado é incorrecto.",
   "cert.refusal.unreadable": "Escolle un ficheiro de certificado .pfx ou .p12 válido.",
-  "cert.refusal.too_large": "Este ficheiro é demasiado grande para ser un certificado.",
-  "cert.refusal.unavailable": "O servidor non puido comprobar este certificado.",
-  "cert.refusal.busy": "O servidor está a comprobar outro certificado.",
+  "cert.refusal.too_large":
+    "Este ficheiro é demasiado grande para ser un certificado. Escolle un ficheiro .pfx ou .p12.",
+  "cert.refusal.unavailable":
+    "Este servidor non puido comprobar este certificado. Volve intentalo.",
+  "cert.refusal.busy":
+    "Este servidor aínda está a comprobar outro certificado. Agarda un momento e volve intentalo.",
   "cert.checking": "Comprobando o certificado…",
   "venue.hint.certificate_tax_id": "Este NIF procede do teu certificado.",
   "cert.refusal.setup_stopped": "A configuración detívose. Non se emitiu ningunha factura.",
   "cert.refusal.old_encryption":
-    "O servidor non puido abrir o ficheiro do certificado porque usa un cifrado antigo.",
+    "Este ficheiro de certificado usa un cifrado antigo que este servidor non pode abrir. Volve exportar o certificado desde un navegador ou ordenador máis recente e escolle o ficheiro novo.",
   "cert.refusal.no_private_key":
-    "Este ficheiro de certificado non contén unha chave privada utilizable.",
-  "cert.refusal.expired": "Este certificado caducou.",
-  "cert.refusal.invalid_tax_id": "Este certificado contén un NIF non válido.",
+    "Este ficheiro de certificado non inclúe unha chave privada utilizable, polo que este servidor non pode enviar facturas á AEAT con el. Volve exportar o certificado coa súa chave privada e escolle o ficheiro novo.",
+  "cert.refusal.expired": "Este certificado caducou. Escolle un vixente.",
+  "cert.refusal.invalid_tax_id": "O NIF deste certificado non é válido. Escolle outro certificado.",
   "cert.refusal.not_yet_valid":
-    "Segundo o reloxo do servidor, este certificado aínda non é válido.",
+    "Segundo o reloxo deste servidor, este certificado aínda non é válido. Comproba a data e a hora deste servidor ou escolle outro certificado.",
   "cert.refusal.other_taxpayer":
-    "Este certificado corresponde ao NIF {certificateTaxId}, pero o NIF do local é {taxId}.",
+    "Este certificado é do NIF {certificateTaxId}, pero o NIF do local é {taxId}. Escolle o certificado do local ou corrixe o seu NIF.",
   "cert.guide": "Axuda co certificado",
   "cert.back": "Volve",
   "cert.next": "Seguinte",

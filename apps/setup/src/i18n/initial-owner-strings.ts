@@ -50,9 +50,9 @@ export const initialOwnerStrings = {
     boxMissing: "This page cannot find the box.",
     heading: "First setup",
     recoverBackup: "Recover from backup",
-    waiting: "Saving setup ownership…",
+    waiting: "Reserving this setup for this page…",
     interrupted: "First setup was interrupted",
-    missingDatabase: "The setup database is missing.",
+    missingDatabase: "This setup's database is missing, so this setup can't continue.",
     missingAsk:
       "This box cannot check whether this setup filed anything to AEAT or made a sale. Its record says it:",
     reachedNotStarted: "did not start activation",
@@ -72,11 +72,11 @@ export const initialOwnerStrings = {
     stopConfirm: "Stop this setup",
     stopped: "This setup is stopped, and nothing is deleted.",
     stopNotAccepted:
-      "The box did not accept a stop from this page, so nothing changed. It stops a setup only from its own page over a secure connection, so from this page Start again and Recover from backup are refused the same way.",
+      "The box didn't stop this setup, because the request didn't come from the box's own page over a secure connection. Nothing was changed. Set up the secure connection, then try again.",
     stopUnanswered:
-      "The box gave no readable reply to the stop request. It is unclear whether the setup stopped.",
+      "The box's reply couldn't be read, so this setup may or may not have stopped. Press Reconnect to check.",
     stopReadUnanswered:
-      "The box gave no readable reply when this page checked the setup. No stop was sent.",
+      "The box's reply couldn't be read, so this page didn't stop this setup. Press Reconnect to try again.",
     wipeReadUnanswered:
       "This page could not read what would be deleted. No deletion request was sent.",
     wipeUnanswered:
@@ -87,34 +87,38 @@ export const initialOwnerStrings = {
       "Recover from backup first deletes what was entered in the setup that stopped part way.",
     recoverThen: "Then you choose the backup.",
     retireRecover: "Delete the old attempt and recover from a backup.",
-    heldChanged: "The setup changed after this page read it.",
+    heldChanged:
+      "This request wasn't carried out. This setup may have changed after this page last read it. Press Reconnect to see how far this setup has got.",
     keptFault:
-      "The setup database holds records that Waitron never deletes. An unfinished setup should hold none, so this is a fault in Waitron. Deleting this setup is not offered.",
+      "This setup's database holds records that must never be deleted, so this setup can't be deleted. An unfinished setup shouldn't have any: this is a fault in Waitron.",
     wipeUnavailable:
-      "This box cannot confirm that deleting this setup is safe, so it is not offered.",
+      "This box couldn't confirm that deleting this setup is safe, so nothing was deleted. Press Reconnect to check again.",
     wipeMayHaveFiled:
-      "This box cannot show that this setup sent nothing to AEAT, so deleting it is not offered.",
+      "This setup may have sent an invoice to AEAT, so it can't be deleted. Nothing was changed.",
     wipeUnexpected:
-      "This box finds files or data it does not expect, so deleting this setup is not offered.",
+      "This box holds files or data that this setup shouldn't have, so this setup can't be deleted. Nothing was changed.",
     wipeTooLarge:
-      "This setup holds more than Start again can check, so deleting it is not offered.",
+      "This setup holds more data than the box can check, so it can't be deleted. Nothing was changed.",
     wipeUnreadable:
-      "This box cannot read some of this setup's files, so deleting it is not offered.",
-    wipeFault: "Deleting this setup is not offered because of a fault in Waitron.",
-    wipeInsecure: "Deleting this setup needs the box's secure connection.",
+      "This box couldn't read some of this setup's files, so nothing was deleted. Press Reconnect to check again.",
+    wipeFault: "This setup can't be deleted, because of a fault in Waitron. Nothing was changed.",
+    wipeInsecure:
+      "This setup can only be deleted over a secure connection. Set up the secure connection, then try again.",
     setupDatabaseUnreadable: "The previous setup process was unsuccessful.",
-    setupFinished: "This setup already finished, so deleting it is not offered.",
+    setupFinished:
+      "This setup has already finished, so it can't be deleted. Press Reconnect to continue.",
     abandon: "Abandon this attempt",
     replace: "Enter new setup details",
     retired: "This attempt is abandoned. Its history is retained.",
     complete: "Setup is complete. Reconnect to the box.",
     reconnect: "Reconnect",
     secureConnection: "Set up secure connection",
-    statusUnreadable: "This page could not check the setup status.",
-    requestUnconfirmed: "The box did not confirm the result of the setup request.",
-    scope: "Setup details are frozen.",
-    scopeCarryOn: "Setup details are frozen.",
-    carryOnFailed: "This page could not read the next step of this setup.",
+    statusUnreadable: "This page couldn't check how far this setup has got. Try again.",
+    requestUnconfirmed:
+      "The box didn't confirm whether it carried out this request. Reload this page to check.",
+    scope: "This setup has already started, so its details can't be changed.",
+    scopeCarryOn: "This setup has already started, so its details can't be changed.",
+    carryOnFailed: "This page couldn't read the next step of this setup. Try again.",
   },
   es: {
     secureSetup: "La configuración necesita una conexión segura.",
@@ -160,9 +164,10 @@ export const initialOwnerStrings = {
     boxMissing: "Esta página no encuentra el servidor.",
     heading: "Primera configuración",
     recoverBackup: "Recuperar desde una copia de seguridad",
-    waiting: "Guardando titularidad de configuración…",
+    waiting: "Reservando esta configuración para esta página…",
     interrupted: "La configuración inicial se interrumpió",
-    missingDatabase: "Falta la base de datos de configuración.",
+    missingDatabase:
+      "Falta la base de datos de esta configuración, así que esta configuración no puede continuar.",
     missingAsk:
       "Este servidor no puede comprobar si esta configuración envió algo a la AEAT o hizo alguna venta. Su registro dice que:",
     reachedNotStarted: "no empezó la activación",
@@ -183,11 +188,11 @@ export const initialOwnerStrings = {
     stopConfirm: "Detener esta configuración",
     stopped: "Esta configuración está detenida y no se ha borrado nada.",
     stopNotAccepted:
-      "El servidor no aceptó detener la configuración desde esta página, así que no cambió nada. Solo la detiene desde su propia página con una conexión segura, así que desde esta página Empezar de nuevo y Recuperar desde una copia se rechazan igual.",
+      "El servidor no ha detenido esta configuración, porque la petición no venía de la página del propio servidor con una conexión segura. No se ha cambiado nada. Configura la conexión segura y vuelve a intentarlo.",
     stopUnanswered:
-      "El servidor no dio una respuesta legible a la solicitud de detener la configuración. No se sabe si se detuvo.",
+      "No se ha podido leer la respuesta del servidor, así que esta configuración puede haberse detenido o no. Pulsa «Reconectar» para comprobarlo.",
     stopReadUnanswered:
-      "El servidor no dio una respuesta legible al consultar la configuración. No se envió ninguna solicitud para detenerla.",
+      "No se ha podido leer la respuesta del servidor, así que esta página no ha detenido esta configuración. Pulsa «Reconectar» para volver a intentarlo.",
     wipeReadUnanswered:
       "Esta página no ha podido leer qué se iba a borrar. No se ha enviado ninguna solicitud de borrado.",
     wipeUnanswered:
@@ -199,34 +204,41 @@ export const initialOwnerStrings = {
       "Recuperar desde una copia primero borra lo que se introdujo en la configuración que se detuvo a medias.",
     recoverThen: "Después eliges la copia.",
     retireRecover: "Borrar el intento anterior y recuperar desde una copia.",
-    heldChanged: "La configuración cambió después de que esta página la leyera.",
+    heldChanged:
+      "Esta petición no se ha llevado a cabo. Puede que esta configuración haya cambiado después de que esta página la leyera por última vez. Pulsa «Reconectar» para ver en qué punto está.",
     keptFault:
-      "La base de datos de configuración guarda registros que Waitron nunca borra. Una configuración sin terminar no debería tener ninguno, así que es un fallo de Waitron. No se ofrece borrar esta configuración.",
+      "La base de datos de esta configuración contiene registros que nunca se deben borrar, así que esta configuración no se puede borrar. Una configuración sin terminar no debería tener ninguno: es un fallo de Waitron.",
     wipeUnavailable:
-      "Este servidor no puede confirmar que borrar esta configuración sea seguro, así que no se ofrece.",
+      "Este servidor no ha podido confirmar que borrar esta configuración sea seguro, así que no se ha borrado nada. Pulsa «Reconectar» para volver a comprobarlo.",
     wipeMayHaveFiled:
-      "Este servidor no puede demostrar que esta configuración no haya enviado nada a la AEAT, así que no se ofrece borrarla.",
+      "Puede que esta configuración haya enviado una factura a la AEAT, así que no se puede borrar. No se ha cambiado nada.",
     wipeUnexpected:
-      "Este servidor encuentra archivos o datos que no espera, así que no se ofrece borrar esta configuración.",
+      "Este servidor tiene archivos o datos que esta configuración no debería tener, así que no se puede borrar. No se ha cambiado nada.",
     wipeTooLarge:
-      "Esta configuración guarda más de lo que Empezar de nuevo puede comprobar, así que no se ofrece borrarla.",
+      "Esta configuración tiene más datos de los que el servidor puede comprobar, así que no se puede borrar. No se ha cambiado nada.",
     wipeUnreadable:
-      "Este servidor no puede leer algunos archivos de esta configuración, así que no se ofrece borrarla.",
-    wipeFault: "No se ofrece borrar esta configuración por un fallo de Waitron.",
-    wipeInsecure: "Para borrar esta configuración hace falta la conexión segura del servidor.",
+      "Este servidor no ha podido leer algunos archivos de esta configuración, así que no se ha borrado nada. Pulsa «Reconectar» para volver a comprobarlo.",
+    wipeFault:
+      "Esta configuración no se puede borrar por un fallo de Waitron. No se ha cambiado nada.",
+    wipeInsecure:
+      "Esta configuración solo se puede borrar con una conexión segura. Configura la conexión segura y vuelve a intentarlo.",
     setupDatabaseUnreadable: "El proceso de configuración anterior no tuvo éxito.",
-    setupFinished: "Esta configuración ya terminó, así que no se ofrece borrarla.",
+    setupFinished:
+      "Esta configuración ya ha terminado, así que no se puede borrar. Pulsa «Reconectar» para continuar.",
     abandon: "Abandonar este intento",
     replace: "Introducir nuevos datos",
     retired: "Intento abandonado. Su historial se conserva.",
     complete: "Configuración completa. Reconecta con el servidor.",
     reconnect: "Reconectar",
     secureConnection: "Configurar conexión segura",
-    statusUnreadable: "Esta página no pudo comprobar el estado de la configuración.",
-    requestUnconfirmed: "El servidor no confirmó el resultado de la solicitud de configuración.",
-    scope: "Los datos están fijados.",
-    scopeCarryOn: "Los datos están fijados.",
-    carryOnFailed: "Esta página no pudo leer el siguiente paso de esta configuración.",
+    statusUnreadable:
+      "Esta página no ha podido comprobar en qué punto está esta configuración. Vuelve a intentarlo.",
+    requestUnconfirmed:
+      "El servidor no ha confirmado si ha llevado a cabo esta petición. Recarga esta página para comprobarlo.",
+    scope: "Esta configuración ya ha empezado, así que sus datos no se pueden cambiar.",
+    scopeCarryOn: "Esta configuración ya ha empezado, así que sus datos no se pueden cambiar.",
+    carryOnFailed:
+      "Esta página no ha podido leer el siguiente paso de esta configuración. Vuelve a intentarlo.",
   },
 } as const;
 
@@ -274,9 +286,9 @@ export const initialOwnerCa: Record<keyof typeof initialOwnerStrings.en, string>
   boxMissing: "Aquesta pàgina no troba el servidor.",
   heading: "Primera configuració",
   recoverBackup: "Recupera una còpia de seguretat",
-  waiting: "S’està desant qui és el titular de la configuració…",
+  waiting: "S’està reservant aquesta configuració per a aquesta pàgina…",
   interrupted: "La primera configuració s’ha interromput",
-  missingDatabase: "Falta la base de dades de la configuració.",
+  missingDatabase: "Falta la base de dades d’aquesta configuració, així que no es pot continuar.",
   missingAsk:
     "El servidor no pot comprovar si la configuració va enviar res a l’AEAT o va registrar cap venda. Segons el registre:",
   reachedNotStarted: "L’activació no va començar",
@@ -297,11 +309,11 @@ export const initialOwnerCa: Record<keyof typeof initialOwnerStrings.en, string>
   stopConfirm: "Atura la configuració",
   stopped: "La configuració s’ha aturat i no s’ha esborrat res. Tria Torna a connectar.",
   stopNotAccepted:
-    "El servidor no ha permès aturar la configuració des d’aquesta pàgina. No s’ha fet cap canvi. Només es pot aturar des de la pàgina del servidor amb una connexió segura. Les opcions Torna a començar i Recupera una còpia de seguretat tampoc es poden fer servir des d’aquí.",
+    "El servidor no ha aturat la configuració perquè la petició no venia de la seva pàgina amb una connexió segura. No s’ha canviat res. Configura la connexió segura i torna-ho a provar.",
   stopUnanswered:
-    "El servidor no ha donat una resposta llegible a la sol·licitud d’aturar la configuració. No se sap si s’ha aturat.",
+    "No s’ha pogut llegir la resposta del servidor i no se sap si la configuració s’ha aturat. Prem «Torna a connectar» per comprovar-ho.",
   stopReadUnanswered:
-    "El servidor no ha donat una resposta llegible en consultar la configuració. No s’ha enviat cap sol·licitud per aturar-la.",
+    "No s’ha pogut llegir la resposta del servidor i aquesta pàgina no ha aturat la configuració. Prem «Torna a connectar» per tornar-ho a provar.",
   wipeReadUnanswered:
     "Aquesta pàgina no ha pogut llegir què s’esborraria. No s’ha enviat cap sol·licitud d’esborrament.",
   wipeUnanswered:
@@ -313,37 +325,50 @@ export const initialOwnerCa: Record<keyof typeof initialOwnerStrings.en, string>
     "L’opció Recupera una còpia de seguretat esborra primer les dades que vas introduir abans que s’aturés la configuració.",
   recoverThen: "Després podràs triar la còpia de seguretat.",
   retireRecover: "Esborra l’intent anterior i recupera una còpia de seguretat.",
-  heldChanged: "La configuració ha canviat des que aquesta pàgina la va llegir.",
+  heldChanged:
+    "No s’ha executat aquesta petició. Pot ser que la configuració hagi canviat des de l’última lectura. Prem «Torna a connectar» per veure en quin punt es troba.",
   keptFault:
-    "La base de dades de la configuració conté registres que Waitron no esborra mai. Una configuració incompleta no n’hauria de contenir. Hi ha un error a Waitron i no pots esborrar-la.",
+    "La base de dades d’aquesta configuració conté registres que no s’han d’esborrar mai i per això no es pot esborrar la configuració. Una configuració inacabada no n’hauria de tenir cap: és un error de Waitron.",
   wipeUnavailable:
-    "El servidor no pot confirmar que sigui segur esborrar la configuració, així que no ofereix aquesta opció.",
+    "El servidor no ha pogut confirmar que sigui segur esborrar aquesta configuració. No s’ha esborrat res. Prem «Torna a connectar» per tornar-ho a comprovar.",
   wipeMayHaveFiled:
-    "El servidor no pot demostrar que la configuració no va enviar res a l’AEAT i no et deixa esborrar-la.",
+    "Pot ser que aquesta configuració hagi enviat una factura a l’AEAT i per això no es pot esborrar. No s’ha canviat res.",
   wipeUnexpected:
-    "El servidor ha trobat fitxers o dades que no esperava i no et deixa esborrar la configuració.",
+    "El servidor conté fitxers o dades que aquesta configuració no hauria de tenir i per això no es pot esborrar. No s’ha canviat res.",
   wipeTooLarge:
-    "La configuració conté més dades de les que pot comprovar l’opció Torna a començar i no es pot esborrar.",
+    "Aquesta configuració conté més dades de les que el servidor pot comprovar i no es pot esborrar. No s’ha canviat res.",
   wipeUnreadable:
-    "El servidor no pot llegir alguns fitxers de la configuració i no et deixa esborrar-la.",
-  wipeFault: "Un error de Waitron impedeix esborrar la configuració.",
-  wipeInsecure: "Per esborrar la configuració, cal una connexió segura amb el servidor.",
+    "El servidor no ha pogut llegir alguns fitxers d’aquesta configuració. No s’ha esborrat res. Prem «Torna a connectar» per tornar-ho a comprovar.",
+  wipeFault: "Un error de Waitron impedeix esborrar aquesta configuració. No s’ha canviat res.",
+  wipeInsecure:
+    "Aquesta configuració només es pot esborrar amb una connexió segura. Configura la connexió segura i torna-ho a provar.",
   setupDatabaseUnreadable: "La configuració anterior no es va completar correctament.",
-  setupFinished: "La configuració ja s’ha completat i no es pot esborrar.",
+  setupFinished:
+    "Aquesta configuració ja ha acabat i no es pot esborrar. Prem «Torna a connectar» per continuar.",
   abandon: "Abandona aquest intent",
   replace: "Introdueix les noves dades de configuració",
   retired: "S’ha abandonat l’intent i se n’ha conservat l’historial.",
   complete: "La configuració s’ha completat. Torna a connectar amb el servidor.",
   reconnect: "Torna a connectar",
   secureConnection: "Configura la connexió segura",
-  statusUnreadable: "Aquesta pàgina no ha pogut comprovar l’estat de la configuració.",
-  requestUnconfirmed: "El servidor no ha confirmat el resultat de la sol·licitud de configuració.",
-  scope: "Les dades de la configuració s’han bloquejat.",
-  scopeCarryOn: "Les dades de la configuració s’han bloquejat.",
-  carryOnFailed: "La pàgina no ha pogut llegir el pas següent de la configuració.",
+  statusUnreadable:
+    "Aquesta pàgina no ha pogut comprovar en quin punt es troba la configuració. Torna-ho a provar.",
+  requestUnconfirmed:
+    "El servidor no ha confirmat si ha atès aquesta petició. Torna a carregar la pàgina per comprovar-ho.",
+  scope: "Aquesta configuració ja ha començat i no se’n poden canviar les dades.",
+  scopeCarryOn: "Aquesta configuració ja ha començat i no se’n poden canviar les dades.",
+  carryOnFailed:
+    "Aquesta pàgina no ha pogut llegir el pas següent de la configuració. Torna-ho a provar.",
 };
 
 export const initialOwnerValencia = {
+  keptFault:
+    "La base de dades d’esta configuració conté registres que no s’han d’esborrar mai i per això no es pot esborrar la configuració. Una configuració inacabada no n’hauria de tenir cap: és un error de Waitron.",
+  wipeMayHaveFiled:
+    "Pot ser que esta configuració haja enviat una factura a l’AEAT i per això no es pot esborrar. No s’ha canviat res.",
+  requestUnconfirmed:
+    "El servidor no ha confirmat si ha atès esta petició. Torna a carregar la pàgina per a comprovar-ho.",
+  missingDatabase: "Falta la base de dades d’esta configuració, així que no es pot continuar.",
   withoutBackup:
     "Només si no hi ha cap còpia de seguretat. El restaurant comença sense les seues dades.",
   settingsNeedKey:
@@ -375,7 +400,7 @@ export const initialOwnerValencia = {
   beMain: "Configura este com a servidor Waitron principal",
   continues: "Esta pàgina continuarà quan el servidor estiga a punt.",
   boxMissing: "Esta pàgina no troba el servidor.",
-  waiting: "S’està guardant qui és el titular de la configuració…",
+  waiting: "S’està reservant esta configuració per a esta pàgina…",
   reachedFiscalStarted: "L’activació va començar, però no consta que acabara",
   setupRecordDamaged:
     "El registre de la configuració està danyat. Waitron no pot saber si la configuració va arribar a l’AEAT. Si l’esborres, també se n’esborra la base de dades, inclosos els menús i les dades del personal. Tria Cancel·la per a deixar-ho tot com està.",
@@ -387,35 +412,40 @@ export const initialOwnerValencia = {
   stopConfirm: "Para la configuració",
   stopped: "La configuració s’ha parat i no s’ha esborrat res. Tria Torna a connectar.",
   stopNotAccepted:
-    "El servidor no ha permés parar la configuració des d’esta pàgina. No s’ha fet cap canvi. Només es pot parar des de la pàgina del servidor amb una connexió segura. Les opcions Torna a començar i Recupera una còpia de seguretat tampoc es poden fer servir des d’ací.",
+    "El servidor no ha parat la configuració perquè la petició no venia de la seua pàgina amb una connexió segura. No s’ha canviat res. Configura la connexió segura i torna-ho a provar.",
   stopUnanswered:
-    "El servidor no ha donat una resposta llegible a la sol·licitud de parar la configuració. No se sap si s’ha parat.",
+    "No s’ha pogut llegir la resposta del servidor i no se sap si la configuració s’ha parat. Prem «Torna a connectar» per a comprovar-ho.",
   stopReadUnanswered:
-    "El servidor no ha donat una resposta llegible en consultar la configuració. No s’ha enviat cap sol·licitud per a parar-la.",
+    "No s’ha pogut llegir la resposta del servidor i esta pàgina no ha parat la configuració. Prem «Torna a connectar» per a tornar-ho a provar.",
   wipeReadUnanswered:
     "Esta pàgina no ha pogut llegir què s’esborraria. No s’ha enviat cap sol·licitud d’esborrament.",
   heldLost:
     "L’opció Torna a començar esborra les dades que vas introduir abans que es parara la configuració.",
   recoverDeletes:
     "L’opció Recupera una còpia de seguretat esborra primer les dades que vas introduir abans que es parara la configuració.",
-  heldChanged: "La configuració ha canviat des que esta pàgina la va llegir.",
+  heldChanged:
+    "No s’ha executat esta petició. Pot ser que la configuració haja canviat des de l’última lectura. Prem «Torna a connectar» per a veure en quin punt es troba.",
   wipeUnavailable:
-    "El servidor no pot confirmar que siga segur esborrar la configuració, així que no oferix esta opció.",
+    "El servidor no ha pogut confirmar que siga segur esborrar esta configuració. No s’ha esborrat res. Prem «Torna a connectar» per a tornar-ho a comprovar.",
   wipeUnexpected:
-    "El servidor ha trobat fitxers o dades que no esperava i no et deixa esborrar la configuració.",
+    "El servidor conté fitxers o dades que esta configuració no hauria de tenir i per això no es pot esborrar. No s’ha canviat res.",
   wipeTooLarge:
-    "La configuració conté més dades de les que pot comprovar l’opció Torna a començar i no es pot esborrar.",
+    "Esta configuració conté més dades de les que el servidor pot comprovar i no es pot esborrar. No s’ha canviat res.",
   wipeUnreadable:
-    "El servidor no pot llegir alguns fitxers de la configuració i no et deixa esborrar-la.",
-  wipeFault: "Un error de Waitron impedix esborrar la configuració.",
-  wipeInsecure: "Per a esborrar la configuració, cal una connexió segura amb el servidor.",
-  setupFinished: "La configuració ja s’ha completat i no es pot esborrar.",
+    "El servidor no ha pogut llegir alguns fitxers d’esta configuració. No s’ha esborrat res. Prem «Torna a connectar» per a tornar-ho a comprovar.",
+  wipeFault: "Un error de Waitron impedix esborrar esta configuració. No s’ha canviat res.",
+  wipeInsecure:
+    "Esta configuració només es pot esborrar amb una connexió segura. Configura la connexió segura i torna-ho a provar.",
+  setupFinished:
+    "Esta configuració ja ha acabat i no es pot esborrar. Prem «Torna a connectar» per a continuar.",
   abandon: "Abandona este intent",
   replace: "Introduïx les noves dades de configuració",
-  statusUnreadable: "Esta pàgina no ha pogut comprovar l’estat de la configuració.",
-  scope: "Les dades de la configuració s’han bloquejat.",
-  scopeCarryOn: "Les dades de la configuració s’han bloquejat.",
-  carryOnFailed: "La pàgina no ha pogut llegir el pas següent de la configuració.",
+  statusUnreadable:
+    "Esta pàgina no ha pogut comprovar en quin punt es troba la configuració. Torna-ho a provar.",
+  scope: "Esta configuració ja ha començat i no se’n poden canviar les dades.",
+  scopeCarryOn: "Esta configuració ja ha començat i no se’n poden canviar les dades.",
+  carryOnFailed:
+    "Esta pàgina no ha pogut llegir el pas següent de la configuració. Torna-ho a provar.",
 } satisfies Partial<typeof initialOwnerCa>;
 
 const galicianOwnerWords: typeof initialOwnerCa = {
@@ -459,9 +489,9 @@ const galicianOwnerWords: typeof initialOwnerCa = {
   boxMissing: "Esta páxina non atopa o servidor.",
   heading: "Primeira configuración",
   recoverBackup: "Recupera unha copia de seguridade",
-  waiting: "Gardando quen é o titular da configuración…",
+  waiting: "Reservando esta configuración para esta páxina…",
   interrupted: "Interrompeuse a primeira configuración",
-  missingDatabase: "Falta a base de datos da configuración.",
+  missingDatabase: "Falta a base de datos desta configuración, polo que non se pode continuar.",
   missingAsk:
     "O servidor non pode comprobar se a configuración enviou algo á AEAT ou rexistrou algunha venda. Segundo o rexistro:",
   reachedNotStarted: "A activación non comezou",
@@ -482,11 +512,11 @@ const galicianOwnerWords: typeof initialOwnerCa = {
   stopConfirm: "Detén a configuración",
   stopped: "Detívose a configuración e non se borrou nada. Escolle Volve conectar.",
   stopNotAccepted:
-    "O servidor non permitiu deter a configuración desde esta páxina. Non se fixo ningún cambio. Só se pode deter desde a páxina do servidor cunha conexión segura. As opcións Comeza de novo e Recupera unha copia de seguridade tampouco están dispoñibles aquí.",
+    "O servidor non detivo a configuración porque a petición non viña da súa propia páxina cunha conexión segura. Non se cambiou nada. Configura a conexión segura e téntao de novo.",
   stopUnanswered:
-    "O servidor non deu unha resposta lexible á solicitude de deter a configuración. Non se sabe se se detivo.",
+    "Non se puido ler a resposta do servidor e non se sabe se a configuración se detivo. Preme «Volve conectar» para comprobalo.",
   stopReadUnanswered:
-    "O servidor non deu unha resposta lexible ao consultar a configuración. Non se enviou ningunha solicitude para detela.",
+    "Non se puido ler a resposta do servidor, polo que esta páxina non detivo a configuración. Preme «Volve conectar» para tentalo de novo.",
   wipeReadUnanswered:
     "Esta páxina non puido ler que se borraría. Non se enviou ningunha solicitude de borrado.",
   wipeUnanswered: "O servidor non confirmou o borrado. Non se sabe se se borrou a configuración.",
@@ -497,34 +527,39 @@ const galicianOwnerWords: typeof initialOwnerCa = {
     "A opción Recupera unha copia de seguridade borra primeiro os datos que introduciches antes de que se detivese a configuración.",
   recoverThen: "Despois poderás escoller a copia de seguridade.",
   retireRecover: "Borra o intento anterior e recupera unha copia de seguridade.",
-  heldChanged: "A configuración cambiou desde que esta páxina a leu.",
+  heldChanged:
+    "Non se levou a cabo esta petición. Pode que a configuración cambiase desde a última vez que esta páxina a leu. Preme «Volve conectar» para ver en que punto está.",
   keptFault:
-    "A base de datos da configuración contén rexistros que Waitron nunca borra. Unha configuración incompleta non debería telos. Hai un erro en Waitron e non podes borrala.",
+    "A base de datos desta configuración contén rexistros que nunca se deben borrar, polo que non se pode borrar a configuración. Unha configuración sen rematar non debería ter ningún: é un fallo de Waitron.",
   wipeUnavailable:
-    "O servidor non pode confirmar que sexa seguro borrar a configuración e non ofrece esa opción.",
+    "O servidor non puido confirmar que sexa seguro borrar esta configuración. Non se borrou nada. Preme «Volve conectar» para comprobalo de novo.",
   wipeMayHaveFiled:
-    "O servidor non pode demostrar que a configuración non enviou nada á AEAT e non che permite borrala.",
+    "Pode que esta configuración enviase unha factura á AEAT, polo que non se pode borrar. Non se cambiou nada.",
   wipeUnexpected:
-    "O servidor atopou ficheiros ou datos que non agardaba e non che permite borrar a configuración.",
+    "O servidor ten ficheiros ou datos que esta configuración non debería ter, polo que non se pode borrar. Non se cambiou nada.",
   wipeTooLarge:
-    "A configuración contén máis datos dos que pode comprobar a opción Comeza de novo e non se pode borrar.",
+    "Esta configuración ten máis datos dos que o servidor pode comprobar, polo que non se pode borrar. Non se cambiou nada.",
   wipeUnreadable:
-    "O servidor non pode ler algúns ficheiros da configuración e non che permite borrala.",
-  wipeFault: "Un erro de Waitron impide borrar a configuración.",
-  wipeInsecure: "Para borrar a configuración cómpre unha conexión segura co servidor.",
+    "O servidor non puido ler algúns ficheiros desta configuración. Non se borrou nada. Preme «Volve conectar» para comprobalo de novo.",
+  wipeFault: "Un fallo de Waitron impide borrar esta configuración. Non se cambiou nada.",
+  wipeInsecure:
+    "Esta configuración só se pode borrar cunha conexión segura. Configura a conexión segura e téntao de novo.",
   setupDatabaseUnreadable: "A configuración anterior non se completou correctamente.",
-  setupFinished: "A configuración xa se completou e non se pode borrar.",
+  setupFinished:
+    "Esta configuración xa rematou e non se pode borrar. Preme «Volve conectar» para continuar.",
   abandon: "Abandona este intento",
   replace: "Introduce os novos datos de configuración",
   retired: "Abandonouse o intento e conservouse o historial.",
   complete: "Completouse a configuración. Volve conectar co servidor.",
   reconnect: "Volve conectar",
   secureConnection: "Configura a conexión segura",
-  statusUnreadable: "Esta páxina non puido comprobar o estado da configuración.",
-  requestUnconfirmed: "O servidor non confirmou o resultado da solicitude de configuración.",
-  scope: "Bloqueáronse os datos da configuración.",
-  scopeCarryOn: "Bloqueáronse os datos da configuración.",
-  carryOnFailed: "A páxina non puido ler o seguinte paso da configuración.",
+  statusUnreadable:
+    "Esta páxina non puido comprobar en que punto está a configuración. Téntao de novo.",
+  requestUnconfirmed:
+    "O servidor non confirmou se levou a cabo esta petición. Carga de novo a páxina para comprobalo.",
+  scope: "Esta configuración xa comezou e non se poden cambiar os seus datos.",
+  scopeCarryOn: "Esta configuración xa comezou e non se poden cambiar os seus datos.",
+  carryOnFailed: "Esta páxina non puido ler o seguinte paso da configuración. Téntao de novo.",
 };
 
 const valencianOwnerWords = { ...initialOwnerCa, ...initialOwnerValencia };
@@ -580,9 +615,9 @@ const basqueOwnerWords: typeof initialOwnerCa = {
   boxMissing: "Orri honek ezin du Waitron zerbitzaria aurkitu.",
   heading: "Hasierako konfigurazioa",
   recoverBackup: "Leheneratu segurtasun-kopiatik",
-  waiting: "Konfigurazioaren ardura nork duen gordetzen…",
+  waiting: "Konfigurazio hau orri honetarako gordetzen…",
   interrupted: "Hasierako konfigurazioa eten egin da",
-  missingDatabase: "Konfigurazioaren datu-basea falta da.",
+  missingDatabase: "Konfigurazio honen datu-basea falta da eta ezin da aurrera egin.",
   missingAsk:
     "Waitron zerbitzari honek ezin du egiaztatu konfigurazio honetan AEATri ezer bidali edo salmentarik egin den. Erregistroaren arabera:",
   reachedNotStarted: "aktibazioa ez da hasi",
@@ -603,11 +638,11 @@ const basqueOwnerWords: typeof initialOwnerCa = {
   stopConfirm: "Gelditu konfigurazio hau",
   stopped: "Konfigurazioa gelditu da eta ez da ezer ezabatu. Konektatu berriro.",
   stopNotAccepted:
-    "Waitron zerbitzariak ez du onartu orri honetatik konfigurazioa gelditzea. Ez da ezer aldatu. Bere orritik eta konexio seguru baten bidez soilik onartzen du gelditzea. Horregatik, orri honetatik «Hasi berriro» eta «Leheneratu segurtasun-kopiatik» aukerak ere ukatzen ditu.",
+    "Zerbitzariak ez du konfigurazioa gelditu, eskaera ez delako zerbitzariaren orritik konexio seguru baten bidez iritsi. Ez da ezer aldatu. Konfiguratu konexio segurua eta saiatu berriro.",
   stopUnanswered:
-    "Waitron zerbitzariak ez dio erantzun irakurgarririk eman gelditzeko eskaerari. Ez dago argi konfigurazioa gelditu den.",
+    "Ezin izan da zerbitzariaren erantzuna irakurri eta ez dakigu konfigurazioa gelditu den. Sakatu «Konektatu berriro» egiaztatzeko.",
   stopReadUnanswered:
-    "Orri honek konfigurazioa egiaztatu duenean, Waitron zerbitzariak ez du erantzun irakurgarririk eman. Ez da gelditzeko eskaerarik bidali.",
+    "Ezin izan da zerbitzariaren erantzuna irakurri eta orri honek ez du konfigurazioa gelditu. Sakatu «Konektatu berriro» berriz saiatzeko.",
   wipeReadUnanswered:
     "Orri honek ezin izan du irakurri zer ezabatuko litzatekeen. Ez da ezabatzeko eskaerarik bidali.",
   wipeUnanswered:
@@ -619,32 +654,38 @@ const basqueOwnerWords: typeof initialOwnerCa = {
     "«Leheneratu segurtasun-kopiatik» aukerak erdibidean etendako konfigurazioan sartutako datuak ezabatuko ditu lehenik.",
   recoverThen: "Ondoren, aukeratu segurtasun-kopia.",
   retireRecover: "Ezabatu aurreko saiakera eta leheneratu segurtasun-kopiatik.",
-  heldChanged: "Konfigurazioa aldatu egin da orri honek irakurri duenetik.",
+  heldChanged:
+    "Ez da eskaera bete. Baliteke konfigurazioa aldatu izana orri honek azken aldiz irakurri zuenetik. Sakatu «Konektatu berriro» zein urratsetan dagoen ikusteko.",
   keptFault:
-    "Konfigurazioaren datu-basean Waitronek inoiz ezabatzen ez dituen erregistroak daude. Amaitu gabeko konfigurazio batean ez luke halakorik egon behar. Waitronen akatsa da. Ezin da konfigurazio hau ezabatu.",
+    "Konfigurazio honen datu-baseak inoiz ezabatu behar ez diren erregistroak ditu eta ezin da konfigurazioa ezabatu. Amaitu gabeko konfigurazio batek ez luke halakorik izan behar: Waitronen errorea da.",
   wipeUnavailable:
-    "Waitron zerbitzariak ezin du ziurtatu konfigurazio hau ezabatzea segurua denik. Ezin da ezabatu.",
+    "Zerbitzariak ezin izan du baieztatu konfigurazio hau ezabatzea segurua denik. Ez da ezer ezabatu. Sakatu «Konektatu berriro» berriz egiaztatzeko.",
   wipeMayHaveFiled:
-    "Waitron zerbitzariak ezin du frogatu konfigurazio honek AEATri ezer bidali ez duenik. Ezin da ezabatu.",
+    "Baliteke konfigurazio honek AEATi faktura bat bidali izana. Horregatik, ezin da konfigurazioa ezabatu. Ez da ezer aldatu.",
   wipeUnexpected:
-    "Waitron zerbitzariak ustekabeko fitxategiak edo datuak aurkitu ditu. Ezin da konfigurazio hau ezabatu.",
+    "Zerbitzariak konfigurazio honek izan behar ez lituzkeen fitxategiak edo datuak ditu. Horregatik, ezin da konfigurazioa ezabatu. Ez da ezer aldatu.",
   wipeTooLarge:
-    "Konfigurazio honek «Hasi berriro» aukerak egiazta ditzakeen baino datu gehiago ditu. Ezin da ezabatu.",
+    "Konfigurazio honek zerbitzariak egiazta ditzakeen baino datu gehiago ditu eta ezin da ezabatu. Ez da ezer aldatu.",
   wipeUnreadable:
-    "Waitron zerbitzariak ezin ditu konfigurazio honetako fitxategi batzuk irakurri. Ezin da konfigurazioa ezabatu.",
-  wipeFault: "Waitronen akats baten ondorioz ezin da konfigurazio hau ezabatu.",
-  wipeInsecure: "Konfigurazio hau ezabatzeko Waitron zerbitzariaren konexio segurua behar da.",
+    "Zerbitzariak ezin izan ditu konfigurazio honetako fitxategi batzuk irakurri. Ez da ezer ezabatu. Sakatu «Konektatu berriro» berriz egiaztatzeko.",
+  wipeFault: "Waitronen errore baten ondorioz ezin da konfigurazio hau ezabatu. Ez da ezer aldatu.",
+  wipeInsecure:
+    "Konfigurazio hau konexio seguru baten bidez soilik ezaba daiteke. Konfiguratu konexio segurua eta saiatu berriro.",
   setupDatabaseUnreadable: "Aurreko konfigurazioak huts egin du.",
-  setupFinished: "Konfigurazio hau amaitu da eta ezin da ezabatu.",
+  setupFinished:
+    "Konfigurazio hau amaitu da dagoeneko eta ezin da ezabatu. Sakatu «Konektatu berriro» jarraitzeko.",
   abandon: "Utzi saiakera hau",
   replace: "Sartu konfigurazio-datu berriak",
   retired: "Saiakera bertan behera utzi da. Historia gorde da.",
   complete: "Konfigurazioa amaitu da. Konektatu berriro Waitron zerbitzarira.",
   reconnect: "Konektatu berriro",
   secureConnection: "Konfiguratu konexio segurua",
-  statusUnreadable: "Orri honek ezin izan du konfigurazioaren egoera egiaztatu.",
-  requestUnconfirmed: "Waitron zerbitzariak ez du konfigurazio-eskaeraren emaitza berretsi.",
-  scope: "Konfigurazio-datuak ezin dira aldatu.",
-  scopeCarryOn: "Konfigurazio-datuak ezin dira aldatu.",
-  carryOnFailed: "Orri honek ezin izan du konfigurazioaren hurrengo urratsa irakurri.",
+  statusUnreadable:
+    "Orri honek ezin izan du egiaztatu konfigurazioa zein urratsetan dagoen. Saiatu berriro.",
+  requestUnconfirmed:
+    "Zerbitzariak ez du baieztatu eskaera bete duen ala ez. Kargatu berriro orri hau egiaztatzeko.",
+  scope: "Konfigurazio hau hasi da dagoeneko eta ezin dira datuak aldatu.",
+  scopeCarryOn: "Konfigurazio hau hasi da dagoeneko eta ezin dira datuak aldatu.",
+  carryOnFailed:
+    "Orri honek ezin izan du konfigurazioaren hurrengo urratsa irakurri. Saiatu berriro.",
 };

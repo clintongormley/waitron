@@ -919,15 +919,19 @@ describe("setup-connect-screen: the words of every refusal of Join", () => {
     ],
     [
       { code: "setup.owner_required" },
-      "This box did not accept this request from this page, so nothing changed. Reload starts setup again from its first screen; what you typed on this page is not kept.",
+      "This box refused this request, because it didn't come from the box's own page over a secure connection. Open this box's own address, starting with https://, then try again.",
       JOIN_ONLY,
     ],
     [
       { code: "setup.already_provisioning" },
-      "Setup is already in progress on this box.",
+      "This box is busy with another setup step, so this request wasn't carried out. Wait for that step to finish, then reload this page.",
       JOIN_ONLY,
     ],
-    [{ code: "setup.not_ready" }, "The box isn't ready yet.", JOIN_ONLY],
+    [
+      { code: "setup.not_ready" },
+      "This box isn't ready for this step yet. Wait a minute, then try again.",
+      JOIN_ONLY,
+    ],
     [{ code: "setup.adopt_incomplete" }, "An earlier join of this box stopped partway.", JOIN_ONLY],
     [{ code: "server.internal" }, "Request unsuccessful, please try again.", JOIN_ONLY],
   ])("%o", async (refusal, words, drawn) => {

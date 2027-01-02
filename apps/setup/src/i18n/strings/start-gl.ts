@@ -3,15 +3,18 @@ import type { startEn } from "./start.js";
 export const startGl: Record<keyof typeof startEn, string> = {
   "admin.password.held_hint": "Déixao en branco para conservar o teu contrasinal.",
   "admin.pin.held_hint": "Déixao en branco para conservar o teu PIN.",
-  "admin.cloud_expired": "O servidor xa non conserva as túas credenciais de administrador.",
+  "admin.cloud_expired":
+    "Este servidor xa non ten os datos de administración que introduciches. Volve introducilos.",
   "cloud_sign_in.heading": "Conecta con Waitron Cloud",
   "cloud_sign_in.copy":
     "Inicia sesión ou crea unha conta para conectar este servidor cando gardes o local.",
   "cloud_sign_in.box": "Servidor",
   "cloud_sign_in.sign_in": "Inicia sesión en Waitron Cloud",
   "cloud_sign_in.skip": "Omite",
-  "cloud_sign_in.error": "Non se completou o inicio de sesión en Cloud.",
-  "cloud_sign_in.expired": "O inicio de sesión en Waitron Cloud caducou.",
+  "cloud_sign_in.error":
+    "Non se completou o inicio de sesión en Waitron Cloud. Preme «Inicia sesión en Waitron Cloud» para volver tentalo ou «Omite» para continuar sen iniciar sesión.",
+  "cloud_sign_in.expired":
+    "A túa sesión en Waitron Cloud caducou. Preme «Inicia sesión en Waitron Cloud» para volver entrar.",
   "emergency.heading": "Inicia o local na nube",
   "emergency.authenticator":
     "Necesitas unha aplicación de autenticación configurada en Waitron antes de que fallase o servidor. Non podes configurala aquí.",

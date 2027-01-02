@@ -264,11 +264,11 @@ describe("setup-done-screen", () => {
       replacementEmail: "admin@example.test",
     });
     await vi.waitFor(() =>
-      expect(q(el, "[data-test=status]")?.textContent).toContain("cannot take sales"),
+      expect(q(el, "[data-test=status]")?.textContent).toContain("can't take sales yet"),
     );
     expect(q(el, "[data-test=link-server]")).toBeNull();
     const words = () => q(el, "[data-test=status]")!.textContent!;
-    expect.soft(words()).toContain("Keep this page open.");
+    expect.soft(words()).toContain("Keep this page open: it checks again automatically.");
     expect.soft(words()).not.toContain("Dashboard");
     const clock = vi.spyOn(performance, "now").mockReturnValue(performance.now() + 600_000);
     try {

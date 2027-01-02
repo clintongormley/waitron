@@ -88,9 +88,15 @@ it("resumes a Demo in the same tab", async () => {
 });
 
 it.each([
-  ["expired", "Your Waitron Cloud sign-in has expired."],
+  [
+    "expired",
+    "Your Waitron Cloud sign-in has expired. Press Sign in to Waitron Cloud to sign in again.",
+  ],
   ["cancelled", undefined],
-  ["retry", "Cloud sign-in didn’t finish."],
+  [
+    "retry",
+    "Signing in to Waitron Cloud didn't finish. Press Sign in to Waitron Cloud to try again, or Skip to continue without it.",
+  ],
 ])("says how an unfinished Cloud sign-in came back (%s)", async (outcome, sentence) => {
   sessionStorage.setItem("waitron-setup-cloud-tab", tab);
   sessionStorage.setItem(
@@ -120,7 +126,11 @@ it.each([
   expect(alert()).toBe(sentence);
   expect(form()!.querySelector("[data-test=box-name]")?.textContent).toBe("Box box-cfac");
   await userEvent.click(form()!.querySelector("[data-test=sign-in]")!);
-  await expect.poll(alert).toBe("Cloud sign-in didn’t finish.");
+  await expect
+    .poll(alert)
+    .toBe(
+      "Signing in to Waitron Cloud didn't finish. Press Sign in to Waitron Cloud to try again, or Skip to continue without it.",
+    );
 });
 
 it("offers Prepare with a Cloud address, and Demo only with its switch", async () => {
@@ -210,7 +220,9 @@ it("starts Demo sign-in on the same tab after leaving Prepare and shows Cloud's 
   await userEvent.click(form.querySelector('[data-test="sign-in"]')!);
   await expect
     .poll(() => form.querySelector('[role="alert"]')?.textContent)
-    .toBe("Cloud sign-in didn’t finish.");
+    .toBe(
+      "Signing in to Waitron Cloud didn't finish. Press Sign in to Waitron Cloud to try again, or Skip to continue without it.",
+    );
   expect(requests.find(({ path }) => path === startRoute)?.body).toMatchObject({
     tab,
     setupIntent: "demo",
@@ -306,7 +318,7 @@ it.each(["missing", "partial"])(
     if (draft === "missing") {
       await expect
         .poll(() => street.shadowRoot!.querySelector('[role="status"]')?.textContent)
-        .toBe("Could not fill that address.");
+        .toBe("This address couldn't be filled in automatically. Type it yourself.");
       expect(street.value).toBe("Calle Mayor");
       expect(postal.value).toBe("28001");
     } else {
@@ -460,7 +472,11 @@ it("shows a pending Cloud email check and retries a failed answer independently 
   );
   expect(mayContinue()).toBe(false);
   complete(Response.json({}));
-  await expect.poll(status).toBe("The box could not check Cloud email.");
+  await expect
+    .poll(status)
+    .toBe(
+      "This box couldn't check whether Waitron Cloud can send your emails. Try again, or set up your mail server below.",
+    );
   next = Promise.resolve(Response.json({ status: "available" }));
   root.querySelector<HTMLElement>("[data-first-read-retry]")!.focus();
   await userEvent.keyboard("{Enter}");
@@ -477,7 +493,11 @@ it.each([
   const { screen, status, button } = await openCloudEmailStep(() =>
     Response.json({ error: { code, params: {} } }, { status: statusCode }),
   );
-  await expect.poll(status).toBe("Your Cloud sign-in is no longer available here.");
+  await expect
+    .poll(status)
+    .toBe(
+      "This page no longer has your Waitron Cloud sign-in. Sign in again to check whether Waitron Cloud can send your emails.",
+    );
   await userEvent.click(button("sign-in-cloud-staff-email"));
   await expect.poll(() => screen("cloud-sign-in")).not.toBeNull();
 });
@@ -491,11 +511,13 @@ it.each([
   {
     signedIn: true,
     signInAvailable: false,
-    message: /^Cloud sign-in is unavailable on this box\.$/,
+    message:
+      /^This box can't sign in to Waitron Cloud, so Waitron Cloud can't send your emails\. Set up your mail server below\.$/,
   },
   {
     configurationImport: true,
-    message: /^Cloud email is unavailable when you import a configuration\.$/,
+    message:
+      /^Waitron Cloud can't send your emails when you import a configuration export\. Set up your mail server below\.$/,
   },
 ])(
   "explains a missing Cloud check before the mail-server fields",
@@ -519,7 +541,7 @@ it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"])(
     await expect.poll(status).toBe(words);
     if (locale === "en-GB")
       expect(words).toBe(
-        "Cloud sign-in for the box at https://box.example.test cannot be used at this address.",
+        "You can only sign in to Waitron Cloud when this box is open at https://box.example.test. Open this page there, or set up your mail server below.",
       );
     else expect(words).not.toContain("cannot be used");
     const link = screen("email")!.shadowRoot!.querySelector(
@@ -537,7 +559,11 @@ it("returns to Cloud sign-in after replacing expired administrator details", asy
     () => Response.json({ status: "expired" }),
     { requireAdmin: true },
   );
-  await expect.poll(status).toBe("Your Cloud sign-in is no longer available here.");
+  await expect
+    .poll(status)
+    .toBe(
+      "This page no longer has your Waitron Cloud sign-in. Sign in again to check whether Waitron Cloud can send your emails.",
+    );
   await userEvent.click(button("sign-in-cloud-staff-email"));
   await expect.poll(() => screen("cloud-sign-in")).not.toBeNull();
   await userEvent.click(button("sign-in", "cloud-sign-in"));
@@ -560,7 +586,9 @@ it("explains a definite Cloud email refusal and leaves the mail-server fields av
   const { mayContinue, status, screen } = await openCloudEmailStep(() =>
     Response.json({ status: "unavailable" }),
   );
-  await expect.poll(status).toBe("Cloud email is unavailable for this setup.");
+  await expect
+    .poll(status)
+    .toBe("Waitron Cloud can't send your emails for this setup. Set up your mail server below.");
   expect(mayContinue()).toBe(false);
   expect(screen("email")!.shadowRoot!.querySelector("[data-test=server]")).not.toBeNull();
 });
@@ -693,7 +721,7 @@ it("opens Admin before Cloud sign-in in Prepare and keeps the administrator afte
   expect(field("password").required).toBe(true);
   expect(field("pin").required).toBe(true);
   expect(screen("admin")!.shadowRoot!.querySelector("wt-form-actions")?.error).toContain(
-    "El servidor ya no conserva tus credenciales de administrador.",
+    "Este servidor ya no tiene los datos de administrador que introdujiste. Vuelve a introducirlos.",
   );
   for (const name of ["password", "pin"] as const)
     field(name).dispatchEvent(
@@ -1170,7 +1198,9 @@ it("keeps asking for another account after a failed press, until the box no long
   const step = () => screen("cloud-sign-in")?.shadowRoot;
   await expect
     .poll(() => step()?.querySelector("[role=alert]")?.textContent)
-    .toBe("Cloud sign-in didn’t finish.");
+    .toBe(
+      "Signing in to Waitron Cloud didn't finish. Press Sign in to Waitron Cloud to try again, or Skip to continue without it.",
+    );
   for (const presses of [2, 3]) {
     await userEvent.click(step()!.querySelector("[data-test=sign-in]")!);
     await expect.poll(() => starts().length).toBe(presses);

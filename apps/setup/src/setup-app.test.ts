@@ -275,24 +275,24 @@ async function screenText(el: SetupApp, screen: Screen, sel: string): Promise<st
 /** The words for a setup request refused while the server holds a first setup this page does not. */
 const FIRST_SETUP_HELD = {
   provision: [
-    "This box holds an unfinished first setup, so it sets nothing else up while that setup is there.",
+    "This box has an unfinished first setup, so nothing else can be set up on it yet. Reload this page to see your choices for the unfinished setup.",
     setupEs["shell.provisioning.first_setup_held"],
   ],
   restore: [
-    "This box holds an unfinished first setup, so it restores no copy while that setup is there.",
+    "This box has an unfinished first setup, so this backup wasn't restored. Reload this page to see your choices for the unfinished setup.",
     setupEs["shell.restore.first_setup_held"],
   ],
   reset: [
-    "This box holds an unfinished first setup, so it resets nothing while that setup is there.",
+    "This box has an unfinished first setup, so it wasn't reset. Reload this page to see your choices for the unfinished setup.",
     setupEs["shell.reset.first_setup_held"],
   ],
 } as const;
 const SETUP_NOT_ACCEPTED = [
-  "This box did not accept this request from this page, so nothing changed. Reload starts setup again from its first screen; what you typed on this page is not kept.",
+  "This box refused this request, because it didn't come from the box's own page over a secure connection. Open this box's own address, starting with https://, then try again.",
   setupEs["shell.setup_not_accepted"],
 ] as const;
 const SETUP_CONFLICT = [
-  "Another setup on this box is in the way, so the box did not do this.",
+  "This request wasn't carried out. This setup may have changed after this page last read it. Reload this page to see how far this setup has got.",
   setupEs["shell.setup_conflict"],
 ] as const;
 type HeldCode = "setup.owner_required" | "setup.attempt_uncertain" | "setup.attempt_conflict";
@@ -588,7 +588,9 @@ describe("setup-app", () => {
     await flush(el);
     const host = await screenHost(el, "connection");
     const body = host.shadowRoot!.textContent! + actionRefusal(host)!.textContent!;
-    expect(actionRefusal(host)?.textContent).toBe("Setup is unavailable at this address.");
+    expect(actionRefusal(host)?.textContent).toBe(
+      "Setup isn't available at this address. This box may already be set up, or this address may belong to another site. Check the address, then reload this page.",
+    );
     expect(body).not.toContain("Can't reach the box.");
     expect(body).not.toContain("power");
     expect(host.shadowRoot!.querySelector("[data-test=continue]")).toBeNull();
@@ -607,7 +609,9 @@ describe("setup-app", () => {
     expect(host.shadowRoot!.querySelector("[data-first-read-failed]")?.textContent).toContain(
       "Can't reach the box.",
     );
-    expect(body).not.toContain("Setup is unavailable at this address.");
+    expect(body).not.toContain(
+      "Setup isn't available at this address. This box may already be set up, or this address may belong to another site. Check the address, then reload this page.",
+    );
     expect(host.shadowRoot!.querySelector("[data-test=continue]")).not.toBeNull();
   });
 
@@ -625,7 +629,9 @@ describe("setup-app", () => {
     );
     await flush(el);
     const host = await screenHost(el, "connection");
-    expect(actionRefusal(host)!.textContent).toContain("Setup is unavailable at this address.");
+    expect(actionRefusal(host)!.textContent).toContain(
+      "Setup isn't available at this address. This box may already be set up, or this address may belong to another site. Check the address, then reload this page.",
+    );
     expect(host.shadowRoot!.querySelector("[data-test=continue]")).toBeNull();
 
     // A check that has not answered yet: the previous outcome no longer applies, and the new one is
@@ -635,7 +641,9 @@ describe("setup-app", () => {
     await flush(el);
 
     const during = await screenHost(el, "connection");
-    expect(during.shadowRoot!.textContent).not.toContain("Setup is unavailable at this address.");
+    expect(during.shadowRoot!.textContent).not.toContain(
+      "Setup isn't available at this address. This box may already be set up, or this address may belong to another site. Check the address, then reload this page.",
+    );
     expect(actionRefusal(during)).toBeNull();
     expect(during.shadowRoot!.querySelector("[data-test=continue]")).not.toBeNull();
   });
@@ -650,8 +658,10 @@ describe("setup-app", () => {
     await flush(el);
     const host = await screenHost(el, "connection");
     const body = host.shadowRoot!.textContent!;
-    expect(body).not.toContain("Setup is unavailable at this address.");
-    expect(body).toContain("This page could not check the setup status.");
+    expect(body).not.toContain(
+      "Setup isn't available at this address. This box may already be set up, or this address may belong to another site. Check the address, then reload this page.",
+    );
+    expect(body).toContain("This page couldn't check how far this setup has got. Try again.");
     expect(body).not.toContain("Can't reach the box.");
   });
 
@@ -1734,7 +1744,7 @@ describe("setup-app", () => {
     expect(el.shadowRoot!.querySelector("[data-test=screen-provisioning]")).toBeNull();
     const connection = await screenHost(el, "connection");
     expect(actionRefusal(connection)?.textContent).toBe(
-      "Setup needs a secure connection to show your master key.",
+      "This page isn't using a secure connection, so the box can't show your master key here. Set up the secure connection, then try again.",
     );
     expect(connection.shadowRoot!.querySelector("[data-test=trust-help]")).not.toBeNull();
   });
@@ -1886,7 +1896,7 @@ describe("setup-app", () => {
       await flush(el);
       expect(el.shadowRoot!.querySelector("[data-test=screen-review]")).not.toBeNull();
       expect(actionRefusal(await screenHost(el, "review"))?.textContent).toBe(
-        "The box rejected the details.",
+        "This box didn't accept these details. Check them and try again.",
       );
     },
   );
@@ -1939,7 +1949,7 @@ describe("setup-app", () => {
     await flush(el);
     expect(el.shadowRoot!.querySelector("[data-test=screen-review]")).not.toBeNull();
     expect(actionRefusal(await screenHost(el, "review"))?.textContent).toBe(
-      "The box rejected the details (field: mode).",
+      "This box didn't accept one of these details (mode). Correct it with Edit, then press Provision this box again.",
     );
   });
 
@@ -1967,7 +1977,7 @@ describe("setup-app", () => {
     await flush(el);
     expect(el.shadowRoot!.querySelector("[data-test=screen-review]")).not.toBeNull();
     expect(actionRefusal(await screenHost(el, "review"))?.textContent).toBe(
-      "The box rejected the details.",
+      "This box didn't accept these details. Check them and try again.",
     );
   });
 
@@ -1979,7 +1989,7 @@ describe("setup-app", () => {
     await flush(el);
     expect(el.shadowRoot!.querySelector("[data-test=screen-review]")).not.toBeNull();
     expect(actionRefusal(await screenHost(el, "review"))?.textContent).toBe(
-      "The admin email address is invalid.",
+      "This box didn't accept the operator's email address. Correct it with Edit, then press Provision this box again.",
     );
     const reason = actionRefusal(await screenHost(el, "review"))!;
     expect(reason.getBoundingClientRect().bottom).toBeLessThanOrEqual(innerHeight);
@@ -2001,7 +2011,9 @@ describe("setup-app", () => {
     const el = await mountSetupApp(stubApi({ provision }));
     provisionRequest(el);
     await flush(el);
-    expect(await screenText(el, "provisioning", "[data-error]")).toContain("already in progress");
+    expect(await screenText(el, "provisioning", "[data-error]")).toContain(
+      "busy with another setup step",
+    );
     const host = await screenHost(el, "provisioning");
     expect(host.shadowRoot!.querySelector("[data-test=retry]")).toBeNull();
     expect(host.shadowRoot!.querySelector("[data-test=reload]")?.textContent).toContain("Reload");
@@ -2023,7 +2035,7 @@ describe("setup-app", () => {
     const el = await mountSetupApp(stubApi({ provision }));
     provisionRequest(el);
     await flush(el);
-    expect(await screenText(el, "provisioning", "[data-error]")).toContain("saved setup");
+    expect(await screenText(el, "provisioning", "[data-error]")).toContain("setup it has saved");
     const host = await screenHost(el, "provisioning");
     expect(host.shadowRoot!.querySelector("[data-test=retry]")).toBeNull();
     expect(host.shadowRoot!.querySelector("[data-test=reload]")).not.toBeNull();
@@ -2047,7 +2059,7 @@ describe("setup-app", () => {
       [
         [
           "en-GB",
-          "This box is stamped for production, so it does not offer Demo or Prepare your restaurant.",
+          "This box is set up for real sales, so Demo and Prepare your restaurant aren't available. Reload this page, then choose another option.",
           "Reload",
         ],
         ["es-ES", setupEs["shell.provision.throwaway_refused"], "Recargar"],
@@ -2086,7 +2098,11 @@ describe("setup-app", () => {
   );
 
   it.each([
-    ["en-GB", "Demo is unavailable on this box.", "Reload"],
+    [
+      "en-GB",
+      "Demo isn't available on a box installed from the Waitron USB drive. Reload this page, then choose another option.",
+      "Reload",
+    ],
     ["es-ES", setupEs["shell.provision.usb_demo_refused"], "Recargar"],
   ] as const)(
     "USB Demo refusal says Demo is unavailable and offers Reload (%s)",
@@ -2158,7 +2174,7 @@ describe("setup-app", () => {
       async () => {
         throw new TypeError("network");
       },
-      "Setup could not get a reply from the box.",
+      "The box didn't reply, so this page can't tell whether this step finished. Check that the box is switched on and connected to the network, then try again.",
     ],
     [
       "an unreadable reply",
@@ -2579,7 +2595,7 @@ describe("setup-app", () => {
     [
       "a dropped connection",
       vi.fn().mockRejectedValue(new TypeError("network")),
-      "Setup could not get a reply from the box.",
+      "The box didn't reply, so this page can't tell whether this step finished. Check that the box is switched on and connected to the network, then try again.",
     ],
     [
       "a reply whose body is not JSON",
@@ -2615,7 +2631,9 @@ describe("setup-app", () => {
     const el = await mountSetupApp(stubApi({ finishJoin: adopt }));
     await finishJoining(el);
     await flush(el);
-    expect(await screenText(el, "provisioning", "[data-error]")).toContain("already in progress");
+    expect(await screenText(el, "provisioning", "[data-error]")).toContain(
+      "busy with another setup step",
+    );
     const host = await screenHost(el, "provisioning");
     expect(host.shadowRoot!.querySelector("[data-test=retry]")).toBeNull();
     expect(host.shadowRoot!.querySelector("[data-test=reload]")?.textContent).toContain("Reload");
@@ -2650,7 +2668,7 @@ describe("setup-app", () => {
     await finishJoining(el);
     await flush(el);
     expect(el.shadowRoot!.querySelector("[data-test=screen-connect]")).toBeNull();
-    expect(await screenText(el, "provisioning", "[data-error]")).toContain("saved setup");
+    expect(await screenText(el, "provisioning", "[data-error]")).toContain("setup it has saved");
     const host = await screenHost(el, "provisioning");
     expect(host.shadowRoot!.querySelector("[data-test=retry]")).toBeNull();
     expect(host.shadowRoot!.querySelector("[data-test=reset]")).toBeNull();
@@ -2702,12 +2720,16 @@ describe("setup-app", () => {
 
     async function expectAdoptIncomplete(el: SetupApp): Promise<void> {
       await expectAdoptIncompleteWithReset(el);
-      expect(await screenText(el, "provisioning", "[data-error]")).not.toContain("saved setup");
+      expect(await screenText(el, "provisioning", "[data-error]")).not.toContain(
+        "setup it has saved",
+      );
     }
 
     async function expectConflictMessageOrConnectForm(el: SetupApp, code: string): Promise<void> {
       if (code === "setup.operation_conflict") {
-        expect(await screenText(el, "provisioning", "[data-error]")).toContain("saved setup");
+        expect(await screenText(el, "provisioning", "[data-error]")).toContain(
+          "setup it has saved",
+        );
         const host = await screenHost(el, "provisioning");
         expect(host.shadowRoot!.querySelector("[data-test=reset]")).toBeNull();
       } else {
@@ -2783,12 +2805,12 @@ describe("setup-app", () => {
       expect(getStatus).toHaveBeenCalledTimes(bootReads);
       expect(el.shadowRoot!.querySelector("[data-test=screen-connect]")).not.toBeNull();
       expect(await bottomOf(await joinScreen(el))).toBe(
-        "Setup could not get a reply from the box.",
+        "The box didn't reply, so this page can't tell whether this step finished. Check that the box is switched on and connected to the network, then try again.",
       );
     });
 
     it.each([
-      ["setup.already_provisioning", 409, "already in progress"],
+      ["setup.already_provisioning", 409, "busy with another setup step"],
       ["setup.already_provisioned", 400, "already set up"],
     ])("maps %s (HTTP %i) without reading the status", async (code, status, fragment) => {
       const getStatus = statusWith(savedOperation("adopt", "venue_committed"));
@@ -2941,7 +2963,7 @@ describe("resetting a join that stopped partway", () => {
     await flush(el);
     const host = await screenHost(el, "provisioning");
     expect(host.shadowRoot!.querySelector("[data-error]")!.textContent).toContain(
-      "already in progress",
+      "busy with another setup step",
     );
     expect(host.shadowRoot!.querySelector("[data-test=reset]")).toBeNull();
   });
@@ -3083,11 +3105,11 @@ describe("resetting a join that stopped partway", () => {
 
   it.each([
     ["setup.reset_unavailable", "There is no half-finished join to reset on this box."],
-    ["setup.already_provisioning", "Setup is already in progress on this box."],
     [
-      "setup.operation_conflict",
-      "This box holds saved setup work that does not match this request, so it did not do this one.",
+      "setup.already_provisioning",
+      "This box is busy with another setup step, so this request wasn't carried out. Wait for that step to finish, then reload this page.",
     ],
+    ["setup.operation_conflict", "This box can't use the setup it has saved. Reload this page."],
   ])("ends at a Reload for %s", async (code, message) => {
     const resetIncompleteAdopt = vi.fn().mockRejectedValue({ code, params: {}, status: 409 });
     const el = await offerReset(stubApi({ finishJoin: incomplete(), resetIncompleteAdopt }));
@@ -3141,20 +3163,23 @@ describe("resetting a join that stopped partway", () => {
     );
   });
 
-  it.each([["setup.not_ready", 503, "The box isn't ready yet."]])(
-    "keeps the form with its own message for %s",
-    async (code, status, message) => {
-      const resetIncompleteAdopt = vi.fn().mockRejectedValue({ code, params: {}, status });
-      const el = await offerReset(stubApi({ finishJoin: incomplete(), resetIncompleteAdopt }));
-      await openReset(el);
-      await submitReset(el);
-      expect(await bottomOf(await screenHost(el, "reset"))).toBe(message);
-      const screen = await screenHost(el, "reset");
-      expect(screen.shadowRoot!.querySelector("[data-test=reset]")!.hasAttribute("disabled")).toBe(
-        false,
-      );
-    },
-  );
+  it.each([
+    [
+      "setup.not_ready",
+      503,
+      "This box isn't ready for this step yet. Wait a minute, then try again.",
+    ],
+  ])("keeps the form with its own message for %s", async (code, status, message) => {
+    const resetIncompleteAdopt = vi.fn().mockRejectedValue({ code, params: {}, status });
+    const el = await offerReset(stubApi({ finishJoin: incomplete(), resetIncompleteAdopt }));
+    await openReset(el);
+    await submitReset(el);
+    expect(await bottomOf(await screenHost(el, "reset"))).toBe(message);
+    const screen = await screenHost(el, "reset");
+    expect(screen.shadowRoot!.querySelector("[data-test=reset]")!.hasAttribute("disabled")).toBe(
+      false,
+    );
+  });
 
   it.each([
     [
@@ -3165,7 +3190,7 @@ describe("resetting a join that stopped partway", () => {
     [
       "a dropped connection",
       new TypeError("Failed to fetch"),
-      "Setup could not get a reply from the box.",
+      "The box didn't reply, so this page can't tell whether this step finished. Check that the box is switched on and connected to the network, then try again.",
     ],
     ["a rejection carrying nothing", undefined, "Request unsuccessful, please try again."],
   ])("keeps the form with the fallback message for %s", async (_label, error, message) => {
@@ -3736,7 +3761,7 @@ describe("provision refusals that need a fiscal test", () => {
     await flush(el);
     const review = await screenHost(el, "review");
     expect(actionRefusal(review)?.textContent).toBe(
-      "Production could not be activated without an accepted fiscal test.",
+      "This box can't take real sales yet, because it couldn't confirm that the tax agency (AEAT) accepted a test invoice for this setup. Reload this page to see how to continue.",
     );
     expect(review.shadowRoot!.querySelector("[data-test=provision]")).not.toBeNull();
     goto(el, "venue");
@@ -3792,7 +3817,11 @@ describe("restore and configuration outcomes", () => {
   });
 
   it.each([
-    ["en-GB", "This file is not a configuration export Waitron can read.", ""],
+    [
+      "en-GB",
+      "This file isn't a configuration export that Waitron can read. Choose the file you saved with Download configuration export.",
+      "",
+    ],
     ["es-ES", setupEs["shell.configuration.unreadable"], ""],
   ])(
     "puts an unreadable configuration export under its file field (%s)",
@@ -3908,8 +3937,8 @@ describe("restore and configuration outcomes", () => {
         el,
         "venue",
         "next",
-        "The venue details were rejected. (provisioning.mystery)",
-        "Se han rechazado los datos del local. (provisioning.mystery)",
+        "This box didn't accept these venue details (provisioning.mystery). Check them, then try again.",
+        setupEs["shell.venue_error.other"].replace("{code}", "provisioning.mystery"),
       );
     });
   });
@@ -3971,7 +4000,8 @@ describe("restore and configuration outcomes", () => {
     },
   );
 
-  const UNREADABLE_EN = "This file is not a configuration export Waitron can read.";
+  const UNREADABLE_EN =
+    "This file isn't a configuration export that Waitron can read. Choose the file you saved with Download configuration export.";
 
   it("keeps an unreadable export's refusal cleared by a new file when the language changes", async () => {
     const before = currentLocale();
@@ -4060,11 +4090,16 @@ describe("restore and configuration outcomes", () => {
         code: "contract.overlaps",
         params: { startDate: "2025-01-01", endDate: "2026-01-01" },
       }),
-    ).toBe("This export has two contracts with overlapping dates for the same person.");
+    ).toBe(
+      "This configuration export wasn't imported, because one person has two contracts with overlapping dates. Correct the dates on the original box, then download a new configuration export.",
+    );
   });
 
   it.each([
-    ["en-GB", "This export assigns tables to a counter."],
+    [
+      "en-GB",
+      "This configuration export wasn't imported, because it assigns tables to a counter. Move those tables on the original box, then download a new configuration export.",
+    ],
     ["es-ES", setupEs["shell.configuration.counter_tables"]],
   ] as const)(
     "explains why an export assigning tables to a counter was refused (%s)",
@@ -4135,7 +4170,10 @@ describe("restore and configuration outcomes", () => {
   });
 
   it.each([
-    ["en-GB", "This configuration export is from an older format."],
+    [
+      "en-GB",
+      "This configuration export uses an older format that this box can't import. Update Waitron on the original box, then download a new configuration export.",
+    ],
     ["es-ES", setupEs["shell.configuration.outdated"]],
   ] as const)("explains the retired configuration format (%s)", async (locale, sentence) => {
     try {
@@ -4158,11 +4196,26 @@ describe("restore and configuration outcomes", () => {
   });
 
   it.each([
-    ["artifact", "The box could not accept this configuration file."],
-    ["floor_zones.active", "This export contains a deleted service zone."],
-    ["modules", "The box rejected the configuration import request."],
-    [12, "The box rejected the configuration import request."],
-    [undefined, "The box rejected the configuration import request."],
+    [
+      "artifact",
+      "This box didn't accept this configuration export. Choose the file again, or download a new configuration export from the original box.",
+    ],
+    [
+      "floor_zones.active",
+      "This configuration export wasn't imported, because it contains a deleted service zone. Correct this on the original box, then download a new configuration export.",
+    ],
+    [
+      "modules",
+      "This configuration export wasn't imported, because this box didn't accept what it contains. Download a new configuration export from the original box, then try again.",
+    ],
+    [
+      12,
+      "This configuration export wasn't imported, because this box didn't accept what it contains. Download a new configuration export from the original box, then try again.",
+    ],
+    [
+      undefined,
+      "This configuration export wasn't imported, because this box didn't accept what it contains. Download a new configuration export from the original box, then try again.",
+    ],
   ])("explains a refused configuration import request (%s)", async (field, message) => {
     const el = await mountSetupApp(
       stubApi({
@@ -4217,22 +4270,22 @@ describe("restore and configuration outcomes", () => {
     [
       "en-GB",
       "category.name_taken",
-      "The export has two categories named “Bebidas” in the same place.",
+      "This configuration export wasn't imported, because it has two categories named “Bebidas” in the same place. Rename one on the original box, then download a new configuration export.",
     ],
     [
       "en-GB",
       "product.name_taken",
-      "The export has two active products or variants named “Bebidas”.",
+      "This configuration export wasn't imported, because it has two active products or variants named “Bebidas”. Rename one on the original box, then download a new configuration export.",
     ],
     [
       "es-ES",
       "category.name_taken",
-      "La exportación tiene dos categorías llamadas «Bebidas» en el mismo lugar.",
+      setupEs["shell.configuration.category_name_taken"].replace("{name}", "Bebidas"),
     ],
     [
       "es-ES",
       "product.name_taken",
-      "La exportación tiene dos productos o variantes activos llamados «Bebidas».",
+      setupEs["shell.configuration.product_name_taken"].replace("{name}", "Bebidas"),
     ],
   ] as const)(
     "names the duplicate when setup refuses a configuration export for it (%s, %s)",
@@ -4257,24 +4310,52 @@ describe("restore and configuration outcomes", () => {
   );
 
   it.each([
-    ["backup.artifact_invalid", 422, "This file is not a configuration export Waitron can read."],
-    ["backup.archive_invalid", 422, "This file is not a configuration export Waitron can read."],
-    ["image.invalid_metadata", 400, "This export contains image details Waitron does not accept."],
+    [
+      "backup.artifact_invalid",
+      422,
+      "This file isn't a configuration export that Waitron can read. Choose the file you saved with Download configuration export.",
+    ],
+    [
+      "backup.archive_invalid",
+      422,
+      "This file isn't a configuration export that Waitron can read. Choose the file you saved with Download configuration export.",
+    ],
+    [
+      "image.invalid_metadata",
+      400,
+      "This configuration export wasn't imported, because Waitron doesn't accept the details of one of its images. Replace that image on the original box, then download a new configuration export.",
+    ],
     [
       "content.language_invalid",
       400,
-      "This export contains a language setting Waitron does not accept.",
+      "This configuration export wasn't imported, because Waitron doesn't accept one of its language settings. Correct it on the original box, then download a new configuration export.",
     ],
     [
       "content.languages_invalid",
       400,
-      "This export contains a language setting Waitron does not accept.",
+      "This configuration export wasn't imported, because Waitron doesn't accept one of its language settings. Correct it on the original box, then download a new configuration export.",
     ],
-    ["venue.detail_invalid", 400, "This export contains venue details Waitron does not accept."],
-    ["setup.not_ready", 503, "The box isn't ready yet."],
-    ["setup.already_provisioning", 409, "Setup is already in progress on this box."],
+    [
+      "venue.detail_invalid",
+      400,
+      "This configuration export wasn't imported, because Waitron doesn't accept some of its venue details. Correct them on the original box, then download a new configuration export.",
+    ],
+    [
+      "setup.not_ready",
+      503,
+      "This box isn't ready for this step yet. Wait a minute, then try again.",
+    ],
+    [
+      "setup.already_provisioning",
+      409,
+      "This box is busy with another setup step, so this request wasn't carried out. Wait for that step to finish, then reload this page.",
+    ],
     ["storage.disk_full", 507, "The box's disk is full."],
-    ["restore.archive_resource_limit", 507, "This export exceeds the box's import limits."],
+    [
+      "restore.archive_resource_limit",
+      507,
+      "This configuration export wasn't imported, because it's too large for this box.",
+    ],
   ] as const)(
     "explains why Setup refused the configuration import (%s, %i)",
     async (code, status, message) => {
@@ -4319,7 +4400,7 @@ describe("restore and configuration outcomes", () => {
     configurationRequest(el, new File(["encrypted"], "prepared.waitron-config"), "passphrase");
     await flush(el);
     expect(await bottomOf(await screenHost(el, "live-source"))).toBe(
-      "This export refers to a deleted department.",
+      "This configuration export wasn't imported, because it refers to a deleted department or service zone. Correct this on the original box, then download a new configuration export.",
     );
   });
 
@@ -4334,7 +4415,7 @@ describe("restore and configuration outcomes", () => {
     configurationRequest(el, new File(["encrypted"], "prepared.waitron-config"), "passphrase");
     await flush(el);
     expect(await bottomOf(await screenHost(el, "live-source"))).toBe(
-      "This export contains duplicate names.",
+      "This configuration export wasn't imported, because it contains duplicate names. Rename them on the original box, then download a new configuration export.",
     );
   });
 });
@@ -4504,12 +4585,20 @@ describe("restore from my bucket", () => {
       { module: "core", backup: 9, target: 8 },
       "The copy in the backup location was made by a different version of Waitron. This box's version cannot restore it.",
     ],
-    ["setup.already_provisioning", undefined, "Setup is already in progress on this box."],
-    ["setup.not_ready", undefined, "The box isn't ready yet."],
+    [
+      "setup.already_provisioning",
+      undefined,
+      "This box is busy with another setup step, so this request wasn't carried out. Wait for that step to finish, then try again.",
+    ],
+    [
+      "setup.not_ready",
+      undefined,
+      "This box isn't ready for this step yet. Wait a minute, then try again.",
+    ],
     [
       "setup.operation_conflict",
       undefined,
-      "This box holds saved setup work that does not match this request, so it did not do this one.",
+      "This box can't use the setup it has saved. Reload this page.",
     ],
     [
       "setup.request_invalid",
@@ -6497,7 +6586,10 @@ describe("application unsaved changes renderer", () => {
 });
 
 it.each([
-  ["en-GB", "This export refers to a deleted department."],
+  [
+    "en-GB",
+    "This configuration export wasn't imported, because it refers to a deleted department or service zone. Correct this on the original box, then download a new configuration export.",
+  ],
   ["es-ES", setupEs["shell.configuration.department_deleted"]],
 ] as const)(
   "explains a deleted-department export refusal without staging it (%s)",
@@ -6689,13 +6781,13 @@ describe("first setup owner refusals", () => {
     ["setup.owner_required", ...SETUP_NOT_ACCEPTED],
     [
       "setup.attempt_conflict",
-      "Another setup attempt owns this venue.",
+      "This request wasn't carried out. This setup may have changed after this page last read it. Reload this page to see how far this setup has got.",
       setupEs["shell.first_setup.attempt_conflict"],
     ],
     ["setup.attempt_uncertain", ...FIRST_SETUP_HELD.provision],
     [
       "setup.attempt_invalid",
-      "Waitron cannot read or save part of what it keeps about this setup, so this step cannot go on.",
+      "This box couldn't read or save its record of this setup, so this step has stopped. Reload this page. If this message comes back, open this page in a new tab.",
       setupEs["shell.first_setup.attempt_invalid"],
     ],
   ] as const;
@@ -6724,7 +6816,11 @@ describe("first setup owner refusals", () => {
     },
   );
   it.each([
-    ["en-GB", "The box can no longer read the configuration export imported earlier.", "Reload"],
+    [
+      "en-GB",
+      "This box can no longer read the configuration export you imported, so this setup can't continue. Reload this page to see how to continue.",
+      "Reload",
+    ],
     ["es-ES", setupEs["shell.first_setup.configuration_unreadable"], "Recargar"],
   ] as const)(
     "says that provisioning cannot read the imported configuration export (%s)",
@@ -6755,7 +6851,10 @@ describe("first setup owner refusals", () => {
   );
   it("shows a stored series pick found taken at activation as a fault in Waitron, without a retry, in both languages", async () => {
     for (const [locale, sentence] of [
-      ["en-GB", "Setup could not finish. This is a fault in Waitron."],
+      [
+        "en-GB",
+        "Setup couldn't finish, because the name Waitron chose for this installation is already in use. This is a fault in Waitron. Reload this page to see how to continue.",
+      ],
       ["es-ES", setupEs["shell.first_setup.series_minute_taken"]],
     ]) {
       try {
@@ -7261,7 +7360,7 @@ describe("a finish refused while a clock step's note is unsaved", () => {
   it.each([
     [
       "en-GB",
-      "The box's time was set from this device, but the box could not save a note of that change, so this step cannot finish yet.",
+      "This box's time was set from this device, but the record of that change couldn't be saved, so this step hasn't finished. Try again.",
     ],
     ["es-ES", setupEs["shell.clock_step_unsaved"]],
   ] as const)(

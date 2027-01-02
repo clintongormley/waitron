@@ -264,7 +264,10 @@ it("returns to editable details after confirming an internal code refusal left n
   await liveVenue(app);
   await expect.poll(() => claims(requests)).toHaveLength(1);
   const form = await screen(app, "venue");
-  expect(form).toHaveProperty("errorMessage", "The box rejected the details.");
+  expect(form).toHaveProperty(
+    "errorMessage",
+    "This box didn't accept these details. Check them and try again.",
+  );
   emit(app, "setup-advance");
   await screen(app, "cert");
   expect(claims(requests)).toHaveLength(2);
@@ -563,7 +566,7 @@ it.each(["claimed", "consumption-intent"])(
     const owner = await screen(app, "first-owner");
     await expect.poll(() => enabled(owner, "reconnect-first")).toBe(true);
     const words = owner.querySelector("[data-first-read-failed] [role=alert]")!.textContent;
-    expect(words).toBe("This page could not read the next step of this setup.");
+    expect(words).toBe("This page couldn't read the next step of this setup. Try again.");
     owner.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
     await expect.poll(() => owner.querySelector("wt-placeholder")).not.toBeNull();
     expect(getComputedStyle(owner.querySelector(".read-list-shapes")!).borderTopWidth).toBe("0px");
@@ -581,7 +584,7 @@ it("shows why details cannot be edited when a reloaded tab returns from the cert
   emit(app, "setup-goto", { screen: "venue" });
   const owner = await screen(app, "first-owner");
   const words = owner.querySelector<HTMLElement & { error: string }>("wt-form-actions")!.error;
-  expect(words).toBe("Setup details are frozen.");
+  expect(words).toBe("This setup has already started, so its details can't be changed.");
   expect(enabled(owner, "abandon-attempt")).toBe(true);
   owner.querySelector<HTMLElement>("[data-test=reconnect-first]")!.click();
   await screen(app, "cert");
@@ -600,14 +603,14 @@ it("the words for a reloaded tab whose next-step read fails, and for frozen deta
     await expect.poll(() => enabled(owner, "reconnect-first")).toBe(true);
     await app.updateComplete;
     expect(owner.querySelector("[data-first-read-failed] [role=alert]")!.textContent).toBe(
-      "Esta página no pudo leer el siguiente paso de esta configuración.",
+      "Esta página no ha podido leer el siguiente paso de esta configuración. Vuelve a intentarlo.",
     );
     owner.querySelector<HTMLElement>("[data-test=reconnect-first]")!.click();
     await screen(app, "cert");
     emit(app, "setup-goto", { screen: "venue" });
     const frozen = await screen(app, "first-owner");
     expect(frozen.querySelector<HTMLElement & { error: string }>("wt-form-actions")!.error).toBe(
-      "Los datos están fijados.",
+      "Esta configuración ya ha empezado, así que sus datos no se pueden cambiar.",
     );
   } finally {
     setLocale("en-GB");
@@ -704,17 +707,19 @@ it.each([
   ["uncertain", false],
   ["uncertain", true],
 ] as const)(
-  "a reload of an abandoned or uncertain attempt says the box no longer lets this page carry it on and offers Start again (%s, consumed %s)",
+  "a reload of an abandoned or uncertain attempt reports lost control and offers Start again (%s, consumed %s)",
   async (status, consumptionIntent) => {
     const { app } = await reloadHoldingKey(ownerStatus({ status, consumptionIntent }));
     const owner = await screen(app, "first-owner");
     await expect.poll(() => enabled(owner, "start-again")).toBe(true);
-    expect(owner.textContent).toContain("The box no longer lets this page carry this setup on.");
+    expect(owner.textContent).toContain(
+      "This page no longer controls this setup, so it can't continue it. This setup may have been continued or stopped from another page or device.",
+    );
     expect(owner.textContent).not.toContain("resolve the incident");
   },
 );
 it.each(["en-GB", "es-ES"])(
-  "beside Start again, the words that the box no longer lets this page carry the setup on name no button (%s)",
+  "beside Start again, the words about losing control of setup name no button (%s)",
   async (locale) => {
     try {
       const { app } = await reloadHoldingKey(ownerStatus({ status: "abandoned" }));
@@ -725,7 +730,7 @@ it.each(["en-GB", "es-ES"])(
       expect(words).toBe(
         locale === "es-ES"
           ? setupEs["shell.first_setup.owner_required"]
-          : "The box no longer lets this page carry this setup on.",
+          : "This page no longer controls this setup, so it can't continue it. This setup may have been continued or stopped from another page or device.",
       );
     } finally {
       setLocale("en-GB");
@@ -751,7 +756,7 @@ it.each([false, true])(
       .toContain(
         resolution
           ? "Setup stopped before it finished"
-          : "The box no longer lets this page carry this setup on.",
+          : "This page no longer controls this setup, so it can't continue it. This setup may have been continued or stopped from another page or device.",
       );
     expect(requests.filter((r) => r.path.endsWith("/claim"))).toEqual([]);
   },
@@ -812,7 +817,9 @@ it("shows the duplicate-tab refusal without discarding the original owner's proo
   const recovery = await screen(second.app, "first-owner");
   expect(
     (recovery.querySelector("wt-form-actions") as HTMLElement & { error: string }).error,
-  ).toContain("Another setup attempt owns this venue.");
+  ).toContain(
+    "This request wasn't carried out. This setup may have changed after this page last read it. Reload this page to see how far this setup has got.",
+  );
   expect(sessionStorage.getItem(FIRST_SETUP_SESSION_KEY)).toBe(saved);
   expect(first.app.shadowRoot!.querySelector("[data-test=screen-cert]")).not.toBeNull();
   expect(second.requests.filter((request) => request.path.endsWith("/claim"))).toEqual([]);
@@ -1105,7 +1112,7 @@ async function checkActivationReply(scenario: (typeof activationReplies)[number]
     .toBe(
       status === "activation-started"
         ? "Request unsuccessful, please try again."
-        : "The box did not confirm the result of the setup request.",
+        : "The box didn't confirm whether it carried out this request. Reload this page to check.",
     );
   expect(requests.filter((r) => r.path.endsWith("/provision"))).toHaveLength(1);
   expect(requests.find((r) => r.path.endsWith("/provision"))!.body).toEqual({
@@ -1165,7 +1172,7 @@ it("explains why an installed host refused the disk slot during activation", asy
     params: { reason: "unsupported", detail: "unknown_request" },
   });
   expect(ownerWords(owner)).toBe(
-    "The box could not prepare the disk for the master key because its disk service was unavailable.",
+    "This box couldn't prepare its disk for the master key, because its disk service wasn't available. Try again in a minute.",
   );
   expect(enabled(owner, "reconnect-first")).toBe(true);
 });
@@ -1173,7 +1180,7 @@ it("explains why an installed host refused the disk slot during activation", asy
 for (const [locale, expected, ownerStrings] of [
   [
     "en-GB",
-    "The box's time was set from this device, but the box could not save a note of that change, so setup cannot finish yet.",
+    "This box's time was set from this device, but the record of that change couldn't be saved, so setup hasn't finished. Try again.",
     initialOwnerStrings.en,
   ],
   ["es-ES", setupEs["shell.first_setup.clock_step_unsaved"], initialOwnerStrings.es],
@@ -1196,7 +1203,8 @@ for (const [locale, expected, ownerStrings] of [
   });
 
 const UNREADABLE_EXPORT = {
-  "en-GB": "The box can no longer read the configuration export imported earlier.",
+  "en-GB":
+    "This box can no longer read the configuration export you imported, so this setup can't continue. Reload this page to see how to continue.",
   "es-ES": setupEs["shell.first_setup.configuration_unreadable"],
 } as const;
 const ownerControls = (owner: HTMLElement) =>
@@ -1288,9 +1296,9 @@ it("abandons an unconsumed attempt explicitly and collects fresh details before 
   await screen(app, "review");
   emit(app, "setup-goto", { screen: "venue" });
   const owner = await screen(app, "first-owner");
-  expect(
-    (owner.querySelector("wt-form-actions") as HTMLElement & { error: string }).error,
-  ).toContain("frozen");
+  expect((owner.querySelector("wt-form-actions") as HTMLElement & { error: string }).error).toBe(
+    "This setup has already started, so its details can't be changed.",
+  );
   owner.querySelector<HTMLElement>("[data-test=abandon-attempt]")!.click();
   await expect.poll(() => owner.querySelector("[data-test=replace-attempt]")).not.toBeNull();
   owner.querySelector<HTMLElement>("[data-test=replace-attempt]")!.click();
@@ -1328,7 +1336,9 @@ it.each(["abandoned", "uncertain"])(
     owner.querySelector<HTMLElement>("[data-test=reconnect-first]")!.click();
     await expect
       .poll(() => owner.textContent)
-      .toContain("The box no longer lets this page carry this setup on.");
+      .toContain(
+        "This page no longer controls this setup, so it can't continue it. This setup may have been continued or stopped from another page or device.",
+      );
     expect(owner.querySelector("[data-test=replace-attempt]")).toBeNull();
     expect(requests.filter((r) => r.path.endsWith("/claim"))).toHaveLength(1);
   },
@@ -1353,7 +1363,7 @@ it("keeps the attempt when abandonment is refused", async () => {
       () =>
         (owner.querySelector("wt-form-actions") as (HTMLElement & { error: string }) | null)?.error,
     )
-    .toContain("Another setup attempt");
+    .toContain("This setup may have changed");
   expect(owner.querySelector("[data-test=replace-attempt]")).toBeNull();
 });
 it("refuses a direct provision action while owner confirmations are incomplete", async () => {
@@ -1371,9 +1381,9 @@ it("refuses a scope edit after claim and keeps the frozen venue details", async 
   await screen(app, "cert");
   emit(app, "setup-patch", { patch: { venue: { legalName: "Another venue" } } });
   const owner = await screen(app, "first-owner");
-  expect(
-    (owner.querySelector("wt-form-actions") as HTMLElement & { error: string }).error,
-  ).toContain("frozen");
+  expect((owner.querySelector("wt-form-actions") as HTMLElement & { error: string }).error).toBe(
+    "This setup has already started, so its details can't be changed.",
+  );
   expect(
     (app as unknown as { draft: { venue: { legalName: string } } }).draft.venue.legalName,
   ).toBe(venue.legalName);
@@ -2121,7 +2131,9 @@ it.each(["claim", "edit", "lost edit", "certificate", "recipient", "lost recipie
       await expect.poll(() => requests.some((r) => r.path.endsWith("/fiscal-test"))).toBe(true);
       const review = await screen(app, "review");
       if (failure === "certificate") {
-        expect(actionRefusal(review)?.textContent).toContain("This certificate has expired.");
+        expect(actionRefusal(review)?.textContent).toContain(
+          "This certificate has expired. Choose a current certificate.",
+        );
         return;
       }
       if (failure.endsWith("recipient")) {
@@ -2209,7 +2221,9 @@ it("keeps an invalid certificate tax number on the certificate step", async () =
   await selectCertificate(cert, "invalid");
   clickStep(cert, "next");
   const file = cert.shadowRoot!.querySelector<HTMLElement & { error: string }>("[data-test=pfx]")!;
-  await expect.poll(() => file.error).toContain("invalid tax ID");
+  await expect
+    .poll(() => file.error)
+    .toContain("The tax ID in this certificate isn't valid. Choose another certificate.");
   expect(app.shadowRoot!.querySelector("[data-test=screen-venue]")).toBeNull();
 });
 
@@ -2505,7 +2519,9 @@ it.each(["reload", "reconnect", "start empty", "unchanged email", "offline recip
       offline = false;
       expect
         .soft(ownerWords(owner))
-        .toBe("The box did not confirm the result of the setup request.");
+        .toBe(
+          "The box didn't confirm whether it carried out this request. Reload this page to check.",
+        );
       owner.querySelector<HTMLElement>("[data-test=reconnect-first]")!.click();
       const email = await screen(app, "email");
       expect(email.shadowRoot!.querySelector("[data-test=next]")?.hasAttribute("disabled")).toBe(
@@ -2640,7 +2656,9 @@ it("protects the kept taxpayer from a different certificate before and after rel
         () =>
           cert.shadowRoot!.querySelector<HTMLElement & { error: string }>("[data-test=pfx]")!.error,
       )
-      .toContain("This certificate is for tax ID B76365782, but the venue's tax ID is B12345674.");
+      .toContain(
+        "This certificate is for tax ID B76365782, but the venue's tax ID is B12345674. Choose the venue's certificate or correct its tax ID.",
+      );
   }
   await mismatch(app);
   app.remove();
