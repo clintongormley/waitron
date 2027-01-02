@@ -7160,7 +7160,7 @@ its installation from the box's clock — five symbols for the UTC minute — on
 internet time service says it is synchronised, or a clock on another machine agrees within 30
 seconds and the person on that page confirms both times or sets the box's clock from that machine;
 AEAT's time is not read for it. The stored name is the minute alone (`0FY3V`). Records file it, and
-Fiscal filing, the conflict page, returned invoices and the old box's data show it, behind the
+Fiscal filing, the conflict page and the old box's data show it, behind the
 venue's prefix when all four codes kept with that installation carry one (`B2-0FY3V`):
 `filedInstallation`, `packages/fiscal-verifactu/src/filed-installation.ts`. The handover summary keeps
 the stored name. The minute is not taken

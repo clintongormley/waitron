@@ -567,55 +567,6 @@ it.each([
     "Imprimir {count} en…",
     "Imprimeix {count} a…",
   ],
-  [
-    "returned_invoices.kind_cancellation",
-    "Invoice cancelled",
-    "Factura anulada",
-    "Factura anul·lada",
-  ],
-  [
-    "returned_invoices.kind_correction",
-    "Invoice correction",
-    "Corrección de factura",
-    "Correcció de factura",
-  ],
-  [
-    "returned_invoices.kind_correction_receipt",
-    "Receipt correction",
-    "Corrección de ticket",
-    "Correcció de tiquet",
-  ],
-  [
-    "returned_invoices.kind_cancellation_invoice",
-    "Cancellation invoice",
-    "Factura de anulación",
-    "Factura d’anul·lació",
-  ],
-  [
-    "returned_invoices.kind_cancellation_receipt",
-    "Cancellation receipt",
-    "Ticket de anulación",
-    "Tiquet d’anul·lació",
-  ],
-  [
-    "returned_invoices.kind_replacement_correction_invoice",
-    "Replacement invoice correction",
-    "Corrección de factura por sustitución",
-    "Correcció de factura per substitució",
-  ],
-  [
-    "returned_invoices.kind_replacement_correction_receipt",
-    "Replacement receipt correction",
-    "Corrección de ticket por sustitución",
-    "Correcció de tiquet per substitució",
-  ],
-  [
-    "returned_invoices.kind_receipt_credit",
-    "Credit of a receipt",
-    "Abono de un ticket",
-    "Abonament d’un tiquet",
-  ],
-  ["returned_invoices.kind_simplified", "Receipt", "Ticket", "Tiquet"],
 ] as const)(
   "words %s in English, Spanish, Catalan and Valencian",
   (key, english, spanish, catalan) => {

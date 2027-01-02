@@ -22,9 +22,6 @@ function stubApi(
   return {
     downloadVatReturnFile: vi.fn(download),
     downloadVatCorrections: vi.fn(corrections),
-    getHandoverWarning: vi
-      .fn()
-      .mockResolvedValue({ hasEmergencyHandover: false, hasReturnedInvoices: false }),
   } as unknown as DashboardApi;
 }
 
@@ -538,37 +535,7 @@ describe("dashboard-vat-return-screen", () => {
   });
 });
 
-it("leaves a gap between a failed handover check and the VAT explanation", async () => {
-  const api = stubApi();
-  vi.mocked(api.getHandoverWarning).mockRejectedValue({ code: "connection.failed" });
-  const root = (await mount(api)).shadowRoot!;
-  const warning = root.querySelector("dashboard-handover-report-warning")!;
-  const panel = warning.shadowRoot!.querySelector("[data-first-read-failed]")!;
-  const intro = root.querySelector(".intro")!.getBoundingClientRect();
-  expect(intro.top - panel.getBoundingClientRect().bottom).toBeCloseTo(16);
-});
-
-it("places the handover status beside VAT controls", async () => {
-  const api = stubApi();
-  const el = await mount(api);
-  const notice = el.shadowRoot!.querySelector<HTMLElement & { api: DashboardApi }>(
-    "dashboard-handover-report-warning",
-  );
-  expect(notice).not.toBeNull();
-  expect(notice!.api).toBe(api);
-});
-
-it("keeps the returned-invoice notice independent of the selected VAT period", async () => {
-  const api = stubApi();
-  vi.mocked(api.getHandoverWarning).mockResolvedValue({
-    hasEmergencyHandover: false,
-    hasReturnedInvoices: true,
-  });
-  const el = await mount(api);
-  const notice = el.shadowRoot!.querySelector("dashboard-handover-report-warning")!;
-  await vi.waitFor(() => expect(notice.shadowRoot!.querySelector("a")).not.toBeNull());
-  await chooseOption(field(el, "period"), "01");
-  await flush(el);
-  expect(api.getHandoverWarning).toHaveBeenCalledTimes(1);
-  expect(notice.shadowRoot!.textContent).toContain(t("handover_warning.returned"));
+it("starts with the VAT explanation, with no notice of another box's records", async () => {
+  const el = await mount();
+  expect(el.shadowRoot!.querySelector("h1")!.nextElementSibling!.className).toBe("intro");
 });

@@ -3464,7 +3464,7 @@ function dashboardOrdersAndTable(strings: Strings): Strings {
 
 function dashboardSales(strings: Strings): Strings {
   const keys =
-    /^(sales\.|handover_warning\.)|^(reports\.business_days|source\.(demo_seed|readiness_test|operator_script|business_day_close))$/;
+    /^sales\.|^(reports\.business_days|source\.(demo_seed|readiness_test|operator_script|business_day_close))$/;
   return Object.fromEntries(Object.entries(strings).filter(([key]) => keys.test(key)));
 }
 
@@ -3511,9 +3511,7 @@ function boxStatusWords(strings: Strings): Strings {
 
 function dashboardTaxWords(strings: Strings): Strings {
   return Object.fromEntries(
-    Object.entries(strings).filter(([key]) =>
-      /^(tax_office|returned_invoices|vat_return|purchase)\./.test(key),
-    ),
+    Object.entries(strings).filter(([key]) => /^(tax_office|vat_return|purchase)\./.test(key)),
   );
 }
 
@@ -3642,27 +3640,10 @@ function dashboardInvoices(strings: Strings): Strings {
 function dashboardInvoiceAndReceiptWords(strings: Strings): Strings {
   return Object.fromEntries(
     Object.entries(strings).filter(([key]) =>
-      /^(returned_invoices|handover_intervals|copied_bills|receipts?|purchase)\./.test(key),
+      /^(handover_intervals|copied_bills|receipts?|purchase)\./.test(key),
     ),
   );
 }
-
-it.each([
-  ["ca-ES", "Cerca factures retornades"],
-  ["ca-ES-valencia", "Busca factures retornades"],
-] as const)("uses the %s search wording for Returned invoices", (locale, search) => {
-  const words = dashboardInvoiceAndReceiptWords({
-    ...regionalDashboardCatalogues["ca-ES"],
-    ...regionalDashboardCatalogues[locale],
-  });
-  expect(words["returned_invoices.search"]).toBe(search);
-});
-
-it("uses Valencian wording in the Returned invoices tracking note and chain position", () => {
-  const words = dashboardInvoiceAndReceiptWords(regionalDashboardCatalogues["ca-ES-valencia"]);
-  expect(words["returned_invoices.tracking"]).toContain("ja estan en una còpia");
-  expect(words["returned_invoices.position"]).toBe("Posició en la cadena: {sequence}");
-});
 
 it.each([
   ["ca-ES", "El servidor espera que es connectin caixes o dispositius de mà"],
@@ -3982,7 +3963,7 @@ function dashboardDeviceCodeText(
 
 function dashboardBoxAndCloudWords(strings: Strings): Strings {
   const sections =
-    /^(servers|handover_intervals|returned_invoices|copied_bills|backup|recovery_pack|stream|backup_check|backup_evidence|backup_key_dialog|master_key_dialog|master_key_refusal|master_key_shown|todo|recovery_pack_dialog|cloud|members|email)\./;
+    /^(servers|handover_intervals|copied_bills|backup|recovery_pack|stream|backup_check|backup_evidence|backup_key_dialog|master_key_dialog|master_key_refusal|master_key_shown|todo|recovery_pack_dialog|cloud|members|email)\./;
   const sharedKeys =
     /^(action\.(decrease|increase)|problem_report\.title|box_status\.bucket\.ok)$|^box_status\.spare\./;
   return Object.fromEntries(
@@ -4581,7 +4562,6 @@ it.each([
 });
 
 it.each([
-  ["handover_warning.unavailable", "traspaso"],
   ["permission.order.custom_item", "fóra da carta"],
   ["permission.sale.refund.help", "noutro datáfono"],
   ["permission.node.manage.help", `«${dashboardText("nav.email", "gl-ES")}»`],
@@ -4969,12 +4949,9 @@ it("keeps a proposed total and a requested time distinct from current values", (
   expect(hoursText("eu-ES", "hours.asked_to_change_time")).toContain("ordu berri");
 });
 
-it("names the same set menus, handover intervals and kitchen stations across Basque screens", () => {
+it("names the same set menus and kitchen stations across Basque screens", () => {
   const words = dashboardCatalogues["eu-ES"];
   expect.soft(words["sales.set_menus"]).toBe(words["nav.set_menus"]);
-  expect
-    .soft(words["handover_warning.check"].toLowerCase())
-    .toContain(words["nav.handover_intervals"].toLowerCase());
   expect(STAFFING_STRINGS["eu-ES"]["staffing.role.place_station"]).toContain(
     words["overview.overdue_col_station"].toLowerCase(),
   );

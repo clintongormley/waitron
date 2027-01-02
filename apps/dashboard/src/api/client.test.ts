@@ -3404,68 +3404,6 @@ it("a DashboardApi action uses the shared gate but its background read never pro
   expect(prompt).toHaveBeenCalledTimes(1);
 });
 
-it("automatic interval GET is passive and returns its rows and venue zone", async () => {
-  const reply = { intervals: [], timeZone: "Europe/Madrid" };
-  const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(reply));
-  const active = vi.fn();
-  const api = new DashboardApi("", fetchImpl, undefined, active);
-  expect(await api.listHandoverIntervals()).toEqual(reply);
-  const [path, init] = fetchImpl.mock.calls[0]!;
-  expect(new URL(path, "http://localhost").pathname).toBe(
-    "/management-api/reports/handover-intervals",
-  );
-  expect(init.method).toBe("GET");
-  expect(new Headers(init.headers).get("x-waitron-live")).toBe("1");
-  expect(active).not.toHaveBeenCalled();
-});
-
-it("reads the warning through a passive existence GET", async () => {
-  const fetchImpl = vi
-    .fn()
-    .mockResolvedValue(jsonResponse({ hasEmergencyHandover: true, hasReturnedInvoices: true }));
-  const active = vi.fn();
-  const api = new DashboardApi("", fetchImpl, undefined, active);
-  expect(await api.getHandoverWarning()).toEqual({
-    hasEmergencyHandover: true,
-    hasReturnedInvoices: true,
-  });
-  const [path, init] = fetchImpl.mock.calls[0]!;
-  expect(new URL(path, "http://localhost").pathname).toBe(
-    "/management-api/reports/handover-warning",
-  );
-  expect(init.method).toBe("GET");
-  expect(new Headers(init.headers).get("x-waitron-live")).toBe("1");
-  expect(active).not.toHaveBeenCalled();
-});
-
-it("reads returned invoice pages without extending an unattended session", async () => {
-  const reply = { rows: [], total: 0, page: 0, pageSize: 50, timeZone: "Europe/Madrid" };
-  const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(reply));
-  const active = vi.fn();
-  const api = new DashboardApi("", fetchImpl, undefined, active);
-  expect(
-    await api.listReturnedInvoices({
-      search: "A/42 ",
-      page: 2,
-      sortKey: "receivedAt",
-      sortDirection: "ascending",
-    }),
-  ).toEqual(reply);
-  const [path, init] = fetchImpl.mock.calls[0]!;
-  expect(new URL(path, "http://localhost").pathname).toBe(
-    "/management-api/reports/returned-invoices",
-  );
-  expect(Object.fromEntries(new URL(path, "http://localhost").searchParams)).toEqual({
-    search: "A/42 ",
-    page: "2",
-    sortKey: "receivedAt",
-    sortDirection: "ascending",
-  });
-  expect(init.method).toBe("GET");
-  expect(new Headers(init.headers).get("x-waitron-live")).toBe("1");
-  expect(active).not.toHaveBeenCalled();
-});
-
 it("reads the bills from before a switch or restore without extending an unattended session", async () => {
   const reply = { rows: [], timeZone: "Europe/Madrid" };
   const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(reply));

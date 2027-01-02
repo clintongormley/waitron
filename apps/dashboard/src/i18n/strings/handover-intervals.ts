@@ -3,22 +3,7 @@ import type { StringKey } from "../strings.js";
 
 export const catalanHandoverIntervals = {
   "handover_intervals.title": catalanSignInAndShell["nav.handover_intervals"],
-  "handover_intervals.unconfirmed":
-    "La recepció de l’inventari confirma els lots anunciats pel servidor anterior. Queden per confirmar l’activitat, els imports i els tancaments de caixa que falten.",
   "handover_intervals.guide": "Guia del traspàs",
-  "handover_intervals.empty": "No hi ha intervals de traspàs d’emergència.",
-  "handover_intervals.loading": "S’estan carregant els intervals del traspàs…",
-  "handover_intervals.load_failed": "No s’han pogut carregar els intervals del traspàs.",
-  "handover_intervals.refresh": "Actualitza els intervals",
-  "handover_intervals.destination": "Nou servidor principal",
-  "handover_intervals.copy": "Hora de l’última venda o comanda de la còpia",
-  "handover_intervals.declared": "Declarat al servidor nou",
-  "handover_intervals.activated": "Activat al servidor nou",
-  "handover_intervals.reason": "Motiu",
-  "handover_intervals.unknown": "Desconeguda",
-  "handover_intervals.receipt": "Recepció de l’inventari",
-  "handover_intervals.received": "Recepció de l’inventari confirmada",
-  "handover_intervals.not_received": "Recepció de l’inventari sense confirmar",
   "copied_bills.diff.title": "Diferències de pagament",
   "copied_bills.diff.old": "Servidor anterior",
   "copied_bills.diff.new": "Servidor nou",
@@ -59,44 +44,11 @@ export const catalanHandoverIntervals = {
   "copied_bills.old.none": "Cap",
   "copied_bills.two_invoices": "Dues factures",
   "copied_bills.vat_old": "IVA de la factura del servidor anterior: {amount}",
-  "handover_intervals.source": "Servidor principal anterior",
   "handover_intervals.zone": "Fus horari: {zone}",
-  "returned_invoices.title": "Factures retornades",
-  "returned_invoices.tracking":
-    "El seguiment comença amb aquesta funció. Les factures que ja són en una còpia no s’afegeixen a la llista. La llista no identifica duplicats.",
-  "returned_invoices.chain": "Instal·lació i cadena d’origen",
-  "returned_invoices.position": "Posició a la cadena: {sequence}",
-  "returned_invoices.invoice": "Factura, data d’emissió i tipus",
-  "returned_invoices.record": "Registre i venda",
-  "returned_invoices.sale": "Venda: {id}",
-  "returned_invoices.corrects": "Rectifica el registre: {id}",
-  "returned_invoices.taxable": "Base imposable",
-  "returned_invoices.gross": "Import total",
-  "returned_invoices.tax": "Quota",
-  "returned_invoices.received": "Primera recepció",
-  "returned_invoices.not_recorded": "No consta",
-  "returned_invoices.kind_cancellation": "Factura anul·lada",
-  "returned_invoices.kind_invoice": "Factura",
-  "returned_invoices.kind_simplified": "Tiquet",
-  "returned_invoices.kind_replacement": "Factura de substitució",
-  "returned_invoices.kind_correction": "Correcció de factura",
-  "returned_invoices.kind_correction_receipt": "Correcció de tiquet",
-  "returned_invoices.kind_cancellation_invoice": "Factura d’anul·lació",
-  "returned_invoices.kind_cancellation_receipt": "Tiquet d’anul·lació",
-  "returned_invoices.kind_replacement_correction_invoice": "Correcció de factura per substitució",
-  "returned_invoices.kind_replacement_correction_receipt": "Correcció de tiquet per substitució",
-  "returned_invoices.kind_receipt_credit": "Abonament d’un tiquet",
-  "returned_invoices.refresh": "Actualitza les factures",
-  "returned_invoices.search": "Cerca factures retornades",
-  "returned_invoices.empty": "No hi ha factures retornades registrades en aquesta llista.",
-  "returned_invoices.loading": "Carregant les factures retornades…",
-  "returned_invoices.load_failed": "No s’han pogut carregar les factures retornades.",
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianHandoverIntervals = {
   "handover_intervals.guide": "Llig la guia del traspàs",
-  "handover_intervals.declared": "Declarat en el servidor nou",
-  "handover_intervals.activated": "Activat en el servidor nou",
   "copied_bills.intro":
     "Comptes oberts o impresos en la còpia amb què s’ha iniciat este servidor després d’un traspàs d’emergència o d’una restauració, i com ha acabat cada un. Per a la gestoria: contrasta’ls amb l’extracte del proveïdor de pagaments amb targeta i amb la caixa.",
   "copied_bills.empty":
@@ -108,9 +60,4 @@ export const valencianHandoverIntervals = {
   "copied_bills.old.typed":
     "Segons la resposta del personal. No hi ha cap factura retornada vinculada a este compte.",
   "copied_bills.two_invoices": "Dos factures",
-  "returned_invoices.tracking":
-    "El seguiment comença amb esta funció. Les factures que ja estan en una còpia no s’afigen a la llista. La llista no identifica duplicats.",
-  "returned_invoices.position": "Posició en la cadena: {sequence}",
-  "returned_invoices.search": "Busca factures retornades",
-  "returned_invoices.empty": "No hi ha factures retornades registrades en esta llista.",
 } satisfies Partial<Record<keyof typeof catalanHandoverIntervals, string>>;

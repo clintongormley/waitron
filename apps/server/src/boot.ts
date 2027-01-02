@@ -2747,8 +2747,6 @@ async function bootServer(
       cfg: { nodeId: dataNodeId },
       venueLocale,
       workforceEnabled,
-      hasReturnedInvoices: nodeBackend.hasReturnedInvoices?.bind(nodeBackend),
-      returnedInvoices: nodeBackend.returnedInvoices?.bind(nodeBackend),
     },
     log,
   );

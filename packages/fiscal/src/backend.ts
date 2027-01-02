@@ -404,46 +404,12 @@ export interface ClockConfirmation {
   recordId: string | null;
 }
 
-export interface ReturnedInvoiceRecord {
-  recordId: string;
-  saleId: string;
-  sourceNodeId: string;
-  sourceName: string;
-  generationId: string;
-  installation: string;
-  sequence: number;
-  invoiceNumber: string;
-  issueDate: string;
-  kind: string;
-  category: "invoice" | "simplified" | "replacement" | "correction" | "cancellation";
-  correctsRecordId: string | null;
-  taxable: string | null;
-  gross: string | null;
-  tax: string | null;
-  receivedAt: string;
-}
-
-export interface ReturnedInvoicesQuery {
-  search: string;
-  page: number;
-  sortKey: "" | "receivedAt";
-  sortDirection: "ascending" | "descending";
-}
-export interface ReturnedInvoicesPage {
-  rows: ReturnedInvoiceRecord[];
-  total: number;
-  page: number;
-  pageSize: number;
-}
-
 /**
  * The sale-path boundary between the POS and a fiscal regime. It names no regime mechanism; the
  * guard is ./no-regime-vocabulary.test.ts. The submission pass (`drain`) is not on it: that runs
  * outside the sale path, through `FiscalContribution`.
  */
 export interface FiscalBackend {
-  hasReturnedInvoices?(tx: Transaction, saleId?: SaleId): Promise<boolean>;
-  returnedInvoices?(tx: Transaction, query: ReturnedInvoicesQuery): Promise<ReturnedInvoicesPage>;
   /**
    * What `sales.fiscal_backend` records, and the `backend` field of every
    * `NodeRegistration`/`FiscalRecordRef` it returns.

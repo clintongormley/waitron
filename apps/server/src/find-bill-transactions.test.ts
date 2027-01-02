@@ -1690,7 +1690,7 @@ describe("Find a bill names a corrective leaving nothing of the meal a cancellat
     });
   }
 
-  it("agrees with `cancelsWhatItCorrects`, which the till's ticket and give-back answer read, and with `correctiveNames`, which the returned invoices report reads, on every kind of sale", async () => {
+  it("agrees with `cancelsWhatItCorrects`, which the till's ticket and give-back answer read, and with `correctiveNames`, which the alert for an undelivered receipt reads, on every kind of sale", async () => {
     const receipt = await invoice();
     const cancel = await invoice({ correctsSaleId: receipt, total: -1210 });
     const partial = await invoice({ correctsSaleId: await invoice(), total: -1209 });

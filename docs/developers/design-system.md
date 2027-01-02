@@ -741,7 +741,7 @@ Pass `gl-ES` or `gl` to the same shared formatters for Galician. The date fallba
 days after they have been projected into the display zone. The shared formatters for money,
 decimal numbers, percentages and file sizes keep native rounding and group Galician digits
 with a no-break space from 1 000. Printed and emailed invoices keep that space too.
-Counts in the Orders, Staff and Handover intervals page ranges, Adjustments and filing use the same space in Galician.
+Counts in the Orders and Staff page ranges, Adjustments and filing use the same space in Galician.
 In an alert, write `{name:count}` to group a number as `1 310` in Galician or `1.310` in Spanish.
 Use plain `{name}` for identifiers so `1310` stays together.
 Decimal fields use a comma and keep the digits as typed.

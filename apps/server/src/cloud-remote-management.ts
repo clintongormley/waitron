@@ -47,8 +47,8 @@ problem-reports/descriptions problem-reports/preview problem-reports/saved
 problem-reports/saved/:id products products/:id/editor products/:id/extra-usage purchase-invoices
 purchase-invoices/:id receipt-preview/paper-widths reports/categories reports/copied-bills
 reports/copied-bills/download reports/corrections reports/daily-close reports/drawer-closes
-reports/handover-intervals reports/handover-warning reports/modelo-303 reports/overdue-orders
-reports/overview reports/period reports/printers reports/returned-invoices reports/wrong-vat-rates
+reports/modelo-303 reports/overdue-orders
+reports/overview reports/period reports/printers reports/wrong-vat-rates
 roster roster/breaches roster/cost roster/time-off rule-profiles session/me session/me/profile staff
 staff-roster staff/:id/personal-data/export staff/page staffing/areas staffing/month staffing/rota staffing/year
 staffing/seasons/:seasonId staffing/special-days/:specialDayId staffing/staff-roles

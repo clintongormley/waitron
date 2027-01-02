@@ -1,14 +1,6 @@
 import { galicianSignInAndShell } from "./sign-in-shell-gl.js";
 
 export const galicianSales = {
-  "handover_warning.unconfirmed":
-    "Rexistrouse un traspaso de emerxencia. Comproba as datas do traspaso antes de usar estas cifras.",
-  "handover_warning.returned":
-    "Hai facturas devoltas doutro servidor principal. Este aviso é independente das datas seleccionadas aquí. Non sumes os importes da lista aos totais dos informes.",
-  "handover_warning.unavailable":
-    "Non se puido comprobar o estado do traspaso. Poden faltar vendas doutro servidor.",
-  "handover_warning.check": "Comproba os intervalos do traspaso",
-  "handover_warning.refresh": "Actualiza o estado do traspaso",
   "source.demo_seed": "Datos de demostración",
   "source.readiness_test": "Proba de funcionamento",
   "source.operator_script": "Script do operador",

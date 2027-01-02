@@ -922,8 +922,8 @@ describe("POST /api/invoice-corrections/:id/cash", () => {
   it("refunds and corrects a returned receipt with dishes but no bill", async () => {
     const saleId = await billlessSale(venue, { lineGross: "12.10" });
     await takeOver(venue);
-    await venue.db.execute(sql`insert into returned_invoice_records (record_id, received_at)
-      select id, ${new Date().toISOString()} from verifactu_records where sale_id = ${saleId}`);
+    await venue.db.execute(sql`insert into returned_rows (row_id, returned_at)
+      values (${saleId}, ${new Date().toISOString()})`);
     const expectedSplit = [{ rate: "21.00", base: "4.13", tax: "0.87" }];
     const id = await openedCorrection(venue, saleId, body({ expectedSplit }), venue.cookie);
     const url = `/api/invoice-corrections/${id}/cash`;

@@ -1,7 +1,5 @@
-import { seedTaxpayerWithSif } from "../../test/fixtures.js";
-import { currentSif } from "../registro-sif.js";
 import { sql } from "drizzle-orm";
-import { readTaxpayer, withTransaction, type Database } from "@waitron/db";
+import { withTransaction, type Database } from "@waitron/db";
 import { appendToChain } from "../chain.js";
 import type { ReturnRow } from "../handover-return.js";
 import { altaFor, seedSale, type SeededNode } from "./seed.js";
@@ -44,16 +42,6 @@ export async function appendOriginalForReturn(
   pending.input.SistemaInformatico.NumeroInstalacion = identity.installation;
   await withTransaction(db, (tx) => appendToChain(tx, node.nodeId, pending));
   return db.get<{ id: string }>(sql`select id from verifactu_records where sale_id = ${sale}`)!.id;
-}
-
-export async function seedReturnNodeForVenue(
-  source: Database,
-  receiver: Database,
-): Promise<SeededNode> {
-  const taxpayer = await readTaxpayer(receiver);
-  const seeded = await seedTaxpayerWithSif(source, { nif: taxpayer!.taxId });
-  const identity = await withTransaction(source, (tx) => currentSif(tx, seeded.nodeId));
-  return { ...seeded, sifId: identity.id };
 }
 
 export const invoiceSequence = sql`select secuencia as position, tipo_factura as kind, total

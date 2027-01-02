@@ -1,5 +1,4 @@
 import { divertToPhone } from "@waitron/ui/src/phone-action.js";
-import "../widgets/handover-report-warning.js";
 import { LitElement, css, html } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { formatMonthName } from "@waitron/shared";
@@ -200,7 +199,6 @@ export class VatReturnScreen extends LitElement {
     }));
     const typeError = this.#typeMissing ? EMPTY_REQUIRED : (this.refused.declarationType ?? "");
     return html`<h1>${t("vat_return.title")}</h1>
-      <dashboard-handover-report-warning .api=${this.api}></dashboard-handover-report-warning>
       <p class="intro">${t("vat_return.intro")}</p>
       <div class="form">
         <wt-combobox

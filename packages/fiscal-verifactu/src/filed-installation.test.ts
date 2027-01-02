@@ -32,7 +32,6 @@ import { summariseChains } from "./handover-summary.js";
 import { fiscalUnreturned, otherChainsToReturn } from "./handover-unreturned.js";
 import { FISCAL_PERMISSIONS } from "./permissions.js";
 import { mountRecordRemedies } from "./record-remedy-routes.js";
-import { markReturnedInvoices, returnedInvoices } from "./returned-invoices.js";
 import { verifactuSeriesConflicts } from "./schema/verifactu-series-conflicts.js";
 import { softwareVersion } from "./software-identity.js";
 import { altaFor, seedSale, TEST_NIF, TEST_SISTEMA } from "./testing/seed.js";
@@ -422,23 +421,6 @@ describe("the box number a person sees", () => {
       ["0FY3V", "B2-0FY9A"],
       ["B2-0FY9A", "0FY9B"],
     ]);
-  });
-
-  it("a returned invoice is found by either form of the number and shows the filed one", async () => {
-    const db = barB.db;
-    const box = await install(db, await seedVenue(db), "0FY3V", B2);
-    await appendNaming(db, box, "B2-0FY3V");
-    const ids = db.all<{ id: string }>(sql`select id from verifactu_records`).map(({ id }) => id);
-    await withTransaction(db, (tx) => markReturnedInvoices(tx, ids, at));
-    const search = async (text: string) => {
-      const request = { search: text, page: 0, sortKey: "", sortDirection: "ascending" } as const;
-      const { rows } = await withTransaction(db, (tx) => returnedInvoices(tx, request));
-      return rows.map((row) => [row.invoiceNumber, row.installation]);
-    };
-
-    expect(await search("B2-0FY3V")).toEqual([["A/900", "B2-0FY3V"]]);
-    expect(await search("0FY3V")).toEqual([["A/900", "B2-0FY3V"]]);
-    expect(await search("B3-0FY3V")).toEqual([]);
   });
 
   it("the old box's data names a chain as its records do, and its summary keeps the stored name", async () => {

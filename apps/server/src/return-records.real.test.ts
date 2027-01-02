@@ -3,7 +3,9 @@ import { collectionReleaseJob } from "./collection-release-job.js";
 import { markIncidentHandled } from "@waitron/core";
 import { mountReportApi } from "./report-api.js";
 import { unzipSync } from "fflate";
-import { sheetNamed, worksheetRows } from "./testing/xlsx-rows.js";
+import { sheetNamed, worksheetRows, worksheetText } from "./testing/xlsx-rows.js";
+import { listAccountantExport, renderAccountantWorkbook } from "./accountant-export.js";
+import { listTaxOfficeInvoices } from "./tax-office-list.js";
 import { randomUUID } from "node:crypto";
 import { deviceOrigin } from "@waitron/shared";
 import { VerifactuBackend } from "@waitron/fiscal-verifactu";
@@ -11,7 +13,6 @@ import { reserveTenderRefund } from "./tender-refund-reservation.js";
 import { systemClock } from "./till-backend.js";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { returnedInvoices } from "@waitron/fiscal-verifactu/src/returned-invoices.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
@@ -206,15 +207,8 @@ it("returns a real fiscal tail between isolated boxes and files it through the r
     originals.records,
   );
   expect(
-    (
-      await withTransaction(current.db, (tx) =>
-        returnedInvoices(tx, { search: "", page: 0, sortKey: "", sortDirection: "descending" }),
-      )
-    ).rows.map((row) => ({
-      id: row.recordId,
-      invoice: row.invoiceNumber,
-      receivedAt: row.receivedAt,
-    })),
+    current.db.all(sql`select r.id, r.num_serie_factura as invoice, m.received_at as receivedAt
+      from returned_invoice_records m join verifactu_records r on r.id = m.record_id`),
   ).toEqual([{ id: originals.records[0]!.id, invoice: "Source/1", receivedAt: now.toISOString() }]);
   expect(wakes).toBe(1);
   await old.db.insert(tenders).values({
@@ -615,13 +609,9 @@ it.each([
       }),
     ).toBe("confirmed");
     expect(requests).toHaveLength(1);
-    expect(
-      (
-        await withTransaction(current.db, (tx) =>
-          returnedInvoices(tx, { search: "", page: 0, sortKey: "", sortDirection: "descending" }),
-        )
-      ).rows,
-    ).toHaveLength(holding === "one record" ? 1 : 0);
+    expect(current.db.all(sql`select record_id from returned_invoice_records`)).toHaveLength(
+      holding === "one record" ? 1 : 0,
+    );
     expect((await readHandoverOperation(current.node, receiverId, operationId))?.state).toBe(
       "return_complete",
     );
@@ -1114,6 +1104,27 @@ it("counts returned VAT and settled payments without changing the new main's own
     computeVatReturn(tx, { year: 2026, period: { kind: "month", month: 7 } }),
   );
   expect(vat.byRate).toEqual([{ rate: "21.00", base: "204.04", tax: "42.86" }]);
+  const day = { from: clock.businessDay, to: clock.businessDay };
+  const office = await withTransaction(current.db, (tx) =>
+    listTaxOfficeInvoices(tx, { issued: { ...day, timeZone: clock.timeZone }, limit: 50 }),
+  );
+  expect(office.rows.map((row) => [row.id, row.number, row.total])).toEqual(
+    expect.arrayContaining([
+      [sale!.id, "GSource/1", "123.45"],
+      [ownSale!.id, "GReceiver/1", "123.45"],
+    ]),
+  );
+  expect(office.rows).toHaveLength(2);
+  const workbook = await renderAccountantWorkbook(
+    await withTransaction(current.db, (tx) => listAccountantExport(tx, day)),
+    "en",
+  );
+  const returned = worksheetRows(worksheetText(workbook)).filter(
+    (cells) => cells[2] === "GSource/1",
+  );
+  expect(returned.map((cells) => cells.slice(11, 15))).toEqual([
+    ["21.00", "102.02", "21.43", "123.45"],
+  ]);
   expect(mapModelo303(vat).boxes).toMatchObject({
     "07": "204.04",
     "09": "42.86",
@@ -1324,15 +1335,105 @@ it("adds no receiving-node sale, takings or tender totals for the returned settl
   });
 });
 
+function reserveHere(
+  source: SeededNode,
+  receiverId: SeededNode["nodeId"],
+  ask: {
+    sale: string;
+    tender: string;
+    actor: { requestedBy: string; authorizedBy: string };
+    appliedAmount: string;
+    tipAmount: string;
+    mayLeaveOwing: boolean;
+  },
+) {
+  const clock = systemClock();
+  const backend = new VerifactuBackend({
+    db: current.db,
+    clock,
+    environment: "preproduction",
+    deploymentEnvironment: "preproduction",
+  });
+  return withTransaction(current.db, (tx) =>
+    reserveTenderRefund(
+      tx,
+      {
+        nodeId: receiverId,
+        origin: deviceOrigin(source.deviceId),
+        locale: "es",
+        simplifiedInvoiceLimit: null,
+      },
+      ask.sale,
+      {
+        submissionId: randomUUID(),
+        tenderId: ask.tender,
+        appliedAmount: ask.appliedAmount,
+        tipAmount: ask.tipAmount,
+        reason: "Meal",
+      },
+      ask.actor,
+      now.toISOString(),
+      { backend, reading: clock.now() },
+      undefined,
+      { mayLeaveOwing: ask.mayLeaveOwing },
+    ),
+  );
+}
+
+it("gives nothing back for a receipt held here without its dishes once its cancellation came back", async () => {
+  let receipt!: SaleId;
+  const tender = randomUUID();
+  const settledAt = now.toISOString();
+  const { source, receiverId, app } = await activatedTakeover({
+    operationId: "cancelled-there",
+    modules,
+    beforeCopy: async (box) => {
+      receipt = await seedSale(old.db, box, 1, { total: 2000 });
+      const pending = await originalFor(old.db, box, receipt);
+      await withTransaction(old.db, (tx) => appendToChain(tx, box.nodeId, pending));
+      await old.db.insert(tenders).values({
+        ...{ id: tender, saleId: receipt, method: "cash", amount: 2000, tipAmount: 0, settledAt },
+      });
+      await old.db.insert(saleSettlements).values({ saleId: receipt, settledAt });
+      return ["sales", "verifactu_records", "tenders", "sale_settlements"];
+    },
+    seedOldBox: (box) => cancelOn(old.db, box, receipt, "A/1"),
+  });
+  const result = await runReturnRecordsPass({
+    ...{ db: old.db, node: old.node, ring, nodeId: source.nodeId, modules },
+    stopped: () => false,
+    fetch: async (url, init) => app.request(String(url), init),
+  });
+  expect(result).toBe("confirmed");
+  const actor = { requestedBy: "operator", authorizedBy: "manager" };
+  await seedPerson(current.db, { id: actor.requestedBy, displayName: "Operator" });
+  await seedPerson(current.db, { id: actor.authorizedBy, displayName: "Manager" });
+  for (const appliedAmount of ["5.00", "10.00", "20.00"])
+    for (const mayLeaveOwing of [false, true])
+      await expect(
+        reserveHere(source, receiverId, {
+          sale: receipt,
+          tender,
+          actor,
+          appliedAmount,
+          tipAmount: "0.00",
+          mayLeaveOwing,
+        }),
+      ).rejects.toMatchObject({ code: "tender.refund_unavailable" });
+  expect(await current.db.select().from(refunds)).toEqual([]);
+});
+
 it.each([
-  [0, 0],
-  [0, 1000],
-  [900, 1000],
-  [1000, 0],
-  [2001, 0],
+  [0, 0, 0],
+  [0, 1000, 0],
+  [900, 1000, 0],
+  [1000, 0, 0],
+  [2001, 0, 0],
+  [0, 0, 500],
+  [0, 0, 2000],
 ] as const)(
-  "returns a cash kept tip of %i cents (original tip %i) without offering it twice",
-  async (amount, tip) => {
+  "returns a cash kept tip of %i cents (original tip %i) and %i cents for the meal without offering them twice",
+  async (amount, tip, meal) => {
     let saleId!: SaleId;
     const settledAt = now.toISOString();
     const tenderId = randomUUID();
@@ -1361,14 +1462,14 @@ it.each([
         await old.db.insert(saleSettlements).values({ saleId, settledAt });
         await seedPerson(old.db, { id: actor.requestedBy, displayName: "Cashier" });
         await seedPerson(old.db, { id: actor.authorizedBy, displayName: "Manager" });
-        if (!amount) return;
+        if (!amount && !meal) return;
         await old.db.insert(refunds).values({
           ...actor,
           saleId,
           tenderId,
           submissionId: randomUUID(),
           fingerprint: "tip",
-          appliedAmount: 0,
+          appliedAmount: meal,
           tipAmount: amount,
           keptTipAmount: amount,
           reason: "Tip returned",
@@ -1392,14 +1493,7 @@ it.each([
       fetch: async (url, init) => app.request(String(url), init),
     });
     expect(result).toBe("confirmed");
-    expect(await current.db.select().from(refunds)).toHaveLength(amount ? 1 : 0);
-    const clock = systemClock();
-    const backend = new VerifactuBackend({
-      db: current.db,
-      clock,
-      environment: "preproduction",
-      deploymentEnvironment: "preproduction",
-    });
+    expect(await current.db.select().from(refunds)).toHaveLength(amount || meal ? 1 : 0);
     await seedPerson(current.db, { id: actor.requestedBy, displayName: "Operator" });
     await seedPerson(current.db, { id: actor.authorizedBy, displayName: "Manager" });
     const reserve = (
@@ -1409,30 +1503,25 @@ it.each([
       sale = saleId,
       tender = tenderId,
     ) =>
-      withTransaction(current.db, (tx) =>
-        reserveTenderRefund(
-          tx,
-          {
-            nodeId: receiverId,
-            origin: deviceOrigin(source.deviceId),
-            locale: "es",
-            simplifiedInvoiceLimit: null,
-          },
-          sale,
-          {
-            submissionId: randomUUID(),
-            tenderId: tender,
-            appliedAmount,
-            tipAmount,
-            reason: "Meal",
-          },
-          actor,
-          settledAt,
-          { backend, reading: clock.now() },
-          undefined,
-          { mayLeaveOwing },
-        ),
-      );
+      reserveHere(source, receiverId, {
+        sale,
+        tender,
+        actor,
+        appliedAmount,
+        tipAmount,
+        mayLeaveOwing,
+      });
+    if (meal) {
+      const held = await current.db.select().from(refunds);
+      for (const sum of ["5.00", "10.00", "20.00"])
+        for (const fromBill of [false, true])
+          await expect(reserve(sum, "0.00", fromBill)).rejects.toMatchObject({
+            code: "sale.correction_not_admitted",
+            params: { reason: "missing_lines" },
+          });
+      expect(await current.db.select().from(refunds)).toEqual(held);
+      return;
+    }
     if (amount) {
       await expect(reserve("0.00", "1.00")).rejects.toMatchObject({
         code: "tender.refunded_on_another_box",
@@ -1450,6 +1539,12 @@ it.each([
       code: "sale.correction_not_admitted",
       params: { reason: "missing_lines" },
     });
+    for (const sum of ["5.00", "20.00"])
+      for (const fromBill of [false, true])
+        await expect(reserve(sum, "0.00", fromBill)).rejects.toMatchObject({
+          code: "sale.correction_not_admitted",
+          params: { reason: "missing_lines" },
+        });
     expect(await current.db.select().from(refunds)).toEqual([]);
     if (tip) {
       expect((await reserve("0.00", "1.00")).refund.tipAmount).toBe(100);

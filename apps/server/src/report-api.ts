@@ -2,7 +2,6 @@ import { accountantPayroll } from "./payroll-download.js";
 import { accountantTips } from "./accountant-tips.js";
 import { namedTipShares } from "./tip-shares.js";
 import { readPaymentDifferences } from "./return-payment-differences.js";
-import { optionalSearch } from "./orders-list.js";
 import { receiptRollColumns, tableInService } from "@waitron/db";
 import "./errors.js";
 import type { Hono } from "hono";
@@ -18,7 +17,6 @@ import {
   type SupportedLocale,
 } from "@waitron/shared";
 import {
-  handoverActivations,
   isReceiptPrinter,
   printers,
   readHistoryNodes,
@@ -65,13 +63,10 @@ import { resolveSessionLocale } from "./session-locale.js";
 import { overpaidReport } from "./overpaid-bills.js";
 import { renderDailyReportText } from "./daily-report-text.js";
 import { readDailySalesFigures, summariseClosures } from "./daily-sales-figures.js";
-import { correctiveNames } from "./corrective-to-zero.js";
-import { readHandoverIntervals } from "./handover-intervals.js";
 import { renderCopiedBillsWorkbook } from "./copied-bills-workbook.js";
 import { readCopiedBills } from "./copied-bills-report.js";
 import { listDrawerCloses, readDrawerCloseForPrint } from "./drawer-close-report.js";
 import { formatDrawerCloseTicket } from "./drawer-close-ticket.js";
-import type { FiscalBackend, ReturnedInvoiceRecord } from "@waitron/fiscal";
 import type { Logger } from "./logger.js";
 
 /**
@@ -81,8 +76,6 @@ import type { Logger } from "./logger.js";
 export interface ReportApiDeps {
   now?: () => Date;
   workforceEnabled?: boolean;
-  hasReturnedInvoices?: FiscalBackend["hasReturnedInvoices"];
-  returnedInvoices?: FiscalBackend["returnedInvoices"];
   db: Database;
   cfg: { nodeId: string };
   /** The printed page's language when neither the person nor the browser names one, and always the
@@ -249,74 +242,6 @@ export function mountReportApi(app: Hono, deps: ReportApiDeps, log: Logger): voi
 
   const activePrinters = () => and(isReceiptPrinter(), eq(printers.active, true));
 
-  app.get("/management-api/reports/handover-warning", (c) =>
-    run(c, log, async () => {
-      const sessionId = requireManagementSession(c);
-      const result = await gated(sessionId, REPORT_VIEW_PERMISSION, async (tx) => {
-        const [activation] = await tx
-          .select({ operationId: handoverActivations.operationId })
-          .from(handoverActivations)
-          .where(eq(handoverActivations.scenario, "emergency"))
-          .limit(1);
-        const hasReturnedInvoices = (await deps.hasReturnedInvoices?.(tx)) ?? false;
-        return {
-          hasEmergencyHandover: activation !== undefined,
-          hasReturnedInvoices,
-        };
-      });
-      c.header("Cache-Control", "no-store");
-      return c.json(result);
-    }),
-  );
-
-  app.get("/management-api/reports/returned-invoices", (c) =>
-    run(c, log, async () => {
-      const sessionId = requireManagementSession(c);
-      const result = await gated(sessionId, REPORT_VIEW_PERMISSION, async (tx) => {
-        for (const field of ["offset", "limit", "pageSize"]) {
-          if (c.req.query(field) !== undefined)
-            throw new AppError("management.request_invalid", { field });
-        }
-        const raw = c.req.query("page") ?? "0";
-        const page = Number(raw);
-        if (!/^\d+$/.test(raw) || !Number.isSafeInteger(page) || !Number.isSafeInteger(page * 50))
-          throw new AppError("management.request_invalid", { field: "page" });
-        const sortKey = requireEnum(c.req.query("sortKey") ?? "", "sortKey", [
-          "",
-          "receivedAt",
-        ] as const);
-        const sortDirection = requireEnum(
-          c.req.query("sortDirection") ?? "descending",
-          "sortDirection",
-          ["ascending", "descending"] as const,
-        );
-        const result = (await deps.returnedInvoices?.(tx, {
-          search: optionalSearch(c.req.query("search"), "search") ?? "",
-          page,
-          sortKey,
-          sortDirection,
-        })) ?? { rows: [], total: 0, page: 0, pageSize: 50 };
-        const named = (row: ReturnedInvoiceRecord) =>
-          row.category === "correction" || row.category === "simplified";
-        const names = await correctiveNames(
-          tx,
-          result.rows.filter(named).map((row) => row.saleId),
-        );
-        const rows = result.rows.map((row) => {
-          const name = named(row) ? names.get(row.saleId) : undefined;
-          return name === undefined ? row : { ...row, [name]: true as const };
-        });
-        return {
-          ...result,
-          rows,
-          timeZone: (await resolveVenueClock(tx, deps.cfg.nodeId)).timeZone,
-        };
-      });
-      c.header("Cache-Control", "no-store");
-      return c.json(result);
-    }),
-  );
-
   app.get("/management-api/reports/copied-bills", (c) =>
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
@@ -352,18 +277,6 @@ export function mountReportApi(app: Hono, deps: ReportApiDeps, log: Logger): voi
         200,
         workbookDownloadHeaders(`copied-bills-${calendarDateKey(new Date(), timeZone)}.xlsx`),
       );
-    }),
-  );
-
-  app.get("/management-api/reports/handover-intervals", (c) =>
-    run(c, log, async () => {
-      const sessionId = requireManagementSession(c);
-      const result = await gated(sessionId, REPORT_VIEW_PERMISSION, async (tx) => ({
-        intervals: await readHandoverIntervals(tx),
-        timeZone: (await resolveVenueClock(tx, deps.cfg.nodeId)).timeZone,
-      }));
-      c.header("Cache-Control", "no-store");
-      return c.json(result);
     }),
   );
 

@@ -1741,7 +1741,7 @@ corrections of one receipt out of order (D9;
 our reading ahead of the adviser's answer to question 1(b) of the 5 December email; an answer asking
 for the dishes reverses it.
 _2026-12-31 (A2705): not when an advance still pays for dishes on the invoice. A correction that leaves it at 0.00
-then prints its own lines under "Corrects invoice", and Bills, Orders, the print queue and the returned invoices list
+then prints its own lines under "Corrects invoice", and Bills, Orders and the print queue
 call it a correction. Zero alone still decides when a correction counted, other than one that only changed the
 customer's details, came back from another box without its lines, so a correction of one dish can then read as a
 cancellation; and once the bill's dishes were copied to a new bill (**Reopen bill** when it cancels the receipt, or
