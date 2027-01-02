@@ -97,6 +97,20 @@ it("offers Try again, dispatching try-now, only while no box answers and it is a
   } finally {
     document.removeEventListener("try-now", pressed);
   }
+  tryNow()!.focus();
+  el.showCloud = true;
+  await el.updateComplete;
+  expect(el.shadowRoot!.activeElement).toBe(tryNow());
+  const cloud = el.shadowRoot!.querySelector<HTMLElement>("[data-start-in-cloud]")!;
+  cloud.focus();
+  await userEvent.keyboard("{Enter}");
+  el.cloudRefused = true;
+  await el.updateComplete;
+  expect(el.shadowRoot!.activeElement).toBe(cloud);
+  el.showTryNow = false;
+  await el.updateComplete;
+  expect(el.shadowRoot!.activeElement).toBe(cloud);
+  el.showTryNow = true;
   el.noBoxAnswering = false;
   el.spareAnswering = true;
   await el.updateComplete;
@@ -400,7 +414,7 @@ it("keeps the lone cloud action below the outage words on the phone", async () =
     showCloud: true,
     silentSince: Date.now() - 22_000,
   });
-  const words = el.shadowRoot!.querySelector("[data-danger-words]")!.getBoundingClientRect();
+  const words = el.shadowRoot!.querySelector("[data-danger-words] .words")!.getBoundingClientRect();
   const cloud = el.shadowRoot!.querySelector("[data-start-in-cloud]")!.getBoundingClientRect();
   expect(cloud.top).toBeGreaterThanOrEqual(words.bottom);
   expect(cloud.left).toBeCloseTo(words.left, 0);

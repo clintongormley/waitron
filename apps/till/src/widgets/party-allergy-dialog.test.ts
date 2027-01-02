@@ -954,6 +954,8 @@ describe("A669 allergy dialog", () => {
     const button = edit.shadowRoot!.querySelector("button")!;
     await expect.poll(() => root.activeElement).toBe(root.querySelector(".content"));
     await userEvent.keyboard("{Tab}");
+    expect(root.activeElement).toBe(root.querySelector('[data-delete="0"]'));
+    await userEvent.keyboard("{Tab}");
     expect(edit.shadowRoot!.activeElement).toBe(button);
     expect(button.matches(":focus-visible")).toBe(true);
   });

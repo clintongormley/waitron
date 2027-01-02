@@ -88,12 +88,7 @@ export const allergyStepStyles = css`
     justify-self: start;
   }
   ${buttonRowStyles}
-  .actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--wt-space-2);
-  }
-  .muted + .actions {
+  .muted + .button-row {
     margin-block-start: var(--wt-space-2);
   }
   .muted {

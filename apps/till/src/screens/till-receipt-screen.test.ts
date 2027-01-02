@@ -304,7 +304,7 @@ describe("the receipt screen's paper", () => {
       fullInvoiceLineParts: {
         numbers: [],
         failure: "Full invoice F/1 could not be sent.",
-        controls: html`<div class="end-line-controls">
+        controls: html`<div class="end-line-controls button-row">
           <wt-button variant="secondary" data-end-line-print>Print F/1</wt-button>
         </div>`,
       },

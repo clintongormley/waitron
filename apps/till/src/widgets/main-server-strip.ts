@@ -105,6 +105,12 @@ export class TillMainServerStrip extends LitElement {
         font-size: var(--wt-font-size-md);
       }
       ${dangerPanelStyles(".strip[data-danger-panel]")}
+      .button-row > [data-try-now]:only-child {
+        margin-inline-start: auto;
+      }
+      .strip[data-danger-panel] > [data-danger-icon] {
+        align-self: flex-start;
+      }
       .strip[data-danger-panel] p {
         margin: 0;
       }
@@ -218,9 +224,9 @@ export class TillMainServerStrip extends LitElement {
     >
       ${danger ? dangerIcon("no-wifi") : nothing}
       ${
-        danger && this.showTryNow && this.showCloud
-          ? html`<div class="with-button-row" data-danger-words>
-              <div>${words}</div>
+        !this.panel && !this.modal && (this.showCloud || (this.noBoxAnswering && this.showTryNow))
+          ? html`<div class="with-button-row" ?data-danger-words=${danger}>
+              <div class="words">${words}</div>
               <div class="button-row">${actions}</div>
             </div>`
           : html`<div class="words" ?data-danger-words=${danger}>${words}</div>
