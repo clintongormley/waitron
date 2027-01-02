@@ -365,7 +365,7 @@ export async function giveCorrectionCash(
                 actor.personId,
                 printers,
                 ask.drawer === undefined &&
-                  planned.some(({ payment }) => payment.method !== "cash"),
+                  planned.some(({ payment }) => payment.booking || payment.method !== "cash"),
               ),
           }
         : drawer,

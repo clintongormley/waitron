@@ -21,7 +21,6 @@ import { cashChange } from "./bill-allocation.js";
 import { cardDetailsOf } from "./card-details.js";
 import type { PrintJobDocument } from "./print-job-document.js";
 import { formatPaymentSlip } from "./payment-slip.js";
-import { movesMoney } from "./bill-payment-method.js";
 import { readReceiptOrder } from "./receipt-order.js";
 import { resolvePaymentSlipPrinter, type DevicePrinter } from "./receipt-print.js";
 import type { OriginConfig } from "./trading-context.js";
@@ -57,8 +56,13 @@ export async function printReceivedPaymentSlip(
         eq(billPayments.state, "received"),
       ),
     );
-  // A booking payment taken off the bill and a tip used for it moved no money, so no slip prints.
-  if (payment?.receivedAt == null || !movesMoney(payment.method) || isTipUsed(payment))
+  // A tip used for the bill moved no money, so no slip prints.
+  if (
+    payment?.receivedAt == null ||
+    payment.bookingId !== null ||
+    (payment.method !== "cash" && payment.method !== "card") ||
+    isTipUsed(payment)
+  )
     throw new AppError("bill.payment_not_found", { paymentId });
   const [existing] = await tx
     .select({ id: printJobs.id })

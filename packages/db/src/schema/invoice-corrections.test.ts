@@ -636,8 +636,7 @@ describe("invoice_corrections and invoice_correction_refunds", () => {
             .set({ closedAt: AT, closedBy: refunder, closedHow: "unchanged" })
             .where(eq(billReopenings.id, row!.id));
       }
-      const method =
-        scenario === "card" ? "card" : scenario === "booking" ? "booking_advance" : "cash";
+      const method = scenario === "card" ? "card" : "cash";
       const [payment] = await db
         .insert(billPayments)
         .values({
@@ -657,6 +656,7 @@ describe("invoice_corrections and invoice_correction_refunds", () => {
           source: "device",
           deviceId,
           requestedBy: refunder,
+          bookingId: scenario === "booking" ? "a booking" : null,
         })
         .returning();
       const billPaymentId = payment!.id;
@@ -664,7 +664,7 @@ describe("invoice_corrections and invoice_correction_refunds", () => {
         await db
           .insert(tenders)
           .values({ saleId, billPaymentId, method: "cash", amount: 385, settledAt: AT });
-      if (scenario === "advance")
+      if (scenario === "advance" || scenario === "booking")
         await db
           .insert(billAdvances)
           .values({ workingOrderId: order.id, billPaymentId, advanceSaleId: originalSaleId });

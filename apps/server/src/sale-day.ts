@@ -1,5 +1,5 @@
 import { eq, inArray, max, sql } from "drizzle-orm";
-import { readPaymentRows, type PaymentRow } from "./bill-payment-rows.js";
+import { bookingsOnBillAt, readPaymentRows, type PaymentRow } from "./bill-payment-rows.js";
 import { refundsOfPayments } from "./closed-bill-money.js";
 import {
   issueClockIn,
@@ -83,7 +83,8 @@ export function earlier(a: string | undefined, b: string | undefined): string | 
   return Date.parse(b) < Date.parse(a) ? b : a;
 }
 
-/** The latest moment among `received` that dates a payment: a card's {@link cardSaleMoment}, and
+/** The latest moment among `received` that dates a payment: for a booking's, when it came to its
+ * bill; otherwise a card's {@link cardSaleMoment}, and
  * a cash payment's, or a card's with no settled card row, when its own row was written; that of the
  * payment its tip came from for one made with a tip, which took no money; undefined for none, which
  * files the issue date alone. The caller passes only payments that still hold
@@ -110,10 +111,12 @@ export async function latestAcceptance(
         received.map((row) => row.id),
       ),
     );
+  const booked = await bookingsOnBillAt(tx, received);
   return received
     .map((row) => {
       const card = cards.find((candidate) => candidate.billPaymentId === row.id);
-      return (card === undefined ? null : cardSaleMoment(card)) ?? row.createdAt;
+      const cameAt = booked.get(row.id) ?? (card === undefined ? null : cardSaleMoment(card));
+      return cameAt ?? row.createdAt;
     })
     .reduce<string | undefined>(
       (latest, at) => (latest === undefined || at > latest ? at : latest),

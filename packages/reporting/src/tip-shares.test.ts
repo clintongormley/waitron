@@ -1,10 +1,12 @@
 import { seedRefundableSale, seedTenderRefund } from "../test/tender-refund-fixtures.js";
+import { randomUUID } from "node:crypto";
 import { expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import {
   advancePlaces,
   billAdvances,
   billKeptTips,
+  billPayments,
   departments,
   CORE_MIGRATIONS,
   workingOrderLines,
@@ -20,6 +22,7 @@ import {
   seedOpenOrder,
   seedSale,
   seedVenueWithSeries,
+  settleOrder,
 } from "../test/fixtures.js";
 import { computeDailyClose } from "./daily-close.js";
 import { tipMovements, dailyTipShares, servedValues } from "./tip-shares.js";
@@ -233,12 +236,27 @@ it("charges a returned booking tip to the department that served the meal", asyn
     ])
     .returning();
   const at = "2026-08-05T12:00:00.000Z";
+  const own = await seedOpenOrder(db, venue, 2);
+  const billPaymentId = await seedBillPayment(
+    db,
+    { workingOrderId: own.orderId, deviceId: venue.deviceId },
+    {
+      method: "outside_waitron",
+      applied: "7.00",
+      tip: "3.00",
+      state: "received",
+      at,
+      bookingId: randomUUID(),
+    },
+  );
+  await settleOrder(db, own.orderId, at);
   const advance = await seedRefundableSale(db, venue, {
     method: "other",
     applied: "10.00",
     tip: "0.00",
     at,
     invoiceNumber: 1,
+    billPaymentId,
     receipt: {
       receiptDepartmentId: bar!.id,
       receiptTradingName: "Bar",
@@ -246,14 +264,13 @@ it("charges a returned booking tip to the department that served the meal", asyn
     },
   });
   await db.insert(advancePlaces).values({ advanceSaleId: advance.saleId, printerId: null });
-  const billPaymentId = await seedBillPayment(
-    db,
-    { workingOrderId: orderId, deviceId: venue.deviceId },
-    { method: "booking_advance", applied: "7.00", tip: "3.00", state: "received", at },
-  );
   await db
     .insert(billAdvances)
     .values({ workingOrderId: orderId, advanceSaleId: advance.saleId, billPaymentId });
+  await db
+    .update(billPayments)
+    .set({ workingOrderId: orderId })
+    .where(eq(billPayments.id, billPaymentId));
   const keptBy = await seedPerson(db, { displayName: "Ana" });
   await db.insert(billKeptTips).values({ billPaymentId, keptBy, keptAt: at, amount: 300 });
   await seedSale(db, venue, {

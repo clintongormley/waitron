@@ -1825,7 +1825,8 @@ function prepaidBill() {
       payments: [
         {
           state: "received",
-          method: "booking_advance",
+          method: "cash",
+          booking: true,
           applied: "10.00",
           tip: "0.00",
           createdAt: at,

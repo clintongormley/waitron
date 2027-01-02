@@ -319,24 +319,23 @@ describe("settled-tender refund drawer targets", () => {
       values (${randomUUID()},${row.deviceId},${row.saleId},${row.refundId},${row.billPaymentId},${row.printerId},${PERSON},${row.reason},${Date.now()})`);
       return row;
     });
-  it("credits an advance once, independently of bill payments", async () => {
+  it("credits a payment once, and keeps the drawer that took a booking's", async () => {
     const db = suite.db;
     db.run(
       sql`insert into advance_places (advance_sale_id, printer_id) values (${saleId}, ${printerId})`,
     );
-    const credit = (sequence: number, kind = "cash_payment", bill: string | null = null) =>
+    const credit = (sequence: number, bill: string | null = billPaymentId) =>
       db.run(sql`insert into drawer_entries
-        (id, printer_id, node_id, sequence, recorded_at, person_id, kind, amount, advance_sale_id, bill_payment_id)
-        select ${randomUUID()}, ${printerId}, node_id, ${sequence}, issued_at, ${PERSON}, ${kind}, 1000, id, ${bill}
+        (id, printer_id, node_id, sequence, recorded_at, person_id, kind, amount, bill_payment_id)
+        select ${randomUUID()}, ${printerId}, node_id, ${sequence}, issued_at, ${PERSON}, 'cash_payment', 1000, ${bill}
         from sales where id = ${saleId}`);
     const refusal = (message: string) =>
       expect.objectContaining({ cause: expect.objectContaining({ message }) });
     const invalid = refusal("CHECK constraint failed: drawer_entries_target_ck");
-    expect(() => credit(1, "card_payment")).toThrow(invalid);
-    expect(() => credit(1, "cash_payment", billPaymentId)).toThrow(invalid);
+    expect(() => credit(1, null)).toThrow(invalid);
     credit(1);
     expect(() => credit(2)).toThrow(
-      refusal("UNIQUE constraint failed: drawer_entries.advance_sale_id"),
+      refusal("UNIQUE constraint failed: drawer_entries.bill_payment_id"),
     );
     expect(() => db.run(sql`update advance_places set printer_id = null`)).toThrow(
       refusal("advance_places is append-only"),

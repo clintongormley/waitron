@@ -1,12 +1,5 @@
 import { and, eq, sql, type SQL } from "drizzle-orm";
-import {
-  billAdvances,
-  billPayments,
-  refunds,
-  tenders,
-  type Database,
-  type Transaction,
-} from "@waitron/db";
+import { billPayments, refunds, tenders, type Database, type Transaction } from "@waitron/db";
 import {
   AppError,
   centsToDecimal,
@@ -17,7 +10,6 @@ import {
 } from "@waitron/shared";
 import type { BillFunds } from "./bill-allocation.js";
 import { fundsOf, type PaymentMoney } from "./bill-payment-rows.js";
-import { tenderOfPayment } from "./bill-payment-tenders.js";
 import { closedBillMoney } from "./closed-bill-money.js";
 import "./errors.js";
 
@@ -53,8 +45,7 @@ export async function tenderRefundBySubmission(
   const [found] = await tx
     .select({ refund: refunds })
     .from(billPayments)
-    .leftJoin(billAdvances, eq(billAdvances.billPaymentId, billPayments.id))
-    .innerJoin(tenders, tenderOfPayment)
+    .innerJoin(tenders, eq(tenders.billPaymentId, billPayments.id))
     // The sale as well as the tender, so the refund is found by `refunds_sale_submission_key`.
     .innerJoin(refunds, and(eq(refunds.tenderId, tenders.id), eq(refunds.saleId, tenders.saleId)))
     .where(

@@ -305,7 +305,8 @@ describe("till-app: Pay for items on a bill of their own", () => {
 
   it("Mia pays the last five euros from the tip on a till without Cash and gets one receipt", async () => {
     const deposit = paymentOf({
-      method: "booking_advance",
+      method: "cash",
+      booking: true,
       applied: "5.00",
       tip: "5.00",
       keptTip: "5.00",
@@ -869,7 +870,14 @@ describe("till-app: Pay for items on a bill of their own", () => {
               total: "35.90",
               received: "5.00",
               outstanding: "30.90",
-              payments: [paymentOf({ method: "booking_advance", applied: "5.00", tendered: null })],
+              payments: [
+                paymentOf({
+                  method: "outside_waitron",
+                  booking: true,
+                  applied: "5.00",
+                  tendered: null,
+                }),
+              ],
             })
           : balanceOf(),
       ),

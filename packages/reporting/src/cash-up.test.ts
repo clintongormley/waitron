@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import {
   advancePlaces,
@@ -7,13 +8,14 @@ import {
   billKeptTips,
   billPayments,
   CORE_MIGRATIONS,
+  departments,
   invoiceSeries,
   tenders,
   withTransaction,
   workingOrders,
 } from "@waitron/db";
-import { seriesId as brandSeriesId } from "@waitron/shared";
-import type { NodeId, SeriesId } from "@waitron/shared";
+import { decimal, seriesId as brandSeriesId, subtractDecimal } from "@waitron/shared";
+import type { NodeId, SaleId, SeriesId } from "@waitron/shared";
 import { seedPerson } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
@@ -25,8 +27,10 @@ import {
   seedTender,
   seedVenueDevice,
   seedVenueWithSeries,
+  settleOrder,
 } from "../test/fixtures.js";
 import type { SeededVenue } from "../test/fixtures.js";
+import { seedTenderRefund } from "../test/tender-refund-fixtures.js";
 import { computeCashUp } from "./cash-up.js";
 import type { CashUp, DailyCloseInput, TenderMethod } from "./types.js";
 
@@ -38,8 +42,8 @@ const settledNoon = new Date("2026-08-04T10:00:00Z").toISOString();
 beforeEach(async () => {
   venue = await seedVenueWithSeries(suite.db);
 });
-function run(overrides: Partial<DailyCloseInput> = {}): Promise<CashUp> {
-  const input: DailyCloseInput = {
+function dayInput(overrides: Partial<DailyCloseInput>): DailyCloseInput {
+  return {
     cutoverChanges: [],
     nodeIds: [venue.nodeId],
     businessDay: DAY,
@@ -47,8 +51,10 @@ function run(overrides: Partial<DailyCloseInput> = {}): Promise<CashUp> {
     dayCutover: "05:00",
     ...overrides,
   };
+}
+function run(overrides: Partial<DailyCloseInput> = {}): Promise<CashUp> {
   return withTransaction(suite.db, async (tx) => {
-    return (await computeCashUp(tx, input)).cash;
+    return (await computeCashUp(tx, dayInput(overrides))).cash;
   });
 }
 // Helper: a settled sale with tenders. Returns nothing; each test seeds its own.
@@ -69,6 +75,27 @@ async function saleWithTenders(
   });
   for (const t of tenderRows) await seedTender(suite.db, { saleId }, t);
 }
+
+/** A booking's payment of `amount`, its receipt the sale `saleId`, waiting on a settled bill of its own. */
+async function seedBookingPayment(
+  saleId: SaleId,
+  method: "cash" | "outside_waitron",
+  amount: string,
+  tip = "0.00",
+) {
+  const { orderId } = await seedOpenOrder(suite.db, venue, ++bookingBills);
+  const applied = subtractDecimal(decimal(amount), decimal(tip));
+  const billPaymentId = await seedBillPayment(
+    suite.db,
+    { workingOrderId: orderId, deviceId: venue.deviceId },
+    { method, applied, tip, state: "received", at: settledNoon, bookingId: randomUUID() },
+  );
+  await settleOrder(suite.db, orderId, settledNoon);
+  const tender = { method: method === "cash" ? "cash" : "other", amount } as const;
+  await seedTender(suite.db, { saleId }, { ...tender, settledAt: settledNoon, billPaymentId });
+  return billPaymentId;
+}
+let bookingBills = 100;
 
 describe("computeCashUp", () => {
   it("reports booking cash and Outside Waitron separately from unrelated Other tenders on settlement day", async () => {
@@ -91,10 +118,10 @@ describe("computeCashUp", () => {
         total: amount,
         lines: [{ vatRate: "0.00", lineTotal: amount }],
       });
-      await seedTender(
-        suite.db,
-        { saleId: advanceSaleId },
-        { method: "other", amount, settledAt: settledNoon },
+      await seedBookingPayment(
+        advanceSaleId,
+        printerId === null ? "outside_waitron" : "cash",
+        amount,
       );
       await suite.db.insert(advancePlaces).values({ advanceSaleId, printerId });
     }
@@ -662,22 +689,91 @@ describe("computeCashUp — bill payments and their refunds", () => {
     ]);
   });
 
-  it("counts no booking payment taken off a bill: its money came on its own invoice's tender", async () => {
+  it("counts a booking's payment once, on the day it came, when it moves to its guests' bill", async () => {
     const bill = await openBill();
     await seedBillPayment(
       suite.db,
       { workingOrderId: bill, deviceId: venue.deviceId },
       { method: "cash", applied: "600.00", state: "received", at: day1Noon },
     );
+    const advanceSaleId = await seedSale(suite.db, venue, {
+      invoiceNumber: 1,
+      issuedAt: settledNoon,
+      total: "1000.00",
+      lines: [{ vatRate: "0.00", lineTotal: "1000.00" }],
+    });
+    const billPaymentId = await seedBookingPayment(advanceSaleId, "cash", "1000.00");
     const before = await run();
-    await seedBillPayment(
-      suite.db,
-      { workingOrderId: bill, deviceId: venue.deviceId },
-      { method: "booking_advance", applied: "1000.00", state: "received", at: day1Noon },
-    );
+    const nextDay = { businessDay: "2026-08-05" };
+    const createdAt = "2026-08-05T10:00:00.000Z";
+    await suite.db
+      .insert(billAdvances)
+      .values({ workingOrderId: bill, advanceSaleId, billPaymentId, createdAt });
+    await suite.db
+      .update(billPayments)
+      .set({ workingOrderId: bill })
+      .where(eq(billPayments.id, billPaymentId));
 
     expect(await run()).toEqual(before);
-    expect(before.tenderTotal).toBe("600.00");
+    expect(before.tenderTotal).toBe("1600.00");
+    expect((await run(nextDay)).tenderTotal).toBe("0.00");
+  });
+
+  it("counts a booking's payment in its receipt's department, and a tip kept from it in no department as its guests' bill", async () => {
+    const [bar] = await suite.db
+      .insert(departments)
+      .values({ name: "Bar", tradingName: "Bar" })
+      .returning();
+    const advanceSaleId = await seedSale(suite.db, venue, {
+      invoiceNumber: 1,
+      issuedAt: settledNoon,
+      total: "40.00",
+      lines: [{ vatRate: "0.00", lineTotal: "40.00" }],
+      receipt: {
+        receiptDepartmentId: bar!.id,
+        receiptTradingName: "Bar",
+        receiptPrintsTradingName: false,
+      },
+    });
+    const billPaymentId = await seedBookingPayment(advanceSaleId, "cash", "40.00", "3.00");
+    const { orderId: bill } = await seedOpenOrder(suite.db, venue, 1);
+    const keptBy = await seedPerson(suite.db, { displayName: "Ana" });
+    await suite.db
+      .insert(billKeptTips)
+      .values({ billPaymentId, keptBy, keptAt: day2Noon, amount: 300 });
+    const takings = (businessDay: string) =>
+      withTransaction(suite.db, async (tx) => {
+        const { departmentTakings } = await computeCashUp(tx, dayInput({ businessDay }));
+        return departmentTakings.map((row) => [row.departmentName, row.byMethod]);
+      });
+    const firstDay = [["Bar", [{ method: "cash", amount: "40.00", tip: "0.00" }]]];
+    expect(await takings("2026-08-04")).toEqual(firstDay);
+
+    await suite.db
+      .insert(billAdvances)
+      .values({ workingOrderId: bill, advanceSaleId, billPaymentId, createdAt: day2Noon });
+    await suite.db
+      .update(billPayments)
+      .set({ workingOrderId: bill })
+      .where(eq(billPayments.id, billPaymentId));
+    expect(await takings("2026-08-04")).toEqual(firstDay);
+    expect(await takings("2026-08-05")).toEqual([
+      [null, [{ method: "cash", amount: "0.00", tip: "3.00" }]],
+    ]);
+
+    const [tender] = await suite.db
+      .select()
+      .from(tenders)
+      .where(eq(tenders.billPaymentId, billPaymentId));
+    const refunded = { applied: "0.00", tip: "1.00", keptTip: "1.00", state: "completed" } as const;
+    await seedTenderRefund(
+      suite.db,
+      { saleId: advanceSaleId, tenderId: tender!.id, method: "cash", venue },
+      { ...refunded, createdAt: day2Noon, at: day2Noon },
+    );
+    expect(await takings("2026-08-05")).toEqual([
+      [null, [{ method: "cash", amount: "-1.00", tip: "2.00" }]],
+    ]);
   });
 
   it("scopes a payment and its refund to a node through their bill", async () => {

@@ -22,9 +22,8 @@ import {
   isZeroDecimal,
 } from "@waitron/shared";
 import { clockTime, currentLocale, fill, t, vatSplitText } from "../i18n/t.js";
-import { PAYMENT_METHODS, paymentHistory as drawHistory } from "@waitron/ui";
+import { paymentHistory as drawHistory, paymentLabel } from "@waitron/ui";
 import { paymentNoteText } from "@waitron/ui/src/booking-payment-line.js";
-export { PAYMENT_METHODS };
 import type {
   AdvanceTicket,
   BillBalance,
@@ -240,7 +239,7 @@ export function pendingRows(
             payment.canChoose || payment.readerChoice === "count-paid"
               ? undefined
               : html`<span class="payment-head">
-                  ${t(PAYMENT_METHODS[payment.method])} · ${money(paymentTotal(payment))}
+                  ${paymentLabel(payment, currentLocale())} · ${money(paymentTotal(payment))}
                   <span data-no-answer role="status" tabindex="-1"
                     >${payment.entry === "online" ? onlineStatus(payment) : t("bill_pay.refund_waiting")}</span
                   >
@@ -310,7 +309,7 @@ function paymentRow(
   receiptRefuses = false,
   most = allLeft(payment),
 ): TemplateResult {
-  const method = t(PAYMENT_METHODS[payment.method]);
+  const method = paymentLabel(payment, currentLocale());
   const canRefund = !receiptRefuses && refundOffered(payment, status);
   const amounts =
     payment.state === "pending" || payment.state === "declined" || payment.state === "failed"
@@ -522,7 +521,7 @@ export function closedBillHistory(
 }
 
 function bookingReceiptRefuses(payment: BillPaymentView, balance: BillBalance): boolean {
-  if (payment.method !== "booking_advance" || balance.status !== "open") return false;
+  if (!payment.booking || balance.status !== "open") return false;
   if (payment.takenOffBy !== undefined) return overpaidOf(balance) === null;
   return (
     !balance.saleId &&

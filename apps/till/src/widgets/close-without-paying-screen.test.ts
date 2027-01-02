@@ -294,7 +294,7 @@ describe("till-close-without-paying", () => {
         { method: "cash", amount: "20.00" },
       ]),
     ).toBe("Paid €30.00");
-    expect(await paidBy([{ method: "booking_advance", amount: "30.00" }])).toBe("Paid €30.00");
+    expect(await paidBy([{ method: "outside_waitron", amount: "30.00" }])).toBe("Paid €30.00");
   });
 
   it("cancels a bill nothing was served on, live with no totals or red line when nothing was paid", async () => {

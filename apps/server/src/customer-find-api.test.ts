@@ -15,7 +15,7 @@ import {
   bookingTables,
 } from "@waitron/bookings";
 import { payments } from "@waitron/payments";
-import { taxpayer, workingOrders } from "@waitron/db";
+import { orderEvents, taxpayer, workingOrders } from "@waitron/db";
 import { seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
@@ -111,7 +111,10 @@ const oldOrder = (values: Partial<typeof workingOrders.$inferInsert> = {}) =>
   inTx(venue, async (tx) => {
     const openedAt = values.openedAt ?? "2026-10-15T12:00:00.000Z";
     const settled = { status: "settled" as const, settledAt: openedAt };
-    return (await seedWorkingOrder(tx, { ...settled, openedAt, ...values })).id;
+    const { id } = await seedWorkingOrder(tx, { ...settled, openedAt, ...values });
+    const dish = { lineId: randomUUID(), fromOrderId: id, detail: { voidedQuantity: 1 } };
+    await tx.insert(orderEvents).values({ kind: "dish.cancelled", ...dish });
+    return id;
   });
 
 /** Seats a party for the booking by the module's own seat. */

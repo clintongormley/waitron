@@ -161,7 +161,13 @@ it("names the guests' money when the bill holds a booking's payment", () => {
     ...first,
     method,
   }));
-  const booking = { id: "c", method: "booking_advance", entry: null, payer: "Acme SL" } as const;
+  const booking = {
+    id: "c",
+    method: "cash",
+    booking: true,
+    entry: null,
+    payer: "Acme SL",
+  } as const;
   const form = cardFields(offers, [...payments, booking], "5.00", null, false, () => {});
   render(form.body, root);
   expect(
@@ -183,7 +189,7 @@ it.each([
     const refund = { state: "completed", method: "cash", appliedAmount: "3.00", tipAmount: "0.00" };
     const refunds = [{ ...refund, id: "r", drawer, createdAt: at, completedAt: at }];
     const guest = { ...balance.payments[0]!, method: "cash", refunds };
-    const booking = { ...guest, id: "q", method: "booking_advance", payer };
+    const booking = { ...guest, id: "q", method: "outside_waitron", booking: true, payer };
     const root = document.createElement("div");
     render(
       history({

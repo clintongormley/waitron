@@ -4,7 +4,6 @@ import type { CustomerBookings } from "@waitron/module";
 import { idSet, scopeRelation } from "./find-bill-transactions.js";
 import type { TenderMethod, TransactionRow } from "./find-bill-types.js";
 import { visibleBookings } from "./find-bill-upcoming.js";
-import { advancePlacesOf } from "./refund-drawers.js";
 
 type Way = TransactionRow["methods"][number]["method"];
 
@@ -15,14 +14,14 @@ interface PaymentFacts {
   method: TenderMethod | "outside_waitron";
 }
 
-/** `rows` with each booking's payment, filed as `other`, saying where its money really went, and,
- * while no bill has it, naming its booking if `visibleBookings` lets the profile see it. */
+/** `rows` with each booking's payment taken outside Waitron, filed as `other`, saying so, and each
+ * booking's payment that no bill has yet naming its booking if `visibleBookings` lets the profile
+ * see it. */
 export async function withBookingPayments<T extends object>(
   tx: Transaction,
   rows: readonly T[],
   customers: CustomerBookings | undefined,
   profileId: string,
-  now: Date,
 ): Promise<T[]> {
   const saleOf = (row: object) =>
     "payment" in row
@@ -40,7 +39,6 @@ export async function withBookingPayments<T extends object>(
   if (links.length === 0) return [...rows];
   const advanceOf = new Map(links.map(({ id, advance }) => [id, advance]));
   const advances = [...new Set(advanceOf.values())];
-  const places = await advancePlacesOf(tx, advances, now.getTime());
   const booked = await customers?.find(tx, advances);
   const visible = booked && (await visibleBookings(tx, booked.found, profileId));
   const names = new Map(visible?.map(({ id, contactName }) => [id, contactName]));
@@ -48,8 +46,7 @@ export async function withBookingPayments<T extends object>(
   return rows.map((row) => {
     const advance = advanceOf.get(saleOf(row) ?? "");
     if (advance === undefined) return row;
-    const taken = places.get(advance)!.place === "outside_waitron" ? "outside_waitron" : "cash";
-    const way = <M extends Way>(method: M) => (method === "other" ? taken : method);
+    const way = (method: Way) => (method === "other" ? "outside_waitron" : method);
     const name = names.get(booked?.bookingOf.get(advance) ?? "") ?? null;
     if ("payment" in row) {
       const payment = row.payment as PaymentFacts;

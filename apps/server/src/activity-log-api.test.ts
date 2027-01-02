@@ -549,7 +549,10 @@ it("finds a size by its parent product's staff name", async () => {
 it("links a previous day's closed order only for a report reader", async () => {
   const { get, personId, manager } = await fixture();
   const openedAt = new Date(Date.now() - 3 * 86400000).toISOString();
+  const partyId = crypto.randomUUID();
+  await suite.db.insert(parties).values({ id: partyId, openedBy: personId });
   const { id } = await seedWorkingOrder(suite.db, {
+    partyId,
     openedAt,
     settledAt: openedAt,
     status: "settled",

@@ -1,12 +1,6 @@
 import { eq, sql } from "drizzle-orm";
-import {
-  billPayments,
-  billAdvances,
-  receivedBeforeTip,
-  tenders,
-  type Transaction,
-} from "@waitron/db";
-import { tenderOfPayment, tendersOfPayments } from "./bill-payment-tenders.js";
+import { billPayments, receivedBeforeTip, tenders, type Transaction } from "@waitron/db";
+import { tendersOfPayments } from "./bill-payment-tenders.js";
 
 export type RefundParent =
   { kind: "payment" } | { kind: "tender"; saleId: string; tenderId: string };
@@ -22,8 +16,7 @@ export async function refundParentOf(
     ? await tx
         .select({ saleId: tenders.saleId, tenderId: tenders.id })
         .from(billPayments)
-        .leftJoin(billAdvances, eq(billAdvances.billPaymentId, billPayments.id))
-        .innerJoin(tenders, tenderOfPayment)
+        .innerJoin(tenders, eq(tenders.billPaymentId, billPayments.id))
         .where(
           sql`${billPayments.id} = ${paymentId} and ${tenders.amount} >= (
       ${receivedBeforeTip(sql`bill_payments`)} + ${billPayments.tip} - coalesce((

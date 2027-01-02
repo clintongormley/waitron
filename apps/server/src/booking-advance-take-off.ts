@@ -1,18 +1,22 @@
 import "./errors.js";
 import { releaseWhenNothingOwed } from "./after-staff-change.js";
-import { randomUUID } from "node:crypto";
+import { carryReceivedPayments } from "./split-after-print-money.js";
 import type { BookingAdvanceDeps } from "./booking-advance.js";
 import { eq } from "drizzle-orm";
-import { billPayments, workingOrders, type Transaction } from "@waitron/db";
+import { billPayments, tenders, workingOrders, type Transaction } from "@waitron/db";
 import type { BookingPayments } from "@waitron/module";
-import { AppError, decimalToCents, type Decimal } from "@waitron/shared";
-import { linkBookingAdvance, refuseWhileAdvanceCorrectionOpen } from "./bill-advances.js";
+import { AppError } from "@waitron/shared";
+import {
+  billOfAdvance,
+  linkBookingAdvance,
+  refuseWhileAdvanceCorrectionOpen,
+} from "./bill-advances.js";
 import { readTillBalance } from "./guest-split.js";
 import type { BillBalance } from "./bill-balance.js";
 import { advancesLeftHere, advancesLeftWaiting } from "./booking-advance-left.js";
 import { waitingBookingAdvances } from "./booking-advance-waiting.js";
 import { assertPaymentAllergyAnswered } from "./bill-payment-allergy.js";
-import { checkTradingFor, findSubmission } from "./bill-payments.js";
+import { checkTradingFor } from "./bill-payments.js";
 import { assertStillSignedIn } from "./till-session.js";
 import { requireEconomicWrite } from "./trading-admission.js";
 import type { DeviceRequestConfig, SaleOriginConfig } from "./trading-context.js";
@@ -23,20 +27,6 @@ import { refuseReopenedBills } from "./reopened-party-guard.js";
 export interface TakeOffBookingAdvanceRequest {
   workingOrderId: string;
   advanceSaleId: string;
-  submissionId: string;
-}
-
-/** What is left of the booking payment `advanceSaleId` while {@link waitingBookingAdvances} lists it. */
-async function waitingLeft(
-  tx: Transaction,
-  seats: readonly BookingPayments[],
-  advanceSaleId: string,
-  now: Date,
-  bill: string,
-): Promise<Decimal | undefined> {
-  return (await waitingBookingAdvances(tx, seats, now, bill)).find(
-    ({ payment }) => payment.saleId === advanceSaleId,
-  )?.left;
 }
 
 /** The advance already has its own invoice. A retry returns the bill as it stands. */
@@ -47,23 +37,20 @@ export async function takeOffBookingAdvance(
   req: TakeOffBookingAdvanceRequest,
   operator: { personId: string; sessionId: string },
 ): Promise<BillBalance> {
-  const { workingOrderId, advanceSaleId, submissionId } = req;
+  const { workingOrderId, advanceSaleId } = req;
   await assertStillSignedIn(tx, {
     deviceId: cfg.origin.deviceId,
     sessionId: operator.sessionId,
     personId: operator.personId,
   });
-  const earlier = await findSubmission(tx, workingOrderId, submissionId);
-  const fingerprint = `booking_advance:${advanceSaleId}:take`;
-  if (earlier.payment?.fingerprint === fingerprint) {
+  const taken = await billOfAdvance(tx, advanceSaleId);
+  if (taken?.workingOrderId === workingOrderId && taken.bookingId !== null) {
     const now = deps.clock.now().instant;
     return readTillBalance(tx, workingOrderId, {
       waiting: { seats: deps.bookingPayments, now },
       now,
     });
   }
-  if (earlier.payment !== undefined || earlier.refund !== undefined)
-    throw new AppError("submission.id_reused", { submissionId });
   const reading = deps.clock.now();
   await checkTradingFor(tx, deps, cfg, reading);
 
@@ -74,18 +61,14 @@ export async function takeOffBookingAdvance(
   if (order?.status !== "open") throw new AppError("working_order.not_open", { workingOrderId });
   await refuseReopenedBills(tx, [workingOrderId]);
   await refusePendingPartPayment(tx, [workingOrderId], "any");
-  const left = await waitingLeft(
-    tx,
-    deps.bookingPayments,
-    advanceSaleId,
-    reading.instant,
-    workingOrderId,
-  );
-  if (left === undefined) throw new AppError("advance.not_waiting", { advanceSaleId });
+  const { instant } = reading;
+  const waiting = await waitingBookingAdvances(tx, deps.bookingPayments, instant, workingOrderId);
+  if (!waiting.some(({ payment }) => payment.saleId === advanceSaleId))
+    throw new AppError("advance.not_waiting", { advanceSaleId });
   await refuseWhileAdvanceCorrectionOpen(tx, workingOrderId);
   await assertPaymentAllergyAnswered(tx, workingOrderId, order.partyId);
   await requireEconomicWrite(tx, cfg, deps.admission);
-  await receiveAdvance(tx, cfg, req, operator.personId, left, reading.instant.toISOString());
+  await receiveAdvance(tx, req, reading.instant);
   for (const seat of deps.bookingPayments)
     await seat.usedOnBill(tx, advanceSaleId, (ids) =>
       advancesLeftHere(tx, ids).then((left) => left.size > 0),
@@ -102,7 +85,6 @@ export async function applySeatedAdvances(
   deps: BookingAdvanceDeps,
   cfg: SaleOriginConfig,
   workingOrderId: string,
-  personId: string,
   saleIds: readonly string[],
 ): Promise<void> {
   const waiting = await advancesLeftWaiting(tx, saleIds);
@@ -110,42 +92,23 @@ export async function applySeatedAdvances(
   const reading = deps.clock.now();
   await checkTradingFor(tx, deps, cfg, reading);
   await requireEconomicWrite(tx, cfg, deps.admission);
-  for (const [advanceSaleId, left] of waiting)
-    await receiveAdvance(
-      tx,
-      cfg,
-      { workingOrderId, advanceSaleId, submissionId: randomUUID() },
-      personId,
-      left,
-      reading.instant.toISOString(),
-    );
+  for (const advanceSaleId of waiting.keys())
+    await receiveAdvance(tx, { workingOrderId, advanceSaleId }, reading.instant);
 }
 
+/** Moves the booking's payment from the bill it waited on to `workingOrderId`. The link goes first:
+ * the payment may leave only for the bill its advance names (`bill_payments_guard_update`). */
 async function receiveAdvance(
   tx: Transaction,
-  cfg: SaleOriginConfig,
-  { workingOrderId, advanceSaleId, submissionId }: TakeOffBookingAdvanceRequest,
-  personId: string,
-  left: Decimal,
-  receivedAt: string,
+  { workingOrderId, advanceSaleId }: TakeOffBookingAdvanceRequest,
+  cameAt: Date,
 ): Promise<void> {
   const [payment] = await tx
-    .insert(billPayments)
-    .values({
-      workingOrderId,
-      submissionId,
-      fingerprint: `booking_advance:${advanceSaleId}:take`,
-      kind: "contribution",
-      method: "booking_advance",
-      applied: decimalToCents(left),
-      tip: 0,
-      tendered: null,
-      state: "received",
-      requestedBy: personId,
-      source: cfg.origin.source,
-      deviceId: cfg.origin.deviceId,
-      receivedAt,
-    })
-    .returning({ id: billPayments.id });
-  await linkBookingAdvance(tx, { workingOrderId, billPaymentId: payment!.id }, advanceSaleId);
+    .select({ id: billPayments.id, waitedOn: billPayments.workingOrderId })
+    .from(tenders)
+    .innerJoin(billPayments, eq(billPayments.id, tenders.billPaymentId))
+    .where(eq(tenders.saleId, advanceSaleId));
+  const link = { workingOrderId, billPaymentId: payment!.id };
+  await linkBookingAdvance(tx, link, advanceSaleId, cameAt);
+  await carryReceivedPayments(tx, payment!.waitedOn, workingOrderId);
 }

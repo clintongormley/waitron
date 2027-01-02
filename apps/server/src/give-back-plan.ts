@@ -1,7 +1,7 @@
 import { alreadyBackCents } from "./closed-bill-money.js";
 import { shareByMenuPrice } from "@waitron/core";
-import { inArray } from "drizzle-orm";
-import { tenders } from "@waitron/db";
+import { eq, inArray } from "drizzle-orm";
+import { billPayments, tenders } from "@waitron/db";
 import type { InvoiceCorrectionAllocation, Transaction } from "@waitron/db";
 import type { TrustedReading } from "@waitron/fiscal";
 import { holds, type PersonAuthority } from "@waitron/identity";
@@ -351,14 +351,21 @@ function cashDrawnFrom(
   ].map((share) => share.tenderId);
 }
 
+/** How each payment was made, by its id; `booking` for a booking's, however it was paid. */
 export async function tenderMethods(tx: Transaction, ids: readonly string[]) {
   if (!ids.length) return new Map<string, string>();
   const originals = await tx
-    .select({ id: tenders.id, method: tenders.method })
+    .select({ id: tenders.id, method: tenders.method, bookingId: billPayments.bookingId })
     .from(tenders)
+    .leftJoin(billPayments, eq(billPayments.id, tenders.billPaymentId))
     .where(inArray(tenders.id, ids));
   const later = await laterPaymentFacts(tx, ids, originals);
-  return new Map([...originals, ...later].map((row) => [row.id, row.method]));
+  return new Map([
+    ...originals.map(
+      ({ id, method, bookingId }) => [id, bookingId !== null ? "booking" : method] as const,
+    ),
+    ...later.map(({ id, method }) => [id, method] as const),
+  ]);
 }
 
 /** The money a give-back by `way` sends: out in cash for cash instead of a card and for every way
@@ -375,7 +382,7 @@ export async function giveBackRefundOf(
 ): Promise<RefundOf> {
   const drawnOn = new Set((await tenderMethods(tx, cashTenderIds)).values());
   const paidBy =
-    request.way !== "cash" || drawnOn.has("other") || (request.cashInstead && drawnOn.has("card"))
+    request.way !== "cash" || drawnOn.has("booking") || (request.cashInstead && drawnOn.has("card"))
       ? "card"
       : "cash";
   return {

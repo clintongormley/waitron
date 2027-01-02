@@ -1142,7 +1142,8 @@ it.each(["bill.payments_received", "party.bill_outstanding"])(
         outstanding: "-" + amount,
         payments: [
           paymentOf({
-            method: "booking_advance",
+            method: "outside_waitron",
+            booking: true,
             hasTicket: true,
             applied: amount,
             refundable: { applied: amount, tip: "0.00" },
@@ -1162,7 +1163,7 @@ it.each(["bill.payments_received", "party.bill_outstanding"])(
     (buttons[0] as HTMLElement).click();
     await flush(el, 8);
     const dialog = el.shadowRoot!.querySelector("till-bill-refund-dialog");
-    expect(dialog?.payment.method).toBe("booking_advance");
+    expect(dialog?.payment.method).toBe("outside_waitron");
     expect(dialog?.overpaid?.excess).toBe("7.00");
   },
 );
@@ -1182,7 +1183,9 @@ it("can return to Finish after keeping the booking as a tip and leaving the empt
           total: "0.00",
           outstanding: "0.00",
           tips: "10.00",
-          payments: [paymentOf({ method: "booking_advance", applied: "0.00", tip: "10.00" })],
+          payments: [
+            paymentOf({ method: "outside_waitron", booking: true, applied: "0.00", tip: "10.00" }),
+          ],
         }),
       ),
     },
@@ -1207,7 +1210,14 @@ it.each([true, false])(
           total,
           received: "10.00",
           outstanding: "-10.00",
-          payments: [paymentOf({ method: "booking_advance", hasTicket: true, applied: "10.00" })],
+          payments: [
+            paymentOf({
+              method: smallScreen ? "cash" : "outside_waitron",
+              booking: true,
+              hasTicket: true,
+              applied: "10.00",
+            }),
+          ],
         }),
       ),
     });

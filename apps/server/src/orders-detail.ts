@@ -153,6 +153,8 @@ type OrderRefund = ReturnType<typeof refundDecision> & {
 export interface OrderBillPayment {
   note?: string;
   method: string;
+  /** Paid for a booking. */
+  booking?: true;
   state: string;
   applied: Decimal;
   tip: Decimal;
@@ -747,9 +749,7 @@ async function readTenders(tx: Transaction, saleId: string): Promise<OrderTender
   const places = rows.some((tender) => tender.method === "other")
     ? await advancePlacesOf(tx, [saleId], Date.now())
     : undefined;
-  const place = places?.get(saleId)?.place;
-  const bookingMethod =
-    place === undefined ? "other" : place === "outside_waitron" ? place : "cash";
+  const bookingMethod = places?.has(saleId) ? "outside_waitron" : "other";
   return rows.map((tender) => {
     const own = refunds
       .filter((refund) => refund.tenderId === tender.id && !arrivedLate(refunds, refund))
@@ -799,6 +799,7 @@ async function readBillPayments(
       note: advancePlaces.note,
       fingerprint: billPayments.fingerprint,
       method: billPayments.method,
+      bookingId: billPayments.bookingId,
       state: billPayments.state,
       applied: billPayments.applied,
       held: billPayments.held,
@@ -827,6 +828,7 @@ async function readBillPayments(
     return {
       ...(payment.note && { note: payment.note }),
       method: payment.method,
+      ...(payment.bookingId !== null && { booking: true as const }),
       state: payment.state,
       applied: centsToDecimal(receivedBeforeTip(payment) + payment.tip - tip),
       tip: centsToDecimal(tip),

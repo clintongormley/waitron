@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { ZERO } from "./bill-allocation.js";
 import "./errors.js";
 import { recordBookingCash } from "./booking-drawer.js";
@@ -7,6 +8,7 @@ import { and, eq, inArray, sql, sum } from "drizzle-orm";
 import {
   advanceOutcomes,
   advancePlaces,
+  allocateOrderNumber,
   billAdvances,
   billPayments,
   diningTables,
@@ -16,7 +18,7 @@ import {
   workingOrders,
   type Transaction,
 } from "@waitron/db";
-import { correctionTargetsFor, recordSale, withIssuanceTransaction } from "@waitron/core";
+import { correctionTargetsFor, withIssuanceTransaction } from "@waitron/core";
 import { receiptLabelsFor } from "@waitron/country-packs";
 import { prepareIssueClock, type FiscalBackend, type TrustedClock } from "@waitron/fiscal";
 import type {
@@ -40,12 +42,13 @@ import {
   advancesUsedElsewhere,
   currentDocuments,
 } from "./booking-advance-left.js";
-import { paymentOnAccountLines } from "./bill-advances.js";
+import { recordPaymentReceipt } from "./bill-advances.js";
+import { storeBillPayment } from "./bill-payment-rows.js";
+import { paymentInvoiceChoice } from "./bill-payment-invoice.js";
 import { checkBookingDelivery, readBookingPaymentDelivery } from "./booking-payment-delivery.js";
 import { wholeCreditGoes } from "./cancel-credit.js";
 import { sendFiledInvoice } from "./corrective-delivery.js";
 import { requestEmailDelivery } from "./invoice-delivery-actions.js";
-import { selectOrderInvoice } from "./invoice-selection.js";
 import {
   creditBookingAdvances,
   giveBackBookingAdvance,
@@ -97,10 +100,62 @@ async function receiptFacts(tx: Transaction, tableId: string | null) {
   };
 }
 
+/** The booking's payment, received `at`, on a bill of its own that is settled as it is made and holds
+ * the payment until its guests have a bill. That bill gets no party, dishes, receipt or order event:
+ * any of them would list it among the orders (`LISTED_BILL`). */
+async function receiveOnOwnBill(
+  tx: Transaction,
+  cfg: SaleOriginConfig,
+  req: IssueBookingAdvanceRequest,
+  at: string,
+) {
+  const { source, deviceId } = cfg.origin;
+  const [bill] = await tx
+    .insert(workingOrders)
+    .values({
+      source,
+      deviceId,
+      nodeId: cfg.nodeId,
+      orderNumber: await allocateOrderNumber(tx),
+      status: "settled",
+      dining: "eat_in",
+      openedAt: at,
+      trustedOpenedAt: at,
+      settledAt: at,
+    })
+    .returning({ id: workingOrders.id });
+  const recipient = req.invoice.kind === "full" ? req.invoice.recipient : null;
+  return storeBillPayment(
+    tx,
+    {
+      submissionId: randomUUID(),
+      expectedEdit: null,
+      kind: "contribution",
+      method: req.place === "outside_waitron" ? req.place : "cash",
+      tendered: req.amount,
+      ownReceipt: true,
+    },
+    { applied: req.amount, tip: ZERO },
+    {
+      workingOrderId: bill!.id,
+      bookingId: req.bookingId,
+      fingerprint: `booking:${req.bookingId}`,
+      state: "received",
+      requestedBy: req.operatorId,
+      source,
+      deviceId,
+      createdAt: at,
+      receivedAt: at,
+      invoiceType: recipient === null ? "F2" : "F1",
+      ...recipientColumns(recipient),
+    },
+  );
+}
+
 /**
  * A booking's payment before its day: one line of `amount` at the dine-in rate of the day it
- * arrived, filed from the dashboard with that day as its operation date, settled by one `other`
- * tender at the recording moment. A `req.delivery` this box cannot use is refused before anything is
+ * arrived, filed from the dashboard with that day as its operation date, settled by the tender of
+ * the payment {@link receiveOnOwnBill} stores. A `req.delivery` this box cannot use is refused before anything is
  * filed; a filed payment whose document then reaches nobody stays filed, its document listed.
  */
 export async function issueBookingAdvance(
@@ -130,56 +185,29 @@ export async function issueBookingAdvance(
     log: deps.log,
     workingOrderId: req.bookingId,
   });
-  const priced = await paymentOnAccountLines(
-    tx,
-    (locale) => bookingLineText(locale, req),
-    language.invoiceLocales,
-    req.amount,
-    req.receivedOn,
-  );
-  const recipient = req.invoice.kind === "full" ? req.invoice.recipient : null;
-  const invoice = await selectOrderInvoice(tx, deps.backend, cfg, req.bookingId, req.amount, {
-    invoiceType: recipient === null ? "F2" : "F1",
-    ...recipientColumns(recipient),
-    receiptLocale: null,
-  });
+  const document = req.invoice.kind === "full" ? "invoice" : "receipt";
   const receipt = await receiptFacts(tx, req.tableId);
   const printer = await checkBookingDelivery(
     tx,
     deps,
     receipt.departmentId,
-    recipient === null ? "receipt" : "invoice",
+    document,
     req.delivery,
   );
   const configured = await readSaleOperationDescription(tx, cfg, {
     kind: "department",
     departmentId: receipt.departmentId,
   });
-  const { saleId } = await recordSale(tx, deps.backend, {
+  const payment = await receiveOnOwnBill(tx, cfg, req, reading.instant.toISOString());
+  const { saleId } = await recordPaymentReceipt(tx, deps, cfg, payment, {
+    lineText: (locale) => bookingLineText(locale, req),
+    language,
+    paidOn: req.receivedOn,
     receipt: { ...receipt, guestCount: null },
-    origin: cfg.origin,
-    nodeId: cfg.nodeId,
-    ...invoice.sale,
-    operationDescription: configured === "" ? "" : bookingLineText("es-ES", req),
-    ...language,
-    total: priced.total,
-    lines: priced.lines,
-    vatBreakdown: priced.vatBreakdown,
-    clock: pinnedAt(clock, reading),
-    operatorId: req.operatorId,
+    described: configured !== "",
     operationDate: req.receivedOn,
-    settlement: {
-      kind: "immediate",
-      tenders: [
-        {
-          method: "other",
-          amount: req.amount,
-          tipAmount: "0.00",
-          cashTendered: null,
-          settledAt: reading.instant,
-        },
-      ],
-    },
+    clock: pinnedAt(clock, reading),
+    choice: paymentInvoiceChoice(payment, null),
   });
   await tx
     .insert(advancePlaces)
@@ -188,12 +216,11 @@ export async function issueBookingAdvance(
     await recordBookingCash(tx, {
       printerId,
       saleId,
+      payment,
       nodeId: cfg.nodeId,
       personId: req.operatorId,
-      amount: req.amount,
       receivedOn: req.receivedOn,
       today,
-      recordedAt: reading.instant.toISOString(),
     });
   if (req.delivery?.medium === "email")
     await sendFiledInvoice(
@@ -208,7 +235,7 @@ export async function issueBookingAdvance(
       saleId,
       req.delivery,
     );
-  else if (recipient === null)
+  else if (document === "receipt")
     await printOnVenueReceiptPrinter(tx, deps, cfg, saleId, req.operatorId, printer);
   else await printOnVenueInvoicePrinter(tx, deps, cfg, saleId, req.operatorId, printer);
   return { saleId };
@@ -376,8 +403,8 @@ export function bookingAdvanceServices(
   const fromDashboard = (): SaleOriginConfig => ({ ...cfg, origin: jobOrigin("dashboard") });
   return {
     withIssuance: (db, fn) => withIssuanceTransaction(db, fn, deps.log),
-    applySeatedAdvances: (tx, tabId, personId, saleIds) =>
-      applySeatedAdvances(tx, deps, fromDashboard(), tabId, personId, saleIds),
+    applySeatedAdvances: (tx, tabId, saleIds) =>
+      applySeatedAdvances(tx, deps, fromDashboard(), tabId, saleIds),
     readBookingPaymentDelivery: async (tx, tableId) =>
       readBookingPaymentDelivery(tx, deps, (await receiptFacts(tx, tableId)).departmentId),
     issueBookingAdvance: (tx, req) => issueBookingAdvance(tx, deps, fromDashboard(), req),

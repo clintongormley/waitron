@@ -6,7 +6,14 @@ import {
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { billPayments, invoiceDeliveries, refunds, tipUsedPrint, workingOrders } from "@waitron/db";
+import {
+  billPayments,
+  invoiceDeliveries,
+  orderEvents,
+  refunds,
+  tipUsedPrint,
+  workingOrders,
+} from "@waitron/db";
 import { seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { registerModulePermissions } from "@waitron/identity";
@@ -189,6 +196,8 @@ describe("the rows it is asked with", () => {
     }
     const at = "2026-01-02T12:00:00.000Z";
     const id = await newOrder({ status: "settled", openedAt: at, settledAt: at });
+    const dish = { lineId: randomUUID(), fromOrderId: id, detail: { voidedQuantity: 1 } };
+    await inTx(venue, (tx) => tx.insert(orderEvents).values({ kind: "dish.cancelled", ...dish }));
     await inTx(venue, (tx) => guestOf(tx, id, BOB.name, BOB.email));
     const bob = { id, name: BOB.name, detail: BOB.email };
     expect((await askCopy(venue, [bob])).status).toBe(200);

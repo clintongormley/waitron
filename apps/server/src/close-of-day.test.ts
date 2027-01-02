@@ -595,7 +595,7 @@ describe("issueBillAtClose", () => {
       bookingAdvanceServices(venue.cfg, {
         ...venue,
         admission: testTradingAdmission(),
-      }).applySeatedAdvances(tx, tabId, venue.adminId, [sale]),
+      }).applySeatedAdvances(tx, tabId, [sale]),
     );
     await close(tabId);
     expect(leftUnpaid(tabId)).toEqual([{ amount: 2000 }]);

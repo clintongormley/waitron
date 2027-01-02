@@ -822,17 +822,15 @@ it.each([
 });
 
 it.each([
-  ["en-GB", "Payments", /^Booking payment\s€500\.00 · /],
-  ["es-ES", "Pagos", /^Pago de la reserva\s500,00\s€ · /],
-])(
-  "names a booking payment taken off the bill as one, not as a card, in %s",
-  async (locale, heading, label) => {
+  ["en-GB", "cash", "Payments", /^Booking payment\s€500\.00 · /],
+  ["es-ES", "outside_waitron", "Pagos", /^Pago de la reserva\s500,00\s€ · /],
+] as const)(
+  "names a booking payment taken off the bill as one, in %s and paid by %s",
+  async (locale, method, heading, label) => {
     setLocale(locale);
     const booked = {
       ...detail,
-      payments: [
-        { ...detail.payments[0]!, method: "booking_advance", applied: "500.00", refunds: [] },
-      ],
+      payments: [{ ...detail.payments[0]!, method, booking: true, applied: "500.00", refunds: [] }],
     };
     const api = {
       getOrder: vi.fn().mockResolvedValue(booked),
@@ -909,14 +907,16 @@ it.each([
   ["es-ES", "bill", "card", /Tarjeta\s15,00\s€/, /Devuelto en efectivo\s5,00\s€/],
   ["en-GB", "sale", "card", /Card\s€15\.00/, /Refunded in cash\s€5\.00/],
   ["en-GB", "bill", "cash", /Cash\s€15\.00/, /Refund\s€5\.00/],
-  ["en-GB", "bill", "booking_advance", /Booking payment\s€15\.00/, /Refunded in cash\s€5\.00/],
-])(
+  ["en-GB", "bill", "cash", /Booking payment\s€15\.00/, /Refunded in cash\s€5\.00/, true],
+  ["en-GB", "bill", "outside_waitron", /Booking payment\s€15/, /Refunded in cash\s€5\.00/, true],
+] as const)(
   "shows a cash payout in %s for a %s paid by %s",
-  async (locale, source, method, charge, payout) => {
+  async (locale, source, method, charge, payout, booking = undefined) => {
     setLocale(locale);
     const payment: OrderDetailDto["payments"][number] = {
       ...detail.payments[0]!,
       method,
+      booking,
       applied: "15.00",
       refunds: [
         {
@@ -962,7 +962,8 @@ it("shows a booking's payment given back partly outside Waitron and partly in ca
     payments: [
       {
         ...detail.payments[0]!,
-        method: "booking_advance",
+        method: "outside_waitron",
+        booking: true,
         note: "Transfer 34",
         applied: "10.00",
         refunds: [
@@ -1690,7 +1691,14 @@ it("starts a paid bill with its balance and one payment history and clears both 
               },
             ],
           },
-          { ...card, id: "booking", method: "booking_advance", entry: null, note: "Transfer 34" },
+          {
+            ...card,
+            id: "booking",
+            method: "cash",
+            booking: true,
+            entry: null,
+            note: "Transfer 34",
+          },
           { ...card, id: "failed", state: "declined", receivedAt: null },
         ],
       };

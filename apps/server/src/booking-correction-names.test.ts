@@ -71,13 +71,13 @@ async function booked(amount: string, held = false) {
 }
 
 /** Gives `amount` the bill was overpaid back from its payment by `method`. */
-async function giveBack(billId: string, amount: string, method = "booking_advance") {
+async function giveBack(billId: string, amount: string, method = "outside_waitron") {
   const { payments } = await onAdvance.balance(billId);
   const { id } = payments.find((payment) => payment.method === method)!;
   ok(
     await settled.refund(billId, id, amount, {
       overpaid: true,
-      ...(method === "booking_advance" ? { outside: true } : {}),
+      ...(method === "outside_waitron" ? { outside: true } : {}),
     }),
   );
 }

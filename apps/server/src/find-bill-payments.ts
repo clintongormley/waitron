@@ -20,8 +20,6 @@ import type { OrderZoneCondition } from "./zone-access.js";
 type Charge = Record<string, unknown> & {
   id: string;
   workingOrderId: string | null;
-  /** The order it is on: its own, or the bill a booking's payment was taken off. */
-  billId: string | null;
   saleId: string | null;
   amount: string;
   tip: string;
@@ -70,34 +68,31 @@ export async function paymentRows(
   const exact = new Set(exactSales);
   const ordered = sql`${
     named
-      ? sql`c.billId is not null and c.billId in ${idSet([...named.orders])} desc,`
+      ? sql`c.workingOrderId is not null and c.workingOrderId in ${idSet([...named.orders])} desc,`
       : sql.empty()
   } ${at} desc,c.id desc`;
   const includeExact = limit && query.type === "payments" && exact.size > 0;
-  const advances = sql`(select a.advance_sale_id from bill_advances a join bill_payments bp on bp.id=a.bill_payment_id where bp.method <> 'booking_advance')`;
+  // The bill a booking's payment waits on is no order anybody rang up.
+  const shown = sql`case when b.booking_id is null or a.id is not null then b.working_order_id end`;
   // A bill payment keeps its identity when it becomes a tender or gets its own receipt.
   const charges = (ids?: SQL) => sql`with charges as (
-    select b.id,b.working_order_id as workingOrderId, candidate.id as saleId,
+    select b.id,${shown} as workingOrderId, candidate.id as saleId,
       ${receivedBeforeTip(sql`b`)} + b.tip as amount,b.tip,b.method,b.state,
-      coalesce(b.received_at,b.created_at) as at,b.requested_by as staffId,b.id as link,
-      b.working_order_id as billId
+      coalesce(b.received_at,b.created_at) as at,b.requested_by as staffId,b.id as link
     from bill_payments b
     left join tenders t on t.bill_payment_id=b.id
     left join bill_advances a on a.bill_payment_id=b.id
-    left join sales candidate on candidate.id=coalesce(t.sale_id,a.advance_sale_id,
+    left join sales candidate on candidate.id=coalesce(t.sale_id,
       (select id from sales where working_order_id=b.working_order_id))
-    where ${ids ? sql`b.id in ${ids} and` : sql.empty()} b.method <> 'booking_advance'
-      and not ${tipUsedSql(sql`b`)} and ${inZones?.(sql`b.working_order_id`) ?? sql`1`}
+    where ${ids ? sql`b.id in ${ids} and` : sql.empty()} not ${tipUsedSql(sql`b`)} and ${inZones?.(sql`b.working_order_id`) ?? sql`1`}
       and case when candidate.id is null then ${query.departmentId || query.zoneId ? orderAtPlace(sql`b.working_order_id`, query) : sql`1`}
         else ${eligibleSale(query, inZones, sql`b.working_order_id`)} end
     union all
     select t.id,candidate.working_order_id,t.sale_id,t.amount,t.tip_amount,t.method,'received',
-      t.settled_at,candidate.operator_id,null,coalesce(candidate.working_order_id,
-        (select bp.working_order_id from bill_advances ba join bill_payments bp on bp.id=ba.bill_payment_id
-          where ba.advance_sale_id=t.sale_id))
+      t.settled_at,candidate.operator_id,null
     from tenders t join sales candidate on candidate.id=t.sale_id
     where ${ids ? sql`t.id in ${ids} and` : sql.empty()} t.bill_payment_id is null and t.method <> 'deferred'
-      and t.sale_id not in ${advances} and ${eligibleSale(query, inZones)}
+      and ${eligibleSale(query, inZones)}
   )`;
   const card = sql`left join payments pay on c.method='card' and (pay.bill_payment_id=c.link or
     (c.link is null and pay.bill_payment_id is null and pay.sale_id=c.saleId and pay.state in ('captured','refunded','partially_refunded')))`;
@@ -122,7 +117,7 @@ export async function paymentRows(
   const read = (ids?: SQL) =>
     tx.execute<Charge>(sql`${charges(ids)}
   ${includeExact ? sql`select * from (` : sql.empty()}
-  select ${includeExact ? sql`row_number() over (order by ${ordered}) as position,` : sql.empty()} c.id,c.workingOrderId,c.billId,c.saleId,c.state,c.method,${at} as at,c.staffId,u.display_name as name,
+  select ${includeExact ? sql`row_number() over (order by ${ordered}) as position,` : sql.empty()} c.id,c.workingOrderId,c.saleId,c.state,c.method,${at} as at,c.staffId,u.display_name as name,
     coalesce(${tableNames},nullif(wo.label,''),p.name) as place,wo.order_number as orderNumber,c.workingOrderId is not null and wo.status='abandoned' and wo.merged_into_bill_id is null as abandoned,
     cast(c.amount as text) as amount,cast(c.tip as text) as tip,
     cast(s.total + ${deductedBySql(sql`s.id`)} as text) as total,
@@ -134,7 +129,7 @@ export async function paymentRows(
     } as wholeAt,
     pay.card_last4 as last4
   from charges c left join sales s on s.id=c.saleId
-  left join working_orders wo on wo.id=c.billId
+  left join working_orders wo on wo.id=c.workingOrderId
   left join parties p on p.id=wo.party_id left join dining_tables dt on dt.id=wo.delivery_table_id
   left join persons u on u.id=c.staffId
   ${card}
@@ -197,7 +192,7 @@ export async function paymentRows(
         issuedAt,
         exact: query.type === "payments" && saleId !== null && exact.has(saleId),
         replacesSale,
-        ...(named?.orders.has(row.billId) && { atTable: true }),
+        ...(named?.orders.has(workingOrderId) && { atTable: true }),
         payment: {
           id,
           workingOrderId,

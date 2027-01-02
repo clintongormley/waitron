@@ -223,7 +223,6 @@ export function mountFindBillApi(app: Hono, deps: TillApiDeps, log: Logger, run:
             read.rows,
             deps.customerBookings,
             session.device.deviceProfileId,
-            now,
           ),
         };
         if (query.page !== 0) return results;

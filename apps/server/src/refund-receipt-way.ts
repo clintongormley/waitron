@@ -15,7 +15,6 @@ import {
   type Transaction,
 } from "@waitron/db";
 import { isValidEmail, saleId as brandSaleId } from "@waitron/shared";
-import type { BillPaymentMethod } from "./bill-payment-method.js";
 import { correctionOfLeg } from "./tender-refund-reservation.js";
 import { readCorrectionRow } from "./invoice-correction-legs.js";
 import { correctiveRequestKey } from "./corrective-delivery.js";
@@ -49,9 +48,9 @@ export function parseRefundReceiptWay(
 export async function readRefundReceipt(
   tx: Transaction,
   { id, completedAt }: { id: string; completedAt: string | null },
-  method?: BillPaymentMethod,
+  booking: boolean,
 ): Promise<RefundReceipt | undefined> {
-  if (completedAt === null || method !== "booking_advance") return undefined;
+  if (completedAt === null || !booking) return undefined;
   const correction = await correctionOfLeg(tx, id);
   if (!correction) return undefined;
   const { correctiveSaleId: saleId } = await readCorrectionRow(tx, correction);

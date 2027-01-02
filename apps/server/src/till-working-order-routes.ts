@@ -423,7 +423,7 @@ export function mountTillWorkingOrderRoutes(
         if (bookingRefund && saved && !(await hasInvoice(tx, orderId))) {
           const { held, advances } = await readHeld(tx, [orderId]);
           for (const { row } of held) {
-            if (row.method !== "booking_advance" || row.state !== "received") continue;
+            if (row.bookingId === null || row.state !== "received") continue;
             const advance = advances.payments.get(row.id)!;
             const target = advance.fullInvoiceSaleId ?? advance.saleId;
             const mail = await readEmailNow(tx, fiscal, target);

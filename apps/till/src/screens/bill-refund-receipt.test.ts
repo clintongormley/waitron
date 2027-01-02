@@ -65,7 +65,8 @@ const cardOffer = { ...cashOffer({ paymentId: keyed.id }), method: "card" as con
 const booking = paymentOf({
   id: "booking",
   submissionId: "booking-1",
-  method: "booking_advance",
+  method: "outside_waitron",
+  booking: true,
   applied: "10.00",
   tendered: null,
   change: null,
@@ -326,7 +327,7 @@ const paidOver = (payment: BillPaymentView) =>
  * the bill, and loses its answers until `online`. */
 function losingBox(payment: BillPaymentView) {
   const refunds: BillRefundView[] = [];
-  const booked = payment.method === "booking_advance";
+  const { booking: booked } = payment;
   const balance = () =>
     refunds.length === 0
       ? booked

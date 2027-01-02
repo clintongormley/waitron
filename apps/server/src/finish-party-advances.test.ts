@@ -35,6 +35,7 @@ import {
   statusOf,
   type Answer,
 } from "./testing/bill-venue.js";
+import { readRefundDrawers } from "./drawer-close-reminders.js";
 import { bookedParty, issueBookingPayment, venueToday } from "./testing/booked-party.js";
 import { newDayCloseJob } from "./testing/day-close-job.js";
 import { dayCloseReopenedSteps } from "./testing/day-close-reopened-steps.js";
@@ -823,7 +824,12 @@ describe("a refund of a booking's payment", () => {
     {
       laterPaidDaysAgo = 0,
       ...opts
-    }: { invoice?: "full" | "ticket"; dining?: "takeaway"; laterPaidDaysAgo?: number } = {},
+    }: {
+      invoice?: "full" | "ticket";
+      dining?: "takeaway";
+      laterPaidDaysAgo?: number;
+      place?: string;
+    } = {},
   ) {
     const { billId, bookingId, tableId, advanceSaleId } = await bookedParty(
       advanceVenue,
@@ -1139,34 +1145,43 @@ describe("a refund of a booking's payment", () => {
     expect(await correctiveBreakdowns(sale)).toEqual([[["10.00", "5.45", "0.55"], wine], [wine]]);
   });
 
-  it("lists a prepaid table without an excess and lets Finish keep the payment as a tip", async () => {
-    const { billId, partyId, advances } = await booked([], ["10.00"]);
-    await takeOff(billId, advances[0]!);
-    const filed = fiscalRecordCount(venue());
-    const listed = await send(venue().app, venue().cookie, "GET", `/api/parties/${partyId}/bills`);
-    ok(listed);
-    expect(listed.json).toMatchObject([
-      { workingOrderId: billId, total: "0.00", outstanding: "0.00", holdsMoney: true },
-    ]);
-    expect
-      .soft(listed.json)
-      .not.toContainEqual(expect.objectContaining({ overpaid: expect.anything() }));
-    const keep = `/api/working-orders/${billId}/overpaid/keep-as-tip`;
-    ok(
-      await send(venue().app, venue().cookie, "POST", keep, {
-        submissionId: randomUUID(),
-        overpaid: "10.00",
-      }),
-    );
-    expect(await balanceOf(billId)).toMatchObject({ status: "open", tips: "10.00" });
-    expect((await finish(partyId, [billId], [])).json).toMatchObject({
-      code: "bill.payments_received",
-    });
-    ok(await pressClose(venue(), venue().cookie, billId));
-    expect((await finish(partyId, [billId], [])).json).toEqual({ state: "closed" });
-    expect(await balanceOf(billId)).toMatchObject({ status: "settled", tips: "10.00" });
-    expect(fiscalRecordCount(venue())).toBe(filed + 1);
-  });
+  it.each(["cash", "outside_waitron"])(
+    "lists a prepaid table without an excess and lets Finish keep the payment as a tip, paid by %s",
+    async (by) => {
+      const place = by === "cash" ? (await inTx(venue(), readRefundDrawers))[0]!.id : by;
+      const { billId, partyId, advances } = await booked([], ["10.00"], { place });
+      await takeOff(billId, advances[0]!);
+      const filed = fiscalRecordCount(venue());
+      const listed = await send(
+        venue().app,
+        venue().cookie,
+        "GET",
+        `/api/parties/${partyId}/bills`,
+      );
+      ok(listed);
+      expect(listed.json).toMatchObject([
+        { workingOrderId: billId, total: "0.00", outstanding: "0.00", holdsMoney: true },
+      ]);
+      expect
+        .soft(listed.json)
+        .not.toContainEqual(expect.objectContaining({ overpaid: expect.anything() }));
+      const keep = `/api/working-orders/${billId}/overpaid/keep-as-tip`;
+      ok(
+        await send(venue().app, venue().cookie, "POST", keep, {
+          submissionId: randomUUID(),
+          overpaid: "10.00",
+        }),
+      );
+      expect(await balanceOf(billId)).toMatchObject({ status: "open", tips: "10.00" });
+      expect((await finish(partyId, [billId], [])).json).toMatchObject({
+        code: "bill.payments_received",
+      });
+      ok(await pressClose(venue(), venue().cookie, billId));
+      expect((await finish(partyId, [billId], [])).json).toEqual({ state: "closed" });
+      expect(await balanceOf(billId)).toMatchObject({ status: "settled", tips: "10.00" });
+      expect(fiscalRecordCount(venue())).toBe(filed + 1);
+    },
+  );
 
   it("returns the unused booking payment at Finish without issuing an empty bill", async () => {
     const { billId, partyId, advances } = await booked([], ["10.00"]);
@@ -1251,10 +1266,9 @@ describe("a refund of a booking's payment", () => {
         `outside_waitron: ${back} of booking`,
       ]);
       const [paid] = (await balanceOf(billId)).payments;
-      // The payment was stored before any bill existed, so its line names no bill payment.
       expect(
         await venue().db.select().from(tenders).where(eq(tenders.saleId, advance)),
-      ).toMatchObject([{ method: "other", billPaymentId: null }]);
+      ).toMatchObject([{ method: "other", billPaymentId: paid!.id }]);
       const drawersBefore = await drawers();
       expect(await refund(billId, paid!.id, back, { withoutPin: true })).toMatchObject({
         status: 403,
@@ -1399,10 +1413,10 @@ describe("a refund of a booking's payment", () => {
     const emailed = { medium: "email" as const, recipient: "accounts@acme.example" };
     await markDelivered(venue(), advances[0]!, emailed);
     await inTx(venue(), (tx) => setReceiptContact(tx, "dining@example.test"));
-    const shares = "6.00 of booking 6.00 + 1.80 of booking 4.00";
-    const offer = `cash: ${shares}`;
-    const pays = ["booking 6.00", "booking 4.00"];
-    expect(await waysOn(billId, pays)).toEqual([offer, `outside_waitron: ${shares}`]);
+    const [six, rest] = ["6.00 of booking 6.00", "1.80 of booking 4.00"];
+    const offer = `cash: ${rest} + ${six}`;
+    const pays = ["booking 4.00", "booking 6.00"];
+    expect(await waysOn(billId, pays)).toEqual([offer, `outside_waitron: ${six} + ${rest}`]);
     const app = venue().appWith({ invoiceEmailAvailable: () => Promise.resolve(true) });
 
     await press(billId, pays, offer, { app });
@@ -1423,8 +1437,8 @@ describe("a refund of a booking's payment", () => {
     expect(await balanceOf(billId)).toMatchObject({
       status: "settled",
       payments: [
-        { left: "0.00", refunds: [{ appliedAmount: "6.00" }] },
         { left: "2.20", refunds: [{ appliedAmount: "1.80" }] },
+        { left: "0.00", refunds: [{ appliedAmount: "6.00" }] },
       ],
     });
     await closedHolding(billId, 220);
@@ -1683,7 +1697,8 @@ describe("a refund of a booking's payment", () => {
     const order = await inTx(venue(), (tx) => readOrderDetail(tx, billId, "all", false));
     expect(order.payments).toMatchObject([
       {
-        method: "booking_advance",
+        method: "outside_waitron",
+        booking: true,
         applied: "10.00",
         refunds: [
           { method: "outside_waitron", applied: "8.00", tip: "0.00", state: "completed" },

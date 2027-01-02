@@ -8,6 +8,7 @@ import { describe, expect, it, vi } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
+  allocateOrderNumber,
   refunds,
   billPayments,
   diningTables,
@@ -20,8 +21,11 @@ import {
   tenders,
   withTransaction,
   workingOrderLines,
+  workingOrders,
 } from "@waitron/db";
-import { inTx, seatedWith, send, takeContribution } from "./testing/bill-venue.js";
+import { inTx, refundAsManager, seatedWith, send, takeContribution } from "./testing/bill-venue.js";
+import { cancelItemHttp } from "./testing/cancel-line.js";
+import { pressClose } from "./testing/exactly-paid-fixture.js";
 import { descendingIds } from "./testing/descending-ids.js";
 import { createTable } from "./testing/live-table.js";
 import {
@@ -330,6 +334,78 @@ describe("each status, from the product's own write paths", () => {
       `/management-api/orders/${empty.tabId}`,
     );
     expect(answer).toMatchObject({ status: 404, json: { code: "working_order.not_found" } });
+  });
+
+  it.each(["tip", "refund"])(
+    "lists a counter order closed with no receipt once its dish was cancelled and its money went as a %s",
+    async (end) => {
+      const id = await parked(venue, "Red wine bottle");
+      await takeContribution(venue, id, "5.00");
+      const till = { ...venue, cookie: venue.supervisorTill };
+      expect(await cancelItemHttp(venue.db, venue.app, till.cookie, id, 1)).toMatchObject({
+        status: 200,
+      });
+      const [payment] = await venue.db
+        .select({ id: billPayments.id })
+        .from(billPayments)
+        .where(eq(billPayments.workingOrderId, id));
+      const ended =
+        end === "tip"
+          ? await send(
+              venue.app,
+              till.cookie,
+              "POST",
+              `/api/working-orders/${id}/overpaid/keep-as-tip`,
+              { submissionId: randomUUID(), overpaid: "5.00" },
+            )
+          : await refundAsManager(till, id, payment!.id, "5.00", { overpaid: true });
+      expect(ended, JSON.stringify(ended.json)).toMatchObject({ status: 200 });
+      expect(await pressClose(venue, till.cookie, id)).toMatchObject({ status: 200 });
+      const [order] = await venue.db
+        .select({ status: workingOrders.status, number: workingOrders.orderNumber })
+        .from(workingOrders)
+        .where(eq(workingOrders.id, id));
+      expect(order!.status).toBe("settled");
+
+      expect(ids((await list("anyDate=true")).rows)).toContain(id);
+      expect(ids((await list(`anyDate=true&q=${order!.number}`)).rows)).toContain(id);
+      expect(await rowOf(id)).toMatchObject({ id, invoiceNumber: null });
+    },
+  );
+
+  it("leaves out a settled bill with no party, dishes or receipt, and lists one with a receipt or a party", async () => {
+    const settledEmpty = (partyId?: string) =>
+      inTx(venue, async (tx) => {
+        const at = new Date().toISOString();
+        const [bill] = await tx
+          .insert(workingOrders)
+          .values({
+            ...venue.cfg.origin,
+            nodeId: venue.cfg.nodeId,
+            orderNumber: await allocateOrderNumber(tx),
+            partyId,
+            status: "settled",
+            dining: "eat_in",
+            openedAt: at,
+            trustedOpenedAt: at,
+            settledAt: at,
+          })
+          .returning({ id: workingOrders.id });
+        return bill!.id;
+      });
+    const empty = await settledEmpty();
+    const billed = await settledEmpty();
+    const partys = await settledEmpty((await seatedWith(venue)).partyId);
+    const saleId = await billlessSale(venue);
+    await inTx(venue, async (tx) => {
+      const [sale] = await tx.select().from(sales).where(eq(sales.id, saleId));
+      const copy = { id: randomUUID(), workingOrderId: billed, invoiceNumber: 960_000 };
+      await tx.insert(sales).values({ ...sale!, ...copy });
+    });
+
+    const { rows } = await list("anyDate=true");
+    const listed = ids(rows);
+    expect([empty, billed, partys].filter((id) => listed.includes(id))).toEqual([billed, partys]);
   });
 
   it("lists a table's bill cancelled with no receipt, its dishes taken off, as Cancelled", async () => {

@@ -59,7 +59,7 @@ export async function storeLateDepositRefund(
   const reopened = await isReopenedIn(tx, null, bill);
   if ((correction.state === "open" || correction.state === "closed") && !reopened) return;
   const authorizedBy =
-    advance.method === "booking_advance" && !reopened
+    advance.bookingId !== null && !reopened
       ? (correction.authorizedBy ?? row.authorizedBy)
       : row.authorizedBy;
   // Both boxes can hear of the same return after a switch.

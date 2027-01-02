@@ -136,10 +136,15 @@ BEGIN
     AND (new.working_order_id IS old.working_order_id
       -- Reopen bill carries a received payment to the bill reopened from its abandoned one.
       OR (old.state = 'received' AND new.state = 'received'
-        AND (SELECT status FROM working_orders WHERE id = old.working_order_id) = 'abandoned'
-        AND exists (SELECT 1 FROM working_orders
-          WHERE id = new.working_order_id AND status = 'open'
-            AND reopened_from = old.working_order_id)
+        AND exists (SELECT 1 FROM working_orders target, working_orders source
+          WHERE target.id = new.working_order_id AND target.status = 'open'
+            AND source.id = old.working_order_id
+            AND ((source.status = 'abandoned' AND target.reopened_from = source.id)
+              -- A booking's payment leaves its own bill once, for the bill its advance names.
+              OR (old.booking_id IS NOT NULL AND source.status = 'settled'
+                AND NOT exists (SELECT 1 FROM sales WHERE working_order_id = source.id)
+                AND exists (SELECT 1 FROM bill_advances
+                  WHERE bill_payment_id = old.id AND working_order_id = target.id))))
         -- The one tender allowed is the advance's own: no trigger stops a bill_advances row
         -- naming a bill's own receipt, so the sale must be on no bill.
         AND NOT exists (SELECT 1 FROM tenders
@@ -157,6 +162,7 @@ BEGIN
     AND new.kind IS old.kind
     AND new.share_of IS old.share_of
     AND new.method IS old.method
+    AND new.booking_id IS old.booking_id
     AND ((new.applied IS old.applied AND new.tip IS old.tip AND new.held IS old.held)
       OR (old.state = 'pending' AND new.state = 'received' AND old.method = 'card' AND new.held IS old.held)
       OR (old.state = 'received' AND new.state = 'received'

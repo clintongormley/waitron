@@ -466,7 +466,7 @@ describe("a partly refunded booking payment, cut and then needed again", () => {
         }),
       );
       const { payments } = await onAdvance.balance(bill);
-      expect(payments.find((p) => p.method === "booking_advance")).toMatchObject({
+      expect(payments.find((p) => p.booking)).toMatchObject({
         tip: state === "closed" ? "50.00" : "0.00",
       });
       expect(payments.find((p) => p.method === "cash")).toMatchObject({

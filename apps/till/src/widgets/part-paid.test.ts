@@ -156,7 +156,8 @@ it("names a taken-off booking payment by its own method, and counts it though no
     ...received,
     id: "booking",
     submissionId: "sub-booking",
-    method: "booking_advance",
+    method: "cash",
+    booking: true,
     applied: "500.00",
     tip: "0.00",
     tendered: null,
@@ -181,10 +182,11 @@ it("names a taken-off booking payment by its own method, and counts it though no
   };
   const rows = async (locale: "en" | "es") => {
     setLocale(locale);
+    const method = locale === "en" ? "cash" : "outside_waitron";
     const { el } = await mountWidget<HTMLDivElement>("div", {});
     render(
       partPaidScreen({
-        balance,
+        balance: { ...balance, payments: [{ ...booking, method }, cash] },
         payment: cash,
         billName: "Bill 1",
         place: "Table 4",

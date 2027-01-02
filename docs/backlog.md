@@ -222,7 +222,7 @@ _Formerly A1 (with A1a–A1e, A231, A231d, A275 and W41s), and the old Track C's
   [Detail](backlog/fiscal.md#a447-a-part-payment-whose-payer-wants-a-receipt-is-an-advance).
 
 - **A2178. Take a booking's advance payment on Waitron's card reader, then offer Refund to card on No-show, Cancel and Refund** (owner, 2026-12-20: "Build now, card later"). Reuse the till’s reader messages from `packages/ui/src/i18n/card-declines.ts`. Fiscal: the owner lands it. A guest cancelling online while staff take that card payment must be refused with `booking.payment_in_progress`, in `packages/bookings/src/online/guest-booking.ts`. Still to build: staff cannot record money they took for a booking once it is cancelled, by staff or by its guest (`booking.invalid_transition`). Payments recorded before the cancellation stay.
-  A booking payment recorded outside Waitron says **Other** on the receipt and emailed document. One put in a drawer on another box and handed back to this one also says Other when printed here, because its drawer does not come with it. Orders on the Dashboard says Other for any booking payment handed back from another box, for the same reason.
+  A booking payment recorded outside Waitron says **Other** on the receipt and emailed document. Orders on the Dashboard says Other for one handed back from another box, because where it was put does not come with it.
 
 - **A448. Whether a customer's email address alone satisfies TRLGDCU art. 63.3 for an emailed full invoice.**
   [Detail](backlog/fiscal.md#decisions-and-deliberate-limits) _2026-10-12: the product no longer asks for consent at all — A231q's tasks C1a and C1b

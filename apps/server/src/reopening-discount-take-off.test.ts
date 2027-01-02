@@ -914,7 +914,7 @@ describe("part of a booking's payment given back at a finished table", () => {
     b.venue.db.run(sql`update parties set state = 'closed', closed_at = ${new Date().toISOString()}
       where id = ${b.partyId}`);
     const { id } = b.venue.db.get<{ id: string }>(
-      sql`select id from bill_payments where method = 'booking_advance'`,
+      sql`select id from bill_payments where booking_id is not null`,
     )!;
     const path = `/api/working-orders/${b.tabId}/payments/${id}/refunds`;
     const answer = await send(b.app, b.cookie, "POST", path, {

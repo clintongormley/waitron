@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { formatAbsoluteDate, formatMoney } from "@waitron/shared";
+import { paymentOf } from "../../test/bill-pay-app.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { es } from "../i18n/strings.js";
@@ -159,6 +160,25 @@ it.each([false, true])(
   },
 );
 
+it.each(["cash", "outside_waitron"] as const)(
+  "drops the refusal once the bill holds the booking's payment, paid by %s",
+  async (method) => {
+    const el = await mount({
+      takeOff: vi.fn().mockRejectedValue({ code: "advance.not_waiting", status: 409 }),
+      rereadBalance: async () => {
+        const held = paymentOf({ method, booking: true, saleId: acme.saleId, hasTicket: true });
+        el.balance = balanceOf({ bookingPaymentsWaiting: [ruiz], payments: [held] });
+        return el.balance;
+      },
+    });
+    await userEvent.click(rows(el)[0]!);
+    await expect
+      .poll(() => rows(el).map((row) => row.dataset.bookingPayment))
+      .toEqual([ruiz.saleId]);
+    expect(root(el).querySelector("[data-booking-payments] [role=alert]")).toBeNull();
+  },
+);
+
 it("applies the selected payment only once while waiting for the box", async () => {
   let answer!: () => void;
   const takeOff = vi.fn(() => new Promise<void>((resolve) => (answer = resolve)));
@@ -181,7 +201,8 @@ describe("a booking payment in the payments list", () => {
     submissionId: "s-1",
     kind: "contribution",
     shareOf: null,
-    method: "booking_advance",
+    method: "outside_waitron",
+    booking: true,
     entry: null,
     applied: "1000.00",
     tip: "0.00",
@@ -222,7 +243,8 @@ describe("a booking payment in the payments list", () => {
   it("names the method in Spanish", async () => {
     setLocale("es");
     try {
-      const el = await mount({ balance: after });
+      const payments = [{ ...taken, method: "cash" as const }];
+      const el = await mount({ balance: { ...after, payments } });
       expect(
         root(el).querySelector<HTMLElementTagNameMap["wt-menu-row"]>("[data-payment] wt-menu-row")!
           .label,

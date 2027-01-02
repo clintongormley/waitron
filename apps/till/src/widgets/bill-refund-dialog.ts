@@ -27,7 +27,7 @@ import {
   visuallyHiddenStyles,
   baseStyles,
   FormFeedback,
-  PAYMENT_METHODS,
+  paymentLabel,
   submitOnEnter,
   refundFooter,
   refundWayStyles,
@@ -778,7 +778,7 @@ export class TillBillRefundDialog extends LitElement {
     return html`<dl class="summary" data-refund-payment>
       <div>
         <dt>${t("bill_pay.method")}</dt>
-        <dd>${t(payment.fromTip ? "bill_pay.tip" : PAYMENT_METHODS[payment.method])}</dd>
+        <dd>${paymentLabel(payment, currentLocale())}</dd>
       </div>
       <div>
         <dt>${t("bill_pay.paid")}</dt>
@@ -798,10 +798,9 @@ export class TillBillRefundDialog extends LitElement {
   /** A booking's payment was paid on the day of its own receipt, not when it came onto the bill. */
   #paid(payment: BillPaymentView): string {
     const day = payment.ticket?.issuedOn;
-    const when =
-      payment.method !== "booking_advance"
-        ? clockTime(Date.parse(payment.receivedAt ?? payment.createdAt))
-        : day && formatAbsoluteDate(day, currentLocale(), "UTC").replaceAll(" ", "\u00a0");
+    const when = payment.booking
+      ? day && formatAbsoluteDate(day, currentLocale(), "UTC").replaceAll(" ", "\u00a0")
+      : clockTime(Date.parse(payment.receivedAt ?? payment.createdAt));
     const amount = this.#money(paymentTotal(payment));
     const paid = fill(t("bill_refund.payment_paid"), { amount });
     return when ? `${paid} · ${when}` : paid;
@@ -813,11 +812,11 @@ export class TillBillRefundDialog extends LitElement {
         data-refund-payment-choice=${payment.id}
         .current=${current}
         .disabled=${this.busy || this.terminal}
-        .paymentIcon=${payment.method === "booking_advance" ? "calendar" : payment.method}
+        .paymentIcon=${payment.booking ? "calendar" : payment.method}
         .label=${
           payment.cardLast4
             ? fill(t("bill_refund.card_digits"), { last4: payment.cardLast4 })
-            : t(payment.fromTip ? "bill_pay.tip" : PAYMENT_METHODS[payment.method])
+            : paymentLabel(payment, currentLocale())
         }
         .description=${[this.#paid(payment), ...refundLines([this.recordedPayments?.find((p) => p.id === payment.id) ?? payment], currentLocale(), this.timeZone)].join("\n")}
         @click=${() => {

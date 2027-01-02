@@ -48,12 +48,17 @@ export type RefundRow = typeof refundRows.$inferSelect;
 
 export async function storeBillPayment(
   tx: Transaction,
-  req: BillPaymentAsk & { submissionId: string; ownReceipt?: boolean },
+  req: Omit<BillPaymentAsk, "method"> & {
+    method: PaymentRow["method"];
+    submissionId: string;
+    ownReceipt?: boolean;
+  },
   allocation: { applied: Decimal; tip: Decimal },
   fields: Pick<
     typeof billPayments.$inferInsert,
     | "workingOrderId"
     | "fingerprint"
+    | "bookingId"
     | "requestedBy"
     | "waiterFloatId"
     | "source"
@@ -336,7 +341,7 @@ export function settlingPayments({ held, advances }: HeldMoney): PaymentMoney[] 
 
 export function heldBookingPayments(payments: PaymentMoney[]): PaymentMoney[] {
   return payments.filter(
-    (payment) => payment.row.method === "booking_advance" && receivedHoldsMoney(payment),
+    (payment) => payment.row.bookingId !== null && receivedHoldsMoney(payment),
   );
 }
 
@@ -625,6 +630,29 @@ export async function refuseCoveredWhileInvoiceRefused(
   await refuseDiscountsNotHolding(tx, workingOrderId, figures.discounts);
 }
 
+/** When a received payment came to its bill: for a booking's, the moment of its `bill_advances` row. */
+export const cameToBillSql = (payment: SQL, advance: SQL) =>
+  sql`case when ${payment}.booking_id is null then ${payment}.received_at else ${advance}.created_at end`;
+
+/** When each booking's payment received among `rows` came to its bill, by its id. */
+export async function bookingsOnBillAt(
+  tx: Transaction,
+  rows: readonly PaymentRow[],
+): Promise<Map<string, string>> {
+  const booked = rows.filter((row) => row.bookingId !== null && row.state === "received");
+  if (booked.length === 0) return new Map();
+  const links = await tx
+    .select({ id: billAdvances.billPaymentId, at: billAdvances.createdAt })
+    .from(billAdvances)
+    .where(
+      inArray(
+        billAdvances.billPaymentId,
+        booked.map((row) => row.id),
+      ),
+    );
+  return new Map(links.map(({ id, at }) => [id, at]));
+}
+
 export async function heldBillPayments(tx: Transaction, workingOrderId: string) {
   const { rows, advanced } = await readPaymentRows(tx, [workingOrderId]);
   // Rows come in creation order (createdAt, then rowid), so of two received in the same
@@ -637,10 +665,7 @@ export async function heldBillPayments(tx: Transaction, workingOrderId: string) 
       undefined,
     );
   const since = completing?.receivedAt ?? "";
-  const bookingLast = rows.some(
-    (row) =>
-      row.method === "booking_advance" && row.state === "received" && row.receivedAt! >= since,
-  );
+  const bookingLast = [...(await bookingsOnBillAt(tx, rows)).values()].some((at) => at >= since);
   return {
     completing,
     waitsForClose: () => bookingLast || returnedOrKept(tx, workingOrderId, since),
@@ -652,7 +677,10 @@ export async function uncountedCash(
   rows: readonly PaymentRow[],
 ): Promise<Set<string>> {
   const ids = rows
-    .filter((row) => row.method === "cash" && !row.waiterFloatId && !isTipUsed(row))
+    .filter(
+      (row) =>
+        row.method === "cash" && !row.waiterFloatId && row.bookingId === null && !isTipUsed(row),
+    )
     .map((row) => row.id);
   if (ids.length === 0) return new Set();
   const counted = await tx

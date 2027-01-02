@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "e03eb3ff-8af6-408a-b6cb-4ce44f7b7980",
+  "id": "0bcb71b0-644f-4126-ab99-25ba1f98c37c",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -8232,13 +8232,6 @@
           "notNull": true,
           "autoincrement": false
         },
-        "advance_sale_id": {
-          "name": "advance_sale_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
         "bill_payment_id": {
           "name": "bill_payment_id",
           "type": "text",
@@ -8306,13 +8299,6 @@
           ],
           "isUnique": true
         },
-        "drawer_entries_advance_sale_key": {
-          "name": "drawer_entries_advance_sale_key",
-          "columns": [
-            "advance_sale_id"
-          ],
-          "isUnique": true
-        },
         "drawer_entries_bill_payment_key": {
           "name": "drawer_entries_bill_payment_key",
           "columns": [
@@ -8329,19 +8315,6 @@
         }
       },
       "foreignKeys": {
-        "drawer_entries_advance_sale_id_advance_places_advance_sale_id_fk": {
-          "name": "drawer_entries_advance_sale_id_advance_places_advance_sale_id_fk",
-          "tableFrom": "drawer_entries",
-          "tableTo": "advance_places",
-          "columnsFrom": [
-            "advance_sale_id"
-          ],
-          "columnsTo": [
-            "advance_sale_id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
         "drawer_entries_waiter_float_id_waiter_floats_id_fk": {
           "name": "drawer_entries_waiter_float_id_waiter_floats_id_fk",
           "tableFrom": "drawer_entries",
@@ -8456,7 +8429,7 @@
         },
         "drawer_entries_target_ck": {
           "name": "drawer_entries_target_ck",
-          "value": "\n      (\"drawer_entries\".\"advance_sale_id\" is null or \"drawer_entries\".\"kind\" = 'cash_payment')\n      and ((\"drawer_entries\".\"bill_payment_id\" is not null) + (\"drawer_entries\".\"advance_sale_id\" is not null)) = (\"drawer_entries\".\"kind\" in ('cash_payment', 'card_payment'))\n      and (\"drawer_entries\".\"refund_id\" is not null) = (\"drawer_entries\".\"kind\" = 'cash_refund')\n      and (\"drawer_entries\".\"first_count_id\" is not null) = (\"drawer_entries\".\"kind\" in ('recount', 'finish'))\n      and (\"drawer_entries\".\"waiter_float_id\" is null or \"drawer_entries\".\"kind\" in ('cash_in', 'cash_out'))\n    "
+          "value": "\n      (\"drawer_entries\".\"bill_payment_id\" is not null) = (\"drawer_entries\".\"kind\" in ('cash_payment', 'card_payment'))\n      and (\"drawer_entries\".\"refund_id\" is not null) = (\"drawer_entries\".\"kind\" = 'cash_refund')\n      and (\"drawer_entries\".\"first_count_id\" is not null) = (\"drawer_entries\".\"kind\" in ('recount', 'finish'))\n      and (\"drawer_entries\".\"waiter_float_id\" is null or \"drawer_entries\".\"kind\" in ('cash_in', 'cash_out'))\n    "
         },
         "drawer_entries_amount_ck": {
           "name": "drawer_entries_amount_ck",
@@ -10330,6 +10303,13 @@
           "notNull": false,
           "autoincrement": false
         },
+        "booking_id": {
+          "name": "booking_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "received_after_row": {
           "name": "received_after_row",
           "type": "integer",
@@ -10468,7 +10448,7 @@
         },
         "bill_payments_method_ck": {
           "name": "bill_payments_method_ck",
-          "value": "\"bill_payments\".\"method\" in ('cash', 'card', 'booking_advance')"
+          "value": "\"bill_payments\".\"method\" in ('cash', 'card', 'outside_waitron')"
         },
         "bill_payments_waiter_float_ck": {
           "name": "bill_payments_waiter_float_ck",

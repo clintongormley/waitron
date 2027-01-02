@@ -2,7 +2,7 @@ import { focusFirstInvalid } from "../interactive.js";
 import { expect, it, vi } from "vitest";
 import { adoptStyles, html, render } from "lit";
 import { outsideNote } from "./outside-note.js";
-import { refundChoices, wayLines, wayLinesStyles } from "./way-lines.js";
+import { refundChoices, refundLines, wayLines, wayLinesStyles } from "./way-lines.js";
 
 const cash = { id: "cash", name: "Cash", most: "12.00", choose: vi.fn() };
 const card = { id: "card", name: "Card", detail: "Terminal", most: "7.50", choose: vi.fn() };
@@ -259,3 +259,16 @@ it("puts completed refunds under the original choice once, including a card no l
     vi.useRealTimers();
   }
 });
+
+it.each(["cash", "outside_waitron"] as const)(
+  "says a booking's payment paid by %s was refunded in cash",
+  (method) => {
+    const at = "2025-01-02T10:00:00Z";
+    const money = { appliedAmount: "2.00", tipAmount: "0.00", createdAt: at, completedAt: at };
+    const refunds = [{ ...money, state: "completed", method: "cash" } as const];
+    const lines = (booking?: true) =>
+      refundLines([{ id: "a", method, booking, refunds }], "en-GB").join();
+    expect(lines(true)).toContain("€2.00 refunded in cash");
+    if (method === "cash") expect(lines()).not.toContain("in cash");
+  },
+);

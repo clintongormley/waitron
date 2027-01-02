@@ -863,7 +863,6 @@ export function mountBillPaymentsApi(
       const id = requireBillParam(c.req.param("id"));
       await gateZones(deps, session, [{ orderId: id }]);
       const body = asObject(await readRawJsonBody<unknown>(c));
-      const submissionId = submissionIdOf(body);
       if (typeof body.advanceSaleId !== "string" || !isUuid(body.advanceSaleId))
         throw invalid("advanceSaleId");
       const advanceSaleId = body.advanceSaleId;
@@ -876,7 +875,7 @@ export function mountBillPaymentsApi(
               tx,
               { ...fiscal, bookingPayments: deps.bookingPayments ?? [] },
               saleCfg,
-              { workingOrderId: id, advanceSaleId, submissionId },
+              { workingOrderId: id, advanceSaleId },
               { personId: session.personId, sessionId: session.sessionId },
             ),
           log,

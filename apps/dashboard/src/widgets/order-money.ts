@@ -250,7 +250,7 @@ export function cardFields(
   offers: readonly ui.RefundOffer[],
   payments: readonly Pick<
     OrderMoney["payments"][number],
-    "id" | "method" | "entry" | "cardLast4" | "payer" | "uncountedCash"
+    "id" | "method" | "booking" | "entry" | "cardLast4" | "payer" | "uncountedCash"
   >[],
   overpaid: string,
   draft: CardDraft | null,
@@ -567,16 +567,14 @@ const REFUND_STATES: Record<string, StringKey> = {
 const stateLabel = (state: string, names: Record<string, StringKey>) =>
   names[state] === undefined ? state : t(names[state]);
 
-const PAYMENT_METHODS: Record<string, StringKey> = {
-  cash: "orders.detail.cash",
-  card: "orders.detail.card",
-  booking_advance: "orders.detail.booking_payment",
-};
-
-function refundLine(paymentMethod: string, refund: OrderRefundDto, timeZone: string) {
+function refundLine(
+  payment: { method: string; booking?: true },
+  refund: OrderRefundDto,
+  timeZone: string,
+) {
   const outcome = refundOutcome(refund, currentLocale(), timeZone);
   const key =
-    paymentMethod !== "cash" && refund.method === "cash"
+    (payment.booking || payment.method !== "cash") && refund.method === "cash"
       ? "orders.detail.refund_cash"
       : refund.method === "outside_waitron"
         ? "orders.detail.refund_outside"
@@ -600,17 +598,17 @@ export function orderPayments(detail: OrderDetailDto, date: (value: string) => s
     const method = methodName(tender.method as PaymentFigure["method"]);
     if (detail.payments.length)
       return tender.refunds?.map(
-        (refund) => html`<li>${method}${refundLine(tender.method, refund, detail.timeZone)}</li>`,
+        (refund) => html`<li>${method}${refundLine(tender, refund, detail.timeZone)}</li>`,
       );
     return html`<li>
       ${method} ${money(tender.amount)} ·
-      ${label("orders.detail.tip", { amount: money(tender.tip) })}${tender.refunds?.map((refund) => refundLine(tender.method, refund, detail.timeZone))}
+      ${label("orders.detail.tip", { amount: money(tender.tip) })}${tender.refunds?.map((refund) => refundLine(tender, refund, detail.timeZone))}
     </li>`;
   });
   return html`<section>
     <h3>${t("orders.detail.payments")}</h3>
     <ul>
-      ${detail.payments.map((payment) => html`<li>${t(PAYMENT_METHODS[payment.method] ?? "orders.detail.card")} ${money(payment.applied)} · ${label("orders.detail.tip", { amount: money(payment.tip) })} · ${stateLabel(payment.state, PAYMENT_STATES)} · ${detail.row.saleId ? nothing : t("orders.detail.before_invoice") + " · "}${date(payment.createdAt)}${paymentNote(payment.note, currentLocale())}${payment.refunds.map((refund) => refundLine(payment.method, refund, detail.timeZone))}</li>`)}
+      ${detail.payments.map((payment) => html`<li>${ui.paymentLabel(payment, currentLocale())} ${money(payment.applied)} · ${label("orders.detail.tip", { amount: money(payment.tip) })} · ${stateLabel(payment.state, PAYMENT_STATES)} · ${detail.row.saleId ? nothing : t("orders.detail.before_invoice") + " · "}${date(payment.createdAt)}${paymentNote(payment.note, currentLocale())}${payment.refunds.map((refund) => refundLine(payment, refund, detail.timeZone))}</li>`)}
       ${tenderRows}
     </ul>
   </section>`;

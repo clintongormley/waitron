@@ -120,10 +120,14 @@ export interface OrderTableRequest {
 const ZERO = centsToDecimal(0);
 const OWING: readonly OrderStatus[] = ["open", "waiting_for_payment", "left_without_paying"];
 
-/** An abandoned bill with no lines and no entry in its order log leaves no order to show, unless
- * the box closed it at the end of the day. */
-const LISTED_BILL = sql`(wo.status <> 'abandoned'
-  or exists (select 1 from order_events e where e.from_order_id = wo.id and e.kind = 'bill.closed')
+/** An abandoned bill leaves no order to show when it has no lines and nobody amended it, unless the
+ * box closed it at the end of the day. A settled one is left out only when it also has no party, no
+ * receipt and no entry at all in its order log. */
+const LISTED_BILL = sql`(wo.status in ('open', 'placed')
+  or (wo.status = 'settled' and (wo.party_id is not null
+    or exists (select 1 from sales fs where fs.working_order_id = wo.id)))
+  or exists (select 1 from order_events e where e.from_order_id = wo.id
+    and (wo.status = 'settled' or e.kind = 'bill.closed'))
   or exists (select 1 from order_amendments oa where oa.working_order_id = wo.id)
   or exists (select 1 from working_order_lines l where l.working_order_id = wo.id))`;
 

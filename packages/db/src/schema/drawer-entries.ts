@@ -1,6 +1,5 @@
 import { sql } from "drizzle-orm";
 import { check, foreignKey, index, unique } from "drizzle-orm/sqlite-core";
-import { advancePlaces } from "./advance-places.js";
 import { billPayments } from "./bill-payments.js";
 import { count, enumCheck, enumText, id, json, money, newId, table, tsString } from "./columns.js";
 import { devices } from "./devices.js";
@@ -31,9 +30,6 @@ export const drawerEntries = table(
       "finish",
     ]).notNull(),
     amount: money("amount").notNull(),
-    advanceSaleId: id("advance_sale_id").references(() => advancePlaces.advanceSaleId, {
-      onDelete: "restrict",
-    }),
     billPaymentId: id("bill_payment_id"),
     refundId: id("refund_id"),
     firstCountId: id("first_count_id"),
@@ -58,15 +54,13 @@ export const drawerEntries = table(
     index("drawer_entries_waiter_float_idx").on(t.waiterFloatId),
     foreignKey({ columns: [t.firstCountId], foreignColumns: [t.id] }).onDelete("restrict"),
     unique("drawer_entries_printer_sequence_key").on(t.printerId, t.sequence),
-    unique("drawer_entries_advance_sale_key").on(t.advanceSaleId),
     unique("drawer_entries_bill_payment_key").on(t.billPaymentId),
     unique("drawer_entries_refund_key").on(t.refundId),
     check("drawer_entries_kind_ck", enumCheck(t.kind)),
     check(
       "drawer_entries_target_ck",
       sql`
-      (${t.advanceSaleId} is null or ${t.kind} = 'cash_payment')
-      and ((${t.billPaymentId} is not null) + (${t.advanceSaleId} is not null)) = (${t.kind} in ('cash_payment', 'card_payment'))
+      (${t.billPaymentId} is not null) = (${t.kind} in ('cash_payment', 'card_payment'))
       and (${t.refundId} is not null) = (${t.kind} = 'cash_refund')
       and (${t.firstCountId} is not null) = (${t.kind} in ('recount', 'finish'))
       and (${t.waiterFloatId} is null or ${t.kind} in ('cash_in', 'cash_out'))

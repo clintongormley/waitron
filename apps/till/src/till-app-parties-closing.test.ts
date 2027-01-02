@@ -2531,7 +2531,8 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
             applied: euros(cents),
             ...(own && { hasTicket: true }),
             ...(booking && {
-              method: "booking_advance" as const,
+              method: "cash" as const,
+              booking: true as const,
               saleId: "acme-sale",
               left: euros(cents),
               tipLeft: "0.00",
@@ -4495,7 +4496,8 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
         outstanding: "-10.00",
         payments: [
           paymentOf({
-            method: "booking_advance",
+            method: "outside_waitron",
+            booking: true,
             hasTicket: true,
             applied: "10.00",
             refundable: { applied: "10.00", tip: "0.00" },

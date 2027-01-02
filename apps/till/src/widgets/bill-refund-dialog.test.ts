@@ -437,7 +437,8 @@ it("returns the whole payment including the tip to the chosen card", async () =>
 
 describe("a booking's payment", () => {
   const booking = paymentOf({
-    method: "booking_advance",
+    method: "cash",
+    booking: true,
     applied: "10.00",
     tendered: null,
     change: null,
@@ -464,20 +465,23 @@ describe("a booking's payment", () => {
     expect(seen[0]).not.toHaveProperty("cashInstead");
   });
 
-  it("is named, with Cash as its first way back", async () => {
-    const el = await mount({ payment: booking, takesCash: true });
-    expect(text(root(el).querySelector("[data-refund-payment] dd"))).toBe("Booking payment");
-    const ways = [
-      ...root(el).querySelectorAll<HTMLElementTagNameMap["wt-choice-tile"]>("[data-way]"),
-    ];
-    expect(ways.map(({ label }) => label)).toEqual(["Cash", "Outside Waitron"]);
-    const seen = capture<RefundAsk>(el, "bill-refund-continue");
-    await choose(el, "wrong");
-    await click(el, '[data-way="cash"]');
-    await click(el, "[data-refund-continue]");
-    expect(seen).toMatchObject([{ appliedAmount: "10.00", tipAmount: "0.00" }]);
-    expect(seen[0]).not.toHaveProperty("cashInstead");
-  });
+  it.each(["cash", "outside_waitron"] as const)(
+    "paid by %s is named, with Cash as its first way back",
+    async (method) => {
+      const el = await mount({ payment: { ...booking, method }, takesCash: true });
+      expect(text(root(el).querySelector("[data-refund-payment] dd"))).toBe("Booking payment");
+      const ways = [
+        ...root(el).querySelectorAll<HTMLElementTagNameMap["wt-choice-tile"]>("[data-way]"),
+      ];
+      expect(ways.map(({ label }) => label)).toEqual(["Cash", "Outside Waitron"]);
+      const seen = capture<RefundAsk>(el, "bill-refund-continue");
+      await choose(el, "wrong");
+      await click(el, '[data-way="cash"]');
+      await click(el, "[data-refund-continue]");
+      expect(seen).toMatchObject([{ appliedAmount: "10.00", tipAmount: "0.00" }]);
+      expect(seen[0]).not.toHaveProperty("cashInstead");
+    },
+  );
 
   const ticket = {
     invoiceNumber: "A/7",
@@ -514,12 +518,14 @@ describe("a booking's payment", () => {
   });
 
   it("is listed with its own name and icon, and only the amount where its receipt's date is missing", async () => {
-    const [row] = await listed(booking);
-    expect([row!.label, row!.paymentIcon, row!.description]).toEqual([
-      "Booking payment",
-      "calendar",
-      "Paid €10.00",
-    ]);
+    for (const method of ["cash", "outside_waitron"] as const) {
+      const [row] = await listed({ ...booking, method });
+      expect([row!.label, row!.paymentIcon, row!.description]).toEqual([
+        "Booking payment",
+        "calendar",
+        "Paid €10.00",
+      ]);
+    }
   });
 });
 
@@ -633,7 +639,8 @@ describe("the overpaid refund's main button names only the amount", () => {
 
   const booking = paymentOf({
     id: "booking",
-    method: "booking_advance",
+    method: "outside_waitron",
+    booking: true,
     applied: "20.00",
     refundable: { applied: "20.00", tip: "0.00" },
   });
@@ -876,11 +883,14 @@ describe("the overpaid refund's main button names only the amount", () => {
   });
 });
 
-const paidBy = ["booking_advance", "card"] as const;
-it.each(paidBy)("opens again on the way an unanswered refund of a %s went", async (method) => {
+it.each([
+  ["cash", true],
+  ["outside_waitron", true],
+  ["card", undefined],
+] as const)("opens again on the way an unanswered refund of a %s went", async (method, booking) => {
   const way = method === "card" ? "pay-1" : "cash";
   const inDoubt = { key: '["","pay-1"]', request: {}, unconfirmed: true } as never;
-  const el = await mount({ payment: paymentOf({ method }), takesCash: true, inDoubt });
+  const el = await mount({ payment: paymentOf({ method, booking }), takesCash: true, inDoubt });
   const tiles = [...root(el).querySelectorAll("wt-choice-tile")];
   expect(tiles.filter(({ selected }) => selected).map(({ dataset }) => dataset.way)).toEqual([way]);
 });
@@ -1078,7 +1088,7 @@ describe("till-bill-refund-dialog: how much and why", () => {
 
   it("leaves what a booking's payment can give back as the box sent it", async () => {
     const refundable = { applied: "10.00", tip: "0.00" };
-    const payment = paymentOf({ method: "booking_advance", applied: "40.00", refundable });
+    const payment = paymentOf({ method: "cash", booking: true, applied: "40.00", refundable });
     const cash = { method: "cash", maximum: "30.00", available: true, reason: null } as const;
     const overpaid = { excess: "30.00", bill: "Bill 1", payments: [payment], destinations: [cash] };
     await mount({ payment, takesCash: true, suggested: "30.00", overpaid });
@@ -1917,7 +1927,7 @@ describe("till-bill-refund-dialog: the part refund window's layout", () => {
 
   const overpaid = { excess: "8.00", bill: "Bill 1", payments: [cardWithTip] };
   const cash = paymentOf({ id: "cash" });
-  const acme = paymentOf({ id: "acme", method: "booking_advance", payer: "Acme SL" });
+  const acme = paymentOf({ id: "acme", method: "cash", booking: true, payer: "Acme SL" });
   const digits = { ...cardWithTip, cardLast4: "3721" };
   const from = (method: "cash" | "card" | "outside_waitron", paymentId: string) => ({
     ...{ method, paymentId, maximum: "8.00", available: true, reason: null },

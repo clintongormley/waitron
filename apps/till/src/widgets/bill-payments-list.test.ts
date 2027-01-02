@@ -11,7 +11,8 @@ afterEach(cleanupWidgets);
 
 const booking = (over: Partial<BillPaymentView> = {}): BillPaymentView => ({
   ...paymentOf({ id: "booking", applied: "10.00", tendered: null, change: null }),
-  method: "booking_advance",
+  method: "cash",
+  booking: true,
   hasTicket: true,
   left: "10.00",
   tipLeft: "0.00",

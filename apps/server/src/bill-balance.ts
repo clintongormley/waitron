@@ -67,7 +67,7 @@ import {
 } from "./closed-bill-money.js";
 import { advanceExcessesOnce, closedMoneyCountedOnce } from "./closed-money-counted-once.js";
 import { cardSaleMoment, type CardTiming } from "./sale-day.js";
-import { refundNeedsOf, type RefundNeeds } from "./refund-permission.js";
+import { paidAs, refundNeedsOf, type RefundNeeds } from "./refund-permission.js";
 import { billStaffNames, readKeeps } from "./kept-tip-shares.js";
 import { reopenedMoneyAt } from "./reopened-bill-money.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
@@ -119,6 +119,8 @@ export interface BillPaymentView extends OutsideCardDetails {
   by?: string;
   /** Cash received into no drawer and no waiter's float, so no count holds it. */
   uncountedCash?: true;
+  /** Paid for a booking. */
+  booking?: true;
   /** A tip already on the bill, used to pay it: no cash came in. */
   fromTip?: true;
   /** A booking's payment: its current document's customer, else the booking's contact, which only a
@@ -160,7 +162,7 @@ export interface BillPaymentView extends OutsideCardDetails {
   createdAt: string;
   /** When the money moved; the row's own `received_at` is when it was confirmed, if its day was over. */
   receivedAt: string | null;
-  /** What a refund of it to its card and one in cash need; absent for a booking advance. */
+  /** What a refund of it to its card and one in cash need. */
   refundNeeds?: RefundNeeds;
   /** Its refunds, those given back from the tender it became included. */
   refunds: BillRefundView[];
@@ -280,8 +282,8 @@ export function advancesForTip(excesses: readonly AdvanceExcess[]) {
 
 export function byBooking(advances: PaymentMoney[]) {
   return {
-    booked: advances.filter(({ row }) => row.method === "booking_advance"),
-    guests: advances.filter(({ row }) => row.method !== "booking_advance"),
+    booked: advances.filter(({ row }) => row.bookingId !== null),
+    guests: advances.filter(({ row }) => row.bookingId === null),
   };
 }
 
@@ -429,10 +431,10 @@ export interface WaitingSeats {
 
 export function toRefundView(
   refund: RefundRow | PaymentRefund,
-  originalMethod?: BillPaymentMethod,
+  paid?: Pick<PaymentRow, "method" | "bookingId">,
 ): BillRefundView {
   return {
-    ...(originalMethod !== undefined && refund.method !== originalMethod
+    ...(paid !== undefined && (paid.bookingId !== null || refund.method !== paid.method)
       ? { method: refund.method }
       : {}),
     id: refund.id,
@@ -486,10 +488,10 @@ function toView(
     : refundableOf(payment, own, advance);
   const manual = card?.provider === MANUAL_PROVIDER ? card : undefined;
   const cardLast4 = manual === undefined && payment.state === "received" ? card?.cardLast4 : null;
-  const recorder = advance?.bookingRecord ? advance.bookingRecord.operatorId : payment.requestedBy;
   return {
-    ...(recorder !== null && { by: choices.names.get(recorder)! }),
+    ...(payment.requestedBy !== null && { by: choices.names.get(payment.requestedBy)! }),
     ...(choices.uncounted && { uncountedCash: true as const }),
+    ...(payment.bookingId !== null && { booking: true as const }),
     ...(isTipUsed(payment) && { fromTip: true as const }),
     ...(choices.payer !== undefined && { payer: choices.payer }),
     ...(choices.kept && { keptTip: centsToDecimal(choices.kept) }),
@@ -535,15 +537,12 @@ function toView(
         : cashChange(payment.tendered, receivedBeforeTip(payment), payment.tip),
     state: payment.state,
     createdAt: payment.createdAt,
-    receivedAt:
-      advance?.bookingRecord?.at ??
-      (payment.receivedAt && ((card && cardSaleMoment(card)) ?? payment.receivedAt)),
-    ...((payment.method === "card" || payment.method === "cash") &&
-    receivedOnEarlierDay !== undefined
+    receivedAt: payment.receivedAt && ((card && cardSaleMoment(card)) ?? payment.receivedAt),
+    ...(receivedOnEarlierDay !== undefined
       ? {
           refundNeeds: {
             ...refundNeedsOf(
-              payment.method,
+              paidAs(payment),
               manual !== undefined,
               receivedOnEarlierDay,
               isTipUsed(payment),
@@ -555,7 +554,7 @@ function toView(
         }
       : {}),
     refunds: own.map((refund) => ({
-      ...toRefundView(refund, payment.method),
+      ...toRefundView(refund, payment),
       ...refundDecision(choices.tx, refund, choices.names),
       ...(refund.state === "pending" &&
         refund.sentAt &&
@@ -712,12 +711,7 @@ export async function readBillBalance(
   const shares = rows.some((row) => row.tip > 0) ? await readKeeps(tx, [workingOrderId]) : [];
   const advances = await advancesPaidBy(tx, [workingOrderId], advanced);
   const names = await billStaffNames(tx, [
-    ...rows
-      .map((row) => {
-        const record = advances.payments.get(row.id)?.bookingRecord;
-        return record ? record.operatorId : row.requestedBy;
-      })
-      .filter((id) => id !== null),
+    ...rows.map((row) => row.requestedBy).filter((id) => id !== null),
     ...refunds.map((row) => row.requestedBy).filter((id) => id !== null),
     ...refunds.flatMap((row) => [row.attestedBy, row.reviewedBy]).filter((id) => id !== null),
     ...shares.map((share) => share.keptBy),
@@ -765,7 +759,7 @@ export async function readBillBalance(
     owed === undefined ? funds.received : subtractDecimal(funds.total, centsToDecimal(owed));
   const outstanding = subtractDecimal(subtractDecimal(funds.total, received), funds.reserved);
   // Until the first dish, the booking pays for the next order. Finish table handles a departure.
-  const booking = current.filter(({ row }) => row.method === "booking_advance");
+  const booking = current.filter(({ row }) => row.bookingId !== null);
   const waitingForFood =
     order.status === "open" &&
     !issued &&
@@ -842,8 +836,8 @@ export async function readBillBalance(
   const uncounted = await uncountedCash(tx, rows);
   const payers = await bookingPayers(
     tx,
-    rows.flatMap(({ id, method }) =>
-      method === "booking_advance" ? [advances.payments.get(id)!.saleId] : [],
+    rows.flatMap(({ id, bookingId }) =>
+      bookingId !== null ? [advances.payments.get(id)!.saleId] : [],
     ),
     waiting?.customers,
   );
@@ -910,7 +904,7 @@ export async function readBillBalance(
           kept: kept.get(payment.row.id) ?? 0,
           tendered: tendered.has(payment.row.id),
           overpaid:
-            waitingForFood && payment.row.method === "booking_advance"
+            waitingForFood && payment.row.bookingId !== null
               ? ZERO
               : undecided.length
                 ? centsToDecimal(

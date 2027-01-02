@@ -363,7 +363,7 @@ export class TableOrderPaySummary {
     if (
       balance?.total === "0.00" &&
       balance.received !== "0.00" &&
-      balance.payments.some((payment) => payment.method === "booking_advance")
+      balance.payments.some((payment) => payment.booking)
     )
       return false;
     return (

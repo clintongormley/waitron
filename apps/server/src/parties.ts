@@ -636,9 +636,7 @@ export async function readPartyBills(
   // Before the first dish the booking waits for food. A sold-out phone order
   // can leave money to return even when some dishes remain.
   const prepaid = new Set(
-    money.held
-      .filter(({ row }) => row.method === "booking_advance")
-      .map(({ row }) => row.workingOrderId),
+    money.held.filter(({ row }) => row.bookingId !== null).map(({ row }) => row.workingOrderId),
   );
   for (const bill of bills) {
     if (bill.status !== "open" || filed.has(bill.workingOrderId)) continue;

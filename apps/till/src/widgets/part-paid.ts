@@ -1,3 +1,4 @@
+import { paymentLabel } from "@waitron/ui";
 import { paymentStatusText } from "@waitron/ui/src/bill-money/part-paid.js";
 import { css, html, nothing, type TemplateResult } from "lit";
 import { ref } from "lit/directives/ref.js";
@@ -12,7 +13,7 @@ import type { TillBillPayDialog, PayWay } from "./bill-pay-dialog.js";
 import type { PayInvoice } from "./pay-invoice-line.js";
 import { focusOnArrival, receiptLine, type PaidContinuation } from "./share-paid.js";
 import { takenOnReaderText, type PayTaken } from "./payment-taken.js";
-import { PAYMENT_METHODS, pendingRows } from "./bill-payments-list.js";
+import { pendingRows } from "./bill-payments-list.js";
 
 interface PartPaid extends PaidContinuation {
   readonly payment: BillPaymentView;
@@ -129,9 +130,7 @@ function deduction(payment: BillPaymentView): TemplateResult | typeof nothing {
   const applied = pending ? payment.applied : leftOf(payment).applied;
   if (compareDecimal(decimal(applied), decimal("0")) <= 0) return nothing;
   const way = t(payment.kind === "share" ? "bill_pay.way_share" : "bill_pay.way_contribution");
-  const method = t(
-    payment.fromTip ? "bill_pay.tip" : PAYMENT_METHODS[payment.method],
-  ).toLocaleLowerCase(currentLocale());
+  const method = paymentLabel(payment, currentLocale()).toLocaleLowerCase(currentLocale());
   const label = fill(t(pending ? "paid.deduction_pending" : "paid.deduction"), { way, method });
   return html`<div class="part-paid-deduction">
     <dt>${label}</dt>

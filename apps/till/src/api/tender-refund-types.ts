@@ -22,6 +22,8 @@ export interface RefundableTender {
   tipRemaining: string;
   pendingRefundId: string | null;
   manual: boolean;
+  /** A booking's payment, which can go back outside Waitron however it was paid. */
+  booking?: true;
   cashInsteadBlocked?: true;
   cardOnly?: true;
   /** Set on a payment of a deposit the sale took off, listed for the sale's open correction: the

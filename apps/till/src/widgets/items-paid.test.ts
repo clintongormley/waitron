@@ -427,7 +427,13 @@ it.each([false, true])(
       reserved: "4.00",
       outstanding: "23.00",
       payments: [
-        paymentOf({ id: "p1", method: "booking_advance", applied: "5.00", tendered: null }),
+        paymentOf({
+          id: "p1",
+          method: counter ? "cash" : "outside_waitron",
+          booking: true,
+          applied: "5.00",
+          tendered: null,
+        }),
         cardPaymentOf({
           id: "p2",
           applied: "4.00",

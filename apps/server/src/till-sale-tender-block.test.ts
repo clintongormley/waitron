@@ -3,7 +3,7 @@ import { eq, sql } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { advancePlaces, tenders, withTransaction } from "@waitron/db";
+import { tenders, withTransaction } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import {
   assignMenuToVenue,
@@ -37,7 +37,6 @@ import { offerProducts } from "./testing/zone-offers.js";
 import "./errors.js";
 import { nifWithControlLetter } from "@waitron/fiscal-verifactu/src/testing/seed.js";
 import { deviceRequestCfg } from "./testing/session-device.js";
-import { receiptPrinter } from "./testing/venue-printing.js";
 import type { TradingContext } from "./trading-context.js";
 import { provisionTestVenue } from "./testing/provision-test-venue.js";
 
@@ -213,30 +212,16 @@ describe("readTenderBlock", () => {
     expect(block).toEqual({ method: "cash", change: "1.00" });
   });
 
-  it("reads a booking's payment put in a drawer as cash, and any other as other", async () => {
-    const drawer = await receiptPrinter(suite, true);
-    const blocks = await withTransaction(suite.db, async (tx) => {
-      const read = async (place?: { printerId: string | null }) => {
-        const { saleId, workingOrderId } = await seedSale(tx, {
-          method: "other",
-          amount: "1.00",
-          tipAmount: "0.00",
-        });
-        if (place !== undefined)
-          await tx.insert(advancePlaces).values({ advanceSaleId: saleId, ...place });
-        return readTenderBlock(tx, saleId, workingOrderId);
-      };
-      return {
-        drawer: await read({ printerId: drawer.id }),
-        outside: await read({ printerId: null }),
-        unrecorded: await read(),
-      };
+  it("reads a payment taken outside Waitron as other", async () => {
+    const block = await withTransaction(suite.db, async (tx) => {
+      const { saleId, workingOrderId } = await seedSale(tx, {
+        method: "other",
+        amount: "1.00",
+        tipAmount: "0.00",
+      });
+      return readTenderBlock(tx, saleId, workingOrderId);
     });
-    expect(blocks).toEqual({
-      drawer: { method: "cash", change: "0.00" },
-      outside: { method: "other" },
-      unrecorded: { method: "other" },
-    });
+    expect(block).toEqual({ method: "other" });
   });
 
   it("returns the card amounts and the card's details", async () => {

@@ -9,7 +9,7 @@ import { addDay, decimal, localCalendarDate, timeZoneOffsetMinutes } from "@wait
 import { bookingAdvanceServices } from "../booking-advance.js";
 import { readVenuePrinters } from "../venue-printers.js";
 import type { AdvanceVenue } from "./advance-bills.js";
-import { inTx, provisionBillVenue } from "./bill-venue.js";
+import { inTx, provisionBillVenue, send, type Answer, type BillVenue } from "./bill-venue.js";
 import { CUSTOMER_TAX_ID } from "./full-invoice-give-back.js";
 import { createTable } from "./live-table.js";
 import { fireAll, openPartyTab } from "./serve-line.js";
@@ -173,8 +173,18 @@ export async function issueBookingPayment(
   return saleId;
 }
 
+/** Puts the booking's payment on the bill as Pay does; answers the bill's balance. */
+export async function applyBookingPayment(
+  venue: BillVenue,
+  billId: string,
+  advanceSaleId: string,
+): Promise<Answer> {
+  const path = `/api/working-orders/${billId}/booking-payments`;
+  return send(venue.app, venue.cookie, "POST", path, { advanceSaleId });
+}
+
 export function linkSeatedBooking(
-  venue: Pick<import("./bill-venue.js").BillVenue, "db" | "operatorId">,
+  venue: Pick<BillVenue, "db" | "operatorId">,
   { tabId, tableId }: { tabId: string; tableId: string },
 ) {
   return inTx(venue, async (tx) =>

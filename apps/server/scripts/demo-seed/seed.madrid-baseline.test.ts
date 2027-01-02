@@ -2328,6 +2328,11 @@ for (const locale of ["en", "es"] as const) {
         ],
         [
           "bill_payments",
+          { name: "booking_id", type: "TEXT", notnull: 0, dflt_value: null, pk: 0 },
+          null,
+        ],
+        [
+          "bill_payments",
           { name: "received_after_row", type: "INTEGER", notnull: 0, dflt_value: null, pk: 0 },
           null,
         ],

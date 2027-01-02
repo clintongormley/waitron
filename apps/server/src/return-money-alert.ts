@@ -22,7 +22,7 @@ export async function returnMoney(tx: Transaction): Promise<Record<string, Canon
           and (w.status not in ('open','placed') or
             not exists (select 1 from bill_advances a where a.bill_payment_id = b.id))) as receipted
       from bill_payments b join working_orders w on w.id = b.working_order_id
-      where (b.state = 'received' and b.method in ('cash','card'))
+      where (b.state = 'received' and b.booking_id is null)
          or (b.state = 'pending' and b.method = 'card')
     )
     select b.id as id, b.working_order_id as orderId,
@@ -39,8 +39,7 @@ export async function returnMoney(tx: Transaction): Promise<Record<string, Canon
     select r.id, b.working_order_id, r.applied_amount + r.tip_amount, r.tip_amount, r.method,
       coalesce(r.completed_at, r.sent_at, r.created_at), 1, r.state = 'pending', null, null
       from refunds r left join tenders t on t.id = r.tender_id
-      left join bill_advances a on a.advance_sale_id = r.sale_id
-      join unreturned b on b.id = coalesce(r.bill_payment_id, t.bill_payment_id, a.bill_payment_id)
+      join unreturned b on b.id = coalesce(r.bill_payment_id, t.bill_payment_id)
       where not ${tipUsedSql(sql`r`)} and (not b.receipted or ((b.held > 0 or r.kept_tip_amount > 0)
           and r.bill_payment_id = b.id and r.sale_id is null))
         and ((r.state = 'completed' and r.method in ('cash','card','outside_waitron'))

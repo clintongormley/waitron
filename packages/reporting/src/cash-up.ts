@@ -16,7 +16,6 @@ import type {
 } from "./types.js";
 
 /** Bill-derived tenders and provider refund evidence are excluded: their payment/refund ledgers already count the movement.
- * A booking payment taken off a bill moved no money there: it came on its own invoice's tender.
  * Nor did a tip used to pay the bill: only the tip changes.
  * Zero method lines stay: a drawer that moved cash still needs counting. */
 export async function computeCashUp(tx: Transaction, input: DailyCloseInput) {
@@ -125,6 +124,11 @@ const COUNTED_AT = sql`case when exists (
   ) and not exists (select 1 from bill_advances a where a.bill_payment_id = bp.id)
   then bp.created_at else bp.received_at end`;
 
+/** The receipt whose department payment `bp` counts for: a booking's own, whatever bill it moves to;
+ * null for any other payment, which counts for its bill's. */
+const BOOKED_ON = sql`(select t.sale_id from tenders t
+  where t.bill_payment_id = bp.id and bp.booking_id is not null)`;
+
 const USED = tipUsedSql(sql`r`);
 
 /** The money refund `r` gave back, its tip included: none for a tip used to pay the bill. */
@@ -183,40 +187,29 @@ export function cashMovements(input: DailyCloseInput, to = input.businessDay) {
     toBusinessDay: to,
   });
   return sql`
-      select s.source as source, s.device_id as device_id, case when place.advance_sale_id is null then t.method
-             when place.printer_id is null then 'outside_waitron'
-             else 'cash' end as method,
+      select s.source as source, s.device_id as device_id, t.method as method,
         t.amount as amount, t.tip_amount as tip, s.id as sale_id, null as working_order_id,
         0 as cash_for_card, t.id as payment_id, null as refund_id, t.settled_at as paid_at, s.operator_id as taker, ${arrivedOr(sql`t.id`, sql`t.settled_at`)} as moved_at, null as keep_id
       from tenders t
       join sales s on s.id = t.sale_id
-      left join advance_places place on place.advance_sale_id = s.id
       where t.bill_payment_id is null
         and ${countsIn(window, sql`t.id`, sql`t.settled_at`)}
         ${nodeScopeClause(input.nodeIds)}
       union all
       select bp.source, bp.device_id, bp.method, ${receivedBeforeTip(sql`bp`)} + bp.tip,
         bp.tip - (select coalesce(sum(k.amount), 0) from bill_kept_tips k where k.bill_payment_id = bp.id),
-        null, bp.working_order_id, 0, bp.id, null, ${COUNTED_AT}, bp.requested_by, ${COUNTED_AT}, null
+        ${BOOKED_ON}, bp.working_order_id, 0, bp.id, null, ${COUNTED_AT}, bp.requested_by, ${COUNTED_AT}, null
       from bill_payments bp
       join working_orders wo on wo.id = bp.working_order_id
       where bp.state = 'received'
-        and bp.method <> 'booking_advance'
         and not ${tipUsedSql(sql`bp`)}
         and (${window(sql`bp.received_at`)} or ${window(sql`bp.created_at`)})
         and (${window(sql`bp.received_at`)} and ${window(sql`bp.created_at`)} or ${window(COUNTED_AT)})
         ${nodeScopeClause(input.nodeIds, sql`wo.node_id`)}
       union all
-      select bp.source, bp.device_id,
-        case when bp.method <> 'booking_advance' then bp.method
-          when place.advance_sale_id is null then taken.method
-          when place.printer_id is null then 'outside_waitron' else 'cash' end,
-        0, k.amount, null, bp.working_order_id, 0, bp.id, null, k.kept_at, bp.requested_by, k.kept_at, k.id
+      select bp.source, bp.device_id, bp.method, 0, k.amount, null, bp.working_order_id, 0, bp.id, null, k.kept_at, bp.requested_by, k.kept_at, k.id
       from bill_kept_tips k
       join bill_payments bp on bp.id = k.bill_payment_id
-      left join bill_advances booked on booked.bill_payment_id = bp.id and bp.method = 'booking_advance'
-      left join tenders taken on taken.sale_id = booked.advance_sale_id
-      left join advance_places place on place.advance_sale_id = booked.advance_sale_id
       join working_orders wo on wo.id = bp.working_order_id
       where bp.state = 'received'
         and ${window(sql`k.kept_at`)}
@@ -231,17 +224,14 @@ export function cashMovements(input: DailyCloseInput, to = input.businessDay) {
         and ${window(sql`r.completed_at`)}
         ${nodeScopeClause(input.nodeIds, sql`wo.node_id`)}
       union all
-      select r.source, r.device_id, ${refundedBy(sql`case when place.advance_sale_id is null then t.method
-          when place.printer_id is null then 'outside_waitron' else 'cash' end`)}, -(${GIVEN_BACK}), -r.tip_amount,
-        case when bp.method = 'booking_advance' then null else r.sale_id end, bp.working_order_id,
+      select r.source, r.device_id, ${refundedBy(sql`coalesce(bp.method, t.method)`)}, -(${GIVEN_BACK}), -r.tip_amount,
+        case when bp.booking_id is not null and r.kept_tip_amount > 0 then null else r.sale_id end, bp.working_order_id,
         case when r.method = 'cash' and t.method = 'card' then ${GIVEN_BACK} else 0 end,
         coalesce(bp.id, t.id), r.id, coalesce(${COUNTED_AT}, t.settled_at), coalesce(bp.requested_by, original.operator_id), ${arrivedOr(sql`r.id`, sql`r.completed_at`)}, null
       from refunds r
       left join tenders t on t.id = r.tender_id
-      left join bill_payments bp on bp.id = coalesce(t.bill_payment_id, case when r.kept_tip_amount > 0 then
-        (select a.bill_payment_id from bill_advances a where a.advance_sale_id = r.sale_id) end)
+      left join bill_payments bp on bp.id = t.bill_payment_id
       left join sales original on original.id = r.sale_id
-      left join advance_places place on place.advance_sale_id = r.sale_id
       where r.sale_id is not null and r.state = 'completed'
         and ${countsIn(window, sql`r.id`, sql`r.completed_at`)}
         ${nodeScopeClause(input.nodeIds, sql`r.node_id`)}

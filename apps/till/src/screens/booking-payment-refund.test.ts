@@ -40,7 +40,9 @@ afterEach(cleanupWidgets);
 
 const booked = (over: Partial<BillPaymentView> = {}): BillPaymentView => ({
   ...paymentOf({ id: "booking", applied: "10.00", tendered: null, change: null }),
-  method: "booking_advance",
+  method: "cash",
+  booking: true,
+  refundNeeds: { inCash: "sale.refund" },
   hasTicket: true,
   saleId: "acme-sale",
   left: "10.00",
@@ -49,6 +51,7 @@ const booked = (over: Partial<BillPaymentView> = {}): BillPaymentView => ({
   refundable: { applied: "10.00", tip: "0.00" },
   ...over,
 });
+const PAID_BY = ["cash", "outside_waitron"] as const;
 const guestCash = paymentOf({
   id: "guest",
   applied: "2.00",
@@ -364,9 +367,9 @@ it("takes a smaller amount from a guest's card payment before the booking's", as
   ]);
 });
 
-it("asks for a PIN with Give cash refunds before any of it goes back", async () => {
+it.each(PAID_BY)("asks for a PIN before any of it goes back, paid by %s", async (method) => {
   const { el, api, refundBillPayment, sent } = await openRefund(
-    [booked(), guestCash],
+    [booked({ method }), guestCash],
     [
       { paymentId: "guest", amount: "2.00" },
       { paymentId: "booking", amount: "8.00" },
@@ -503,10 +506,11 @@ it("says so when the device has no cash drawer", async () => {
 
 it.each([
   [{ drawerPrinterId: null }, true],
-  [{ drawerPrinterId: null, mayOpen: true as const }, false],
+  [{ drawerPrinterId: null }, true, booked({ id: "guest-card", method: "cash" })],
+  [{ drawerPrinterId: null, mayOpen: true }, false],
   [{ drawerPrinterId: "bar" }, false],
-])("on a till with %o, greys Cash back for a card: %s", async (drawer, greyed) => {
-  const { el } = await openRefund([guestCard], [{ paymentId: "guest-card", amount: "2.00" }], {
+] as const)("on a till with %o, greys Cash back: %s", async (drawer, greyed, paid = guestCard) => {
+  const { el } = await openRefund([paid], [{ paymentId: "guest-card", amount: "2.00" }], {
     drawer,
   });
   const cash = sheet(el)!.shadowRoot!.querySelector('[data-way="cash"]');
@@ -515,12 +519,20 @@ it.each([
 
 describe("in the payments of an unpaid bill", () => {
   const takenOffBy = { saleId: "table-sale", invoiceNumber: "A/45" };
-  async function openPayments(refundable: string, reopened: Partial<BillBalance> = {}, taken = {}) {
+  async function openPayments(
+    refundable: string,
+    reopened: Partial<BillBalance> = {},
+    taken = {},
+    { takesCash = true, tender = {} } = {},
+  ) {
     const invoice = "takenOffBy" in taken ? { invoiceNumber: "A/45" } : {};
     const bill = billOf({ hasPayments: true, ...invoice });
     if (reopened.outstanding) bill.outstanding = reopened.outstanding;
     const api = stubApi({
-      getTill: vi.fn().mockResolvedValue(orderTakingTill),
+      getTill: vi.fn().mockResolvedValue({
+        ...orderTakingTill,
+        capabilities: orderTakingTill.capabilities.filter((c) => takesCash || c !== "take-cash"),
+      }),
       getPartyBills: vi.fn().mockResolvedValue([bill]),
       getBillBalance: vi.fn().mockResolvedValue(
         balanceOf({
@@ -533,12 +545,14 @@ describe("in the payments of an unpaid bill", () => {
       getRefundableTenders: vi.fn().mockResolvedValue([
         {
           tenderId: "11111111-1111-4111-8111-111111111111",
-          method: "other",
+          method: "cash",
+          booking: true,
           last4: null,
           appliedRemaining: refundable,
           tipRemaining: "0.00",
           pendingRefundId: null,
           manual: false,
+          ...tender,
         },
       ]),
       readGiveBack: vi.fn(() => new Promise(() => {})),
@@ -551,8 +565,9 @@ describe("in the payments of an unpaid bill", () => {
     return { el, api, refund: inDialog(el, '[data-payment-refund="booking"]') };
   }
 
-  it("leaves an unused booking payment for Finish table", async () => {
-    const { refund } = await openPayments("10.00", { total: "0.00", outstanding: "-10.00" });
+  it.each(PAID_BY)("leaves a booking payment unused, paid by %s, for Finish", async (method) => {
+    const unused = { total: "0.00", outstanding: "-10.00" };
+    const { refund } = await openPayments("10.00", unused, { method });
     expect(refund).toBeNull();
   });
 
@@ -610,6 +625,22 @@ describe("in the payments of an unpaid bill", () => {
     await expect.poll(() => window()?.saleId).toBe("acme-sale");
     expect(api.readGiveBack).toHaveBeenCalledWith("acme-sale", {});
     expect(sheet(el)).toBeNull();
+  });
+
+  it.each([
+    ["offers Refund of a booking paid in cash", true],
+    ["offers no Refund of a guest's cash", false],
+  ])("on a till that takes no cash, its receipt %s", async (_, booking) => {
+    const till = { takesCash: false, tender: booking ? {} : { booking: undefined } };
+    const { el, api, refund } = await openPayments("10.00", {}, {}, till);
+    refund!.click();
+    await expect.poll(() => api.getRefundableTenders).toHaveBeenCalled();
+    await flush(el, 8);
+    const receipt = el.shadowRoot!.querySelector("till-ticket-view")!.shadowRoot!;
+    const window = el.shadowRoot!.querySelector("till-give-back-dialog");
+    expect(receipt.querySelector("[data-give-back]") !== null).toBe(booking);
+    expect(window !== null).toBe(booking);
+    if (booking) expect(window!.capabilities).not.toContain("take-cash");
   });
 
   it("once a receipt took it off and the bill was reopened, opens Refund a payment and gives back this one, not the guests' cash", async () => {

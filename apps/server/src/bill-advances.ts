@@ -26,7 +26,7 @@ import {
   workingOrders,
   type Transaction,
 } from "@waitron/db";
-import { formatInvoiceNumber, recordSale, settleSale } from "@waitron/core";
+import { formatInvoiceNumber, recordSale, settleSale, type RecordSaleInput } from "@waitron/core";
 import { prepareIssueClock, readIssueZone } from "@waitron/fiscal";
 import { rateLines, readVenueVatRates, type PricedLines } from "@waitron/menu";
 import { findPaymentByBillPayment, associatePaymentWithSale } from "@waitron/payments";
@@ -57,10 +57,11 @@ import { readSaleOperationDescription } from "./sale-operation-description.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 import { reserveStagedInvoiceDelivery } from "./invoice-choice-delivery.js";
 import { paymentInvoiceChoice } from "./bill-payment-invoice.js";
-import { selectOrderInvoice } from "./invoice-selection.js";
+import { selectOrderInvoice, type OrderInvoiceChoice } from "./invoice-selection.js";
 import { saleReceiptLookup } from "./staged-invoice-printer.js";
 import { saleLanguageFor } from "./venue-locale.js";
 import type { ActingConfig } from "./acting-person.js";
+import type { SaleOriginConfig } from "./trading-context.js";
 import type { TillSaleDeps } from "./working-order-context.js";
 
 type PaymentRow = typeof billPayments.$inferSelect;
@@ -108,6 +109,73 @@ export async function paymentOnAccountLines(
   );
 }
 
+/** Files the receipt of `payment` alone, one line of its applied money, settled by its own tender. */
+export async function recordPaymentReceipt(
+  tx: Transaction,
+  deps: Pick<TillSaleDeps, "backend">,
+  cfg: SaleOriginConfig | CustomerPaymentConfig,
+  payment: PaymentRow,
+  on: {
+    lineText: (locale: string) => string;
+    language: Awaited<ReturnType<typeof saleLanguageFor>>;
+    /** The local day whose VAT rate applies. */
+    paidOn: string;
+    receipt: RecordSaleInput["receipt"];
+    described: boolean;
+    /** The local day the money arrived, when the receipt is recorded on a later one. */
+    operationDate?: string;
+    clock: RecordSaleInput["clock"];
+    choice: OrderInvoiceChoice | undefined;
+  },
+) {
+  const applied = centsToDecimal(payment.applied);
+  const tip = centsToDecimal(payment.tip);
+  const priced = await paymentOnAccountLines(
+    tx,
+    on.lineText,
+    on.language.invoiceLocales,
+    applied,
+    on.paidOn,
+  );
+  const selected = await selectOrderInvoice(
+    tx,
+    deps.backend,
+    cfg,
+    payment.workingOrderId,
+    applied,
+    on.choice,
+  );
+  const { saleId } = await recordSale(tx, deps.backend, {
+    receipt: on.receipt,
+    origin: cfg.origin,
+    nodeId: cfg.nodeId,
+    ...selected.sale,
+    operationDescription: on.described ? on.lineText("es-ES") : "",
+    ...on.language,
+    total: priced.total,
+    lines: priced.lines,
+    vatBreakdown: priced.vatBreakdown,
+    clock: on.clock,
+    operatorId: "customerPayment" in cfg ? undefined : paymentStaffId(payment),
+    operationDate: on.operationDate,
+    settlement: { kind: "deferred" },
+  });
+  await settleSale(tx, {
+    saleId,
+    tenders: [
+      {
+        method: payment.method === "outside_waitron" ? "other" : payment.method,
+        amount: money(addDecimal(applied, tip)),
+        tipAmount: money(tip),
+        cashTendered: payment.tendered === null ? null : centsToDecimal(payment.tendered),
+        settledAt: new Date(payment.receivedAt!),
+        billPaymentId: payment.id,
+      },
+    ],
+  });
+  return { saleId, selected };
+}
+
 /**
  * The advance invoice of a received bill payment whose payer wants their own receipt: one line of
  * its applied money at the area's dine-in rate on the payment's local day, of the invoice kind and
@@ -122,8 +190,6 @@ export async function issueAdvance(
   payment: PaymentRow,
 ): Promise<{ saleId: string }> {
   const workingOrderId = payment.workingOrderId;
-  const applied = centsToDecimal(payment.applied);
-  const tip = centsToDecimal(payment.tip);
   const receivedAt = new Date(payment.receivedAt!);
   const card = await findPaymentByBillPayment(tx, payment.id);
   const movedAt = new Date((card && cardSaleMoment(card)) ?? receivedAt);
@@ -145,52 +211,19 @@ export async function issueAdvance(
     workingOrderId,
   });
   const lineText = (locale: string) => receiptLabelsFor(locale).paymentOnAccount;
-  const priced = await paymentOnAccountLines(
-    tx,
-    lineText,
-    language.invoiceLocales,
-    applied,
-    paidOn,
-  );
-
-  const selected = await selectOrderInvoice(
-    tx,
-    deps.backend,
-    cfg,
-    workingOrderId,
-    applied,
-    "customerPayment" in cfg ? undefined : paymentInvoiceChoice(payment, order!.receiptLocale),
-  );
-  const { saleId } = await recordSale(tx, deps.backend, {
-    receipt: await saleReceiptFacts(tx, workingOrderId, null, null),
-    origin: cfg.origin,
-    nodeId: cfg.nodeId,
-    ...selected.sale,
-    operationDescription:
-      (await readSaleOperationDescription(tx, cfg, { kind: "order", orderId: workingOrderId })) ===
-      ""
-        ? ""
-        : lineText("es-ES"),
-    ...language,
-    total: priced.total,
-    lines: priced.lines,
-    vatBreakdown: priced.vatBreakdown,
-    clock: pinnedAt(clock, reading),
-    operatorId: "customerPayment" in cfg ? undefined : paymentStaffId(payment),
-    settlement: { kind: "deferred" },
+  const configured = await readSaleOperationDescription(tx, cfg, {
+    kind: "order",
+    orderId: workingOrderId,
   });
-  await settleSale(tx, {
-    saleId,
-    tenders: [
-      {
-        method: payment.method,
-        amount: money(addDecimal(applied, tip)),
-        tipAmount: money(tip),
-        cashTendered: payment.tendered === null ? null : centsToDecimal(payment.tendered),
-        settledAt: receivedAt,
-        billPaymentId: payment.id,
-      },
-    ],
+  const { saleId, selected } = await recordPaymentReceipt(tx, deps, cfg, payment, {
+    lineText,
+    language,
+    paidOn,
+    receipt: await saleReceiptFacts(tx, workingOrderId, null, null),
+    described: configured !== "",
+    clock: pinnedAt(clock, reading),
+    choice:
+      "customerPayment" in cfg ? undefined : paymentInvoiceChoice(payment, order!.receiptLocale),
   });
   const { orderLabel } = await readReceiptOrder(tx, workingOrderId, { atIssuance: true });
   await tx
@@ -235,14 +268,17 @@ export async function issueAdvance(
  */
 export const paidNoAdvance = sql`not exists (select 1 from ${billAdvances} where ${billAdvances.billPaymentId} = ${billPayments}.id)`;
 
-/** Links a booking's payment, `advanceSaleId`, or an advance the old box issued, to the bill payment
- * that takes it off its bill. No receipt heading is known here. */
+/** Links the receipt `advanceSaleId`, of a booking's payment or of an advance the old box issued, to
+ * its payment and the bill it pays, as of `at` by the box's trusted clock. No receipt heading is
+ * known here. */
 export async function linkBookingAdvance(
   tx: Transaction,
   payment: { workingOrderId: string; billPaymentId: string },
   advanceSaleId: string,
+  at: Date,
 ): Promise<void> {
-  await tx.insert(billAdvances).values({ ...payment, advanceSaleId, orderLabel: null });
+  const createdAt = at.toISOString();
+  await tx.insert(billAdvances).values({ ...payment, advanceSaleId, orderLabel: null, createdAt });
 }
 
 /** An advance's own ticket or invoice, as printed: its number, local issue day, total and VAT breakdown. */
@@ -256,7 +292,6 @@ export interface AdvanceTicket {
 
 /** What the bill payment that paid an advance holds on its bill. */
 export interface AdvancePaymentMoney {
-  bookingRecord?: { at: string; operatorId: string | null };
   /** The advance's own sale. */
   saleId: string;
   /** Once the advance's receipt was made a full invoice: that invoice's sale, which `ticket`
@@ -304,7 +339,7 @@ export async function readBillAdvances(
       workingOrderId: billPayments.workingOrderId,
       billPaymentId: billAdvances.billPaymentId,
       applied: billPayments.applied,
-      spentElsewhere: sql<number>`case when ${billPayments.method} = 'booking_advance'
+      spentElsewhere: sql<number>`case when ${billPayments.bookingId} is not null
         then ${spentOnReopeningSql(sql`${sales.id}`, sql`${billPayments.workingOrderId}`)}
         else 0 end`,
       deducted: deductedHereSql(sql`${sales.id}`, sql`${billPayments.workingOrderId}`),
@@ -314,7 +349,6 @@ export async function readBillAdvances(
       waitingTip: sql<number>`(select coalesce(sum(k.amount), 0) from bill_kept_tips k
         join invoice_corrections c on c.id = k.invoice_correction_id
         where k.bill_payment_id = ${billPayments}.id and c.state = 'open')`.mapWith(Number),
-      method: billPayments.method,
       saleId: sales.id,
       code: invoiceSeries.code,
       number: sales.invoiceNumber,
@@ -428,9 +462,6 @@ export async function readBillAdvances(
     const lateRefund = Math.max(0, (givenBack?.late ?? 0) - unreturned);
     payments.set(advance.billPaymentId, {
       saleId: advance.saleId,
-      ...(advance.method === "booking_advance" && {
-        bookingRecord: { at: advance.issuedAt, operatorId: advance.operatorId },
-      }),
       ...(advance.waitingTip > 0 && { waitingTip: centsToDecimal(advance.waitingTip) }),
       ...(advance.fullInvoice === null ? {} : { fullInvoiceSaleId: advance.fullInvoice.saleId }),
       ticket: {
@@ -455,12 +486,6 @@ export async function readBillAdvances(
   }
   return { credits, payments };
 }
-
-/** The tips staff kept from the payment of the query, in cents: a bill took them off with the rest. */
-export const keptOfPaymentSql =
-  sql<number>`(select coalesce(sum(k.amount), 0) from bill_kept_tips k where k.bill_payment_id = ${billPayments}.id)`.mapWith(
-    Number,
-  );
 
 /** Only a reopened bill counts a refund before its correction is filed. */
 export async function refuseBelowAdvances(
@@ -523,7 +548,7 @@ export async function billOfAdvance(tx: Transaction, saleId: string) {
     .select({
       workingOrderId: billPayments.workingOrderId,
       billPaymentId: billPayments.id,
-      method: billPayments.method,
+      bookingId: billPayments.bookingId,
     })
     .from(billAdvances)
     .innerJoin(billPayments, eq(billPayments.id, billAdvances.billPaymentId))

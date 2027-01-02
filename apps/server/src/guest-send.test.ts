@@ -4,7 +4,7 @@ import { bookingSlot, seedBooking } from "@waitron/bookings/testing/booking-slot
 import { readTillPartyBills } from "./till-party-bills.js";
 import { readBillBalance } from "./bill-balance.js";
 import { issueBookingPayment } from "./testing/booked-party.js";
-import { linkBookingAdvance } from "./bill-advances.js";
+import { bookingAdvanceServices } from "./booking-advance.js";
 import { cancelLine } from "./testing/cancel-line.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
 import { seedManager } from "@waitron/identity/test/fixtures.js";
@@ -99,6 +99,7 @@ import {
   refunds,
   departments,
   devices,
+  printers,
   floorZones,
   serviceCommands,
   floorPlans,
@@ -2778,15 +2779,29 @@ it.each(["sold_out", "time_closed"])("withdraws before charging (%s)", async (wh
   expect(initiate).not.toHaveBeenCalled();
 });
 
-async function prepaidCheckout(cents = 1000) {
+async function prepaidCheckout(cents = 1000, by: "cash" | "outside_waitron" = "outside_waitron") {
   const checkout = await approvedCheckout(false, true);
-  const { table, deps, paymentDeps } = checkout;
+  const { table, deps, paymentDeps, v } = checkout;
+  if (by === "cash") {
+    await db.update(printers).set({ hasCashDrawer: true }).where(eq(printers.id, v.printerId));
+    await db
+      .update(devices)
+      .set({ cashDrawerPrinterId: v.printerId })
+      .where(eq(devices.id, v.cfg.origin.deviceId));
+  }
   const partyId = (await db.select().from(guestTableOrders).get())!.pending!.partyId!;
   const billId = (await seatFor(partyId))!.id;
   await db
     .insert(invoiceSeries)
     .values({ nodeId: deps.cfg.nodeId, code: "R", purpose: "corrective" });
-  const payment = await addBookingCredit(paymentDeps, table.id, billId, cents, "Mia");
+  const payment = await addBookingCredit(
+    paymentDeps,
+    table.id,
+    billId,
+    cents,
+    "Mia",
+    by === "cash" ? v.printerId : by,
+  );
   return { ...checkout, partyId, billId, payment };
 }
 
@@ -2796,6 +2811,7 @@ async function addBookingCredit(
   billId: string,
   cents: number,
   contactName: string,
+  place?: string,
 ) {
   const day = "2026-12-23";
   const bookingId = await seedBooking(db, {
@@ -2808,32 +2824,19 @@ async function addBookingCredit(
   const advanceSaleId = await issueBookingPayment(
     { venue: { ...paymentDeps, adminId: ALEX } },
     { bookingId, tableId, day },
-    { invoice: "ticket", amount: centsToDecimal(cents) },
+    { invoice: "ticket", amount: centsToDecimal(cents), place },
   );
-  const payment = await db
-    .insert(billPayments)
-    .values({
-      workingOrderId: billId,
-      submissionId: randomUUID(),
-      fingerprint: "booking",
-      kind: "contribution",
-      method: "booking_advance",
-      applied: cents,
-      state: "received",
-      receivedAt: at.toISOString(),
-      requestedBy: ALEX,
-      source: "operator_script",
-    })
-    .returning()
-    .get();
   await inTx((tx) =>
-    linkBookingAdvance(tx, { workingOrderId: billId, billPaymentId: payment.id }, advanceSaleId),
+    bookingAdvanceServices(paymentDeps.cfg, {
+      ...paymentDeps,
+      admission: testTradingAdmission(),
+    }).applySeatedAdvances(tx, billId, [advanceSaleId]),
   );
   await db
     .update(bookings)
     .set({ status: "seated", tabId: billId })
     .where(eq(bookings.id, bookingId));
-  return payment;
+  return (await db.select().from(billPayments).where(eq(billPayments.bookingId, bookingId)).get())!;
 }
 
 it("credits the entire charge including the tip when the whole second round sells out and leaves the first sent", async () => {
@@ -3086,13 +3089,13 @@ it.each([false, true])(
 );
 
 it.each([
-  { missing: "none", applied: 2000, held: 0, sent: 2 },
+  { missing: "none", by: "cash" as const, applied: 2000, held: 0, sent: 2 },
   { missing: "cold", applied: 1200, held: 800, sent: 1 },
   { missing: "steak", applied: 2000, held: 0, sent: 0 },
-  { missing: "both", applied: 2000, held: 0, sent: 0 },
+  { missing: "both", by: "cash" as const, applied: 2000, held: 0, sent: 0 },
 ])(
   "reserves only the balance of a first round on a prepaid seating bill (sold out: $missing)",
-  async ({ missing, applied, held, sent }) => {
+  async ({ missing, by, applied, held, sent }) => {
     const {
       table,
       visit,
@@ -3107,7 +3110,7 @@ it.each([
       partyId,
       billId,
       payment,
-    } = await prepaidCheckout();
+    } = await prepaidCheckout(1000, by);
     const other = await scan(table.id);
     const second = randomUUID();
     if (missing === "none") {

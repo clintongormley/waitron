@@ -7,7 +7,7 @@ import {
   type Transaction,
 } from "@waitron/db";
 import { enqueuePrintJob } from "@waitron/printing";
-import { businessDayAt, decimalToCents, type Decimal } from "@waitron/shared";
+import { businessDayAt } from "@waitron/shared";
 import type { PaymentRow } from "./bill-payment-rows.js";
 import { DRAWER_KICK, resolveDrawerAssignment, type PrinterLookup } from "./receipt-print.js";
 import { ownSaleOf } from "./bill-reopen-close.js";
@@ -39,23 +39,22 @@ export async function recordBookingCash(
     nodeId: string;
     saleId: string;
     personId: string;
-    amount: Decimal;
+    payment: Pick<PaymentRow, "id" | "applied" | "receivedAt">;
     receivedOn: string;
     today: string;
-    recordedAt: string;
   },
 ) {
-  const { printerId, personId, saleId } = cash;
+  const { printerId, personId, saleId, payment } = cash;
   const today = cash.receivedOn === cash.today;
   if (!today && (await alreadyCounted(tx, printerId, cash.receivedOn))) return;
   await appendDrawerEntry(tx, {
     printerId,
     personId,
     nodeId: cash.nodeId,
-    recordedAt: cash.recordedAt,
+    recordedAt: payment.receivedAt!,
     kind: "cash_payment",
-    amount: decimalToCents(cash.amount),
-    advanceSaleId: saleId,
+    amount: payment.applied,
+    billPaymentId: payment.id,
   });
   if (!today) return;
   await openDrawer(tx, { printerId, personId, saleId, jobId: saleId });

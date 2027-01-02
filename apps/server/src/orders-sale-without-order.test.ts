@@ -87,6 +87,15 @@ async function printed(printerId: string): Promise<string> {
   return decodeTicket(stored!.payload);
 }
 
+/** Gives the till a cash drawer; its printer's id. */
+async function tillDrawer() {
+  const { id: drawer } = await receiptPrinter(venue(), true);
+  await inTx(venue(), (tx) =>
+    tx.update(devices).set({ cashDrawerPrinterId: drawer }).where(eq(devices.id, venue().deviceId)),
+  );
+  return drawer;
+}
+
 const path = (id: string, action = "") => `/management-api/orders/${id}${action}`;
 const detail = (id: string, cookie = admin) => send(orders, cookie, "GET", path(id));
 const reprint = (id: string, printerId: string, cookie = admin) =>
@@ -110,28 +119,42 @@ const retry = (id: string, deliveryId: string, cookie = admin) =>
 const pdf = (id: string, cookie = admin) =>
   send(orders, cookie, "POST", path(id, "/invoice-pdf"), {});
 
-it("keeps the booking note on its payment in Orders before and after settlement", async () => {
-  const note = "Bank transfer 28 Dec";
-  const { billId, advanceSaleId } = await bookedParty(at, "Set dinner", {
-    invoice: "ticket",
-    amount: "40.00",
-    quantity: "2",
-    note,
-  });
-  const { app, cookie } = venue();
-  const taken = await send(app, cookie, "POST", `/api/working-orders/${billId}/booking-payments`, {
-    submissionId: randomUUID(),
-    advanceSaleId,
-  });
-  expect(taken.status, JSON.stringify(taken.json)).toBe(200);
-  const booking = { method: "booking_advance", note };
-  expect.soft((await detail(billId)).json.payments).toMatchObject([booking]);
-  const paid = await cashPayment(venue(), cookie, billId, "30.00");
-  expect(paid.status, JSON.stringify(paid.json)).toBe(200);
-  const money = await send(orders, admin, "GET", path(billId, "/money"));
-  expect(money.json.payments).toMatchObject([booking, { method: "cash" }]);
-  expect(money.json.payments).not.toContainEqual(expect.objectContaining({ method: "cash", note }));
-});
+it.each(["cash", "outside_waitron"] as const)(
+  "marks a booking's %s payment in Orders, with the note of one outside Waitron, before and after settlement",
+  async (method) => {
+    const note = "Bank transfer 28 Dec";
+    const { billId, advanceSaleId } = await bookedParty(at, "Set dinner", {
+      invoice: "ticket",
+      amount: "40.00",
+      quantity: "2",
+      note,
+      ...(method === "cash" && { place: await tillDrawer() }),
+    });
+    const { app, cookie } = venue();
+    const taken = await send(
+      app,
+      cookie,
+      "POST",
+      `/api/working-orders/${billId}/booking-payments`,
+      {
+        submissionId: randomUUID(),
+        advanceSaleId,
+      },
+    );
+    expect(taken.status, JSON.stringify(taken.json)).toBe(200);
+    const booking = { method, booking: true, ...(method === "outside_waitron" && { note }) };
+    expect.soft((await detail(billId)).json.payments).toMatchObject([booking]);
+    const paid = await cashPayment(venue(), cookie, billId, "30.00");
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    expect((await detail(billId)).json.payments).toEqual([
+      expect.objectContaining(booking),
+      expect.not.objectContaining({ booking: true }),
+    ]);
+    const money = await send(orders, admin, "GET", path(billId, "/money"));
+    expect(money.json.payments).toMatchObject([booking, { method: "cash" }]);
+    expect((money.json.payments as object[])[1]).not.toHaveProperty("note");
+  },
+);
 
 it("shows in Orders the note of a refund outside Waitron, before and after settlement", async () => {
   const note = "Transfer 28 Dec";
@@ -155,10 +178,7 @@ it("shows in Orders the note of a refund outside Waitron, before and after settl
 });
 
 it("says in Orders whether a booking was paid outside Waitron, into a drawer or in no recorded place", async () => {
-  const { id: drawer } = await receiptPrinter(venue(), true);
-  await inTx(venue(), (tx) =>
-    tx.update(devices).set({ cashDrawerPrinterId: drawer }).where(eq(devices.id, venue().deviceId)),
-  );
+  const drawer = await tillDrawer();
   const methodPaid = async (place?: string) => {
     const { advanceSaleId } = await bookedParty(at, "Set dinner", {
       invoice: "ticket",

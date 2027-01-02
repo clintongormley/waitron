@@ -55,7 +55,8 @@ const takenOff: BillPaymentView = {
   submissionId: "s-1",
   kind: "contribution",
   shareOf: null,
-  method: "booking_advance",
+  method: "cash",
+  booking: true,
   entry: null,
   applied: "1000.00",
   tip: "0.00",
@@ -66,6 +67,7 @@ const takenOff: BillPaymentView = {
   receivedAt: "2026-12-14T20:00:00.000Z",
   refunds: [],
 };
+const paidOutside: BillPaymentView = { ...takenOff, method: "outside_waitron" };
 
 beforeEach(() => {
   setLocale("en");
@@ -161,11 +163,7 @@ it.each([false, true])(
     await userEvent.click(inDialog(el, "[data-booking-payment]")!);
     await flush(el);
 
-    expect(takeOffBookingPayment).toHaveBeenCalledExactlyOnceWith(
-      "wo-4",
-      expect.any(String),
-      "sale-f3",
-    );
+    expect(takeOffBookingPayment).toHaveBeenCalledExactlyOnceWith("wo-4", "sale-f3");
     await vi.waitFor(() =>
       expect(text(inDialog(el, "[data-quiet-pay-card]"))).toBe(`Charge ${money("400.00")}`),
     );
@@ -196,7 +194,7 @@ it.each(["1000.00", "1400.00"])(
           total,
           received: "1000.00",
           outstanding: full ? "0.00" : "400.00",
-          payments: [takenOff],
+          payments: [full ? takenOff : paidOutside],
           bookingPaymentsWaiting: [],
         });
         getBillBalance.mockRejectedValueOnce(new TypeError("Failed to fetch"));
@@ -222,7 +220,9 @@ it.each(["1000.00", "1400.00"])(
   },
 );
 
-it.each(["Exact", "Lost", "Overpaid", "Cancel", "save refused", "Pay closed", "staff changed"])(
+const answers = ["Exact", "Lost", "Lost, paid outside", "Overpaid", "Cancel"];
+const interrupted = ["save refused", "Pay closed", "staff changed"];
+it.each([...answers, ...interrupted])(
   "%s when applying an advance asks about allergies",
   async (mode) => {
     const cancel = mode === "Cancel";
@@ -237,7 +237,7 @@ it.each(["Exact", "Lost", "Overpaid", "Cancel", "save refused", "Pay closed", "s
           total,
           received: "1000.00",
           status: "open",
-          payments: [takenOff],
+          payments: [mode.endsWith("outside") ? paidOutside : takenOff],
           outstanding: overpaid ? "-200.00" : "0.00",
           overpaid: overpaid ? "200.00" : undefined,
           refundDestinations: overpaid
@@ -255,7 +255,7 @@ it.each(["Exact", "Lost", "Overpaid", "Cancel", "save refused", "Pay closed", "s
               }
             : undefined,
         });
-        if (mode === "Lost") throw new TypeError("Failed to fetch");
+        if (mode.startsWith("Lost")) throw new TypeError("Failed to fetch");
         return owed;
       });
     const savePartyAllergy = vi.fn().mockResolvedValue(allergyView("none"));
@@ -318,7 +318,7 @@ it.each(["Exact", "Lost", "Overpaid", "Cancel", "save refused", "Pay closed", "s
     expect(savePartyAllergy.mock.invocationCallOrder[0]).toBeLessThan(
       takeOffBookingPayment.mock.invocationCallOrder[1]!,
     );
-    expect(takeOffBookingPayment.mock.calls[0]).toEqual(["wo-4", expect.any(String), acme.saleId]);
+    expect(takeOffBookingPayment.mock.calls[0]).toEqual(["wo-4", acme.saleId]);
     expect(takeOffBookingPayment.mock.calls[1]).toEqual(takeOffBookingPayment.mock.calls[0]);
     await expect.poll(() => dialog(el)).toBeNull();
     expect(tableOrder(el).billBalance?.outstanding).toBe(overpaid ? "-200.00" : "0.00");

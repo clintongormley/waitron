@@ -1,9 +1,15 @@
 import { fireLines } from "./working-order-kitchen-fire.js";
 import { priceTabRound, insertTabRound } from "./working-order-open.js";
 import { randomUUID } from "node:crypto";
-import { sql } from "drizzle-orm";
-import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { eq, sql } from "drizzle-orm";
+import { advanceOutcomes, saveDrawerCount } from "@waitron/db";
+import { beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { startManagementSession } from "@waitron/identity";
+import { decimal } from "@waitron/shared";
+import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
+import type { Hono } from "hono";
+import { ordersFor } from "./testing/order-venue.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { advanceBills, provisionAdvanceVenue, type AdvanceVenue } from "./testing/advance-bills.js";
 import {
@@ -12,11 +18,16 @@ import {
   setReceiptContact,
 } from "./testing/full-invoice-give-back.js";
 import { inTx, refundAsManager, send, statusOf } from "./testing/bill-venue.js";
-import { ACME, bookedParty } from "./testing/booked-party.js";
+import { ACME, applyBookingPayment, bookedParty } from "./testing/booked-party.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import { letTheTillPrintReceipts, takeTheTillsPrinter } from "./testing/receipt-printing-till.js";
 import { tillWithout } from "./testing/till-without.js";
 import { closeBillOnNextDay } from "./testing/later-sale-date-fixture.js";
+import { partPaymentsAmong } from "./accountant-export.js";
+import { readRefundDrawers } from "./drawer-close-reminders.js";
+import { getBillBalance } from "./bill-balance.js";
+import { guestBillBalance } from "./guest-table.js";
+import { returnMoney } from "./return-money-alert.js";
 import { filedOf, pressClose } from "./testing/exactly-paid-fixture.js";
 import { reopenInPlace } from "./testing/split-after-print-fixture.js";
 import { undeliveredSaleIds } from "./testing/undelivered-alerts.js";
@@ -36,8 +47,8 @@ const bills = advanceBills(() => at);
 const steps = settledBillSteps(venue);
 type Booked = { billId: string; advanceSaleId: string };
 
-const booked = (invoice: "full" | "ticket" = "full", dishes = ["Side"]) =>
-  bookedParty(at, "Set dinner", { dishes, amount: "10.00", invoice });
+const booked = (invoice: "full" | "ticket" = "full", dishes = ["Side"], place?: string) =>
+  bookedParty(at, "Set dinner", { dishes, amount: "10.00", invoice, place });
 
 async function apply(b: Booked, received = "10.00") {
   const result = await send(
@@ -75,6 +86,11 @@ const stored = () =>
 
 const drawerJobs = () =>
   venue().db.get<{ n: number }>(sql`select count(*) as n from print_jobs where kind = 'drawer'`)!.n;
+
+/** Where a booking's payment is recorded as taken: the till's drawer for cash. */
+async function placeFor(by: "cash" | "outside_waitron") {
+  return by === "cash" ? (await inTx(venue(), readRefundDrawers))[0]!.id : by;
+}
 
 /** What the payment's document stands at once corrected. */
 function documentOf(b: Booked) {
@@ -158,6 +174,68 @@ describe("A €10 booking payment on a €6 meal", () => {
     await expectHeldAndDeclared(b, 600);
   });
 
+  it.each(["cash", "outside_waitron"] as const)(
+    "is still the booking's when it is stored as %s",
+    async (method) => {
+      await letTheTillPrintReceipts(venue());
+      const b = await booked("full", ["Side"], await placeFor(method));
+      const paymentId = await apply(b);
+      const { app, cookie, db } = venue();
+      const [listed] = await partPaymentsAmong(db, [b.advanceSaleId]);
+      expect.soft(listed).toMatchObject({ method: "booking" });
+      const balance = await getBillBalance(venue(), b.billId, { now: new Date() });
+      expect.soft(balance.payments).toMatchObject([{ booking: true, payer: ACME.legalName }]);
+      expect.soft(balance.payments[0]!.refundNeeds).toEqual({
+        toCard: "payment.take",
+        inCash: "sale.refund",
+      });
+      const phone = await inTx(venue(), (tx) =>
+        guestBillBalance(
+          tx,
+          { billId: b.billId, number: 1, name: null },
+          new Date(),
+          venue().zoneId,
+        ),
+      );
+      expect.soft(phone).toMatchObject({
+        overpaid: "4.00",
+        history: { payments: [{ method, booking: true }] },
+      });
+      expect.soft(JSON.stringify(await returnMoney(db))).not.toContain(paymentId);
+      expect
+        .soft(
+          await send(app, cookie, "POST", `/api/working-orders/${b.billId}/payment-slip`, {
+            paymentId,
+          }),
+        )
+        .toMatchObject({ status: 400, json: { code: "bill.payment_not_found" } });
+      const options = await send(
+        app,
+        cookie,
+        "GET",
+        `/api/invoice-delivery-options?orderId=${b.billId}&refund=booking`,
+      );
+      expect.soft(Object.keys(options.json.bookingCorrections as object)).toEqual([paymentId]);
+
+      const refund = (extra: object) =>
+        steps.refund(b.billId, paymentId, "4.00", { overpaid: true, ...extra });
+      expect.soft(await refund({ withoutPin: true })).toMatchObject({
+        status: 403,
+        json: { code: "authorization.not_permitted", params: { permission: "sale.refund" } },
+      });
+      const refunded = await refund({});
+      expect.soft(refunded).toMatchObject({ status: 200, json: { refund: { method: "cash" } } });
+      expect
+        .soft(
+          await db
+            .select({ outcome: advanceOutcomes.outcome, amount: advanceOutcomes.amount })
+            .from(advanceOutcomes)
+            .where(eq(advanceOutcomes.advanceSaleId, b.advanceSaleId)),
+        )
+        .toEqual([{ outcome: "given_back", amount: 400 }]);
+    },
+  );
+
   it.each(["full", "ticket"] as const)(
     "offers the booking %s address only for Refund on a proven device",
     async (invoice) => {
@@ -185,10 +263,13 @@ describe("A €10 booking payment on a €6 meal", () => {
     },
   );
 
-  it.each(["full", "ticket"] as const)(
-    "reports the undelivered %s correction when the printer disappears after Print",
-    async (invoice) => {
-      const b = await booked(invoice);
+  it.each([
+    ["full", "outside_waitron"],
+    ["ticket", "cash"],
+  ] as const)(
+    "reports the undelivered %s correction of a %s booking when the printer disappears after Print",
+    async (invoice, by) => {
+      const b = await booked(invoice, ["Side"], await placeFor(by));
       const paymentId = await apply(b);
       await letTheTillPrintReceipts(venue());
       await takeTheTillsPrinter(venue());
@@ -394,16 +475,21 @@ describe("A €10 booking payment on a €6 meal", () => {
     }
   });
 
-  it.each(["full", "ticket"] as const)(
-    "refuses one address for two bookings and sends each %s correction once to its own address",
-    async (invoice) => {
+  it.each([
+    ["full", "outside_waitron"],
+    ["ticket", "cash"],
+  ] as const)(
+    "refuses one address for two bookings and sends each %s correction once to its own address, paid by %s",
+    async (invoice, by) => {
       const { db } = venue();
       await inTx(venue(), (tx) => setReceiptContact(tx, "venue@example.test"));
       onTestFinished(() => inTx(venue(), (tx) => setReceiptContact(tx)));
       await letTheTillPrintReceipts(venue());
-      const b = await booked(invoice);
+      const place = await placeFor(by);
+      const b = await booked(invoice, ["Side"], place);
       const other = await bookedParty(at, "Set dinner", {
         dishes: ["Side"],
+        place,
         amount: "10.00",
         company: { ...ACME, legalName: "North SL", taxId: "B76543214" },
       });
@@ -488,20 +574,28 @@ describe("A €10 booking payment on a €6 meal", () => {
 
   const drawer = "chosen";
   const changed = [409, "drawer.assignment_changed"];
-  it.each([
-    { till: "with its own drawer", ask: { drawer: "none" }, says: changed },
-    { till: "without a drawer", ask: {}, says: changed },
-    { till: "without a drawer", ask: { drawer: randomUUID() }, says: changed },
-    { till: "without a drawer", ask: { drawer }, says: [200, -400] },
-    { till: "without a drawer", ask: { drawer: "none" }, says: [200] },
-    { till: "without a drawer", ask: { outside: true }, says: [200] },
-    { till: "without a drawer", ask: { outside: true, drawer }, says: changed },
-    { till: "that may not open one", ask: {}, says: [400, "drawer.no_printer"] },
-    { till: "that may not open one", ask: { drawer }, says: changed },
-  ])(
-    "a till $till asked $ask answers $says, as the bill's own Refund does",
-    async ({ till, ask, says }) => {
-      const b = await booked();
+  it.each(
+    [
+      { till: "with its own drawer", ask: { drawer: "none" }, says: changed },
+      { till: "without a drawer", ask: {}, says: changed },
+      { till: "without a drawer", ask: { drawer: randomUUID() }, says: changed },
+      { till: "without a drawer", ask: { drawer }, says: [200, -400] },
+      { till: "without a drawer", ask: { drawer: "none" }, says: [200] },
+      { till: "without a drawer", ask: { outside: true }, says: [200] },
+      { till: "without a drawer", ask: { outside: true, drawer }, says: changed },
+      { till: "that may not open one", ask: {}, says: [400, "drawer.no_printer"] },
+      {
+        till: "that may not open one",
+        by: "cash" as const,
+        ask: {},
+        says: [400, "drawer.no_printer"],
+      },
+      { till: "that may not open one", ask: { drawer }, says: changed },
+    ].map((row) => ({ by: "outside_waitron" as const, ...row })),
+  )(
+    "a till $till asked $ask answers $says, as the bill's own Refund does, for a booking paid by $by",
+    async ({ till, ask, says, by }) => {
+      const b = await booked("full", ["Side"], await placeFor(by));
       const own = await booked("full", ["Side", "Snack"]);
       const bookingPayment = await apply(b);
       const paid = await apply(own);
@@ -625,14 +719,20 @@ describe("A €10 booking payment and €5 cash", () => {
   );
 });
 
-it.each(["exact", "tip", "refund", "day close"])(
-  "keeps the meal in the quarter paid when closed after midnight (%s)",
-  async (way) => {
+it.each([
+  ["exact", "cash"],
+  ["tip", "outside_waitron"],
+  ["refund", "outside_waitron"],
+  ["day close", "cash"],
+] as const)(
+  "keeps the meal in the quarter paid when closed after midnight (%s, booking paid by %s)",
+  async (way, by) => {
     vi.setSystemTime(new Date("2027-03-31T21:30:00Z"));
     try {
       const b = await booked(
         "full",
         way === "tip" || way === "refund" ? ["Side"] : ["Small plate", "Small plate"],
+        await placeFor(by),
       );
       const payment = await apply(b);
       vi.setSystemTime(new Date("2027-03-31T22:30:00Z"));
@@ -734,3 +834,78 @@ for (const way of ["Close", "day end"]) {
     },
   );
 }
+
+describe("A booking's €10 cash recorded after its day was counted", () => {
+  let printerId = "";
+  beforeAll(async () => {
+    await inTx(venue(), async (tx) => {
+      printerId = (await readRefundDrawers(tx))[0]!.id;
+      const actor = {
+        printerId,
+        nodeId: venue().cfg.nodeId,
+        personId: venue().adminId,
+        deviceId: null,
+        recordedAt: new Date().toISOString(),
+      };
+      await saveDrawerCount(tx, actor, { counted: decimal("100.00"), startSequence: 0 });
+    });
+  });
+
+  it.each([
+    { extra: "overpaid", from: "a till" },
+    { extra: "tip", from: "a till" },
+    { extra: "tip", from: "the Dashboard" },
+  ])("enters €4 $extra given back from $from in the drawer named", async ({ extra, from }) => {
+    const { app, cookie, db } = venue();
+    const { billId, advanceSaleId } = await bookedParty(at, "Set dinner", {
+      dishes: ["Side"],
+      amount: "10.00",
+      invoice: "ticket",
+      place: printerId,
+      daysAgo: 1,
+    });
+    const path = `/api/working-orders/${billId}`;
+    const applied = await applyBookingPayment(venue(), billId, advanceSaleId);
+    expect(applied.status, JSON.stringify(applied.json)).toBe(200);
+    const tip = extra === "tip";
+    if (tip) {
+      const keep = { submissionId: randomUUID(), overpaid: "4.00" };
+      expect(await send(app, cookie, "POST", `${path}/overpaid/keep-as-tip`, keep)).toMatchObject({
+        status: 200,
+      });
+    }
+    const entries = () =>
+      db.all(sql`select amount, printer_id as printer from drawer_entries order by sequence`);
+    const before = entries();
+    const refunded = async (app: Hono, cookie: string, base: string, path: string) => {
+      const { json } = await send(app, cookie, "GET", `${base}/${path}`);
+      const payment = (json.payments as { id: string; uncountedCash?: true }[])[0]!;
+      expect(payment).not.toHaveProperty("uncountedCash");
+      return send(app, cookie, "POST", `${base}/payments/${payment.id}/refunds`, {
+        submissionId: randomUUID(),
+        appliedAmount: tip ? "0.00" : "4.00",
+        tipAmount: tip ? "4.00" : "0.00",
+        ...(tip ? { keptTip: true } : { overpaid: true }),
+        reason: "Changed their mind",
+        drawer: printerId,
+        balanceSeen: tip ? json.tips : json.overpaid,
+        override: { personId: venue().adminId, pin: "1234" },
+      });
+    };
+
+    if (from === "a till")
+      await tillWithout(venue(), "drawer", async () =>
+        expect(await refunded(app, cookie, path, "payments")).toMatchObject({ status: 200 }),
+      );
+    else {
+      expect(await pressClose(venue(), cookie, billId)).toMatchObject({ status: 200 });
+      const login = { method: "password", personId: venue().adminId } as const;
+      const { token } = await inTx(venue(), (tx) => startManagementSession(tx, login));
+      const order = `/management-api/orders/${billId}`;
+      expect(
+        await refunded(ordersFor(venue()), `${MANAGEMENT_COOKIE}=${token}`, order, "money"),
+      ).toMatchObject({ status: 200 });
+    }
+    expect(entries().slice(before.length)).toEqual([{ amount: -400, printer: printerId }]);
+  });
+});

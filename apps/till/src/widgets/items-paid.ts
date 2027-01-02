@@ -7,7 +7,7 @@ import {
   type BillSetMenuState,
 } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-dish-pick-row.js";
-import { formMessage, PAYMENT_METHODS } from "@waitron/ui";
+import { formMessage, paymentLabel } from "@waitron/ui";
 import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { billLabel } from "../state/bill-state.js";
@@ -247,11 +247,11 @@ export function remainingDishes(
           ${entry.dishes.map(row)}`,
     )}
     ${deductions?.payments?.map(
-      ({ method, applied, waiting, fromTip }) =>
+      ({ method, booking, fromTip, applied, waiting }) =>
         html` <wt-dish-pick-row
           .displayOnly=${true}
           class="items-paid-deduction"
-          .label=${t(method === null ? "bill_discount.on_dish" : fromTip ? "bill_pay.tip" : PAYMENT_METHODS[method])}
+          .label=${method === null ? t("bill_discount.on_dish") : paymentLabel({ method, booking, fromTip }, currentLocale())}
           .description=${waiting ? t("bill_pay.state_pending") : ""}
           .amount=${money(negateDecimal(decimal(applied)))}
         ></wt-dish-pick-row>`,

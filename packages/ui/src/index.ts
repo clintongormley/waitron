@@ -398,7 +398,8 @@ export { startWithPopover } from "./popover-startup.js";
 export { tickGroup, tickList, tickListRows, tickListStyles } from "./tick-list.js";
 export {
   type HistoryPayment,
-  PAYMENT_METHODS,
+  paymentLabel,
+  type PaymentWay,
   paymentHistory,
   billHistoryStyles,
 } from "./bill-money/history.js";
