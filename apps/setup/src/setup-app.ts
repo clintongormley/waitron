@@ -45,6 +45,7 @@ import {
   DROPDOWN_ICONS,
   baseStyles,
   buttonRowStyles,
+  fitButtonRow,
   formMessage,
   formMessageStyles,
   pageTitleStyles,
@@ -3192,7 +3193,7 @@ export class SetupApp extends LitElement {
       }
       ${refused === undefined ? nothing : html`<div data-test="start-again-refused" tabindex="-1">${formMessage(refusalWords)}</div>`}
       ${showChoices ? wipeError : nothing} ${heldError ? ownerError : nothing}
-      <div class="button-row">
+      <div class="button-row" ${fitButtonRow()}>
         ${showChoices && refused === undefined ? html`${startAgain}${recoverBackup}` : nothing}
         ${!missing && state?.status === "abandoned" && !state.consumptionIntent ? html`<wt-button data-test="replace-attempt" @click=${() => this.#replaceFirstSetup()}>${t.replace}</wt-button>` : nothing}
         ${!missing && state && !terminal ? html`<wt-button data-test="abandon-attempt" variant="ghost" ?disabled=${this.firstOwnerBusy} @click=${() => void this.#abandonFirstSetup()}>${t.abandon}</wt-button>` : nothing}

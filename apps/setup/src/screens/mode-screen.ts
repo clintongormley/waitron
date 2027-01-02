@@ -1,6 +1,6 @@
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, buttonRowStyles, pageTitleStyles } from "@waitron/ui";
+import { baseStyles, buttonRowStyles, fitButtonRow, pageTitleStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-choice-row.js";
@@ -229,8 +229,12 @@ export class SetupModeScreen extends LitElement {
           .checked=${this.understood}
           @wt-change=${(e: CustomEvent<{ checked: boolean }>) => this.#onUnderstood(e)}
         ></wt-switch>
-        <div class="button-row">
-          <wt-button variant="ghost" data-test="live-cancel" @click=${() => this.#cancelLive()}
+        <div class="button-row" ${fitButtonRow()}>
+          <wt-button
+            data-exit
+            variant="ghost"
+            data-test="live-cancel"
+            @click=${() => this.#cancelLive()}
             >${t("mode.confirm.back")}</wt-button
           >
           <wt-button

@@ -50,11 +50,11 @@ describe("setup-connection-screen", () => {
 
   it("puts Install certificate and Continue side by side in one action row, Continue last", async () => {
     const { el } = await mountWidget<SetupConnectionScreen>("setup-connection-screen", {});
-    const actions = q(el, "wt-form-actions")!;
+    const actions = q(el, "wt-form-actions .button-row")!;
     const install = q(el, "[data-test=trust-help]")!;
     const next = q(el, "[data-test=continue]")!;
     expect(install.parentElement).toBe(actions);
-    expect(install.getAttribute("slot")).toBe("start");
+    expect(actions.firstElementChild).toBe(install);
     expect(install.getAttribute("variant")).toBe("secondary");
     expect(next.parentElement).toBe(actions);
     expect(next.slot).toBe("");
@@ -111,7 +111,7 @@ describe("setup-connection-screen", () => {
     expect(error).not.toBeNull();
     expect(error.getAttribute("role")).toBe("alert");
     expect(error.getBoundingClientRect().left).toBe(
-      q(failed, "[data-test=trust-help]")!.getBoundingClientRect().left,
+      q(failed, ".button-row")!.getBoundingClientRect().left,
     );
     expect(text(error)).toContain("We could not read the server's setup information.");
   });
@@ -145,8 +145,8 @@ describe("setup-connection-screen: joining or recovering", () => {
     const { el } = await mountWidget<SetupConnectionScreen>("setup-connection-screen", {});
     const join = q(el, "[data-test=join]")!;
     expect(text(join)).toBe("Join or recover");
-    expect(join.parentElement).toBe(q(el, "wt-form-actions"));
-    expect(join.getAttribute("slot")).toBe("start");
+    expect(join.parentElement).toBe(q(el, "wt-form-actions .button-row"));
+    expect(join.nextElementSibling).toBe(q(el, "[data-test=continue]"));
     expect(join.getAttribute("variant")).toBe("secondary");
     expect(text(q(el, "[data-test=join-hint]")!)).toBe(
       "Joining or recovering doesn't need the certificate.",
