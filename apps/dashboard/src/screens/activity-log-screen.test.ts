@@ -249,3 +249,47 @@ it("lets staff search the kinds of activity in Filters", async () => {
   group.querySelector<HTMLElement>(".trigger")!.click();
   await vi.waitFor(() => expect(group.querySelector(".search")).toBeTruthy());
 });
+
+it("starts a new search on the first page even when the previous page arrives while typing", async () => {
+  setLocale("en-GB");
+  history.replaceState(null, "", "/activity-log");
+  const pending = deferred<void>();
+  const started = deferred<void>();
+  const searches: string[] = [];
+  const api = new DashboardApi("", async (input) => {
+    const params = new URL(String(input), location.href).searchParams;
+    const page = Number(params.get("page"));
+    if (params.get("search")) {
+      searches.push(String(page));
+      return Response.json({ code: "request.failed" }, { status: 500 });
+    }
+    if (page === 1) {
+      started.resolve();
+      await pending.promise;
+    }
+    return Response.json({
+      page,
+      total: 101,
+      people: [],
+      rows: [{ id: "old", who: "Sam", at: "2027-01-01T10:00:00Z", sentence: "Unfiltered entry" }],
+    });
+  });
+  const { el } = await mountWidget<HTMLElement & { api: DashboardApi }>(
+    "dashboard-activity-log-screen",
+    { api },
+  );
+  const root = el.shadowRoot!;
+  const table = root.querySelector("wt-data-table")!.shadowRoot!;
+  await vi.waitFor(() => expect(table.textContent).toContain("Unfiltered entry"));
+  table.querySelector<HTMLElement>("[data-next-page]")!.click();
+  await started.promise;
+  root
+    .querySelector("wt-input")!
+    .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "Marta" } }));
+  await vi.waitFor(() => expect(location.pathname).toContain("/q/Marta"));
+  pending.resolve();
+  await vi.waitFor(() => expect(table.querySelector("[data-first-read-retry]")).toBeTruthy());
+  expect(searches).toEqual(["0"]);
+  expect(table.textContent).not.toContain("Unfiltered entry");
+  expect(table.querySelector("[data-next-page]")).toBeNull();
+});

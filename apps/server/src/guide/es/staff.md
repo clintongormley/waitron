@@ -176,7 +176,7 @@ y guarda allí. Crear un rol no se lo asigna a nadie. Mantén al menos un Admini
 entrar en el panel.
 
 Para ver quién aplicó un descuento, abre **Registro de actividad** en **Sistema**. Necesitas el permiso **Gestionar permisos del personal**.
-Busca el número de pedido y elige **Pedidos** en **Qué ocurrió**. El registro abarca los últimos 30 días.
+Busca el número de pedido y elige **Pedidos** en **Qué ha pasado**. El registro abarca los últimos 30 días.
 Abre una fila con flecha para ver el pedido.
 
 ## Tu propia cuenta {#own-account}
