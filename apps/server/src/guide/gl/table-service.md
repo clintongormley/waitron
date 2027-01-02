@@ -2259,15 +2259,14 @@ Abre **Máis**, logo **Este dispositivo** e **Equipamento**. En cada lista dispo
 o equipamento que queres usar neste dispositivo ou **Herdar** para seguir a elección do perfil.
 Escolle **Garda** para aplicar o que escolliches nas listas.
 
-Se o lector de tarxetas ou a impresora portátil do perfil figura como **Dispoñible**, selecciona **Herdar** no dispositivo que queiras usar e logo **Garda**. Se o ten outro dispositivo, en **Equipamento** verás cal é.
-
-Inicia sesión antes de achegar o móbil ao adhesivo. Se o fixeches antes de iniciar sesión, volve achegalo. Podes escoller un lector en uso cando remate o pagamento.
+Se o lector de tarxetas ou a impresora portátil do perfil figura como **Dispoñible**, selecciona **Herdar** no dispositivo que queiras usar e logo **Garda**. Se o ten outro dispositivo, en **Equipamento** verás cal é. Podes escoller un lector en uso cando remate o pagamento.
 
 Se aparece **Escanea** para unha impresora de tíckets, unha de xustificantes de pagamento ou
 un lector de tarxetas, podes usar o adhesivo de Waitron en lugar da lista. Comproba o adhesivo
 antes de escanealo porque o dispositivo comeza a usar o equipamento sen pedir confirmación.
 Cando o punto de venda indique que estás a usar un lector, comproba o nome. Escolle **Escanea o
 código QR** para abrir a cámara ou achega o móbil ao adhesivo NFC cando a xanela o permita.
+Inicia sesión antes de achegar o móbil ao adhesivo. Se o fixeches antes de iniciar sesión, volve achegalo.
 Escolle **Cancela** durante a lectura para volver á lista. Se escolles na lista equipamento que
 leva outro dispositivo, confirma con **Colle o equipamento**.
 
@@ -2607,7 +2606,7 @@ cámara e as listas de equipamento. Escanea as etiquetas de Waitron do lector e 
 que estás a usar, unha tras outra, ou escolle o equipamento nas listas e preme **Listo**.
 Se hai que imprimir unha factura completa, **Impresora de facturas** ocupa o lugar de
 **Impresora de tíckets**. Ao escoller unha impresora aí ou escanear a súa etiqueta, envíaslle
-esta factura. Se a escolles na lista, pasa a ser tamén a impresora de facturas deste dispositivo.
+esta factura. Se o perfil deste dispositivo permite imprimir tíckets e a escolles na lista, pasa a ser tamén a impresora de facturas deste dispositivo.
 Nun dispositivo de man, nunha conta xa presentada ou na confirmación, abre **Lector e impresora**
 e usa **Cambia** ou **QR**. Comproba o importe de **Cobra** antes de premer.
 Para usar un datáfono á parte, consulta [Cobrar con outro datáfono](table-service.md#outside-card).

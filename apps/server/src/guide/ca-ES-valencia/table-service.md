@@ -2233,9 +2233,7 @@ Obri **Més**, després **Este dispositiu** i **Equipament**. En cada llista dis
 que vols que faça servir este dispositiu, o **Hereta** per a seguir l’elecció del seu perfil. Selecciona
 **Guarda** per a aplicar el que has triat en les llistes.
 
-Si el lector de targetes o la impressora portàtil del perfil diu **Disponible per a triar**, selecciona **Hereta** en el dispositiu que vulgues usar i tria **Guarda**. Si el té un altre dispositiu, **Equipament** indica quin.
-
-Inicia la sessió abans d’acostar el mòbil a l’adhesiu. Si ho has fet abans d’iniciar la sessió, torna-hi a acostar el mòbil. Pots triar un lector en ús quan acabe el pagament.
+Si el lector de targetes o la impressora portàtil del perfil diu **Disponible per a triar**, selecciona **Hereta** en el dispositiu que vulgues usar i tria **Guarda**. Si el té un altre dispositiu, **Equipament** indica quin. Pots triar un lector en ús quan acabe el pagament.
 
 Quan s’oferix **Escaneja** per a una impressora de tiquets, una impressora de comprovants de pagament
 o un lector de targetes, fes servir l’adhesiu de Waitron en compte de la llista. Comprova l’adhesiu
@@ -2243,6 +2241,7 @@ abans d’escanejar, perquè el dispositiu comença a fer servir l’equipament 
 caixa diga que fa servir un lector de targetes, comprova’n el nom.
 Selecciona **Escaneja el codi QR** per a obrir la càmera, o toca l’adhesiu NFC quan la finestra ho
 oferisca.
+Inicia la sessió abans d’acostar el mòbil a l’adhesiu. Si ho has fet abans d’iniciar la sessió, torna-hi a acostar el mòbil.
 Selecciona **Cancel·la** mentre escanejes per a tornar a la llista.
 Si fas servir la llista per a triar un equipament que porta un altre dispositiu, confirma **Agafa’l**.
 
@@ -2578,8 +2577,7 @@ tornen de seguida a la comanda i no cobren res.
 llistes d’equipament. Escaneja una darrere l’altra les etiquetes de Waitron del lector i de les
 impressores que fas servir, o tria’ls en les llistes, i després prem **Fet**. Mentre s’haja
 d’imprimir una factura completa, **Impressora de factures** ocupa el lloc d’**Impressora de tiquets**:
-si hi tries una impressora, o n’escaneges l’etiqueta, s’hi envia esta factura, i una impressora
-triada de la llista també passa a ser la impressora de factures d’este dispositiu.
+si hi tries una impressora, o n’escaneges l’etiqueta, s’hi envia esta factura, i si el perfil d’este dispositiu permet imprimir tiquets, una impressora triada de la llista també passa a ser la impressora de factures d’este dispositiu.
 En un dispositiu de mà, en un compte ja presentat o en la confirmació, obri **Lector i impressora** i
 fes servir **Canvia** o **QR**. Comprova l’import de **Cobra** abans de prémer-lo.
 Per a fer servir un datàfon separat, seguix [Usa un altre datàfon](table-service.md#outside-card).

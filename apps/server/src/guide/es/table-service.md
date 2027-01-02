@@ -2204,15 +2204,14 @@ Abre **Más**, **Este dispositivo** y **Hardware**. En cada lista disponible,
 elige el hardware que quieres usar en este dispositivo, o **Heredar** para seguir la elección de su
 perfil. Pulsa **Guardar** para aplicar lo que has elegido en las listas.
 
-Si el lector o la impresora portátil del perfil indica **Disponible para elegir**, selecciona **Heredar** en el dispositivo que quieras usar y pulsa **Guardar**. Si otro dispositivo lo tiene, en **Hardware** verás cuál es.
-
-Inicia sesión antes de acercar el móvil a la pegatina. Si lo hiciste antes de iniciar sesión, vuelve a acercarlo. Puedes elegir un lector ocupado cuando termine el pago.
+Si el lector o la impresora portátil del perfil indica **Disponible para elegir**, selecciona **Heredar** en el dispositivo que quieras usar y pulsa **Guardar**. Si otro dispositivo lo tiene, en **Hardware** verás cuál es. Puedes elegir un lector ocupado cuando termine el pago.
 
 Cuando aparezca **Escanear** para una impresora de tickets, una impresora de justificantes de pago
 o un lector de tarjetas, usa su pegatina de Waitron en lugar de la lista. Comprueba qué hardware
 estás escaneando porque tu dispositivo empieza a usarlo sin pedirte confirmación. Si escaneas un
 lector de tarjetas, comprueba su nombre en el mensaje de confirmación. Pulsa **Escanear código QR**
 para abrir la cámara o acerca el teléfono a la pegatina NFC cuando lo indique la ventana.
+Inicia sesión antes de acercar el teléfono a la pegatina. Si lo hiciste antes de iniciar sesión, vuelve a acercarlo.
 Pulsa **Cancelar** durante el escaneo para volver a la lista.
 Si eliges de la lista un elemento de hardware que lleva otro dispositivo, confirma **Quitárselo**.
 
@@ -2533,8 +2532,7 @@ del navegador o Esc vuelve al pedido al momento y no cobra nada.
 de hardware. Escanea las etiquetas de Waitron del lector y las impresoras que vas a usar, una tras otra, o
 elígelos en las listas, y pulsa **Listo**. Si se va a imprimir una factura completa, **Impresora de
 facturas** ocupa el lugar de **Impresora de tickets**: elegir ahí una impresora, o escanear su
-etiqueta, envía esta factura a ella, y una impresora elegida en la lista pasa a ser también la
-impresora de facturas de este dispositivo.
+etiqueta, envía esta factura a ella, y si el perfil de este dispositivo permite imprimir tickets, una impresora elegida en la lista pasa a ser también la impresora de facturas de este dispositivo.
 En un dispositivo de mano, en una cuenta ya presentada o en la confirmación, abre **Lector e impresora** y usa **Cambiar** o **QR**. Revisa el importe del
 botón **Cobrar** antes de pulsarlo. Para usar otra máquina, sigue
 [Usar otro datáfono](table-service.md#outside-card).
