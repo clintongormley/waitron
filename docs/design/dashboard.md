@@ -1,6 +1,6 @@
 # Dashboard: the shell, people and settings
 
-Logging in, accounts, venue settings, staff and hours, Cloud services after going live, guest emails. For devices, printers, the alerts bell and Diagnostics, see [dashboard-devices.md](dashboard-devices.md).
+Logging in, accounts, venue settings, staff and hours, the activity log, Cloud services after going live, guest emails. For devices, printers, the alerts bell and Diagnostics, see [dashboard-devices.md](dashboard-devices.md).
 
 The rules for every screen are in [DESIGN.md](../../DESIGN.md), and so is what `mockups/`, `till/` and
 `shots/` stand for (its "Current drawings"). A Pattern named here without a file is in this file or
@@ -205,6 +205,11 @@ there; the list at the top of its Patterns says which file holds which. Who deci
   has an error, otherwise teal; on a phone it stays at the bottom of the screen while the card
   scrolls. No Cancel, no preview and no explaining sentence. Set aside: the always-open sections, and
   the larger logo in the Order ready emails.
+- **System > Activity log** («Registro de actividad»), after Modules, for a person with Manage staff permissions: `~/waitron-campaign-p/designs/a2786/pictures/`. Under the title, "Entries are kept for 30 days." («Las entradas se guardan 30 días.»). Newest first: When, Who, What happened, with a smaller grey line for the reason, who approved it, how somebody logged in, or "On their own phone" («Desde su móvil») when a guest answered. Who is a person, Guest or The box. It is empty on a discount invoiced although it no longer matched, whose grey line says who gave it and who approved it. Each entry has its own row, so a changed bank account shows two.
+  - **Words:** an order is named "order 214" («pedido 214»), never split over two lines. A discount or a free item names its order, amount, reason and people, never the dish; the pictures still show the dish. A free item reads "Given free, €2.00: order 211" («Invitación de 2,00 €: pedido 211»). In Spanish, Catalan, Valencian and Galician a station or zone starts with its noun («Estación Parrilla cerrada por hoy»); the pictures show the name alone. A settings entry names what was saved, never what changed in it.
+  - **Rows:** a row opens its order, person, role, staff role or product while that exists and the reader may open it, and ends with ›; other rows have no mark and do nothing. On a wide screen rows are as tall as in Orders, with their text and › centred. On a phone the sentence is the row's title, then the grey line, then who and when, or only when if Who is empty. 50 entries a page; no column chooser.
+  - **Above the list:** a date chip (Last 30 days, This business day, From / To), Filters and one search box ("Name or order", «Nombre o pedido»), which searches all the words on the row. Filters holds Who and What happened: Orders, Products and menus, Staff and roles, Logins, Settings, Downloads, Service, Box and upgrades. Who lists everybody in the log's 30 days, whatever the dates chosen.
+  - **Loading:** while a new search, filter or page loads, the old rows stay, as in Orders. A failed read says "The activity log could not be loaded." («No se pudo cargar el registro de actividad.»).
 
 ### Screens with no approved drawing
 
