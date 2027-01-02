@@ -116,7 +116,11 @@ async function assertRefsExist(tx: Transaction, refs: ProductModifierRef[]): Pro
   for (const ref of refs) if (await listExists(tx, ref)) held.add(refKey(ref));
 
   const at = refs.findIndex((ref) => !held.has(refKey(ref)));
-  if (at !== -1) throw new AppError("product.invalid", { field: `modifiers.${at}.id` });
+  if (at !== -1)
+    throw new AppError("product.invalid", {
+      field: `modifiers.${at}.id`,
+      reason: "list.not_found",
+    });
 }
 
 /**

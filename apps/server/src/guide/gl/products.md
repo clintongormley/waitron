@@ -54,6 +54,10 @@ da páxina comezas cun produto sen categoría.
 Se non hai coincidencias ou non ves o produto que acabas de gardar, escolle **Borra a busca e os filtros**.
 Se unha categoría nova e baleira desaparece ao filtrar en Árbore, escolle **Borra todos os filtros** en **Filtros**.
 
+Se alguén elimina unha foto ou unha lista mentres editas, quítaa do produto ou escolle outra antes
+de gardar. Se elimina unha variante, escolle tamén **Elimina** na súa fila e garda. Os demais
+cambios consérvanse.
+
 ## Como se aplica o IVE {#vat}
 
 Todo o que se come ou bebe no local leva o mesmo tipo de IVE. Veralo no editor do produto

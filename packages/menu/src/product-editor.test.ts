@@ -915,6 +915,19 @@ describe("a removed variant in the parent's editor", () => {
     expect(flags(await read(saved.id))).toEqual([{ name: "Small", active: true }]);
   });
 
+  it("keeps other edits when a deleted row still names a missing photo", async () => {
+    const saved = await save(null, input);
+    const [small, large] = saved.variants;
+    const variants = [small!, { ...large!, active: false }];
+    await save(saved.id, { ...saved, variants });
+    await save(saved.id, {
+      ...saved,
+      name: "House coffee",
+      variants: [small!, { ...large!, active: false, image: libraryImageName("gone.webp") }],
+    });
+    expect((await read(saved.id)).name).toBe("House coffee");
+  });
+
   it("refuses a body whose variant leaves out active, naming that variant's field", async () => {
     const noActive: Record<string, unknown> = { ...input.variants[1]! };
     delete noActive.active;
@@ -999,6 +1012,20 @@ it("changes the product's unit on update", async () => {
     saveProductEditor(tx, saved.id, { ...saved, unitId: other.id }, "en"),
   );
   expect(updated.unitId).toBe(other.id);
+});
+
+it.each(["image", "variants.1.image"])("names a missing photo at %s", async (field) => {
+  const image = libraryImageName("removed.webp");
+  const body =
+    field === "image"
+      ? { ...input, image }
+      : { ...input, variants: [input.variants[0], { ...input.variants[1], image }] };
+  await expect(
+    withTransaction(fx.db, (tx) => saveProductEditor(tx, null, body, "en")),
+  ).rejects.toMatchObject({
+    code: "product.invalid",
+    params: { field, reason: "image.not_found" },
+  });
 });
 
 it("rolls back product and variants when a supporting association fails", async () => {

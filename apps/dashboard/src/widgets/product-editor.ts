@@ -70,7 +70,6 @@ import "./product-nutrition-picker.js";
 import {
   applyNutritionChange,
   dietaryPresentation,
-  nutritionAllergensForComparison,
   nutritionErrors,
   type NutritionChange,
 } from "./product-nutrition.js";
@@ -179,7 +178,7 @@ const SERVER_FIELDS: Record<string, string> = {
 };
 
 export function productEditorField(field: string, defaultLanguage: string): string | null {
-  const variant = /^variants\.(\d+)\.(name|unitPrice|active)$/.exec(field);
+  const variant = /^variants\.(\d+)\.(name|unitPrice|active|image)$/.exec(field);
   if (variant) return `variant-${variant[1]}-${variant[2] === "unitPrice" ? "price" : variant[2]}`;
   // Attached rows have no input of their own.
   if (/^modifiers\.\d+\.id$/.test(field)) return "modifier";
@@ -188,7 +187,7 @@ export function productEditorField(field: string, defaultLanguage: string): stri
   return mapped.endsWith("-") ? `${mapped}${defaultLanguage}` : mapped;
 }
 
-const VARIANT_KEY = /^variant-(\d+)-(?:name|price|active)$/;
+const VARIANT_KEY = /^variant-(\d+)-(?:name|price|active|image)$/;
 
 const DRAFT_ERROR_KEYS: Partial<Record<keyof ProductEditorDraft, string>> = {
   name: "name",
@@ -251,6 +250,9 @@ export class ProductEditor extends LitElement {
     css`
       :host {
         display: block;
+      }
+      tr[aria-invalid="true"] td:first-child {
+        border-inline-start: 2px solid var(--wt-color-danger);
       }
       .form,
       .group {
@@ -664,6 +666,7 @@ export class ProductEditor extends LitElement {
     if (this.takeawayVat) keys.push("takeaway-tax");
     if (this.inherited === null)
       keys.push("primary", "product-color", "unit", "ordering", "modifier");
+    keys.push(...this.draft.modifiers.map((ref) => `modifier-${modifierKey(ref)}`));
     return new Set(keys);
   }
   /** Refusals not yet dismissed, over the form's own checks for everything but a variant row. A
@@ -1579,14 +1582,7 @@ export class ProductEditor extends LitElement {
     return keyed(this.generation, html`<div class="group" data-group="price">${fields}</div>`);
   }
 
-  private renderVariants() {
-    // Opening a variant's page replaces this form, so it waits until nothing here is unsaved.
-    const unsaved =
-      this.value !== null &&
-      !sameValue(
-        { ...this.draft, allergens: nutritionAllergensForComparison(this.draft.allergens) },
-        { ...this.value, allergens: nutritionAllergensForComparison(this.value.allergens) },
-      );
+  private renderVariants(unsaved: boolean) {
     const { variants } = this.draft;
     return keyed(
       this.generation,
@@ -1710,7 +1706,8 @@ export class ProductEditor extends LitElement {
     const kind = t(KIND_TITLE[ref.kind]);
     const href = modifierListPath(ref.kind, ref.id);
     const edit = `edit-modifier-${key}`;
-    return html`<tr data-test="attached-modifier" data-modifier=${key}>
+    const error = this.error(`modifier-${key}`);
+    return html`<tr aria-invalid=${!!error} data-test="attached-modifier" data-modifier=${key}>
       <td>${this.#reorder.handle(key, name)}</td>
       <td data-test="modifier-name">
         ${rowActivate({
@@ -1721,10 +1718,12 @@ export class ProductEditor extends LitElement {
           disabled: this.suspended,
           test: `open-modifier-${key}`,
         })}${name}
+        ${error ? html`<p class="error">${error}</p>` : nothing}
       </td>
       <td data-test="modifier-kind">${kind}</td>
       <td>
         <wt-row-actions
+          name=${`modifier-${key}`}
           label=${`${t("editor.modifier_actions")}: ${name}${SUMMARY_SEPARATOR}${kind}`}
           >${
             this.suspended
@@ -1747,6 +1746,7 @@ export class ProductEditor extends LitElement {
               @click=${(event: Event) => {
                 event.stopPropagation();
                 if (this.suspended) return;
+                this.feedback.dismiss(`modifier-${key}`);
                 this.change(
                   "modifiers",
                   this.draft.modifiers.filter((entry) => modifierKey(entry) !== key),
@@ -1925,7 +1925,7 @@ export class ProductEditor extends LitElement {
           >
           ${this.renderDetails()}
           <wt-card raised data-section="price"
-            >${this.renderPrice()}${this.inherited ? nothing : html`${this.renderVariants()}${this.renderModifiers()}`}</wt-card
+            >${this.renderPrice()}${this.inherited ? nothing : html`${this.renderVariants(!saveAction.unchanged)}${this.renderModifiers()}`}</wt-card
           >
         </div>
         <wt-form-actions slot="footer" .error=${bottom}

@@ -1,5 +1,6 @@
 import { LitElement } from "lit";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { page } from "vitest/browser";
+import { onTestFinished, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { chooseOption, formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import type { DashboardApi, ProductEditorValue } from "../api/client.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -145,6 +146,106 @@ beforeEach(() => {
 afterEach(() => {
   setLocale(locale);
   cleanupWidgets();
+});
+
+describe("a deletion while editing a product", () => {
+  async function refused(value: ProductEditorValue, field: string, reason?: string) {
+    const dialog = await mountDialog(value, {
+      code: reason ? "product.invalid" : "product.deleted",
+      params: { field, reason },
+      status: reason ? 400 : 409,
+    });
+    const { el, editor } = dialog;
+    await chooseOption(takeaway(editor), "4.00");
+    await editor.updateComplete;
+    await save(el, editor);
+    return dialog;
+  }
+
+  it("explains the missing photo at the photo picker", async () => {
+    const { editor } = await refused(
+      { ...product, image: "gone.webp" },
+      "image",
+      "image.not_found",
+    );
+    expect(editor.shadowRoot!.querySelector("[data-test=image-error]")?.textContent).toContain(
+      "This image was deleted.",
+    );
+  });
+
+  it.each([
+    ["active", undefined, "This variant was deleted."],
+    ["image", "image.not_found", "This image was deleted."],
+  ] as const)("names the deletion on the variant row for %s", async (field, reason, message) => {
+    const before = [innerWidth, innerHeight] as const;
+    onTestFinished(() => page.viewport(...before));
+    await page.viewport(1280, 844);
+    const { editor, el, updateProductEditor } = await refused(
+      {
+        ...product,
+        variants: [
+          {
+            id: "v1",
+            name: "Large",
+            active: true,
+            available: true,
+            unitPrice: null,
+            customerName: null,
+            kitchenName: null,
+            image: field === "image" ? "gone.webp" : null,
+          },
+        ],
+      },
+      `variants.0.${field}`,
+      reason,
+    );
+    const table = editor.shadowRoot!.querySelector("dashboard-variant-table")!;
+    await table.updateComplete;
+    const problem = table.shadowRoot!.querySelector<HTMLElement>("[data-test=error-0]")!;
+    expect(problem.textContent).toContain(message);
+    if (field === "active") {
+      const text = document.createRange();
+      text.selectNodeContents(problem);
+      expect(table.clientWidth).toBeGreaterThan(480);
+      expect(text.getClientRects().length).toBeLessThanOrEqual(2);
+      table.shadowRoot!.querySelector<HTMLElement>("[data-test=remove-0]")!.click();
+      await editor.updateComplete;
+      await save(el, editor);
+      expect(updateProductEditor.mock.calls[1]![1]).toMatchObject({
+        takeawayVatRate: "4.00",
+        variants: [{ id: "v1", active: false }],
+      });
+    }
+  });
+
+  it("keeps the message on the missing list until that row is removed", async () => {
+    const { editor } = await refused(
+      {
+        ...product,
+        modifiers: [
+          { kind: "extras", id: "one" },
+          { kind: "options", id: "two" },
+        ],
+      },
+      "modifiers.1.id",
+      "list.not_found",
+    );
+    const root = editor.shadowRoot!;
+    const row = () => root.querySelector('[data-modifier="options:two"]')!;
+    expect(root.activeElement).toBe(row().querySelector("wt-row-actions"));
+    expect(getComputedStyle(row().firstElementChild!).borderInlineStartWidth).toBe("2px");
+    expect(await bottomOf(editor)).toBe("");
+    expect(root.querySelector('[data-modifier="extras:one"]')!.textContent).not.toContain(
+      "deleted",
+    );
+    for (const key of ["extras:one", "options:two"]) {
+      expect(row().textContent).toContain("This list was deleted.");
+      root.querySelector<HTMLElement>(`[data-test="remove-modifier-${key}"]`)!.click();
+      await editor.updateComplete;
+    }
+    expect(row()).toBeNull();
+    expect(await bottomOf(editor)).not.toContain("deleted");
+  });
 });
 
 describe("a takeaway rate that changed while the editor was open", () => {

@@ -52,6 +52,10 @@ Si cap producte no coincidix o les teues opcions amaguen un producte que acabes 
 els filtres**. Si una categoria buida nova desapareix mentres filtres a Arbre, tria **Esborra tots els filtres** a
 **Filtres**.
 
+Si algú elimina una foto o una llista mentre edites, lleva-la del producte o tria’n una altra
+abans de guardar. Si elimina una variant, tria també **Elimina** en la seua fila i guarda. Els
+altres canvis es conserven.
+
 ## Com es cobra l’IVA {#vat}
 
 Tot el que es menja o es beu al local es cobra amb un únic tipus, que apareix a l’editor del producte

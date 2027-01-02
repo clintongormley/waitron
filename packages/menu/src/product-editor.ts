@@ -13,6 +13,7 @@ import {
   updateProductSkippingNameCheck,
 } from "./operations.js";
 import { readProductModifiers, writeProductModifiers } from "./product-modifiers.js";
+import { mediaImageExists } from "./sections.js";
 import { priceOrNull } from "./offer-price.js";
 import { deleteProducts } from "./delete.js";
 import { assertFamilyNamesFree, readUpdatedName, type StoredName } from "./product-names.js";
@@ -215,6 +216,15 @@ export async function saveProductEditor(
   if (productId !== null && !value.active) {
     await deleteProducts(tx, [productId], personId);
     return readProductEditor(tx, productId, at);
+  }
+  if (value.image !== null && !(await mediaImageExists(tx, value.image)))
+    throw new AppError("product.invalid", { field: "image", reason: "image.not_found" });
+  for (const [index, variant] of value.variants.entries()) {
+    if (variant.active && variant.image !== null && !(await mediaImageExists(tx, variant.image)))
+      throw new AppError("product.invalid", {
+        field: `variants.${index}.image`,
+        reason: "image.not_found",
+      });
   }
   const venue = await readSettings(tx, VENUE_SETTINGS);
   const config = contentLanguagesOr(savedContentLanguagesIn(venue.doc), fallbackLanguage);

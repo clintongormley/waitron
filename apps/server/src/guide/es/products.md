@@ -57,6 +57,10 @@ Si no hay coincidencias o tus opciones ocultan un producto que acabas de guardar
 búsqueda y filtros**. Si una categoría vacía nueva desaparece al filtrar en Árbol, elige **Borrar
 todo** en **Filtros**.
 
+Si alguien elimina una foto o una lista mientras editas, quítala del producto o elige otra antes
+de guardar. Si elimina una variante, elige también **Eliminar** en su fila y guarda. Tus demás
+cambios se conservan.
+
 ## Cómo se cobra el IVA {#vat}
 
 Todo lo que se come o se bebe en el local se cobra con un único tipo, que se muestra en el editor
