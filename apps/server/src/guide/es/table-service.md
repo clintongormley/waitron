@@ -2206,6 +2206,8 @@ perfil. Pulsa **Guardar** para aplicar lo que has elegido en las listas.
 
 Si el lector o la impresora portátil del perfil indica **Disponible para elegir**, selecciona **Heredar** en el dispositivo que quieras usar y pulsa **Guardar**. Si otro dispositivo lo tiene, en **Hardware** verás cuál es.
 
+Inicia sesión antes de acercar el móvil a la pegatina. Si lo hiciste antes de iniciar sesión, vuelve a acercarlo. Puedes elegir un lector ocupado cuando termine el pago.
+
 Cuando aparezca **Escanear** para una impresora de tickets, una impresora de justificantes de pago
 o un lector de tarjetas, usa su pegatina de Waitron en lugar de la lista. Comprueba qué hardware
 estás escaneando porque tu dispositivo empieza a usarlo sin pedirte confirmación. Si escaneas un

@@ -74,6 +74,7 @@ export const galicianPay = {
   "equipment.scan_not_printer": "Ese adhesivo non é dunha impresora.",
   "equipment.scan_not_reader": "Ese adhesivo non é dun lector de tarxetas.",
   "equipment.scan_or": "ou",
+  "equipment.empty": "Non hai equipamento para escoller neste perfil.",
   "equipment.title": "Equipamento deste dispositivo",
   "action.confirm_payment": "Confirma o pagamento",
   "action.place": "Envía",

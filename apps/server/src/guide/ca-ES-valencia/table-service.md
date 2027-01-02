@@ -2235,6 +2235,8 @@ que vols que faça servir este dispositiu, o **Hereta** per a seguir l’elecci�
 
 Si el lector de targetes o la impressora portàtil del perfil diu **Disponible per a triar**, selecciona **Hereta** en el dispositiu que vulgues usar i tria **Guarda**. Si el té un altre dispositiu, **Equipament** indica quin.
 
+Inicia la sessió abans d’acostar el mòbil a l’adhesiu. Si ho has fet abans d’iniciar la sessió, torna-hi a acostar el mòbil. Pots triar un lector en ús quan acabe el pagament.
+
 Quan s’oferix **Escaneja** per a una impressora de tiquets, una impressora de comprovants de pagament
 o un lector de targetes, fes servir l’adhesiu de Waitron en compte de la llista. Comprova l’adhesiu
 abans d’escanejar, perquè el dispositiu comença a fer servir l’equipament sense preguntar. Quan la

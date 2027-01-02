@@ -19,7 +19,7 @@ import {
   rowPrinter,
 } from "./invoice-printer-options.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "./draft-sync.js";
-import { stickerName } from "./pay-equipment.js";
+import { stickerName, offersRole, type EquipmentFlags } from "./pay-equipment.js";
 import { refusalOf } from "./bill-payment.js";
 import type { PayRefusal } from "../widgets/pay-refusal.js";
 import type { PayInvoiceFacts } from "./pay-invoice-choice.js";
@@ -95,6 +95,7 @@ export interface PayPrinterTill {
   readPay(open: BillPaying): Promise<unknown>;
   error(message: string | null): void;
   saving(update: (saving: Saving) => Saving): void;
+  equipmentFlags(): EquipmentFlags;
   equipment(): DeviceEquipment | null;
   pickDevice(id: string): Promise<void>;
   pickUpSticker(code: EquipmentCode): Promise<void>;
@@ -188,7 +189,8 @@ export class PayInvoicePrinter implements ReactiveController {
     await this.#hold(async () => {
       if (!(await this.#move(value))) return;
       const id = devicePrinterPick(options, value, this.till.equipment());
-      if (id !== undefined) await this.till.pickDevice(id);
+      if (id !== undefined && offersRole(this.till.equipmentFlags(), "invoice"))
+        await this.till.pickDevice(id);
     });
   }
 
@@ -210,7 +212,8 @@ export class PayInvoicePrinter implements ReactiveController {
       offered = row !== undefined;
       if (row !== undefined && !this.#held) await this.#hold(() => this.#move(row));
     }
-    if (offered && stickerName(code, this.till.equipment()) === null) return;
+    if (offered && stickerName(code, this.till.equipment(), this.till.equipmentFlags()) === null)
+      return;
     await this.till.pickUpSticker(code);
   }
 

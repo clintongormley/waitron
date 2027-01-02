@@ -148,6 +148,8 @@ returned; its status alone cannot establish what remains collected.
 
 ## Check NFC pick-up on the box's address
 
+2 January 2027, A2796 §7. Repeat the signed-out check on the phone. The till should ignore the tap through sign-in and act only on a fresh tap.
+
 On 25 November 2026, on an Oppo Find X10 at `https://waitron.local`, these worked: a sticker tap
 from the floor, after a phone lock, and while signed out (it waited for sign-in); the printed QR in
 Equipment, with a sticker tap after it; a bank card and a printer with no pick-up roles, which

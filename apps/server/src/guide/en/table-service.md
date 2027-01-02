@@ -2123,6 +2123,8 @@ apply what you chose in the lists.
 
 If the profile’s card reader or portable printer says **Free to choose**, select **Inherit** on the device you want to use, then **Save**. If another device holds it, **Hardware** shows which one.
 
+Sign in before tapping a sticker. If you tapped it while signed out, tap it again. You can choose a busy reader once the payment ends.
+
 Where **Scan** is offered for a receipt printer, payment slip printer or card reader, use its
 Waitron sticker instead of the list. Check the sticker before scanning because your device starts
 using the hardware without asking. When the till says it is using a card reader, check its name.

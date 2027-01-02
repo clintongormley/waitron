@@ -1,17 +1,11 @@
 import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
-import { inheritEquipmentOption } from "../widgets/equipment-labels.js";
+import { equipmentOption, inheritEquipmentOption } from "../widgets/equipment-labels.js";
 import { equipmentTakeover } from "../widgets/equipment-dialog.js";
 import { LitElement, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
-import {
-  ChangeObserver,
-  baseStyles,
-  formMessage,
-  printerDetail,
-  subscribeMediaServer,
-} from "@waitron/ui";
+import { ChangeObserver, baseStyles, formMessage, subscribeMediaServer } from "@waitron/ui";
 import { resolveSnapshotText } from "@waitron/shared";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import {
@@ -407,14 +401,6 @@ export class TillTicketView extends LitElement {
       !role.choices.some((item) => item.id === role.chosenId)
         ? role.chosen
         : null;
-    const paperOption = (item: EquipmentItem) => ({
-      value: item.id,
-      label: item.name,
-      trailing: printerDetail(currentLocale(), {
-        paper: item.kind === "a4" ? "a4" : "receipt",
-        state: item.available === false ? "switched_off" : item.heldBy ? "busy" : undefined,
-      }),
-    });
     const attempt = this.deliveries?.actions.print ? undefined : this.deliveries?.current;
     const usedA4 =
       this.prefersInvoiceDeliveryPrinter &&
@@ -470,10 +456,10 @@ export class TillTicketView extends LitElement {
                           .value=${live(this.invoicePrinterValue ?? (role.selection === "default" ? "" : (role.chosenId ?? "")))}
                           .options=${[
                             inheritEquipmentOption(role),
-                            ...roleChoices(role).map(paperOption),
+                            ...roleChoices(role).map((item) => equipmentOption(role.role, item)),
                             ...(offListChoice === null
                               ? []
-                              : [{ ...paperOption(offListChoice), fixed: true }]),
+                              : [{ ...equipmentOption(role.role, offListChoice), fixed: true }]),
                           ]}
                           ?disabled=${this.invoicePrinterLoading}
                           @wt-change=${(event: CustomEvent<{ value: string }>) => {

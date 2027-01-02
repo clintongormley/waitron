@@ -25,7 +25,14 @@ export const till = {
   inactivityTimeoutSeconds: null,
   nodeId: "n1",
   servers: [],
-  capabilities: ["show-schedule", "show-station", "show-expo", "take-orders"],
+  capabilities: [
+    "show-schedule",
+    "show-station",
+    "show-expo",
+    "take-orders",
+    "print-receipt",
+    "integrated-card-payment",
+  ],
   formFactor: "pos",
 };
 

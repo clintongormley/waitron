@@ -1383,6 +1383,7 @@ export const en = {
   "profile.draft_unsaved": "The order's last change could not be saved.",
   "profile.draft_replaced": "The order's last change was refused. The saved order is shown.",
   "equipment.open": "Hardware",
+  "equipment.empty": "This profile has no hardware to choose from.",
   "equipment.title": "This device's hardware",
   "equipment.receipt": "Receipt printer",
   "equipment.payment_slip": "Payment slip printer",
@@ -4534,6 +4535,7 @@ export const es: Record<StringKey, string> = {
   "profile.draft_replaced":
     "Se rechazó el último cambio del pedido. Se muestra el pedido guardado.",
   "equipment.open": "Hardware",
+  "equipment.empty": "No hay hardware para elegir en este perfil.",
   "equipment.title": "Hardware de este dispositivo",
   "equipment.receipt": "Impresora de tickets",
   "equipment.payment_slip": "Impresora de justificantes de pago",

@@ -192,6 +192,26 @@ describe("till-app: Pay's Invoice printer row", () => {
     expect(row(el, "invoicePrinterId")).toBeNull();
   });
 
+  it("moves the bill to A4 without saving a printer on a profile without receipt printing", async () => {
+    const { el, api } = await openPay({
+      getTill: vi.fn().mockResolvedValue({
+        ...orderTakingTill,
+        fullInvoices: true,
+        capabilities: ["take-orders", "take-cash"],
+      }),
+    });
+    await vi.waitFor(() => expect(row(el, "invoicePrinterId")?.options.length).toBe(4));
+    vi.mocked(api.getPartyBills).mockResolvedValue([
+      savedOn({ medium: "a4", pagePrinterId: "pp-back", deviceId: "till-dev" }),
+    ]);
+    await chooseOption(row(el, "invoicePrinterId")!, "pp-back");
+    await flush(el, 6);
+    expect(
+      vi.mocked(api.setOrderInvoiceChoice).mock.calls.map(([, body]) => body.delivery),
+    ).toEqual([{ medium: "a4", pagePrinterId: "pp-back" }]);
+    expect(equipmentSent(api)).toEqual([]);
+  });
+
   it("moves this invoice, then this device's invoice printer, and the printer list names the new printer", async () => {
     const saved = deferred<{ revision: number }>();
     const { el, api } = await openPay({

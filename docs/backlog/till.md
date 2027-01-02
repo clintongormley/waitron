@@ -1094,6 +1094,8 @@ checks replaces the physical-till trial.
 
 ### Device equipment defaults (W100, #1332; owner kept every default, 2026-10-07)
 
+2 January 2027, A2796 §7. Hardware lists only the roles the profile allows once the till knows them. A reader taking a payment stays visible but cannot be picked from the list.
+
 From the [equipment plan](https://github.com/clintongormley/waitron/blob/f2e5e9fb5976f4c5f63cf1143b9befa22fe2cd12/docs/superpowers/plans/2026-10-04-device-equipment-and-independent-drawers.md).
 The owner's answer, 2026-10-07 ~08:50 (lane C's questions file): "Ok", keep every default.
 

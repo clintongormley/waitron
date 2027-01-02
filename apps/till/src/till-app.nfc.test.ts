@@ -8,7 +8,13 @@ import {
   PRINTER_ID,
   READER_ID,
 } from "../test/equipment-nfc.js";
-import { emit, mountEquipmentApp, openEquipment, signIn } from "../test/equipment-app.js";
+import {
+  till as equipmentTill,
+  emit,
+  mountEquipmentApp,
+  openEquipment,
+  signIn,
+} from "../test/equipment-app.js";
 import type { WtToast } from "@waitron/ui";
 import type { TillApp } from "./till-app.js";
 import type { TillEquipmentDialog } from "./widgets/equipment-dialog.js";
@@ -225,6 +231,7 @@ describe("NFC throughout the till", () => {
     await signOut(el);
     (await reader()).read(`waitron-equipment:reader:${READER_ID}`);
     await signIn(el);
+    (await reader()).read(`waitron-equipment:reader:${READER_ID}`);
     await vi.waitFor(() => expect(appRefusal(el)).not.toBeNull());
     expect(notice(el)?.open).toBe(false);
     expect(appRefusal(el)?.textContent?.trim()).toBe(codeMessage("device.binding_invalid"));
@@ -553,18 +560,19 @@ describe("NFC throughout the till", () => {
     nfc.read(`waitron-equipment:reader:${READER_ID}`);
     await vi.waitFor(() => expect(requests).toHaveLength(1));
   });
-  it("a pending lock-screen tap is checked against the newly signed-in equipment list", async () => {
+  it("ignores an unavailable sticker while signed out but checks it on a fresh tap", async () => {
     const { el, requests } = await mountEquipmentApp({
-      getDeviceEquipment: vi.fn().mockResolvedValue({
-        roles: NFC_EQUIPMENT.roles.map((role) => ({ ...role, choices: [] })),
-      }),
+      getTill: vi.fn().mockResolvedValue({ ...equipmentTill, capabilities: ["take-orders"] }),
     });
-    (await reader()).read(`waitron-equipment:reader:${READER_ID}`);
+    const tap = async () => (await reader()).read(`waitron-equipment:reader:${READER_ID}`);
+    await tap();
     await signIn(el);
+    await flush(el);
+    expect(appRefusal(el)).toBeNull();
+    expect(requests).toEqual([]);
+    await tap();
     await vi.waitFor(() =>
-      expect(el.shadowRoot!.textContent).toContain(
-        "That hardware is not available on this device.",
-      ),
+      expect(appRefusal(el)?.textContent).toContain(t("equipment.scan_not_available")),
     );
     expect(requests).toEqual([]);
   });
@@ -610,7 +618,7 @@ describe("NFC throughout the till", () => {
       await vi.waitFor(() => expect(requests).toHaveLength(1));
     },
   );
-  it("an old sign-in equipment read cannot discard a tap made after sign-out", async () => {
+  it("a tap after sign-out stays ignored when an old equipment read answers", async () => {
     let answer!: (value: typeof NFC_EQUIPMENT) => void;
     const getDeviceEquipment = vi
       .fn()
@@ -629,7 +637,8 @@ describe("NFC throughout the till", () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(requests).toEqual([]);
     await signIn(el);
-    await vi.waitFor(() => expect(requests).toHaveLength(1));
+    await flush(el);
+    expect(requests).toEqual([]);
   });
   it.each([
     ["en-GB", "Picked up Portable reader"],
@@ -919,13 +928,17 @@ describe("NFC throughout the till", () => {
       via: "scan",
     });
   });
-  it("waits for the normal sign-in before applying a sticker tapped on the lock screen", async () => {
+  it("ignores a lock screen sticker until tapped again after sign-in", async () => {
     const { el, requests } = await mountEquipmentApp();
     (await reader()).read(`waitron-equipment:reader:${READER_ID}`);
     await el.updateComplete;
     expect(requests).toEqual([]);
     expect(el.shadowRoot!.querySelector("till-lock-screen")).not.toBeNull();
     await signIn(el);
+    await flush(el);
+    expect(requests).toEqual([]);
+    expect(notice(el)?.open).toBe(false);
+    (await reader()).read(`waitron-equipment:reader:${READER_ID}`);
     await vi.waitFor(() => expect(requests).toHaveLength(1));
     expect(JSON.parse(requests[0]!.init.body as string)).toEqual({
       kind: "reader",

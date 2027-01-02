@@ -20,6 +20,7 @@ export class EquipmentNfc {
     private readonly onReadError: () => void,
     private readonly onUnavailable: () => void,
     private readonly onPermission: (state: PermissionState | null) => void,
+    private readonly onListening?: (listening: boolean) => void,
   ) {}
 
   async start(): Promise<void> {
@@ -42,8 +43,7 @@ export class EquipmentNfc {
     const update = () => {
       this.onPermission(permission.state);
       if (permission.state !== "granted") {
-        this.#scan?.abort();
-        this.#scan = undefined;
+        this.pause();
       } else if (this.#scan === undefined) {
         const scan = new AbortController();
         this.#scan = scan;
@@ -87,6 +87,7 @@ export class EquipmentNfc {
       );
       reader.addEventListener("readingerror", this.onReadError, { signal: scan.signal });
       await reader.scan({ signal: scan.signal });
+      if (this.#scan === scan) this.onListening?.(true);
     } catch (error) {
       if (this.#scan !== scan) return;
       scan.abort();
@@ -101,7 +102,12 @@ export class EquipmentNfc {
   stop(): void {
     this.#lifetime?.abort();
     this.#lifetime = undefined;
+    this.pause();
+  }
+
+  pause(): void {
     this.#scan?.abort();
     this.#scan = undefined;
+    this.onListening?.(false);
   }
 }

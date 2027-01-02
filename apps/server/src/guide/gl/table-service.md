@@ -2261,6 +2261,8 @@ Escolle **Garda** para aplicar o que escolliches nas listas.
 
 Se o lector de tarxetas ou a impresora portátil do perfil figura como **Dispoñible**, selecciona **Herdar** no dispositivo que queiras usar e logo **Garda**. Se o ten outro dispositivo, en **Equipamento** verás cal é.
 
+Inicia sesión antes de achegar o móbil ao adhesivo. Se o fixeches antes de iniciar sesión, volve achegalo. Podes escoller un lector en uso cando remate o pagamento.
+
 Se aparece **Escanea** para unha impresora de tíckets, unha de xustificantes de pagamento ou
 un lector de tarxetas, podes usar o adhesivo de Waitron en lugar da lista. Comproba o adhesivo
 antes de escanealo porque o dispositivo comeza a usar o equipamento sen pedir confirmación.

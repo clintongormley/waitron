@@ -60,6 +60,17 @@ function useQr(el: TillEquipmentDialog) {
 const code = (kind: string, id: string) => `waitron-equipment:${kind}:${id}`;
 
 describe("equipment dialog NFC", () => {
+  it("refuses a reader tap on a printer-only profile", async () => {
+    installNfc();
+    const el = await mount({ capabilities: ["print-receipt"] });
+    const seen = changes(el);
+    (await reader()).read(code("reader", READER_ID));
+    await el.updateComplete;
+    expect(seen).toEqual([]);
+    await expect
+      .element(page.getByRole("alert"))
+      .toMatchTextContent(t("equipment.scan_not_available"));
+  });
   it("an NFC-only row Scan retries after a recoverable reader-start failure", async () => {
     installNfc();
     Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: undefined });
