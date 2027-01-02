@@ -2,7 +2,9 @@ import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { listAdjustmentReasons } from "@waitron/adjustments";
-import { decimal } from "@waitron/shared";
+import { loginWithPin } from "@waitron/identity";
+import { computeDailyClose } from "@waitron/reporting";
+import { AppError, businessDayAt, decimal } from "@waitron/shared";
 import {
   incidents,
   invoiceCorrectionRefunds,
@@ -26,15 +28,23 @@ import { paidUncorrected } from "./day-close-reopened.js";
 import { readFindBill, readFindBills } from "./find-bill-bills.js";
 import { parseBillsQuery } from "./find-bill-query.js";
 import { storeFoundRefunds } from "./found-refunds.js";
+import { billsWithFoundRefund } from "./late-deposit-refund.js";
 import { VENUE_SERVICE } from "./modules.js";
 import * as reopenedMoney from "./reopened-bill-money.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import { attestTenderRefund } from "./tender-refund-sends.js";
+import { SESSION_COOKIE } from "./till-session.js";
 import { addDish } from "./testing/added-dish.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
 import { ACME, bookedParty } from "./testing/booked-party.js";
-import { inTx, refundAsManager, send, takeContribution } from "./testing/bill-venue.js";
-import { newDayCloseJob } from "./testing/day-close-job.js";
+import {
+  inTx,
+  refundAsManager,
+  send,
+  strandedPending,
+  takeContribution,
+} from "./testing/bill-venue.js";
+import { newDayCloseJob, wantedFarAhead } from "./testing/day-close-job.js";
 import { dayCloseReopenedSteps } from "./testing/day-close-reopened-steps.js";
 import { openCorrection } from "./testing/invoice-correction.js";
 import { printedLines } from "./testing/decode-ticket.js";
@@ -46,7 +56,7 @@ import {
   takeOverOnCopy,
 } from "./testing/taken-over-box.js";
 import { clockDayAfter } from "./testing/later-sale-date-fixture.js";
-import { printBill, reopenInPlace } from "./testing/split-after-print-fixture.js";
+import { printBill, reopenInPlace, serve } from "./testing/split-after-print-fixture.js";
 import { chooseVenuePrinters, receiptPrinter } from "./testing/venue-printing.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 
@@ -101,6 +111,8 @@ const BILLS = {
   "full invoice": { dishes: [PLATE, PLATE, PLATE], rest: "5.00", invoice: FULL },
   /** Not paid beyond its deposit, so never closed. */
   unpaid: { dishes: [PLATE, PLATE, PLATE], rest: undefined },
+  "unpaid, full invoice": { dishes: [PLATE, PLATE, PLATE], rest: undefined, invoice: FULL },
+  "unpaid, two deposits": { dishes: [PLATE, PLATE, PLATE, PLATE], rest: undefined, second: "5.00" },
   "booking payment": { dishes: [PLATE, PLATE, PLATE], rest: "2.00", booking: "3.00" },
 };
 type Kind = keyof typeof BILLS;
@@ -255,6 +267,14 @@ async function reopenedBill(kind: Kind) {
       const { at: first } = await on.nextDayClose();
       await newDayCloseJob(at.venue, { at: new Date(first.getTime() + 86_400_000) }).pass();
     },
+    "day close unfiled": () => unfiled(() => presses["day close"]!("")),
+    /** The close of the day before the one the bill was opened in. */
+    async "yesterday's close"() {
+      await newDayCloseJob(at.venue, { at: new Date() }).pass();
+    },
+    serve: () => serve(at.venue, { partyId: on.partyOf(id) }, id).then(() => {}),
+    "payment under way": () => strandedPending(at.venue, id, 500).then(() => {}),
+    "for a later day": async () => wantedFarAhead(at.venue, id),
     reopen: () => on.reopen(id).then(() => {}),
     async "print with a dish held"() {
       const party = { partyId: on.partyOf(id), tabId: id };
@@ -274,6 +294,10 @@ async function reopenedBill(kind: Kind) {
     },
     async "other box takes over"() {
       spare = await takeOverOnCopy(at);
+    },
+    async "on the new box"() {
+      at = spare!;
+      deps = connect(events);
     },
     /** Staff answer the new box's question about the copied bill. */
     "not paid there": () => answerNotPaid(at, id),
@@ -563,7 +587,7 @@ const CASES: [name: string, bill: Kind, ...steps: (string | Figures | number)[]]
     "app 5 on an open bill, then the day close, Reopen and Close",
     "unpaid",
     "cut 2, app refund 5, day close",
-    10,
+    5,
     "reopen, close",
     [0, 0, 5, 5],
   ],
@@ -899,7 +923,7 @@ it("leaves an app refund's correction to staff when the day close reopened the b
 });
 
 it.each([
-  ["an open bill", "cut 2, app refund 5", "bill.overpaid_changed", "day close", 10],
+  ["an open bill", "cut 2, app refund 5", "bill.overpaid_changed", "day close", 5],
   [
     "a closed bill",
     "cut 2, day close, app refund 5",
@@ -921,3 +945,296 @@ it.each([
     expect((await b.figures())[3]).toBe(filed);
   },
 );
+
+/** A bill whose 10.00 deposit went back in the card company's app and nobody reopened, and every
+ * invoice filed for it after each list of steps, in euros. */
+const LEFT_TO_THE_DAY_CLOSE: [name: string, bill: Kind, ...steps: (string | number[])[]][] = [
+  ["nothing eaten, found before", "unpaid", "cut 3, app refund 10, day close", [10, -10]],
+  [
+    "nothing eaten, found after, and the day close again",
+    "unpaid",
+    "cut 3, day close, app refund 10",
+    [10],
+    "next day close, read again, next day close, day close",
+    [10, -10],
+  ],
+  ["5 eaten and 5 back, found before", "unpaid", "cut 2, app refund 5, day close", [10, -5, 0]],
+  ["5 in the app, then 5 cash", "unpaid", "cut 3, app refund 5, cash 5, day close", [10, -5, -5]],
+  ["5 cash, then 5 in the app", "unpaid", "cut 3, cash 5, app refund 5, day close", [10, -5, -5]],
+  [
+    "5 in the app, the day close, then 5 cash",
+    "unpaid",
+    "cut 3, app refund 5, day close, cash 5, next day close",
+    [10, -5, -5],
+  ],
+  [
+    "5 cash, the day close, then 5 in the app",
+    "unpaid",
+    "cut 3, cash 5, day close, app refund 5, next day close",
+    [10, -5, -5],
+  ],
+  [
+    "the day close, 5 in the app, then 5 cash",
+    "unpaid",
+    "cut 3, day close, app refund 5, cash 5, next day close",
+    [10, -5, -5],
+  ],
+  [
+    "5 eaten and marked served, and 10 back",
+    "unpaid",
+    "cut 2, serve, app refund 10, day close",
+    [10, -10, 5],
+  ],
+  ["two refunds of 5", "unpaid", "cut 3, app refund 5, app refund 5, day close", [10, -5, -5]],
+  [
+    "a second deposit of 5, kept",
+    "unpaid, two deposits",
+    "cut 4, app refund 10, day close",
+    [10, 5, -10],
+  ],
+  ["a full invoice", "unpaid, full invoice", "cut 3, app refund 10, day close", [10, -10]],
+  [
+    "a failed check of the box's records, then the next day close",
+    "unpaid",
+    "cut 3, app refund 10, day close unfiled",
+    [10],
+    "day close",
+    [10, -10],
+  ],
+  [
+    "a box that took over",
+    "unpaid",
+    "cut 3, day close, other box takes over, on the new box, app refund 10, next day close",
+    [10, -10],
+  ],
+  [
+    "the old box's correction, back on the new box",
+    "unpaid",
+    "cut 3, day close, other box takes over, app refund 10, next day close, old box returns, read again, next day close",
+    [10, -10],
+  ],
+  [
+    "a copied bill, once staff answer that it was not paid",
+    "unpaid",
+    "cut 3, other box takes over, on the new box, app refund 10, day close",
+    [10],
+    "not paid there, day close",
+    [10, -10],
+  ],
+  [
+    "guests still at the table",
+    "unpaid",
+    "cut 3, app refund 10, yesterday's close",
+    [10],
+    "day close",
+    [10, -10],
+  ],
+  [
+    "a payment still under way",
+    "unpaid",
+    "cut 3, app refund 10, payment under way, day close",
+    [10],
+  ],
+  ["no refund, nothing eaten", "unpaid", "cut 3, day close, next day close", [10]],
+  ["no refund, 5 eaten", "unpaid", "cut 2, day close, next day close", [10, 0]],
+  ["no refund, an order for a later day", "unpaid", "cut 2, for a later day, day close", [10]],
+  [
+    "5 back on an order for a later day",
+    "unpaid",
+    "cut 2, for a later day, app refund 5, day close",
+    [10, -5],
+  ],
+
+  // Limits (A2793, docs/backlog/replication-cloud.md): a right answer may replace these figures.
+  ["15 on the bill, none marked served", "unpaid", "app refund 10, day close", [10, -10]],
+  [
+    "5 eaten, after a failed check of the box's records",
+    "unpaid",
+    "cut 2, app refund 5, day close unfiled, day close, next day close",
+    [10, 0],
+    "reopen, close",
+    [10, 0, -5],
+  ],
+];
+it.each(LEFT_TO_THE_DAY_CLOSE)(
+  "corrects a deposit returned in the card company's app at the day close: %s",
+  async (_, bill, ...steps) => {
+    const b = await reopenedBill(bill);
+    for (const step of steps)
+      if (typeof step === "string") await b.press(step);
+      else expect(b.filed().map(({ total }) => total)).toEqual(step);
+  },
+);
+
+const refundAlerts = () =>
+  at.venue.db.select().from(incidents).where(eq(incidents.code, "bill.refund_found")).all();
+
+it.each([
+  ["prints", true],
+  ["lists as not delivered", false],
+])(
+  "%s the day close's correction of an app refund, in the opener's name, on the day it is filed",
+  async (_, prints) => {
+    if (prints)
+      await chooseVenuePrinters(at.venue, {
+        receiptPrinterId: (await receiptPrinter(at.venue)).id,
+        invoicePrinterId: null,
+      });
+    const b = await reopenedBill("unpaid");
+    const { rule, at: closedAt } = await on.nextDayClose();
+    const { venueClock } = rule;
+    const reportOf = (instant: Date) =>
+      inTx(at.venue, (tx) =>
+        computeDailyClose(tx, { ...venueClock, businessDay: businessDayAt(venueClock, instant) }),
+      );
+    await b.press("cut 3, day close, app refund 10");
+    const sold = await reportOf(new Date());
+    expect(sold.vat.grossTotal).toBe("10.00");
+    await b.press("next day close");
+    const { by } = at.venue.db.get<{ by: string }>(
+      sql`select opened_by as by from parties where id = ${on.partyOf(b.id)}`,
+    )!;
+    expect(correctionsOf(b.deposit)).toEqual([
+      {
+        ...{ total: -1000, source: "business_day_close", requestedBy: by, authorizedBy: by },
+        ...{ prints: Number(prints), failed: Number(!prints) },
+      },
+    ]);
+    expect(await reportOf(new Date())).toEqual(sold);
+    const filedOn = await reportOf(new Date(closedAt.getTime() + 86_400_000));
+    expect(filedOn.vat.grossTotal).toBe("-10.00");
+    expect(refundAlerts()).toMatchObject([{ acknowledgedAt: null }]);
+    expect(await b.give("deposit", "10.00", true)).toMatchObject({ status: 409 });
+    expect(b.filed()).toHaveLength(2);
+  },
+);
+
+it.each([
+  ["its", "cut 2, day close, app refund 5", "reopen, close"],
+  [
+    "the old box's",
+    "cut 2, other box takes over, day close, old box returns, not paid there, app refund 5",
+  ],
+])(
+  "the day close files nothing for an app refund on a bill with %s final receipt, and its handled alert stays handled",
+  async (_, steps, then?) => {
+    const b = await reopenedBill("unpaid");
+    await b.press(steps);
+    at.venue.db.run(sql`update incidents set acknowledged_at = detected_at`);
+    await b.press("next day close");
+    expect(refundAlerts()).toMatchObject([{ acknowledgedAt: expect.any(String) }]);
+    expect(b.filed().map(({ total }) => total)).toEqual([10, 0]);
+    if (!then) return;
+    await b.press(then);
+    expect(b.filed().map(({ total }) => total)).toEqual([10, 0, -5]);
+  },
+);
+
+it("looks at the day close for a bill only while an app refund on it waits to be corrected", async () => {
+  const b = await reopenedBill("unpaid");
+  const { dayStartedAt } = (await on.nextDayClose()).rule;
+  const found = () => billsWithFoundRefund(at.venue.db, dayStartedAt);
+  await b.press("cut 3, card 5, arrive unfiled");
+  expect(found()).toEqual([]);
+  await b.press("app refund 5");
+  expect(found()).toEqual([b.id]);
+  await b.press("day close");
+  expect(b.filed().map(({ total }) => total)).toEqual([10, -5, -5]);
+  expect(found()).toEqual([]);
+});
+
+it("waits for the box's time to correct an app refund at the day close, and leaves its handled alert handled", async () => {
+  const b = await reopenedBill("unpaid");
+  await b.press("cut 3, app refund 10");
+  at.venue.db.run(sql`update incidents set acknowledged_at = detected_at`);
+  const waits = vi
+    .spyOn(at.venue.backend, "refuseUntilRecordable")
+    .mockRejectedValue(new AppError("clock.unconfirmed", {}));
+  await b.press("day close").finally(() => waits.mockRestore());
+  expect(b.filed().map(({ total }) => total)).toEqual([10]);
+  expect(refundAlerts()).toMatchObject([{ acknowledgedAt: expect.any(String) }]);
+  await b.press("day close");
+  expect(b.filed().map(({ total }) => total)).toEqual([10, -10]);
+  expect(refundAlerts()).toMatchObject([{ acknowledgedAt: expect.any(String) }]);
+});
+
+/** Makes the bill one whose guests opened its table and paid its deposit from their own phone. */
+async function byGuests(billId: string) {
+  await inTx(at.venue, async (tx) => {
+    tx.run(sql`update parties set opened_by = null, opened_by_customer = 1
+      where id = ${on.partyOf(billId)}`);
+    const guard = tx.get<{ sql: string }>(
+      sql`select sql from sqlite_master where name = 'bill_payments_guard_update'`,
+    )!;
+    tx.run(sql`drop trigger bill_payments_guard_update`);
+    tx.run(sql`update bill_payments set source = 'customer', device_id = null, requested_by = null
+      where working_order_id = ${billId}`);
+    tx.run(sql.raw(guard.sql));
+  });
+}
+
+it("corrects an app refund at the day close in the name of whoever last took a dish off a guests' bill", async () => {
+  const b = await reopenedBill("unpaid");
+  const other = await on.advances.seated(PLATE);
+  const { adminId, cookie, cookie2, device2Id } = at.venue;
+  // The box's clock steps back a minute between the two cancellations.
+  onTestFinished(() => void vi.useRealTimers());
+  vi.setSystemTime(Date.now() + 60_000);
+  await b.press("cut 2");
+  vi.useRealTimers();
+  const session = await inTx(at.venue, (tx) =>
+    loginWithPin(tx, { deviceId: device2Id, personId: adminId, pin: "1234" }),
+  );
+  at.venue.cookie = cookie2.replace(/^[^;]*/, `${SESSION_COOKIE}=${session.token}`);
+  await b.press("cut 1");
+  at.venue.cookie = cookie;
+  await on.onAdvance.cancel(other, PLATE);
+  await byGuests(b.id);
+  await b.press("app refund 10, day close");
+  expect(correctionsOf(b.deposit)).toMatchObject([
+    { total: -1000, requestedBy: adminId, authorizedBy: adminId },
+  ]);
+  expect(b.filed().map(({ total }) => total)).toEqual([10, -10]);
+  expect(refundAlerts()).toMatchObject([{ acknowledgedAt: null }]);
+  expect((await reopenInPlace(at.venue, b.id)).json).toMatchObject({ code: "bill.not_closed" });
+  const { lines, ways } = await on.advances.viewOf(b.deposit);
+  expect(lines).toMatchObject([{ left: "0.00", credited: "10.00" }]);
+  expect(ways).toEqual([]);
+});
+
+it("corrects an app refund found after the day close of a guests' bill once, at the next", async () => {
+  const b = await reopenedBill("unpaid");
+  await b.press("cut 3");
+  await byGuests(b.id);
+  // The first day close cancels it, naming nobody.
+  await addDish(at.venue, { partyId: on.partyOf(b.id), tabId: b.id }, at.offerFor("Snack"), "hold");
+  await b.press("day close, app refund 10, next day close");
+  expect(correctionsOf(b.deposit)).toMatchObject([
+    { total: -1000, requestedBy: at.venue.operatorId, authorizedBy: at.venue.operatorId },
+  ]);
+  await b.press("next day close");
+  expect(b.filed().map(({ total }) => total)).toEqual([10, -10]);
+  expect(await b.give("deposit", "10.00", true)).toMatchObject({ status: 409 });
+});
+
+it("leaves an app refund to its alert at the day close when no member of staff acted on the bill", async () => {
+  const b = await reopenedBill("unpaid");
+  await byGuests(b.id);
+  await b.press("app refund 10, day close");
+  expect(correctionsOf(b.deposit)).toEqual([]);
+  expect(b.filed().map(({ total }) => total)).toEqual([10, 5]);
+  expect(refundAlerts()).toMatchObject([{ acknowledgedAt: null }]);
+});
+
+it("names whoever moved dishes off a guests' bill when nobody cancelled one", async () => {
+  const b = await reopenedBill("unpaid");
+  await byGuests(b.id);
+  const other = await on.moveToNewBill(b.id);
+  await b.press("app refund 10");
+  await on.moveDish(b.id, other, 1);
+  await b.press("day close");
+  const { operatorId } = at.venue;
+  expect(correctionsOf(b.deposit)).toMatchObject([
+    { total: -1000, requestedBy: operatorId, authorizedBy: operatorId },
+  ]);
+});

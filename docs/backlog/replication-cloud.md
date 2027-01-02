@@ -340,15 +340,17 @@ If both returns appear together and the box cannot tell them apart, the daily ch
 After more than an hour, a recovery pass warns staff with refund rights in **Check card payments**.
 Once the outcome is confirmed, the next payment check that runs can use the saved list and warn
 staff with report access about the outside refund. By default it reads periods starting less than
-31 days ago. If the answer ages out, that check needs fresh evidence. Nothing corrects
-the receipt by itself: staff press **Reopen bill** and then **Close**, or leave the reopened bill to the
-night's close ([A2396](../superpowers/plans/2026-12-26-a2396-found-refunds.md)).
+31 days ago. If the answer ages out, that check needs fresh evidence. The next
+day close corrects an advance payment's receipt by itself on a bill opened before that business day that has no
+final receipt (A2793). For any other receipt staff press **Reopen bill** and then **Close**, or leave the reopened
+bill to the night's close ([A2396](../superpowers/plans/2026-12-26-a2396-found-refunds.md)).
 The check does not look for Stripe refunds.
 **Reopen bill**, at its table or on its receipt in Bills, then **Pay**, takes such money again. The box refuses a
 payment on the closed bill (A2759).
 A 5.00 refund made in SumUp's own app on a 10.00 card payment with its own receipt stops **Print** and
-**Close** on a bill never closed, while 5.00 of food is left. The next day close ends it with 10.00 filed;
-**Reopen bill** and then **Close** file 5.00 (A2770). A closed bill nobody reopens stays filed too high. If
+**Close** on a bill never closed, while 5.00 of food is left. The next day close files the right 5.00 (A2793).
+If the refund is found only after that day close, the bill has its final receipt: 10.00 stays filed until staff
+press **Reopen bill** and then **Close**, which file 5.00 (A2770). On such a bill, if
 the whole 10.00 was refunded and the guest does not pay the 5.00 again, **Close** is refused, and the night's
 close files the right 5.00. If staff pressed **Refund** on the closed bill and the box counted the app's money
 towards it, **Reopen bill** and **Close** then print two more papers that cancel out. After a switch of boxes,
@@ -356,14 +358,41 @@ such a refund found only by the replaced box leaves the reopened bill stuck: **C
 stays filed for 5.00 of food (run, 1 January 2027; no way out found). Deposits of 10.00 and 3.00, every dish
 taken off and 20.00 given back, 10.00 of it in the app, keep 3.00 filed, as after a late card refund
 ([limits](fiscal.md#decisions-and-deliberate-limits)).
-Lane L's read (run, 1 January 2027) found three more limits. **One deposit of 10.00, every dish taken off, all
-of it refunded in the app, and the bill never closed:** 10.00 stays filed for nothing eaten, and after the
-night's close **Reopen bill** is refused, as before A2770. The way out is before that night: add a dish, leave it
-unpaid to the night's close, then **Reopen bill**, take it off and **Close**. **After a switch of boxes, when both
+Lane L's read (run, 1 January 2027) found two more limits. **After a switch of boxes, when both
 boxes found the same refund** and staff reopened and closed the bill on both, the returned records correct the
 receipt twice: 0.00 stays filed for 5.00 of food, and **Close** is refused. Recording 5.00 as paid files 5.00, but
 the drawer count is then 5.00 out. **On a bill never closed,** Bills still counts the refunded money as paid, where
 **Pay** does not.
+Limits of the day close's own correction (A2793):
+- The card check starts at 01:00 UTC. A venue whose day ends earlier normally finds the evening's refunds after its
+  close: 5.00 eaten and 5.00 back then needs **Reopen bill** and **Close**, and the other cases wait almost a day.
+- With 15.00 of food on the bill, none of it marked served, and the whole 10.00 refunded in the app, 0.00 is
+  filed (15.00 before A2793), as when the 10.00 is given back in cash from its receipt. **Reopen bill** is then refused.
+- With 5.00 eaten, a day close whose check of the box's records fails keeps 10.00 filed: it still issues the final
+  receipt. **Reopen bill** and then **Close** file 5.00.
+- Staff who record part of an app refund again as made outside Waitron lower what is filed; the guest is owed the
+  rest in any case.
+- Two boxes that both serve, and each correct the same refund before their records join, file the correction twice.
+  With nothing eaten and the whole 10.00 back, -10.00 stays filed, with no way out found; before A2793 such a bill
+  kept 10.00 too much, also with none. With 5.00 eaten and 5.00 back, 0.00 is filed until staff press
+  **Reopen bill**, take 5.00 and **Close**.
+- On a bill no member of staff opened or took a payment on, such as a table guests opened and paid by phone, the
+  correction needs a member of staff who cancelled a dish or moved one to another bill (A2800). Discarding a dish
+  not yet sent does not count. With nobody to name, only the alert comes: with a dish left on the bill, the day
+  close issues its final receipt and **Reopen bill** works; with none left, 10.00 stays filed, and **Reopen
+  bill**, **Refund** and a correction of the receipt are all refused (run, 2 January 2027).
+- The correction names whoever opened the bill's table, as a receipt the day close issues does: after a move to a
+  free table, whoever moved it. With no opener, it names whoever last took a payment on the bill, or else
+  the member of staff who last cancelled a dish on it or moved one to another bill.
+- An order for a later day is corrected too, and stays open.
+- The box's first look after a restart does the same work, so it can file the correction before the next day close.
+- After a switch of boxes, a bill the old box gave its final receipt, whose refund is found once the old records are
+  back, keeps 10.00 filed for 5.00 of food: **Reopen bill** and **Close** are both refused (run, 2 January 2027).
+- After an emergency switch, the old box can still find and correct a refund made in the app. With 10.00 paid in
+  advance by card, 3.00 in cash, nothing eaten and 5.00 back in the app, 5.00 stays filed once its records are
+  back, and staff can't correct it on the till. The new box says 3.00 is owed to the guest where it is 8.00, and
+  **Refund** pays only the 3.00 (run, 2 January 2027; watcher: it stays as a limit).
+
 A trial that counted the old box's refund on the new box (24 December 2026, not landed;
 `~/waitron-campaign-j/receipts/a1342-readback/report2`) made both boxes file a correction for the
 one refund, and the old box could then not return its records, because the database allows a SumUp

@@ -31,7 +31,8 @@ import { advancesWithin } from "./advances-within.js";
 import { clockUnconfirmedRefusal } from "./bill-payment-failures.js";
 import { readBillAdvances, refuseWhileAdvanceCorrectionOpen } from "./bill-advances.js";
 import { excessPayments } from "./bill-overpaid.js";
-import { closeAndDeliverReopenedBill } from "./bill-reopen-close.js";
+import { closeAndDeliverReopenedBill, correctAdvances } from "./bill-reopen-close.js";
+import { billsWithFoundRefund } from "./late-deposit-refund.js";
 import { billsTakingOffTooMuch, correctReceiptTakingOffTooMuch } from "./copied-bill-return.js";
 import {
   latestHeldAcceptance,
@@ -81,6 +82,7 @@ import {
   dayStartAt,
   dueReopenings,
   notForLaterDay,
+  openedOrPaidBy,
   openedOrPaidSql,
   readyForDayClose,
   refuseMoneyMoving,
@@ -272,6 +274,31 @@ async function closeReopenedAtClose(
   await leaveOwing(tx, deps, cfg, billId, takenOff);
   deps.log?.("info", "close_of_day.reopened_closed", { workingOrderId: billId });
   return { kind: "reopened_closed" };
+}
+
+/** Corrects the advances of `billId` for money found back at the card provider, in the name
+ * {@link openedOrPaidBy} answers, else {@link lastTookDishOff}; with nobody to name, its alert is
+ * all there is. */
+async function correctFoundAtClose(
+  tx: Transaction,
+  deps: CloseOfDayDeps,
+  cfg: SaleOriginConfig,
+  billId: string,
+): Promise<CloseOfDayOutcome> {
+  await deps.backend.refuseUntilRecordable(tx, deps.clock.now());
+  await refuseMoneyMoving(tx, billId);
+  await refuseWhileAdvanceCorrectionOpen(tx, billId);
+  const named = (await openedOrPaidBy(tx, billId)) ?? lastTookDishOff(tx, billId);
+  if (named !== null) await correctAdvances(tx, deps, cfg, billId, null, named);
+  return { kind: "not_due" };
+}
+
+/** The member of staff who last cancelled a dish on the bill or moved one to another bill. */
+function lastTookDishOff(tx: Transaction, billId: string): string | null {
+  const last = tx.get<{ by: string }>(sql`select actor_id as by from order_events
+    where from_order_id = ${billId} and kind like 'dish.%' and actor_id is not null
+    order by rowid desc limit 1`);
+  return last?.by ?? null;
 }
 
 /** Corrects the receipt of `billId` that could not be when the old box's records came back. */
@@ -561,12 +588,14 @@ export interface CloseOfDayJobDeps extends CloseOfDayDeps {
 const LOOK_MS = 60_000;
 
 /**
- * Each minute, closes through `closeReopenedAtClose` the bills still reopened after the business day
- * they were reopened in ended, then issues or ends through `issueBillAtClose` the bills still open
- * after the one they were opened in ended, then closes through `closePrintedAtClose` the printed
- * bills still waiting for their money, then frees tables through `freeTableAtClose`. The queries run on the first look,
- * once a day's end has passed since the last, when the clock gate lets go, and after a look that left
- * work for later.
+ * Each minute, corrects through `correctFoundAtClose` the advances of bills opened before the
+ * business day began, with no invoice, whose money was found back at the card provider, then closes
+ * through `closeReopenedAtClose` the bills still reopened after the business day they were reopened
+ * in ended, then issues or ends through `issueBillAtClose` the bills still open after the one they
+ * were opened in ended, then corrects through `correctAtClose` the receipts that take off too much,
+ * then closes through `closePrintedAtClose` the printed bills still waiting for their money, then
+ * frees tables through `freeTableAtClose`. The queries run on the first look, once a day's end has
+ * passed since the last, when the clock gate lets go, and after a look that left work for later.
  */
 export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
   const cfg = closeOfDayConfig(deps.cfg);
@@ -602,9 +631,12 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
     return undefined;
   }
 
-  /** Each bill to close, and how, then each table to free. The printed ones are read once the others
-   * are closed: closing a reopened bill can leave another it closed first printed and owing. */
+  /** Each bill to correct or close, and how, then each table to free. The printed ones are read once
+   * the others are closed: closing a reopened bill can leave another it closed first printed and owing. */
   async function* dueWork(rule: CloseOfDayRule, holds: number, signal: AbortSignal) {
+    // Before the bills are issued: each takes off what its advance's receipt then stands at.
+    for (const billId of billsWithFoundRefund(deps.db, rule.dayStartedAt))
+      yield { billId, finish: correctFoundAtClose };
     yield* await withTransaction(deps.db, async (tx) => {
       if (stopBeforeBill(holds, signal) === undefined) endKitchenPaperBefore(tx, rule.dayStartedAt);
       return [

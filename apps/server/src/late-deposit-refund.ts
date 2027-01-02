@@ -3,7 +3,7 @@ import { advanceOwnGroups } from "./advance-own-groups.js";
 import { raiseRefundFound } from "./bill-refund-alerts.js";
 import { fileAfterRefund } from "./invoice-correction-alerts.js";
 import { requireEconomicWrite } from "./trading-admission.js";
-import { and, eq, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import {
   billAdvances,
   billPayments,
@@ -11,6 +11,8 @@ import {
   correctivesOf,
   refunds,
   withTransaction,
+  workingOrders,
+  type Database,
   type Transaction,
 } from "@waitron/db";
 import { AppError, centsToDecimal, decimalToCents, saleId } from "@waitron/shared";
@@ -125,8 +127,8 @@ async function fileCorrection(deps: TenderRefundDeps, row: typeof refunds.$infer
 }
 
 /** Puts the refund `row` toward its deposit's correction where it fits, without filing it, and
- * answers that correction's id. On a closed bill only the alert comes: Close corrects it once the
- * bill is reopened. */
+ * answers that correction's id. On a bill whose own receipt took the deposit off, only the alert comes:
+ * Close corrects it once the bill is reopened. */
 async function correctLate(
   tx: Transaction,
   deps: InvoiceCorrectionDeps,
@@ -184,12 +186,14 @@ async function correctLate(
 
 /** {@link correctLate} for every refund still waiting on a deposit of `billId`. One found at the card
  * provider, which nobody here gave, is asked for by whoever reopened the bill and authorized by who
- * approved that, if anybody did. */
+ * approved that, if anybody did. On a bill no person reopened, `named` stands for both; without it,
+ * the refund waits. */
 export async function correctWaitingLate(
   tx: Transaction,
   deps: InvoiceCorrectionDeps,
   cfg: SaleOriginConfig,
   billId: string,
+  named?: string,
 ): Promise<void> {
   const late = await tx
     .select({ row: refunds, by: billReopenings.reopenedBy, approver: billReopenings.authorizedBy })
@@ -206,7 +210,9 @@ export async function correctWaitingLate(
         uncorrected,
         or(
           isNotNull(refunds.lateRefundOf),
-          and(eq(refunds.source, "payment_check"), isNotNull(billReopenings.reopenedBy)),
+          named === undefined
+            ? and(eq(refunds.source, "payment_check"), isNotNull(billReopenings.reopenedBy))
+            : eq(refunds.source, "payment_check"),
         ),
       ),
     )
@@ -214,5 +220,32 @@ export async function correctWaitingLate(
   for (const { row, by, approver } of late)
     await (row.lateRefundOf
       ? correctLate(tx, deps, storedActingConfig(cfg, row), row)
-      : correctLate(tx, deps, cfg, { ...row, requestedBy: by, authorizedBy: approver ?? by }));
+      : correctLate(tx, deps, cfg, {
+          ...row,
+          requestedBy: by ?? named!,
+          authorizedBy: approver ?? by ?? named!,
+        }));
+}
+
+/** The bills opened before `dayStartedAt` that no invoice was issued for, with a deposit whose receipt
+ * still holds money found back at the card provider. */
+export function billsWithFoundRefund(db: Database, dayStartedAt: Date): string[] {
+  return db
+    .selectDistinct({ id: workingOrders.id })
+    .from(refunds)
+    .innerJoin(billAdvances, eq(billAdvances.advanceSaleId, refunds.saleId))
+    .innerJoin(billPayments, eq(billPayments.id, billAdvances.billPaymentId))
+    .innerJoin(workingOrders, eq(workingOrders.id, billPayments.workingOrderId))
+    .where(
+      and(
+        eq(refunds.source, "payment_check"),
+        uncorrected,
+        eq(workingOrders.beforeRestore, false),
+        lt(workingOrders.trustedOpenedAt, dayStartedAt.toISOString()),
+        sql`not exists (select 1 from sales where working_order_id = ${workingOrders}.id)
+          and not exists (select 1 from returned_sale_bills where working_order_id = ${workingOrders}.id)`,
+      ),
+    )
+    .all()
+    .map(({ id }) => id);
 }
