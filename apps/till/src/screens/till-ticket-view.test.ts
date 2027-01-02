@@ -2576,16 +2576,11 @@ describe("A790 recorded document then printer", () => {
     );
   });
 
-  const englishDetail = { receipt: "receipt paper", busy: "busy", switchedOff: "switched off" };
+  const englishDetail = { receipt: "receipt paper", busy: "busy" };
   const receiptRows = (words: typeof englishDetail) => [
     { value: "bar", label: "Bar", trailing: words.receipt },
     { value: "patio", label: "Patio", trailing: `${words.receipt} · ${words.busy}` },
-    {
-      value: "old",
-      label: "Old bar",
-      trailing: `${words.receipt} · ${words.switchedOff}`,
-      fixed: true,
-    },
+    { value: "old", label: "Old bar", trailing: words.receipt, fixed: true },
   ];
 
   it.each([
@@ -3153,9 +3148,7 @@ describe("A790 recorded document then printer", () => {
     expect(noPrinter(el)).toBeUndefined();
   });
 
-  const printerOff = (el: TillTicketView) => part(el, "receipt-printer-off")?.textContent?.trim();
-
-  it("says a switched-off receipt printer is switched off, not missing, while another can be chosen", async () => {
+  it("says no receipt printer is assigned when the device's is not available and another can be chosen", async () => {
     const off = equipmentItem("bar", "Bar", { kind: "receipt", available: false });
     const patio = equipmentItem("patio", "Patio", { kind: "receipt" });
     const { el } = await mountChoice(
@@ -3167,17 +3160,12 @@ describe("A790 recorded document then printer", () => {
       "F2",
     );
     await press(el, "document-print-toggle");
-    expect(part(el, "reprint")!.hasAttribute("disabled")).toBe(true);
-    expect(noPrinter(el)).toBeUndefined();
-    expect(printerOff(el)).toBe(
-      "Bar is switched off. The receipt cannot print on this printer while it is off.",
-    );
-    expect(printerOff(el)).toBe(
-      uiText("document.printer_off_choose_other").replace("{item}", "Bar"),
-    );
+    expect(part(el, "reprint")).toBeNull();
+    expect(noPrinter(el)).toBe(uiText("document.no_receipt_printer_assigned_copy"));
+    expect(text(el)).not.toContain("switched off");
     el.invoicePrinterLoading = true;
     await el.updateComplete;
-    expect(printerOff(el)).toBeUndefined();
+    expect(noPrinter(el)).toBeUndefined();
   });
 
   it("adds nothing to the empty list's own line when the profile lists no receipt printer", async () => {
@@ -3195,7 +3183,6 @@ describe("A790 recorded document then printer", () => {
       uiText("document.no_printers"),
     );
     expect(noPrinter(el)).toBeUndefined();
-    expect(printerOff(el)).toBeUndefined();
     expect(part(el, "receipt-no-printers")).toBeNull();
     await press(el, "invoice-printer-toggle");
     expect(part(el, "receipt-no-printers")!.textContent!.trim()).toBe(
@@ -3204,7 +3191,7 @@ describe("A790 recorded document then printer", () => {
     expect(text(el)).not.toContain(uiText("document.no_printers"));
   });
 
-  it("says the only receipt printer is switched off, with nothing else to choose", async () => {
+  it("says no receipt printer is available when the only one is not, with nothing else to choose", async () => {
     const off = equipmentItem("bar", "Bar", { kind: "receipt", available: false });
     const { el } = await mountChoice(
       {
@@ -3215,10 +3202,12 @@ describe("A790 recorded document then printer", () => {
       "F2",
     );
     await press(el, "document-print-toggle");
-    expect(part(el, "reprint")!.hasAttribute("disabled")).toBe(true);
+    expect(part(el, "reprint")).toBeNull();
     expect(noPrinter(el)).toBeUndefined();
-    expect(part(el, "receipt-no-printers")).toBeNull();
-    expect(printerOff(el)).toBe(uiText("document.printer_off_no_other").replace("{item}", "Bar"));
+    await press(el, "invoice-printer-toggle");
+    expect(part(el, "receipt-no-printers")!.textContent!.trim()).toBe(
+      uiText("document.no_printers_note"),
+    );
   });
 
   it("says nothing about the printer while a printer choice is being saved", async () => {

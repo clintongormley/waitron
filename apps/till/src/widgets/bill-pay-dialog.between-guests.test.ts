@@ -798,10 +798,12 @@ describe("till-bill-pay-dialog: between guests of Split equally", () => {
     expect(inPaid(el, '[role="status"]')).toBe(announcer);
   });
 
-  it("on a phone, a card that goes through after the printer was switched off says it was not printed", async () => {
+  it("on a phone, a card that goes through after the printer became unavailable says it was not printed", async () => {
     const el = await cardAtReader();
     await cardThrough(el, equipmentItem("p1", "Bar", { available: false }));
-    expect(paid(el)!.receiptLine).toBe("Separate receipt not printed: Bar is switched off");
+    expect(paid(el)!.receiptLine).toBe(
+      "Separate receipt not printed: no receipt printer is assigned to this device",
+    );
   });
 
   it.each([

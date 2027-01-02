@@ -234,7 +234,7 @@ describe("A773 pass screen: Fire", () => {
     await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-undo]")!);
     await flush(el);
     expect(leverError(el)!.textContent).toContain(
-      "Fire was not undone because a printer that received the ticket is switched off or deleted.",
+      "Fire was not undone because a printer that received the ticket has been deleted.",
     );
   });
 

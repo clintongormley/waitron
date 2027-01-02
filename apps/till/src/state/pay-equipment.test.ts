@@ -193,7 +193,7 @@ describe("payPrinterOf", () => {
 
   // `apps/server/src/device-equipment-api.test.ts`, "a switched-off chosen printer is reported
   // available:false and stays chosen".
-  it("a chosen printer that was switched off is switched_off, not the default", () => {
+  it("a chosen printer the box marks unavailable is unset, not the default", () => {
     const read = equipment({
       selection: "item",
       chosenId: "p1",
@@ -203,19 +203,19 @@ describe("payPrinterOf", () => {
       choices: [terracePrinter],
     });
 
-    expect(payPrinterOf(read)).toEqual({ kind: "switched_off", id: "p1", name: "Bar" });
+    expect(payPrinterOf(read)).toEqual({ kind: "unset" });
   });
 
   // `apps/server/src/device-equipment.test.ts`, "reads a profile-default printer that was switched
   // off as the default, unavailable printer".
-  it("the profile's default printer, switched off, is switched_off", () => {
+  it("the profile's default printer, marked unavailable, is unset", () => {
     const read = equipment({
       resolved: { id: "p1", name: "Bar", available: false },
       default: { ...counterPrinter, available: false },
       choices: [],
     });
 
-    expect(payPrinterOf(read)).toEqual({ kind: "switched_off", id: "p1", name: "Bar" });
+    expect(payPrinterOf(read)).toEqual({ kind: "unset" });
   });
 
   it("receipt choices with none chosen and no default is unset", () => {
@@ -246,7 +246,7 @@ describe("payPrinterOf", () => {
 
   // `apps/server/src/device-equipment.test.ts`, "reads a portable default printer another device
   // holds, then switched off, as resolving to nothing with no choices".
-  it("a portable default printer another device holds, switched off, is unset and opens the row", () => {
+  it("a portable default printer another device holds, unavailable, is unset and opens the row", () => {
     const read = equipment({
       selection: "default",
       chosenId: null,
@@ -288,12 +288,6 @@ describe("rowStartsOpen", () => {
   it.each<[string, PayReader, PayPrinter, boolean]>([
     ["reader ready, printer ready", ready, printed, false],
     ["reader ready, no printer listed", ready, { kind: "none_listed" }, false],
-    [
-      "reader ready, printer switched off",
-      ready,
-      { kind: "switched_off", id: "p1", name: "B" },
-      true,
-    ],
     ["reader ready, printer unset", ready, { kind: "unset" }, true],
     [
       "reader switched off, printer ready",
@@ -312,7 +306,6 @@ describe("printerWantsRowOpen", () => {
   it.each<[PayPrinter, boolean]>([
     [{ kind: "ready", id: "p1", name: "B" }, false],
     [{ kind: "none_listed" }, false],
-    [{ kind: "switched_off", id: "p1", name: "B" }, true],
     [{ kind: "unset" }, true],
   ])("%j: %s", (printer, open) => {
     expect(printerWantsRowOpen(printer)).toBe(open);

@@ -244,11 +244,11 @@ export class TillTicketView extends LitElement {
       !this.receiptEquipment && this.invoicePrinterLoading && !this.invoicePrinterReadFailed;
     if (designation === null || firstRead) return nothing;
     const note = this.renderReceiptPrinterNote(designation);
-    if (!destination) return note;
+    if (!destination?.available) return note;
     return html`<wt-button
         data-test=${designation === "original" ? "print-receipt" : "reprint"}
         variant="secondary"
-        ?disabled=${!destination.available || this.invoicePrinterLoading || this.invoicePrinterBlocked || this.originalReceiptBusy || this.deliveryBusy}
+        ?disabled=${this.invoicePrinterLoading || this.invoicePrinterBlocked || this.originalReceiptBusy || this.deliveryBusy}
         @click=${() => (designation === "original" ? this.#printReceipt() : this.#reprint())}
         >${t(designation === "original" ? "invoice.print_on" : "invoice.print_on_copy").replace("{printer}", () => destination.name)}</wt-button
       >${note}`;

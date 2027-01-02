@@ -465,7 +465,7 @@ Switching off online booking leaves existing bookings in place.
 
 Open a sale in **Bills** to check its receipt in the 80 mm paper layout. The receipt uses
 the language it was issued in. For a paper copy, choose **Print again**. In the sheet that opens, choose a
-**Printer**: the A4 printers, then the receipt printers, with this device's receipt printer first while it is switched on
+**Printer**: the A4 printers, then the receipt printers, with this device's receipt printer first
 and the others this device can use by name. A4 printers, and receipt printers that print a full invoice whole, appear only
 for a full invoice. When
 more than one language is offered, **Language** starts on the receipt's language.
@@ -477,7 +477,7 @@ marked copy can also print if the bill is still unpaid or, for a guest's own rec
 while the original is still waiting to print.
 A bill's original receipt normally prints only on this
 device's receipt printer. If **Bills** says **Not delivered.** or **Printing failed.** on a receipt,
-the sheet lists the receipt printers this device can use that are switched on. After a failed email,
+the sheet lists the receipt printers this device can use. After a failed email,
 it may list only this device's own printer, or none. If, after a minute, no printer has taken a receipt's original, its printer cannot be reached or its print stopped halfway, the sheet lists the other receipt printers. The original then prints on the one you choose, and no longer on the first. Both versions of a full invoice keep the recorded customer details.
 
 If a full invoice linked to a bill may have printed, open it in **Bills**
@@ -509,8 +509,8 @@ printer or email, press **Print on {printer} instead**, which names the receipt 
 fails, choose **Print again** or, if it lists no receipt printer, **Retry original**.
 
 If email is set up, you can also email a receipt or full invoice that did not reach its customer, a
-guest's own included, from **Bills**, if sending by email is offered there. That covers one still waiting for
-a receipt printer that is switched off, or one that, after a minute, no receipt printer has taken, whose printer cannot be reached or whose print stopped halfway. The email cancels the waiting print, so it does not
+guest's own included, from **Bills**, if sending by email is offered there. That covers
+one that, after a minute, no receipt printer has taken, whose printer cannot be reached or whose print stopped halfway. The email cancels the waiting print, so it does not
 come out later. **Bills** says **Not delivered.** on such a receipt, unless its print failed. It may
 also be listed under **Alerts** on the dashboard.
 
@@ -526,19 +526,15 @@ may not have arrived, when there was no printer for it, when the printer
 could not print the receipt of a bill left unpaid, or when a bill still open at the end of the
 business day has not had its receipt printed: **Go to Orders** opens its order, where you can print it.
 A booking payment's receipt or full invoice, and the correction that **No-show**, **Cancel booking** or
-**Refund…** issues for it, have an alert too when they could not be printed or emailed, or are waiting for a printer that is switched off.
-For the payment, **Go to Orders** opens it, where you can print it, unless it is a full invoice still
-waiting for its printer. A full invoice, or its correction, that is waiting for a switched-off receipt
-printer prints once you switch that printer back on. You can also email it from **Bills** on a till, if that is offered, or choose
-**Print on another printer** in [Print queue](printers.md#print-queue).
+**Refund…** issues for it, have an alert too when they could not be printed or emailed.
+For the payment, **Go to Orders** opens it, where you can print it. If it is a full invoice still
+waiting for its printer, open it in **Bills** on a till instead.
 An alert for a receipt correction, a replacement
 receipt correction, a cancellation receipt or a credit of a receipt has no button: open it in **Bills** on a till to print or email it. Each alert goes once you send its document
 to print or by email, and comes back if that fails. If a marked copy prints, the alert goes once that copy has printed.
-If it was waiting for a switched-off printer, it goes once you switch that
-printer back on or move the print to another printer.
 
 You also get an alert if a receipt still fails to print a day after issue, or if its printer
-is switched off or has been deleted.
+has been deleted.
 
 If email is no longer set up, you get an alert for each receipt or invoice waiting to go by
 email. Messages stay in the queue for up to seven days. Set email up again in
@@ -546,8 +542,7 @@ email. Messages stay in the queue for up to seven days. Set email up again in
 even before Waitron sends the messages.
 
 If you use **Count as paid** and the receipt cannot print or go by email, you also get a delivery
-alert. If the printer is switched off, the receipt waits in the queue. The alert clears when you
-switch the printer back on, or print the receipt on another printer or email it from **Bills** on a till.
+alert. The alert clears when you print the receipt or email it from **Bills** on a till.
 
 To find an older bill, use the **Opened** date control. Choose **Any date** or set a range.
 Open **Filters** to narrow the results by **Status**, **Only credited**,
@@ -662,7 +657,6 @@ If the bill was already paid in full and now comes to less than was paid, **Refu
 
 When you see **Cash from**, choose the drawer you’ll take the money from. It opens once and its
 expected cash falls by the full refund, even if the guest paid by card.
-If the printer for the drawer you choose is switched off, the drawer can open when you switch it back on.
 Your browser remembers the
 last drawer you used. If the money comes from elsewhere, choose **Outside Waitron** instead of
 **Cash**. Cash taken into a waiter’s float can be refunded in cash only from a drawer.

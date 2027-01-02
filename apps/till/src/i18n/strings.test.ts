@@ -705,10 +705,10 @@ it("says on a sent Counter order why only Remove it is offered, naming no paymen
   ]);
 });
 
-it("says a receipt has no printer on this device in both languages", () => {
-  expect([en["document.no_receipt_printer"], es["document.no_receipt_printer"]]).toEqual([
-    "No receipt printer is assigned and switched on for this device.",
-    "Este dispositivo no tiene ninguna impresora de tickets asignada y activada.",
+it("says Fire's Undo was refused because a printer was deleted, in both languages", () => {
+  expect([en["pass.undo_fire_printer"], es["pass.undo_fire_printer"]]).toEqual([
+    "Fire was not undone because a printer that received the ticket has been deleted.",
+    "No se ha deshecho Marchar porque se ha eliminado una impresora que recibió el pedido.",
   ]);
 });
 
@@ -737,21 +737,10 @@ it("says no receipt printer is assigned to this device in both languages", () =>
   ]);
 });
 
-it("says why a guest's own receipt was not printed, by its cause, in both languages", () => {
-  expect(
-    (["paid.own_receipt_no_printer", "paid.own_receipt_printer_off"] as const).map((key) => [
-      en[key],
-      es[key],
-    ]),
-  ).toEqual([
-    [
-      "Separate receipt not printed: no receipt printer is assigned to this device",
-      "Ticket propio sin imprimir: este dispositivo no tiene ninguna impresora de tickets asignada",
-    ],
-    [
-      "Separate receipt not printed: {printer} is switched off",
-      "Ticket propio sin imprimir: {printer} está desactivada",
-    ],
+it("says why a guest's own receipt was not printed in both languages", () => {
+  expect([en["paid.own_receipt_no_printer"], es["paid.own_receipt_no_printer"]]).toEqual([
+    "Separate receipt not printed: no receipt printer is assigned to this device",
+    "Ticket propio sin imprimir: este dispositivo no tiene ninguna impresora de tickets asignada",
   ]);
 });
 
@@ -759,13 +748,6 @@ it("says no receipt printer is available to the device in both languages", () =>
   expect([en["document.no_printers_note"], es["document.no_printers_note"]]).toEqual([
     "No receipt printer is available to this device.",
     "Este dispositivo no tiene ninguna impresora de tickets disponible.",
-  ]);
-});
-
-it("says the only receipt printer is switched off in both languages", () => {
-  expect([en["document.printer_off_no_other"], es["document.printer_off_no_other"]]).toEqual([
-    "{item} is switched off, and this device has no other receipt printer.",
-    "{item} está desactivada y este dispositivo no tiene otra impresora de tickets.",
   ]);
 });
 
@@ -898,7 +880,6 @@ it("says what closing the documents window does with the receipt, in both langua
   const keys = [
     "settlement.closing_prints",
     "settlement.closing_prints_no_email",
-    "settlement.closing_switched_off",
     "settlement.closing_no_printer",
     "settlement.closing_not_allowed",
   ] as const;
@@ -909,32 +890,12 @@ it("says what closing the documents window does with the receipt, in both langua
     ],
     ["Closing prints the receipt.", "Al cerrar se imprime el ticket."],
     [
-      "{printer} is switched off. The receipt will print when it is switched back on.",
-      "{printer} está desactivada. El ticket se imprimirá cuando vuelva a activarse.",
-    ],
-    [
       "This device has no receipt printer. The receipt will print if it gets one within a day.",
       "Este dispositivo no tiene impresora de tickets. El ticket se imprimirá si este dispositivo pasa a tener una en el plazo de un día.",
     ],
     [
       "This device may not print or email receipts.",
       "Este dispositivo no puede imprimir ni enviar tickets.",
-    ],
-  ]);
-});
-
-it("says what happens to the receipt when the receipt printer is switched off, in both languages", () => {
-  expect([
-    [en["pay_equipment.printer_switched_off"], es["pay_equipment.printer_switched_off"]],
-    [en["document.printer_off_choose_other"], es["document.printer_off_choose_other"]],
-  ]).toEqual([
-    [
-      "{item} is switched off. The receipt will print when it is switched back on.",
-      "{item} está desactivada. El ticket se imprimirá cuando vuelva a activarse.",
-    ],
-    [
-      "{item} is switched off. The receipt cannot print on this printer while it is off.",
-      "{item} está desactivada. El ticket no se puede imprimir en esta impresora mientras esté desactivada.",
     ],
   ]);
 });

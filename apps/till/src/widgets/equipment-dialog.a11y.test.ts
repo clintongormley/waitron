@@ -19,7 +19,7 @@ function item(id: string, name: string, extra: Partial<EquipmentItem> = {}): Equ
 const BAR = { deviceId: "dev-bar", deviceName: "Bar", personName: "Ana" };
 const P1 = item("P1", "Counter printer");
 const PP = item("PP", "Portable printer", { portable: true, heldBy: BAR });
-const OFF = item("P2", "Bar printer", { available: false });
+const OFF = item("A5", "Old office", { kind: "a4", available: false });
 const R1 = item("R1", "Reader one", { portable: true });
 const R2 = item("R2", "Reader two", { portable: true, busy: true });
 const D1 = item("D1", "Counter drawer");
@@ -48,10 +48,10 @@ function role(
 
 const EVERY_ROW: DeviceEquipment = {
   roles: [
-    role("receipt", OFF, P1, [P1]),
+    role("receipt", P1, P1, [P1]),
     role("payment_slip", null, PP, [P1, PP]),
     role("cash_drawer", null, null, [D1]),
-    role("invoice", null, A4, [A4, P1]),
+    role("invoice", OFF, A4, [A4, P1]),
     role("card_terminal", null, R1, [R1, R2]),
   ],
 };
@@ -69,7 +69,7 @@ type Setup = (el: TillEquipmentDialog) => Promise<void>;
 
 const STATES: [string, Partial<TillEquipmentDialog>, Setup?][] = [
   [
-    "all four rows: a switched-off choice, a held default, None and a busy reader",
+    "every row: a switched-off A4 choice, a held default, None and a busy reader",
     { equipment: EVERY_ROW },
   ],
   ["only None", { equipment: NOTHING_CHOSEN }],

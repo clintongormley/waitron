@@ -179,7 +179,7 @@ async function openClose(api = closeApi(), beforeOpen = () => {}) {
 
 const said = (el: TillApp) => appRefusals(el).map((line) => line.textContent!.trim());
 const NOT_QUEUED = { status: "not_queued", thisDevice: true } as const;
-const OFF_PRINTER = { ...BAR_PRINTER, available: false };
+const UNAVAILABLE_PRINTER = { ...BAR_PRINTER, available: false };
 const causes: [string, ReturnType<typeof roleOf> | null, string, string, string][] = [
   [
     "no printer is available to the till",
@@ -203,11 +203,11 @@ const causes: [string, ReturnType<typeof roleOf> | null, string, string, string]
     "Este dispositivo no tiene ninguna impresora de tickets asignada.",
   ],
   [
-    "the till's printer is switched off",
-    roleOf("receipt", OFF_PRINTER, [OFF_PRINTER]),
+    "the till's printer is unavailable",
+    roleOf("receipt", UNAVAILABLE_PRINTER, [UNAVAILABLE_PRINTER]),
     "not_queued",
-    "Receipt could not print",
-    "No se pudo imprimir el ticket",
+    "No receipt printer is assigned to this device.",
+    "Este dispositivo no tiene ninguna impresora de tickets asignada.",
   ],
   [
     "the box could not write the print",

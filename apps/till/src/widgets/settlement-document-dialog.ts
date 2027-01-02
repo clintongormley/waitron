@@ -34,6 +34,7 @@ import { orderLabelFor, type CounterPaidView } from "../state/counter-paid-settl
 import { cashChangePanel, cashChangePanelStyles } from "./cash-change-panel.js";
 import { trackDialog } from "./track-dialog.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
+import { printerSwitchedOff } from "./equipment-labels.js";
 import "./paid-screen.js";
 import {
   pendingReplacements,
@@ -293,14 +294,14 @@ export class TillSettlementDocumentDialog extends TillTicketView {
     this.printDocument = "receipt";
   }
 
-  #closingState(): "prints" | "switched-off" | "no-printer" | "not-allowed" | null {
+  #closingState(): "prints" | "no-printer" | "not-allowed" | null {
     if (this.receiptDesignation() !== "original" || originalMayHaveArrived(this.deliveries))
       return null;
     if (!this.canPrintReceipt) return "not-allowed";
     if (this.receiptEquipment === undefined) return null;
     const { resolved: printer, choices } = this.receiptEquipment;
-    if (printer == null) return choices.length === 0 ? null : "no-printer";
-    return printer.available ? "prints" : "switched-off";
+    if (printer?.available) return "prints";
+    return choices.length === 0 ? null : "no-printer";
   }
 
   protected override renderReceiptPrinterNote(designation: "original" | "duplicate") {
@@ -320,8 +321,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
   }
 
   protected override closingQueuesOriginal(): boolean {
-    const state = this.#closingState();
-    return state === "prints" || state === "switched-off";
+    return this.#closingState() === "prints";
   }
 
   protected override lastInvoiceEmailAttempt(): undefined {
@@ -334,18 +334,13 @@ export class TillSettlementDocumentDialog extends TillTicketView {
       : super.emailAction();
   }
 
-  #closingText(state: "prints" | "switched-off" | "no-printer" | "not-allowed") {
+  #closingText(state: "prints" | "no-printer" | "not-allowed") {
     const email = this.emailAction() !== null;
     return state === "not-allowed"
       ? t("settlement.closing_not_allowed")
       : state === "no-printer"
         ? t("settlement.closing_no_printer")
-        : state === "switched-off"
-          ? t("settlement.closing_switched_off").replace(
-              "{printer}",
-              () => this.receiptEquipment!.resolved!.name,
-            )
-          : t(email ? "settlement.closing_prints" : "settlement.closing_prints_no_email");
+        : t(email ? "settlement.closing_prints" : "settlement.closing_prints_no_email");
   }
 
   #closingLine() {
@@ -468,7 +463,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
         !invoice &&
         this.canPrintReceipt &&
         !this.invoicePrinterReadFailed &&
-        !this.receiptEquipment?.resolved &&
+        !this.receiptEquipment?.resolved?.available &&
         this.receiptDesignation() === "original")
     )
       return { text: t("paid.receipt_no_printer") };
@@ -779,12 +774,12 @@ export class TillSettlementDocumentDialog extends TillTicketView {
         receipt
           ? designation === null || !this.canPrintReceipt
             ? nothing
-            : printer == null
+            : !printer?.available
               ? this.renderReceiptPrinterNote(designation)
               : html`<wt-button
                     data-test=${designation === "original" ? "print-receipt" : "reprint"}
                     variant="primary"
-                    ?disabled=${!printer.available || this.invoicePrinterLoading || this.invoicePrinterBlocked || this.originalReceiptBusy || this.deliveryBusy}
+                    ?disabled=${this.invoicePrinterLoading || this.invoicePrinterBlocked || this.originalReceiptBusy || this.deliveryBusy}
                     @click=${() => this.dispatchEvent(new CustomEvent(designation === "original" ? "print-receipt" : "reprint", { bubbles: true, composed: true }))}
                     >${t(designation === "original" ? "invoice.print_on" : "invoice.print_on_copy").replace("{printer}", () => printer.name)}</wt-button
                   >${this.renderReceiptPrinterNote(designation)}`
@@ -832,7 +827,8 @@ export class TillSettlementDocumentDialog extends TillTicketView {
         (status !== undefined && status !== "not_queued" && status !== "failed"))
     )
       return { why: "", controls: nothing };
-    const printer = (full ? this.invoiceEquipment : this.receiptEquipment)?.resolved;
+    const role = full ? this.invoiceEquipment : this.receiptEquipment;
+    const printer = role?.resolved;
     const print = full
       ? this.invoicePrintersEnabled && this.savedA4Retry === undefined
         ? this.renderInvoicePrint()
@@ -844,7 +840,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
           ? why
           : printer.available
             ? ""
-            : fill(t("equipment.printer_switched_off"), { item: printer.name }),
+            : (printerSwitchedOff(role!) ?? why),
       controls: html`${this.renderInvoicePrinter()}${print}`,
     };
   }

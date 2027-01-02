@@ -47,8 +47,8 @@ export interface PrintAgainChoice {
 export type PrintAgain = (choice: PrintAgainChoice) => Promise<string | undefined>;
 
 /** The receipt printers this device may print on now, its own first, when a receipt can print;
- * then the printers a full invoice may be printed on whole. A printer switched off, or a portable
- * one another device holds, is left out. */
+ * then the printers a full invoice may be printed on whole. One that is not available, or
+ * a portable one another device holds, is left out. */
 export function printAgainPrinters(
   receipt: RoleEquipment | undefined,
   copies: boolean,

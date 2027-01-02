@@ -134,7 +134,7 @@ describe("the device's equipment, chosen from More", () => {
       ],
     } satisfies DeviceEquipment;
   }
-  // A switched-off receipt printer the device stays on: it is not among the choices.
+  // An unavailable receipt printer the device stays on: it is not among the choices.
   const initial = equipmentOf({ receipt: "P-off", payment_slip: "S1" });
   const pick = (role: "receipt" | "payment_slip", id: string): EquipmentChange => ({
     role,

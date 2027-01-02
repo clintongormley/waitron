@@ -904,11 +904,11 @@ it("says a printer was deleted, or no longer exists, in both languages", () => {
 
 it("says a receipt has no printer on this device in the sentence the till uses elsewhere", () => {
   expect(codeMessage("receipt.no_printer", "en")).toBe(
-    "No receipt printer is assigned and switched on for this device.",
+    "No receipt printer is assigned to this device.",
   );
   for (const locale of ["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"])
     expect(codeMessage("receipt.no_printer", locale), locale).toBe(
-      t("document.no_receipt_printer", locale),
+      t("document.no_receipt_printer_assigned", locale),
     );
   expect(codeMessage("receipt.printer_unavailable", "en")).toBe(
     "That receipt printer is unavailable.",
@@ -916,12 +916,24 @@ it("says a receipt has no printer on this device in the sentence the till uses e
   expect(codeMessage("receipt.printer_unavailable", "es")).toBe(
     "Esa impresora de tickets no está disponible.",
   );
-  expect(codeMessage("invoice_delivery.receipt_unavailable", "en")).toBe(
-    "No receipt printer is assigned and switched on for this device to print the invoice on.",
-  );
-  expect(codeMessage("invoice_delivery.receipt_unavailable", "es")).toBe(
-    "Este dispositivo no tiene ninguna impresora de tickets asignada y activada para imprimir la factura.",
-  );
+  for (const [locale, words] of [
+    ["en", "No receipt printer is assigned to this device to print the invoice on."],
+    [
+      "es",
+      "Este dispositivo no tiene ninguna impresora de tickets asignada para imprimir la factura.",
+    ],
+    ["ca-ES", "El dispositiu no té cap impressora de tiquets assignada per imprimir la factura."],
+    [
+      "ca-ES-valencia",
+      "El dispositiu no té cap impressora de tiquets assignada per a imprimir la factura.",
+    ],
+    [
+      "gl-ES",
+      "Este dispositivo non ten ningunha impresora de tíckets asignada para imprimir a factura.",
+    ],
+    ["eu-ES", "Gailu honek ez du faktura inprimatzeko tiket-inprimagailurik esleituta."],
+  ] as const)
+    expect(codeMessage("invoice_delivery.receipt_unavailable", locale), locale).toBe(words);
 });
 
 it("explains why an extra cannot move independently in both languages", () => {

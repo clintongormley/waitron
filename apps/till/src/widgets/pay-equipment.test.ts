@@ -146,7 +146,7 @@ describe("till-pay-equipment", () => {
       expect(summary(el)).toBe("sin lector · sin ticket");
     });
 
-    it("says sin lector for a switched-off reader, sin impresora for a switched-off printer", async () => {
+    it("says sin lector for a switched-off reader, sin impresora for an unavailable printer", async () => {
       const off = item("p1", "Bar", { available: false });
       const offReader = item("r2", "Reader 2", { available: false, provider: "sumup" });
       const el = await mount({
@@ -500,12 +500,12 @@ describe("till-pay-equipment", () => {
       ["chosen", chosen(OFF, [BAR_PRINTER, TERRACE_PRINTER])],
       ["by default", byDefault(OFF, [BAR_PRINTER, TERRACE_PRINTER])],
     ] as const)(
-      "a switched-off printer %s leaves the printer field empty and warns the ticket waits for it",
+      "an unavailable printer %s leaves the printer field empty and warns there is no ticket printer",
       async (_how, receipt) => {
         const el = await mount({ open: true, equipment: equipment(receipt) });
         expect(box(el, "receiptPrinterId")!.value).toBe("");
         expect(box(el, "receiptPrinterId")!.invalid).toBe(false);
-        expect(warning(el)).toBe(t("pay_equipment.printer_switched_off").replace("{item}", "Bar"));
+        expect(warning(el)).toBe(t("pay_equipment.printer_none"));
         expect(q(el, "[data-pay-printer-warning]")!.getAttribute("role")).toBe("status");
       },
     );

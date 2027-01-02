@@ -111,7 +111,7 @@ for (const [name, { props, print, others, belowChoice }] of Object.entries(cases
               const drawer = root.querySelector<HTMLElement>(".open-drawer")!;
               const { top, left } = box(drawer);
               const long = { ...bar, name: "Dining room near the garden entrance ".repeat(3) };
-              for (const printer of [long, { ...long, available: false }, null]) {
+              for (const printer of [long, null]) {
                 el.receiptEquipment = roleOf("receipt", printer, [long]);
                 await el.updateComplete;
                 await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
@@ -119,7 +119,7 @@ for (const [name, { props, print, others, belowChoice }] of Object.entries(cases
                 expect.soft(box(drawer)).toMatchObject({ top, left });
               }
               el.invoicePrintersEnabled = true;
-              el.receiptEquipment = roleOf("receipt", { ...long, available: false }, [long]);
+              el.receiptEquipment = roleOf("receipt", null, [long]);
               await el.updateComplete;
               await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
               expect.soft(box(drawer)).toMatchObject({ top, left });

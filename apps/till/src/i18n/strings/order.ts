@@ -307,7 +307,6 @@ export const catalanOrderEntry = {
   "service.open": "Obert",
   "service.open_until": "Obert · fins a les {time}",
   "service.printer_none": "Sense impressora de tiquets",
-  "service.printer_unavailable": "Impressora de tiquets no disponible: {name}",
   "service.printer_unknown": "No es coneix l’estat de la impressora de tiquets",
   "set_menu.bill_not_cheapest":
     "Amb tants plats no s’han pogut comprovar totes les combinacions. Pot ser que n’hi hagi una de més econòmica.",

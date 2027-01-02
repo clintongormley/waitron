@@ -1118,8 +1118,8 @@ The owner's answer, 2026-10-07 ~08:50 (lane C's questions file): "Ok", keep ever
 - Q5. Card readers have no location, which does not matter while a venue has one location.
 - Q6. "One payment in progress per reader" is not a database rule: the checks stop another device,
   not the holding device starting two payments at once.
-- Q7. Disconnected equipment is not shown: the till says an item is switched off when a printer is
-  disabled or a reader is disabled or unpaired; nothing stores whether a printer or reader is
+- Q7. Disconnected equipment is not shown: the till says a reader is switched off when it is
+  disabled or unpaired, and an office (A4) printer when it is disabled; nothing stores whether a printer or reader is
   online.
 - Also as built: a till's equipment list (`GET /api/device/equipment`) needs only a joined device,
   not a signed-in person, so a locked till can see who holds an item on another device (staff

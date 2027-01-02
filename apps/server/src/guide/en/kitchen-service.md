@@ -365,7 +365,7 @@ without a course. Dishes still held or waiting for the pass stay as they are. To
 [set up the device profile](kitchen-service.md#station-waits).
 
 After you tap **Fire**, you have five seconds to tap **Undo** on that screen. If a cook
-has already started a dish or a printer that got the ticket is switched off or deleted,
+has already started a dish or a printer that got the ticket has been deleted,
 the card stays as it is. When you undo **Fire**, the card returns to **To fire**.
 Each printer that got the ticket prints **FIRE CANCELLED · HOLD** for each dish,
 with the current allergy warning, if any. Identical dishes can share a slip.

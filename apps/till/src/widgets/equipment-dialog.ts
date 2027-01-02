@@ -24,6 +24,7 @@ import {
   inheritEquipmentOption,
   noneFor,
   pickedUpMessage,
+  printerSwitchedOff,
 } from "./equipment-labels.js";
 import { carriedText, fill, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -509,21 +510,16 @@ export class TillEquipmentDialog extends LitElement {
     if (shown?.heldBy)
       return carriedText(shown.name, shown.heldBy, "equipment.held_by", "equipment.held_by_person");
     const item = this.#unheldDefault(equipment);
-    const named = equipment.resolved ?? item;
-    if (named !== null && !named.available)
-      return fill(
-        t(
-          equipment.role === "card_terminal"
-            ? "equipment.switched_off"
-            : "equipment.printer_switched_off",
-        ),
-        { item: named.name },
-      );
-    if (item !== null)
-      return item.busy
-        ? fill(t("equipment.option_busy"), { item: item.name })
-        : t("equipment.free_to_choose");
-    return null;
+    if (equipment.role === "card_terminal") {
+      const named = equipment.resolved ?? item;
+      if (named !== null && !named.available)
+        return fill(t("equipment.switched_off"), { item: named.name });
+    } else {
+      const switchedOff = printerSwitchedOff(equipment);
+      if (switchedOff !== null) return switchedOff;
+    }
+    if (item?.busy) return fill(t("equipment.option_busy"), { item: item.name });
+    return freeToChoose(equipment) ? t("equipment.free_to_choose") : null;
   }
 
   #onPick(equipment: RoleEquipment, value: string): void {

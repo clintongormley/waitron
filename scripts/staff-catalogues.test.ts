@@ -1082,16 +1082,13 @@ it.each([
   },
 );
 
-it.each([
-  ["ca-ES", "torni"],
-  ["ca-ES-valencia", "torne"],
-] as const)("describes switched-off Hardware as deactivated in %s", (locale, reactivate) => {
-  expect(tillText("equipment.printer_switched_off", locale)).toContain("està desactivada");
-  expect(tillText("equipment.switched_off", locale)).toContain("està desactivat");
-  expect(tillText("pay_equipment.printer_switched_off", locale)).toContain(
-    `està desactivada. El tiquet s’imprimirà quan la impressora es ${reactivate} a activar.`,
-  );
-});
+it.each(["ca-ES", "ca-ES-valencia"] as const)(
+  "describes switched-off Hardware as deactivated in %s",
+  (locale) => {
+    expect(tillText("equipment.printer_switched_off", locale)).toContain("està desactivada");
+    expect(tillText("equipment.switched_off", locale)).toContain("està desactivat");
+  },
+);
 
 it("keeps the Valencian wording in the Hardware window and Pay sheet", () => {
   const locale = "ca-ES-valencia";

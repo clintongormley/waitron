@@ -402,16 +402,12 @@ describe("the menu box's cover on a till", () => {
         keepOpen: null,
         closedZoneName: null,
       },
-      receiptEquipment: { id: "p1", name: "Bar printer", available: false },
+      zoneName: "Terrace",
     });
     await openMenuBox(menuSwitcherOf(root));
     await el.updateComplete;
     const [boxBefore, coverBefore] = [box(menuBox(menuSwitcherOf(root))), box(menuCoverOf(root)!)];
-    el.receiptEquipment = {
-      id: "p1",
-      name: "Receipt printer at the far end of the bar, by the terrace door, ".repeat(3),
-      available: false,
-    };
+    el.zoneName = "The terrace at the far end of the bar, by the garden door, ".repeat(3);
     await el.updateComplete;
     const moved = box(menuBox(menuSwitcherOf(root))).top - boxBefore.top;
     expect(moved).toBeGreaterThan(0);

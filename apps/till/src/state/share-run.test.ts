@@ -217,13 +217,10 @@ describe("ShareRun", () => {
     run.sending(2, "24.43", "card", "0.00", true);
     const second = card();
     run.taken(second, { kind: "ready", id: "p1", name: "Bar" });
-    run.received(first, { kind: "switched_off", id: "p1", name: "Bar" });
+    run.received(first, { kind: "unset" });
     run.received(second, null);
 
-    expect(run.paid.map((share) => share.printer)).toEqual([
-      { kind: "switched_off", id: "p1", name: "Bar" },
-      undefined,
-    ]);
+    expect(run.paid.map((share) => share.printer)).toEqual([{ kind: "unset" }, undefined]);
   });
 
   it("hands out copies of the paid guests", () => {

@@ -356,7 +356,7 @@ it.each(["light", "dark"] as const)(
   },
 );
 
-it("leaves out the device's own printer while it is switched off", () => {
+it("leaves out the device's own printer while it is not available", () => {
   const terraceOff = { ...terrace, available: false };
   expect(printAgainPrinters(roleOf("receipt", terraceOff, [terraceOff, bar]), true, [])).toEqual([
     { id: "bar", name: "Bar", whole: false },
@@ -528,9 +528,9 @@ it.each([
     "No receipt printer is available to this device.",
   ],
   [
-    "its own printer switched off",
+    "its own printer not available",
     roleOf("receipt", { ...terrace, available: false }, []),
-    "Terrace is switched off, and this device has no other receipt printer.",
+    "No receipt printer is available to this device.",
   ],
 ])("says why it cannot print when the device has %s", async (_, role, words) => {
   const { root, button } = await opened(foundView(role).view);

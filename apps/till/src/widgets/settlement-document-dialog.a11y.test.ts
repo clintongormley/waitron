@@ -137,17 +137,13 @@ for (const language of ["en-GB", "es-ES"])
     for (const [state, email] of [
       ["prints", true],
       ["prints", false],
-      ["switched-off", true],
       ["no-printer", true],
       ["no-printer", false],
       ["not-allowed", true],
     ] as const)
       it(`closing line ${state}${email ? "" : " without email"} is accessible in ${language} ${theme}`, async () => {
         setLocale(language);
-        const bar = equipmentItem("bar", "Bar", {
-          kind: "receipt",
-          available: state !== "switched-off",
-        });
+        const bar = equipmentItem("bar", "Bar", { kind: "receipt" });
         const { el, host } = await mountWidget<TillSettlementDocumentDialog>(
           "till-settlement-document-dialog",
           {

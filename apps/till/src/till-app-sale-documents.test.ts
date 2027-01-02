@@ -2242,7 +2242,7 @@ describe("till-app", () => {
     await flush(el);
     expect(printReceipt).toHaveBeenCalledOnce();
     const banner = alertShown(el);
-    expect(banner!.textContent).toContain(t("document.no_receipt_printer"));
+    expect(banner!.textContent).toContain(t("document.no_receipt_printer_assigned"));
     expect(banner!.textContent).not.toContain(t("receipt.error"));
   });
 
@@ -2264,7 +2264,7 @@ describe("till-app", () => {
     expect(printReceipt).toHaveBeenCalledOnce();
     const banner = alertShown(el);
     expect(banner!.textContent).toContain(codeMessage("invoice_delivery.receipt_unavailable"));
-    expect(banner!.textContent).not.toContain(t("document.no_receipt_printer"));
+    expect(banner!.textContent).not.toContain(t("document.no_receipt_printer_assigned"));
   });
 
   it("confirm-payment: a CARD tender forwards intact (method, amount, externalRef) with the store's stable id", async () => {

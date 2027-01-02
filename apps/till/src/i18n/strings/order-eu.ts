@@ -295,7 +295,6 @@ export const basqueOrderEntry = {
   "service.open": "Irekita",
   "service.open_until": "Irekita · {time} arte",
   "service.printer_none": "Ez dago tiket-inprimagailurik",
-  "service.printer_unavailable": "Tiket-inprimagailua ez dago erabilgarri: {name}",
   "service.printer_unknown": "Tiket-inprimagailuaren egoera ezezaguna da",
   "set_menu.bill_not_cheapest":
     "Hainbeste plater izanda, ezin izan dira multzokatzeko modu guztiak egiaztatu. Baliteke hau merkeena ez izatea.",

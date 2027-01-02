@@ -8,7 +8,7 @@ import type {
 } from "../api/payments-api.js";
 import type { TenderRefundAcknowledgment } from "../api/tender-refund-types.js";
 import type { TillApi } from "../api/client.js";
-import { fill, t } from "../i18n/t.js";
+import { t } from "../i18n/t.js";
 import { moneyPlus, type RefundSubmission } from "../state/bill-payment.js";
 import { overpaidOf, refundNeed, type RefundRight } from "../state/bill-state.js";
 import { NO_WAY, UNSENT, documentOf } from "../state/close-paid-bill.js";
@@ -144,13 +144,9 @@ function undeliveredText(
     if (typeof chosen !== "object") return unsent;
     return t(NO_WAY[document]);
   }
-  const role = equipment?.roles.find((each) => each.role === "receipt");
-  const fault = printerFault(equipment, full);
-  if (!fault) return t(full ? "invoice.print_failed" : "paid.receipt_failed");
-  // The fault's own words for a printer that is off call the document a ticket.
-  return full && fault.kind === "off"
-    ? fill(t("equipment.printer_switched_off"), { item: role!.resolved!.name })
-    : fault.text;
+  return (
+    printerFault(equipment, full)?.text ?? t(full ? "invoice.print_failed" : "paid.receipt_failed")
+  );
 }
 
 /** For a document still listed, what opens it, or only why it did not go when it cannot be shown. */
