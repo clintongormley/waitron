@@ -17,6 +17,7 @@ import type { Logger } from "@waitron/server-kit";
 import {
   type TimingBand,
   type TableSignal,
+  centsToDecimal,
   rawCentsToDecimal,
   partyDisplayName,
   toScale,
@@ -25,6 +26,8 @@ import {
   MONEY_SCALE,
 } from "@waitron/shared";
 import { sql, eq, isNull } from "drizzle-orm";
+import { money } from "./bill-allocation.js";
+import { closedMoneyCountedOnce } from "./closed-money-counted-once.js";
 import { foodOnItsWay } from "./delivery-release.js";
 import type { Placement } from "./floor-reset-plan.js";
 import { placementOf } from "./floor-today-store.js";
@@ -475,12 +478,19 @@ async function readSeatedParties(
   const partyIds = [...new Set(members.map((member) => member.partyId))];
   const labels = await partyTableLabels(tx, partyIds);
   const bills = await readBillsOfParties(tx, partyIds, log, off);
-  const open = [...bills.values()].flat().filter((bill) => bill.status === "open");
+  const all = [...bills.values()].flat();
+  const open = all.filter((bill) => bill.status === "open");
+  const settled = all.filter((bill) => bill.status === "settled" && !bill.leftUnpaid);
   const owed = new Map(
     (await withReopenedMoney(tx, open, new Set(open.map((bill) => bill.workingOrderId)))).map(
       (bill) => [bill.workingOrderId, bill.outstanding],
     ),
   );
+  const closed = await closedMoneyCountedOnce(
+    tx,
+    settled.map((bill) => bill.workingOrderId),
+  );
+  for (const [id, bill] of closed) owed.set(id, money(centsToDecimal(Math.max(bill.owed, 0))));
   const unsentDrafts = await readUnsentDrafts(tx, partyIds, bills);
   const reminders = await readReleaseReminders(tx, partyIds, { includeNaturalDue: true });
   const notes = await VENUE_SERVICE.readKitchenNotes(

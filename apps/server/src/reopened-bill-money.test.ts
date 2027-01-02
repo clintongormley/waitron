@@ -48,6 +48,7 @@ import {
   inTx,
   partyRevisionOf,
   refundAsManager,
+  seatedWith,
   send,
   statusOf,
   type Answer,
@@ -55,6 +56,8 @@ import {
 import { cancelItemHttp, cancelReasonId } from "./testing/cancel-line.js";
 import { paperOf } from "./testing/corrected-rows.js";
 import { pressClose } from "./testing/exactly-paid-fixture.js";
+import { deferredCloseKit } from "./testing/deferred-close-fixture.js";
+import { splitPartyBill } from "./testing/serve-line.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import {
   billRevisionOf,
@@ -63,6 +66,7 @@ import {
   serve,
 } from "./testing/split-after-print-fixture.js";
 import { offerProducts } from "./testing/zone-offers.js";
+import { listTablesWithState } from "./working-order-table-state.js";
 import "./errors.js";
 
 // One refund window (plan Task 2c.1): a reopened bill's money is its live total less its advances,
@@ -96,7 +100,7 @@ useVenueDb({
 });
 
 const venue = () => advanceVenue.venue;
-const { pay, refund, settledCardBill, reopenedWithDiscount, discountDish } =
+const { pay, refund, settledCardBill, reopenedWithDiscount, discountDish, closeReopenedByPrint } =
   settledBillSteps(venue);
 const {
   stage,
@@ -1375,5 +1379,77 @@ describe("the money on a reopened bill", () => {
     const billId = await seated("Grill for two");
 
     expect(await moneyOf(billId)).toBeUndefined();
+  });
+});
+
+describe("what the floor says a table owes once one of its bills is closed", () => {
+  const floorOwes = async (partyId: string) =>
+    (await inTx(venue(), (tx) => listTablesWithState(tx))).find(
+      ({ party }) => party?.id === partyId,
+    )?.party?.outstanding;
+
+  /** A table with a €20.00 Octopus bill, `tabId`, and an open €10.00 Croquettes bill, `other`. */
+  async function twoBills() {
+    const party = await seatedWith(venue(), "Octopus", "Croquettes");
+    const { billId: other } = await inTx(venue(), (tx) =>
+      splitPartyBill(tx, venue().cfg, party.tabId, [{ lineNo: 2 }]),
+    );
+    return { ...party, other };
+  }
+
+  it("is nothing for a bill paid in full, then the €10 refunded to its card, as the bill says", async () => {
+    const { partyId, tabId, cardId } = await settledCardBill();
+    expect(await floorOwes(partyId)).toBe("0.00");
+
+    ok(await refund(tabId, cardId, "10.00"));
+
+    expect(await partyBillOf(partyId, tabId)).toMatchObject({
+      status: "settled",
+      outstanding: "10.00",
+    });
+    expect(await floorOwes(partyId)).toBe("10.00");
+  });
+
+  it("adds the €5 a closed bill owes to the €10 of an open one", async () => {
+    const { partyId, tabId, other } = await twoBills();
+    const cardId = await pay(tabId, "card", "20.00");
+    ok(await refund(tabId, cardId, "5.00"));
+
+    expect(await partyBillOf(partyId, tabId)).toMatchObject({
+      status: "settled",
+      outstanding: "5.00",
+    });
+    expect(await partyBillOf(partyId, other)).toMatchObject({
+      status: "open",
+      outstanding: "10.00",
+    });
+    expect(await floorOwes(partyId)).toBe("15.00");
+  });
+
+  it("is only the open bill's €10 beside a closed bill paid €5 over its total", async () => {
+    const { partyId, tabId } = await twoBills();
+    await pay(tabId, "card", "20.00");
+    ok(await reopenInPlace(venue(), tabId));
+    ok(await discountDish(tabId, "Octopus", "5.00"));
+    await closeReopenedByPrint(tabId);
+
+    expect(await partyBillOf(partyId, tabId)).toMatchObject({
+      status: "settled",
+      outstanding: "0.00",
+      overpaid: "5.00",
+    });
+    expect(await floorOwes(partyId)).toBe("10.00");
+  });
+
+  it("is only the open bill's €10 beside a bill closed to be paid later", async () => {
+    const { partyId, tabId } = await twoBills();
+    const kit = deferredCloseKit(venue(), venue().zoneId);
+    await kit.close(await kit.requestFor(tabId, "20.00", partyId, { partyFinish: null }));
+
+    expect(await partyBillOf(partyId, tabId)).toMatchObject({
+      status: "settled",
+      outstanding: "0.00",
+    });
+    expect(await floorOwes(partyId)).toBe("10.00");
   });
 });
