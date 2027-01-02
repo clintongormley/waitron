@@ -277,7 +277,8 @@ async function closeReopenedAtClose(
 }
 
 /** Corrects the advances of `billId` for money found back at the card provider, in the name
- * {@link openedOrPaidBy} answers; with nobody to name, its alert is all there is. */
+ * {@link openedOrPaidBy} answers, else {@link lastTookDishOff}; with nobody to name, its alert is
+ * all there is. */
 async function correctFoundAtClose(
   tx: Transaction,
   deps: CloseOfDayDeps,
@@ -287,9 +288,17 @@ async function correctFoundAtClose(
   await deps.backend.refuseUntilRecordable(tx, deps.clock.now());
   await refuseMoneyMoving(tx, billId);
   await refuseWhileAdvanceCorrectionOpen(tx, billId);
-  const openedBy = await openedOrPaidBy(tx, billId);
-  if (openedBy !== null) await correctAdvances(tx, deps, cfg, billId, null, openedBy);
+  const named = (await openedOrPaidBy(tx, billId)) ?? lastTookDishOff(tx, billId);
+  if (named !== null) await correctAdvances(tx, deps, cfg, billId, null, named);
   return { kind: "not_due" };
+}
+
+/** The member of staff who last cancelled a dish on the bill or moved one to another bill. */
+function lastTookDishOff(tx: Transaction, billId: string): string | null {
+  const last = tx.get<{ by: string }>(sql`select actor_id as by from order_events
+    where from_order_id = ${billId} and kind like 'dish.%' and actor_id is not null
+    order by at desc, rowid desc limit 1`);
+  return last?.by ?? null;
 }
 
 /** Corrects the receipt of `billId` that could not be when the old box's records came back. */

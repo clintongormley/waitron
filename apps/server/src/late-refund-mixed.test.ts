@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { listAdjustmentReasons } from "@waitron/adjustments";
+import { loginWithPin } from "@waitron/identity";
 import { computeDailyClose } from "@waitron/reporting";
 import { AppError, businessDayAt, decimal } from "@waitron/shared";
 import {
@@ -32,6 +33,7 @@ import { VENUE_SERVICE } from "./modules.js";
 import * as reopenedMoney from "./reopened-bill-money.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import { attestTenderRefund } from "./tender-refund-sends.js";
+import { SESSION_COOKIE } from "./till-session.js";
 import { addDish } from "./testing/added-dish.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
 import { ACME, bookedParty } from "./testing/booked-party.js";
@@ -1171,11 +1173,64 @@ async function byGuests(billId: string) {
   });
 }
 
-it("leaves an app refund to its alert at the day close when guests opened the table and paid", async () => {
+it("corrects an app refund at the day close in the name of whoever last took a dish off a guests' bill", async () => {
+  const b = await reopenedBill("unpaid");
+  const other = await on.advances.seated(PLATE);
+  const { adminId, cookie, cookie2, device2Id } = at.venue;
+  await b.press("cut 2");
+  const session = await inTx(at.venue, (tx) =>
+    loginWithPin(tx, { deviceId: device2Id, personId: adminId, pin: "1234" }),
+  );
+  at.venue.cookie = cookie2.replace(/^[^;]*/, `${SESSION_COOKIE}=${session.token}`);
+  await b.press("cut 1");
+  at.venue.cookie = cookie;
+  await on.onAdvance.cancel(other, PLATE);
+  await byGuests(b.id);
+  await b.press("app refund 10, day close");
+  expect(correctionsOf(b.deposit)).toMatchObject([
+    { total: -1000, requestedBy: adminId, authorizedBy: adminId },
+  ]);
+  expect(b.filed().map(({ total }) => total)).toEqual([10, -10]);
+  expect(refundAlerts()).toMatchObject([{ acknowledgedAt: null }]);
+  expect((await reopenInPlace(at.venue, b.id)).json).toMatchObject({ code: "bill.not_closed" });
+  const { lines, ways } = await on.advances.viewOf(b.deposit);
+  expect(lines).toMatchObject([{ left: "0.00", credited: "10.00" }]);
+  expect(ways).toEqual([]);
+});
+
+it("corrects an app refund found after the day close of a guests' bill once, at the next", async () => {
   const b = await reopenedBill("unpaid");
   await b.press("cut 3");
   await byGuests(b.id);
+  // The first day close cancels it, naming nobody.
+  await addDish(at.venue, { partyId: on.partyOf(b.id), tabId: b.id }, at.offerFor("Snack"), "hold");
+  await b.press("day close, app refund 10, next day close");
+  expect(correctionsOf(b.deposit)).toMatchObject([
+    { total: -1000, requestedBy: at.venue.operatorId, authorizedBy: at.venue.operatorId },
+  ]);
+  await b.press("next day close");
+  expect(b.filed().map(({ total }) => total)).toEqual([10, -10]);
+  expect(await b.give("deposit", "10.00", true)).toMatchObject({ status: 409 });
+});
+
+it("leaves an app refund to its alert at the day close when no member of staff acted on the bill", async () => {
+  const b = await reopenedBill("unpaid");
+  await byGuests(b.id);
   await b.press("app refund 10, day close");
-  expect(b.filed().map(({ total }) => total)).toEqual([10]);
+  expect(correctionsOf(b.deposit)).toEqual([]);
+  expect(b.filed().map(({ total }) => total)).toEqual([10, 5]);
   expect(refundAlerts()).toMatchObject([{ acknowledgedAt: null }]);
+});
+
+it("names whoever moved dishes off a guests' bill when nobody cancelled one", async () => {
+  const b = await reopenedBill("unpaid");
+  await byGuests(b.id);
+  const other = await on.moveToNewBill(b.id);
+  await b.press("app refund 10");
+  await on.moveDish(b.id, other, 1);
+  await b.press("day close");
+  const { operatorId } = at.venue;
+  expect(correctionsOf(b.deposit)).toMatchObject([
+    { total: -1000, requestedBy: operatorId, authorizedBy: operatorId },
+  ]);
 });
