@@ -1831,7 +1831,7 @@ it("says where to close a bill that changed after it was reopened, in each dashb
     "Esta cuenta ha cambiado desde que se cerró. Ciérrala en una caja.",
     "El compte ha canviat des que es va tancar. Tanca’l en una caixa.",
     "El compte ha canviat des que es va tancar. Tanca’l en una caixa.",
-    "Esta conta cambiou desde que se pechou. Péchaa nunha caixa.",
+    "Esta conta cambiou desde que se pechou. Péchaa nun punto de venda.",
     "Kontu hau aldatu egin da itxi zenetik. Itxi kutxa batean.",
   ]);
 });

@@ -2433,7 +2433,7 @@ export const CODE_MESSAGES: Readonly<
     en: "This bill has changed since it was closed. Close it on a till.",
     es: "Esta cuenta ha cambiado desde que se cerró. Ciérrala en una caja.",
     "ca-ES": "El compte ha canviat des que es va tancar. Tanca’l en una caixa.",
-    "gl-ES": "Esta conta cambiou desde que se pechou. Péchaa nunha caixa.",
+    "gl-ES": "Esta conta cambiou desde que se pechou. Péchaa nun punto de venda.",
   },
   "working_order.not_found": {
     "eu-ES": "Ez da kontu hori aurkitu",

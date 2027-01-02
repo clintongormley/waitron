@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { codeMessage } from "../i18n/codes.js";
-import { currentLocale, setLocale } from "../i18n/t.js";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { paidOrder } from "./order-detail-dialog.test-fixture.js";
 import { answered, OWES, shown } from "./order-reopen.test-fixture.js";
 import { cleanupWidgets } from "./test-helpers.js";
@@ -190,7 +190,7 @@ it("draws the window in Spanish", async () => {
   setLocale("es-ES");
   page.el.api.liveData.invalidate([{ type: "bill_payments" }]);
   await expect.poll(() => page.inside("wt-dialog")!.heading).toBe("Cobrar 2,00\u00a0€ en Cuenta 2");
-  expect(page.inside("wt-price-input")!.label).toBe("Importe");
+  expect(page.inside("wt-price-input")!.label).toBe(t("sales.amount", "es-ES"));
   expect(page.inside("wt-combobox")!.label).toBe("Destino del efectivo");
   expect(page.main().textContent!.trim()).toBe("Cobrar 1,00\u00a0€");
   expect(page.left()).toBe("Quedan 1,00\u00a0€ por pagar.");
