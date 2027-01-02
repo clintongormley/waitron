@@ -190,7 +190,8 @@ export function mountPaymentsProviderSettingsRoutes(
       const revision = requireRevision(body.revision);
       const saved = await gated(sessionId, async (tx, personId) => {
         const { doc } = await readPaymentsSettings(tx);
-        const rates = parseSuggestedTipRates(tipsEnabled ? body.tipRates : doc.tipRates);
+        const tips = tipsEnabled ? { tipRates: body.tipRates, showTipsImmediately } : doc;
+        const rates = parseSuggestedTipRates(tips.tipRates);
         if (!rates.ok)
           throw new AppError(rates.code, {
             field: rates.index === null ? "tipRates" : `tipRates.${rates.index}`,
@@ -199,9 +200,7 @@ export function mountPaymentsProviderSettingsRoutes(
           doc: {
             ...doc,
             tipsEnabled,
-            showTipsImmediately: tipsEnabled
-              ? (showTipsImmediately ?? doc.showTipsImmediately)
-              : doc.showTipsImmediately,
+            showTipsImmediately: tips.showTipsImmediately ?? doc.showTipsImmediately,
             tipRates: rates.rates,
           },
           expectedRevision: revision,

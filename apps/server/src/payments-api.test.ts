@@ -3567,7 +3567,8 @@ describe("payments settings", () => {
 
   it("keeps the saved rates when tips are off, regardless of the submitted rates", async () => {
     await put({ tipsEnabled: true, showTipsImmediately: true, tipRates: ["12.5"], revision: 0 });
-    const off = await put({ tipsEnabled: false, tipRates: ["invalid"], revision: 1 });
+    const ignored = { showTipsImmediately: false, tipRates: ["invalid"] };
+    const off = await put({ tipsEnabled: false, ...ignored, revision: 1 });
     expect(off.status).toBe(200);
     expect(await off.json()).toEqual({
       tipsEnabled: false,
