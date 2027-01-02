@@ -39,15 +39,7 @@ Owner, 20 December 2026: The Overpaid filter lists kept tips as Tip rows.
 The owner can refund a tip in cash, to the card or outside Waitron from there the next morning. In cash or outside Waitron, a kept tip needs Give cash refunds
 whatever the day. See [§13](../superpowers/specs/2026-12-02-overpaid-bills-simpler-design.md#13-keep-as-tip-on-every-bill-20-december-2026).
 Remove the last-dish refusal. Booking payments still limit edits before issue. PR 4c
-(#4998) is set aside. The party bills read measures a bill's `overpaid` against its total, even
-on a printed bill a correction has changed since: the till's bill heading and switcher then show
-the wrong "Overpaid" figure, and the cancel prompt's "paid €X" (`paidOn`) leaves the overpayment
-out (A1938 review). The party's total on the floor (table card and the "bills changed"
-notice) adds up each bill's `outstanding`, which a correction does not change, so a printed bill
-credited after printing counts at its old amount there
-(`apps/server/src/working-order-table-state.ts`, and the till's own sum in `state/till-table-reads.ts`).
-It also leaves out what a refund left owing on a settled bill, which the party bills
-read does count.
+(#4998) is set aside.
 A reopened bill can come to less than an advance on it, and is then listed. Refund clears it, and
 offers the advance when the other payments cannot cover the extra (`refundDestinations`,
 `apps/server/src/bill-balance.ts`). Keep as tip includes the guest’s advance and the booking payment.
