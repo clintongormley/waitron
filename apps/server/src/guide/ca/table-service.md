@@ -132,13 +132,12 @@ tria **Liquida** en una caixa assignada al mateix calaix per continuar.
 
 En una caixa assignada al calaix, obre **Més → Efectiu → Tanca el calaix**. Obre’l amb la clau
 si continua tancat. Introdueix el recompte al teclat numèric i tria **Desa el recompte**. Waitron et mostra
-si hi ha cap diferència. Tria **Torna a comptar** un cop si vols comprovar-ho. Si marxes després de desar el
+si hi ha cap diferència. Pots triar **Torna a comptar** tants cops com calgui fins que acabis el tancament. Si marxes després de desar el
 recompte, torna a triar **Tanca el calaix** des de qualsevol caixa assignada al calaix per reprendre el tancament.
 
 Si **Tanca el calaix** mostra un error en carregar-se, tria **Torna-ho a provar**.
 
-Si Waitron et demana que tornis a comptar després d’un moviment d’efectiu, tria **Torna a comptar** i indica quant hi ha ara al
-calaix.
+Si ha sortit més efectiu del que has comptat, tria **Torna a comptar** i indica quant hi ha ara al calaix.
 
 Introdueix al teclat numèric l’efectiu que vols deixar per al servei següent i comprova **Per al banc** abans de
 retirar la resta. Tria **Acaba i imprimeix el justificant** o **Acaba el tancament** si la impressora està apagada. Pots

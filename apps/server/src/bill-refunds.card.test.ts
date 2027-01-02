@@ -1524,7 +1524,7 @@ it("pays a Dashboard refund from the drawer without reducing the waiter's float"
   });
   const changed = await send(venue.app, venue.cookie, "GET", close);
   expect(changed).toMatchObject({ json: { available: "-5.00" } });
-  const recount = await till(`${close}/${id}/recount`, {
+  const recount = await till(close + "/count", {
     startSequence: changed.json.confirmSequence,
     counted: "0.00",
   });

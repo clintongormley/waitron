@@ -258,7 +258,6 @@ export {
   drawerNeedsClose,
   readDrawerClose,
   saveDrawerCount,
-  recountDrawer,
   finishDrawerClose,
 } from "./drawer-closes.js";
 export { appendDrawerEntry } from "./drawer-entries.js";

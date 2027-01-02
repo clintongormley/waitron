@@ -110,7 +110,7 @@ export const basqueSales = {
   "sales.drawer_deleted": "Tiradera ezabatuta",
   "sales.drawer_unassigned": "Tiradera honek ez du salmenta-puntuko terminalik esleituta.",
   "sales.drawer_first": "Lehen zenbaketa",
-  "sales.drawer_recount": "Bigarren zenbaketa",
+  "sales.drawer_recount": "Azken zenbaketa",
   "sales.drawer_count_detail":
     "{person} · {date} · Zenbatutakoa {counted} · Espero zena {expected} · Aldea {difference}",
   "sales.drawer_finish_detail": "{person} · Bankurako {bank} · Geratzen den eskudirua {left}",

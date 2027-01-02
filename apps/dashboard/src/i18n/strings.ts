@@ -4000,7 +4000,7 @@ export const en = {
   "sales.drawer_deleted": "Drawer deleted",
   "sales.drawer_unassigned": "Assign a till to this drawer to close it.",
   "sales.drawer_first": "First count",
-  "sales.drawer_recount": "Recount",
+  "sales.drawer_recount": "Last count",
   "sales.drawer_count_detail":
     "{person} · {date} · Counted {counted} · Expected {expected} · Difference {difference}",
   "sales.drawer_finish_detail": "{person} · For the bank {bank} · Cash left {left}",
@@ -9747,7 +9747,7 @@ export const es: Record<StringKey, string> = {
   "sales.drawer_deleted": "Cajón eliminado",
   "sales.drawer_unassigned": "Asigna un terminal a este cajón para cerrarlo.",
   "sales.drawer_first": "Primer recuento",
-  "sales.drawer_recount": "Segundo recuento",
+  "sales.drawer_recount": "Último recuento",
   "sales.drawer_count_detail":
     "{person} · {date} · Contado {counted} · Esperado {expected} · Diferencia {difference}",
   "sales.drawer_finish_detail": "{person} · Para el banco {bank} · Efectivo restante {left}",

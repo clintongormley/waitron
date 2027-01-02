@@ -110,7 +110,7 @@ export const catalanSales = {
   "sales.drawer_deleted": "Calaix eliminat",
   "sales.drawer_unassigned": "Aquest calaix no està assignat a cap caixa.",
   "sales.drawer_first": "Primer recompte",
-  "sales.drawer_recount": "Segon recompte",
+  "sales.drawer_recount": "Últim recompte",
   "sales.drawer_count_detail":
     "{person} · {date} · Comptat {counted} · Previst {expected} · Diferència {difference}",
   "sales.drawer_finish_detail": "{person} · Per al banc {bank} · Efectiu restant {left}",

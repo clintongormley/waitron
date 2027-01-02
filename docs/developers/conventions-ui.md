@@ -802,6 +802,12 @@ drawer count alone and queues no opening. So does cash when no till uses a drawe
 it entered a drawer or a waiter’s float. See the dashboard cases in
 `apps/server/src/bill-refunds.card.test.ts`.
 
+For a drawer close, **Count again** stays available until Finish (A2780, section 3).
+The till sends each count to `POST /api/drawer/close/count`. Finish checks the sequence of the
+last count or cash movement the till saw, including on a retry. See the two-till cases in
+`packages/db/src/drawer-closes.test.ts` and the older confirmation case in
+`apps/server/src/drawer-close-api.test.ts`.
+
 The dashboard's "Test open drawer" calibration,
 `POST /management-api/printers/:id/test-drawer` (`apps/server/src/print-printers-routes.ts`), opens any
 active printer's drawer with `hardware.manage` (A2780, section 6). The audit row names the

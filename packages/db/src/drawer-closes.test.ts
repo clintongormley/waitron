@@ -68,12 +68,6 @@ function count(counted: string, startSequence = 0, actor = first) {
   );
 }
 
-function recount(firstCountId: string, counted: string, startSequence: number) {
-  return withTransaction(fx.db, (tx) =>
-    closes.recountDrawer(tx, second, { firstCountId, counted: decimal(counted), startSequence }),
-  );
-}
-
 function finish(firstCountId: string, amountLeft: string, confirmSequence: number) {
   return withTransaction(fx.db, (tx) =>
     closes.finishDrawerClose(tx, second, {
@@ -143,8 +137,16 @@ it("saves the count before disclosing the difference and lets another till resum
     confirmSequence: 2,
   });
   expect(await count("100.00", 1)).toEqual(saved);
-  expect(await count("99.00", 1, second)).toEqual(saved);
-  expect(await current()).toEqual(saved);
+  const later = await count("99.00", 1, second);
+  expect(later).toMatchObject({
+    first: saved.first,
+    recount: { counted: "99.00", personId: second.personId },
+    available: "99.00",
+    confirmSequence: 3,
+  });
+  expect(await count("99.00", 1, second)).toEqual(later);
+  expect(await count("100.00", 1)).toEqual(later);
+  expect(await current()).toEqual(later);
   expect(
     await fx.db.select().from(drawerEntries).where(eq(drawerEntries.kind, "count")),
   ).toHaveLength(1);
@@ -178,12 +180,12 @@ it("includes a cash write that commits before a waiting count and records that i
   });
 });
 
-it("keeps both counts and their authors and allows only one recount of the entire drawer", async () => {
+it("keeps the first count and the latest count with their authors", async () => {
   await move(9000);
   const saved = await count("100.00", 1);
   expect(saved).toMatchObject({ first: { difference: "10.00" } });
   await move(2000);
-  const recounted = await recount(saved.first.id, "109.00", saved.confirmSequence);
+  const recounted = await count("109.00", saved.confirmSequence, second);
   expect(recounted).toMatchObject({
     first: { personId: first.personId, counted: "100.00" },
     recount: {
@@ -195,30 +197,36 @@ it("keeps both counts and their authors and allows only one recount of the entir
     },
     available: "109.00",
   });
-  expect(await recount(saved.first.id, "109.00", saved.confirmSequence)).toEqual(recounted);
-  await expect(recount(saved.first.id, "110.00", recounted.confirmSequence)).rejects.toMatchObject({
-    code: "drawer.recount_unavailable",
+  expect(await count("109.00", saved.confirmSequence, second)).toEqual(recounted);
+  const last = await count("110.00", recounted.confirmSequence);
+  expect(last).toMatchObject({
+    first: saved.first,
+    recount: { personId: first.personId, counted: "110.00", difference: "0.00" },
+    confirmSequence: 5,
   });
+  expect(await current()).toEqual(last);
 });
 
-it("refuses to link a recount to a different drawer, a non-count entry or an unknown count", async () => {
+it("refuses to link a finish to a different drawer, a non-count entry or an unknown count", async () => {
   const movement = await move(9000);
   const foreign = await count("25.00", 0, { ...first, printerId: otherPrinterId });
   const own = await count("100.00", 1);
   expect(own).toMatchObject({ state: "counted" });
   for (const id of [foreign.first.id, movement.id, randomUUID()]) {
-    await expect(recount(id, "95.00", own.confirmSequence)).rejects.toMatchObject({
+    await expect(finish(id, "95.00", own.confirmSequence)).rejects.toMatchObject({
       code: "drawer.close_not_found",
     });
   }
   expect(await current()).toEqual(own);
 });
 
-it("refuses a recount of a matching first count", async () => {
+it("accepts another count after a match and rejects a future start", async () => {
   const saved = await count("0.00");
   expect(saved).toMatchObject({ first: { difference: "0.00" } });
-  await expect(recount(saved.first.id, "1.00", saved.confirmSequence)).rejects.toMatchObject({
-    code: "drawer.recount_unavailable",
+  await expect(count("1.00", 2)).rejects.toMatchObject({ code: "drawer.close_changed" });
+  expect(await count("1.00", saved.confirmSequence)).toMatchObject({
+    first: saved.first,
+    recount: { counted: "1.00", difference: "1.00" },
   });
 });
 
@@ -361,7 +369,7 @@ it("keeps card payments out of the cash figures while including them in the clos
 
 it("requires confirmation again when another till recounts without moving cash", async () => {
   const saved = await count("10.00");
-  await recount(saved.first.id, "9.00", saved.confirmSequence);
+  await count("9.00", saved.confirmSequence, second);
   await expect(finish(saved.first.id, "0.00", saved.confirmSequence)).rejects.toMatchObject({
     code: "drawer.close_changed",
   });

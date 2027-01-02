@@ -9,7 +9,6 @@ import {
   CORE_CHANGE_SOURCES,
   installChangeFeed,
   saveDrawerCount,
-  recountDrawer,
   finishDrawerClose,
   subscribeToChanges,
   devices,
@@ -243,8 +242,7 @@ it("queues only a document for a deleted drawer, with cash up to the recount and
       startSequence: nextDeposit.sequence - 1,
     });
     const betweenCounts = await cashIn("05", 300);
-    await recountDrawer(tx, actor("06"), {
-      firstCountId: counted.first.id,
+    await saveDrawerCount(tx, actor("06"), {
       counted: decimal("13.00"),
       startSequence: betweenCounts.sequence,
     });

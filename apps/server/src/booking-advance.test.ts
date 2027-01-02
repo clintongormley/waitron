@@ -7,7 +7,6 @@ import { BOOKINGS_PERMISSIONS, BOOKINGS_ROUTES, bookingAdvances } from "@waitron
 import {
   advancePlaces,
   drawerEntries,
-  recountDrawer,
   drawerOpens,
   finishDrawerClose,
   saveDrawerCount,
@@ -713,11 +712,10 @@ describe("where booking money went", () => {
     }
     const earlier = await receive("2026-12-03");
     const recounted = await inTx(venue, (tx) =>
-      recountDrawer(
+      saveDrawerCount(
         tx,
         { ...actor, recordedAt: "2026-12-05T00:30:00.000Z" },
         {
-          firstCountId: counted.first.id,
           counted: decimal("100.00"),
           startSequence: counted.confirmSequence,
         },

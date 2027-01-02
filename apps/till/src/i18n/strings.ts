@@ -2447,8 +2447,8 @@ export const en = {
   "drawer_close.cash_moved": "Cash moved while you were counting.",
   "drawer_close.save_count": "Save the count",
   "drawer_close.recount": "Count again",
-  "drawer_close.recount_hint": "Count again once if you think you missed some",
-  "drawer_close.stale_recount": "Cash moved after the count.",
+  "drawer_close.after_count": "Cash moved after the count {amount}",
+  "drawer_close.count_again_required": "Cash moved after the count ({amount}), so count again.",
   "drawer_close.cash_changed":
     "Not closed: cash moved after the count ({amount}). Check For the bank, then finish again.",
   "drawer_close.left": "Leave in the drawer for the next service",
@@ -5590,8 +5590,9 @@ export const es: Record<StringKey, string> = {
   "drawer_close.cash_moved": "Hubo movimientos de efectivo durante el recuento.",
   "drawer_close.save_count": "Guardar recuento",
   "drawer_close.recount": "Volver a contar",
-  "drawer_close.recount_hint": "Puedes volver a contar una vez si crees que se te pasó algo",
-  "drawer_close.stale_recount": "Se movió efectivo después del recuento.",
+  "drawer_close.after_count": "Efectivo movido tras el recuento {amount}",
+  "drawer_close.count_again_required":
+    "Se ha movido efectivo después del recuento ({amount}): vuelve a contar.",
   "drawer_close.cash_changed":
     "Sin cerrar: se movió efectivo después del recuento ({amount}). Comprueba el importe Para el banco y vuelve a finalizar.",
   "drawer_close.left": "Deja en el cajón para el próximo servicio",

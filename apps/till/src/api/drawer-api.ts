@@ -79,12 +79,6 @@ export class DrawerApi extends WaiterFloatApi {
   }): Promise<SavedDrawerCount> {
     return this.#request("/api/drawer/close/count", "POST", body);
   }
-  recountDrawer(
-    firstCountId: string,
-    body: { counted: string; startSequence: number },
-  ): Promise<SavedDrawerCount> {
-    return this.#request(`/api/drawer/close/${firstCountId}/recount`, "POST", body);
-  }
   finishDrawerClose(
     firstCountId: string,
     body: { amountLeft: string; confirmSequence: number },

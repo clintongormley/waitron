@@ -9,7 +9,6 @@ import {
   persons,
   readDrawerClose,
   readHistoryNodes,
-  recountDrawer,
   saveDrawerCount,
   settleWaiterFloat,
   waiterFloatSummary,
@@ -270,16 +269,6 @@ export function mountDrawerApi(app: Hono, deps: TillApiDeps, log: Logger, run: R
       const printerId = canonicaliseUuid(body.printerId) ?? invalidField("printerId");
       if (printerId !== actor.printerId) throw new AppError("drawer.close_changed", {});
       return saveDrawerCount(tx, actor, {
-        counted: amount(body.counted, "counted"),
-        startSequence: sequence(body.startSequence, "startSequence"),
-      });
-    }),
-  );
-
-  app.post(`${DRAWER_CLOSE}/:firstCountId/recount`, (c) =>
-    onDrawer(c, (tx, actor, body) => {
-      return recountDrawer(tx, actor, {
-        firstCountId: firstCountId(c),
         counted: amount(body.counted, "counted"),
         startSequence: sequence(body.startSequence, "startSequence"),
       });
