@@ -380,7 +380,9 @@ describe("product editor save", () => {
         { ...editorVariant("Small", saved.variants[0]!.id), active: false },
       ]),
     );
-    expect(after.variants.map((v) => [v.name, v.active])).toEqual([
+    expect(after.variants.map((v) => [v.name, v.active])).toEqual([["Small", true]]);
+    const stored = await app((tx) => listProductVariants(tx, saved.id));
+    expect(stored.map((v) => [v.name, v.active])).toEqual([
       ["Small", true],
       ["Small", false],
     ]);

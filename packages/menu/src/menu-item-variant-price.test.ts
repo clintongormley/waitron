@@ -19,7 +19,7 @@ import {
 import { readProductEditor, saveProductEditor } from "./product-editor.js";
 import { addMember } from "./sections.js";
 import { addSetMenuDishes, readSetMenu } from "./set-menus.js";
-import { setProductVariants } from "./variants.js";
+import { listProductVariants, setProductVariants } from "./variants.js";
 
 /** A menu's own price on a product sold through its Active variants: ordinary menus hold none. */
 const suite = useMenuDb();
@@ -197,7 +197,8 @@ describe("a product's first variant", () => {
       const value = await readProductEditor(tx, f.wine);
       const variants = value.variants.map((v) => ({ ...v, active: false }));
       const saved = await saveProductEditor(tx, f.wine, { ...value, variants }, "en");
-      expect(saved.variants).toMatchObject([{ active: false }]);
+      expect(saved.variants).toEqual([]);
+      expect(await listProductVariants(tx, f.wine)).toMatchObject([{ active: false }]);
     });
     expect(await stored(f.lunch, f.wine)).toBeNull();
   });

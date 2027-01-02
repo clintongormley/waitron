@@ -480,7 +480,7 @@ describe("setProductVariants stores each variant as a product under its parent",
 });
 
 describe("the product editor", () => {
-  it("reads a removed variant as Inactive, so saving the parent back cannot restore it", async () => {
+  it("leaves a removed variant out and keeps it deleted when the parent is saved again", async () => {
     const f = await fixture();
     const [w125, w175] = await app((tx) =>
       setProductVariants(tx, f.parentId, [wine("125 ml", "4.75"), wine("175 ml", "5.50")], "en"),
@@ -492,7 +492,6 @@ describe("the product editor", () => {
     const value = await app((tx) => readProductEditor(tx, f.parentId));
     expect(value.variants.map(({ id, active }) => ({ id, active }))).toEqual([
       { id: w125!.id, active: true },
-      { id: w175!.id, active: false },
     ]);
 
     await app((tx) => saveProductEditor(tx, f.parentId, value, "en"));

@@ -480,7 +480,6 @@ function variantTable(el: ProductEditor) {
     HTMLElement & {
       variants: EditorVariant[];
       errors: Record<number, string>;
-      deletedIds: ReadonlySet<string>;
       updateComplete: Promise<unknown>;
     }
   >("dashboard-variant-table");
@@ -4051,9 +4050,7 @@ it("marks the variant row a reported problem belongs to", async () => {
   expect(variantTable(el)!.errors).toEqual({ 1: t("editor.price_invalid") });
 });
 
-// The server names a variant by its place in the whole list it was sent, Inactive rows included,
-// while the table hides an Inactive row by default: the refusal has to reach the row it names.
-it("puts a server refusal of variants.2 on the third variant's row, past a hidden Inactive one", async () => {
+it("puts a server refusal of variants.2 on the third variant's row, after a staged deletion", async () => {
   const medium: EditorVariant = {
     id: "medium",
     name: "Medium",
@@ -4066,17 +4063,18 @@ it("puts a server refusal of variants.2 on the third variant's row, past a hidde
   };
   const { el } = await mountWidget<ProductEditor>("dashboard-product-editor", {
     open: true,
-    value: { ...product, variants: [small, { ...large, active: false }, medium] },
+    value: { ...product, variants: [small, large, medium] },
     locales: ["en"],
     units: [unit],
   });
+  await tableEvent(el, "wt-remove", { index: 1 });
   const message = t("editor.field_rejected");
   el.fieldErrors = { [productEditorField("variants.2.unitPrice", "en")!]: message };
   await el.updateComplete;
   const table = variantTable(el)!;
   await table.updateComplete;
   expect(table.errors).toEqual({ 2: message });
-  expect(table.shadowRoot!.querySelector("[data-test=row-1]")).toBeNull();
+  expect(table.shadowRoot!.querySelector("[data-test=inactive-1]")).not.toBeNull();
   const row = table.shadowRoot!.querySelector("[data-test=row-2]")!;
   expect(row.textContent).toContain("Medium");
   expect(row.querySelector("[data-test=error-2]")!.textContent!.trim()).toBe(message);
@@ -4576,30 +4574,28 @@ it("drops a removed variant that was never saved, since there is nothing to make
 });
 
 it("puts focus on Add variant when Remove drops the only variant and the table goes with it", async () => {
-  const { el } = await mountWidget<ProductEditor>("dashboard-product-editor", {
-    open: true,
-    value: product,
-    locales: ["en"],
-    units: [unit],
-  });
-  el.shadowRoot!.querySelector<HTMLElement>("[data-test=add-variant]")!.click();
-  await el.updateComplete;
-  const fresh: EditorVariant = { ...small, name: "Fresh" };
+  const fresh = { ...small, name: "Fresh" };
   delete fresh.id;
-  variantForm(el).dispatchEvent(
-    new CustomEvent("wt-submit", { detail: { value: fresh }, bubbles: true, composed: true }),
-  );
-  await el.updateComplete;
+  const el = await mountPricing({ ...saved, variants: [fresh, { ...fresh, name: "Second" }] });
   const table = variantTable(el)!;
   await table.updateComplete;
-  // Remove from the row's menu, the way a keyboard user reaches it.
-  table
-    .shadowRoot!.querySelector<HTMLElement & { show(): void }>('[data-test="actions-0"]')!
-    .show();
-  const remove = table.shadowRoot!.querySelector<HTMLElement>('[data-test="remove-0"]')!;
-  remove.focus();
-  remove.click();
-  await el.updateComplete;
+  const removeFirst = async () => {
+    table
+      .shadowRoot!.querySelector<HTMLElement & { show(): void }>('[data-test="actions-0"]')!
+      .show();
+    const remove = table.shadowRoot!.querySelector<HTMLElement>('[data-test="remove-0"]')!;
+    remove.focus();
+    remove.click();
+    await el.updateComplete;
+  };
+  const addFocused = vi.fn();
+  el.shadowRoot!.querySelector("[data-test=add-variant]")!.addEventListener("focus", addFocused);
+  await removeFirst();
+  await expect
+    .poll(() => table.shadowRoot!.activeElement?.getAttribute("data-test"))
+    .toBe("actions-0");
+  expect(addFocused).not.toHaveBeenCalled();
+  await removeFirst();
   expect(el.currentValue.variants).toEqual([]);
   expect(variantTable(el)).toBeNull();
   await expect
@@ -4619,13 +4615,14 @@ it("keeps a variant archived in this draft from the variants section", async () 
   expect(el.currentValue.variants[1]).toEqual(large);
 });
 
-it("never reactivates an Inactive variant on a save that did not restore it", async () => {
+it("submits a staged deletion with a name change", async () => {
   const { el } = await mountWidget<ProductEditor>("dashboard-product-editor", {
     open: true,
-    value: { ...product, variants: [small, { ...large, active: false }] },
+    value: { ...product, variants: [small, large] },
     locales: ["en"],
     units: [unit],
   });
+  await tableEvent(el, "wt-remove", { index: 1 });
   const submit = vi.fn();
   el.addEventListener("wt-submit", submit);
   await input(el, "name", "Coffee to go");
@@ -6409,7 +6406,8 @@ it("shows a blank base price as an empty field on screen", async () => {
 });
 
 it("labels the price as the product's own while every variant is Inactive", async () => {
-  const el = await mountPricing({ ...saved, variants: [{ ...small, active: false }] });
+  const el = await mountPricing({ ...saved, variants: [small] });
+  await tableEvent(el, "wt-remove", { index: 0 });
   expect(onScreen(priceField(el))).toBe(true);
   expect(el.shadowRoot!.querySelector("[name=unit-price]")!.getAttribute("label")).toBe(
     t("editor.price_unit").replace("{unit}", "ea"),
@@ -6502,11 +6500,11 @@ it("makes the Variants group its heading and the Add variant button alone while 
 });
 
 it.each(["en-GB", "es-ES"])(
-  "keeps archived-before rows hidden without a show/hide toggle in %s",
+  "shows a pending deletion without a show/hide toggle in %s",
   async (locale) => {
     setLocale(locale);
     try {
-      const el = await mountPricing({ ...saved, variants: [small, { ...large, active: false }] });
+      const el = await mountPricing({ ...saved, variants: [small] });
       const table = variantTable(el)!;
       await table.updateComplete;
       expect(
@@ -6525,23 +6523,6 @@ it.each(["en-GB", "es-ES"])(
     }
   },
 );
-
-it("recomputes archived-before rows for each product and never reveals them for errors", async () => {
-  const el = await mountPricing({ ...saved, variants: [small, { ...large, active: false }] });
-  el.fieldErrors = { "variant-1-name": "Refused" };
-  await el.updateComplete;
-  await variantTable(el)!.updateComplete;
-  expect(variantTable(el)!.shadowRoot!.querySelector("[data-test=row-1]")).toBeNull();
-  expect(showInactiveLink(el)).toBeNull();
-  el.value = { ...saved, id: "tea", variants: [{ ...small, active: false }, large] };
-  await el.updateComplete;
-  await variantTable(el)!.updateComplete;
-  expect(
-    [...variantTable(el)!.shadowRoot!.querySelectorAll("tbody tr")].map((row) =>
-      row.getAttribute("data-test"),
-    ),
-  ).toEqual(["row-1"]);
-});
 
 it("keeps focus on the only saved row after Archive so Keep remains reachable", async () => {
   const el = await mountPricing({ ...saved, variants: [small] });

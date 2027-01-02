@@ -115,14 +115,13 @@ async function click(el: VariantTable, id: string) {
 const unitButton = (el: VariantTable) =>
   el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>('[data-test="pricing-unit"]')!;
 
-it("draws no status dropdown or show/hide toggle for archived variants", async () => {
+it("draws no status dropdown or show/hide toggle", async () => {
   const el = await mountTable({
     variants: withRemoved(),
-    deletedIds: new Set([threeVariants()[1]!.id!]),
   });
   expect(el.shadowRoot!.querySelector("wt-combobox[name=variant-status]")).toBeNull();
   expect(el.shadowRoot!.querySelector("[data-test=show-inactive]")).toBeNull();
-  expect(cells(el, 1)).toEqual(["Half", "Double"]);
+  expect(rows(el)).toHaveLength(3);
 });
 
 it("names a pricing unit holding a replacement pattern in the chooser's label as written", async () => {
@@ -489,7 +488,6 @@ it.each([
     keep: "Keep",
     remove: "Remove",
     badge: "Deleted when saved",
-    none: "No variants.",
   },
   {
     locale: "es-ES",
@@ -497,11 +495,10 @@ it.each([
     keep: "Conservar",
     remove: "Eliminar",
     badge: "Se elimina al guardar",
-    none: "No hay variantes.",
   },
 ])(
   "in $locale, archives and keeps a saved variant, and removes one never saved",
-  async ({ locale, archive, keep, remove, badge, none }) => {
+  async ({ locale, archive, keep, remove, badge }) => {
     setLocale(locale);
     try {
       const el = await mountTable({ variants: withRemoved() });
@@ -517,55 +514,25 @@ it.each([
         remove,
       ]);
       expect(label("inactive-1")).toBe(badge);
-      el.variants = el.variants.map((variant) => ({ ...variant, id: variant.name, active: false }));
-      el.deletedIds = new Set(el.variants.map((variant) => variant.id!));
-      await el.updateComplete;
-      expect(label("no-variants")).toBe(none);
     } finally {
       setLocale("es-ES");
     }
   },
 );
 
-it("never draws a row whose id was archived before this draft, even with a row error", async () => {
-  const el = await mountTable({
-    variants: threeVariants(),
-    deletedIds: new Set([threeVariants()[1]!.id!]),
-  });
-  expect(cells(el, 1)).toEqual(["Half", "Double"]);
-  el.errors = { 1: "Enter a name" };
-  await el.updateComplete;
-  expect(cells(el, 1)).toEqual(["Half", "Double"]);
-  expect(el.shadowRoot!.querySelector('[data-test="actions-1"]')).toBeNull();
-});
-
-it("says so when every variant was archived before and keeps those rows hidden", async () => {
-  const el = await mountTable();
+it("leaves an empty list without a second message", async () => {
+  const el = await mountTable({ variants: [] });
+  expect(rows(el)).toHaveLength(0);
   expect(el.shadowRoot!.querySelector('[data-test="no-variants"]')).toBeNull();
-  el.variants = el.variants.map((variant) => ({ ...variant, id: variant.name, active: false }));
-  el.deletedIds = new Set(el.variants.map((variant) => variant.id!));
-  await el.updateComplete;
-  expect(rows(el)).toHaveLength(0);
-  expect(
-    el.shadowRoot!.querySelector('[data-test="no-variants"] .empty-read-message[role=status]'),
-  ).not.toBeNull();
-  expect(el.shadowRoot!.querySelector('[data-test="no-variants"]')!.textContent!.trim()).toBe(
-    t("editor.variants_all_deleted"),
-  );
-  el.variants = [...el.variants];
-  await el.updateComplete;
-  expect(rows(el)).toHaveLength(0);
 });
 
-it("names each row by its place in the whole list, hidden rows included", async () => {
+it("uses the draft index after a row marked for deletion", async () => {
   const el = await mountTable({
     variants: withRemoved(),
-    deletedIds: new Set([threeVariants()[1]!.id!]),
   });
   const edit = listen(el, "wt-edit");
   const remove = listen(el, "wt-remove");
-  expect(rows(el).map((row) => row.getAttribute("data-test"))).toEqual(["row-0", "row-2"]);
-  // Double is the second row on screen and the THIRD variant the host holds.
+  expect(rows(el).map((row) => row.getAttribute("data-test"))).toEqual(["row-0", "row-1", "row-2"]);
   await click(el, "edit-2");
   await click(el, "remove-2");
   expect(edit.mock.calls[0]![0].detail).toEqual({ index: 2, via: "menu" });
@@ -658,35 +625,26 @@ it("offers the full variant link to the browser and handles plain Open in place"
   expect(opened.mock.lastCall?.[0].detail).toEqual({ index: 0 });
 });
 
-it("moves a row among the rows on screen and reports the move in the whole list", async () => {
+it("reports the new draft position after a keyboard move", async () => {
   const el = await mountTable({
-    variants: withRemoved(),
-    deletedIds: new Set([threeVariants()[1]!.id!]),
+    variants: threeVariants().filter((_, i) => i !== 1),
   });
   const reordered = listen(el, "wt-reorder");
   handles(el)[0]!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
   await el.updateComplete;
   expect(cells(el, 1)).toEqual(["Double", "Half"]);
-  // Half lands where Double was, past the hidden Whole, so the host's list reads Whole, Double,
-  // Half — the same order among the visible rows as the screen shows.
-  expect(reordered.mock.calls[0]![0].detail).toEqual({ from: 0, to: 2 });
-  expect(reorder(withRemoved(), 0, 2).map((variant) => variant.name)).toEqual([
-    "Whole",
-    "Double",
-    "Half",
-  ]);
+  expect(reordered.mock.calls[0]![0].detail).toEqual({ from: 0, to: 1 });
   expect(announcement(el)).toBe(
     t("action.reordered").replace("{item}", "Half").replace("{index}", "2").replace("{total}", "2"),
   );
 });
 
-it("puts the whole list back, hidden rows included, when Escape cancels a drag", async () => {
+it("restores the draft order when Escape cancels a drag", async () => {
   const el = await mountTable({
-    variants: withRemoved(),
-    deletedIds: new Set([threeVariants()[1]!.id!]),
+    variants: threeVariants().filter((_, i) => i !== 1),
   });
   // What the host's list becomes as it applies each move the table reports.
-  let list = withRemoved();
+  let list = threeVariants().filter((_, i) => i !== 1);
   el.addEventListener("wt-reorder", (event) => {
     const { from, to } = (event as CustomEvent<{ from: number; to: number }>).detail;
     list = reorder(list, from, to);
@@ -696,11 +654,11 @@ it("puts the whole list back, hidden rows included, when Escape cancels a drag",
   pointer(document, "pointermove", centre(double!));
   await el.updateComplete;
   expect(cells(el, 1)).toEqual(["Double", "Half"]);
-  expect(list.map((variant) => variant.name)).toEqual(["Whole", "Double", "Half"]);
+  expect(list.map((variant) => variant.name)).toEqual(["Double", "Half"]);
   document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
   await el.updateComplete;
   expect(cells(el, 1)).toEqual(["Half", "Double"]);
-  expect(list.map((variant) => variant.name)).toEqual(["Half", "Whole", "Double"]);
+  expect(list.map((variant) => variant.name)).toEqual(["Half", "Double"]);
 });
 
 it("reports no move when Escape finds the dragged row's starting place gone from the list", async () => {
@@ -742,7 +700,7 @@ it("changes nothing from Open or Restore while the product is being saved", asyn
   for (const listener of seen) expect(listener).not.toHaveBeenCalled();
 });
 
-it("shows every row when a variant is added that the hidden rows would hide", async () => {
+it("shows every row marked for deletion", async () => {
   const el = await mountTable({ variants: withRemoved().slice(0, 2) });
   expect(cells(el, 1)).toHaveLength(2);
   el.variants = [...el.variants, { ...threeVariants()[2]!, active: false }];

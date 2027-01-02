@@ -175,7 +175,7 @@ export async function readProductEditor(
     // `readProductModifiers` keys its map by the LOWER-CASED product id, so an upper-cased
     // `productId` argument would find nothing.
     modifiers: (await readProductModifiers(tx, [productId])).get(productId.toLowerCase()) ?? [],
-    variants: await listProductVariants(tx, productId),
+    variants: (await listProductVariants(tx, productId)).filter((variant) => variant.active),
   };
 }
 

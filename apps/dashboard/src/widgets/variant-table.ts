@@ -1,4 +1,3 @@
-import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import {
   EMPTY_REQUIRED,
   fieldFeedbackStyles,
@@ -33,14 +32,13 @@ interface VariantRow {
  * not an administrative collection to sort and search.
  *
  * The host owns the variants. Every row action leaves as an event carrying the row's INDEX, which
- * is the same index in the array the host handed over — deleted rows included.
+ * is the same index in the array the host handed over.
  *
  * The name shown is the STAFF name. The customer-facing name belongs to a receipt or a menu.
  */
 @customElement("dashboard-variant-table")
 export class VariantTable extends LitElement {
   static override styles = [
-    emptyReadMessageStyles,
     ReorderController.styles,
     rowActivateStyles,
     fieldFeedbackStyles,
@@ -187,9 +185,6 @@ export class VariantTable extends LitElement {
   /** A problem with one row, keyed by that row's index in `variants`. The host validates; this
    * only shows what it reports, beside the row it belongs to. */
   @property({ attribute: false }) errors: Record<number, string> = {};
-  @property({ attribute: false }) deletedIds: ReadonlySet<string> = new Set();
-  /** Every row in list order, hidden ones included. A reorder rewrites this before the host
-   * confirms it. */
   @state() private rows: VariantRow[] = [];
   #nextKey = 0;
   /** The row whose Delete, Remove or Keep was just chosen. The host hands that variant back as a new
@@ -200,14 +195,8 @@ export class VariantTable extends LitElement {
   readonly #reorder = new ReorderController(
     this,
     {
-      order: () => this.#visible().map((row) => row.key),
+      order: () => this.rows.map((row) => row.key),
       move: (key, to) => this.#move(key, to),
-      // The deleted rows left off the screen would otherwise make Escape put the row back on the
-      // wrong side of them.
-      keepPlace: (key) => {
-        const at = this.rows.findIndex((row) => row.key === key);
-        return () => this.#place(key, at);
-      },
       label: (key) => this.#label(this.rows.find((row) => row.key === key)?.variant),
       busy: () => this.busy,
       get reorderLabel(): string {
@@ -231,14 +220,6 @@ export class VariantTable extends LitElement {
     this.shadowRoot?.querySelector<HTMLElement>('[data-test="pricing-unit"]')?.focus();
   }
 
-  #shows(variant: ProductEditorVariant): boolean {
-    return variant.id === undefined || !this.deletedIds.has(variant.id);
-  }
-
-  #visible(): VariantRow[] {
-    return this.rows.filter((row) => this.#shows(row.variant));
-  }
-
   override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("variants")) this.#rekey();
   }
@@ -247,12 +228,7 @@ export class VariantTable extends LitElement {
     if (!changed.has("variants") || this.#refocus === null) return;
     const index = this.#refocus;
     this.#refocus = null;
-    // The same row while it is still on screen; otherwise the next row on screen (a variant never
-    // saved leaves the list, so the one after it now holds its index), then the last one. With no
-    // row left on screen the next control is outside the table, so the host places focus.
-    const shown = this.rows.flatMap((row, i) => (this.#shows(row.variant) ? [i] : []));
-    const target = shown.find((i) => i >= index) ?? shown.at(-1);
-    if (target !== undefined) void this.focusRow(target);
+    if (this.rows.length) void this.focusRow(Math.min(index, this.rows.length - 1));
   }
 
   /** Re-reads the host's variants into rows, returning the rows it had not seen before. */
@@ -284,16 +260,7 @@ export class VariantTable extends LitElement {
     this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
   }
 
-  /** `to` is a position among the rows on screen. The row lands where the visible row now at that
-   * position is in the whole list, which keeps the visible rows' order what the person made it
-   * while the hidden rows stay where they were relative to their neighbours. */
-  #move(key: string, to: number): void {
-    const target = this.#visible()[to];
-    this.#place(key, target === undefined ? -1 : this.rows.indexOf(target));
-  }
-
-  /** Moves a row to `at` in the whole list, hidden rows included, and tells the host. */
-  #place(key: string, at: number): void {
+  #move(key: string, at: number): void {
     const from = this.rows.findIndex((row) => row.key === key);
     // A key that no longer names a row, a place no longer in the list, or a move that lands where it
     // started would otherwise be reported to the host as a move — one of them from index -1.
@@ -452,10 +419,6 @@ export class VariantTable extends LitElement {
   }
 
   override render() {
-    // Each row keeps its index in the whole list, which is what every row action reports.
-    const visible = this.rows
-      .map((row, index) => ({ row, index }))
-      .filter(({ row }) => this.#shows(row.variant));
     return html`<div class="wrap">
         <table>
           <caption class="visually-hidden">
@@ -492,22 +455,15 @@ export class VariantTable extends LitElement {
           </thead>
           <tbody>
             ${repeat(
-              visible,
-              ({ row }) => row.key,
-              ({ row, index }) => this.#row(row, index),
+              this.rows,
+              (row) => row.key,
+              (row, index) => this.#row(row, index),
             )}
           </tbody>
         </table>
       </div>
       ${
-        visible.length
-          ? nothing
-          : html`<div data-test="no-variants">
-              ${emptyReadMessage(t("editor.variants_all_deleted"))}
-            </div>`
-      }
-      ${
-        this.openBlocked && visible.some(({ row }) => row.variant.id !== undefined)
+        this.openBlocked && this.rows.some((row) => row.variant.id !== undefined)
           ? html`<p class="notice" data-test="open-blocked">${t("editor.open_variant_blocked")}</p>`
           : nothing
       }
