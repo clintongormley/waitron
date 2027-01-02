@@ -388,8 +388,9 @@ Limits of the day close's own correction (A2793):
 - The box's first look after a restart does the same work, so it can file the correction before the next day close.
 - After a switch of boxes, a bill the old box gave its final receipt, whose refund is found once the old records are
   back, keeps 10.00 filed for 5.00 of food: **Reopen bill** and **Close** are both refused (run, 2 January 2027).
-- After an emergency switch, when the old box still gave back 5.00 of the deposit, 5.00 can stay filed with nothing
-  eaten, and staff can't correct it on the till. The new box says 3.00 is owed to the guest where it is 8.00, and
+- After an emergency switch, the old box can still find and correct a refund made in the app. With 10.00 paid in
+  advance by card, 3.00 in cash, nothing eaten and 5.00 back in the app, 5.00 stays filed once its records are
+  back, and staff can't correct it on the till. The new box says 3.00 is owed to the guest where it is 8.00, and
   **Refund** pays only the 3.00 (run, 2 January 2027; watcher: it stays as a limit).
 
 A trial that counted the old box's refund on the new box (24 December 2026, not landed;
