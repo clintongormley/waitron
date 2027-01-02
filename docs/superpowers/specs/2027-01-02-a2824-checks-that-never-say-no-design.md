@@ -9,7 +9,11 @@ stays, and answered "y" to the clean-up, with everything about invoices last and
 The owner: "why? why would it change?", and "the box should keep working as intended - if somebody breaks in and changes things manually then all bets are off". So a change made by hand, in the database or in the box's files, doesn't count.
 
 **These stay:** the first check of what a request sends, even if no screen sends it; sign-in, permissions, and which device or box is asking; anything another person, device, box, Cloud, the clock, a printer or the network can change; a power
-cut, a failing disk, a restore, an incomplete copy; whatever stops two boxes both selling; and the check of the last two invoice records before each new one, which the law requires (Orden HAC/1177/2024 art. 7.i, quoted in `verify.ts`).
+cut, a failing disk, a restore, an incomplete copy; and whatever stops two boxes both selling.
+
+**Corrected the same day: the law does not ask for the check of the last invoice record before each new one.** `verify.ts` cites Orden HAC/1177/2024 art. 7.i. Article 3 of the same order says that for VERI\*FACTU systems, «en tanto actúen
+como «VERI\*FACTU», no les serán de aplicación los artículos 6.b), 6.c), 6.d), 6.e), 6.f), 7.f), 7.h), 7.i), 7.j), 8 y 9» ([BOE-A-2024-22138](https://www.boe.es/buscar/act.php?id=BOE-A-2024-22138#a3), read 2 January 2027). Waitron is declared as
+VERI\*FACTU only. Our own research had this on 6 November 2026 (`docs/compliance/research/2026-11-06-adviser-clock.md`); the comment was never changed. Whether the check itself goes is the owner's decision, asked on 2 January. Until they answer, it stays.
 
 The first pull request adds this rule to `CLAUDE.md` section 3, beside "Keep the checks on what a request sends", with the two quotes in its topic file.
 
@@ -60,6 +64,8 @@ Last. **The owner lands each one**, small, with full review. Every invoice test 
 - Three tries to add a record (`watch[4]`): one. A record that was already corrected is still refused in its own words.
 - **The invoice series** (`watch[14]`, `fixed[3]`, `money[20]`): don't just delete the refusals. The writer finds the live series itself, once, so that no caller can pass a wrong one. Keep `requireCorrectiveSeries`, which checks a request.
 - `watch[7]` (an impossible case is still refused, not filed), `[8]`, `[9]` (keep line 342), `[10]`, `[11]`, `[15]`, `[16]`, `[17]`, `[18]`; `money[9]`, `[19]`.
+- **Refusing a correction while the last record looks wrong** (`watch[2]`, five places): goes. The owner said yes on 2 January. A refund of dishes or goodwill is recorded like a sale: the problem is noted, and the work goes on. First show by a test what was
+  only read: damage the last record, and the refusal comes; make one more sale, and it is gone, with nothing repaired. Delete the till's words for it (`give-back-refusals.ts`, `codes.ts`) and the waiting state that depends on it.
 - First setup, Go live and restore: `setup[3]`, `[6]`, `[13]`, `[14]`, `[19]`, `[20]`, `[21]`, `[26]`.
 
 ## 5. The old ways of naming an installation
@@ -76,7 +82,6 @@ draw are still in the code, and only tests use them (`watch[5]`, `setup[2]`).
 
 ## Left alone, because the owner was not asked
 
-- Refusing a correction while the last two records look wrong (`watch[2]`): staff would notice.
 - The seven repeated checks of test or live in the remedies (`watch[3]`), the missing taxpayer in the tax module (`watch[6]`), the "damaged" line on the Start again page (`setup[16]`), and `money[24]` to `[27]`.
 - **Not read:** giving money back outside a refund, the day close, guests' ordering and online payment, most alerts, Cloud email and billing, passkeys. The nightly scan (A2823) gets to them.
 

@@ -273,6 +273,9 @@ why they issue a DR per release for the library. Their reasoning was right and i
 
 ### Required runtime check
 
+> **Corrected 2027-01-02: this does not apply to Waitron.** Article 3 of the Orden takes articles 6.b to 6.f, 7.f, 7.h, 7.i, 7.j, 8 and 9 away from systems acting as «VERI\*FACTU»
+> ([BOE-A-2024-22138](https://www.boe.es/buscar/act.php?id=BOE-A-2024-22138#a3)). The same goes for the one-minute clock rule (7.f) below. See [the November research](research/2026-11-06-adviser-clock.md).
+
 Orden art. 7.i obliges the system, **before generating each new record**, to verify that the
 stored predecessor huella matches the record before it. This belongs in the write path of
 every sale, not in a periodic audit.
