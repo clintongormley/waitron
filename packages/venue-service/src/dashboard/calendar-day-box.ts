@@ -149,7 +149,7 @@ export class CalendarDayBox extends LitElement {
       .actions[hidden] {
         display: none;
       }
-      .sectioned .actions ::slotted(:not(:empty)) {
+      .sectioned .actions ::slotted(*) {
         margin-block-start: var(--wt-space-2);
       }
     `,
