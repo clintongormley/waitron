@@ -2687,9 +2687,10 @@ function that reads the draft’s current descriptions. Give the field context a
 
 When you open translations from a form, mount `dashboard-form-translations` for that
 opening. Pass the language configuration, item, waiting offers and current form values.
-Pass the Dashboard `api`, the category name or null in `category` and the product’s
-name in `parentName` for a variant. The window checks whether the service is on when
-it opens. Only **Translate** requests suggestions for blank names. The window passes
+For product and variant drafts, pass the Dashboard `api`, the category name or null in
+`category` and the product’s name in `parentName` for a variant. Leave the API out for live
+menus. With the API, the window checks service availability when you open it. Only
+**Translate** requests suggestions for blank names. The window passes
 the languages still waiting to the shared fields in `translating`.
 Omit `description` when the form edits names alone, as in the nested variant editor.
 For a new product or variant, pass its kind and an empty item id. The dialog uses `fieldsOnly` to omit the link

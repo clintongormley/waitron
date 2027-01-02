@@ -659,9 +659,10 @@ it("stages an unchanged variant name for its parent on Save", async () => {
   expect(submit.mock.calls[0]![0].detail.value.reviewedNames).toEqual({ edits: [edit] });
 });
 
-it("sends the draft variant with its parent and stages the translated name", async () => {
+it.each([undefined, "Starters"])("translates a variant in %s", async (category) => {
   const suggestDraftNames = vi.fn().mockResolvedValue({ names: { en: "Small plate" } });
   const el = await mountForm({
+    category,
     productName: "Soup",
     api: {
       ...stubApi(),
@@ -680,7 +681,7 @@ it("sends the draft variant with its parent and stages the translated name", asy
     {
       kind: "variant",
       parent: "Soup",
-      category: null,
+      category: category ?? null,
       staffName: "Small",
       names: { es: "Small bowl", en: "" },
     },
