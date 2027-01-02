@@ -16,7 +16,7 @@ Keep A1849 §4 `list.png` (4 Dec 2026, `docs/design/dashboard-devices.md`) with 
 ## One pull request
 
 - [ ] First reproduce `device_profile.access_invalid` in `management-api.device-profiles.test.ts` with “rename provisioned Waiter” (PUT 200) and “Duplicate provisioned Waiter” (POST copy 201). Use Waiter’s own settings from `provisionTestVenue`. Read both back.
-- [ ] Fail “Waiter shares Counter’s department, every zone and start” in `provisioning.test.ts` and `venue-apply.test.ts`. Update the setup summary at line 30. Remove the exception, comment and starter read in `provisioning.ts:145–164` and the null override in `seed.madrid-baseline.test.ts:3588`. Check the profile supplies the start in `boot.setup-routes.test.ts`. Check “preserves every Madrid seed row” with `apps/till/src/state/device-zones.test.ts`. Expect Tables for the demo’s Dining room and Counter for counter-only setup. Add a table zone in the boot test and check both zones are offered with Counter still the profile start. This changes the home screen after adding tables from Tables to Counter. Explain how to choose the room as **Starting zone** in the five table-service guides.
+- [ ] Fail “Waiter shares Counter’s department, every zone and start” in `provisioning.test.ts` and `venue-apply.test.ts`. Update the setup summary at line 30. Remove the exception, comment and starter read in `provisioning.ts:145–164` and the null override in `seed.madrid-baseline.test.ts:3588`. Check the profile supplies the start in `boot.setup-routes.test.ts`. Check “preserves every Madrid seed row” with `apps/till/src/state/device-zones.test.ts`. Expect Tables for the demo’s Dining room and Counter for counter-only setup. Add a table zone in the boot test and check both zones are offered with Counter still the profile start. With Starts on set to Tables and no device override, this changes the home screen after adding tables from Tables to Counter. Explain how to choose the room as **Starting zone** in the five table-service guides.
 - [ ] Fail “shows the saved serving scope” and “keeps the profile link” in the Dashboard suites below. Port only #8341’s named rows and phone search checks (“Restaurant: every zone”, Terrace, deleted and empty zones). Preserve Kitchen and unavailable names.
 - [ ] Revise [A2796](../specs/2027-01-01-a2796-simpler-devices-and-profiles-design.md) intro, decision 1, §2, §8 and Order, superseding A1761 §3.3 (1 Dec). Align conventions, backlog and five guide languages. One department per till profile. Duplicate and edit for another, then switch profiles on the device.
 
@@ -42,6 +42,7 @@ files:
 - docs/developers/conventions-data.md
 - docs/developers/conventions-ui.md
 - docs/backlog.md
+- docs/superpowers/specs/2026-12-01-a1761-pos-device-design.md
 - docs/superpowers/specs/2027-01-01-a2796-simpler-devices-and-profiles-design.md
 - docs/superpowers/plans/2027-01-02-i-a2796-first-department.md
 ```

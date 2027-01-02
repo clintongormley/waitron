@@ -222,7 +222,7 @@ Preme **Garda** unha soa vez para gardar os datos e os dous tipos de roles. Se a
 
 En **Equipamento**, abre **Perfís de dispositivo**. Busca polo nome, o tipo de dispositivo, onde atende ou que pode facer. Se a coincidencia non se ve no resumo, a fila amosa os detalles que coinciden.
 
-A lista amosa o departamento e as zonas, por exemplo «Restaurante: todas as zonas». Para atender outro departamento, escolle **Duplica**, dálle un nome á copia e cambia o departamento e a zona inicial.
+Nunha pantalla ampla, **Onde atende** amosa o departamento e as zonas, por exemplo «Restaurante: todas as zonas». Para atender outro departamento, escolle **Duplica**, dálle un nome á copia e cambia o departamento e a zona inicial.
 
 Selecciona unha fila para editala. Para abrila noutra lapela, preme Ctrl e fai clic na fila ou en **Edita** no menú **⋮** (Cmd e un clic nun Mac). Usa o menú **⋮** para duplicar ou eliminar o perfil. Co permiso **Xestiona dispositivos e impresoras**, selecciona o número de **En uso en** para abrir **Dispositivos** cos dispositivos activos dese perfil. Se o perfil segue en uso, a xanela de eliminación ofrece **Consérvao** e **Abre estes dispositivos**.
 

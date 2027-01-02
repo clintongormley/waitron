@@ -2066,6 +2066,8 @@ choose your department in **Departments** and open **Floor plans**. You could
 keep the terrace clear in your Standard set and open it in a Summer terrace set. Choose a zone
 under a set to place its tables. On a phone, tap the set’s zone count to show its zones first.
 
+When you add your first tables, choose the room as the **Starting zone** in the **Waiter** profile and select **Tables** under **More → This device → Starts on** on the till.
+
 Press **Place** beside each table you want on the plan, then **Save**.
 On the till, choose [Update layout](table-service.md#zone-reset) when offered.
 
@@ -2163,8 +2165,6 @@ over the profile's starting zone. If you start on **Menu** and have one counter,
 even if you chose a room under **Opens first**.
 If you start on **Tables** and neither is set, you open on **Tables** if there are table zones,
 or on the first **Counter** if there are only counter zones.
-
-When you add your first tables, choose the room as the **Starting zone** in the **Waiter** profile if you want it to open there.
 
 **Menu** is selected by default under **More** → **This device** → **Starts on**.
 With several counters, choose **Counter for named orders** and pick the one

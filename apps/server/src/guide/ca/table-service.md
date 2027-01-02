@@ -2071,6 +2071,8 @@ A **Departaments**, tria el teu departament i obre **Plànols de sala** per dist
 deixar la terrassa lliure al conjunt Estàndard i obrir-la en un conjunt Terrassa d’estiu. Tria una zona
 d’un conjunt per col·locar-hi les taules. En un mòbil, toca primer el nombre de zones del conjunt per mostrar-les.
 
+Quan afegeixis les primeres taules, tria la sala com a **Zona inicial** al perfil **Cambrer** i selecciona **Taules** a **Més → Aquest dispositiu → Comença a** a la caixa.
+
 Prem **Col·loca** al costat de cada taula que vulguis al plànol i després **Desa**.
 A la caixa, tria [Actualitza el plànol](table-service.md#zone-reset) quan vegis l’opció.
 
@@ -2168,8 +2170,6 @@ sobre la zona inicial del perfil. Si comences a **Carta** i només hi ha un taul
 s’obre la seva carta encara que hagis triat una sala a **S’obre primer**.
 Si comences a **Taules** i no n’hi ha cap de configurada, s’obre **Taules** si hi ha zones de taula,
 o el primer **Taulell** si només hi ha zones de taulell.
-
-Quan afegeixis les primeres taules, tria la sala com a **Zona inicial** al perfil **Cambrer** si vols que s’hi obri.
 
 A **Més** → **Aquest dispositiu** → **Comença a**, **Carta** és l’opció predeterminada.
 Si hi ha més d’un taulell, toca **Taulell per a comandes amb nom** i tria el que

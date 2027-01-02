@@ -47,7 +47,7 @@ Test both ways: a check-in reaches the Devices page and no till read; a new name
 ## 2. One department per till profile
 
 On 2 January 2027 the owner chose the simple fix. Setup gives Waiter the same department and starting zone as Counter. This lets you rename or duplicate Waiter without first choosing a department.
-Waiter covers every active zone in that department. Adding tables leaves the starting zone at Counter. Choose the room as **Starting zone** to start there. The demo sets Dining room separately.
+Waiter covers every active zone in that department. Adding tables leaves the starting zone at Counter. For a device with no zone override, choose the room as **Starting zone** and set **Starts on** to **Tables**. The demo sets Dining room separately.
 
 **Where it serves** in the list names the department and zones, for example “Restaurant: every zone” (05b). For another department, duplicate the profile, edit the copy and switch profiles on the device.
 

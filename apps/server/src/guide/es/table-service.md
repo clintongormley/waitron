@@ -2146,6 +2146,8 @@ ejemplo, puedes dejar la terraza libre en el conjunto Estándar y abrirla en el 
 verano. Elige una zona dentro de un conjunto para colocar sus mesas. En el móvil, toca el número
 de zonas del conjunto para verlas primero.
 
+Cuando añadas las primeras mesas, elige la sala como **Zona inicial** en el perfil **Camarero** y selecciona **Mesas** en **Más → Este dispositivo → Empezar en** en la caja.
+
 Pulsa **Colocar** junto a cada mesa que quieras en el plano y después **Guardar**.
 En la caja, elige [Actualizar plano](table-service.md#zone-reset) cuando aparezca la opción.
 
@@ -2249,8 +2251,6 @@ Tu elección tiene prioridad sobre la zona inicial del perfil. Si empiezas en **
 se abre su carta aunque hayas elegido una sala en **Abre primero**.
 Si empiezas en **Mesas** y no has elegido ninguna zona y el perfil
 tampoco, entras en **Mesas** si hay zonas de mesas o en el primer **Mostrador** si solo hay mostradores.
-
-Cuando añadas las primeras mesas, elige la sala como **Zona inicial** en el perfil **Camarero** si quieres que se abra allí.
 
 En **Más** → **Este dispositivo** → **Empezar en**, **Carta** es la opción predeterminada.
 Si hay varios mostradores, toca **Mostrador para pedidos con nombre**

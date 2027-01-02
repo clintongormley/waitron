@@ -2201,6 +2201,8 @@ segundo o servizo. Por exemplo, podes deixar a terraza baleira no conxunto habit
 nun conxunto para o verán. Escolle unha zona baixo un conxunto para colocar as mesas. No móbil,
 toca primeiro o número de zonas do conxunto para velas.
 
+Cando engadas as primeiras mesas, escolle a sala como **Zona inicial** no perfil **Camareiro** e selecciona **Mesas** en **Máis → Este dispositivo → Comezar en** no punto de venda.
+
 Preme **Coloca** a carón de cada mesa que queiras no plano e despois **Garda**.
 Na caixa, escolle [Actualiza o plano](table-service.md#zone-reset) cando apareza a opción.
 
@@ -2301,8 +2303,6 @@ sobre a zona inicial do perfil. Se comezas en **Carta** e só hai un mostrador,
 ábrese a súa carta aínda que escolleses unha sala en **Ábrese primeiro**.
 Se comezas en **Mesas** e non se escolleu ningunha das dúas, ábrese **Mesas** se hai
 zonas de mesas ou o primeiro **Mostrador** se só hai mostradores.
-
-Cando engadas as primeiras mesas, escolle a sala como **Zona inicial** no perfil **Camareiro** se queres que abra nela.
 
 En **Máis** → **Este dispositivo** → **Comezar en**, **Carta** é a opción predeterminada.
 Se hai varios mostradores, escolle **Mostrador para pedidos con nome**
