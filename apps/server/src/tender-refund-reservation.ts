@@ -11,7 +11,7 @@ import {
   type Transaction,
 } from "@waitron/db";
 import { refuseUncorrectableAdvance } from "./advance-reopening.js";
-import { refusePlainRefundOfAdvance } from "./advance-taken-off.js";
+import { advancesTakenOff, refusePlainRefundOfAdvance } from "./advance-taken-off.js";
 import type { FiscalBackend, TrustedReading } from "@waitron/fiscal";
 import type { Authorization } from "@waitron/identity";
 import { assertReversible } from "@waitron/payments";
@@ -111,12 +111,14 @@ type RefundActor = { requestedBy: string } & (
   { authorizedBy: string } | { authorize: () => Promise<Authorization> }
 );
 
+/** Whether `saleId` is an advance's own receipt. One the old box took after the copy a takeover used
+ * comes back with no `bill_advances` row; the invoice that took it off still says so. */
 export async function isPartPayment(tx: Transaction, saleId: string): Promise<boolean> {
   const [advance] = await tx
     .select({ saleId: billAdvances.advanceSaleId })
     .from(billAdvances)
     .where(eq(billAdvances.advanceSaleId, saleId));
-  return advance !== undefined;
+  return advance !== undefined || (await advancesTakenOff(tx, [saleId])).has(saleId);
 }
 
 export function refundAmountsFit(applied: number, tip: number, left: number, tipLeft: number) {

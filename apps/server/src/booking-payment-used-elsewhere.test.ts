@@ -2,8 +2,11 @@ import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { expect, it } from "vitest";
 import { BOOKINGS_PERMISSIONS } from "@waitron/bookings";
+import { readHistoryNodes, readVenueClock } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { computeDailyClose } from "@waitron/reporting";
+import { businessDayAt } from "@waitron/shared";
 import { readBillAdvances } from "./bill-advances.js";
 import { readRefundDrawers } from "./drawer-close-reminders.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
@@ -472,5 +475,91 @@ it.each(["both boxes", "old box only", "no switch"])(
     papersGone(now);
     await reopen(second);
     expect((await onAdvance.balance(second)).outstanding).toBe("0.00");
+  },
+);
+
+async function paidAfterTheCopy(payer: "booking" | "guest", used: boolean) {
+  const old = await provisionOldBox(main.db);
+  const now = await takeOverOnCopy(old);
+  const dishes = ["Small plate", "Small plate", "Small plate"];
+  const { advances, ok } = on(old);
+  let billId: string, paidOn: string;
+  if (payer === "booking") {
+    const [drawer] = await inTx(old.venue, readRefundDrawers);
+    const paid = { amount: "10.00", invoice: "ticket", place: drawer!.id } as const;
+    const party = await bookedParty(old, "Set dinner", { dishes, ...paid });
+    ({ billId, advanceSaleId: paidOn } = party);
+    if (used) ok(await take(old, billId, paidOn));
+  } else {
+    billId = await advances.seated(...dishes);
+    paidOn = await advances.advance(billId, "10.00");
+  }
+  if (used) await cash(old, billId, "5.00");
+  expect(await returnedTo(now, old)).not.toContain(false);
+  return { now, paidOn, mealOn: used ? await advances.restId(billId) : undefined };
+}
+
+/** What the day's figures count as taken; every payment in these cases is cash. */
+const takings = (box: AdvanceVenue) =>
+  inTx(box.venue, async (tx) => {
+    const clock = await readVenueClock(tx);
+    const nodeIds = await readHistoryNodes(tx, box.venue.cfg.nodeId);
+    const businessDay = businessDayAt(clock, new Date());
+    return (await computeDailyClose(tx, { ...clock, nodeIds, businessDay })).cash.tenderTotal;
+  });
+
+it.each(["booking", "guest"] as const)(
+  "gives a %s's cash payment back only from the meal's receipt when the old box took both after the copy",
+  async (payer) => {
+    const { now, paidOn, mealOn } = await paidAfterTheCopy(payer, true);
+    const { db, app, cookie } = now.venue;
+    const { advances } = on(now);
+    const written = () =>
+      db.get(sql`select (select count(*) from refunds) as refunds,
+        (select count(*) from drawer_entries) as drawer, (select count(*) from sales) as sales`);
+    const before = written();
+    const code = "advance.taken_off_final_invoice";
+    const usedOn = { code, params: { finalSaleId: mealOn } };
+
+    const form = await advances.viewOf(paidOn);
+    for (const choice of ["dishes", "goodwill"] as const) {
+      expect.soft(form.choices[choice]).toMatchObject({ available: false, reason: usedOn });
+      expect.soft(form.refundDestinations[choice].filter((way) => way.available)).toEqual([]);
+    }
+    const goodwill = { purpose: "goodwill", amount: "10.00" };
+    expect
+      .soft(await advances.previewGiveBack(paidOn, goodwill))
+      .toMatchObject({ status: 409, json: usedOn });
+    const refund = await send(app, cookie, "POST", `/api/transactions/${paidOn}/refunds`, {
+      submissionId: randomUUID(),
+      tenderId: await advances.tenderOf(paidOn),
+      appliedAmount: "10.00",
+      tipAmount: "0.00",
+      reason: "Money given back",
+      override: { personId: now.venue.adminId, pin: "1234" },
+    });
+    expect.soft(refund).toMatchObject({ status: 409, json: usedOn });
+    expect(written()).toEqual(before);
+
+    expect(await takings(now)).toBe("15.00");
+    await advances.giveBack(mealOn!, "15.00");
+    expect(await advances.correctivesAgainst(mealOn!)).toHaveLength(1);
+    expect(await takings(now)).toBe("0.00");
+    expect(await filed(now)).toBe("0.00");
+  },
+);
+
+it.each(["booking", "guest"] as const)(
+  "still gives a %s's cash payment back from its own receipt when the old box used it on no meal",
+  async (payer) => {
+    const { now, paidOn } = await paidAfterTheCopy(payer, false);
+    const { advances } = on(now);
+    expect((await advances.viewOf(paidOn)).ways).toMatchObject([
+      { way: "cash", moneyLeft: "10.00", reason: null },
+    ]);
+    expect(await takings(now)).toBe("10.00");
+    await advances.giveBack(paidOn, "10.00");
+    expect(await takings(now)).toBe("0.00");
+    expect(await filed(now)).toBe("0.00");
   },
 );
