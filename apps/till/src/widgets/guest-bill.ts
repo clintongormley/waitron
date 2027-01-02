@@ -368,14 +368,13 @@ export class TillGuestBill extends LitElement {
   ) {
     if (step === "custom")
       return guestCustomFoot(labels, customDone, () => this.#custom(false), sideways);
-    if (step === "tip") return guestTipBack(labels, "tip", () => (this.expanded = false));
-    if (step === "share") {
-      const none = html`<wt-button variant="secondary" data-guest-done @click=${this.#done}
-        >${labels.noTip}</wt-button
-      >`;
-      if (!this.share!.changes) return none;
+    const none = html`<wt-button variant="secondary" data-guest-done @click=${this.#done}
+      >${labels.noTip}</wt-button
+    >`;
+    if (step === "tip" || step === "share") {
+      if (!this.share?.changes) return none;
       const back = () => this.#restoreTip();
-      const unknown = this.share!.amount === null;
+      const unknown = this.share.amount === null;
       return mainLast(sideways, none, guestTipBack(labels, "tip", back, sideways, unknown));
     }
     if (!this.#tipShown)
@@ -388,10 +387,7 @@ export class TillGuestBill extends LitElement {
       @click=${() => (this.expanded = true)}
       >${labels.leaveTip}</wt-button
     >`;
-    const other = html`<wt-button variant="secondary" data-guest-done @click=${this.#done}
-      >${labels.noTip}</wt-button
-    >`;
-    return mainLast(sideways, main, other);
+    return mainLast(sideways, main, none);
   }
 
   #tips(labels: GuestBillLabels, language: string) {

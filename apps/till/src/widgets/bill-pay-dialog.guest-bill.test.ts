@@ -218,9 +218,9 @@ describe("till-bill-pay-dialog: the guest's bill", () => {
     expect(name()).toBe("How much would you like to pay?");
     await press("[data-guest-custom-back]");
     expect(name()).toBe("Here is your bill");
-    await press("[data-guest-tip-back]");
-    expect(name()).toBe("Here is your bill");
-    await press("[data-guest-leave-tip]");
+    expect(shown(el)!.shadowRoot!.querySelector("[data-guest-done]")!.textContent?.trim()).toBe(
+      "No tip",
+    );
     el.guestBill = null;
     await settle(el);
     el.guestBill = guestBill;

@@ -208,7 +208,7 @@ it("gives every control on the tip's step at least 44 px tall", async () => {
       chip.shadowRoot!.querySelector<HTMLElement>('button[part="trigger"]')!,
       ...["5", "10", "15"].map((percent) => inner(el, `[data-guest-tip="${percent}"]`)),
       inner(el, "[data-guest-custom]"),
-      inner(el, "[data-guest-tip-back]"),
+      inner(el, "[data-guest-done]"),
     ];
     expect(controls).toHaveLength(6);
     for (const control of controls)
