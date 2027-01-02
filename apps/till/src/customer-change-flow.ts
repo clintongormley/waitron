@@ -22,10 +22,10 @@ export interface CustomerChangeFlowDeps {
     TillApi,
     | "changeCustomer"
     | "listApprovers"
-    | "retryTransactionEmail"
-    | "reprintTransaction"
-    | "getTransactionDeliveries"
-    | "printTransactionInvoice"
+    | "retryEmailDelivery"
+    | "reprint"
+    | "getInvoiceDeliveries"
+    | "requestPrintDelivery"
   >;
   lookupAddress: TillApi["addressLookup"];
   /** The number heading the ticket the screen goes back to. */
@@ -210,7 +210,7 @@ export class CustomerChangeFlow {
     if (!onLine()) return;
     let current;
     try {
-      current = (await this.#deps.api().getTransactionDeliveries(document.saleId)).current;
+      current = (await this.#deps.api().getInvoiceDeliveries(document.saleId))?.current;
     } catch {
       current = undefined;
     }
@@ -266,7 +266,8 @@ export class CustomerChangeFlow {
   async #offerWays(receipt: object, document: CustomerChangeDocument): Promise<void> {
     let status;
     try {
-      status = await this.#deps.api().getTransactionDeliveries(document.saleId);
+      status = await this.#deps.api().getInvoiceDeliveries(document.saleId);
+      if (status === null) return;
     } catch {
       return;
     }
@@ -327,9 +328,9 @@ export class CustomerChangeFlow {
       if (deliveryId === null && print !== null && print !== "reprint") {
         sent = await this.#deps
           .api()
-          .printTransactionInvoice(document.saleId, print.printerId, crypto.randomUUID());
+          .requestPrintDelivery(document.saleId, print.printerId, crypto.randomUUID());
       } else if (deliveryId === null) {
-        await this.#deps.api().reprintTransaction(document.saleId);
+        await this.#deps.api().reprint(document.saleId);
         const printing = {
           id: null,
           medium: "receipt",
@@ -340,7 +341,7 @@ export class CustomerChangeFlow {
       } else {
         const attempt = await this.#deps
           .api()
-          .retryTransactionEmail(document.saleId, deliveryId, crypto.randomUUID());
+          .retryEmailDelivery(document.saleId, deliveryId, crypto.randomUUID());
         // The box sends it again to the address that failed.
         const email = attempt.invoiceRecipientEmail ?? failed.invoiceRecipientEmail;
         sent = email === undefined ? attempt : { ...attempt, invoiceRecipientEmail: email };

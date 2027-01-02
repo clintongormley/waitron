@@ -20,6 +20,7 @@ import {
   invoiceSeries,
   printAgents,
   printJobs,
+  receiptReprints,
   printers,
   taxpayer,
   withTransaction,
@@ -611,7 +612,7 @@ describe("GET /api/sales/:id/deliveries", () => {
     const denied = await v.app.request(`/api/sales/${orderId}/deliveries`);
     expect(denied.status).toBe(401);
     for (const id of [randomUUID(), "invalid"]) {
-      expect(await readStatus(v, id)).toEqual(refusal(404, "working_order.not_found"));
+      expect(await readStatus(v, id)).toEqual(refusal(400, "sale.not_found"));
     }
   });
 
@@ -1186,6 +1187,9 @@ describe("a receipt printer as the till's invoice printer", () => {
     expect(copy).toMatchObject({ printerId: counter, kind: "document", receiptCopy: true });
     expect(decodeTicket(copy!.payload)).toContain("DUPLICADO");
     expect(opensDrawer(copy!.payload)).toBe(false);
+    expect(
+      await suite.db.select().from(receiptReprints).where(eq(receiptReprints.saleId, saleId)),
+    ).toEqual([]);
     expect((await deliveryRows(saleId)).map((row) => row.printJobId)).toEqual([copy!.id]);
   });
 
@@ -1686,6 +1690,28 @@ describe("POST /api/sales/:id/deliveries/:deliveryId/to-receipt (paper instead)"
     expect(await deliveryRows(saleId)).toEqual(rows);
     expect(rows[0]).toMatchObject({ id: a4, status: "queued" });
     expect(await jobsOf(saleId)).toEqual([]);
+  });
+
+  it("refuses a switch key from a direct receipt print", async () => {
+    const v = await venue();
+    const { orderId } = await invoice(v);
+    const key = randomUUID();
+    const direct = await printInvoice(v, orderId, key, v.cookie, await invoiceReceiptPrinter());
+    expect(direct.status).toBe(200);
+    expect(await toReceipt(v, orderId, direct.body!.id as string, key)).toEqual(
+      refusal(409, "submission.id_reused"),
+    );
+  });
+
+  it("refuses a switch key used for another delivery", async () => {
+    const v = await venue();
+    const { orderId, a4 } = await queuedA4(v);
+    const key = randomUUID();
+    const first = await toReceipt(v, orderId, a4, key);
+    expect(first.status).toBe(200);
+    expect(await toReceipt(v, orderId, first.body!.id as string, key)).toEqual(
+      refusal(409, "submission.id_reused"),
+    );
   });
 
   it("answers a replayed switch with the same receipt, queueing nothing more", async () => {

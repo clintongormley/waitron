@@ -73,6 +73,7 @@ import { recordReceiptUndelivered } from "./receipt-undelivered.js";
 import { decodeTicket } from "./testing/decode-ticket.js";
 import { mailEnds } from "./testing/mail-ends.js";
 import { seedReissuedReceipt } from "./testing/reissued-receipt.js";
+import { actionsPersonalData } from "./personal-data-actions.js";
 import { alertsOf } from "./testing/undelivered-alerts.js";
 import { RECEIPT_OUT_OF_DATE, saleReceiptLayout } from "./receipt-print.js";
 import * as receiptDocument from "./receipt-document.js";
@@ -91,8 +92,15 @@ beforeEach(async () => {
 });
 const get = (id: string, cookie = venue.cookie) =>
   send(venue.app, cookie, "GET", `/api/transactions/${id}/receipt`);
+it("retires the separate transaction reprint address", async () => {
+  const reply = await venue.app.request(`/api/transactions/${randomUUID()}/reprint`, {
+    method: "POST",
+  });
+  expect(reply.status).toBe(404);
+});
+
 const reprint = (id: string, body: unknown = {}, cookie = venue.cookie) =>
-  send(venue.app, cookie, "POST", `/api/transactions/${id}/reprint`, body);
+  send(venue.app, cookie, "POST", `/api/sales/${id}/reprint`, body);
 async function saleOf(orderId: string) {
   return (
     await inTx(venue, (tx) => tx.select().from(sales).where(eq(sales.workingOrderId, orderId)))
@@ -233,6 +241,31 @@ it("GET needs a session but no print action; POST requires print-receipt", async
     json: { code: "device.forbidden_action", params: { action: "reprint" } },
   });
 });
+it("adds copy history for an individual linked sale but not a whole bill", async () => {
+  const order = await placedIssuedBill(venue, "Small beer");
+  expect((await collect(venue, order, "3.00")).status).toBe(200);
+  const sale = await saleOf(order);
+  const before = await jobs();
+  expect(
+    (await send(venue.app, venue.cookie, "POST", `/api/sales/${order}/reprint`, {})).status,
+  ).toBe(200);
+  const bill = await jobs();
+  expect(bill.prints).toHaveLength(before.prints.length + 1);
+  expect(bill.prints.at(-1)).toMatchObject({ saleId: sale.id, receiptCopy: true });
+  expect(bill.reprints).toEqual(before.reprints);
+
+  expect((await reprint(sale.id)).status).toBe(200);
+  const individual = await jobs();
+  expect(individual.prints).toHaveLength(bill.prints.length + 1);
+  expect(individual.reprints).toEqual([
+    expect.objectContaining({
+      saleId: sale.id,
+      personId: venue.operatorId,
+      printJobId: individual.prints.at(-1)!.id,
+    }),
+  ]);
+});
+
 it("reprints a duplicate document with an audit row and no drawer or fiscal change", async () => {
   const id = await billlessSale(venue),
     before = await snapshot(),
@@ -244,6 +277,20 @@ it("reprints a duplicate document with an audit row and no drawer or fiscal chan
   expect(after.drawers).toEqual(printed.drawers);
   expect(after.prints.at(-1)).toMatchObject({ saleId: id, kind: "document" });
   expect(after.reprints.at(-1)).toMatchObject({ saleId: id, personId: venue.operatorId });
+  const db = store.db;
+  const build = await db.withWriteLock(() =>
+    actionsPersonalData(db)[0]!.part.prepare(db, {
+      personId: venue.operatorId,
+      language: "en",
+      at: new Date(),
+      timeZone: "UTC",
+    }),
+  );
+  const [file] = await build();
+  expect(file?.name).toBe("actions.json");
+  expect(JSON.parse(String(file!.content))).toMatchObject({
+    receiptReprints: [{ sale: "A/1", at: after.reprints.at(-1)!.requestedAt }],
+  });
   expect(await snapshot()).toEqual(before);
 });
 it("shows the saved guests in the preview and on the paper copy", async () => {
@@ -334,12 +381,7 @@ it("offers the device's Invoice printer for an orderless historical full invoice
   );
   const before = await snapshot(),
     printed = await jobs();
-  const answer = await send(
-    venue.app,
-    venue.cookie,
-    "GET",
-    `/api/transactions/${sale.id}/deliveries`,
-  );
+  const answer = await send(venue.app, venue.cookie, "GET", `/api/sales/${sale.id}/deliveries`);
   expect(answer.status, JSON.stringify(answer.json)).toBe(200);
   expect(answer.json).toMatchObject({
     originalCompleted: false,
@@ -362,7 +404,7 @@ it("offers no email for an orderless full invoice, which Find a bill cannot emai
       email: "dining@example.test",
     });
   const app = venue.appWith({ invoiceEmailAvailable: () => Promise.resolve(true) });
-  const answer = await send(app, venue.cookie, "GET", `/api/transactions/${sale.id}/deliveries`);
+  const answer = await send(app, venue.cookie, "GET", `/api/sales/${sale.id}/deliveries`);
   expect(answer.status, JSON.stringify(answer.json)).toBe(200);
   expect(answer.json).toMatchObject({ actions: { email: null, retryOriginal: null } });
 });
@@ -393,7 +435,7 @@ it("refuses to email, or email again, an orderless full invoice that is not a co
       tx.select().from(invoiceDeliveries).where(eq(invoiceDeliveries.saleId, sale.id)),
     );
   const before = await rows();
-  const path = `/api/transactions/${sale.id}/deliveries`;
+  const path = `/api/sales/${sale.id}/deliveries`;
   const refused = { status: 409, json: { code: "invoice_delivery.corrective_only", params: {} } };
   expect(
     await send(app, venue.cookie, "POST", path, {
@@ -421,7 +463,7 @@ it("offers and sends email for a full invoice made from a past receipt", async (
       email: "dining@example.test",
     });
   const app = venue.appWith({ invoiceEmailAvailable: () => Promise.resolve(true) });
-  const path = `/api/transactions/${saleId}/deliveries`;
+  const path = `/api/sales/${saleId}/deliveries`;
   const status = await send(app, venue.cookie, "GET", path);
   expect(status.status, JSON.stringify(status.json)).toBe(200);
   expect((status.json.actions as { email: unknown }).email).not.toBeNull();
@@ -456,7 +498,7 @@ async function emailableCorrective() {
 }
 it("answers a repeated Find a bill email and email retry with their attempts while the mail settings cannot be read", async () => {
   const { sale, mail, app } = await emailableCorrective();
-  const path = `/api/transactions/${sale.id}/deliveries`;
+  const path = `/api/sales/${sale.id}/deliveries`;
   const email = { medium: "email", recipient: "ana@example.com", requestKey: randomUUID() };
   const first = await send(app, venue.cookie, "POST", path, email);
   expect(first.status, JSON.stringify(first.json)).toBe(200);
@@ -488,7 +530,7 @@ it("answers a repeated Find a bill email and email retry with their attempts whi
 });
 it("offers a failed email again, and an email, only to a device that prints receipts or takes payments or orders", async () => {
   const { sale, app } = await emailableCorrective();
-  const path = `/api/transactions/${sale.id}/deliveries`;
+  const path = `/api/sales/${sale.id}/deliveries`;
   const email = { medium: "email", recipient: "ana@example.com", requestKey: randomUUID() };
   const { json } = await send(app, venue.cookie, "POST", path, email);
   await inTx(venue, async (tx) => {
@@ -522,7 +564,7 @@ it.each([
   "answers a %s email's mail-queue cause %s as the current attempt's emailFailure",
   async (status, failureCode, emailFailure) => {
     const { sale, app } = await emailableCorrective();
-    const path = `/api/transactions/${sale.id}/deliveries`;
+    const path = `/api/sales/${sale.id}/deliveries`;
     const email = { medium: "email", recipient: "ana@example.com", requestKey: randomUUID() };
     const queued = await send(app, venue.cookie, "POST", path, email);
     expect(queued.status, JSON.stringify(queued.json)).toBe(200);
@@ -557,7 +599,20 @@ it.each([
     expect(answer.current.emailFailure).toBe(emailFailure);
   },
 );
-it("prints an orderless full invoice on its invoice printer named in upper case", async () => {
+async function lapsePrintClaim(saleId: string) {
+  await inTx(venue, async (tx) => {
+    await tx
+      .update(printJobs)
+      .set({ status: "printing", claimedAt: new Date(Date.now() - 61_000).toISOString() })
+      .where(eq(printJobs.saleId, saleId));
+    await tx
+      .update(invoiceDeliveries)
+      .set({ status: "sending" })
+      .where(eq(invoiceDeliveries.saleId, saleId));
+  });
+}
+
+async function queuedReceiptOriginal() {
   const sale = await projectionInvoice({
     counterpartyTaxId: "B00000000",
     counterpartyLegalName: "Stored recipient",
@@ -568,19 +623,27 @@ it("prints an orderless full invoice on its invoice printer named in upper case"
   await inTx(venue, (tx) =>
     listInvoicePrinter(tx, { profileId, printerId: venue.printerId, isDefault: true }),
   );
-  const answer = await send(
-    venue.app,
-    venue.cookie,
-    "POST",
-    `/api/transactions/${sale.id}/deliveries`,
-    { medium: "print", requestKey: randomUUID(), printerId: venue.printerId.toUpperCase() },
-  );
+  const answer = await send(venue.app, venue.cookie, "POST", `/api/sales/${sale.id}/deliveries`, {
+    medium: "print",
+    requestKey: randomUUID(),
+    printerId: venue.printerId.toUpperCase(),
+  });
   expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+  return sale;
+}
+it("prints an orderless full invoice on its invoice printer named in upper case", async () => {
+  const sale = await queuedReceiptOriginal();
   expect((await jobs()).prints.at(-1)).toMatchObject({
     saleId: sale.id,
     printerId: venue.printerId,
     kind: "document",
   });
+});
+it("ends a lapsed receipt claim when reading a single sale and offers Retry", async () => {
+  const sale = await queuedReceiptOriginal();
+  await lapsePrintClaim(sale.id);
+  const result = await send(venue.app, venue.cookie, "GET", `/api/sales/${sale.id}/receipt`);
+  expect(result.json).toMatchObject({ status: "failed", canRetry: true });
 });
 it("keeps the original Invoice destination through status and retry", async () => {
   const sale = await projectionInvoice({
@@ -595,17 +658,11 @@ it("keeps the original Invoice destination through status and retry", async () =
   );
   const before = await snapshot(),
     printed = await jobs();
-  const answer = await send(
-    venue.app,
-    venue.cookie,
-    "POST",
-    `/api/transactions/${sale.id}/deliveries`,
-    {
-      medium: "print",
-      requestKey: randomUUID(),
-      printerId: venue.printerId,
-    },
-  );
+  const answer = await send(venue.app, venue.cookie, "POST", `/api/sales/${sale.id}/deliveries`, {
+    medium: "print",
+    requestKey: randomUUID(),
+    printerId: venue.printerId,
+  });
   expect(answer.status, JSON.stringify(answer.json)).toBe(200);
   expect(answer.json).toMatchObject({
     medium: "receipt",
@@ -640,12 +697,7 @@ it("keeps the original Invoice destination through status and retry", async () =
       })
       .where(eq(invoiceDeliveries.printJobId, original.id)),
   );
-  const status = await send(
-    venue.app,
-    venue.cookie,
-    "GET",
-    `/api/transactions/${sale.id}/receipt-print`,
-  );
+  const status = await send(venue.app, venue.cookie, "GET", `/api/sales/${sale.id}/receipt`);
   expect(status.status, JSON.stringify(status.json)).toBe(200);
   expect(status.json).toMatchObject({
     status: "failed",
@@ -660,22 +712,11 @@ it("keeps the original Invoice destination through status and retry", async () =
       .set({ printerLists: sql`json_remove(${deviceProfiles.printerLists}, '$.invoice')` })
       .where(eq(deviceProfiles.id, profileId)),
   );
-  const withdrawn = await send(
-    venue.app,
-    venue.cookie,
-    "GET",
-    `/api/transactions/${sale.id}/receipt-print`,
-  );
+  const withdrawn = await send(venue.app, venue.cookie, "GET", `/api/sales/${sale.id}/receipt`);
   expect(withdrawn.json).toMatchObject({ printerWithdrawn: true, printerId: venue.printerId });
   const priorJobs = await jobs();
   expect(
-    await send(
-      venue.app,
-      venue.cookie,
-      "POST",
-      `/api/transactions/${sale.id}/receipt-print/retry`,
-      {},
-    ),
+    await send(venue.app, venue.cookie, "POST", `/api/sales/${sale.id}/receipt/retry`, {}),
   ).toMatchObject({ status: 409, json: { code: "invoice_delivery.printer_invalid" } });
   expect(await jobs()).toEqual(priorJobs);
   await inTx(venue, (tx) =>
@@ -685,7 +726,7 @@ it("keeps the original Invoice destination through status and retry", async () =
     venue.app,
     venue.cookie,
     "POST",
-    `/api/transactions/${sale.id}/receipt-print/retry`,
+    `/api/sales/${sale.id}/receipt/retry`,
     {},
   );
   expect(retry.status, JSON.stringify(retry.json)).toBe(200);
@@ -703,17 +744,14 @@ it("keeps the original Invoice destination through status and retry", async () =
       .set({ status: "sent" })
       .where(eq(invoiceDeliveries.printJobId, resent.id));
   });
-  const copy = await send(
-    venue.app,
-    venue.cookie,
-    "POST",
-    `/api/transactions/${sale.id}/deliveries`,
-    {
-      medium: "print",
-      requestKey: randomUUID(),
-      printerId: venue.printerId,
-    },
+  expect(await send(venue.app, venue.cookie, "GET", `/api/sales/${sale.id}/receipt`)).toMatchObject(
+    { status: 200, json: { status: "done", jobId: resent.id } },
   );
+  const copy = await send(venue.app, venue.cookie, "POST", `/api/sales/${sale.id}/deliveries`, {
+    medium: "print",
+    requestKey: randomUUID(),
+    printerId: venue.printerId,
+  });
   expect(copy.status, JSON.stringify(copy.json)).toBe(200);
   expect(copy.json).toMatchObject({ designation: "duplicate", medium: "receipt" });
   const copyJobs = await jobs();
@@ -728,7 +766,7 @@ it("keeps the original Invoice destination through status and retry", async () =
   expect((await jobs()).drawers).toEqual([]);
   expect(await snapshot()).toEqual(before);
 });
-it("sends an orderless A4 original to its receipt destination instead", async () => {
+async function queuedOfficeOriginal() {
   const sale = await projectionInvoice({
     counterpartyTaxId: "B00000000",
     counterpartyLegalName: "Stored recipient",
@@ -751,20 +789,38 @@ it("sends an orderless A4 original to its receipt destination instead", async ()
     return printerId;
   });
   const before = await snapshot();
-  const original = await send(
-    venue.app,
-    venue.cookie,
-    "POST",
-    `/api/transactions/${sale.id}/deliveries`,
-    { medium: "print", requestKey: randomUUID(), printerId: officeId },
-  );
+  const original = await send(venue.app, venue.cookie, "POST", `/api/sales/${sale.id}/deliveries`, {
+    medium: "print",
+    requestKey: randomUUID(),
+    printerId: officeId,
+  });
   expect(original.status, JSON.stringify(original.json)).toBe(200);
   expect(original.json).toMatchObject({ medium: "a4", designation: "original" });
+  return { sale, original, officeId, profileId, before };
+}
+it("refuses the withdrawn office printer for a single sale after a lapsed claim", async () => {
+  const { sale, officeId, profileId } = await queuedOfficeOriginal();
+  await inTx(venue, async (tx) => {
+    await tx
+      .update(deviceProfiles)
+      .set({ printerLists: sql`json_remove(${deviceProfiles.printerLists}, '$.invoice')` })
+      .where(eq(deviceProfiles.id, profileId));
+  });
+  await lapsePrintClaim(sale.id);
+  const reply = await send(venue.app, venue.cookie, "POST", `/api/sales/${sale.id}/deliveries`, {
+    medium: "print",
+    printerId: officeId,
+    requestKey: randomUUID(),
+  });
+  expect(reply).toMatchObject({ status: 409, json: { code: "invoice_delivery.printer_invalid" } });
+});
+it("sends an orderless A4 original to its receipt destination instead", async () => {
+  const { sale, original, before } = await queuedOfficeOriginal();
   const switched = await send(
     venue.app,
     venue.cookie,
     "POST",
-    `/api/transactions/${sale.id}/deliveries/${(original.json as { id: string }).id}/to-receipt`,
+    `/api/sales/${sale.id}/deliveries/${(original.json as { id: string }).id}/to-receipt`,
     { requestKey: randomUUID() },
   );
   expect(switched.status, JSON.stringify(switched.json)).toBe(200);
@@ -788,8 +844,8 @@ it("the new delivery paths refuse order-linked sales and simplified invoices wit
     ["POST", "deliveries", true],
     ["POST", `deliveries/${randomUUID()}/to-receipt`],
     ["POST", `deliveries/${randomUUID()}/retry`],
-    ["GET", "receipt-print"],
-    ["POST", "receipt-print/retry"],
+    ["GET", "receipt"],
+    ["POST", "receipt/retry"],
   ] as const) {
     const body =
       method === "GET"
@@ -801,7 +857,7 @@ it("the new delivery paths refuse order-linked sales and simplified invoices wit
       venue.app,
       venue.cookie,
       method,
-      `/api/transactions/${linked.id}/${suffix}`,
+      `/api/sales/${linked.id}/${suffix}`,
       body,
     );
     expect(denied.json, suffix).toMatchObject({ code: "sale.not_found" });
@@ -809,7 +865,7 @@ it("the new delivery paths refuse order-linked sales and simplified invoices wit
       venue.app,
       venue.cookie,
       method,
-      `/api/transactions/${simplified}/${suffix}`,
+      `/api/sales/${simplified}/${suffix}`,
       body,
     );
     expect(wrongDocument.json, suffix).toMatchObject({
@@ -828,7 +884,7 @@ it("refuses to email a receipt listed as not delivered that belongs to no bill, 
     );
   const before = await rows();
   expect(before).toMatchObject([{ medium: "receipt", status: "failed" }]);
-  const path = `/api/transactions/${id}/deliveries`;
+  const path = `/api/sales/${id}/deliveries`;
   const refused = { status: 409, json: { code: "invoice_delivery.full_invoice_required" } };
   expect(await send(venue.app, venue.cookie, "GET", path)).toMatchObject(refused);
   expect(
@@ -853,10 +909,10 @@ it("orderless writes require device proof while reads need no print capability",
     "deliveries",
     `deliveries/${randomUUID()}/to-receipt`,
     `deliveries/${randomUUID()}/retry`,
-    "receipt-print/retry",
+    "receipt/retry",
   ]) {
     expect(
-      await send(venue.app, noProof, "POST", `/api/transactions/${id}/${suffix}`, {}),
+      await send(venue.app, noProof, "POST", `/api/sales/${id}/${suffix}`, {}),
       suffix,
     ).toMatchObject({ status: 401, json: { code: "device.unauthorized" } });
   }
@@ -864,12 +920,10 @@ it("orderless writes require device proof while reads need no print capability",
   await inTx(venue, (tx) =>
     tx.update(deviceProfiles).set({ capabilities: [] }).where(eq(deviceProfiles.id, profileId)),
   );
-  expect(
-    (await send(venue.app, venue.cookie, "GET", `/api/transactions/${id}/deliveries`)).status,
-  ).toBe(200);
-  expect(
-    (await send(venue.app, venue.cookie, "GET", `/api/transactions/${id}/receipt-print`)).status,
-  ).toBe(200);
+  expect((await send(venue.app, venue.cookie, "GET", `/api/sales/${id}/deliveries`)).status).toBe(
+    200,
+  );
+  expect((await send(venue.app, venue.cookie, "GET", `/api/sales/${id}/receipt`)).status).toBe(200);
   expect(await jobs()).toEqual(before);
 });
 async function serveZones(allowedZoneIds: string[]) {
@@ -928,14 +982,14 @@ it("orderless delivery checks its corrected invoice's zone before any status or 
     ["POST", "deliveries", true],
     ["POST", `deliveries/${randomUUID()}/to-receipt`],
     ["POST", `deliveries/${randomUUID()}/retry`],
-    ["GET", "receipt-print"],
-    ["POST", "receipt-print/retry"],
+    ["GET", "receipt"],
+    ["POST", "receipt/retry"],
   ] as const) {
     const answer = await send(
       venue.app,
       venue.cookie,
       method,
-      `/api/transactions/${own.id}/${suffix}`,
+      `/api/sales/${own.id}/${suffix}`,
       method === "GET"
         ? undefined
         : email === true
@@ -950,7 +1004,7 @@ it("orderless delivery checks its corrected invoice's zone before any status or 
   expect(await jobs()).toEqual(before);
   await serveZones([venue.zoneId, venue.counterZone]);
   expect(
-    await send(venue.app, venue.cookie, "GET", `/api/transactions/${own.id}/deliveries`),
+    await send(venue.app, venue.cookie, "GET", `/api/sales/${own.id}/deliveries`),
   ).toMatchObject({ status: 200 });
   expect(await jobs()).toEqual(before);
 });
@@ -1579,7 +1633,7 @@ it.each([
         })
         .where(eq(invoiceDeliveries.printJobId, original.id));
     });
-    const path = `/api/transactions/${corrective.id}/receipt-print`;
+    const path = `/api/sales/${corrective.id}/receipt`;
     const status = await send(venue.app, venue.cookie, "GET", path);
     expect(status.json).toMatchObject({ status: "failed", jobId: original.id, canRetry: true });
     expect(status.json.printerWithdrawn === true).toBe(withdrawn);
@@ -1798,7 +1852,7 @@ async function refundCorrection(how: Listing | null = "listed") {
   else if (how === "print gave up") await originalPrint(id, "gave up");
   return id;
 }
-const deliveriesPath = (id: string) => `/api/transactions/${id}/deliveries`;
+const deliveriesPath = (id: string) => `/api/sales/${id}/deliveries`;
 const emailTo = (requestKey: string = randomUUID()) => ({
   medium: "email",
   recipient: "ana@example.com",
@@ -1999,7 +2053,7 @@ it("marks a correction with a recorded delivery or a print that gave up as track
 it("after Retry of a print that gave up, its delivery status can still be read", async () => {
   const app = await emailingApp();
   const id = await refundCorrection("print gave up");
-  const path = `/api/transactions/${id}/receipt-print`;
+  const path = `/api/sales/${id}/receipt`;
   const read = async () => ({
     print: await send(app, venue.cookie, "GET", path),
     deliveries: await send(app, venue.cookie, "GET", deliveriesPath(id)),
@@ -2047,7 +2101,7 @@ it.each([
 async function retryAfterEmail(id: string, outcome: "failed" | "sent" | "unknown") {
   const jobId = await originalPrint(id, "gave up");
   await automaticEmail(id, outcome);
-  const path = `/api/transactions/${id}/receipt-print`;
+  const path = `/api/sales/${id}/receipt`;
   const print = await send(venue.app, venue.cookie, "GET", path);
   const deliveries = await send(venue.app, venue.cookie, "GET", deliveriesPath(id));
   const retry = await send(venue.app, venue.cookie, "POST", `${path}/retry`, {});
@@ -2149,17 +2203,11 @@ it("refuses to resend a full invoice's out-of-date original once an earlier emai
     await abandonInvoiceEmail(tx, delivery.id, now);
     return delivery;
   });
-  const printed = await send(
-    venue.app,
-    venue.cookie,
-    "POST",
-    `/api/transactions/${sale.id}/deliveries`,
-    {
-      medium: "print",
-      requestKey: randomUUID(),
-      printerId: venue.printerId,
-    },
-  );
+  const printed = await send(venue.app, venue.cookie, "POST", `/api/sales/${sale.id}/deliveries`, {
+    medium: "print",
+    requestKey: randomUUID(),
+    printerId: venue.printerId,
+  });
   expect(printed.status, JSON.stringify(printed.json)).toBe(200);
   const job = (await jobs()).prints.at(-1)!;
   await inTx(venue, async (tx) => {
@@ -2228,13 +2276,11 @@ async function waitingReceiptOriginal(emailUnknown: boolean) {
     await abandonInvoiceEmail(tx, email.id, new Date());
     return { agent: agent!, email };
   });
-  const printed = await send(
-    venue.app,
-    venue.cookie,
-    "POST",
-    `/api/transactions/${sale.id}/deliveries`,
-    { medium: "print", requestKey: randomUUID(), printerId: venue.printerId },
-  );
+  const printed = await send(venue.app, venue.cookie, "POST", `/api/sales/${sale.id}/deliveries`, {
+    medium: "print",
+    requestKey: randomUUID(),
+    printerId: venue.printerId,
+  });
   expect(printed.status, JSON.stringify(printed.json)).toBe(200);
   const job = (await jobs()).prints.find(
     (row) => row.saleId === sale.id && row.kind === "document",
@@ -2280,7 +2326,7 @@ it("prints no second original when an earlier email arrives after a resend and b
     venue.app,
     venue.cookie,
     "POST",
-    `/api/transactions/${waiting.sale.id}/receipt-print/retry`,
+    `/api/sales/${waiting.sale.id}/receipt/retry`,
     {},
   );
   expect(resent, JSON.stringify(resent.json)).toMatchObject({
@@ -2303,7 +2349,7 @@ it("a resend of a receipt original given up as out of date carries its waiting d
     venue.app,
     venue.cookie,
     "POST",
-    `/api/transactions/${waiting.sale.id}/receipt-print/retry`,
+    `/api/sales/${waiting.sale.id}/receipt/retry`,
     {},
   );
   expect(resent.status, JSON.stringify(resent.json)).toBe(200);
@@ -2502,7 +2548,7 @@ describe("a receipt whose original is stuck at a printer", () => {
     const state = await read(deliveriesPath(saleId));
     expect(state).toMatchObject({ status: 200, json: { current: { status: "queued" } } });
     expect(state.json).not.toHaveProperty("undelivered");
-    expect(await read(`/api/transactions/${saleId}/receipt-print`)).toMatchObject({
+    expect(await read(`/api/sales/${saleId}/receipt`)).toMatchObject({
       status: 200,
       json: { status: "queued" },
     });
@@ -2511,7 +2557,7 @@ describe("a receipt whose original is stuck at a printer", () => {
   it("does not retry a guest's own receipt that gave up once a full invoice has replaced it", async () => {
     const { saleId, jobId } = await stuck();
     await setJob(jobId, { status: "failed", attempts: MAX_DELIVERY_ATTEMPTS });
-    const path = `/api/transactions/${saleId}/receipt-print`;
+    const path = `/api/sales/${saleId}/receipt`;
     const credit = await projectionInvoice({ creditsSaleId: saleId, total: -1200 });
     const invoice = await projectionInvoice({
       counterpartyTaxId: "B00000000",
@@ -2592,7 +2638,7 @@ describe("a receipt whose original is stuck at a printer", () => {
   const aMinutePasses = () =>
     inTx(venue, (tx) => tx.update(printJobs).set({ createdAt: minutesAgo(2) }));
   const retryOriginal = async (saleId: string) => {
-    const path = `/api/transactions/${saleId}/receipt-print/retry`;
+    const path = `/api/sales/${saleId}/receipt/retry`;
     expect((await send(venue.app, venue.cookie, "POST", path, {})).status).toBe(200);
   };
   const AGAIN = [
@@ -2687,6 +2733,10 @@ describe("a receipt whose original is stuck at a printer", () => {
     expect(await email()).toMatchObject(NOT_EMAILED);
     await setJob((await jobs()).prints.at(-1)!.id, { createdAt: minutesAgo(2) });
     expect((await email()).json).toMatchObject({ designation: "original", status: "queued" });
+    expect((await get(saleId)).json).toMatchObject({ deliveryTracked: true });
+    expect(await readState(saleId)).toMatchObject({
+      current: { medium: "email", status: "queued" },
+    });
     expect(await papersOf(saleId)).toEqual([MOVED[0], "bar failed original"]);
   });
 

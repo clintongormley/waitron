@@ -901,13 +901,7 @@ describe("a previous way on a receipt printer suggests that printer while this t
         })
         .where(eq(invoiceDeliveries.printJobId, job!.id));
       await receiptOffTheList();
-      const retried = await send(
-        mailApp,
-        secondTill,
-        "POST",
-        `/api/transactions/${r1}/receipt-print/retry`,
-        {},
-      );
+      const retried = await send(mailApp, secondTill, "POST", `/api/sales/${r1}/receipt/retry`, {});
       expect(retried).toMatchObject({
         status: 409,
         json: { code: "invoice_delivery.printer_invalid" },
@@ -1047,7 +1041,7 @@ describe("a give-back sends the corrective full invoice the way staff chose", ()
       })
       .where(eq(invoiceDeliveries.printJobId, job!.id));
     const findABill = (method: string, path: string, body?: unknown) =>
-      send(mailApp, adminCookie, method, `/api/transactions/${r1}${path}`, body);
+      send(mailApp, adminCookie, method, `/api/sales/${r1}${path}`, body);
 
     // This till's invoice printer is the A4 one, so Find a bill prints no full invoice on the
     // receipt printer, the corrective's retry included, and offers the A4 printer instead.
@@ -1058,7 +1052,7 @@ describe("a give-back sends the corrective full invoice the way staff chose", ()
         printerId: receipt,
       }),
     ).toMatchObject({ status: 409, json: { code: "invoice_delivery.printer_invalid" } });
-    expect((await findABill("GET", "/receipt-print")).json).toMatchObject({
+    expect((await findABill("GET", "/receipt")).json).toMatchObject({
       status: "failed",
       jobId: job!.id,
       canRetry: true,
@@ -1067,7 +1061,7 @@ describe("a give-back sends the corrective full invoice the way staff chose", ()
     expect((await findABill("GET", "/deliveries")).json).toMatchObject({
       actions: { retryOriginal: null, print: { printers: [{ id: officeId }] } },
     });
-    expect(await findABill("POST", "/receipt-print/retry", {})).toMatchObject({
+    expect(await findABill("POST", "/receipt/retry", {})).toMatchObject({
       status: 409,
       json: { code: "invoice_delivery.printer_invalid" },
     });
@@ -1078,8 +1072,8 @@ describe("a give-back sends the corrective full invoice the way staff chose", ()
       .update(devices)
       .set({ invoicePrinterId: receipt })
       .where(eq(devices.id, venue.deviceId));
-    expect((await findABill("GET", "/receipt-print")).json).not.toHaveProperty("printerWithdrawn");
-    const retried = await findABill("POST", "/receipt-print/retry", {});
+    expect((await findABill("GET", "/receipt")).json).not.toHaveProperty("printerWithdrawn");
+    const retried = await findABill("POST", "/receipt/retry", {});
     expect(retried.status, JSON.stringify(retried.json)).toBe(200);
     expect(await jobsOf(r1)).toEqual([
       { printerId: receipt, kind: "document" },
@@ -1746,15 +1740,15 @@ describe("Find a bill retries a failed print of a corrective that went the way t
       })
       .where(eq(invoiceDeliveries.printJobId, job!.id));
     const findABill = (method: string, path: string, body?: unknown) =>
-      send(mailApp, viewer, method, `/api/transactions/${r1}${path}`, body);
+      send(mailApp, viewer, method, `/api/sales/${r1}${path}`, body);
 
-    const status = (await findABill("GET", "/receipt-print")).json;
+    const status = (await findABill("GET", "/receipt")).json;
     expect(status).toMatchObject({ status: "failed", jobId: job!.id, canRetry: true });
     expect(status).not.toHaveProperty("printerWithdrawn");
     expect((await findABill("GET", "/deliveries")).json).toMatchObject({
       actions: { retryOriginal: { medium: "receipt" } },
     });
-    const retried = await findABill("POST", "/receipt-print/retry", {});
+    const retried = await findABill("POST", "/receipt/retry", {});
     expect(retried.status, JSON.stringify(retried.json)).toBe(200);
     expect(await jobsOf(r1)).toEqual([
       { printerId: pressed, kind: "document" },
@@ -2380,7 +2374,7 @@ describe("a way chosen at the press that is gone when a reader's refund is filed
       app,
       adminCookie,
       "POST",
-      `/api/transactions/${r1}/deliveries/${attempt!.id}/retry`,
+      `/api/sales/${r1}/deliveries/${attempt!.id}/retry`,
       { requestKey: randomUUID() },
     );
     expect(retried.status, JSON.stringify(retried.json)).toBe(200);
@@ -2496,7 +2490,7 @@ describe("a filed corrective full invoice that sends nothing raises the undelive
     expect(again.status, JSON.stringify(again.json)).toBe(200);
     expect(await deliveriesOf(r1)).toHaveLength(1);
     await mayPrintAgain();
-    const printed = await send(mailApp, adminCookie, "POST", `/api/transactions/${r1}/reprint`, {});
+    const printed = await send(mailApp, adminCookie, "POST", `/api/sales/${r1}/reprint`, {});
     expect(printed.status, JSON.stringify(printed.json)).toBe(200);
     expect(await jobsOf(r1)).toEqual([{ printerId: receiptPrinterId(), kind: "document" }]);
   });
@@ -2766,7 +2760,7 @@ async function mailUntilEnded(deliveryId: string, outcome: "sent" | "failed") {
 
 describe("Find a bill emails a corrective full invoice and emails it again", () => {
   const findABill = (r1: string, path: string, body?: unknown, app: Hono = mailApp) =>
-    send(app, adminCookie, "POST", `/api/transactions/${r1}${path}`, body);
+    send(app, adminCookie, "POST", `/api/sales/${r1}${path}`, body);
 
   async function printedR1() {
     const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
@@ -2792,7 +2786,7 @@ describe("Find a bill emails a corrective full invoice and emails it again", () 
   }
 
   const statusOf = async (r1: string, app: Hono) => {
-    const read = await send(app, adminCookie, "GET", `/api/transactions/${r1}/deliveries`);
+    const read = await send(app, adminCookie, "GET", `/api/sales/${r1}/deliveries`);
     expect(read.status, JSON.stringify(read.json)).toBe(200);
     return read.json as {
       actions: { email: unknown; retryOriginal: { medium: string } | null };
@@ -2817,7 +2811,7 @@ describe("Find a bill emails a corrective full invoice and emails it again", () 
       ),
     );
     const read = async (cookie: string) => {
-      const answer = await send(mailApp, cookie, "GET", `/api/transactions/${r1}/deliveries`);
+      const answer = await send(mailApp, cookie, "GET", `/api/sales/${r1}/deliveries`);
       expect(answer.status, JSON.stringify(answer.json)).toBe(200);
       return answer.json as { current: { invoiceRecipientEmail?: string }; history: unknown[] };
     };
@@ -2990,7 +2984,7 @@ describe("Find a bill emails a corrective full invoice and emails it again", () 
       });
       await settleInvoiceEmail(tx, email!, 1, { status: "sent" }, new Date());
     });
-    const history = await send(mailApp, adminCookie, "GET", `/api/transactions/${r1}/deliveries`);
+    const history = await send(mailApp, adminCookie, "GET", `/api/sales/${r1}/deliveries`);
     expect((history.json as { history: unknown[] }).history).toEqual([
       expect.objectContaining({ medium: "a4", designation: "original", status: "failed" }),
       expect.objectContaining({ medium: "email", designation: "original", status: "sent" }),
@@ -3125,7 +3119,7 @@ describe("Find a bill prints a corrective full invoice waiting for the office pr
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     const r1 = await filedR1(answer);
     const deliveryId = await onlyDeliveryOf(r1);
-    const read = await send(mailApp, adminCookie, "GET", `/api/transactions/${r1}/deliveries`);
+    const read = await send(mailApp, adminCookie, "GET", `/api/sales/${r1}/deliveries`);
     expect(read.status, JSON.stringify(read.json)).toBe(200);
     expect((read.json as { actions: { receiptInstead: unknown } }).actions.receiptInstead).toEqual({
       deliveryId,
@@ -3134,7 +3128,7 @@ describe("Find a bill prints a corrective full invoice waiting for the office pr
       mailApp,
       adminCookie,
       "POST",
-      `/api/transactions/${r1}/deliveries/${deliveryId}/to-receipt`,
+      `/api/sales/${r1}/deliveries/${deliveryId}/to-receipt`,
       { requestKey: randomUUID() },
     );
     expect(switched.status, JSON.stringify(switched.json)).toBe(200);

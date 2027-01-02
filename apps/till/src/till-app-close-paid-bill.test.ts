@@ -479,13 +479,13 @@ describe("a reopened bill with nothing owed", () => {
   });
 
   it("opens the window that prints the correction no printer took, by its sale", async () => {
-    const reprintTransaction = vi.fn().mockResolvedValue(undefined);
+    const reprint = vi.fn().mockResolvedValue(undefined);
     const { el, api, box } = await openPaid({
       bill: { reopened: true },
       equipment: noPrinter,
       api: {
         ...due,
-        reprintTransaction,
+        reprint,
         setDeviceEquipment: vi.fn().mockResolvedValue(receiptPrinterEquipment()),
         getReceiptPrintStatus: vi.fn().mockResolvedValue({ status: "done" }),
         getReceiptEmailDeliveries: vi.fn().mockResolvedValue(NOT_DELIVERED),
@@ -505,9 +505,7 @@ describe("a reopened bill with nothing owed", () => {
     const print = () => shown.querySelector<HTMLElement>("[data-print-undelivered]");
     await expect.poll(() => text(print())).toBe(`Print on ${BAR_PRINTER.name}`);
     print()!.click();
-    await expect
-      .poll(() => reprintTransaction.mock.calls)
-      .toEqual([["sale-2", undefined, BAR_PRINTER.id]]);
+    await expect.poll(() => reprint.mock.calls).toEqual([["sale-2", undefined, BAR_PRINTER.id]]);
     expect(api.printReceipt).not.toHaveBeenCalled();
   });
 });
@@ -1112,12 +1110,12 @@ describe("Close on a reopened bill with money left to pay or give back", () => {
   });
 
   it("opens Customer document where no printer is assigned, saying Bill issued", async () => {
-    const reprintTransaction = vi.fn().mockResolvedValue(undefined);
+    const reprint = vi.fn().mockResolvedValue(undefined);
     const { el } = await openOwing(
       {
         equipment: noPrinter,
         api: {
-          reprintTransaction,
+          reprint,
           getReceiptPrintStatus: vi.fn().mockResolvedValue({ status: "done" }),
           getReceiptEmailDeliveries: vi.fn().mockResolvedValue(NOT_DELIVERED),
         },
@@ -1141,7 +1139,7 @@ describe("Close on a reopened bill with money left to pay or give back", () => {
   });
 
   it("opens Customer document where no printer is assigned and nothing was filed, to print a copy", async () => {
-    const [reprint, reprintTransaction] = [vi.fn().mockResolvedValue(undefined), vi.fn()];
+    const reprint = vi.fn().mockResolvedValue(undefined);
     const setDeviceEquipment = vi.fn().mockResolvedValue(receiptPrinterEquipment());
     const alreadyPrinted: InvoiceDeliveryStatus = { ...NOT_DELIVERED, originalCompleted: true };
     const { el, api } = await openOwing(
@@ -1149,7 +1147,6 @@ describe("Close on a reopened bill with money left to pay or give back", () => {
         equipment: noPrinter,
         api: {
           reprint,
-          reprintTransaction,
           setDeviceEquipment,
           getReceiptPrintStatus: vi.fn().mockResolvedValue({ status: "done" }),
           getReceiptEmailDeliveries: vi.fn().mockResolvedValue(alreadyPrinted),
@@ -1174,7 +1171,7 @@ describe("Close on a reopened bill with money left to pay or give back", () => {
     await expect.poll(() => text(print())).toBe(`Print on ${BAR_PRINTER.name}`);
     print()!.click();
     await expect.poll(() => reprint.mock.calls).toEqual([["wo-4"]]);
-    expect(reprintTransaction).not.toHaveBeenCalled();
+    expect(reprint).toHaveBeenCalledExactlyOnceWith("wo-4");
     expect(api.printReceipt).not.toHaveBeenCalled();
   });
 

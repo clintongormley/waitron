@@ -136,7 +136,7 @@ describe("Every way to give back on a receipt files what the rule picks", () => 
       venue.app,
       adminCookie,
       "POST",
-      `/api/transactions/${corrective!.id}/reprint`,
+      `/api/sales/${corrective!.id}/reprint`,
       {},
     );
     expect(reprinted.status, JSON.stringify(reprinted.json)).toBe(200);

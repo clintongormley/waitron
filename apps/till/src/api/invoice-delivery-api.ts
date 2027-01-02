@@ -98,7 +98,7 @@ export interface InvoiceDeliveryAttempt {
   lateSuccess: boolean;
   /** On a failed email whose cause the box knows (`EmailFailure`,
    * `apps/server/src/unsent-email-cause.ts`): in Change customer's answer, and on the current
-   * attempt of `getTransactionDeliveries`. */
+   * attempt of `getInvoiceDeliveries`. */
   emailFailure?: string;
 }
 /** A printer the status offers to print the full invoice on (`OfferedPrinter`, `apps/server/src/invoice-delivery-status.ts`). */
@@ -136,20 +136,12 @@ export class InvoiceDeliveryApi extends CustomerChangeApi {
     super(request);
     this.#request = request;
   }
-  /**
-   * Reprint a FILED sale's customer receipt → `POST /api/sales/:id/reprint`, by the till's own
-   * working-order id. Paper only: it files NOTHING and ignores automatic receipt selection. An
-   * id naming no filed sale is a 200 no-op; a till with no active receipt printer is refused with
-   * `receipt.no_printer` (409). The paper's fixed words
-   * and formatting are in `language`, one of `TillInfo.receiptLanguages` or the sale's own,
-   * or without one in the language the sale was filed in.
-   */
-  async reprint(workingOrderId: string, language?: string): Promise<void> {
-    await this.#request<void>(
-      `/api/sales/${workingOrderId}/reprint`,
-      "POST",
-      language === undefined ? {} : { language },
-    );
+  /** A bill ignores printerId and uses this till's printer. A single sale can use another offered printer for this copy. */
+  async reprint(id: string, language?: string, printerId?: string): Promise<void> {
+    await this.#request(`${salePath(id)}/reprint`, "POST", {
+      ...(language === undefined ? {} : { language }),
+      ...(printerId === undefined ? {} : { printerId }),
+    });
   }
   getFiledTicket(
     workingOrderId: string,
@@ -163,77 +155,72 @@ export class InvoiceDeliveryApi extends CustomerChangeApi {
       signal,
     );
   }
-  getReceiptPrintStatus(workingOrderId: string): Promise<OriginalReceiptPrint> {
-    return this.#request<OriginalReceiptPrint>(`/api/sales/${workingOrderId}/receipt`, "GET");
+  getReceiptPrintStatus(id: string): Promise<OriginalReceiptPrint> {
+    return this.#request<OriginalReceiptPrint>(`${salePath(id)}/receipt`, "GET");
   }
-  retryReceipt(workingOrderId: string): Promise<{ jobId: string }> {
-    return this.#request<{ jobId: string }>(
-      `/api/sales/${workingOrderId}/receipt/retry`,
-      "POST",
-      {},
-    );
+  retryReceipt(id: string): Promise<{ jobId: string }> {
+    return this.#request<{ jobId: string }>(`${salePath(id)}/receipt/retry`, "POST", {});
   }
-  /** Null for a simplified invoice. */
   getInvoiceDeliveries(
-    workingOrderId: string,
+    id: string,
     options: ReadOptions = {},
   ): Promise<InvoiceDeliveryStatus | null> {
     return this.#request<InvoiceDeliveryStatus | null>(
-      `/api/sales/${workingOrderId}/deliveries`,
+      `${salePath(id)}/deliveries`,
       "GET",
       undefined,
       options.signal,
     );
   }
-  getReceiptEmailDeliveries(workingOrderId: string): Promise<InvoiceDeliveryStatus | null> {
+  getReceiptEmailDeliveries(id: string): Promise<InvoiceDeliveryStatus | null> {
     return this.#request<InvoiceDeliveryStatus | null>(
-      `/api/sales/${workingOrderId}/deliveries?medium=email`,
+      `${salePath(id)}/deliveries?medium=email`,
       "GET",
     );
   }
   /** Prints the full invoice on `printerId`, which must be the device's invoice printer. */
   requestPrintDelivery(
-    workingOrderId: string,
+    id: string,
     printerId: string,
     requestKey: string,
   ): Promise<InvoiceDeliveryAttempt> {
-    return this.#request<InvoiceDeliveryAttempt>(
-      `/api/sales/${workingOrderId}/deliveries`,
-      "POST",
-      { medium: "print", printerId, requestKey },
-    );
+    return this.#request<InvoiceDeliveryAttempt>(`${salePath(id)}/deliveries`, "POST", {
+      medium: "print",
+      printerId,
+      requestKey,
+    });
   }
   requestEmailDelivery(
-    workingOrderId: string,
+    id: string,
     recipient: string,
     requestKey: string,
   ): Promise<InvoiceDeliveryAttempt> {
-    return this.#request<InvoiceDeliveryAttempt>(
-      `/api/sales/${workingOrderId}/deliveries`,
-      "POST",
-      { medium: "email", recipient, requestKey },
-    );
+    return this.#request<InvoiceDeliveryAttempt>(`${salePath(id)}/deliveries`, "POST", {
+      medium: "email",
+      recipient,
+      requestKey,
+    });
   }
   /** Sends an ended email original again, to the address it was sent to. */
   retryEmailDelivery(
-    workingOrderId: string,
+    id: string,
     deliveryId: string,
     requestKey: string,
   ): Promise<InvoiceDeliveryAttempt> {
     return this.#request<InvoiceDeliveryAttempt>(
-      `/api/sales/${workingOrderId}/deliveries/${deliveryId}/retry`,
+      `${salePath(id)}/deliveries/${encodeURIComponent(deliveryId)}/retry`,
       "POST",
       { requestKey },
     );
   }
   /** A waiting A4 or email original goes to the receipt printer instead. */
   switchA4ToReceipt(
-    workingOrderId: string,
+    id: string,
     deliveryId: string,
     requestKey: string,
   ): Promise<InvoiceDeliveryAttempt> {
     return this.#request<InvoiceDeliveryAttempt>(
-      `/api/sales/${workingOrderId}/deliveries/${deliveryId}/to-receipt`,
+      `${salePath(id)}/deliveries/${encodeURIComponent(deliveryId)}/to-receipt`,
       "POST",
       { requestKey },
     );
@@ -246,63 +233,6 @@ export class InvoiceDeliveryApi extends CustomerChangeApi {
   ): Promise<void> {
     await this.#request<void>(`/api/sales/${workingOrderId}/receipt`, "POST", body, signal);
   }
-  getTransactionDeliveries(saleId: string): Promise<InvoiceDeliveryStatus> {
-    return this.#request(`/api/transactions/${encodeURIComponent(saleId)}/deliveries`, "GET");
-  }
-  getTransactionReceiptPrint(saleId: string): Promise<OriginalReceiptPrint> {
-    return this.#request(`/api/transactions/${encodeURIComponent(saleId)}/receipt-print`, "GET");
-  }
-  printTransactionInvoice(
-    saleId: string,
-    printerId: string,
-    requestKey: string,
-  ): Promise<InvoiceDeliveryAttempt> {
-    return this.#request(`/api/transactions/${encodeURIComponent(saleId)}/deliveries`, "POST", {
-      medium: "print",
-      printerId,
-      requestKey,
-    });
-  }
-  emailTransactionInvoice(
-    saleId: string,
-    recipient: string,
-    requestKey: string,
-  ): Promise<InvoiceDeliveryAttempt> {
-    return this.#request(`/api/transactions/${encodeURIComponent(saleId)}/deliveries`, "POST", {
-      medium: "email",
-      recipient,
-      requestKey,
-    });
-  }
-  retryTransactionEmail(
-    saleId: string,
-    deliveryId: string,
-    requestKey: string,
-  ): Promise<InvoiceDeliveryAttempt> {
-    return this.#request(
-      `/api/transactions/${encodeURIComponent(saleId)}/deliveries/${encodeURIComponent(deliveryId)}/retry`,
-      "POST",
-      { requestKey },
-    );
-  }
-  transactionReceiptInstead(
-    saleId: string,
-    deliveryId: string,
-    requestKey: string,
-  ): Promise<InvoiceDeliveryAttempt> {
-    return this.#request(
-      `/api/transactions/${encodeURIComponent(saleId)}/deliveries/${encodeURIComponent(deliveryId)}/to-receipt`,
-      "POST",
-      { requestKey },
-    );
-  }
-  retryTransactionReceipt(saleId: string): Promise<{ jobId: string }> {
-    return this.#request(
-      `/api/transactions/${encodeURIComponent(saleId)}/receipt-print/retry`,
-      "POST",
-      {},
-    );
-  }
   getTransactionReceipt(saleId: string, options: ReadOptions = {}): Promise<TransactionReceipt> {
     return this.#request(
       `/api/transactions/${encodeURIComponent(saleId)}/receipt`,
@@ -311,14 +241,7 @@ export class InvoiceDeliveryApi extends CustomerChangeApi {
       options.signal,
     );
   }
-  /**
-   * `printerId` is used for this print only; the device's receipt printer stays as it is. Refused
-   * with `receipt.printer_unavailable` (409) when this device is not offered it for receipts now.
-   */
-  async reprintTransaction(saleId: string, language?: string, printerId?: string): Promise<void> {
-    await this.#request(`/api/transactions/${encodeURIComponent(saleId)}/reprint`, "POST", {
-      ...(language === undefined ? {} : { language }),
-      ...(printerId === undefined ? {} : { printerId }),
-    });
-  }
+}
+function salePath(id: string) {
+  return `/api/sales/${encodeURIComponent(id)}`;
 }

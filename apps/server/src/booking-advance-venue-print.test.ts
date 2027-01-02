@@ -185,7 +185,7 @@ describe("a booking payment sent to the venue's printer", () => {
     expect(await alertsOf(venue(), advanceSaleId)).toEqual(["failed"]);
     const app = venue().appWith({ invoiceEmailAvailable: () => Promise.resolve(true) });
     const email = () =>
-      send(app, venue().cookie, "POST", `/api/transactions/${advanceSaleId}/deliveries`, {
+      send(app, venue().cookie, "POST", `/api/sales/${advanceSaleId}/deliveries`, {
         medium: "email",
         recipient: "ana@example.test",
         requestKey: randomUUID(),

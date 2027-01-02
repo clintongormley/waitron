@@ -279,7 +279,7 @@ describe("a booking's payment that alone paid the bill", () => {
     const given = correctionOf(advanceSaleId);
     expect(first).toMatchObject({ saleId: given.id, way: "listed" });
     const { app, cookie } = venue();
-    const reprint = await send(app, cookie, "POST", `/api/transactions/${given.id}/reprint`, {});
+    const reprint = await send(app, cookie, "POST", `/api/sales/${given.id}/reprint`, {});
     expect(reprint.status, JSON.stringify(reprint.json)).toBeLessThan(300);
     expect(sentHow(venue(), given.id).prints).toEqual([printerId]);
     expect(await close(billId, EMAIL)).toMatchObject({ saleId: given.id, way: "printed" });

@@ -3476,6 +3476,11 @@ and "the equipment read answers with the red notice on a full disk with a change
 on macOS through `hdiutil` and in CI on a tmpfs, and skip on a Linux machine without
 `WAITRON_FULL_DISK_ROOT` (see [testing-guide.md](testing-guide.md#the-full-disk-start-tests-run-on-a-small-filesystem)).
 
+**2027-01-01 update to the read audit.** The till now reads delivery status for bills and
+single sales at `GET /api/sales/:id/deliveries`. That read and a single sale’s
+`GET /api/sales/:id/receipt` check for expired claims under the write lock. They drain
+pending changes only when expiry is due. See `readStatus` in `till-sale-receipt-routes.ts`.
+
 **2026-11-15 read audit.** The public theme, language, identity and till setup reads, open-bill and
 basket readers, menu/zone reads, kitchen displays, station queues, paid-sale/receipt reads and staff
 schedule reads use write-lock turns without a change-log drain. These are explicit exceptions to the

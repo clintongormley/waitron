@@ -668,8 +668,8 @@ describe("GET /api/sales/:id/receipt (original print status)", () => {
     const cookie = await login(app, cfg, operatorId);
     for (const id of [unknown, "invalid"]) {
       const res = await app.request(`/api/sales/${id}/receipt`, { headers: { cookie } });
-      expect(res.status).toBe(404);
-      expect(await res.json()).toMatchObject({ error: { code: "working_order.not_found" } });
+      expect(res.status).toBe(400);
+      expect(await res.json()).toMatchObject({ error: { code: "sale.not_found" } });
     }
     expect(await suite.db.select().from(printJobs)).toEqual([]);
   });
@@ -984,8 +984,8 @@ describe("POST /api/sales/:id/receipt/retry (failed original)", () => {
         method: "POST",
         headers: { cookie },
       });
-      expect(unknown.status).toBe(404);
-      expect(await unknown.json()).toMatchObject({ error: { code: "working_order.not_found" } });
+      expect(unknown.status).toBe(400);
+      expect(await unknown.json()).toMatchObject({ error: { code: "sale.not_found" } });
     }
     expect(await suite.db.select().from(printJobs)).toEqual(before);
   });
@@ -1385,7 +1385,7 @@ describe("POST /api/sales/:id/reprint (manual receipt reprint over HTTP)", () =>
     expect(await saleCount()).toBe(1);
   });
 
-  it("is a 200 no-op when the id names no filed sale (unknown / never-settled order)", async () => {
+  it("refuses an unknown id but accepts a real bill without a filed sale", async () => {
     const { cfg, operatorId } = await setupVenue();
     await configureReceipt({ printerId: await makePrinter() });
 
@@ -1397,7 +1397,19 @@ describe("POST /api/sales/:id/reprint (manual receipt reprint over HTTP)", () =>
       method: "POST",
       headers: { cookie },
     });
-    expect(res.status).toBe(200); // nothing to reprint → no-op, no error
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ error: { code: "sale.not_found" } });
+    const bill = await withTransaction(suite.db, (tx) =>
+      seedWorkingOrder(tx, { source: "dashboard", nodeId: cfg.nodeId, orderNumber: 1 }),
+    );
+    expect(
+      (
+        await app.request(`/api/sales/${bill.id}/reprint`, {
+          method: "POST",
+          headers: { cookie },
+        })
+      ).status,
+    ).toBe(200);
     expect(await printJobsFor()).toEqual([]);
   });
 
@@ -1424,7 +1436,7 @@ describe("POST /api/sales/:id/reprint (manual receipt reprint over HTTP)", () =>
     expect(await fiscalRecordCount()).toBe(1);
   });
 
-  it("refuses a malformed id with working_order.not_found (404) before any query", async () => {
+  it("refuses a malformed id with sale.not_found (400) before any query", async () => {
     const { cfg, operatorId } = await setupVenue();
     const app = new Hono();
     mountTillApi(app, apiDeps(cfg), noopLog);
@@ -1434,9 +1446,9 @@ describe("POST /api/sales/:id/reprint (manual receipt reprint over HTTP)", () =>
       method: "POST",
       headers: { cookie },
     });
-    expect(res.status).toBe(404);
+    expect(res.status).toBe(400);
     expect((await res.json()) as { error: { code: string } }).toMatchObject({
-      error: { code: "working_order.not_found" },
+      error: { code: "sale.not_found" },
     });
   });
 

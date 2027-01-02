@@ -392,29 +392,8 @@ const ROUTES: readonly Row[] = [
   ],
   ["POST", `/api/sales/${id}/receipt/retry`, "print-receipt", forbidden("receipt_retry"), {}],
   ["POST", `/api/sales/${id}/deliveries`, "print-receipt", forbidden("invoice_delivery"), {}],
-  [
-    "POST",
-    `/api/transactions/${id}/deliveries`,
-    "print-receipt",
-    forbidden("invoice_delivery"),
-    {},
-  ],
-  [
-    "POST",
-    `/api/transactions/${id}/deliveries/${id}/to-receipt`,
-    "print-receipt",
-    forbidden("invoice_delivery_to_receipt"),
-    {},
-  ],
   ordering("POST", `/api/transactions/${id}/full-invoice/preview`),
   ordering("POST", `/api/transactions/${id}/full-invoice`),
-  [
-    "POST",
-    `/api/transactions/${id}/receipt-print/retry`,
-    "print-receipt",
-    forbidden("receipt_retry"),
-    {},
-  ],
   [
     "POST",
     `/api/sales/${id}/deliveries/${id}/to-receipt`,
@@ -767,20 +746,14 @@ const EXTERNAL_ACTION_ROUTES: readonly RouteGroup[] = [
     ],
     basis:
       'Print-receipt, take-orders or any payment action. This file: "refuses %s, an email, on a till that neither prints receipts nor takes payments or orders" and "passes %s, an email, on a till with only %s, to the route\'s own checks"; the POST deliveries routes ask the same for an email and print-receipt for a print',
-    routes: [
-      "POST /api/sales/:id/deliveries/:deliveryId/retry",
-      "POST /api/transactions/:saleId/deliveries/:deliveryId/retry",
-    ],
+    routes: ["POST /api/sales/:id/deliveries/:deliveryId/retry"],
   },
   {
     proof: "matching request (source)",
     actions: ["print-receipt"],
     basis:
-      'transaction-receipt-api.test.ts: "GET needs a session but no print action; POST requires print-receipt"; tender-refund-receipt-api.test.ts: "GET needs no payment or print capability while POST requires print-receipt"',
-    routes: [
-      "POST /api/transactions/:saleId/reprint",
-      "POST /api/tender-refunds/:refundId/reprint",
-    ],
+      'tender-refund-receipt-api.test.ts: "GET needs no payment or print capability while POST requires print-receipt"',
+    routes: ["POST /api/tender-refunds/:refundId/reprint"],
   },
   {
     proof: "matching request (source)",
@@ -1006,8 +979,6 @@ const ACTIONLESS_ROUTES: readonly RouteGroup[] = [
       "GET /api/tender-refunds/:refundId/receipt",
       "GET /api/transactions",
       "GET /api/transactions/:saleId/receipt",
-      "GET /api/transactions/:saleId/deliveries",
-      "GET /api/transactions/:saleId/receipt-print",
       "GET /api/transactions/:saleId/refundable-tenders",
       "GET /api/transactions/:saleId/give-back",
       "GET /api/transactions/:saleId/customer-change",
@@ -1335,20 +1306,8 @@ describe("emailing a document needs a till that prints receipts or takes payment
   const email = { medium: "email", recipient: "ana@example.com", requestKey: randomUUID() };
   const again = { requestKey: randomUUID() };
   const EMAIL_ROUTES = [
-    [`/api/sales/${id}/deliveries`, email, "invoice_delivery", "working_order.not_found"],
-    [
-      `/api/sales/${id}/deliveries/${id}/retry`,
-      again,
-      "invoice_delivery_retry",
-      "working_order.not_found",
-    ],
-    [`/api/transactions/${id}/deliveries`, email, "invoice_delivery", "sale.not_found"],
-    [
-      `/api/transactions/${id}/deliveries/${id}/retry`,
-      again,
-      "invoice_delivery_retry",
-      "sale.not_found",
-    ],
+    [`/api/sales/${id}/deliveries`, email, "invoice_delivery", "sale.not_found"],
+    [`/api/sales/${id}/deliveries/${id}/retry`, again, "invoice_delivery_retry", "sale.not_found"],
   ] as const;
 
   it.each(EMAIL_ROUTES)(

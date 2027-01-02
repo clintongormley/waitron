@@ -402,7 +402,7 @@ describe("the document choice on a handheld", () => {
       listBills: vi.fn().mockResolvedValue(listPage([])),
       listTransactions: vi.fn().mockResolvedValue(listPage([row])),
       getTransactionReceipt: vi.fn().mockResolvedValue(receipt),
-      reprintTransaction: vi.fn().mockResolvedValue(undefined),
+      reprint: vi.fn().mockResolvedValue(undefined),
     });
     expect(inChoice(el, "[data-paid-delivery]")).toBeNull();
     await userEvent.click(documentsBack(el));
@@ -420,7 +420,7 @@ describe("the document choice on a handheld", () => {
     await flush(el);
 
     expect(api.getTransactionReceipt).toHaveBeenCalledWith("sale-paid", expect.any(Object));
-    expect(api.reprintTransaction).toHaveBeenCalledExactlyOnceWith("sale-paid", undefined, "p1");
+    expect(api.reprint).toHaveBeenCalledExactlyOnceWith("sale-paid", undefined, "p1");
   });
 
   it("Finish table finishes the table once", async () => {

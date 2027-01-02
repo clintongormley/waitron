@@ -885,7 +885,6 @@ it.each([
       getDeviceEquipment: vi.fn().mockResolvedValue(withReceiptPrinter()),
       getInvoiceDeliveries: vi.fn().mockResolvedValue(delivery(office)),
       getReceiptPrintStatus: vi.fn().mockResolvedValue({ status }),
-      printTransactionInvoice: vi.fn().mockResolvedValue({}),
     });
     await userEvent.click(part(el, "reprint")!);
     await flush(el);
@@ -901,7 +900,11 @@ it.each([
       expect.any(String),
     );
     expect(api.printReceipt).not.toHaveBeenCalled();
-    expect(api.printTransactionInvoice).not.toHaveBeenCalled();
+    expect(api.requestPrintDelivery).not.toHaveBeenCalledWith(
+      "sale-1",
+      expect.anything(),
+      expect.anything(),
+    );
   },
 );
 

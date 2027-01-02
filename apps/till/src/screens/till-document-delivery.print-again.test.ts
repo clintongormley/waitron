@@ -21,16 +21,16 @@ async function foundReceipt() {
     session: 1,
   };
   const answer = deferred<void>();
-  const reprintTransaction = vi.fn(() => answer.promise);
+  const reprint = vi.fn(() => answer.promise);
   const callbacks = {
-    api: () => ({ reprintTransaction }) as unknown as TillApi,
+    api: () => ({ reprint }) as unknown as TillApi,
     operatorSession: () => screen.session,
     result: () => ({ invoiceType: "F2" }) as TillSaleResult,
     orderId: () => undefined,
     historicalReceipt: () => screen.receipt,
   } as unknown as ConstructorParameters<typeof TillDocumentDelivery>[1];
   const delivery = new TillDocumentDelivery(host, callbacks);
-  return { host, screen, answer, reprintTransaction, delivery };
+  return { host, screen, answer, reprint, delivery };
 }
 
 type Found = Awaited<ReturnType<typeof foundReceipt>>;
@@ -38,11 +38,11 @@ type Found = Awaited<ReturnType<typeof foundReceipt>>;
 const refused = { code: "receipt.printer_unavailable", status: 409 };
 
 it("words a copy's refusal while the same receipt and person are on screen", async () => {
-  const { answer, reprintTransaction, delivery } = await foundReceipt();
+  const { answer, reprint, delivery } = await foundReceipt();
   const words = delivery.printAgain({ printerId: "bar", whole: false }, false);
   answer.reject(refused);
   expect(await words).toBe(codeMessage("receipt.printer_unavailable"));
-  expect(reprintTransaction).toHaveBeenCalledExactlyOnceWith("sale-1", undefined, "bar");
+  expect(reprint).toHaveBeenCalledExactlyOnceWith("sale-1", undefined, "bar");
 });
 
 it.each([
@@ -73,9 +73,11 @@ async function openTicket(result: Partial<TillSaleResult>, api: Record<string, u
   const saved = vi.fn();
   const callbacks = {
     api: () => ({
-      getTransactionReceiptPrint: async () => ({ status: "not_queued" }),
-      getTransactionDeliveries: async () => null,
-      getReceiptPrintStatus: async () => ({ status: "failed", canRetry: true }),
+      getInvoiceDeliveries: async () => null,
+      getReceiptPrintStatus: async () =>
+        result.invoiceType === "F2"
+          ? { status: "failed", canRetry: true }
+          : { status: "not_queued" },
       getReceiptEmailDeliveries: async () => null,
       ...api,
     }),
@@ -100,10 +102,10 @@ async function openTicket(result: Partial<TillSaleResult>, api: Record<string, u
 }
 
 it("prints a corrective invoice's original, and words the refusal as the original's", async () => {
-  const reprintTransaction = vi.fn().mockRejectedValue({ code: "receipt.no_printer" });
-  const { delivery } = await openTicket({ invoiceType: "R1" }, { reprintTransaction });
+  const reprint = vi.fn().mockRejectedValue({ code: "receipt.no_printer" });
+  const { delivery } = await openTicket({ invoiceType: "R1" }, { reprint });
   await delivery.onPrintReceipt();
-  expect(reprintTransaction).toHaveBeenCalledExactlyOnceWith("sale-1");
+  expect(reprint).toHaveBeenCalledExactlyOnceWith("sale-1");
   expect(delivery.view.invoiceDeliveryRefusal).toEqual({
     code: "invoice_delivery.receipt_unavailable",
   });

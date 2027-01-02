@@ -1212,7 +1212,7 @@ describe("where a reopened bill's documents go when it closes with a customer wa
       const admin = await inTx(venue(), (tx) => adminTillCookie(tx, venue()));
       const emailTo = (recipient: string) => {
         const body = { ...EMAIL, recipient, requestKey: randomUUID() };
-        return okd(send(app, admin, "POST", `/api/transactions/${saleId}/deliveries`, body));
+        return okd(send(app, admin, "POST", `/api/sales/${saleId}/deliveries`, body));
       };
       const end = (status: string) =>
         db.run(sql`update invoice_deliveries set status = ${status}, reported_at = created_at

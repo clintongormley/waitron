@@ -869,14 +869,11 @@ function listedReads(invoiceType?: "R4") {
   return {
     getFiledTicket: answers({ ...invoiceOf("120.00"), invoiceType }),
     getTransactionReceipt: answers(correction),
-    getTransactionDeliveries: reads,
-    getTransactionReceiptPrint: printed,
     getReceiptPrintStatus: printed,
-    reprintTransaction: answers(undefined),
+    reprint: answers(undefined),
     getReceiptEmailDeliveries: reads,
     getInvoiceDeliveries: reads,
     requestEmailDelivery: send,
-    emailTransactionInvoice: send,
   };
 }
 
@@ -896,8 +893,8 @@ it.each([false, true])(
         getInvoiceDeliveryOptions: answers({ bookingCorrections: { booking: due, second: due } }),
         getDeviceEquipment: answers({ roles: unset }),
         getTransactionReceipt: answers({ ...invoiceOf("-6.00"), invoiceType: "R4" }),
-        getTransactionDeliveries: reads.getInvoiceDeliveries,
-        getTransactionReceiptPrint: reads.getReceiptPrintStatus,
+        getInvoiceDeliveries: reads.getInvoiceDeliveries,
+        getReceiptPrintStatus: reads.getReceiptPrintStatus,
         refundBillPayment: (request: BillRefundRequest, id: string) =>
           id === booking.id
             ? {
@@ -938,8 +935,8 @@ it.each(["table", "counter"])(
       }),
       getDeviceEquipment: answers({ roles: unset }),
       getTransactionReceipt: answers({ ...invoiceOf("-10.00"), invoiceType: "R4" }),
-      getTransactionDeliveries: reads.getInvoiceDeliveries,
-      getTransactionReceiptPrint: reads.getReceiptPrintStatus,
+      getInvoiceDeliveries: reads.getInvoiceDeliveries,
+      getReceiptPrintStatus: reads.getReceiptPrintStatus,
       refundBillPayment: (request: BillRefundRequest, id: string) => ({
         ...staysOpen(request, id),
         receipt: { way: "listed", saleId: "booking-correction" },
@@ -956,7 +953,7 @@ it.each(["table", "counter"])(
     await expect.poll(() => documentWindow(el)).not.toBeNull();
     expect(options.getTransactionReceipt).toHaveBeenCalledWith("booking-correction");
     await expect
-      .poll(() => options.getTransactionDeliveries)
+      .poll(() => options.getInvoiceDeliveries)
       .toHaveBeenCalledWith("booking-correction");
     expect(said(el)).toBe("No receipt printer is assigned to this device to print the invoice on.");
   },
@@ -1006,7 +1003,7 @@ it.each([
     vi.useRealTimers();
     await expect.poll(emailed).toBe(`Emailed to ${ana}`);
     expect(said(el)).toBe("");
-    expect(api.emailTransactionInvoice).toHaveBeenCalledWith(
+    expect(api.requestEmailDelivery).toHaveBeenCalledWith(
       "sale-corrected",
       ana,
       expect.any(String),
@@ -1690,7 +1687,7 @@ it("keeps the address typed after Finish when staff then pick a printer", async 
   await refundAndClose(el);
   expect(receipts()).toEqual([toEva]);
   expect(emailed(api)).toEqual([]);
-  expect(api.reprintTransaction).not.toHaveBeenCalled();
+  expect(api.reprint).not.toHaveBeenCalled();
 });
 
 it.each([receiptDue, full])(
@@ -1700,7 +1697,7 @@ it.each([receiptDue, full])(
     await pickPrinter(el);
     await refundAndClose(el);
     expect(sent).toHaveLength(1);
-    expect(api.reprintTransaction).not.toHaveBeenCalled();
+    expect(api.reprint).not.toHaveBeenCalled();
     expect(documentWindow(el)).toBeNull();
   },
 );
@@ -1723,7 +1720,7 @@ it.each([
   await refundAndClose(el);
   await expect.poll(() => said(el)).toBe(why);
   const email = () => inWindow(el, '[data-print-undelivered] + [data-test="email-invoice"]');
-  const reprint = vi.mocked(api.reprintTransaction).mockImplementation(async () => {
+  const reprint = vi.mocked(api.reprint).mockImplementation(async () => {
     await expect.poll(email).toHaveProperty("disabled", true);
   });
   expect([reprint.mock.calls.length, text(email())]).toEqual([0, "Send by email"]);
@@ -1744,7 +1741,6 @@ it.each([
     ...(way && { getBillBalance: answers(bookingOverpaid()) }),
     getInvoiceDeliveries,
     getTransactionReceipt: answers(invoiceOf("-10.00")),
-    getTransactionDeliveries: getInvoiceDeliveries,
     refundBillPayment: answering(way),
   });
   await openRefund(el);
@@ -1765,7 +1761,7 @@ it.each([undefined, "R4" as const])("prints a refund's listed correction (%s)", 
   await expect.poll(() => text(printOn(el))).toBe("Print on Barra");
   printOn(el)!.click();
   await expect.poll(() => said(el)).toBe("");
-  expect(vi.mocked(api.reprintTransaction).mock.calls).toEqual([onBar]);
+  expect(vi.mocked(api.reprint).mock.calls).toEqual([onBar]);
 });
 
 it.each(["print", "email"])(
@@ -1783,7 +1779,6 @@ it.each(["print", "email"])(
         invoiceNumber: "R/0004",
         deliveryTracked: true,
       }),
-      requestEmailDelivery: answers({}),
     });
     holdFromPay(el);
     await openRefund(el);
@@ -1797,16 +1792,13 @@ it.each(["print", "email"])(
       emit(documentWindow(el)!, "invoice-email-send", { recipient: ana });
     }
     await expect
-      .poll(() => [
-        vi.mocked(api.reprintTransaction).mock.calls,
-        reads.emailTransactionInvoice.mock.calls,
-      ])
+      .poll(() => [vi.mocked(api.reprint).mock.calls, reads.requestEmailDelivery.mock.calls])
       .toEqual(
         way === "print" ? [[onBar], []] : [[], [["sale-corrected", ana, expect.any(String)]]],
       );
     inWindow(el, "[data-settlement-done]")!.click();
     await expect.poll(() => documentWindow(el)).toBeNull();
-    expect(emailed(api)).toEqual([]);
+    expect(emailed(api)).toEqual(way === "email" ? [["sale-corrected", ana]] : []);
     expect(tableOrder(el).orderId).toBe("wo-4");
   },
 );
@@ -1819,5 +1811,5 @@ it.each([
   await expect.poll(() => inSheet(el, ".receipt-way")).not.toBeNull();
   await refundAndClose(el);
   await flush(el, 6);
-  expect([vi.mocked(api.reprintTransaction).mock.calls, printOn(el)]).toEqual([[], null]);
+  expect([vi.mocked(api.reprint).mock.calls, printOn(el)]).toEqual([[], null]);
 });

@@ -329,7 +329,7 @@ it("reads an unprinted F2 original when it is opened later from Find bill", asyn
     getReceiptPrintStatus: vi.fn().mockResolvedValue({ status: "not_queued" }),
     getDeviceEquipment: vi.fn().mockResolvedValue(receiptPrinterEquipment()),
     printReceipt: vi.fn().mockResolvedValue(undefined),
-    reprintTransaction: vi.fn().mockResolvedValue(undefined),
+    reprint: vi.fn().mockResolvedValue(undefined),
   });
   const { el } = await mountWidget<TillApp>("till-app", { api });
   await openTable(el);
@@ -349,7 +349,7 @@ it("reads an unprinted F2 original when it is opened later from Find bill", asyn
   print.click();
   await flush(el);
   expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-4");
-  expect(api.reprintTransaction).not.toHaveBeenCalled();
+  expect(api.reprint).not.toHaveBeenCalled();
 });
 
 it("opens the receipt email form and retries a failed original from Find bill", async () => {

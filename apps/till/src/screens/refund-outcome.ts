@@ -173,7 +173,7 @@ export async function undeliveredDocument(
   const print = printer?.available && {
     print: {
       on: printer.name,
-      send: () => api.reprintTransaction(saleId, undefined, printer.id),
+      send: () => api.reprint(saleId, undefined, printer.id),
     },
   };
   const show = (startsSale = false) =>

@@ -1799,7 +1799,7 @@ describe("the corrective invoice's paper", () => {
     const { correctiveSaleId } = filed.json as { correctiveSaleId: string };
     expect(await alertsOf(venue, correctiveSaleId)).toEqual(["failed"]);
     await printingReceipts(async () => {
-      const reprint = `/api/transactions/${correctiveSaleId}/reprint`;
+      const reprint = `/api/sales/${correctiveSaleId}/reprint`;
       const reprinted = await send(venue.app, venue.cookie, "POST", reprint, {});
       expect(reprinted.status, JSON.stringify(reprinted.json)).toBe(200);
     });
@@ -1920,13 +1920,7 @@ describe("the corrective invoice's paper", () => {
       ]);
       expect(rows[0]).not.toHaveProperty("screen");
       expect(
-        await send(
-          venue.app,
-          venue.cookie,
-          "POST",
-          `/api/transactions/${correctiveSaleId}/reprint`,
-          {},
-        ),
+        await send(venue.app, venue.cookie, "POST", `/api/sales/${correctiveSaleId}/reprint`, {}),
       ).toMatchObject({ status: 200 });
       venue.db.run(
         sql`update print_jobs set status = 'done' where sale_id = ${correctiveSaleId} and receipt_copy = 1`,
@@ -1942,13 +1936,7 @@ describe("the corrective invoice's paper", () => {
       ).correction.correctiveSaleId;
       const before = counts();
       expect(
-        await send(
-          venue.app,
-          venue.cookie,
-          "POST",
-          `/api/transactions/${correctiveSaleId}/reprint`,
-          {},
-        ),
+        await send(venue.app, venue.cookie, "POST", `/api/sales/${correctiveSaleId}/reprint`, {}),
       ).toMatchObject({ status: 200 });
       const [original, copy] = papers(correctiveSaleId);
       expect(copy).toMatchObject({ kind: "document", copy: true });

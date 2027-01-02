@@ -223,7 +223,7 @@ const again = (whole: boolean) => (d: TillDocumentDelivery) =>
 const email = new CustomEvent("send", { detail: { recipient: "ana@example.org" } });
 
 it.each<[string, Send, () => Promise<unknown>]>([
-  ["reprintTransaction", again(false), no],
+  ["reprint", again(false), no],
   ["requestPrintDelivery", again(true), no],
   ["reprint", (d) => d.reprint("bill-1", "en"), no],
   ["requestEmailDelivery", (d) => d.onSendEmail(email), async () => ({ status: "failed" })],
@@ -271,15 +271,15 @@ it.each<[string, Send]>([
 );
 
 it("keeps the bill when what prints is an advance's own receipt", async () => {
-  const reprintTransaction = vi.fn(async () => {});
+  const reprint = vi.fn(async () => {});
   const { delivery, said, print, shift } = await till({
     printReceipt: vi.fn(no),
-    reprintTransaction,
+    reprint,
   });
   await print();
   shift.ticket = { invoiceType: "F2", restoredCard: { advanceSaleId: "sale-9" } };
   await delivery.reprint("bill-1", "en");
-  expect(reprintTransaction).toHaveBeenCalledExactlyOnceWith("sale-9", undefined);
+  expect(reprint).toHaveBeenCalledExactlyOnceWith("sale-9", undefined);
   expect(said()).toBe(RECEIPT);
 });
 

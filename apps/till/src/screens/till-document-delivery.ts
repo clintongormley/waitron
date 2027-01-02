@@ -25,12 +25,9 @@ import {
   DELIVERY_REREAD_MS,
   deliversAsFullInvoice,
   isCorrectiveFullInvoice,
-  emailTicketInvoice,
   invoiceDeliveryRefusalOf,
   invoicePrintDestination,
   readTicketInvoiceDelivery,
-  readTicketReceiptPrint,
-  retryTicketEmail,
   shouldRereadDelivery,
   ticketDeliveryTarget,
   type TicketDeliveryTarget,
@@ -308,7 +305,7 @@ export class TillDocumentDelivery {
       )
         return this.callbacks
           .api()
-          .reprintTransaction(advance)
+          .reprint(advance)
           .catch(() => undefined);
       return;
     }
@@ -383,7 +380,7 @@ export class TillDocumentDelivery {
     const target = this.ticketDeliveryTarget();
     const send = () =>
       this.callbacks.result()?.restoredCard?.advanceSaleId && target
-        ? this.callbacks.api().reprintTransaction(target.id, language)
+        ? this.callbacks.api().reprint(target.id, language)
         : language === undefined
           ? this.callbacks.api().reprint(workingOrderId)
           : this.callbacks.api().reprint(workingOrderId, language);
@@ -437,7 +434,7 @@ export class TillDocumentDelivery {
       });
       return refusal;
     }
-    const copy = () => api.reprintTransaction(receipt.saleId, choice.language, printerId);
+    const copy = () => api.reprint(receipt.saleId, choice.language, printerId);
     if (target === undefined)
       return copy().then(
         () => undefined,
@@ -594,7 +591,7 @@ export class TillDocumentDelivery {
     visit: number,
   ): Promise<void> {
     try {
-      const status = await readTicketReceiptPrint(this.callbacks.api(), target);
+      const status = await this.callbacks.api().getReceiptPrintStatus(target.id);
       if (!this.#ticketIsCurrent(target, session, visit)) return;
       this.#update({ originalReceiptPrint: status, originalReceiptReadFailed: false });
     } catch (error) {
@@ -785,9 +782,7 @@ export class TillDocumentDelivery {
 
   #invoicePrint(target: TicketDeliveryTarget, printerId: string) {
     return (requestKey: string) =>
-      target.transaction
-        ? this.callbacks.api().printTransactionInvoice(target.id, printerId, requestKey)
-        : this.callbacks.api().requestPrintDelivery(target.id, printerId, requestKey);
+      this.callbacks.api().requestPrintDelivery(target.id, printerId, requestKey);
   }
 
   async onReceiptInstead(): Promise<void> {
@@ -795,9 +790,7 @@ export class TillDocumentDelivery {
     const offer = this.#view.invoiceDeliveries?.actions.receiptInstead;
     if (target === undefined || offer == null) return;
     await this.#deliveryAction(target, (requestKey) =>
-      target.transaction
-        ? this.callbacks.api().transactionReceiptInstead(target.id, offer.deliveryId, requestKey)
-        : this.callbacks.api().switchA4ToReceipt(target.id, offer.deliveryId, requestKey),
+      this.callbacks.api().switchA4ToReceipt(target.id, offer.deliveryId, requestKey),
     );
   }
 
@@ -820,7 +813,7 @@ export class TillDocumentDelivery {
     const { recipient } = (event as CustomEvent<InvoiceEmailSendDetail>).detail;
     await this.#deliveryAction(
       target,
-      (requestKey) => emailTicketInvoice(this.callbacks.api(), target, recipient, requestKey),
+      (requestKey) => this.callbacks.api().requestEmailDelivery(target.id, recipient, requestKey),
       {
         sent: () => {
           this.#update({ invoiceEmailedTo: recipient });
@@ -838,7 +831,7 @@ export class TillDocumentDelivery {
     if (target === undefined || status?.actions.retryOriginal?.medium !== "email" || !deliveryId)
       return;
     await this.#deliveryAction(target, (requestKey) =>
-      retryTicketEmail(this.callbacks.api(), target, deliveryId, requestKey),
+      this.callbacks.api().retryEmailDelivery(target.id, deliveryId, requestKey),
     );
   }
 
@@ -892,18 +885,14 @@ export class TillDocumentDelivery {
     const target = this.ticketDeliveryTarget();
     // The reprint route prints a corrective invoice's original while none has completed.
     if (target?.transaction && !retry && isCorrectiveFullInvoice(this.callbacks.result()))
-      return this.#deliveryAction(
-        target,
-        () => this.callbacks.api().reprintTransaction(target.id),
-        {
-          refused: (refusal) =>
-            this.#refusedInSection(
-              refusal.code === "receipt.no_printer"
-                ? { code: "invoice_delivery.receipt_unavailable" }
-                : refusal,
-            ),
-        },
-      );
+      return this.#deliveryAction(target, () => this.callbacks.api().reprint(target.id), {
+        refused: (refusal) =>
+          this.#refusedInSection(
+            refusal.code === "receipt.no_printer"
+              ? { code: "invoice_delivery.receipt_unavailable" }
+              : refusal,
+          ),
+      });
     if (
       target === undefined ||
       (target.transaction && !retry && !this.callbacks.result()?.restoredCard?.advanceSaleId) ||
@@ -926,9 +915,8 @@ export class TillDocumentDelivery {
     this.callbacks.reportError(undefined);
     try {
       if (retry) {
-        if (target.transaction) await this.callbacks.api().retryTransactionReceipt(target.id);
-        else await this.callbacks.api().retryReceipt(target.id);
-      } else if (target.transaction) await this.callbacks.api().reprintTransaction(target.id);
+        await this.callbacks.api().retryReceipt(target.id);
+      } else if (target.transaction) await this.callbacks.api().reprint(target.id);
       else await this.callbacks.api().printReceipt(target.id);
       if (!target.transaction) this.unprinted.remove(target.id);
       if (!this.#ticketIsCurrent(target, session, visit)) return;

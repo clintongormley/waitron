@@ -605,22 +605,17 @@ describe("POST /api/transactions/:saleId/customer-change to another customer", (
       later,
       adminCookie,
       "POST",
-      `/api/transactions/${invoiceSaleId}/reprint`,
+      `/api/sales/${invoiceSaleId}/reprint`,
       {},
     );
-    const offered = await send(
-      later,
-      adminCookie,
-      "GET",
-      `/api/transactions/${invoiceSaleId}/deliveries`,
-    );
+    const offered = await send(later, adminCookie, "GET", `/api/sales/${invoiceSaleId}/deliveries`);
     const { print } = (offered.json as { actions: { print: { printers: { id: string }[] } } })
       .actions;
     const printed = await send(
       later,
       adminCookie,
       "POST",
-      `/api/transactions/${invoiceSaleId}/deliveries`,
+      `/api/sales/${invoiceSaleId}/deliveries`,
       { medium: "print", printerId: print.printers[0]!.id, requestKey: randomUUID() },
     );
 

@@ -64,13 +64,11 @@ async function foundReceipt() {
     listBills: vi.fn().mockResolvedValue(listPage([])),
     listTransactions: vi.fn().mockResolvedValue(listPage([])),
     getTransactionReceipt: vi.fn().mockResolvedValue({ ...invoiceOf("12.00"), invoiceType: "F1" }),
-    getTransactionReceiptPrint: vi.fn().mockResolvedValue({ status: "not_queued" }),
-    getTransactionDeliveries: vi.fn().mockResolvedValue(delivered),
+    getReceiptPrintStatus: vi.fn().mockResolvedValue({ status: "not_queued" }),
+    getInvoiceDeliveries: vi.fn().mockResolvedValue(delivered),
     getDeviceEquipment: vi.fn().mockResolvedValue(equipment),
-    getReceiptPrintStatus: vi.fn(),
-    reprintTransaction: vi.fn().mockResolvedValue(undefined),
-    printTransactionInvoice: vi.fn().mockResolvedValue(undefined),
-    getInvoiceDeliveries: vi.fn(),
+    reprint: vi.fn().mockResolvedValue(undefined),
+    requestPrintDelivery: vi.fn().mockResolvedValue(undefined),
     printReceipt: vi.fn(),
   });
   const { el } = await mountWidget<TillApp>("till-app", { api });

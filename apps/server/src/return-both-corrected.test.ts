@@ -843,7 +843,7 @@ describe.each(["receipt", "invoice"] as const)("what the old box did with a %s's
     const kinds = await listed(box, strip);
     const { spare, id } = box;
     const cookie = await inTx(spare, (tx) => sale.adminTillCookie(tx, spare));
-    const url = `/api/transactions/${id}/reprint`;
+    const url = `/api/sales/${id}/reprint`;
     expect((await send(spare.app, cookie, "POST", url, {})).status).toBe(200);
     const [paper] = papers(spare, id) as { copy: number }[];
     return [...kinds, paper!.copy ? "copy" : "original"];
@@ -869,7 +869,7 @@ describe.each(["receipt", "invoice"] as const)("what the old box did with a %s's
       const id = await replaceRefused(venue, saleId, "corrective");
       deliver(venue, id, "receipt", "unknown");
       const cookie = await inTx(venue, (tx) => sale.adminTillCookie(tx, venue));
-      ok(await send(venue.app, cookie, "POST", `/api/transactions/${id}/reprint`, {}));
+      ok(await send(venue.app, cookie, "POST", `/api/sales/${id}/reprint`, {}));
       const [job] = await venue.db.select().from(printJobs).where(eq(printJobs.saleId, id));
       expect(job!.receiptCopy).toBe(false);
       expect(decodeTicket(job!.payload)).not.toContain("DUPLICADO");
@@ -989,7 +989,7 @@ describe.each(receiptCases)("a receipt %s printed on the old box", (what) => {
     else if (what === "replacement") {
       const replacement = await replaceRefused(venue, saleId, "corrective");
       const cookie = await inTx(venue, (tx) => sale.adminTillCookie(tx, venue));
-      ok(await send(venue.app, cookie, "POST", `/api/transactions/${replacement}/reprint`, {}));
+      ok(await send(venue.app, cookie, "POST", `/api/sales/${replacement}/reprint`, {}));
     } else {
       const { billId } = await sell(venue, "receipt");
       ok(await send(venue.app, venue.cookie, "POST", `/api/sales/${billId}/receipt`, {}));
@@ -1015,7 +1015,7 @@ describe.each(receiptCases)("a receipt %s printed on the old box", (what) => {
     const cookie = await inTx(spare, (tx) => sale.adminTillCookie(tx, spare));
     const out: string[] = [];
     while (out.length < 2) {
-      ok(await send(spare.app, cookie, "POST", `/api/transactions/${id}/reprint`, {}));
+      ok(await send(spare.app, cookie, "POST", `/api/sales/${id}/reprint`, {}));
       const jobId = await printNextJob(spare, agent, printerId);
       const [job] = await spare.db.select().from(printJobs).where(eq(printJobs.id, jobId));
       expect(job!.saleId).toBe(id);

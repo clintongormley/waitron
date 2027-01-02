@@ -314,7 +314,7 @@ describe("Refund after cancellation in Finish table", () => {
     const { db, deviceId, cookie } = venue();
     await db.update(devices).set({ receiptPrinterId }).where(eq(devices.id, deviceId));
     const reprint = async () => {
-      ok(await send(till(), cookie, "POST", `/api/transactions/${saleId}/reprint`, {}));
+      ok(await send(till(), cookie, "POST", `/api/sales/${saleId}/reprint`, {}));
       const id = await printNextJob(venue(), await addPrintAgent(venue()), receiptPrinterId);
       const [job] = await db.select().from(printJobs).where(eq(printJobs.id, id));
       const audits = await db.$count(receiptReprints, eq(receiptReprints.printJobId, id));

@@ -82,7 +82,7 @@ function setUp({
     printReceipt: vi.fn().mockResolvedValue(undefined),
     requestEmailDelivery: vi.fn().mockResolvedValue({ status: "queued" }),
     getInvoiceDeliveries: vi.fn().mockResolvedValue({ history: [emailAttempt("queued")] }),
-    reprintTransaction: vi.fn().mockResolvedValue(undefined),
+    reprint: vi.fn().mockResolvedValue(undefined),
     getBillBalance: vi.fn().mockResolvedValue(balanceOf({ outstanding: "0.00" })),
     ...over,
   };
@@ -906,7 +906,7 @@ describe("a reopened bill", () => {
     });
     sentNothing(till);
     await undelivered(till)!.print!.send("printer-9");
-    expect(till.api.reprintTransaction.mock.calls).toEqual([["sale-2", undefined, "printer-9"]]);
+    expect(till.api.reprint.mock.calls).toEqual([["sale-2", undefined, "printer-9"]]);
   });
 
   it.each([

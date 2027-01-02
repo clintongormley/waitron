@@ -605,7 +605,7 @@ it("shows staff the note of a refund outside Waitron, and no guest on their page
     expect(JSON.stringify(read.json)).not.toContain(note);
     expect((await send(venue.app, venue.cookie, "POST", `${url}/reprint`, {})).status).toBe(200);
   }
-  const reprint = `/api/transactions/${saleId}/reprint`;
+  const reprint = `/api/sales/${saleId}/reprint`;
   expect((await send(venue.app, venue.cookie, "POST", reprint, {})).status).toBe(200);
   const jobs = (await suite.db.select().from(printJobs)).slice(printed);
   expect(jobs).toHaveLength(3);

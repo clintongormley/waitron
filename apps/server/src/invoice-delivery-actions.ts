@@ -253,13 +253,26 @@ export async function retryEmailDelivery(
 export async function switchToReceipt(
   tx: Transaction,
   deps: { backend: FiscalBackend; cfg: OriginConfig },
-  sale: { id: string; workingOrderId: string | null },
+  sale: { id: string },
   offer: PrinterOffer,
   deliveryId: string,
   request: Request,
 ): Promise<InvoiceDeliveryAttempt> {
   await expireInvoiceDeliveryClaims(tx);
-  const replay = await replayed(tx, sale.id, request.requestKey, isReceipt);
+  const replay = await replayed(tx, sale.id, request.requestKey, async (row) => {
+    if (!isReceipt(row)) return false;
+    const [ended] = await tx
+      .select({ generation: invoiceDeliveries.generation })
+      .from(invoiceDeliveries)
+      .where(
+        and(
+          eq(invoiceDeliveries.id, deliveryId),
+          eq(invoiceDeliveries.saleId, sale.id),
+          eq(invoiceDeliveries.failureCode, "switched"),
+        ),
+      );
+    return ended !== undefined && row.generation === ended.generation + 1;
+  });
   if (replay !== undefined) return rowAttempt(replay);
   const state = await readInvoiceDeliveryState(tx, sale.id, {
     emailAvailable: false,
@@ -311,10 +324,7 @@ export async function switchToReceipt(
   if (attempt.medium === "email") await cancelMail(tx, `invoice:${deliveryId}`);
   else await endA4PrintJobs(tx, switched, "switched");
   if (receipt.status === "not_queued") {
-    const ticket =
-      sale.workingOrderId === null
-        ? await readTransactionReceipt(deps.backend, tx, deps.cfg, sale.id)
-        : await readSettledTicket(deps.backend, tx, deps.cfg, sale.workingOrderId);
+    const ticket = await readTransactionReceipt(deps.backend, tx, deps.cfg, sale.id);
     await enqueueOriginalReceipt(tx, deps.cfg, ticket, sale.id, {
       personId: request.personId,
       requestKey: request.requestKey,

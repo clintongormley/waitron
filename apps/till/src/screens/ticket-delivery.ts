@@ -153,39 +153,14 @@ export function ticketDeliveryTarget(
   return orderId === undefined ? undefined : { id: orderId, transaction: false };
 }
 
-export function readTicketReceiptPrint(api: TillApi, { id, transaction }: TicketDeliveryTarget) {
-  return transaction ? api.getTransactionReceiptPrint(id) : api.getReceiptPrintStatus(id);
-}
-
 export function readTicketInvoiceDelivery(
   api: TillApi,
   { id, transaction }: TicketDeliveryTarget,
   fullInvoice: boolean,
 ) {
-  if (transaction) return api.getTransactionDeliveries(id);
-  return fullInvoice ? api.getInvoiceDeliveries(id) : api.getReceiptEmailDeliveries(id);
-}
-
-export function emailTicketInvoice(
-  api: TillApi,
-  { id, transaction }: TicketDeliveryTarget,
-  recipient: string,
-  requestKey: string,
-) {
-  return transaction
-    ? api.emailTransactionInvoice(id, recipient, requestKey)
-    : api.requestEmailDelivery(id, recipient, requestKey);
-}
-
-export function retryTicketEmail(
-  api: TillApi,
-  { id, transaction }: TicketDeliveryTarget,
-  deliveryId: string,
-  requestKey: string,
-) {
-  return transaction
-    ? api.retryTransactionEmail(id, deliveryId, requestKey)
-    : api.retryEmailDelivery(id, deliveryId, requestKey);
+  return transaction || fullInvoice
+    ? api.getInvoiceDeliveries(id)
+    : api.getReceiptEmailDeliveries(id);
 }
 
 export function invoicePrintDestination(

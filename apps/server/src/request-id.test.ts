@@ -122,8 +122,8 @@ describe("requestIdMiddleware", () => {
   });
 
   it.each([
-    "/api/transactions/:saleId/deliveries/:deliveryId/retry",
-    "/api/transactions/:saleId/deliveries/:deliveryId/to-receipt",
+    "/api/sales/:id/deliveries/:deliveryId/retry",
+    "/api/sales/:id/deliveries/:deliveryId/to-receipt",
     "/api/bills/:id/close-without-paying",
   ])("logs the ids of %s", async (template) => {
     const { a, lines } = app();

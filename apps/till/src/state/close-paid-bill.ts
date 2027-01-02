@@ -226,7 +226,7 @@ function undeliveredDocument(
       print: {
         send: (printerId?: string) =>
           correction
-            ? api.reprintTransaction(correction.saleId, undefined, printerId)
+            ? api.reprint(correction.saleId, undefined, printerId)
             : said.correction
               ? api.reprint(billId)
               : api.printReceipt(billId),
