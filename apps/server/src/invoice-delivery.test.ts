@@ -1358,6 +1358,7 @@ describe("receipt delivery reservation", () => {
         status: status === "sent" ? "done" : "failed",
         deliveredAt: status === "sent" ? expired.toISOString() : null,
         attempts: 5,
+        lastError: status === "sent" ? null : "timeout",
       });
       expect((await rows())[0]!.status).toBe(status === "sent" ? "sent" : "unknown");
       const next = await withTransaction(suite.db, (tx) =>
@@ -1474,7 +1475,7 @@ describe("receipt delivery reservation", () => {
   });
 
   it.each(["sent", "failed"] as const)(
-    "keeps a deleted printer's ended receipt and job, recording only a late %s report's metadata",
+    "counts only success after printer deletion and records the first %s report",
     async (status) => {
       const ctx = await receiptClaimSetup();
       const [pulledJob] = await withTransaction(suite.db, (tx) =>
@@ -1504,7 +1505,7 @@ describe("receipt delivery reservation", () => {
 
       expect(
         await withTransaction(suite.db, (tx) => reportInvoiceDelivery(tx, held, outcome, expired)),
-      ).toEqual({ updated: false, historical: false });
+      ).toEqual({ updated: status === "sent", historical: false });
 
       const [reported] = await suite.db
         .select()
@@ -1512,11 +1513,18 @@ describe("receipt delivery reservation", () => {
         .where(eq(invoiceDeliveries.id, ctx.delivery.id));
       expect(reported).toEqual({
         ...unknown,
+        ...(status === "sent"
+          ? { status, completedAt: expired.toISOString(), failureCode: null }
+          : {}),
         reportedOutcome: status,
         reportedAt: expired.toISOString(),
         reportedFailureCode: status === "sent" ? null : "transport_failed",
       });
-      expect(await jobById(ctx.job.jobId)).toEqual(ended);
+      const expectedJob =
+        status === "sent"
+          ? { ...ended, status: "done", deliveredAt: expired.toISOString(), lastError: null }
+          : ended;
+      expect(await jobById(ctx.job.jobId)).toEqual(expectedJob);
       expect(
         await withTransaction(suite.db, (tx) =>
           reportInvoiceDelivery(tx, held, { status: "sent" }, expired),
@@ -1530,18 +1538,16 @@ describe("receipt delivery reservation", () => {
             .where(eq(invoiceDeliveries.id, ctx.delivery.id))
         )[0],
       ).toEqual(reported);
-      expect(await jobById(ctx.job.jobId)).toEqual(ended);
+      expect(await jobById(ctx.job.jobId)).toEqual(expectedJob);
     },
   );
 
-  it("ends a live receipt whose job had already printed, leaves that job as it was, and refuses its late report", async () => {
+  it("records a late failure without changing the already printed job after deletion", async () => {
     const ctx = await receiptClaimSetup();
     const [pulledJob] = await withTransaction(suite.db, (tx) =>
       claimInvoicePrintJobs(tx, ctx.agentId, { visibleKeys: [] }, start),
     );
     const held = { holder: ctx.agentId, printJobId: pulledJob!.id };
-    // A job finished while its receipt still says sending: not a state the routes leave, which is
-    // why only the retained printer, not the job, can fence its late report.
     await suite.db
       .update(printJobs)
       .set({ status: "done", deliveredAt: start.toISOString() })
@@ -1573,15 +1579,14 @@ describe("receipt delivery reservation", () => {
     });
   });
 
-  it.each(["deleted printer", "deletion reason"] as const)(
-    "expiry leaves the job of a %s as it was",
-    async (fence) => {
+  it.each(["done", "failed"] as const)(
+    "expiry leaves a job marked %s unchanged",
+    async (jobStatus) => {
       const ctx = await receiptClaimSetup();
       await pulled(ctx);
       await claimReceipt(ctx);
-      if (fence === "deleted printer") {
+      if (jobStatus === "done") {
         await deleteReceiptPrinter(ctx.job.jobId);
-        // Neither state is one the delete leaves; together they isolate expiry's printer check.
         await suite.db
           .update(invoiceDeliveries)
           .set({ status: "sending" })

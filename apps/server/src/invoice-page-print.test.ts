@@ -31,7 +31,7 @@ import {
   type InvoiceDeliveryClaim,
 } from "./invoice-delivery.js";
 import { claimInvoiceReceipt, resendInvoicePrintJob } from "./invoice-print.js";
-import { registerPagePrinter } from "./page-printers.js";
+import { deletePagePrinter, registerPagePrinter } from "./page-printers.js";
 import {
   claimInvoicePagePrint,
   renewInvoicePagePrint,
@@ -615,6 +615,37 @@ describe("reporting an A4 delivery", () => {
       status: "sent",
       failureCode: null,
       completedAt: at(70_000).toISOString(),
+    });
+  });
+
+  it("keeps the office printer deletion reason when a late failure arrives", async () => {
+    const v = await venue();
+    const office = await printer(v.agentOne);
+    const id = await queueA4(await fullInvoice(v.nodeId), office);
+    const job = await claim(v.agentOne, 0);
+    await withTransaction(suite.db, (tx) => deletePagePrinter(tx, office, at(1000)));
+
+    const failure = { status: "failed", failureCode: "printer_unreachable" } as const;
+    expect(await report(job!.claim, failure, 2000)).toEqual({
+      updated: false,
+      historical: false,
+      repeated: true,
+    });
+    expect(await report(job!.claim, failure, 3000)).toMatchObject({ repeated: true });
+    const delivery = await row(id);
+    expect(delivery).toMatchObject({
+      status: "unknown",
+      failureCode: "printer_disabled",
+      reportedFailureCode: "printer_unreachable",
+    });
+    const [page] = await suite.db
+      .select()
+      .from(printJobs)
+      .where(eq(printJobs.id, delivery.printJobId!));
+    expect(page).toMatchObject({
+      status: "failed",
+      lastError: "printer_disabled",
+      lastDeliveryFailure: null,
     });
   });
 

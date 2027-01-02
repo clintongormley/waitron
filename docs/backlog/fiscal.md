@@ -1189,7 +1189,8 @@ uncertain send is still the original". So a guest can hold two originals, one of
 - after a print that stopped halfway, whether the next original is a retry, a move to another printer, a new print or an
   email;
 - after a print whose "printed" report was lost or came too late;
-- when a printer is deleted while it is printing;
+- when a printer is deleted while it is printing. For a full invoice, the next copy is a duplicate if the agent
+  confirms that it printed before a newer delivery attempt exists;
 - when `close-reopened` (A2548), asked to print an unchanged reopened bill, prints a full invoice or its
   correction again after such a print. Lane L reproduced it with a full invoice on 28 December 2026;
 - when the old box printed the original after the last copy before an emergency switch: **Reprint**, **Print again**,

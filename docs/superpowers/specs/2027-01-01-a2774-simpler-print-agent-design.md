@@ -118,9 +118,10 @@ the four A4 requests asked first whether it is one. A receipt printer's test pag
 
 ## 7. One rule when a printer is deleted while it prints
 
-`box[9]`. A manager deletes a printer while it prints a full invoice, and the paper comes out. On an A4 printer it counts as sent. On a receipt
-printer it stays Uncertain and the next copy is issued as an original. Use the A4 rule for both: if it printed, it counts. A late
-failure on a printout that was ended changes nothing.
+`box[9]`. If a manager deletes a printer while it prints a full invoice, the agent can still confirm that it printed.
+On both receipt and A4 printers, confirmation makes the next copy a duplicate. If a newer delivery attempt already
+exists, the old report only goes in the history. A late failure leaves the ended print job and its reason alone.
+Ordinary receipts are covered separately in A2775.
 
 Tests that pin the receipt printer's answer change. This decides which paper is the original, so **the gate will call it fiscal**.
 

@@ -159,10 +159,7 @@ export async function renewInvoicePagePrint(
   return renewed.length === 0 ? "lost" : "renewed";
 }
 
-/**
- * `repeated`: the claim matches its row, whose report is already recorded, so this one changes
- * nothing whatever it says.
- */
+/** A first late failure on the latest attempt also counts as repeated. */
 export async function reportInvoicePagePrint(
   tx: Transaction,
   claim: InvoiceDeliveryClaim | HeldSample,
