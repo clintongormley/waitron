@@ -277,6 +277,7 @@ The following decisions use the pattern's topic names. The December placements t
 
 - **Owner decision, the count:** 9 Dec 2026, "leave the dot. put a number on the 'Your time' and 'Your hours' options in the menu"; frames approved 11 Dec 2026, A1979 `h4`, `h4b`, `h4d` (`20261211-1817-b-a1979-drawings.md`). Which rows, now that Your time has gone: 12 Dec 2026, "Name and My hours (Recommended)" (A2010).
 - **Owner decision:** 26 Nov 2026, the till spec §9.1, §9.9, §9.10 and §14; every ☰ alike, 7 Dec 2026, "Yes, like the floor's (Recommended)" (A1906).
+- **Owner decision, no Settings button on a till with no zones, and Hardware and Profile opening at once:** 1 Jan 2027, "Do it" (`docs/superpowers/specs/2027-01-01-a2796-simpler-devices-and-profiles-design.md`, section 7; A2796 part 7b, #8378). Try again centred, and its name: lane P's read, not an owner decision.
 
 ## Lateness on the till's floor (till)
 
