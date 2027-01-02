@@ -28,7 +28,14 @@ export const tableTipStyles = css`
     /* With too little height left, the bar scrolls with the page. */
     inset-block-end: min(
       var(--wt-keyboard-inset, 0px),
-      calc((100dvb - var(--wt-keyboard-top, 0px) - var(--wt-keyboard-inset, 0px) - 16rem) * 999)
+      calc(
+        (
+            100dvb - var(--wt-keyboard-top, 0px) - var(--wt-keyboard-inset, 0px) - var(
+                --wt-order-bar-sticky-min-height
+              )
+          ) *
+          999
+      )
     );
   }
 `;
