@@ -74,13 +74,19 @@ function killedPlacing(b: Box, at: string): Promise<NodeJS.Signals | null> {
 const BOOT_ENTRY = fileURLToPath(new URL("./node-entry.ts", import.meta.url));
 const BOOT_KILL_PRELOAD = new URL("./testing/place-copy-boot-kill.ts", import.meta.url).href;
 
-async function killedEntry(b: Box, at: "swapped" | "opened" | "wal"): Promise<void> {
+async function killedEntry(
+  b: Box,
+  at: "swapped" | "opened" | "wal",
+  signal: AbortSignal,
+): Promise<void> {
   const child = spawn(
     process.execPath,
     ["--import", import.meta.resolve("tsx"), "--import", BOOT_KILL_PRELOAD, BOOT_ENTRY],
     {
       env: { ...process.env, ...b.env, PLACE_COPY_KILL_AT: at },
       stdio: ["ignore", "pipe", "pipe"],
+      signal,
+      killSignal: "SIGKILL",
     },
   );
   let output = "";
@@ -90,21 +96,12 @@ async function killedEntry(b: Box, at: "swapped" | "opened" | "wal"): Promise<vo
   child.stderr.on("data", (chunk) => {
     output += String(chunk);
   });
-  let timedOut = false;
-  const timeout = setTimeout(() => {
-    timedOut = true;
-    child.kill("SIGKILL");
-  }, 30_000);
-  try {
-    const signal = await new Promise<NodeJS.Signals | null>((resolve, reject) => {
-      child.once("error", reject);
-      child.once("close", (_code, signal) => resolve(signal));
-    });
-    expect(timedOut, output).toBe(false);
-    expect(signal, output).toBe("SIGKILL");
-  } finally {
-    clearTimeout(timeout);
-  }
+  const cause = await new Promise<NodeJS.Signals | null>((resolve, reject) => {
+    child.once("error", reject);
+    child.once("close", (_code, signal) => resolve(signal));
+  });
+  expect(cause, output).toBe("SIGKILL");
+  expect(output).toContain(`place-copy-kill:${at}`);
 }
 
 function withoutNodeId(b: Box): Record<string, string> {
@@ -170,7 +167,6 @@ describe("a spare's real start at filing_assumed", () => {
     "flush-before-rename",
     "rename",
     "flush-after-rename",
-    "answered",
   ])(
     "killed at %s, a real entry start finishes the placing with one event",
     async (at) => {
@@ -214,26 +210,34 @@ describe("a spare's real start at filing_assumed", () => {
 
   it("swapped, then opened by entry's ahead check: placed again from the kept file, one event", async () => {
     const b = await buildBox();
+    const acceptedBytes = sha(b.accepted);
     expect(await killedPlacing(b, "answered")).toBe("SIGKILL");
+    expect(existsSync(b.live)).toBe(true);
+    expect(sha(b.accepted)).toBe(acceptedBytes);
+    expect(copyPlacedEvents(b)).toBe(0);
     watchLog();
 
     const start = await entryStart(b);
+    expect(start.page).toBeUndefined();
     expect(start.thrown).toBeUndefined();
     await start.started!.close();
 
     expect(loggedLines(PLACED_LINE)).toBe(1);
     expect(userVersion(b.live)).toBe(ACCEPTED_VERSION);
+    expect(hasTable(b.live, "old_mirror_row_in_wal")).toBe(false);
     expect(copyPlacedEvents(b)).toBe(1);
+    expect(existsSync(`${b.live}.incoming`)).toBe(false);
     expect(existsSync(b.accepted)).toBe(false);
   }, 120_000);
 
-  it.each(["swapped", "opened", "opened with a successor chart"] as const)(
+  it.for(["swapped", "opened with a successor chart"] as const)(
     "recovers the live copy after production entry is killed at %s and accepted.db is lost",
-    async (at) => {
+    { timeout: 120_000 },
+    async (at, { signal }) => {
       const b = await buildBox(
         at === "opened with a successor chart" ? { copyNamesOldBox: "sell-only" } : {},
       );
-      await killedEntry(b, at === "swapped" ? "swapped" : "opened");
+      await killedEntry(b, at === "swapped" ? "swapped" : "opened", signal);
       expect(copyPlacedEvents(b)).toBe(0);
       rmSync(b.accepted);
       watchLog();
@@ -245,10 +249,11 @@ describe("a spare's real start at filing_assumed", () => {
       expect(userVersion(b.live)).toBe(ACCEPTED_VERSION);
       expect(loggedLines(PLACED_LINE)).toBe(0);
     },
-    120_000,
   );
 
-  it("restores the signed preparation history when it is lost with the accepted copy", async () => {
+  it("recovers the opened live copy and signed preparation history after losing accepted.db", async ({
+    signal,
+  }) => {
     const revisions = [
       {
         binding: {
@@ -262,24 +267,29 @@ describe("a spare's real start at filing_assumed", () => {
       },
     ];
     const b = await buildBox({ revisions });
-    await killedEntry(b, "opened");
+    await killedEntry(b, "opened", signal);
     expect(copyPlacedEvents(b)).toBe(0);
     const state = { stateDir: b.stateDir };
     expect(await readModulePreparationRevisions(state)).toEqual(revisions);
     rmSync(b.accepted);
     rmSync(join(b.stateDir, MODULE_RECORDS_DIR), { recursive: true });
+    watchLog();
 
     const start = await entryStart(b);
     expect(start.thrown).toBeUndefined();
     await start.started!.close();
     expect(copyPlacedEvents(b)).toBe(1);
+    expect(userVersion(b.live)).toBe(ACCEPTED_VERSION);
+    expect(loggedLines(PLACED_LINE)).toBe(0);
     expect(await readModulePreparationRevisions(state)).toEqual(revisions);
   }, 120_000);
 
-  it("preserves a same-size committed change left in the killed start's WAL", async () => {
+  it("preserves a same-size committed change left in the killed start's WAL", async ({
+    signal,
+  }) => {
     const b = await buildBox();
     const signedBytes = statSync(b.accepted).size;
-    await killedEntry(b, "wal");
+    await killedEntry(b, "wal", signal);
     expect(statSync(`${b.live}-wal`).size).toBeGreaterThan(32);
     expect(statSync(b.live).size).toBe(signedBytes);
     expect(userVersion(b.live)).toBe(778);
