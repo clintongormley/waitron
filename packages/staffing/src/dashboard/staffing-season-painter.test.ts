@@ -466,6 +466,25 @@ it("Add staff role opens the staff role dialog beside the frame, and a saved one
   ).toBe("true");
 });
 
+it("offers Nuria's role before \u00d1aki's in Spanish, and keeps that order when one is added", async () => {
+  setLocale("es");
+  const named = ["\u00d1aki", "Nuria"].map((name) => ({ ...STAFF_ROLES[0]!, id: name, name }));
+  const { painter } = await mount({ staffRoles: async () => named });
+  const names = () => grid(painter).staffRoles.map(({ name }) => name);
+  expect.soft(names()).toEqual(["Nuria", "\u00d1aki"]);
+  byTest(painter, "new-staff-role")!.click();
+  await settle(painter);
+  root(painter)
+    .querySelector("staff-role-dialog")!
+    .dispatchEvent(
+      new CustomEvent("staff-role-saved", {
+        detail: { ...STAFF_ROLES[0]!, id: "o", name: "Oslo" },
+      }),
+    );
+  await settle(painter);
+  expect(names()).toEqual(["Nuria", "\u00d1aki", "Oslo"]);
+});
+
 it("explains why the shown place has no paint tool when every role works elsewhere", async () => {
   const { painter } = await mount({
     staffRoles: async () => STAFF_ROLES.map((role) => ({ ...role, worksIn: [] })),

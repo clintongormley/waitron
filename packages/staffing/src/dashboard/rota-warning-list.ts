@@ -137,15 +137,17 @@ export function warningList(
       if (shift.shiftId < other.shiftId)
         line(tf("staffing.rota.also", { times: otherShift(week, other) }));
   }
-  const list = [...groups.values()].sort(compareNamedLabels).map(
-    ({ name, lines, preferences }) => html`
-      <div class="person-warnings">
-        <strong>${name}</strong>
-        <ul>
-          ${lines}${preferences}
-        </ul>
-      </div>
-    `,
-  );
+  const list = [...groups.values()]
+    .sort((a, b) => compareNamedLabels(a, b, currentLocale()))
+    .map(
+      ({ name, lines, preferences }) => html`
+        <div class="person-warnings">
+          <strong>${name}</strong>
+          <ul>
+            ${lines}${preferences}
+          </ul>
+        </div>
+      `,
+    );
   return { count, list, shown, wishes, brokenDays };
 }

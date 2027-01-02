@@ -4,6 +4,7 @@ import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { ifDefined } from "lit/directives/if-defined.js";
 import { styleMap } from "lit/directives/style-map.js";
+import { currentLocale } from "@waitron/dashboard-kit";
 import { preventTouchContextMenu } from "@waitron/ui";
 import {
   ColumnStroke,
@@ -427,7 +428,12 @@ export class StaffingGrid extends LitElement {
     const days = this.columns.map((column) => {
       const day = this.#shownBlocks(column.key);
       const cutover = column.cutover ?? this.cutover;
-      return { column, day, cutover, lanes: laneLayout(day, cutover, this.staffRoles) };
+      return {
+        column,
+        day,
+        cutover,
+        lanes: laneLayout(day, cutover, this.staffRoles, currentLocale()),
+      };
     });
     const widths = days.map(({ lanes }) => {
       // Keep fractional grid rounding from taking a lane below the touch target after the border.

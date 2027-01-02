@@ -86,6 +86,22 @@ it("marks each required field, opens Save quiet, enables on edits and quiets on 
   await change("endsAt", "17:00");
   expect(button("save").disabled).toBe(true);
 });
+it("offers Nuria's role before \u00d1aki's in Spanish", async () => {
+  await mount();
+  setLocale("es");
+  const week = rotaWeek();
+  week.staffRoles = ["\u00d1aki", "Nuria"].map((name) => ({
+    ...week.staffRoles[0]!,
+    id: name,
+    name,
+  }));
+  el.week = week;
+  await el.updateComplete;
+  const role = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
+    "wt-combobox[name=staffRoleId]",
+  )!;
+  expect(role.options.map(({ label }) => label)).toEqual(["Nuria", "\u00d1aki"]);
+});
 it("a new shift opened from a cell starts with its area and staff role", async () => {
   const api = await mount(false);
   el.open = false;

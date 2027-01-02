@@ -4,7 +4,7 @@ import "@waitron/ui/src/components/wt-data-table.js";
 import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
 import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
-import { formatMoney } from "@waitron/shared";
+import { compareLabels, formatMoney } from "@waitron/shared";
 import type { DepartmentTakingsDto } from "../api/reporting-api.js";
 import { guideHref } from "../help-guide.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
@@ -19,7 +19,7 @@ export function renderDepartmentTakings(rows: DepartmentTakingsDto[], viewKey: s
   const locale = currentLocale();
   const money = (value: string) => formatMoney(value, locale);
   const name = (row: DepartmentTakingsDto) => row.departmentName ?? t("reports.unallocated");
-  const sorted = [...rows].sort((a, b) => name(a).localeCompare(name(b), locale));
+  const sorted = [...rows].sort((a, b) => compareLabels(name(a), name(b), locale));
   const methods = [
     ["cash", t("reports.cash")],
     ["card", t("reports.card")],

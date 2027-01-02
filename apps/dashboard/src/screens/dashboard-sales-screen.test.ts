@@ -577,6 +577,23 @@ describe("dashboard-sales-screen", () => {
     ).toBe("€176.00");
   });
 
+  it("lists takings for Bar 6 before Bar 12", async () => {
+    setLocale("en-GB");
+    const departmentTakings = [12, 6].map((number) => ({
+      departmentId: `d${number}`,
+      departmentName: `Bar ${number}`,
+      active: true,
+      byMethod: [],
+      billsClosed: { count: 0, total: "0.00" },
+    }));
+    const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", {
+      api: stubApi({ getDailyClose: vi.fn().mockResolvedValue({ ...close, departmentTakings }) }),
+    });
+    await flush(el);
+    const rows = reportRoot(el.shadowRoot!, "department").querySelectorAll("tbody [data-row-key]");
+    expect(Array.from(rows, (row) => row.getAttribute("data-row-key"))).toEqual(["d6", "d12"]);
+  });
+
   it("opens on Overview's business day when it differs from the UTC date", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-09-27T01:00:00Z"));

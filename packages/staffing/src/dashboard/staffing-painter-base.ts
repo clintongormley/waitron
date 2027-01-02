@@ -66,6 +66,9 @@ interface Refused {
   index?: number;
 }
 
+const sortedRoles = (roles: readonly StaffRole[]) =>
+  [...roles].sort((a, b) => compareNamedLabels(a, b, currentLocale()));
+
 export abstract class StaffingPainterBase<
   R extends {
     guides: Record<string, Record<string, StaffingGuideRange[]>>;
@@ -275,7 +278,7 @@ export abstract class StaffingPainterBase<
       .watchStaffRoles(
         this.#roles,
         (staffRoles) => {
-          this.staffRoles = [...staffRoles].sort(compareNamedLabels);
+          this.staffRoles = sortedRoles(staffRoles);
           this.rolesError = undefined;
         },
         "painter-staff-roles",
@@ -714,7 +717,7 @@ export abstract class StaffingPainterBase<
           area,
           (saved) => {
             if (!this.staffRoles.some(({ id }) => id === saved.id))
-              this.staffRoles = [...this.staffRoles, saved].sort(compareNamedLabels);
+              this.staffRoles = sortedRoles([...this.staffRoles, saved]);
             if (draft) update();
             else if (area && roleWorksIn(saved.worksIn, area)) this.chosen = saved.id;
           },

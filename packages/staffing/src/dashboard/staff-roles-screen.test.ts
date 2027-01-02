@@ -172,6 +172,16 @@ const phoneText = (id: string, part: string) =>
     .trim();
 const menuItem = (test: string) =>
   table()!.shadowRoot!.querySelector<HTMLElement>(`[data-test="${test}"]`);
+it("lists Nuria's role before \u00d1aki's in Spanish", async () => {
+  setLocale("es");
+  await mount(
+    fakeRequest(() => [
+      { ...cook, name: "\u00d1aki" },
+      { ...waiter, name: "Nuria" },
+    ]),
+  );
+  expect(rowKeys()).toEqual(["role-w", "role-c"]);
+});
 it("saves Works in and shows a painted-place refusal beside that choice", async () => {
   const request = await mount(
     fakeRequest(() => [cook], {
