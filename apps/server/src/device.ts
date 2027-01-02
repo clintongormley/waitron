@@ -28,6 +28,7 @@ import type {
   ProfileKitchenScreen,
   ProfileKitchenScreens,
 } from "@waitron/module";
+import { requireSignedInDevice } from "./till-session.js";
 import { settleDevice } from "./device-equipment.js";
 import { KITCHEN_SCREEN_KINDS } from "@waitron/venue-service";
 
@@ -274,21 +275,7 @@ export async function switchActiveProfile(
   tx: Transaction,
   input: { deviceId: string; sessionId: string; personId: string; profileId: string },
 ): Promise<{ activeProfileId: string }> {
-  const [device] = await tx
-    .select({
-      id: devices.id,
-      active: devices.active,
-      label: devices.label,
-      deviceProfileId: devices.deviceProfileId,
-    })
-    .from(devices)
-    .where(eq(devices.id, input.deviceId));
-  if (device === undefined || !device.active) throw new AppError("device.unauthorized", {});
-  const [session] = await tx
-    .select({ id: tillSessions.id })
-    .from(tillSessions)
-    .where(and(eq(tillSessions.id, input.sessionId), isNull(tillSessions.endedAt)));
-  if (session === undefined) throw new AppError("session.required", {});
+  const device = await requireSignedInDevice(tx, input);
   if (input.profileId === device.deviceProfileId)
     return { activeProfileId: device.deviceProfileId };
   const alternatives = (await readApprovedAlternatives(tx, device.id)).get(device.id) ?? [];

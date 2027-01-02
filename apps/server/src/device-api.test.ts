@@ -4523,6 +4523,12 @@ describe("a device's approved profiles and switching its active one", () => {
         personId: me.personId,
         profileId: s.to,
       };
+      const wrongPerson = await captureCode(() =>
+        withTransaction(suite.db, (tx) =>
+          switchActiveProfile(tx, { ...input, personId: randomUUID(), profileId: s.from }),
+        ),
+      );
+      expect(wrongPerson).toBe("session.required");
       await suite.db
         .update(tillSessions)
         .set({ endedAt: new Date().toISOString() })

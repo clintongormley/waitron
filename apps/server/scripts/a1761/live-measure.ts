@@ -1,11 +1,17 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { sql } from "drizzle-orm";
-import { openVenueDatabase } from "@waitron/db";
+import { eq } from "drizzle-orm";
+import { devices, deviceProfiles, openVenueDatabase } from "@waitron/db";
 import { codeOf } from "@waitron/server-kit";
-import { DEVICE_COOKIE } from "../../src/device-session.js";
-import { checkDeviceStillProven } from "../../src/till-session.js";
+import {
+  DEVICE_COOKIE,
+  assertDeviceStillProven,
+  deviceBindingColumns,
+  deviceProfileJoin,
+  toDeviceBinding,
+  type DeviceProof,
+} from "../../src/device-session.js";
 import {
   Client,
   confirmClock,
@@ -328,21 +334,23 @@ async function checks(envFile: string, cookiesFile: string, outDir: string): Pro
   const store = await openVenueDatabase(fromEnvFile(envFile, "WAITRON_VENUE_DIR"));
   try {
     const db = store.venue;
-    const hashes = new Map<string, string | null>();
+    const proofs: DeviceProof[] = [];
     for (const id of deviceIds) {
-      const { rows } = await db.execute<{ token_hash: string | null }>(
-        sql`select token_hash from devices where id = ${id}`,
-      );
-      if (rows[0]?.token_hash == null) throw new Error(`device ${id} has no token hash`);
-      hashes.set(id, rows[0].token_hash);
+      const [row] = await db
+        .select({ tokenHash: devices.tokenHash, ...deviceBindingColumns })
+        .from(devices)
+        .innerJoin(deviceProfiles, deviceProfileJoin)
+        .where(eq(devices.id, id));
+      if (row?.tokenHash == null) throw new Error(`device ${id} has no token hash`);
+      proofs.push({ device: toDeviceBinding(id, row), tokenHash: row.tokenHash });
     }
     const sums: number[] = [];
     const each: number[] = [];
     for (let r = 0; r < rounds; r++) {
       let sum = 0;
-      for (const id of deviceIds) {
+      for (const proof of proofs) {
         const started = performance.now();
-        await checkDeviceStillProven(db, id, hashes.get(id)!);
+        await assertDeviceStillProven(db, proof);
         const ms = performance.now() - started;
         sum += ms;
         if (r > 0) each.push(ms);
@@ -354,7 +362,7 @@ async function checks(envFile: string, cookiesFile: string, outDir: string): Pro
     const refusals = new Map<string, number>();
     for (let i = 0; i < deviceIds.length; i++) {
       try {
-        await checkDeviceStillProven(db, deviceIds[0]!, wrongHash);
+        await assertDeviceStillProven(db, { ...proofs[0]!, tokenHash: wrongHash });
         refusals.set("none", (refusals.get("none") ?? 0) + 1);
       } catch (error) {
         refusals.set(codeOf(error), (refusals.get(codeOf(error)) ?? 0) + 1);
@@ -388,7 +396,7 @@ async function checks(envFile: string, cookiesFile: string, outDir: string): Pro
       `- Commit: ${json.header.commit}`,
       `- Processor: ${json.header.cpu}; memory ${json.header.totalMemoryGb} GB (1 GB = 1e9 bytes)`,
       `- Runtime: ${json.header.runtime}`,
-      `- ${rounds} rounds of checkDeviceStillProven over ${deviceIds.length} devices, each awaited in turn, ${pauseMs} ms between rounds; the server is not running`,
+      `- ${rounds} rounds of assertDeviceStillProven over ${deviceIds.length} devices, each awaited in turn, ${pauseMs} ms between rounds; the server is not running`,
       `- First round (cold): ${json.coldRoundMs} ms`,
       `- Rounds 2–${rounds}: per-round sum max ${json.roundSumMs.max} / p95 ${json.roundSumMs.p95} / p50 ${json.roundSumMs.p50} ms; per-check median ${json.perCheckMedianMs} ms`,
       `- Control: ${deviceIds.length} calls with a wrong token hash, ${unauthorized} refused with device.unauthorized (${JSON.stringify(json.control.refusals)})`,

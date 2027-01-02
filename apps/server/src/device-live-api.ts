@@ -1,7 +1,10 @@
 import type { Hono } from "hono";
 import { createErrorBoundary } from "@waitron/server-kit";
-import { requireDeviceProof, type DeviceAuthDeps } from "./device-session.js";
-import { checkDeviceStillProven } from "./till-session.js";
+import {
+  assertDeviceStillProven,
+  requireDeviceProof,
+  type DeviceAuthDeps,
+} from "./device-session.js";
 import { liveStreamResponse, parseInterests } from "./live-stream.js";
 import type { LiveEvents } from "./live-api.js";
 import type { Logger } from "./logger.js";
@@ -26,7 +29,9 @@ export function mountDeviceLiveApi(
       return liveStreamResponse(c, {
         bus: deps.bus,
         interests,
-        recheck: () => checkDeviceStillProven(deps.db, proof.device.deviceId, proof.tokenHash),
+        recheck: async () => {
+          await assertDeviceStillProven(deps.db, proof);
+        },
         invalidCodes: new Set(["device.unauthorized"]),
         sendIds: false,
         log,

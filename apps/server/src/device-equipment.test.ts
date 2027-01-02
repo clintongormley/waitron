@@ -745,7 +745,7 @@ describe("readDeviceEquipment", () => {
     },
   );
 
-  it("takes eight reads for one device's equipment and five for the devices list of two", async () => {
+  it("takes six reads for one device's equipment and three for the devices list of two", async () => {
     const venue = await setupVenue(suite.db);
     const profile = await seedProfile();
     const handheld = await seedPrinter("Handheld", { portable: true });
@@ -779,8 +779,8 @@ describe("readDeviceEquipment", () => {
     expect(both.value.get(b)![4]!.resolved).toMatchObject({ id: reader });
     // The device and its profile share a read. The other reads resolve printers, readers,
     // and, for the device's own read, busy payments and the printer holder's name.
-    expect(one.reads).toBe(8);
-    expect(both.reads).toBe(5);
+    expect(one.reads).toBe(6);
+    expect(both.reads).toBe(3);
   });
 
   it("names the holder device and its signed-in person; null person when nobody is signed in", async () => {

@@ -26,7 +26,7 @@ import { startManagementSession } from "@waitron/identity";
 import type { BuiltInRoleKey } from "@waitron/identity";
 import { AppError, isAppError } from "@waitron/shared";
 import { eq, isNull, sql } from "drizzle-orm";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createDeviceProfile,
   deleteDeviceProfile,
@@ -864,7 +864,15 @@ describe("device-profile store against a real migrated database", () => {
     );
     expect(created.receiptPrinterIds).toEqual([p2!.id, p1!.id]);
     expect(created.paymentSlipPrinterIds).toEqual([p1!.id]);
-    expect(await inTx((tx) => getDeviceProfileWithPrinters(tx, created.id))).toEqual(created);
+    await inTx(async (tx) => {
+      const reads = vi.spyOn(tx, "select");
+      try {
+        expect(await getDeviceProfileWithPrinters(tx, created.id)).toEqual(created);
+        expect(reads).toHaveBeenCalledTimes(1);
+      } finally {
+        reads.mockRestore();
+      }
+    });
     expect(await inTx((tx) => listDeviceProfiles(tx))).toEqual([created]);
     expect(await inTx((tx) => getDeviceProfile(tx, created.id))).toEqual({
       id: created.id,

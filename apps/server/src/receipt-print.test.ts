@@ -110,6 +110,8 @@ import {
   enqueueCollectionTicket,
   enqueueOriginalReceipt,
   enqueueSaleReceipt,
+  printerLookup,
+  resolveDrawerAssignment,
   resolveInvoicePrinter,
   resolvePaymentSlipPrinter,
   resolveReceiptPrinter,
@@ -679,6 +681,27 @@ it.each(["joined", "owed", "late", "clock rollback", "alone", "different printer
   },
 );
 
+it("reads the drawer once, keeps it assigned while off and drops it when deleted", async () => {
+  const { cfg } = await setupVenue();
+  const printerId = await makePrinter();
+  await configureReceipt(cfg, { printerId });
+  await suite.db.update(printers).set({ active: false }).where(eq(printers.id, printerId));
+  const selects = vi.spyOn(suite.db, "select");
+  try {
+    const lookup = printerLookup(suite.db, cfg.origin);
+    expect(await resolveDrawerAssignment(lookup)).toMatchObject({ id: printerId });
+    expect(await lookup("cash_drawer")).toBeUndefined();
+    expect(selects.mock.calls).toHaveLength(2);
+  } finally {
+    selects.mockRestore();
+  }
+  await suite.db
+    .update(printers)
+    .set({ deletedAt: new Date().toISOString() })
+    .where(eq(printers.id, printerId));
+  expect(await resolveDrawerAssignment(printerLookup(suite.db, cfg.origin))).toBeUndefined();
+});
+
 it("a prepaid cash sale reads the device's printers once for its collection ticket and drawer", async () => {
   const { cfg, each, zoneId } = await setupVenue("prepay");
   const printerId = await makePrinter();
@@ -704,7 +727,8 @@ it("a prepaid cash sale reads the device's printers once for its collection tick
         "2.00",
       );
       return selects.mock.calls.filter(
-        ([fields]) => fields !== undefined && "hasCashDrawer" in fields && "capabilities" in fields,
+        ([fields]) =>
+          fields !== undefined && "hasCashDrawer" in fields && "holderDeviceId" in fields,
       ).length;
     } finally {
       selects.mockRestore();
@@ -756,9 +780,8 @@ it("a cash bill payment that pays the bill in full reads the device's printers o
       operator,
     );
     expect(invoice).not.toBeNull();
-    // The one select that reads the device's printers with its profile's drawer permission.
     printerReads = selects.mock.calls.filter(
-      ([fields]) => fields !== undefined && "hasCashDrawer" in fields && "capabilities" in fields,
+      ([fields]) => fields !== undefined && "hasCashDrawer" in fields && "holderDeviceId" in fields,
     ).length;
   } finally {
     selects.mockRestore();
@@ -2171,6 +2194,7 @@ describe("the device's invoice printer", () => {
     );
 
     expect(await resolve(cfg.origin)).toEqual({ kind: "a4", id: office, name: "Back office" });
+    expect(await printerLookup(suite.db, cfg.origin)("invoice")).toBeUndefined();
   });
 
   it("resolves the device's own receipt-printer choice over the profile's default", async () => {

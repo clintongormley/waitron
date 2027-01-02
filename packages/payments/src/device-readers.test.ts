@@ -243,6 +243,24 @@ describe("a profile's reader list", () => {
     },
   );
 
+  it("checks the list in one read and reports the first unknown id in request order", async () => {
+    const s = await seed();
+    await inTx(async (tx) => {
+      const reads = vi.spyOn(tx, "select");
+      try {
+        expect(
+          await setProfileReaderList(tx, s.profileId, {
+            readerIds: [s.r2, s.r1, "second", "first"],
+            defaultReaderId: null,
+          }),
+        ).toEqual({ ok: false, refusal: "unknown_reader", readerId: "second" });
+        expect(reads).toHaveBeenCalledTimes(1);
+      } finally {
+        reads.mockRestore();
+      }
+    });
+  });
+
   it("stores the list in order with its default", async () => {
     const s = await seed();
     const result = await inTx((tx) =>
@@ -429,6 +447,43 @@ describe("a device's card reader", () => {
       expect(await holders(id)).toEqual({});
     },
   );
+
+  it.each(["scan", "list"] as const)(
+    "refuses an unknown reader by %s as not permitted",
+    async (via) => {
+      const s = await seed();
+      expect(
+        await inTx((tx) =>
+          selectDeviceReader(tx, {
+            deviceId: s.deviceA,
+            selection: { id: randomUUID() },
+            via,
+          }),
+        ),
+      ).toEqual({ ok: false, refusal: "not_permitted" });
+    },
+  );
+
+  it("reads only the reader, device with profile and busy payments for an explicit pick", async () => {
+    const s = await seed();
+    await list(s, [s.r1, s.r2], s.r1);
+    await inTx(async (tx) => {
+      const reads = vi.spyOn(tx, "select");
+      try {
+        expect(
+          await selectDeviceReader(tx, {
+            deviceId: s.deviceA,
+            selection: { id: s.r2 },
+            via: "list",
+          }),
+        ).toEqual({ ok: true, previousHolderDeviceId: null });
+        expect(reads.mock.calls.length).toBeLessThanOrEqual(3);
+      } finally {
+        reads.mockRestore();
+      }
+    });
+    expect(await holders(s.r1, s.r2)).toEqual({ [s.r2]: s.deviceA });
+  });
 
   it("a listed, active reader is accepted", async () => {
     const s = await seed();
@@ -867,22 +922,27 @@ describe("selecting a reader another device holds", () => {
   });
 });
 
+const readerEquipmentFor = async (tx: Transaction, ids: string[]) => {
+  const rows = await tx
+    .select({
+      id: devices.id,
+      profileId: devices.deviceProfileId,
+      cardReaderId: devices.cardReaderId,
+      cardReaders: deviceProfiles.cardReaders,
+    })
+    .from(devices)
+    .innerJoin(deviceProfiles, eq(deviceProfiles.id, devices.deviceProfileId))
+    .where(inArray(devices.id, ids));
+  return readReaderEquipment(tx, rows, { lists: true });
+};
+
 describe("the card readers that profiles list", () => {
   it("lists none for a profile whose list was never saved", async () => {
     const s = await seed();
     await inTx((tx) =>
       setProfileReaderList(tx, s.profileId, { readerIds: [s.r1], defaultReaderId: null }),
     );
-    const { listed } = await inTx((tx) =>
-      readReaderEquipment(
-        tx,
-        [
-          { id: s.deviceA, profileId: s.profileId },
-          { id: s.deviceC, profileId: s.otherProfileId },
-        ],
-        { lists: true },
-      ),
-    );
+    const { listed } = await inTx((tx) => readerEquipmentFor(tx, [s.deviceA, s.deviceC]));
     expect(listed).toEqual([{ profileId: s.profileId, id: s.r1, isDefault: false }]);
   });
 });
@@ -893,9 +953,7 @@ describe("reader automatic-slip equipment projection", () => {
     await inTx((tx) =>
       setProfileReaderList(tx, s.profileId, { readerIds: [s.r1], defaultReaderId: s.r1 }),
     );
-    const equipment = await inTx((tx) =>
-      readReaderEquipment(tx, [{ id: s.deviceA, profileId: s.profileId }], { lists: true }),
-    );
+    const equipment = await inTx((tx) => readerEquipmentFor(tx, [s.deviceA]));
     expect(equipment.readers.get(s.r1)).toHaveProperty("printsOwnSlipAutomatically", false);
   });
 });

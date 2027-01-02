@@ -14,7 +14,7 @@ import {
   withTransaction,
 } from "@waitron/db";
 import type { Database, Transaction } from "@waitron/db";
-import { authorizeManager, profilesAdmitting, tillSessions, sightingDue } from "@waitron/identity";
+import { authorizeManager, profilesAdmitting, sightingDue } from "@waitron/identity";
 import {
   checkDevicePrinterChoice,
   choicesClearedOnProfile,
@@ -60,6 +60,7 @@ import {
   equipmentRefusal,
   selectDeviceEquipment,
   type EquipmentRefusal,
+  type RoleSummary,
 } from "./device-equipment.js";
 import { deleteDevice, readDeviceDeleteImpact } from "./device-delete.js";
 import { requestCfg } from "./request-config.js";
@@ -78,6 +79,7 @@ import { advanceTicketItem, type StationMoveResult } from "./working-order-kitch
 import {
   assertRequestDevice,
   assertStillSignedIn,
+  requireSignedInDevice,
   isUuid,
   requireSession,
   signedInPersonOn,
@@ -86,7 +88,6 @@ import { releasePassItems, type PassActor } from "./pass-release.js";
 import type { AttendanceRecorder } from "./attendance-capture.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { mountDeviceStationReads } from "./device-station-reads.js";
-import { deviceDrawer } from "./receipt-print.js";
 import type { TradingContext } from "./trading-context.js";
 import type { Logger } from "./logger.js";
 import { listMadeHereStations, requireMadeHereStations } from "./made-here.js";
@@ -147,6 +148,7 @@ export interface DeviceApiDeps {
      * source's turn, so a wait here holds no write lock. */
     deviceSources?: (
       deviceId: string,
+      roles: readonly RoleSummary[],
     ) => readonly OwnedStaffNoticeSource[] | Promise<readonly OwnedStaffNoticeSource[]>;
     clock: Pick<TrustedClock, "now">;
     filing: () => { enabled: boolean };
@@ -396,7 +398,6 @@ export function mountDeviceApi(root: Hono, deps: DeviceApiDeps, log: Logger): vo
         formFactor: device.formFactor,
         waitingTables: await waitingTables(deps.db, device, arrived.wallMs),
         ...(await readDeviceEquipment(deps.db, device.deviceId)),
-        ...(await deviceDrawer(deps.db, device.deviceId)),
       }));
       if (deps.notices === undefined) {
         return c.json({ ...equipment, notices: [], noticesUnavailable: [] });
@@ -404,7 +405,7 @@ export function mountDeviceApi(root: Hono, deps: DeviceApiDeps, log: Logger): vo
       const { clock } = deps.notices;
       const sources = [
         ...(await deps.notices.sources()),
-        ...((await deps.notices.deviceSources?.(device.deviceId)) ?? []),
+        ...((await deps.notices.deviceSources?.(device.deviceId, equipment.roles)) ?? []),
       ];
       const reading = clock.now();
       const filing = deps.notices.filing();
@@ -427,21 +428,14 @@ export function mountDeviceApi(root: Hono, deps: DeviceApiDeps, log: Logger): vo
     run(c, log, async () => {
       const session = await requireSession(deps, c);
       await assertRequestDevice(deps, c, session);
-      const { device, sessionId } = session;
+      const { device } = session;
       const choice = parseEquipmentChoice(await readJsonBody<Record<string, unknown>>(c));
       const equipment = await withTransaction(deps.db, async (tx) => {
-        // The device and the session may both have changed since requireSession's own transaction.
-        await assertDeviceStillProven(tx, { device, tokenHash: null });
-        const [open] = await tx
-          .select({ id: tillSessions.id })
-          .from(tillSessions)
-          .where(and(eq(tillSessions.id, sessionId), isNull(tillSessions.endedAt)));
-        if (open === undefined) throw new AppError("session.required", {});
+        await requireSignedInDevice(tx, session);
         await selectDeviceEquipment(tx, { deviceId: device.deviceId, ...choice });
         return {
           deviceId: device.deviceId,
           ...(await readDeviceEquipment(tx, device.deviceId)),
-          ...(await deviceDrawer(tx, device.deviceId)),
         };
       });
       return c.json(equipment, 200);

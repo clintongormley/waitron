@@ -1,3 +1,4 @@
+import type { RoleSummary } from "./device-equipment.js";
 import { stationsWithoutOutput } from "./station-outputs-down.js";
 import { failedCountedCardSql } from "./find-bill-bills.js";
 import { compareDecimal, centsToDecimal, subtractDecimal } from "@waitron/shared";
@@ -232,12 +233,12 @@ export async function sellsElsewhereNoticeSource(
 /** One device's own notices, after the box's. The Cloud one is last, below the clock's among equal
  * severities. */
 export function oneDeviceNoticeSources(deps: {
-  printers: (deviceId: string) => readonly OwnedStaffNoticeSource[];
+  printers: (deviceId: string, roles?: readonly RoleSummary[]) => readonly OwnedStaffNoticeSource[];
   clock: Parameters<typeof deviceClockNoticeSource>[0];
   cloudStatus: CloudStatusRead | undefined;
-}): (deviceId: string) => Promise<OwnedStaffNoticeSource[]> {
-  return async (deviceId) => [
-    ...deps.printers(deviceId),
+}): (deviceId: string, roles?: readonly RoleSummary[]) => Promise<OwnedStaffNoticeSource[]> {
+  return async (deviceId, roles) => [
+    ...deps.printers(deviceId, roles),
     { owner: "box-reader", source: readerNoticeSource(deviceId) },
     await deviceClockNoticeSource(deps.clock, deviceId),
     await sellsElsewhereNoticeSource(deps.cloudStatus),
@@ -256,7 +257,10 @@ export async function documentPrintersOf(
   tx: Transaction,
   deviceId: string,
 ): Promise<ReadonlySet<string>> {
-  const roles = await readPrinterRoles(tx, deviceId);
+  return documentPrinterIds(await readPrinterRoles(tx, deviceId));
+}
+
+function documentPrinterIds(roles: readonly { role: string; resolvedId: string | null }[]) {
   return new Set(
     roles
       .filter((r) => DOCUMENT_ROLES.has(r.role) && r.resolvedId !== null)
@@ -315,7 +319,7 @@ export function devicePrinterNoticeSources(deps: {
   cacheMs?: number;
   trouble?: (tx: Transaction, now: Date) => Promise<readonly PrinterInTrouble[]>;
   documentPrinters?: (tx: Transaction, deviceId: string) => Promise<ReadonlySet<string>>;
-}): (deviceId: string) => readonly OwnedStaffNoticeSource[] {
+}): (deviceId: string, roles?: readonly RoleSummary[]) => readonly OwnedStaffNoticeSource[] {
   const trouble = deps.trouble ?? printersInTrouble;
   const cache = createTtlCache<readonly PrinterInTrouble[]>({
     ttlMs: deps.cacheMs ?? PRINTER_NOTICE_CACHE_MS,
@@ -329,97 +333,106 @@ export function devicePrinterNoticeSources(deps: {
     ttlMs: deps.cacheMs ?? PRINTER_NOTICE_CACHE_MS,
     now: deps.now,
   });
-  const documentPrinters = deps.documentPrinters ?? documentPrintersOf;
-  return (deviceId) => [
-    {
-      owner: PRINTER_NOTICE_OWNER,
-      source: printerStaffNoticeSource({
-        deviceId,
-        trouble: (tx, at) => cache.get("all", () => trouble(tx, at)),
-        documentPrinters: deps.documentPrinters,
-      }),
-    },
-    {
-      owner: "station-output",
-      source: {
-        async read({ tx, reading }) {
-          return missing.get("all", async () =>
-            (await stationsWithoutOutput(tx, reading.instant)).map((s): StaffNotice => ({
-              key: `station.no_output:${s.stationId}`,
-              code: "station.no_output",
-              severity: "warning",
-              params: { station: s.stationName },
-            })),
-          );
+  return (deviceId, roles) => {
+    const assignments = roles?.map(({ role, resolved }) => ({
+      role,
+      resolvedId: resolved?.id ?? null,
+    }));
+    const documentPrinters =
+      assignments === undefined
+        ? (deps.documentPrinters ?? documentPrintersOf)
+        : async () => documentPrinterIds(assignments);
+    return [
+      {
+        owner: PRINTER_NOTICE_OWNER,
+        source: printerStaffNoticeSource({
+          deviceId,
+          trouble: (tx, at) => cache.get("all", () => trouble(tx, at)),
+          documentPrinters,
+        }),
+      },
+      {
+        owner: "station-output",
+        source: {
+          async read({ tx, reading }) {
+            return missing.get("all", async () =>
+              (await stationsWithoutOutput(tx, reading.instant)).map((s): StaffNotice => ({
+                key: `station.no_output:${s.stationId}`,
+                code: "station.no_output",
+                severity: "warning",
+                params: { station: s.stationName },
+              })),
+            );
+          },
         },
       },
-    },
-    {
-      owner: "office-invoices",
-      source: {
-        async read({ tx, reading }: StaffNoticeReadContext) {
-          const rows = await invoices.get("all", () =>
-            readUndeliveredInvoices(tx, reading.instant),
-          );
-          if (!rows.some(({ officePrinter }) => officePrinter !== undefined)) return [];
-          const mine = await documentPrinters(tx, deviceId);
-          const notices = new Map<string, StaffNotice>();
-          for (const { officePrinter, found } of rows) {
-            if (officePrinter === undefined || !mine.has(officePrinter.id)) continue;
-            const hold = "hold" in found ? found.hold : undefined;
-            const key = `${officePrinter.id}:${hold ?? found.kind}`;
-            notices.set(key, {
-              key,
-              code: "invoice_delivery.office_print",
-              severity: "warning",
-              params: {
-                printer: officePrinter.name,
-                reason: found.kind,
-                ...(hold === undefined ? {} : { hold }),
-              },
-            });
-          }
-          return [...notices.values()];
-        },
-      },
-    },
-    {
-      owner: "drawers",
-      source: {
-        async read({ tx }) {
-          const printerId = (await readPrinterRoles(tx, deviceId)).find(
-            (role) => role.role === "cash_drawer",
-          )?.resolvedId;
-          if (printerId == null) return [];
-          const [latest] = await tx
-            .select({ id: printJobs.id, status: printJobs.status, error: printJobs.lastError })
-            .from(printJobs)
-            .innerJoin(printers, and(isReceiptPrinter(), eq(printers.id, printJobs.printerId)))
-            .where(
-              and(
-                eq(printJobs.printerId, printerId),
-                eq(printJobs.kind, "drawer"),
-                eq(printers.active, true),
-                eq(printers.hasCashDrawer, true),
-              ),
-            )
-            // Ordering without clock time lets a new request clear the notice after a clock step.
-            .orderBy(sql`${printJobs}.rowid desc`)
-            .limit(1);
-          return latest?.status === "failed" && latest.error === "print_job.drawer_expired"
-            ? [
-                {
-                  key: `print_job.drawer_expired:${latest.id}`,
-                  code: "print_job.drawer_expired",
-                  severity: "warning" as const,
-                  params: {},
+      {
+        owner: "office-invoices",
+        source: {
+          async read({ tx, reading }: StaffNoticeReadContext) {
+            const rows = await invoices.get("all", () =>
+              readUndeliveredInvoices(tx, reading.instant),
+            );
+            if (!rows.some(({ officePrinter }) => officePrinter !== undefined)) return [];
+            const mine = await documentPrinters(tx, deviceId);
+            const notices = new Map<string, StaffNotice>();
+            for (const { officePrinter, found } of rows) {
+              if (officePrinter === undefined || !mine.has(officePrinter.id)) continue;
+              const hold = "hold" in found ? found.hold : undefined;
+              const key = `${officePrinter.id}:${hold ?? found.kind}`;
+              notices.set(key, {
+                key,
+                code: "invoice_delivery.office_print",
+                severity: "warning",
+                params: {
+                  printer: officePrinter.name,
+                  reason: found.kind,
+                  ...(hold === undefined ? {} : { hold }),
                 },
-              ]
-            : [];
+              });
+            }
+            return [...notices.values()];
+          },
         },
       },
-    },
-  ];
+      {
+        owner: "drawers",
+        source: {
+          async read({ tx }) {
+            const printerId = (assignments ?? (await readPrinterRoles(tx, deviceId))).find(
+              (role) => role.role === "cash_drawer",
+            )?.resolvedId;
+            if (printerId == null) return [];
+            const [latest] = await tx
+              .select({ id: printJobs.id, status: printJobs.status, error: printJobs.lastError })
+              .from(printJobs)
+              .innerJoin(printers, and(isReceiptPrinter(), eq(printers.id, printJobs.printerId)))
+              .where(
+                and(
+                  eq(printJobs.printerId, printerId),
+                  eq(printJobs.kind, "drawer"),
+                  eq(printers.active, true),
+                  eq(printers.hasCashDrawer, true),
+                ),
+              )
+              // Ordering without clock time lets a new request clear the notice after a clock step.
+              .orderBy(sql`${printJobs}.rowid desc`)
+              .limit(1);
+            return latest?.status === "failed" && latest.error === "print_job.drawer_expired"
+              ? [
+                  {
+                    key: `print_job.drawer_expired:${latest.id}`,
+                    code: "print_job.drawer_expired",
+                    severity: "warning" as const,
+                    params: {},
+                  },
+                ]
+              : [];
+          },
+        },
+      },
+    ];
+  };
 }
 
 export function readerNoticeSource(deviceId: string): StaffNoticeSource {

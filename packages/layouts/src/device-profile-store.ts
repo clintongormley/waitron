@@ -108,9 +108,11 @@ export function translateWriteError(err: unknown): never {
   throw err;
 }
 
+const PROFILE_WITH_PRINTERS = { ...PROFILE_COLUMNS, printerLists: deviceProfiles.printerLists };
+
 export async function listDeviceProfiles(tx: Transaction): Promise<DeviceProfileRow[]> {
   const rows = await tx
-    .select({ ...PROFILE_COLUMNS, printerLists: deviceProfiles.printerLists })
+    .select(PROFILE_WITH_PRINTERS)
     .from(deviceProfiles)
     .where(live)
     .orderBy(asc(deviceProfiles.name));
@@ -133,9 +135,11 @@ export async function getDeviceProfileWithPrinters(
   tx: Transaction,
   id: string,
 ): Promise<DeviceProfileRow | undefined> {
-  const settings = await getDeviceProfile(tx, id);
-  if (settings === undefined) return undefined;
-  return { ...settings, ...(await readProfilePrinterLists(tx, id)) };
+  const [row] = await tx
+    .select(PROFILE_WITH_PRINTERS)
+    .from(deviceProfiles)
+    .where(and(eq(deviceProfiles.id, id), live));
+  return row === undefined ? undefined : toRow(row, printerListsFrom(row.printerLists));
 }
 
 /** `null` when the profile has none, or is retired or absent. */

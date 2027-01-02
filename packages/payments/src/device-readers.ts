@@ -33,14 +33,6 @@ export async function readProfileReaderList(
   return { readerIds: row?.list.ids ?? [], defaultReaderId: row?.list.defaultId ?? null };
 }
 
-export async function isKnownReader(tx: Transaction, readerId: string): Promise<boolean> {
-  const [row] = await tx
-    .select({ id: cardReaders.id })
-    .from(cardReaders)
-    .where(and(eq(cardReaders.id, readerId), isNull(cardReaders.deletedAt)));
-  return row !== undefined;
-}
-
 export async function setProfileReaderList(
   tx: Transaction,
   profileId: string,
@@ -52,9 +44,19 @@ export async function setProfileReaderList(
 > {
   if (new Set(list.readerIds).size !== list.readerIds.length)
     return { ok: false, refusal: "duplicate" };
-  for (const readerId of list.readerIds) {
-    if (!(await isKnownReader(tx, readerId)))
-      return { ok: false, refusal: "unknown_reader", readerId };
+  if (list.readerIds.length > 0) {
+    const rows = await tx
+      .select({ id: cardReaders.id })
+      .from(cardReaders)
+      .where(
+        and(
+          isNull(cardReaders.deletedAt),
+          sql`${cardReaders.id} in (select value from json_each(${JSON.stringify(list.readerIds)}))`,
+        ),
+      );
+    const known = new Set(rows.map((row) => row.id));
+    const readerId = list.readerIds.find((id) => !known.has(id));
+    if (readerId !== undefined) return { ok: false, refusal: "unknown_reader", readerId };
   }
   if (list.defaultReaderId !== null && !list.readerIds.includes(list.defaultReaderId))
     return { ok: false, refusal: "default_not_listed" };
@@ -140,10 +142,16 @@ export async function readReaderRole(
   deviceId: string,
 ): Promise<ReaderRoleState | null> {
   const rows = await tx
-    .select({ id: devices.id, profileId: devices.deviceProfileId })
+    .select({
+      id: devices.id,
+      profileId: devices.deviceProfileId,
+      cardReaderId: devices.cardReaderId,
+      cardReaders: deviceProfiles.cardReaders,
+    })
     .from(devices)
+    .innerJoin(deviceProfiles, eq(deviceProfiles.id, devices.deviceProfileId))
     .where(eq(devices.id, deviceId));
-  return (await readReaderStates(tx, rows, false)).roles.get(deviceId) ?? null;
+  return (await readReaderEquipment(tx, rows, { lists: false })).roles.get(deviceId) ?? null;
 }
 
 export type ReaderInfo = {
@@ -164,32 +172,16 @@ export type ReaderEquipment = {
 
 export async function readReaderEquipment(
   tx: Transaction,
-  deviceRows: readonly { id: string; profileId: string }[],
-  options: { lists: boolean },
+  deviceRows: readonly {
+    id: string;
+    profileId: string;
+    cardReaderId: string | null;
+    cardReaders: typeof deviceProfiles.$inferSelect.cardReaders;
+  }[],
+  { lists: withLists }: { lists: boolean },
 ): Promise<ReaderEquipment> {
-  return readReaderStates(tx, deviceRows, options.lists);
-}
-
-async function readReaderStates(
-  tx: Transaction,
-  deviceRows: readonly { id: string; profileId: string }[],
-  withLists: boolean,
-): Promise<ReaderEquipment> {
-  if (deviceRows.length === 0) return { roles: new Map(), readers: new Map(), listed: [] };
-  const choices = await tx
-    .select({ deviceId: devices.id, readerId: devices.cardReaderId })
-    .from(devices)
-    .where(
-      inArray(
-        devices.id,
-        deviceRows.map((d) => d.id),
-      ),
-    );
-  const profiles = await tx
-    .select({ profileId: deviceProfiles.id, list: deviceProfiles.cardReaders })
-    .from(deviceProfiles)
-    .where(inArray(deviceProfiles.id, [...new Set(deviceRows.map((d) => d.profileId))]));
-  const listed = profiles.flatMap(({ profileId, list }) =>
+  const profiles = new Map(deviceRows.map((d) => [d.profileId, d.cardReaders]));
+  const listed = [...profiles].flatMap(([profileId, list]) =>
     (withLists ? (list.ids ?? []) : list.defaultId ? [list.defaultId] : []).map((id) => ({
       profileId,
       id,
@@ -198,7 +190,7 @@ async function readReaderStates(
   );
   const readerIds = [
     ...new Set([
-      ...choices.flatMap((c) => (c.readerId === null ? [] : [c.readerId])),
+      ...deviceRows.flatMap((d) => (d.cardReaderId === null ? [] : [d.cardReaderId])),
       ...listed.map((r) => r.id),
     ]),
   ];
@@ -218,8 +210,6 @@ async function readReaderStates(
           .from(cardReaders)
           .where(inArray(cardReaders.id, readerIds));
   const readers = new Map(rows.map((r) => [r.id, r]));
-  const choiceOf = new Map(choices.map((c) => [c.deviceId, c.readerId]));
-  const defaultOf = new Map(profiles.map((p) => [p.profileId, p.list.defaultId ?? null]));
   const roles = new Map(
     deviceRows.map(
       (d) =>
@@ -227,8 +217,8 @@ async function readReaderStates(
           d.id,
           equipmentRole(
             d.id,
-            choiceOf.get(d.id) ?? null,
-            defaultOf.get(d.profileId) ?? null,
+            d.cardReaderId,
+            d.cardReaders.defaultId ?? null,
             (id) => readers.get(id)?.holderDeviceId ?? null,
             () => true,
           ),
@@ -250,41 +240,36 @@ export async function selectDeviceReader(
   input: SelectDeviceReaderInput,
 ): Promise<SelectDeviceReaderResult> {
   const { deviceId, selection } = input;
-  if (selection !== "default") {
-    const [row] = await tx
-      .select({ deletedAt: cardReaders.deletedAt })
-      .from(cardReaders)
-      .where(eq(cardReaders.id, selection.id));
-    if (row?.deletedAt != null) return { ok: false, refusal: "deleted" };
-  }
   const [device] = await tx
-    .select({ profileId: devices.deviceProfileId })
+    .select({ list: deviceProfiles.cardReaders })
     .from(devices)
+    .innerJoin(deviceProfiles, eq(deviceProfiles.id, devices.deviceProfileId))
     .where(eq(devices.id, deviceId));
-  if (device === undefined) return { ok: false, refusal: "not_permitted" };
   let previousHolderDeviceId: string | null = null;
   if (selection === "default") {
+    if (!device) return { ok: false, refusal: "not_permitted" };
     await tx.update(devices).set({ cardReaderId: null }).where(eq(devices.id, deviceId));
+    await settleDeviceReader(tx, deviceId, { acquire: true });
   } else {
-    const listed = (await readProfileReaderList(tx, device.profileId)).readerIds.includes(
-      selection.id,
-    );
-    const [reader] = listed
-      ? await tx
-          .select({ id: cardReaders.id, holderDeviceId: cardReaders.heldByDeviceId })
-          .from(cardReaders)
-          .where(
-            and(
-              eq(cardReaders.id, selection.id),
-              isNull(cardReaders.disabledAt),
-              isNull(cardReaders.unpairedAt),
-            ),
-          )
-      : [];
+    const [reader] = await tx
+      .select({
+        id: cardReaders.id,
+        deletedAt: cardReaders.deletedAt,
+        disabledAt: cardReaders.disabledAt,
+        unpairedAt: cardReaders.unpairedAt,
+        holderDeviceId: cardReaders.heldByDeviceId,
+      })
+      .from(cardReaders)
+      .where(eq(cardReaders.id, selection.id));
+    if (reader?.deletedAt != null || (!reader && input.via === "manage"))
+      return { ok: false, refusal: "deleted" };
+    const listed = device?.list.ids?.includes(selection.id) ?? false;
+    const available =
+      reader?.disabledAt === null && reader.unpairedAt === null ? reader : undefined;
     // Refuse busy before asking staff to confirm a takeover that would then be refused.
-    if (reader && (await readerPaymentInProgress(tx, reader.id, deviceId)))
+    if (listed && available && (await readerPaymentInProgress(tx, selection.id, deviceId)))
       return { ok: false, refusal: "busy" };
-    const check = checkEquipmentPick(input, listed, reader);
+    const check = checkEquipmentPick(input, listed, available);
     if (!check.ok) return check;
     previousHolderDeviceId = check.previousHolderDeviceId;
     await tx
@@ -299,8 +284,8 @@ export async function selectDeviceReader(
       await settleDeviceReader(tx, previousHolderDeviceId, { acquire: false });
     }
     await tx.update(devices).set({ cardReaderId: selection.id }).where(eq(devices.id, deviceId));
+    await releaseOtherReaders(tx, deviceId, selection.id);
   }
-  await settleDeviceReader(tx, deviceId, { acquire: true });
   return { ok: true, previousHolderDeviceId };
 }
 
@@ -339,6 +324,10 @@ export async function settleDeviceReader(
       .set({ heldByDeviceId: deviceId })
       .where(and(eq(cardReaders.id, take), isNull(cardReaders.heldByDeviceId)));
   }
+  await releaseOtherReaders(tx, deviceId, used);
+}
+
+async function releaseOtherReaders(tx: Transaction, deviceId: string, used: string | null) {
   await tx
     .update(cardReaders)
     .set({ heldByDeviceId: null })
@@ -350,10 +339,7 @@ export async function settleDeviceReader(
 }
 
 export async function releaseDeviceReader(tx: Transaction, deviceId: string): Promise<void> {
-  await tx
-    .update(cardReaders)
-    .set({ heldByDeviceId: null })
-    .where(eq(cardReaders.heldByDeviceId, deviceId));
+  await releaseOtherReaders(tx, deviceId, null);
 }
 
 /**

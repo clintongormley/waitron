@@ -1,4 +1,5 @@
 import "./errors.js";
+import { deviceDrawer } from "./receipt-print.js";
 import type { EquipmentField } from "./errors.js";
 import { and, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { devices, isReceiptPrinter, printers } from "@waitron/db";
@@ -67,7 +68,7 @@ export type RoleEquipment = {
   choices: EquipmentItem[];
 };
 
-export type DeviceEquipment = { roles: RoleEquipment[] };
+export type DeviceEquipment = { roles: RoleEquipment[] } & Awaited<ReturnType<typeof deviceDrawer>>;
 
 /** A role as the devices list shows it: what the device chose and what that resolves to. */
 export type RoleSummary = Pick<RoleEquipment, "role" | "selection" | "chosenId" | "resolved">;
@@ -293,6 +294,7 @@ export async function readDeviceEquipment(
     choices: choiceIds.map((id) => item(info, holderOf, id)!),
   });
   return {
+    ...(await deviceDrawer(tx, deviceId, printerEquipment)),
     roles: [
       ...printerEquipment.roles.get(device.id)!.map((state) =>
         role(

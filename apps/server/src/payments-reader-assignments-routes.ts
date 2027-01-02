@@ -3,7 +3,6 @@ import "@waitron/layouts";
 import "@waitron/venue-service";
 import { type Transaction, devices, deviceNotDeleted, deviceProfiles } from "@waitron/db";
 import {
-  isKnownReader,
   payments,
   IN_PROGRESS_PAYMENT_STATES,
   readProfileReaderList,
@@ -22,11 +21,6 @@ import type { Hono } from "hono";
 import { readReaderHolders, selectDeviceEquipment } from "./device-equipment.js";
 import { run, runBodyReaders } from "./payments-api-errors.js";
 
-async function requireKnownReader(tx: Transaction, readerId: string): Promise<void> {
-  if (!(await isKnownReader(tx, readerId))) {
-    throw new AppError("reader.not_found", { id: readerId });
-  }
-}
 /** Refuses an id naming no device, or a deleted one. */
 async function requireKnownDevice(tx: Transaction, deviceId: string): Promise<void> {
   const [device] = await tx
@@ -111,7 +105,6 @@ export function mountPaymentsReaderAssignmentRoutes(
       const readerId = body.readerId === null ? null : requireBodyUuid(body.readerId, "readerId");
       await gated(sessionId, async (tx) => {
         await requireKnownDevice(tx, deviceId);
-        if (readerId !== null) await requireKnownReader(tx, readerId);
         await selectDeviceEquipment(tx, {
           deviceId,
           role: "card_terminal",

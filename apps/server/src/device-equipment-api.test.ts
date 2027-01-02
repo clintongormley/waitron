@@ -1,3 +1,4 @@
+import { DatabaseSync } from "node:sqlite";
 import { TORTE } from "./testing/venue-dessert.js";
 import {
   readPrinterHoldsForTest,
@@ -53,6 +54,7 @@ import {
   deviceClockNoticeSource,
   deviceNoticeSources,
   devicePrinterNoticeSources,
+  oneDeviceNoticeSources,
   documentPrintersOf,
 } from "./box-staff-notices.js";
 import { prepareCardReaderDelete } from "./card-reader-delete.js";
@@ -1749,6 +1751,34 @@ describe("GET /api/device/equipment's notices", () => {
     return disk;
   };
 
+  it("reads the equipment with holders, drawer and notices", async () => {
+    expect((await choose(venue.cookie2, "receipt", { id: pp }, "list")).status).toBe(200);
+    expect((await choose(venue.cookie, "cash_drawer", { id: dr }, "list")).status).toBe(200);
+    const warning = notice("paper", "error");
+    const app = noticeApp([answering("paper", warning)]);
+    const prepare = vi.spyOn(DatabaseSync.prototype, "prepare");
+    const exec = vi.spyOn(DatabaseSync.prototype, "exec");
+    try {
+      const body = await read(app);
+      expect(body).toMatchObject({
+        opensDrawer: true,
+        drawerPrinterId: dr,
+        notices: [{ ...warning, owner: "paper" }],
+      });
+      expect(roleOf(body.roles, "receipt").choices).toContainEqual(
+        expect.objectContaining({
+          id: pp,
+          heldBy: { deviceId: b, deviceName: "Terrace", personName: "Anna" },
+        }),
+      );
+      expect(roleOf(body.roles, "card_terminal").resolved?.id).toBe(r1);
+      expect(prepare.mock.calls.length + exec.mock.calls.length).toBeLessThanOrEqual(14);
+    } finally {
+      prepare.mockRestore();
+      exec.mockRestore();
+    }
+  });
+
   it("with no notice dependencies, answers none", async () => {
     const roles = await equipmentOf(venue.cookie);
     const body = await read(deviceApp);
@@ -2110,9 +2140,23 @@ describe("GET /api/device/equipment's notices", () => {
       expect((await choose(venue.cookie2, "receipt", { id: pp }, "list")).status).toBe(200);
       expect(await inTx((tx) => documentPrintersOf(tx, b))).not.toContain(fp);
       await job(fp, ago(3 * MINUTE));
-      const app = printerApp();
+      const app = noticeApp([], {
+        deviceSources: oneDeviceNoticeSources({
+          printers: devicePrinterNoticeSources({ now: () => READING.instant, cacheMs: 0 }),
+          clock: { witness: () => undefined, status: () => Promise.reject(new Error("not asked")) },
+          cloudStatus: undefined,
+        }),
+      });
       const key = `printer.jobs_waiting:${fp}`;
-      expect((await printerNotices(app, venue.cookie)).map((n) => n.key)).toEqual([key]);
+      const selects = vi.spyOn(suite.db, "select");
+      try {
+        expect((await printerNotices(app, venue.cookie)).map((n) => n.key)).toEqual([key]);
+        expect(
+          selects.mock.calls.filter(([fields]) => fields && "printerLists" in fields),
+        ).toHaveLength(1);
+      } finally {
+        selects.mockRestore();
+      }
       expect(await printerNotices(app, venue.cookie2)).toEqual([]);
 
       expect((await choose(venue.cookie2, "payment_slip", { id: fp }, "list")).status).toBe(200);
