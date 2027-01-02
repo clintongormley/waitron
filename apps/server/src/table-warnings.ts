@@ -1,6 +1,7 @@
 import { orderEvents, parties, tableInService, type Transaction } from "@waitron/db";
 import type { TableSignal } from "@waitron/shared";
 import { and, eq, inArray, or, sql, type SQL } from "drizzle-orm";
+import { cameToBillSql } from "./bill-payment-rows.js";
 import { onShownBill, readReleaseReminders } from "./order-group-reads.js";
 import { notSetMenuLine } from "./set-menu-bill.js";
 import { restartQuietCountdown } from "./working-order-serving.js";
@@ -84,9 +85,10 @@ export async function readTableWarnings(
           coalesce((select max(order_events.at) from family
             join order_events on order_events.party_id = family.id
             where family.root = candidates.id and order_events.kind = 'group.fired'), party_at),
-          coalesce((select max(bill_payments.received_at) from family
+          coalesce((select max(${cameToBillSql(sql`bill_payments`, sql`bill_advances`)}) from family
             join working_orders on working_orders.party_id = family.id
             join bill_payments on bill_payments.working_order_id = working_orders.id
+            left join bill_advances on bill_advances.bill_payment_id = bill_payments.id
             where family.root = candidates.id and bill_payments.state = 'received'), party_at)
         )`)} + quiet_minutes * 60000,
         coalesce(${epochMs(sql`quiet_snoozed_until`)}, 0)

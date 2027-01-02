@@ -320,7 +320,7 @@ it.each(["cash", "day close"])(
     const balance = await onAdvance.balance(billId);
     expect(balance.outstanding).toBe("10.00");
     expect(balance.payments).toContainEqual(
-      expect.objectContaining({ method: "booking_advance", left: "0.00" }),
+      expect.objectContaining({ method: "outside_waitron", booking: true, left: "0.00" }),
     );
     expect(await offered(now, billId)).toEqual([]);
     if (finish === "cash") {

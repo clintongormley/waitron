@@ -630,7 +630,7 @@ export async function refundPayment(
               reading,
             },
             backedOutExcess,
-            // A booking may have paid by any means, so as with a card this till's drawer never held it.
+            // This till's drawer may never have held a booking's payment, so its cash back names one.
             cashInstead || payment.bookingId !== null,
             correction,
           );

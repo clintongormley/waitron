@@ -226,7 +226,7 @@ export async function dailyBill(
         tx,
         { ...specDeps(spec), bookingPayments: enabledBookingPayments(ALL_MODULES) },
         venue.cfg,
-        { workingOrderId: tabId, advanceSaleId, submissionId: randomUUID() },
+        { workingOrderId: tabId, advanceSaleId },
         venue.operator,
       ),
     );

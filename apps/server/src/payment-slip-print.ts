@@ -56,7 +56,7 @@ export async function printReceivedPaymentSlip(
         eq(billPayments.state, "received"),
       ),
     );
-  // A booking payment taken off the bill and a tip used for it moved no money, so no slip prints.
+  // A tip used for the bill moved no money, so no slip prints.
   if (
     payment?.receivedAt == null ||
     payment.bookingId !== null ||

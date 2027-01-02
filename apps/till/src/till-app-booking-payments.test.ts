@@ -163,11 +163,7 @@ it.each([false, true])(
     await userEvent.click(inDialog(el, "[data-booking-payment]")!);
     await flush(el);
 
-    expect(takeOffBookingPayment).toHaveBeenCalledExactlyOnceWith(
-      "wo-4",
-      expect.any(String),
-      "sale-f3",
-    );
+    expect(takeOffBookingPayment).toHaveBeenCalledExactlyOnceWith("wo-4", "sale-f3");
     await vi.waitFor(() =>
       expect(text(inDialog(el, "[data-quiet-pay-card]"))).toBe(`Charge ${money("400.00")}`),
     );
@@ -322,7 +318,7 @@ it.each([...answers, ...interrupted])(
     expect(savePartyAllergy.mock.invocationCallOrder[0]).toBeLessThan(
       takeOffBookingPayment.mock.invocationCallOrder[1]!,
     );
-    expect(takeOffBookingPayment.mock.calls[0]).toEqual(["wo-4", expect.any(String), acme.saleId]);
+    expect(takeOffBookingPayment.mock.calls[0]).toEqual(["wo-4", acme.saleId]);
     expect(takeOffBookingPayment.mock.calls[1]).toEqual(takeOffBookingPayment.mock.calls[0]);
     await expect.poll(() => dialog(el)).toBeNull();
     expect(tableOrder(el).billBalance?.outstanding).toBe(overpaid ? "-200.00" : "0.00");

@@ -37,8 +37,14 @@ export async function readTenderRefundAcknowledgment(
 ): Promise<{ acknowledgment: TenderRefundAcknowledgment; locale: string }> {
   const row = await readRefundWithSale(tx, refundId);
   if (isTipUsed(row)) throw new AppError("tender.refund_not_found", { refundId });
-  const methodFor = (paidBy: TenderMethod | "booking_advance" | "outside_waitron") =>
-    paidBy === "other" || paidBy === "booking_advance" || paidBy === "outside_waitron"
+  const methodFor = (
+    paidBy: TenderMethod | "booking_advance" | "outside_waitron",
+    bookingId: string | null,
+  ) =>
+    bookingId !== null ||
+    paidBy === "other" ||
+    paidBy === "booking_advance" ||
+    paidBy === "outside_waitron"
       ? null
       : row.method === "outside_waitron"
         ? paidBy
@@ -56,6 +62,7 @@ export async function readTenderRefundAcknowledgment(
       .select({
         workingOrderId: billPayments.workingOrderId,
         paidBy: billPayments.method,
+        bookingId: billPayments.bookingId,
         locale: workingOrders.receiptLocale,
       })
       .from(billPayments)
@@ -67,7 +74,7 @@ export async function readTenderRefundAcknowledgment(
       throw new AppError("tender.refund_unavailable", { tenderId: row.billPaymentId });
     const taxpayer = await readTaxpayer(tx);
     if (taxpayer === null) throw new AppError("tender.refund_not_found", { refundId });
-    const method = methodFor(bill.paidBy);
+    const method = methodFor(bill.paidBy, bill.bookingId);
     const card =
       method === "card" ? await findPaymentByBillPayment(tx, row.billPaymentId) : undefined;
     const { id, paymentId, state, appliedAmount, tipAmount, createdAt, completedAt } =
@@ -126,12 +133,21 @@ export async function readTenderRefundAcknowledgment(
   const [paid] =
     row.billPaymentId !== null
       ? await tx
-          .select({ method: billPayments.method, billPaymentId: billPayments.id })
+          .select({
+            method: billPayments.method,
+            billPaymentId: billPayments.id,
+            bookingId: billPayments.bookingId,
+          })
           .from(billPayments)
           .where(eq(billPayments.id, row.billPaymentId))
       : await tx
-          .select({ method: tenders.method, billPaymentId: tenders.billPaymentId })
+          .select({
+            method: tenders.method,
+            billPaymentId: tenders.billPaymentId,
+            bookingId: billPayments.bookingId,
+          })
           .from(tenders)
+          .leftJoin(billPayments, eq(billPayments.id, tenders.billPaymentId))
           .where(eq(tenders.id, row.tenderId));
   const outsideCard =
     row.method === "outside_waitron" && paid!.billPaymentId !== null
@@ -157,7 +173,7 @@ export async function readTenderRefundAcknowledgment(
       invoiceNumber: formatInvoiceNumber(sale!.code, sale!.sale.invoiceNumber),
       issuer,
       customerName: latest!.customerName,
-      method: methodFor(paid!.method),
+      method: methodFor(paid!.method, paid!.bookingId),
       last4: card[0]?.last4 ?? outsideCard?.cardLast4 ?? null,
       printQueued: await hasPrint(),
     },

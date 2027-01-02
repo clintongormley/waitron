@@ -324,7 +324,13 @@ async function readTenderPayments(
     .innerJoin(billPayments, eq(billPayments.id, tenders.billPaymentId))
     .leftJoin(payments, MANUAL_CARD_JOIN)
     .leftJoin(capturedCards, CAPTURED_CARD_JOIN)
-    .where(ids.length === 1 ? eq(tenders.saleId, ids[0]!) : inArray(tenders.saleId, ids))
+    .where(
+      and(
+        ids.length === 1 ? eq(tenders.saleId, ids[0]!) : inArray(tenders.saleId, ids),
+        // A booking's receipt says how its money came from its tender alone.
+        isNull(billPayments.bookingId),
+      ),
+    )
     // Two payments can share a millisecond; here and below a tie falls back to `rowid`, the order
     // the rows were written in.
     .orderBy(tenders.settledAt, sql`${billPayments}.rowid`);

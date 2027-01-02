@@ -136,7 +136,7 @@ export function deductedBySql(sale: SQL): SQL {
  * plus each received bill payment no tender names and that paid no advance, net of its completed
  * refunds. A refund made for a correction that has not filed is still counted as kept, as the
  * sale's total still holds it. An advance's money sits on the advance's own sale, which the sale's
- * total has already taken off; a booking's payment is the one an advance's tender does not name.
+ * total has already taken off.
  * A null `advancesOf` counts no plain refund of an advance: the caller reads the advances' sales.
  * `counted` picks the tenders (`kt`) counted.
  */

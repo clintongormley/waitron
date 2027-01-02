@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { BOOKINGS_PERMISSIONS, BOOKINGS_ROUTES, bookingAdvances } from "@waitron/bookings";
 import {
   advancePlaces,
+  billPayments,
   drawerEntries,
   recountDrawer,
   drawerOpens,
@@ -275,15 +276,20 @@ describe("a booking payment (E1)", () => {
       workingOrderId: null,
     });
     expect(lines).toEqual([bookingLine]);
+    const [moneyTaken] = await venue.db
+      .select()
+      .from(billPayments)
+      .where(eq(billPayments.bookingId, bookingId));
     expect(paid).toEqual([
       {
         method: "other",
         amount: 100000,
         tipAmount: 0,
         settledAt: RECORDED_AT,
-        billPaymentId: null,
+        billPaymentId: moneyTaken!.id,
       },
     ]);
+    expect(moneyTaken!.receivedAt).toBe(RECORDED_AT);
     expect(
       await venue.db
         .select({ advanceSaleId: bookingAdvances.advanceSaleId, by: bookingAdvances.recordedBy })
@@ -695,6 +701,12 @@ describe("where booking money went", () => {
       }),
     );
     const jobs = await drawerJobs(venue);
+    const entriesOf = (saleId: string) =>
+      venue.db
+        .select({ amount: drawerEntries.amount })
+        .from(drawerEntries)
+        .innerJoin(tenders, eq(tenders.billPaymentId, drawerEntries.billPaymentId))
+        .where(eq(tenders.saleId, saleId));
     async function receive(receivedOn: string, place = printerId) {
       const body = { ...payment({ kind: "ticket" }, "50.00"), receivedOn, place };
       const res = await record(id, body);
@@ -725,9 +737,7 @@ describe("where booking money went", () => {
     );
     async function covered(day: string) {
       const { saleId } = await receive(day);
-      expect(
-        await venue.db.select().from(drawerEntries).where(eq(drawerEntries.advanceSaleId, saleId)),
-      ).toHaveLength(0);
+      expect(await entriesOf(saleId)).toHaveLength(0);
     }
     await covered("2026-12-04");
     const finished = await inTx(venue, (tx) =>
@@ -764,12 +774,7 @@ describe("where booking money went", () => {
     );
     expect(next.first.expected).toBe("200.00");
     const afterCount = await receive("2026-12-07");
-    expect(
-      await venue.db
-        .select()
-        .from(drawerEntries)
-        .where(eq(drawerEntries.advanceSaleId, afterCount.saleId)),
-    ).toMatchObject([{ amount: 5000 }]);
+    expect(await entriesOf(afterCount.saleId)).toMatchObject([{ amount: 5000 }]);
     // The clock was ahead at the count. The later Finish has the corrected time.
     await inTx(venue, (tx) =>
       finishDrawerClose(
@@ -783,12 +788,7 @@ describe("where booking money went", () => {
       ),
     );
     const afterCorrection = await receive("2026-12-06");
-    expect(
-      await venue.db
-        .select()
-        .from(drawerEntries)
-        .where(eq(drawerEntries.advanceSaleId, afterCorrection.saleId)),
-    ).toMatchObject([{ amount: 5000 }]);
+    expect(await entriesOf(afterCorrection.saleId)).toMatchObject([{ amount: 5000 }]);
     async function placeOf(saleId: string) {
       const listed = await send("GET", "/management-api/bookings?date=2026-12-14");
       const rows = listed.json as { payments: { saleId: string; place: unknown }[] }[];

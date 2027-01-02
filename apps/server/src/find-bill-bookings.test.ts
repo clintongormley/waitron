@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { bookings, bookingTables } from "@waitron/bookings";
 import { bookingSlot, seedBooking } from "@waitron/bookings/testing/booking-slot.js";
-import { devices, floorZones, sales, taxpayer, tenders } from "@waitron/db";
+import { devices, floorZones, sales, taxpayer, tenders, workingOrders } from "@waitron/db";
 import { correctionReasonFor, seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { addDay } from "@waitron/shared";
@@ -127,7 +127,7 @@ describe("a booking's payment in Bills", () => {
     expect(paymentOf(payments, cash.saleId)).toMatchObject({ method: "cash", amount: "50.00" });
     expect(paymentOf(payments, outside.saleId)).toMatchObject({ method: "outside_waitron" });
     expect(await inTx(venue, (tx) => tx.select({ method: tenders.method }).from(tenders))).toEqual([
-      { method: "other" },
+      { method: "cash" },
       { method: "other" },
     ]);
   });
@@ -166,9 +166,27 @@ describe("a booking's payment in Bills", () => {
         type,
       ).toEqual([saleId]);
     }
-    expect(paymentOf(await ask({ type: "payments" }), saleId)).toMatchObject({ place: "Oriol" });
+    expect(paymentOf(await ask({ type: "payments" }), saleId)).toMatchObject({
+      place: "Oriol",
+      orderNumber: null,
+      workingOrderId: null,
+    });
     const found = await ask({ type: "payments", q: "oriol" }, app);
     expect(found.map(({ payment }) => payment?.saleId)).toEqual([saleId]);
+  });
+
+  it("shows no order until its guests are seated, nor finds one by its number", async () => {
+    await paidAhead("Oriol", { invoice: "full" });
+    await paidAhead("Nora");
+    const orders = await inTx(venue, (tx) =>
+      tx.select({ number: workingOrders.orderNumber }).from(workingOrders),
+    );
+    expect(orders).toEqual([{ number: 1 }, { number: 2 }]);
+    for (const type of ["bills", "payments", "all"]) {
+      expect.soft(await ask({ type }), type).toHaveLength(2);
+      // The invoices are F/1 and A/1, so only an order could be number 2.
+      expect.soft(await ask({ type, q: "2" }), type).toEqual([]);
+    }
   });
 
   it("names the table of the bill it is on once its guests are seated", async () => {

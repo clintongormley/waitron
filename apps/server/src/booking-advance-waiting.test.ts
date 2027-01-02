@@ -461,7 +461,7 @@ describe("Booking payments waiting on the bill balance", () => {
         `/api/working-orders/${billId}/payments`,
       );
       const [booking, guest] = read.json.payments as object[];
-      expect(booking).toMatchObject({ method: "booking_advance", payer });
+      expect(booking).toMatchObject({ method: "outside_waitron", booking: true, payer });
       expect(guest).not.toHaveProperty("payer");
       expect(booking).not.toHaveProperty("uncountedCash");
       expect(find).toHaveBeenCalledTimes(invoice === "full" ? 0 : 1);
@@ -482,8 +482,8 @@ describe("Booking payments waiting on the bill balance", () => {
     const { payments } = await balanceOf(first.billId);
 
     expect(payments).toMatchObject([
-      { applied: "20.00", payer: "Ada Roy" },
       { applied: "30.00", payer: "Bo Li" },
+      { applied: "20.00", payer: "Ada Roy" },
     ]);
     expect(find.mock.calls.map(([, ids]) => [...ids].sort())).toEqual([[...saleIds].sort()]);
   });
@@ -508,7 +508,9 @@ describe("Booking payments waiting on the bill balance", () => {
       total: "1400.00",
       received: "1000.00",
       outstanding: "400.00",
-      payments: [{ method: "booking_advance", applied: "1000.00", state: "received" }],
+      payments: [
+        { method: "outside_waitron", booking: true, applied: "1000.00", state: "received" },
+      ],
     });
     expect((await waitingOn(billId)).map((payment) => payment.saleId)).not.toContain(
       party.advanceSaleId,
@@ -534,7 +536,7 @@ describe("Booking payments waiting on the bill balance", () => {
     expect((await takeOff(party.billId, party.advanceSaleId)).status).toBe(200);
 
     expect((await balanceOf(party.billId)).payments).toMatchObject([
-      { method: "booking_advance", ticket: { kind: "full" } },
+      { method: "outside_waitron", booking: true, ticket: { kind: "full" } },
     ]);
     expect((await balanceOf(tillBill)).payments).toMatchObject([{ ticket: { kind: "ticket" } }]);
   });

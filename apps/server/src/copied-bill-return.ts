@@ -303,7 +303,7 @@ async function reconcilePayment(
 async function linkReturnedAdvance(
   tx: Transaction,
   payment: PaymentRow,
-  at: Date,
+  clock: TillSaleDeps["clock"],
 ): Promise<boolean> {
   if (!payment.ownReceipt || payment.state !== "received") return false;
   const [advance] = tx.all<{ id: string }>(sql`select s.id from tenders t
@@ -314,7 +314,8 @@ async function linkReturnedAdvance(
       and not exists (select 1 from returned_sale_bills r where r.sale_id = s.id)`);
   if (advance === undefined) return false;
   const { id: billPaymentId, workingOrderId } = payment;
-  await linkBookingAdvance(tx, { workingOrderId, billPaymentId }, advance.id, at);
+  const link = { workingOrderId, billPaymentId };
+  await linkBookingAdvance(tx, link, advance.id, clock.now().instant);
   await linkCardBillPayments(tx, [payment], advance.id, new Set());
   return true;
 }
@@ -329,7 +330,7 @@ export async function reconcileOldReceipt(
   const id = payment.workingOrderId;
   // Refused while this payment was under way.
   await correctReceiptsTakingOffTooMuch(tx, deps, cfg, id);
-  const advance = await linkReturnedAdvance(tx, payment, deps.clock.now().instant);
+  const advance = await linkReturnedAdvance(tx, payment, deps.clock);
   const filed = oldPayments(tx, id);
   if (!advance && payment.state !== "failed" && !filed.some((p) => p.id === payment.id))
     return false;

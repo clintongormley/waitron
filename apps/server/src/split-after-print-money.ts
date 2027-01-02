@@ -21,11 +21,11 @@ export async function refuseSplitMoney(tx: Transaction, id: string): Promise<voi
 }
 
 /**
- * Moves every received payment of the abandoned printed bill `fromBillId` to `toBillId`, the bill
- * reopened from it, where its money now counts, and the provider row of a card that paid no
- * advance with it, unlinked from the credited ticket; an advance's card stays linked to the
- * advance's own sale. A failed or declined payment holds no money and stays as the printed bill's
- * history.
+ * Moves every received payment of `fromBillId` to `toBillId`, where its money now counts: the bill
+ * reopened from the abandoned printed one, or the one a booking's payment leaves its own bill for.
+ * The provider row of a card that paid no advance moves with it, unlinked from the credited ticket;
+ * an advance's card stays linked to the advance's own sale. A failed or declined payment holds no
+ * money and stays as the printed bill's history.
  */
 export async function carryReceivedPayments(
   tx: Transaction,

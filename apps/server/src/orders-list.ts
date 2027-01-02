@@ -123,7 +123,7 @@ const OWING: readonly OrderStatus[] = ["open", "waiting_for_payment", "left_with
 /** An abandoned bill leaves no order to show when it has no lines and nobody amended it, unless the
  * box closed it at the end of the day. A settled one is left out only when it also has no party, no
  * receipt and no entry at all in its order log. */
-const LISTED_BILL = sql`(wo.status in ('open', 'placed')
+export const LISTED_BILL = sql`(wo.status in ('open', 'placed')
   or (wo.status = 'settled' and (wo.party_id is not null
     or exists (select 1 from sales fs where fs.working_order_id = wo.id)))
   or exists (select 1 from order_events e where e.from_order_id = wo.id

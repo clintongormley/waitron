@@ -625,6 +625,10 @@ export async function refuseCoveredWhileInvoiceRefused(
   await refuseDiscountsNotHolding(tx, workingOrderId, figures.discounts);
 }
 
+/** When a received payment came to its bill: for a booking's, the moment of its `bill_advances` row. */
+export const cameToBillSql = (payment: SQL, advance: SQL) =>
+  sql`case when ${payment}.booking_id is null then ${payment}.received_at else ${advance}.created_at end`;
+
 /** When each booking's payment received among `rows` came to its bill, by its id. */
 export async function bookingsOnBillAt(
   tx: Transaction,
@@ -668,7 +672,10 @@ export async function uncountedCash(
   rows: readonly PaymentRow[],
 ): Promise<Set<string>> {
   const ids = rows
-    .filter((row) => row.method === "cash" && !row.waiterFloatId && !isTipUsed(row))
+    .filter(
+      (row) =>
+        row.method === "cash" && !row.waiterFloatId && row.bookingId === null && !isTipUsed(row),
+    )
     .map((row) => row.id);
   if (ids.length === 0) return new Set();
   const counted = await tx

@@ -49,7 +49,7 @@ export function refundedCard(payments: readonly Paid[], sent?: RefundSubmission 
 }
 
 /** The way a refund opens on: the way of one that has no answer yet, or outside Waitron when a
- * booking's payment, which no till took, goes back first. */
+ * booking's payment goes back first. */
 export function openingWay(
   offers: readonly RefundDestination[],
   payments: readonly Paid[],

@@ -39,6 +39,7 @@ import {
   menuPeriods,
   parties,
   partyTables,
+  sales,
   tableTypes,
   workingOrders,
 } from "@waitron/db";
@@ -1339,6 +1340,22 @@ it("keeps an unused booking payment visible in Pay after Finish frees the table"
   });
 });
 
+/** When the receipt `saleId` was issued. */
+async function issuedAt(saleId: string): Promise<string> {
+  return (await v.db.select().from(sales).where(eq(sales.id, saleId)).get())!.issuedAt;
+}
+
+/** Who seated the party of the bill `tabId`. */
+async function seatedBy(tabId: string) {
+  const party = await v.db
+    .select({ by: parties.openedBy })
+    .from(workingOrders)
+    .innerJoin(parties, eq(parties.id, workingOrders.partyId))
+    .where(eq(workingOrders.id, tabId))
+    .get();
+  return party!.by;
+}
+
 it("seats a booking with both payments on its open bill exactly once", async () => {
   const { a, bookingId, first, second } = await prepaidTable();
   expect(await (await readSeatBooking(a)).json()).toMatchObject({
@@ -1358,16 +1375,18 @@ it("seats a booking with both payments on its open bill exactly once", async () 
       by: billPayments.requestedBy,
       at: billPayments.receivedAt,
       device: billPayments.deviceId,
+      cameToBill: billAdvances.createdAt,
     })
     .from(billPayments)
     .innerJoin(billAdvances, eq(billAdvances.billPaymentId, billPayments.id))
     .where(eq(billPayments.workingOrderId, tabId))
     .orderBy(billPayments.applied);
-  const actor = { by: operatorId, at: NOW.toISOString(), device: expect.any(String) };
+  const recorded = { by: OPERATOR, device: null, cameToBill: NOW.toISOString() };
   expect(rows).toEqual([
-    { ...actor, sale: first, amount: 400 },
-    { ...actor, sale: second, amount: 600 },
+    { ...recorded, sale: first, amount: 400, at: await issuedAt(first) },
+    { ...recorded, sale: second, amount: 600, at: await issuedAt(second) },
   ]);
+  expect(await seatedBy(tabId)).toBe(operatorId);
   expect(await v.db.select().from(bookings).where(eq(bookings.id, bookingId)).get()).toMatchObject({
     status: "seated",
     tabId,
@@ -1448,24 +1467,36 @@ it.each(["own", "second", "elsewhere"])(
 );
 
 it("credits the booking when a manager seats it from Dashboard", async () => {
-  const { bookingId } = await prepaidTable();
+  const { bookingId, first, second } = await prepaidTable();
   const { dashboard, manager, token } = await bookingDashboard();
+  const before = v.clock.now().instant.toISOString();
   const response = await dashboard.request(`/management-api/bookings/${bookingId}/seat`, {
     method: "POST",
     headers: { cookie: `${MANAGEMENT_COOKIE}=${token}` },
   });
   expect(response.status, await response.clone().text()).toBe(200);
+  const after = v.clock.now().instant.toISOString();
   const { tabId } = (await response.json()) as { tabId: string };
   const payments = await v.db
     .select()
     .from(billPayments)
     .where(eq(billPayments.workingOrderId, tabId))
     .orderBy(billPayments.applied);
-  const actor = { requestedBy: manager, source: "dashboard", deviceId: null };
+  const recorded = { requestedBy: OPERATOR, source: "dashboard", deviceId: null };
   expect(payments).toMatchObject([
-    { ...actor, applied: 400 },
-    { ...actor, applied: 600 },
+    { ...recorded, applied: 400, receivedAt: await issuedAt(first) },
+    { ...recorded, applied: 600, receivedAt: await issuedAt(second) },
   ]);
+  const links = await v.db
+    .select({ sale: billAdvances.advanceSaleId, at: billAdvances.createdAt })
+    .from(billAdvances)
+    .where(eq(billAdvances.workingOrderId, tabId));
+  expect(links.map(({ sale }) => sale).sort()).toEqual([first, second].sort());
+  for (const { at } of links) {
+    expect(at >= before).toBe(true);
+    expect(at <= after).toBe(true);
+  }
+  expect(await seatedBy(tabId)).toBe(manager);
   const change = (action: string) =>
     dashboard.request(`/management-api/bookings/${bookingId}/${action}`, {
       method: "POST",

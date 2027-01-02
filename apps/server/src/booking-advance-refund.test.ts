@@ -2,9 +2,14 @@ import { fireLines } from "./working-order-kitchen-fire.js";
 import { priceTabRound, insertTabRound } from "./working-order-open.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
-import { advanceOutcomes, billPayments } from "@waitron/db";
-import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { advanceOutcomes, saveDrawerCount } from "@waitron/db";
+import { beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { startManagementSession } from "@waitron/identity";
+import { decimal } from "@waitron/shared";
+import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
+import type { Hono } from "hono";
+import { ordersFor } from "./testing/order-venue.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { advanceBills, provisionAdvanceVenue, type AdvanceVenue } from "./testing/advance-bills.js";
 import {
@@ -13,13 +18,13 @@ import {
   setReceiptContact,
 } from "./testing/full-invoice-give-back.js";
 import { inTx, refundAsManager, send, statusOf } from "./testing/bill-venue.js";
-import { ACME, bookedParty } from "./testing/booked-party.js";
+import { ACME, applyBookingPayment, bookedParty } from "./testing/booked-party.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import { letTheTillPrintReceipts, takeTheTillsPrinter } from "./testing/receipt-printing-till.js";
 import { tillWithout } from "./testing/till-without.js";
 import { closeBillOnNextDay } from "./testing/later-sale-date-fixture.js";
 import { partPaymentsAmong } from "./accountant-export.js";
-import { linkBookingAdvance } from "./bill-advances.js";
+import { readRefundDrawers } from "./drawer-close-reminders.js";
 import { getBillBalance } from "./bill-balance.js";
 import { guestBillBalance } from "./guest-table.js";
 import { readPaymentsSince } from "./old-box-data-since.js";
@@ -43,8 +48,8 @@ const bills = advanceBills(() => at);
 const steps = settledBillSteps(venue);
 type Booked = { billId: string; advanceSaleId: string };
 
-const booked = (invoice: "full" | "ticket" = "full", dishes = ["Side"]) =>
-  bookedParty(at, "Set dinner", { dishes, amount: "10.00", invoice });
+const booked = (invoice: "full" | "ticket" = "full", dishes = ["Side"], place?: string) =>
+  bookedParty(at, "Set dinner", { dishes, amount: "10.00", invoice, place });
 
 async function apply(b: Booked, received = "10.00") {
   const result = await send(
@@ -169,35 +174,10 @@ describe("A €10 booking payment on a €6 meal", () => {
     "is still the booking's when it is stored as %s",
     async (method) => {
       await letTheTillPrintReceipts(venue());
-      const b = await booked();
-      const receivedAt = new Date().toISOString();
-      const [row] = await venue()
-        .db.insert(billPayments)
-        .values({
-          workingOrderId: b.billId,
-          bookingId: b.advanceSaleId,
-          submissionId: randomUUID(),
-          fingerprint: "booking",
-          kind: "contribution",
-          method,
-          applied: 1000,
-          tendered: method === "cash" ? 1000 : null,
-          state: "received",
-          receivedAt,
-          requestedBy: venue().adminId,
-          source: "device",
-          deviceId: venue().deviceId,
-        })
-        .returning();
-      const paymentId = row!.id;
-      await inTx(venue(), (tx) =>
-        linkBookingAdvance(
-          tx,
-          { workingOrderId: b.billId, billPaymentId: paymentId },
-          b.advanceSaleId,
-          new Date(receivedAt),
-        ),
-      );
+      const [drawer] = await inTx(venue(), readRefundDrawers);
+      const place = method === "cash" ? drawer!.id : method;
+      const b = await booked("full", ["Side"], place);
+      const paymentId = await apply(b);
       const { app, cookie, db } = venue();
       const [listed] = await partPaymentsAmong(db, [b.advanceSaleId]);
       expect.soft(listed).toMatchObject({ method: "booking" });
@@ -829,3 +809,78 @@ for (const way of ["Close", "day end"]) {
     },
   );
 }
+
+describe("A booking's €10 cash recorded after its day was counted", () => {
+  let printerId = "";
+  beforeAll(async () => {
+    await inTx(venue(), async (tx) => {
+      printerId = (await readRefundDrawers(tx))[0]!.id;
+      const actor = {
+        printerId,
+        nodeId: venue().cfg.nodeId,
+        personId: venue().adminId,
+        deviceId: null,
+        recordedAt: new Date().toISOString(),
+      };
+      await saveDrawerCount(tx, actor, { counted: decimal("100.00"), startSequence: 0 });
+    });
+  });
+
+  it.each([
+    { extra: "overpaid", from: "a till" },
+    { extra: "tip", from: "a till" },
+    { extra: "tip", from: "the Dashboard" },
+  ])("enters €4 $extra given back from $from in the drawer named", async ({ extra, from }) => {
+    const { app, cookie, db } = venue();
+    const { billId, advanceSaleId } = await bookedParty(at, "Set dinner", {
+      dishes: ["Side"],
+      amount: "10.00",
+      invoice: "ticket",
+      place: printerId,
+      daysAgo: 1,
+    });
+    const path = `/api/working-orders/${billId}`;
+    const applied = await applyBookingPayment(venue(), billId, advanceSaleId);
+    expect(applied.status, JSON.stringify(applied.json)).toBe(200);
+    const tip = extra === "tip";
+    if (tip) {
+      const keep = { submissionId: randomUUID(), overpaid: "4.00" };
+      expect(await send(app, cookie, "POST", `${path}/overpaid/keep-as-tip`, keep)).toMatchObject({
+        status: 200,
+      });
+    }
+    const entries = () =>
+      db.all(sql`select amount, printer_id as printer from drawer_entries order by sequence`);
+    const before = entries();
+    const refunded = async (app: Hono, cookie: string, base: string, path: string) => {
+      const { json } = await send(app, cookie, "GET", `${base}/${path}`);
+      const payment = (json.payments as { id: string; uncountedCash?: true }[])[0]!;
+      expect(payment).not.toHaveProperty("uncountedCash");
+      return send(app, cookie, "POST", `${base}/payments/${payment.id}/refunds`, {
+        submissionId: randomUUID(),
+        appliedAmount: tip ? "0.00" : "4.00",
+        tipAmount: tip ? "4.00" : "0.00",
+        ...(tip ? { keptTip: true } : { overpaid: true }),
+        reason: "Changed their mind",
+        drawer: printerId,
+        balanceSeen: tip ? json.tips : json.overpaid,
+        override: { personId: venue().adminId, pin: "1234" },
+      });
+    };
+
+    if (from === "a till")
+      await tillWithout(venue(), "drawer", async () =>
+        expect(await refunded(app, cookie, path, "payments")).toMatchObject({ status: 200 }),
+      );
+    else {
+      expect(await pressClose(venue(), cookie, billId)).toMatchObject({ status: 200 });
+      const login = { method: "password", personId: venue().adminId } as const;
+      const { token } = await inTx(venue(), (tx) => startManagementSession(tx, login));
+      const order = `/management-api/orders/${billId}`;
+      expect(
+        await refunded(ordersFor(venue()), `${MANAGEMENT_COOKIE}=${token}`, order, "money"),
+      ).toMatchObject({ status: 200 });
+    }
+    expect(entries().slice(before.length)).toEqual([{ amount: -400, printer: printerId }]);
+  });
+});

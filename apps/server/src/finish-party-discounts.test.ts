@@ -960,7 +960,7 @@ it.each([
     const order = await quoteFor(await dailyBill(dbOf.db, 0, 0, paid, options));
     await checkFinish(order, [order.main, order.soup], [order.main], "13.00");
     const newestFirst = (await order.venue.db.select().from(billPayments)).reverse();
-    expect(newestFirst.map(({ method }) => method)).toEqual(["cash", "cash", "booking_advance"]);
+    expect(newestFirst.map(({ method }) => method)).toEqual(["cash", "cash", "outside_waitron"]);
     for (const [i, amount] of back.entries()) await payBack(order, amount, newestFirst[i]);
     await closeAfterRefund(order);
     expect(await filedByRate(order)).toEqual({ "10.00": 600 });
@@ -1089,7 +1089,7 @@ it("gives back the guests' 1.67 and then 0.33 of a booking that paid more than t
   expect(await order.venue.db.select().from(sales)).toHaveLength(2);
   expect(await filedByRate(order)).toEqual({ "10.00": 467 });
   const [booking, cash] = await order.venue.db.select().from(billPayments);
-  expect([booking!.method, cash!.method]).toEqual(["booking_advance", "cash"]);
+  expect([booking!.method, cash!.method]).toEqual(["outside_waitron", "cash"]);
   await payBack(order, "1.67", cash);
   await payBackAndClose(order, "0.33", booking);
   expect(await status()).toBe("settled");
@@ -1206,7 +1206,7 @@ it("weighs a booking's payment against the bill once every chosen dish is off", 
   await payBack(
     order,
     "26.00",
-    paid.find(({ method }) => method !== "booking_advance"),
+    paid.find(({ method }) => method !== "outside_waitron"),
   );
   await closeAfterRefund(order);
   expect(await filedByRate(order)).toEqual({ "10.00": 1900 });

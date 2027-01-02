@@ -4,7 +4,7 @@ import { bookingSlot, seedBooking } from "@waitron/bookings/testing/booking-slot
 import { readTillPartyBills } from "./till-party-bills.js";
 import { readBillBalance } from "./bill-balance.js";
 import { issueBookingPayment } from "./testing/booked-party.js";
-import { linkBookingAdvance } from "./bill-advances.js";
+import { bookingAdvanceServices } from "./booking-advance.js";
 import { cancelLine } from "./testing/cancel-line.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
 import { seedManager } from "@waitron/identity/test/fixtures.js";
@@ -2810,36 +2810,17 @@ async function addBookingCredit(
     { bookingId, tableId, day },
     { invoice: "ticket", amount: centsToDecimal(cents) },
   );
-  const payment = await db
-    .insert(billPayments)
-    .values({
-      workingOrderId: billId,
-      submissionId: randomUUID(),
-      fingerprint: "booking",
-      kind: "contribution",
-      bookingId: advanceSaleId,
-      method: "outside_waitron",
-      applied: cents,
-      state: "received",
-      receivedAt: at.toISOString(),
-      requestedBy: ALEX,
-      source: "operator_script",
-    })
-    .returning()
-    .get();
   await inTx((tx) =>
-    linkBookingAdvance(
-      tx,
-      { workingOrderId: billId, billPaymentId: payment.id },
-      advanceSaleId,
-      at,
-    ),
+    bookingAdvanceServices(paymentDeps.cfg, {
+      ...paymentDeps,
+      admission: testTradingAdmission(),
+    }).applySeatedAdvances(tx, billId, ALEX, [advanceSaleId]),
   );
   await db
     .update(bookings)
     .set({ status: "seated", tabId: billId })
     .where(eq(bookings.id, bookingId));
-  return payment;
+  return (await db.select().from(billPayments).where(eq(billPayments.bookingId, bookingId)).get())!;
 }
 
 it("credits the entire charge including the tip when the whole second round sells out and leaves the first sent", async () => {

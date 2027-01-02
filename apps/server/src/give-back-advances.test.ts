@@ -1453,14 +1453,13 @@ describe("two refund windows and an advance's payment (A2349)", () => {
 });
 
 describe.each([
-  { stored: "as a receipt alone", inCash: false, oneRecord: false },
-  { stored: "as one payment outside Waitron", inCash: false, oneRecord: true },
-  { stored: "as one cash payment", inCash: true, oneRecord: true },
-])("Refund from a booking's payment's own receipt, stored $stored", ({ inCash, oneRecord }) => {
+  { paid: "outside Waitron", inCash: false },
+  { paid: "in cash", inCash: true },
+])("Refund from a booking's payment's own receipt, paid $paid", ({ inCash }) => {
   const booked = async (opts: Parameters<typeof bookedParty>[2]) => {
     const [drawer] = await inTx(venue(), readRefundDrawers);
     const place = inCash ? drawer!.id : undefined;
-    return bookedParty(advanceVenue, "Set dinner", { ...opts, place, oneRecord });
+    return bookedParty(advanceVenue, "Set dinner", { ...opts, place });
   };
   const ok = ({ status, json }: Answer) => expect(status, JSON.stringify(json)).toBe(200);
   const written = async () => ({

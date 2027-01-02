@@ -106,7 +106,7 @@ const close = async ({ venue }: AdvanceVenue, billId: string) => {
 const READER = { method: "card", entry: "reader", tendered: undefined };
 /** The payments with a receipt of their own, and how the overpaid list and the day's report name them. */
 const KINDS = {
-  booking: { listed: "booking_advance", reported: "outside_waitron", pay: {} },
+  booking: { listed: "outside_waitron", reported: "outside_waitron", pay: {} },
   "separate receipt in cash": { listed: "cash", reported: "cash", pay: {} },
   "separate receipt by card": { listed: "card", reported: "card", pay: READER },
 };

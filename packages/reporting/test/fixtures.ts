@@ -519,7 +519,9 @@ export async function seedBillPayment(
   db: Database,
   ref: { workingOrderId: string; deviceId: DeviceId },
   opts: {
-    method: "cash" | "card" | "booking_advance";
+    method: "cash" | "card" | "outside_waitron";
+    /** The booking this payment was made for. */
+    bookingId?: string;
     applied: string;
     tip?: string;
     /** Cash handed over; defaults to exactly `applied + tip`. Ignored for a card. */
@@ -541,6 +543,7 @@ export async function seedBillPayment(
       submissionId: randomUUID(),
       fingerprint: opts.fingerprint ?? "fixture",
       kind: "contribution",
+      bookingId: opts.bookingId,
       method: opts.method,
       applied: stringToCents(opts.applied),
       tip: stringToCents(tip),
@@ -575,7 +578,7 @@ export async function seedBillRefund(
     .from(billPayments)
     .where(eq(billPayments.id, ref.billPaymentId));
   const method = opts.payout ?? payment!.method;
-  if (method === "booking_advance")
+  if (method === "booking_advance" || method === "outside_waitron")
     throw new Error("fixture: name the payout of a booking payment's refund");
   const [refund] = await db
     .insert(refunds)

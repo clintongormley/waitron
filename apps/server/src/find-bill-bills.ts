@@ -30,7 +30,7 @@ import { VENUE_SERVICE } from "./modules.js";
 import type { OrderZoneCondition } from "./zone-access.js";
 import { recordedTableNamesSql } from "./orders-list-places.js";
 import { readPendingOff, type PendingOff } from "./bill-discounts-off-sql.js";
-import { onOldReceipt } from "./bill-payment-rows.js";
+import { cameToBillSql, onOldReceipt } from "./bill-payment-rows.js";
 import { readBillsOffTable } from "./reopened-bill-read.js";
 import { readReopenedInvoices } from "./reopened-choices.js";
 import { newestCustomerJoin } from "./newest-customer.js";
@@ -552,7 +552,7 @@ export async function readFindBill(
           left join bill_advances ba on ba.bill_payment_id = bp.id
           left join sales a on a.id = ba.advance_sale_id
           where bp.working_order_id = failed.working_order_id and bp.state = 'received'
-            and bp.received_at > coalesce(failed.failed_at, failed.received_at))
+            and ${cameToBillSql(sql`bp`, sql`ba`)} > coalesce(failed.failed_at, failed.received_at))
           then failed.applied + failed.tip end from bill_payments failed
         where r.owing_cents > 0 and failed.rowid = (
           select bp.rowid from bill_payments bp where bp.working_order_id = r.id

@@ -63,7 +63,7 @@ export class TillPayViews {
     };
   }
 
-  #takeOffSent?: { key: string; id: string };
+  #takeOffSent?: string;
 
   #bookingKey(open: BillPaying, saleId: string) {
     return JSON.stringify([open.id, open.billId, saleId]);
@@ -259,14 +259,12 @@ export class TillPayViews {
             ? async () => {
                 await this.options.paymentChecks().retryBalance(open);
                 const now = this.options.bill.billPayingNow(open.id);
-                const pending = this.#takeOffSent;
                 if (
-                  pending &&
                   now?.balance?.payments.some(
                     (p) =>
                       p.booking &&
                       p.saleId !== undefined &&
-                      pending.key === this.#bookingKey(open, p.saleId),
+                      this.#takeOffSent === this.#bookingKey(open, p.saleId),
                   )
                 )
                   await this.#bookingApplied(open, now.balance);
@@ -335,9 +333,7 @@ export class TillPayViews {
         .takeOff=${async (saleId: string) => {
           const { id, billId } = open;
           const { app, bill, placement } = this.options;
-          const key = this.#bookingKey(open, saleId);
-          if (this.#takeOffSent?.key !== key) this.#takeOffSent = { key, id: crypto.randomUUID() };
-          const sent = this.#takeOffSent.id;
+          this.#takeOffSent = this.#bookingKey(open, saleId);
           const session = placement.operatorSession();
           const current = () =>
             app.isConnected &&
@@ -346,7 +342,7 @@ export class TillPayViews {
           let taken: BillBalance | null;
           try {
             taken = await payWholeAfterAnswer(this.options.tableAllergy(), billId, current, () =>
-              app.api.takeOffBookingPayment(billId, sent, saleId),
+              app.api.takeOffBookingPayment(billId, saleId),
             );
             if (!taken) return;
           } catch (error) {

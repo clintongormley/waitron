@@ -131,7 +131,12 @@ async function booked(dishes: string[], amount: string, more: Recorded = {}): Pr
 const outsideFull = { invoice: "full", place: "outside_waitron" } as const;
 
 /** Puts a booking's payment on the bill, which then shows it paid `applied`. */
-const seat = async ({ billId }: Party, advanceSaleId: string, applied: string) => {
+const seat = async (
+  { billId }: Party,
+  advanceSaleId: string,
+  applied: string,
+  left: { left?: string } = {},
+) => {
   const seated = await send(
     venue().app,
     venue().cookie,
@@ -140,7 +145,7 @@ const seat = async ({ billId }: Party, advanceSaleId: string, applied: string) =
     { submissionId: randomUUID(), advanceSaleId },
   );
   expect(seated.json.payments).toContainEqual(
-    expect.objectContaining({ saleId: advanceSaleId, applied }),
+    expect.objectContaining({ saleId: advanceSaleId, applied, ...left }),
   );
   ok(seated);
 };
@@ -268,7 +273,7 @@ it("files, prints and queues the receipts of booking payments and their meals", 
   minuteLater();
   await credit([givenBack.advanceSaleId], { outcome: "given_back" });
   minuteLater();
-  await seat(corrected, corrected.advanceSaleId, "25.00");
+  await seat(corrected, corrected.advanceSaleId, "40.00", { left: "25.00" });
   await payCash(corrected, "47.00");
   for (const party of [refundedCash, refundedOutside]) {
     await seat(party, party.advanceSaleId, "20.00");

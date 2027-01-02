@@ -74,30 +74,28 @@ export async function paymentRows(
       : sql.empty()
   } ${at} desc,c.id desc`;
   const includeExact = limit && query.type === "payments" && exact.size > 0;
-  const advances = sql`(select a.advance_sale_id from bill_advances a join bill_payments bp on bp.id=a.bill_payment_id where bp.method <> 'booking_advance')`;
+  // The bill a booking's payment waits on is no order anybody rang up.
+  const shown = sql`case when b.booking_id is null or a.id is not null then b.working_order_id end`;
   // A bill payment keeps its identity when it becomes a tender or gets its own receipt.
   const charges = (ids?: SQL) => sql`with charges as (
-    select b.id,b.working_order_id as workingOrderId, candidate.id as saleId,
+    select b.id,${shown} as workingOrderId, candidate.id as saleId,
       ${receivedBeforeTip(sql`b`)} + b.tip as amount,b.tip,b.method,b.state,
       coalesce(b.received_at,b.created_at) as at,b.requested_by as staffId,b.id as link,
-      b.working_order_id as billId
+      ${shown} as billId
     from bill_payments b
     left join tenders t on t.bill_payment_id=b.id
     left join bill_advances a on a.bill_payment_id=b.id
     left join sales candidate on candidate.id=coalesce(t.sale_id,a.advance_sale_id,
       (select id from sales where working_order_id=b.working_order_id))
-    where ${ids ? sql`b.id in ${ids} and` : sql.empty()} b.method <> 'booking_advance'
-      and not ${tipUsedSql(sql`b`)} and ${inZones?.(sql`b.working_order_id`) ?? sql`1`}
+    where ${ids ? sql`b.id in ${ids} and` : sql.empty()} not ${tipUsedSql(sql`b`)} and ${inZones?.(sql`b.working_order_id`) ?? sql`1`}
       and case when candidate.id is null then ${query.departmentId || query.zoneId ? orderAtPlace(sql`b.working_order_id`, query) : sql`1`}
         else ${eligibleSale(query, inZones, sql`b.working_order_id`)} end
     union all
     select t.id,candidate.working_order_id,t.sale_id,t.amount,t.tip_amount,t.method,'received',
-      t.settled_at,candidate.operator_id,null,coalesce(candidate.working_order_id,
-        (select bp.working_order_id from bill_advances ba join bill_payments bp on bp.id=ba.bill_payment_id
-          where ba.advance_sale_id=t.sale_id))
+      t.settled_at,candidate.operator_id,null,candidate.working_order_id
     from tenders t join sales candidate on candidate.id=t.sale_id
     where ${ids ? sql`t.id in ${ids} and` : sql.empty()} t.bill_payment_id is null and t.method <> 'deferred'
-      and t.sale_id not in ${advances} and ${eligibleSale(query, inZones)}
+      and ${eligibleSale(query, inZones)}
   )`;
   const card = sql`left join payments pay on c.method='card' and (pay.bill_payment_id=c.link or
     (c.link is null and pay.bill_payment_id is null and pay.sale_id=c.saleId and pay.state in ('captured','refunded','partially_refunded')))`;

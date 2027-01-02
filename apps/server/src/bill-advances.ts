@@ -122,6 +122,8 @@ export async function recordPaymentReceipt(
     paidOn: string;
     receipt: RecordSaleInput["receipt"];
     described: boolean;
+    /** The local day the money arrived, when the receipt is recorded on a later one. */
+    operationDate?: string;
     clock: RecordSaleInput["clock"];
     choice: OrderInvoiceChoice | undefined;
   },
@@ -155,13 +157,14 @@ export async function recordPaymentReceipt(
     vatBreakdown: priced.vatBreakdown,
     clock: on.clock,
     operatorId: "customerPayment" in cfg ? undefined : paymentStaffId(payment),
+    operationDate: on.operationDate,
     settlement: { kind: "deferred" },
   });
   await settleSale(tx, {
     saleId,
     tenders: [
       {
-        method: payment.method,
+        method: payment.method === "outside_waitron" ? "other" : payment.method,
         amount: money(addDecimal(applied, tip)),
         tipAmount: money(tip),
         cashTendered: payment.tendered === null ? null : centsToDecimal(payment.tendered),

@@ -1251,10 +1251,9 @@ describe("a refund of a booking's payment", () => {
         `outside_waitron: ${back} of booking`,
       ]);
       const [paid] = (await balanceOf(billId)).payments;
-      // The payment was stored before any bill existed, so its line names no bill payment.
       expect(
         await venue().db.select().from(tenders).where(eq(tenders.saleId, advance)),
-      ).toMatchObject([{ method: "other", billPaymentId: null }]);
+      ).toMatchObject([{ method: "other", billPaymentId: paid!.id }]);
       const drawersBefore = await drawers();
       expect(await refund(billId, paid!.id, back, { withoutPin: true })).toMatchObject({
         status: 403,
@@ -1399,10 +1398,10 @@ describe("a refund of a booking's payment", () => {
     const emailed = { medium: "email" as const, recipient: "accounts@acme.example" };
     await markDelivered(venue(), advances[0]!, emailed);
     await inTx(venue(), (tx) => setReceiptContact(tx, "dining@example.test"));
-    const shares = "6.00 of booking 6.00 + 1.80 of booking 4.00";
-    const offer = `cash: ${shares}`;
-    const pays = ["booking 6.00", "booking 4.00"];
-    expect(await waysOn(billId, pays)).toEqual([offer, `outside_waitron: ${shares}`]);
+    const [six, rest] = ["6.00 of booking 6.00", "1.80 of booking 4.00"];
+    const offer = `cash: ${rest} + ${six}`;
+    const pays = ["booking 4.00", "booking 6.00"];
+    expect(await waysOn(billId, pays)).toEqual([offer, `outside_waitron: ${six} + ${rest}`]);
     const app = venue().appWith({ invoiceEmailAvailable: () => Promise.resolve(true) });
 
     await press(billId, pays, offer, { app });
@@ -1423,8 +1422,8 @@ describe("a refund of a booking's payment", () => {
     expect(await balanceOf(billId)).toMatchObject({
       status: "settled",
       payments: [
-        { left: "0.00", refunds: [{ appliedAmount: "6.00" }] },
         { left: "2.20", refunds: [{ appliedAmount: "1.80" }] },
+        { left: "0.00", refunds: [{ appliedAmount: "6.00" }] },
       ],
     });
     await closedHolding(billId, 220);
@@ -1683,7 +1682,8 @@ describe("a refund of a booking's payment", () => {
     const order = await inTx(venue(), (tx) => readOrderDetail(tx, billId, "all", false));
     expect(order.payments).toMatchObject([
       {
-        method: "booking_advance",
+        method: "outside_waitron",
+        booking: true,
         applied: "10.00",
         refunds: [
           { method: "outside_waitron", applied: "8.00", tip: "0.00", state: "completed" },
