@@ -251,8 +251,10 @@ it in `booking_advances`. Choose the drawer that received the cash or Outside Wa
 For a payment received today, Waitron queues a drawer opening only for the chosen drawer.
 For an earlier payment, it adds cash if the drawer has no saved count or if the last count,
 recount or finish in drawer sequence falls before that business day ([payment place](../superpowers/plans/2026-12-27-a2402-payment-place.md)).
-In Pay, add the whole booking payment to the bill. The box records it as a received
-`booking_advance` payment (`POST /api/working-orders/:id/booking-payments`). No money moves.
+The payment is stored once, in `bill_payments`, as cash or outside Waitron, with its booking in `booking_id`. It waits on a
+closed bill of its own that no list shows, which takes one order number. Seating the guests, or adding
+it in Pay (`POST /api/working-orders/:id/booking-payments`), moves it whole to their bill
+(`apps/server/src/booking-advance-take-off.ts`). Nothing more enters the drawer.
 If it covers the bill exactly, close the bill by hand to issue the €0.00 receipt.
 
 If the meal costs less, use **Refund** or **Keep as tip** on the overpaid bill.
