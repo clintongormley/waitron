@@ -204,7 +204,7 @@ devolución. Ese caso aún no se ha probado con SumUp.
 Si la comprobación de pagos de cada noche encuentra una devolución hecha en la aplicación de tu proveedor de tarjetas que Waitron no tenía,
 **Avisos** del panel indica el proveedor, el importe y el ticket o la factura completa, por ejemplo **SumUp devolvió 26,70 € del ticket A/118.**
 También puedes recibir este aviso si SumUp confirma una devolución que registraste como fallida. Comprueba si el cliente recibió el dinero dos veces, por ejemplo, una en la tarjeta y otra en efectivo.
-Si el cliente aún debe ese dinero, elige **Reabrir cuenta** en la mesa si sigue abierta o, si no, en el ticket, en **Cuentas**. Después cóbralo con **Cobrar**.
+Si el cliente aún debe ese dinero, elige **Reabrir cuenta** en la mesa si sigue abierta o, si no, en el ticket, en **Cuentas**. Después cóbralo con **Cobrar**. También puedes cobrarlo [en el panel](sales.md#reopen-a-bill).
 
 ## Elegir documentos después de cobrar {#settlement-document}
 
@@ -1722,6 +1722,9 @@ antes de entregarlo. En los pedidos para recoger ya cobrados, **Reabrir cuenta**
 Mientras hay un pago con tarjeta o una devolución en curso, no puedes cambiar ni cerrar la cuenta.
 Para continuar más tarde, abre **Cuentas** → **Abiertas** y toca la cuenta marcada como **Reabierta**.
 
+Si en la cuenta no ha cambiado nada desde que se cerró, también puedes cobrarla en efectivo o con su propina,
+o cerrarla, [en el panel](sales.md#reopen-a-bill).
+
 En **Cuentas**, **Ticket corregido por imprimir** o **Factura corregida por imprimir** junto a la cuenta significa que
 solo falta cerrarla.
 
@@ -2477,7 +2480,7 @@ Si los clientes han pagado 5,00 € de más y quieren dejarlos de propina, elige
 Se anotan los 5,00 € íntegros, tanto si han pagado en efectivo como con tarjeta o de ambas formas.
 Puedes hacerlo aunque el local haya desactivado las propinas al cobrar.
 
-Para pagar con la propina, elige **Propina** en **Cobrar**. Aparece el máximo que puedes usar.
+Para pagar con la propina, elige **De la propina** en **Cobrar**. Aparece el máximo que puedes usar.
 Si quieres usar menos, escribe el importe. Comprueba la cantidad del botón antes de pulsarlo.
 Si cubres toda la cuenta, se cierra. Si no, elige **Cobrar el resto**.
 
@@ -2638,7 +2641,7 @@ a cobrar una tarjeta que sabes que ya se ha cobrado.
 
 Si ya has impreso la cuenta, los clientes que pulsen **Pagar** en su móvil pagan todo lo que queda y
 pueden añadir una propina. Entrégales la cuenta impresa. Su móvil muestra **Pagado**, y Waitron no
-envía ningún correo ni imprime otra copia. Si has usado **Reabrir cuenta**, cobra en una caja.
+envía ningún correo ni imprime otra copia. Si has usado **Reabrir cuenta**, cobra en una caja o [en el panel](sales.md#reopen-a-bill).
 
 Si un cliente quiere pagar sus platos, dile que pulse **Pagar** en su móvil. **Lo que he pedido**
 marca los platos pedidos desde ese móvil y solo aparece si queda alguno por pagar.

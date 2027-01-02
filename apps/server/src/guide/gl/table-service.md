@@ -215,7 +215,7 @@ día da devolución. Aínda non se probou este caso con SumUp.
 Se a comprobación de pagamentos de cada noite atopa unha devolución feita na aplicación do teu provedor de tarxetas que Waitron non tiña,
 **Avisos** do panel de control indica o provedor, o importe e o tícket ou a factura completa, por exemplo **SumUp devolveu 26,70 € do tícket A/118.**
 Tamén podes recibir este aviso se SumUp confirma unha devolución que rexistraches como errada. Comproba se o cliente recibiu os cartos dúas veces, por exemplo, unha na tarxeta e outra en efectivo.
-Se o cliente aínda debe ese diñeiro, escolle **Reabre a conta** na mesa se segue aberta ou, se non, no tícket, en **Contas**. Despois cóbrao con **Cobra**.
+Se o cliente aínda debe ese diñeiro, escolle **Reabre a conta** na mesa se segue aberta ou, se non, no tícket, en **Contas**. Despois cóbrao con **Cobra**. Tamén o podes cobrar [no panel](sales.md#reopen-a-bill).
 
 ## Escoller os documentos despois de cobrar {#settlement-document}
 
@@ -1775,6 +1775,9 @@ entregalo. Nos pedidos para recoller xa cobrados, **Reabre a conta** aparece des
 Mentres hai un pagamento con tarxeta ou unha devolución en curso, non podes cambiar nin pechar a conta.
 Para continuar máis tarde, abre **Contas** → **Abertas** e toca a conta marcada como **Reaberta**.
 
+Se na conta non cambiou nada desde que se pechou, tamén a podes cobrar en efectivo ou coa súa propina,
+ou pechala, [no panel](sales.md#reopen-a-bill).
+
 En **Contas**, **Tícket corrixido por imprimir** ou **Factura corrixida por imprimir** ao lado da conta significa que
 só falta pechala.
 
@@ -2544,7 +2547,7 @@ Se os comensais pagaron 5,00 € de máis e queren deixalos de propina, escolle
 Quedan de propina os 5,00 € enteiros, tanto se pagaron en efectivo como con tarxeta ou das dúas
 formas. Podes facelo mesmo se o local desactivou as propinas no momento de cobrar.
 
-Para pagar coa propina, escolle **Propina** en **Cobra**. Verás o máximo que podes usar.
+Para pagar coa propina, escolle **Da propina** en **Cobra**. Verás o máximo que podes usar.
 Se queres usar menos, escribe o importe. Comproba o importe do botón antes de premelo.
 Se pagas toda a conta, péchase. Se non, escolle **Cobra o resto**.
 
@@ -2715,7 +2718,7 @@ Non volvas facer un cargo que sabes que xa se cobrou.
 Se xa imprimiches a conta, os clientes que premen **Pagar** no seu móbil pagan todo o que queda e
 poden engadir unha propina. Entrégalles a conta impresa. O seu móbil mostra **Pagado**, e Waitron
 non envía ningún correo nin imprime outra copia. Se usaches **Reabre a conta**, cobra nun punto de
-venda.
+venda ou [no panel](sales.md#reopen-a-bill).
 
 Se un cliente quere pagar os seus pratos, dille que prema **Pagar** no seu móbil. **O que pedín**
 marca os pratos pedidos desde ese móbil e só aparece se queda algún por pagar.

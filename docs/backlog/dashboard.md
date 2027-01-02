@@ -133,6 +133,12 @@ orders with each row's zone shown. Not to be built before that section's design.
 
 ## Decisions and deliberate limits
 
+- **Reopen bill on the Dashboard (A2782, drawing approved by the owner, 2027-01-01).** It takes cash or
+  the bill's own tip. A bill changed since it was last closed is closed on a till. A bill left without
+  paying, then reopened and closed while it still owes, has no Reopen bill here: use a till. The tip on a
+  bill refunded to 0.00 is refunded on a till. Somebody without View reports who pays off an older day's
+  bill can no longer open it afterwards; the payment is saved.
+
 - **Best sellers (A2336, watcher, 24 Dec 2026).** While a bill is open for changes or if its reopenings close on different trading days or boxes, the report uses invoice quantities. It also uses them if the original invoice is voided or a separate correction follows the last close or comes back from an old box. A past count can then differ from the daily email.
 
 - **A save shows no "Saved" message (owner, 2026-12-01).** The window closes and the updated row is

@@ -8,7 +8,7 @@ tria **Torna-ho a provar** a **Historial de tancaments de calaix** per tornar-lo
 
 **Pagat de més** s’obre a **Pendent de resoldre** i mostra tots els comptes pendents, siguin quines siguin les dates que triïs. A **Estat**, tria **Deixat de propina** per veure qui va deixar l’import de més com a propina i quant en queda després de les devolucions als comptes dels dies seleccionats. Tria **Tots** per veure tots dos grups amb totals separats.
 
-Obre un compte tancat de la llista per conservar l’import pagat de més com a propina o retornar-ne una part o tot en efectiu, a una targeta o fora de Waitron. Fes la devolució a una targeta cada vegada. Si vas fer servir un datàfon independent, fes-hi la devolució abans de confirmar-la aquí. També pots retornar o conservar com a propina el que es va pagar de més amb un pagament que té tiquet o factura propis, com el d’una reserva. Waitron imprimeix el document corregit o l’envia per correu. Si no pot fer cap de les dues coses, el trobaràs a **Avisos**. Per retornar tot l’import al client de la reserva, tria **Reobre el compte** en una caixa abans de prémer **Retorna**. Si reobres un compte, aquí, a **Comandes**, pots retornar una part o tot el que s’ha pagat de més. Si el compte es va copiar del servidor anterior, **Retorna** no apareix fins que indiquis en una caixa si el client va pagar. Si cal corregir el tiquet o la factura, Waitron emet el document corregit en tancar el compte a **Comptes** en una caixa. A la caixa pots deixar la resta com a propina.
+Obre un compte tancat de la llista per conservar l’import pagat de més com a propina o retornar-ne una part o tot en efectiu, a una targeta o fora de Waitron. Fes la devolució a una targeta cada vegada. Si vas fer servir un datàfon independent, fes-hi la devolució abans de confirmar-la aquí. També pots retornar o conservar com a propina el que es va pagar de més amb un pagament que té tiquet o factura propis, com el d’una reserva. Waitron imprimeix el document corregit o l’envia per correu. Si no pot fer cap de les dues coses, el trobaràs a **Avisos**. Per retornar tot l’import al client de la reserva, tria **Reobre el compte** abans de prémer **Retorna**. Si reobres un compte, aquí, a **Comandes**, pots retornar una part o tot el que s’ha pagat de més. Si el compte es va copiar del servidor anterior, **Retorna** no apareix fins que indiquis en una caixa si el client va pagar. Si cal corregir el tiquet o la factura, Waitron emet el document corregit en tancar el compte a **Comptes** en una caixa. A la caixa pots deixar la resta com a propina.
 
 A **Origen de l’efectiu**, comprova de quin calaix trauràs els diners. El calaix triat s’obre quan Waitron registra la devolució. Aquest navegador recorda l’últim calaix que vas fer servir. Si els diners venen d’un altre lloc, tria **Fora de Waitron** en lloc d’**Efectiu**. Waitron només registra llavors la devolució i no s’obre cap calaix. Pots afegir una referència a **Nota**.
 
@@ -17,6 +17,28 @@ Si has deixat l’import pagat de més com a propina per error, obre el compte a
 Quan comptis el calaix, recorda que **Efectiu** ja descompta les **Devolucions en efectiu de pagaments amb targeta**. Si les tornes a restar, comptaràs de menys.
 
 Per saber de qui era una comanda, obre-la a **Comandes**: els detalls indiquen qui recull una comanda en línia i, si tens el permís **Gestiona les reserves**, qui va reservar la taula.
+
+## Reobre un compte tancat {#reopen-a-bill}
+
+En un compte tancat poden quedar diners per cobrar, per exemple després d’una devolució feta a l’aplicació del
+proveïdor de targetes. Per cobrar-los sense anar a una caixa, obre el compte a **Comandes** i tria
+**Reobre el compte** sota els pagaments. Després tria **Cobra**, comprova l’import i tria una d’aquestes opcions:
+
+- **Efectiu**. Si les teves caixes fan servir calaixos d’efectiu, tria’n un a **Destinació de l’efectiu**. S’obre quan
+  Waitron ha desat el pagament. El pagament indica quin calaix era i, si no s’ha arribat a obrir, **El calaix no s’ha obert**.
+- **De la propina**, quan el compte té una propina que es pot fer servir. No entren diners i, per tant, no s’obre cap calaix.
+
+Els pagaments amb targeta es cobren en una caixa. L’últim pagament tanca el compte tot sol, i no s’imprimeix ni
+s’envia res per correu. Si en cobres només una part, el compte continua obert. **Tanca el compte** el tanca llavors
+sense la resta, que queda al compte com a **Pendent de pagar**.
+
+Si en una caixa s’ha canviat un plat, un descompte o el client després de reobrir el compte, pot ser que calgui corregir-ne el
+tiquet o la factura. Cobra i tanca aquest compte en una caixa, on pots imprimir el document corregit o enviar-lo per
+correu.
+
+Et cal **Cobra pagaments**. Per reobrir un compte d’una jornada anterior també et cal
+**Emet rebuts i factures rectificatius**. Si no tens el permís, el botó obre un inici de sessió i després continua amb
+el que havies premut.
 
 ## Cerca un client {#find-a-customer}
 

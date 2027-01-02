@@ -14,8 +14,33 @@ import type {
 } from "@waitron/shared";
 import { ReportingApi } from "./reporting-api.js";
 
+/** Who is writing down dishes for the bill; a payment sends back what it was drawn with. */
+export interface BillEditState {
+  billId: string;
+  editorId: string | null;
+  editorName: string | null;
+  editorVersion: number;
+  draftId: string | null;
+  draftRevision: number | null;
+}
+
+interface OrderPayment {
+  submissionId: string;
+  amount: string;
+  expectedEdit: BillEditState;
+}
+/** `drawer` is left out where no till uses one. */
+export type OrderCashPayment = OrderPayment & { drawer?: string };
+export type OrderTipPayment = OrderPayment & { outstanding: string };
+
 export interface OrderMoney extends BillMoneyBalance {
   unansweredCopy?: boolean;
+  revision: number;
+  /** Only the bill's own read says this and `edit`; a refund's or a kept tip's answer does not. */
+  mayReopen?: boolean;
+  edit?: BillEditState;
+  /** The most of the tip that may pay what the bill owes; absent when none may. */
+  tipToUse?: string;
   overpaid: string;
   billNumber?: number | null;
   billName?: string | null;
@@ -390,6 +415,18 @@ export class OrdersApi extends ReportingApi {
   }
   getOrderMoney(id: string): Promise<OrderMoney> {
     return this.#request(`${orderUrl(id)}/money`, "GET", undefined, { passive: true });
+  }
+  reopenOrder(id: string, expectedRevision: number): Promise<void> {
+    return this.#request(`${orderUrl(id)}/reopen`, "POST", { expectedRevision });
+  }
+  closeReopenedOrder(id: string, expectedRevision: number): Promise<void> {
+    return this.#request(`${orderUrl(id)}/close-reopened`, "POST", { expectedRevision });
+  }
+  payOrderInCash(id: string, payment: OrderCashPayment): Promise<unknown> {
+    return this.#request(`${orderUrl(id)}/payments`, "POST", payment);
+  }
+  payOrderFromTip(id: string, payment: OrderTipPayment): Promise<unknown> {
+    return this.#request(`${orderUrl(id)}/use-tip`, "POST", payment);
   }
   keepOrderOverpayment(id: string, submissionId: string, overpaid: string): Promise<OrderMoney> {
     return this.#request(

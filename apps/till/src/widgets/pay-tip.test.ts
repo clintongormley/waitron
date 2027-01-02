@@ -34,7 +34,7 @@ it("uses the tip alone without a Cash quote and returns to Pay with Back", async
   expect(tip()!.textContent).toContain("€8.00");
   tip()!.click();
   await el.updateComplete;
-  expect(root.querySelector("wt-top-bar")?.heading).toBe("Tip");
+  expect(root.querySelector("wt-top-bar")?.heading).toBe("From tip");
   expect(root.querySelector("wt-price-input")?.value).toBe("5.00");
   expect(root.querySelector("till-numeric-pad")?.value).toBe("");
   root.querySelector("wt-top-bar")!.dispatchEvent(new CustomEvent("wt-back"));

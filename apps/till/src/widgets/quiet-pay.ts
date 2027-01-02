@@ -630,7 +630,7 @@ export function quietTenderActions(
           .disabled=${busy || offline || tip.disabled === true}
           @click=${tip.run}
           ><span
-            >${t("bill_pay.tip")}<small
+            >${t("bill_pay.way_tip")}<small
               >${fill(t(Number(tip.available) === 1 ? "bill_pay.tip_available_one" : "bill_pay.tip_available"), { amount: formatMoney(tip.available, currentLocale()) })}</small
             ></span
           ></wt-button

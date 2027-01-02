@@ -6,7 +6,7 @@ Se Vendas perde a conexión co servidor, escolle **Téntao de novo** unha vez pa
 
 **Pago de máis** ábrese en **Sen resolver** e mostra todas as contas pendentes, sexan cales sexan as datas que elixas. En **Estado**, escolle **Deixado de propina** para ver quen deixou o importe de máis como propina e canto queda tras as devolucións nas contas dos días seleccionados. Escolle **Todos** para ver os dous grupos con totais separados.
 
-Abre unha conta pechada da lista para deixar o importe pagado de máis como propina ou devolver unha parte ou todo en efectivo, a unha tarxeta ou fóra de Waitron. Fai a devolución a unha tarxeta de cada vez. Se usaches un datáfono independente, fai a devolución nese datáfono antes de confirmala aquí. Tamén podes devolver ou deixar de propina o que se pagou de máis cun pagamento que ten tícket ou factura propios, como o dunha reserva. Waitron imprime o documento corrixido ou envíao por correo. Se non pode facer ningunha das dúas cousas, atoparalo en **Avisos**. Para devolver todo o importe ao cliente da reserva, escolle **Reabre a conta** nun punto de venda antes de premer **Devolve**. Se reabres unha conta, aquí, en **Pedidos**, podes devolver unha parte ou todo o pagado de máis. Se a conta se copiou do servidor anterior, **Devolve** non aparece ata que indiques nun punto de venda se o cliente pagou. Se cómpre corrixir o tícket ou a factura, Waitron emite o documento corrixido ao pechar a conta en **Contas** nun punto de venda. No punto de venda podes deixar o importe sobrante como propina.
+Abre unha conta pechada da lista para deixar o importe pagado de máis como propina ou devolver unha parte ou todo en efectivo, a unha tarxeta ou fóra de Waitron. Fai a devolución a unha tarxeta de cada vez. Se usaches un datáfono independente, fai a devolución nese datáfono antes de confirmala aquí. Tamén podes devolver ou deixar de propina o que se pagou de máis cun pagamento que ten tícket ou factura propios, como o dunha reserva. Waitron imprime o documento corrixido ou envíao por correo. Se non pode facer ningunha das dúas cousas, atoparalo en **Avisos**. Para devolver todo o importe ao cliente da reserva, escolle **Reabre a conta** antes de premer **Devolve**. Se reabres unha conta, aquí, en **Pedidos**, podes devolver unha parte ou todo o pagado de máis. Se a conta se copiou do servidor anterior, **Devolve** non aparece ata que indiques nun punto de venda se o cliente pagou. Se cómpre corrixir o tícket ou a factura, Waitron emite o documento corrixido ao pechar a conta en **Contas** nun punto de venda. No punto de venda podes deixar o importe sobrante como propina.
 
 En **Orixe do efectivo**, comproba de que caixón vas sacar os cartos. O caixón escollido ábrese cando Waitron rexistra a devolución. Este navegador lembra o último caixón que usaches. Se os cartos veñen doutro sitio, escolle **Fóra de Waitron** en vez de **Efectivo**. Waitron só rexistra entón a devolución e non se abre ningún caixón. Podes engadir unha referencia en **Nota**.
 
@@ -15,6 +15,28 @@ Se deixaches o importe pagado de máis como propina por erro, abre a conta en **
 Ao contar o caixón, lembra que **Efectivo** xa desconta as **Devolucións en efectivo de pagamentos con tarxeta**. Se as restas outra vez, contarás de menos.
 
 Para saber de quen era un pedido, ábreo en **Pedidos**: os detalles indican quen recolle un pedido en liña e, se tes o permiso **Xestiona reservas**, quen reservou a mesa.
+
+## Reabre unha conta pechada {#reopen-a-bill}
+
+Nunha conta pechada poden quedar cartos por cobrar, por exemplo despois dunha devolución feita na aplicación do
+provedor de tarxetas. Para cobralos sen ir a un punto de venda, abre a conta en **Pedidos** e escolle
+**Reabre a conta** debaixo dos pagamentos. Despois escolle **Cobra**, comproba o importe e escolle unha destas opcións:
+
+- **Efectivo**. Se os teus puntos de venda usan caixóns de efectivo, escolle un en **Destino do efectivo**. Ábrese cando
+  Waitron gardou o pagamento. O pagamento indica que caixón era e, se non chegou a abrirse, **O caixón non abriu**.
+- **Da propina**, cando a conta ten unha propina que se pode usar. Non entran cartos, así que non se abre ningún caixón.
+
+Os pagamentos con tarxeta cóbranse nun punto de venda. O último pagamento pecha a conta por si só, e non se imprime nin
+se envía nada por correo. Se cobras só unha parte, a conta segue aberta. **Pecha a conta** péchaa entón sen o
+resto, que queda na conta como **Por pagar**.
+
+Se nun punto de venda se cambiou un prato, un desconto ou o cliente despois de reabrir a conta, pode que cumpra corrixir o
+seu tícket ou factura. Cobra e pecha esa conta nun punto de venda, onde podes imprimir o documento corrixido ou
+envialo por correo.
+
+Precisas **Cobra pagamentos**. Para reabrir unha conta dunha xornada anterior tamén precisas
+**Emite tíckets e facturas rectificativas**. Se non tes o permiso, o botón abre un inicio de sesión e despois continúa
+co que premeches.
 
 ## Busca un cliente {#find-a-customer}
 

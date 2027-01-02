@@ -873,7 +873,6 @@ export const en = {
   "close_paid.print_corrected_invoice": "Print corrected invoice",
   "close_paid.email_corrected_invoice": "Email corrected invoice",
   "close_paid.no_changes": "Close, no changes",
-  "close_paid.not_reopened": "Not reopened.",
   "close_paid.payment_waiting": "A card payment has no answer yet.",
   "close_paid.receipt_printing": "The corrected receipt is printing.",
   "close_paid.receipt_emailing": "The corrected receipt is being emailed to {email}.",
@@ -2607,7 +2606,6 @@ export const en = {
     "The customer will pay later. This closes the bill now, and Waitron will not record the payment when it arrives.",
   "deferred_close.issue_and_close": "Issue invoice and close",
   "deferred_close.issue_receipt": "Issue receipt and close",
-  "deferred_close.close": "Close bill",
   "deferred_close.payment_unconfirmed_on_bill":
     "A payment on {bill} could not be confirmed and may have gone through.",
   "deferred_close.payment_unconfirmed":
@@ -2641,7 +2639,6 @@ export const en = {
   "bill_pay.amount_part_payment": "Part payment",
   "bill_pay.amount_separate_invoice": "Separate invoice",
   "bill_pay.amount_separate_receipt": "Separate receipt",
-  "bill_pay.amount_pay": "Pay {amount}",
   "bill_pay.amount_subtitle": "{bill} · {amount} to pay",
   "bill_pay.way_share": "Split equally",
   "bill_pay.share_back": "Split equally",
@@ -2926,7 +2923,6 @@ export const en = {
   "departure.left_unpaid": "Left unpaid",
   "cancel_credit.refused_payment_in_flight": "A card payment on this bill is pending.",
   "cancel_credit.done_action": "Done",
-  "split.action": "Reopen bill",
   "split.title": "Reopen bill",
   "split.scope": "This cancels the existing receipt and reopens the bill.",
   "split.scope_full":
@@ -4023,7 +4019,6 @@ export const es: Record<StringKey, string> = {
   "close_paid.print_corrected_invoice": "Imprimir factura corregida",
   "close_paid.email_corrected_invoice": "Enviar factura corregida",
   "close_paid.no_changes": "Cerrar sin cambios",
-  "close_paid.not_reopened": "No se ha reabierto.",
   "close_paid.payment_waiting": "Un cobro con tarjeta aún no tiene respuesta.",
   "close_paid.receipt_printing": "El ticket corregido se está imprimiendo.",
   "close_paid.receipt_emailing": "El ticket corregido se está enviando por correo a {email}.",
@@ -5738,7 +5733,6 @@ export const es: Record<StringKey, string> = {
     "El cliente pagará más tarde. Esto cierra la cuenta ahora y Waitron no registrará el pago cuando llegue.",
   "deferred_close.issue_and_close": "Emitir factura y cerrar",
   "deferred_close.issue_receipt": "Emitir ticket y cerrar",
-  "deferred_close.close": "Cerrar cuenta",
   "deferred_close.payment_unconfirmed_on_bill":
     "No se ha podido confirmar un pago de {bill} y puede que se haya cobrado.",
   "deferred_close.payment_unconfirmed":
@@ -5770,7 +5764,6 @@ export const es: Record<StringKey, string> = {
   "bill_pay.amount_part_payment": "Pago parcial",
   "bill_pay.amount_separate_invoice": "Factura propia",
   "bill_pay.amount_separate_receipt": "Ticket propio",
-  "bill_pay.amount_pay": "Cobrar {amount}",
   "bill_pay.amount_subtitle": "{bill} · {amount} por pagar",
   "bill_pay.way_share": "Dividir a partes iguales",
   "bill_pay.share_back": "Dividir",
@@ -6062,7 +6055,6 @@ export const es: Record<StringKey, string> = {
   "departure.left_unpaid": "Sin pagar",
   "cancel_credit.refused_payment_in_flight": "Hay un pago con tarjeta pendiente en esta cuenta.",
   "cancel_credit.done_action": "Hecho",
-  "split.action": "Reabrir cuenta",
   "split.title": "Reabrir cuenta",
   "split.scope": "Esto anula el ticket y reabre la cuenta.",
   "split.scope_full":

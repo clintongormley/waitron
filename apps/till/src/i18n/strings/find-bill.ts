@@ -178,7 +178,6 @@ export const catalanFindBill = {
   "refund_ack.print": "Imprimeix",
   "refund_ack.print_failed": "No s’ha pogut imprimir el justificant.",
   "refund_ack.load_failed": "No s’ha pogut obrir el justificant de devolució.",
-  "split.action": "Reobre el compte",
   "split.title": "Reobre el compte",
   "split.confirm": "Reobre el compte",
   "split.payment_unserved":
@@ -245,7 +244,7 @@ export const valencianFindBill = {
   "invoice.print_on_copy": "Imprimix una còpia a {printer}",
   "refund_ack.print": "Imprimix",
   "refund_ack.original": "Obri la factura original",
-  "split.action": "Reobri el compte",
+  "split.action": billMoneyWords("ca-ES-valencia")["split.action"],
   "split.title": "Reobri el compte",
   "split.confirm": "Reobri el compte",
   "split.payment_unserved":

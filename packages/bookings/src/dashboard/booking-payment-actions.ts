@@ -2,8 +2,8 @@ import { LitElement, css, html, nothing, type PropertyValues, type TemplateResul
 import { customElement, property, state } from "lit/decorators.js";
 import {
   cashFrom,
-  readRefundDrawer,
   rememberRefundDrawer,
+  startingDrawer,
 } from "@waitron/ui/src/bill-money/cash-from.js";
 import { outsideNote } from "@waitron/ui/src/bill-money/outside-note.js";
 import { wayLines, wayLinesStyles } from "@waitron/ui/src/bill-money/way-lines.js";
@@ -334,8 +334,7 @@ export class BookingPaymentActions extends LitElement {
       const outside = payments.some(({ place }) => place === "outside_waitron");
       this.method = !drawers.length || !cash.size ? "outside_waitron" : outside ? "" : "cash";
       if (cash.size === 1) this.drawer = drawers.find(({ id }) => cash.has(id))?.id ?? "";
-      else if (!cash.size)
-        this.drawer = drawers.length === 1 ? drawers[0]!.id : (readRefundDrawer(drawers) ?? "");
+      else if (!cash.size) this.drawer = startingDrawer(drawers);
       await this.updateComplete;
       this.#focusRefund();
     } catch (error) {

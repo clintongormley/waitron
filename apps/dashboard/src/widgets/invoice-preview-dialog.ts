@@ -21,7 +21,7 @@ import type { TaxOfficeInvoicePreview } from "../api/reporting-api.js";
 import { codeMessage, codeOf, paramsOf } from "../i18n/codes.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { invoicePreviewPages, invoicePreviewPageStyles } from "./invoice-preview-pages.js";
-import { pdfFileName } from "./order-detail-dialog.js";
+import { pdfFileName } from "./order-detail-dialog-invoices.js";
 import { mayPrintInvoice, mayReprint } from "./order-print-actions.js";
 import "./order-reprint-dialog.js";
 

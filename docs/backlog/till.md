@@ -390,9 +390,9 @@ cuts the work into pull requests. Every point below is the owner's unless marked
 <a id="a2604-using-the-tip"></a>
 
 - **Using the tip to pay a bill (A2604, 29 December 2026).**
-  - Staff choose **Tip** in **Pay** and can reduce the suggested amount. A last payment closes
+  - Staff choose **From tip** in **Pay** and can reduce the suggested amount. A last payment closes
     the bill. Using the tip moves no money. A closed bill takes it only after **Reopen bill** (A2759).
-  - On an open bill the till can offer Tip even before a refund or reopening. The tip of a payment
+  - On an open bill the till can offer **From tip** even before a refund or reopening. The tip of a payment
     with a receipt of its own, a booking's included, is offered also after another box gave that
     payment back, since using it pays no money out. There is no undo.
   - It is neither offered nor taken while a card payment or refund is under way, while the bill's own

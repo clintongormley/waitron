@@ -70,7 +70,7 @@ export function billPayConfirmation(
     ${view.warning}
     <dl class="figure-rows">
       <div class=${cash === null || asked.useTip ? "headline" : ""} data-pay-applied>
-        <dt>${t(asked.useTip ? "bill_pay.tip" : "bill_pay.applied")}</dt>
+        <dt>${t(asked.useTip ? "bill_pay.way_tip" : "bill_pay.applied")}</dt>
         ${amount(preview.applied)}
       </div>
       ${cash === null || asked.useTip ? nothing : cashRows(cash.tendered, preview.change!)}

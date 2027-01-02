@@ -170,7 +170,7 @@ export function amountPay(
     if (!payable) return feedback.refuse(source.shadowRoot!);
     screen.review();
   };
-  const title = t(tip ? "bill_pay.tip" : "bill_pay.way_contribution");
+  const title = t(tip ? "bill_pay.way_tip" : "bill_pay.way_contribution");
   const question = t(tip ? "use_tip.amount" : "bill_pay.amount_question");
   const applied = amount ?? "0";
   const receipt = !tip && offersOwnReceipt(source, applied);

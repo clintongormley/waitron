@@ -11,7 +11,6 @@ export const catalanKitchen = {
   "counter_check.one": "Envia 1 plat",
   "counter_check.many": "Envia {n} plats",
   "counter_check.name": "Nom per recollir",
-  "bill_pay.amount_pay": "Cobra {amount}",
   "counter.held_move_draft_conflict":
     "Algú altre té plats sense enviar en aquesta comanda aparcada.",
   "counter.round_reread_failed":
@@ -284,7 +283,6 @@ export const galicianKitchen = {
   "bill.refund_excess": "Devolve {amount}",
   "bill.refund_excess_bill_gone":
     "{bill} xa non está nesta mesa ou xa se pagou. Non hai nada que devolver aquí.",
-  "bill_pay.amount_pay": "Cobra {amount}",
   "counter.held_move_draft_conflict": "Outra persoa ten pratos sen enviar neste pedido aparcado.",
   "counter.round_reread_failed": "Enviouse a rolda, pero non se puido volver cargar o pedido.",
   "counter.round_sent_ago": "Enviado\u00a0{ago}",
@@ -502,7 +500,6 @@ export const basqueKitchen = {
   "bill.refund_excess": "Itzuli {amount}",
   "bill.refund_excess_bill_gone":
     "{bill} ez dago jada mahai honetan edo ordainduta dago. Hemen ez dago ezer itzultzeko.",
-  "bill_pay.amount_pay": "Kobratu {amount}",
   "counter.held_move_draft_conflict":
     "Beste norbaitek platerak ditu bidali gabe aparkatutako eskaera honetan.",
   "counter.round_reread_failed": "Txanda bidali da, baina ezin izan da eskaera berriro kargatu.",

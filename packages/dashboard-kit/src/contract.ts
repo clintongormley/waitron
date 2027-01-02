@@ -33,7 +33,10 @@ export type PermissionSignInTitle =
   | "permission_sign_in.check_payment"
   | "permission_sign_in.record_outcome"
   | "permission_sign_in.go_live"
-  | "permission_sign_in.go_back";
+  | "permission_sign_in.go_back"
+  | "permission_sign_in.reopen_bill"
+  | "permission_sign_in.take_payment"
+  | "permission_sign_in.close_bill";
 
 export interface DashboardPermissionContinuation {
   snapshot(): { accountGeneration: number; authenticated: boolean; permissions: readonly string[] };

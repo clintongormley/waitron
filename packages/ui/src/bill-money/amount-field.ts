@@ -1,4 +1,4 @@
-import { decimal, MONEY_SCALE, toScale, type Decimal } from "@waitron/shared";
+import { compareDecimal, decimal, MONEY_SCALE, toScale, type Decimal } from "@waitron/shared";
 import { parseDecimalInput } from "@waitron/ui-core/decimal-input";
 import { html, nothing } from "lit";
 import { styleMap } from "lit/directives/style-map.js";
@@ -21,6 +21,16 @@ export function typedAmount(value: string): string | null {
 export function typedMoney(value: string): Decimal | null {
   const amount = typedAmount(value);
   return amount === null ? null : toScale(decimal(amount), MONEY_SCALE);
+}
+
+/** A typed amount at the money scale, or null when it is not above zero and up to `most`. */
+export function amountUpTo(text: string, most: string): Decimal | null {
+  const amount = typedMoney(text);
+  return amount &&
+    compareDecimal(amount, decimal("0")) > 0 &&
+    compareDecimal(amount, decimal(most)) <= 0
+    ? amount
+    : null;
 }
 
 export interface AmountFieldOptions {

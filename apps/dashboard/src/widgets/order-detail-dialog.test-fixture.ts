@@ -16,6 +16,7 @@ export function paidOrder(entry = "reader") {
     payments: [],
   };
   const balance = {
+    revision: 7,
     billNumber: 2,
     total: "30.00",
     received: "35.00",

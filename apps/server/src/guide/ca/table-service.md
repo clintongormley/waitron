@@ -196,7 +196,7 @@ el mostra el dia del reemborsament. Aquest procediment encara s’ha de provar a
 Si la comprovació de pagaments de cada nit troba una devolució feta a l’aplicació del teu proveïdor de targetes que Waitron no tenia,
 **Avisos** del tauler indica el proveïdor, l’import i el tiquet o la factura completa, per exemple **SumUp ha retornat 26,70 € del tiquet A/118.**
 També pots rebre aquest avís si SumUp confirma una devolució que vas registrar com a fallida. Comprova si el client ha rebut els diners dues vegades, per exemple, una a la targeta i una altra en efectiu.
-Si el client encara deu aquests diners, tria **Reobre el compte** a la taula si encara està oberta o, si no, al tiquet, a **Comptes**. Després, cobra’ls amb **Cobra**.
+Si el client encara deu aquests diners, tria **Reobre el compte** a la taula si encara està oberta o, si no, al tiquet, a **Comptes**. Després, cobra’ls amb **Cobra**. També els pots cobrar [al tauler](sales.md#reopen-a-bill).
 
 ## Tria els documents després de cobrar {#settlement-document}
 
@@ -1666,6 +1666,9 @@ lliurar-la. En les comandes per recollir ja cobrades, **Reobre el compte** apare
 Mentre hi ha un pagament amb targeta o una devolució en curs, no pots canviar ni tancar el compte.
 Per continuar més tard, obre **Comptes** → **Oberts** i toca el compte marcat com a **Reobert**.
 
+Si al compte no ha canviat res des que es va tancar, també el pots cobrar en efectiu o amb la seva propina,
+o tancar-lo, [al tauler](sales.md#reopen-a-bill).
+
 A **Comptes**, **Tiquet corregit per imprimir** o **Factura corregida per imprimir** al costat del compte vol dir que
 només falta tancar-lo.
 
@@ -2381,7 +2384,7 @@ Si els clients han pagat 5,00 € de més i els volen deixar de propina, tria **
 Es registren els 5,00 € sencers, tant si han pagat en efectiu com amb targeta o de totes dues maneres.
 Ho pots fer encara que el local hagi desactivat les propines en cobrar.
 
-Per pagar amb la propina, tria **Propina** a **Cobra**. Hi veuràs el màxim que pots fer servir.
+Per pagar amb la propina, tria **De la propina** a **Cobra**. Hi veuràs el màxim que pots fer servir.
 Si en vols fer servir menys, escriu l’import. Comprova l’import del botó abans de prémer-lo.
 Si pagues tot el compte, es tanca. Si no, tria **Cobra la resta**.
 
@@ -2532,7 +2535,7 @@ cobrament ja s’ha fet.
 Si ja has imprès el compte, els clients que premin **Paga** al seu mòbil paguen tot el que queda i
 poden afegir una propina. Dona’ls el compte imprès. El seu mòbil mostra **Pagat**, i Waitron no
 envia cap correu ni imprimeix cap altra còpia. Si has fet servir **Reobre el compte**, cobra en una
-caixa.
+caixa o [al tauler](sales.md#reopen-a-bill).
 
 Si un client vol pagar els seus plats, digues-li que premi **Paga** al seu mòbil. **El que he demanat**
 marca els plats demanats des d’aquell mòbil i només apareix si en queda algun per pagar.

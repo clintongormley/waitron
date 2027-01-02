@@ -18,6 +18,10 @@ export function readRefundDrawer(drawers: readonly Drawer[]) {
   return drawers.find(({ id }) => id === remembered)?.id ?? null;
 }
 
+/** The drawer a form starts on: the only one, or the last one used, or "" for none. */
+export const startingDrawer = (drawers: readonly Drawer[]) =>
+  drawers.length === 1 ? drawers[0]!.id : (readRefundDrawer(drawers) ?? "");
+
 export function rememberRefundDrawer(id: string) {
   if (id === "none") return;
   try {

@@ -345,7 +345,8 @@ day close corrects an advance payment's receipt by itself on a bill opened befor
 final receipt (A2793). For any other receipt staff press **Reopen bill** and then **Close**, or leave the reopened
 bill to the night's close ([A2396](../superpowers/plans/2026-12-26-a2396-found-refunds.md)).
 The check does not look for Stripe refunds.
-**Reopen bill**, at its table or on its receipt in Bills, then **Pay**, takes such money again. The box refuses a
+**Reopen bill**, at its table, on its receipt in Bills or in Orders on the Dashboard, then **Pay**, takes such
+money again. The box refuses a
 payment on the closed bill (A2759).
 A 5.00 refund made in SumUp's own app on a 10.00 card payment with its own receipt stops **Print** and
 **Close** on a bill never closed, while 5.00 of food is left. The next day close files the right 5.00 (A2793).

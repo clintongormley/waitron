@@ -926,7 +926,7 @@ export async function readBillBalance(
     ),
     ...(bookingPaymentsWaiting === undefined ? {} : { bookingPaymentsWaiting }),
   };
-  if (!dashboard && (order.status === "open" || order.status === "placed")) {
+  if (order.status === "open" || order.status === "placed") {
     const tips = usableTips(bill.payments, returned);
     const usable = money(sumDecimals(tips.map(usableTip)));
     const tipToUse = compareDecimal(usable, bill.outstanding) < 0 ? usable : bill.outstanding;

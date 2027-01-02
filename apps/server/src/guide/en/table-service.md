@@ -196,7 +196,7 @@ lists it on the refund day. That path has not yet been tested with SumUp.
 If the payment check that runs each night finds a refund made in your card provider’s app that Waitron did not have, **Alerts**
 on the dashboard names the provider, the amount and the receipt or full invoice, for example **SumUp refunded €26.70 on receipt A/118.**
 If SumUp confirms a refund you recorded as unsuccessful, you may also see this alert. Check whether the guest got the money twice, for example once by card and once in cash.
-If the guest still owes that money, choose **Reopen bill** at the table if it is still open or, if not, on the receipt in **Bills**. Then take it with **Pay**.
+If the guest still owes that money, choose **Reopen bill** at the table if it is still open or, if not, on the receipt in **Bills**. Then take it with **Pay**. You can also take it [on the dashboard](sales.md#reopen-a-bill).
 
 ## Choose documents after paying {#settlement-document}
 
@@ -1662,6 +1662,9 @@ order, **Reopen bill** is available after handover.
 While a card payment or refund is under way, you cannot change or close the bill. To carry on later,
 open **Bills** → **Open** and tap the bill marked **Reopened**.
 
+If nothing on the bill has changed since it was last closed, you can also take a payment in cash or from its
+tip, or close it, [on the dashboard](sales.md#reopen-a-bill).
+
 In **Bills**, **Corrected receipt to print** or **Corrected invoice to print** beside the bill means it only needs
 closing.
 
@@ -2375,7 +2378,7 @@ If the guests paid €5.00 too much and want to leave it as a tip, choose **Keep
 This keeps all €5.00, whether they paid in cash, by card or both. You can do this even when
 the venue has turned off tips at payment.
 
-To put a tip towards the bill, choose **Tip** in **Pay**. The till fills in the most you can use.
+To put a tip towards the bill, choose **From tip** in **Pay**. The till fills in the most you can use.
 Enter less if needed and check the amount on the button before you press it. If that pays the
 bill in full, the till closes it. Otherwise, choose **Pay the rest** to collect the balance.
 
@@ -2527,7 +2530,7 @@ already been charged.
 
 If you’ve already printed the bill, guests who press **Pay** on their phone pay everything that’s
 left and can add a tip. Give them the printed bill. Their phone shows **Paid**, and Waitron sends no
-email and prints no second copy. If you’ve used **Reopen bill**, take the payment on a till.
+email and prints no second copy. If you’ve used **Reopen bill**, take the payment on a till or [on the dashboard](sales.md#reopen-a-bill).
 
 If a guest wants to pay for their own dishes, they press **Pay** on their phone.
 **What I ordered** ticks the dishes ordered on that phone and only appears if it ordered
