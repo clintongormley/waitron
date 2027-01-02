@@ -6,6 +6,7 @@ import { sales, workingOrderLines, workingOrders } from "@waitron/db";
 import { thousandthsToDecimal } from "@waitron/shared";
 import { invoiceRecords } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { readBillEditState } from "../bill-editing.js";
+import { addDish } from "./added-dish.js";
 import { inTx, send, statusOf, type Answer, type BillVenue } from "./bill-venue.js";
 
 type Party = { partyId: string };
@@ -186,6 +187,22 @@ export function closeReopening(venue: BillVenue, billId: string): void {
     returning status_before as status, settled_at_before as settledAt`);
   venue.db.run(sql`update working_orders
     set status = ${before!.status}, settled_at = ${before!.settledAt} where id = ${billId}`);
+}
+
+/** Opens another bill at the party with `menuItemId` on hold, so the party stays open once its other
+ * bills are left unpaid; the new bill's id. */
+export async function openAnotherBill(
+  venue: BillVenue,
+  partyId: string,
+  menuItemId = venue.offerFor("Small beer"),
+): Promise<string> {
+  const opened = await send(venue.app, venue.cookie, "POST", `/api/parties/${partyId}/bills`, {
+    expectedPartyRevision: revisionOf(venue, partyId),
+  });
+  expect(opened.status, JSON.stringify(opened.json)).toBe(200);
+  const tabId = opened.json.billId as string;
+  await addDish(venue, { partyId, tabId }, menuItemId);
+  return tabId;
 }
 
 /** Finish table: closes the party. */

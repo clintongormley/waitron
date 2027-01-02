@@ -22,9 +22,14 @@ import {
   dayCloseReopenedSteps,
   provisionDayCloseVenue,
 } from "./testing/day-close-reopened-steps.js";
-import { createTable } from "./testing/live-table.js";
 import { setTipsForTest } from "./testing/payment-settings.js";
-import { printBill, reopenInPlace, serve, split } from "./testing/split-after-print-fixture.js";
+import {
+  openAnotherBill,
+  printBill,
+  reopenInPlace,
+  serve,
+  split,
+} from "./testing/split-after-print-fixture.js";
 import { readTillPartyBills } from "./till-party-bills.js";
 import "./errors.js";
 
@@ -260,19 +265,15 @@ describe("a cancelled bill whose money the day close set aside", () => {
     ok(await serve(venue(), printed, printed.tabId));
     ok(await printBill(venue(), printed, printed.tabId, true));
     await takeContribution(venue(), printed.tabId, "5.00", { method: "card", tip: "1.00" });
+    // A card still unanswered on the table's other bill keeps the table open overnight.
+    await strandedPending(venue(), await openAnotherBill(venue(), printed.partyId), 300, 0);
     await closeDay();
     const written = await takings();
-    const { id: tableId } = await inTx(venue(), (tx) =>
-      createTable(tx, { label: `S-${randomUUID().slice(0, 8)}`, zoneId: venue().zoneId }),
-    );
     const { app, cookie, db } = venue();
-    const place = { to: { tableId }, otherPartyId: null, expectedEdits: [] };
-    const reopened = await split(venue(), printed.tabId, cookie, app, place);
+    const reopened = await split(venue(), printed.tabId, cookie);
     ok(reopened);
     const tabId = reopened.json.billId as string;
-    const { partyId } = db.get<{ partyId: string }>(
-      sql`select party_id as partyId from working_orders where id = ${tabId}`,
-    )!;
+    const { partyId } = printed;
     await addDish(venue(), { partyId, tabId }, venue().offerFor("Croquettes"), "fire");
     await takeContribution(venue(), tabId, "3.00", { method: "card", tip: "0.50" });
     seedUnserved(venue(), tabId, 1);

@@ -12,9 +12,7 @@ import {
 import { correctionTargetFor, latestVersionOf, withIssuanceTransaction } from "@waitron/core";
 import { dishesOffPrintedBill } from "@waitron/adjustments";
 import { AppError, stringToThousandths, type SaleId } from "@waitron/shared";
-import type { ClosedZoneConfirmation } from "@waitron/module";
 import { refuseDiscountsCutDown } from "./bill-discounts-crystallise.js";
-import { readBillEditState } from "./bill-editing.js";
 import { readBillExcess } from "./bill-payment-rows.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { billReopenRefusal, requireRevisionOf } from "./bill-reopen-state.js";
@@ -29,8 +27,6 @@ import {
   writeServiceCancellations,
 } from "./line-service-cancel.js";
 import { unservedDishes, type UnservedBillDish } from "./meal-end.js";
-import type { BillEditExpected } from "./order-drafts.js";
-import { moveBill, type MoveTarget, type OtherPartyRead } from "./move-bill.js";
 import { bumpPartyRevision } from "./parties.js";
 import { carryBillSetMenuCopies } from "./set-menu-bill.js";
 import { carryOrderedPeriods } from "./ordered-periods.js";
@@ -102,27 +98,25 @@ export async function splitAfterPrint(
 }
 
 /** How a bill is reopened: `read` is the bill as the caller has read it in this transaction, when
- * it has; `placeNamed`, that the request names a table or the counter for the reopened bill;
- * `expectedRevision`, the revision the till showed the bill at. */
-export interface ReopenOptions {
+ * it has; `expectedRevision`, the revision the till showed the bill at. */
+interface ReopenOptions {
   read?: BillRead;
   stop?: UnservedStop;
-  placeNamed?: boolean;
   expectedRevision?: number;
 }
 
 /** Reopen bill's refusals, which write nothing; answers the bill's party and ticket, and the
  * unserved dishes `stopUnserved` lets through. */
-export async function refuseReopen(
+async function refuseReopen(
   tx: Transaction,
   deps: Pick<TillSaleDeps, "admission" | "backend">,
   cfg: DeviceRequestConfig,
   id: string,
-  { read, stop = KEEP_UNSERVED, placeNamed = false, expectedRevision }: ReopenOptions = {},
+  { read, stop = KEEP_UNSERVED, expectedRevision }: ReopenOptions = {},
 ): Promise<{ partyId: string; invoice: IssuedInvoice; unserved: UnservedBillDish[] }> {
   const placed = await lockPlacedOrder(tx, deps, cfg, id, read);
   if (expectedRevision !== undefined) await requireRevisionOf(tx, id, expectedRevision);
-  const refused = await refuseSplitBill(tx, id, placed.partyId, placed.invoice, placeNamed);
+  const refused = await refuseSplitBill(tx, id, placed.partyId, placed.invoice);
   await refuseSplitMoney(tx, id);
   return { ...refused, unserved: await refuseUnservedDishes(tx, id, stop) };
 }
@@ -196,53 +190,6 @@ export async function mealEndOf(tx: Transaction, saleId: SaleId): Promise<string
   ).toISOString();
 }
 
-/** Where a reopened bill moves to, a table or the counter of a zone, with the party and the bills
- * the till read there. */
-export interface ReopenDestination {
-  to: MoveTarget;
-  read: OtherPartyRead;
-  expectedEdits: BillEditExpected[];
-  zoneConfirmation?: ClosedZoneConfirmation;
-}
-
-/**
- * {@link reopenToSplitIn}, then {@link moveBill} of the new bill to `to`: a free table seats a new
- * party, a seated one takes it in, and the counter takes it as a Counter order. Only a bill left
- * unpaid whose party has closed is taken; any other is `management.request_invalid` on `to`. The
- * kitchen is not told of the move, through `kitchenBefore: null`: no "moved" slip prints, and the
- * departed party's kitchen note stays with it rather than joining the destination's.
- */
-export async function reopenOnto(
-  tx: Transaction,
-  deps: TillSaleDeps,
-  cfg: DeviceRequestConfig,
-  id: string,
-  operator: { personId: string; sessionId: string },
-  stop: UnservedStop,
-  { to, read, expectedEdits, zoneConfirmation }: ReopenDestination,
-): Promise<SplitAfterPrint> {
-  const reopened = await reopenToSplitIn(tx, deps, cfg, id, operator, { stop, placeNamed: true });
-  await moveBill(
-    tx,
-    cfg,
-    reopened.billId,
-    to,
-    {
-      ...read,
-      zoneConfirmation,
-      operatorId: operator.personId,
-      // The till cannot read the edit state of a bill that did not exist when it read.
-      expectedEdits: [...expectedEdits, await readBillEditState(tx, reopened.billId)].sort(
-        (a, b) => (a.billId < b.billId ? -1 : 1),
-      ),
-    },
-    deps.attendance === undefined ? undefined : { recorder: deps.attendance, clock: deps.clock },
-    { kitchenBefore: null },
-    { partyId: reopened.party.id },
-  );
-  return reopenedAnswer(tx, deps, cfg, reopened, operator.personId);
-}
-
 /** Issues and settles the reopened bill when its payments cover it exactly, and answers it. */
 async function reopenedAnswer(
   tx: Transaction,
@@ -265,10 +212,8 @@ async function refuseSplitBill(
   id: string,
   partyId: string | null,
   invoice: IssuedInvoice | undefined,
-  placeNamed: boolean,
 ): Promise<{ partyId: string; invoice: IssuedInvoice }> {
-  const place = placeNamed ? "named" : "unnamed";
-  const refusal = await billReopenRefusal(tx, id, partyId, invoice?.id, place);
+  const refusal = await billReopenRefusal(tx, id, partyId, invoice?.id);
   if (refusal !== undefined) throw refusal;
   return { partyId: partyId!, invoice: invoice! };
 }

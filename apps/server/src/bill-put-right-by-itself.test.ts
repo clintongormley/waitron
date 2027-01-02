@@ -16,9 +16,8 @@ import { bookingPaymentCredit } from "./testing/booking-payment-credit.js";
 import { newDayCloseJob } from "./testing/day-close-job.js";
 import { dayCloseReopenedSteps } from "./testing/day-close-reopened-steps.js";
 import { pressClose } from "./testing/exactly-paid-fixture.js";
-import { createTable } from "./testing/live-table.js";
 import { ONE_RECORD_A_BATCH, returningOver } from "./testing/returning-box.js";
-import { printBill, serve, split } from "./testing/split-after-print-fixture.js";
+import { printBill, serve } from "./testing/split-after-print-fixture.js";
 import { answerNotPaid, provisionOldBox, takeOverOnCopy } from "./testing/taken-over-box.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import {
@@ -131,16 +130,8 @@ it.each<Receipt>(["printed", "filed by the day close"])(
     const { box, billId } = await soldThere((at, id) => receiptHere(at, id, how));
     expect(await money(box, billId)).toBe("placed 35.00, 35.00 owed, 0.00 over");
     expect(documents(box)).toEqual([3500, 3500]);
-    if (how === "printed") {
-      const off = ["Salad bowl", "Wine", "Small plate"].map(takeOff);
-      await steps(reopen, ...off, print)(box, billId);
-    } else {
-      // Left unpaid by the day close, it goes back onto its table as a new bill.
-      const { cookie, app, zoneId } = box.venue;
-      const table = await inTx(box.venue, (tx) => createTable(tx, { label: "T-new", zoneId }));
-      const onto = { to: { tableId: table.id }, otherPartyId: null, expectedEdits: [] };
-      on(box).ok(await split(box.venue, billId, cookie, app, onto));
-    }
+    const off = ["Salad bowl", "Wine", "Small plate"].map(takeOff);
+    await steps(reopen, ...off, print)(box, billId);
     expect(documents(box)).toEqual([3500, 3500, -3500]);
     expect(byRate(box)).toEqual({ "10.00": 3500 });
   },

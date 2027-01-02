@@ -996,7 +996,7 @@ declare module "@waitron/shared" {
      * its amounts across VAT rates or takes off a payment on account they were counted against. */
     "bill.receipt_not_reducible": { workingOrderId: string };
     /** The bill was left unpaid. Moving a Counter order refuses it; `/split-after-print` only once its
-     * party has closed and the request names no table or counter to reopen it at. */
+     * party has closed. */
     "bill.left_unpaid": { workingOrderId: string };
     /** The bill is open, was abandoned or holds no receipt, so there is nothing to reopen. */
     "bill.not_closed": { workingOrderId: string };

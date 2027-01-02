@@ -23,7 +23,6 @@ import {
   type ErrorParams,
 } from "@waitron/shared";
 import { paidOnIssuedBill } from "./bill-payment-rows.js";
-import { billReopenRefusal } from "./bill-reopen-state.js";
 import { readRefundableTenders } from "./tender-refund-balance.js";
 import { readInvoiceNumber } from "./stored-order-lines.js";
 
@@ -142,8 +141,8 @@ export async function stoppedTakingOff(tx: Transaction, advanceId: string): Prom
 /**
  * The money the invoice `finalSaleId`'s own payments still hold, tips aside, once it is paid; while
  * its bill is not fully paid, the money paid on it so far. Such a bill is marked `reopenBill` when
- * its own state lets the till's Reopen bill take it ({@link billReopenRefusal}), even with nothing
- * paid on it, and otherwise `finalNotFullyPaid` once something is.
+ * it belongs to a party, even with nothing paid on it, and otherwise `finalNotFullyPaid` once
+ * something is.
  */
 async function moneyLeftOn(
   tx: Transaction,
@@ -163,14 +162,7 @@ async function moneyLeftOn(
     .where(eq(sales.id, finalSaleId));
   if (sale?.settled === null && sale.voided === null && sale.workingOrderId !== null) {
     const paid = await paidOnIssuedBill(tx, sale.workingOrderId);
-    const refusal = await billReopenRefusal(
-      tx,
-      sale.workingOrderId,
-      sale.partyId,
-      brandSaleId(finalSaleId),
-      "either",
-    );
-    if (refusal === undefined) return { finalMoneyLeft: paid, reopenBill: true };
+    if (sale.partyId !== null) return { finalMoneyLeft: paid, reopenBill: true };
     return compareDecimal(paid, ZERO) > 0
       ? { finalMoneyLeft: paid, finalNotFullyPaid: true }
       : { finalMoneyLeft: ZERO };

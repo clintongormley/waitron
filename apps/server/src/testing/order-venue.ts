@@ -33,6 +33,7 @@ import {
 import { offerProducts } from "./zone-offers.js";
 import { issueOrderInvoice } from "./issue-order.js";
 import { fixturePinHash } from "./known-secret-hashes.js";
+import { openAnotherBill, revisionOf } from "./split-after-print-fixture.js";
 
 /** {@link provisionBillVenue} with a supervisor, the Orders routes, and a ticket-then-pay counter. */
 export interface OrderVenue extends BillVenue {
@@ -194,6 +195,20 @@ export async function parkedBy(
 /** A party seated with the named dishes that then left without paying. */
 export async function departed(venue: OrderVenue, ...names: string[]) {
   const party = await seatedWith(venue, ...names);
+  return leaveUnpaid(venue, party);
+}
+
+/** {@link departed}, its table still open with another bill. */
+export async function departedTableOpen(venue: OrderVenue, ...names: string[]) {
+  const party = await seatedWith(venue, ...names);
+  await openAnotherBill(venue, party.partyId);
+  return leaveUnpaid(venue, { ...party, revision: revisionOf(venue, party.partyId) });
+}
+
+async function leaveUnpaid<P extends { partyId: string; tabId: string; revision: number }>(
+  venue: OrderVenue,
+  party: P,
+): Promise<P> {
   const answer = await send(
     venue.app,
     venue.supervisorTill,

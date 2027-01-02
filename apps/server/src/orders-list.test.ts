@@ -29,6 +29,7 @@ import {
   collect,
   credit,
   departed,
+  departedTableOpen,
   parked,
   placedIssuedBill,
   provisionOrderVenue,
@@ -292,13 +293,9 @@ describe("each status, from the product's own write paths", () => {
     expect(await rowOf(id)).toEqual(before);
   });
 
-  it("reads a debt whose bill was then reopened as Cancelled, with its corrective, not Left without paying", async () => {
-    const party = await departed(venue, "Small beer");
-    const reopened = await split(venue, party.tabId, venue.cookie, venue.app, {
-      to: { tableId: party.tableId },
-      otherPartyId: null,
-      expectedEdits: [],
-    });
+  it("reads a debt whose bill was then split as Cancelled, with its corrective, not Left without paying", async () => {
+    const party = await departedTableOpen(venue, "Small beer");
+    const reopened = await split(venue, party.tabId, venue.cookie);
     expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
     expect(await rowOf(party.tabId)).toMatchObject({
       status: "cancelled",

@@ -294,14 +294,14 @@ export function mountTillBillMoveRoutes(
 }
 
 /**
- * The checks on the place a whole bill is sent to, by Move bill or by Reopen bill: the device
- * serves `also`'s zones and then the place's, and a table is not taken off today.
+ * The checks on the place Move bill sends a whole bill to: the device serves `also`'s zones and then
+ * the place's, and a table is not taken off today.
  */
-export async function refuseBillDestination(
+async function refuseBillDestination(
   tx: Transaction,
   session: { device: { deviceProfileId: string } },
   to: MoveTarget,
-  also: ZoneSubject[] = [],
+  also: ZoneSubject[],
 ): Promise<void> {
   await checkZones(tx, session, [
     ...also,
