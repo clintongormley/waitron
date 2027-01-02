@@ -3992,6 +3992,12 @@ The retained measurement inputs showed no relevant overlapping incident or downl
 the accepted jobs' slowest checkouts were at most 10 seconds. This exception supplies initial
 weights, not a measured speed improvement.
 
+**2 January 2027, A2813.** For `src/till-app-device-zones.test.ts` alone, the watcher
+cleared six GitHub PR jobs without coverage for the shared Till table. Checkout took
+3–12 s, within twice the previous day’s sampled median of 11 s. Jobs 164997500240,
+165005156202, 165009798369, 165011839603, 165027278628 and 165031433328 gave a
+median of 238.1 s before the test clock change.
+
 **20 December 2026, A2128.** The Till table takes the medians of the eight passing Till jobs of
 [nightly 50569239487](https://github.com/clintongormley/waitron/actions/runs/50569239487) at
 `3557e6924e8a066bec518f6b16a11fea9cc981b8`; group 7 failed at its deadline, so its files keep
