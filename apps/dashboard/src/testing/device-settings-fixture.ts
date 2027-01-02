@@ -70,9 +70,10 @@ export function deviceResponses(
     stations?: Station[];
   } = {},
 ): Record<string, unknown> {
-  return {
+  const profiles = options.profiles ?? [deviceProfile];
+  const answers: Record<string, unknown> = {
     "/management-api/devices": options.devices ?? [device],
-    "/management-api/device-profiles": { deviceProfiles: options.profiles ?? [deviceProfile] },
+    "/management-api/device-profiles": { deviceProfiles: profiles },
     "/management-api/device-profile-kitchen-screens": { profiles: options.kitchen ?? [] },
     "/management-api/stations": options.stations ?? [station],
     "/management-api/zones": [{ id: "z1", name: "Bar", displayOrder: 0, active: true }],
@@ -82,11 +83,14 @@ export function deviceResponses(
       deviceAddress: "https://waitron.local",
       timeZone: "UTC",
     },
-    "/management-api/payments/device-profiles/dp1/readers": {
+  };
+  for (const profile of profiles) {
+    answers[`/management-api/payments/device-profiles/${profile.id}/readers`] = {
       readerIds: [],
       defaultReaderId: null,
-    },
-  };
+    };
+  }
+  return answers;
 }
 export function mountDeviceApp(
   options: Parameters<typeof mountReceiptApp>[0] & Parameters<typeof deviceResponses>[0] = {},
