@@ -610,10 +610,11 @@ it("a cash refund after the provider's one leaves the flag up", async () => {
   expect(flags()).toHaveLength(1);
 });
 
-it("lets the guest pay again what went back, and files nothing for it", async () => {
+it("lets the guest pay again what went back once reopened, and files nothing for it", async () => {
   const { billId, cardId } = await example();
   await learn(cardId, [listed("26.70")]);
   const filed = fiscalRecordCount(venue());
+  expect((await reopenInPlace(venue(), billId)).status).toBe(200);
   await steps.pay(billId, "cash", "26.70");
   expect(await closedMoney(billId)).toEqual({ kept: 2890, owed: 0 });
   expect(fiscalRecordCount(venue())).toBe(filed);

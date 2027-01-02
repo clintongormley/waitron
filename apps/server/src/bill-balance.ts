@@ -926,16 +926,13 @@ export async function readBillBalance(
     ),
     ...(bookingPaymentsWaiting === undefined ? {} : { bookingPaymentsWaiting }),
   };
-  if (
-    order.status === "settled" ||
-    (!dashboard && (order.status === "open" || order.status === "placed"))
-  ) {
+  if (!dashboard && (order.status === "open" || order.status === "placed")) {
     const tips = usableTips(bill.payments, returned);
     const usable = money(sumDecimals(tips.map(usableTip)));
     const tipToUse = compareDecimal(usable, bill.outstanding) < 0 ? usable : bill.outstanding;
     if (compareDecimal(tipToUse, ZERO) > 0 && !(await tipUseRefusal(tx, bill, tips))) {
       bill.tipToUse = tipToUse;
-      if (!dashboard) bill.tipAvailable = usable;
+      bill.tipAvailable = usable;
     }
   }
   return bill;

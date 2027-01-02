@@ -111,6 +111,30 @@ it("left unpaid, reopened and paid: closes as paid and is no longer listed as un
   });
 });
 
+it("left unpaid, paid, then €10.00 given back: takes no money until reopened, and €10.00 closes it, filing nothing", async () => {
+  const { box, billId } = await leftAtNight();
+  const { settled, everythingFiled, ok } = on(box);
+  const cardId = await settled.pay(billId, "card", "30.00");
+  ok(await settled.refund(billId, cardId, "10.00"));
+  const owing = "settled 30.00, 10.00 owed, 0.00 over";
+  expect(await money(box, billId)).toBe(owing);
+  const [before] = everythingFiled() as Record<string, number>[];
+
+  await expect(settled.pay(billId, "cash", "10.00")).rejects.toThrow("working_order.not_open");
+  expect(await money(box, billId)).toBe(owing);
+
+  await reopen(box, billId);
+  await settled.pay(billId, "cash", "10.00");
+  const { sales, records } = before!;
+  expect(everythingFiled()).toMatchObject([{ sales, records, reopened: 0 }]);
+  expect(await stands(box, billId)).toMatchObject({
+    held: "30.00",
+    pay: "settled 30.00, 0.00 owed, 0.00 over",
+    left: false,
+    unpaidList: 0,
+  });
+});
+
 it("left unpaid and reopened: the next night leaves it again, once in each list", async () => {
   const { box, billId } = await leftAtNight();
   await reopen(box, billId);

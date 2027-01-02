@@ -22,21 +22,9 @@ import {
   decimalToCents,
   type Decimal,
 } from "@waitron/shared";
-import {
-  checkBillActor,
-  requireDashboardPermission,
-  requireSettledBill,
-  type ActingConfig,
-  type ActingPerson,
-} from "./acting-person.js";
+import { checkBillActor, type ActingPerson } from "./acting-person.js";
 import { ZERO, invalid } from "./bill-allocation.js";
-import {
-  readBillBalance,
-  tipUseRefusal,
-  usableTip,
-  usableTips,
-  type BillBalance,
-} from "./bill-balance.js";
+import { readBillBalance, tipUseRefusal, usableTip, usableTips } from "./bill-balance.js";
 import { readPaymentRows, storeBillPayment } from "./bill-payment-rows.js";
 import {
   captureBillPaymentAttendance,
@@ -47,22 +35,17 @@ import {
   resultOf,
   checkTradingFor,
   findSubmission,
-  requirePayableBill,
 } from "./bill-payments.js";
-import { readTillBalance } from "./guest-split.js";
 import { remainingKeptTip } from "./kept-tip-shares.js";
 import { refundParentOf, type RefundParent } from "./refund-parent.js";
 import { insertRefundReservation, reserveTenderRefund } from "./tender-refund-reservation.js";
 import { requireEconomicWrite } from "./trading-admission.js";
-import type { TillSaleDeps } from "./working-order-context.js";
 import "./errors.js";
 
-type TipAsk = { amount: Decimal; outstanding: Decimal };
-type TipPayment = TipAsk &
-  Pick<
-    BillPaymentRequest,
-    "submissionId" | "expectedEdit" | "shownInvoice" | "receiptLanguage" | "noReceiptRequest"
-  >;
+type TipPayment = { amount: Decimal; outstanding: Decimal } & Pick<
+  BillPaymentRequest,
+  "submissionId" | "expectedEdit" | "shownInvoice" | "receiptLanguage" | "noReceiptRequest"
+>;
 
 export async function takeTipPayment(
   deps: BillPaymentDeps,
@@ -77,10 +60,15 @@ export async function takeTipPayment(
   return withIssuanceTransaction(
     deps.db,
     async (tx) => {
-      const used = await applyTip(tx, deps, cfg, id, req.submissionId, req, operator, {
+      const used = await applyTip(
+        tx,
+        deps,
+        cfg,
+        id,
         req,
-        diskFull: () => preRead || (deps.disk?.noted() ?? false),
-      });
+        operator,
+        () => preRead || (deps.disk?.noted() ?? false),
+      );
       const { payment, reading } = used;
       if (!reading) return resultOf(tx, deps, cfg, payment, null, null);
       await captureBillPaymentAttendance(tx, payment, deps.attendance, {
@@ -91,12 +79,9 @@ export async function takeTipPayment(
       const { invoice } = await issueWhenFullyPaid(tx, paidAt, cfg, id, operator.personId, {
         waitForReceipt: !req.noReceiptRequest,
         printers: printerLookup(tx, cfg.origin),
-        ...(used.payable!.reopened
+        ...(used.payable.reopened
           ? { closeZero: "pressed", manualClose }
-          : {
-              received: payment.receivedAt!,
-              ...(await datedLate(tx, id, used.payable!.partyId, reading.instant)),
-            }),
+          : await datedLate(tx, id, used.payable.partyId, reading.instant)),
       });
       const result = await resultOf(tx, deps, cfg, payment, invoice, reading.instant);
       // A reopened bill can return no invoice on either success or refusal.
@@ -112,39 +97,20 @@ export async function takeTipPayment(
   });
 }
 
-export async function payWithTip(
-  tx: Transaction,
-  deps: TillSaleDeps,
-  cfg: ActingConfig,
-  workingOrderId: string,
-  submissionId: string,
-  ask: TipAsk,
-  operator: ActingPerson,
-): Promise<BillBalance> {
-  const { reading } = await applyTip(tx, deps, cfg, workingOrderId, submissionId, ask, operator);
-  const balance = await readTillBalance(tx, workingOrderId, {
-    now: reading?.instant ?? deps.clock.now().instant,
-  });
-  if (cfg.origin.source === "dashboard") delete balance.tipAvailable;
-  return balance;
-}
-
 async function applyTip(
   tx: Transaction,
-  deps: TillSaleDeps,
-  cfg: ActingConfig,
+  deps: BillPaymentDeps,
+  cfg: DeviceRequestConfig,
   workingOrderId: string,
-  submissionId: string,
-  ask: TipAsk,
+  req: TipPayment,
   operator: ActingPerson,
-  till?: { req: TipPayment; diskFull: () => boolean },
+  diskFull: () => boolean,
 ) {
+  const { submissionId } = req;
   await requireEconomicWrite(tx, cfg, deps.admission);
-  const dashboard = await checkBillActor(tx, cfg, operator);
-  if (dashboard) requireDashboardPermission(dashboard, "payment.take");
-  const amount = decimalToCents(ask.amount);
+  await checkBillActor(tx, cfg, operator);
+  const amount = decimalToCents(req.amount);
   if (amount <= 0) throw invalid("amount");
-  if (dashboard) await requireSettledBill(tx, workingOrderId);
 
   const earlier = await findSubmission(tx, workingOrderId, submissionId);
   const { payment } = earlier;
@@ -157,9 +123,8 @@ async function applyTip(
   const now = reading.instant;
   const bill = await readBillBalance(tx, workingOrderId, { now });
   const changed = () => new AppError("bill.changed", { workingOrderId });
-  if (compareDecimal(bill.outstanding, ask.outstanding) !== 0) throw changed();
-  const checked = till ? await checkBillPayable(tx, workingOrderId, operator, till.req) : undefined;
-  if (!checked) await requirePayableBill(tx, workingOrderId);
+  if (compareDecimal(bill.outstanding, req.outstanding) !== 0) throw changed();
+  const checked = await checkBillPayable(tx, workingOrderId, operator, req);
   const { returned } = await readPaymentRows(tx, [workingOrderId], true);
   const tips = usableTips(bill.payments, returned);
   const refusal = await tipUseRefusal(tx, bill, tips);
@@ -167,26 +132,22 @@ async function applyTip(
   if (amount > decimalToCents(bill.tipToUse ?? ZERO)) throw changed();
   await checkTradingFor(tx, deps, cfg, reading);
 
-  const last = compareDecimal(ask.amount, ask.outstanding) === 0;
-  if (till && checked) {
-    const { req, diskFull } = till;
-    await refuseChangedInvoice(tx, workingOrderId, req.shownInvoice);
-
-    const { payable, figures } = checked;
-    await assertPaymentAllergyAnswered(tx, workingOrderId, payable.partyId);
-    await checkIssuable(
-      tx,
-      deps,
-      cfg,
-      workingOrderId,
-      { payable, total: figures.meal, reading },
-      { diskFull, log: deps.log },
-    );
-    if (last) {
-      await checkCoveringPayment(tx, deps, cfg, workingOrderId, checked);
-      if (!payable.invoiced)
-        await storeSentReceiptLanguage(tx, workingOrderId, payable, req.receiptLanguage);
-    }
+  const last = compareDecimal(req.amount, req.outstanding) === 0;
+  await refuseChangedInvoice(tx, workingOrderId, req.shownInvoice);
+  const { payable, figures } = checked;
+  await assertPaymentAllergyAnswered(tx, workingOrderId, payable.partyId);
+  await checkIssuable(
+    tx,
+    deps,
+    cfg,
+    workingOrderId,
+    { payable, total: figures.meal, reading },
+    { diskFull, log: deps.log },
+  );
+  if (last) {
+    await checkCoveringPayment(tx, deps, cfg, workingOrderId, checked);
+    if (!payable.invoiced)
+      await storeSentReceiptLanguage(tx, workingOrderId, payable, req.receiptLanguage);
   }
   const at = now.toISOString();
   const by = { requestedBy: operator.personId, authorizedBy: operator.personId };
@@ -247,9 +208,9 @@ async function applyTip(
       expectedEdit: null,
       kind: "contribution",
       method: "cash",
-      tendered: ask.amount,
+      tendered: req.amount,
     },
-    { applied: ask.amount, tip: ZERO },
+    { applied: req.amount, tip: ZERO },
     {
       workingOrderId,
       fingerprint: print,
@@ -267,7 +228,7 @@ async function applyTip(
     deviceId: cfg.origin.deviceId,
     data: { amount: centsToDecimal(amount), payments: taken },
   });
-  return { payment: stored, reading, last, payable: checked?.payable };
+  return { payment: stored, reading, last, payable };
 }
 
 /** `cents` of the payment's tip, by what each part is refunded from. What Keep as tip added after a

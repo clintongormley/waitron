@@ -362,7 +362,7 @@ export async function prepareCloseWithoutPaying(
       ? [await readCounterBill(tx, billId)]
       : (await readBillsOfParties(tx, [partyId])).get(partyId)!;
   const bill = bills.find((row) => row.workingOrderId === billId)!;
-  // A settled bill that owes is paid or recorded unpaid, never closed without paying. One the day
+  // A settled bill that owes waits for Reopen bill, never closed without paying. One the day
   // close left unpaid can still be cancelled, its table freed or not.
   const byDayClose = await leftUnservedByDayClose(tx, billId, cfg.nodeId);
   const owing = byDayClose ? { ...bill, leftUnpaid: false } : bill;

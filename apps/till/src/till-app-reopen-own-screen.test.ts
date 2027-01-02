@@ -782,10 +782,7 @@ async function pressReopen(el: TillApp) {
 
 describe("Reopen bill on a receipt opened from Bills", () => {
   it("is under Print again and Make it a full invoice, with no Pay and no Refund though the bill owes, and opens the bill on its own screen", async () => {
-    const invoice = { invoiceType: "F2", recipient: null } as const;
-    // The box still sends this field until the rest of A2759 lands.
-    const offer = { payAgain: { edit: null, invoice } };
-    box.balance = { received: "40.00", outstanding: "20.00", ...offer };
+    box.balance = { received: "40.00", outstanding: "20.00" };
     const { el, api } = await openReceipt({
       getTill: vi.fn().mockResolvedValue({
         ...till,
@@ -1021,33 +1018,28 @@ it.each(["here, unchanged", "here, with a correction", "elsewhere"])(
   },
 );
 
-it.each([true, false])(
-  "shows the totals and payments of the bill a correction names, and no Pay, whether or not the box offers it: %s",
-  async (offered) => {
-    const invoice = { invoiceType: "F2", recipient: null } as const;
-    box.balance = {
-      total: "40.00",
-      received: "30.00",
-      outstanding: "10.00",
-      ...(offered && { payAgain: { edit: null, invoice } }),
-    };
-    const { el, api } = await openReceipt(
-      {
-        getTill: vi.fn().mockResolvedValue({
-          ...till,
-          capabilities: ["print-receipt", "take-cash", "take-orders"],
-        }),
-        getTransactionReceipt: vi.fn().mockResolvedValue({ ...saleResult, billId: ID }),
-      },
-      null,
-    );
-    const shown = receipt(el)!.shadowRoot!;
-    expect(api.getBillBalance!).toHaveBeenCalledWith(ID);
-    expect(shown.querySelector(".closed-history")!.textContent).toContain("€40.00");
-    expect(shown.querySelector(".closed-history")!.textContent).toContain("€60.00");
-    expect(shown.querySelector("[data-pay]")).toBeNull();
-  },
-);
+it("shows the totals and payments of the bill a correction names, and no Pay", async () => {
+  box.balance = {
+    total: "40.00",
+    received: "30.00",
+    outstanding: "10.00",
+  };
+  const { el, api } = await openReceipt(
+    {
+      getTill: vi.fn().mockResolvedValue({
+        ...till,
+        capabilities: ["print-receipt", "take-cash", "take-orders"],
+      }),
+      getTransactionReceipt: vi.fn().mockResolvedValue({ ...saleResult, billId: ID }),
+    },
+    null,
+  );
+  const shown = receipt(el)!.shadowRoot!;
+  expect(api.getBillBalance!).toHaveBeenCalledWith(ID);
+  expect(shown.querySelector(".closed-history")!.textContent).toContain("€40.00");
+  expect(shown.querySelector(".closed-history")!.textContent).toContain("€60.00");
+  expect(shown.querySelector("[data-pay]")).toBeNull();
+});
 
 it("lights Bills under a receipt opened from Bills", async () => {
   const { el } = await openReceipt();

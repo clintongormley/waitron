@@ -3,7 +3,7 @@ import { getCountryPack } from "@waitron/country-packs";
 import { page, userEvent } from "vitest/browser";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { formatRecentMinute } from "@waitron/shared";
-import { LiveData } from "@waitron/dashboard-kit";
+import { LiveData, type DashboardPermissionContinuation } from "@waitron/dashboard-kit";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget, type Theme } from "./test-helpers.js";
 
 import { codeMessage } from "../i18n/codes.js";
@@ -1730,6 +1730,44 @@ it("starts a paid bill with its balance and one payment history and clears both 
   await expect.poll(() => root.textContent).toContain("Wrong card");
   expect(root.textContent).toContain("Paid before the invoice");
   expect(root.querySelector("[data-pay-balance], [data-history]")).toBeNull();
+});
+
+it("lists the tip a closed bill used and still holds, and offers no way to use it", async () => {
+  setLocale("en");
+  const paid = paidOrder();
+  const at = paid.detail.row.at;
+  const [card] = paid.balance.payments;
+  const api = {
+    liveData: new LiveData(),
+    getOrder: async () => paid.detail,
+    getOrderMoney: async () => ({
+      ...paid.balance,
+      overpaid: "0.00",
+      received: "28.00",
+      tips: "2.00",
+      outstanding: "2.00",
+      tipToUse: "2.00",
+      tipsUsed: [{ id: "used", at, by: "Pat", amount: "1.00" }],
+      refundDestinations: undefined,
+      payments: [{ ...card!, applied: "28.00", tip: "2.00" }],
+    }),
+  } as unknown as DashboardApi;
+  const { el } = await mountWidget<OrderDetailDialog>("dashboard-order-detail-dialog", {
+    api,
+    orderId: "bill-1",
+    permissionContinuation: {
+      snapshot: () => ({ permissions: ["payment.take"] }),
+      takeHandOver: () => undefined,
+    } as unknown as DashboardPermissionContinuation,
+  });
+  const root = el.shadowRoot!;
+  const rows = () => [...root.querySelectorAll("wt-menu-row")].map((row) => row.label);
+  await expect.poll(rows).toContain("€1.00 of the tip used for the bill");
+  expect(root.querySelector("[data-pay-outstanding] dd")?.textContent).toBe("€2.00");
+  const buttons = [...root.querySelectorAll("wt-button")].map((button) =>
+    button.textContent?.trim(),
+  );
+  expect(buttons).toEqual(["Close"]);
 });
 
 it("clears a failed balance read when a kept tip arrives without a new order read", async () => {

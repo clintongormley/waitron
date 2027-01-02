@@ -2850,6 +2850,7 @@ it("still prints a kept tip while the bill owes for dishes added since, is paid,
   await closeByPrint(billId);
   const first = [`${RECEIPT.card} 23,00 €`, `${RECEIPT.tip} 13,00 €`];
   expect(await paymentsPrintedAgain(billId, "22,00")).toEqual(first);
+  expect((await reopenInPlace(venue, billId)).status).toBe(200);
   await take(billId, "card", "12.00");
   const both = await paymentsPrintedAgain(billId, "22,00");
   expect(both).toEqual([...first, `${RECEIPT.card} 12,00 €`]);

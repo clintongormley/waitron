@@ -461,7 +461,7 @@ it("shows the last SumUp check on the pending refund in the bill", async () => {
   expect(boxTime).toBeLessThanOrEqual(v.clock.now().instant.getTime());
 });
 
-it("offers Pay on a finished table when a counted refund goes through late", async () => {
+it("reopens a finished table's bill for what it owes when a counted refund goes through late", async () => {
   const v = at.venue;
   const s = await partialRefund();
   await s.count();
@@ -471,14 +471,15 @@ it("offers Pay on a finished table when a counted refund goes through late", asy
   s.show();
   await s.recover();
   expect((await balanceOf(v, s.tabId)).json).toMatchObject({
+    status: "settled",
     outstanding: "5.00",
-    payAgain: { edit: { billId: s.tabId } },
   });
   expect(alerts()).toEqual(["bill.refund_found"]);
   expect(
     v.db.get(sql`select params ->> 'countedBy' as person, params ->> 'lateOutcome' as outcome
     from incidents where code = 'bill.refund_found'`),
   ).toEqual({ person: "Administrator", outcome: null });
+  expect((await reopenInPlace(v, s.tabId)).status).toBe(200);
   await takeContribution(v, s.tabId, "5.00");
   expect((await balanceOf(v, s.tabId)).json.outstanding).toBe("0.00");
 });
@@ -1513,6 +1514,7 @@ it.each([true, false])(
       at.venue.db.get(sql`select params ->> 'at' as instant from incidents
       where code = 'bill.refund_found'`),
     ).toEqual({ instant: atProvider });
+    if (printed) expect((await reopenInPlace(at.venue, s.id)).status).toBe(200);
     await takeContribution(at.venue, s.id, "5.00");
     expect((await s.balance()).outstanding).toBe("0.00");
   },
@@ -1721,6 +1723,7 @@ it("does not issue a deposit for part of the excess", async () => {
   expect(s.totals()).toEqual([1000, 500, -1000]);
   await s.print();
   expect((await s.balance()).outstanding).toBe("5.00");
+  expect((await reopenInPlace(at.venue, s.id)).status).toBe(200);
   await takeContribution(at.venue, s.id, "5.00");
   expect(s.totals()).toEqual([1000, 500, -1000, 0]);
 });

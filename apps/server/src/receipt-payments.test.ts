@@ -40,6 +40,7 @@ import {
   tabWith,
   type BillVenue,
 } from "./testing/bill-venue.js";
+import { reopenInPlace } from "./testing/split-after-print-fixture.js";
 import { readSettledTicket, settleIssuedOrder } from "./till-sale.js";
 import { SESSION_COOKIE } from "./till-session.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
@@ -568,9 +569,10 @@ describe("a settled bill's receipt lists its payments as they stand", () => {
     ]);
   });
 
-  it("lists €10 taken in cash on the settled bill as its own payment, after the refunded card", async () => {
+  it("lists €10 taken in cash on the bill, reopened, as its own payment, after the refunded card", async () => {
     const { tabId, cardId } = await settledCardBill();
     expect((await refund(tabId, cardId, "10.00")).status).toBe(200);
+    expect((await reopenInPlace(venue, tabId)).status).toBe(200);
     await pay(tabId, "cash", "10.00");
 
     expect(await read(await saleOf(tabId), tabId)).toEqual({
@@ -596,6 +598,7 @@ describe("a settled bill's receipt lists its payments as they stand", () => {
   it("lists €4 given back from that cash under it, and what the bill then owes", async () => {
     const { tabId, cardId } = await settledCardBill();
     expect((await refund(tabId, cardId, "10.00")).status).toBe(200);
+    expect((await reopenInPlace(venue, tabId)).status).toBe(200);
     const cashId = await pay(tabId, "cash", "10.00");
     expect((await refund(tabId, cashId, "4.00")).status).toBe(200);
 

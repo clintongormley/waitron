@@ -69,10 +69,9 @@ export async function setBillRequest(
 /**
  * Take away the bill request of the party the bill belongs to — the one its party was merged
  * into, if it was — once no open or printed bill of that party's family is left to pay; a closed bill
- * that owes again does not count. Called in the transaction
- * that ends the bill, or that pays or records unpaid what a closed bill owes; a bill of no party
- * changes nothing. A refused clearing is logged and leaves the request standing, never undoing that
- * ending.
+ * that owes again does not count. Called in the transaction that ends the bill or records it left
+ * unpaid; a bill of no party changes nothing. A refused clearing is logged and leaves the request
+ * standing, never undoing that ending.
  */
 export async function clearBillRequestIfPaid(
   tx: Transaction,

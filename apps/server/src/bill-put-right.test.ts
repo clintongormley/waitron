@@ -624,9 +624,9 @@ it.each<[string, Parameters<typeof depositGone>, Step, string]>([
     if (status === "open") await payInCash(box.venue, billId, outstanding);
     await then(box, billId);
     expect(await balance(box, billId)).toMatchObject({ status: "settled", outstanding: owed });
-    if (owed !== "0.00") await payInCash(box.venue, billId, owed);
-    expect(await balance(box, billId)).toMatchObject({ outstanding: "0.00", overpaid: "0.00" });
-    await expect(payInCash(box.venue, billId, "1.00")).rejects.toThrow("working_order.not_open");
+    const more = owed === "0.00" ? "1.00" : owed;
+    await expect(payInCash(box.venue, billId, more)).rejects.toThrow("working_order.not_open");
+    expect(await balance(box, billId)).toMatchObject({ outstanding: owed, overpaid: "0.00" });
   },
 );
 

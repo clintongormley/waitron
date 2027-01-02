@@ -443,6 +443,8 @@ const CASES: [name: string, bill: Kind, ...steps: (string | Figures | number)[]]
     [5, 0, 0, 6],
     "print",
     [5, 0, 0, 6],
+    "reopen",
+    [5, 0, 0, 6],
     "pay 5",
     [0, 0, 0, 6],
   ],

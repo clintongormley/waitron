@@ -15,18 +15,6 @@ import { saleDepsOf } from "./working-order-context.js";
 import { gateZones } from "./zone-access.js";
 import "./errors.js";
 
-/** The body both the till and the Dashboard send, refused field by field. */
-export function parseTipUse(raw: unknown) {
-  const body = asObject(raw);
-  return {
-    submissionId: submissionIdOf(body),
-    ask: {
-      amount: decimal(moneyField(body.amount, "amount")),
-      outstanding: decimal(moneyField(body.outstanding, "outstanding")),
-    },
-  };
-}
-
 export function mountBillTipUseApi(app: Hono, deps: TillApiDeps, log: Logger, run: Run): void {
   app.post("/api/working-orders/:id/use-tip", (c) =>
     run(c, log, async () => {
@@ -35,7 +23,6 @@ export function mountBillTipUseApi(app: Hono, deps: TillApiDeps, log: Logger, ru
       const id = requireBillParam(c.req.param("id"));
       await gateZones(deps, session, [{ orderId: id }]);
       const body = asObject(await readRawJsonBody<unknown>(c));
-      const { submissionId, ask } = parseTipUse(body);
       const { personId, sessionId } = session;
       return c.json(
         await takeTipPayment(
@@ -43,8 +30,9 @@ export function mountBillTipUseApi(app: Hono, deps: TillApiDeps, log: Logger, ru
           requestCfg(deps.cfg, session),
           id,
           {
-            submissionId,
-            ...ask,
+            submissionId: submissionIdOf(body),
+            amount: decimal(moneyField(body.amount, "amount")),
+            outstanding: decimal(moneyField(body.outstanding, "outstanding")),
             ...receiptChoice(body),
             expectedEdit:
               body.expectedEdit == null ? null : parseBillEditExpected(body.expectedEdit),

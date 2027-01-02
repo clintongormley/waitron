@@ -24,7 +24,7 @@ import {
 } from "./testing/day-close-reopened-steps.js";
 import { createTable } from "./testing/live-table.js";
 import { setTipsForTest } from "./testing/payment-settings.js";
-import { printBill, serve, split } from "./testing/split-after-print-fixture.js";
+import { printBill, reopenInPlace, serve, split } from "./testing/split-after-print-fixture.js";
 import { readTillPartyBills } from "./till-party-bills.js";
 import "./errors.js";
 
@@ -136,11 +136,12 @@ describe("a refund on a bill whose extra the day close set aside", () => {
     expect(await filed(bill.tabId)).toEqual([TEN]);
   });
 
-  it("asks only for what is missing once a refund is larger than the extra, and takes it", async () => {
+  it("asks only for what is missing once a refund is larger than the extra, and takes it once reopened", async () => {
     const bill = await overpaid(["15.00"], "cash");
     await closeDay();
     ok(await settled.refund(bill.tabId, bill.payments[0]!, "10.00"));
     expect(await shown(bill)).toMatchObject({ toPay: "5.00", over: "0.00", listed: [] });
+    ok(await reopenInPlace(venue(), bill.tabId));
     ok(await advances.cash(bill.tabId, "5.00"));
     expect(await shown(bill)).toMatchObject({ received: "10.00", toPay: "0.00", over: "0.00" });
     expect(await filed(bill.tabId)).toEqual([TEN]);

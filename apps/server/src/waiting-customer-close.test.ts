@@ -1320,29 +1320,6 @@ it("is filed by the day close of a box that took over, once", async () => {
   expect(await waitingFor(tabId, box)).toBeNull();
 });
 
-it("records a walk-out from a till showing the waiting customer, and refuses one showing the old", async () => {
-  const { partyId, tabId } = await waitingOn("customer A to B");
-  await receipts.sendDish(partyId, tabId);
-  const leave = ({ taxId }: Customer) =>
-    settled.leaveUnpaid(partyId, tabId, undefined, { shownInvoice: { taxId } });
-
-  expect(
-    await filedBy(async () =>
-      expect(await leave(HARBOUR)).toMatchObject({
-        status: 409,
-        json: { code: "invoice.choice_changed" },
-      }),
-    ),
-  ).toEqual([]);
-  expect(await waitingFor(tabId)).toEqual(LIGHTHOUSE);
-
-  expect(await filedBy(() => okd(leave(LIGHTHOUSE)))).toEqual([
-    ["R1", 500, 3500, HARBOUR],
-    ...customerDocuments("customer A to B", 3500),
-  ]);
-  expect(await settled.departuresOf(tabId)).toMatchObject([{ amount: 500 }]);
-});
-
 describe("changing the customer of a reopened bill", () => {
   const BAKERY = {
     taxId: "B87654323",

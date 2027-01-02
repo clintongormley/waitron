@@ -180,9 +180,8 @@ type IssueOptions = {
   manualClose?: { refused?: AppError };
   keptAt?: string;
   refundCompletedAt?: string;
-  /** When a payment on the bill was received, by a caller that has just received it: on a settled
-   * bill, its party's bill request is then cleared once no open or printed bill of the family is left
-   * to pay. */
+  /** When a payment on the bill was received, by a caller that has just received it: a reopened bill
+   * then keeps the money even when its close is refused ({@link settleReopenedBill}). */
   received?: string;
   /** The bill's figures from earlier in this transaction, with no sale or advance issued or
    * corrected, and none of its lines or held discounts written, since. */
@@ -237,7 +236,7 @@ export async function readyToIssue(
   options: IssueOptions,
   phone: boolean,
   guestWithoutNewPayment: boolean,
-): Promise<{ ready: ReadyBill } | { outcome: IssueOutcome; settled?: true; reopened?: true }> {
+): Promise<{ ready: ReadyBill } | { outcome: IssueOutcome; reopened?: true }> {
   const notYet = { outcome: { invoice: null, figures: options.figures } };
   const [order] = await tx
     .select({
@@ -250,7 +249,6 @@ export async function readyToIssue(
     })
     .from(workingOrders)
     .where(eq(workingOrders.id, workingOrderId));
-  if (order?.status === "settled") return { ...notYet, settled: true };
   if (order?.status !== "open" && order?.status !== "placed") return notYet;
   if (order.beforeRestore && options.paymentUnderWay !== true) return notYet;
   const adjusted = options.keptAt !== undefined || options.refundCompletedAt !== undefined;
@@ -364,11 +362,6 @@ async function issueOrSettleWhenFullyPaid(
     requireTillSettlement(workingOrderId, cfg);
     if ("reopened" in found)
       return settleReopenedBill(tx, deps, cfg, workingOrderId, operatorId, options);
-    if (found.settled && options.received !== undefined)
-      await clearBillRequestIfPaid(tx, workingOrderId, deps.log, {
-        at: options.received,
-        paid: true,
-      });
     return found.outcome;
   }
   const { order, received, advancePayments, credits, crediting, ownReceived, held, figures } =

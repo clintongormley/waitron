@@ -1276,12 +1276,11 @@ it("owes a cancelled order's guest nothing once the payment check has found the 
     guest: { refunded: "25.00", refundedCash: null, refundDeclined: null },
   });
   expect(await box().corrections()).toEqual([]);
-  const bill = await withTransaction(db, (tx) => readTillBill(tx, { cfg }, id, now));
+  const bill = await withTransaction(db, (tx) => readTillBill(tx, {}, id, now));
   expect(bill.outstanding).toBe("25.00");
-  expect(bill).not.toHaveProperty("payAgain");
   expect(await cashAgain(id)).toMatchObject({
     status: 409,
-    json: { code: "bill.nothing_outstanding" },
+    json: { code: "working_order.not_open" },
   });
 });
 
@@ -1305,7 +1304,7 @@ const cashAgain = (id: string) =>
     },
   );
 
-it("takes the money again for an online order that was not cancelled", async () => {
+it("takes no money on the closed bill of an online order that was not cancelled", async () => {
   const { db, cfg } = lunch.venue;
   const { id } = await paidThroughSumUp();
   const [payment] = await db.select().from(payments);
@@ -1315,9 +1314,10 @@ it("takes the money again for an online order that was not cancelled", async () 
       { providerRefundRef: "in-app", amount: decimal("25.00"), at: now },
     ]),
   );
-  const answer = await cashAgain(id);
-  expect(answer.status, JSON.stringify(answer.json)).toBe(200);
-  expect(answer.json).toMatchObject({ outcome: "received", balance: { outstanding: "0.00" } });
+  expect(await cashAgain(id)).toMatchObject({
+    status: 409,
+    json: { code: "working_order.not_open" },
+  });
 });
 
 it("counts this box's own card refund apart from what SumUp's app returned", async () => {

@@ -38,7 +38,6 @@ export interface BillMoneyBalance {
   alreadyRefunded?: string;
   cancelled?: boolean;
   payments: readonly BillMoneyPayment[];
-  tipToUse?: string;
   tipsUsed?: readonly { id: string; at: string; by: string; amount: string }[];
   keeps?: readonly { at: string; by: string; amount: string }[];
 }

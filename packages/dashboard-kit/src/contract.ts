@@ -23,7 +23,6 @@ export type PermissionSignInTitle =
   | "permission_sign_in.save"
   | "permission_sign_in.end_safe_mode"
   | "permission_sign_in.open_page"
-  | "permission_sign_in.use_tip"
   | "permission_sign_in.keep_tip"
   | "permission_sign_in.refund"
   | "permission_sign_in.delete_menu"
