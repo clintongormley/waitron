@@ -4813,18 +4813,26 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
     const { api } = await duplicateListed();
     expect(vi.mocked(api.copyDeviceProfile).mock.calls[0]![0]).toBe("p1");
     expect(api.getProfileReaders).toHaveBeenCalledWith("p1");
-    expect(api.setProfileReaders).toHaveBeenCalledExactlyOnceWith("p9", {
+    expect(vi.mocked(api.copyDeviceProfile).mock.calls[0]![6]).toMatchObject({
       readerIds: ["r1", "r2"],
       defaultReaderId: "r2",
     });
-    expect(vi.mocked(api.copyDeviceProfile).mock.invocationCallOrder[0]!).toBeLessThan(
-      vi.mocked(api.setProfileReaders).mock.invocationCallOrder[0]!,
-    );
+    expect(api.setProfileReaders).not.toHaveBeenCalled();
   });
 
-  it("a duplicate whose reader copy fails shows the refusal, and the copy stays", async () => {
+  it("does not start a copy when the readers could not be loaded", async () => {
     const { api, el } = await duplicateListed({
-      setProfileReaders: vi.fn().mockRejectedValue({ code: "reader.not_found" }),
+      getProfileReaders: vi.fn().mockRejectedValue({ code: "connection.failed" }),
+    });
+    expect(el.shadowRoot!.querySelector("wt-banner")?.message).toBe(
+      codeMessage("connection.failed"),
+    );
+    expect(api.copyDeviceProfile).not.toHaveBeenCalled();
+  });
+
+  it("a refused copy shows the reader refusal without a separate delete", async () => {
+    const { api, el } = await duplicateListed({
+      copyDeviceProfile: vi.fn().mockRejectedValue({ code: "reader.not_found" }),
     });
     expect(vi.mocked(api.copyDeviceProfile).mock.calls[0]![0]).toBe("p1");
     expect(api.copyDeviceProfile).toHaveBeenCalledTimes(1);
@@ -4847,6 +4855,9 @@ describe("device-profiles-screen equipment defaults, drawers and card readers", 
     const { api, el } = await duplicateListed({ getProfileReaders });
     expect(vi.mocked(api.copyDeviceProfile).mock.calls[0]![0]).toBe("p1");
     expect(api.copyDeviceProfile).toHaveBeenCalledTimes(1);
+    const extras = vi.mocked(api.copyDeviceProfile).mock.calls[0]![6];
+    expect(extras).not.toHaveProperty("readerIds");
+    expect(extras).not.toHaveProperty("defaultReaderId");
     expect(api.setProfileReaders).not.toHaveBeenCalled();
     expect(inScreenOrRow(el, "[role=alert]")).toBeNull();
   });

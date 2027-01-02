@@ -1983,8 +1983,7 @@ export class DeviceProfilesScreen extends LitElement {
 
   #duplicate(profile: DeviceProfile): void {
     const name = `${profile.name}${t("device_profiles.copy_suffix")}`;
-    let readersFailed: { error: unknown } | null = null;
-    const copied = this.#mutate(async () => {
+    void this.#mutate(async () => {
       const ordering = orderingProfile(profile);
       const extras: ProfileSaveExtras = ordering
         ? { admittedStaffRoleIds: [...profile.admittedStaffRoleIds] }
@@ -2021,8 +2020,15 @@ export class DeviceProfilesScreen extends LitElement {
         extras.invoicePrinterIds = profile.invoicePrinterIds;
       for (const { defaultKey } of PRINTER_LISTS)
         if (profile[defaultKey] !== null) extras[defaultKey] = profile[defaultKey];
+      try {
+        const { readerIds, defaultReaderId } = await this.api.getProfileReaders(profile.id);
+        if (readerIds.length > 0) Object.assign(extras, { readerIds, defaultReaderId });
+      } catch (error) {
+        if (codeOf(error) !== "authorization.not_permitted") throw error;
+      }
+      if (!this.isConnected) return;
       const extrasArg = Object.keys(extras).length === 0 ? [] : ([extras] as const);
-      const created = await this.api.copyDeviceProfile(
+      await this.api.copyDeviceProfile(
         profile.id,
         name,
         profile.capabilities.filter((flag) => CAPABILITY_FLAGS.some((known) => known === flag)),
@@ -2034,23 +2040,7 @@ export class DeviceProfilesScreen extends LitElement {
         },
         ...extrasArg,
       );
-      readersFailed = await this.#copyReaders(profile.id, created.id);
     });
-    void copied.then(() => {
-      if (readersFailed !== null) this.#showError(codeOf(readersFailed.error));
-    });
-  }
-
-  /** The copy is made and kept even when its readers cannot be; a manager who may not manage card
-   * readers copies none, as the editor hides them. */
-  async #copyReaders(fromId: string, toId: string): Promise<{ error: unknown } | null> {
-    try {
-      const list = await this.api.getProfileReaders(fromId);
-      if (list.readerIds.length > 0) await this.api.setProfileReaders(toId, list);
-      return null;
-    } catch (error) {
-      return codeOf(error) === "authorization.not_permitted" ? null : { error };
-    }
   }
 
   // ── Delete ───────────────────────────────────────────────────────────────────────────────────────

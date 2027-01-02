@@ -86,7 +86,8 @@ export type ProfileSaveExtras = Partial<
         Omit<ProfileKitchenScreen, "stationIds"> & { stationIds?: string[] | null }
       >
     >;
-  } & ProfileServiceScope &
+  } & ProfileReaderList &
+    ProfileServiceScope &
     ProfileEquipmentDefaults &
     Pick<DeviceProfile, "startingScreen" | "admittedStaffRoleIds">
 >;
