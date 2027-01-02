@@ -158,6 +158,7 @@ The following decisions use the pattern's topic names. The December placements t
 - **Names** — A2159, cleared by the watcher 20 Dec 2026 17:52; built in #6594; not an owner decision.
 - **Add device and Edit device** — A1799, #6448; cleared by the watcher, 18 Dec 2026 05:19 and 19 Dec 2026 19:02; not an owner decision.
   - A free portable printer under Inherit, and what Edit shows for Inherit (A2796 part 3c, #8342): the rule for who gets it, owner, 7 Oct 2026 and 1 Jan 2027, "Do it" (`docs/superpowers/specs/2027-01-01-a2796-simpler-devices-and-profiles-design.md`, decision 2 and section 3). "Free to choose" on a paid bill's open printer list: the watcher, 2 Jan 2027, 02:38; not an owner decision.
+  - What a device keeps when its profile changes (A2796 part 4a, #8373): owner, 1 Jan 2027, "Do it" (`docs/superpowers/specs/2027-01-01-a2796-simpler-devices-and-profiles-design.md`, decision 5). The rule's words: lane P's read; not an owner decision.
 - **Card readers** — watcher, 18 Dec 2026 05:11 and 19 Dec 2026 18:28; built in #6438; not an owner decision. The watcher placed one panel above the search and kept the list ungreyed (#6438).
 - **Special day editor** — the 16 px, lane P's read 1, asked for by the watcher, 22 Dec 2026 11:53; the rest, lane I, as built, A2225, #6809; not an owner decision.
 - **Calendar** — lane I, as built, A2225, #6809; not an owner decision.
