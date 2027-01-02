@@ -24,6 +24,8 @@ export function declineDialog(
   send: (message?: string) => void,
 ) {
   const day = formatUpcomingDay(b.bookingDate, currentLocale(), { timeZone: b.diary!.timeZone });
+  const delivery =
+    b.email && !b.emailFailed ? tf("booking.decline_email", { email: b.email }) : null;
   return html`<wt-modal
     open
     size="compact"
@@ -32,7 +34,18 @@ export function declineDialog(
     .dismissible=${!busy}
     @wt-close=${close}
   >
-    ${b.email && !b.emailFailed ? html`<wt-textarea label=${t("booking.decline_message")} maxlength="200" ?disabled=${busy} hint=${tf("booking.decline_email", { email: b.email })}></wt-textarea>` : b.contactPhone ? html`<a href=${"tel:" + b.contactPhone}>${b.contactPhone}</a>` : nothing}
+    ${
+      delivery
+        ? html`<wt-textarea
+              label=${t("booking.decline_message")}
+              maxlength="200"
+              ?disabled=${busy}
+            ></wt-textarea>
+            <p class="delivery">${delivery}</p>`
+        : b.contactPhone
+          ? html`<a href=${"tel:" + b.contactPhone}>${b.contactPhone}</a>`
+          : nothing
+    }
     <wt-form-actions slot="footer" .error=${error ?? ""}>
       <wt-button
         slot="cancel"

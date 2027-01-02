@@ -644,6 +644,7 @@ export class BookingsScreen extends LitElement {
           this.declining = b;
         },
         this.answering,
+        !!this.#layout.narrow,
       )}
       <div class="toolbar">
         <wt-input

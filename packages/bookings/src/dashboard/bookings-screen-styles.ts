@@ -163,8 +163,21 @@ export const bookingsScreenStyles = css`
     font-weight: var(--wt-font-weight-bold);
   }
   .waiting .pairing-request-details {
+    line-height: 1.4;
     flex-basis: var(--wt-date-field-max-width);
   }
+  .delivery {
+    color: var(--wt-color-text-muted);
+    font-size: var(--wt-font-size-sm);
+    overflow-wrap: anywhere;
+  }
+  .waiting.phone .pairing-request-actions {
+    flex-basis: 100%;
+  }
+  .waiting.phone wt-button {
+    flex: 1;
+  }
+
   .waiting {
     margin-bottom: var(--wt-space-4);
   }

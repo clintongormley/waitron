@@ -415,10 +415,12 @@ it("sends the guest message only after confirming the decline", async () => {
   const { modal, answers, confirm, root } = await openDecline();
   expect(modal.heading).toContain("Morgan");
   const field = modal.querySelector("wt-textarea")!;
-  expect(field.hint).toContain("guest@example.org");
+  expect(modal.innerText).toContain("guest@example.org");
   expect(field.maxlength).toBe(200);
   expect(answers).toEqual([]);
   field.value = "Try 19:00";
+  await field.updateComplete;
+  expect(modal.innerText).toContain("guest@example.org");
   confirm();
   await expect.poll(() => root.querySelector('[data-test="request-decline"]')).toBeNull();
   expect(answers).toEqual([["bk-1", "decline", "Try 19:00"]]);

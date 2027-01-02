@@ -43,9 +43,10 @@ export function requestList(
   accept: (b: GuestRequest) => void,
   decline: (b: GuestRequest) => void,
   busy: boolean,
+  phone: boolean,
 ) {
   if (!cards.length) return nothing;
-  return html`<section class="waiting">
+  return html`<section class=${phone ? "waiting phone" : "waiting"}>
     <h2>${t("booking.request_waiting")}</h2>
     <ul class="pairing-requests">
       ${repeat(

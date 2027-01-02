@@ -218,6 +218,12 @@ export const dashboardAppStyles = css`
     margin-block-start: 0;
   }
 
+  .nav-pinned .nav-item wt-count-badge {
+    margin-inline-start: auto;
+  }
+  .nav-pinned .nav-item:has(> wt-count-badge) {
+    gap: 0;
+  }
   .nav-pinned .nav-item {
     display: flex;
     align-items: center;

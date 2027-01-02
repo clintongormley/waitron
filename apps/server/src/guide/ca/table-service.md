@@ -449,6 +449,12 @@ al tauler i tria un departament amb taules. Quan actives **Reserves en línia** 
 Waitron et demana el telèfon del departament si falta a **Tiquets**. Tria quan s’obren les dates i fins quan es pot reservar o canviar una reserva
 abans de l’arribada. Si desactives les reserves en línia, es mantenen les que ja s’han fet.
 
+Quan un client necessiti la teva confirmació, obre **Reserves**. A **Pendents de resposta**
+veuràs les sol·licituds de totes les dates, començant per l’arribada més propera. Prem l’enllaç
+d’una sol·licitud per consultar les reserves d’aquell dia. **Accepta** manté les taules.
+**Rebutja…** et permet afegir un missatge abans d’alliberar-les. Si veus un telèfon en lloc
+del camp per al missatge, truca al client.
+
 ## Tria un document i una impressora {#invoice-printer}
 
 Obre una venda a **Comptes** per comprovar el tiquet en el format de paper de 80 mm. El tiquet apareix

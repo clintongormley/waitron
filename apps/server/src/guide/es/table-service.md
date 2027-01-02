@@ -472,6 +472,12 @@ en el panel y elige un departamento con mesas. Al activar **Reservas en línea**
 Waitron te pide el teléfono del departamento si falta en **Recibos**. Elige cuándo se abren las fechas y hasta cuándo se puede reservar o cambiar
 una reserva antes de la llegada. Si desactivas las reservas en línea, se mantienen las ya hechas.
 
+Cuando un cliente necesite tu confirmación, abre **Reservas**. En **Pendientes de respuesta**
+verás las solicitudes de todas las fechas, empezando por la llegada más próxima. Pulsa el enlace
+de una solicitud para consultar las reservas de ese día. **Aceptar** mantiene las mesas.
+**Rechazar…** te permite añadir un mensaje antes de liberarlas. Si ves un teléfono en lugar
+del campo para el mensaje, llama al cliente.
+
 ## Elegir un documento y una impresora {#invoice-printer}
 
 Abre una venta en **Cuentas** para revisar su ticket con el formato de papel de 80 mm.
