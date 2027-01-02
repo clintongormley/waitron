@@ -1,3 +1,4 @@
+import { editorFields } from "@waitron/menu/test/editor-fields.js";
 import {
   CORE_MIGRATIONS,
   menuItems,
@@ -109,7 +110,7 @@ async function compare(
 async function editorBody(f: Fixture, productId: string): Promise<Record<string, unknown>> {
   const response = await f.send("GET", `/management-api/products/${productId}/editor`);
   expect(response.status).toBe(200);
-  return (await response.json()) as Record<string, unknown>;
+  return editorFields((await response.json()) as Record<string, unknown>);
 }
 
 describe("a hidden product answers a management write as an id that names no product", () => {

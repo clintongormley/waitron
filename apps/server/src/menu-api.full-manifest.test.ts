@@ -1,4 +1,5 @@
 import { editorDefaults } from "./testing/product-editor.js";
+import { editorFields } from "@waitron/menu/test/editor-fields.js";
 import { fixturePasswordHash, fixturePinHash } from "./testing/known-secret-hashes.js";
 import { seedZone as seedFloorZone } from "@waitron/db/testing/seed.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
@@ -386,7 +387,7 @@ it("accepts an ordered modifiers list in the product contract and reads it back"
   expect(
     (
       await send(app, "PUT", `/management-api/products/${product.id}/editor`, cookie, {
-        ...editorBody,
+        ...editorFields(editorBody),
         modifiers: ordered,
       })
     ).status,

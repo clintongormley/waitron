@@ -64,9 +64,12 @@ it("refuses a blank unitPrice on a product with no parent, naming it", () => {
     expect.objectContaining({ code: "product.invalid", params: { field: "unitPrice" } }),
   );
 });
-it("ignores a retired diet override without changing the declared labels", () => {
+it("keeps declared labels and refuses a retired diet override by name", () => {
   const declared = { ...input, dietaryDeclarations: ["halal"] };
-  expect(parse({ ...declared, dietOverride: { vegan: "yes" } })).toEqual(declared);
+  expect(parse(declared)).toEqual(declared);
+  expect(() => parse({ ...declared, dietOverride: { vegan: "yes" } })).toThrow(
+    expect.objectContaining({ code: "product.invalid", params: { field: "dietOverride" } }),
+  );
 });
 it("refuses blank dietary declarations on a product with no parent, as any malformed list", () => {
   expect(() => parse({ ...input, dietaryDeclarations: null })).toThrow(
@@ -233,8 +236,10 @@ describe("the takeaway rate the editor read, on an update", () => {
       }),
     );
   });
-  it("is not read on a create", () => {
-    expect(parse({ ...input, takeawayVatRateWas: "abc" })).not.toHaveProperty("takeawayVatRateWas");
+  it("refuses the previous rate on a create", () => {
+    expect(() => parse({ ...input, takeawayVatRateWas: "5.00" })).toThrow(
+      expect.objectContaining({ code: "product.invalid", params: { field: "takeawayVatRateWas" } }),
+    );
   });
 });
 it.each(["general", null])(
@@ -290,6 +295,9 @@ it.each([
   ["image", false],
   ["categoryId", undefined],
   ["categoryId", "not-an-id"],
+  ["inherited", null],
+  ["takeawayVatChanges", []],
+  ["declarationMenus", []],
   ["primaryCategoryId", categoryId],
   // The retired membership list is refused, not ignored: ignoring it would report a save the
   // caller meant differently as a success.
@@ -394,6 +402,13 @@ it.each([
     expect.objectContaining({ code: "product.invalid", params: { field } }),
   );
 });
+it("names the row and unknown field of a listed variant", () => {
+  const row = { name: "Small", unitPrice: null, active: true };
+  expect(() => parse({ ...input, variants: [row, { ...row, name: "Large", price: "4" }] })).toThrow(
+    expect.objectContaining({ code: "product.invalid", params: { field: "variants.1.price" } }),
+  );
+});
+
 it("parses a variant listed with a blank price as blank, so it follows the product's", () => {
   const blank = {
     name: "Small",

@@ -1,3 +1,4 @@
+import { editorFields } from "../test/editor-fields.js";
 import { columnsFromOverrides } from "./include-folder.js";
 import { storedMenuParts } from "../test/menu-parts.js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -169,7 +170,7 @@ async function existingWrite(
 ) {
   if (kind === "product" || kind === "variant") {
     const value = await readProductEditor(tx, ids[kind]);
-    return saveProductEditor(tx, ids[kind], { ...value, customerName: names }, "en");
+    return saveProductEditor(tx, ids[kind], { ...editorFields(value), customerName: names }, "en");
   }
   if (kind === "option_list" || kind === "option_label") {
     const { id, ...value } = await getOptionList(tx, ids.option_list);

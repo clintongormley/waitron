@@ -1,4 +1,5 @@
 import { editorDefaults } from "./testing/product-editor.js";
+import { editorFields } from "@waitron/menu/test/editor-fields.js";
 import { outsideManagement } from "./cloud-remote-management.js";
 import { holdChartNamingMainBox, signedMembershipDoc } from "./testing/membership-doc-fixture.js";
 import { outsideCookie } from "./testing/fresh-management-sign-in.js";
@@ -1863,8 +1864,10 @@ describe("mountMenuApi — labels", () => {
     const editorPath = `/management-api/products/${productId}/editor`;
     const value = (await (await send(app, "GET", editorPath)).json()) as Record<string, unknown>;
     expect(value).not.toHaveProperty("labelIds");
-    expect((await send(app, "PUT", editorPath, { body: value })).status).toBe(200);
-    const res = await send(app, "PUT", editorPath, { body: { ...value, labelIds: [] } });
+    expect((await send(app, "PUT", editorPath, { body: editorFields(value) })).status).toBe(200);
+    const res = await send(app, "PUT", editorPath, {
+      body: { ...editorFields(value), labelIds: [] },
+    });
     expect(res.status).toBe(400);
     expect(await res.json()).toMatchObject({
       error: { code: "product.invalid", params: { field: "labelIds" } },
@@ -1907,7 +1910,7 @@ it("requires menu management permission to change a product's course in the edit
   const id = await createNamedProductVia(app, "Soup");
   const path = `/management-api/products/${id}/editor`;
   const value = (await (await send(app, "GET", path)).json()) as Record<string, unknown>;
-  const body = { ...value, ...(await seedRouting()) };
+  const body = { ...editorFields(value), ...(await seedRouting()) };
   for (const [cookie, status, code] of [
     [null, 401, "management_session.required"],
     [staffCookie, 403, "authorization.not_permitted"],
@@ -2058,6 +2061,17 @@ describe("mountMenuApi — products", () => {
     expect(await menuPricesVia(app, downstairsMenuId)).toMatchObject([
       { menuItemId: downstairsItemId, override: "9.00" },
     ]);
+  });
+
+  it.each(["menuId", "descripton"])("refuses an unknown product field %s", async (field) => {
+    const app = mountApp();
+    const response = await send(app, "POST", "/management-api/products/editor", {
+      body: await editorBody(app, { [field]: crypto.randomUUID() }),
+    });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({
+      error: { code: "product.invalid", params: { field } },
+    });
   });
 
   it("creates a product with no menu through the editor", async () => {
@@ -2387,7 +2401,7 @@ describe("mountMenuApi — products", () => {
         const read = await send(app, "GET", `/management-api/products/${productId}/editor`);
         const body = (await read.json()) as Record<string, unknown>;
         const put = await send(app, "PUT", `/management-api/products/${productId}/editor`, {
-          body: { ...body, allergens },
+          body: { ...editorFields(body), allergens },
         });
         expect(put.status).toBe(200);
         return (await put.json()) as { declarationMenus: unknown };
@@ -2674,12 +2688,12 @@ describe("mountMenuApi — products", () => {
     };
 
     const kept = await send(app, "PUT", `/management-api/products/${variantId}/editor`, {
-      body: value,
+      body: editorFields(value),
     });
     expect(kept.status).toBe(200);
     expect(await stored()).toEqual({ ...blank, unit_price: 240 });
     const blankPrice = await send(app, "PUT", `/management-api/products/${variantId}/editor`, {
-      body: { ...value, unitPrice: null },
+      body: { ...editorFields(value), unitPrice: null },
     });
     expect(blankPrice.status).toBe(200);
     expect(await blankPrice.json()).toMatchObject({ unitPrice: null, inherited: value.inherited });
@@ -2687,7 +2701,7 @@ describe("mountMenuApi — products", () => {
 
     const overridden = await send(app, "PUT", `/management-api/products/${variantId}/editor`, {
       body: {
-        ...value,
+        ...editorFields(value),
         unitPrice: "2.60",
         allergens: { eggs: {} },
         courseId,
@@ -2706,7 +2720,7 @@ describe("mountMenuApi — products", () => {
     });
 
     const cleared = await send(app, "PUT", `/management-api/products/${variantId}/editor`, {
-      body: { ...value, unitPrice: null, courseId: null },
+      body: { ...editorFields(value), unitPrice: null, courseId: null },
     });
     expect(cleared.status).toBe(200);
     expect(await cleared.json()).toEqual({ ...read, unitPrice: null, declarationMenus: [] });
@@ -2743,7 +2757,7 @@ describe("mountMenuApi — products", () => {
       });
       const put = (active: boolean) =>
         send(app, "PUT", `/management-api/products/${variantId}/editor`, {
-          body: { ...value, active },
+          body: { ...editorFields(value), active },
         });
       const removed = await put(true);
       expect(removed.status).toBe(200);
@@ -2768,7 +2782,7 @@ describe("mountMenuApi — products", () => {
         await send(app, "GET", `/management-api/products/${variantId}/editor`)
       ).json()) as Record<string, unknown>;
       const refused = await send(app, "PUT", `/management-api/products/${variantId}/editor`, {
-        body: { ...value, categoryId: ownCategoryId },
+        body: { ...editorFields(value), categoryId: ownCategoryId },
       });
       expect(refused.status).toBe(400);
       expect(await refused.json()).toMatchObject({
@@ -2811,7 +2825,7 @@ describe("mountMenuApi — products", () => {
       expect(value.inherited.unitId).not.toBe(kgUnitId);
       const put = (active: boolean) =>
         send(app, "PUT", `/management-api/products/${variantId}/editor`, {
-          body: { ...value, active },
+          body: { ...editorFields(value), active },
         });
       const removed = await put(true);
       expect(removed.status).toBe(200);
@@ -2835,7 +2849,7 @@ describe("mountMenuApi — products", () => {
         await send(app, "GET", `/management-api/products/${variantId}/editor`)
       ).json()) as Record<string, unknown>;
       const refused = await send(app, "PUT", `/management-api/products/${variantId}/editor`, {
-        body: { ...value, unitId: kgUnitId },
+        body: { ...editorFields(value), unitId: kgUnitId },
       });
       expect(refused.status).toBe(400);
       expect(await refused.json()).toMatchObject({
@@ -2854,7 +2868,7 @@ describe("mountMenuApi — products", () => {
         await send(app, "GET", `/management-api/products/${parentId}/editor`)
       ).json()) as Editor;
     const put = (body: Record<string, unknown>) =>
-      send(app, "PUT", `/management-api/products/${parentId}/editor`, { body });
+      send(app, "PUT", `/management-api/products/${parentId}/editor`, { body: editorFields(body) });
     const flags = (value: Editor) => value.variants.map(({ name, active }) => ({ name, active }));
     const shortVariant = {
       name: "Short ES coffee",
@@ -2915,7 +2929,7 @@ describe("mountMenuApi — products", () => {
     };
     const put = (active: boolean) =>
       send(app, "PUT", `/management-api/products/${parentId}/editor`, {
-        body: { ...parent, variants: [...parent.variants, { ...french, active }] },
+        body: { ...editorFields(parent), variants: [...parent.variants, { ...french, active }] },
       });
     expect((await put(false)).status).toBe(200);
     const saved = await put(true);
@@ -2945,7 +2959,7 @@ describe("mountMenuApi — products", () => {
       `/management-api/products/${activeVariant}/editor`,
       {
         body: {
-          ...(await editor(activeVariant)),
+          ...editorFields(await editor(activeVariant)),
           customerName: { fr: "ES coffee double" },
           active: true,
         },
@@ -2968,7 +2982,7 @@ describe("mountMenuApi — products", () => {
     expect(
       (
         await send(app, "PUT", `/management-api/products/${parentId}/editor`, {
-          body: { ...parent, variants: [...parent.variants, french] },
+          body: { ...editorFields(parent), variants: [...parent.variants, french] },
         })
       ).status,
     ).toBe(200);
@@ -2976,7 +2990,7 @@ describe("mountMenuApi — products", () => {
     const own = await editor(id);
     const put = (active: boolean) =>
       send(app, "PUT", `/management-api/products/${id}/editor`, {
-        body: { ...own, active },
+        body: { ...editorFields(own), active },
       });
     expect(own).toMatchObject({ customerName: { fr: "FR short coffee" }, active: false });
     for (const active of [false, true]) {
@@ -3001,7 +3015,7 @@ describe("mountMenuApi — products", () => {
     expect(
       (
         await send(app, "PUT", `/management-api/products/${variantId}/editor`, {
-          body: { ...own, takeawayVatRate: "4.00" },
+          body: { ...editorFields(own), takeawayVatRate: "4.00" },
         })
       ).status,
     ).toBe(200);
@@ -3023,7 +3037,7 @@ describe("mountMenuApi — products", () => {
     expect(
       (
         await send(app, "PUT", `/management-api/products/${parentId}/editor`, {
-          body: { ...parent, variants: [...parent.variants, shortVariant] },
+          body: { ...editorFields(parent), variants: [...parent.variants, shortVariant] },
         })
       ).status,
     ).toBe(200);
@@ -3104,7 +3118,7 @@ describe("mountMenuApi — products", () => {
     expect(
       (
         await send(app, "PUT", `/management-api/products/${variantId}/editor`, {
-          body: { ...value, unitPrice: null },
+          body: { ...editorFields(value), unitPrice: null },
         })
       ).status,
     ).toBe(200);
@@ -3113,7 +3127,7 @@ describe("mountMenuApi — products", () => {
     ).json()) as { variants: { unitPrice: string | null }[] };
     expect(parent.variants.map((variant) => variant.unitPrice)).toEqual([null]);
     const saved = await send(app, "PUT", `/management-api/products/${parentId}/editor`, {
-      body: parent,
+      body: editorFields(parent),
     });
     expect(saved.status).toBe(200);
     expect(
@@ -3157,7 +3171,9 @@ describe("mountMenuApi — products", () => {
       [variantId, { ...value, parentId: null }],
       [parentId, await editorBody(app, { parentId: variantId })],
     ] as const) {
-      const refused = await send(app, "PUT", `/management-api/products/${id}/editor`, { body });
+      const refused = await send(app, "PUT", `/management-api/products/${id}/editor`, {
+        body: editorFields(body),
+      });
       expect(refused.status).toBe(400);
       expect(await refused.json()).toMatchObject(invalidParent);
     }
@@ -3175,7 +3191,7 @@ describe("mountMenuApi — products", () => {
       await send(app, "GET", `/management-api/products/${variantId}/editor`)
     ).json()) as Record<string, unknown>;
     const refused = await send(app, "PUT", `/management-api/products/${variantId}/editor`, {
-      body: { ...value, modifiers: [{ kind: "extras", id: crypto.randomUUID() }] },
+      body: { ...editorFields(value), modifiers: [{ kind: "extras", id: crypto.randomUUID() }] },
     });
     expect(refused.status).toBe(400);
     expect(await refused.json()).toMatchObject({
@@ -3680,7 +3696,7 @@ async function saveEditorFixture(app: Hono, productId: string, changes: Record<s
   const read = await send(app, "GET", `/management-api/products/${productId}/editor`);
   expect(read.status).toBe(200);
   return send(app, "PUT", `/management-api/products/${productId}/editor`, {
-    body: { ...((await read.json()) as Record<string, unknown>), ...changes },
+    body: { ...editorFields((await read.json()) as Record<string, unknown>), ...changes },
   });
 }
 
@@ -4456,7 +4472,7 @@ describe("mountMenuApi — extras lists and products with variants", () => {
     const app = mountApp();
     const parentId = await createNamedProductVia(app, `Wine ${crypto.randomUUID()}`);
     const created = await send(app, "PUT", `/management-api/products/${parentId}/editor`, {
-      body: { ...(await editor(app, parentId)), variants: [glassVariant(true)] },
+      body: { ...editorFields(await editor(app, parentId)), variants: [glassVariant(true)] },
     });
     expect(created.status).toBe(200);
     const variantId = ((await created.json()) as Editor).variants[0]!.id;
@@ -4496,7 +4512,7 @@ describe("mountMenuApi — extras lists and products with variants", () => {
     const breadId = await createNamedProductVia(app, `Bread ${crypto.randomUUID()}`);
     const wineId = await createNamedProductVia(app, `Wine ${crypto.randomUUID()}`);
     const withVariant = await send(app, "PUT", `/management-api/products/${wineId}/editor`, {
-      body: { ...(await editor(app, wineId)), variants: [glassVariant(true)] },
+      body: { ...editorFields(await editor(app, wineId)), variants: [glassVariant(true)] },
     });
     expect(withVariant.status).toBe(200);
     const refusal = {
@@ -4536,7 +4552,7 @@ describe("mountMenuApi — extras lists and products with variants", () => {
     const parent = await editor(app, beerId);
 
     const fromParent = await send(app, "PUT", `/management-api/products/${beerId}/editor`, {
-      body: { ...parent, variants: [glassVariant(true)] },
+      body: { ...editorFields(parent), variants: [glassVariant(true)] },
     });
     expect(fromParent.status).toBe(409);
     expect(await fromParent.json()).toEqual({
@@ -4547,13 +4563,13 @@ describe("mountMenuApi — extras lists and products with variants", () => {
     });
 
     const inactive = await send(app, "PUT", `/management-api/products/${beerId}/editor`, {
-      body: { ...parent, variants: [glassVariant(false)] },
+      body: { ...editorFields(parent), variants: [glassVariant(false)] },
     });
     expect(inactive.status).toBe(200);
     expect(await inactive.json()).toMatchObject({ variants: [] });
     const variantId = (await storedVariants(beerId))[0]!.id;
     const fromOwnPage = await send(app, "PUT", `/management-api/products/${variantId}/editor`, {
-      body: { ...(await editor(app, variantId)), active: true },
+      body: { ...editorFields(await editor(app, variantId)), active: true },
     });
     expect(fromOwnPage.status).toBe(409);
     expect(await fromOwnPage.json()).toEqual({
@@ -6879,7 +6895,7 @@ describe("the product editor's save of a takeaway rate", () => {
   it("dates a changed rate from the menu API's clock", async () => {
     const product = await createProduct();
     const saved = await send(onDay, "PUT", editorPath(product.id as string), {
-      body: { ...product, takeawayVatRate: "10.00" },
+      body: { ...editorFields(product), takeawayVatRate: "10.00" },
     });
     expect(saved.status).toBe(200);
     expect(await rowsOf(product.id as string)).toEqual([
@@ -6894,7 +6910,7 @@ describe("the product editor's save of a takeaway rate", () => {
       .insert(productTakeawayVatRates)
       .values({ productId: product.id as string, startsOn: day, rate: 1000 });
     const refused = await send(onDay, "PUT", editorPath(product.id as string), {
-      body: { ...product, takeawayVatRate: "4.00" },
+      body: { ...editorFields(product), takeawayVatRate: "4.00" },
     });
     expect(refused.status).toBe(409);
     expect(await refused.json()).toEqual({
@@ -6911,13 +6927,13 @@ describe("the product editor's save of a takeaway rate", () => {
     expect(
       (
         await send(onDay, "PUT", editorPath(variantId), {
-          body: { ...opened, takeawayVatRate: "4.00" },
+          body: { ...editorFields(opened), takeawayVatRate: "4.00" },
         })
       ).status,
     ).toBe(200);
     const changed = await readEditor(variantId);
     const refused = await send(nextDay, "PUT", editorPath(variantId), {
-      body: { ...changed, takeawayVatRate: null },
+      body: { ...editorFields(changed), takeawayVatRate: null },
     });
     expect(refused.status).toBe(409);
     expect(await refused.json()).toEqual({
@@ -6944,7 +6960,7 @@ describe("the product editor's save of a takeaway rate", () => {
     const opened = await readEditor(id);
     expect(opened).toMatchObject({ takeawayVatRate: "10.00", takeawayVatRateWas: "10.00" });
     const untouched = await send(onDay, "PUT", editorPath(id), {
-      body: { ...opened, name: `Renamed ${crypto.randomUUID()}` },
+      body: { ...editorFields(opened), name: `Renamed ${crypto.randomUUID()}` },
     });
     expect(untouched.status).toBe(200);
     expect(await untouched.json()).toMatchObject({ takeawayVatRateWas: "10.00" });
@@ -6954,7 +6970,7 @@ describe("the product editor's save of a takeaway rate", () => {
       ["2026-03-18", 400],
     ]);
     const changed = await send(onDay, "PUT", editorPath(id), {
-      body: { ...opened, takeawayVatRate: "21.00" },
+      body: { ...editorFields(opened), takeawayVatRate: "21.00" },
     });
     expect(changed.status).toBe(200);
     expect(await rowsOf(id)).toEqual([
@@ -6999,13 +7015,13 @@ describe("the product editor's save of a takeaway rate", () => {
   it("answers 409 clock.unconfirmed for a rate change while the time waits, and saves an edit that writes none", async () => {
     const product = await createProduct();
     const refused = await send(waiting, "PUT", editorPath(product.id as string), {
-      body: { ...product, takeawayVatRate: "10.00" },
+      body: { ...editorFields(product), takeawayVatRate: "10.00" },
     });
     expect(refused.status).toBe(409);
     expect(await refused.json()).toMatchObject({ error: { code: "clock.unconfirmed" } });
     expect(await rowsOf(product.id as string)).toEqual([[null, 2100]]);
     const renamed = await send(waiting, "PUT", editorPath(product.id as string), {
-      body: { ...product, name: `Renamed ${crypto.randomUUID()}` },
+      body: { ...editorFields(product), name: `Renamed ${crypto.randomUUID()}` },
     });
     expect(renamed.status).toBe(200);
   });
@@ -7024,7 +7040,7 @@ describe("the product editor's save of a takeaway rate", () => {
     const opened = await readEditor(id);
     expect(opened.takeawayVatRateWas).toBe("10.00");
     const renamed = await send(waiting, "PUT", editorPath(id), {
-      body: { ...opened, name: `Renamed ${crypto.randomUUID()}` },
+      body: { ...editorFields(opened), name: `Renamed ${crypto.randomUUID()}` },
     });
     expect(renamed.status).toBe(200);
     expect(await rowsOf(id)).toEqual([

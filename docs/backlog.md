@@ -399,8 +399,8 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
 - **The picker collapses on `focusout` alone** (`#finishEditing`). If the editor is reported
   snapping shut mid-selection, make the collapse depend on `relatedTarget`.
 
-- **A2788. Simpler product saving, and four faults (owner, 2027-01-01).** Say when a photo, variant or list was
-  deleted meanwhile. Open is no longer blocked with nothing to save. Refuse unknown fields from one list, and remove the older product requests and diet answers.
+- **A2788. Simpler product saving, and four faults (owner, 2027-01-01).**
+  In part 6, remove the three database reads whose results the product editor discards when saving.
   [Design](superpowers/specs/2027-01-01-a2788-simpler-product-saving-design.md)
 
 - **Translations, one item at a time (A2736).** Review and Translate in one window, Accept all, Edit translations in every form with names, descriptions included; typing works without the paid service. The bell counts items still to review. Accept all fills blank names and offers corrections separately. Review, Out of date, Missing and Everything show one item at a time. Option and ordinary menu section links open their editors. Set menu sections link to the set menu. Descriptions need Cloud work and a quality trial before launch.

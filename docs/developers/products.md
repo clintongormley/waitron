@@ -1126,14 +1126,18 @@ Use `POST /management-api/products/editor` to create a product and
 inside the same transaction the product write already opened (`apps/server/src/menu-products-routes.ts`),
 so a course id the venue does not have rolls the whole product back, and you can choose a course as you create the product.
 
+The editor checks field names on the product itself and on each row in `variants`. An unknown
+name there returns `product.invalid` with the field path (for example, `variants.1.price`). Leave out
+`inherited`, `takeawayVatChanges` and `declarationMenus` when you send an edit. Send
+`takeawayVatRateWas` only on updates.
+
 The product write body carries `name` (required, plain text), `customerName` (a language map or
-`null`), `description`, `kitchenName`, `image`, `unitPrice`, `takeawayVatRate` (a body carrying the retired `vatClass` or `takeawayVatClass` is refused) and `takeawayVatRateWas` (above), `categoryId` (the
-main reporting category; on a variant it must be `null`, and any other value is refused with
-`product.invalid`; a body carrying the retired `primaryCategoryId` or `labelIds` is refused), `modifiers` (the ordered attachment list, each entry a `kind` of `extras` or
-`options` and a list id — it replaced the flat `modifierIds` on 2026-09-19), the allergen and
-dietary declarations, the required `active` flag and optional save-only `available` (below), the required
-`ordering` (a body carrying the retired `soldAlone` is refused), and `variants`
-— each variant carrying `name`, `customerName`, `kitchenName`, `image`, `unitPrice`, `available` and
+`null`), `description`, `kitchenName`, `image`, `unitId`, `unitPrice`, `takeawayVatRate`,
+`categoryId` (the main reporting category, always `null` on a variant), `color`, `modifiers`
+(the ordered attachment list, each entry a `kind` of `extras` or `options` and a list id),
+`allergens`, `dietaryDeclarations`, the required `active` flag, optional `available` (below),
+the required `ordering` and `variants`. The editor also accepts `id`, `parentId`, `courseId`
+and `reviewedNames`. Each variant carries `name`, `customerName`, `kitchenName`, `image`, `unitPrice`, optional `available` and
 a required `active`, plus `id` when it already exists. Send `active: false` to delete an active variant. Active variants missing from the save keep their menu prices and follow the submitted variants in their previous order. Their names still count when checking for duplicates. A previously
 deleted variant sent inactive or omitted keeps its row (`writeProductVariants`,
 `packages/menu/src/variants.ts`). A customer-facing name whose every entry is blank parses to

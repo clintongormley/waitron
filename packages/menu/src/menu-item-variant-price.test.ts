@@ -1,3 +1,4 @@
+import { editorFields } from "../test/editor-fields.js";
 import { beforeEach, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { menuItems, withTransaction, type Transaction } from "@waitron/db";
@@ -95,7 +96,7 @@ const addGlassInEditor = (productId: string) =>
     await saveProductEditor(
       tx,
       productId,
-      { ...value, variants: [{ ...glass, active: true }] },
+      { ...editorFields(value), variants: [{ ...glass, active: true }] },
       "en",
     );
   });
@@ -107,7 +108,12 @@ const saveVariantsInEditor = (
 ) =>
   app(async (tx) => {
     const body = await readProductEditor(tx, productId);
-    await saveProductEditor(tx, productId, { ...body, variants: change(body.variants) }, "en");
+    await saveProductEditor(
+      tx,
+      productId,
+      { ...editorFields(body), variants: change(body.variants) },
+      "en",
+    );
   });
 
 describe("the menu price writers", () => {
@@ -196,7 +202,7 @@ describe("a product's first variant", () => {
     await app(async (tx) => {
       const value = await readProductEditor(tx, f.wine);
       const variants = value.variants.map((v) => ({ ...v, active: false }));
-      const saved = await saveProductEditor(tx, f.wine, { ...value, variants }, "en");
+      const saved = await saveProductEditor(tx, f.wine, { ...editorFields(value), variants }, "en");
       expect(saved.variants).toEqual([]);
       expect(await listProductVariants(tx, f.wine)).toMatchObject([{ active: false }]);
     });

@@ -1,3 +1,4 @@
+import { editorFields } from "../test/editor-fields.js";
 import { draftSection, editStructure } from "../test/menu-structure-fixture.js";
 import { addShortcut } from "../test/menu-home-fixture.js";
 import { seedPerson } from "@waitron/db/testing/seed.js";
@@ -512,7 +513,7 @@ describe("a variant made Inactive loses its price on every menu", () => {
           const variants = value.variants.map((variant) =>
             variant.id === r.omeletteHalf ? { ...variant, active: false } : variant,
           );
-          await saveProductEditor(tx, r.omelette, { ...value, variants }, "en");
+          await saveProductEditor(tx, r.omelette, { ...editorFields(value), variants }, "en");
         }),
     ],
     ["through setProductVariants sending it Inactive", removeHalf],
