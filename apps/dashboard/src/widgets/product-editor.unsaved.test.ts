@@ -579,9 +579,10 @@ it("Product ancestry includes a nested image editor without editing the Product'
     usageCount: 0,
   };
   editor.api = {
-    imageLibraryRequest: vi.fn(async (path: string) =>
-      path.endsWith("/bread") ? { image: photo, uses: [] } : { images: [photo], total: 1 },
-    ),
+    imageLibraryRequest: async (path: string) => {
+      if (path.startsWith("/management-api/content-translations?")) return { rows: [], offers: [] };
+      return path.endsWith("/bread") ? { image: photo, uses: [] } : { images: [photo], total: 1 };
+    },
   } as unknown as DashboardApi;
   await editor.updateComplete;
   editor.shadowRoot!.querySelector("dashboard-product-appearance")!.openPanel();

@@ -16,6 +16,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import {
   baseStyles,
   ContentLanguageController,
+  currentContentLanguages,
   draftScopeFor,
   focusFirstInvalid,
   formatDecimalInput,
@@ -35,6 +36,7 @@ import "@waitron/ui/src/components/wt-switch.js";
 import type { DashboardApi } from "../api/client.js";
 import type { Unit, UnitInput } from "../api/catalog-api.js";
 import type { ExtraOfferUsage } from "@waitron/menu/src/extra-usage.js";
+import { unitPresentation } from "@waitron/menu/src/unit-presentation.js";
 import { takesExtras } from "@waitron/menu/src/unit-extras.js";
 import { codeMessage, codeOf, paramsOf } from "../i18n/codes.js";
 import { currentLocale, t } from "../i18n/t.js";
@@ -645,6 +647,8 @@ export class UnitForm extends LitElement {
       this.editingTranslations = false;
     };
     const submitted = this.#submissionValue();
+    const config = currentContentLanguages();
+    const fallback = unitPresentation(submitted, this.locales[0] ?? config.defaultLanguage, config);
     const changed =
       !sameValue(submitted.name, this.value?.name ?? {}) ||
       !sameValue(submitted.abbreviation, this.value?.abbreviation ?? {});
@@ -666,7 +670,7 @@ export class UnitForm extends LitElement {
                 t(field === "name" ? "units.name" : "units.abbreviation"),
                 field === "name" ? this.names : this.abbreviations,
                 (texts) => update(field, texts),
-                field === "name" ? this.staffName.trim() : this.staffAbbreviation.trim(),
+                fallback[field],
                 undefined,
                 read,
                 value.reviewedNames,

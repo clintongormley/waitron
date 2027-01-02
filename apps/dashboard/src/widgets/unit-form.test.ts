@@ -1219,6 +1219,7 @@ function mountTranslatedUnit(existing: boolean, outdated = false) {
     precision: 0,
   };
   const locales = ["en", "es"];
+  const usage = { getUnitExtraUsage: vi.fn(), getUnitAttachedExtrasCount: vi.fn() };
   const target = { kind: "unit", id: value.id };
   const cells = locales.flatMap((language) =>
     (["name", "abbreviation"] as const).map((field) => ({
@@ -1240,11 +1241,7 @@ function mountTranslatedUnit(existing: boolean, outdated = false) {
     open: true,
     locales,
     value: existing ? value : null,
-    api: {
-      getContentTranslationTargets,
-      getUnitExtraUsage: vi.fn(),
-      getUnitAttachedExtrasCount: vi.fn(),
-    },
+    api: { ...usage, getContentTranslationTargets },
   });
 }
 
