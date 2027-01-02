@@ -1,4 +1,4 @@
-import { buttonRowStyles } from "@waitron/ui/src/button-row-styles.js";
+import { buttonRowStyles, fitButtonRow } from "@waitron/ui/src/button-row-styles.js";
 import type { YearHours } from "../hours-year.js";
 import { lastDay } from "../hours-owed.js";
 import { css, html, nothing, type TemplateResult } from "lit";
@@ -563,7 +563,7 @@ function payrollChoice(run: Run, choice: Choice, locale: string) {
         months: conjunctionList(months, locale),
       })}
     </div>
-    <div class="button-row pay-choices">
+    <div class="button-row pay-choices" ${fitButtonRow()}>
       ${addButton(run, choice, locale, true)}
       <wt-button
         variant="secondary"
@@ -641,7 +641,7 @@ export function owedCard(
     ${(short ? b.makeUp : b.owed).map(({ minutes, by }) => (by ? html`<div class=${today >= addDay(by, -28) ? "warning" : "muted"}>${figure(t(short ? "hours.makeup_by" : "hours.owed_by", { date: date(by) }), time(minutes))}</div>` : nothing))}
     ${
       after !== nothing || removal?.run.correctionDays
-        ? html`<div class="button-row pay-choices">
+        ? html`<div class="button-row pay-choices tools" ${fitButtonRow()}>
             ${after}
             ${removal && !(short && removal.run.ending && removal.run.ending < today) ? correctButton(removal, locale, false) : nothing}
           </div>`
