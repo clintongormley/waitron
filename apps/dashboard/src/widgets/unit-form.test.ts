@@ -1210,7 +1210,7 @@ describe("unit-form measure switch", () => {
 });
 
 function mountTranslatedUnit(existing: boolean, outdated = false) {
-  const value = {
+  const value: UnitForm["value"] = {
     id: "u",
     staffName: "Box",
     staffAbbreviation: "bx",
