@@ -47,12 +47,14 @@ const suite = useVenueDb({
     deviceCookie = await deviceCookieForTest(db, deviceId);
     const [meRow] = await seedPersons(db, {
       displayName: "Me",
+      email: "me@example.org",
       pinHash: hashPin("1111"),
       role: "staff",
     });
     me = meRow!.id;
     const [colRow] = await seedPersons(db, {
       displayName: "Colleague",
+      email: "colleague@example.org",
       pinHash: hashPin("2222"),
       role: "staff",
     });
@@ -312,6 +314,52 @@ describe("mountScheduleApi — swaps", () => {
     };
   });
 
+  it("takes an explicit Anybody request and lets only the signed-in colleague withdraw their offer", async () => {
+    const app = mountApp(async (_, ids) => new Map(ids.map((id) => [id, "Terrace"])));
+    const url = "/api/schedule/swaps";
+    const fromShiftId = await insertShift(me, "2026-05-10T09:00:00Z", "2026-05-10T17:00:00Z");
+    const cookie = await cookieFor(me, "1111");
+    const body = { fromShiftId, toShiftId: null };
+    expect((await send(app, "POST", url, { cookie, body })).status).toBe(400);
+    const ask = await send(app, "POST", url, { cookie, body: { ...body, toPersonId: null } });
+    expect(ask.status).toBe(201);
+    const { swapId } = (await ask.json()) as { swapId: string };
+    const other = await cookieFor(colleague, "2222");
+    const offer = await send(app, "POST", `${url}/${swapId}/offer`, {
+      cookie: other,
+      body: { personId: me, toShiftId: null },
+    });
+    expect(offer.status).toBe(201);
+    const { swapId: reply } = (await offer.json()) as { swapId: string };
+    expect(
+      await suite.db.all(
+        sql`select subject_id, person_id, not_after from outgoing_mail where kind='shift_swap' and subject_id in (${swapId}, ${reply}) order by seq`,
+      ),
+    ).toEqual([
+      { subject_id: swapId, person_id: colleague, not_after: "2026-01-08T10:00:00.000Z" },
+      { subject_id: reply, person_id: me, not_after: "2026-01-08T10:00:00.000Z" },
+    ]);
+    const mine = await send(app, "GET", url, { cookie: other });
+    expect(await mine.json()).toContainEqual(
+      expect.objectContaining({
+        id: swapId,
+        myOffer: expect.objectContaining({
+          id: reply,
+          fromShift: expect.objectContaining({ description: "Terrace" }),
+        }),
+      }),
+    );
+    const withdraw = `${url}/${reply}/withdraw`;
+    expect(
+      (await send(app, "POST", withdraw, { cookie: await cookieFor(me, "1111") })).status,
+    ).toBe(403);
+    expect(
+      (await send(app, "POST", withdraw, { cookie: await cookieFor(colleague, "2222") })).status,
+    ).toBe(204);
+    const list = await send(app, "GET", url, { cookie: await cookieFor(me, "1111") });
+    expect(await list.json()).toContainEqual(expect.objectContaining({ id: swapId, offers: [] }));
+  });
+
   it("refuses a swap at the offered shift's start", async () => {
     const start = "2026-05-07T09:00:00Z";
     vi.setSystemTime(new Date(start));
@@ -528,9 +576,17 @@ describe("mountScheduleApi — swaps", () => {
       periodStart: "2026-01-01",
       periodEnd: "2026-12-31",
     });
-    const res = await send(mountApp(), "POST", `/api/schedule/swaps/${swapId}/accept`, {
-      cookie: await cookieFor(me, "1111"),
-    });
+    const app = mountApp(async () => new Map([[fromShiftId, "Draft kitchen"]]));
+    const cookie = await cookieFor(me, "1111");
+    const rows = await send(app, "GET", "/api/schedule/swaps", { cookie });
+    expect(await rows.json()).toContainEqual(
+      expect.objectContaining({
+        id: swapId,
+        paused: true,
+        fromShift: expect.not.objectContaining({ description: "Draft kitchen" }),
+      }),
+    );
+    const res = await send(app, "POST", `/api/schedule/swaps/${swapId}/accept`, { cookie });
     expect(res.status).toBe(409);
     expect(await res.json()).toMatchObject({ error: { code: "swap.shift_unavailable" } });
   });

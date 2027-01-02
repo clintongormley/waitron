@@ -100,7 +100,7 @@ With **Manage staff permissions**, open **System → Email** and look under **Co
 while Waitron Cloud sends your emails. For delivery failures in the last 31 days, you'll see the address,
 message, date and time in your device's time zone, and reason.
 
-You can retry an invoice, daily sales report, box alert, attendance question or monthly Hours reminder.
+You can retry an invoice, daily sales report, box alert, attendance question, shift cover or swap email, or monthly Hours reminder.
 **Retry email** appears while the box can recreate the message for the same address. For attendance
 questions, the box first finishes processing changes for that day.
 

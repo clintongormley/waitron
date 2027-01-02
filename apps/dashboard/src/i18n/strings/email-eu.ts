@@ -54,6 +54,7 @@ export const basqueEmail = {
   "email.failures.booking_reminder": "Erreserbaren abisua",
   "email.failures.daily_report": "Eguneroko salmenta-txostena",
   "email.failures.attendance_question": "Sarrera edo irteera fitxatu gabe",
+  "email.failures.shift_swap": "Txanda betetzea edo trukatzea",
   "email.failures.monthly_hours_reminder": "Orduen hileko abisua",
   "email.failures.box_alert": "Waitron zerbitzariaren abisua",
   "email.failures.hard_bounce": "Hartzailearen posta-zerbitzariak helbidea baztertu du",

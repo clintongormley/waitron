@@ -1,3 +1,4 @@
+import { requestSwapAndNotify, offerSwapAndNotify } from "./shift-swap-email.js";
 import type { WaitronModule } from "@waitron/module";
 import { Hono } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
@@ -8,7 +9,7 @@ import {
   listAbsencesForPerson,
   listOwnShifts,
   listSwapsForPerson,
-  requestSwap,
+  withdrawSwap,
   absenceKind,
 } from "@waitron/workforce";
 import { createErrorBoundary } from "@waitron/server-kit";
@@ -40,6 +41,32 @@ export interface ScheduleApiDeps {
   disk?: DiskFullState;
 }
 
+export async function listScheduleSwaps(
+  tx: Transaction,
+  personId: string,
+  describe: ScheduleApiDeps["describeShifts"],
+) {
+  const rows = await listSwapsForPerson(tx, { personId });
+  if (!describe) return rows;
+  const all = rows.flatMap((row) => [
+    row,
+    ...(row.offers ?? []),
+    ...(row.myOffer ? [row.myOffer] : []),
+  ]);
+  const shifts = all
+    .filter((row) => !row.paused)
+    .flatMap((row) => [
+      [row.fromShiftId, row.fromShift] as const,
+      [row.toShiftId, row.toShift] as const,
+    ]);
+  const ids = new Set(shifts.flatMap(([id, timing]) => (id && timing ? [id] : [])));
+  const descriptions = await describe(tx, [...ids]);
+  for (const [id, timing] of shifts) {
+    if (id && timing) Object.assign(timing, { description: descriptions.get(id) ?? null });
+  }
+  return rows;
+}
+
 /** The surface's whole 4xx contract; a registered code absent here defaults to 400. */
 const STATUS: Record<string, ContentfulStatusCode> = {
   ...SESSION_STATUS,
@@ -47,7 +74,6 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "management.request_invalid": 400,
   "shared.invalid_id": 400,
   "absence.invalid": 400,
-  // Raised here only by requestSwap, for a shift id the request body names.
   "shift.not_found": 400,
   "swap.not_found": 404,
   "swap.not_permitted": 403,
@@ -101,7 +127,9 @@ export function mountScheduleApi(root: Hono, deps: ScheduleApiDeps, log: Logger)
   app.get("/api/schedule/swaps", (c) =>
     run(c, log, async () => {
       const { personId } = await requireSession(deps, c, { allowVisit: true });
-      const rows = await deps.db.withWriteLock(() => listSwapsForPerson(deps.db, { personId }));
+      const rows = await deps.db.withWriteLock(() =>
+        listScheduleSwaps(deps.db, personId, deps.describeShifts),
+      );
       return c.json(rows);
     }),
   );
@@ -114,10 +142,10 @@ export function mountScheduleApi(root: Hono, deps: ScheduleApiDeps, log: Logger)
       const { personId } = session;
       const body = await readJsonBody<Record<string, unknown>>(c);
       const fromShiftId = requireBodyUuid(body.fromShiftId, "fromShiftId");
-      const toPersonId = requireBodyUuid(body.toPersonId, "toPersonId");
+      const toPersonId = requireNullableBodyUuid(body.toPersonId, "toPersonId");
       const toShiftId = requireNullableBodyUuid(body.toShiftId, "toShiftId");
       const swapId = await asStaff(session, (tx) =>
-        requestSwap(tx, {
+        requestSwapAndNotify(tx, {
           requestedByPersonId: personId,
           fromShiftId,
           toPersonId,
@@ -125,6 +153,32 @@ export function mountScheduleApi(root: Hono, deps: ScheduleApiDeps, log: Logger)
         }),
       );
       return c.json({ swapId }, 201);
+    }),
+  );
+
+  app.post("/api/schedule/swaps/:swapId/offer", (c) =>
+    run(c, log, async () => {
+      const session = await requireSession(deps, c, { allowVisit: true });
+      await assertRequestDevice(deps, c, session);
+      const { personId } = session;
+      const requestId = requireUuidParam(c.req.param("swapId"), "SwapId");
+      const body = await readJsonBody<Record<string, unknown>>(c);
+      const toShiftId = requireNullableBodyUuid(body.toShiftId, "toShiftId");
+      const swapId = await asStaff(session, (tx) =>
+        offerSwapAndNotify(tx, { requestId, personId, toShiftId }),
+      );
+      return c.json({ swapId }, 201);
+    }),
+  );
+
+  app.post("/api/schedule/swaps/:swapId/withdraw", (c) =>
+    run(c, log, async () => {
+      const session = await requireSession(deps, c, { allowVisit: true });
+      await assertRequestDevice(deps, c, session);
+      const { personId } = session;
+      const swapId = requireUuidParam(c.req.param("swapId"), "SwapId");
+      await asStaff(session, (tx) => withdrawSwap(tx, { swapId, personId }));
+      return c.body(null, 204);
     }),
   );
 

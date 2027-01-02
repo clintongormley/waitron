@@ -280,6 +280,7 @@ import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import { startTenderRefundResolvers, stopTenderRefundResolvers } from "./tender-refund-sends.js";
 import { cardFollowUpJob } from "./card-follow-up.js";
 import { boxAlertMail } from "./box-alert-mail.js";
+import { shiftSwapMail } from "./shift-swap-email.js";
 import { attendanceReminderMail } from "./attendance-email.js";
 import { mountModulesApi } from "./modules-api.js";
 import { mountPaymentsApi } from "./payments-api.js";
@@ -1967,6 +1968,15 @@ async function bootServer(
     (module) => (appliedModuleVersions[migrationSetOf(module)] ?? 0) > 0,
   );
   const tableRemovals = enabledTableRemovals(installedModules);
+  const describeShifts: NonNullable<WaitronModule["describeShifts"]> = async (tx, shiftIds) => {
+    const descriptions = new Map<string, string>();
+    for (const module of enabledAtStart) {
+      if (module.describeShifts === undefined) continue;
+      for (const [id, description] of await module.describeShifts(tx, shiftIds))
+        descriptions.set(id, description);
+    }
+    return descriptions;
+  };
   const workforceEnabled =
     !fencedOrMirror && enabledAtStart.some((module) => module.name === "workforce");
   const timeRecordExporter = selectTimeRecordExport(enabledAtStart);
@@ -2246,6 +2256,7 @@ async function bootServer(
     });
     const workforceOwners = workforceEnabled
       ? [
+          shiftSwapMail(venueLocale, describeShifts),
           attendanceReminderMail({
             nodeId: tradingContext.nodeId,
             venueLanguage: venueLocale,
@@ -2829,15 +2840,6 @@ async function bootServer(
       },
       log,
     );
-  const describeShifts: NonNullable<WaitronModule["describeShifts"]> = async (tx, shiftIds) => {
-    const descriptions = new Map<string, string>();
-    for (const module of enabledAtStart) {
-      if (module.describeShifts === undefined) continue;
-      for (const [id, description] of await module.describeShifts(tx, shiftIds))
-        descriptions.set(id, description);
-    }
-    return descriptions;
-  };
   mountScheduleApi(
     app,
     { db, describeShifts, disk: diskFull, devMode: config.devMode, deviceChooserEnabled },

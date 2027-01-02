@@ -100,7 +100,8 @@ fiscal-certificate/check fiscal-certificate/read
 fiscal-certificate/validate
 fiscal-outbox/retry fiscal-records/remedy
 folders/delete folders/move images me/attendance/commands me/schedule/absences me/schedule/swaps
-me/schedule/swaps/:swapId/accept menus menus/:id/customer-style menus/:id/delete
+me/schedule/swaps/:swapId/accept me/schedule/swaps/:swapId/offer me/schedule/swaps/:swapId/withdraw
+menus menus/:id/customer-style menus/:id/delete
 menus/:id/duplicate menus/:id/patch menus/:id/publications
 menus/:id/publications/:versionId/cancel menus/:id/publish menus/:id/set-menu/copy-dishes
 menus/:id/set-menu/dishes modifiers/extras modifiers/options orders/:id/close-reopened

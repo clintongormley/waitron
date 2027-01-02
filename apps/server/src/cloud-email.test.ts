@@ -73,7 +73,7 @@ it("shares the signed paid failure read across callers for one minute", async ()
         failedAt: new Date(began - 180_000).toISOString(),
         reason: "hard_bounce",
       },
-      ...bookingMailKinds.map((kind) => ({
+      ...[...bookingMailKinds, "shift_swap"].map((kind) => ({
         messageId: randomUUID(),
         class: kind,
         failedAt: new Date(began - 240_000).toISOString(),
@@ -1469,3 +1469,48 @@ it("ends queued Cloud delivery within the mail claim even without a caller stop"
     await f.close();
   }
 }, 45000);
+
+it("submits all four shift notices only through the paid relay", async () => {
+  const f = await installationFixture(undefined, {
+    email: async (_v, _saved, _req, res) => {
+      res.end("{}");
+    },
+  });
+  try {
+    const shift = { startsAt: "2027-01-03T18:00:00Z", endsAt: "2027-01-04T00:30:00Z", area: "Bar" };
+    const returnShift = {
+      startsAt: "2027-01-04T12:00:00Z",
+      endsAt: "2027-01-04T15:00:00Z",
+      area: null,
+    };
+    const paid = { ...grant(), paid: true };
+    const submits = () => f.requests.filter((r) => r[2] === "email-submit");
+    for (const kind of ["ask", "named", "cover", "swap"] as const) {
+      const facts =
+        kind === "swap" ? { kind, name: "Sam", shift, returnShift } : { kind, name: "Sam", shift };
+      const notice = {
+        class: "shift_swap" as const,
+        recipient: "staff@example.org",
+        displayName: "Bistro",
+        locale: "en-GB",
+        timeZone: "Europe/Madrid",
+        expiresAt: new Date(Date.now() + 3600000).toISOString(),
+        facts,
+      };
+      const id = randomUUID();
+      const before = submits().length;
+      await f.client.sendEmail({ ...paid, paid: false }, id, notice);
+      expect(submits()).toHaveLength(before);
+      await f.client.sendEmail(paid, id, notice);
+      expect(JSON.parse(String(submits().at(-1)?.[7]))).toEqual({
+        version: 2,
+        messageId: id,
+        grantId: paid.id,
+        grantRevision: paid.revision,
+        ...notice,
+      });
+    }
+  } finally {
+    await f.close();
+  }
+});

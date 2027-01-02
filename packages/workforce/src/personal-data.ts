@@ -211,7 +211,7 @@ export const WORKFORCE_PERSONAL_DATA: ModulePersonalData = {
       })
       .from(shiftSwaps)
       .innerJoin(requester, eq(requester.id, shiftSwaps.requestedByPersonId))
-      .innerJoin(offeredTo, eq(offeredTo.id, shiftSwaps.toPersonId))
+      .leftJoin(offeredTo, eq(offeredTo.id, shiftSwaps.toPersonId))
       .leftJoin(decider, eq(decider.id, shiftSwaps.decidedByPersonId))
       .where(or(eq(shiftSwaps.requestedByPersonId, personId), eq(shiftSwaps.toPersonId, personId)))
       .orderBy(asc(shiftSwaps.createdAt), asc(shiftSwaps.id));

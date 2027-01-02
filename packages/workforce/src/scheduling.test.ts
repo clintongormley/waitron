@@ -959,6 +959,31 @@ describe("copyPublishedToDraft", () => {
     expect(await countRows(sql`select count(*) as n from roster_versions `)).toBe(2);
   });
 
+  it("moves all replies but counts a request to anybody once", async () => {
+    const { versionId, shiftId } = await publishedWeek();
+    const other = await seedPerson(suite.db, "Possible cover");
+    const [request] = await suite.db
+      .insert(shiftSwaps)
+      .values({ requestedByPersonId: personId, fromShiftId: shiftId, toPersonId: null })
+      .returning();
+    const [reply] = await suite.db
+      .insert(shiftSwaps)
+      .values({
+        requestedByPersonId: personId,
+        fromShiftId: shiftId,
+        toPersonId: other,
+        requestId: request!.id,
+      })
+      .returning();
+    const copy = await run((tx) => backend.copyPublishedToDraft(tx, { versionId }));
+    const fromShiftId = copy.shiftIds.get(shiftId);
+    expect(copy.openSwaps).toEqual([{ swapId: request!.id, fromShiftId }]);
+    expect(
+      (await suite.db.execute(sql`select from_shift_id from shift_swaps where id = ${reply!.id}`))
+        .rows,
+    ).toEqual([{ from_shift_id: fromShiftId }]);
+  });
+
   it("moves both ends of requested and accepted swaps, pauses acceptance until publication, and preserves manager decisions", async ({
     onTestFinished,
   }) => {

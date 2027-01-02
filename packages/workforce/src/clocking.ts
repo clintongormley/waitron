@@ -248,10 +248,11 @@ export class WorkforceBackend {
     const shiftIds = new Map(originals.map((shift, i) => [shift.id, copies[i]!.id]));
     const { rows: swaps } = await tx.execute<{
       id: string;
+      request_id: string | null;
       from_shift_id: string;
       to_shift_id: string | null;
     }>(sql`
-      select id, from_shift_id, to_shift_id from shift_swaps where status in ('requested', 'accepted')
+      select id, request_id, from_shift_id, to_shift_id from shift_swaps where status in ('requested', 'accepted')
         and (from_shift_id in (select id from shifts where roster_version_id = ${source.id})
           or to_shift_id in (select id from shifts where roster_version_id = ${source.id}))
         order by id`);
@@ -270,7 +271,14 @@ export class WorkforceBackend {
         update shift_swaps set from_shift_id = moved.from_shift_id, to_shift_id = moved.to_shift_id
         from moved where shift_swaps.id = moved.id`);
     }
-    const openSwaps = moved.map((swap) => ({ swapId: swap.id, fromShiftId: swap.fromShiftId }));
+    const requests = new Map<string, string>();
+    for (const swap of swaps) {
+      requests.set(
+        swap.request_id ?? swap.id,
+        shiftIds.get(swap.from_shift_id) ?? swap.from_shift_id,
+      );
+    }
+    const openSwaps = Array.from(requests, ([swapId, fromShiftId]) => ({ swapId, fromShiftId }));
     return { versionId, shiftIds, openSwaps };
   }
 

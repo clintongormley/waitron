@@ -40,12 +40,15 @@ export interface PersonSwapRow {
   id: string;
   requestedByPersonId: string;
   fromShiftId: string;
-  toPersonId: string;
+  toPersonId: string | null;
+  offers?: PersonSwapRow[];
+  myOffer?: PersonSwapRow;
+  unchosen?: boolean;
   toShiftId: string | null;
   status: ShiftSwapStatus;
   declineReason?: string;
   createdAt: string;
-  otherPersonName: string;
+  otherPersonName: string | null;
   direction: SwapDirection;
   paused: boolean;
   fromShift: ShiftTiming | null;
@@ -175,15 +178,19 @@ export async function listSwapsForPerson(
       or(
         eq(shiftSwaps.requestedByPersonId, input.personId),
         eq(shiftSwaps.toPersonId, input.personId),
+        sql`${shiftSwaps.toPersonId} is null and exists
+          (select 1 from persons where id = ${input.personId} and status = 'active')`,
       ),
     )
-    .orderBy(desc(shiftSwaps.createdAt));
-  return visibleSwaps(rows).map((row) => {
+    .orderBy(desc(shiftSwaps.createdAt), desc(shiftSwaps.id));
+  const result: PersonSwapRow[] = [];
+  const replies = new Map<string, PersonSwapRow[]>();
+  for (const row of visibleSwaps(rows)) {
     const { swap, fromShift, toShift, fromRosterStatus, toRosterStatus } = row;
     const decided = swap.status === "approved" || swap.status === "rejected";
-    return {
+    const item: PersonSwapRow = {
       ...swap,
-      otherPersonName: row.otherPersonName!,
+      otherPersonName: row.otherPersonName,
       ...(row.declineReason && { declineReason: row.declineReason }),
       direction: swap.requestedByPersonId === input.personId ? "requested_by_me" : "offered_to_me",
       paused: !decided && swapIsPaused(row),
@@ -192,7 +199,21 @@ export async function listSwapsForPerson(
         : null,
       toShift: canShowSwapHours(toRosterStatus, decided, row.toHasPublishedHours) ? toShift : null,
     };
-  });
+    if (row.requestId && !decided) {
+      const offers = replies.get(row.requestId) ?? [];
+      offers.push(item);
+      replies.set(row.requestId, offers);
+    } else if (row.requestId) {
+      if (swap.toPersonId === input.personId) result.push({ ...item, unchosen: true });
+    } else result.push(item);
+  }
+  for (const item of result) {
+    if (item.toPersonId !== null) continue;
+    const offers = replies.get(item.id) ?? [];
+    if (item.direction === "requested_by_me") item.offers = offers.reverse();
+    else if (offers[0]) item.myOffer = offers[0];
+  }
+  return result;
 }
 
 export async function listAbsencesForPerson(

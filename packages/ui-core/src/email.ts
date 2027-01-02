@@ -120,7 +120,12 @@ export {
 } from "./email/i18n/invoice-email-notice.js";
 export { fillTemplate } from "./email/fill-template.js";
 export { mailWords, mailLanguage, type RegionalMailLocale } from "./email/i18n/mail-words.js";
-export { attendanceEmail, monthlyHoursEmail } from "./email/hours.js";
+export {
+  shiftSwapEmail,
+  type ShiftSwapFacts,
+  attendanceEmail,
+  monthlyHoursEmail,
+} from "./email/hours.js";
 export { collectionReadyEmail } from "./email/i18n/guest-email.js";
 
 type EmailRole = {

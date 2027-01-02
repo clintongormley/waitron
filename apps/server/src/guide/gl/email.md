@@ -120,7 +120,7 @@ Para cada fallo dos últimos 31 días verás o enderezo, a mensaxe, a data e a h
 no fuso horario do dispositivo e o motivo.
 
 Podes volver enviar unha factura, un informe diario de vendas, un aviso do servidor,
-unha pregunta sobre unha fichaxe ou un recordatorio mensual de horas.
+unha pregunta sobre unha fichaxe, un correo de cobertura ou cambio de quenda ou un recordatorio mensual de horas.
 **Volve tentar o envío** aparece mentres o servidor poida crear de novo a mensaxe
 para o mesmo enderezo. Para as preguntas sobre fichaxes, o servidor remata primeiro de procesar
 os cambios dese día.

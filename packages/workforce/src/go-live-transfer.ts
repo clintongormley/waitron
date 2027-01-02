@@ -29,6 +29,7 @@ export const WORKFORCE_BOX_TRANSFER = {
     {
       name: "shift_swaps",
       references: [
+        "request_id",
         "from_shift_id",
         "to_shift_id",
         "requested_by_person_id",

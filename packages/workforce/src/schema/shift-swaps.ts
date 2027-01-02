@@ -3,26 +3,20 @@ import { enumCheck, enumType, id, label, newId, nowIso, table, tsString } from "
 import { persons } from "@waitron/identity";
 import { shifts } from "./shifts.js";
 
-/**
- * The requester offers (`requested`), the offered person accepts (`accepted`), then a manager
- * decides (`approved`/`rejected`).
- */
 export const shiftSwapStatus = enumType(["requested", "accepted", "approved", "rejected"]);
 
 export type ShiftSwapStatus = (typeof shiftSwapStatus.enumValues)[number];
 
-/**
- * The requester offers their `from_shift` to `to_person`, optionally taking `to_person`'s `to_shift`
- * in return. Who may request or accept is enforced by `requestSwap`/`acceptSwap`
- * (../shift-swaps.ts), not by the database.
- */
 export const shiftSwaps = table(
   "shift_swaps",
   {
     id: id("id").primaryKey().$defaultFn(newId),
     requestedByPersonId: id("requested_by_person_id").notNull(),
     fromShiftId: id("from_shift_id").notNull(),
-    toPersonId: id("to_person_id").notNull(),
+    /** Null invites replies from any colleague. */
+    toPersonId: id("to_person_id"),
+    /** Unchosen replies retain the link after the request is deleted. */
+    requestId: id("request_id"),
     /** Null for a one-sided give-away. */
     toShiftId: id("to_shift_id"),
     status: shiftSwapStatus("status").notNull().default("requested"),

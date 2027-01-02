@@ -186,7 +186,7 @@ export const BOX_TABLES: Readonly<Record<string, readonly string[]>> = {
   roster_versions: columns(`
     id period_start period_end published_at published_by_person_id status created_at`),
   shift_swaps: columns(`
-    id requested_by_person_id from_shift_id to_person_id to_shift_id status decline_reason decided_by_person_id
+    id request_id requested_by_person_id from_shift_id to_person_id to_shift_id status decline_reason decided_by_person_id
     decided_at created_at`),
   shifts: columns(`
     id person_id starts_at starts_offset_minutes ends_at ends_offset_minutes roster_version_id

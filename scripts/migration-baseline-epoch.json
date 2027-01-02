@@ -4,8 +4,8 @@
     {
       "name": "core",
       "tag": "0000_baseline",
-      "when": 1798879041565,
-      "sha256": "911469a6abb7dadcfbf0bfdf68263604cbaaffb1c92b79bb0cba5784fc426c09"
+      "when": 1798896544873,
+      "sha256": "f90834d34428801b3a982efca33f5f771a103f8037284b7fb72b4a61af1a4778"
     },
     {
       "name": "node",
@@ -16,8 +16,8 @@
     {
       "name": "workforce",
       "tag": "0000_baseline",
-      "when": 1798766762235,
-      "sha256": "2541b120e33045c3b98c5f32a6a50c1951562c89d6a3d9774bb0ff99ffe6adcb"
+      "when": 1798892513592,
+      "sha256": "ad36dae7de0928443b9f7b877a38c74905e11817cb6c839674ae0cdd97d1a7b7"
     },
     {
       "name": "payments",

@@ -296,6 +296,12 @@ async function seedRota(db: Database, people: Awaited<ReturnType<typeof seedAll>
     createdAt: "2026-03-01T08:00:00.000Z",
   });
 
+  await swap({
+    requestedByPersonId: marta,
+    fromShiftId: summer,
+    toPersonId: null,
+    createdAt: "2026-06-01T08:00:00.000Z",
+  });
   return { draft };
 }
 
@@ -384,6 +390,15 @@ const MARTA_ROTA = {
       decidedBy: "Luis Manager",
       decidedAt: "2026-05-02T14:00:00.000Z",
       createdAt: "2026-05-01T09:00:00.000Z",
+    },
+    {
+      direction: "requested_by_me",
+      otherPerson: null,
+      declineReason: null,
+      status: "requested",
+      decidedBy: null,
+      decidedAt: null,
+      createdAt: "2026-06-01T08:00:00.000Z",
     },
   ],
 };
