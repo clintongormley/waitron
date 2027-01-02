@@ -2259,7 +2259,7 @@ Abre **Máis**, logo **Este dispositivo** e **Equipamento**. En cada lista dispo
 o equipamento que queres usar neste dispositivo ou **Herdar** para seguir a elección do perfil.
 Escolle **Garda** para aplicar o que escolliches nas listas.
 
-En **Equipamento** e **Perfil** verás as últimas listas que recibiu o punto de venda mentres comproba se hai cambios. Se desaparece a túa selección, volve escoller.
+Se a túa selección desaparece ao actualizarse **Equipamento** ou **Perfil**, volve escoller.
 
 Se o lector de tarxetas ou a impresora portátil do perfil figura como **Dispoñible**, selecciona **Herdar** no dispositivo que queiras usar e logo **Garda**. Se o ten outro dispositivo, en **Equipamento** verás cal é. Podes escoller un lector en uso cando remate o pagamento.
 

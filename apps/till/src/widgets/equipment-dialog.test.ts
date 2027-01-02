@@ -486,6 +486,8 @@ describe("till-equipment-dialog", () => {
     el.equipment = equipment({ card_terminal: onDefault("card_terminal", R1, [R1]) });
     await el.updateComplete;
     await page.getByRole("button", { name: "Save", exact: true }).click();
+    el.answered(seen[0]!, equipment({ receipt: onItem("receipt", P2, [P1, P2]) }));
+    await vi.waitFor(() => expect(!el.open || seen.length > 1).toBe(true));
     expect(seen).toEqual([
       { role: "receipt", selection: { id: "P2" }, via: "list", takeOver: false },
     ]);

@@ -132,6 +132,7 @@ export class TillDeviceEquipment {
   }
 
   invalidateReads(): void {
+    this.callbacks.setDeviceEquipment(null);
     this.#equipmentChanged++;
   }
 

@@ -2233,7 +2233,7 @@ Obri **Més**, després **Este dispositiu** i **Equipament**. En cada llista dis
 que vols que faça servir este dispositiu, o **Hereta** per a seguir l’elecció del seu perfil. Selecciona
 **Guarda** per a aplicar el que has triat en les llistes.
 
-En **Equipament** i **Perfil** voràs les últimes llistes que ha rebut la caixa mentre comprova si hi ha canvis. Si desapareix la teua selecció, torna a triar.
+Si la teua selecció desapareix quan s’actualitza **Equipament** o **Perfil**, torna a triar.
 
 Si el lector de targetes o la impressora portàtil del perfil diu **Disponible per a triar**, selecciona **Hereta** en el dispositiu que vulgues usar i tria **Guarda**. Si el té un altre dispositiu, **Equipament** indica quin. Pots triar un lector en ús quan acabe el pagament.
 

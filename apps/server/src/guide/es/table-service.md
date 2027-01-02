@@ -2204,7 +2204,7 @@ Abre **Más**, **Este dispositivo** y **Hardware**. En cada lista disponible,
 elige el hardware que quieres usar en este dispositivo, o **Heredar** para seguir la elección de su
 perfil. Pulsa **Guardar** para aplicar lo que has elegido en las listas.
 
-En **Hardware** y **Perfil** verás las últimas listas que recibió la caja mientras comprueba si hay cambios. Si desaparece tu selección, vuelve a elegir.
+Si tu selección desaparece al actualizarse **Hardware** o **Perfil**, vuelve a elegir.
 
 Si el lector o la impresora portátil del perfil indica **Disponible para elegir**, selecciona **Heredar** en el dispositivo que quieras usar y pulsa **Guardar**. Si otro dispositivo lo tiene, en **Hardware** verás cuál es. Puedes elegir un lector ocupado cuando termine el pago.
 

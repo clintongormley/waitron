@@ -2121,7 +2121,7 @@ Open **More**, then **This device** and **Hardware**. In each available list, ch
 you want this device to use, or **Inherit** to follow its profile's choice. Select **Save** to
 apply what you chose in the lists.
 
-**Hardware** and **Profile** show the last lists the till received while it checks for changes. If your choice disappears, choose again.
+If your choice disappears when **Hardware** or **Profile** refreshes, choose again.
 
 If the profile’s card reader or portable printer says **Free to choose**, select **Inherit** on the device you want to use, then **Save**. If another device holds it, **Hardware** shows which one. You can choose a busy reader once the payment ends.
 
