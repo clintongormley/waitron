@@ -3741,6 +3741,7 @@ can stack after you position the popover and push its bottom off the screen.
 
 The row measures its own width. Below 600 px, if two or more buttons cannot fit
 on one line, they stack at full width in the order you wrote them.
+For interrupted setup, add `data-stack-three` to stack three choices below 600 px even when they fit.
 
 To put actions beside a heading, give their parent the class `with-button-row`. Put the
 heading first and the `button-row` second. The buttons stay together at the right until

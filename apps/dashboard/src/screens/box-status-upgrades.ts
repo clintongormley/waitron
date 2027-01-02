@@ -18,7 +18,7 @@ export function automaticUpgrades(
       @click=${(event: Event) => show(event.currentTarget as HTMLElement)}
       >${label}</wt-button
     >`;
-  if (!health) return html`<div class="box-upgrades">${button(title)}</div>`;
+  if (!health) return button(title);
   const on =
     settings?.automatic && settings.start && settings.end
       ? fill("box_status.upgrades.on", { start: settings.start, end: settings.end })

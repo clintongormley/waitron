@@ -60,7 +60,10 @@ export function fitButtonRowNow(row: Element): void {
   row.toggleAttribute("data-grouped", buttons.length > 2 || (!narrow && buttons.length === 2));
   row.toggleAttribute(
     "data-stacked",
-    narrow && buttons.length > 1 && buttonsOverflow(row, buttons),
+    narrow &&
+      buttons.length > 1 &&
+      ((buttons.length === 3 && row.hasAttribute("data-stack-three")) ||
+        buttonsOverflow(row, buttons)),
   );
 }
 

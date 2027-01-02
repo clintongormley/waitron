@@ -194,7 +194,6 @@ export const boxStatusStyles = css`
     opacity: var(--wt-opacity-disabled);
   }
   .box-network,
-  .box-upgrades,
   .box-restart {
     margin: 0 0 var(--wt-space-4);
   }
@@ -207,9 +206,6 @@ export const boxStatusStyles = css`
   .power:not(.button-row) {
     display: grid;
     gap: var(--wt-space-2);
-  }
-  .power .box-upgrades {
-    margin: 0;
   }
   .power h2 {
     ${visuallyHiddenStyles}

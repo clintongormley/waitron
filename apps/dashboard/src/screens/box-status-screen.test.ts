@@ -536,6 +536,7 @@ it("shows the checked download and asks the administrator to confirm the named f
 
   const link = q(el, "a[download]");
   expect(link?.getAttribute("href")).toBe(`/api/box/shutdown/download/${name}`);
+  expect(link!.previousElementSibling).toBe(q(el, '[data-test="box-shutdown-cancel"]'));
   expect(q(el, '[data-test="box-shutdown-cancel"]')).not.toBeNull();
   const saved = () => q(el, '[data-test="box-shutdown-backup-saved"]')!;
   await document.fonts.ready;

@@ -102,3 +102,15 @@ it("stacks buttons with help at full width and groups them again when space retu
     expect(last.getBoundingClientRect().left - first.getBoundingClientRect().right).toBe(8),
   );
 });
+
+it("stacks three short choices when requested below 600px", async () => {
+  const row = mount(
+    html`<div class="button-row" data-stack-three style="width: 500px" ${fitButtonRow()}>
+      <button>Start again</button><button>Recover</button><button>Reconnect</button>
+    </div>`,
+  );
+  const first = row.firstElementChild!;
+  await vi.waitFor(() => expect(first.getBoundingClientRect().width).toBe(500));
+  row.style.width = "600px";
+  await vi.waitFor(() => expect(first.getBoundingClientRect().width).toBeLessThan(500));
+});

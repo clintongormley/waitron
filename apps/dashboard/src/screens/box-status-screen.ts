@@ -1229,49 +1229,48 @@ export class BoxStatusScreen extends LitElement {
         ${
           status.phase === "ready"
             ? nothing
-            : html`<div class="with-button-row">
+            : html`<div class="button-row" ${fitButtonRow()}>
+                <wt-button
+                  data-exit
+                  variant="secondary"
+                  data-test="box-shutdown-cancel"
+                  ?disabled=${this.shutdownBusy}
+                  @click=${() => void this.#shutdown("cancel")}
+                  >${t("box_status.shutdown.cancel")}</wt-button
+                >
                 ${
                   status.phase === "download"
                     ? html`<a
+                        class="button"
                         href=${`/api/box/shutdown/download/${encodeURIComponent(status.name)}`}
                         download=${status.name}
                         >${t("box_status.shutdown.download_backup")}</a
                       >`
                     : nothing
                 }
-                <div class="button-row" ${fitButtonRow()}>
-                  <wt-button
-                    data-exit
-                    variant="secondary"
-                    data-test="box-shutdown-cancel"
-                    ?disabled=${this.shutdownBusy}
-                    @click=${() => void this.#shutdown("cancel")}
-                    >${t("box_status.shutdown.cancel")}</wt-button
-                  >
-                  ${renderShutdownPauseActions(
-                    status,
-                    this.shutdownBusy,
-                    (decision) => void this.#shutdown(decision),
-                    () => {
-                      this.shutdownError = "";
-                      this.shutdownConfirmation = "shut-down-anyway";
-                    },
-                  )}
-                  ${
-                    status.phase === "download"
-                      ? html`<wt-button
-                          variant=${status.delivered ? "primary" : "secondary"}
-                          data-test="box-shutdown-backup-saved"
-                          ?disabled=${this.shutdownBusy || !status.delivered}
-                          @click=${() => {
-                            this.shutdownError = "";
-                            this.shutdownConfirmation = { name: status.name, bytes: status.bytes };
-                          }}
-                          >${t("box_status.shutdown.backup_saved")}</wt-button
-                        >`
-                      : nothing
-                  }
-                </div>
+                ${renderShutdownPauseActions(
+                  status,
+                  this.shutdownBusy,
+                  (decision) => void this.#shutdown(decision),
+                  () => {
+                    this.shutdownError = "";
+                    this.shutdownConfirmation = "shut-down-anyway";
+                  },
+                )}
+                ${
+                  status.phase === "download"
+                    ? html`<wt-button
+                        variant=${status.delivered ? "primary" : "secondary"}
+                        data-test="box-shutdown-backup-saved"
+                        ?disabled=${this.shutdownBusy || !status.delivered}
+                        @click=${() => {
+                          this.shutdownError = "";
+                          this.shutdownConfirmation = { name: status.name, bytes: status.bytes };
+                        }}
+                        >${t("box_status.shutdown.backup_saved")}</wt-button
+                      >`
+                    : nothing
+                }
               </div>`
         }
       </div>
