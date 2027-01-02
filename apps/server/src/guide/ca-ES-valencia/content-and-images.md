@@ -76,6 +76,7 @@ les unitats integrades, com ara els quilograms, i per això no apareixen a la p�
 
 Al formulari de la unitat, tria **Edita les traduccions** per canviar el nom i l’abreviatura
 en altres idiomes. Prem **Fet** per tornar al formulari i **Guarda** per conservar els canvis.
+Si un nom o una abreviatura amb la marca **Sense actualitzar** encara és correcte, tria **Deixa-ho com està** i després **Guarda**.
 
 Amb **Mostra**, **Tipus** i **Busca** pots trobar els noms que vols. Tria **Menú** per als
 textos d’un menú, **Pas del menú** per als passos, **Imatge** per a la biblioteca d’imatges o

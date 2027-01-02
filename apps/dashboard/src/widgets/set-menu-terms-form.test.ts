@@ -21,6 +21,7 @@ const languages = { defaultLanguage: "en", languages: ["en", "es"] };
 
 async function mount(
   options: { create?: boolean; theme?: "light" | "dark"; failed?: boolean } = {},
+  api: Partial<DashboardApi> = {},
 ) {
   const updateMenuDetails = options.failed
     ? vi.fn().mockRejectedValue({ code: "set_menu.invalid", params: { field: "setPrice" } })
@@ -29,7 +30,7 @@ async function mount(
   const { el, host } = await mountWidget(
     "dashboard-set-menu-terms-form",
     {
-      api: { updateMenuDetails } as unknown as DashboardApi,
+      api: { updateMenuDetails, ...api } as DashboardApi,
       value: options.create ? null : value,
       languages,
     } as Partial<HTMLElement>,
@@ -286,4 +287,22 @@ it("saves Undo against the set menu root even when the names stay unchanged", as
   });
   await vi.waitFor(() => expect(save(el.shadowRoot!).disabled).toBe(true));
   expect(page.getByText("Not saved yet").query()).toBeNull();
+});
+
+it("keeps the set menu translation on Save without changing its text", async () => {
+  const target = { kind: "set_menu", id: value.rootSectionId, language: "es" };
+  const edit = { ...target, field: "name", text: value.names.es, expected: "saved" };
+  const getContentTranslationTargets = vi.fn().mockResolvedValue({
+    config: languages,
+    rows: [{ ...target, cells: [{ ...edit, eligible: true, was: "Old menu" }] }],
+  });
+  const { root, updateMenuDetails } = await mount({}, { getContentTranslationTargets });
+  await page.getByRole("button", { name: /Keep as it is.*Spanish/ }).click({ timeout: 2000 });
+  await expect.element(page.getByText("Not saved yet")).toBeVisible();
+  expect(updateMenuDetails).not.toHaveBeenCalled();
+  save(root).click();
+  expect(updateMenuDetails).toHaveBeenCalledExactlyOnceWith(value.id, {
+    names: value.names,
+    reviewedNames: { edits: [edit] },
+  });
 });

@@ -669,6 +669,8 @@ export class UnitForm extends LitElement {
                 field === "name" ? this.staffName.trim() : this.staffAbbreviation.trim(),
                 undefined,
                 read,
+                value.reviewedNames,
+                this.#translations.keep(() => this.#scope?.changed()),
                 field,
               )}
             </div>`,

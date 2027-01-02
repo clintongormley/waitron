@@ -1209,50 +1209,49 @@ describe("unit-form measure switch", () => {
   });
 });
 
+function mountTranslatedUnit(existing: boolean, outdated = false) {
+  const value = {
+    id: "u",
+    staffName: "Box",
+    staffAbbreviation: "bx",
+    name: outdated ? { en: "Case", es: "Carton" } : { en: "Case" },
+    abbreviation: outdated ? { en: "cs", es: "ct" } : { en: "cs" },
+    precision: 0,
+  };
+  const locales = ["en", "es"];
+  const target = { kind: "unit", id: value.id };
+  const cells = locales.flatMap((language) =>
+    (["name", "abbreviation"] as const).map((field) => ({
+      ...target,
+      field,
+      language,
+      eligible: true,
+      expected: field,
+      text: language === "en" ? value[field].en : (value[field].es ?? null),
+      was: outdated && language === "es" ? "Old" : undefined,
+      inheritedText: null,
+    })),
+  );
+  const getContentTranslationTargets = vi.fn().mockResolvedValue({
+    config: { defaultLanguage: "en", languages: locales },
+    rows: [{ ...target, name: value.staffName, cells }],
+  });
+  return mountWidget<UnitForm>("dashboard-unit-form", {
+    open: true,
+    locales,
+    value: existing ? value : null,
+    api: {
+      getContentTranslationTargets,
+      getUnitExtraUsage: vi.fn(),
+      getUnitAttachedExtrasCount: vi.fn(),
+    },
+  });
+}
+
 it.each([true, false])(
   "stages both unit fields together until Save (existing %s)",
   async (existing) => {
-    const value = {
-      id: "u",
-      staffName: "Box",
-      staffAbbreviation: "bx",
-      name: { en: "Case" },
-      abbreviation: { en: "cs" },
-      precision: 0,
-    };
-    const locales = ["en", "es"];
-    const getContentTranslationTargets = vi.fn().mockResolvedValue({
-      config: { defaultLanguage: "en", languages: locales },
-      rows: [
-        {
-          kind: "unit",
-          id: "u",
-          name: "Box",
-          cells: locales.flatMap((language) =>
-            (["name", "abbreviation"] as const).map((field) => ({
-              kind: "unit",
-              id: "u",
-              field,
-              language,
-              eligible: true,
-              expected: field,
-              text: language === "en" ? value[field].en : null,
-              inheritedText: null,
-            })),
-          ),
-        },
-      ],
-    });
-    const { el } = await mountWidget<UnitForm>("dashboard-unit-form", {
-      open: true,
-      locales,
-      value: existing ? value : null,
-      api: {
-        getContentTranslationTargets,
-        getUnitExtraUsage: vi.fn(),
-        getUnitAttachedExtrasCount: vi.fn(),
-      },
-    });
+    const { el } = await mountTranslatedUnit(existing);
     if (!existing) {
       change(el, "staffName", "Box");
       change(el, "staffAbbreviation", "bx");
@@ -1265,7 +1264,7 @@ it.each([true, false])(
     expect(el.shadowRoot!.querySelector("wt-input[name=name-es]")).toBeNull();
     await editName(el, 2, "Carton");
     await editName(el, 3, "ct");
-    el.locales = [...locales, "fr"];
+    el.locales = [...el.locales, "fr"];
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector(".translation-action")!.textContent).toContain(
       t("translations.not_saved"),
@@ -1283,3 +1282,30 @@ it.each([true, false])(
     else expect(body.reviewedNames).toBeUndefined();
   },
 );
+
+it("keeps a unit name without clearing the abbreviation warning in the same language", async () => {
+  setLocale("en-GB");
+  const { el } = await mountTranslatedUnit(true, true);
+  const submit = vi.fn();
+  el.addEventListener("wt-submit", submit);
+  const keep = page.getByRole("button", { name: /Keep as it is.*Spanish/ });
+  await vi.waitFor(() => expect(keep.elements()).toHaveLength(2));
+  await keep.first().click();
+  expect(keep.elements()).toHaveLength(1);
+  await page.getByRole("button", { name: "Edit translations" }).click();
+  const dialog = el.shadowRoot!.querySelector("dashboard-form-translations")!;
+  const fields = dialog.shadowRoot!.querySelector(
+    "dashboard-content-translation-window",
+  )!.shadowRoot!;
+  expect(
+    fields.querySelector('[name="translation-unit-u-es-abbreviation"]')?.getAttribute("help-text"),
+  ).toContain("Old");
+  await page.elementLocator(dialog).getByRole("button", { name: "Cancel" }).click();
+  await vi.waitFor(() => expect(dialog.isConnected).toBe(false));
+  expect(el.shadowRoot!.textContent).toContain("Not saved yet");
+  expect(saveOf(el).disabled).toBe(false);
+  saveOf(el).click();
+  expect(submit.mock.calls[0]![0].detail.value.reviewedNames.edits).toEqual([
+    { kind: "unit", id: "u", language: "es", field: "name", text: "Carton", expected: "name" },
+  ]);
+});

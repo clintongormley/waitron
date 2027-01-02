@@ -165,7 +165,7 @@ function translationRows(
     const warning =
       saved?.was !== undefined &&
       saved.text === text &&
-      !reviewed?.edits.some((edit) => edit.language === language)
+      !reviewed?.edits.some((edit) => edit.language === language && edit.field === field)
         ? html`<div class="translation-warning translation-action">
             ${t("translations.out_of_date")}
             ${
@@ -305,7 +305,9 @@ export function productTranslations(
           (kind === "option_list" || kind === "option_label" || kind === "extra_list")
             ? { eligible: true, unavailableReason: null }
             : {}),
-          ...(value.reviewedNames?.edits.some((edit) => edit.language === cell.language)
+          ...(value.reviewedNames?.edits.some(
+            (edit) => edit.language === cell.language && edit.field === cell.field,
+          )
             ? { was: undefined }
             : {}),
         })),
@@ -376,6 +378,14 @@ export class NameTranslations {
     return { reviewedNames: { edits } };
   }
 
+  keep(change: () => void) {
+    return (batch: TranslationBatch) => {
+      this.reviewedNames = batch;
+      change();
+      this.host.requestUpdate();
+    };
+  }
+
   customerField(
     context: FieldContext,
     key: string,
@@ -392,7 +402,18 @@ export class NameTranslations {
           .filter((language) => next[language] !== names[language])
           .map((language) => `${key}-${language}`),
       );
-    return html`${translatedField(context, key, label, names, change, name, undefined, this.read)}
+    return html`${translatedField(
+      context,
+      key,
+      label,
+      names,
+      change,
+      name,
+      undefined,
+      this.read,
+      this.reviewedNames,
+      this.keep(() => change(names)),
+    )}
     ${this.actions([...context.locales], name, names, context.busy, change, retry)}`;
   }
 
@@ -711,7 +732,19 @@ export function moduleNameTranslations(request: DashboardRequest): ModuleNameTra
         return html`<style>
             ${translationActionStyles.cssText}
           </style>
-          ${translationRows(locales, "name", names, error, undefined, false, editor.read, "name")}
+          ${translationRows(
+            locales,
+            "name",
+            names,
+            error,
+            undefined,
+            false,
+            editor.read,
+            "name",
+            busy,
+            editor.reviewedNames,
+            editor.keep(() => change(names)),
+          )}
           ${editor.actions(locales, name, names, busy, change, load, draftParent)}`;
       },
     };

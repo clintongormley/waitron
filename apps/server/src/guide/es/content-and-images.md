@@ -79,6 +79,7 @@ página **Traducciones**.
 
 En el formulario de la unidad, elige **Editar traducciones** para cambiar el nombre y la abreviatura
 en otros idiomas. Pulsa **Listo** para volver al formulario y **Guardar** para conservar los cambios.
+Si un nombre o una abreviatura con la marca **Sin actualizar** sigue siendo correcto, elige **Dejar como está** y luego **Guardar**.
 
 Usa **Mostrar**, **Tipo** y **Buscar** para encontrar los nombres que quieres editar.
 Elige **Menú** para el nombre de un menú, **Orden de plato** para el nombre de un plato en el

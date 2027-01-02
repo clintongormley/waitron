@@ -296,7 +296,18 @@ export class SectionDetailsForm extends LitElement {
           <legend class="group-label" data-test="customer-names-heading">
             ${t("sections.customer_names")}
           </legend>
-          ${translatedField({ ...context, fallbackAsInherited: true }, "names", t("sections.customer_name"), this.names, this.#change, this.internalName, undefined, this.#translations.read)}
+          ${translatedField(
+            { ...context, fallbackAsInherited: true },
+            "names",
+            t("sections.customer_name"),
+            this.names,
+            this.#change,
+            this.internalName,
+            undefined,
+            this.#translations.read,
+            this.#translations.reviewedNames,
+            this.#translations.keep(() => this.#change(this.names)),
+          )}
           ${this.#translations.actions(this.languages.languages, this.internalName, this.names, this.busy, this.#change, this.#load)}
           ${errors.names ? html`<p class="error">${errors.names}</p>` : nothing}
         </fieldset>

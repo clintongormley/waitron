@@ -2694,7 +2694,9 @@ Use `translatedField` from `widgets/form-translations.ts` with `translationActio
 to edit the first language and list the others under it. Pass the staff name for a
 customer name. Pass the translation read to mark names whose saved source has changed.
 For **Keep as it is**, follow it with the draft’s `reviewedNames` and a callback that
-replaces that batch in the draft. For a unit abbreviation, pass `"abbreviation"` after the callback. Include the batch when you save the form. For a description, pass the parent’s descriptions (if any) and a
+replaces that batch in the draft. For a unit abbreviation, pass `"abbreviation"` after the
+callback. Include the batch when you save the form. For a description, pass the parent’s
+descriptions (if any) and a
 function that reads the draft’s current descriptions. Give the field context an
 `error` function keyed by field and language, such as `description-en`.
 

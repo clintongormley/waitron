@@ -77,6 +77,7 @@ integradas, como os quilogramos, e por iso non aparecen na páxina **Traducións
 
 No formulario da unidade, escolle **Edita as traducións** para cambiar o nome e a abreviatura
 noutros idiomas. Preme **Feito** para volver ao formulario e **Garda** para conservar os cambios.
+Se un nome ou unha abreviatura coa marca **Sen actualizar** segue a ser correcto, escolle **Déixao como está** e logo **Garda**.
 
 Usa **Amosa**, **Tipo** e **Busca** para atopar o que queres traducir. Escolle
 **Menú pechado** para os textos dun menú pechado, **Quenda de pratos** para o nome dunha quenda,
