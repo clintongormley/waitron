@@ -1,4 +1,4 @@
-import { css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
+import { css, html, nothing, type TemplateResult } from "lit";
 import type { GuestBillLabels } from "@waitron/country";
 import { formatMoney } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-amount-block.js";
@@ -8,7 +8,6 @@ import type { GuestTipPart } from "../state/agreed-tip.js";
 import { moneyPlus } from "../state/bill-payment.js";
 import type { GuestBillView } from "../state/guest-bill.js";
 import { chosenGuestTip, customGuestTip } from "../state/guest-tip.js";
-import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import { dotPartStyles, dotParts } from "@waitron/ui/src/dot-parts.js";
 
 /** One guest's share of a bill: their place where it is split equally, or `items` where it is the
@@ -16,7 +15,7 @@ import { dotPartStyles, dotParts } from "@waitron/ui/src/dot-parts.js";
 export type GuestShare = {
   /** Null while the share is not known. */
   amount: string | null;
-  /** The tip the screen opens with already chosen, and the one Skip or Back hands back. */
+  /** The tip the screen opens with already chosen, and the one Back hands back. */
   opens: GuestTipPart | null;
   /** Whether the guest has a tip already, which this screen is to change. */
   changes?: boolean;
@@ -64,6 +63,10 @@ export function shareLabels(labels: GuestBillLabels): GuestBillLabels {
 }
 
 const stackedRateStyles = css`
+  .share wt-choice-tile::part(button) {
+    --wt-share-tile-padding: var(--wt-space-3);
+    padding-inline: calc(var(--wt-share-tile-padding) - var(--wt-choice-border-width));
+  }
   .share [data-guest-tip]::part(button) {
     flex-wrap: wrap;
     align-content: center;
@@ -82,21 +85,32 @@ export const guestShareStyles = css`
   h2.share-heading {
     font-size: calc(var(--wt-font-size-xl) + var(--wt-space-1) / 2);
   }
-  .share wt-amount-block {
+  :is(.share, .ask) wt-amount-block {
     padding-block-start: calc(var(--wt-space-5) + var(--wt-space-1) / 2);
   }
-  .share wt-placeholder {
+  :is(.share, .ask) wt-placeholder {
     inline-size: calc(var(--wt-space-6) * 4);
     block-size: 1lh;
     margin-inline: auto;
   }
+  .share .tips:has([data-guest-tip]:nth-of-type(4)) {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .share-tip {
     margin: 0;
-    padding: calc(var(--wt-space-4) + var(--wt-space-1) / 2) var(--wt-space-4)
+    padding: calc(var(--wt-space-2) + var(--wt-space-1) / 2) var(--wt-space-4)
       calc(var(--wt-space-1) / 2);
     text-align: center;
     font-size: var(--wt-font-size-md);
     color: var(--wt-color-text-muted);
+  }
+  .share [data-guest-custom]::part(button) {
+    padding-inline: calc(var(--wt-space-3) - var(--wt-choice-border-width));
+    display: grid;
+    grid-auto-flow: column;
+    justify-content: center;
+    text-align: center;
   }
   /* On two lines, its letters' tails would come too close to the border. */
   .share [data-guest-custom]::part(label) {
@@ -116,7 +130,7 @@ export const guestShareStyles = css`
       padding-block: var(--wt-space-1);
     }
     [data-guest-share-step][data-compact] .share-tip {
-      padding-block-start: var(--wt-space-1);
+      padding-block-start: var(--wt-space-3);
     }
     [data-guest-share-step][data-compact] .share .tips {
       gap: calc(var(--wt-space-1) + var(--wt-space-1) / 2);
@@ -155,12 +169,16 @@ export const guestShareStyles = css`
      the line under the heading keeps to two lines, aligned to its bottom: the table's name takes a
      line of its own, cut to one line, and where the guest and the bill need both lines the name is
      pushed out of sight above them. */
-  @media not (${unsafeCSS(LANDSCAPE_PHONE)}) {
-    /* A crowded upright screen needs the single-line tiles to keep every choice above the foot. */
-    [data-guest-share-step]:not([data-crowded]) {
+  :where(wt-full-screen-panel:not([data-guest-wide])) {
+    &[data-guest-share-step]:has([data-guest-tip]:nth-of-type(4)) {
       ${stackedRateStyles}
     }
-    [data-guest-share-step][data-tight] .when {
+    &[data-guest-share-step]:not([data-crowded]) {
+      @container (min-width: 23em) {
+        ${stackedRateStyles}
+      }
+    }
+    &[data-guest-share-step][data-tight] .when {
       display: flex;
       flex-direction: column;
       justify-content: flex-end;
@@ -168,7 +186,7 @@ export const guestShareStyles = css`
       overflow: hidden;
       container-type: inline-size;
     }
-    [data-guest-share-step][data-tight] [data-guest-table] {
+    &[data-guest-share-step][data-tight] [data-guest-table] {
       display: block;
       inline-size: 100cqi;
       white-space: nowrap;
@@ -176,42 +194,82 @@ export const guestShareStyles = css`
       overflow: clip;
       text-overflow: ellipsis;
     }
-    [data-guest-share-step][data-tight] [data-guest-table] + .dot {
+    &[data-guest-share-step][data-tight] [data-guest-table] + .dot {
       display: none;
     }
-    [data-guest-share-step][data-crowded]::part(body) {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
+    .share-tip {
+      border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
     }
-    [data-guest-share-step][data-crowded] .share {
+    .share-tips {
+      font-size: var(--wt-font-size-md);
+      container-type: inline-size;
+      background: var(--wt-color-surface);
+    }
+    &[data-guest-share-step] wt-foot-button-bar::part(footer) {
+      border-block-start: none;
+      padding-block-start: 0;
+    }
+    &[data-guest-share-step][data-compact] wt-foot-button-bar::part(footer) {
+      padding-block-start: var(--wt-space-1);
+    }
+    .share:not(.inline-bill) {
       display: flex;
       flex-direction: column;
       min-block-size: 100%;
     }
-    [data-guest-share-step][data-crowded] .share > div {
+    .share:not(.inline-bill) .share-tips {
       margin-block-start: auto;
     }
-    [data-guest-share-step][data-crowded] .share::after {
+    @container (min-width: 23em) {
+      .share .tips {
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(0, 1fr);
+      }
+    }
+    &[data-guest-share-step]::part(body) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+    }
+    &[data-guest-share-step][data-crowded] .share:not(.inline-bill) > div {
+      margin-block-start: auto;
+    }
+    &[data-guest-share-step][data-crowded] .share:not(.inline-bill)::after {
       content: "";
+      background: var(--wt-color-surface);
       flex: 1;
       max-block-size: var(--wt-space-2);
     }
   }
   /* Sideways, the share sits beside its tips: the percentages across, each over its amount, and
      Other amount in a row of its own, so that its words keep room beside a typed tip. */
-  @media ${unsafeCSS(LANDSCAPE_PHONE)} {
+  :where([data-guest-wide]) {
     ${stackedRateStyles}
+    &[data-guest-share-step] {
+      container-type: inline-size;
+      /* Large text needs room for three currency amounts without splitting their words. */
+      --wt-tip-column: clamp(50cqi, 22 * var(--wt-font-size-md), 60cqi);
+    }
+    &[data-guest-share-step]::part(body) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+    }
     .share {
       display: grid;
-      grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+      min-block-size: 100%;
+      grid-template-columns: minmax(0, 1fr) var(--wt-tip-column);
     }
     .share wt-choice-tile::part(button) {
       --wt-share-tile-padding: var(--wt-space-2);
-      padding-inline: calc(var(--wt-share-tile-padding) - var(--wt-choice-border-width));
     }
-    .share .tips:has([data-guest-tip]:nth-of-type(4)) {
-      grid-auto-flow: row;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+    .share-tips {
+      align-self: end;
+    }
+    &[data-guest-share-step] wt-foot-button-bar [data-guest-done] {
+      flex: 0 0 calc(var(--wt-tip-column) - 2 * var(--wt-space-4));
+      margin-inline-start: auto;
+    }
+    &[data-guest-share-step] wt-foot-button-bar [data-guest-tip-back] {
+      flex: 1 1 0;
     }
   }
 `;
@@ -219,23 +277,21 @@ export const guestShareStyles = css`
 export function guestShareHeading(
   labels: GuestBillLabels,
   view: Pick<GuestBillView, "venueName" | "table" | "total">,
-  share: GuestShare | null,
+  share: GuestShare,
   language: string,
 ): TemplateResult {
   // While the bill's total is unknown, its part of the line is left out.
-  const parts = (share === null ? labels.table : share.items ? labels.itemsLine : labels.shareLine)
+  const parts = (share.items ? labels.itemsLine : labels.shareLine)
     .split(" · ")
     .filter((part) => view.total !== null || !part.includes("{amount}"));
   const words = {
     table: view.table,
-    guest: String(share?.guest),
-    guests: String(share?.guests),
+    guest: String(share.guest),
+    guests: String(share.guests),
     amount: view.total === null ? "" : formatMoney(view.total, language),
   };
   return html`<p class="venue" data-guest-venue>${view.venueName}</p>
-    <h2 id="guest-bill-heading" class="share-heading" tabindex="-1">
-      ${share === null ? labels.tipHeading : labels.shareHeading}
-    </h2>
+    <h2 id="guest-bill-heading" class="share-heading" tabindex="-1">${labels.shareHeading}</h2>
     <p class="when" data-guest-when>
       <span
         >${dotParts(
@@ -255,9 +311,9 @@ export function guestShareBody(
   amount: string | null,
   language: string,
   heading: TemplateResult | typeof nothing,
-  tips: TemplateResult,
+  tips: TemplateResult | typeof nothing,
 ): TemplateResult {
-  return html`<div class="share" lang=${language}>
+  return html`<div class=${tips === nothing ? "ask" : "share"} lang=${language}>
     <div>
       ${heading}
       <wt-amount-block
@@ -266,9 +322,11 @@ export function guestShareBody(
         }</wt-amount-block
       >
     </div>
-    <div class="share-tips">
-      <p class="share-tip" data-guest-share-tip>${labels.leaveTip}</p>
-      ${tips}
-    </div>
+    ${tips === nothing ? nothing : html`<div class="share-tips">${guestTipTiles(labels, tips)}</div>`}
   </div>`;
+}
+
+export function guestTipTiles(labels: GuestBillLabels, tips: TemplateResult): TemplateResult {
+  return html`<p id="tip-question" class="share-tip" data-guest-share-tip>${labels.leaveTip}</p>
+    <div role="group" aria-labelledby="tip-question">${tips}</div>`;
 }

@@ -833,13 +833,22 @@ controls use [the same edge fades](../../packages/ui/src/edge-fade.ts).
 Use a full-screen `wt-dialog` for Pay, Cash and invoice details. Keep the order column’s
 left edge on wide tills and let the dialog reach the bottom of the window above the keyboard.
 
-The guest's **Your bill** tip step and **Your share** both use `guestShareBody` and
-`guestShareHeading` from `apps/till/src/widgets/guest-share.ts`. Pass the share only when the
-amount belongs to a guest's part. Both steps use `PanelKeysFit` to fit their tiles above the foot.
-Each rate shows its amount below the percentage. In the crowded upright layout, place them on
-one line so every choice stays above the foot. Percentages hand the tip back immediately.
+Use `guestShareBody` and `guestShareHeading` from `apps/till/src/widgets/guest-share.ts`
+for **Your share**. Both the share and the whole bill use `guestTipTiles` for the question
+and choices. On the whole bill, keep the dishes and Total visible when the guest reveals
+the rates. In landscape, put Total at the top of the column beside the scrolling dishes.
+When Pay is docked, pass `docked` to `guestBillPanel` to keep one column in the narrow panel.
+Centre **Other amount** just above **No tip**. Show three rates
+side by side when they fit and stack them when the text needs more room. Show four
+rates in pairs. Use `PanelKeysFit` to fit the tiles above the foot.
+Percentages hand the tip back immediately.
 The tile for the tip a share opens with stays marked as pressed.
 **Other amount** opens the keypad, where **Done** hands back the typed tip.
+
+When a list overflows, pass its element and the available height in pixels to
+[`cutThroughRow(list, room, rows)`](../../packages/ui/src/popup-helpers.ts). Use the returned
+height for the visible part of the list. The optional CSS selector `rows` defaults to group
+headings and options. For a guest bill, pass `"[data-guest-name], .discount > :first-child"`.
 
 Use `wt-full-screen-panel` when your actions need to stay visible while the details scroll. Give
 the panel a container with a set height. Put the top bar in `header` and the actions in `footer`.
@@ -911,6 +920,7 @@ Use [`billTotalPair(label, value, locale)`](../../packages/ui/src/bill-money/bal
 Use [`amountRemainder()`](../../packages/ui/src/bill-money/balance.ts) with a label, the amount and your money formatter. It shows a dash for an unknown balance and zero for a negative one.
 
 Use [`guestTipChoices()`](../../packages/ui/src/bill-money/guest-tip.ts) with the guest’s wording for Other, the amount before tip, the venue’s rates, the selected percentage, the language and callbacks for a rate and Other. Pass a tip amount object when Other is selected. Supply a No label and callback for phone pills without amounts. No starts selected when neither a percentage nor Other is selected. Set `unanswered: true` beside the No label until the guest answers, so that No does not look chosen.
+Pair it with `guestTipStyles`. For the first 0.4 seconds the choices and the till’s No tip ignore pointer input. Keyboard activation stays available.
 
 Use [`typedMoney()`](../../packages/ui/src/bill-money/amount-field.ts) for amounts entered on the till or phone. It accepts up to nine whole digits and two decimal places and returns the amount with two decimal places or `null` for invalid input.
 
@@ -2976,9 +2986,9 @@ compact keys where full-size keys would make its body scroll (`DialogKeysFit` in
 elsewhere only with earlier refunds, and only where one and a half choices show. A `wt-full-screen-panel` holding it, such as Cash or the guest's custom
 amount, uses `PanelKeysFit` from the same file, naming the panel, the content it holds and, if
 only the keys must end above the foot, the keys: compact keys first, then `crowded`, which each
-screen draws with its own `[data-crowded]` styles, then `tight`, which a screen may draw. A guest's
-share, which has no keypad, uses `PanelKeysFit` to fit its tip tiles, and draws the first step too,
-with its own `[data-compact]` styles, and `tight` with `[data-tight]`. No step goes back while the panel stays shown at the same screen size. Pass
+screen draws with its own `[data-crowded]` styles, then `tight`, which a screen may draw. The guest's
+bill and share use `PanelKeysFit` to fit the tip tiles and draw the first step too,
+with their own `[data-compact]` styles, and `tight` with `[data-tight]`. No step goes back while the panel stays shown at the same screen size. Pass
 `locale` to write the amount and the keypad's decimal
 key in another language, such as the guest's; it defaults to the staff's. Cash and the guest's custom
 amount, which mark the field the keys type into rather than the keypad, add

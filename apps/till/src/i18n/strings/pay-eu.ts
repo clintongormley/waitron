@@ -275,7 +275,6 @@ export const basquePay = {
   "equipment.taken": "{item} beste gailu batek hartu du: {device}",
   "equipment.taken_person": "{item} beste gailu batek hartu du: {device} ({person})",
   "give_back.portion_count": "{count} / {total}",
-  "guest_bill.skip": "Saltatu ›",
   "invoice.choose_receipt": "Horren ordez, tiketa",
   "invoice.full": "Faktura osoa",
   "invoice.full_instead": "Horren ordez, faktura osoa",

@@ -2355,20 +2355,19 @@ Si un cliente paga solo algunos artículos, la cocina recibe solo esos platos.
 Para cobrar una cuenta, abre **Cobrar** en Mostrador o en la cuenta de la mesa. En el servicio de mesa
 habitual, envía o quita primero los artículos sin enviar. **A pagar** muestra el importe en la parte superior de Cobrar.
 **Cobrar** en la cuenta completa y pendiente de una mesa, impresa o no, muestra primero al cliente su
-cuenta. Gira la pantalla hacia el cliente. **Omitir** o su botón **Listo**
-(**Sin propina** si se ofrece propina) pasa a Cobrar.
-Si están activadas las propinas y puedes cobrar con tarjeta, **¿Dejar propina?** abre **Su cuenta**
-con el total y las [propinas sugeridas](modules.md#payment-settings) del local. El cliente toca un
+cuenta. Gira la pantalla hacia el cliente. Para pasar a Cobrar, el cliente toca **Listo**
+o **Sin propina** si se le ofrece dejar propina.
+Si están activadas las propinas y puedes cobrar con tarjeta, **¿Dejar propina?** muestra las
+[propinas sugeridas](modules.md#payment-settings) del local encima de **Sin propina**. El cliente toca un
 porcentaje para volver a Cobrar, donde ves la cuenta y la propina. Con **Otro importe**, escribe el
 total con la propina incluida y pulsa **Listo**. **Volver** desde
-**Otro importe** conserva el total escrito. En **Su cuenta**, **Volver** lleva a la cuenta,
-donde el cliente puede elegir **Sin propina**. La propina se cobra con el pago con tarjeta que
+**Otro importe** conserva el total escrito. La propina se cobra con el pago con tarjeta que
 sigue. Un pago en efectivo cobra solo la cuenta, y **Una cantidad** quita la propina. Con
 **Dividir a partes iguales** o **Artículos**, la propina se reparte entre los comensales.
 En una pantalla ancha, cobra en la columna del pedido, a la derecha.
 Para salir de **Cobrar**, usa el botón o el gesto Atrás del navegador hasta volver al pedido del
 mostrador o a la cuenta de la mesa. Desde la parte de un comensal, vuelves primero a
-**Dividir a partes iguales**, o a los platos elegidos en **Artículos**, y desde **Su cuenta**, a la cuenta del cliente.
+**Dividir a partes iguales** o a los platos elegidos en **Artículos**.
 Si has introducido un importe, o el cliente ha dejado propina, elige **Seguir editando** para quedarte en Cobrar o **Descartar** para salir.
 Para cerrar la cámara QR y seguir en **Cobrar**, retrocede una vez en el navegador.
 Con una ventana abierta sobre **Cobrar**, como el idioma del ticket o los datos de factura, Atrás la cierra y te deja en **Cobrar**.

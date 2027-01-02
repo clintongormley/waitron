@@ -27,7 +27,7 @@ export const guestTipStyles = css`
   }
   .tips {
     display: grid;
-    gap: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
+    gap: var(--wt-space-2);
     padding: var(--wt-space-2) var(--wt-space-4);
   }
   ${typedAmountEntryStyles}
@@ -124,9 +124,9 @@ export const guestTipStyles = css`
     }
   }
   .tips + .tips {
-    padding-block-start: calc(var(--wt-space-1) / 2);
+    padding-block-start: 0;
   }
-  @media ${unsafeCSS(LANDSCAPE_PHONE)} {
+  :where([data-guest-wide]) {
     .tips {
       grid-auto-flow: column;
       grid-auto-columns: minmax(0, 1fr);

@@ -283,7 +283,6 @@ export const catalanPay = {
   "equipment.empty": "No hi ha equipament per triar en aquest perfil.",
   "equipment.title": "Equipament d’aquest dispositiu",
   "give_back.portion_count": "{count} de {total}",
-  "guest_bill.skip": "Omet ›",
   "payment.email_receipt": "Envia per correu",
   "payment.print_invoice": "Imprimeix la factura",
   "payment.email_invoice": "Envia la factura",

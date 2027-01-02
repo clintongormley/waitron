@@ -60,7 +60,7 @@ function splitByPhone(paid = 1, tip: string | null = "10.00"): Box {
 }
 
 async function openSplit(el: TillApp): Promise<void> {
-  if (guest(el)) await tap(el, "[data-guest-skip]");
+  if (guest(el)) await tap(el, "[data-guest-done]");
   inDialog(el, '[data-quiet-pay-way="share"]')!.click();
   await expect.poll(() => splitShown(el)).not.toBeNull();
   await splitShown(el)!.updateComplete;
@@ -359,12 +359,12 @@ describe("the split guests started on their phones, opened on the till", () => {
     const box = boxOf();
     box.bill.total = "100.00";
     const el = await openPay(box);
-    await tap(el, "[data-guest-skip]");
+    await tap(el, "[data-guest-done]");
     await splitAmong(el, 4);
     await charge(el);
     await next(el);
     await guestAsked(el, 2, 4);
-    await tap(el, "[data-guest-skip]");
+    await tap(el, "[data-guest-done]");
     await readyBillCharge(el);
     box.phones.split = { people: 6, tip: null };
     await reread(el);

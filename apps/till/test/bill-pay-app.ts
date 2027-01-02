@@ -686,7 +686,7 @@ export async function openTable(
   return tableOrder(el);
 }
 
-/** Presses Skip on the guest's bill when the open Pay shows it first; otherwise does nothing. */
+/** Hands back the guest's bill when the open Pay shows it first; otherwise does nothing. */
 export async function skipGuestBill(
   el: TillApp,
   settle: (el: TillApp) => Promise<void> = flush,
@@ -694,16 +694,16 @@ export async function skipGuestBill(
   const guest = dialog(el)?.shadowRoot?.querySelector("till-guest-bill");
   if (guest == null) return;
   await guest.updateComplete;
-  guest.shadowRoot!.querySelector<HTMLElement>("[data-guest-skip]")!.click();
+  guest.shadowRoot!.querySelector<HTMLElement>("[data-guest-done]")!.click();
   await settle(el);
 }
 
-export async function handBackGuestBill(el: TillApp, control: "done" | "skip" = "done") {
+export async function handBackGuestBill(el: TillApp) {
   const guest = () => dialog(el)?.shadowRoot?.querySelector("till-guest-bill") ?? null;
   await expect.poll(guest).not.toBeNull();
   const shown = guest()!;
   await shown.updateComplete;
-  shown.shadowRoot!.querySelector<HTMLElement>(`[data-guest-${control}]`)!.click();
+  shown.shadowRoot!.querySelector<HTMLElement>("[data-guest-done]")!.click();
   await flush(el);
 }
 
@@ -857,12 +857,12 @@ export async function splitAmong(
   if (!guestAsked) await skipGuestShare(el);
 }
 
-/** Presses Skip on a guest's share screen when Pay shows one; otherwise does nothing. */
+/** Hands back a guest's share screen when Pay shows one; otherwise does nothing. */
 export async function skipGuestShare(el: TillApp | TillBillPayDialog): Promise<void> {
   const guest = payDialog(el).shadowRoot!.querySelector("till-guest-bill");
   if (!guest?.share) return;
   await guest.updateComplete;
-  guest.shadowRoot!.querySelector<HTMLElement>("[data-guest-skip]")!.click();
+  guest.shadowRoot!.querySelector<HTMLElement>("[data-guest-done]")!.click();
   await settle(el);
 }
 

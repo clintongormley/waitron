@@ -2389,22 +2389,20 @@ Per a cobrar un compte, obri **Cobra** en el **Taulell** o en el compte de la ta
 normal de taula, primer envia o lleva els plats sense enviar. **Per pagar** mostra l’import a la part
 de dalt de la pantalla **Cobra**.
 **Cobra** en tot el compte pendent d’una taula, imprés o no, primer mostra el compte al client. Gira
-la pantalla cap al client. **Omet** o **Fet** del client (**Sense propina** quan s’oferix propina)
-passa a **Cobra**.
-Amb les propines activades i un mitjà de pagament amb targeta disponible, **Deixar propina?** obri
-**El seu compte**, amb el total i les [propines suggerides](modules.md#payment-settings) del local.
+la pantalla cap al client. Per passar a **Cobra**, el client toca **Fet** o **Sense propina**
+si se li oferix deixar propina.
+Amb les propines activades i un mitjà de pagament amb targeta disponible, **Deixar propina?** mostra
+les [propines suggerides](modules.md#payment-settings) del local damunt de **Sense propina**.
 El client toca un percentatge per a tornar a **Cobra**, que mostra el compte i la propina. Amb **Un
 altre import**, el client introduïx el total, propina inclosa, i toca **Fet**. **Tornar** des d’**Un
-altre import** conserva el total escrit. En **El seu compte**, **Tornar** torna al compte, on el client
-pot triar **Sense propina**.
+altre import** conserva el total escrit.
 La propina es cobra amb el pagament amb targeta que ve a continuació. Un pagament en efectiu cobra
 només el compte, i **Un import** descarta la propina. Amb **Dividix a parts iguals** o **Plats**, la
 propina es repartix entre els comensals.
 En una pantalla ampla, cobra en la columna de la comanda, a la dreta.
 Per a eixir de **Cobra**, fes servir el botó Enrere o el gest de tornar arrere del navegador fins que
 tornes a la comanda de **Taulell** o al compte de la taula. Des de la part d’un comensal, Enrere et
-porta primer a **Dividix a parts iguals**, o als plats triats en **Plats**, i des d’**El seu compte**
-del comensal, al seu compte. Si has introduït un import, o el client ha deixat propina, tria
+porta primer a **Dividix a parts iguals** o als plats triats en **Plats**. Si has introduït un import, o el client ha deixat propina, tria
 **Continua editant** per a quedar-te en **Cobra** o **Descarta** per a eixir.
 Per a tancar la càmera de QR i quedar-te en **Cobra**, torna arrere una vegada en el navegador.
 Amb una finestra oberta damunt de **Cobra**, com ara l’idioma del tiquet o les dades de la factura,

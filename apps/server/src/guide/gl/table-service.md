@@ -2407,13 +2407,12 @@ importe **Por pagar**.
 Se o dispositivo non ten impresora de tíckets, escolle **Envía por correo** cando apareza e escribe o enderezo antes de cobrar toda a conta. Waitron envía o tícket ao completarse o pagamento. Se o cliente non ten correo, deixa **Imprime o tícket** e cobra. Se só ves o campo do enderezo, podes deixalo en branco.
 
 Nunha mesa coa conta enteira sen pagar, estea impresa ou non, **Cobra** amósalle primeiro a
-conta ao cliente. Vira a pantalla cara a el. Para pasar a Cobra, toca **Salta** ou deixa que o
-cliente toque **Feito** (**Sen propina** se se ofrecen propinas). Se están activadas as propinas
-e hai un medio de pagamento con tarxeta dispoñible, **Deixar propina?** abre **A súa conta**
-co total e as [propinas que suxire o local](modules.md#payment-settings). O cliente toca unha
+conta ao cliente. Vira a pantalla cara a el. Para pasar a Cobra, o cliente toca **Feito** (**Sen propina** se se ofrecen propinas). Se están activadas as propinas
+e hai un medio de pagamento con tarxeta dispoñible, **Deixar propina?** amosa as
+[propinas que suxire o local](modules.md#payment-settings) enriba de **Sen propina**. O cliente toca unha
 porcentaxe para volver a Cobra, onde se ven a conta e a propina. Con **Outro importe**, introduce
 o total coa propina incluída e toca **Feito**. **Volver** desde **Outro importe** conserva o total
-introducido. En **A súa conta**, **Volver** volve á conta, onde pode escoller **Sen propina**.
+introducido.
 
 A propina cóbrase co seguinte pagamento con tarxeta. En efectivo só cobras a conta.
 **Un importe** quita a propina. Con **Divide en partes iguais** ou **Pratos**, a propina
@@ -2421,8 +2420,7 @@ repártese entre os comensais. Nunha pantalla ampla, cobra na columna do pedido,
 
 Para saír de **Cobra**, usa o botón ou o xesto de retroceso do navegador ata volver ao pedido
 de mostrador ou á conta da mesa. Desde a parte dun comensal, primeiro volves a **Divide en
-partes iguais** ou aos pratos escollidos en **Pratos**. Desde **A súa conta** do comensal,
-volves á súa conta. Se introduciches un importe ou o cliente deixou propina, escolle **Segue
+partes iguais** ou aos pratos escollidos en **Pratos**. Se introduciches un importe ou o cliente deixou propina, escolle **Segue
 editando** para quedar en Cobra ou **Descarta** para saír. Para pechar a cámara do QR e quedar
 en **Cobra**, volve atrás unha vez no navegador. Se tes unha xanela aberta sobre **Cobra**, como
 a do idioma do tícket ou a dos datos da factura, ao volver atrás péchase a xanela e quedas en

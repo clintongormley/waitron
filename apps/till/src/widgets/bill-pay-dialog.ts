@@ -1034,7 +1034,7 @@ export class TillBillPayDialog extends LitElement {
   }
 
   #stopAsking(next?: "split"): void {
-    if (this.guest.step) this.#retireGuestTip(next);
+    this.#retireGuestTip(next);
     this.#guests.stop();
   }
 
@@ -1298,18 +1298,14 @@ export class TillBillPayDialog extends LitElement {
   }
 
   #retireGuestTip(next?: "split"): void {
-    this.leavePayChild("guest-tip");
-    this.payHistory?.retirePayChild(this.#guests.asking ? "guest-custom" : "guest-tip", next);
+    if (!this.guest.step) return;
+    this.leavePayChild("guest-custom");
+    this.payHistory?.retirePayChild("guest-custom", next);
   }
 
   leavePayChild(phase: PayChild): void {
     if (phase === "use-tip") return this.#payEntry.tip.leave();
-    if (phase === "guest-tip" || phase === "guest-custom")
-      return void (this.guest = {
-        ...this.guest,
-        // A share's tips are on its own screen, so its custom amount opens straight from that.
-        step: phase === "guest-tip" || this.#guests.asking ? null : "guest-tip",
-      });
+    if (phase === "guest-custom") return void (this.guest = { ...this.guest, step: null });
     if (phase === "paid") return void this.#takeNext({ traversed: true });
     if (phase === "refund-acknowledgment")
       return void this.#emit("bill-refund-acknowledgment-close");

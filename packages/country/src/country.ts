@@ -191,7 +191,6 @@ export const GUEST_BILL_LABEL_KEYS = [
   "language",
   "leaveTip",
   "noTip",
-  "tipHeading",
   "tipDone",
   "back",
   "customAmount",

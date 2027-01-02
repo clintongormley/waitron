@@ -2266,18 +2266,18 @@ Si un client paga només per uns plats concrets, la cuina només rep aquells pla
 Per cobrar un compte, obre **Cobra** al Taulell o al compte de la taula. En el servei de taula ordinari,
 envia o treu primer els articles pendents d’enviar. **Per pagar** mostra l’import a dalt de la pantalla Cobra.
 **Cobra**, en un compte de taula sencer i impagat, imprès o no, mostra primer el compte al client. Gira la
-pantalla cap al client. **Omet** o **Fet** del client (**Sense propina** si s’ofereix una propina) continua fins a Cobra.
-Si les propines estan activades i es pot pagar amb targeta, **Deixar propina?** obre **El seu compte**, amb el total i les
-[propines suggerides](modules.md#payment-settings) del local. El client toca un percentatge per tornar a Cobra,
+pantalla cap al client. Per passar a Cobra, el client toca **Fet** o **Sense propina** si se li ofereix deixar propina.
+Si les propines estan activades i es pot pagar amb targeta, **Deixar propina?** mostra les
+[propines suggerides](modules.md#payment-settings) del local damunt de **Sense propina**. El client toca un percentatge per tornar a Cobra,
 que mostra el compte i la propina. Amb **Un altre import**, el client introdueix el total, propina inclosa,
 i toca **Fet**. **Tornar** des d’**Un altre import** conserva
-el total introduït. A **El seu compte**, **Tornar** et torna al compte, on el client pot triar **Sense propina**.
+el total introduït.
 La propina es cobra amb el pagament amb targeta següent. Un pagament en efectiu només cobra el compte, i
 **Un import** treu la propina. Amb **Divideix a parts iguals** o **Plats**, la propina es reparteix entre els comensals.
 En una pantalla ampla, cobra a la columna de la comanda, a la dreta.
 Per sortir de **Cobra**, fes servir el botó o el gest de tornar enrere del navegador fins que tornis a la comanda
 del Taulell o al compte de la taula. Des de la part d’un comensal, Enrere et torna primer a **Divideix a parts iguals** o als
-plats triats a **Plats**, i des d’**El seu compte** d’un comensal, te’n torna al compte. Si has
+plats triats a **Plats**. Si has
 introduït un import o el client ha deixat propina, tria **Continua editant** per quedar-te a Cobra o **Descarta** per sortir.
 Per tancar la càmera de codis QR i quedar-te a **Cobra**, torna enrere un cop al navegador.
 Si hi ha una finestra damunt de **Cobra**, com ara la llengua del tiquet o les dades de facturació, Enrere tanca la finestra i et deixa a **Cobra**.
