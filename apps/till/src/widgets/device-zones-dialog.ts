@@ -251,7 +251,6 @@ export class DeviceZonesDialog extends LitElement {
       new CustomEvent<DeviceZoneSelectionInput>("save-device-zones", {
         detail: {
           profileId: this.selection.profileId,
-          snapshot: this.selection.snapshot,
           selectedZoneIds: [...this.draft.selectedZoneIds],
           startingZoneId: this.draft.startingZoneId!,
         },

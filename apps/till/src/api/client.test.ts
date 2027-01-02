@@ -8057,7 +8057,6 @@ it.each(["GET", "PUT"] as const)(
     const signal = new AbortController().signal;
     const input = {
       profileId: deviceZoneSelection.profileId,
-      snapshot: deviceZoneSelection.snapshot,
       selectedZoneIds: deviceZoneSelection.selectedZoneIds,
       startingZoneId: deviceZoneSelection.startingZoneId,
     };

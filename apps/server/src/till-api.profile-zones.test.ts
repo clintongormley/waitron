@@ -145,7 +145,7 @@ import { setStationsWaitForPass } from "./testing/pass-waiting.js";
  * | POST /api/session/till-use | none: the session's own sign-in | attendance-sign-in.test.ts "refuses an unauthenticated call, an ended session and a mismatched person as PUT /api/session/phone does" |
  * | /api/session/visit and its staff, activity, PIN and phone routes | only the proved device and visit's person; no sale or zone access | till-api.sign-in.test.ts |
  * | /api/session/pin-recovery request, check and complete | paired till; no zone access | till-api.session-pin.test.ts |
- * | GET/PUT /api/device/zones | current admitted session; PUT checks live profile/selection snapshot and subset | device-zones-api.test.ts: "refuses a foreign zone or profile...", "rechecks %s %s..."; allowed: "serves admitted staff..." |
+ * | GET/PUT /api/device/zones | current admitted session; PUT checks live profile and permitted subset | device-zones-api.test.ts: "refuses a foreign zone or profile...", "rechecks %s %s..."; allowed: "serves admitted staff..." |
  * | GET  /api/default-service-zone/offers                   | device's selected counters | "starts Counter in a selected counter...", "opens its saved counter..." |
  * | GET  /api/service-zones/:zoneId/offers                  | path zone              | refuses GET /api/service-zones/:zoneId/offers        |
  * | GET  /api/menu-state?zoneId                             | query zone; or start   | refuses GET /api/menu-state?zoneId                   |

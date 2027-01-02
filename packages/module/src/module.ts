@@ -351,7 +351,6 @@ export interface DeviceZoneSelection {
 
 export interface DeviceZoneSelectionInput {
   profileId: string;
-  snapshot: string;
   selectedZoneIds: readonly string[];
   startingZoneId: string;
 }

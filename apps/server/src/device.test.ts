@@ -330,7 +330,6 @@ describe("a device's saved zones under approved profiles", () => {
           const current = await VENUE_SERVICE.readDeviceZoneSelection(tx, deviceId);
           await VENUE_SERVICE.setDeviceZoneSelection(tx, deviceId, {
             profileId: current.profileId,
-            snapshot: current.snapshot,
             selectedZoneIds: [zoneId],
             startingZoneId: zoneId,
           });

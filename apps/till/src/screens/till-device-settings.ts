@@ -594,7 +594,7 @@ export class DeviceSettings {
     )
       return;
     const inTheWay = this.#hidesOrderZone(input);
-    if (inTheWay !== undefined || this.callbacks.requestsOut()) {
+    if (inTheWay !== undefined) {
       this.#deviceZonesRefusal = {
         message: t(
           inTheWay !== "table"
@@ -632,19 +632,6 @@ export class DeviceSettings {
       this.host.shadowRoot!.querySelector("till-device-zones-dialog")?.acceptSaved(input);
       this.closeZones();
       this.#acceptZoneSelection(selection);
-      const savedWrite = this.#deviceZonesWrite;
-      try {
-        await api.getDeviceZones();
-      } catch {
-        if (
-          this.host.isConnected &&
-          session === this.#operatorSession &&
-          api === this.api &&
-          device === this.callbacks.deviceId() &&
-          savedWrite === this.#deviceZonesWrite
-        )
-          this.callbacks.showZoneNotice(t("device_zones.read_failed"));
-      }
     } catch (error) {
       if (current()) {
         const refusal = error as { code?: string; field?: unknown };

@@ -121,7 +121,7 @@ it("saves a detached subset and its selected starting zone", async () => {
   await userEvent.click(input(el, "shown-zone", "bar")!);
   await userEvent.click(save(el)!);
   expect(saved).toEqual([
-    { profileId: "profile", snapshot: "scope", selectedZoneIds: ["room"], startingZoneId: "room" },
+    { profileId: "profile", selectedZoneIds: ["room"], startingZoneId: "room" },
   ]);
   expect(selection.selectedZoneIds).toEqual(["bar", "room"]);
   expect(selection.startingZoneId).toBe("bar");
@@ -314,7 +314,7 @@ it("a refreshed scope preserves dirty choices and refuses a newly forbidden zone
   await userEvent.click(input(el, "starting-zone", "bar")!);
   await userEvent.click(save(el)!);
   expect(saved).toEqual([
-    { profileId: "profile", snapshot: "narrowed", selectedZoneIds: ["bar"], startingZoneId: "bar" },
+    { profileId: "profile", selectedZoneIds: ["bar"], startingZoneId: "bar" },
   ]);
 });
 
@@ -348,7 +348,6 @@ it("queued native changes cannot replace the selection while its save is busy", 
   expect(saved).toEqual([
     {
       profileId: "profile",
-      snapshot: "scope",
       selectedZoneIds: ["bar", "room"],
       startingZoneId: "room",
     },
@@ -368,7 +367,6 @@ it("a nested close event cannot discard the zone editor's draft", async () => {
   expect(saved).toEqual([
     {
       profileId: "profile",
-      snapshot: "scope",
       selectedZoneIds: ["bar", "room"],
       startingZoneId: "room",
     },
