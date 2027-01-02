@@ -803,11 +803,12 @@ For the two requests a person makes there, a shift offered to a colleague and ti
 `cover()` and `absence()` where each form goes. It holds both drafts and their unsaved changes,
 checks and sends them, and shows each error on its field or above the button. Give it:
 
-- `locale`, called on every draw, `api`, and `search`, the two sentences of the pickers' search.
-- `shifts` and `colleagues`, without the person. Return `undefined` until they are read: a choice no
-  longer in a list you return is cleared, and so is a shift that has started.
+- `locale`, called on every draw, and `api`.
+- `shifts` and `colleagues`, without the person. Return `undefined` until they are read. When your
+  screen next draws, a choice no longer in a list you return is cleared, and so is a shift that has
+  started.
 - `busy` and `act`, your way of running a write. Do not call `refused` once the screen has left the
-  page.
+  page, even if it has come back since.
 - `refusal`, which turns an error into the request field it names, if any, and its sentence.
 
 Heading sizes and the space between sections stay in your screen. `leave` is the page's
@@ -1746,8 +1747,8 @@ in place. For a configured sequence, a tree, dates or lifecycle states, set `pre
 state the reason beside the field; a table filter uses `preserveOrder: true`. Escape in the open list
 is stopped, so inside a `wt-dialog` it closes the list and not the dialog. In a form bound with
 `submitOnEnter`, Enter on the closed trigger opens the list and submits nothing. Unset, `searchPlaceholder`
-and `noResultsLabel` follow the page language: Spanish, Catalan, Valencian and Galician, otherwise
-English.
+and `noResultsLabel` follow the page language: Spanish, Catalan, Valencian, Galician and Basque,
+otherwise English.
 
 `wt-floor-plan-canvas` sends `wt-table-select` for a click on a table or empty grid, and the parent
 decides by setting `selected`. Moves, turns and resizes are in whole grid squares and keep a table

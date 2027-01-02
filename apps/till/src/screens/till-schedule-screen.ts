@@ -121,10 +121,6 @@ export class TillScheduleScreen extends LitElement {
         message: codeMessage(typeof code === "string" ? code : "server.internal", this.visitLocale),
       };
     },
-    search: () => ({
-      placeholder: t("form.combobox_search"),
-      none: t("form.combobox_no_results"),
-    }),
   });
   #connection = 0;
   #generation = 0;

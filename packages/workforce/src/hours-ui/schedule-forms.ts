@@ -11,17 +11,16 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-input.js";
+import { searchListWords } from "@waitron/ui/src/i18n/search.js";
 import { css, html, type LitElement, type ReactiveController, type TemplateResult } from "lit";
-import type { PersonAbsenceRow } from "../schedule-reads.js";
+import { ABSENCE_KINDS, type AbsenceKind } from "../absence-kinds.js";
 import { absenceChecks, coverChecks, shiftLabel } from "./schedule-rows.js";
 import { hoursText } from "./strings.js";
 
 type Errors = Record<string, string>;
-type AbsenceKind = PersonAbsenceRow["kind"];
 type CoverDraft = { fromShiftId: string; toPersonId: string; toShiftId: null };
 type AbsenceDraft = { kind: AbsenceKind; startsOn: string; endsOn: string; note: string | null };
 
-const ABSENCE_KINDS: readonly AbsenceKind[] = ["holiday", "sick_leave", "leave", "unpaid"];
 const NONE: ComboboxOption = { value: "", label: "—" };
 
 export interface ScheduleFormsScreen {
@@ -39,7 +38,6 @@ export interface ScheduleFormsScreen {
   act(write: () => Promise<void>, refused: (error: unknown) => void): void;
   /** The request field a refusal names, if any, and its sentence. */
   refusal(error: unknown): { field?: unknown; message: string };
-  search(): { placeholder: string; none: string };
 }
 
 export const scheduleFormStyles = css`
@@ -330,15 +328,15 @@ export class ScheduleForms implements ReactiveController {
     },
   ): TemplateResult {
     const required = options[0] === NONE;
-    const { placeholder, none } = this.#screen.search();
+    const { search, noResults } = searchListWords(this.#screen.locale());
     return html`<wt-combobox
       name=${name}
       data-test=${name}
       search="auto"
       label=${label}
       placeholder=${required ? NONE.label : ""}
-      searchPlaceholder=${placeholder}
-      noResultsLabel=${none}
+      searchPlaceholder=${search}
+      noResultsLabel=${noResults}
       ?required=${required}
       ?preserve-order=${chronological}
       .error=${error}

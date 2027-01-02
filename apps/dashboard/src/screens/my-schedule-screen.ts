@@ -102,10 +102,6 @@ export class MyScheduleScreen extends LitElement {
     busy: () => this.busy,
     act: (write, refused) => void this.#act(write, refused),
     refusal: (error) => ({ field: fieldOf(error), message: codeMessage(codeOf(error)) }),
-    search: () => ({
-      placeholder: t("categories.combobox_search"),
-      none: t("categories.combobox_no_results"),
-    }),
   });
   #connection = 0;
 

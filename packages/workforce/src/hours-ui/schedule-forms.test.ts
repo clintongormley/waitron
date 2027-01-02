@@ -2,6 +2,7 @@ import { cleanup } from "@waitron/ui/src/test-helpers.js";
 import { expectNoA11yViolations, mountThemed } from "@waitron/ui/src/a11y-helpers.js";
 import {
   EMPTY_REQUIRED,
+  LeaveController,
   baseStyles,
   type WtCombobox,
   type WtFormActions,
@@ -44,7 +45,6 @@ class ScheduleFormsFixture extends LitElement {
     shifts: () => this.shifts,
     colleagues: () => this.staff,
     busy: () => this.busy,
-    search: () => ({ placeholder: "Search", none: "No results" }),
     act: (write, refused) => void write().catch(refused),
     refusal: (error) => error as { field?: string; message: string },
   });
@@ -60,12 +60,26 @@ class ScheduleFormsFixture extends LitElement {
 }
 customElements.define("schedule-forms-fixture", ScheduleFormsFixture);
 
+class ScheduleFormsPage extends LitElement {
+  readonly leave = new LeaveController(this);
+  override render() {
+    return html`<slot></slot>${this.leave.render({
+        heading: "Discard?",
+        message: "Not sent.",
+        keepLabel: "Keep",
+        discardLabel: "Discard",
+      })}`;
+  }
+}
+customElements.define("schedule-forms-page", ScheduleFormsPage);
+
 afterEach(cleanup);
 
 async function mount() {
-  const el = (await mountThemed(
-    "<schedule-forms-fixture></schedule-forms-fixture>",
-  )) as ScheduleFormsFixture;
+  const page = (await mountThemed(
+    "<schedule-forms-page><schedule-forms-fixture></schedule-forms-fixture></schedule-forms-page>",
+  )) as ScheduleFormsPage;
+  const el = page.querySelector<ScheduleFormsFixture>("schedule-forms-fixture")!;
   await el.updateComplete;
   const field = (name: string) =>
     el.shadowRoot!.querySelector<WtCombobox | WtInput>(`[name=${name}]`)!;
@@ -81,7 +95,7 @@ async function mount() {
   };
   const message = (section: string) =>
     el.shadowRoot!.querySelector<WtFormActions>(`.${section} wt-form-actions`)!.error;
-  return { el, field, change, submit, message };
+  return { page, el, field, change, submit, message };
 }
 
 describe("the request forms of My schedule", () => {
@@ -196,6 +210,30 @@ describe("the request forms of My schedule", () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     await el.updateComplete;
     expect(field("cover-shift").value).toBe("s1");
+  });
+
+  it("empties both forms when the person discards their changes at the page's question", async () => {
+    const { page, el, field, change } = await mount();
+    await change("cover-shift", "s1");
+    await change("cover-colleague", "ana");
+    await change("abs-kind", "leave");
+    await change("abs-from", "2054-06-01");
+    await change("abs-to", "2054-06-02");
+    await change("abs-note", "Wedding");
+    const proceed = vi.fn();
+    const left = el.forms.leave!.request({ scopes: "all", reason: "navigation", proceed });
+    await page.updateComplete;
+    const question = page.shadowRoot!.querySelector("wt-unsaved-changes")!;
+    await question.updateComplete;
+    question.shadowRoot!.querySelector<HTMLElement>('[data-choice="discard"]')!.click();
+    expect(await left).toBe("proceeded");
+    expect(proceed).toHaveBeenCalledOnce();
+    await el.updateComplete;
+    expect(
+      ["cover-shift", "cover-colleague", "abs-kind", "abs-from", "abs-to", "abs-note"].map(
+        (name) => field(name).value,
+      ),
+    ).toEqual(["", "", "holiday", "", "", ""]);
   });
 
   it.each(["light", "dark"] as const)("names each form for a screen reader (%s)", async (theme) => {
