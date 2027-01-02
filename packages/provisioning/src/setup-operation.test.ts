@@ -141,21 +141,27 @@ describe("setup operation store", () => {
     const path = join(dir, "flows/setup/operation.json");
     await mkdir(dirname(path), { recursive: true });
     await writeFile(path, raw);
-    const dropped = await createSetupOperationStore(dir).dropLeftoverRestore();
+    const dropped = await createSetupOperationStore(dir).dropUnstartedRestoreOrJoin();
     const left = await readFile(path, "utf8").catch((error: NodeJS.ErrnoException) => error.code);
     return { dropped, left };
   };
 
-  it("drops a leftover restore that never passed its first step", async () => {
-    expect(await leftover(JSON.stringify({ ...validState, kind: "restore" }))).toEqual({
-      dropped: true,
-      left: "ENOENT",
-    });
-  });
+  it.each(["restore", "adopt"])(
+    "drops a leftover %s that never passed its first step",
+    async (kind) => {
+      expect(await leftover(JSON.stringify({ ...validState, kind }))).toEqual({
+        dropped: true,
+        left: "ENOENT",
+      });
+    },
+  );
 
   it.each([
     ["a venue being created", JSON.stringify(validState)],
-    ["a join", JSON.stringify({ ...validState, kind: "adopt" })],
+    [
+      "a join past its first step",
+      JSON.stringify({ ...validState, kind: "adopt", phase: "venue_committed" }),
+    ],
     ["an import", JSON.stringify({ ...validState, kind: "import" })],
     [
       "a restore past its first step",
@@ -163,12 +169,12 @@ describe("setup operation store", () => {
     ],
     ["a finished restore", JSON.stringify({ ...validState, kind: "restore", phase: "complete" })],
     ["an unreadable record", "not-json"],
-  ])("keeps %s when dropping a leftover restore", async (_label, raw) => {
+  ])("keeps %s when clearing an interrupted restore or join", async (_label, raw) => {
     expect(await leftover(raw)).toEqual({ dropped: false, left: raw });
   });
 
   it("has nothing to drop when no operation was saved", async () => {
     const store = createSetupOperationStore(await stateDir());
-    await expect(store.dropLeftoverRestore()).resolves.toBe(false);
+    await expect(store.dropUnstartedRestoreOrJoin()).resolves.toBe(false);
   });
 });

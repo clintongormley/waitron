@@ -1003,24 +1003,29 @@ describe("a start after a reset of a box that joined was cut short in tls/", () 
       expect(existsSync(join(box.stateDir, "reset-request.json"))).toBe(false);
     });
 
+    it.each([false, true])(
+      "clears a partial first copy when resetting a removed spare (resuming=%s)",
+      async (deleting) => {
+        const box = await removedSpare({ stagedCopy: true, deleting });
+        const { served, reset } = await start(box);
+        expect(served).toEqual([]);
+        expect(reset).toHaveBeenCalledOnce();
+        expect(existsSync(join(box.stateDir, "pair-copy"))).toBe(false);
+        expect(existsSync(box.oldSegment)).toBe(false);
+      },
+    );
+
     it.each([
       ["the chart does not record removal", { removed: false }],
       ["a venue exists", { venue: true }],
       ["a taxpayer exists without venue settings", { taxpayerOnly: true }],
-      ["a copy is staged", { stagedCopy: true }],
       ["a venue appears before deletion resumes", { venue: true, deleting: true }],
-      ["a copy is staged before deletion resumes", { stagedCopy: true, deleting: true }],
     ])("leaves the join files in place when %s", async (_label, options) => {
       const box = await removedSpare(options);
       const before = await snapshot(box.stateDir);
       await start(box);
       expect(await snapshot(box.stateDir)).toEqual(before);
       expect(existsSync(join(box.stateDir, "reset-request.json"))).toBe(false);
-      if ("stagedCopy" in options) {
-        expect(await readFile(join(box.stateDir, "pair-copy", "venue.db"), "utf8")).toBe(
-          "Staged copy",
-        );
-      }
       expect(await readFile(box.oldSegment, "utf8")).toBe("Previous join segment");
     });
 

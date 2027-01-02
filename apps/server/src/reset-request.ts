@@ -68,13 +68,6 @@ async function writeResetMarker(stateDir: string, request: object): Promise<void
   }
 }
 
-function noStagedCopy(stateDir: string): Promise<boolean> {
-  return lstat(join(stateDir, PAIR_COPY_DIR)).then(
-    () => false,
-    (err: NodeJS.ErrnoException) => err.code === "ENOENT",
-  );
-}
-
 export async function canResetRemovedSpare(
   stateDir: string,
   db: Database,
@@ -89,7 +82,6 @@ export async function canResetRemovedSpare(
     pin !== null &&
     pin.primaryNodeId === pending.originNodeId &&
     signedJoinRemoval(await readNodeMembership(db), pin, nodeId) &&
-    (await noStagedCopy(stateDir)) &&
     (await readTaxpayerIdentities(db)).length === 0 &&
     !(await hasOperationalVenue(db))
   );
@@ -112,7 +104,7 @@ export async function runRemovedSpareReset(deps: StagedResetDeps): Promise<boole
     try {
       await assertVenueFirstSetupAllowed(deps.venueDir, deps.stateDir);
       if (deleting) {
-        allowed = (await noStagedCopy(deps.stateDir)) && !(await holdsVenue(deps.venueDir));
+        allowed = !(await holdsVenue(deps.venueDir));
       } else if ([VENUE_FILE, NODE_FILE].every((file) => existsSync(join(deps.venueDir, file)))) {
         const store = await openVenueDatabase(deps.venueDir);
         try {
@@ -141,6 +133,7 @@ export async function runRemovedSpareReset(deps: StagedResetDeps): Promise<boole
     if (!deleting) await writeResetMarker(deps.stateDir, { ...request, phase: "deleting" });
     await wipeVenueDatabases(deps.venueDir, deps.stateDir);
     await clearJoinedSetup(deps.stateDir);
+    await rm(join(deps.stateDir, PAIR_COPY_DIR), { recursive: true, force: true });
     // The next join reopens this store at the same path (Lane D watcher, 1 Dec 12:16).
     await rm(join(deps.stateDir, PAIR_STORE_DIR), { recursive: true, force: true });
     await rm(join(deps.stateDir, TRADING_ENV_FILE), { force: true });

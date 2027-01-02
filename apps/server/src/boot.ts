@@ -808,15 +808,15 @@ async function bootServer(
         log,
       });
     }
-    // Hold the venue folder first so we cannot erase another process's restore in progress.
+    // Hold the venue folder first so we cannot erase another process's setup in progress.
     await emptyScratch(config.stateDir, log);
     if (config.node === undefined)
       try {
-        if (await createSetupOperationStore(config.stateDir).dropLeftoverRestore())
-          log("info", "setup.leftover_restore_dropped");
+        if (await createSetupOperationStore(config.stateDir).dropUnstartedRestoreOrJoin())
+          log("info", "setup.leftover_operation_dropped");
       } catch (error) {
         const failure = { errorCode: codeOf(error), errno: errnoOf(error) ?? null };
-        log("warn", "setup.leftover_restore_cleanup_failed", failure);
+        log("warn", "setup.leftover_operation_cleanup_failed", failure);
       }
     // In every mode: a mirror skips the start's peer check but still asks the main box later.
     letGoOfCheckedAddresses = await rememberCheckedAddressesIn(config.stateDir, (error) =>

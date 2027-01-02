@@ -2513,7 +2513,7 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
           venue.directory,
           {},
           async ({ stateDir }) => {
-            expect(await waitForEvent(lines, "setup.leftover_restore_dropped")).toMatchObject({
+            expect(await waitForEvent(lines, "setup.leftover_operation_dropped")).toMatchObject({
               level: "info",
             });
             await expect(
@@ -2550,12 +2550,14 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
           {},
         );
         try {
-          expect(await waitForEvent(lines, "setup.leftover_restore_cleanup_failed")).toMatchObject({
+          expect(
+            await waitForEvent(lines, "setup.leftover_operation_cleanup_failed"),
+          ).toMatchObject({
             level: "warn",
             errorCode: "unknown",
             errno: "EACCES",
           });
-          expect(lines.join("\n")).not.toContain("setup.leftover_restore_dropped");
+          expect(lines.join("\n")).not.toContain("setup.leftover_operation_dropped");
           expect(await readFile(note, "utf8")).toBe(FIRST_STEP_RESTORE);
         } finally {
           await server.close();
