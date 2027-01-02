@@ -114,6 +114,14 @@ const view = (zones: TableCodesZone[], address: TableCodesAddress = "ready"): Ta
   zones,
 });
 
+it.each([390, 1280])("puts Print and Replace at opposite edges at %i px", async (width) => {
+  const { root } = await openPage(view([on]), { width });
+  const row = root.querySelector(".to-print")!;
+  const [print, replace] = row.querySelectorAll("wt-button");
+  expect(print!.getBoundingClientRect().left).toBe(row.getBoundingClientRect().left);
+  expect(replace!.getBoundingClientRect().right).toBe(row.getBoundingClientRect().right);
+});
+
 it.each<[string, TableCodesView, string | null, string | null]>([
   ["nothing is on", view([off]), null, null],
   ["nothing is on or connected", view([off], "disconnected"), "Connect to Cloud", null],
@@ -125,7 +133,7 @@ it.each<[string, TableCodesView, string | null, string | null]>([
 ])("offers only the paper buttons that work when %s", async (_, shown, title, foot) => {
   const { root, text } = await openPage(shown);
   expect(text(".to-print wt-button") ?? null).toBe(title);
-  expect(text(".foot wt-button") ?? null).toBe(foot);
+  expect(text(".to-print wt-button + wt-button") ?? null).toBe(foot);
   expect(root.querySelector(".to-print wt-button")?.getAttribute("variant") ?? null).toBe(
     title && "secondary",
   );
