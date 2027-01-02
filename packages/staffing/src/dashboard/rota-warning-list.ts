@@ -93,7 +93,9 @@ export function warningList(
     const shift = id && targets.get(id);
     const content = keepTimesTogether(text);
     if (!actions || !shift) return content;
-    const monday = weekStartOf(shift.businessDay);
+    const monday = week.shifts.some((s) => s.shiftId === shift.shiftId)
+      ? week.week
+      : weekStartOf(shift.businessDay);
     const area = show.kind === "area" ? show.key : EVERYONE;
     return itemEditLink({
       test: "warning-shift",

@@ -252,3 +252,22 @@ it("marks and names the first day over the weekly limit after unpaid breaks", ()
   expect(brokenDays).toEqual(new Set(["2026-12-02"]));
   expect(host.querySelector("li")!.textContent).toContain("Wed 2 Dec");
 });
+
+it("opens a displayed shift in its card’s week even when its business day is Sunday before", () => {
+  const week = rotaWeek();
+  week.shifts[0]!.businessDay = "2026-11-29";
+  week.absences.push(booked("ana", "2026-11-29"));
+  const host = document.createElement("div");
+  const opened: string[] = [];
+  const warnings = warningList(week, [], undefined, {
+    around: [],
+    by: "role",
+    shift: (_, monday) => opened.push(monday),
+    hours: () => {},
+  });
+  render(warnings.list, host);
+  const link = host.querySelector("a")!;
+  link.click();
+  expect(opened).toEqual([week.week]);
+  expect(link.pathname).toContain(`/week/${week.week}/`);
+});
