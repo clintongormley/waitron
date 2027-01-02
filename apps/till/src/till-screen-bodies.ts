@@ -122,6 +122,8 @@ export class TillScreenBodies {
   #tabBody(tab: BuiltInScreen): TemplateResult | typeof nothing {
     const transfers = this.options.transfers().jobs;
     if (tab === "counter") {
+      const snapshot = this.options.transferSnapshot();
+      const sentTransfers = snapshot?.canSend ? snapshot.sent : undefined;
       const bill = this.options.placement.menuOffers.currentCounterSetMenuBill;
       const copies = this.options.placement.menuOffers.counterOffers.ordering(bill);
       const counterPaid = this.options.counterPaid().view();
@@ -175,8 +177,8 @@ export class TillScreenBodies {
         .incomingTransfers=${transfers ?? []}
         .paymentUnconfirmed=${this.options.paymentUnconfirmed(this.options.placement.store.id)}
         .canDefer=${this.options.bill.capabilities.includes("close-deferred")}
-        .sentTransfers=${this.options.transferSnapshot()?.sent}
-        .transferLabel=${transferMenuLabel(this.options.transfers().currentTabId, this.options.transferSnapshot()?.sent, transfers)}
+        .sentTransfers=${sentTransfers}
+        .transferLabel=${transferMenuLabel(this.options.transfers().currentTabId, sentTransfers, transfers)}
         .live=${this.options.box().live}
         .refreshFloorOrders=${this.options.counterListRefresh().refreshOrders}
         .tables=${this.options.tables()}

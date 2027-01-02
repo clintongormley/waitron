@@ -133,7 +133,7 @@ export const basqueDevices = {
   "device_profiles.department_disabled_mark": "Ezabatuta",
   "device_profiles.department_help_label": "Sailari buruzko laguntza",
   "device_profiles.every_department": "Sail guztiak",
-  "device_profiles.department_hint": "Profil hau duen gailu batek non har ditzakeen eskaerak",
+  "device_profiles.department_hint": "Non har ditzakeen eskaerak profil hau duen gailu batek",
   "device_profiles.department_unavailable": "Saila ez dago erabilgarri",
   "device_profiles.device_count": "{count} gailu",
   "device_profiles.duplicate": "Bikoiztu",

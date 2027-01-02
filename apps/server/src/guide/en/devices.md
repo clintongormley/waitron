@@ -31,6 +31,8 @@ whether staff sign in, and which printers, cash drawer and card reader you can c
 A till can use a ticked profile under **Profiles staff can switch to** when the person
 signed in may use that profile.
 
+For a till, phone or tablet, **Where it serves** sets one department or **Every department**.
+
 If a till stands at a prep station, see
 [Prep station](kitchen-service.md#device-station).
 

@@ -93,7 +93,7 @@ export class DepartmentTransfersApi extends OrdersApi {
   }
   listDepartmentSentTransfers(
     options: ReadOptions = {},
-  ): Promise<{ requests: DepartmentTransfer[] }> {
+  ): Promise<{ canSend: boolean; requests: DepartmentTransfer[] }> {
     return this.#request("/api/department-transfers/sent", "GET", undefined, options.signal);
   }
   listSentDepartmentTransfers(

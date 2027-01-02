@@ -5652,6 +5652,7 @@ describe("department transfers across operator lifetimes", () => {
         requests: incoming,
       })),
       listDepartmentSentTransfers: vi.fn(async () => ({
+        canSend: true,
         requests: [{ ...request, id: "sent-1", status: "declined", reason: "Closing" }],
       })),
       readLiveEvents: vi.fn(
@@ -5912,7 +5913,7 @@ describe("department transfers across operator lifetimes", () => {
     const desk = transfers();
     const accept = vi.fn();
     const { el } = await mountApp({ ...desk.calls, acceptDepartmentTransfer: accept });
-    desk.calls.listDepartmentSentTransfers.mockResolvedValueOnce({ requests: [] });
+    desk.calls.listDepartmentSentTransfers.mockResolvedValueOnce({ canSend: true, requests: [] });
     await signIn(el);
     expect(transferToast(el)?.message ?? "").not.toContain("Closing");
     desk.refresh();
@@ -5955,7 +5956,7 @@ describe("department transfers across operator lifetimes", () => {
   it("keeps declined sender status and reason in history after dismissing its notification", async () => {
     const desk = transfers();
     const { el } = await mountApp(desk.calls);
-    desk.calls.listDepartmentSentTransfers.mockResolvedValueOnce({ requests: [] });
+    desk.calls.listDepartmentSentTransfers.mockResolvedValueOnce({ canSend: true, requests: [] });
     await signIn(el);
     expect(transferToast(el)?.message ?? "").not.toContain("Closing");
     desk.refresh();
@@ -6143,7 +6144,10 @@ describe("department transfers across operator lifetimes", () => {
         listDepartmentTransferDestinations: async () => ({
           destinations: [{ id: "restaurant", name: "Restaurant" }],
         }),
-        listDepartmentSentTransfers: async () => ({ requests: pending ? [row] : [] }),
+        listDepartmentSentTransfers: async () => ({
+          canSend: true,
+          requests: pending ? [row] : [],
+        }),
         retrieveWorkingOrder: namedCounterTab("Lunch"),
       });
       await signIn(el, allowed ? ["payment.take"] : []);
@@ -6213,7 +6217,7 @@ describe("department transfers across operator lifetimes", () => {
       movableDishes: [],
     };
     const waiting = vi.fn().mockResolvedValue([paid]);
-    const sent = vi.fn().mockResolvedValue({ requests: [] });
+    const sent = vi.fn().mockResolvedValue({ canSend: true, requests: [] });
     const row = {
       ...request,
       id: "sent-1",
@@ -6224,7 +6228,7 @@ describe("department transfers across operator lifetimes", () => {
     let reply!: () => void;
     const saved = new Promise<void>((resolve) => (reply = resolve));
     const send = vi.fn(async () => {
-      sent.mockResolvedValue({ requests: [row] });
+      sent.mockResolvedValue({ canSend: true, requests: [row] });
       desk.refresh();
       await saved;
       return row;
@@ -6249,6 +6253,12 @@ describe("department transfers across operator lifetimes", () => {
     emit(c, "open-paid-order", { id: paid.id });
     await flush(el);
     const action = () => c.shadowRoot!.querySelector<HTMLElement>('[data-action="transfers"]');
+    await vi.waitFor(() => expect(action()).not.toBeNull());
+    sent.mockResolvedValue({ canSend: false, requests: [] });
+    desk.refresh();
+    await vi.waitFor(() => expect(action()).toBeNull());
+    sent.mockResolvedValue({ canSend: true, requests: [] });
+    desk.refresh();
     await vi.waitFor(() => expect(action()).not.toBeNull());
     const menu = action()!.closest("wt-row-actions")!;
     await userEvent.click(menu.shadowRoot!.querySelector("button")!);
@@ -6280,6 +6290,7 @@ describe("department transfers across operator lifetimes", () => {
     expect(transferPanel(el)).toHaveProperty("open", false);
     waiting.mockResolvedValue([]);
     sent.mockResolvedValue({
+      canSend: true,
       requests: [
         {
           ...row,
@@ -6298,12 +6309,35 @@ describe("department transfers across operator lifetimes", () => {
     );
   });
 
+  it("does not offer a transfer on Every department", async () => {
+    await pageAt(1280, 800);
+    onTestFinished(resetPage);
+    const desk = transfers();
+    const read = vi.fn().mockResolvedValue({ canSend: false, requests: [] });
+    const { el } = await mountApp({
+      ...desk.calls,
+      getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture(undefined, [], null)),
+      listIncomingDepartmentTransfers: vi
+        .fn()
+        .mockResolvedValue({ receiving: false, count: 0, requests: [] }),
+      listDepartmentSentTransfers: read,
+      listSentDepartmentTransfers: vi.fn().mockResolvedValue({ requests: [] }),
+    });
+    await signIn(el);
+    const c = counter(el)!;
+    c.store.loadFrom("selected-tab", [{ product: c.products[0]!, quantity: "1" }], "Lunch", 1);
+    el.requestUpdate();
+    await flush(el);
+    expect(read).toHaveBeenCalled();
+    expect(transferAction(c)).toBeNull();
+  });
+
   it("requests the selected source tab from the actual shell and reloads its durable sender status", async () => {
     await pageAt(1280, 800);
     onTestFinished(resetPage);
     const desk = transfers();
     const row = { ...request, tabId: "selected-tab" };
-    const read = vi.fn().mockResolvedValue({ requests: [] });
+    const read = vi.fn().mockResolvedValue({ canSend: true, requests: [] });
     const send = vi.fn(async () => {
       read.mockRejectedValue(new TypeError("Offline"));
       return row;
@@ -6353,7 +6387,7 @@ describe("department transfers across operator lifetimes", () => {
     expect(transferRoot(el)?.querySelector("h2")?.textContent).toContain("Restaurant");
     expect(transferRoot(el)?.querySelector("small")?.textContent).toContain(t("counter.floor_new"));
     transferRoot(el)!.querySelector<HTMLElement>("wt-button.heading-back")!.click();
-    read.mockResolvedValue({ requests: [row] });
+    read.mockResolvedValue({ canSend: true, requests: [row] });
     desk.refresh();
     await flush(el);
     await openTransfers(el);
@@ -6977,6 +7011,7 @@ describe("department transfers across operator lifetimes", () => {
     const { el } = await mountApp({
       ...desk.calls,
       listDepartmentSentTransfers: vi.fn(async () => ({
+        canSend: true,
         requests: [
           { ...request, status: accepted ? "accepted" : "pending", revision: accepted ? 1 : 0 },
         ],
@@ -7017,6 +7052,7 @@ describe("department transfers across operator lifetimes", () => {
     const { el } = await mountApp({
       ...desk.calls,
       listDepartmentSentTransfers: vi.fn(async () => ({
+        canSend: true,
         requests: accepted
           ? [{ ...request, tabId: "counter-tab", status: "accepted", revision: 1 }]
           : [],
@@ -7090,6 +7126,7 @@ describe("department transfers across operator lifetimes", () => {
     const { el } = await mountApp({
       ...desk.calls,
       listDepartmentSentTransfers: vi.fn(async () => ({
+        canSend: true,
         requests: historical
           ? [
               {
@@ -7338,6 +7375,7 @@ describe("department transfers across operator lifetimes", () => {
     const { el } = await mountApp({
       ...desk.calls,
       listDepartmentSentTransfers: vi.fn(async () => ({
+        canSend: true,
         requests: [
           {
             ...request,
@@ -7466,6 +7504,7 @@ describe("department transfers across operator lifetimes", () => {
     const { el } = await mountApp({
       ...desk.calls,
       listDepartmentSentTransfers: vi.fn(async () => ({
+        canSend: true,
         requests: [
           { ...request, status: accepted ? "accepted" : "pending", revision: accepted ? 1 : 0 },
         ],
@@ -7511,6 +7550,7 @@ describe("department transfers across operator lifetimes", () => {
     const { el } = await mountApp({
       ...desk.calls,
       listDepartmentSentTransfers: vi.fn(async () => ({
+        canSend: true,
         requests: [
           { ...request, status: accepted ? "accepted" : "pending", revision: accepted ? 1 : 0 },
         ],

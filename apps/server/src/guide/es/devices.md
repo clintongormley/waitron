@@ -33,6 +33,8 @@ ofrece, si el personal inicia sesión y qué impresoras, cajón portamonedas y l
 puedes elegir al editarlo. Quien haya iniciado sesión en una caja puede cambiarla a un perfil
 marcado en **Perfiles a los que el personal puede cambiar**, si tiene permiso para usarlo.
 
+En una caja, un teléfono o una tableta, **Dónde atiende** indica un departamento o **Todos los departamentos**.
+
 Si una caja está en una estación de preparación, consulta
 [Estación de preparación](kitchen-service.md#device-station).
 

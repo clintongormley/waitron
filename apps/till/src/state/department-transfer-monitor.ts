@@ -18,6 +18,7 @@ export function canRequestTransfer(
 }
 
 export interface TransferSnapshot {
+  canSend?: boolean;
   incoming: DepartmentTransfer[];
   receivedHistory?: DepartmentTransfer[];
   receivingAllowed: boolean | undefined;
@@ -136,7 +137,7 @@ export class DepartmentTransferMonitor {
     this.#sourceError = undefined;
     this.#sourceFlight = undefined;
     this.#sourceDirty = false;
-    this.#update({ sent: [], selected: [] });
+    this.#update({ canSend: false, sent: [], selected: [] });
     this.#readSource();
   }
 
@@ -309,7 +310,11 @@ export class DepartmentTransferMonitor {
         wholeDepartment && tabId !== undefined
           ? await this.options.api.listSentDepartmentTransfers(tabId, { signal })
           : undefined;
-      return { sent: sent.requests, selected: selected?.requests ?? [] };
+      return {
+        canSend: "canSend" in sent && sent.canSend === true,
+        sent: sent.requests,
+        selected: selected?.requests ?? [],
+      };
     })
       .then((answer) => {
         if (this.#active === active && this.#sourceFlight === flight) {
@@ -330,7 +335,7 @@ export class DepartmentTransferMonitor {
         if (sessionLost(error)) this.#loseAccess(codeOf(error)!);
         else if (codeOf(error) === "department_transfer.not_allowed") {
           this.#sourceError = undefined;
-          this.#update({ sent: [], selected: [] });
+          this.#update({ canSend: false, sent: [], selected: [] });
         } else {
           this.#sourceError = error;
           this.#update({});

@@ -7208,6 +7208,7 @@ describe("a handheld's zones", () => {
           return { receiving: false, count: 0, requests: [] };
         });
         const sent = vi.fn(async () => ({
+          canSend: true,
           requests:
             state === "outgoing"
               ? [request]
@@ -7216,7 +7217,7 @@ describe("a handheld's zones", () => {
                 : [],
         }));
         const stream = liveReadFixture();
-        if (state === "answered") sent.mockResolvedValueOnce({ requests: [] });
+        if (state === "answered") sent.mockResolvedValueOnce({ canSend: true, requests: [] });
         const room = state === "saved bill" ? "bar" : "garden";
         const { el } = await mountHandheld(
           selection([room], room),

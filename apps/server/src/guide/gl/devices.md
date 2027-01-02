@@ -33,6 +33,8 @@ que pantallas ofrece, se o persoal inicia sesión e que impresoras, caixón e le
 de tarxetas podes escoller en **Edita**. No punto de venda podes cambiar a un dos perfís
 marcados en **Perfís que pode escoller o persoal** se tes permiso para usalo coa túa sesión.
 
+Nun punto de venda, móbil ou tableta, **Onde atende** indica un departamento ou **Todos os departamentos**.
+
 Se o punto de venda está nunha estación de preparación, consulta
 [Estación de preparación](kitchen-service.md#device-station).
 

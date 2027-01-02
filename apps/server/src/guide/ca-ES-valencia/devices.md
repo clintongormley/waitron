@@ -31,6 +31,8 @@ pantalles oferix, si el personal hi inicia sessió i quines impressores, calaix 
 de targetes pots triar a **Edita**. A la caixa pots canviar a un perfil marcat a **Perfils que el personal pot triar**
 si la persona que hi ha iniciat sessió té permís per usar-lo.
 
+En una caixa, un telèfon o una tauleta, **On dona servici** indica un departament o **Tots els departaments**.
+
 Si la caixa és en una estació de preparació, consulta
 [Estació de preparació](kitchen-service.md#device-station).
 

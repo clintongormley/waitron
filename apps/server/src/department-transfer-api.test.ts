@@ -1623,7 +1623,7 @@ async function departmentlessTill() {
 describe("departmentless transfer monitoring", () => {
   it.each([
     ["incoming", { receiving: false, count: 0, requests: [] }],
-    ["sent", { requests: [] }],
+    ["sent", { canSend: false, requests: [] }],
     ["selected tab", { requests: [] }],
   ] as const)(
     "answers repeated %s polls quietly without exposing another department's requests",
@@ -2248,7 +2248,7 @@ describe("department-wide sent transfer discovery", () => {
     }
     expect(await get(f.desk.cookie, "/api/department-transfers/sent")).toEqual({
       status: 200,
-      body: { requests: [] },
+      body: { canSend: true, requests: [] },
     });
   });
   it("requires an active admitted operator and the profile's ordering action for discovery", async () => {

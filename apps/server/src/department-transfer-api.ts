@@ -190,13 +190,13 @@ export function mountDepartmentTransferApi(
   app.get("/api/department-transfers/sent", (c) =>
     run(c, log, async () => {
       const session = await requireSession(deps, c, { action: "take-orders" });
-      const requests = await withTransaction(deps.db, async (tx) => {
+      const result = await withTransaction(deps.db, async (tx) => {
         const sender = await monitoringActor(tx, session);
-        if (sender === null) return [];
+        if (sender === null) return { canSend: false, requests: [] };
         const rows = await VENUE_SERVICE.listDepartmentSentTransfers(tx, sender);
-        return withCounts(tx, rows, sender);
+        return { canSend: true, requests: await withCounts(tx, rows, sender) };
       });
-      return c.json({ requests });
+      return c.json(result);
     }),
   );
   app.get("/api/department-transfers/:id", (c) =>
