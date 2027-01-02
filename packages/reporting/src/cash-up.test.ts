@@ -30,7 +30,6 @@ import {
   settleOrder,
 } from "../test/fixtures.js";
 import type { SeededVenue } from "../test/fixtures.js";
-import { seedTenderRefund } from "../test/tender-refund-fixtures.js";
 import { computeCashUp } from "./cash-up.js";
 import type { CashUp, DailyCloseInput, TenderMethod } from "./types.js";
 
@@ -719,7 +718,7 @@ describe("computeCashUp — bill payments and their refunds", () => {
     expect((await run(nextDay)).tenderTotal).toBe("0.00");
   });
 
-  it("counts a booking's payment in its receipt's department, and a tip kept from it, then refunded, in no department as its guests' bill", async () => {
+  it("counts a booking's payment in its receipt's department, and a tip kept from it in no department as its guests' bill", async () => {
     const [bar] = await suite.db
       .insert(departments)
       .values({ name: "Bar", tradingName: "Bar" })
@@ -756,26 +755,9 @@ describe("computeCashUp — bill payments and their refunds", () => {
       .update(billPayments)
       .set({ workingOrderId: bill })
       .where(eq(billPayments.id, billPaymentId));
-    const [tender] = await suite.db
-      .select({ tenderId: tenders.id })
-      .from(tenders)
-      .where(eq(tenders.billPaymentId, billPaymentId));
-    await seedTenderRefund(
-      suite.db,
-      { venue, saleId: advanceSaleId, tenderId: tender!.tenderId, method: "cash" },
-      {
-        applied: "0.00",
-        tip: "2.00",
-        keptTip: "2.00",
-        state: "completed",
-        createdAt: day2Noon,
-        at: day2Noon,
-      },
-    );
-
     expect(await takings("2026-08-04")).toEqual(firstDay);
     expect(await takings("2026-08-05")).toEqual([
-      [null, [{ method: "cash", amount: "-2.00", tip: "1.00" }]],
+      [null, [{ method: "cash", amount: "0.00", tip: "3.00" }]],
     ]);
   });
 

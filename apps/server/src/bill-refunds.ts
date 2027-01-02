@@ -67,7 +67,12 @@ import { carryNewTenderRefund } from "./tender-refund-completion.js";
 import { captureFor, refuseUnlessProviderRefunds } from "./tender-refunds.js";
 import { overrideToCheck, withCheck } from "./pin-check-ahead.js";
 import { withRefundPinCheck } from "./tender-refund-authorization.js";
-import { admitsOwnRepeat, refundNeedsOf, type RefundPermission } from "./refund-permission.js";
+import {
+  admitsOwnRepeat,
+  paidAs,
+  refundNeedsOf,
+  type RefundPermission,
+} from "./refund-permission.js";
 import { receivedOnEarlierDay } from "./trading-day.js";
 import { completeRefundReservation, refuseUntilRefundable } from "./tender-refund-completion.js";
 import { billCardRefundRemaining } from "./tender-refund-balance.js";
@@ -325,9 +330,8 @@ async function readRefundSubject(
     payment === undefined
       ? undefined
       : refundNeedsOf(
-          // A booking may have paid by any means, so its cash back needs what a card's does; so
-          // does money given back outside Waitron.
-          payment.method === "cash" && payment.bookingId === null && !req.outside ? "cash" : "card",
+          // So does money given back outside Waitron.
+          req.outside ? "card" : paidAs(payment),
           provided?.provider === MANUAL_PROVIDER,
           payment.receivedAt !== null && (await receivedOnEarlierDay(tx, payment.receivedAt, at)),
           decimalToCents(decimal(req.tipAmount)) > 0 || isTipUsed(payment),

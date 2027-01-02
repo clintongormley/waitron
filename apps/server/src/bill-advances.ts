@@ -268,8 +268,9 @@ export async function issueAdvance(
  */
 export const paidNoAdvance = sql`not exists (select 1 from ${billAdvances} where ${billAdvances.billPaymentId} = ${billPayments}.id)`;
 
-/** Links a booking's payment, `advanceSaleId`, or an advance the old box issued, to the bill payment
- * that takes it off its bill, as of `at` by the box's trusted clock. No receipt heading is known here. */
+/** Links the receipt `advanceSaleId`, of a booking's payment or of an advance the old box issued, to
+ * its payment and the bill it pays, as of `at` by the box's trusted clock. No receipt heading is
+ * known here. */
 export async function linkBookingAdvance(
   tx: Transaction,
   payment: { workingOrderId: string; billPaymentId: string },
@@ -291,7 +292,6 @@ export interface AdvanceTicket {
 
 /** What the bill payment that paid an advance holds on its bill. */
 export interface AdvancePaymentMoney {
-  bookingRecord?: { at: string; operatorId: string | null };
   /** The advance's own sale. */
   saleId: string;
   /** Once the advance's receipt was made a full invoice: that invoice's sale, which `ticket`
@@ -349,7 +349,6 @@ export async function readBillAdvances(
       waitingTip: sql<number>`(select coalesce(sum(k.amount), 0) from bill_kept_tips k
         join invoice_corrections c on c.id = k.invoice_correction_id
         where k.bill_payment_id = ${billPayments}.id and c.state = 'open')`.mapWith(Number),
-      bookingId: billPayments.bookingId,
       saleId: sales.id,
       code: invoiceSeries.code,
       number: sales.invoiceNumber,
@@ -463,9 +462,6 @@ export async function readBillAdvances(
     const lateRefund = Math.max(0, (givenBack?.late ?? 0) - unreturned);
     payments.set(advance.billPaymentId, {
       saleId: advance.saleId,
-      ...(advance.bookingId !== null && {
-        bookingRecord: { at: advance.issuedAt, operatorId: advance.operatorId },
-      }),
       ...(advance.waitingTip > 0 && { waitingTip: centsToDecimal(advance.waitingTip) }),
       ...(advance.fullInvoice === null ? {} : { fullInvoiceSaleId: advance.fullInvoice.saleId }),
       ticket: {

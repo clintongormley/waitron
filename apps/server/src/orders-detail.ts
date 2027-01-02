@@ -749,9 +749,7 @@ async function readTenders(tx: Transaction, saleId: string): Promise<OrderTender
   const places = rows.some((tender) => tender.method === "other")
     ? await advancePlacesOf(tx, [saleId], Date.now())
     : undefined;
-  const place = places?.get(saleId)?.place;
-  const bookingMethod =
-    place === undefined ? "other" : place === "outside_waitron" ? place : "cash";
+  const bookingMethod = places?.has(saleId) ? "outside_waitron" : "other";
   return rows.map((tender) => {
     const own = refunds
       .filter((refund) => refund.tenderId === tender.id && !arrivedLate(refunds, refund))

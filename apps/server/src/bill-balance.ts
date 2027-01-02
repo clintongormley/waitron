@@ -67,7 +67,7 @@ import {
 } from "./closed-bill-money.js";
 import { advanceExcessesOnce, closedMoneyCountedOnce } from "./closed-money-counted-once.js";
 import { cardSaleMoment, type CardTiming } from "./sale-day.js";
-import { refundNeedsOf, type RefundNeeds } from "./refund-permission.js";
+import { paidAs, refundNeedsOf, type RefundNeeds } from "./refund-permission.js";
 import { billStaffNames, readKeeps } from "./kept-tip-shares.js";
 import { reopenedMoneyAt } from "./reopened-bill-money.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
@@ -488,9 +488,8 @@ function toView(
     : refundableOf(payment, own, advance);
   const manual = card?.provider === MANUAL_PROVIDER ? card : undefined;
   const cardLast4 = manual === undefined && payment.state === "received" ? card?.cardLast4 : null;
-  const recorder = advance?.bookingRecord ? advance.bookingRecord.operatorId : payment.requestedBy;
   return {
-    ...(recorder !== null && { by: choices.names.get(recorder)! }),
+    ...(payment.requestedBy !== null && { by: choices.names.get(payment.requestedBy)! }),
     ...(choices.uncounted && { uncountedCash: true as const }),
     ...(payment.bookingId !== null && { booking: true as const }),
     ...(isTipUsed(payment) && { fromTip: true as const }),
@@ -538,17 +537,12 @@ function toView(
         : cashChange(payment.tendered, receivedBeforeTip(payment), payment.tip),
     state: payment.state,
     createdAt: payment.createdAt,
-    receivedAt:
-      advance?.bookingRecord?.at ??
-      (payment.receivedAt && ((card && cardSaleMoment(card)) ?? payment.receivedAt)),
-    ...(payment.bookingId !== null &&
-      receivedOnEarlierDay !== undefined && { refundNeeds: { inCash: "sale.refund" as const } }),
-    ...((payment.method === "card" || (payment.method === "cash" && payment.bookingId === null)) &&
-    receivedOnEarlierDay !== undefined
+    receivedAt: payment.receivedAt && ((card && cardSaleMoment(card)) ?? payment.receivedAt),
+    ...(receivedOnEarlierDay !== undefined
       ? {
           refundNeeds: {
             ...refundNeedsOf(
-              payment.method,
+              paidAs(payment),
               manual !== undefined,
               receivedOnEarlierDay,
               isTipUsed(payment),
@@ -717,12 +711,7 @@ export async function readBillBalance(
   const shares = rows.some((row) => row.tip > 0) ? await readKeeps(tx, [workingOrderId]) : [];
   const advances = await advancesPaidBy(tx, [workingOrderId], advanced);
   const names = await billStaffNames(tx, [
-    ...rows
-      .map((row) => {
-        const record = advances.payments.get(row.id)?.bookingRecord;
-        return record ? record.operatorId : row.requestedBy;
-      })
-      .filter((id) => id !== null),
+    ...rows.map((row) => row.requestedBy).filter((id) => id !== null),
     ...refunds.map((row) => row.requestedBy).filter((id) => id !== null),
     ...refunds.flatMap((row) => [row.attestedBy, row.reviewedBy]).filter((id) => id !== null),
     ...shares.map((share) => share.keptBy),

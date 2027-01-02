@@ -48,12 +48,17 @@ export type RefundRow = typeof refundRows.$inferSelect;
 
 export async function storeBillPayment(
   tx: Transaction,
-  req: BillPaymentAsk & { submissionId: string; ownReceipt?: boolean },
+  req: Omit<BillPaymentAsk, "method"> & {
+    method: PaymentRow["method"];
+    submissionId: string;
+    ownReceipt?: boolean;
+  },
   allocation: { applied: Decimal; tip: Decimal },
   fields: Pick<
     typeof billPayments.$inferInsert,
     | "workingOrderId"
     | "fingerprint"
+    | "bookingId"
     | "requestedBy"
     | "waiterFloatId"
     | "source"

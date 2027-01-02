@@ -444,7 +444,7 @@ describe("a booking's payment in Bills", () => {
     const [row] = await inTx(venue, async (tx) => {
       const query = parseTransactionsQuery(new URLSearchParams({ type: "bills", preset: "any" }));
       const { rows } = await readFindTransactions(tx, query);
-      return withBookingPayments(tx, rows, undefined, randomUUID(), new Date());
+      return withBookingPayments(tx, rows, undefined, randomUUID());
     });
     expect(row).toMatchObject({
       saleId,

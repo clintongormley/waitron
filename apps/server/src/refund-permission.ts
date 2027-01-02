@@ -67,6 +67,11 @@ export type RefundNeeds = {
   tipInCash?: RefundPermission;
 };
 
+/** How a payment was made, for the right its refund needs: a booking may have paid by any means, so
+ * its cash back needs what a card's does. */
+export const paidAs = (payment: { method: string; bookingId: string | null }) =>
+  payment.method === "cash" && payment.bookingId === null ? "cash" : "card";
+
 /** What each payout of a payment needs; a cash payment has no refund to a card. */
 export function refundNeedsOf(
   paidBy: "card" | "cash",

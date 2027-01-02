@@ -43,6 +43,7 @@ import {
   currentDocuments,
 } from "./booking-advance-left.js";
 import { recordPaymentReceipt } from "./bill-advances.js";
+import { storeBillPayment } from "./bill-payment-rows.js";
 import { paymentInvoiceChoice } from "./bill-payment-invoice.js";
 import { checkBookingDelivery, readBookingPaymentDelivery } from "./booking-payment-delivery.js";
 import { wholeCreditGoes } from "./cancel-credit.js";
@@ -124,31 +125,31 @@ async function receiveOnOwnBill(
     })
     .returning({ id: workingOrders.id });
   const recipient = req.invoice.kind === "full" ? req.invoice.recipient : null;
-  const applied = decimalToCents(req.amount);
-  const inCash = req.place !== "outside_waitron";
-  const [payment] = await tx
-    .insert(billPayments)
-    .values({
+  return storeBillPayment(
+    tx,
+    {
+      submissionId: randomUUID(),
+      expectedEdit: null,
+      kind: "contribution",
+      method: req.place === "outside_waitron" ? req.place : "cash",
+      tendered: req.amount,
+      ownReceipt: true,
+    },
+    { applied: req.amount, tip: ZERO },
+    {
       workingOrderId: bill!.id,
       bookingId: req.bookingId,
-      submissionId: randomUUID(),
       fingerprint: `booking:${req.bookingId}`,
-      kind: "contribution",
-      method: inCash ? "cash" : "outside_waitron",
-      applied,
-      tendered: inCash ? applied : null,
       state: "received",
       requestedBy: req.operatorId,
       source,
       deviceId,
       createdAt: at,
       receivedAt: at,
-      ownReceipt: true,
       invoiceType: recipient === null ? "F2" : "F1",
       ...recipientColumns(recipient),
-    })
-    .returning();
-  return payment!;
+    },
+  );
 }
 
 /**

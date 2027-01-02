@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from "node:crypto";
+import { createHash } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { departments, devices, floorZones, printJobs, readVenueClock } from "@waitron/db";
@@ -142,7 +142,7 @@ const seat = async (
     venue().cookie,
     "POST",
     `/api/working-orders/${billId}/booking-payments`,
-    { submissionId: randomUUID(), advanceSaleId },
+    { advanceSaleId },
   );
   expect(seated.json.payments).toContainEqual(
     expect.objectContaining({ saleId: advanceSaleId, applied, ...left }),

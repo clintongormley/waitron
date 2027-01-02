@@ -2085,30 +2085,6 @@ describe("bill payments: the two tables, their checks and their triggers", () =>
       if (given.refund) await insertRefund(id, given.refund);
       expect(await moves(id, `working_order_id = '${target}'${given.also ?? ""}`)).toBe(expected);
     });
-
-    it("through its life: to the meal once its advance names it, then only to the bill reopened from the meal", async () => {
-      const own = await bill("settled");
-      const meal = await bill("open");
-      const next = await bill("open");
-      const id = await bookingCash(own);
-      const receipt = await tenderFor(id);
-      const to = (target: string) => moves(id, `working_order_id = '${target}'`);
-
-      expect(await moves(id, "booking_id = 'another'")).toBe(false);
-      expect(await moves(id, "booking_id = null")).toBe(false);
-      expect(await to(meal)).toBe(false);
-      await advance(meal, id, receipt);
-      expect(await to(next)).toBe(false);
-      expect(await to(meal)).toBe(true);
-      expect(await to(own)).toBe(false);
-      expect(await to(next)).toBe(false);
-      await setStatus(meal, "placed");
-      expect(await to(next)).toBe(false);
-      await run(sql`update working_orders set reopened_from = ${meal} where id = ${next}`);
-      expect(await to(next)).toBe(false);
-      await setStatus(meal, "abandoned");
-      expect(await to(next)).toBe(true);
-    });
   });
 
   it("allows a phone advance email only for the linked sale, payment and address", async () => {

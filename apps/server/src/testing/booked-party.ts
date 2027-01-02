@@ -180,8 +180,7 @@ export async function applyBookingPayment(
   advanceSaleId: string,
 ): Promise<Answer> {
   const path = `/api/working-orders/${billId}/booking-payments`;
-  const ask = { submissionId: randomUUID(), advanceSaleId };
-  return send(venue.app, venue.cookie, "POST", path, ask);
+  return send(venue.app, venue.cookie, "POST", path, { advanceSaleId });
 }
 
 export function linkSeatedBooking(

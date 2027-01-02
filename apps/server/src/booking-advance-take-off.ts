@@ -29,19 +29,6 @@ export interface TakeOffBookingAdvanceRequest {
   advanceSaleId: string;
 }
 
-/** Whether {@link waitingBookingAdvances} lists the booking payment `advanceSaleId`. */
-async function isWaiting(
-  tx: Transaction,
-  seats: readonly BookingPayments[],
-  advanceSaleId: string,
-  now: Date,
-  bill: string,
-): Promise<boolean> {
-  return (await waitingBookingAdvances(tx, seats, now, bill)).some(
-    ({ payment }) => payment.saleId === advanceSaleId,
-  );
-}
-
 /** The advance already has its own invoice. A retry returns the bill as it stands. */
 export async function takeOffBookingAdvance(
   tx: Transaction,
@@ -73,14 +60,10 @@ export async function takeOffBookingAdvance(
   if (order?.status !== "open") throw new AppError("working_order.not_open", { workingOrderId });
   await refuseReopenedBills(tx, [workingOrderId]);
   await refusePendingPartPayment(tx, [workingOrderId], "any");
-  const waiting = await isWaiting(
-    tx,
-    deps.bookingPayments,
-    advanceSaleId,
-    reading.instant,
-    workingOrderId,
-  );
-  if (!waiting) throw new AppError("advance.not_waiting", { advanceSaleId });
+  const { instant } = reading;
+  const waiting = await waitingBookingAdvances(tx, deps.bookingPayments, instant, workingOrderId);
+  if (!waiting.some(({ payment }) => payment.saleId === advanceSaleId))
+    throw new AppError("advance.not_waiting", { advanceSaleId });
   await refuseWhileAdvanceCorrectionOpen(tx, workingOrderId);
   await assertPaymentAllergyAnswered(tx, workingOrderId, order.partyId);
   await requireEconomicWrite(tx, cfg, deps.admission);

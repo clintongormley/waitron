@@ -1813,7 +1813,7 @@ it("drops a read of the table sent before the box answered with the split", asyn
   expect(presses).toEqual(["Bearer split"]);
 });
 
-function prepaidBill(method: "cash" | "outside_waitron" = "cash") {
+function prepaidBill() {
   const at = new Date().toISOString();
   return {
     paid: "10.00",
@@ -1825,7 +1825,7 @@ function prepaidBill(method: "cash" | "outside_waitron" = "cash") {
       payments: [
         {
           state: "received",
-          method,
+          method: "cash",
           booking: true,
           applied: "10.00",
           tip: "0.00",
@@ -1852,22 +1852,6 @@ it("shows the booking payment without promising a refund before the first dish",
     "€10.00",
   ]);
 });
-
-it.each(["cash", "outside_waitron"] as const)(
-  "names a booking's payment paid by %s as one on the phone",
-  async (method) => {
-    const { open } = sharedBill(
-      () => Response.json({ pass: "shared", table: { bill: { billId: "second" } } }),
-      prepaidBill(method),
-    );
-    open();
-    await page.getByRole("tab", { name: "Our order" }).click();
-    const root = page.getByText("Paid", { exact: true }).element().getRootNode() as ShadowRoot;
-    const row = root.querySelector<HTMLElementTagNameMap["wt-menu-row"]>("[data-history]")!;
-    expect(row.label).toBe("Booking payment");
-    expect(row.querySelector("wt-icon")!.getAttribute("name")).toBe("calendar");
-  },
-);
 
 it("shows a removed dish and the card refund in progress on the selected bill", async () => {
   const at = new Date().toISOString();

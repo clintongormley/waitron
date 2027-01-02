@@ -725,15 +725,3 @@ it("requires Give cash refunds only when a same-day cash refund includes the kep
   expect(refundNeedsApproval(payment, false, ["sale.refund"], true)).toBe(false);
   expect(refundNeedsApproval(payment, false, ["payment.take"], false)).toBe(false);
 });
-
-it.each(["cash", "outside_waitron"] as const)(
-  "requires Give cash refunds for a booking's payment paid by %s",
-  (method) => {
-    const refundNeeds = { inCash: "payment.take", tipInCash: "payment.take" } as const;
-    const payment = paymentOf({ method, booking: true, refundNeeds });
-    expect([false, true].map((tip) => refundNeed(payment, false, tip))).toEqual([
-      "sale.refund",
-      "sale.refund",
-    ]);
-  },
-);

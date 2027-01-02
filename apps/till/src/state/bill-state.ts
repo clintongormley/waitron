@@ -26,12 +26,12 @@ export type RefundRight = NonNullable<BillPaymentView["refundNeeds"]>["inCash"];
 /** The right the box says this refund of `payment` needs: to its card, or in cash when
  * `cashInstead` or the payment was cash; undefined when the box names none. */
 export function refundNeed(
-  payment: Pick<BillPaymentView, "method" | "booking" | "refundNeeds">,
+  payment: Pick<BillPaymentView, "method" | "refundNeeds">,
   cashInstead: boolean,
   includesTip = false,
   outside = false,
 ): RefundRight | undefined {
-  if (outside || payment.booking) return "sale.refund";
+  if (outside) return "sale.refund";
   if (includesTip && payment.method === "cash" && payment.refundNeeds?.tipInCash)
     return payment.refundNeeds.tipInCash;
   return payment.refundNeeds?.[payment.method === "card" && !cashInstead ? "toCard" : "inCash"];
@@ -45,7 +45,7 @@ export function refusedRight(error: unknown): RefundRight | undefined {
 
 /** Whether `permissions` lack {@link refundNeed}'s right. False when the box names none. */
 export function refundNeedsApproval(
-  payment: Pick<BillPaymentView, "method" | "booking" | "refundNeeds">,
+  payment: Pick<BillPaymentView, "method" | "refundNeeds">,
   cashInstead: boolean,
   permissions: readonly string[],
   includesTip = false,

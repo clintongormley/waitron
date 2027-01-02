@@ -42,6 +42,7 @@ const booked = (over: Partial<BillPaymentView> = {}): BillPaymentView => ({
   ...paymentOf({ id: "booking", applied: "10.00", tendered: null, change: null }),
   method: "cash",
   booking: true,
+  refundNeeds: { inCash: "sale.refund" },
   hasTicket: true,
   saleId: "acme-sale",
   left: "10.00",

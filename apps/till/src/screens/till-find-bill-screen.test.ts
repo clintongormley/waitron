@@ -4382,7 +4382,8 @@ const offer = (method: string, maximum: string, from: object) => ({
   ...{ method, maximum, available: true, reason: null },
   ...from,
 });
-const booking = { method: "cash", booking: true, payer: "Acme SL" };
+const refundNeeds = { inCash: "sale.refund" };
+const booking = { method: "cash", booking: true, payer: "Acme SL", refundNeeds };
 const both = [
   { paymentId: "cash", amount: "3.00" },
   { paymentId: "card", amount: "2.00" },
