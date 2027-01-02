@@ -1,7 +1,13 @@
 import { type TemplateResult, css, html, nothing } from "lit";
 import { moneyPlus } from "./balance.js";
 import type { DisplayPayment } from "./history.js";
-import { compareDecimal, decimal, formatMoney, formatRecentMinute } from "@waitron/shared";
+import {
+  compareDecimal,
+  decimal,
+  formatMoney,
+  formatRecentMinute,
+  isZeroDecimal,
+} from "@waitron/shared";
 import "../components/wt-choice-tile.js";
 import { dotPartStyles } from "../dot-parts.js";
 import { billMoneyWords, fill } from "../i18n/bill-money-strings.js";
@@ -173,7 +179,7 @@ export function wayLines(
             check-position="hidden"
             data-way=${row.id}
             .label=${row.name}
-            .hint=${row.most ? fill(billMoneyWords(locale)["give_back.method_limit"], { amount: formatMoney(row.most, locale) }) : ""}
+            .hint=${row.most && !isZeroDecimal(decimal(row.most)) ? fill(billMoneyWords(locale)["give_back.method_limit"], { amount: formatMoney(row.most, locale) }) : ""}
             .selected=${row.id === chosen}
             ?disabled=${busy || !!row.reason}
             @click=${() => {

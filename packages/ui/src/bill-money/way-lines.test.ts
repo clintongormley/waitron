@@ -38,6 +38,27 @@ it("names the group and shows the selected method and each limit", () => {
   expect(cash.choose).toHaveBeenCalledOnce();
 });
 
+it("names each method without a limit while there is nothing to refund yet", () => {
+  const root = document.createElement("div");
+  const none = { most: "0.00" };
+  render(
+    wayLines(
+      [
+        { ...cash, ...none },
+        { ...card, ...none },
+      ],
+      cash.id,
+      "en-GB",
+    ),
+    root,
+  );
+  const tiles = [...root.querySelectorAll("wt-choice-tile")];
+  expect(tiles.map(({ label, hint }) => [label, hint])).toEqual([
+    ["Cash", ""],
+    ["Card", ""],
+  ]);
+});
+
 it("keeps a sole refused method visible with its reason and ignores clicks", () => {
   const root = document.createElement("div");
   render(wayLines([{ ...card, reason: "Unavailable" }], "", "en-GB"), root);

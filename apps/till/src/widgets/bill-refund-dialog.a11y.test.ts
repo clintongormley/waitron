@@ -1,7 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { page } from "vitest/browser";
 import { formatMoney } from "@waitron/shared";
-import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
+import {
+  cleanupWidgets,
+  expectNoA11yViolations,
+  mountWidget,
+  segmentedButton,
+} from "./test-helpers.js";
 import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import "./bill-refund-dialog.js";
 import type { TillBillRefundDialog } from "./bill-refund-dialog.js";
@@ -61,12 +66,18 @@ describe.each(["light", "dark"] as const)("till-bill-refund-dialog a11y (%s them
   });
 
   it("has no violations with every field marked", async () => {
-    const { el, host } = await mount();
+    const { el, host } = await mount({ payment: { ...card, tip: "0.00" } });
     const input = el
       .shadowRoot!.querySelector("wt-price-input[name=amount]")!
       .shadowRoot!.querySelector("input")!;
     input.value = "";
     input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    await pressed(el, "[data-refund-continue]");
+    await expectNoA11yViolations(host);
+  });
+
+  it("has no violations with neither part chosen, marked", async () => {
+    const { el, host } = await mount();
     await pressed(el, "[data-refund-continue]");
     await expectNoA11yViolations(host);
   });
@@ -78,6 +89,13 @@ describe.each(["light", "dark"] as const)("till-bill-refund-dialog a11y (%s them
     );
     await el.updateComplete;
     await pressed(el, "[data-refund-continue]");
+    await expectNoA11yViolations(host);
+  });
+
+  it("has no violations once the tip is chosen", async () => {
+    const { el, host } = await mount();
+    segmentedButton(el.shadowRoot!, "[name=part]", "tip")!.click();
+    await el.updateComplete;
     await expectNoA11yViolations(host);
   });
 
@@ -128,7 +146,12 @@ describe.each(["light", "dark"] as const)("till-bill-refund-dialog a11y (%s them
   });
 
   it("has no violations asking to give a card back on its terminal, while it is sent", async () => {
-    const { host } = await mount({ terminal: true, busy: true });
+    const { el, host } = await mount();
+    segmentedButton(el.shadowRoot!, "[name=part]", "tip")!.click();
+    await el.updateComplete;
+    el.terminal = true;
+    el.busy = true;
+    await el.updateComplete;
     await expectNoA11yViolations(host);
   });
 });
