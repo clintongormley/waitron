@@ -3312,12 +3312,18 @@ describe("Bookings by table", () => {
   });
 });
 
-it("refreshes the waiting cards for a booking but not a printer change", async () => {
+it("refreshes connected cards for a booking but not a timer or printer change", async () => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
   const liveData = new LiveData();
   const listRequests = vi.fn().mockResolvedValue([]);
   const api = Object.assign(stubApi({ listRequests }), { liveData });
   const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
   await flush(el);
+  liveData.setConnected(true);
+  await vi.advanceTimersByTimeAsync(60_000);
   liveData.invalidate([{ type: "print_jobs" }]);
   await liveData.settled(["bookings:requests"]);
   expect(listRequests).toHaveBeenCalledTimes(1);

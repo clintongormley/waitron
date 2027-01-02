@@ -376,7 +376,10 @@ it("opens the request's day without duplicating it, then accepts it into the dia
       [...table.shadowRoot!.querySelectorAll('[data-test="row-name"]')].map(words),
     );
   await expect.poll(names).toEqual(["Sam"]);
-  card()!.querySelector<HTMLElement>('[data-test="request-accept"]')!.click();
+  const accept = card()!.querySelector<HTMLElement>('[data-test="request-accept"]')!;
+  accept.click();
+  await el.updateComplete;
+  expect(accept.hasAttribute("loading")).toBe(true);
   await expect.poll(names).toContain("Morgan");
   expect(card()).toBeNull();
 });
@@ -450,16 +453,21 @@ it("offers a call after failed email and names the person who accepted first", a
 });
 
 it("keeps the pressed answer visible as sending while the box replies", async () => {
-  const { modal, confirm } = await openDecline();
+  const { modal, confirm, root } = await openDecline();
   const button = modal.querySelector('[data-test="confirm-decline"]')!;
   confirm();
   await Promise.resolve();
   expect(button.hasAttribute("loading")).toBe(true);
   expect(button.hasAttribute("disabled")).toBe(false);
+  const accept = root.querySelector("[data-test=request-accept]")!;
+  expect(accept.hasAttribute("loading")).toBe(false);
+  expect(accept.hasAttribute("disabled")).toBe(true);
 });
 
 it("keeps the colleague’s answer between the heading and remaining requests", async () => {
   const { root, confirm } = await openDecline(true, true);
+  const cardTop = () => root.querySelector(".waiting li")!.getBoundingClientRect().top;
+  const before = cardTop();
   confirm();
   await expect
     .poll(
@@ -467,4 +475,5 @@ it("keeps the colleague’s answer between the heading and remaining requests", 
     )
     .toContain("Morgan");
   expect(root.querySelectorAll(".waiting [data-test=request-accept]")).toHaveLength(1);
+  expect(cardTop()).toBe(before);
 });

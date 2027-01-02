@@ -8,7 +8,6 @@ import { requestCard } from "@waitron/ui/src/request-card.js";
 import "@waitron/ui/src/components/wt-relative-time.js";
 import { allergyText, bookingEmailLine, bookingPlaces } from "./booking-row.js";
 import { guestsText, t, tf } from "./strings.js";
-
 import { bookingCounts } from "./booking-day-groups.js";
 import type { BookingApi } from "./client.js";
 
@@ -50,7 +49,7 @@ export function requestList(
   openDay: (date: string) => void,
   accept: (b: GuestRequest) => void,
   decline: (b: GuestRequest) => void,
-  busy: string | null,
+  busy: { id: string; action: "accept" | "decline" } | null,
   phone: boolean,
   refusal: unknown,
 ) {
@@ -65,14 +64,13 @@ export function requestList(
         ({ request: b, counts, places }) => {
           const { timeZone, sitting, period } = b.diary!;
           const day = formatUpcomingDay(b.businessDay, currentLocale(), { timeZone });
-          const when = sitting
-            ? day + " " + sitting
-            : period
-              ? day === formatRelativeDay(0, currentLocale())
-                ? tf("booking.request_today", { period, day })
-                : tf("booking.request_period", { period, day })
-              : day;
-
+          let when = day;
+          if (sitting) when += " " + sitting;
+          else if (period) {
+            const today = day === formatRelativeDay(0, currentLocale());
+            when = tf(today ? "booking.request_today" : "booking.request_period", { period, day });
+          }
+          const accepting = busy?.id === b.id && busy.action === "accept";
           return requestCard({
             rowTestId: "request-" + b.id,
             name: b.contactName,
@@ -120,8 +118,8 @@ export function requestList(
                 variant="secondary"
                 data-test="request-accept"
                 aria-label=${t("booking.request_accept") + " " + b.contactName}
-                ?disabled=${busy !== null && busy !== b.id}
-                ?loading=${busy === b.id}
+                ?disabled=${busy !== null && !accepting}
+                ?loading=${accepting}
                 @click=${() => accept(b)}
                 >${t("booking.request_accept")}</wt-button
               >`,

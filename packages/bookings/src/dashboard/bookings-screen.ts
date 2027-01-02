@@ -193,7 +193,7 @@ export class BookingsScreen extends LitElement {
   }
 
   @state() private waiting: RequestCards = [];
-  @state() private answering: string | null = null;
+  @state() private answering: { id: string; action: "accept" | "decline" } | null = null;
   #watchRequests() {
     return watchRead(
       this.#queries,
@@ -218,7 +218,7 @@ export class BookingsScreen extends LitElement {
     message?: string,
   ) {
     this.#listRefusal.clear();
-    this.answering = b.id;
+    this.answering = { id: b.id, action };
     try {
       await this.api.answerRequest(b, action, message);
       this.#decline.resolved();
