@@ -50,6 +50,7 @@ export function networkRow(
     ${
       network && !stopped
         ? html`<div class="actions button-row">
+            ${network.wifi.savedSsidHex === null ? nothing : html`<wt-button data-test="wifi-forget" variant="secondary" ?disabled=${busy} @click=${forget}>${t("box_status.network.forget")}</wt-button>`}
             <span class="wifi-action"
               ><wt-button data-test="wifi-scan" variant="secondary" ?disabled=${busy} @click=${scan}
                 >${t("box_status.network.scan")}</wt-button
@@ -62,7 +63,6 @@ export function networkRow(
                 >${t("box_status.network.warning")}</wt-help-tooltip
               ></span
             >
-            ${network.wifi.savedSsidHex === null ? nothing : html`<wt-button data-test="wifi-forget" variant="secondary" ?disabled=${busy} @click=${forget}>${t("box_status.network.forget")}</wt-button>`}
           </div>`
         : nothing
     }

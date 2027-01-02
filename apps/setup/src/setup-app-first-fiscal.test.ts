@@ -1062,22 +1062,19 @@ async function checkActivationReply(scenario: (typeof activationReplies)[number]
         } else {
           const stopped = await screen(app, "first-owner");
           const reconnect = stopped.querySelector("[data-test=reconnect-first]")!;
+          const first = stopped.querySelector("[data-test=start-again]")!;
           await expect
             .poll(() => {
               const line = stopped
                 .querySelector("wt-form-actions")
                 ?.shadowRoot?.querySelector("[role=alert]");
               return (
-                line && reconnect.getBoundingClientRect().top - line.getBoundingClientRect().bottom
+                line && first.getBoundingClientRect().top - line.getBoundingClientRect().bottom
               );
             })
             .toBe(12);
-          const line = stopped
-            .querySelector("wt-form-actions")!
-            .shadowRoot!.querySelector("[role=alert]")!;
-          const previous = stopped.querySelector("[data-test=recover-backup]")!;
-          expect(line.getBoundingClientRect().top - previous.getBoundingClientRect().bottom).toBe(
-            16,
+          expect(reconnect.getBoundingClientRect().right).toBe(
+            stopped.getBoundingClientRect().right,
           );
         }
       }
