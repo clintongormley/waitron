@@ -583,6 +583,26 @@ it("keeps the station collection Undo bar one row gap above the remaining dishes
   expect(row.top - bar.bottom).toBeCloseTo(8);
 });
 
+it("offers the shared Undo bar on Tables, naming its table and waiting while the box is offline", async () => {
+  const unmarkServed = vi.fn<TillApi["unmarkServed"]>(async () => ({ revision: 5 }));
+  const el = await phone({ unmarkServed });
+  await collect().first().click();
+  await expect.element(undo()).toBeEnabled();
+  const button = undo().element() as HTMLButtonElement;
+  expect(button).toBe(floor(el)!.shadowRoot!.querySelector("[data-undo-bar] > [data-undo]"));
+  expect(button.textContent!.trim()).toBe("Undo");
+
+  floor(el)!.offlineAt = Date.now();
+  await expect.element(undo()).toBeDisabled();
+  button.click();
+  expect(unmarkServed).not.toHaveBeenCalled();
+
+  floor(el)!.offlineAt = undefined;
+  await expect.element(undo()).toBeEnabled();
+  await undo().click();
+  expect(unmarkServed).toHaveBeenCalledOnce();
+});
+
 it("shows an overdue station’s badge without an outline", async () => {
   const overdue = {
     ...ready.byStation[0]!,

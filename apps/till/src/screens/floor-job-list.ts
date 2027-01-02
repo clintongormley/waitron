@@ -29,6 +29,7 @@ import {
   type StationReady,
   type TableWarning,
 } from "../state/table-signals.js";
+import { undoBar } from "./draft-undo.js";
 import { LANDSCAPE_PHONE, POS_WIDE } from "../widgets/chooser-styles.js";
 import { dishQuantityText } from "../widgets/dish-format.js";
 import type { FloorBookingMove } from "../widgets/floor-move-booking.js";
@@ -240,23 +241,15 @@ function undoCollection(collect: FloorJobActions | undefined, offline?: boolean)
   const name = collect?.undoName;
   return collect === undefined || name === undefined
     ? nothing
-    : html`<wt-toast
-        class="floor-job-undo"
-        variant="bar"
-        duration="0"
-        open
-        message=${fill(t("floor.job_collected_table"), { table: name })}
-      >
-        <button
-          slot="action"
-          type="button"
-          aria-label=${`${t("expo.undo")} · ${name}`}
-          ?disabled=${offline || collect.undoBusy}
-          @click=${offline ? nothing : () => collect.undo()}
-        >
-          ${t("expo.undo")}
-        </button>
-      </wt-toast>`;
+    : undoBar(
+        {
+          message: fill(t("floor.job_collected_table"), { table: name }),
+          name,
+          offline,
+          busy: collect.undoBusy,
+        },
+        () => collect.undo(),
+      );
 }
 
 export function floorStationList(
@@ -536,7 +529,7 @@ export const floorJobListStyles = css`
     font-size: var(--wt-font-size-sm);
     font-weight: var(--wt-font-weight-normal);
   }
-  .floor-job-undo {
+  .undo-bar {
     position: sticky;
     inset-block-start: 0;
     z-index: 1;
@@ -722,7 +715,7 @@ export const floorJobListStyles = css`
     inline-size: min(100%, 800px);
     padding: var(--wt-space-3);
   }
-  .station-collection .floor-job-undo + ul {
+  .station-collection .undo-bar + ul {
     margin-block-start: var(--wt-space-2);
   }
   .station-collection h2 {
