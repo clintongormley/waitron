@@ -79,6 +79,8 @@ import { mountVenueSettingsApi } from "./venue-settings-api.js";
 import { seedNamedFixtureSif } from "@waitron/fiscal-verifactu/test/sif-fixture.js";
 import { FISCAL_SLOT, verifactuRecords } from "@waitron/fiscal-verifactu";
 import { DEFAULT_DEVICE_PROFILES } from "@waitron/layouts";
+import { mountDeviceApi } from "./device-api.js";
+import { createPairingMode } from "./pairing-mode.js";
 import { mountPaymentsApi } from "./payments-api.js";
 import { deleteDevice } from "./device-delete.js";
 import { markCardReaderUnpaired } from "./card-reader-delete.js";
@@ -285,6 +287,17 @@ function mountApp(
   } = {},
 ): Hono {
   const app = new Hono();
+  mountDeviceApi(
+    app,
+    {
+      db,
+      cfg: cfgOf(venue),
+      admission: testTradingAdmission(),
+      secureCookies: false,
+      pairingMode: createPairingMode(),
+    },
+    log,
+  );
   mountPaymentsApi(
     app,
     {
@@ -544,6 +557,17 @@ describe("providers list", () => {
   });
 });
 
+async function chosenReader(app: Hono, venue: Venue, deviceId: string) {
+  const res = await send(app, "GET", "/management-api/devices", { cookie: venue.managerCookie });
+  expect(res.status).toBe(200);
+  const rows = (await res.json()) as {
+    id: string;
+    equipment: { role: string; chosenId: string | null }[];
+  }[];
+  const row = rows.find(({ id }) => id === deviceId);
+  return row?.equipment.find(({ role }) => role === "card_terminal")!.chosenId;
+}
+
 describe("device and profile readers", () => {
   it("sets, reads back and clears a device's chosen reader", async () => {
     const venue = await seedVenueWithStaff();
@@ -557,30 +581,21 @@ describe("device and profile readers", () => {
     const device = await seedDevice();
     await listOnProfile(device, readerId);
 
-    const empty = await send(app, "GET", `/management-api/payments/devices/${device}/reader`, {
-      cookie: venue.managerCookie,
-    });
-    expect((await empty.json()) as { readerId: string | null }).toEqual({ readerId: null });
+    expect(await chosenReader(app, venue, device)).toBe(null);
 
-    const set = await send(app, "PUT", `/management-api/payments/devices/${device}/reader`, {
+    const set = await send(app, "PATCH", `/management-api/devices/${device}`, {
       cookie: venue.managerCookie,
-      body: { readerId },
+      body: { cardReaderId: readerId },
     });
     expect(set.status).toBe(204);
-    const read = await send(app, "GET", `/management-api/payments/devices/${device}/reader`, {
-      cookie: venue.managerCookie,
-    });
-    expect((await read.json()) as { readerId: string | null }).toEqual({ readerId });
+    expect(await chosenReader(app, venue, device)).toBe(readerId);
 
-    const cleared = await send(app, "PUT", `/management-api/payments/devices/${device}/reader`, {
+    const cleared = await send(app, "PATCH", `/management-api/devices/${device}`, {
       cookie: venue.managerCookie,
-      body: { readerId: null },
+      body: { cardReaderId: null },
     });
     expect(cleared.status).toBe(204);
-    const afterClear = await send(app, "GET", `/management-api/payments/devices/${device}/reader`, {
-      cookie: venue.managerCookie,
-    });
-    expect((await afterClear.json()) as { readerId: string | null }).toEqual({ readerId: null });
+    expect(await chosenReader(app, venue, device)).toBe(null);
   });
 
   async function seedReaders(...names: string[]): Promise<string[]> {
@@ -599,7 +614,7 @@ describe("device and profile readers", () => {
     return row?.deviceId ?? null;
   }
 
-  it("PUT a device's reader null puts it on Use default", async () => {
+  it("clearing a device's reader puts it on Use default", async () => {
     const venue = await seedVenueWithStaff();
     const app = mountApp(venue);
     const [counter, terrace] = await seedReaders("Bar", "Terrace");
@@ -618,16 +633,16 @@ describe("device and profile readers", () => {
         })
       ).status,
     ).toBe(200);
-    const path = `/management-api/payments/devices/${device}/reader`;
-    expect((await send(app, "PUT", path, { ...opts, body: { readerId: terrace } })).status).toBe(
-      204,
-    );
+    const path = `/management-api/devices/${device}`;
+    expect(
+      (await send(app, "PATCH", path, { ...opts, body: { cardReaderId: terrace } })).status,
+    ).toBe(204);
     expect([await readerHolder(counter), await readerHolder(terrace)]).toEqual([null, device]);
 
-    const cleared = await send(app, "PUT", path, { ...opts, body: { readerId: null } });
+    const cleared = await send(app, "PATCH", path, { ...opts, body: { cardReaderId: null } });
 
     expect(cleared.status).toBe(204);
-    expect(await (await send(app, "GET", path, opts)).json()).toEqual({ readerId: null });
+    expect(await chosenReader(app, venue, device)).toBeNull();
     expect([await readerHolder(counter), await readerHolder(terrace)]).toEqual([device, null]);
   });
 
@@ -640,14 +655,14 @@ describe("device and profile readers", () => {
     await listOnProfile(first, reader!);
     await listOnProfile(second, reader!);
     const opts = { cookie: venue.managerCookie };
-    const put = (deviceId: string) =>
-      send(app, "PUT", `/management-api/payments/devices/${deviceId}/reader`, {
+    const patch = (deviceId: string) =>
+      send(app, "PATCH", `/management-api/devices/${deviceId}`, {
         ...opts,
-        body: { readerId: reader },
+        body: { cardReaderId: reader },
       });
-    expect((await put(first)).status).toBe(204);
+    expect((await patch(first)).status).toBe(204);
 
-    const taken = await put(second);
+    const taken = await patch(second);
 
     expect(taken.status).toBe(409);
     expect(await taken.json()).toMatchObject({
@@ -657,11 +672,7 @@ describe("device and profile readers", () => {
       },
     });
     expect(await readerHolder(reader!)).toBe(first);
-    expect(
-      await (
-        await send(app, "GET", `/management-api/payments/devices/${second}/reader`, opts)
-      ).json(),
-    ).toEqual({ readerId: null });
+    expect(await chosenReader(app, venue, second)).toBeNull();
   });
 
   it("a deleted device's reader choice is device.not_found, for a reader and for the default, and nothing moves", async () => {
@@ -676,9 +687,9 @@ describe("device and profile readers", () => {
     const before = { choices: await choices(), holder: await readerHolder(reader!) };
 
     for (const readerId of [reader!, null]) {
-      const res = await send(app, "PUT", `/management-api/payments/devices/${device}/reader`, {
+      const res = await send(app, "PATCH", `/management-api/devices/${device}`, {
         cookie: venue.managerCookie,
-        body: { readerId },
+        body: { cardReaderId: readerId },
       });
       expect(res.status).toBe(404);
       expect(await res.json()).toMatchObject({
@@ -688,25 +699,25 @@ describe("device and profile readers", () => {
     expect({ choices: await choices(), holder: await readerHolder(reader!) }).toEqual(before);
   });
 
-  it("reading a deleted or unknown device's reader choice is device.not_found, as the PUT answers", async () => {
+  it("omits deleted and unknown devices from the reader choices", async () => {
     const venue = await seedVenueWithStaff();
     const app = mountApp(venue);
     const [reader] = await seedReaders("Bar");
     const device = await seedDevice();
     await listOnProfile(device, reader!);
     const opts = { cookie: venue.managerCookie };
-    const path = (id: string) => `/management-api/payments/devices/${id}/reader`;
     expect(
-      (await send(app, "PUT", path(device), { ...opts, body: { readerId: reader } })).status,
+      (
+        await send(app, "PATCH", `/management-api/devices/${device}`, {
+          ...opts,
+          body: { cardReaderId: reader },
+        })
+      ).status,
     ).toBe(204);
+    expect(await chosenReader(app, venue, device)).toBe(reader);
     await withTransaction(suite.db, (tx) => deleteDevice(tx, cfgOf(venue), device));
-
     for (const id of [device, randomUUID()]) {
-      const res = await send(app, "GET", path(id), opts);
-      expect(res.status).toBe(404);
-      expect(await res.json()).toMatchObject({
-        error: { code: "device.not_found", params: { deviceId: id } },
-      });
+      expect(await chosenReader(app, venue, id)).toBeUndefined();
     }
   });
 
@@ -1062,9 +1073,9 @@ describe("readers — lifecycle and screens", () => {
     // Point a device at the reader, then the list's usedBy reflects it.
     const device = await seedDevice();
     await listOnProfile(device, readerId);
-    await send(app, "PUT", `/management-api/payments/devices/${device}/reader`, {
+    await send(app, "PATCH", `/management-api/devices/${device}`, {
       cookie: venue.managerCookie,
-      body: { readerId },
+      body: { cardReaderId: readerId },
     });
     const list = (await (
       await send(app, "GET", "/management-api/payments/readers", { cookie: venue.managerCookie })
@@ -1074,20 +1085,14 @@ describe("readers — lifecycle and screens", () => {
 });
 
 describe("device's chosen reader — screens", () => {
-  it("400s management.request_invalid when the body omits readerId", async () => {
+  it("does not offer separate reader reads or writes for a device", async () => {
     const venue = await seedVenueWithStaff();
     const app = mountApp(venue);
-    const device = await seedDevice();
-    const res = await send(app, "PUT", `/management-api/payments/devices/${device}/reader`, {
-      cookie: venue.managerCookie,
-      body: {},
-    });
-    expect(res.status).toBe(400);
-    expect(
-      (await res.json()) as { error: { code: string; params: { field: string } } },
-    ).toMatchObject({
-      error: { code: "management.request_invalid", params: { field: "readerId" } },
-    });
+    const url = `/management-api/payments/devices/${await seedDevice()}/reader`;
+    const cookie = venue.managerCookie;
+    const read = await send(app, "GET", url, { cookie });
+    const write = await send(app, "PUT", url, { cookie, body: { readerId: null } });
+    expect([read.status, write.status]).toEqual([404, 404]);
   });
 });
 
@@ -1538,9 +1543,9 @@ describe("reader adoption and local management", () => {
     await listOnProfile(device, id);
     expect(
       (
-        await send(app, "PUT", `${base}/devices/${device}/reader`, {
+        await send(app, "PATCH", `/management-api/devices/${device}`, {
           ...opts,
-          body: { readerId: id },
+          body: { cardReaderId: id },
         })
       ).status,
     ).toBe(204);
@@ -1571,9 +1576,7 @@ describe("reader adoption and local management", () => {
       })
       .from(cardReaders);
     expect(stored).toEqual([{ id, name: "Counter", active: true, disabledAt: null }]);
-    expect(await (await send(app, "GET", `${base}/devices/${device}/reader`, opts)).json()).toEqual(
-      { readerId: id },
-    );
+    expect(await chosenReader(app, venue, device)).toBe(id);
     expect(removed).toEqual([]);
   });
 
@@ -2227,37 +2230,34 @@ describe("screens and unknown ids", () => {
     const readerId = ((await (await addReader(app, venue, nextRef())).json()) as { id: string }).id;
     const device = await seedDevice();
     await listOnProfile(device, readerId);
-    const put = (deviceId: string, body: unknown) =>
-      send(app, "PUT", `/management-api/payments/devices/${deviceId}/reader`, {
+    const patch = (deviceId: string, body: unknown) =>
+      send(app, "PATCH", `/management-api/devices/${deviceId}`, {
         cookie: venue.managerCookie,
         body,
       });
 
     const unknownDevice = randomUUID();
-    const noDevice = await put(unknownDevice, { readerId });
+    const noDevice = await patch(unknownDevice, { cardReaderId: readerId });
     expect(noDevice.status).toBe(404);
     expect(await noDevice.json()).toEqual({
       error: { code: "device.not_found", params: { deviceId: unknownDevice } },
     });
 
     const unknownReader = randomUUID();
-    const noReader = await put(device, { readerId: unknownReader });
+    const noReader = await patch(device, { cardReaderId: unknownReader });
     expect(noReader.status).toBe(400);
     expect(await noReader.json()).toEqual({
       error: { code: "reader.not_found", params: { id: unknownReader } },
     });
 
     await switchOffReader(readerId);
-    const disabled = await put(device, { readerId });
+    const disabled = await patch(device, { cardReaderId: readerId });
     expect(disabled.status).toBe(400);
     expect(await disabled.json()).toEqual({
       error: { code: "device.binding_invalid", params: { field: "cardReaderId" } },
     });
 
-    const read = await send(app, "GET", `/management-api/payments/devices/${device}/reader`, {
-      cookie: venue.managerCookie,
-    });
-    expect(await read.json()).toEqual({ readerId: null });
+    expect(await chosenReader(app, venue, device)).toBeNull();
   });
 });
 
@@ -3169,9 +3169,9 @@ describe("reader delete", () => {
       const afterDelete = { readerIds: [kept], defaultReaderId: kept };
       expect(await (await send(app, "GET", profilePath, opts)).json()).toEqual(afterDelete);
 
-      const chosen = await send(app, "PUT", `${base}/devices/${device}/reader`, {
+      const chosen = await send(app, "PATCH", `/management-api/devices/${device}`, {
         ...opts,
-        body: { readerId: doomed },
+        body: { cardReaderId: doomed },
       });
       const relisted = await send(app, "PUT", profilePath, {
         ...opts,
@@ -3187,9 +3187,7 @@ describe("reader delete", () => {
         status: 400,
         body: notFound,
       });
-      expect(
-        await (await send(app, "GET", `${base}/devices/${device}/reader`, opts)).json(),
-      ).toEqual({ readerId: null });
+      expect(await chosenReader(app, venue, device)).toBeNull();
       expect(await (await send(app, "GET", profilePath, opts)).json()).toEqual(afterDelete);
       expect(await linksOf(doomed)).toEqual({ chosen: [], listed: [], held: [] });
     });

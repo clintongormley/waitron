@@ -268,7 +268,6 @@ function stubApi(overrides: Partial<DashboardApi> = {}): DashboardApi {
     getProfileReaders: vi
       .fn()
       .mockResolvedValue({ readerIds: ["r1", "r2"], defaultReaderId: null }),
-    setDeviceReader: vi.fn().mockResolvedValue(undefined),
     ...overrides,
   } as unknown as DashboardApi;
 }
@@ -392,7 +391,6 @@ describe("the Edit dialog's Save", () => {
     await press(el, "edit-save");
     await settle(el);
     expect(api.updateDevice).not.toHaveBeenCalled();
-    expect(api.setDeviceReader).not.toHaveBeenCalled();
     expect(q(el, "[data-test=edit-device-modal]")).not.toBeNull();
     await noComplaint(el);
   });
@@ -497,7 +495,6 @@ describe("the Edit dialog's Save", () => {
     action(el, "edit-save").click();
     await settle(el);
     expect(api.updateDevice).not.toHaveBeenCalled();
-    expect(api.setDeviceReader).not.toHaveBeenCalled();
     await noComplaint(el);
   });
 
@@ -510,7 +507,6 @@ describe("the Edit dialog's Save", () => {
     expect(api.updateDevice).toHaveBeenCalledExactlyOnceWith("t1", {
       name: "Till 2",
     });
-    expect(api.setDeviceReader).not.toHaveBeenCalled();
   });
 
   it.each([false, true])(
@@ -534,7 +530,6 @@ describe("the Edit dialog's Save", () => {
       expect(api.updateDevice).toHaveBeenCalledExactlyOnceWith("t1", {
         name: "Till 2",
       });
-      expect(api.setDeviceReader).not.toHaveBeenCalled();
     },
   );
 

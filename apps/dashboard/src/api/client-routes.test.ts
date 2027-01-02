@@ -1126,7 +1126,9 @@ describe("DashboardApi routes", () => {
       .mockResolvedValueOnce(emptyResponse())
       .mockResolvedValueOnce(jsonResponse(readers))
       .mockResolvedValueOnce(jsonResponse(status))
-      .mockResolvedValueOnce(jsonResponse({ readerId: null }))
+      .mockResolvedValueOnce(
+        jsonResponse([{ id: "dev-2", equipment: [{ role: "card_terminal", chosenId: null }] }]),
+      )
       .mockResolvedValueOnce(emptyResponse())
       .mockResolvedValueOnce(emptyResponse());
     const api = new DashboardApi("", fetchImpl);
@@ -1135,18 +1137,20 @@ describe("DashboardApi routes", () => {
     await expect(api.disconnectPaymentProvider("sumup")).resolves.toBeUndefined();
     await expect(api.listReaders()).resolves.toEqual(readers);
     await expect(api.readerStatus("r-1")).resolves.toEqual(status);
-    await expect(api.getDeviceReader("dev-2")).resolves.toEqual({ readerId: null });
-    await expect(api.setDeviceReader("dev-2", "r-1")).resolves.toBeUndefined();
-    await expect(api.setDeviceReader("dev-2", null)).resolves.toBeUndefined();
+    await expect(api.listDevices()).resolves.toEqual([
+      { id: "dev-2", equipment: [{ role: "card_terminal", chosenId: null }] },
+    ]);
+    await expect(api.updateDevice("dev-2", { cardReaderId: "r-1" })).resolves.toBeUndefined();
+    await expect(api.updateDevice("dev-2", { cardReaderId: null })).resolves.toBeUndefined();
 
     expect(callsOf(fetchImpl)).toEqual([
       ["/management-api/payments/providers", "GET", undefined],
       ["/management-api/payments/providers/sumup/disconnect", "POST", undefined],
       ["/management-api/payments/readers", "GET", undefined],
       ["/management-api/payments/readers/r-1/status", "GET", undefined],
-      ["/management-api/payments/devices/dev-2/reader", "GET", undefined],
-      ["/management-api/payments/devices/dev-2/reader", "PUT", { readerId: "r-1" }],
-      ["/management-api/payments/devices/dev-2/reader", "PUT", { readerId: null }],
+      ["/management-api/devices", "GET", undefined],
+      ["/management-api/devices/dev-2", "PATCH", { cardReaderId: "r-1" }],
+      ["/management-api/devices/dev-2", "PATCH", { cardReaderId: null }],
     ]);
   });
 
@@ -1371,10 +1375,10 @@ describe("DashboardApi routes", () => {
       (api: DashboardApi) => api.disconnectPaymentProvider("sumup"),
     ],
     [
-      "setDeviceReader",
+      "updateDevice",
       "reader.not_found",
-      404,
-      (api: DashboardApi) => api.setDeviceReader("d", "x"),
+      400,
+      (api: DashboardApi) => api.updateDevice("d", { cardReaderId: "x" }),
     ],
   ] as const)(
     "%s rejects with the refusal's code and status",

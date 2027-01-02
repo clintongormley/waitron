@@ -136,7 +136,6 @@ async function mount(overrides: Partial<DashboardApi> = {}) {
       listReaderHolders: async () => [],
       getProfileReaders: async () => ({ readerIds: ["r1", "r2"], defaultReaderId: null }),
       updateDevice: async () => {},
-      setDeviceReader: async () => {},
       ...overrides,
     } as DashboardApi,
   });

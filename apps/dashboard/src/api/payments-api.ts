@@ -301,18 +301,6 @@ export class PaymentsApi extends ServersApi {
       { timeLimitMs: CARD_PROVIDER_LIMIT_MS },
     );
   }
-  getDeviceReader(id: string): Promise<{ readerId: string | null }> {
-    return this.#request<{ readerId: string | null }>(
-      `/management-api/payments/devices/${id}/reader`,
-      "GET",
-    );
-  }
-  /** Null puts the device on its profile's default reader. */
-  setDeviceReader(id: string, readerId: string | null): Promise<void> {
-    return this.#request<void>(`/management-api/payments/devices/${id}/reader`, "PUT", {
-      readerId,
-    });
-  }
   listReaderHolders(): Promise<ReaderHolderRow[]> {
     return this.#request<ReaderHolderRow[]>("/management-api/payments/reader-holders", "GET");
   }

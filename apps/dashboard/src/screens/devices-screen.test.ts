@@ -336,8 +336,6 @@ function stubApi(overrides: Partial<DashboardApi> = {}): DashboardApi {
       .fn()
       .mockResolvedValue({ readerIds: ["r1", "r2", "r3"], defaultReaderId: null }),
     // No device has chosen a reader (Use default) unless a test says otherwise.
-    getDeviceReader: vi.fn().mockResolvedValue({ readerId: null }),
-    setDeviceReader: vi.fn().mockResolvedValue(undefined),
     ...overrides,
   } as unknown as DashboardApi;
 }
@@ -1404,7 +1402,6 @@ describe("the device table", () => {
     liveData.invalidate([{ type: "devices", id: "d1" }]);
     await vi.waitFor(() => expect(api.listDevices).toHaveBeenCalledTimes(2));
     await flush(el);
-    expect(api.getDeviceReader).not.toHaveBeenCalled();
     expect(api.listReaders).not.toHaveBeenCalled();
   });
 
@@ -1981,7 +1978,6 @@ describe("the Edit dialog", () => {
       { value: "s2", label: "Drinks" },
     ]);
 
-    expect(api.getDeviceReader).not.toHaveBeenCalled();
     expect(api.listReaders).toHaveBeenCalledTimes(1);
     const reader = field(el, "edit-reader");
     expect([reader.name, reader.label, reader.value]).toEqual([
@@ -2273,8 +2269,6 @@ describe("the Edit dialog", () => {
       paymentSlipPrinterId: null,
       madeHereStationIds: ["s1"],
     });
-    // The reader did not change, so its own route is not called.
-    expect(api.setDeviceReader).not.toHaveBeenCalled();
     expect(api.listDevices).toHaveBeenCalledTimes(1);
   });
 
@@ -2426,7 +2420,6 @@ describe("the Edit dialog", () => {
     await save(el);
     await vi.waitFor(() => expect(q(el, "[data-test=edit-device-modal]")).toBeNull());
     expect(api.updateDevice).toHaveBeenCalledExactlyOnceWith("t1", { cardReaderId: sent });
-    expect(api.setDeviceReader).not.toHaveBeenCalled();
   });
 
   it("a failed reader save keeps the dialog open with its error under the reader, the name still unsaved", async () => {
@@ -2746,7 +2739,7 @@ describe("the Edit dialog", () => {
     await rename(el, "Cash till 2");
     await save(el);
     await vi.waitFor(() => expect(q(el, "[data-test=edit-device-modal]")).toBeNull());
-    expect(api.setDeviceReader).not.toHaveBeenCalled();
+    expect(vi.mocked(api.updateDevice).mock.calls.at(-1)![1]).toEqual({ name: "Cash till 2" });
   });
 
   it("told the session cannot manage card readers, never draws the reader field nor asks about readers", async () => {
@@ -2764,13 +2757,12 @@ describe("the Edit dialog", () => {
     await flush(el);
     await flush(el);
     expect(q(el, "[data-test=edit-reader]")).toBeNull();
-    expect(api.getDeviceReader).not.toHaveBeenCalled();
     expect(api.listReaders).not.toHaveBeenCalled();
     await rename(el, "Cash till 2");
     await save(el);
     await vi.waitFor(() => expect(q(el, "[data-test=edit-device-modal]")).toBeNull());
     expect(api.updateDevice).toHaveBeenCalledTimes(1);
-    expect(api.setDeviceReader).not.toHaveBeenCalled();
+    expect(vi.mocked(api.updateDevice).mock.calls.at(-1)![1]).toEqual({ name: "Cash till 2" });
   });
 
   it("told the session can manage card readers, draws the reader field disabled while it loads, then ready", async () => {
@@ -2808,7 +2800,7 @@ describe("the Edit dialog", () => {
     await save(el);
     await vi.waitFor(() => expect(q(el, "[data-test=edit-device-modal]")).toBeNull());
     expect(api.updateDevice).toHaveBeenCalledTimes(1);
-    expect(api.setDeviceReader).not.toHaveBeenCalled();
+    expect(vi.mocked(api.updateDevice).mock.calls.at(-1)![1]).toEqual({ name: "Cash till 2" });
   });
 
   it("a reader read still pending when hardware.manage is lost does not bring the field back", async () => {
@@ -2946,7 +2938,7 @@ describe("the Edit dialog", () => {
     await save(el);
     await vi.waitFor(() => expect(q(el, "[data-test=edit-device-modal]")).toBeNull());
     expect(api.updateDevice).toHaveBeenCalledTimes(1);
-    expect(api.setDeviceReader).not.toHaveBeenCalled();
+    expect(vi.mocked(api.updateDevice).mock.calls.at(-1)![1]).toEqual({ name: "Cash till 2" });
   });
 
   it("a blank name holds Save until it is filled", async () => {
@@ -2985,7 +2977,7 @@ describe("the Edit dialog", () => {
     expect(await bottom(el)).toBe("");
     // A refusal never disables the action by itself.
     expect((q(el, "[data-test=edit-save]") as Button).disabled).toBe(false);
-    expect(api.setDeviceReader).not.toHaveBeenCalled();
+    expect(vi.mocked(api.updateDevice).mock.calls.at(-1)![1]).toEqual({ name: "Bar 1" });
     wtChange(el, "[data-test=edit-name]", "Cash till 9");
     await flush(el);
     expect(field(el, "edit-name").error).toBe("");
@@ -3325,7 +3317,7 @@ describe("the Edit dialog", () => {
         await rename(el, "Back till 2");
         await save(el);
         await vi.waitFor(() => expect(q(el, "[data-test=edit-device-modal]")).toBeNull());
-        expect(api.setDeviceReader).not.toHaveBeenCalled();
+        expect(vi.mocked(api.updateDevice).mock.calls.at(-1)![1]).toEqual({ name: "Back till 2" });
       },
     );
 
@@ -3355,7 +3347,7 @@ describe("the Edit dialog", () => {
         expect(q(el, "[data-test=edit-device-modal]")).not.toBeNull();
         expect(await bottom(el)).toBe("");
         expect(field(el, "edit-name").error).toBe("");
-        expect(api.setDeviceReader).not.toHaveBeenCalled();
+        expect(api.updateDevice).toHaveBeenCalledExactlyOnceWith("t1", { cardReaderId: "r1" });
       },
     );
 
@@ -3697,7 +3689,6 @@ describe("the Edit dialog", () => {
       const el = await openEdit(
         equipmentApi({
           listDevices: vi.fn().mockResolvedValue([{ ...onDefault, equipment: [reader] }, kitchen]),
-          getDeviceReader: vi.fn().mockResolvedValue({ readerId: null }),
           getProfileReaders: vi
             .fn()
             .mockResolvedValue({ readerIds: ["r2"], defaultReaderId: "r2" }),
@@ -4086,7 +4077,6 @@ describe("the Edit dialog", () => {
           profileId: "pb",
         });
         await vi.waitFor(() => expect(q(el, "[data-test=edit-device-modal]")).toBeNull());
-        expect(api.setDeviceReader).not.toHaveBeenCalled();
       },
     );
 
@@ -4276,7 +4266,8 @@ describe("the Edit dialog", () => {
         listDevices: vi.fn().mockResolvedValue([
           {
             ...onDefault,
-            equipment: [...readerEquipment("r3"),
+            equipment: [
+              ...readerEquipment("r3"),
               {
                 role: "receipt",
                 selection: "default",
@@ -4506,7 +4497,7 @@ describe("the Edit dialog", () => {
       expect(q(el, "[data-first-read-retry]")).toBeNull();
       await save(el);
       await vi.waitFor(() => expect(q(el, "[data-test=edit-device-modal]")).toBeNull());
-      expect(api.setDeviceReader).not.toHaveBeenCalled();
+      expect(vi.mocked(api.updateDevice).mock.calls.at(-1)![1]).toEqual({ profileId: "pb" });
     });
 
     it("retries only the selected profile's readers", async () => {

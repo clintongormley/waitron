@@ -82,7 +82,6 @@ export function deviceResponses(
       deviceAddress: "https://waitron.local",
       timeZone: "UTC",
     },
-    "/management-api/payments/devices/d1/reader": { readerId: null },
     "/management-api/payments/device-profiles/dp1/readers": {
       readerIds: [],
       defaultReaderId: null,
