@@ -9,8 +9,10 @@ import {
   workingOrders,
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { startManagementSession } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { computeDailyClose } from "@waitron/reporting";
+import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { readRefundDrawers } from "./drawer-close-reminders.js";
 import { provisionAdvanceVenue, type AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, send, statusOf, type Answer } from "./testing/bill-venue.js";
@@ -21,7 +23,9 @@ import {
   issueBookingPayment,
   venueToday,
 } from "./testing/booked-party.js";
+import { newDayCloseJob } from "./testing/day-close-job.js";
 import { dayCloseReopenedSteps } from "./testing/day-close-reopened-steps.js";
+import { ordersFor } from "./testing/order-venue.js";
 
 const suite = useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
@@ -34,7 +38,7 @@ beforeEach(async () => {
   drawer = (await inTx(at.venue, readRefundDrawers))[0]!.id;
 });
 const venue = () => at.venue;
-const { settled } = dayCloseReopenedSteps(() => at);
+const { settled, nextDayClose } = dayCloseReopenedSteps(() => at);
 
 type Recorded = Parameters<typeof bookedParty>[2];
 /** A party eating one €30.05 dish whose booking paid €20.00. */
@@ -171,6 +175,47 @@ describe("the drawer", () => {
     expect(await suite.db.select().from(drawerEntries)).toMatchObject([entry]);
     expect(await cashOn("2026-12-21")).toMatchObject({ tenderTotal: "20.00" });
     expect(await cashOn("2026-12-22")).toMatchObject({ tenderTotal: "0.00" });
+  });
+});
+
+describe("the bill a booking's payment waits on", () => {
+  it("is in no list of orders or bills, before its guests are seated or after", async () => {
+    const party = await booked({ place: drawer });
+    const own = (await paymentOf(party.advanceSaleId)).workingOrderId;
+    const login = { method: "password", personId: venue().adminId } as const;
+    const { token } = await inTx(venue(), (tx) => startManagementSession(tx, login));
+    const cookie = `${MANAGEMENT_COOKIE}=${token}`;
+    const listed = async () => {
+      const path = "/management-api/orders?anyDate=true";
+      const found: unknown[] = [ok(await send(ordersFor(venue()), cookie, "GET", path))];
+      for (const type of ["open", "bills", "paid", "payments", "all"]) {
+        const bills = `/api/transactions?preset=any&type=${type}`;
+        found.push(ok(await send(venue().app, venue().cookie, "GET", bills)));
+      }
+      const text = JSON.stringify(found);
+      expect(text).toContain(party.advanceSaleId);
+      expect(text).toContain(party.billId);
+      return text.includes(own);
+    };
+
+    expect(await listed()).toBe(false);
+    await seat(party.billId, party.advanceSaleId);
+    expect(await listed()).toBe(false);
+  });
+
+  it("is left alone by the day close, its payment waiting on it still", async () => {
+    const party = await booked({ place: drawer });
+    const payment = await paymentOf(party.advanceSaleId);
+    const own = () =>
+      suite.db.select().from(workingOrders).where(eq(workingOrders.id, payment.workingOrderId));
+    const before = await own();
+    const job = newDayCloseJob(venue(), { at: (await nextDayClose()).at });
+
+    await job.pass();
+
+    expect(await own()).toEqual(before);
+    expect(JSON.stringify(job.logged)).not.toContain(payment.workingOrderId);
+    expect(await paymentOf(party.advanceSaleId)).toEqual(payment);
   });
 });
 

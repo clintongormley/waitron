@@ -330,7 +330,7 @@ async function readRefundSubject(
     payment === undefined
       ? undefined
       : refundNeedsOf(
-          // So does money given back outside Waitron.
+          // Money given back outside Waitron needs the same right as a card payment's cash back.
           req.outside ? "card" : paidAs(payment),
           provided?.provider === MANUAL_PROVIDER,
           payment.receivedAt !== null && (await receivedOnEarlierDay(tx, payment.receivedAt, at)),

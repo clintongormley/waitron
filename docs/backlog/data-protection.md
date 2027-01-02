@@ -173,8 +173,8 @@ by the answers):
   **2026-11-14, A1532:** eligible print payloads are emptied after one week; their rows remain.
   Switching a bill back to a
   simplified invoice clears the staged customer (`setOrderInvoiceChoice`,
-  `apps/server/src/working-order-invoice.ts`). A part payer's own customer, or whoever a booking's full invoice is made out to
-  (`bill_payments.recipient_tax_id`, `recipient_legal_name`, `recipient_address`,
+  `apps/server/src/working-order-invoice.ts`). A part payer's own customer,
+  or whoever a booking's full invoice is made out to (`bill_payments.recipient_tax_id`, `recipient_legal_name`, `recipient_address`,
   `recipient_country_code`, `recipient_identifier_type` and `recipient_identifier_country_code`) and
   how their invoice is sent, which can hold an email address (`bill_payments.invoice_delivery`), are
   kept for good on their payment row: `bill_payments_guard_update` keeps them unchanged and

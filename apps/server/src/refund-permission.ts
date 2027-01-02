@@ -72,7 +72,7 @@ export type RefundNeeds = {
 export const paidAs = (payment: { method: string; bookingId: string | null }) =>
   payment.method === "cash" && payment.bookingId === null ? "cash" : "card";
 
-/** What each payout of a payment needs; a cash payment has no refund to a card. */
+/** What each payout of a payment needs; one paid by a guest in cash has no refund to a card. */
 export function refundNeedsOf(
   paidBy: "card" | "cash",
   manual: boolean,

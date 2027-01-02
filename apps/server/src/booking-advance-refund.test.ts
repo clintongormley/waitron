@@ -185,7 +185,10 @@ describe("A €10 booking payment on a €6 meal", () => {
       expect.soft(listed).toMatchObject({ method: "booking" });
       const balance = await getBillBalance(venue(), b.billId, { now: new Date() });
       expect.soft(balance.payments).toMatchObject([{ booking: true, payer: ACME.legalName }]);
-      expect.soft(balance.payments[0]!.refundNeeds).toMatchObject({ inCash: "sale.refund" });
+      expect.soft(balance.payments[0]!.refundNeeds).toEqual({
+        toCard: "payment.take",
+        inCash: "sale.refund",
+      });
       const phone = await inTx(venue(), (tx) =>
         guestBillBalance(
           tx,
