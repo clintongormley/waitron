@@ -3658,6 +3658,29 @@ describe("the Edit dialog", () => {
       });
     }
 
+    it("shows no inherited reader when the free default is not assigned to this device", async () => {
+      const reader: RoleEquipment = {
+        role: "card_terminal",
+        selection: "default",
+        chosenId: null,
+        resolved: null,
+      };
+      const el = await openEdit(
+        equipmentApi({
+          listDevices: vi.fn().mockResolvedValue([{ ...onDefault, equipment: [reader] }, kitchen]),
+          getDeviceReader: vi.fn().mockResolvedValue({ readerId: null }),
+          getProfileReaders: vi
+            .fn()
+            .mockResolvedValue({ readerIds: ["r2"], defaultReaderId: "r2" }),
+          listReaderHolders: vi.fn().mockResolvedValue([]),
+        }),
+      );
+      expect(field(el, "edit-reader").options).toEqual([
+        inheritOption(),
+        { value: "r2", label: "Bar (Zeta Pay)" },
+      ]);
+    });
+
     it("shows no inherited slip printer when the free default is not assigned to this device", async () => {
       const slip: RoleEquipment = {
         role: "payment_slip",
