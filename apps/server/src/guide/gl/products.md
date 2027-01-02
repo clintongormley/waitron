@@ -238,7 +238,8 @@ Antes de enviar, usa **Move** se queres que os pratos cheguen xuntos á cociña.
 Escolle **Engade unha quenda de pratos** e escribe o nome. Comeza con **Envía agora, en calquera momento**.
 Preme Intro no nome ou sae da fila para gardar. Selecciona a fila para cambiar o nome ou abre
 o menú ⋮ para cambialo ou eliminar a quenda. Nese menú, escolle **Nomes para a clientela**
-para poñerlle nome en cada idioma. Podes abrir cada editor noutra lapela desde a súa ligazón.
+para poñerlle nome en cada idioma.
+Escolle **Edita as traducións** para cambiar os nomes nos demais idiomas. Podes abrir cada editor noutra lapela desde a súa ligazón.
 Con **Atrás** pechas **Nomes para a clientela**. Para publicar os novos nomes, revisa e publica
 a carta completa que ofrece o menú pechado.
 
@@ -455,8 +456,7 @@ Para recuperar algo que retiraches do borrador, escolle **Desfai** na barra ante
 ou gardar.
 
 Preme na fila dunha sección e copia o enderezo para enlazar con ela. Ao nomear unha carta ou sección,
-deixa en branco o nome para a clientela se queres usar o que aparece xunto á frecha. Escríbeo para
-fixalo nese idioma.
+deixa en branco o nome para a clientela se queres usar o que aparece xunto á frecha. Escolle **Edita as traducións** para cambiar os nomes nos demais idiomas.
 
 Ao editar unha carta ou sección, abre **Cor** para ver os nomes da paleta e as seccións da carta
 que xa usan cada cor. Escolle **Sen cor** para deixar a mostra lisa. Se unha carta incluída aparece
@@ -656,8 +656,9 @@ Escolle un elemento para ver que podes cambiar.
 Preme con Ctrl (Comando nun Mac) en **Corrixe a carta publicada…** ou nun elemento da xanela para
 abrilo noutra lapela.
 
-Os nomes para a clientela e as descricións teñen un campo por idioma. Escolle o do idioma
-no que escribes, por exemplo **Nome para a clientela · Inglés**. Déixao baleiro para usar o texto
+Escribe os nomes para a clientela e as descricións no idioma principal. Se usas varios idiomas,
+escolle **Edita as traducións** para cambiar os demais. Preme **Feito** para volver ao formulario
+cos cambios. Deixa o campo baleiro para usar o texto
 xunto á frecha ou escribe o que queiras fixar na carta publicada. Escolle ou retira a imaxe igual
 que no editor do produto.
 

@@ -1,7 +1,8 @@
+import { nameTargets } from "../widgets/form-translations.test-fixture.js";
 import { LiveData } from "@waitron/dashboard-kit";
 import { page, userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import type { WtInput } from "@waitron/ui";
+import { currentContentLanguages, setContentLanguages, type WtInput } from "@waitron/ui";
 import { textLines } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
@@ -160,6 +161,42 @@ describe("course editor links", () => {
     answer();
     await settle(el);
     expect(location.pathname).toBe("/courses");
+  });
+
+  it("stages a waiting course translation until the course is saved", async () => {
+    setLocale("en");
+    const previous = currentContentLanguages();
+    onTestFinished(() => setContentLanguages(previous));
+    const config = { defaultLanguage: "en", languages: ["en", "es"] };
+    setContentLanguages(config);
+    history.replaceState(null, "", "/courses/names/c1");
+    const target = { kind: "course", id: "c1" };
+    const read = nameTargets([{ id: "c1", name: "Starters" }], true, {
+      language: "en",
+      text: "First plates",
+    });
+    const { api } = await mount(
+      false,
+      Object.assign(stubApi(), { getContentTranslationTargets: read }),
+    );
+    await expect.poll(() => read.mock.calls.length).toBe(1);
+    expect(read).toHaveBeenCalledWith({ targets: [target], languages: ["en", "es"] });
+    await page.getByRole("button", { name: "Edit translations" }).click();
+    await page.getByRole("button", { name: "Done", exact: true }).click();
+    await expect.element(page.getByText("Not saved yet")).toBeVisible();
+    expect(api.updateCourse).not.toHaveBeenCalled();
+    const main = page.getByRole("textbox", { name: /Customer-facing name/ });
+    await expect.element(main).toHaveValue("First plates");
+    await main.fill("First dishes");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    expect(api.updateCourse).toHaveBeenCalledExactlyOnceWith("c1", {
+      customerNames: { en: "First dishes" },
+      reviewedNames: {
+        edits: [
+          { ...target, field: "name", language: "en", expected: "saved", text: "First dishes" },
+        ],
+      },
+    });
   });
 
   it("keeps a copied Names address through a failed list read and closes it to the list", async () => {

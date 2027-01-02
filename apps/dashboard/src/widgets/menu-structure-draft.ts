@@ -18,6 +18,7 @@ import { isProductPrice } from "@waitron/menu/src/price-limits.js";
 import type { Product } from "../api/client.js";
 import type { MenuStructure, MenuStructureNode } from "../api/menu-api.js";
 
+export type Review = { reviewedNames?: import("@waitron/menu").TranslationBatch };
 type Member = { listId: string; memberId: string };
 export type IncludePlacement = { listId: string; path: string[]; node: MenuStructureNode };
 type IncludedMenu = { structure: MenuStructure; offers: Map<string, CombinedOffer> };
@@ -182,6 +183,8 @@ export class MenuStructureDraft {
 
   commit(): void {
     this.clearRemoval();
+    for (const node of ownedNodes(this.structure?.nodes ?? []))
+      delete (node as Review).reviewedNames;
     const input = this.input();
     this.#comparison = JSON.stringify(input);
     this.#saved = this.structure;
@@ -207,25 +210,27 @@ export class MenuStructureDraft {
     this.#applyIncludes();
   }
 
-  editSection(id: string, input: SectionInput): void {
+  editSection(id: string, input: SectionInput & Review): void {
     if (!this.structure) return;
     this.clearRemoval();
     const visit = (nodes: MenuStructureNode[]): MenuStructureNode[] =>
       nodes.map((node) => {
         if (node.ref.kind !== "section" || node.includedMenuId !== undefined) return node;
         return node.ref.sectionId === id
-          ? { ...node, ...input }
+          ? { ...node, reviewedNames: undefined, ...input }
           : { ...node, children: visit(node.children ?? []) };
       });
     this.structure = { ...this.structure, nodes: visit(this.structure.nodes) };
   }
 
-  editFolder(listId: string, memberId: string, input: IncludeFolderInput): void {
+  editFolder(listId: string, memberId: string, input: IncludeFolderInput & Review): void {
     if (!this.structure) return;
     this.clearRemoval();
     const folder = { showAsFolder: input.showAsFolder, overrides: input.overrides ?? {} };
     this.structure = editList(this.structure, listId, (nodes) =>
-      nodes.map((node) => (node.memberId === memberId ? { ...node, folder } : node)),
+      nodes.map((node) =>
+        node.memberId === memberId ? { ...node, folder, reviewedNames: input.reviewedNames } : node,
+      ),
     );
   }
 
@@ -505,10 +510,14 @@ export class MenuStructureDraft {
     return true;
   }
 
-  input(): MenuStructureSaveInput {
+  input(): MenuStructureSaveInput & Review {
     const nodes = this.structure?.nodes ?? [];
+    const edits = ownedNodes(nodes).flatMap(
+      (node: MenuStructureNode & Review) => node.reviewedNames?.edits ?? [],
+    );
     const placed = this.#removedPrices.size ? placedProducts(nodes) : undefined;
     return {
+      ...(edits.length ? { reviewedNames: { edits } } : {}),
       rows: nodes.map(memberInput),
       prices: this.#prices.filter(
         ({ productId }) => !this.#removedPrices.has(productId) || placed?.has(productId),

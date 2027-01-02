@@ -24,6 +24,7 @@ import {
   assertProductWritable,
   mergeOptionalTranslations,
   productWithId,
+  prepareNameReview,
   readContentLanguages,
   type ProductScope,
 } from "@waitron/menu";
@@ -392,7 +393,7 @@ export async function updateCourse(
       Course,
       "name" | "displayOrder" | "customerNames" | "heldUntilFired" | "fireAnyTime" | "warnMinutes"
     >
-  >,
+  > & { reviewedNames?: unknown },
   fallbackLanguage: string = FALLBACK_LOCALE,
 ): Promise<void> {
   if (Object.hasOwn(patch, "active")) {
@@ -401,7 +402,10 @@ export async function updateCourse(
   await requireLiveCourse(tx, id);
   const { name, displayOrder, customerNames, heldUntilFired, fireAnyTime, warnMinutes } = patch;
   const set = { name, displayOrder, customerNames, heldUntilFired, fireAnyTime, warnMinutes };
+  if (patch.reviewedNames !== undefined && customerNames === undefined)
+    throw new AppError("content.translation_invalid", {});
   if (Object.values(set).every((value) => value === undefined)) return;
+  let settle;
   if (customerNames !== undefined) {
     const [stored] = await tx
       .select({ customerNames: kitchenCourses.customerNames })
@@ -410,6 +414,9 @@ export async function updateCourse(
     const languages = await readContentLanguages(tx, fallbackLanguage);
     set.customerNames =
       mergeOptionalTranslations(stored!.customerNames, customerNames, languages) ?? {};
+    settle = await prepareNameReview(tx, patch.reviewedNames, languages, [
+      { kind: "course", id, customerName: set.customerNames },
+    ]);
   }
 
   let updated: { id: string }[];
@@ -431,6 +438,7 @@ export async function updateCourse(
   if (updated.length === 0) {
     throw new AppError("course.not_found", { courseId: id });
   }
+  await settle?.();
 }
 
 export async function setProductCourse(

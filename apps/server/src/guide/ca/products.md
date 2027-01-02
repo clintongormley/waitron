@@ -239,7 +239,8 @@ Abans d’enviar, fes servir **Mou** si vols que aquests plats vagin junts a la 
 Per afegir un ordre de plat, tria **Afegeix un ordre de plat** i escriu-ne el nom. Comença com a **Prepareu ara, en qualsevol moment**.
 Prem Retorn al camp del nom o surt de la fila per desar. Selecciona la fila d’un ordre de plat per canviar-ne el nom, o obre
 el seu menú ⋮ per canviar-ne el nom o eliminar-lo. Tria **Noms per als clients** al mateix menú per posar nom a
-l’ordre de plat en cada idioma. Pots obrir qualsevol dels dos editors en una altra pestanya des del seu enllaç. **Enrere** tanca
+l’ordre de plat en cada idioma.
+Tria **Edita les traduccions** per canviar els noms en els altres idiomes. Pots obrir qualsevol dels dos editors en una altra pestanya des del seu enllaç. **Enrere** tanca
 **Noms per als clients**.
 Per publicar els canvis als noms dels ordres de plat, revisa i publica la carta completa que ofereix el menú tancat.
 
@@ -455,7 +456,7 @@ supressió. Per recuperar un element tret de l’esborrany, tria **Desfés** a l
 
 Tria la fila d’una secció i copia l’adreça si necessites un enllaç per tornar a aquesta secció.
 Quan poses nom a una carta o a una secció, deixa en blanc un nom per als clients per fer servir el nom del costat de la
-fletxa. Escriu el nom per fixar-lo en aquest idioma.
+fletxa. Tria **Edita les traduccions** per canviar els noms en els altres idiomes.
 
 Quan edites una carta o una secció, obre **Color** per veure la paleta amb els noms i quines seccions de la carta
 ja fan servir cada color. Tria **Sense color** per a una mostra sense color. En una carta inclosa que apareix
@@ -655,8 +656,9 @@ canviar:
 Fes Ctrl+clic a **Corregeix la carta publicada…** o a un element de la finestra (Ordre+clic en un
 Mac) per obrir-lo en una pestanya nova.
 
-Els noms per als clients i les descripcions mostren un camp per idioma. Tria el camp amb l’etiqueta
-de l’idioma en què escrius, com **Nom per als clients · Anglès**. Deixa un camp
+Escriu els noms per als clients i les descripcions en l’idioma principal. Si fas servir més
+d’un idioma, tria **Edita les traduccions** per canviar els altres. Prem **Fet** per tornar
+al formulari amb els canvis. Deixa un camp
 en blanc per fer servir el text del costat de la fletxa o escriu el text que vols fixar a la carta publicada. Tria
 o treu una imatge com ho faries a l’editor del producte. Un plat amb variants es cobra al preu de cada variant,
 així que corregeix el preu a les variants, que el formulari del plat mostra amb el seu preu; corregir el plat

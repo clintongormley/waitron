@@ -21,11 +21,18 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import "./image-upload.js";
 import "@waitron/ui/src/components/wt-colour-chooser.js";
 import { menuColourChoices, menuColourUsedByLabel } from "./menu-colour-choices.js";
-import { textField, optionalTextFields } from "./form-fields.js";
+import { textField } from "./form-fields.js";
 import type { ImageUploader } from "./image-upload.js";
 import type { SectionDetails, SectionInput } from "../api/client.js";
 import { codeMessage, codeOf, fieldOf } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
+import {
+  NameTranslations,
+  translatedField,
+  translationActionStyles,
+  type TranslationApi,
+} from "./form-translations.js";
+type Draft = SectionInput & { reviewedNames?: import("@waitron/menu").TranslationBatch };
 @customElement("dashboard-section-details-form")
 export class SectionDetailsForm extends LitElement {
   constructor() {
@@ -36,12 +43,13 @@ export class SectionDetailsForm extends LitElement {
   static override styles = [
     baseStyles,
     fieldFeedbackStyles,
+    translationActionStyles,
     css`
       .fields {
         display: grid;
         gap: var(--wt-space-4);
       }
-      .names {
+      fieldset.names {
         display: grid;
         gap: var(--wt-space-3);
         min-width: 0;
@@ -53,12 +61,6 @@ export class SectionDetailsForm extends LitElement {
         margin-bottom: var(--wt-space-2);
         padding: 0;
       }
-      .group-label {
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
-        font-weight: var(--wt-font-weight-bold);
-        text-transform: uppercase;
-      }
     `,
   ];
   @property({ type: Boolean }) open = false;
@@ -67,7 +69,8 @@ export class SectionDetailsForm extends LitElement {
     defaultLanguage: "en",
     languages: ["en"],
   };
-  @property({ attribute: false }) value: SectionDetails | null = null;
+  @property({ attribute: false }) value: (SectionDetails & Pick<Draft, "reviewedNames">) | null =
+    null;
   /** The colour a create opens on; never applied to a stored section. */
   @property({ attribute: false }) startColor: CalendarColour | null = null;
   @property({ attribute: false }) colourUsers: readonly ColourUser[] = [];
@@ -75,7 +78,24 @@ export class SectionDetailsForm extends LitElement {
   @property() heading = "";
   @property() nameLabel = "";
   @property({ attribute: false }) validateName?: (name: string) => string;
-  @property({ attribute: false }) api?: ImageUploader;
+  @property({ attribute: false }) api?: ImageUploader & TranslationApi;
+  @property() kind: "menu" | "section" = "section";
+  @property({ type: Boolean }) unsaved = false;
+  #translations = new NameTranslations(this, "section");
+  readonly #load = () =>
+    this.#translations.load(
+      this.api,
+      this.languages.languages,
+      this.unsaved ? undefined : this.value?.id,
+    );
+  readonly #change = (names: Record<string, string>) => {
+    const changed = this.languages.languages.filter(
+      (language) => names[language] !== this.names[language],
+    );
+    this.names = names;
+    this.#scope?.changed();
+    this.#feedback.dismiss("names", ...changed.map((language) => `names-${language}`));
+  };
   @property({ attribute: false }) refusal: unknown = null;
   @property({ attribute: false }) fieldErrors: Record<string, string> = {};
   @state() private names: Record<string, string> = {};
@@ -84,7 +104,7 @@ export class SectionDetailsForm extends LitElement {
   @state() private color: CalendarColour | null = null;
   readonly #feedback = new FormFeedback(this);
   @state() private pickerOpen = false;
-  #scope?: DraftScope<SectionInput>;
+  #scope?: DraftScope<Draft>;
   #baseline?: SectionInput;
   #leave?: LeaveCoordinator;
   readonly #beforeClose = async (reason: LeaveReason): Promise<boolean> =>
@@ -113,6 +133,9 @@ export class SectionDetailsForm extends LitElement {
       this.#scope?.dispose();
       this.#scope = undefined;
       this.#baseline = undefined;
+      this.#translations = new NameTranslations(this, this.kind, this.value?.names);
+      this.#translations.reviewedNames = this.value?.reviewedNames;
+      if (this.open) void this.#load();
       this.names = { ...this.value?.names };
       this.internalName = this.value?.internalName ?? "";
       for (const locale of this.languages.languages) this.names[locale] ??= "";
@@ -127,7 +150,7 @@ export class SectionDetailsForm extends LitElement {
       this.#leave = undefined;
     } else if (!this.#scope && this.isConnected) {
       this.#baseline ??= structuredClone(this.#submissionValue());
-      const { coordinator, scope } = draftScopeFor<SectionInput>(this, {
+      const { coordinator, scope } = draftScopeFor<Draft>(this, {
         id: this,
         parent: this.draftParent,
         current: () => this.#submissionValue(),
@@ -135,6 +158,7 @@ export class SectionDetailsForm extends LitElement {
         equal: sameValue,
         restore: (value) => {
           this.internalName = value.internalName;
+          this.#translations.reviewedNames = value.reviewedNames;
           this.names = { ...value.names };
           this.image = value.image ?? null;
           this.color = value.color ?? null;
@@ -197,8 +221,9 @@ export class SectionDetailsForm extends LitElement {
     }
     this.#emit(event, "wt-submit", this.#submissionValue());
   }
-  #submissionValue(): SectionInput {
+  #submissionValue(): Draft {
     return {
+      ...this.#translations.review(this.names),
       internalName: this.internalName.trim(),
       names: Object.fromEntries(
         Object.entries(this.names)
@@ -271,22 +296,8 @@ export class SectionDetailsForm extends LitElement {
           <legend class="group-label" data-test="customer-names-heading">
             ${t("sections.customer_names")}
           </legend>
-          ${optionalTextFields(
-            { ...context, fallbackAsInherited: true },
-            "names",
-            t("sections.customer_name"),
-            this.names,
-            (names) => {
-              const changed = Object.keys(names).filter(
-                (language) => names[language] !== this.names[language],
-              );
-              this.names = names;
-              this.#scope?.changed();
-              this.#feedback.dismiss("names", ...changed.map((language) => `names-${language}`));
-            },
-            this.internalName,
-            this.languages.defaultLanguage,
-          )}
+          ${translatedField({ ...context, fallbackAsInherited: true }, "names", t("sections.customer_name"), this.names, this.#change, this.internalName, undefined, this.#translations.read)}
+          ${this.#translations.actions(this.languages.languages, this.internalName, this.names, this.busy, this.#change, this.#load)}
           ${errors.names ? html`<p class="error">${errors.names}</p>` : nothing}
         </fieldset>
         <wt-colour-chooser

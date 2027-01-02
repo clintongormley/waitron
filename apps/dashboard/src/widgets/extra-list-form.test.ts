@@ -1,3 +1,4 @@
+import { editSecondName, nameTargets } from "./form-translations.test-fixture.js";
 import { useLocale } from "../testing/locale-setup.js";
 import { page, userEvent } from "vitest/browser";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
@@ -204,7 +205,9 @@ it("submits a new list once, minting an id for every item it was given", async (
 
   await type(el, "name", "Add-ons");
   await type(el, "customer-name-en", "Make it yours");
-  await type(el, "customer-name-es", "Add a topping");
+  disclosure(el).open = true;
+  await disclosure(el).updateComplete;
+  await editSecondName(el, "Add a topping");
   await type(el, "kitchen-name", "ADD");
   await type(el, "max-picks", "2");
   await addItem(el, "Bacon");
@@ -950,7 +953,7 @@ it("puts each list-level refusal beside the input it names, and a switch's in th
   expect(field<HTMLElementTagNameMap["wt-input"]>(el, "customer-name-en").error).toBe(
     "Needs a customer-facing name.",
   );
-  expect(field<HTMLElementTagNameMap["wt-input"]>(el, "customer-name-es").error).toBe("");
+  expect(disclosure(el).querySelector("dd .error")).toBeNull();
   expect(field<HTMLElementTagNameMap["wt-input"]>(el, "min-picks").error).toBe(
     "Too many required.",
   );
@@ -1085,8 +1088,9 @@ it("folds the customer-facing names into a closed section that lists them", asyn
   expect(section.tagName).toBe("WT-DISCLOSURE");
   expect(section.open).toBe(false);
   expect(section.heading).toBe(t("extras.customer_names"));
-  for (const name of ["customer-name-en", "customer-name-es"])
-    expect(field(el, name).closest("wt-disclosure"), name).toBe(section);
+  expect(field(el, "customer-name-en").closest("wt-disclosure")).toBe(section);
+  expect(field(el, "customer-name-es")).toBeNull();
+  expect(section.querySelector("dd")?.textContent?.trim()).toBe("Add a topping");
   expect(field(el, "name").closest("wt-disclosure")).toBeNull();
   expect(section.summaryFields).toEqual([{ label: "Spanish", value: "Add a topping" }]);
 
@@ -1134,35 +1138,34 @@ it.each([
   }
 });
 
-it("hints each blank name with what it falls back to, following the fields it copies as they are typed", async () => {
+it("keeps the kitchen and main hints while the translation stays missing", async () => {
   const { el } = await mount({ value: { ...addons, customerName: {}, kitchenName: null } });
-  const hints = () =>
-    ["kitchen-name", "customer-name-en", "customer-name-es"].map(
-      (name) => field<HTMLElementTagNameMap["wt-input"]>(el, name).inherited?.value,
-    );
+  const hints = () => [
+    field<HTMLElementTagNameMap["wt-input"]>(el, "kitchen-name").inherited?.value,
+    ...customerHints(el),
+  ];
 
-  expect(hints()).toEqual(["Add-ons", "Add-ons", "Add-ons"]);
+  expect(hints()).toEqual(["Add-ons", "Add-ons", "Missing"]);
   await type(el, "customer-name-en", "Make it yours");
-  expect(hints()).toEqual(["Add-ons", "Add-ons", "Make it yours"]);
+  expect(hints()).toEqual(["Add-ons", "Add-ons", "Missing"]);
   await type(el, "name", "Toppings");
-  expect(hints()).toEqual(["Toppings", "Toppings", "Make it yours"]);
+  expect(hints()).toEqual(["Toppings", "Toppings", "Missing"]);
   await type(el, "customer-name-en", "");
-  expect(hints()).toEqual(["Toppings", "Toppings", "Toppings"]);
+  expect(hints()).toEqual(["Toppings", "Toppings", "Missing"]);
 });
 
 it("never hints a customer-facing name with the kitchen name, which keeps its own text", async () => {
   const { el } = await mount({ value: { ...addons, customerName: {} } });
   const input = (name: string) => field<HTMLElementTagNameMap["wt-input"]>(el, name);
-  const hints = () =>
-    ["customer-name-en", "customer-name-es"].map((name) => input(name).inherited?.value);
+  const hints = () => customerHints(el);
 
   expect(input("kitchen-name").value).toBe("ADD");
-  expect(hints()).toEqual(["Add-ons", "Add-ons"]);
+  expect(hints()).toEqual(["Add-ons", "Missing"]);
   await type(el, "customer-name-en", "Make it yours");
-  expect(hints()).toEqual(["Add-ons", "Make it yours"]);
+  expect(hints()).toEqual(["Add-ons", "Missing"]);
   await type(el, "kitchen-name", "EXTRAS");
   expect(input("kitchen-name").value).toBe("EXTRAS");
-  expect(hints()).toEqual(["Add-ons", "Make it yours"]);
+  expect(hints()).toEqual(["Add-ons", "Missing"]);
 });
 
 it("lists the customer-facing names in the closed section's line, but not the kitchen name", async () => {
@@ -1188,15 +1191,22 @@ it("draws each language name in the line's own weight with a colon, before its n
   expect(labels.map((label) => getComputedStyle(label).fontWeight)).toEqual([weight, weight]);
 });
 
+function customerHints(el: ExtraListForm) {
+  return [
+    field<HTMLElementTagNameMap["wt-input"]>(el, "customer-name-" + el.languages.defaultLanguage)
+      .inherited?.value ?? "",
+    disclosure(el).querySelector("dd .translation-missing")?.textContent?.trim() ?? "",
+  ];
+}
+
 function namesShown(el: ExtraListForm) {
-  const input = (locale: string) =>
-    field<HTMLElementTagNameMap["wt-input"]>(el, `customer-name-${locale}`);
-  return {
-    line: disclosure(el).summaryFields,
-    hints: el.languages.languages.map((locale) =>
-      input(locale).value ? "" : (input(locale).inherited?.value ?? ""),
-    ),
-  };
+  const hints = customerHints(el);
+  if (
+    field<HTMLElementTagNameMap["wt-input"]>(el, "customer-name-" + el.languages.defaultLanguage)
+      .value
+  )
+    hints[0] = "";
+  return { line: disclosure(el).summaryFields, hints };
 }
 
 it("keeps inherited names in the fields and leaves the closed line empty", async () => {
@@ -1205,28 +1215,28 @@ it("keeps inherited names in the fields and leaves the closed line empty", async
 
   expect(namesShown(el)).toEqual({
     line: [],
-    hints: ["Add-ons", "Add-ons"],
+    hints: ["Add-ons", "Missing"],
   });
 
   await type(el, "name", "Toppings");
   expect(namesShown(el)).toEqual({
     line: [],
-    hints: ["Toppings", "Toppings"],
+    hints: ["Toppings", "Missing"],
   });
-  for (const locale of ["en", "es"])
-    expect(field<HTMLElementTagNameMap["wt-input"]>(el, `customer-name-${locale}`).value).toBe("");
+  expect(field<HTMLElementTagNameMap["wt-input"]>(el, "customer-name-en").value).toBe("");
+  expect(disclosure(el).querySelector("dd")?.textContent?.trim()).toBe("Missing");
   await click(el, "save");
   expect(submitted).toHaveLength(1);
   expect(submitted[0]!.customerName).toBeNull();
 });
 
-it("shows only a fixed name on the closed line while blank fields follow the default language, then the staff name", async () => {
+it("shows only a fixed name on the closed line while the translation stays missing", async () => {
   const { el, host } = await mount({ value: { ...addons, customerName: { en: "Make it yours" } } });
   const submitted = record(host);
 
   expect(namesShown(el)).toEqual({
     line: [{ label: "English", value: "Make it yours" }],
-    hints: ["", "Make it yours"],
+    hints: ["", "Missing"],
   });
   expectSaveQuiet(el);
   await type(el, "kitchen-name", "XTR");
@@ -1236,7 +1246,7 @@ it("shows only a fixed name on the closed line while blank fields follow the def
   await type(el, "customer-name-en", "");
   expect(namesShown(el)).toEqual({
     line: [],
-    hints: ["Add-ons", "Add-ons"],
+    hints: ["Add-ons", "Missing"],
   });
 });
 
@@ -1245,14 +1255,11 @@ it("keeps disabled regional names out of the main fields and preserves them when
   const { el, host } = await mount({ value: { ...addons, customerName: stored } });
   const submitted = record(host);
 
-  expect(
-    ["en", "es"].map(
-      (locale) => field<HTMLElementTagNameMap["wt-input"]>(el, `customer-name-${locale}`).value,
-    ),
-  ).toEqual(["", ""]);
+  expect(field<HTMLElementTagNameMap["wt-input"]>(el, "customer-name-en").value).toBe("");
+  expect(disclosure(el).querySelector("dd")?.textContent?.trim()).toBe("Missing");
   expect(namesShown(el)).toEqual({
     line: [],
-    hints: ["Add-ons", "Add-ons"],
+    hints: ["Add-ons", "Missing"],
   });
   expectSaveQuiet(el);
   await type(el, "kitchen-name", "XTR");
@@ -1265,7 +1272,7 @@ it("ignores a regional-only name when the main and default names are blank", asy
 
   expect(namesShown(el)).toEqual({
     line: [],
-    hints: ["Add-ons", "Add-ons"],
+    hints: ["Add-ons", "Missing"],
   });
 });
 
@@ -1305,14 +1312,14 @@ it("updates field fallbacks and shows only enabled languages on the closed line"
   await el.updateComplete;
   expect(namesShown(el)).toEqual({
     line: [{ label: "Spanish", value: "Add a topping" }],
-    hints: ["", "Add a topping"],
+    hints: ["", "Missing"],
   });
 
   el.languages = { defaultLanguage: "en", languages: ["en", "ca"] };
   await el.updateComplete;
   expect(namesShown(el)).toEqual({
     line: [],
-    hints: ["Add-ons", "Add-ons"],
+    hints: ["Add-ons", "Missing"],
   });
 });
 
@@ -1320,7 +1327,9 @@ it("leaves a language out of the closed line while nothing at all names the list
   const { el } = await mount();
 
   expect(disclosure(el).summaryFields).toEqual([]);
-  await type(el, "customer-name-es", "Add a topping");
+  disclosure(el).open = true;
+  await disclosure(el).updateComplete;
+  await editSecondName(el, "Add a topping");
   expect(disclosure(el).summaryFields).toEqual([{ label: "Spanish", value: "Add a topping" }]);
   await type(el, "name", "Add-ons");
   expect(disclosure(el).summaryFields).toEqual([{ label: "Spanish", value: "Add a topping" }]);
@@ -2598,7 +2607,9 @@ it("clears a translated name's refusal only when that language's value changes",
     fieldErrors: { customerName: "Rejected English." },
   });
 
-  await type(el, "customer-name-es", "Ponle algo");
+  disclosure(el).open = true;
+  await disclosure(el).updateComplete;
+  await editSecondName(el, "Ponle algo");
   expect(errorOf(el, "customer-name-en")).toBe("Rejected English.");
   expect(saveOf(el).disabled).toBe(false);
 
@@ -3359,3 +3370,25 @@ it.each(["en", "es"] as const)(
     }
   },
 );
+
+it("sends the reviewed translation with an inactive extras list", async () => {
+  const { el, host } = await mount({
+    value: { ...addons, active: false },
+    api: {
+      getContentTranslationTargets: nameTargets([addons], false),
+    } as unknown as ExtraListForm["api"],
+  });
+  const submitted = record(host);
+  disclosure(el).open = true;
+  await disclosure(el).updateComplete;
+  await editSecondName(el, "Pick a topping");
+  await click(el, "save");
+  expect(submitted).toMatchObject([
+    {
+      customerName: { es: "Pick a topping" },
+      reviewedNames: {
+        edits: [{ kind: "extra_list", id: addons.id, language: "es", text: "Pick a topping" }],
+      },
+    },
+  ]);
+});

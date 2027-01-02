@@ -77,6 +77,7 @@ it("a set menu's terms are its price, names and lines", async () => {
     setPrice: "14.00",
   });
   const read = await app((tx) => readSetMenu(tx, set.id));
+  expect(read.rootSectionId).toBe(await app((tx) => requireMenuRoot(tx, set.id)));
   expect(read).not.toHaveProperty("vatClass");
   expect(read).not.toHaveProperty("takeawayVatClass");
   await app(async (tx) =>

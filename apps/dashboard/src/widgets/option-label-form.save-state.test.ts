@@ -1,3 +1,4 @@
+import { editSecondName } from "./form-translations.test-fixture.js";
 import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -87,9 +88,9 @@ it("an option with every field filled opens with Save quiet and disabled, and an
 
 it("one edit makes Save primary and enabled, and typing the original back makes it quiet again", async () => {
   const { el } = await mount(RARE);
-  await type(el, "label-customer-name-es", "Muy poco hecho");
+  await editSecondName(el, "Muy poco hecho");
   expect(await saveState(el)).toEqual(ready);
-  await type(el, "label-customer-name-es", "Poco hecho");
+  await editSecondName(el, "Poco hecho");
   expect(await saveState(el)).toEqual(quiet);
 });
 

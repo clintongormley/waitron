@@ -43,6 +43,7 @@ const daily: MenuSummary & { heldBy: { id: string; name: string }[] } = {
   heldBy: [menu],
 };
 const details: SetMenuDetails = {
+  rootSectionId: "daily-root",
   id: "daily",
   name: "Daily menu",
   names: { en: "Today's menu", es: "Daily lunch for guests" },
@@ -556,7 +557,7 @@ it("starts an ordinary menu's structure read while the menus list is still loadi
   }
 });
 
-it("adds fields for a content language that becomes available while a draft is open", async () => {
+it("adds translation controls for a content language that becomes available while a draft is open", async () => {
   const previous = currentContentLanguages();
   onTestFinished(() => setContentLanguages(previous));
   const client = api();
@@ -573,7 +574,8 @@ it("adds fields for a content language that becomes available while a draft is o
   const price = page.getByRole("textbox", { name: "Price per set menu" });
   await price.fill("15.00");
   setContentLanguages({ defaultLanguage: "en", languages: ["en", "es"] });
-  await vi.waitFor(() => expect(fields()?.querySelector('[name="names-es"]')).toBeTruthy());
+  await expect.element(page.getByRole("button", { name: "Edit translations" })).toBeVisible();
+  await expect.element(page.getByText("Daily lunch for guests")).toBeVisible();
   await expect.element(price).toHaveValue("15.00");
 });
 

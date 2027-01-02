@@ -847,6 +847,7 @@ export class ModifiersScreen extends LitElement {
         }}
       ></dashboard-extra-list-form>
       <dashboard-option-list-form
+        .api=${this.api}
         .open=${editing?.kind === "options"}
         .optionAddress=${this.#optionAddress}
         .optionId=${this.optionId}

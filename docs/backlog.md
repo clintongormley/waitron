@@ -410,7 +410,7 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
 
 - **Translations, one item at a time (A2736).** Review and Translate in one window, Accept all, Edit translations in every form with names, descriptions included; typing works without the paid service. The bell counts items still to review. Accept all fills blank names and offers corrections separately. Review, Out of date, Missing and Everything show one item at a time. Option and ordinary menu section links open their editors. Set menu sections link to the set menu. Descriptions need Cloud work and a quality trial before launch.
   [Design](superpowers/specs/2026-12-31-a2736-translations-one-at-a-time-design.md)
-  Products and variants now have Edit translations. Add Translate for one item, even before you save it. Suggest again, including for an out-of-date item, needs the same change.
+  Add Edit translations to units, images and reasons for cancellations and discounts. Add Translate for one item, even before you save it. Suggest again, including for an out-of-date item, needs the same change.
 
 ### Service periods, opening hours and departments
 

@@ -1,3 +1,4 @@
+import { editSecondName, nameTargets } from "./form-translations.test-fixture.js";
 import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -10,6 +11,7 @@ useLocale("en-GB");
 afterEach(cleanupWidgets);
 
 const value = {
+  rootSectionId: "daily-root",
   id: "daily",
   name: "Daily menu",
   names: { en: "Today's menu", es: "Daily lunch for guests" },
@@ -63,7 +65,6 @@ it("asks for a name, customer names and a price, and no VAT", async () => {
   expect([...root.querySelectorAll("[name]")].map((field) => field.getAttribute("name"))).toEqual([
     "name",
     "names-en",
-    "names-es",
     "setPrice",
   ]);
   expect(root.querySelector("wt-combobox")).toBeNull();
@@ -185,9 +186,28 @@ it("refuses a blank name beside the name and sends nothing", async () => {
   expect(updateMenuDetails).not.toHaveBeenCalled();
 });
 
+it("keeps a price change unsaved when Enter is pressed inside Edit translations", async () => {
+  const { root, updateMenuDetails } = await mount();
+  change(root, "setPrice", "15.50");
+  await vi.waitFor(() => expect(save(root).disabled).toBe(false));
+  await page.getByRole("button", { name: "Edit translations" }).click();
+  const fields = root
+    .querySelector("dashboard-form-translations")!
+    .shadowRoot!.querySelector("dashboard-content-translation-window")!.shadowRoot!;
+  await userEvent.fill(
+    fields.querySelectorAll("wt-input")[1]!.shadowRoot!.querySelector("input")!,
+    "Set lunch",
+  );
+  await userEvent.keyboard("{Enter}");
+  await expect.element(page.getByRole("button", { name: "Done", exact: true })).toBeVisible();
+  expect(updateMenuDetails).not.toHaveBeenCalled();
+});
+
 it("saves a customer-facing name typed for one language", async () => {
   const { root, updateMenuDetails } = await mount();
-  await page.getByRole("textbox", { name: "Customer-facing name · Spanish" }).fill("Set lunch");
+  await editSecondName(root.host as HTMLElement, "Set lunch");
+  await expect.element(page.getByText("Set lunch")).toBeVisible();
+  expect(updateMenuDetails).not.toHaveBeenCalled();
   await vi.waitFor(() => expect(save(root).disabled).toBe(false));
   save(root).click();
   await vi.waitFor(() =>
@@ -222,3 +242,48 @@ it.each(["Cancel", "Escape"])(
     expect(createMenu).not.toHaveBeenCalled();
   },
 );
+
+it("saves Undo against the set menu root even when the names stay unchanged", async () => {
+  const target = { kind: "set_menu", id: value.rootSectionId };
+  const names = { en: value.names.en };
+  const getContentTranslationTargets = nameTargets(
+    [{ id: target.id, name: value.name, customerName: names }],
+    true,
+    { language: "es", text: "Suggested lunch" },
+  );
+  const updateMenuDetails = vi.fn().mockResolvedValue(undefined);
+  const { el } = await mountWidget("dashboard-set-menu-terms-form", {
+    api: { getContentTranslationTargets, updateMenuDetails },
+    value: { ...value, names },
+    languages,
+  } as Partial<HTMLElement>);
+  expect(getContentTranslationTargets).toHaveBeenCalledWith({
+    targets: [target],
+    languages: languages.languages,
+  });
+  await page.getByRole("button", { name: "Edit translations" }).click();
+  Object.assign(el, { languages: structuredClone(languages) });
+  await (el as HTMLElementTagNameMap["dashboard-set-menu-terms-form"]).updateComplete;
+  expect(getContentTranslationTargets).toHaveBeenCalledOnce();
+  await page.getByRole("button", { name: "Undo suggestion" }).click();
+  await page.getByRole("button", { name: "Done", exact: true }).click();
+  await expect.element(page.getByText("Not saved yet")).toBeVisible();
+  save(el.shadowRoot!).click();
+  expect(updateMenuDetails).toHaveBeenCalledExactlyOnceWith(value.id, {
+    names,
+    reviewedNames: {
+      edits: [
+        {
+          ...target,
+          field: "name",
+          language: "es",
+          text: null,
+          expected: "saved",
+          suggestionId: "offer",
+        },
+      ],
+    },
+  });
+  await vi.waitFor(() => expect(save(el.shadowRoot!).disabled).toBe(true));
+  expect(page.getByText("Not saved yet").query()).toBeNull();
+});

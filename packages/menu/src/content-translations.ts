@@ -1,5 +1,5 @@
 import type { Transaction } from "@waitron/db";
-import { AppError, TRANSLATION_GAP_KINDS } from "@waitron/shared";
+import { AppError, TRANSLATION_GAP_KINDS, type ContentLanguages } from "@waitron/shared";
 import {
   readTranslationEditorSettings,
   type TranslationContext,
@@ -41,7 +41,7 @@ function keys(value: unknown, required: readonly string[]): value is Record<stri
     required.every((key) => Object.hasOwn(value, key))
   );
 }
-export function checkedCells(batch: unknown): TranslationCellEdit[] {
+function checkedCells(batch: unknown): TranslationCellEdit[] {
   if (
     !keys(batch, ["edits"]) ||
     !Array.isArray(batch.edits) ||
@@ -217,7 +217,44 @@ export async function saveContentTranslations(
   return { saved: await readTranslationCells(tx, edits.map(cellRef), settings) };
 }
 
-export async function settleReviewedNames(tx: Transaction, edits: TranslationCellEdit[]) {
+async function settleReviewedNames(tx: Transaction, edits: TranslationCellEdit[]) {
   await clearSavedSources(tx, edits);
   await deleteSavedCellSuggestions(tx, edits);
+}
+
+export function splitNameReview(value: unknown) {
+  if (!value || typeof value !== "object" || Array.isArray(value) || !("reviewedNames" in value))
+    return { body: value, reviewedNames: undefined };
+  const { reviewedNames, ...body } = value;
+  return { body, reviewedNames };
+}
+
+// Read spelling corrections before the write. The source triggers run during it, so
+// settle the reviewed cells afterwards, still inside the form's transaction.
+export async function prepareNameReview(
+  tx: Transaction,
+  batch: unknown,
+  config: ContentLanguages,
+  rows: readonly {
+    kind: TranslationCellEdit["kind"];
+    id: string | null | undefined;
+    customerName?: Record<string, string> | null;
+  }[],
+) {
+  if (batch === undefined) return;
+  const edits = checkedCells(batch);
+  for (const edit of edits) {
+    const row = rows.find(({ kind, id }) => kind === edit.kind && id === edit.id);
+    if (
+      !row ||
+      !config.languages.includes(edit.language) ||
+      (row.customerName?.[edit.language] ?? null) !== edit.text
+    )
+      throw new AppError("content.translation_invalid", {});
+  }
+  const corrections = await advanceCorrectionSources(tx, edits, { config, required: [] });
+  return async () => {
+    await advanceCorrectedSources(tx, corrections);
+    await settleReviewedNames(tx, edits);
+  };
 }

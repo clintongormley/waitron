@@ -30,6 +30,7 @@ export const hake = {
 };
 export const sharingLine = { id: "shared-line", count: 1, courseIds: [sharing.id] };
 export const details: SetMenuDetails = {
+  rootSectionId: "daily-root",
   id: "daily",
   name: "Daily menu",
   names: {},

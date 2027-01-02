@@ -93,6 +93,7 @@ export function mountManagementCourseRoutes(app: Hono, deps: ManagementApiDeps, 
           displayOrder?: unknown;
           active?: unknown;
           customerNames?: unknown;
+          reviewedNames?: unknown;
         } & CourseTimingInput
       >(c);
       if (typeof body !== "object" || body === null || Array.isArray(body)) {
@@ -101,6 +102,7 @@ export function mountManagementCourseRoutes(app: Hono, deps: ManagementApiDeps, 
       if (Object.hasOwn(body, "active"))
         throw new AppError("management.request_invalid", { field: "active" });
       const patch: Parameters<typeof updateCourse>[2] = parseCourseTiming(body);
+      patch.reviewedNames = body.reviewedNames;
       if (body.name !== undefined) {
         if (typeof body.name !== "string")
           throw new AppError("management.request_invalid", { field: "name" });

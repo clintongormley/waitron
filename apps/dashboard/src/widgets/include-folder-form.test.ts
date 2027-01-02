@@ -1,3 +1,4 @@
+import { editSecondName } from "./form-translations.test-fixture.js";
 import { chooseMenuColour } from "./test-helpers.js";
 import { t } from "../i18n/t.js";
 import { afterEach, expect, it, vi } from "vitest";
@@ -62,6 +63,7 @@ const bottomOf = (el: Form) => dialogMessageOf(el.shadowRoot!.querySelector("wt-
 const emit = (target: Element, name: string, detail: unknown) =>
   target.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
 async function type(el: Form, name: string, value: string) {
+  if (name === "names-es") return editSecondName(el, value);
   emit(field(el, name)!, "wt-change", { value });
   await el.updateComplete;
 }
@@ -130,7 +132,10 @@ it("opens with the switch on and every field filled with the folder's current va
   expect(switchOf(el).label).toBe(t("menus.include_show_as_folder"));
   expect(switchOf(el).description).toBe(t("menus.include_direct_hint"));
   expect(field(el, "names-en")!.value).toBe("Bar");
-  expect(field(el, "names-es")!.value).toBe("ES drinks");
+  expect(field(el, "names-es")).toBeNull();
+  expect(el.shadowRoot!.querySelector("dashboard-inherited-mark")?.textContent?.trim()).toBe(
+    "ES drinks",
+  );
   expect(colourChooser(el)!.value).toBe("follow");
   expect(uploadOf(el)!.image).toBe("folder-photo");
 });
@@ -141,7 +146,7 @@ it("opens with the switch off for an include shown directly, and follows the inc
   cleanupWidgets();
   const following = await includeForm({ value: null });
   expect(switchOf(following).checked).toBe(true);
-  expect(field(following, "names-en")!.value).toBe("Drinks");
+  expect(field(following, "names-en")!.inherited?.value).toBe("Drinks");
   expect(uploadOf(following)!.image).toBe("own-photo");
 });
 it("switching off hides the names, colour and photo, and switching on shows the values again", async () => {
@@ -154,7 +159,7 @@ it("switching off hides the names, colour and photo, and switching on shows the 
   expect(uploadOf(el)).toBeNull();
   await toggle(el, true);
   expect(field(el, "names-en")!.value).toBe("Bar");
-  expect(field(el, "names-es")!.value).toBe("Barra");
+  expect(el.shadowRoot!.querySelector("dl.names")!.textContent).toContain("Barra");
   expect(colourChooser(el)!.value).toBe("follow");
   expect(uploadOf(el)!.image).toBe("folder-photo");
 });
@@ -262,16 +267,20 @@ it("keeps a fixed name in a language the form does not show", async () => {
     overrides: { names: { en: "Bar", fr: "Boissons" }, color: "blue" },
   });
 });
-it("hints a blank name with the default language's name, then the included menu's name", async () => {
+it("marks an untranslated folder missing even when renamed", async () => {
   const el = await includeForm({ value: null, own: { names: {}, image: null, color: null } });
-  expect(field(el, "names-en")!.placeholder).toBe("Drinks list");
-  expect(field(el, "names-es")!.placeholder).toBe("Drinks list");
+  expect(field(el, "names-en")!.inherited?.value).toBe("Drinks list");
+  const missing = () =>
+    el.shadowRoot!.querySelector("dl.names .translation-missing")?.textContent?.trim();
+  expect(missing()).toBe("Missing");
   await type(el, "names-en", "Bar");
-  expect(field(el, "names-es")!.placeholder).toBe("Bar");
+  expect(missing()).toBe("Missing");
 });
+const inherited = (el: Form) =>
+  el.shadowRoot!.querySelector("dl.names dashboard-inherited-mark")?.textContent?.trim();
 const placeholders = (el: Form) => ({
-  en: field(el, "names-en")!.placeholder,
-  es: field(el, "names-es")!.placeholder,
+  en: field(el, "names-en")!.inherited?.value,
+  es: inherited(el),
 });
 /** What a customer reading in `language` sees as the folder's name once `el` saves. */
 function customerSees(el: Form, language: string): string {
@@ -288,7 +297,9 @@ function customerSees(el: Form, language: string): string {
   return resolveMenuText(names, "Drinks list", { kind: "customer", language }, el.languages).text;
 }
 it("hints a cleared override with its inherited language before the default", async () => {
-  const el = await includeForm();
+  const el = await includeForm({
+    value: { showAsFolder: true, overrides: { names: { en: "Bar", es: "Fixed" } } },
+  });
   await type(el, "names-es", "");
   expect(placeholders(el).es).toBe("ES drinks");
   expect(customerSees(el, "es")).toBe("ES drinks");
@@ -296,6 +307,7 @@ it("hints a cleared override with its inherited language before the default", as
 it("hints every cleared override with the included menu's inherited names", async () => {
   const el = await includeForm();
   await type(el, "names-en", "");
+  await type(el, "names-es", "Fixed");
   await type(el, "names-es", "");
   expect(placeholders(el)).toEqual({ en: "Drinks", es: "ES drinks" });
   expect(customerSees(el, "en")).toBe("Drinks");
@@ -315,12 +327,14 @@ it("keeps inherited enabled-language hints when the menu also has disabled-langu
     own: { ...own, names: { ...own.names, fr: "Boissons" } },
   });
   await type(el, "names-en", "");
+  await type(el, "names-es", "Fixed");
   await type(el, "names-es", "");
   expect(placeholders(el)).toEqual({ en: "Drinks", es: "ES drinks" });
 });
 it("prefers inherited language text over a live default override", async () => {
   const el = await includeForm();
   await type(el, "names-en", "");
+  await type(el, "names-es", "Fixed");
   await type(el, "names-es", "");
   await type(el, "names-en", "Bar counter");
   expect(placeholders(el).es).toBe("ES drinks");
@@ -377,7 +391,7 @@ it("decides what follows the included menu against its values as the dialog load
     color: null,
   };
   await el.updateComplete;
-  expect(field(el, "names-en")!.value).toBe("Drinks");
+  expect(field(el, "names-en")!.inherited?.value).toBe("Drinks");
   chooseMenuColour(el, "blue");
   await el.updateComplete;
   expect(submitted(el)).toEqual({ showAsFolder: true, overrides: { color: "blue" } });
@@ -408,7 +422,7 @@ it("every input has a semantic name", async () => {
   const el = await includeForm();
   expect(switchOf(el)).not.toBeNull();
   expect(field(el, "names-en")).not.toBeNull();
-  expect(field(el, "names-es")).not.toBeNull();
+  expect(field(el, "names-es")).toBeNull();
   expect(colourChooser(el)).not.toBeNull();
   expect(uploadOf(el)!.getAttribute("name")).toBe("include-image");
   const names = [...el.shadowRoot!.querySelectorAll("[name]")].map((node) =>
@@ -473,8 +487,8 @@ it("hints inherited names while a cleared default override and an optional Spani
   const native = input.shadowRoot!.querySelector("input")!;
   expect(native.required).toBe(false);
   expect(native.value).toBe("");
-  expect(native.placeholder).toBe("Drinks");
-  expect(field(el, "names-es")!.placeholder).toBe("ES drinks");
+  expect(input.inherited?.value).toBe("Drinks");
+  expect(inherited(el)).toBe("ES drinks");
   expect(submitted(el)).toEqual({
     showAsFolder: true,
     overrides: { names: { en: "" }, image: "folder-photo" },
@@ -507,4 +521,22 @@ it("leaves focus where it was when a follow button is pressed without taking foc
   await new Promise((resolve) => setTimeout(resolve, 0));
   expect(uploadOf(el)!.image).toBe("own-photo");
   expect(el.shadowRoot!.activeElement).toBe(name);
+});
+
+it("keeps a staged folder review in step with a later main name edit", async () => {
+  const edit = {
+    kind: "included_menu",
+    id: "folder",
+    field: "name",
+    language: "en",
+    expected: "saved",
+    text: "Bar",
+  } as const;
+  const el = await includeForm({ placementId: edit.id, reviewedNames: { edits: [edit] } });
+  expect(el.shadowRoot!.textContent).toContain(t("translations.not_saved"));
+  await type(el, "names-en", "Counter");
+  expect(submitted(el)).toMatchObject({
+    overrides: { names: { en: "Counter" } },
+    reviewedNames: { edits: [{ ...edit, text: "Counter" }] },
+  });
 });

@@ -113,7 +113,8 @@ describe.each(["light", "dark"] as const)("option list form (%s)", (theme) => {
     const names = el.shadowRoot!.querySelectorAll<HTMLElementTagNameMap["wt-input"]>(
       '[data-test="names-section"] wt-input',
     );
-    expect(names).toHaveLength(el.languages.languages.length);
+    expect(names).toHaveLength(1);
+    expect(el.shadowRoot!.querySelectorAll(".names dd")).toHaveLength(1);
     for (const input of names) expect(input.checkVisibility()).toBe(true);
     expect(editor.open).toBe(state === "option-editor");
     await expectNoA11yViolations(host);

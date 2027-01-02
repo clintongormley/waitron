@@ -239,7 +239,8 @@ Before sending, use **Move** if you want those dishes to go to the kitchen toget
 To add a course, choose **Add course** and enter its name. It starts as **Fire now, any time**.
 Press Enter in the name field or leave the row to save. Select a course’s row to rename it, or open
 its ⋮ menu to rename or delete it. Choose **Customer-facing names** in the same menu to name the
-course in each language. Open either editor in another tab from its link. **Back** closes
+course in each language.
+Choose **Edit translations** to change the names in other languages. Open either editor in another tab from its link. **Back** closes
 **Customer-facing names**.
 To publish changes to course names, review and publish the full menu that offers the set menu.
 
@@ -455,7 +456,7 @@ removal. To bring back a draft removal, choose **Undo** on the bar before your n
 
 Choose a section row and copy the address if you need to link back to that section.
 When naming a menu or section, leave a customer-facing name blank to use the name beside the
-arrow. Type the name to fix it for that language.
+arrow. Choose **Edit translations** to change the names in other languages.
 
 When editing a menu or section, open **Colour** to see the named palette and which of the menu's
 sections already use each colour. Pick **No colour** for a plain swatch. On an included menu shown
@@ -655,8 +656,9 @@ change:
 Ctrl-click **Patch live menu…** or an item in the window (Cmd-click on a Mac) to open it in a new
 tab.
 
-Customer-facing names and descriptions show a field for each language. Choose the field labelled
-with the language you’re writing in, such as **Customer-facing name · English**. Leave a field
+Enter customer-facing names and descriptions in the main language. If you use several languages,
+choose **Edit translations** to change the others. Choose **Done** to return to the patch
+with your changes. Leave a field
 blank to use the text beside the arrow or type the text you want to fix in the live menu. Choose
 or remove an image as you would in the product editor. A dish with variants is charged at each variant's own
 price, so correct the price on its variants, which its form lists with their price; correcting the dish

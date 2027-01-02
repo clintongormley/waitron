@@ -101,6 +101,7 @@ export interface SetMenuDishSetting {
 }
 
 export interface SetMenuDetails {
+  rootSectionId: string;
   id: string;
   name: string;
   names: Record<string, string>;
@@ -418,6 +419,7 @@ export async function readSetMenu(
   const details = {
     ...menu,
     id: menuId,
+    rootSectionId: root,
     names: graph.section(root)?.names ?? {},
     dishes: await dishSettings(tx, root, courses),
     lines: linesForDraft(await storedLines(tx, menuId)),

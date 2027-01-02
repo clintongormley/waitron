@@ -251,7 +251,8 @@ en todo el local.
 Antes de enviar, usa **Mover** si quieres que esos platos salgan juntos a cocina.
 Pulsa **Añadir orden de plato** y escribe el nombre. Empieza con **Marchar ya, en cualquier
 momento**. Pulsa Intro en el nombre o sal de la fila para guardar. Selecciona la fila de un orden de plato para cambiarle el nombre, o abre su menú ⋮ para cambiarle el nombre o eliminarlo.
-Elige **Nombres para el cliente** en el mismo menú para poner un nombre en cada idioma. Puedes
+Elige **Nombres para el cliente** en el mismo menú para poner un nombre en cada idioma.
+Elige **Editar traducciones** para cambiar los nombres en los demás idiomas. Puedes
 abrir ambos editores en otra pestaña desde sus enlaces. **Atrás** cierra **Nombres para el cliente**.
 Para publicar cambios en esos nombres, revisa y publica la carta que ofrece el menú.
 
@@ -485,7 +486,7 @@ del borrador, pulsa **Deshacer** en la barra antes de editar de nuevo o guardar.
 
 Selecciona una sección y copia la dirección para volver a abrirla.
 Al nombrar una carta o sección, deja vacío el nombre para el cliente si quieres usar el que
-aparece junto a la flecha. Escribe el nombre para fijarlo en ese idioma.
+aparece junto a la flecha. Elige **Editar traducciones** para cambiar los nombres en los demás idiomas.
 
 Al editar una carta o sección, abre **Color** para ver la paleta con sus nombres y qué secciones
 de la carta usan cada color. Elige **Sin color** para dejar la muestra en blanco. Si una carta
@@ -704,9 +705,9 @@ opciones**. Elige un elemento para ver lo que puedes cambiar:
 Para abrir la corrección o uno de sus elementos en una pestaña nueva, mantén pulsada la tecla Ctrl
 (Cmd en Mac) y haz clic en **Corregir la carta publicada…** o en el elemento.
 
-Los nombres para el cliente y las descripciones muestran un campo por cada idioma. Elige el
-campo del idioma en el que escribes, como **Nombre para el cliente · Español**.
-Deja el campo vacío para usar el texto que aparece junto a la flecha o escribe el que quieras
+Escribe los nombres para el cliente y las descripciones en el idioma principal. Si usas varios
+idiomas, elige **Editar traducciones** para cambiar los demás. Pulsa **Listo** para volver
+al formulario con los cambios. Deja el campo vacío para usar el texto que aparece junto a la flecha o escribe el que quieras
 fijar en la carta publicada. Elige o quita una imagen igual que en el editor de productos. Un plato con variantes se cobra al
 precio de cada variante, así que corrige el precio en sus variantes, que su formulario muestra con su precio; corregir el
 plato nunca las cambia. Un cambio en un extra, en una opción o en el nombre de una lista se hace en

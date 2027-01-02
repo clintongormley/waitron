@@ -1,3 +1,4 @@
+import { editName, editSecondName } from "../widgets/form-translations.test-fixture.js";
 import { EMPTY_REQUIRED } from "@waitron/ui";
 import { DEFAULT_CUSTOMER_MENU_PRINT, type CalendarColour } from "@waitron/shared";
 import { chooseMenuColour } from "../widgets/test-helpers.js";
@@ -3013,7 +3014,7 @@ describe("unique menu names on Create and Rename", () => {
     });
     const el = await mount(client);
     await inTable(el, "rename-menu-lunch");
-    type(inModal(el, "menu-form", 'wt-input[name="names-en"]'), "Midday");
+    await editSecondName(q(el, '[data-test="menu-form"]')!, "Midday");
     await el.updateComplete;
     inModal(el, "menu-form", '[data-test="menu-save"]').click();
     await vi.waitFor(() => expect(modal(el, "menu-form").open).toBe(false));
@@ -3627,12 +3628,54 @@ it("stages no colour when the starting colour of a new top-level section is clea
   expect(structure(el).nodes?.at(-1)).toMatchObject({ internalName: "Ciders", color: null });
 });
 
+it.each(["Typed later", "Cold drinks"])("reopens a reviewed section and saves %s", async (name) => {
+  const target = { kind: "section", id: "s-drinks" };
+  const config = { defaultLanguage: "es", languages: ["es", "en"] };
+  const cells = config.languages.map((language) => ({
+    ...target,
+    field: "name",
+    language,
+    expected: "saved",
+    eligible: true,
+    text: language === "es" ? "Cold drinks" : "Something to drink",
+  }));
+  const client = api(
+    {
+      getContentTranslationTargets: vi.fn().mockResolvedValue({
+        config,
+        rows: [{ ...target, name: "Drinks", cells }],
+        offers: [],
+      }),
+    },
+    [productNode("m-burger", "p-burger"), drinksNode("m-drinks")],
+  );
+  const el = await mountLunch(client);
+  for (const reopen of [false, true]) {
+    await rowAction(el, "m-drinks", "edit");
+    await vi.waitFor(() => expect(modal(el, "new-section").open).toBe(true));
+    if (reopen && name === "Typed later")
+      type(inModal(el, "new-section", 'wt-input[name="names-es"]'), name);
+    else await editName(q(el, '[data-test="section-form"]')!, 0, reopen ? name : "Beverages");
+    await el.updateComplete;
+    inModal(el, "new-section", '[data-test="new-section-save"]').click();
+    await vi.waitFor(() => expect(modal(el, "new-section").open).toBe(false));
+    await vi.waitFor(() => expect(location.pathname).toBe(LUNCH_PATH));
+  }
+  await rowAction(el, "m-burger", "remove");
+  await saveStructure(el);
+  if (name === "Cold drinks")
+    return expect(structureWrite(client)).not.toHaveProperty("reviewedNames");
+  expect(structureWrite(client)).toMatchObject({
+    reviewedNames: { edits: [expect.objectContaining({ language: "es", text: "Typed later" })] },
+  });
+});
+
 it("keeps the hidden translation from the open section window through Save", async () => {
   const client = api({}, [{ ...drinksNode("m-drinks"), names: { fr: "Old section translation" } }]);
   const el = await mountLunch(client);
   await rowAction(el, "m-drinks", "edit");
   await vi.waitFor(() => expect(modal(el, "new-section").open).toBe(true));
-  type(inModal(el, "new-section", 'wt-input[name="names-en"]'), "New section title");
+  await editSecondName(q(el, '[data-test="section-form"]')!, "New section title");
   await el.updateComplete;
   inModal(el, "new-section", '[data-test="new-section-save"]').click();
   await vi.waitFor(() => expect(modal(el, "new-section").open).toBe(false));
@@ -7067,10 +7110,8 @@ describe("the Structure tree", () => {
 });
 
 describe("an include's Edit dialog", () => {
-  const includeField = (el: MenusScreen, name: string) =>
-    includeForm(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
-      `wt-input[name="${name}"]`,
-    )!;
+  const folderTranslation = (el: MenusScreen) =>
+    includeForm(el).shadowRoot!.querySelector("dl.names dd")?.textContent?.trim();
   const includeSave = (el: MenusScreen) =>
     includeForm(el).shadowRoot!.querySelector<HTMLElement>('[data-test="save"]')!;
 
@@ -7090,8 +7131,12 @@ describe("an include's Edit dialog", () => {
     expect(includeModal(el).heading).toBe(
       t("menus.include_edit_heading").replace("{name}", "Wines"),
     );
-    expect(includeField(el, "names-en").value).toBe("Our wines");
-    expect(includeField(el, "names-es").value).toBe("Wine card");
+    expect(folderTranslation(el)).toBe("Our wines");
+    expect(
+      includeForm(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
+        '[name="names-es"]',
+      )!.inherited?.value,
+    ).toBe("Wine card");
   });
 
   it("opens the copied address of the nested placement of a repeated menu", async () => {
@@ -7113,7 +7158,7 @@ describe("an include's Edit dialog", () => {
     expect(q(el, '[data-test="structure-loading"]')).not.toBeNull();
     answer.resolve(lunchWith([top, section]));
     await expect.poll(() => includeModal(el).open).toBe(true);
-    expect(includeField(el, "names-en").value).toBe("Nested wines");
+    expect(folderTranslation(el)).toBe("Nested wines");
     const closed = dialogClosed(includeModal(el));
     await userEvent.click(
       includeForm(el).shadowRoot!.querySelector<HTMLElement>('[data-test="cancel"]')!,
@@ -7127,8 +7172,7 @@ describe("an include's Edit dialog", () => {
       `${LUNCH_PATH}/section/m-own-0/edit-placement/included-wine`,
     );
     await rowAction(el, "m-own-0/nested-wine", "edit");
-    const input = includeField(el, "names-en").shadowRoot!.querySelector("input")!;
-    await userEvent.fill(input, "Wines by the glass");
+    await editSecondName(includeForm(el), "Wines by the glass");
     await userEvent.click(includeSave(el));
     await expect
       .poll(() => structure(el).nodes[1]?.children?.[0]?.folder?.overrides.names?.en)
@@ -10155,7 +10199,8 @@ describe("the menus list just wider than its narrow layout", () => {
 });
 
 it("saves the staged new section's names, image and colour in the same request as its placement", async () => {
-  const client = api();
+  const getContentTranslationTargets = vi.fn().mockRejectedValue(new Error("Not saved"));
+  const client = api({ getContentTranslationTargets });
   const el = await mountLunch(client);
   await rowAction(el, "", "new-section");
   const details = {
@@ -10172,6 +10217,7 @@ it("saves the staged new section's names, image and colour in the same request a
   expect(inStructure(el, `[data-test="edit-${added}"]`)?.tagName).toBe("WT-BUTTON");
   await rowAction(el, added, "edit");
   expect(modal(el, "new-section").open).toBe(true);
+  expect(getContentTranslationTargets).not.toHaveBeenCalled();
   expect(location.pathname).toBe(LUNCH_PATH);
   await userEvent.click(
     q(el, "dashboard-section-details-form")!.shadowRoot!.querySelector<HTMLElement>(
@@ -10191,7 +10237,9 @@ it("saves the staged new section's names, image and colour in the same request a
 });
 
 it("offers only menus that can be included, and includes one as a folder", async () => {
+  const getContentTranslationTargets = vi.fn().mockRejectedValue(new Error("Not saved"));
   const client = api({
+    getContentTranslationTargets,
     getMenuStructure: vi.fn().mockResolvedValue({
       rootSectionId: "root-lunch",
       root: {
@@ -10241,6 +10289,7 @@ it("offers only menus that can be included, and includes one as a folder", async
   expect(inStructure(el, `[data-test="edit-${id}"]`)?.tagName).toBe("WT-BUTTON");
   await rowAction(el, id, "edit");
   expect(includeModal(el).open).toBe(true);
+  expect(getContentTranslationTargets).not.toHaveBeenCalled();
   expect(location.pathname).toBe(LUNCH_PATH);
   expect(client.saveMenuStructure).not.toHaveBeenCalled();
 });

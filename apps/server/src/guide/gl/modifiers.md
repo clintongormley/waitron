@@ -59,7 +59,7 @@ dispoñibilidade que gardaches.
 ## Ponlle nome á lista e decide se está activa {#names}
 
 Escribe en texto simple o nome que usades ti e o teu persoal. Xusto debaixo tes o
-**Nome para a estación de preparación**. Tamén podes indicar o **Nome para a clientela** en cada idioma. Se deixas
+**Nome para a estación de preparación**. Tamén podes indicar o **Nome para a clientela**. Se deixas
 algún destes campos en branco, úsase o nome para o persoal. O propio campo baleiro amosa ese nome.
 
 Nas respostas novas, o tícket recolle os nomes da lista de opcións e da opción escollida no idioma
@@ -68,11 +68,10 @@ o nome noutro idioma. As respostas anteriores conservan os nomes gardados, coas 
 se explican na [sección sobre o punto de venda](modifiers.md#till). Polo de agora, o nome para a clientela
 dunha lista de extras non se imprime en ningún documento.
 
-Na lista de opcións e na xanela de cada opción verás **Nome**, **Nome para a estación de preparación**
-e despois o título **Nomes para a clientela** cos campos de todos os idiomas á vista. Podes comparar
-e editar os nomes sen abrir ningunha sección. Nunha lista de extras, abre **Nomes para a clientela**
-para introducir un nome ou ver, ao lado dunha frecha, que nome se usa se deixas o campo baleiro.
-Coa sección pechada só ves os nomes que escribiches. Consulta a guía de [idiomas](content-and-images.md).
+Nunha lista de extras, abre **Nomes para a clientela**. Nunha lista de opcións ou nunha opción
+xa ves o nome. Escríbeo no idioma principal. Se usas varios idiomas, podes ler os demais debaixo.
+Escolle **Edita as traducións** e preme **Feito** para volver ao formulario cos cambios.
+Garda a lista para conservalos. Consulta a guía de [idiomas](content-and-images.md).
 
 Cada lista ten un interruptor **Activa**. Na súa páxina verás **Activa** ou **Desactivada**.
 Para gardar unha lista activa tes que ofrecer algo que se poida escoller. Se a lista de extras

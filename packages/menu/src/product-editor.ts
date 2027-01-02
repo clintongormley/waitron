@@ -1,9 +1,7 @@
 import { eq } from "drizzle-orm";
 import { now, products, readSettings, VENUE_SETTINGS, type Transaction } from "@waitron/db";
 import { AppError, rateOn, validateDietaryDeclarations } from "@waitron/shared";
-import { checkedCells, settleReviewedNames } from "./content-translations.js";
-import { advanceCorrectionSources } from "./content-suggestion-store.js";
-import { advanceCorrectedSources } from "./content-translation-sources.js";
+import { prepareNameReview } from "./content-translations.js";
 import { readCategory } from "./categories.js";
 import { contentLanguagesOr, savedContentLanguagesIn } from "./content-languages.js";
 import { mergeOptionalTranslations } from "./optional-translations.js";
@@ -258,22 +256,14 @@ export async function saveProductEditor(
       { name: value.name, active: value.active },
       value.variants,
     );
-  const edits = body.reviewedNames === undefined ? [] : checkedCells(body.reviewedNames);
-  for (const edit of edits) {
-    const row =
-      edit.id === productId && edit.kind === (isVariant ? "variant" : "product")
-        ? value
-        : edit.kind === "variant" && !isVariant
-          ? value.variants.find((variant) => variant.id === edit.id && variant.active !== false)
-          : undefined;
-    if (
-      !row ||
-      !config.languages.includes(edit.language) ||
-      (row.customerName?.[edit.language] ?? null) !== edit.text
-    )
-      throw new AppError("content.translation_invalid", {});
-  }
-  const corrections = await advanceCorrectionSources(tx, edits, { config, required: [] });
+  const settle = await prepareNameReview(tx, body.reviewedNames, config, [
+    { kind: isVariant ? "variant" : "product", id: productId, customerName: value.customerName },
+    ...(isVariant
+      ? []
+      : value.variants
+          .filter((v) => v.active !== false)
+          .map(({ id, customerName }) => ({ kind: "variant" as const, id, customerName }))),
+  ]);
   if (productId === null) {
     const created = await createProductSkippingNameCheck(
       tx,
@@ -338,10 +328,7 @@ export async function saveProductEditor(
     await writeProductVariantsSkippingNameCheck(tx, productId, variantInputs, config);
     await writeProductModifiers(tx, productId, value.modifiers);
   }
-  if (edits.length) {
-    await advanceCorrectedSources(tx, corrections);
-    await settleReviewedNames(tx, edits);
-  }
+  await settle?.();
   return readProductEditor(tx, productId, at);
 }
 

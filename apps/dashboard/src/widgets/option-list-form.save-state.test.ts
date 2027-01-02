@@ -1,3 +1,4 @@
+import { editSecondName } from "./form-translations.test-fixture.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { EMPTY_REQUIRED, registerIcons } from "@waitron/ui";
@@ -151,9 +152,9 @@ it("a new list with nothing typed opens with Save quiet and disabled, and a pres
 
 it("one edit makes Save primary and enabled, and typing the original back makes it quiet again", async () => {
   const { el } = await mount(COOKED);
-  await type(el, "customer-name-es", "How should we cook it?");
+  await editSecondName(el, "How should we cook it?");
   expect(await saveState(el)).toEqual(ready);
-  await type(el, "customer-name-es", "How well done?");
+  await editSecondName(el, "How well done?");
   expect(await saveState(el)).toEqual(quiet);
 });
 

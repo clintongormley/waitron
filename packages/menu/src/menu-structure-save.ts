@@ -1,3 +1,6 @@
+import { prepareNameReview } from "./content-translations.js";
+import { readContentLanguages } from "./content-languages.js";
+import { FALLBACK_LOCALE } from "@waitron/shared";
 import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import {
   menuItems,
@@ -150,7 +153,7 @@ async function writePrices(
 export async function saveMenuStructure(
   tx: Transaction,
   menuId: string,
-  input: MenuStructureSaveInput,
+  input: MenuStructureSaveInput & { reviewedNames?: unknown },
 ): Promise<MenuStructureSaveResult> {
   const before = await loadSectionGraph(tx);
   const target = before.menu(menuId);
@@ -258,6 +261,28 @@ export async function saveMenuStructure(
   }
   await visit(root, input.rows, "rows");
 
+  const settle =
+    input.reviewedNames === undefined
+      ? undefined
+      : await prepareNameReview(
+          tx,
+          input.reviewedNames,
+          await readContentLanguages(tx, FALLBACK_LOCALE),
+          [
+            ...Array.from(checkedSections.values(), ({ id, names }) => ({
+              kind: "section" as const,
+              id,
+              customerName: names,
+            })),
+            ...checkedMembers
+              .filter((row) => row.showAsFolder !== undefined)
+              .map(({ id, folderNames }) => ({
+                kind: "included_menu" as const,
+                id,
+                customerName: folderNames,
+              })),
+          ],
+        );
   const removed = owned.filter(({ id }) => !checkedSections.has(id)).map(({ id }) => id);
   for (const id of removed)
     for (const parent of before.parents(id))
@@ -285,5 +310,6 @@ export async function saveMenuStructure(
     new Set(reachableProducts(draftGraph, root)),
     dropped,
   );
+  await settle?.();
   return { dropped };
 }

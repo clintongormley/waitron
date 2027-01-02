@@ -1,3 +1,4 @@
+import { editSecondName } from "./form-translations.test-fixture.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { EMPTY_REQUIRED, registerIcons } from "@waitron/ui";
@@ -233,9 +234,9 @@ it.each<[string, (el: ExtraListForm) => Promise<void>, (el: ExtraListForm) => Pr
     "a customer name",
     async (el) => {
       await openNames(el);
-      await type(el, "customer-name-es", "Ponle algo");
+      await editSecondName(el, "Ponle algo");
     },
-    (el) => type(el, "customer-name-es", "Add a topping"),
+    (el) => editSecondName(el, "Add a topping"),
   ],
   [
     "the kitchen name",

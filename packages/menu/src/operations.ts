@@ -1,3 +1,6 @@
+import { prepareNameReview } from "./content-translations.js";
+import { readContentLanguages } from "./content-languages.js";
+import { FALLBACK_LOCALE } from "@waitron/shared";
 import type { CalendarColour } from "@waitron/shared";
 import { productDeclarationValues } from "./declaration-values.js";
 import { nameOf } from "./section-members.js";
@@ -773,6 +776,7 @@ export async function updateMenuDetails(
   patch: {
     name?: string;
     names?: Record<string, string>;
+    reviewedNames?: unknown;
     image?: string | null;
     color?: CalendarColour | null;
     setPrice?: string | null;
@@ -780,8 +784,11 @@ export async function updateMenuDetails(
   fallbackLanguage?: string,
 ): Promise<void> {
   const changesTerms = patch.setPrice !== undefined;
-  if (changesTerms) await requireSetMenu(tx, menuId);
-  else await assertMenuWritable(tx, menuId);
+  let kind: MenuKind;
+  if (changesTerms) {
+    await requireSetMenu(tx, menuId);
+    kind = "set_menu";
+  } else kind = await assertMenuWritable(tx, menuId);
   const rootSectionId = await requireMenuRoot(tx, menuId);
   const [stored] =
     patch.names === undefined
@@ -801,6 +808,15 @@ export async function updateMenuDetails(
     fallbackLanguage,
     stored?.names,
   );
+  const settle =
+    patch.reviewedNames === undefined
+      ? undefined
+      : await prepareNameReview(
+          tx,
+          patch.reviewedNames,
+          await readContentLanguages(tx, fallbackLanguage ?? FALLBACK_LOCALE),
+          presentation.names ? [{ kind, id: rootSectionId, customerName: presentation.names }] : [],
+        );
   if (internalName !== undefined) await assertMenuNameFree(tx, internalName, menuId);
   if (internalName !== undefined || changesTerms) {
     await tx
@@ -816,6 +832,7 @@ export async function updateMenuDetails(
     await tx.update(sections).set(presentation).where(eq(sections.id, rootSectionId));
     if (internalName === undefined && !changesTerms) await touchSetMenu(tx, menuId);
   }
+  await settle?.();
 }
 
 export async function deactivateMenu(

@@ -6,6 +6,7 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import type { ContentLanguages } from "@waitron/shared";
 import type {
   TranslationBatch,
+  TranslationRef,
   TranslationItem,
   TranslationItemPage,
 } from "@waitron/menu/src/content-translation-types.js";
@@ -42,12 +43,13 @@ export function readProductTranslations(
     | undefined,
   languages: string[],
   value: { id?: string; inherited?: unknown },
+  kind: TranslationRef["kind"] = value.inherited ? "variant" : "product",
 ) {
   if (!value.id || !api?.getContentTranslationTargets || languages.length < 2) return;
   return api
     .getContentTranslationTargets({
       languages,
-      targets: [{ kind: value.inherited ? "variant" : "product", id: value.id }],
+      targets: [{ kind, id: value.id }],
     })
     .catch((error): "unreachable" | "failed" =>
       isUnreachableReadError(error) ? "unreachable" : "failed",
@@ -69,6 +71,12 @@ export const translationActionStyles = css`
     display: block;
     padding-inline-start: calc(var(--wt-font-size-sm) + var(--wt-space-1));
     text-indent: calc(-1 * (var(--wt-font-size-sm) + var(--wt-space-1)));
+  }
+  .group-label {
+    color: var(--wt-color-text-muted);
+    font-size: var(--wt-font-size-sm);
+    font-weight: var(--wt-font-weight-bold);
+    text-transform: uppercase;
   }
   .translation-missing {
     color: var(--wt-color-text-muted);
@@ -100,17 +108,19 @@ export function translatedField(
   label: string,
   value: Texts,
   change: (value: Texts) => void,
-  fallback: string | null | Texts | undefined,
+  fallback: string | null | Texts | undefined | ((language: string) => string),
   readDescription?: () => Texts,
   read?: TranslationRead,
 ) {
   const [main = "en", ...others] = context.locales;
-  const parent = typeof fallback === "string" ? undefined : fallback;
-  const hint = descriptionHint(value, parent, main);
+  const parent = typeof fallback === "object" ? fallback : undefined;
+  const hint = typeof fallback === "function" ? fallback : descriptionHint(value, parent, main);
   const rows = others.flatMap((language) => {
     const text = languageText(value, language).trim();
     const inherited =
-      readDescription && parent ? hint(language) : defaultLanguageHint(value, language, undefined);
+      (readDescription && parent) || typeof fallback === "function"
+        ? hint(language)
+        : defaultLanguageHint(value, language, undefined);
     const saved =
       typeof read === "object"
         ? read?.rows[0]?.cells.find((cell) => cell.language === language && cell.field === "name")
@@ -204,13 +214,14 @@ export function translationAction(
 
 export function productTranslations(
   parent: object,
-  kind: "product" | "variant",
+  kind: TranslationRef["kind"],
   languages: string[],
   value: FormTranslationValue & { name: string },
   page: TranslationItemPage | undefined,
   parentDescriptions: Texts | null | undefined,
   done: (value: FormTranslationValue) => void,
   cancel: () => void,
+  inheritedNames?: Texts,
 ) {
   const product = { kind, id: "", name: value.name, owners: null } as const;
   const saved = page?.rows[0];
@@ -218,7 +229,15 @@ export function productTranslations(
     ? {
         ...saved,
         name: value.name,
-        cells: saved.cells.map((cell) => ({ ...cell, staffText: value.name })),
+        cells: saved.cells.map((cell) => ({
+          ...cell,
+          staffText: value.name,
+          // Inactive lists stay editable in their own form but are excluded from bulk review.
+          ...(cell.unavailableReason === "inactive" &&
+          (kind === "option_list" || kind === "option_label" || kind === "extra_list")
+            ? { eligible: true, unavailableReason: null }
+            : {}),
+        })),
       }
     : {
         ...product,
@@ -230,7 +249,7 @@ export function productTranslations(
           text: null,
           effectiveText: null,
           defaultText: null,
-          inheritedText: null,
+          inheritedText: inheritedNames?.[language] ?? null,
           effectiveDefaultText: null,
           inheritedDefaultText: null,
           staffText: value.name,
@@ -248,6 +267,105 @@ export function productTranslations(
     .done=${done}
     .cancel=${cancel}
   ></dashboard-form-translations>`;
+}
+
+export type TranslationApi = Parameters<typeof readProductTranslations>[0];
+
+export class NameTranslations {
+  read?: TranslationRead;
+  reviewedNames?: TranslationBatch;
+  private editing = false;
+  private staged = false;
+
+  constructor(
+    private host: LitElement,
+    private kind: TranslationRef["kind"],
+    private original?: Texts | null,
+    private inheritedNames?: Texts,
+  ) {}
+
+  async load(api: TranslationApi, languages: string[], id?: string) {
+    const pending = readProductTranslations(api, languages, { id }, this.kind);
+    if (!pending) return;
+    this.read = null;
+    this.host.requestUpdate();
+    this.read = await pending;
+    this.host.requestUpdate();
+  }
+
+  review(names: Texts): { reviewedNames?: TranslationBatch } {
+    if (!this.reviewedNames) return {};
+    const edits = this.reviewedNames.edits.map((edit) => ({
+      ...edit,
+      text: names[edit.language]?.trim() || null,
+    }));
+    return { reviewedNames: { edits } };
+  }
+
+  customerField(
+    context: FieldContext,
+    key: string,
+    label: string,
+    name: string,
+    names: Texts,
+    update: (names: Texts, ...keys: string[]) => void,
+    retry: () => Promise<void>,
+  ) {
+    const change = (next: Texts) =>
+      update(
+        next,
+        ...context.locales
+          .filter((language) => next[language] !== names[language])
+          .map((language) => `${key}-${language}`),
+      );
+    return html`${translatedField(context, key, label, names, change, name, undefined, this.read)}
+    ${this.actions([...context.locales], name, names, context.busy, change, retry)}`;
+  }
+
+  actions(
+    languages: string[],
+    name: string,
+    names: Texts,
+    busy: boolean,
+    change: (names: Texts) => void,
+    retry: () => Promise<void>,
+  ) {
+    if (languages.length < 2) return nothing;
+    const value = { name, customerName: names, ...this.review(names) };
+    const toggle = (open: boolean) => {
+      this.editing = open;
+      this.host.requestUpdate();
+    };
+    return html`${translationAction(
+      this.read,
+      value,
+      busy,
+      !!value.reviewedNames ||
+        (this.staged && translationsChanged(value, { customerName: this.original ?? null })),
+      () => toggle(true),
+      retry,
+    )}
+    ${
+      this.editing
+        ? productTranslations(
+            this.host,
+            this.kind,
+            languages,
+            value,
+            typeof this.read === "object" ? (this.read ?? undefined) : undefined,
+            undefined,
+            (result) => {
+              this.reviewedNames = result.reviewedNames;
+              this.staged = true;
+              change(result.customerName ?? {});
+              toggle(false);
+            },
+            () => toggle(false),
+            this.inheritedNames,
+          )
+        : nothing
+    }`;
+  }
 }
 
 @customElement("dashboard-form-translations")
@@ -353,6 +471,9 @@ export class FormTranslations extends LitElement {
     >
       <dashboard-content-translation-window
         fieldsOnly
+        @keydown=${(event: KeyboardEvent) => {
+          if (event.key === "Enter") event.stopPropagation();
+        }}
         .rows=${[this.item]}
         .languages=${this.config.languages}
         .drafts=${this.#drafts}

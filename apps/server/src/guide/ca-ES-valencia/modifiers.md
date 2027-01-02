@@ -56,7 +56,7 @@ que has guardat.
 ## Posa nom a la llista i decidix si està activa {#names}
 
 Escriu en text pla el nom que feu servir tu i el personal. Pots deixar buits tant el **Nom per a
-l’estació de preparació**, just a sota, com el **Nom per als clients**, amb un camp per idioma.
+l’estació de preparació**, just a sota, com el **Nom per als clients**.
 En este cas es fa servir el nom del personal. Al tiquet, les respostes noves conserven el text
 de la llista d’opcions i de l’opció en l’idioma principal. Si en falta un, es fa servir el seu
 nom del personal, encara que hi haja text en un altre idioma. Les respostes anteriors conserven
@@ -64,11 +64,10 @@ els noms guardats, amb les excepcions de [l’apartat sobre la caixa](modifiers.
 El nom per als clients de la llista d’extres no s’imprimix enlloc. Cada camp buit mostra
 el nom que es farà servir si el deixes així.
 
-A la llista d’opcions i a la finestra de cada opció veuràs **Nom**, **Nom per a l’estació de
-preparació** i **Noms per als clients**, amb tots els idiomes a la vista per comparar i editar.
-A les llistes d’extres, obri **Noms per als clients** per veure amb una fletxa el nom que
-s’aplicarà a cada camp buit o per escriure’n un. Amb l’apartat plegat només veus els noms
-que has escrit. Consulta els [idiomes](content-and-images.md).
+En una llista d’extres, obri **Noms per als clients**. En una llista d’opcions o en una opció
+ja veus el nom. Escriu-lo en l’idioma principal. Si fas servir més d’un idioma, pots llegir
+els altres davall. Tria **Edita les traduccions** i prem **Fet** per tornar al formulari
+amb els canvis. Guarda la llista per conservar-los. Consulta els [idiomes](content-and-images.md).
 
 Cada llista té un interruptor **Activa** i a la seua pàgina hi diu **Activa** o **Desactivada**.
 Per guardar una llista activa cal que tinga algun producte si és d’extres o alguna opció disponible
