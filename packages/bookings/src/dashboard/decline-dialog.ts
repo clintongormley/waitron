@@ -22,14 +22,20 @@ export function declineDialog(
   send: (message?: string) => Promise<void>,
 ) {
   const day = formatUpcomingDay(b.bookingDate, currentLocale(), { timeZone: b.diary!.timeZone });
-  const delivery =
-    b.email && !b.emailFailed ? tf("booking.decline_email", { email: b.email }) : null;
+  const delivery = tf(b.emailFailed ? "booking.decline_failed" : "booking.decline_email", {
+    email: b.email!,
+  });
   dialog.ask(
     b.id,
     tf("booking.decline_title", { name: b.contactName }),
     day + " " + b.bookingTime.slice(0, 5) + " · " + guestsText(b),
-    delivery ? t("booking.decline_message") : "",
+    b.emailFailed ? "" : t("booking.decline_message"),
     send,
-    html`${delivery ? html`<p class="delivery">${delivery}</p>` : b.contactPhone ? html`<a class="call-guest" href=${"tel:" + b.contactPhone}>${b.contactPhone}</a>` : nothing}`,
+    html`<p class="delivery">${delivery}</p>
+      ${
+        b.emailFailed
+          ? html`<a class="call-guest" href=${"tel:" + b.contactPhone}>${b.contactPhone}</a>`
+          : nothing
+      }`,
   );
 }

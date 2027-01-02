@@ -453,8 +453,8 @@ abans de l’arribada. Si desactives les reserves en línia, es mantenen les que
 Quan un client necessite la teua confirmació, obre **Reserves**. En **Pendents de resposta**
 veuràs les sol·licituds de totes les dates, començant per l’arribada més pròxima. Prem l’enllaç
 d’una sol·licitud per consultar les reserves d’aquell dia. **Accepta** manté les taules.
-**Rebutja…** et permet afegir un missatge abans d’alliberar-les. Si veus un telèfon en lloc
-del camp per al missatge, telefona al client.
+**Rebutja…** et permet afegir un missatge abans d’alliberar-les. Si el correu no ha arribat,
+prem el número de telèfon per a telefonar al client.
 
 ## Tria un document i una impressora {#invoice-printer}
 

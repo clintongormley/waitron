@@ -475,8 +475,8 @@ una reserva antes de la llegada. Si desactivas las reservas en línea, se mantie
 Cuando un cliente necesite tu confirmación, abre **Reservas**. En **Pendientes de respuesta**
 verás las solicitudes de todas las fechas, empezando por la llegada más próxima. Pulsa el enlace
 de una solicitud para consultar las reservas de ese día. **Aceptar** mantiene las mesas.
-**Rechazar…** te permite añadir un mensaje antes de liberarlas. Si ves un teléfono en lugar
-del campo para el mensaje, llama al cliente.
+**Rechazar…** te permite añadir un mensaje antes de liberarlas. Si el correo no ha llegado,
+pulsa el número de teléfono para llamar al cliente.
 
 ## Elegir un documento y una impresora {#invoice-printer}
 

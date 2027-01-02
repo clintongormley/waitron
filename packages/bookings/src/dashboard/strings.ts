@@ -132,6 +132,7 @@ const en = {
   "booking.decline_title": "Decline {name}’s request?",
   "booking.decline_message": "Message to the guest",
   "booking.decline_email": "Sent by email to {email}.",
+  "booking.decline_failed": "Email to {email} didn't arrive. Call the guest.",
   "booking.decline_confirm": "Decline request",
   "booking.request_accepted": "{name} has already accepted {guest}’s request.",
   "booking.request_declined": "{name} has already declined {guest}’s request.",
@@ -421,6 +422,7 @@ const es: Record<keyof typeof en, string> = {
   "booking.decline_title": "¿Rechazar la solicitud de {name}?",
   "booking.decline_message": "Mensaje para el cliente",
   "booking.decline_email": "Se enviará por correo a {email}.",
+  "booking.decline_failed": "El correo a {email} no ha llegado. Llama al cliente.",
   "booking.decline_confirm": "Rechazar solicitud",
   "booking.request_accepted": "{name} ya ha aceptado la solicitud de {guest}.",
   "booking.request_declined": "{name} ya ha rechazado la solicitud de {guest}.",
@@ -710,6 +712,7 @@ const gl: Record<keyof typeof en, string> = {
   "booking.decline_title": "Rexeitar a solicitude de {name}?",
   "booking.decline_message": "Mensaxe para o cliente",
   "booking.decline_email": "Enviarase por correo a {email}.",
+  "booking.decline_failed": "O correo a {email} non chegou. Chama o cliente.",
   "booking.decline_confirm": "Rexeita a solicitude",
   "booking.request_accepted": "{name} xa aceptou a solicitude de {guest}.",
   "booking.request_declined": "{name} xa rexeitou a solicitude de {guest}.",
@@ -1001,6 +1004,7 @@ const eu: Record<keyof typeof en, string> = {
   "booking.decline_title": "{name} bezeroaren eskaera baztertu?",
   "booking.decline_message": "Bezeroarentzako mezua",
   "booking.decline_email": "Helbide honetara bidaliko da: {email}.",
+  "booking.decline_failed": "Ez da iritsi {email} helbidera bidalitako mezua. Deitu bezeroari.",
   "booking.decline_confirm": "Baztertu eskaera",
   "booking.request_accepted":
     "{name} erabiltzaileak {guest} bezeroaren eskaera onartu du dagoeneko.",
@@ -1294,6 +1298,7 @@ const ca = {
   "booking.decline_title": "Vols rebutjar la sol·licitud de {name}?",
   "booking.decline_message": "Missatge per al client",
   "booking.decline_email": "S’enviarà per correu a {email}.",
+  "booking.decline_failed": "El correu a {email} no ha arribat. Truca al client.",
   "booking.decline_confirm": "Rebutja la sol·licitud",
   "booking.request_accepted": "{name} ja ha acceptat la sol·licitud de {guest}.",
   "booking.request_declined": "{name} ja ha rebutjat la sol·licitud de {guest}.",
@@ -1461,6 +1466,7 @@ const ca = {
 } satisfies Record<keyof typeof en, string>;
 
 const valencia = {
+  "booking.decline_failed": "El correu a {email} no ha arribat. Telefona al client.",
   "booking.request_today": "{period} de hui",
   "booking.request_held_one": "{tables}: es guarda fins que respongues",
   "booking.request_held": "{tables}: es guarden fins que respongues",

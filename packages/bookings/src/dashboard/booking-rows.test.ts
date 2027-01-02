@@ -444,6 +444,7 @@ it("sends the guest message only after confirming the decline", async () => {
 
 it("offers a call after failed email and names the person who accepted first", async () => {
   const { modal, answers, confirm, root } = await openDecline(true);
+  expect(words(modal)).toContain("Email to guest@example.org didn't arrive. Call the guest.");
   expect(modal.querySelector("wt-textarea")).toBeNull();
   expect(modal.querySelector("a")?.getAttribute("href")).toBe("tel:+4412345");
   await expect

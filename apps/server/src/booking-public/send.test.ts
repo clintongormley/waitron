@@ -230,7 +230,7 @@ describe("a guest's booking", () => {
     ["time", [undefined, "24:00", "19:60", "9:00", "19:00:00"]],
     ["name", [undefined, " \n ", "𠮷".repeat(101)]],
     ["phone", [undefined, "", "12345", "call me", "123456".padEnd(41, "-")]],
-    ["email", [undefined, "laura", "a".repeat(309) + "@example.com"]],
+    ["email", [undefined, "", "laura", "a".repeat(309) + "@example.com"]],
     ["allergens", [undefined, "nuts", ["pollen"], ["nuts", "nuts"], [1]]],
     ["note", [1, "𠮷".repeat(501)]],
     ["language", [undefined, "de", "e n", 1]],
