@@ -19,6 +19,7 @@ import {
 import {
   baseStyles,
   buttonRowStyles,
+  fitButtonRow,
   EMPTY_REQUIRED,
   draftScopeFor,
   FormFeedback,
@@ -709,7 +710,7 @@ export class MenuCustomerStyleDialog extends LitElement {
               void this.#choose(event.detail.value);
             }}
           ></wt-combobox>
-          <div class="button-row">
+          <div class="button-row tools" ${fitButtonRow()}>
             <wt-button
               variant="secondary"
               href=${this.#href(selected.id, true)}
@@ -721,15 +722,15 @@ export class MenuCustomerStyleDialog extends LitElement {
             >
             <wt-button
               variant="secondary"
-              ?disabled=${this.busy}
-              @click=${() => void this.#startManaging("delete")}
-              >${t("customer_menu.style.delete_open")}</wt-button
-            >
-            <wt-button
-              variant="secondary"
               ?disabled=${this.busy || selected.isDefault}
               @click=${() => void this.#startManaging("make-default")}
               >${t("customer_menu.style.make_default")}</wt-button
+            >
+            <wt-button
+              variant="secondary"
+              ?disabled=${this.busy}
+              @click=${() => void this.#startManaging("delete")}
+              >${t("customer_menu.style.delete_open")}</wt-button
             >
           </div>
           ${styleSwatches(tokens)}

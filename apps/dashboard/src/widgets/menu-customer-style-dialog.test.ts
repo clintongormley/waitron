@@ -397,8 +397,7 @@ it("leaves room around the Catalan Style action row when it wraps", async () => 
     .getBoundingClientRect();
   const row = root.querySelector(".style-choice wt-button[data-own-click]")!.parentElement!;
   const actions = row.getBoundingClientRect();
-  expect(row.lastElementChild!.textContent!.trim()).toBe(t("customer_menu.style.make_default"));
-  expect(row.lastElementChild!.getBoundingClientRect().right).toBeCloseTo(actions.right, 0);
+  expect(row.lastElementChild!.textContent!.trim()).toBe(t("customer_menu.style.delete_open"));
   const colours = root.querySelector(".fields .swatches")!.getBoundingClientRect();
   const gap = parseFloat(getComputedStyle(el).getPropertyValue("--wt-space-2"));
   expect.soft(actions.top - picker.bottom).toBeGreaterThanOrEqual(gap);

@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, buttonRowStyles, ListRefusalActions } from "@waitron/ui";
+import { baseStyles, buttonRowStyles, fitButtonRow, ListRefusalActions } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-button.js";
 import type { DashboardApi } from "../api/client.js";
@@ -240,7 +240,7 @@ export class StillToDo extends LitElement {
                     html`<section data-task=${row}>
                       <strong>${t(titles[row])}</strong>
                       <p>${fill(`todo.${row}`, { department: this.department?.name ?? "" })}</p>
-                      <div class="actions button-row">
+                      <div class="actions button-row" ${fitButtonRow()}>
                         ${!dismissedAs[row] ? nothing : html`<wt-button variant="ghost" data-test="dismiss" aria-label=${t("servers.join_dismiss") + ": " + t(titles[row])} ?disabled=${this.busy} @click=${(event: MouseEvent) => this.#dismiss(event, row)}>${t("servers.join_dismiss")}</wt-button>`}
                         ${this.#action(row)}
                       </div>

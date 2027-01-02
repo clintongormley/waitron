@@ -5,6 +5,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import {
   baseStyles,
   buttonRowStyles,
+  fitButtonRow,
   disabledStyles,
   visuallyHiddenStyles,
   currentContentLanguages,
@@ -402,7 +403,16 @@ export class ImageUpload extends LitElement {
 
   #renderFull() {
     return html`<p>${this.label || t("image.label")}</p>
-      <div class="button-row">
+      <div class="button-row tools" ${fitButtonRow()}>
+        <wt-button
+          data-test="choose-image"
+          variant="secondary"
+          aria-invalid=${this.invalid ? "true" : nothing}
+          aria-description=${this.error || nothing}
+          ?disabled=${this.disabled}
+          @click=${() => this.#setOpen(true)}
+          >${t("image.choose")}</wt-button
+        >
         ${
           this.image
             ? html`<wt-button
@@ -425,15 +435,6 @@ export class ImageUpload extends LitElement {
                 >`
               : nothing
         }
-        <wt-button
-          data-test="choose-image"
-          variant="secondary"
-          aria-invalid=${this.invalid ? "true" : nothing}
-          aria-description=${this.error || nothing}
-          ?disabled=${this.disabled}
-          @click=${() => this.#setOpen(true)}
-          >${t("image.choose")}</wt-button
-        >
       </div>
       ${this.image ? html`<img class="preview" part="preview" data-test="preview" src=${liveMediaImage(this.image, "square")} alt=${resolveEnabledContentText(this.image === this.#selectedFilename ? this.selectedNames : {}, currentLocale(), currentContentLanguages()) || t("image.preview_alt")} />` : nothing}
       ${
