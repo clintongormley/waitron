@@ -2137,13 +2137,13 @@ describe("the Edit dialog", () => {
     expect(field(el, "edit-reader").placeholder).toBe("");
   });
 
-  it("changing the profile puts both printers on Use default", async () => {
+  it("changing profile previews the listed receipt printer and inherits the unlisted slip printer", async () => {
     const el = await openEdit(editApi());
     await chooseOption(q(el, "[data-test=edit-profile]")!, "pb");
     await flush(el);
 
     const receipt = field(el, "edit-receipt-printer");
-    expect(receipt.value).toBe("");
+    expect(receipt.value).toBe("pr3");
     expect(receipt.options.map((o) => o.value)).toEqual(["", "pr3", "pr2"]);
     const slip = field(el, "edit-slip-printer");
     expect(slip.value).toBe("");
@@ -4055,7 +4055,7 @@ describe("the Edit dialog", () => {
       });
     });
 
-    it("changing the profile puts each choice on Use default", async () => {
+    it("changing profile sends no automatic printer resets", async () => {
       const chosen: DeviceRow = { ...till, cashDrawerPrinterId: "pr1" };
       const api = equipmentApi({
         listDevices: vi.fn().mockResolvedValue([chosen]),
@@ -4067,20 +4067,13 @@ describe("the Edit dialog", () => {
       expect(field(el, "edit-reader").value).toBe("r2");
       await chooseOption(q(el, "[data-test=edit-profile]")!, "pb");
       await flush(el);
-      for (const id of [
-        "edit-receipt-printer",
-        "edit-slip-printer",
-        "edit-cash-drawer",
-        "edit-reader",
-      ])
+      expect(field(el, "edit-receipt-printer").value).toBe("pr3");
+      for (const id of ["edit-slip-printer", "edit-cash-drawer", "edit-reader"])
         expect(field(el, id).value).toBe("");
       await save(el);
       await vi.waitFor(() => expect(api.updateDevice).toHaveBeenCalledTimes(1));
-      expect(vi.mocked(api.updateDevice).mock.calls[0]![1]).toMatchObject({
+      expect(vi.mocked(api.updateDevice).mock.calls[0]![1]).toEqual({
         profileId: "pb",
-        receiptPrinterId: null,
-        paymentSlipPrinterId: null,
-        cashDrawerPrinterId: null,
       });
       await vi.waitFor(() => expect(api.setDeviceReader).toHaveBeenCalledWith("t1", null));
     });

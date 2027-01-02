@@ -626,7 +626,7 @@ export class DevicesScreen extends LitElement {
     if (!this.#sharedDisplay(profileId)) {
       for (const role of PRINTER_ROLES) {
         const choice = this.#editPrinterChoice(role);
-        if (choice !== this.#storedChoice(device, role)) changes[role.form] = choice;
+        if (choice !== this.#printerOnProfile(role, profileId)) changes[role.form] = choice;
       }
       if (this.stations && !this.#sameMadeHere(device.madeHereStationIds, this.editForm.madeHere))
         changes.madeHereStationIds = this.#madeHereToSend(this.stations);
@@ -1323,24 +1323,19 @@ export class DevicesScreen extends LitElement {
     this.#editScope?.changed();
   }
 
-  /** A new profile's lists decide what the device may use, so every choice goes to Use default. */
+  #printerOnProfile(role: PrinterRole, profileId: string): string | null {
+    const device = this.editing!;
+    const stored = this.#storedChoice(device, role);
+    if (stored === null || profileId === device.deviceProfileId) return stored;
+    const profile = this.deviceProfiles.find(({ id }) => id === profileId);
+    return profile?.[role.list].includes(stored) ? stored : null;
+  }
+
   #onEditProfile(profileId: string): void {
-    this.#setEdit(
-      {
-        profileId,
-        receiptPrinterId: "",
-        paymentSlipPrinterId: "",
-        cashDrawerPrinterId: "",
-        invoicePrinterId: "",
-      },
-      "profile",
-      "receipt",
-      "slip",
-      "drawer",
-      "invoice",
-      "reader",
-      "approved",
-    );
+    const patch: Partial<EditForm> = { profileId };
+    for (const role of PRINTER_ROLES)
+      patch[role.form] = this.#printerOnProfile(role, profileId) ?? "";
+    this.#setEdit(patch, "profile", "receipt", "slip", "drawer", "invoice", "reader", "approved");
     this.chosenReaderId = "";
     this.#readerScope?.changed();
     if (this.readerState === "loading" || this.readerState === "failed")
